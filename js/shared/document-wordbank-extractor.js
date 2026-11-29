@@ -363,16 +363,51 @@
     return sentences;
   }
 
+  async function loadExistingWordbankWords(filenames) {
+    var wordSet = new Set();
+    var list = Array.isArray(filenames) ? filenames : (filenames ? [filenames] : []);
+    if (!list.length || !root.Desktop || typeof root.Desktop.readText !== 'function') {
+      return wordSet;
+    }
+    for (var i = 0; i < list.length; i++) {
+      var fn = String(list[i] || '').trim();
+      if (!fn) continue;
+      try {
+        var r = await root.Desktop.readText('customWordbanks', fn);
+        if (r && r.ok && r.content) {
+          var extractor = new Function(r.content + '; try { return customVocabBank; } catch(e) { return []; }');
+          var arr = extractor() || [];
+          if (root.WordbankSchema && typeof root.WordbankSchema.normalizeWordbankArray === 'function') {
+            arr = root.WordbankSchema.normalizeWordbankArray(arr);
+          }
+          for (var j = 0; j < arr.length; j++) {
+            var w = String((arr[j] && arr[j].word) || '').trim().toLowerCase();
+            if (w) wordSet.add(w);
+          }
+        }
+      } catch (_) {}
+    }
+    return wordSet;
+  }
+
   function analyzeTextToWordbank(text, options) {
     var opts = Object.assign({
       caseMode: 'lower',
       minLength: 2,
       minOccurrences: 1,
+      maxOccurrences: 0,
+      maxPercentage: 0,
+      minPercentile: 0,
+      maxPercentile: 100,
       maxWords: 0,
       excludeStopwords: false,
+      commonWordTier: '',
+      inflectionMode: 'off',
       excludeContractions: false,
       excludeWords: '',
+      excludeRules: '',
       excludeChars: '',
+      excludeExistingWordsSet: null,
       sourceLanguage: 'en',
       theme: '',
       includeExample: true,
@@ -381,15 +416,40 @@
 
     var minLen = Math.max(1, parseInt(opts.minLength, 10) || 1);
     var minOcc = Math.max(1, parseInt(opts.minOccurrences, 10) || 1);
+    var maxOcc = Math.max(0, parseInt(opts.maxOccurrences, 10) || 0);
+    var maxPct = Math.max(0, parseFloat(opts.maxPercentage) || 0);
+    var minPctl = Math.max(0, Math.min(100, opts.minPercentile != null ? parseFloat(opts.minPercentile) : 0));
+    var maxPctl = Math.max(0, Math.min(100, opts.maxPercentile != null ? parseFloat(opts.maxPercentile) : 100));
+    if (isNaN(minPctl)) minPctl = 0;
+    if (isNaN(maxPctl)) maxPctl = 100;
     var maxWords = Math.max(0, parseInt(opts.maxWords, 10) || 0);
     var lang = String(opts.sourceLanguage || 'en').trim().toLowerCase();
-    var stopSet = (opts.excludeStopwords && STOPWORDS[lang]) ? STOPWORDS[lang] : null;
+    var tier = opts.commonWordTier ? String(opts.commonWordTier).trim().toLowerCase() : (opts.excludeStopwords ? 'basic' : 'none');
+    var inflectionMode = String(opts.inflectionMode || 'off').trim().toLowerCase();
+
+    var filters = root.DocumentWordbankFilters || null;
+    var stopSet = null;
+    if (tier && tier !== 'none') {
+      if (filters && typeof filters.getCommonWordSet === 'function') {
+        stopSet = filters.getCommonWordSet(lang, tier);
+      } else if (STOPWORDS[lang]) {
+        stopSet = STOPWORDS[lang];
+      }
+    }
+
     var excludeWordSet = new Set(
       String(opts.excludeWords || '')
         .split(/[\s,;]+/)
         .map(function (s) { return s.trim().toLowerCase(); })
         .filter(Boolean)
     );
+    var excludeExistingSet = (opts.excludeExistingWordsSet instanceof Set)
+      ? opts.excludeExistingWordsSet
+      : (Array.isArray(opts.excludeExistingWordsSet) ? new Set(opts.excludeExistingWordsSet.map(function (w) { return String(w).toLowerCase(); })) : null);
+    var ruleMatcher = (filters && typeof filters.compileExcludeRules === 'function')
+      ? filters.compileExcludeRules(opts.excludeRules)
+      : null;
+
     var excludeCharsStr = String(opts.excludeChars || '').replace(/\s+/g, '');
     var excludeCharSet = excludeCharsStr ? new Set(Array.from(excludeCharsStr)) : null;
 
@@ -411,11 +471,21 @@
       }
     }
 
-    var counts = new Map();
-    var firstForm = new Map();
+    function isExcludedWord(lowerWord) {
+      if (stopSet && stopSet.has(lowerWord)) return true;
+      if (excludeWordSet.size && excludeWordSet.has(lowerWord)) return true;
+      if (excludeExistingSet && excludeExistingSet.size && excludeExistingSet.has(lowerWord)) return true;
+      if (ruleMatcher && ruleMatcher.match(lowerWord)) return true;
+      return false;
+    }
+
+    var rawCounts = new Map();
+    var rawFirstForm = new Map();
+    var rawFirstOrder = new Map();
+    var rawLowerByKey = new Map();
     var orderIdx = 0;
-    var firstOrder = new Map();
     var totalTokens = 0;
+    var rawUniqueBeforeFilter = new Set();
     var match;
 
     while ((match = wordRegex.exec(text)) !== null) {
@@ -423,25 +493,77 @@
       if (!rawToken || rawToken.length < minLen) continue;
       if (opts.excludeContractions && /['’]/.test(rawToken)) continue;
       var lower = rawToken.toLowerCase();
-      if (stopSet && stopSet.has(lower)) continue;
-      if (excludeWordSet.size && excludeWordSet.has(lower)) continue;
+      rawUniqueBeforeFilter.add(lower);
+      if (isExcludedWord(lower)) continue;
       if (excludeCharSet && Array.from(rawToken).some(function (ch) { return excludeCharSet.has(ch) || excludeCharSet.has(ch.toLowerCase()); })) continue;
 
       totalTokens++;
       var key = opts.caseMode === 'preserve' ? rawToken : lower;
-      if (!counts.has(key)) {
-        counts.set(key, 1);
-        firstForm.set(key, opts.caseMode === 'preserve' ? rawToken : lower);
-        firstOrder.set(key, orderIdx++);
+      if (!rawCounts.has(key)) {
+        rawCounts.set(key, 1);
+        rawFirstForm.set(key, opts.caseMode === 'preserve' ? rawToken : lower);
+        rawFirstOrder.set(key, orderIdx++);
+        rawLowerByKey.set(key, lower);
       } else {
-        counts.set(key, counts.get(key) + 1);
+        rawCounts.set(key, rawCounts.get(key) + 1);
       }
     }
 
-    var filtered = [];
+    var counts = rawCounts;
+    var firstForm = rawFirstForm;
+    var firstOrder = rawFirstOrder;
+
+    if (inflectionMode !== 'off' && filters && typeof filters.normalizeInflection === 'function') {
+      var knownLowerSet = new Set();
+      rawLowerByKey.forEach(function (lw) { knownLowerSet.add(lw); });
+
+      if (inflectionMode === 'fold') {
+        counts = new Map();
+        firstForm = new Map();
+        firstOrder = new Map();
+        rawCounts.forEach(function (cnt, key) {
+          var lw = rawLowerByKey.get(key);
+          var lemma = filters.normalizeInflection(lw, lang, knownLowerSet);
+          if (isExcludedWord(lemma)) {
+            totalTokens -= cnt;
+            return;
+          }
+          var foldedKey = opts.caseMode === 'preserve'
+            ? (rawFirstForm.has(lemma) ? rawFirstForm.get(lemma) : (lemma === lw ? rawFirstForm.get(key) : lemma))
+            : lemma;
+          if (!counts.has(foldedKey)) {
+            counts.set(foldedKey, cnt);
+            firstForm.set(foldedKey, foldedKey);
+            firstOrder.set(foldedKey, rawFirstOrder.get(key));
+          } else {
+            counts.set(foldedKey, counts.get(foldedKey) + cnt);
+            if (rawFirstOrder.get(key) < firstOrder.get(foldedKey)) {
+              firstOrder.set(foldedKey, rawFirstOrder.get(key));
+            }
+          }
+        });
+      } else if (inflectionMode === 'filter') {
+        counts = new Map();
+        firstForm = new Map();
+        firstOrder = new Map();
+        rawCounts.forEach(function (cnt, key) {
+          var lw = rawLowerByKey.get(key);
+          var lemma = filters.normalizeInflection(lw, lang, knownLowerSet);
+          var isInflected = lemma !== lw && (knownLowerSet.has(lemma) || (stopSet && stopSet.has(lemma)));
+          if (isInflected) {
+            totalTokens -= cnt;
+            return;
+          }
+          counts.set(key, cnt);
+          firstForm.set(key, rawFirstForm.get(key));
+          firstOrder.set(key, rawFirstOrder.get(key));
+        });
+      }
+    }
+
+    var baseList = [];
     counts.forEach(function (cnt, key) {
-      if (cnt < minOcc) return;
-      filtered.push({
+      baseList.push({
         key: key,
         word: firstForm.get(key),
         occurrences: cnt,
@@ -449,9 +571,9 @@
       });
     });
 
-    // Compute percentage (of total tokens) and rank percentile (among unique filtered words)
-    var totalUnique = filtered.length;
-    var countValues = filtered.map(function (item) { return item.occurrences; }).sort(function (a, b) { return a - b; });
+    // Compute percentage (of total tokens) and rank percentile (among unique words before range slicing)
+    var totalUnique = baseList.length;
+    var countValues = baseList.map(function (item) { return item.occurrences; }).sort(function (a, b) { return a - b; });
     var lowerMap = {};
     var equalMap = {};
     for (var ci = 0; ci < countValues.length; ci++) {
@@ -460,11 +582,18 @@
       equalMap[val] = (equalMap[val] || 0) + 1;
     }
 
-    var entries = filtered.map(function (item) {
+    var entries = [];
+    for (var bi = 0; bi < baseList.length; bi++) {
+      var item = baseList[bi];
       var pct = totalTokens > 0 ? Math.round((item.occurrences / totalTokens) * 1000000) / 10000 : 0;
       var below = lowerMap[item.occurrences] || 0;
       var eq = equalMap[item.occurrences] || 1;
       var pctl = totalUnique > 0 ? Math.round(((below + 0.5 * eq) / totalUnique) * 1000) / 10 : 100;
+
+      if (item.occurrences < minOcc) continue;
+      if (maxOcc > 0 && item.occurrences > maxOcc) continue;
+      if (maxPct > 0 && pct > maxPct) continue;
+      if (pctl < minPctl || pctl > maxPctl) continue;
 
       var rec = {
         word: item.word,
@@ -481,8 +610,8 @@
         if (ex) rec.exampleSentence = ex;
       }
       rec._order = item.order;
-      return rec;
-    });
+      entries.push(rec);
+    }
 
     if (opts.sortBy === 'alpha_asc') {
       entries.sort(function (a, b) { return a.word.localeCompare(b.word); });
@@ -502,8 +631,9 @@
     entries.forEach(function (e) { delete e._order; });
 
     return {
-      totalTokens: totalTokens,
+      totalTokens: Math.max(0, totalTokens),
       uniqueWords: totalUnique,
+      filteredOutCount: Math.max(0, rawUniqueBeforeFilter.size - entries.length),
       returnedWords: entries.length,
       entries: entries
     };
@@ -610,6 +740,7 @@
     extractRawTextFromAppTarget: extractRawTextFromAppTarget,
     listAppDocumentSources: listAppDocumentSources,
     linkWordbankToDocument: linkWordbankToDocument,
+    loadExistingWordbankWords: loadExistingWordbankWords,
     analyzeTextToWordbank: analyzeTextToWordbank,
     toTableRows: toTableRows,
     saveWordbankRecords: saveWordbankRecords

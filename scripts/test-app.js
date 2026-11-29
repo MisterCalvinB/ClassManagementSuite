@@ -575,5 +575,95 @@ test('WordbankSchema: abbreviation expansion, compaction, round-trip, and safegu
   assert.equal(({}).polluted, undefined);
 });
 
+test('DocumentWordbankFilters & Extractor: common-word tiers, inflection fold/filter, rules, and frequency range', () => {
+  require(path.join(ROOT, 'js', 'shared', 'document-wordbank-filters.js'));
+  require(path.join(ROOT, 'js', 'shared', 'document-wordbank-extractor.js'));
+  const Filters = globalThis.DocumentWordbankFilters;
+  const Extractor = globalThis.DocumentWordbankExtractor;
+
+  assert.ok(Filters && Extractor);
+  assert.equal(Filters.getCommonWordSet('en', 'common').has('went'), true);
+  assert.equal(Filters.normalizeInflection('books', 'en'), 'book');
+  const matcher = Filters.compileExcludeRules('*ing, /^un/');
+  assert.equal(matcher.match('running'), true);
+  assert.equal(matcher.match('unhappy'), true);
+  assert.equal(matcher.match('galaxy'), false);
+
+  const sample = 'Walk walks walked walking. Book books. She went quickly and was making galaxies.';
+
+  // 1. Fold inflections
+  const folded = Extractor.analyzeTextToWordbank(sample, {
+    sourceLanguage: 'en',
+    commonWordTier: 'common',
+    inflectionMode: 'fold',
+    excludeRules: '*ly',
+    includeExample: false
+  });
+  const walkEntry = folded.entries.find((e) => e.word === 'walk');
+  const bookEntry = folded.entries.find((e) => e.word === 'book');
+  assert.ok(walkEntry, 'walk should exist after folding');
+  assert.equal(walkEntry.occurrences, 4);
+  assert.ok(bookEntry, 'book should exist after folding');
+  assert.equal(bookEntry.occurrences, 2);
+  assert.equal(folded.entries.some((e) => e.word === 'went' || e.word === 'making' || e.word === 'quickly'), false);
+
+  // 2. Filter inflections
+  const filteredInf = Extractor.analyzeTextToWordbank(sample, {
+    sourceLanguage: 'en',
+    commonWordTier: 'basic',
+    inflectionMode: 'filter',
+    includeExample: false
+  });
+  assert.equal(filteredInf.entries.some((e) => e.word === 'walk'), true);
+  assert.equal(filteredInf.entries.some((e) => e.word === 'walks' || e.word === 'walked' || e.word === 'walking'), false);
+
+  // 3. Max occurrences & existing wordbank exclusion
+  const ranged = Extractor.analyzeTextToWordbank('alpha alpha alpha beta beta gamma', {
+    sourceLanguage: 'en',
+    maxOccurrences: 2,
+    excludeExistingWordsSet: new Set(['gamma']),
+    includeExample: false
+  });
+  assert.deepEqual(ranged.entries.map((e) => e.word), ['beta']);
+});
+
+test('DistantReading modules: integrate DocumentWordbankFilters for themes, collocations, and compare', async () => {
+  require(path.join(ROOT, 'js', 'shared', 'document-wordbank-filters.js'));
+  const Themes = require(path.join(ROOT, 'js', 'board', 'distant-reading-themes.js'));
+  const Collocations = require(path.join(ROOT, 'js', 'board', 'distant-reading-collocations.js'));
+  const Compare = require(path.join(ROOT, 'js', 'board', 'distant-reading-compare.js'));
+
+  const text = 'She went making galaxies quickly. Galaxies galaxies stars. Stars stars went making.';
+  const kp = await Themes.extractKeyphrases(text, {
+    lang: 'en',
+    commonWordTier: 'common',
+    inflectionMode: 'fold',
+    excludeRules: '*ly',
+    maxItems: 10
+  });
+  const terms = kp.keywords.map((k) => k.term);
+  assert.equal(terms.includes('went'), false);
+  assert.equal(terms.includes('making'), false);
+  assert.equal(terms.includes('quickly'), false);
+  assert.equal(terms.includes('star'), true);
+
+  const col = await Collocations.extractCollocations(
+    'bright stars shine, bright stars shine, bright stars shine, went making, went making, went making',
+    { lang: 'en', commonWordTier: 'common', minFreq: 2 }
+  );
+  assert.equal(col.bigrams.some((b) => b.phrase === 'went making'), false);
+  assert.equal(col.bigrams.some((b) => b.phrase === 'bright stars'), true);
+
+  const cmp = Compare.computeDistinctiveAndOverlap(
+    'galaxies galaxies galaxies went went went',
+    'nebulae nebulae nebulae making making making',
+    10,
+    { lang: 'en', commonWordTier: 'common', inflectionMode: 'fold' }
+  );
+  assert.equal(cmp.distinctiveA.some((d) => d.term === 'went'), false);
+  assert.equal(cmp.distinctiveB.some((d) => d.term === 'making'), false);
+  assert.equal(cmp.distinctiveA.some((d) => d.term === 'galaxy' || d.term === 'galaxies'), true);
+});
+
 require('./test-data-integrity.js');
 require('./test-ipc-server.js');

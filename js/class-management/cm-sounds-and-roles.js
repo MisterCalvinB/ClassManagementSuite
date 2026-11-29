@@ -1222,17 +1222,24 @@
         function _updateClassBtnLabel() {
             const classBtn = document.getElementById('class-selection-btn');
             if (!classBtn) return;
-            classBtn.innerHTML = `<img src="../assets/icons/class-management.svg" class="btn-icon" alt="" />`;
+            const labelSpan = document.createElement('span');
+            labelSpan.className = 'header-pill-label';
             if (selectedGroupName) {
                 const displayName = (typeof rawMeta !== 'undefined' && rawMeta[selectedGroupName] && rawMeta[selectedGroupName].name) ? rawMeta[selectedGroupName].name : selectedGroupName;
-                const halfSuffix = selectedHalfGroup ? ' ½' + selectedHalfGroup : '';
-                classBtn.title = `${displayName}${halfSuffix}`;
+                const halfSuffix = selectedHalfGroup ? ' 1/2 ' + selectedHalfGroup : '';
+                const fullLabel = `${displayName}${halfSuffix}`;
+                classBtn.title = fullLabel;
+                labelSpan.textContent = fullLabel;
                 classBtn.classList.add('active');
             } else {
                 const titleTxt = (typeof dict !== 'undefined' && dict['btn_select_class_title']) ? dict['btn_select_class_title'] : (t('btn_select_class_title') || 'Select class');
                 classBtn.title = titleTxt;
+                labelSpan.textContent = titleTxt;
+                labelSpan.setAttribute('data-i18n', 'btn_select_class_title');
                 classBtn.classList.remove('active');
             }
+            classBtn.innerHTML = `<img src="../assets/icons/class-management.svg" class="btn-icon" alt="" />`;
+            classBtn.appendChild(labelSpan);
         }
 
         async function selectGroup(groupName, halfGroup, activeBtn) {
@@ -2456,27 +2463,16 @@
                 const role = entry.role;
                 const explanation = entry.explanation || '';
                 const isActive = activeRolePool.includes(role);
-                return `
-            <div
-                title="${escapeRoleHtml(explanation || role)}"
-                onclick="toggleRoleChip(${JSON.stringify(role).replace(/"/g, '&quot;')})"
-                style="padding:5px 12px; border-radius:4px; cursor:pointer; font-size:0.85rem; border:2px solid ${isActive ? '#111' : '#bbb'}; background:${isActive ? '#111' : '#f5f5f5'}; color:${isActive ? 'white' : '#333'}; transition:all 0.12s; font-weight:600;">
-                ${escapeRoleHtml(role)}
-            </div>`;
+                return `<button type="button" class="cm-role-chip${isActive ? ' is-active' : ''}" data-role-action="toggle-chip" data-role-name="${escapeRoleHtml(role)}" title="${escapeRoleHtml(explanation || role)}">${escapeRoleHtml(role)}</button>`;
             }).join('');
 
             const rowsHtml = roleDefinitions.map((entry, index) => `
-        <div class="role-editor-row" style="border:1px solid #ddd; border-radius:6px; background:#fafafa; padding:8px;">
-            <div style="display:flex; gap:6px; align-items:center; margin-bottom:6px;">
-                <input type="text" value="${escapeRoleHtml(entry.role)}" placeholder="Role" data-field="role"
-                       onchange="updateRoleDefinition(${index}, 'role', this.value)"
-                       style="flex:1; padding:7px 8px; border:1px solid #ccc; border-radius:5px;">
-                <button onclick="removeLibraryRole(${index})"
-                        style="padding:7px 10px; border:2px solid #b33; border-radius:5px; background:#fff; color:#b33; font-weight:700; cursor:pointer;">Remove</button>
+        <div class="role-editor-row cm-role-editor-row">
+            <div class="cm-role-editor-row-top">
+                <input type="text" value="${escapeRoleHtml(entry.role)}" placeholder="Role" data-field="role" data-role-index="${index}" class="cm-me-input cm-btn-flex">
+                <button type="button" data-role-action="remove-role" data-role-index="${index}" class="cm-role-remove-btn">Remove</button>
             </div>
-            <textarea placeholder="Explanation" data-field="explanation"
-                      onchange="updateRoleDefinition(${index}, 'explanation', this.value)"
-                      style="width:100%; min-height:54px; padding:7px 8px; border:1px solid #ccc; border-radius:5px; box-sizing:border-box; resize:vertical;">${escapeRoleHtml(entry.explanation || '')}</textarea>
+            <textarea placeholder="Explanation" data-field="explanation" data-role-index="${index}" class="cm-role-textarea">${escapeRoleHtml(entry.explanation || '')}</textarea>
         </div>
     `).join('');
 
@@ -2492,35 +2488,64 @@
                     : 'Distribute the selected roles to students';
             }
 
-            container.innerHTML = settingsMode ? '' : `
-        <p style="font-size: 0.9rem; font-weight: bold; margin-bottom: 8px;">Option A · Choose role titles to use:</p>
-        <div id="role-chips" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px;">${chipsHtml}</div>
+            if (!container.dataset.cmRolesDelegated) {
+                container.dataset.cmRolesDelegated = '1';
+                container.addEventListener('click', function (ev) {
+                    const chip = ev.target.closest('[data-role-action="toggle-chip"]');
+                    if (chip) {
+                        toggleRoleChip(chip.getAttribute('data-role-name') || '');
+                        return;
+                    }
+                    if (ev.target.closest('[data-role-action="add-role"]')) {
+                        addNewRole();
+                    }
+                });
+            }
 
-        <p style="font-size: 0.9rem; font-weight: bold; margin-bottom: 8px;">Add a Temporary Role:</p>
-        <div style="display:flex; flex-direction:column; gap:6px; margin-bottom:16px;">
-            <input type="text" id="new-role-input" placeholder="Role name"
-                   style="width:100%; padding:8px; border:1px solid #ddd; border-radius:5px; box-sizing:border-box;">
-            <textarea id="new-role-explanation" placeholder="Explanation"
-                      style="width:100%; min-height:56px; padding:8px; border:1px solid #ddd; border-radius:5px; box-sizing:border-box; resize:vertical;"></textarea>
-            <button onclick="addNewRole()"
-                    style="background:#111; color:white; border:2px solid #111; border-radius:5px; padding:8px 15px; font-weight:700;">Add</button>
-        </div>
+            if (!editorHost.dataset.cmRolesDelegated) {
+                editorHost.dataset.cmRolesDelegated = '1';
+                editorHost.addEventListener('click', function (ev) {
+                    const rem = ev.target.closest('[data-role-action="remove-role"]');
+                    if (rem) {
+                        removeLibraryRole(Number(rem.getAttribute('data-role-index')));
+                        return;
+                    }
+                    if (ev.target.closest('[data-role-action="add-role"]')) {
+                        addNewRole();
+                    }
+                });
+                editorHost.addEventListener('change', function (ev) {
+                    const field = ev.target.getAttribute('data-field');
+                    const idx = ev.target.getAttribute('data-role-index');
+                    if (field && idx !== null) {
+                        updateRoleDefinition(Number(idx), field, ev.target.value);
+                    }
+                });
+            }
+
+            container.innerHTML = settingsMode ? '' : `
+        <div id="role-chips" class="cm-role-chips-wrap">${chipsHtml}</div>
+        <details class="cm-role-add-details">
+            <summary class="cm-role-add-summary">+ Add a Temporary Role</summary>
+            <div class="cm-role-add-form">
+                <input type="text" id="new-role-input" placeholder="Role name" class="cm-me-input">
+                <textarea id="new-role-explanation" placeholder="Explanation" class="cm-role-textarea"></textarea>
+                <button type="button" data-role-action="add-role" class="cm-btn-primary cm-full-width cm-justify-center">Add</button>
+            </div>
+        </details>
     `;
 
             editorHost.innerHTML = settingsMode ? `
-        <div id="roles-edition-section" style="border-top:1px solid #eee; padding:12px 0 6px 0; margin-top:4px;">
-            <p id="roles-editor-title-text" style="font-size:0.9rem; font-weight:bold; margin:0 0 8px 0;">Edit roles in config.js</p>
-            <div id="role-editor-empty" style="font-size:0.85rem; color:#666; margin-bottom:10px;">${roleDefinitions.length ? 'Edit any role below and save to config.js.' : 'No roles defined yet. Add one below.'}</div>
-            <p style="font-size:0.9rem; font-weight:bold; margin:0 0 8px 0;">Add a New Role:</p>
-            <div style="display:flex; flex-direction:column; gap:6px; margin-bottom:16px;">
-                <input type="text" id="new-role-input" placeholder="Role name"
-                       style="width:100%; padding:8px; border:1px solid #ddd; border-radius:5px; box-sizing:border-box;">
-                <textarea id="new-role-explanation" placeholder="Explanation"
-                          style="width:100%; min-height:56px; padding:8px; border:1px solid #ddd; border-radius:5px; box-sizing:border-box; resize:vertical;"></textarea>
-                <button onclick="addNewRole()"
-                        style="background:#111; color:white; border:2px solid #111; border-radius:5px; padding:8px 15px; font-weight:700;">Add</button>
+        <div id="roles-edition-section" class="cm-roles-edition-section">
+            <p id="roles-editor-title-text" class="cm-roles-editor-title">Edit roles in config.js</p>
+            <div id="role-editor-empty" class="cm-roles-editor-empty">${roleDefinitions.length ? 'Edit any role below and save to config.js.' : 'No roles defined yet. Add one below.'}</div>
+            <p class="cm-roles-editor-title">Add a New Role:</p>
+            <div class="cm-role-add-form cm-mb-14">
+                <input type="text" id="new-role-input" placeholder="Role name" class="cm-me-input">
+                <textarea id="new-role-explanation" placeholder="Explanation" class="cm-role-textarea"></textarea>
+                <button type="button" data-role-action="add-role" class="cm-btn-primary cm-full-width cm-justify-center">Add</button>
             </div>
-            <div id="role-editor-list" style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;">${rowsHtml}</div>
+            <div id="role-editor-list" class="cm-role-editor-list">${rowsHtml}</div>
             <button onclick="saveRolesFromOverlay()" style="width:100%; margin:0 0 8px 0; padding:8px 12px; border:2px solid #111; border-radius:5px; background:#fff; color:#111; font-weight:700; cursor:pointer;">Save to config.js</button>
         </div>
     ` : `
@@ -3083,7 +3108,6 @@
             ${getDisplayName(student)}${senStarHtml}${renderStudentFlagsHtml(student)}${examBadgeHtml}
             ${student.role && rolesVisible ? `<i class="student-role-tag" onclick="event.stopPropagation(); changeStudentRole(${student.id})" title="Click to change role" style="color: #444; font-size: var(--student-role-size, 0.81rem); margin-left: 8px; cursor: pointer; border-bottom: 1px dashed #aaa;">(${student.role})</i>` : ''}
         </span>
-        <span class="comment-dot ${hasNotes ? 'has-comment' : ''}" onclick="openCommentPopup(event, ${student.id})" title="${hasNotes ? 'View notes' : 'Add note'}"></span>
         <div class="badges" id="badges-row-${student.id}" style="${badgesVisible ? '' : 'display:none'}">
             <span class="student-badges-earned">${badgeSpans}</span>
             ${plusDisplay ? `<span class="p-plus" onclick="mod(${student.id}, 'p', -1)">${plusDisplay}</span>` : ''}
@@ -3201,10 +3225,18 @@
             }
 
             rosterContextStudentId = studentId;
+            window._cmRosterCtxOpenedAt = Date.now();
 
             const student = selectedGroupName && studentGroups[selectedGroupName] ? studentGroups[selectedGroupName].find(s => s.id === studentId) : null;
             const absentBtn = menu.querySelector('[data-action="absent"]');
             if (absentBtn) absentBtn.textContent = student && student.isAbsent ? 'Present' : 'Absent';
+
+            const commentDot = document.getElementById('ctx-comment-dot');
+            if (commentDot) {
+                const hasNotes = !!(student && student.comments && student.comments.length > 0);
+                commentDot.style.display = hasNotes ? 'inline-block' : 'none';
+                commentDot.classList.toggle('has-comment', hasNotes);
+            }
 
             const examBtn = menu.querySelector('[data-action="exam-session"]');
             if (examBtn) {

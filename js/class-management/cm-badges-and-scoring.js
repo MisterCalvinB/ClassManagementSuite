@@ -74,8 +74,18 @@
             }
 
             if (action === 'highlight') {
+                const targetId = rosterContextStudentId;
                 closeRosterContextMenu();
-                highlightStudentManually(rosterContextStudentId);
+                highlightStudentManually(targetId);
+                return;
+            }
+
+            if (action === 'comment') {
+                const targetId = rosterContextStudentId;
+                closeRosterContextMenu();
+                if (typeof openCommentPopup === 'function') {
+                    openCommentPopup(null, targetId);
+                }
                 return;
             }
 

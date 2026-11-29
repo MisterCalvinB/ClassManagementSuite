@@ -521,6 +521,11 @@
           window.conExitNumberingMode();
           return;
         }
+        const numPop = document.getElementById('con-numbering-popover');
+        if (numPop && typeof window.conCloseNumberingPopover === 'function') {
+          window.conCloseNumberingPopover();
+          return;
+        }
         if (document.body && document.body.classList.contains('laser-active')) { if (typeof window.laserToggle === 'function') window.laserToggle(); return; }
         if (typeof window.conIsLinkModeActive === 'function' && window.conIsLinkModeActive()) { if (typeof window.conCancelLinkMode === 'function') window.conCancelLinkMode(); return; }
         if (typeof window.conGetMode === 'function' && window.conGetMode() === 'draw') { if (typeof window.conSetMode === 'function') window.conSetMode('move'); return; }

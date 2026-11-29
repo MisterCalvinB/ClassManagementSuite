@@ -260,10 +260,25 @@
       if (!text.trim()) return { keywords: [], keyphrases: [] };
 
       const maxItems = Math.max(5, options.maxItems || 25);
+      const maxPercentage = Math.max(0, parseFloat(options.maxPercentage) || 0);
+      const lang = options.lang || 'en';
+      const tokenFilter = (global.DocumentWordbankFilters && typeof global.DocumentWordbankFilters.createTokenFilter === 'function')
+        ? global.DocumentWordbankFilters.createTokenFilter({
+            lang: lang,
+            commonWordTier: options.commonWordTier != null ? options.commonWordTier : 'basic',
+            inflectionMode: options.inflectionMode || 'off',
+            excludeWords: options.excludeWords || '',
+            excludeRules: options.excludeRules || '',
+            fallbackStopwords: THEME_STOPWORDS
+          })
+        : null;
+      const isExcludedWord = (w) => tokenFilter ? tokenFilter.isExcluded(w) : THEME_STOPWORDS.has(w);
+
       const words = tokenizeLower(text);
       const totalWords = words.length;
       if (totalWords === 0) return { keywords: [], keyphrases: [] };
 
+      const knownSet = (tokenFilter && tokenFilter.inflectionMode !== 'off') ? new Set(words) : null;
       const numChunks = Math.min(12, Math.max(2, Math.floor(totalWords / 150)));
       const chunkSize = Math.ceil(totalWords / numChunks);
       const tfPerChunk = [];
@@ -277,8 +292,15 @@
         const end = Math.min(totalWords, start + chunkSize);
         let cLen = 0;
         for (let i = start; i < end; i++) {
-          const w = words[i];
-          if (w.length < 3 || THEME_STOPWORDS.has(w)) continue;
+          let w = words[i];
+          if (w.length < 3 || isExcludedWord(w)) continue;
+          if (tokenFilter && tokenFilter.inflectionMode === 'fold') {
+            w = tokenFilter.normalize(w, knownSet);
+            if (w.length < 3 || isExcludedWord(w)) continue;
+          } else if (tokenFilter && tokenFilter.inflectionMode === 'filter') {
+            const lemma = tokenFilter.normalize(w, knownSet);
+            if (lemma !== w && (knownSet.has(lemma) || isExcludedWord(lemma))) continue;
+          }
           cLen++;
           tfTotal.set(w, (tfTotal.get(w) || 0) + 1);
           cMap.set(w, (cMap.get(w) || 0) + 1);
@@ -298,6 +320,7 @@
 
       tfTotal.forEach((totalCount, term) => {
         if (totalCount < 2) return;
+        if (maxPercentage > 0 && ((totalCount / totalWords) * 100) > maxPercentage) return;
         const docFreq = df.get(term) || 1;
         const idf = Math.log(1 + (numChunks - docFreq + 0.5) / (docFreq + 0.5));
         let bm25Sum = 0;
@@ -322,15 +345,18 @@
       let currentPhrase = [];
       const rawTokens = text.toLowerCase().split(/([^a-zà-öø-ÿ]+)/);
       for (let i = 0; i < rawTokens.length; i++) {
-        const tok = rawTokens[i].trim();
+        let tok = rawTokens[i].trim();
         if (!tok) continue;
-        if (!/^[a-zà-öø-ÿ]+$/.test(tok) || THEME_STOPWORDS.has(tok) || tok.length < 3) {
+        if (!/^[a-zà-öø-ÿ]+$/.test(tok) || isExcludedWord(tok) || tok.length < 3) {
           if (currentPhrase.length >= 2 && currentPhrase.length <= 3) {
             const p = currentPhrase.join(' ');
             phraseCounts.set(p, (phraseCounts.get(p) || 0) + 1);
           }
           currentPhrase = [];
         } else {
+          if (tokenFilter && tokenFilter.inflectionMode === 'fold') {
+            tok = tokenFilter.normalize(tok, knownSet);
+          }
           currentPhrase.push(tok);
           if (currentPhrase.length > 3) currentPhrase = [];
         }

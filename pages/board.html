@@ -39,6 +39,7 @@
   <script src="../js/shared/media-converter-service.js"></script>
   <script src="../js/board/board-sound-service.js"></script>
   <script src="../js/board/character-network-service.js"></script>
+  <script src="../js/shared/document-wordbank-filters.js"></script>
   <script src="../js/board/distant-reading-stylistics.js"></script>
   <script src="../js/board/distant-reading-themes.js"></script>
   <script src="../js/board/distant-reading-collocations.js"></script>
@@ -939,6 +940,31 @@
           <input type="file" id="dr-file-upload-input" accept=".txt,.md,.csv" style="display:none;" />
         </label>
         <button type="button" class="action-btn btn-grey btn-sm" id="dr-load-board-btn" data-i18n="drLoadBoardBtn">Analyze Board Notes</button>
+      </div>
+
+      <!-- Vocabulary Filter Bar -->
+      <div class="dr-source-bar" id="dr-filter-bar" style="padding-top:6px; padding-bottom:6px; border-top:1px dashed #ccc; gap:8px; flex-wrap:wrap;">
+        <span style="font-size:0.75rem; font-weight:800; color:#333;" data-i18n="drFilterLabel">Vocab Filter:</span>
+        <select id="dr-filter-tier" aria-label="Common-word filter"
+          style="padding:4px 8px; border:2px solid #333; border-radius:6px; font-weight:600; background:#fff; font-size:0.78rem;">
+          <option value="basic" data-i18n="docWbTierBasic">Basic stopwords (~100)</option>
+          <option value="common" data-i18n="docWbTierCommon">Common words &amp; verbs (~400)</option>
+          <option value="extended" data-i18n="docWbTierExtended">Extended core vocabulary (~900)</option>
+          <option value="none" data-i18n="docWbTierNone">None (keep all)</option>
+        </select>
+        <select id="dr-filter-inflect" aria-label="Inflection handling"
+          style="padding:4px 8px; border:2px solid #333; border-radius:6px; font-weight:600; background:#fff; font-size:0.78rem;">
+          <option value="off" data-i18n="docWbInflectOff">Keep all forms</option>
+          <option value="fold" data-i18n="docWbInflectFold">Merge into base form</option>
+          <option value="filter" data-i18n="docWbInflectFilter">Drop inflected forms</option>
+        </select>
+        <input type="text" id="dr-filter-rules" data-i18n-placeholder="docWbOptExcludeRulesPh" placeholder="e.g. *ing, *ed, un*, /^tmp/i"
+          style="flex:1; min-width:170px; padding:4px 8px; border:2px solid #333; border-radius:6px; font-size:0.78rem; background:#fff;" />
+        <label style="display:flex; align-items:center; gap:4px; font-size:0.75rem; font-weight:700; color:#333;">
+          <span data-i18n="drFilterMaxPct">Max %:</span>
+          <input type="number" id="dr-filter-maxpct" min="0" max="100" step="0.1" value="0"
+            style="width:62px; padding:4px 6px; border:2px solid #333; border-radius:6px; font-size:0.78rem; background:#fff;" />
+        </label>
       </div>
 
       <!-- Optional Paste Drawer -->
@@ -2644,7 +2670,7 @@
             style="width:48px; padding:0 2px; border:1.5px solid #333; border-radius:3px; font-family:inherit; font-size:0.62rem; outline:none; text-transform:uppercase; height:16px; line-height:16px;">
         </div>
       </div>
-      <div id="con-edge-ctx-swatches" style="display:flex; flex-wrap:wrap; gap:2px; margin-bottom:4px;"></div>
+      <div id="con-edge-ctx-swatches" style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:4px;"></div>
 
       <!-- Compact Thickness & Opacity -->
       <div style="padding:2px 0 4px; display:flex; align-items:center; justify-content:space-between; gap:6px;">

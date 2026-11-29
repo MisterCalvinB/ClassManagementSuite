@@ -2707,6 +2707,71 @@
       var handler = function (event) { copyConfigRolesToDatabaseFile() };
       el.addEventListener('click', handler);
     })();
+    (function () {
+      var tabs = document.getElementById('team-modal-mode-tabs');
+      if (!tabs) return;
+      tabs.addEventListener('click', function (event) {
+        var btn = event.target.closest('.cm-team-mode-tab[data-team-mode]');
+        if (!btn) return;
+        var mode = btn.getAttribute('data-team-mode');
+        var modal = document.getElementById('team-modal');
+        if (!modal) return;
+        tabs.querySelectorAll('.cm-team-mode-tab').forEach(function (t) {
+          var active = t === btn;
+          t.classList.toggle('is-active', active);
+          t.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        modal.querySelectorAll('.cm-team-mode-pane').forEach(function (pane) {
+          pane.classList.toggle('is-active', pane.getAttribute('data-team-pane') === mode);
+        });
+      });
+    })();
+    (function () {
+      var tabs = document.getElementById('roles-modal-mode-tabs');
+      if (!tabs) return;
+      tabs.addEventListener('click', function (event) {
+        var btn = event.target.closest('.cm-team-mode-tab[data-roles-mode]');
+        if (!btn) return;
+        var mode = btn.getAttribute('data-roles-mode');
+        var modal = document.getElementById('roles-modal');
+        if (!modal) return;
+        tabs.querySelectorAll('.cm-team-mode-tab').forEach(function (t) {
+          var active = t === btn;
+          t.classList.toggle('is-active', active);
+          t.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        modal.querySelectorAll('.cm-team-mode-pane').forEach(function (pane) {
+          pane.classList.toggle('is-active', pane.getAttribute('data-roles-pane') === mode);
+        });
+      });
+    })();
+    (function () {
+      var btn = document.getElementById('ctx-comment-btn');
+      if (!btn) return;
+      btn.addEventListener('click', function (event) {
+        if (event) event.stopPropagation();
+        handleRosterContextAction('comment');
+      });
+    })();
+    (function () {
+      var tabs = document.getElementById('ucm-tabs-nav');
+      if (!tabs) return;
+      tabs.addEventListener('click', function (event) {
+        var btn = event.target.closest('.rsp-tab-btn[data-ucm-tab]');
+        if (!btn) return;
+        var targetId = btn.getAttribute('data-ucm-tab');
+        var popup = document.getElementById('timer-popup');
+        if (!popup) return;
+        tabs.querySelectorAll('.rsp-tab-btn').forEach(function (t) {
+          var active = t === btn;
+          t.classList.toggle('active', active);
+          t.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        popup.querySelectorAll('.ucm-tab-pane').forEach(function (pane) {
+          pane.classList.toggle('active', pane.id === targetId);
+        });
+      });
+    })();
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', bindEvents);

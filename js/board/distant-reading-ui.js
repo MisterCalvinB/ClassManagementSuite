@@ -37,6 +37,12 @@
     compareTextB: '',
     compareBookBLabel: '',
     compareResult: null,
+    filterOptions: {
+      commonWordTier: 'basic',
+      inflectionMode: 'off',
+      excludeRules: '',
+      maxPercentage: 0
+    },
     isRunning: false
   };
 
@@ -850,7 +856,14 @@
     _setProgress(35, true);
     try {
       const [kp, fields, arc] = await Promise.all([
-        global.DistantReadingThemes.extractKeyphrases(state.rawText, { maxItems: 20 }),
+        global.DistantReadingThemes.extractKeyphrases(state.rawText, {
+          maxItems: 20,
+          lang: state.lang,
+          commonWordTier: state.filterOptions.commonWordTier,
+          inflectionMode: state.filterOptions.inflectionMode,
+          excludeRules: state.filterOptions.excludeRules,
+          maxPercentage: state.filterOptions.maxPercentage
+        }),
         global.DistantReadingThemes.analyzeSemanticFields(state.rawText, state.customThemes, { lang: state.lang }),
         global.DistantReadingThemes.computeSentimentArc(state.rawText, 16, { lang: state.lang })
       ]);
@@ -1018,7 +1031,14 @@
     if (!global.DistantReadingCollocations) return;
     _setProgress(35, true);
     try {
-      const col = await global.DistantReadingCollocations.extractCollocations(state.rawText, { minFreq: 3, maxResults: 35 });
+      const col = await global.DistantReadingCollocations.extractCollocations(state.rawText, {
+        minFreq: 3,
+        maxResults: 35,
+        lang: state.lang,
+        commonWordTier: state.filterOptions.commonWordTier,
+        inflectionMode: state.filterOptions.inflectionMode,
+        excludeRules: state.filterOptions.excludeRules
+      });
       const idm = await global.DistantReadingCollocations.detectIdiomsAndMWEs(state.rawText, state.lang, col);
       state.collocations = col;
       state.idiomsResult = idm;
@@ -1450,7 +1470,11 @@
     _setProgress(35, true);
     try {
       const res = await global.DistantReadingCompare.compareTexts(state.rawText, state.compareTextB, {
-        customThemes: state.customThemes
+        customThemes: state.customThemes,
+        lang: state.lang,
+        commonWordTier: state.filterOptions.commonWordTier,
+        inflectionMode: state.filterOptions.inflectionMode,
+        excludeRules: state.filterOptions.excludeRules
       });
       state.compareResult = res;
       renderComparison(res);
@@ -1580,6 +1604,18 @@
     }
   }
 
+  function onFilterChange(partial) {
+    if (partial && typeof partial === 'object') {
+      Object.assign(state.filterOptions, partial);
+    }
+    _resetCachedAnalyses();
+    if (state.rawText && state.rawText.trim()) {
+      if (state.activeTab === 'themes') runThemes();
+      else if (state.activeTab === 'collocations') runCollocations();
+      else if (state.activeTab === 'compare' && state.compareTextB) runComparison();
+    }
+  }
+
   function onLangChange(langVal) {
     state.langOverride = langVal || 'auto';
     _resetCachedAnalyses();
@@ -1598,6 +1634,7 @@
     setActiveTab,
     onBookChange,
     onLangChange,
+    onFilterChange,
     togglePasteDrawer,
     applyPastedText,
     loadBoardNotesAsText,

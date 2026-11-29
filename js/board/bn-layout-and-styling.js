@@ -1837,7 +1837,9 @@
           rotation: typeof n.rotation === 'number' ? n.rotation : 0,
           competences: Array.isArray(n.competences) ? n.competences.slice() : [],
           nodeNumber: n.nodeNumber != null ? n.nodeNumber : null,
-          nodeNumberFormat: n.nodeNumberFormat || null
+          nodeNumberFormat: n.nodeNumberFormat || null,
+          nodeNumberListId: n.nodeNumberListId || null,
+          nodeNumberStyle: n.nodeNumberStyle || null
         };
       }
       window.conSerializeNodeForMirror = conSerializeNodeForMirror;
@@ -3567,7 +3569,51 @@
         return String(n);
       }
 
-      function conApplyEntityBadge(el, number, format, entityType) {
+      function _conGenerateNumberListId() {
+        if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+          return crypto.randomUUID();
+        }
+        return 'numlist_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+      }
+
+      function _conStyleFromPreset(preset) {
+        if (!preset) return null;
+        return {
+          presetKey: String(preset.key || ''),
+          bg: String(preset.bg || '#ffffff'),
+          color: String(preset.color || '#111111'),
+          borderColor: String(preset.borderColor || '#333333'),
+          borderWidth: Number(preset.borderWidth || 2),
+          borderStyle: String(preset.borderStyle || 'solid'),
+          shape: String(preset.shape || 'pill'),
+          fontFamily: String(preset.fontFamily || ''),
+          bold: !!(preset.fmt && preset.fmt.bold),
+          italic: !!(preset.fmt && preset.fmt.italic),
+          underline: !!(preset.fmt && preset.fmt.underline),
+          strike: !!(preset.fmt && preset.fmt.strike)
+        };
+      }
+
+      function _conApplyStyleToBadgeEl(badge, style) {
+        if (!badge) return;
+        const s = (style && typeof style === 'object' && (style.presetKey || style.bg)) ? style : null;
+        badge.style.background = s && s.bg ? s.bg : '';
+        badge.style.color = s && s.color ? s.color : '';
+        badge.style.borderColor = s && s.borderColor ? s.borderColor : '';
+        badge.style.borderStyle = s && s.borderStyle ? s.borderStyle : '';
+        badge.style.borderWidth = (s && s.borderWidth) ? (s.borderWidth + 'px') : '';
+        badge.style.fontFamily = (s && s.fontFamily) ? s.fontFamily : '';
+        badge.style.fontWeight = (s && s.bold) ? '900' : '';
+        badge.style.fontStyle = (s && s.italic) ? 'italic' : '';
+        const decs = [];
+        if (s && s.underline) decs.push('underline');
+        if (s && s.strike) decs.push('line-through');
+        badge.style.textDecoration = decs.join(' ');
+        badge.style.borderRadius = (s && (s.shape === 'rectangle' || s.shape === 'square')) ? '5px' : '';
+        badge.dataset.numberPreset = (s && s.presetKey) ? s.presetKey : '';
+      }
+
+      function conApplyEntityBadge(el, number, format, entityType, style) {
         if (!el) return;
         let badge = el.querySelector(':scope > .con-entity-num-badge');
         if (number == null || number === '') {
@@ -3588,11 +3634,17 @@
               conSetEntityNumberByElement(el, null);
             }
           });
+          badge.addEventListener('contextmenu', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            conShowBadgeEditPopover(el, badge);
+          });
           el.appendChild(badge);
         }
         badge.textContent = text;
         badge.dataset.rawNumber = String(number);
         badge.dataset.entityFormat = format || 'arabic';
+        _conApplyStyleToBadgeEl(badge, style);
         if (text.length > 2) {
           const baseSize = (typeof window._bcEntityNumberSize === 'number') ? window._bcEntityNumberSize : 22;
           const baseFont = Math.round(baseSize * 0.5);
@@ -3671,57 +3723,149 @@
         return max;
       }
 
-      function conSetEntityNumberByElement(el, num, preferredFormat) {
+      function _conGetEntityCollections() {
+        return {
+          nodes: (typeof window.conGetNodes === 'function') ? window.conGetNodes() : (window.conNodes || conNodes || []),
+          notes: (typeof window.conGetNotes === 'function') ? window.conGetNotes() : (window.conNotes || []),
+          groups: (typeof window.conGetGroups === 'function') ? window.conGetGroups() : (window.conGroups || conGroups || []),
+          media: (typeof window.conGetMediaItems === 'function') ? window.conGetMediaItems() : (window.conMediaItems || conMediaItems || [])
+        };
+      }
+
+      function _conGetEntityXY(obj, el) {
+        const x = (obj && typeof obj.x === 'number') ? obj.x : (el ? (parseFloat(el.style.left) || el.offsetLeft || 0) : 0);
+        const y = (obj && typeof obj.y === 'number') ? obj.y : (el ? (parseFloat(el.style.top) || el.offsetTop || 0) : 0);
+        return { x, y };
+      }
+
+      function _conGetAllNumberedEntities() {
+        const { nodes, notes, groups, media } = _conGetEntityCollections();
+        const items = [];
+        nodes.forEach(n => {
+          if (n && n.nodeNumber != null && n.el) {
+            const xy = _conGetEntityXY(n, n.el);
+            items.push({ type: 'node', id: n.id, obj: n, el: n.el, x: xy.x, y: xy.y, number: n.nodeNumber, format: n.nodeNumberFormat || 'arabic', listId: n.nodeNumberListId || null, style: n.nodeNumberStyle || null });
+          }
+        });
+        notes.forEach(n => {
+          const nEl = n && (n.el || (typeof wnGetNoteElementById === 'function' && wnGetNoteElementById(n.id)));
+          if (n && n.noteNumber != null && nEl) {
+            const xy = _conGetEntityXY(n, nEl);
+            items.push({ type: 'note', id: n.id, obj: n, el: nEl, x: xy.x, y: xy.y, number: n.noteNumber, format: n.noteNumberFormat || 'arabic', listId: n.noteNumberListId || null, style: n.noteNumberStyle || null });
+          }
+        });
+        groups.forEach(g => {
+          if (g && g.groupNumber != null && g.el) {
+            const xy = _conGetEntityXY(g, g.el);
+            items.push({ type: 'group', id: g.id, obj: g, el: g.el, x: xy.x, y: xy.y, number: g.groupNumber, format: g.groupNumberFormat || 'arabic', listId: g.groupNumberListId || null, style: g.groupNumberStyle || null });
+          }
+        });
+        media.forEach(m => {
+          const mEl = m && (m.el || document.querySelector(`.con-media-item[data-id="${m.id}"]`));
+          if (m && m.mediaNumber != null && mEl) {
+            const xy = _conGetEntityXY(m, mEl);
+            items.push({ type: 'media', id: m.id, obj: m, el: mEl, x: xy.x, y: xy.y, number: m.mediaNumber, format: m.mediaNumberFormat || 'arabic', listId: m.mediaNumberListId || null, style: m.mediaNumberStyle || null });
+          }
+        });
+        return items;
+      }
+
+      function _conGetListEntities(listId) {
+        const all = _conGetAllNumberedEntities();
+        if (listId) return all.filter(item => item.listId === listId);
+        return all.filter(item => !item.listId);
+      }
+
+      function _conGetLatestNumberListId() {
+        const all = _conGetAllNumberedEntities();
+        if (!all.length) return _conGenerateNumberListId();
+        let best = all[0];
+        all.forEach(item => {
+          if (Number(item.number) >= Number(best.number)) best = item;
+        });
+        if (best.listId) return best.listId;
+        const newId = _conGenerateNumberListId();
+        all.forEach(item => {
+          if (!item.listId) _conAssignListIdToObj(item.type, item.obj, newId);
+        });
+        return newId;
+      }
+
+      function _conAssignListIdToObj(type, obj, listId) {
+        if (!obj) return;
+        if (type === 'node') obj.nodeNumberListId = listId || null;
+        else if (type === 'note') obj.noteNumberListId = listId || null;
+        else if (type === 'group') obj.groupNumberListId = listId || null;
+        else if (type === 'media') obj.mediaNumberListId = listId || null;
+      }
+
+      function _conFindEntityInfoByElement(el) {
+        if (!el) return null;
+        const { nodes, notes, groups, media } = _conGetEntityCollections();
+        if (el.classList.contains('con-node')) {
+          const n = nodes.find(item => item && (item.el === el || item.id === el.id));
+          return n ? { type: 'node', id: n.id, obj: n, el, number: n.nodeNumber, format: n.nodeNumberFormat || 'arabic', listId: n.nodeNumberListId || null, style: n.nodeNumberStyle || null } : null;
+        }
+        if (el.classList.contains('wn-note') || el.classList.contains('con-word-note')) {
+          const noteId = el.dataset.id || el.id;
+          const note = notes.find(item => item && (item.id === noteId || String(item.id) === String(noteId)));
+          return note ? { type: 'note', id: note.id, obj: note, el, number: note.noteNumber, format: note.noteNumberFormat || 'arabic', listId: note.noteNumberListId || null, style: note.noteNumberStyle || null } : null;
+        }
+        if (el.classList.contains('con-group') || el.classList.contains('con-group-box')) {
+          const gid = el.dataset.gid || el.id;
+          const grp = groups.find(item => item && (item.id === gid || String(item.id) === String(gid)));
+          return grp ? { type: 'group', id: grp.id, obj: grp, el, number: grp.groupNumber, format: grp.groupNumberFormat || 'arabic', listId: grp.groupNumberListId || null, style: grp.groupNumberStyle || null } : null;
+        }
+        if (el.classList.contains('con-media-item')) {
+          const mid = el.dataset.id || el.id;
+          const m = media.find(item => item && (item.id === mid || String(item.id) === String(mid)));
+          return m ? { type: 'media', id: m.id, obj: m, el, number: m.mediaNumber, format: m.mediaNumberFormat || 'arabic', listId: m.mediaNumberListId || null, style: m.mediaNumberStyle || null } : null;
+        }
+        return null;
+      }
+
+      function conSetEntityNumberByElement(el, num, preferredFormat, listId, style) {
         if (!el) return;
         const fmt = preferredFormat || window._bcEntityNumberFormat || 'arabic';
-        const allNodes = (typeof window.conGetNodes === 'function') ? window.conGetNodes() : (window.conNodes || conNodes || []);
-        const allNotes = (typeof window.conGetNotes === 'function') ? window.conGetNotes() : (window.conNotes || []);
-        const allGroups = (typeof window.conGetGroups === 'function') ? window.conGetGroups() : (window.conGroups || conGroups || []);
-        const allMedia = (typeof window.conGetMediaItems === 'function') ? window.conGetMediaItems() : (window.conMediaItems || conMediaItems || []);
+        const info = _conFindEntityInfoByElement(el);
+        if (!info) return;
+        const isClear = (num == null || num === '');
+        const resolvedListId = isClear ? null : (listId || null);
+        const resolvedStyle = isClear ? null : (style && typeof style === 'object' ? { ...style } : null);
 
-        if (el.classList.contains('con-node')) {
-          const n = allNodes.find(item => item && (item.el === el || item.id === el.id));
-          if (n) {
-            n.nodeNumber = num;
-            n.nodeNumberFormat = fmt;
-            conApplyEntityBadge(el, num, fmt, 'node');
-            if (typeof window._conMirrorSend === 'function') {
-              window._conMirrorSend({ type: 'entity-number', entityType: 'node', entityId: n.id, number: num, format: fmt });
-            }
-          }
-        } else if (el.classList.contains('wn-note') || el.classList.contains('con-word-note')) {
-          const noteId = el.dataset.id || el.id;
-          const note = allNotes.find(item => item && (item.id === noteId || String(item.id) === String(noteId)));
-          if (note) {
-            note.noteNumber = num;
-            note.noteNumberFormat = fmt;
-            conApplyEntityBadge(el, num, fmt, 'note');
-            if (typeof window._conMirrorSend === 'function') {
-              window._conMirrorSend({ type: 'entity-number', entityType: 'note', entityId: note.id, number: num, format: fmt });
-            }
-          }
-        } else if (el.classList.contains('con-group') || el.classList.contains('con-group-box')) {
-          const gid = el.dataset.gid || el.id;
-          const grp = allGroups.find(item => item && (item.id === gid || String(item.id) === String(gid)));
-          if (grp) {
-            grp.groupNumber = num;
-            grp.groupNumberFormat = fmt;
-            conApplyEntityBadge(el, num, fmt, 'group');
-            if (typeof window._conMirrorSend === 'function') {
-              window._conMirrorSend({ type: 'entity-number', entityType: 'group', entityId: grp.id, number: num, format: fmt });
-            }
-          }
-        } else if (el.classList.contains('con-media-item')) {
-          const mid = el.dataset.id || el.id;
-          const media = allMedia.find(item => item && (item.id === mid || String(item.id) === String(mid)));
-          if (media) {
-            media.mediaNumber = num;
-            media.mediaNumberFormat = fmt;
-            conApplyEntityBadge(el, num, fmt, 'media');
-            if (typeof window._conMirrorSend === 'function') {
-              window._conMirrorSend({ type: 'entity-number', entityType: 'media', entityId: media.id, number: num, format: fmt });
-            }
-          }
+        if (info.type === 'node') {
+          info.obj.nodeNumber = num;
+          info.obj.nodeNumberFormat = isClear ? null : fmt;
+          info.obj.nodeNumberListId = resolvedListId;
+          info.obj.nodeNumberStyle = resolvedStyle;
+        } else if (info.type === 'note') {
+          info.obj.noteNumber = num;
+          info.obj.noteNumberFormat = isClear ? null : fmt;
+          info.obj.noteNumberListId = resolvedListId;
+          info.obj.noteNumberStyle = resolvedStyle;
+        } else if (info.type === 'group') {
+          info.obj.groupNumber = num;
+          info.obj.groupNumberFormat = isClear ? null : fmt;
+          info.obj.groupNumberListId = resolvedListId;
+          info.obj.groupNumberStyle = resolvedStyle;
+        } else if (info.type === 'media') {
+          info.obj.mediaNumber = num;
+          info.obj.mediaNumberFormat = isClear ? null : fmt;
+          info.obj.mediaNumberListId = resolvedListId;
+          info.obj.mediaNumberStyle = resolvedStyle;
+        }
+
+        conApplyEntityBadge(el, num, fmt, info.type, resolvedStyle);
+        if (typeof window._conMirrorSend === 'function') {
+          window._conMirrorSend({
+            type: 'entity-number',
+            entityType: info.type,
+            entityId: info.id,
+            number: num,
+            format: fmt,
+            listId: resolvedListId,
+            style: resolvedStyle
+          });
         }
 
         if (typeof window.conMarkBoardDirty === 'function') window.conMarkBoardDirty();
@@ -3759,34 +3903,316 @@
         return max;
       }
 
-      function conCloseNumberingChoiceToast() {
-        const toast = document.getElementById('con-numbering-choice-toast');
-        if (toast) {
-          if (toast._onDocClick) {
-            document.removeEventListener('pointerdown', toast._onDocClick, true);
-          }
-          toast.remove();
+      function _conNumberingT(key, fallback) {
+        if (typeof i18n !== 'undefined' && typeof i18n.t === 'function') {
+          const val = i18n.t(key);
+          if (val && val !== key) return val;
         }
+        return fallback;
       }
 
-      function conShowNumberingChoiceToast(opts) {
-        conCloseNumberingChoiceToast();
-        if (!opts) return;
+      function conCloseNumberingPopover() {
+        const pop = document.getElementById('con-numbering-popover');
+        if (pop) {
+          if (pop._onDocClick) {
+            document.removeEventListener('pointerdown', pop._onDocClick, true);
+          }
+          pop.remove();
+        }
+      }
+      const conCloseNumberingChoiceToast = conCloseNumberingPopover;
 
-        const tMsg = (typeof i18n !== 'undefined' && i18n.t) ? i18n.t('conNumberConflictMsg') : 'Numbers already exist on the board:';
-        const tContinue = (typeof i18n !== 'undefined' && i18n.t) ? i18n.t('conNumberChoiceContinue') : 'Continue number';
-        const tKeep = (typeof i18n !== 'undefined' && i18n.t) ? i18n.t('conNumberChoiceKeepOld') : 'Keep old and start new';
-        const tClear = (typeof i18n !== 'undefined' && i18n.t) ? i18n.t('conNumberChoiceClearOld') : 'Clear old and start new';
-        const tClearAll = (typeof i18n !== 'undefined' && i18n.t) ? i18n.t('conCtxClearAllNumbers') : 'Clear All Numbers';
-        const tCustom = (typeof i18n !== 'undefined' && i18n.t) ? i18n.t('conNumberChoiceCustom') : 'Use custom number';
+      function _conPositionNumberingPopover(popover, anchorRect) {
+        popover.style.visibility = 'hidden';
+        document.body.appendChild(popover);
+        const popRect = popover.getBoundingClientRect();
+        const vw = window.innerWidth || document.documentElement.clientWidth || 1200;
+        const vh = window.innerHeight || document.documentElement.clientHeight || 800;
 
-        const toast = document.createElement('div');
-        toast.id = 'con-numbering-choice-toast';
-        toast.setAttribute('role', 'alert');
-        toast.setAttribute('aria-live', 'assertive');
+        let left;
+        let top;
+        if (anchorRect && anchorRect.width > 0 && anchorRect.height > 0) {
+          left = anchorRect.left + (anchorRect.width / 2) - (popRect.width / 2);
+          top = anchorRect.bottom + 8;
+          if (top + popRect.height > vh - 10) {
+            top = anchorRect.top - popRect.height - 8;
+          }
+        } else {
+          left = (vw - popRect.width) / 2;
+          top = 70;
+        }
+
+        left = Math.max(8, Math.min(left, vw - popRect.width - 8));
+        top = Math.max(8, Math.min(top, vh - popRect.height - 8));
+        popover.style.left = Math.round(left) + 'px';
+        popover.style.top = Math.round(top) + 'px';
+        popover.style.visibility = '';
+      }
+
+      function _conGetNumberingAnchorRect() {
+        const btn = document.getElementById('con-number-btn');
+        if (btn) {
+          const r = btn.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight) {
+            return r;
+          }
+        }
+        return null;
+      }
+
+      function _conBuildTypeAndStyleSections(popover, state, onChange) {
+        const formats = [
+          { id: 'arabic', sample: '1, 2, 3', titleKey: 'conNumberFormatArabic', titleFallback: 'Numbers (1, 2, 3...)' },
+          { id: 'roman-upper', sample: 'I, II, III', titleKey: 'conNumberFormatRomanUpper', titleFallback: 'Roman Numerals (I, II, III...)' },
+          { id: 'roman-lower', sample: 'i, ii, iii', titleKey: 'conNumberFormatRomanLower', titleFallback: 'Roman Numerals (i, ii, iii...)' },
+          { id: 'alpha-upper', sample: 'A, B, C', titleKey: 'conNumberFormatAlphaUpper', titleFallback: 'Letters (A, B, C...)' },
+          { id: 'alpha-lower', sample: 'a, b, c', titleKey: 'conNumberFormatAlphaLower', titleFallback: 'Letters (a, b, c...)' }
+        ];
+
+        // Type section
+        const typeSec = document.createElement('div');
+        typeSec.className = 'con-numbering-popover-section';
+        const typeLbl = document.createElement('div');
+        typeLbl.className = 'con-numbering-section-label';
+        typeLbl.textContent = _conNumberingT('conNumberTypeLabel', 'Type');
+        typeSec.appendChild(typeLbl);
+
+        const typeRow = document.createElement('div');
+        typeRow.className = 'con-numbering-type-row';
+
+        // Style section
+        const styleSec = document.createElement('div');
+        styleSec.className = 'con-numbering-popover-section';
+        const styleLbl = document.createElement('div');
+        styleLbl.className = 'con-numbering-section-label';
+        styleLbl.textContent = _conNumberingT('conNumberStyleLabel', 'Style');
+        styleSec.appendChild(styleLbl);
+
+        const styleRow = document.createElement('div');
+        styleRow.className = 'con-numbering-style-row';
+
+        const styleChips = [];
+        const refreshChips = function () {
+          const sampleText = conFormatSequenceBadge(1, state.format);
+          const activeKey = (state.style && state.style.presetKey) ? state.style.presetKey : '';
+          typeRow.querySelectorAll('.con-num-type-chip').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.fmt === state.format);
+          });
+          styleChips.forEach(chip => {
+            chip.textContent = sampleText;
+            chip.classList.toggle('active', (chip.dataset.presetKey || '') === activeKey);
+          });
+        };
+
+        formats.forEach(f => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'con-num-type-chip' + (state.format === f.id ? ' active' : '');
+          btn.dataset.fmt = f.id;
+          btn.title = _conNumberingT(f.titleKey, f.titleFallback);
+          btn.textContent = f.sample;
+          btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            state.format = f.id;
+            refreshChips();
+            if (typeof onChange === 'function') onChange(state);
+          });
+          typeRow.appendChild(btn);
+        });
+        typeSec.appendChild(typeRow);
+
+        // Default style chip
+        const defChip = document.createElement('button');
+        defChip.type = 'button';
+        defChip.className = 'con-num-style-chip';
+        defChip.dataset.presetKey = '';
+        defChip.title = _conNumberingT('conNumberStyleDefault', 'Default');
+        defChip.addEventListener('click', function (e) {
+          e.stopPropagation();
+          state.style = null;
+          refreshChips();
+          if (typeof onChange === 'function') onChange(state);
+        });
+        styleChips.push(defChip);
+        styleRow.appendChild(defChip);
+
+        // Node preset style chips
+        const presets = (typeof window.conGetNodePresets === 'function') ? window.conGetNodePresets() : [];
+        presets.forEach(p => {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'con-num-style-chip';
+          chip.dataset.presetKey = p.key;
+          chip.title = p.label || p.key;
+          _conApplyStyleToBadgeEl(chip, _conStyleFromPreset(p));
+          chip.addEventListener('click', function (e) {
+            e.stopPropagation();
+            state.style = _conStyleFromPreset(p);
+            refreshChips();
+            if (typeof onChange === 'function') onChange(state);
+          });
+          styleChips.push(chip);
+          styleRow.appendChild(chip);
+        });
+
+        styleSec.appendChild(styleRow);
+        refreshChips();
+
+        popover.appendChild(typeSec);
+        popover.appendChild(styleSec);
+      }
+
+      const _CON_NUMBER_DIRECTIONS = [
+        {
+          id: 'tl-br',
+          key: 'conNumberDirTlBr',
+          fallback: 'Row by row from top-left to bottom-right',
+          svg: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4L12 12"/><path d="M7.5 12H12V7.5"/></svg>'
+        },
+        {
+          id: 'tr-bl',
+          key: 'conNumberDirTrBl',
+          fallback: 'Row by row from top-right to bottom-left',
+          svg: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4L4 12"/><path d="M8.5 12H4V7.5"/></svg>'
+        },
+        {
+          id: 'bl-tr',
+          key: 'conNumberDirBlTr',
+          fallback: 'Row by row from bottom-left to top-right',
+          svg: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12L12 4"/><path d="M7.5 4H12V8.5"/></svg>'
+        },
+        {
+          id: 'br-tl',
+          key: 'conNumberDirBrTl',
+          fallback: 'Row by row from bottom-right to top-left',
+          svg: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12L4 4"/><path d="M8.5 4H4V8.5"/></svg>'
+        },
+        {
+          id: 'col-lr',
+          key: 'conNumberDirColLr',
+          fallback: 'Column by column from left to right, top to bottom',
+          svg: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3V13"/><path d="M2 11L4 13L6 11"/><path d="M8.5 8H14"/><path d="M12 6L14 8L12 10"/></svg>'
+        },
+        {
+          id: 'col-rl',
+          key: 'conNumberDirColRl',
+          fallback: 'Column by column from right to left, top to bottom',
+          svg: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3V13"/><path d="M10 11L12 13L14 11"/><path d="M7.5 8H2"/><path d="M4 6L2 8L4 10"/></svg>'
+        },
+        {
+          id: 'strict-lr',
+          key: 'conNumberDirStrictLr',
+          fallback: 'Strictly left to right by horizontal position',
+          svg: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8H13.5"/><path d="M10 4.5L13.5 8L10 11.5"/></svg>'
+        },
+        {
+          id: 'strict-tb',
+          key: 'conNumberDirStrictTb',
+          fallback: 'Strictly top to bottom by vertical position',
+          svg: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5V13.5"/><path d="M4.5 10L8 13.5L11.5 10"/></svg>'
+        },
+        {
+          id: 'selection',
+          key: 'conNumberDirSelection',
+          fallback: 'In the exact order items were selected',
+          svg: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="3.5" cy="4.5" r="1.2" fill="currentColor" stroke="none"/><path d="M7 4.5H13.5"/><circle cx="3.5" cy="8" r="1.2" fill="currentColor" stroke="none"/><path d="M7 8H13.5"/><circle cx="3.5" cy="11.5" r="1.2" fill="currentColor" stroke="none"/><path d="M7 11.5H13.5"/></svg>'
+        }
+      ];
+
+      function _conSortEntitiesByDirection(items, direction) {
+        if (!Array.isArray(items) || items.length <= 1) return items;
+        const dir = direction || 'tl-br';
+        if (dir === 'selection') return items;
+
+        const TOL = 30;
+        return items.slice().sort((a, b) => {
+          const ax = a.x || 0, ay = a.y || 0;
+          const bx = b.x || 0, by = b.y || 0;
+          if (dir === 'tl-br') {
+            const dy = ay - by;
+            return (Math.abs(dy) > TOL) ? dy : (ax - bx);
+          }
+          if (dir === 'tr-bl') {
+            const dy = ay - by;
+            return (Math.abs(dy) > TOL) ? dy : (bx - ax);
+          }
+          if (dir === 'bl-tr') {
+            const dy = by - ay;
+            return (Math.abs(dy) > TOL) ? dy : (ax - bx);
+          }
+          if (dir === 'br-tl') {
+            const dy = by - ay;
+            return (Math.abs(dy) > TOL) ? dy : (bx - ax);
+          }
+          if (dir === 'col-lr') {
+            const dx = ax - bx;
+            return (Math.abs(dx) > TOL) ? dx : (ay - by);
+          }
+          if (dir === 'col-rl') {
+            const dx = bx - ax;
+            return (Math.abs(dx) > TOL) ? dx : (ay - by);
+          }
+          if (dir === 'strict-lr') {
+            return (ax !== bx) ? (ax - bx) : (ay - by);
+          }
+          if (dir === 'strict-tb') {
+            return (ay !== by) ? (ay - by) : (ax - bx);
+          }
+          return 0;
+        });
+      }
+
+      function _conBuildDirectionSection(popover, state, onChange) {
+        const dirSec = document.createElement('div');
+        dirSec.className = 'con-numbering-popover-section';
+        const dirLbl = document.createElement('div');
+        dirLbl.className = 'con-numbering-section-label';
+        dirLbl.textContent = _conNumberingT('conNumberDirectionLabel', 'Direction');
+        dirSec.appendChild(dirLbl);
+
+        const dirRow = document.createElement('div');
+        dirRow.className = 'con-numbering-dir-row';
+
+        const refreshDirChips = function () {
+          dirRow.querySelectorAll('.con-num-dir-chip').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.dir === state.direction);
+          });
+        };
+
+        _CON_NUMBER_DIRECTIONS.forEach(d => {
+          const tip = _conNumberingT(d.key, d.fallback);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'con-num-dir-chip' + (state.direction === d.id ? ' active' : '');
+          btn.dataset.dir = d.id;
+          btn.title = tip;
+          btn.setAttribute('data-hover-help', tip);
+          btn.setAttribute('aria-label', tip);
+          btn.innerHTML = d.svg;
+          btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            state.direction = d.id;
+            refreshDirChips();
+            if (typeof onChange === 'function') onChange(state);
+          });
+          dirRow.appendChild(btn);
+        });
+
+        dirSec.appendChild(dirRow);
+        popover.appendChild(dirSec);
+      }
+
+      function _conCreatePopoverShell(titleText, countText) {
+        conCloseNumberingPopover();
+        if (typeof window.conCloseAllContextMenus === 'function') window.conCloseAllContextMenus();
+
+        const pop = document.createElement('div');
+        pop.id = 'con-numbering-popover';
+        pop.setAttribute('role', 'dialog');
+        pop.setAttribute('aria-label', titleText);
 
         const header = document.createElement('div');
-        header.className = 'con-numbering-toast-header';
+        header.className = 'con-numbering-popover-header';
 
         const icon = document.createElement('img');
         icon.src = '../assets/icons/page-number.svg';
@@ -3797,70 +4223,115 @@
         icon.style.margin = '0';
         header.appendChild(icon);
 
-        const msgSpan = document.createElement('span');
-        msgSpan.className = 'con-numbering-toast-msg';
-        msgSpan.textContent = tMsg;
-        header.appendChild(msgSpan);
+        const titleSpan = document.createElement('span');
+        titleSpan.textContent = titleText;
+        header.appendChild(titleSpan);
+
+        if (countText) {
+          const countPill = document.createElement('span');
+          countPill.className = 'con-numbering-list-count';
+          countPill.textContent = countText;
+          header.appendChild(countPill);
+        }
 
         const closeBtn = document.createElement('button');
         closeBtn.type = 'button';
-        closeBtn.className = 'action-btn btn-grey con-numbering-toast-close';
+        closeBtn.className = 'action-btn btn-grey con-numbering-popover-close';
         closeBtn.title = 'Dismiss';
         closeBtn.setAttribute('aria-label', 'Dismiss');
         closeBtn.textContent = 'x';
         closeBtn.addEventListener('click', function (e) {
           e.stopPropagation();
-          conCloseNumberingChoiceToast();
+          conCloseNumberingPopover();
         });
         header.appendChild(closeBtn);
 
+        pop.appendChild(header);
+
+        const onDocClick = function (e) {
+          if (!pop.contains(e.target)) {
+            conCloseNumberingPopover();
+          }
+        };
+        pop._onDocClick = onDocClick;
+        setTimeout(() => {
+          document.addEventListener('pointerdown', onDocClick, true);
+        }, 80);
+
+        return pop;
+      }
+
+      function conShowNumberingPopover(opts) {
+        if (!opts) return;
+        const title = _conNumberingT('conNumberPopoverTitle', 'Number Elements');
+        const pop = _conCreatePopoverShell(title, '');
+
+        const state = {
+          format: opts.preferredFormat || window._conLastNumberingFormat || window._bcEntityNumberFormat || 'arabic',
+          style: opts.preferredStyle !== undefined ? opts.preferredStyle : (window._conLastNumberingStyle || null),
+          direction: opts.preferredDirection || window._conLastNumberingDirection || 'tl-br'
+        };
+
+        _conBuildTypeAndStyleSections(pop, state, function (s) {
+          window._conLastNumberingFormat = s.format;
+          window._conLastNumberingStyle = s.style ? { ...s.style } : null;
+        });
+
+        if (opts.mode === 'selection') {
+          _conBuildDirectionSection(pop, state, function (s) {
+            window._conLastNumberingDirection = s.direction;
+          });
+        }
+
         const actions = document.createElement('div');
-        actions.className = 'con-numbering-toast-actions';
+        actions.className = 'con-numbering-popover-actions';
 
-        const continueBtn = document.createElement('button');
-        continueBtn.type = 'button';
-        continueBtn.className = 'action-btn con-numbering-choice-btn con-btn-continue';
-        continueBtn.textContent = tContinue;
-        continueBtn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          conCloseNumberingChoiceToast();
-          if (typeof opts.onChoice === 'function') opts.onChoice('continue');
-        });
-        actions.appendChild(continueBtn);
+        const dispatchChoice = function (choice, startNum) {
+          window._conLastNumberingFormat = state.format;
+          window._conLastNumberingStyle = state.style ? { ...state.style } : null;
+          window._conLastNumberingDirection = state.direction;
+          conCloseNumberingPopover();
+          if (typeof opts.onChoice === 'function') {
+            opts.onChoice(choice, startNum, state.format, state.style ? { ...state.style } : null, state.direction);
+          }
+        };
 
-        const keepBtn = document.createElement('button');
-        keepBtn.type = 'button';
-        keepBtn.className = 'action-btn btn-grey con-numbering-choice-btn con-btn-keep';
-        keepBtn.textContent = tKeep;
-        keepBtn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          conCloseNumberingChoiceToast();
-          if (typeof opts.onChoice === 'function') opts.onChoice('keep');
-        });
-        actions.appendChild(keepBtn);
+        if (opts.hasExisting) {
+          const msgDiv = document.createElement('div');
+          msgDiv.className = 'con-numbering-conflict-msg';
+          msgDiv.textContent = _conNumberingT('conNumberConflictMsg', 'Numbers already exist on the board:');
+          pop.appendChild(msgDiv);
 
-        const clearBtn = document.createElement('button');
-        clearBtn.type = 'button';
-        clearBtn.className = 'action-btn btn-grey con-numbering-choice-btn con-btn-clear';
-        clearBtn.textContent = tClear;
-        clearBtn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          conCloseNumberingChoiceToast();
-          if (typeof opts.onChoice === 'function') opts.onChoice('clear');
-        });
-        actions.appendChild(clearBtn);
+          const continueBtn = document.createElement('button');
+          continueBtn.type = 'button';
+          continueBtn.className = 'action-btn con-numbering-choice-btn con-btn-continue';
+          continueBtn.textContent = _conNumberingT('conNumberChoiceContinue', 'Continue numbering');
+          continueBtn.addEventListener('click', function (e) { e.stopPropagation(); dispatchChoice('continue'); });
+          actions.appendChild(continueBtn);
 
-        const clearAllBtn = document.createElement('button');
-        clearAllBtn.type = 'button';
-        clearAllBtn.className = 'action-btn btn-grey con-numbering-choice-btn con-btn-clear-all';
-        clearAllBtn.textContent = tClearAll;
-        clearAllBtn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          conCloseNumberingChoiceToast();
-          if (typeof opts.onChoice === 'function') opts.onChoice('clearAll');
-        });
-        actions.appendChild(clearAllBtn);
+          const keepBtn = document.createElement('button');
+          keepBtn.type = 'button';
+          keepBtn.className = 'action-btn btn-grey con-numbering-choice-btn con-btn-keep';
+          keepBtn.textContent = _conNumberingT('conNumberChoiceKeepOld', 'Keep old and start new');
+          keepBtn.addEventListener('click', function (e) { e.stopPropagation(); dispatchChoice('keep'); });
+          actions.appendChild(keepBtn);
 
+          const clearBtn = document.createElement('button');
+          clearBtn.type = 'button';
+          clearBtn.className = 'action-btn btn-grey con-numbering-choice-btn con-btn-clear';
+          clearBtn.textContent = _conNumberingT('conNumberChoiceClearOld', 'Clear old and start new');
+          clearBtn.addEventListener('click', function (e) { e.stopPropagation(); dispatchChoice('clear'); });
+          actions.appendChild(clearBtn);
+
+          const clearAllBtn = document.createElement('button');
+          clearAllBtn.type = 'button';
+          clearAllBtn.className = 'action-btn btn-grey con-numbering-choice-btn con-btn-clear-all';
+          clearAllBtn.textContent = _conNumberingT('conCtxClearAllNumbers', 'Clear All Numbers');
+          clearAllBtn.addEventListener('click', function (e) { e.stopPropagation(); dispatchChoice('clearAll'); });
+          actions.appendChild(clearAllBtn);
+        }
+
+        // Custom / Start from number row
         const customWrap = document.createElement('div');
         customWrap.className = 'con-numbering-custom-wrap';
 
@@ -3870,80 +4341,246 @@
         customInput.step = '1';
         customInput.className = 'con-numbering-custom-input';
         customInput.value = String((typeof opts.defaultCustom === 'number' && opts.defaultCustom > 0) ? opts.defaultCustom : 1);
-        customInput.setAttribute('aria-label', tCustom);
+        customInput.setAttribute('aria-label', _conNumberingT('conNumberStartFrom', 'Start from'));
 
-        const submitCustom = function () {
+        const submitStart = function () {
           const val = parseInt(customInput.value, 10);
           const startNum = (!isNaN(val) && val > 0) ? val : 1;
-          conCloseNumberingChoiceToast();
-          if (typeof opts.onChoice === 'function') opts.onChoice('custom', startNum);
+          dispatchChoice(opts.hasExisting ? 'custom' : 'start', startNum);
         };
 
         customInput.addEventListener('keydown', function (e) {
           e.stopPropagation();
           if (e.key === 'Enter') {
             e.preventDefault();
-            submitCustom();
+            submitStart();
           } else if (e.key === 'Escape') {
             e.preventDefault();
-            conCloseNumberingChoiceToast();
+            conCloseNumberingPopover();
           }
         });
 
-        const customBtn = document.createElement('button');
-        customBtn.type = 'button';
-        customBtn.className = 'action-btn btn-grey con-numbering-choice-btn con-btn-custom';
-        customBtn.textContent = tCustom;
-        customBtn.addEventListener('click', function (e) {
+        const startBtn = document.createElement('button');
+        startBtn.type = 'button';
+        startBtn.className = 'action-btn ' + (opts.hasExisting ? 'btn-grey ' : '') + 'con-numbering-choice-btn ' + (opts.hasExisting ? 'con-btn-custom' : 'con-btn-continue');
+        if (opts.hasExisting) {
+          startBtn.textContent = _conNumberingT('conNumberChoiceCustom', 'Use custom number');
+        } else {
+          startBtn.textContent = (opts.mode === 'selection')
+            ? _conNumberingT('conNumberSelectionBtn', 'Number Selection')
+            : _conNumberingT('conNumberStartBtn', 'Start Numbering');
+        }
+        startBtn.addEventListener('click', function (e) {
           e.stopPropagation();
-          submitCustom();
+          submitStart();
         });
 
+        if (!opts.hasExisting) {
+          const startLbl = document.createElement('span');
+          startLbl.className = 'con-numbering-section-label';
+          startLbl.textContent = _conNumberingT('conNumberStartFrom', 'Start from');
+          customWrap.appendChild(startLbl);
+        }
         customWrap.appendChild(customInput);
-        customWrap.appendChild(customBtn);
+        customWrap.appendChild(startBtn);
         actions.appendChild(customWrap);
 
-        toast.appendChild(header);
-        toast.appendChild(actions);
+        pop.appendChild(actions);
+        _conPositionNumberingPopover(pop, opts.anchorRect || _conGetNumberingAnchorRect());
+      }
+      const conShowNumberingChoiceToast = conShowNumberingPopover;
 
-        const onDocClick = function (e) {
-          if (!toast.contains(e.target)) {
-            conCloseNumberingChoiceToast();
+      function _conUpdateNumberList(listId, newFormat, newStyle) {
+        const listItems = _conGetListEntities(listId);
+        if (!listItems.length) return;
+        if (typeof window.conPushUndo === 'function') window.conPushUndo();
+
+        const resolvedStyle = (newStyle && typeof newStyle === 'object') ? { ...newStyle } : null;
+        const mirrorItems = [];
+
+        listItems.forEach(item => {
+          if (item.type === 'node') {
+            item.obj.nodeNumberFormat = newFormat;
+            item.obj.nodeNumberStyle = resolvedStyle ? { ...resolvedStyle } : null;
+          } else if (item.type === 'note') {
+            item.obj.noteNumberFormat = newFormat;
+            item.obj.noteNumberStyle = resolvedStyle ? { ...resolvedStyle } : null;
+          } else if (item.type === 'group') {
+            item.obj.groupNumberFormat = newFormat;
+            item.obj.groupNumberStyle = resolvedStyle ? { ...resolvedStyle } : null;
+          } else if (item.type === 'media') {
+            item.obj.mediaNumberFormat = newFormat;
+            item.obj.mediaNumberStyle = resolvedStyle ? { ...resolvedStyle } : null;
           }
-        };
-        toast._onDocClick = onDocClick;
-        setTimeout(() => {
-          document.addEventListener('pointerdown', onDocClick, true);
-        }, 120);
+          conApplyEntityBadge(item.el, item.number, newFormat, item.type, resolvedStyle);
+          mirrorItems.push({ entityType: item.type, entityId: item.id, number: item.number });
+        });
 
-        document.body.appendChild(toast);
+        if (typeof window._conMirrorSend === 'function') {
+          window._conMirrorSend({
+            type: 'entity-number-list-update',
+            items: mirrorItems,
+            format: newFormat,
+            style: resolvedStyle
+          });
+        }
+        if (typeof window.conMarkBoardDirty === 'function') window.conMarkBoardDirty();
+        if (typeof window.boardSetDirty === 'function') window.boardSetDirty(true);
       }
 
-      function conNumberSelectedEntities(preferredFormat, startFromNum) {
+      function _conReorderNumberList(listId, newFormat, newStyle, direction) {
+        const rawItems = _conGetListEntities(listId);
+        if (!rawItems.length) return;
+        if (typeof window.conPushUndo === 'function') window.conPushUndo();
+
+        // Preserve current number order first so 'selection' keeps existing sequence
+        rawItems.sort((a, b) => (Number(a.number) || 0) - (Number(b.number) || 0));
+        const minNum = Math.max(1, Math.min.apply(null, rawItems.map(it => Number(it.number) || 1)));
+        const sorted = _conSortEntitiesByDirection(rawItems, direction);
+        const resolvedStyle = (newStyle && typeof newStyle === 'object') ? { ...newStyle } : null;
+        const mirrorItems = [];
+
+        sorted.forEach((item, index) => {
+          const num = minNum + index;
+          item.number = num;
+          if (item.type === 'node') {
+            item.obj.nodeNumber = num;
+            item.obj.nodeNumberFormat = newFormat;
+            item.obj.nodeNumberStyle = resolvedStyle ? { ...resolvedStyle } : null;
+          } else if (item.type === 'note') {
+            item.obj.noteNumber = num;
+            item.obj.noteNumberFormat = newFormat;
+            item.obj.noteNumberStyle = resolvedStyle ? { ...resolvedStyle } : null;
+          } else if (item.type === 'group') {
+            item.obj.groupNumber = num;
+            item.obj.groupNumberFormat = newFormat;
+            item.obj.groupNumberStyle = resolvedStyle ? { ...resolvedStyle } : null;
+          } else if (item.type === 'media') {
+            item.obj.mediaNumber = num;
+            item.obj.mediaNumberFormat = newFormat;
+            item.obj.mediaNumberStyle = resolvedStyle ? { ...resolvedStyle } : null;
+          }
+          conApplyEntityBadge(item.el, num, newFormat, item.type, resolvedStyle);
+          mirrorItems.push({ entityType: item.type, entityId: item.id, number: num });
+        });
+
+        if (typeof window._conMirrorSend === 'function') {
+          window._conMirrorSend({
+            type: 'entity-number-list-update',
+            items: mirrorItems,
+            format: newFormat,
+            style: resolvedStyle
+          });
+        }
+        if (typeof window.conMarkBoardDirty === 'function') window.conMarkBoardDirty();
+        if (typeof window.boardSetDirty === 'function') window.boardSetDirty(true);
+      }
+
+      function conShowBadgeEditPopover(entityEl, badgeEl) {
+        const info = _conFindEntityInfoByElement(entityEl);
+        if (!info || info.number == null) return;
+
+        const listItems = _conGetListEntities(info.listId);
+        const countLabel = _conNumberingT('conNumberListItemsCount', '{n} items').replace('{n}', String(listItems.length || 1));
+        const title = _conNumberingT('conNumberEditListTitle', 'Edit Numbering List');
+        const pop = _conCreatePopoverShell(title, countLabel);
+
+        const state = {
+          format: info.format || 'arabic',
+          style: info.style ? { ...info.style } : null,
+          direction: window._conLastNumberingDirection || 'tl-br'
+        };
+
+        _conBuildTypeAndStyleSections(pop, state, function (s) {
+          _conUpdateNumberList(info.listId, s.format, s.style);
+        });
+
+        _conBuildDirectionSection(pop, state, function (s) {
+          window._conLastNumberingDirection = s.direction;
+          _conReorderNumberList(info.listId, s.format, s.style, s.direction);
+        });
+
+        const actions = document.createElement('div');
+        actions.className = 'con-numbering-popover-actions';
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'action-btn btn-grey con-numbering-choice-btn';
+        removeBtn.textContent = _conNumberingT('conNumberRemoveSingle', 'Remove number');
+        removeBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          conCloseNumberingPopover();
+          if (typeof window.conPushUndo === 'function') window.conPushUndo();
+          conSetEntityNumberByElement(entityEl, null);
+        });
+        actions.appendChild(removeBtn);
+
+        const clearListBtn = document.createElement('button');
+        clearListBtn.type = 'button';
+        clearListBtn.className = 'action-btn btn-grey con-numbering-choice-btn con-btn-clear';
+        clearListBtn.textContent = _conNumberingT('conNumberClearList', 'Clear list');
+        clearListBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          conCloseNumberingPopover();
+          const items = _conGetListEntities(info.listId);
+          if (!items.length) return;
+          if (typeof window.conPushUndo === 'function') window.conPushUndo();
+          items.forEach(item => conSetEntityNumberByElement(item.el, null));
+        });
+        actions.appendChild(clearListBtn);
+
+        pop.appendChild(actions);
+        const anchorRect = badgeEl ? badgeEl.getBoundingClientRect() : entityEl.getBoundingClientRect();
+        _conPositionNumberingPopover(pop, anchorRect);
+      }
+
+      function conNumberSelectedEntities(preferredFormat, startFromNum, listId, style, direction) {
         const selected = conGetSelectedEntities();
         if (selected.length === 0) return;
         if (typeof window.conPushUndo === 'function') window.conPushUndo();
 
         const fmt = preferredFormat || window._bcEntityNumberFormat || 'arabic';
         const start = (typeof startFromNum === 'number' && startFromNum > 0) ? startFromNum : 1;
+        const resolvedListId = listId || _conGenerateNumberListId();
+        const resolvedStyle = (style && typeof style === 'object') ? { ...style } : null;
 
-        // Sort top-to-bottom, left-to-right (reading order)
-        selected.sort((a, b) => {
-          const dy = (a.y || 0) - (b.y || 0);
-          if (Math.abs(dy) > 30) return dy;
-          return (a.x || 0) - (b.x || 0);
-        });
+        const sorted = _conSortEntitiesByDirection(selected, direction || 'tl-br');
 
-        selected.forEach((item, index) => {
+        sorted.forEach((item, index) => {
           const num = start + index;
-          if (item.type === 'node') { item.obj.nodeNumber = num; item.obj.nodeNumberFormat = fmt; }
-          else if (item.type === 'note') { item.obj.noteNumber = num; item.obj.noteNumberFormat = fmt; }
-          else if (item.type === 'group') { item.obj.groupNumber = num; item.obj.groupNumberFormat = fmt; }
-          else if (item.type === 'media') { item.obj.mediaNumber = num; item.obj.mediaNumberFormat = fmt; }
-          conApplyEntityBadge(item.el, num, fmt, item.type);
+          if (item.type === 'node') {
+            item.obj.nodeNumber = num;
+            item.obj.nodeNumberFormat = fmt;
+            item.obj.nodeNumberListId = resolvedListId;
+            item.obj.nodeNumberStyle = resolvedStyle ? { ...resolvedStyle } : null;
+          } else if (item.type === 'note') {
+            item.obj.noteNumber = num;
+            item.obj.noteNumberFormat = fmt;
+            item.obj.noteNumberListId = resolvedListId;
+            item.obj.noteNumberStyle = resolvedStyle ? { ...resolvedStyle } : null;
+          } else if (item.type === 'group') {
+            item.obj.groupNumber = num;
+            item.obj.groupNumberFormat = fmt;
+            item.obj.groupNumberListId = resolvedListId;
+            item.obj.groupNumberStyle = resolvedStyle ? { ...resolvedStyle } : null;
+          } else if (item.type === 'media') {
+            item.obj.mediaNumber = num;
+            item.obj.mediaNumberFormat = fmt;
+            item.obj.mediaNumberListId = resolvedListId;
+            item.obj.mediaNumberStyle = resolvedStyle ? { ...resolvedStyle } : null;
+          }
+          conApplyEntityBadge(item.el, num, fmt, item.type, resolvedStyle);
 
           if (typeof window._conMirrorSend === 'function') {
-            window._conMirrorSend({ type: 'entity-number', entityType: item.type, entityId: item.id, number: num, format: fmt });
+            window._conMirrorSend({
+              type: 'entity-number',
+              entityType: item.type,
+              entityId: item.id,
+              number: num,
+              format: fmt,
+              listId: resolvedListId,
+              style: resolvedStyle
+            });
           }
         });
 
@@ -3954,6 +4591,8 @@
       function conToggleNumberingMode(force, preferredFormat) {
         if (force !== undefined) window.conNumberingMode = !!force;
         else window.conNumberingMode = !window.conNumberingMode;
+
+        if (preferredFormat) window._conNumberingFormat = preferredFormat;
 
         const btn = document.getElementById('con-number-btn');
         if (btn) btn.classList.toggle('active', !!window.conNumberingMode);
@@ -3974,14 +4613,17 @@
           `;
           pill.style.display = 'inline-flex';
         } else {
-          conCloseNumberingChoiceToast();
+          conCloseNumberingPopover();
           window._conNumberingSeq = null;
+          window._conNumberingListId = null;
+          window._conNumberingFormat = null;
+          window._conNumberingStyle = null;
           if (pill) pill.remove();
         }
       }
 
       function conExitNumberingMode() {
-        conCloseNumberingChoiceToast();
+        conCloseNumberingPopover();
         if (window.conNumberingMode) {
           conToggleNumberingMode(false);
         }
@@ -3992,66 +4634,62 @@
         const maxNum = conGetMaxEntityNumber();
         const hasExisting = maxNum > 0;
 
-        if (selected.length > 0) {
-          if (!hasExisting) {
-            conNumberSelectedEntities(preferredFormat, 1);
-            return;
-          }
-          const outsideMax = conGetMaxEntityNumberOutside(selected);
-          const defaultCustom = (outsideMax > 0 ? outsideMax : maxNum) + 1;
-          conShowNumberingChoiceToast({
-            mode: 'selection',
-            defaultCustom: defaultCustom,
-            onChoice: function (choice, customStartNum) {
+        if (selected.length === 0 && window.conNumberingMode) {
+          conToggleNumberingMode(false);
+          return;
+        }
+
+        const outsideMax = selected.length > 0 ? conGetMaxEntityNumberOutside(selected) : maxNum;
+        const defaultCustom = hasExisting ? ((outsideMax > 0 ? outsideMax : maxNum) + 1) : 1;
+
+        conShowNumberingPopover({
+          mode: selected.length > 0 ? 'selection' : 'interactive',
+          hasExisting: hasExisting,
+          preferredFormat: preferredFormat,
+          defaultCustom: defaultCustom,
+          onChoice: function (choice, startNum, chosenFormat, chosenStyle, chosenDirection) {
+            const fmt = chosenFormat || preferredFormat || window._bcEntityNumberFormat || 'arabic';
+            const style = chosenStyle || null;
+            const dir = chosenDirection || 'tl-br';
+
+            if (choice === 'clearAll') {
+              conClearEntityNumbers('all');
+              if (window.conNumberingMode) conToggleNumberingMode(false);
+              return;
+            }
+
+            if (selected.length > 0) {
               if (choice === 'continue') {
-                conNumberSelectedEntities(preferredFormat, defaultCustom);
+                conNumberSelectedEntities(fmt, defaultCustom, _conGetLatestNumberListId(), style, dir);
               } else if (choice === 'keep') {
-                conNumberSelectedEntities(preferredFormat, 1);
+                conNumberSelectedEntities(fmt, 1, _conGenerateNumberListId(), style, dir);
               } else if (choice === 'clear') {
                 conClearEntityNumbers('all');
-                conNumberSelectedEntities(preferredFormat, 1);
-              } else if (choice === 'clearAll') {
-                conClearEntityNumbers('all');
-                if (window.conNumberingMode) conToggleNumberingMode(false);
-              } else if (choice === 'custom') {
-                conNumberSelectedEntities(preferredFormat, customStartNum);
+                conNumberSelectedEntities(fmt, 1, _conGenerateNumberListId(), style, dir);
+              } else if (choice === 'custom' || choice === 'start') {
+                conNumberSelectedEntities(fmt, startNum, _conGenerateNumberListId(), style, dir);
               }
-            }
-          });
-        } else {
-          if (window.conNumberingMode) {
-            conToggleNumberingMode(false);
-            return;
-          }
-          if (!hasExisting) {
-            window._conNumberingSeq = 1;
-            conToggleNumberingMode(true, preferredFormat);
-            return;
-          }
-          conShowNumberingChoiceToast({
-            mode: 'interactive',
-            defaultCustom: maxNum + 1,
-            onChoice: function (choice, customStartNum) {
+            } else {
               if (choice === 'continue') {
                 window._conNumberingSeq = maxNum + 1;
-                conToggleNumberingMode(true, preferredFormat);
+                window._conNumberingListId = _conGetLatestNumberListId();
               } else if (choice === 'keep') {
                 window._conNumberingSeq = 1;
-                conToggleNumberingMode(true, preferredFormat);
+                window._conNumberingListId = _conGenerateNumberListId();
               } else if (choice === 'clear') {
                 conClearEntityNumbers('all');
                 window._conNumberingSeq = 1;
-                conToggleNumberingMode(true, preferredFormat);
-              } else if (choice === 'clearAll') {
-                conClearEntityNumbers('all');
-                if (window.conNumberingMode) conToggleNumberingMode(false);
-              } else if (choice === 'custom') {
-                window._conNumberingSeq = (typeof customStartNum === 'number' && customStartNum > 0) ? customStartNum : 1;
-                conToggleNumberingMode(true, preferredFormat);
+                window._conNumberingListId = _conGenerateNumberListId();
+              } else if (choice === 'custom' || choice === 'start') {
+                window._conNumberingSeq = (typeof startNum === 'number' && startNum > 0) ? startNum : 1;
+                window._conNumberingListId = _conGenerateNumberListId();
               }
+              window._conNumberingFormat = fmt;
+              window._conNumberingStyle = style;
+              conToggleNumberingMode(true, fmt);
             }
-          });
-        }
+          }
+        });
       }
 
       function conHandleEntityClickForNumbering(entityType, entityObj, el, e) {
@@ -4080,7 +4718,12 @@
           } else {
             next = conGetMaxEntityNumber() + 1;
           }
-          conSetEntityNumberByElement(el, next, window._bcEntityNumberFormat || 'arabic');
+          if (!window._conNumberingListId) {
+            window._conNumberingListId = _conGenerateNumberListId();
+          }
+          const fmt = window._conNumberingFormat || window._bcEntityNumberFormat || 'arabic';
+          const style = window._conNumberingStyle || null;
+          conSetEntityNumberByElement(el, next, fmt, window._conNumberingListId, style);
         }
         return true;
       }
@@ -4102,6 +4745,9 @@
           allNodes.forEach(n => {
             if (n.nodeNumber != null) {
               n.nodeNumber = null;
+              n.nodeNumberFormat = null;
+              n.nodeNumberListId = null;
+              n.nodeNumberStyle = null;
               if (n.el) conRemoveEntityBadge(n.el);
               if (typeof window._conMirrorSend === 'function') {
                 window._conMirrorSend({ type: 'entity-number', entityType: 'node', entityId: n.id, number: null });
@@ -4111,6 +4757,9 @@
           allNotes.forEach(n => {
             if (n.noteNumber != null) {
               n.noteNumber = null;
+              n.noteNumberFormat = null;
+              n.noteNumberListId = null;
+              n.noteNumberStyle = null;
               const nEl = n.el || (typeof wnGetNoteElementById === 'function' && wnGetNoteElementById(n.id));
               if (nEl) conRemoveEntityBadge(nEl);
               if (typeof window._conMirrorSend === 'function') {
@@ -4121,6 +4770,9 @@
           allGroups.forEach(g => {
             if (g.groupNumber != null) {
               g.groupNumber = null;
+              g.groupNumberFormat = null;
+              g.groupNumberListId = null;
+              g.groupNumberStyle = null;
               if (g.el) conRemoveEntityBadge(g.el);
               if (typeof window._conMirrorSend === 'function') {
                 window._conMirrorSend({ type: 'entity-number', entityType: 'group', entityId: g.id, number: null });
@@ -4130,6 +4782,9 @@
           allMedia.forEach(m => {
             if (m.mediaNumber != null) {
               m.mediaNumber = null;
+              m.mediaNumberFormat = null;
+              m.mediaNumberListId = null;
+              m.mediaNumberStyle = null;
               const mEl = m.el || document.querySelector(`.con-media-item[data-id="${m.id}"]`);
               if (mEl) conRemoveEntityBadge(mEl);
               if (typeof window._conMirrorSend === 'function') {
@@ -4149,6 +4804,9 @@
       window.conGetSelectedEntities = global.conGetSelectedEntities = conGetSelectedEntities;
       window.conGetMaxEntityNumber = global.conGetMaxEntityNumber = conGetMaxEntityNumber;
       window.conGetMaxEntityNumberOutside = global.conGetMaxEntityNumberOutside = conGetMaxEntityNumberOutside;
+      window.conShowNumberingPopover = global.conShowNumberingPopover = conShowNumberingPopover;
+      window.conCloseNumberingPopover = global.conCloseNumberingPopover = conCloseNumberingPopover;
+      window.conShowBadgeEditPopover = global.conShowBadgeEditPopover = conShowBadgeEditPopover;
       window.conShowNumberingChoiceToast = global.conShowNumberingChoiceToast = conShowNumberingChoiceToast;
       window.conCloseNumberingChoiceToast = global.conCloseNumberingChoiceToast = conCloseNumberingChoiceToast;
       window.conSetEntityNumberByElement = global.conSetEntityNumberByElement = conSetEntityNumberByElement;

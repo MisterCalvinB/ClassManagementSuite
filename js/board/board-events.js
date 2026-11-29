@@ -6364,6 +6364,35 @@
           if (window.DistantReadingUI) window.DistantReadingUI.onLangChange(this.value);
         });
       }
+      var drFilterTier = document.getElementById('dr-filter-tier');
+      if (drFilterTier) {
+        drFilterTier.addEventListener('change', function () {
+          if (window.DistantReadingUI) window.DistantReadingUI.onFilterChange({ commonWordTier: this.value });
+        });
+      }
+      var drFilterInflect = document.getElementById('dr-filter-inflect');
+      if (drFilterInflect) {
+        drFilterInflect.addEventListener('change', function () {
+          if (window.DistantReadingUI) window.DistantReadingUI.onFilterChange({ inflectionMode: this.value });
+        });
+      }
+      var drFilterMaxPct = document.getElementById('dr-filter-maxpct');
+      if (drFilterMaxPct) {
+        drFilterMaxPct.addEventListener('change', function () {
+          if (window.DistantReadingUI) window.DistantReadingUI.onFilterChange({ maxPercentage: Math.max(0, parseFloat(this.value) || 0) });
+        });
+      }
+      var drFilterRules = document.getElementById('dr-filter-rules');
+      if (drFilterRules) {
+        var _drRulesTimer = null;
+        drFilterRules.addEventListener('input', function () {
+          var val = this.value;
+          clearTimeout(_drRulesTimer);
+          _drRulesTimer = setTimeout(function () {
+            if (window.DistantReadingUI) window.DistantReadingUI.onFilterChange({ excludeRules: val });
+          }, 300);
+        });
+      }
       var cmpSel = document.getElementById('dr-compare-book-b-select');
       if (cmpSel) {
         cmpSel.addEventListener('change', function () {

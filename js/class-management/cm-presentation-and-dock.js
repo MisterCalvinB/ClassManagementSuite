@@ -398,17 +398,19 @@
 
         let _activeBlinkStudentId = null;
         let _activeBlinkTime = 0;
+        let _activeBlinkClearTimer = null;
 
         function triggerStudentPickBlink(studentId) {
             if (!studentId) return;
             _activeBlinkStudentId = studentId;
             _activeBlinkTime = Date.now();
+            if (_activeBlinkClearTimer) clearTimeout(_activeBlinkClearTimer);
 
             const applyBlink = () => {
                 try {
+                    document.querySelectorAll('.picked-blink').forEach(el => el.classList.remove('picked-blink'));
                     const els = document.querySelectorAll(`[data-student-id="${studentId}"]`);
                     els.forEach(el => {
-                        el.classList.remove('picked-blink');
                         void el.offsetWidth;
                         el.classList.add('picked-blink');
                     });
@@ -417,6 +419,11 @@
 
             applyBlink();
             setTimeout(applyBlink, 40);
+            _activeBlinkClearTimer = setTimeout(() => {
+                try {
+                    document.querySelectorAll(`[data-student-id="${studentId}"].picked-blink`).forEach(el => el.classList.remove('picked-blink'));
+                } catch (_) { }
+            }, 4000);
         }
 
         function highlightStudentManually(studentId) {

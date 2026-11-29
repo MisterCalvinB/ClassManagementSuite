@@ -21,14 +21,40 @@
     'il', 'lo', 'la', 'i', 'gli', 'le', 'un', 'una', 'e', 'o', 'ma', 'di', 'del', 'della', 'da', 'in', 'con', 'che', 'non'
   ]);
 
-  function tokenizeContent(text) {
-    return (String(text || '').toLowerCase().match(/[a-zà-öø-ÿ]{3,}/g) || [])
-      .filter(w => !CMP_STOPWORDS.has(w));
+  function tokenizeContent(text, options) {
+    const opts = options || {};
+    const raw = String(text || '').toLowerCase().match(/[a-zà-öø-ÿ]{3,}/g) || [];
+    const tokenFilter = (global.DocumentWordbankFilters && typeof global.DocumentWordbankFilters.createTokenFilter === 'function')
+      ? global.DocumentWordbankFilters.createTokenFilter({
+          lang: opts.lang || 'en',
+          commonWordTier: opts.commonWordTier != null ? opts.commonWordTier : 'basic',
+          inflectionMode: opts.inflectionMode || 'off',
+          excludeWords: opts.excludeWords || '',
+          excludeRules: opts.excludeRules || '',
+          fallbackStopwords: CMP_STOPWORDS
+        })
+      : null;
+    const isExcluded = (w) => tokenFilter ? tokenFilter.isExcluded(w) : CMP_STOPWORDS.has(w);
+    const knownSet = (tokenFilter && tokenFilter.inflectionMode !== 'off') ? new Set(raw) : null;
+    const out = [];
+    for (let i = 0; i < raw.length; i++) {
+      let w = raw[i];
+      if (isExcluded(w)) continue;
+      if (tokenFilter && tokenFilter.inflectionMode === 'fold') {
+        w = tokenFilter.normalize(w, knownSet);
+        if (w.length < 3 || isExcluded(w)) continue;
+      } else if (tokenFilter && tokenFilter.inflectionMode === 'filter') {
+        const lemma = tokenFilter.normalize(w, knownSet);
+        if (lemma !== w && (knownSet.has(lemma) || isExcluded(lemma))) continue;
+      }
+      out.push(w);
+    }
+    return out;
   }
 
-  function computeDistinctiveAndOverlap(textA, textB, maxItems = 15) {
-    const tokA = tokenizeContent(textA);
-    const tokB = tokenizeContent(textB);
+  function computeDistinctiveAndOverlap(textA, textB, maxItems = 15, options = {}) {
+    const tokA = tokenizeContent(textA, options);
+    const tokB = tokenizeContent(textB, options);
     const freqA = new Map();
     const freqB = new Map();
 
@@ -75,6 +101,7 @@
   }
 
   const DistantReadingCompare = {
+    computeDistinctiveAndOverlap,
     /**
      * Compare two texts across stylistics, themes, narrative arc, vocabulary, and collocations.
      */
@@ -92,11 +119,11 @@
         global.DistantReadingThemes.analyzeSemanticFields(b, options.customThemes || []),
         global.DistantReadingThemes.computeSentimentArc(a, 16),
         global.DistantReadingThemes.computeSentimentArc(b, 16),
-        global.DistantReadingCollocations.extractCollocations(a, { minFreq: 2, maxResults: 25 }),
-        global.DistantReadingCollocations.extractCollocations(b, { minFreq: 2, maxResults: 25 })
+        global.DistantReadingCollocations.extractCollocations(a, { minFreq: 2, maxResults: 25, lang: options.lang, commonWordTier: options.commonWordTier, inflectionMode: options.inflectionMode, excludeWords: options.excludeWords, excludeRules: options.excludeRules }),
+        global.DistantReadingCollocations.extractCollocations(b, { minFreq: 2, maxResults: 25, lang: options.lang, commonWordTier: options.commonWordTier, inflectionMode: options.inflectionMode, excludeWords: options.excludeWords, excludeRules: options.excludeRules })
       ]);
 
-      const vocab = computeDistinctiveAndOverlap(a, b, 14);
+      const vocab = computeDistinctiveAndOverlap(a, b, 14, options);
 
       const mapB = new Map();
       fieldsB.forEach(f => mapB.set(f.id, f));

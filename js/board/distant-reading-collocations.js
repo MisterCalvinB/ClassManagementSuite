@@ -99,6 +99,17 @@
       const minFreq = Math.max(2, options.minFreq || 3);
       const maxResults = Math.max(10, options.maxResults || 40);
       const excludeFunctionPairs = options.excludeFunctionPairs !== false;
+      const tokenFilter = (global.DocumentWordbankFilters && typeof global.DocumentWordbankFilters.createTokenFilter === 'function')
+        ? global.DocumentWordbankFilters.createTokenFilter({
+            lang: options.lang || 'en',
+            commonWordTier: options.commonWordTier != null ? options.commonWordTier : 'basic',
+            inflectionMode: options.inflectionMode || 'off',
+            excludeWords: options.excludeWords || '',
+            excludeRules: options.excludeRules || '',
+            fallbackStopwords: FUNCTION_WORDS
+          })
+        : null;
+      const isFuncWord = (w) => tokenFilter ? tokenFilter.isExcluded(w) : FUNCTION_WORDS.has(w);
 
       // Split into sentence-like spans so n-grams never cross sentence boundaries
       const spans = text.split(/[.!?;:\r\n]+/);
@@ -109,9 +120,12 @@
       let totalBigrams = 0;
 
       for (let s = 0; s < spans.length; s++) {
-        const tokens = (spans[s].toLowerCase().match(/[a-zà-öø-ÿ']+/g) || [])
+        let tokens = (spans[s].toLowerCase().match(/[a-zà-öø-ÿ']+/g) || [])
           .map(t => t.replace(/^'+|'+$/g, ''))
           .filter(t => t.length >= 2);
+        if (tokenFilter && tokenFilter.inflectionMode === 'fold') {
+          tokens = tokens.map(t => tokenFilter.normalize(t, null));
+        }
 
         for (let i = 0; i < tokens.length; i++) {
           const w1 = tokens[i];
@@ -120,7 +134,7 @@
 
           if (i + 1 < tokens.length) {
             const w2 = tokens[i + 1];
-            const skip = excludeFunctionPairs && (FUNCTION_WORDS.has(w1) || FUNCTION_WORDS.has(w2));
+            const skip = excludeFunctionPairs && (isFuncWord(w1) || isFuncWord(w2));
             if (!skip) {
               const key = w1 + ' ' + w2;
               bigramCounts.set(key, (bigramCounts.get(key) || 0) + 1);
@@ -131,8 +145,8 @@
           if (i + 2 < tokens.length) {
             const w2 = tokens[i + 1];
             const w3 = tokens[i + 2];
-            const skipTri = excludeFunctionPairs && FUNCTION_WORDS.has(w1) && FUNCTION_WORDS.has(w3);
-            if (!skipTri && (!FUNCTION_WORDS.has(w1) || !FUNCTION_WORDS.has(w2) || !FUNCTION_WORDS.has(w3))) {
+            const skipTri = excludeFunctionPairs && isFuncWord(w1) && isFuncWord(w3);
+            if (!skipTri && (!isFuncWord(w1) || !isFuncWord(w2) || !isFuncWord(w3))) {
               const tKey = w1 + ' ' + w2 + ' ' + w3;
               trigramCounts.set(tKey, (trigramCounts.get(tKey) || 0) + 1);
             }

@@ -1757,51 +1757,90 @@
       const _CON_NEUTRAL = new Set(['', 'transparent', '#111', '#111111', '#333', '#333333', '#000', '#000000']);
       const _CON_NEUTRAL_BG = new Set(['', 'transparent', '#fff', '#ffffff']);
 
+      function _conPickHierarchyColor(borderRaw, bgRaw, textRaw) {
+        const toHex = (raw) => {
+          if (!raw) return '';
+          const s = String(raw).trim().toLowerCase();
+          if (!s || s === 'transparent' || s === 'none') return '';
+          const rgbaMatch = s.match(/^rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)\s*\)$/);
+          if (rgbaMatch) {
+            if (parseFloat(rgbaMatch[4]) === 0) return '';
+            return '#' + [rgbaMatch[1], rgbaMatch[2], rgbaMatch[3]].map(x => parseInt(x, 10).toString(16).padStart(2, '0')).join('');
+          }
+          const rgbMatch = s.match(/^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/);
+          if (rgbMatch) {
+            return '#' + [rgbMatch[1], rgbMatch[2], rgbMatch[3]].map(x => parseInt(x, 10).toString(16).padStart(2, '0')).join('');
+          }
+          if (s.startsWith('#')) {
+            return s.length === 4 ? ('#' + s[1] + s[1] + s[2] + s[2] + s[3] + s[3]) : s;
+          }
+          return (typeof rgbToHex === 'function' ? rgbToHex(s) : (window.rgbToHex ? window.rgbToHex(s) : s)).toLowerCase();
+        };
+        const isNeutral = (hex) => !hex || _CON_NEUTRAL.has(hex) || _CON_NEUTRAL_BG.has(hex);
+        const bHex = toHex(borderRaw);
+        if (!isNeutral(bHex)) return bHex;
+        const bgHex = toHex(bgRaw);
+        if (!isNeutral(bgHex)) return bgHex;
+        const tHex = toHex(textRaw);
+        if (!isNeutral(tHex)) return tHex;
+        return null;
+      }
+
       function conGetAnchorColor(id) {
         if (!id) return null;
-        const nodeArr = (typeof conNodes !== 'undefined') ? conNodes : ((typeof window.conGetNodes === 'function') ? window.conGetNodes() : []);
-        const node = nodeArr.find(n => n && n.id === id);
+        const nodeArr = (typeof window.conGetNodes === 'function') ? window.conGetNodes() : ((typeof conNodes !== 'undefined') ? conNodes : []);
+        const node = nodeArr.find(n => n && (n.id === id || String(n.id) === String(id)));
         if (node) {
-          const raw = (node.el && node.el.style && node.el.style.borderColor) || node.border || '';
-          if (!raw || raw === 'transparent') return null;
-          const hex = (typeof rgbToHex === 'function' ? rgbToHex(raw) : (window.rgbToHex ? window.rgbToHex(raw) : raw)).toLowerCase();
-          return _CON_NEUTRAL.has(hex) ? null : hex;
+          const el = node.el || document.getElementById(node.id);
+          const cs = (el && typeof getComputedStyle === 'function') ? getComputedStyle(el) : null;
+          const bStyle = (el && el.style && el.style.borderStyle) || node.borderStyle || (cs && cs.borderStyle) || '';
+          const bWidth = (el && el.style && el.style.borderWidth !== '') ? parseFloat(el.style.borderWidth) : (node.borderWidth != null ? Number(node.borderWidth) : (cs ? parseFloat(cs.borderWidth) : 1));
+          const hasBorder = !(bStyle === 'none' || bWidth === 0);
+          const borderRaw = hasBorder ? ((el && el.style && el.style.borderColor) || node.border || (cs && cs.borderColor) || '') : '';
+          const bgRaw = (el && el.style && (el.style.backgroundColor || el.style.background)) || node.bg || (cs && cs.backgroundColor) || '';
+          const textRaw = (el && el.style && el.style.color) || node.color || (cs && cs.color) || '';
+          return _conPickHierarchyColor(borderRaw, bgRaw, textRaw);
         }
-        const noteArr = (typeof conNotes !== 'undefined') ? conNotes : ((typeof window.conGetNotes === 'function') ? window.conGetNotes() : []);
-        const note = noteArr.find(n => n && n.id === id);
+        const noteArr = (typeof window.conGetNotes === 'function') ? window.conGetNotes() : ((typeof conNotes !== 'undefined') ? conNotes : []);
+        const note = noteArr.find(n => n && (n.id === id || String(n.id) === String(id)));
         if (note) {
-          const raw = note.bg || (note.el && note.el.style && note.el.style.backgroundColor) || '';
-          if (!raw || raw === 'transparent') return null;
-          const hex = (typeof rgbToHex === 'function' ? rgbToHex(raw) : (window.rgbToHex ? window.rgbToHex(raw) : raw)).toLowerCase();
-          return (_CON_NEUTRAL_BG.has(hex) || _CON_NEUTRAL.has(hex)) ? null : hex;
+          const nEl = note.el || (typeof wnGetNoteElementById === 'function' ? wnGetNoteElementById(note.id) : document.querySelector('.con-word-note[data-id="' + note.id + '"]'));
+          const cs = (nEl && typeof getComputedStyle === 'function') ? getComputedStyle(nEl) : null;
+          const bStyle = (nEl && nEl.style && nEl.style.borderStyle) || note.borderStyle || (cs && cs.borderStyle) || '';
+          const bWidth = (nEl && nEl.style && nEl.style.borderWidth !== '') ? parseFloat(nEl.style.borderWidth) : (note.borderWidth != null ? Number(note.borderWidth) : (cs ? parseFloat(cs.borderWidth) : 1));
+          const hasBorder = !(bStyle === 'none' || bWidth === 0);
+          const borderRaw = hasBorder ? ((nEl && nEl.style && nEl.style.borderColor) || note.borderColor || note.border || (cs && cs.borderColor) || '') : '';
+          const bgRaw = note.bg || (nEl && nEl.style && (nEl.style.backgroundColor || nEl.style.background)) || (cs && cs.backgroundColor) || '';
+          const textRaw = note.color || (nEl && nEl.style && nEl.style.color) || (cs && cs.color) || '';
+          return _conPickHierarchyColor(borderRaw, bgRaw, textRaw);
         }
-        const groupArr = (typeof conGroups !== 'undefined') ? conGroups : ((typeof window.conGetGroups === 'function') ? window.conGetGroups() : []);
-        const group = groupArr.find(g => g && g.id === id);
+        const groupArr = (typeof window.conGetGroups === 'function') ? window.conGetGroups() : ((typeof conGroups !== 'undefined') ? conGroups : []);
+        const group = groupArr.find(g => g && (g.id === id || String(g.id) === String(id)));
         if (group) {
           if (group.drawingGroup || group.phraseGroup || group.invisible) return null;
           let border = '';
+          const CON_PALETTES_REF = window.CON_PALETTES || [];
+          const pal = CON_PALETTES_REF[group.paletteIdx] || [];
           if (typeof conGroupPaletteBorder === 'function') {
             border = conGroupPaletteBorder(group.paletteIdx);
           } else {
-            const CON_PALETTES_REF = window.CON_PALETTES || [];
-            const pal = CON_PALETTES_REF[group.paletteIdx] || [];
             border = pal[2] || '';
           }
-          if (!border || border === 'transparent') return null;
-          const hex = (typeof rgbToHex === 'function' ? rgbToHex(border) : (window.rgbToHex ? window.rgbToHex(border) : border)).toLowerCase();
-          return _CON_NEUTRAL.has(hex) ? null : hex;
+          const bgRaw = (group.el && group.el.style && group.el.style.backgroundColor) || pal[0] || '';
+          const textRaw = pal[1] || '';
+          return _conPickHierarchyColor(border, bgRaw, textRaw);
         }
-        const drawArr = (typeof conDrawings !== 'undefined' && Array.isArray(conDrawings)) ? conDrawings : ((typeof window.conGetDrawings === 'function') ? window.conGetDrawings() : []);
+        const drawArr = (typeof window.conGetDrawings === 'function') ? window.conGetDrawings() : ((typeof conDrawings !== 'undefined' && Array.isArray(conDrawings)) ? conDrawings : []);
         const dr = drawArr.find(d => d && (d.id === id || String(d.id) === String(id)));
-        if (dr && dr.color && dr.color !== 'transparent') {
-          const hex = (typeof rgbToHex === 'function' ? rgbToHex(dr.color) : (window.rgbToHex ? window.rgbToHex(dr.color) : dr.color)).toLowerCase();
-          return _CON_NEUTRAL.has(hex) ? null : hex;
+        if (dr) {
+          return _conPickHierarchyColor(dr.color, '', '');
         }
-        const mediaArr = (typeof conMediaItems !== 'undefined' && Array.isArray(conMediaItems)) ? conMediaItems : ((typeof window.conGetMediaItems === 'function') ? window.conGetMediaItems() : []);
+        const mediaArr = (typeof window.conGetMediaItems === 'function') ? window.conGetMediaItems() : ((typeof conMediaItems !== 'undefined' && Array.isArray(conMediaItems)) ? conMediaItems : []);
         const media = mediaArr.find(m => m && (m.id === id || String(m.id) === String(id)));
-        if (media && media.borderColor && media.borderColor !== 'transparent') {
-          const hex = (typeof rgbToHex === 'function' ? rgbToHex(media.borderColor) : (window.rgbToHex ? window.rgbToHex(media.borderColor) : media.borderColor)).toLowerCase();
-          return _CON_NEUTRAL.has(hex) ? null : hex;
+        if (media) {
+          const borderRaw = media.borderColor || (media.el && media.el.style && media.el.style.borderColor) || '';
+          const bgRaw = media.bg || (media.el && media.el.style && media.el.style.backgroundColor) || '';
+          return _conPickHierarchyColor(borderRaw, bgRaw, '');
         }
         return null;
       }
@@ -2929,9 +2968,9 @@
         if (color.startsWith('#')) return color.length === 4
           ? '#' + color[1] + color[1] + color[2] + color[2] + color[3] + color[3]
           : color;
-        const m = color.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/);
+        const m = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
         if (!m) return '#111111';
-        return '#' + [m[1], m[2], m[3]].map(x => parseInt(x).toString(16).padStart(2, '0')).join('');
+        return '#' + [m[1], m[2], m[3]].map(x => parseInt(x, 10).toString(16).padStart(2, '0')).join('');
       }
 
       const CON_NODE_SHAPES = ['oval', 'circle', 'square', 'rectangle'];
@@ -4736,14 +4775,18 @@
           };
         }
 
-        // Build / refresh colour swatches with wrapping palette
+        // Build / refresh colour swatches matching node border colours
         const swatchWrap = document.getElementById('con-edge-ctx-swatches');
         if (swatchWrap) {
-          const colorList = (typeof CON_MASK_COLORS !== 'undefined' && Array.isArray(CON_MASK_COLORS))
-            ? CON_MASK_COLORS
-            : ['#111111', '#444444', '#888888', '#bbbbbb', '#ffffff', '#e53935', '#f4511e', '#fb8c00', '#fdd835', '#c0ca33', '#43a047', '#00897b', '#1e88e5', '#3949ab', '#8e24aa', '#d81b60', '#6d4c41', '#00acc1', '#546e7a', '#f06292'];
+          const colorList = (Array.isArray(window.CON_BORDER_SWATCHES) && window.CON_BORDER_SWATCHES.length)
+            ? window.CON_BORDER_SWATCHES
+            : ['#111111', '#555555', '#dc2626', '#ea580c', '#d97706', '#16a34a', '#0d9488', '#2563eb', '#0284c7', '#7c3aed', '#db2777'];
 
-          if (!swatchWrap.children.length) {
+          const prevKey = swatchWrap.dataset.colorsKey || '';
+          const nextKey = colorList.join(',');
+          if (!swatchWrap.children.length || prevKey !== nextKey) {
+            swatchWrap.innerHTML = '';
+            swatchWrap.dataset.colorsKey = nextKey;
             colorList.forEach(c => {
               const s = document.createElement('span');
               s.dataset.color = c;

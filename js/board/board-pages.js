@@ -1907,6 +1907,8 @@
         competences: Array.isArray(n.competences) ? n.competences.slice() : (n.competences ? [n.competences] : (Array.isArray(n.competenceTags) ? n.competenceTags.slice() : [])),
         nodeNumber: n.nodeNumber != null ? n.nodeNumber : null,
         nodeNumberFormat: n.nodeNumberFormat || null,
+        nodeNumberListId: n.nodeNumberListId || null,
+        nodeNumberStyle: n.nodeNumberStyle || null,
         anim: n.anim || '',
         revealAnim: n.revealAnim || ''
       };
@@ -1920,7 +1922,7 @@
         window.conRenderNodeLabel(nodeObj);
       }
       if (nodeObj.nodeNumber != null && typeof window.conApplyEntityBadge === 'function') {
-        window.conApplyEntityBadge(el, nodeObj.nodeNumber, nodeObj.nodeNumberFormat, 'node');
+        window.conApplyEntityBadge(el, nodeObj.nodeNumber, nodeObj.nodeNumberFormat, 'node', nodeObj.nodeNumberStyle);
       }
       if (window.conSetNodeBaseFontSize) window.conSetNodeBaseFontSize(nodeObj, n.fontSize || '16px');
       conApplyNodeShape(nodeObj, nodeObj.shape);
@@ -2238,8 +2240,10 @@
             if (typeof conUpdateNodeCompetenceBadge === 'function') conUpdateNodeCompetenceBadge(existing);
             existing.nodeNumber = n.nodeNumber != null ? n.nodeNumber : null;
             existing.nodeNumberFormat = n.nodeNumberFormat || null;
+            existing.nodeNumberListId = n.nodeNumberListId || null;
+            existing.nodeNumberStyle = n.nodeNumberStyle || null;
             if (existing.nodeNumber != null && typeof window.conApplyEntityBadge === 'function') {
-              window.conApplyEntityBadge(existing.el, existing.nodeNumber, existing.nodeNumberFormat, 'node');
+              window.conApplyEntityBadge(existing.el, existing.nodeNumber, existing.nodeNumberFormat, 'node', existing.nodeNumberStyle);
             } else if (typeof window.conRemoveEntityBadge === 'function') {
               window.conRemoveEntityBadge(existing.el);
             }
@@ -2507,8 +2511,10 @@
             existing._py = (g.y != null ? g.y : null);
             existing.groupNumber = g.groupNumber != null ? g.groupNumber : null;
             existing.groupNumberFormat = g.groupNumberFormat || null;
+            existing.groupNumberListId = g.groupNumberListId || null;
+            existing.groupNumberStyle = g.groupNumberStyle || null;
             if (existing.groupNumber != null && typeof window.conApplyEntityBadge === 'function') {
-              window.conApplyEntityBadge(existing.el, existing.groupNumber, existing.groupNumberFormat, 'group');
+              window.conApplyEntityBadge(existing.el, existing.groupNumber, existing.groupNumberFormat, 'group', existing.groupNumberStyle);
             } else if (typeof window.conRemoveEntityBadge === 'function') {
               window.conRemoveEntityBadge(existing.el);
             }
@@ -3074,6 +3080,8 @@
           manualSize: false, width: null, height: null,
           noteNumber: n.noteNumber != null ? n.noteNumber : null,
           noteNumberFormat: n.noteNumberFormat || null,
+          noteNumberListId: n.noteNumberListId || null,
+          noteNumberStyle: n.noteNumberStyle || null,
           ...n
         };
         const resolvedNoteW = Number(n.liveBaseWidth != null ? n.liveBaseWidth : (n.width != null ? n.width : (n.w != null ? n.w : n.styleWidth))) || null;
@@ -3109,7 +3117,7 @@
           if (nd._applyStyle) nd._applyStyle();
           if (nd.noteNumber != null && typeof window.conApplyEntityBadge === 'function') {
             const _nel = (typeof wnGetNoteElementById === 'function') ? wnGetNoteElementById(nd.id) : document.querySelector('.con-word-note[data-id="' + nd.id + '"]');
-            if (_nel) window.conApplyEntityBadge(_nel, nd.noteNumber, nd.noteNumberFormat, 'note');
+            if (_nel) window.conApplyEntityBadge(_nel, nd.noteNumber, nd.noteNumberFormat, 'note', nd.noteNumberStyle);
           }
         });
         if (typeof window.conGroupRefitAll === 'function') window.conGroupRefitAll();
@@ -3388,6 +3396,8 @@
         competences: Array.isArray(n.competences) ? n.competences.slice() : (Array.isArray(n.competenceTags) ? n.competenceTags.slice() : []),
         nodeNumber: n.nodeNumber != null ? n.nodeNumber : null,
         nodeNumberFormat: n.nodeNumberFormat || null,
+        nodeNumberListId: n.nodeNumberListId || null,
+        nodeNumberStyle: n.nodeNumberStyle || null,
         anim: n.anim || '',
         revealAnim: n.revealAnim || ''
       };
@@ -3405,7 +3415,7 @@
       }
       window.conRenderNodeLabel(nodeObj);
       if (nodeObj.nodeNumber != null && typeof window.conApplyEntityBadge === 'function') {
-        window.conApplyEntityBadge(el, nodeObj.nodeNumber, nodeObj.nodeNumberFormat, 'node');
+        window.conApplyEntityBadge(el, nodeObj.nodeNumber, nodeObj.nodeNumberFormat, 'node', nodeObj.nodeNumberStyle);
       }
       if (window.conSetNodeBaseFontSize) window.conSetNodeBaseFontSize(nodeObj, n.fontSize || '16px');
       conApplyNodeShape(nodeObj, nodeObj.shape);
@@ -3537,7 +3547,9 @@
         _titleW: g.titleW != null ? g.titleW : null,
         _titleFS: g.titleFS != null ? g.titleFS : null,
         groupNumber: g.groupNumber != null ? g.groupNumber : null,
-        groupNumberFormat: g.groupNumberFormat || null
+        groupNumberFormat: g.groupNumberFormat || null,
+        groupNumberListId: g.groupNumberListId || null,
+        groupNumberStyle: g.groupNumberStyle || null
       };
       groupsArr.push(groupObj);
       if (typeof window.conGroupAttach === 'function') {
@@ -3546,7 +3558,7 @@
         window.conGroupAttachEvents(groupObj);
       }
       if (groupObj.groupNumber != null && typeof window.conApplyEntityBadge === 'function') {
-        window.conApplyEntityBadge(el, groupObj.groupNumber, groupObj.groupNumberFormat, 'group');
+        window.conApplyEntityBadge(el, groupObj.groupNumber, groupObj.groupNumberFormat, 'group', groupObj.groupNumberStyle);
       }
       if (groupObj.anim || groupObj.blink) {
         if (typeof window.conApplyEntityAnimClass === 'function') {

@@ -3023,26 +3023,59 @@
             targetEl = document.getElementById(d.entityId);
             var _liveNodes = window.conGetNodes ? window.conGetNodes() : [];
             var nObj = _liveNodes.find(function (n) { return String(n.id) === String(d.entityId); });
-            if (nObj) { nObj.nodeNumber = d.number; nObj.nodeNumberFormat = d.format; }
+            if (nObj) { nObj.nodeNumber = d.number; nObj.nodeNumberFormat = d.format; nObj.nodeNumberListId = d.listId || null; nObj.nodeNumberStyle = d.style || null; }
           } else if (d.entityType === 'note') {
             targetEl = document.querySelector('#constellation-board .con-word-note[data-id="' + d.entityId + '"]');
             var _liveNotes = window.conGetNotes ? window.conGetNotes() : [];
             var nObj = _liveNotes.find(function (n) { return String(n.id) === String(d.entityId); });
-            if (nObj) { nObj.noteNumber = d.number; nObj.noteNumberFormat = d.format; }
+            if (nObj) { nObj.noteNumber = d.number; nObj.noteNumberFormat = d.format; nObj.noteNumberListId = d.listId || null; nObj.noteNumberStyle = d.style || null; }
           } else if (d.entityType === 'group') {
             targetEl = document.querySelector('#constellation-board [data-gid="' + d.entityId + '"]');
             var _liveGroups = window.conGetGroups ? window.conGetGroups() : [];
             var gObj = _liveGroups.find(function (g) { return String(g.id) === String(d.entityId); });
-            if (gObj) { gObj.groupNumber = d.number; gObj.groupNumberFormat = d.format; }
+            if (gObj) { gObj.groupNumber = d.number; gObj.groupNumberFormat = d.format; gObj.groupNumberListId = d.listId || null; gObj.groupNumberStyle = d.style || null; }
           } else if (d.entityType === 'media') {
             targetEl = document.querySelector('#constellation-board .con-media-item[data-id="' + d.entityId + '"]');
             var _liveMedia = window.conGetMediaItems ? window.conGetMediaItems() : [];
             var mObj = _liveMedia.find(function (m) { return String(m.id) === String(d.entityId); });
-            if (mObj) { mObj.mediaNumber = d.number; mObj.mediaNumberFormat = d.format; }
+            if (mObj) { mObj.mediaNumber = d.number; mObj.mediaNumberFormat = d.format; mObj.mediaNumberListId = d.listId || null; mObj.mediaNumberStyle = d.style || null; }
           }
           if (targetEl && typeof window.conApplyEntityBadge === 'function') {
-            window.conApplyEntityBadge(targetEl, d.number, d.format, d.entityType);
+            window.conApplyEntityBadge(targetEl, d.number, d.format, d.entityType, d.style);
           }
+          return;
+        }
+
+        if (d.type === 'entity-number-list-update') {
+          if (_mirrorIsFrozen) return;
+          var items = Array.isArray(d.items) ? d.items : [];
+          var _liveNodes2 = window.conGetNodes ? window.conGetNodes() : [];
+          var _liveNotes2 = window.conGetNotes ? window.conGetNotes() : [];
+          var _liveGroups2 = window.conGetGroups ? window.conGetGroups() : [];
+          var _liveMedia2 = window.conGetMediaItems ? window.conGetMediaItems() : [];
+          items.forEach(function (it) {
+            var el = null;
+            if (it.entityType === 'node') {
+              el = document.getElementById(it.entityId);
+              var obj = _liveNodes2.find(function (n) { return String(n.id) === String(it.entityId); });
+              if (obj) { if (it.number != null) obj.nodeNumber = it.number; obj.nodeNumberFormat = d.format; obj.nodeNumberStyle = d.style || null; }
+            } else if (it.entityType === 'note') {
+              el = document.querySelector('#constellation-board .con-word-note[data-id="' + it.entityId + '"]');
+              var obj = _liveNotes2.find(function (n) { return String(n.id) === String(it.entityId); });
+              if (obj) { if (it.number != null) obj.noteNumber = it.number; obj.noteNumberFormat = d.format; obj.noteNumberStyle = d.style || null; }
+            } else if (it.entityType === 'group') {
+              el = document.querySelector('#constellation-board [data-gid="' + it.entityId + '"]');
+              var obj = _liveGroups2.find(function (g) { return String(g.id) === String(it.entityId); });
+              if (obj) { if (it.number != null) obj.groupNumber = it.number; obj.groupNumberFormat = d.format; obj.groupNumberStyle = d.style || null; }
+            } else if (it.entityType === 'media') {
+              el = document.querySelector('#constellation-board .con-media-item[data-id="' + it.entityId + '"]');
+              var obj = _liveMedia2.find(function (m) { return String(m.id) === String(it.entityId); });
+              if (obj) { if (it.number != null) obj.mediaNumber = it.number; obj.mediaNumberFormat = d.format; obj.mediaNumberStyle = d.style || null; }
+            }
+            if (el && typeof window.conApplyEntityBadge === 'function') {
+              window.conApplyEntityBadge(el, it.number, d.format, it.entityType, d.style);
+            }
+          });
           return;
         }
 

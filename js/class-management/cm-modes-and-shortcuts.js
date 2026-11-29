@@ -142,6 +142,9 @@
 
             const rosterMenu = document.getElementById('roster-context-menu');
             if (rosterMenu && rosterMenu.classList.contains('open') && !rosterMenu.contains(e.target)) {
+                if (window._cmRosterCtxOpenedAt && (Date.now() - window._cmRosterCtxOpenedAt) < 250) {
+                    return;
+                }
                 rosterMenu.classList.remove('open');
                 rosterContextStudentId = null;
             }
@@ -534,7 +537,7 @@
         let _openCommentStudentId = null;
 
         function openCommentPopup(event, studentId) {
-            event.stopPropagation();
+            if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
             const popup = document.getElementById('comment-popup');
 
             if (_openCommentStudentId === studentId && popup.classList.contains('open')) {
@@ -551,15 +554,18 @@
             renderNotesLog(student);
 
             popup.classList.add('open');
-            const dot = event.currentTarget;
-            const rect = dot.getBoundingClientRect();
+            const anchor = (event && event.currentTarget)
+                || document.querySelector(`#roster-list li[data-student-id="${studentId}"]`)
+                || document.getElementById('roster-list');
+            const rect = anchor ? anchor.getBoundingClientRect() : null;
             popup.style.visibility = 'hidden';
             requestAnimationFrame(function () {
                 const pw = popup.offsetWidth;
                 const ph = popup.offsetHeight;
-                let top = rect.bottom + 6;
-                if (top + ph > window.innerHeight - 10) top = rect.top - ph - 6;
-                let left = rect.left - pw / 2;
+                let top = rect ? (rect.bottom + 6) : Math.max(12, (window.innerHeight - ph) / 2);
+                if (top + ph > window.innerHeight - 10) top = rect ? (rect.top - ph - 6) : (window.innerHeight - ph - 10);
+                if (top < 8) top = 8;
+                let left = rect ? (rect.left + rect.width / 2 - pw / 2) : Math.max(8, (window.innerWidth - pw) / 2);
                 if (left < 8) left = 8;
                 if (left + pw > window.innerWidth - 8) left = window.innerWidth - pw - 8;
                 popup.style.top = top + 'px';
@@ -623,14 +629,14 @@
         }
 
         document.addEventListener('click', function (e) {
+            const rosterMenu = document.getElementById('roster-context-menu');
+            const clickedInRosterMenu = rosterMenu && rosterMenu.contains(e.target);
             const popup = document.getElementById('comment-popup');
-            if (popup && popup.classList.contains('open') && !popup.contains(e.target)) {
+            if (popup && popup.classList.contains('open') && !popup.contains(e.target) && !clickedInRosterMenu) {
                 closeCommentPopup();
             }
             const rolePopup = document.getElementById('role-change-popup');
             // Do not close the role popup when clicking inside the roster context menu
-            const rosterMenu = document.getElementById('roster-context-menu');
-            const clickedInRosterMenu = rosterMenu && rosterMenu.contains(e.target);
             if (rolePopup && rolePopup.classList.contains('open') && !rolePopup.contains(e.target) && !clickedInRosterMenu) {
                 rolePopup.classList.remove('open');
             }

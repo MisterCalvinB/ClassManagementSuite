@@ -424,7 +424,9 @@
             shape: (window.conNormalizeNodeShape ? window.conNormalizeNodeShape(n.shape || (n.el && n.el.dataset.shape)) : conNormalizeNodeShapeSafe(n.shape || (n.el && n.el.dataset.shape))),
             rotation: (typeof n.rotation === 'number') ? ((typeof window.conNormalizeNodeRotation === 'function') ? window.conNormalizeNodeRotation(n.rotation) : n.rotation) : 0,
             nodeNumber: n.nodeNumber != null ? n.nodeNumber : (n.el && n.el.querySelector(':scope > .con-entity-num-badge') ? (parseInt(n.el.querySelector(':scope > .con-entity-num-badge').dataset.rawNumber, 10) || null) : null),
-            nodeNumberFormat: n.nodeNumberFormat || (n.el && n.el.querySelector(':scope > .con-entity-num-badge') ? (n.el.querySelector(':scope > .con-entity-num-badge').dataset.entityFormat || null) : null)
+            nodeNumberFormat: n.nodeNumberFormat || (n.el && n.el.querySelector(':scope > .con-entity-num-badge') ? (n.el.querySelector(':scope > .con-entity-num-badge').dataset.entityFormat || null) : null),
+            nodeNumberListId: n.nodeNumberListId || null,
+            nodeNumberStyle: n.nodeNumberStyle || null
           };
         }),
         edges: edges.map(e => ({
@@ -486,7 +488,9 @@
             titleW: g._titleW != null ? g._titleW : null,
             titleFS: g._titleFS != null ? g._titleFS : null,
             groupNumber: g.groupNumber != null ? g.groupNumber : (g.el && g.el.querySelector(':scope > .con-entity-num-badge') ? (parseInt(g.el.querySelector(':scope > .con-entity-num-badge').dataset.rawNumber, 10) || null) : null),
-            groupNumberFormat: g.groupNumberFormat || (g.el && g.el.querySelector(':scope > .con-entity-num-badge') ? (g.el.querySelector(':scope > .con-entity-num-badge').dataset.entityFormat || null) : null)
+            groupNumberFormat: g.groupNumberFormat || (g.el && g.el.querySelector(':scope > .con-entity-num-badge') ? (g.el.querySelector(':scope > .con-entity-num-badge').dataset.entityFormat || null) : null),
+            groupNumberListId: g.groupNumberListId || null,
+            groupNumberStyle: g.groupNumberStyle || null
           };
         }),
         masks: masks.map(m => {
@@ -598,7 +602,9 @@
             studentInput: !!n.studentInput,
             textAlign: n.textAlign || null,
             noteNumber: n.noteNumber != null ? n.noteNumber : (_noteEl && _noteEl.querySelector(':scope > .con-entity-num-badge') ? (parseInt(_noteEl.querySelector(':scope > .con-entity-num-badge').dataset.rawNumber, 10) || null) : null),
-            noteNumberFormat: n.noteNumberFormat || (_noteEl && _noteEl.querySelector(':scope > .con-entity-num-badge') ? (_noteEl.querySelector(':scope > .con-entity-num-badge').dataset.entityFormat || null) : null)
+            noteNumberFormat: n.noteNumberFormat || (_noteEl && _noteEl.querySelector(':scope > .con-entity-num-badge') ? (_noteEl.querySelector(':scope > .con-entity-num-badge').dataset.entityFormat || null) : null),
+            noteNumberListId: n.noteNumberListId || null,
+            noteNumberStyle: n.noteNumberStyle || null
           };
         }),
         drawings: (window.conGetDrawings ? window.conGetDrawings() : []).map(d => ({
@@ -659,7 +665,9 @@
           base64: m.base64 || undefined,
           transcript: m.transcript || undefined,
           mediaNumber: m.mediaNumber != null ? m.mediaNumber : (document.querySelector(`.con-media-item[data-id="${m.id}"] > .con-entity-num-badge`) ? (parseInt(document.querySelector(`.con-media-item[data-id="${m.id}"] > .con-entity-num-badge`).dataset.rawNumber, 10) || null) : null),
-          mediaNumberFormat: m.mediaNumberFormat || (document.querySelector(`.con-media-item[data-id="${m.id}"] > .con-entity-num-badge`) ? (document.querySelector(`.con-media-item[data-id="${m.id}"] > .con-entity-num-badge`).dataset.entityFormat || null) : null)
+          mediaNumberFormat: m.mediaNumberFormat || (document.querySelector(`.con-media-item[data-id="${m.id}"] > .con-entity-num-badge`) ? (document.querySelector(`.con-media-item[data-id="${m.id}"] > .con-entity-num-badge`).dataset.entityFormat || null) : null),
+          mediaNumberListId: m.mediaNumberListId || null,
+          mediaNumberStyle: m.mediaNumberStyle || null
         })),
         backgroundPdf: (() => {
           const bgPdf = (typeof conPageBackgroundPdf !== 'undefined' ? conPageBackgroundPdf : (typeof window !== 'undefined' ? window.conPageBackgroundPdf : null));

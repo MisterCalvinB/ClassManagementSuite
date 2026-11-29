@@ -1031,7 +1031,6 @@ ${body}
                         <button class="btn-mini btn-plus" onclick="mod(${student.id}, 'p', 1)" ${student.isAbsent ? 'style="display:none"' : ''}>+</button>
                         <button class="btn-mini btn-minus" onclick="mod(${student.id}, 'm', 1)" ${student.isAbsent ? 'style="display:none"' : ''}>-</button>
                         ${!student.isAbsent ? buildBadgeInlineButtons(student.id, 'individual', 'negative') : ''}
-                        <span class="comment-dot ${hasNotes ? 'has-comment' : ''}" onclick="openCommentPopup(event, ${student.id})" title="${hasNotes ? 'Notes — click to edit' : 'No notes — click to add'}">●</span>
                     </div>
                 `;
 
@@ -1135,7 +1134,6 @@ ${body}
             <button class="btn-mini btn-plus" onclick="mod(${student.id}, 'p', 1)" ${student.isAbsent ? 'style="display:none"' : ''}>+</button>
             <button class="btn-mini btn-minus" onclick="mod(${student.id}, 'm', 1)" ${student.isAbsent ? 'style="display:none"' : ''}>-</button>
             ${!student.isAbsent ? buildBadgeInlineButtons(student.id, 'individual', 'negative') : ''}
-            <span class="comment-dot ${hasNotes ? 'has-comment' : ''}" onclick="openCommentPopup(event, ${student.id})" title="${hasNotes ? 'Notes — click to edit' : 'No notes — click to add'}">●</span>
         </div>`;
             listEl.appendChild(li);
             return li;
