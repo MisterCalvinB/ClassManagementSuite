@@ -625,6 +625,15 @@ test('DocumentWordbankFilters & Extractor: common-word tiers, inflection fold/fi
     includeExample: false
   });
   assert.deepEqual(ranged.entries.map((e) => e.word), ['beta']);
+
+  // 4. Starts with / Ends with affix filters
+  const affixFiltered = Extractor.analyzeTextToWordbank('unhappy rebuild running walked galaxy', {
+    sourceLanguage: 'en',
+    excludeStartsWith: 'un, re',
+    excludeEndsWith: 'ing, ed',
+    includeExample: false
+  });
+  assert.deepEqual(affixFiltered.entries.map((e) => e.word), ['galaxy']);
 });
 
 test('DistantReading modules: integrate DocumentWordbankFilters for themes, collocations, and compare', async () => {

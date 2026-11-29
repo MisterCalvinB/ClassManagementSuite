@@ -685,6 +685,7 @@
         boardBg: (typeof _conBoardBg !== 'undefined' && _conBoardBg) ? { attachmentId: String(_conBoardBg.attachmentId || ''), pageNumber: Math.max(1, Number(_conBoardBg.pageNumber) || 1) } : ((typeof window !== 'undefined' && window._conBoardBg) ? { attachmentId: String(window._conBoardBg.attachmentId || ''), pageNumber: Math.max(1, Number(window._conBoardBg.pageNumber) || 1) } : null),
         boardBgColor: (typeof _conBoardBgColor !== 'undefined' ? _conBoardBgColor : (typeof window !== 'undefined' ? window._conBoardBgColor : null)) || null,
         boardBackgroundColor: (typeof _conBoardBgColor !== 'undefined' ? _conBoardBgColor : (typeof window !== 'undefined' ? window._conBoardBgColor : null)) || null,
+        boardLines: (typeof _conBoardLines !== 'undefined' && _conBoardLines) ? Object.assign({}, _conBoardLines) : ((typeof window !== 'undefined' && window._conBoardLines) ? Object.assign({}, window._conBoardLines) : null),
         tables: window.conSerializeTables ? window.conSerializeTables() : [],
         boardStickers: (window._conBoardStickers || []).map(s => ({ id: s.id, emoji: s.emoji, x: Number(s.x) || 0, y: Number(s.y) || 0, size: Number(s.size) || 40 })),
         boardHeight: (() => {
@@ -748,6 +749,7 @@
         boardBg: (snapshot && snapshot.boardBg) || null,
         boardBgColor: (snapshot && (snapshot.boardBgColor || snapshot.boardBackgroundColor || snapshot.backgroundColor)) || null,
         boardBackgroundColor: (snapshot && (snapshot.boardBgColor || snapshot.boardBackgroundColor || snapshot.backgroundColor)) || null,
+        boardLines: (snapshot && snapshot.boardLines) || null,
         boardStickers: (snapshot && snapshot.boardStickers) || []
       });
 
@@ -881,13 +883,14 @@
       if ((data.media || []).length) return true;
       if (data.backgroundPdf && (data.backgroundPdf.relativePath || data.backgroundPdf.attachmentId)) return true;
       if (data.boardBgColor || data.boardBackgroundColor || data.backgroundColor) return true;
+      if (data.boardLines && (data.boardLines.type === 'lined' || data.boardLines.type === 'squared')) return true;
       // Multi-page format
       if (data.pages && Array.isArray(data.pages)) {
         if (data.pages.length > 1) return true;
         return data.pages.some(p => p && (
           (p.nodes || []).length || (p.notes || []).length ||
           (p.drawings || []).length || (p.shapes || []).length || (p.tables || []).length || (p.masks || []).length ||
-          (p.media || []).length || (p.backgroundPdf && (p.backgroundPdf.relativePath || p.backgroundPdf.attachmentId)) || p.boardBgColor || p.boardBackgroundColor || p.backgroundColor || p.boardHeight
+          (p.media || []).length || (p.backgroundPdf && (p.backgroundPdf.relativePath || p.backgroundPdf.attachmentId)) || p.boardBgColor || p.boardBackgroundColor || p.backgroundColor || (p.boardLines && (p.boardLines.type === 'lined' || p.boardLines.type === 'squared')) || p.boardHeight
         ));
       }
       // Single-page (flat) format

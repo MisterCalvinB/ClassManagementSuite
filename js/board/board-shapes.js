@@ -666,6 +666,15 @@
                     });
                   });
                 });
+                if (typeof window.conSnapAnchorsToBoardLines === 'function') {
+                  const lineSnap = window.conSnapAnchorsToBoardLines(dragAnchorsX, dragAnchorsY, SNAP_DIST);
+                  if (lineSnap.bestSnapX && (!bestSnapX || lineSnap.bestSnapX.diff < bestSnapX.diff)) {
+                    bestSnapX = { nx: nx + lineSnap.bestSnapX.shift, line: lineSnap.bestSnapX.line, diff: lineSnap.bestSnapX.diff };
+                  }
+                  if (lineSnap.bestSnapY && (!bestSnapY || lineSnap.bestSnapY.diff < bestSnapY.diff)) {
+                    bestSnapY = { ny: ny + lineSnap.bestSnapY.shift, line: lineSnap.bestSnapY.line, diff: lineSnap.bestSnapY.diff };
+                  }
+                }
                 if (bestSnapX !== null) {
                   nx = Math.max(0, bestSnapX.nx);
                   if (svgEl) {

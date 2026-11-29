@@ -1059,6 +1059,8 @@
             if (!mountedFromCache && typeof window.conRestorePageToBoard === 'function') {
               // Fallback: Cache miss (first time visit to this page on mirror) or forced same-page restore
               window.conRestorePageToBoard(d.snapshot, { mirrorSync: true });
+            } else if (mountedFromCache && typeof window.conSetBoardLines === 'function') {
+              window.conSetBoardLines(d.snapshot.boardLines || null, { silent: true, skipBroadcast: true, skipUndo: true });
             }
 
             _lastRenderedRevision = incomingRevision || null;
@@ -3189,6 +3191,14 @@
             if (d.style !== undefined && typeof window.conSetBoardBackgroundStyle === 'function') {
               window.conSetBoardBackgroundStyle(d.style);
             }
+          }
+          return;
+        }
+
+        if (d.type === 'board-lines') {
+          if (_mirrorIsFrozen) return;
+          if (typeof window.conSetBoardLines === 'function') {
+            window.conSetBoardLines(d.lines || null, { silent: true, skipBroadcast: true, skipUndo: true });
           }
           return;
         }

@@ -405,6 +405,8 @@
       inflectionMode: 'off',
       excludeContractions: false,
       excludeWords: '',
+      excludeStartsWith: '',
+      excludeEndsWith: '',
       excludeRules: '',
       excludeChars: '',
       excludeExistingWordsSet: null,
@@ -449,6 +451,9 @@
     var ruleMatcher = (filters && typeof filters.compileExcludeRules === 'function')
       ? filters.compileExcludeRules(opts.excludeRules)
       : null;
+    var affixMatcher = (filters && typeof filters.compileAffixFilter === 'function')
+      ? filters.compileAffixFilter(opts.excludeStartsWith, opts.excludeEndsWith)
+      : null;
 
     var excludeCharsStr = String(opts.excludeChars || '').replace(/\s+/g, '');
     var excludeCharSet = excludeCharsStr ? new Set(Array.from(excludeCharsStr)) : null;
@@ -476,6 +481,7 @@
       if (excludeWordSet.size && excludeWordSet.has(lowerWord)) return true;
       if (excludeExistingSet && excludeExistingSet.size && excludeExistingSet.has(lowerWord)) return true;
       if (ruleMatcher && ruleMatcher.match(lowerWord)) return true;
+      if (affixMatcher && affixMatcher.match(lowerWord)) return true;
       return false;
     }
 

@@ -490,6 +490,15 @@
                   });
                 });
               });
+              if (typeof window.conSnapAnchorsToBoardLines === 'function') {
+                const lineSnap = window.conSnapAnchorsToBoardLines(dragAnchorsX, dragAnchorsY, SNAP_DIST);
+                if (lineSnap.bestSnapX && (!bestSnapX || lineSnap.bestSnapX.diff < bestSnapX.diff)) {
+                  bestSnapX = lineSnap.bestSnapX;
+                }
+                if (lineSnap.bestSnapY && (!bestSnapY || lineSnap.bestSnapY.diff < bestSnapY.diff)) {
+                  bestSnapY = lineSnap.bestSnapY;
+                }
+              }
 
               const svgEl = document.getElementById('constellation-svg');
               document.querySelectorAll('.con-snap-line').forEach(l => l.remove());

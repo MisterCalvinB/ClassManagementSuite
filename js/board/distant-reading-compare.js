@@ -30,6 +30,8 @@
           commonWordTier: opts.commonWordTier != null ? opts.commonWordTier : 'basic',
           inflectionMode: opts.inflectionMode || 'off',
           excludeWords: opts.excludeWords || '',
+          excludeStartsWith: opts.excludeStartsWith || '',
+          excludeEndsWith: opts.excludeEndsWith || '',
           excludeRules: opts.excludeRules || '',
           fallbackStopwords: CMP_STOPWORDS
         })
@@ -119,8 +121,8 @@
         global.DistantReadingThemes.analyzeSemanticFields(b, options.customThemes || []),
         global.DistantReadingThemes.computeSentimentArc(a, 16),
         global.DistantReadingThemes.computeSentimentArc(b, 16),
-        global.DistantReadingCollocations.extractCollocations(a, { minFreq: 2, maxResults: 25, lang: options.lang, commonWordTier: options.commonWordTier, inflectionMode: options.inflectionMode, excludeWords: options.excludeWords, excludeRules: options.excludeRules }),
-        global.DistantReadingCollocations.extractCollocations(b, { minFreq: 2, maxResults: 25, lang: options.lang, commonWordTier: options.commonWordTier, inflectionMode: options.inflectionMode, excludeWords: options.excludeWords, excludeRules: options.excludeRules })
+        global.DistantReadingCollocations.extractCollocations(a, { minFreq: 2, maxResults: 25, lang: options.lang, commonWordTier: options.commonWordTier, inflectionMode: options.inflectionMode, excludeWords: options.excludeWords, excludeStartsWith: options.excludeStartsWith, excludeEndsWith: options.excludeEndsWith, excludeRules: options.excludeRules }),
+        global.DistantReadingCollocations.extractCollocations(b, { minFreq: 2, maxResults: 25, lang: options.lang, commonWordTier: options.commonWordTier, inflectionMode: options.inflectionMode, excludeWords: options.excludeWords, excludeStartsWith: options.excludeStartsWith, excludeEndsWith: options.excludeEndsWith, excludeRules: options.excludeRules })
       ]);
 
       const vocab = computeDistinctiveAndOverlap(a, b, 14, options);

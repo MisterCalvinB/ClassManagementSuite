@@ -1082,7 +1082,7 @@
                 <div id="roster-settings-anchor">
                     <button id="roster-settings-btn" data-cmev-146="1" data-hover-help="Roster settings"
                         data-i18n-help="rsp_roster_settings_title" aria-label="Roster settings"><img src="../assets/icons/gear.svg" class="btn-icon"
-                            alt="" /><span class="header-pill-label" data-i18n="rsp_roster_settings_title">Roster Settings</span></button>
+                            alt="" /></button>
                     <div id="roster-settings-popup" class="roster-settings-popup">
                         <div class="rsp-header">
                             <span class="rsp-header-title" data-i18n="rsp_roster_settings_title">Roster Settings</span>
@@ -1248,58 +1248,42 @@
                             </div>
                         </div>
 
-                        <!-- Unified Section 2: Grouping -->
+                        <!-- Unified Section 2: Grouping & Utilities -->
                         <div id="rsp-tab-grouping" class="rsp-tab-content active rsp-unified-divider">
-                            <div class="rsp-tab-section">
-                                <div class="rsp-squary-grid rsp-squary-3">
-                                    <button class="rsp-item rsp-item-blue"
-                                        data-cmev-184="1"
-                                        data-i18n="btn_create_teams" data-i18n-help="hhCmsCreateTeams" data-hover-help-accent="green" data-hover-help="Automatically split present students into {green:**balanced teams**}.">Create teams</button>
-                                    <button class="rsp-item rsp-item-orange" id="rsp-reshuffle-teams-btn"
-                                        data-cmev-185="1"
-                                        data-i18n="btn_reshuffle_teams" data-i18n-help="hhCmsReshuffleTeams" data-hover-help="Randomly redistribute students into **new teams**.">Reshuffle teams</button>
-                                    <button class="rsp-item rsp-item-danger" id="rsp-clear-teams-btn"
-                                        data-cmev-186="1" data-i18n="btn_clear_teams" data-i18n-help="hhCmsClearTeams" data-hover-help-accent="red" data-hover-help="{red:**Remove all team assignments**} for this class.">Clear
-                                        teams</button>
-                                </div>
-                            </div>
-
-                            <div class="rsp-tab-section">
-                                <div class="rsp-squary-grid rsp-squary-2">
-                                    <button class="rsp-item" id="rsp-role-info-btn"
-                                        data-cmev-187="1"
-                                        data-i18n="btn_role_info" data-i18n-help="hhCmsRoleInfo" data-hover-help="View currently assigned **student roles** and descriptions.">Role info</button>
-                                    <button class="rsp-item rsp-item-blue"
-                                        data-cmev-188="1"
-                                        data-i18n="rsp_assign_roles" data-i18n-help="hhCmsAssignRoles" data-hover-help-accent="green" data-hover-help="Assign {green:**classroom roles**} to present students.">Assign roles</button>
-                                    <button class="rsp-item rsp-item-orange" id="rsp-reassign-roles-btn"
-                                        data-cmev-189="1"
-                                        data-i18n="rsp_reassign_roles" data-i18n-help="hhCmsReassignRoles" data-hover-help="Rotate or randomly **reassign roles** among present students.">Reassign roles</button>
-                                    <button class="rsp-item rsp-item-danger" id="rsp-clear-roles-btn"
-                                        data-cmev-190="1"
-                                        data-i18n="rsp_clear_roles" data-i18n-help="hhCmsClearRoles" data-hover-help-accent="red" data-hover-help="{red:**Remove all role assignments**} for this class.">Clear roles</button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Unified Section 3: Tools -->
-                        <div id="rsp-tab-tools" class="rsp-tab-content active rsp-unified-divider">
-                            <div class="rsp-tab-section">
-                                <div class="rsp-row-label" data-i18n="rsp_roster_utils">Roster Utilities</div>
-                                <div class="rsp-squary-grid rsp-squary-2">
-                                    <button class="rsp-item" data-cmev-191="1"
-                                        data-i18n="btn_add_student" data-i18n-help="hhCmsAddStudent" data-hover-help-accent="green" data-hover-help="Quickly add a {green:**temporary or new student**} to this roster.">Add student</button>
-                                    <button class="rsp-item" data-cmev-192="1"
-                                        data-hover-help="Copy roster names (with teams and roles) to clipboard, without badges or scores"
-                                        data-i18n-help="rsp_copy_roster_title"><img src="../assets/icons/copy.svg"
-                                            class="btn-icon" alt="" /> <span data-i18n="rsp_copy_roster_btn">Copy roster</span></button>
-                                    <button class="rsp-item rsp-item-danger"
-                                        data-cmev-194="1"
-                                        data-i18n="btn_reset_points" data-i18n-help="hhCmsResetPoints" data-hover-help-accent="red" data-hover-help="{red:**Clear live session points**}&#10;{muted:*Saved history is kept.*}">Reset points</button>
-                                    <button class="rsp-item rsp-item-danger"
-                                        data-cmev-195="1"
-                                        data-i18n="btn_reset_strikes" data-i18n-help="hhCmsResetStrikes" data-hover-help-accent="red" data-hover-help="{red:**Clear warning strikes**} for this live session.">Reset strikes</button>
-                                </div>
+                            <div id="rsp-tab-tools" class="rsp-squary-flex">
+                                <button class="rsp-item rsp-item-blue"
+                                    data-cmev-184="1"
+                                    data-i18n="btn_create_teams" data-i18n-help="hhCmsCreateTeams" data-hover-help-accent="green" data-hover-help="Automatically split present students into {green:**balanced teams**}.">Create teams</button>
+                                <button class="rsp-item rsp-item-orange" id="rsp-reshuffle-teams-btn"
+                                    data-cmev-185="1"
+                                    data-i18n="btn_reshuffle_teams" data-i18n-help="hhCmsReshuffleTeams" data-hover-help="Randomly redistribute students into **new teams**.">Reshuffle teams</button>
+                                <button class="rsp-item rsp-item-danger" id="rsp-clear-teams-btn"
+                                    data-cmev-186="1" data-i18n="btn_clear_teams" data-i18n-help="hhCmsClearTeams" data-hover-help-accent="red" data-hover-help="{red:**Remove all team assignments**} for this class.">Clear
+                                    teams</button>
+                                <button class="rsp-item" id="rsp-role-info-btn"
+                                    data-cmev-187="1"
+                                    data-i18n="btn_role_info" data-i18n-help="hhCmsRoleInfo" data-hover-help="View currently assigned **student roles** and descriptions.">Role info</button>
+                                <button class="rsp-item rsp-item-blue"
+                                    data-cmev-188="1"
+                                    data-i18n="rsp_assign_roles" data-i18n-help="hhCmsAssignRoles" data-hover-help-accent="green" data-hover-help="Assign {green:**classroom roles**} to present students.">Assign roles</button>
+                                <button class="rsp-item rsp-item-orange" id="rsp-reassign-roles-btn"
+                                    data-cmev-189="1"
+                                    data-i18n="rsp_reassign_roles" data-i18n-help="hhCmsReassignRoles" data-hover-help="Rotate or randomly **reassign roles** among present students.">Reassign roles</button>
+                                <button class="rsp-item rsp-item-danger" id="rsp-clear-roles-btn"
+                                    data-cmev-190="1"
+                                    data-i18n="rsp_clear_roles" data-i18n-help="hhCmsClearRoles" data-hover-help-accent="red" data-hover-help="{red:**Remove all role assignments**} for this class.">Clear roles</button>
+                                <button class="rsp-item" data-cmev-191="1"
+                                    data-i18n="btn_add_student" data-i18n-help="hhCmsAddStudent" data-hover-help-accent="green" data-hover-help="Quickly add a {green:**temporary or new student**} to this roster.">Add student</button>
+                                <button class="rsp-item" data-cmev-192="1"
+                                    data-hover-help="Copy roster names (with teams and roles) to clipboard, without badges or scores"
+                                    data-i18n-help="rsp_copy_roster_title"><img src="../assets/icons/copy.svg"
+                                        class="btn-icon" alt="" /> <span data-i18n="rsp_copy_roster_btn">Copy roster</span></button>
+                                <button class="rsp-item rsp-item-danger"
+                                    data-cmev-194="1"
+                                    data-i18n="btn_reset_points" data-i18n-help="hhCmsResetPoints" data-hover-help-accent="red" data-hover-help="{red:**Clear live session points**}&#10;{muted:*Saved history is kept.*}">Reset points</button>
+                                <button class="rsp-item rsp-item-danger"
+                                    data-cmev-195="1"
+                                    data-i18n="btn_reset_strikes" data-i18n-help="hhCmsResetStrikes" data-hover-help-accent="red" data-hover-help="{red:**Clear warning strikes**} for this live session.">Reset strikes</button>
                             </div>
                         </div>
                     </div>

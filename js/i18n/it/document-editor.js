@@ -452,6 +452,11 @@
   "deDetachMiniDbHelp": "Stacca Mini DB in una finestra separata",
   "deDockBackBtn": "Riaggancia",
   "deCleanCodeBtn": "Pulisci codice",
-  "deCleanCodeHelp": "Formatta indentazione e spazi di HTML e CSS",
-  "deCleanCodeDone": "Codice formattato"
+  "deCleanCodeHelp": "Formatta indentazione e spazi di HTML, CSS e JS",
+  "deCleanCodeDone": "Codice formattato",
+  "deCleanCodeSelectPrompt": "Seleziona i linguaggi da formattare:",
+  "deCleanCodeOptCss": "Foglio di stile CSS",
+  "deCleanCodeOptHtml": "Documento HTML",
+  "deCleanCodeOptJs": "JavaScript",
+  "deCleanCodeApply": "Pulisci selezionati"
 });

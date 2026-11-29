@@ -804,6 +804,12 @@ if (new URLSearchParams(window.location.search).get('presentation') !== '1') {
     if (window.DeDetach && DeDetach.isDetached()) { DeDetach.requestSave(); return; }
     saveDoc();
   });
+  scriptEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyF, () => {
+    if (window.DeCodeFormatter) {
+      DeCodeFormatter.cleanScriptEditor();
+      if (typeof showToast === 'function') showToast(window.t ? t('deCleanCodeDone') : 'Code formatted');
+    }
+  });
   scriptEditor.onDidChangeModelContent(function () {
     if (deScriptSetting) return;
     scriptModified = true;

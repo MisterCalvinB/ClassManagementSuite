@@ -181,6 +181,40 @@
     if (typeof window !== 'undefined') window._conBoardBgColor = '';
   }
 
+  function _normalizeBoardLinesState(v) {
+    if (!v || typeof v !== 'object') return null;
+    var type = String(v.type || '').toLowerCase();
+    if (type !== 'lined' && type !== 'squared') return null;
+    var rawColor = String(v.color || '').trim();
+    var color = /^#[0-9a-fA-F]{6}$/.test(rawColor) ? rawColor.toLowerCase()
+      : (/^#[0-9a-fA-F]{3}$/.test(rawColor) ? ('#' + rawColor[1] + rawColor[1] + rawColor[2] + rawColor[2] + rawColor[3] + rawColor[3]).toLowerCase() : '#cbd5e1');
+    var spacing = Math.round(Number(v.spacing));
+    if (!Number.isFinite(spacing) || spacing < 12) spacing = (Number.isFinite(spacing) && spacing > 0) ? 12 : 32;
+    if (spacing > 160) spacing = 160;
+    return { type: type, color: color, spacing: spacing };
+  }
+
+  var _conBoardLinesVal = null;
+  try {
+    Object.defineProperty(global, '_conBoardLines', {
+      get: function () { return _conBoardLinesVal; },
+      set: function (v) { _conBoardLinesVal = _normalizeBoardLinesState(v); },
+      configurable: true,
+      enumerable: true
+    });
+    if (typeof window !== 'undefined' && window !== global) {
+      Object.defineProperty(window, '_conBoardLines', {
+        get: function () { return _conBoardLinesVal; },
+        set: function (v) { _conBoardLinesVal = _normalizeBoardLinesState(v); },
+        configurable: true,
+        enumerable: true
+      });
+    }
+  } catch (_) {
+    global._conBoardLines = null;
+    if (typeof window !== 'undefined') window._conBoardLines = null;
+  }
+
   var _conAttachments = [];
   try {
     Object.defineProperty(global, 'conAttachments', {

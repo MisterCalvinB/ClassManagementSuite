@@ -3674,6 +3674,7 @@
         if (title) title.textContent = 'Add to Board';
         conRenderBoardBgPresetsInContextMenu();
         conRenderBoardLayoutOptionsInContextMenu();
+        if (typeof window.conRenderBoardLinesControls === 'function') window.conRenderBoardLinesControls();
       };
 
       window.conBoardCtxOpenRecord = function () {

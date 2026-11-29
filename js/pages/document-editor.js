@@ -1455,13 +1455,129 @@ window.addEventListener('DOMContentLoaded', function () {
   });
   const btnCssHelper = document.getElementById('btn-css-helper');
   if (btnCssHelper) btnCssHelper.addEventListener('click', () => { if (window.DeCssHelper) window.DeCssHelper.open(); });
+  const cleanCodePop = document.getElementById('clean-code-popover');
+  const cleanCodeClose = document.getElementById('clean-code-close');
+  const ccToggleCss = document.getElementById('cc-toggle-css');
+  const ccToggleHtml = document.getElementById('cc-toggle-html');
+  const ccToggleJs = document.getElementById('cc-toggle-js');
+  const ccRowHtml = document.getElementById('cc-row-html');
+  const btnCleanRun = document.getElementById('btn-clean-code-run');
+
+  function getCleanCodePrefs() {
+    try {
+      const raw = localStorage.getItem('de_clean_code_opts');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          css: parsed.css !== false,
+          html: parsed.html !== false,
+          js: parsed.js !== false
+        };
+      }
+    } catch (_) {}
+    return { css: true, html: true, js: true };
+  }
+
+  function saveCleanCodePrefs(prefs) {
+    try { localStorage.setItem('de_clean_code_opts', JSON.stringify(prefs)); } catch (_) {}
+  }
+
+  function syncCleanCodePopoverState() {
+    const prefs = getCleanCodePrefs();
+    const isHtmlDoc = (typeof currentDocType !== 'undefined' ? currentDocType : window.currentDocType) === 'html';
+    if (ccToggleCss) ccToggleCss.checked = prefs.css;
+    if (ccToggleHtml) {
+      ccToggleHtml.checked = prefs.html;
+      ccToggleHtml.disabled = !isHtmlDoc;
+    }
+    if (ccRowHtml) ccRowHtml.classList.toggle('is-disabled', !isHtmlDoc);
+    if (ccToggleJs) ccToggleJs.checked = prefs.js;
+    if (btnCleanRun) {
+      const anyActive = (ccToggleCss && ccToggleCss.checked) ||
+        (ccToggleHtml && !ccToggleHtml.disabled && ccToggleHtml.checked) ||
+        (ccToggleJs && ccToggleJs.checked);
+      btnCleanRun.disabled = !anyActive;
+    }
+  }
+
+  function closeCleanCodePopover() {
+    if (cleanCodePop) cleanCodePop.classList.remove('open');
+  }
+
+  function openCleanCodePopover(anchorEl) {
+    if (!cleanCodePop) return;
+    syncCleanCodePopoverState();
+    const plPopup = document.getElementById('page-layout-popup');
+    const plBtn = document.getElementById('btn-page-layout');
+    if (plPopup) plPopup.classList.remove('open');
+    if (plBtn) plBtn.classList.remove('active');
+    if (docTypePop) docTypePop.classList.remove('open');
+    cleanCodePop.classList.add('open');
+    if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function') {
+      const rect = anchorEl.getBoundingClientRect();
+      const popWidth = cleanCodePop.offsetWidth || 260;
+      const popHeight = cleanCodePop.offsetHeight || 220;
+      const left = Math.max(8, Math.min(rect.left, window.innerWidth - popWidth - 12));
+      const top = Math.min(rect.bottom + 6, window.innerHeight - popHeight - 12);
+      cleanCodePop.style.left = left + 'px';
+      cleanCodePop.style.top = Math.max(8, top) + 'px';
+    }
+  }
+
+  [ccToggleCss, ccToggleHtml, ccToggleJs].forEach(input => {
+    if (!input) return;
+    input.addEventListener('change', () => {
+      saveCleanCodePrefs({
+        css: ccToggleCss ? ccToggleCss.checked : true,
+        html: ccToggleHtml ? ccToggleHtml.checked : true,
+        js: ccToggleJs ? ccToggleJs.checked : true
+      });
+      if (btnCleanRun) {
+        const anyActive = (ccToggleCss && ccToggleCss.checked) ||
+          (ccToggleHtml && !ccToggleHtml.disabled && ccToggleHtml.checked) ||
+          (ccToggleJs && ccToggleJs.checked);
+        btnCleanRun.disabled = !anyActive;
+      }
+    });
+  });
+
+  if (cleanCodeClose) cleanCodeClose.addEventListener('click', closeCleanCodePopover);
+  if (btnCleanRun) {
+    btnCleanRun.addEventListener('click', () => {
+      if (window.DeCodeFormatter) {
+        window.DeCodeFormatter.cleanAll({
+          css: ccToggleCss ? ccToggleCss.checked : true,
+          html: ccToggleHtml && !ccToggleHtml.disabled ? ccToggleHtml.checked : false,
+          js: ccToggleJs ? ccToggleJs.checked : true
+        });
+      }
+      closeCleanCodePopover();
+    });
+  }
+  document.addEventListener('click', (e) => {
+    if (cleanCodePop && cleanCodePop.classList.contains('open') && !cleanCodePop.contains(e.target)) {
+      closeCleanCodePopover();
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeCleanCodePopover();
+  });
+
   const btnCleanCode = document.getElementById('btn-de-clean-code');
-  if (btnCleanCode) btnCleanCode.addEventListener('click', () => { if (window.DeCodeFormatter) window.DeCodeFormatter.cleanAll(); });
+  if (btnCleanCode) btnCleanCode.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const navGroup = btnCleanCode.closest('.nav-group');
+    const anchor = (navGroup && navGroup.querySelector(':scope > .nav-btn')) || btnCleanCode;
+    if (navGroup) navGroup.classList.remove('open');
+    openCleanCodePopover(anchor);
+  });
   const btnCleanCss = document.getElementById('btn-clean-css');
-  if (btnCleanCss) btnCleanCss.addEventListener('click', () => {
-    if (window.DeCodeFormatter) {
-      window.DeCodeFormatter.cleanCssEditor();
-      if (typeof showToast === 'function') showToast(t('deCleanCodeDone') || 'Code formatted');
+  if (btnCleanCss) btnCleanCss.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (cleanCodePop && cleanCodePop.classList.contains('open')) {
+      closeCleanCodePopover();
+    } else {
+      openCleanCodePopover(btnCleanCss);
     }
   });
   const btnDetachedCleanCss = document.getElementById('btn-de-detached-clean-css');

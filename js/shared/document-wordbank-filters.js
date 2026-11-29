@@ -375,6 +375,34 @@
     return map[l] || map.en;
   }
 
+  function parseAffixList(str) {
+    return String(str || '')
+      .split(/[\n,;]+/)
+      .map(function (s) { return s.trim().replace(/^\*+|\*+$/g, '').toLowerCase(); })
+      .filter(Boolean);
+  }
+
+  function compileAffixFilter(startsWithStr, endsWithStr) {
+    var prefixes = parseAffixList(startsWithStr);
+    var suffixes = parseAffixList(endsWithStr);
+    if (!prefixes.length && !suffixes.length) return null;
+    return {
+      prefixes: prefixes,
+      suffixes: suffixes,
+      match: function (word) {
+        var lw = String(word || '').toLowerCase();
+        if (!lw) return false;
+        for (var i = 0; i < prefixes.length; i++) {
+          if (lw.startsWith(prefixes[i])) return true;
+        }
+        for (var j = 0; j < suffixes.length; j++) {
+          if (lw.endsWith(suffixes[j])) return true;
+        }
+        return false;
+      }
+    };
+  }
+
   function createTokenFilter(options) {
     var opts = options || {};
     var lang = String(opts.lang || opts.sourceLanguage || 'en').trim().toLowerCase();
@@ -389,6 +417,7 @@
         .filter(Boolean)
     );
     var ruleMatcher = compileExcludeRules(opts.excludeRules || '');
+    var affixMatcher = compileAffixFilter(opts.excludeStartsWith || '', opts.excludeEndsWith || '');
 
     return {
       lang: lang,
@@ -402,6 +431,7 @@
         if (fallbackSet && fallbackSet.has(lw)) return true;
         if (excludeWordSet.size && excludeWordSet.has(lw)) return true;
         if (ruleMatcher && ruleMatcher.match(lw)) return true;
+        if (affixMatcher && affixMatcher.match(lw)) return true;
         return false;
       },
       normalize: function (word, knownSet) {
@@ -418,6 +448,7 @@
     getCommonWordSet: getCommonWordSet,
     normalizeInflection: normalizeInflection,
     compileExcludeRules: compileExcludeRules,
+    compileAffixFilter: compileAffixFilter,
     getPresetRules: getPresetRules,
     createTokenFilter: createTokenFilter
   };

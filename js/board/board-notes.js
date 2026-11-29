@@ -371,6 +371,22 @@
         checkTarget(tbl.x, tbl.y, tW, tH);
       });
 
+      if (typeof window.conSnapAnchorsToBoardLines === 'function') {
+        const lineSnap = window.conSnapAnchorsToBoardLines([curRight], [curBottom], SNAP_DIST);
+        if (lineSnap.bestSnapX) {
+          const candW = lineSnap.bestSnapX.line - noteX;
+          if (candW >= cfg.minW && candW <= maxW && (!bestSnapX || lineSnap.bestSnapX.diff < bestSnapX.diff)) {
+            bestSnapX = { nextW: candW, line: lineSnap.bestSnapX.line, diff: lineSnap.bestSnapX.diff };
+          }
+        }
+        if (lineSnap.bestSnapY) {
+          const candH = lineSnap.bestSnapY.line - noteY;
+          if (candH >= cfg.minH && candH <= maxH && (!bestSnapY || lineSnap.bestSnapY.diff < bestSnapY.diff)) {
+            bestSnapY = { nextH: candH, line: lineSnap.bestSnapY.line, diff: lineSnap.bestSnapY.diff };
+          }
+        }
+      }
+
       if (bestSnapX) nextW = bestSnapX.nextW;
       if (bestSnapY) nextH = bestSnapY.nextH;
 

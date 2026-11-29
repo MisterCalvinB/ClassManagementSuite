@@ -60,6 +60,8 @@
       excludeStopwords: false,
       excludeContractions: false,
       excludeWords: '',
+      excludeStartsWith: '',
+      excludeEndsWith: '',
       excludeRules: '',
       excludeChars: '',
       excludeBankFile: '',
@@ -99,6 +101,8 @@
         excludeStopwords: state.commonWordTier !== 'none',
         excludeContractions: state.excludeContractions,
         excludeWords: state.excludeWords,
+        excludeStartsWith: state.excludeStartsWith,
+        excludeEndsWith: state.excludeEndsWith,
         excludeRules: state.excludeRules,
         excludeChars: state.excludeChars,
         excludeExistingWordsSet: state.excludeBankWordsSet,
@@ -416,6 +420,14 @@
                     '<label>' + esc(tr('docWbOptExcludeChars', 'Exclude Words Containing Characters')) + '</label>' +
                     '<input type="text" id="dwb-opt-excludechars" value="' + esc(state.excludeChars) + '" placeholder="' + esc(tr('docWbOptExcludeCharsPh', 'e.g. - _ ’')) + '" />' +
                   '</div>' +
+                  '<div class="dwb-field">' +
+                    '<label>' + esc(tr('docWbOptExcludeStarts', 'Exclude Words Starting With')) + '</label>' +
+                    '<input type="text" id="dwb-opt-startswith" value="' + esc(state.excludeStartsWith) + '" placeholder="' + esc(tr('docWbOptExcludeStartsPh', 'e.g. un, re, dis')) + '" />' +
+                  '</div>' +
+                  '<div class="dwb-field">' +
+                    '<label>' + esc(tr('docWbOptExcludeEnds', 'Exclude Words Ending With')) + '</label>' +
+                    '<input type="text" id="dwb-opt-endswith" value="' + esc(state.excludeEndsWith) + '" placeholder="' + esc(tr('docWbOptExcludeEndsPh', 'e.g. ing, ed, ly, s')) + '" />' +
+                  '</div>' +
                   '<div class="dwb-field dwb-col-span-2">' +
                     '<label>' + esc(tr('docWbOptExcludeRules', 'Exclude Pattern Rules (*suffix, prefix*, /regex/)')) + '</label>' +
                     '<input type="text" id="dwb-opt-excluderules" value="' + esc(state.excludeRules) + '" placeholder="' + esc(tr('docWbOptExcludeRulesPh', 'e.g. *ing, *ed, un*, /^tmp/i')) + '" />' +
@@ -576,6 +588,8 @@
               state.sortBy = sortSel.value;
               state.theme = wrap.querySelector('#dwb-opt-theme').value;
               state.excludeWords = wrap.querySelector('#dwb-opt-excludewords').value;
+              state.excludeStartsWith = wrap.querySelector('#dwb-opt-startswith').value;
+              state.excludeEndsWith = wrap.querySelector('#dwb-opt-endswith').value;
               state.excludeRules = rulesInput.value;
               state.excludeChars = wrap.querySelector('#dwb-opt-excludechars').value;
               state.excludeContractions = wrap.querySelector('#dwb-opt-contractions').checked;

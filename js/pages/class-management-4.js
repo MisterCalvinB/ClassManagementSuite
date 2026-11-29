@@ -1055,26 +1055,22 @@
                     var _modeCh = new BroadcastChannel('cmt-modebanks');
                     _modeCh.onmessage = function (e) {
                         if (e.data && e.data.type === 'modebanks-updated') {
-                            if (typeof ModeSets !== 'undefined' && typeof ModeSets.clearCache === 'function') {
-                                if (e.data.filename) {
-                                    ModeSets.clearCache(e.data.filename.replace(/\.(js|json)$/i, ''));
-                                } else {
-                                    ModeSets.clearCache();
-                                }
-                            }
-                            var modal = document.getElementById('mode-manager-modal');
-                            if (modal && modal.style.display !== 'none' && typeof populateModeSetSelector === 'function') {
-                                populateModeSetSelector();
-                            }
-                            if (typeof applyModeSetForClass === 'function' && typeof selectedGroupName !== 'undefined' && selectedGroupName) {
-                                applyModeSetForClass(selectedGroupName).then(function () {
-                                    if (typeof renderModeManagerList === 'function' && modal && modal.style.display !== 'none') {
-                                        renderModeManagerList();
+                            var settingsModal = document.getElementById('settings-modal') || document.getElementById('cms-settings-modal');
+                            if (typeof refreshActiveModeSetFromDisk === 'function') {
+                                refreshActiveModeSetFromDisk(e.data.filename || '').then(function () {
+                                    if (settingsModal && settingsModal.style.display !== 'none' && typeof populateModeSetSelector === 'function') {
+                                        populateModeSetSelector();
                                     }
                                 });
                             }
                         }
                     };
+
+                    window.addEventListener('focus', function () {
+                        if (typeof activeModeSetId !== 'undefined' && activeModeSetId && activeModeSetId !== 'default' && typeof refreshActiveModeSetFromDisk === 'function') {
+                            refreshActiveModeSetFromDisk(activeModeSetId);
+                        }
+                    });
 
                     var _roleCh = new BroadcastChannel('cmt-rolebanks');
                     _roleCh.onmessage = function (e) {

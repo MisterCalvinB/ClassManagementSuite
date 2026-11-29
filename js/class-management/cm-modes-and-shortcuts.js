@@ -785,7 +785,9 @@
                 classModes = loaded.map(m => {
                     const copy = { ...m };
                     if (copy.picture && typeof copy.picture === 'object' && copy.picture.src) {
-                        copy.picture = { ...copy.picture, src: sanitizeModeImgSrc(copy.picture.src) };
+                        const sanSrc = sanitizeModePictureSrc(copy.picture.type, copy.picture.src);
+                        copy.picture = { ...copy.picture, src: sanSrc };
+                        copy.pictureSrc = sanSrc;
                     }
                     return copy;
                 });
@@ -866,7 +868,6 @@
         }
 
         async function applyModeSetForClass(classId) {
-            if (!classId) return;
             const targetSetId = (typeof ModeSets !== 'undefined' && typeof ModeSets.resolveForClass === 'function')
                 ? ModeSets.resolveForClass(classId, modeSetSettings)
                 : (modeSetSettings?.defaultSetId || 'default');
@@ -880,7 +881,9 @@
                 classModes = loadedDefs.map(m => {
                     const copy = { ...m };
                     if (copy.picture && typeof copy.picture === 'object' && copy.picture.src) {
-                        copy.picture = { ...copy.picture, src: sanitizeModeImgSrc(copy.picture.src) };
+                        const sanSrc = sanitizeModePictureSrc(copy.picture.type, copy.picture.src);
+                        copy.picture = { ...copy.picture, src: sanSrc };
+                        copy.pictureSrc = sanSrc;
                     }
                     return copy;
                 });
@@ -894,6 +897,62 @@
                 renderTimerModeShortcuts();
             }
         }
+
+        async function refreshActiveModeSetFromDisk(updatedFilename = '') {
+            if (typeof ModeSets === 'undefined') return;
+            if (updatedFilename) {
+                const clean = String(updatedFilename).replace(/\.(js|json)$/i, '');
+                ModeSets.clearCache(clean);
+                ModeSets.clearCache(updatedFilename);
+            } else {
+                ModeSets.clearCache();
+            }
+
+            const targetSetId = (typeof selectedGroupName !== 'undefined' && selectedGroupName)
+                ? ModeSets.resolveForClass(selectedGroupName, modeSetSettings)
+                : (activeModeSetId && activeModeSetId !== 'default'
+                    ? activeModeSetId
+                    : (modeSetSettings?.defaultSetId || 'default'));
+
+            if (!targetSetId || targetSetId === 'default') return;
+
+            const loadedDefs = await ModeSets.loadSet(targetSetId, getLoadedConfig()?.classModes);
+            if (!Array.isArray(loadedDefs)) return;
+
+            activeModeSetId = targetSetId;
+            classModes = loadedDefs.map(m => {
+                const copy = { ...m };
+                if (copy.picture && typeof copy.picture === 'object' && copy.picture.src) {
+                    const sanSrc = sanitizeModePictureSrc(copy.picture.type, copy.picture.src);
+                    copy.picture = { ...copy.picture, src: sanSrc };
+                    copy.pictureSrc = sanSrc;
+                }
+                return copy;
+            });
+            renderTimerModeShortcuts();
+            renderModeManagerList();
+
+            if (activeWorkingModeId) {
+                const activeMode = classModes.find(m => m.id === activeWorkingModeId || String(m.name || '').toLowerCase() === String(activeWorkingModeId).toLowerCase());
+                if (activeMode) {
+                    const overlay = document.getElementById('mode-animation-overlay');
+                    const content = document.getElementById('mode-animation-content');
+                    if (overlay && overlay.classList.contains('active') && content && !isModeMinimised) {
+                        clearModeAnimationTimers();
+                        renderModeOverlayContent(overlay, content, activeMode);
+                    }
+                }
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (typeof ModeSets !== 'undefined' && typeof ModeSets.resolveForClass === 'function') {
+                const startupSetId = ModeSets.resolveForClass(typeof selectedGroupName !== 'undefined' ? selectedGroupName : '', modeSetSettings);
+                if (startupSetId && startupSetId !== 'default') {
+                    refreshActiveModeSetFromDisk(startupSetId).catch(err => console.warn('Startup mode set load failed:', err));
+                }
+            }
+        });
 
         function getModeSvgIcon(mode) {
             if (!mode) return '../assets/icons/theater.svg';
@@ -1272,6 +1331,15 @@
             return 'user/mode-image/' + decoded.replace(/^(\.\/|\.\.\/)+/, '');
         }
 
+        function sanitizeModePictureSrc(picType, src) {
+            const type = String(picType || 'emoji').trim().toLowerCase();
+            if (type === 'custom_file' || type === 'custom_url') {
+                return sanitizeModeImgSrc(src);
+            }
+            const raw = String(src || '');
+            return raw.startsWith('user/mode-image/') ? raw.slice('user/mode-image/'.length) : raw;
+        }
+
         function resolveModeImgUrl(imgSrc) {
             if (!imgSrc) return '';
             let src = (typeof imgSrc === 'object' && imgSrc !== null)
@@ -1548,7 +1616,7 @@
                             filename: targetName,
                             content: content
                         });
-                        const filePath = res?.path || `sounds/${targetName}`;
+                        const filePath = `sounds/${targetName}`;
                         if (!availableSoundFiles.includes(filePath)) availableSoundFiles.push(filePath);
                         populateModeAudioFileDropdown(filePath);
                         persistSettingsToUserFile({ soundFiles: availableSoundFiles }).catch(() => { });
@@ -1634,11 +1702,14 @@
             const picType = document.getElementById('mode-edit-pic-type').value;
             let picSrc = document.getElementById('mode-edit-pic-src').value;
             if (picType === 'custom_url') {
-                picSrc = document.getElementById('mode-edit-pic-url').value.trim();
+                picSrc = sanitizeModeImgSrc(document.getElementById('mode-edit-pic-url').value.trim());
+            } else if (picType === 'custom_file') {
+                picSrc = sanitizeModeImgSrc(picSrc);
             } else if (picType === 'emoji') {
                 picSrc = icon;
+            } else {
+                picSrc = sanitizeModePictureSrc(picType, picSrc);
             }
-            picSrc = sanitizeModeImgSrc(picSrc);
             const picAnim = document.getElementById('mode-edit-pic-anim').value;
             const picFit = document.getElementById('mode-edit-pic-fit')?.value || 'fit';
 
@@ -1680,20 +1751,7 @@
                     const content = document.getElementById('mode-animation-content');
                     if (content) {
                         clearModeAnimationTimers();
-                        applyModeOverlayAnimation(overlay, mode);
-                        if (mode.id === 'quiet' && mode.picture?.type === 'emoji' && mode.picture?.animation === 'shush') {
-                            content.innerHTML = buildQuietMode(mode);
-                            spawnShushParticles();
-                        } else if (mode.id === 'conversation' && mode.picture?.type === 'speech_bubbles') {
-                            content.innerHTML = buildConversationMode(mode);
-                            animateSpeechBubbles();
-                        } else if (mode.id === 'group' && mode.picture?.type === 'group_icons') {
-                            content.innerHTML = buildGroupMode(mode);
-                        } else {
-                            content.innerHTML = buildCustomModeHTML(mode);
-                            if (mode.picture?.animation === 'shush') spawnShushParticles();
-                            if (mode.picture?.animation === 'bubbles') animateSpeechBubbles();
-                        }
+                        renderModeOverlayContent(overlay, content, mode);
                     }
                 } else if (isModeMinimised) {
                     updateModeMinimisedPill();
@@ -1707,7 +1765,9 @@
 
         async function playModeSound(mode) {
             if (PRESENTATION_MODE) return;
-            if (!mode || !mode.sound || !mode.sound.type || mode.sound.type === 'none') {
+            const rawType = mode?.sound?.type ?? mode?.soundType ?? 'none';
+            let soundType = String(rawType || 'none').toLowerCase().trim();
+            if (!mode || !soundType || soundType === 'none') {
                 stopWhiteNoise();
                 return;
             }
@@ -1716,13 +1776,14 @@
                 try { await audioContext.resume(); } catch (e) { }
             }
 
-            const soundVol = typeof mode.sound.volume === 'number' ? mode.sound.volume : 20;
-            let soundType = String(mode.sound.type || 'none').toLowerCase();
+            const rawVol = mode?.sound?.volume ?? mode?.soundVol;
+            const soundVol = Number.isFinite(Number(rawVol)) ? Math.max(0, Math.min(100, Number(rawVol))) : 20;
             if (soundType === 'whitenoise') soundType = 'white';
             else if (soundType === 'custom_audio') soundType = 'file';
 
             if (soundType === 'file') {
-                const targetFile = mode.sound.file ? normalizeSoundFilePath(mode.sound.file) : '';
+                const rawFile = mode?.sound?.file ?? mode?.soundFile ?? '';
+                const targetFile = rawFile ? resolveSoundFileMatch(rawFile) : '';
                 if (!targetFile) {
                     _activeNoiseFile = null;
                     stopWhiteNoise();
@@ -1838,7 +1899,7 @@
         function applyModeOverlayAnimation(overlay, mode) {
             if (!overlay) return;
             clearModeOverlayAnimation(overlay);
-            const anim = String(mode?.picture?.animation || 'none').trim().toLowerCase();
+            const anim = String(mode?.picture?.animation || mode?.pictureAnim || 'none').trim().toLowerCase();
             if (!BG_MODE_ANIMS.has(anim)) return;
 
             overlay.classList.add('bg-anim-' + anim);
@@ -1941,6 +2002,32 @@
             overlay.insertBefore(bg, overlay.firstChild);
         }
 
+        /**
+         * Renders the mode overlay background and foreground content, preserving
+         * built-in preset layouts only when their built-in picture & animation match.
+         */
+        function renderModeOverlayContent(overlay, content, mode) {
+            if (!content || !mode) return;
+            applyModeOverlayAnimation(overlay, mode);
+
+            const picType = mode.picture?.type || mode.pictureType || 'emoji';
+            const picAnim = mode.picture?.animation || mode.pictureAnim || 'none';
+
+            if (mode.id === 'quiet' && picType === 'emoji' && picAnim === 'shush') {
+                content.innerHTML = buildQuietMode(mode);
+                spawnShushParticles();
+            } else if (mode.id === 'conversation' && picType === 'speech_bubbles' && (!picAnim || picAnim === 'bubbles')) {
+                content.innerHTML = buildConversationMode(mode);
+                animateSpeechBubbles();
+            } else if (mode.id === 'group' && picType === 'group_icons' && (!picAnim || picAnim === 'bounce')) {
+                content.innerHTML = buildGroupMode(mode);
+            } else {
+                content.innerHTML = buildCustomModeHTML(mode);
+                if (picAnim === 'shush') spawnShushParticles();
+                if (picAnim === 'bubbles') animateSpeechBubbles();
+            }
+        }
+
         function activateMode(modeId, modeOverride = null) {
             closeModePicker();
             clearModeAnimationTimers();
@@ -1962,27 +2049,12 @@
                 : classModes.find(m => m.id === modeId || m.name.toLowerCase() === modeId.toLowerCase());
 
             if (mode) {
-                applyModeOverlayAnimation(overlay, mode);
-                // Built-in presets custom handlers vs generic builder
-                if (mode.id === 'quiet' && mode.picture?.type === 'emoji' && mode.picture?.animation === 'shush') {
-                    content.innerHTML = buildQuietMode(mode);
-                    spawnShushParticles();
-                } else if (mode.id === 'conversation' && mode.picture?.type === 'speech_bubbles') {
-                    content.innerHTML = buildConversationMode(mode);
-                    animateSpeechBubbles();
-                } else if (mode.id === 'group' && mode.picture?.type === 'group_icons') {
-                    content.innerHTML = buildGroupMode(mode);
-                } else {
-                    // Custom Mode Renderer
-                    content.innerHTML = buildCustomModeHTML(mode);
-                    if (mode.picture?.animation === 'shush') spawnShushParticles();
-                    if (mode.picture?.animation === 'bubbles') animateSpeechBubbles();
-                }
+                renderModeOverlayContent(overlay, content, mode);
 
                 // Handle sound options (only on primary display, never in presentation mode)
                 if (!PRESENTATION_MODE) {
                     playModeSound(mode).catch(e => console.warn('Mode sound play error:', e));
-                    if (mode.sound && mode.sound.chime) {
+                    if (mode.sound?.chime ?? mode.soundChime) {
                         playModeChime();
                     }
                 }
@@ -2101,18 +2173,20 @@
         }
 
         function buildCustomModeHTML(mode) {
-            const title = mode.text?.title || mode.name || '';
-            const subtitle = mode.text?.subtitle || '';
-            const animId = mode.picture?.animation || 'none';
-            const color = resolveModeTextColor(mode.text?.color, animId);
-            const sizeClass = mode.text?.size === 'xlarge' ? 'size-xl' : (mode.text?.size === 'medium' ? 'size-m' : 'size-l');
+            const title = mode.text?.title || mode.title || mode.name || '';
+            const subtitle = mode.text?.subtitle ?? mode.subtitle ?? '';
+            const animId = mode.picture?.animation || mode.pictureAnim || 'none';
+            const picType = mode.picture?.type || mode.pictureType || 'emoji';
+            const color = resolveModeTextColor(mode.text?.color || mode.textColor, animId);
+            const rawSize = mode.text?.size || mode.textSize;
+            const sizeClass = rawSize === 'xlarge' ? 'size-xl' : (rawSize === 'medium' ? 'size-m' : 'size-l');
             const animClass = (animId && !BG_MODE_ANIMS.has(animId) && animId !== 'none') ? 'anim-' + animId : '';
 
             let picHtml = '';
-            if (mode.picture?.type === 'custom_file' || mode.picture?.type === 'custom_url') {
-                const imgSrc = resolveModeImgUrl(mode.picture?.src || '');
+            if (picType === 'custom_file' || picType === 'custom_url') {
+                const imgSrc = resolveModeImgUrl(mode.picture?.src || mode.pictureSrc || '');
                 const icon = mode.icon || '🎭';
-                const fit = mode.picture?.fit || 'fit';
+                const fit = mode.picture?.fit || mode.pictureFit || 'fit';
                 let fitStyle = 'object-fit:contain; max-height:45vh; max-width:85vw;';
                 if (fit === 'stretch') {
                     fitStyle = 'object-fit:fill; width:85vw; height:45vh;';
@@ -2123,16 +2197,20 @@
                     <img src="${imgSrc}" class="custom-mode-img ${animClass}" style="${fitStyle} border-radius:12px; margin-bottom:16px;" onerror="this.onerror=null; console.warn('Custom mode image not found on disk:', this.src); this.style.display='none'; const fb = this.nextElementSibling; if (fb) fb.style.display='block';">
                     <div class="custom-mode-fallback-icon custom-mode-icon ${animClass}" style="display:none; font-size:5rem; margin-bottom:12px;">${icon}</div>
                 `;
-            } else if (mode.picture?.type === 'speech_bubbles') {
-                picHtml = `<div class="speech-bubbles-container"><div class="speech-bubble left">Great idea!</div><div class="speech-bubble right">I agree!</div></div>`;
-            } else if (mode.picture?.type === 'group_icons') {
-                picHtml = `<div class="group-icons-row"><div class="group-person"><div class="group-person-icon">🧑🏿</div></div><div class="group-person"><div class="group-person-icon">👩🏼</div></div><div class="group-person"><div class="group-person-icon">🧒🏽</div></div></div>`;
+            } else if (picType === 'speech_bubbles') {
+                picHtml = `<div class="speech-bubbles-container ${animClass}"><div class="speech-bubble left">Great idea!</div><div class="speech-bubble right">I agree, because…</div><div class="speech-bubble center">What do you think?</div></div>`;
+            } else if (picType === 'group_icons') {
+                picHtml = `<div class="group-icons-row ${animClass}"><div class="group-person"><div class="group-person-icon">🧑🏿</div></div><div class="group-person"><div class="group-person-icon">👩🏼</div></div><div class="group-person"><div class="group-person-icon">🧒🏽</div></div></div>`;
             } else {
-                const icon = mode.icon || mode.picture?.src || '🎭';
+                const rawPicSrc = String(mode.picture?.src || mode.pictureSrc || '').replace(/^user\/mode-image\//, '');
+                const icon = rawPicSrc || mode.icon || '🎭';
                 picHtml = `<div class="custom-mode-icon ${animClass}" style="font-size:5rem; margin-bottom:12px;">${icon}</div>`;
             }
 
+            const shushLayer = animId === 'shush' ? '<div class="shush-particles" id="shush-particles"></div>' : '';
+
             return `
+                ${shushLayer}
                 <div class="custom-mode-anim ${sizeClass}" style="color:${color}; text-align:center;">
                     ${picHtml}
                     <div class="custom-mode-title" style="font-size:3rem; font-weight:800; text-transform:uppercase; letter-spacing:2px; margin-bottom:6px;">${title}</div>
@@ -2218,12 +2296,14 @@
         function buildQuietMode(mode) {
             const title = mode?.text?.title || mode?.name || 'Quiet Work';
             const subtitle = mode?.text?.subtitle || '';
+            const rawPicSrc = String(mode?.picture?.src || mode?.pictureSrc || '').replace(/^user\/mode-image\//, '');
+            const icon = rawPicSrc || mode?.icon || '🤫';
             const color = resolveModeTextColor(mode?.text?.color, mode?.picture?.animation);
             const sizeClass = mode?.text?.size === 'xlarge' ? 'size-xl' : (mode?.text?.size === 'medium' ? 'size-m' : 'size-l');
             return `
         <div class="shush-particles" id="shush-particles"></div>
         <div class="quiet-mode-anim ${sizeClass}" style="color:${color}; text-align:center;">
-            <div class="quiet-icon">🤫</div>
+            <div class="quiet-icon">${icon}</div>
             <div class="quiet-label" style="font-size:3rem; font-weight:800; text-transform:uppercase; letter-spacing:2px; margin-bottom:6px;">${title}</div>
             ${subtitle ? `<div class="quiet-subtitle" style="font-size:1.3rem; opacity:0.9; margin-bottom:16px;">${subtitle}</div>` : ''}
             ${getModeTimerHTML()}

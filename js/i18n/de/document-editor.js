@@ -452,6 +452,11 @@
   "deDetachMiniDbHelp": "Mini DB in ein eigenes Fenster abdocken",
   "deDockBackBtn": "Andocken",
   "deCleanCodeBtn": "Code bereinigen",
-  "deCleanCodeHelp": "HTML- und CSS-Einrückung & Abstände formatieren",
-  "deCleanCodeDone": "Code formatiert"
+  "deCleanCodeHelp": "HTML-, CSS- und JS-Einrückung & Abstände formatieren",
+  "deCleanCodeDone": "Code formatiert",
+  "deCleanCodeSelectPrompt": "Zu formatierende Sprachen wählen:",
+  "deCleanCodeOptCss": "CSS-Stylesheet",
+  "deCleanCodeOptHtml": "HTML-Dokument",
+  "deCleanCodeOptJs": "JavaScript",
+  "deCleanCodeApply": "Auswahl bereinigen"
 });

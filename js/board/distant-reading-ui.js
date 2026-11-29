@@ -40,6 +40,8 @@
     filterOptions: {
       commonWordTier: 'basic',
       inflectionMode: 'off',
+      excludeStartsWith: '',
+      excludeEndsWith: '',
       excludeRules: '',
       maxPercentage: 0
     },
@@ -861,6 +863,8 @@
           lang: state.lang,
           commonWordTier: state.filterOptions.commonWordTier,
           inflectionMode: state.filterOptions.inflectionMode,
+          excludeStartsWith: state.filterOptions.excludeStartsWith,
+          excludeEndsWith: state.filterOptions.excludeEndsWith,
           excludeRules: state.filterOptions.excludeRules,
           maxPercentage: state.filterOptions.maxPercentage
         }),
@@ -1037,6 +1041,8 @@
         lang: state.lang,
         commonWordTier: state.filterOptions.commonWordTier,
         inflectionMode: state.filterOptions.inflectionMode,
+        excludeStartsWith: state.filterOptions.excludeStartsWith,
+        excludeEndsWith: state.filterOptions.excludeEndsWith,
         excludeRules: state.filterOptions.excludeRules
       });
       const idm = await global.DistantReadingCollocations.detectIdiomsAndMWEs(state.rawText, state.lang, col);
@@ -1474,6 +1480,8 @@
         lang: state.lang,
         commonWordTier: state.filterOptions.commonWordTier,
         inflectionMode: state.filterOptions.inflectionMode,
+        excludeStartsWith: state.filterOptions.excludeStartsWith,
+        excludeEndsWith: state.filterOptions.excludeEndsWith,
         excludeRules: state.filterOptions.excludeRules
       });
       state.compareResult = res;

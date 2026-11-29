@@ -2511,27 +2511,42 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+#roster-settings-popup .rsp-squary-flex {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+#roster-settings-popup .rsp-squary-flex .rsp-item,
 #roster-settings-popup .rsp-squary-grid .rsp-item {
+  width: 40px;
+  max-width: 40px;
+  min-width: 0;
   margin-bottom: 0;
-  padding: 3px 5px;
-  min-height: 24px;
+  padding: 3px 2px;
+  min-height: 28px;
   border-width: 1.5px !important;
   border-radius: 3px;
-  font-size: 0.64rem;
+  font-size: 0.54rem;
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1.05;
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 2px;
   text-align: center;
   box-shadow: 1px 1px 0 #555555;
   white-space: normal;
+  word-break: break-word;
+  overflow: hidden;
+  flex: 0 0 40px;
 }
 
+#roster-settings-popup .rsp-squary-flex .rsp-item .btn-icon,
 #roster-settings-popup .rsp-squary-grid .rsp-item .btn-icon {
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   flex-shrink: 0;
 }
 

@@ -2663,7 +2663,7 @@
       tbody.addEventListener('dblclick', handleCellDblClick);
     }
 
-    function handleCellClick(e) {
+    async function handleCellClick(e) {
       const td = e.target.closest('td.cell-editable');
       if (!td || td.classList.contains('cell-editing')) return;
       if (td.dataset.type === 'boolean') {
@@ -2677,16 +2677,40 @@
         const currentVal = Boolean(rec[key]);
         const newVal = !currentVal;
         rec[key] = newVal;
+        if (S.typeKey === 'modebanks') {
+          syncModeRecordField(rec, key, newVal, ri);
+        }
 
         const field = S.schema.find(f => f.key === key) || { key, type: 'boolean' };
         td.innerHTML = renderCell(newVal, field);
         td.classList.add('cell-saved-flash');
         setTimeout(() => td.classList.remove('cell-saved-flash'), 500);
 
-        saveFile(fi);
+        await saveFile(fi);
         if (_gsc[S.typeKey]?.[S.files[fi]?.name]) {
           _gsc[S.typeKey][S.files[fi].name].records = S.files[fi].records;
         }
+      }
+    }
+
+    function syncModeRecordField(rec, key, val, ri) {
+      if (!rec || typeof rec !== 'object') return;
+      if (key === 'title' || key === 'subtitle' || key === 'textColor' || key === 'textSize') {
+        if (!rec.text || typeof rec.text !== 'object') rec.text = {};
+        const nestedKey = key === 'textColor' ? 'color' : (key === 'textSize' ? 'size' : key);
+        rec.text[nestedKey] = val;
+      } else if (key === 'pictureType' || key === 'pictureSrc' || key === 'pictureAnim' || key === 'pictureFit') {
+        if (!rec.picture || typeof rec.picture !== 'object') rec.picture = {};
+        const nestedKey = key === 'pictureType' ? 'type' : (key === 'pictureSrc' ? 'src' : (key === 'pictureAnim' ? 'animation' : 'fit'));
+        rec.picture[nestedKey] = val;
+      } else if (key === 'soundType' || key === 'soundFile' || key === 'soundVol' || key === 'soundChime') {
+        if (!rec.sound || typeof rec.sound !== 'object') rec.sound = {};
+        const nestedKey = key === 'soundType' ? 'type' : (key === 'soundFile' ? 'file' : (key === 'soundVol' ? 'volume' : 'chime'));
+        rec.sound[nestedKey] = val;
+      }
+      if (typeof ModeSets !== 'undefined' && typeof ModeSets.normalizeMode === 'function') {
+        const normalized = ModeSets.normalizeMode(rec, ri);
+        if (normalized) Object.assign(rec, normalized);
       }
     }
 
@@ -2959,10 +2983,13 @@
         const newJson = JSON.stringify(newVal ?? '');
         if (origJson !== newJson) {
           rec[key] = newVal;
+          if (S.typeKey === 'modebanks') {
+            syncModeRecordField(rec, key, newVal, ri);
+          }
           indexRecord(rec);
           td.classList.add('cell-saved-flash');
           setTimeout(() => td.classList.remove('cell-saved-flash'), 500);
-          saveFile(fi);
+          await saveFile(fi);
           if (_gsc[S.typeKey]?.[S.files[fi]?.name]) {
             _gsc[S.typeKey][S.files[fi].name].records = S.files[fi].records;
           }
@@ -4057,6 +4084,7 @@
       }
 
       if (S.typeKey === 'modebanks') {
+        ['text', 'picture', 'sound', 'id', 'isBuiltIn'].forEach(k => map.delete(k));
         ['icon', 'name', 'shortcutKey', 'title', 'subtitle', 'pictureSrc', 'soundFile', 'soundVol'].forEach(k => {
           if (map.has(k)) {
             const item = map.get(k);
@@ -4608,8 +4636,18 @@
           if (!icon) { showToast(t('mdbErrModeIconReq', 'Mode icon is required.'), true); return; }
           const exists = S.files[fi].records.some((r, idx) => idx !== ri && String(r.name || '').trim().toLowerCase() === name.toLowerCase());
           if (exists) { showToast(t('mdbErrModeDuplicate', 'A mode with this name already exists in this file.'), true); return; }
+          const existing = S.files[fi].records[ri] || {};
+          if (!rawEl) {
+            delete values.text;
+            delete values.picture;
+            delete values.sound;
+          }
           if (typeof ModeSets !== 'undefined' && typeof ModeSets.normalizeMode === 'function') {
-            values = ModeSets.normalizeMode(values, ri);
+            values = ModeSets.normalizeMode({
+              id: existing.id,
+              isBuiltIn: existing.isBuiltIn,
+              ...values
+            }, ri);
           }
         } else if (S.typeKey === 'rolebanks') {
           const role = String(values.role || '').trim();

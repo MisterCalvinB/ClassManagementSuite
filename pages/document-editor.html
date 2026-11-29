@@ -303,6 +303,51 @@
     </div>
   </nav>
 
+  <!-- ── Clean Code popover ────────────────────────────── -->
+  <div id="clean-code-popover" role="dialog" aria-label="Clean Code" data-i18n-aria-label="deCleanCodeBtn">
+    <div class="cc-pop-header">
+      <span class="cc-pop-title" data-i18n="deCleanCodeBtn">Clean Code</span>
+      <button type="button" class="cc-pop-close" id="clean-code-close" aria-label="Close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+    </div>
+    <div class="cc-pop-body">
+      <div class="cc-pop-subtitle" data-i18n="deCleanCodeSelectPrompt">Select languages to format:</div>
+      <label class="cc-toggle-row" for="cc-toggle-css">
+        <span class="cc-toggle-info">
+          <span class="cc-lang-badge css">CSS</span>
+          <span class="cc-toggle-label" data-i18n="deCleanCodeOptCss">CSS Stylesheet</span>
+        </span>
+        <span class="cc-switch">
+          <input type="checkbox" id="cc-toggle-css" data-cc-target="css" checked>
+          <span class="cc-switch-track"></span>
+        </span>
+      </label>
+      <label class="cc-toggle-row" id="cc-row-html" for="cc-toggle-html">
+        <span class="cc-toggle-info">
+          <span class="cc-lang-badge html">HTML</span>
+          <span class="cc-toggle-label" data-i18n="deCleanCodeOptHtml">HTML Document</span>
+        </span>
+        <span class="cc-switch">
+          <input type="checkbox" id="cc-toggle-html" data-cc-target="html" checked>
+          <span class="cc-switch-track"></span>
+        </span>
+      </label>
+      <label class="cc-toggle-row" for="cc-toggle-js">
+        <span class="cc-toggle-info">
+          <span class="cc-lang-badge js">JS</span>
+          <span class="cc-toggle-label" data-i18n="deCleanCodeOptJs">JavaScript</span>
+        </span>
+        <span class="cc-switch">
+          <input type="checkbox" id="cc-toggle-js" data-cc-target="js" checked>
+          <span class="cc-switch-track"></span>
+        </span>
+      </label>
+      <button type="button" id="btn-clean-code-run" class="cc-run-btn">
+        <img src="../assets/icons/wand.svg" class="btn-icon" alt="" />
+        <span data-i18n="deCleanCodeApply">Clean Selected</span>
+      </button>
+    </div>
+  </div>
+
   <!-- ── Full-page preview overlay ───────────────────────── -->
   <div id="full-preview-overlay" hidden>
     <div id="full-preview-bar">

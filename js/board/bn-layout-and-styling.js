@@ -5326,6 +5326,7 @@
             if (!b || !drawOverlay) return;
             const liveSvg = document.getElementById('con-draw-live-svg');
             const conSvg = document.getElementById('constellation-svg');
+            if (typeof window.conSyncBoardLinesLayerSize === 'function') window.conSyncBoardLinesLayerSize();
             if (typeof conMode === 'undefined' || conMode !== 'draw') {
               drawOverlay.style.width = '100%';
               drawOverlay.style.height = '100%';
@@ -6087,6 +6088,41 @@
         if (typeof window.boardSetDirty === 'function') window.boardSetDirty(true);
           }
 
+          let _drawSnapDotEl = null;
+          function _updateDrawSnapDot(pt) {
+            const liveSvg = document.getElementById('con-draw-live-svg');
+            if (!pt || !liveSvg) {
+              if (_drawSnapDotEl && _drawSnapDotEl.parentNode) _drawSnapDotEl.style.display = 'none';
+              return;
+            }
+            if (!_drawSnapDotEl || _drawSnapDotEl.parentNode !== liveSvg) {
+              _drawSnapDotEl = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+              _drawSnapDotEl.id = 'con-draw-snap-dot';
+              _drawSnapDotEl.setAttribute('r', '4.5');
+              _drawSnapDotEl.setAttribute('fill', '#2563eb');
+              _drawSnapDotEl.setAttribute('stroke', '#ffffff');
+              _drawSnapDotEl.setAttribute('stroke-width', '1.5');
+              _drawSnapDotEl.style.pointerEvents = 'none';
+              liveSvg.appendChild(_drawSnapDotEl);
+            }
+            _drawSnapDotEl.style.display = '';
+            _drawSnapDotEl.setAttribute('cx', String(pt.x));
+            _drawSnapDotEl.setAttribute('cy', String(pt.y));
+          }
+          function _snapDrawPosToLines(pos, ev) {
+            if (!pos || (ev && ev.altKey) || typeof window.conSnapPointToBoardLines !== 'function') {
+              _updateDrawSnapDot(null);
+              return pos;
+            }
+            const res = window.conSnapPointToBoardLines(pos.x, pos.y, 10);
+            if (res && (res.snappedX || res.snappedY)) {
+              _updateDrawSnapDot({ x: res.x, y: res.y });
+              return { x: res.x, y: res.y };
+            }
+            _updateDrawSnapDot(null);
+            return pos;
+          }
+
           function _conDrawPointerDown(e) {
             _conSyncDrawOverlaySize();
             if (_drawActivePointerId !== null && _drawActivePointerId !== e.pointerId) return;
@@ -6104,7 +6140,7 @@
             }
             // Shape drawing mode
             if (_conDrawShapeTool && !_conDrawEraserMode) {
-              _shapeStart = pos;
+              _shapeStart = _snapDrawPosToLines(pos, e);
               return;
             }
             livePoints = [];
@@ -6148,14 +6184,15 @@
             }
             // Polygon live edge preview
             if (_conDrawShapeTool === 'polygon' && !_conDrawEraserMode && _polygonInProgress) {
-              _polygonLivePos = pos;
+              _polygonLivePos = _snapDrawPosToLines(pos, e);
               _polygonPreviewUpdate();
               return;
             }
             // Shape preview
             if (_conDrawShapeTool && !_conDrawEraserMode && _shapeStart) {
-              _shapeLastPos = pos;
-              const _snapPos = _conShapeSnapPos(_shapeStart, pos, _conDrawShapeTool, e.ctrlKey);
+              const linePos = _snapDrawPosToLines(pos, e);
+              _shapeLastPos = linePos;
+              const _snapPos = _conShapeSnapPos(_shapeStart, linePos, _conDrawShapeTool, e.ctrlKey);
               _shapePreviewUpdate(_shapeStart, _snapPos, _conDrawShapeTool);
               return;
             }
@@ -6199,9 +6236,10 @@
             if (_conDrawShapeTool === 'polygon' && !_conDrawEraserMode) return;
             // Commit shape
             if (_conDrawShapeTool && !_conDrawEraserMode && _shapeStart) {
-              const pos = getBoardPos(e);
+              const pos = _snapDrawPosToLines(getBoardPos(e), e);
               const _snapPos = _conShapeSnapPos(_shapeStart, pos, _conDrawShapeTool, e.ctrlKey);
               _shapeCommit(_shapeStart, _snapPos);
+              _updateDrawSnapDot(null);
               _shapeStart = null;
               _shapeLastPos = null;
               _conSyncDrawOverlaySize();
@@ -6373,7 +6411,7 @@
             if (_conDrawHandMode) return;
             if (_conDrawShapeTool !== 'polygon' || _conDrawEraserMode) return;
             e.stopPropagation();
-            const pos = getBoardPos(e);
+            const pos = _snapDrawPosToLines(getBoardPos(e), e);
             const prev = _polygonPoints.length > 0 ? _polygonPoints[_polygonPoints.length - 1] : null;
             const snapped = e.ctrlKey && prev ? _conPolygonSnapAngle(prev, pos) : pos;
             if (!_polygonInProgress) {

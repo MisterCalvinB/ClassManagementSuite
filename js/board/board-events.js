@@ -6382,6 +6382,28 @@
           if (window.DistantReadingUI) window.DistantReadingUI.onFilterChange({ maxPercentage: Math.max(0, parseFloat(this.value) || 0) });
         });
       }
+      var drFilterStarts = document.getElementById('dr-filter-starts');
+      if (drFilterStarts) {
+        var _drStartsTimer = null;
+        drFilterStarts.addEventListener('input', function () {
+          var val = this.value;
+          clearTimeout(_drStartsTimer);
+          _drStartsTimer = setTimeout(function () {
+            if (window.DistantReadingUI) window.DistantReadingUI.onFilterChange({ excludeStartsWith: val });
+          }, 300);
+        });
+      }
+      var drFilterEnds = document.getElementById('dr-filter-ends');
+      if (drFilterEnds) {
+        var _drEndsTimer = null;
+        drFilterEnds.addEventListener('input', function () {
+          var val = this.value;
+          clearTimeout(_drEndsTimer);
+          _drEndsTimer = setTimeout(function () {
+            if (window.DistantReadingUI) window.DistantReadingUI.onFilterChange({ excludeEndsWith: val });
+          }, 300);
+        });
+      }
       var drFilterRules = document.getElementById('dr-filter-rules');
       if (drFilterRules) {
         var _drRulesTimer = null;
@@ -6488,6 +6510,109 @@
         });
       }
       applyPrefs();
+    })();
+
+    // Delegated wiring for Board Lined / Squared Ruling controls (Context Menu + Toolbar Popover)
+    (function () {
+      var tbLinesBtn = document.getElementById('con-tb-lines-btn');
+      if (tbLinesBtn) {
+        tbLinesBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (typeof window.conOpenBoardLinesPopover === 'function') {
+            window.conOpenBoardLinesPopover(tbLinesBtn);
+          }
+        });
+      }
+
+      function wireLinesContainer(container) {
+        if (!container) return;
+        container.addEventListener('click', function (e) {
+          var modeBtn = e.target.closest('[data-lines-mode]');
+          if (modeBtn) {
+            if (typeof window.conUpdateBoardLinesProp === 'function') {
+              window.conUpdateBoardLinesProp({ type: modeBtn.getAttribute('data-lines-mode') });
+            }
+            return;
+          }
+          var swatchBtn = e.target.closest('[data-lines-color]');
+          if (swatchBtn) {
+            if (typeof window.conUpdateBoardLinesProp === 'function') {
+              window.conUpdateBoardLinesProp({ color: swatchBtn.getAttribute('data-lines-color') });
+            }
+            return;
+          }
+          var spacingBtn = e.target.closest('[data-lines-spacing]');
+          if (spacingBtn) {
+            if (typeof window.conUpdateBoardLinesProp === 'function') {
+              window.conUpdateBoardLinesProp({ spacing: Number(spacingBtn.getAttribute('data-lines-spacing')) });
+            }
+            return;
+          }
+          var applyStyleBtn = e.target.closest('[data-lines-apply-style]');
+          if (applyStyleBtn) {
+            if (typeof window.conApplyBoardLineStyle === 'function') {
+              window.conApplyBoardLineStyle(applyStyleBtn.getAttribute('data-lines-apply-style'));
+            }
+            return;
+          }
+          var delStyleBtn = e.target.closest('[data-lines-del-style]');
+          if (delStyleBtn) {
+            if (typeof window.conDeleteBoardLineStyle === 'function') {
+              window.conDeleteBoardLineStyle(delStyleBtn.getAttribute('data-lines-del-style'));
+            }
+            return;
+          }
+          if (e.target.closest('[data-lines-save-style]')) {
+            if (typeof window.conSaveBoardLineStyle === 'function') {
+              window.conSaveBoardLineStyle();
+            }
+            return;
+          }
+          if (e.target.closest('[data-lines-reset]')) {
+            if (typeof window.conResetBoardLines === 'function') {
+              window.conResetBoardLines();
+            }
+            return;
+          }
+          if (e.target.closest('[data-lines-apply-all]')) {
+            if (typeof window.conApplyLinesToAllPages === 'function') {
+              window.conApplyLinesToAllPages();
+            }
+          }
+        });
+
+        container.addEventListener('input', function (e) {
+          if (e.target.classList.contains('con-lines-color-input')) {
+            if (typeof window.conUpdateBoardLinesProp === 'function') {
+              window.conUpdateBoardLinesProp({ color: e.target.value });
+            }
+            return;
+          }
+          if (e.target.classList.contains('con-lines-spacing-range') || e.target.classList.contains('con-lines-spacing-input')) {
+            var val = parseInt(e.target.value, 10);
+            if (Number.isFinite(val) && val >= 12 && val <= 160 && typeof window.conUpdateBoardLinesProp === 'function') {
+              window.conUpdateBoardLinesProp({ spacing: val });
+            }
+          }
+        });
+
+        container.addEventListener('change', function (e) {
+          if (e.target.classList.contains('con-lines-copy-page-select')) {
+            var idx = parseInt(e.target.value, 10);
+            if (Number.isFinite(idx) && typeof window.conCopyLinesFromPage === 'function') {
+              window.conCopyLinesFromPage(idx, true);
+            }
+            e.target.value = '';
+          }
+        });
+      }
+
+      wireLinesContainer(document.getElementById('con-board-ctx-lines-block'));
+      wireLinesContainer(document.getElementById('con-board-lines-popover'));
+
+      if (typeof window.conApplyBoardLines === 'function') {
+        window.conApplyBoardLines();
+      }
     })();
   }
   if (document.readyState === 'loading') {

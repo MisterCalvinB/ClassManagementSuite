@@ -607,8 +607,13 @@
                 classModes = config.classModes.map(m => {
                     const copy = { ...m };
                     if (copy.picture && typeof copy.picture === 'object' && copy.picture.src) {
-                        copy.picture = { ...copy.picture, src: sanitizeModeImgSrc(copy.picture.src) };
-                        copy.pictureSrc = copy.picture.src;
+                        const sanSrc = typeof sanitizeModePictureSrc === 'function'
+                            ? sanitizeModePictureSrc(copy.picture.type, copy.picture.src)
+                            : ((copy.picture.type === 'custom_file' || copy.picture.type === 'custom_url')
+                                ? sanitizeModeImgSrc(copy.picture.src)
+                                : String(copy.picture.src).replace(/^user\/mode-image\//, ''));
+                        copy.picture = { ...copy.picture, src: sanSrc };
+                        copy.pictureSrc = sanSrc;
                     }
                     // Heal legacy/out-of-sync entries where saveModeFromEditor updated nested sound/text/picture without flat fields
                     if (copy.text && typeof copy.text === 'object') {
@@ -630,6 +635,21 @@
                             if (copy.sound.volume !== undefined) copy.soundVol = copy.sound.volume;
                             if (copy.sound.chime !== undefined) copy.soundChime = !!copy.sound.chime;
                         }
+                    } else if (copy.soundType !== undefined) {
+                        copy.sound = {
+                            type: copy.soundType || 'none',
+                            file: copy.soundFile || '',
+                            volume: copy.soundVol !== undefined ? copy.soundVol : 20,
+                            chime: !!copy.soundChime
+                        };
+                    }
+                    if (!copy.picture && (copy.pictureType !== undefined || copy.pictureAnim !== undefined)) {
+                        copy.picture = {
+                            type: copy.pictureType || 'emoji',
+                            src: copy.pictureSrc !== undefined ? copy.pictureSrc : (copy.icon || ''),
+                            animation: copy.pictureAnim || 'none',
+                            fit: copy.pictureFit || 'fit'
+                        };
                     }
                     return copy;
                 });
@@ -637,6 +657,12 @@
             }
             if (typeof ModeSets !== 'undefined' && typeof ModeSets.setCachedDefs === 'function') {
                 ModeSets.setCachedDefs('default', classModes);
+            }
+            if (typeof ModeSets !== 'undefined' && typeof ModeSets.resolveForClass === 'function' && typeof refreshActiveModeSetFromDisk === 'function') {
+                const startupModeSetId = ModeSets.resolveForClass(typeof selectedGroupName !== 'undefined' ? selectedGroupName : '', modeSetSettings);
+                if (startupModeSetId && startupModeSetId !== 'default') {
+                    refreshActiveModeSetFromDisk(startupModeSetId).catch(err => console.warn('Startup mode set load failed:', err));
+                }
             }
             if (config?.shortcuts && typeof config.shortcuts === 'object' && !Array.isArray(config.shortcuts)) {
                 try {

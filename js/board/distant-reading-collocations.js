@@ -105,6 +105,8 @@
             commonWordTier: options.commonWordTier != null ? options.commonWordTier : 'basic',
             inflectionMode: options.inflectionMode || 'off',
             excludeWords: options.excludeWords || '',
+            excludeStartsWith: options.excludeStartsWith || '',
+            excludeEndsWith: options.excludeEndsWith || '',
             excludeRules: options.excludeRules || '',
             fallbackStopwords: FUNCTION_WORDS
           })

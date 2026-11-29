@@ -621,6 +621,9 @@
         if (prevBgColor !== nextBgColor) {
           send({ type: 'board-bg', color: nextBgColor || '#f5f5f0' });
         }
+        if (JSON.stringify(beforeSnap.boardLines || null) !== JSON.stringify(afterSnap.boardLines || null)) {
+          send({ type: 'board-lines', lines: afterSnap.boardLines || null });
+        }
       }
 
       function conUndo() {

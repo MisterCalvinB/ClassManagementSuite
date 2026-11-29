@@ -1959,6 +1959,27 @@
       if (_conBoardBg && _conBoardBg._cachedDataUrl) {
         await new Promise(resolve => { const img = new Image(); img.onload = () => { ctx.drawImage(img, PAD, PAD, _conBoardBg._cachedW, _conBoardBg._cachedH); resolve(); }; img.onerror = resolve; img.src = _conBoardBg._cachedDataUrl; });
       }
+      if (typeof _conBoardLines !== 'undefined' && _conBoardLines && (_conBoardLines.type === 'lined' || _conBoardLines.type === 'squared')) {
+        const sp = Math.max(12, Math.min(160, Number(_conBoardLines.spacing) || 32));
+        ctx.save();
+        ctx.strokeStyle = _conBoardLines.color || '#cbd5e1';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let ly = sp; ly < bh; ly += sp) {
+          const py = PAD + ly + 0.5;
+          ctx.moveTo(PAD, py);
+          ctx.lineTo(PAD + bw, py);
+        }
+        if (_conBoardLines.type === 'squared') {
+          for (let lx = sp; lx < bw; lx += sp) {
+            const px = PAD + lx + 0.5;
+            ctx.moveTo(px, PAD);
+            ctx.lineTo(px, PAD + bh);
+          }
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
       if (PAD > 0) {
         ctx.strokeStyle = '#111111'; ctx.lineWidth = 2; ctx.strokeRect(1, 1, bw + PAD * 2 - 2, bh + PAD * 2 - 2);
       }

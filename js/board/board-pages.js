@@ -2029,6 +2029,7 @@
               boardBg: p.boardBg || null,
               boardBgColor: p.boardBgColor || p.boardBackgroundColor || p.backgroundColor || null,
               boardBackgroundColor: p.boardBgColor || p.boardBackgroundColor || p.backgroundColor || null,
+              boardLines: p.boardLines || null,
               boardStickers: p.boardStickers || [],
               boardHeight: (p && p.boardHeight) || null
             } : {});
@@ -2053,6 +2054,7 @@
               boardBg: pageData.boardBg || null,
               boardBgColor: pageData.boardBgColor || pageData.boardBackgroundColor || pageData.backgroundColor || null,
               boardBackgroundColor: pageData.boardBgColor || pageData.boardBackgroundColor || pageData.backgroundColor || null,
+              boardLines: pageData.boardLines || null,
               boardStickers: pageData.boardStickers || []
             };
           } else {
@@ -2772,6 +2774,8 @@
         conRenderBoardBg({ silent: true });
         _conBoardBgColor = conNormalizeColorHex(data.boardBgColor || data.boardBackgroundColor || data.backgroundColor || '') || window._bcBoardDefaultBgColor || '';
         conApplyBoardBgColor();
+        _conBoardLines = data.boardLines || null;
+        if (typeof window.conApplyBoardLines === 'function') window.conApplyBoardLines();
 
         // Restore board-level emoji stickers (placed near nodes)
         const _brdHost = document.getElementById('constellation-board');
@@ -2858,6 +2862,8 @@
       conRenderBoardBg({ silent: true });
       _conBoardBgColor = '';
       conApplyBoardBgColor();
+      _conBoardLines = null;
+      if (typeof window.conApplyBoardLines === 'function') window.conApplyBoardLines();
 
       const savedMasks = Array.isArray(data.masks)
         ? data.masks
@@ -3159,6 +3165,8 @@
       conRenderBoardBg({ silent: true });
       _conBoardBgColor = conNormalizeColorHex(data.boardBgColor || data.boardBackgroundColor || data.backgroundColor || '') || window._bcBoardDefaultBgColor || '';
       conApplyBoardBgColor();
+      _conBoardLines = data.boardLines || null;
+      if (typeof window.conApplyBoardLines === 'function') window.conApplyBoardLines();
 
       if (window.conGroupRefitAll) window.conGroupRefitAll();
       window.conRedrawEdges();

@@ -403,6 +403,7 @@
         // 5. Harvest live board DOM elements into a detached holder div (excluding static chrome)
         const boardHolder = document.createElement('div');
         const staticIds = new Set([
+          'con-board-lines-layer',
           'constellation-svg',
           'con-draw-live-svg',
           'con-draw-overlay',
@@ -436,6 +437,7 @@
             backgroundPdf: (typeof conPageBackgroundPdf !== 'undefined' && conPageBackgroundPdf) ? Object.assign({}, conPageBackgroundPdf) : null,
             boardBg: (typeof _conBoardBg !== 'undefined' && _conBoardBg) ? Object.assign({}, _conBoardBg) : null,
             boardBgColor: (typeof _conBoardBgColor !== 'undefined' ? _conBoardBgColor : ''),
+            boardLines: (typeof _conBoardLines !== 'undefined' && _conBoardLines) ? Object.assign({}, _conBoardLines) : null,
             boardStickers: Array.isArray(window._conBoardStickers) ? window._conBoardStickers.slice() : [],
             boardHeight: boardEl.style.height || null,
             undoStack: (typeof _conUndoStack !== 'undefined' && _conUndoStack) ? _conUndoStack.slice() : [],
@@ -500,6 +502,7 @@
 
         // Ensure boardEl and svgEl do not retain any lingering dynamic elements from an aborted state
         const staticIds = new Set([
+          'con-board-lines-layer',
           'constellation-svg',
           'con-draw-live-svg',
           'con-draw-overlay',
@@ -616,6 +619,9 @@
 
         _conBoardBgColor = cached.state.boardBgColor || '';
         if (typeof conApplyBoardBgColor === 'function') conApplyBoardBgColor();
+
+        _conBoardLines = cached.state.boardLines ? Object.assign({}, cached.state.boardLines) : null;
+        if (typeof window.conApplyBoardLines === 'function') window.conApplyBoardLines();
 
         window._conBoardStickers = cached.state.boardStickers.slice();
         boardEl.style.height = cached.state.boardHeight || '';
