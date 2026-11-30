@@ -1477,7 +1477,7 @@
 
         async function switchSettingsTab(tabName) {
             if (!tabName) tabName = 'general';
-            const validTabs = ['general', 'teams', 'badges', 'sounds', 'modes', 'roles', 'autoflag', 'shortcuts'];
+            const validTabs = ['general', 'teams', 'badges', 'sounds', 'modes', 'roles', 'autoflag', 'shortcuts', 'animations'];
             if (!validTabs.includes(tabName)) tabName = 'general';
 
             // Cleanup previous tab if leaving sounds or shortcuts
@@ -1581,6 +1581,8 @@
                 } catch (err) {
                     console.warn('Error initializing shortcuts tab:', err);
                 }
+            } else if (tabName === 'animations') {
+                if (typeof renderAnimationSettingsTab === 'function') renderAnimationSettingsTab();
             }
         }
 

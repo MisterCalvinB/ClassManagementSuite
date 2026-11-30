@@ -2772,6 +2772,32 @@
         });
       });
     })();
+    (function () {
+      var animTabBtn = document.getElementById('settings-tab-btn-animations');
+      if (animTabBtn) animTabBtn.addEventListener('click', function () { switchSettingsTab('animations'); });
+      var sizeSlider = document.getElementById('anim-badge-size-slider');
+      if (sizeSlider) sizeSlider.addEventListener('input', function () { if (typeof setBadgeAnimationSize === 'function') setBadgeAnimationSize(this.value); });
+      var badgeTypeSel = document.getElementById('anim-badge-type-select');
+      if (badgeTypeSel) badgeTypeSel.addEventListener('change', function () { if (typeof setBadgeAnimationType === 'function') setBadgeAnimationType(this.value); });
+      var teamDurSlider = document.getElementById('anim-team-duration-slider');
+      if (teamDurSlider) teamDurSlider.addEventListener('input', function () { if (typeof setTeamAnimationDuration === 'function') setTeamAnimationDuration(this.value); });
+      var teamTypeSel = document.getElementById('anim-team-type-select');
+      if (teamTypeSel) teamTypeSel.addEventListener('change', function () { if (typeof setTeamAnimationType === 'function') setTeamAnimationType(this.value); });
+      var prevBadgeBtn = document.getElementById('anim-preview-badge-btn');
+      if (prevBadgeBtn) prevBadgeBtn.addEventListener('click', function () { if (typeof previewBadgeAnimation === 'function') previewBadgeAnimation(); });
+      var prevTeamBtn = document.getElementById('anim-preview-team-btn');
+      if (prevTeamBtn) prevTeamBtn.addEventListener('click', function () { if (typeof previewTeamAnimation === 'function') previewTeamAnimation(); });
+      var blinkTypeSel = document.getElementById('anim-blink-type-select');
+      if (blinkTypeSel) blinkTypeSel.addEventListener('change', function () { if (typeof setStudentBlinkType === 'function') setStudentBlinkType(this.value); });
+      var blinkDurSlider = document.getElementById('anim-blink-duration-slider');
+      if (blinkDurSlider) blinkDurSlider.addEventListener('input', function () { if (typeof setStudentBlinkDuration === 'function') setStudentBlinkDuration(this.value); });
+      var prevBlinkBtn = document.getElementById('anim-preview-blink-btn');
+      if (prevBlinkBtn) prevBlinkBtn.addEventListener('click', function () { if (typeof previewStudentBlink === 'function') previewStudentBlink(); });
+      var resetAnimBtn = document.getElementById('anim-reset-defaults-btn');
+      if (resetAnimBtn) resetAnimBtn.addEventListener('click', function () { if (typeof resetAnimationSettings === 'function') resetAnimationSettings(); });
+      var resetSeqBtn = document.getElementById('interval-sequence-reset-btn');
+      if (resetSeqBtn) resetSeqBtn.addEventListener('click', function () { if (typeof resetIntervalSequence === 'function') resetIntervalSequence(); });
+    })();
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', bindEvents);

@@ -2578,6 +2578,26 @@ html:has(#mode-animation-overlay.active) .main-wrapper {
   animation: badgeFlashAnim 0.7s ease-out forwards;
 }
 
+#badge-flash-overlay.active.anim-type-pop {
+  animation: badgeFlashAnim 0.7s ease-out forwards;
+}
+
+#badge-flash-overlay.active.anim-type-bounce {
+  animation: badgeFlashBounce 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+#badge-flash-overlay.active.anim-type-spin {
+  animation: badgeFlashSpin 0.72s ease-out forwards;
+}
+
+#badge-flash-overlay.active.anim-type-slide-up {
+  animation: badgeFlashSlideUp 0.7s ease-out forwards;
+}
+
+#badge-flash-overlay.active.anim-type-zoom-burst {
+  animation: badgeFlashZoomBurst 0.65s ease-out forwards;
+}
+
 @keyframes badgeFlashAnim {
   0% {
     opacity: 0;
@@ -2591,6 +2611,98 @@ html:has(#mode-animation-overlay.active) .main-wrapper {
     opacity: 0;
     transform: translate(-50%, -60%) scale(1);
   }
+}
+
+@keyframes badgeFlashBounce {
+  0% { opacity: 0; transform: translate(-50%, -25%) scale(0.4); }
+  30% { opacity: 1; transform: translate(-50%, -62%) scale(1.25); }
+  55% { opacity: 1; transform: translate(-50%, -45%) scale(0.95); }
+  75% { opacity: 1; transform: translate(-50%, -52%) scale(1.08); }
+  100% { opacity: 0; transform: translate(-50%, -56%) scale(1); }
+}
+
+@keyframes badgeFlashSpin {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3) rotate(-180deg); }
+  45% { opacity: 1; transform: translate(-50%, -50%) scale(1.25) rotate(10deg); }
+  100% { opacity: 0; transform: translate(-50%, -55%) scale(1) rotate(0deg); }
+}
+
+@keyframes badgeFlashSlideUp {
+  0% { opacity: 0; transform: translate(-50%, 10%) scale(0.85); }
+  35% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+  100% { opacity: 0; transform: translate(-50%, -90%) scale(1); }
+}
+
+@keyframes badgeFlashZoomBurst {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(2.2); }
+  35% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  75% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(0.75); }
+}
+
+/* ---- SETTINGS: ANIMATIONS TAB ---- */
+.cm-anim-sec-hdr {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #333333;
+  margin: 0 0 12px 0;
+}
+
+.cm-anim-sec-hdr .btn-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.cm-anim-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.cm-anim-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cm-anim-field .cm-me-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 0;
+}
+
+.cm-anim-val-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: #f5f5f0;
+  border: 2px solid #333333;
+  border-radius: 6px;
+  color: #222222;
+}
+
+.cm-anim-range {
+  width: 100%;
+  accent-color: #5b8fcc;
+  cursor: pointer;
+}
+
+.cm-anim-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cm-anim-actions-split {
+  justify-content: space-between;
 }
 
 /* ---- CONVERSATION MODE ---- */

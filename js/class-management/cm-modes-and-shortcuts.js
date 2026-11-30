@@ -291,6 +291,10 @@
         let _flashOverlayTimer = null;
         function showFlashOverlay(content, extraStyles = '') {
             if (!animationsEnabled) return;
+            const cfg = (typeof animationSettings !== 'undefined' && animationSettings) ? animationSettings : { badgeSizeRem: 5, badgeAnimType: 'pop' };
+            const animType = String(cfg.badgeAnimType || 'pop').toLowerCase();
+            if (animType === 'none') return;
+
             const flash = document.getElementById('badge-flash-overlay');
             if (!flash) return;
             if (_flashOverlayTimer) {
@@ -299,13 +303,12 @@
             }
             flash.textContent = content;
             flash.style.cssText = extraStyles;
-            // Force animation restart cleanly
-            flash.classList.remove('active');
+            flash.classList.remove('active', 'anim-type-pop', 'anim-type-bounce', 'anim-type-spin', 'anim-type-slide-up', 'anim-type-zoom-burst');
             void flash.offsetWidth;
-            flash.classList.add('active');
+            flash.classList.add('active', 'anim-type-' + animType);
 
             _flashOverlayTimer = setTimeout(() => {
-                flash.classList.remove('active');
+                flash.classList.remove('active', 'anim-type-pop', 'anim-type-bounce', 'anim-type-spin', 'anim-type-slide-up', 'anim-type-zoom-burst');
                 flash.style.cssText = '';
                 flash.textContent = '';
                 _flashOverlayTimer = null;
@@ -313,12 +316,19 @@
         }
 
         function showBadgeFlash(icon) {
-            showFlashOverlay(icon, 'background: rgba(255,255,255,0.94); padding: 0.18em 0.38em;');
+            const sizeRem = (typeof animationSettings !== 'undefined' && Number.isFinite(Number(animationSettings?.badgeSizeRem)))
+                ? Number(animationSettings.badgeSizeRem)
+                : 5;
+            showFlashOverlay(icon, `font-size: ${sizeRem}rem; background: rgba(255,255,255,0.94); padding: 0.18em 0.38em;`);
         }
 
         function showScoreFlash(label, color) {
+            const baseSize = (typeof animationSettings !== 'undefined' && Number.isFinite(Number(animationSettings?.badgeSizeRem)))
+                ? Number(animationSettings.badgeSizeRem)
+                : 5;
+            const scoreSize = Math.max(1.8, Math.round((baseSize * 0.64) * 10) / 10);
             showFlashOverlay(label, `
-                font-size: 3.2rem;
+                font-size: ${scoreSize}rem;
                 font-weight: 900;
                 color: ${color};
                 background: rgba(255,255,255,0.94);

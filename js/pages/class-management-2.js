@@ -4,8 +4,8 @@
         let currentLang = (function () { try { var ov = localStorage.getItem('cmt-lang-class-management'); if (ov) return ov; var c = JSON.parse(localStorage.getItem('cmt-general-config') || '{}'); return c.language || 'en'; } catch (e) { return 'en'; } })();
 
         function t(key, vars) {
-            const dict = I18N[currentLang] || I18N.en;
-            let str = dict[key] !== undefined ? dict[key] : (I18N.en && I18N.en[key] !== undefined ? I18N.en[key] : undefined);
+            const dict = (typeof I18N !== 'undefined' && I18N) ? (I18N[currentLang] || I18N.en || null) : null;
+            let str = (dict && dict[key] !== undefined) ? dict[key] : ((typeof I18N !== 'undefined' && I18N && I18N.en && I18N.en[key] !== undefined) ? I18N.en[key] : undefined);
             if (str === undefined && typeof window.i18nT === 'function') {
                 try {
                     const fallback = window.i18nT(key);
@@ -55,7 +55,8 @@
         function renderHelpModal() {
             const body = document.getElementById('help-modal-body');
             if (!body) return;
-            const d = I18N[currentLang] || I18N.en;
+            const d = (typeof I18N !== 'undefined' && I18N) ? (I18N[currentLang] || I18N.en) : null;
+            if (!d) return;
             const kbd = (s) => `<span class="kbd">${s}</span>`;
             // Helper: replace <kbd>x</kbd> in translated strings with proper spans
             const kbdify = (s) => s.replace(/<kbd>(.*?)<\/kbd>/g, (_, t) => kbd(t));
@@ -141,7 +142,8 @@
 
 
         function applyLang() {
-            const dict = I18N[currentLang] || I18N.en;
+            const dict = (typeof I18N !== 'undefined' && I18N) ? (I18N[currentLang] || I18N.en) : null;
+            if (!dict) return;
 
             // Re-render help modal content
             renderHelpModal();
@@ -478,7 +480,8 @@
             const _alert = window.alert.bind(window);
 
             window.alert = function (msg) {
-                const d = I18N[currentLang] || I18N.en;
+                const d = (typeof I18N !== 'undefined' && I18N) ? (I18N[currentLang] || I18N.en) : null;
+            if (!d) return;
                 // Map known English strings to translation keys
                 const map = {
                     'Please select a group first!': 'alert_select_group',

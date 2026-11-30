@@ -52,6 +52,8 @@
     }
 
     function showScreen(name) {
+      appState.currentScreen = name;
+      appState.activeScreen = name;
       if (!screens[name]) screens[name] = document.getElementById("screen-" + name);
       Object.values(screens).forEach(el => el && el.classList.add("hidden"));
       if (screens[name]) screens[name].classList.remove("hidden");

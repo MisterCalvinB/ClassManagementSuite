@@ -1259,12 +1259,28 @@ th.td-pts .th-label>.score-badge {
 .chip-comment-badge {
   display: inline-flex;
   align-items: center;
+  gap: 2px;
   flex-shrink: 0;
   margin-left: 3px;
   vertical-align: middle;
   line-height: 1;
   opacity: 0.95;
   pointer-events: auto;
+}
+
+.chip-comment-badge .chip-comment-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.45em;
+  height: 1.45em;
+  padding: 0 0.25em;
+  box-sizing: border-box;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.78em;
+  font-weight: 800;
+  line-height: 1;
 }
 
 .chip-comment-badge .chip-comment-icon {

@@ -453,6 +453,10 @@
                         <img src="../assets/icons/keyboard.svg" class="btn-icon" alt="" />
                         <span data-i18n="settings_tab_shortcuts">Shortcuts</span>
                     </button>
+                    <button type="button" class="settings-tab-btn" data-tab="animations" id="settings-tab-btn-animations">
+                        <img src="../assets/icons/star.svg" class="btn-icon" alt="" />
+                        <span data-i18n="settings_tab_animations">Animations</span>
+                    </button>
                 </div>
 
                 <!-- Content Area -->
@@ -774,6 +778,102 @@
                             <div id="shortcuts-table-container" class="cm-shortcuts-table-wrap"></div>
                         </section>
                     </div>
+
+                    <!-- Tab Pane: Animations -->
+                    <div class="settings-tab-pane" data-pane="animations">
+                        <section class="config-section">
+                            <h2 data-i18n="anim_settings_title"><img src="../assets/icons/star.svg" class="btn-icon" alt="" /> Animation Settings</h2>
+                            <p class="section-desc" data-i18n="anim_settings_desc">Customize badge flash size, team reveal duration, and animation styles. Saved automatically to user/cm-animation-settings.json.</p>
+                        </section>
+
+                        <section class="config-section">
+                            <h3 class="cm-anim-sec-hdr" data-i18n="anim_badge_section"><img src="../assets/icons/award.svg" class="btn-icon" alt="" /> Badge &amp; Score Flash</h3>
+                            <div class="cm-anim-row">
+                                <div class="cm-anim-field">
+                                    <label for="anim-badge-size-slider" class="cm-me-label">
+                                        <span data-i18n="anim_badge_size_label">Badge Animation Size</span>
+                                        <span id="anim-badge-size-val" class="cm-anim-val-pill">5 rem</span>
+                                    </label>
+                                    <input type="range" id="anim-badge-size-slider" min="2.5" max="10" step="0.5" value="5" class="cm-anim-range" />
+                                </div>
+                                <div class="cm-anim-field">
+                                    <label for="anim-badge-type-select" class="cm-me-label" data-i18n="anim_badge_type_label">Badge Animation Style</label>
+                                    <select id="anim-badge-type-select" class="cm-me-input">
+                                        <option value="pop" data-i18n="anim_type_pop">Pop &amp; Float (Default)</option>
+                                        <option value="bounce" data-i18n="anim_type_bounce">Bounce</option>
+                                        <option value="spin" data-i18n="anim_type_spin">Spin In</option>
+                                        <option value="slide-up" data-i18n="anim_type_slide_up">Slide Up</option>
+                                        <option value="zoom-burst" data-i18n="anim_type_zoom_burst">Zoom Burst</option>
+                                        <option value="none" data-i18n="anim_type_none">Instant (No Motion)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="cm-anim-actions">
+                                <button type="button" id="anim-preview-badge-btn" class="btn btn-outline cm-btn-outline-sm">
+                                    <img src="../assets/icons/play.svg" class="btn-icon" alt="" />
+                                    <span data-i18n="anim_preview_badge">Test Badge Animation</span>
+                                </button>
+                            </div>
+                        </section>
+
+                        <section class="config-section">
+                            <h3 class="cm-anim-sec-hdr" data-i18n="anim_team_section"><img src="../assets/icons/people-group.svg" class="btn-icon" alt="" /> Team Reveal</h3>
+                            <div class="cm-anim-row">
+                                <div class="cm-anim-field">
+                                    <label for="anim-team-duration-slider" class="cm-me-label">
+                                        <span data-i18n="anim_team_duration_label">Team Reveal Duration</span>
+                                        <span id="anim-team-duration-val" class="cm-anim-val-pill">5 s</span>
+                                    </label>
+                                    <input type="range" id="anim-team-duration-slider" min="1" max="15" step="0.5" value="5" class="cm-anim-range" />
+                                </div>
+                                <div class="cm-anim-field">
+                                    <label for="anim-team-type-select" class="cm-me-label" data-i18n="anim_team_type_label">Team Animation Style</label>
+                                    <select id="anim-team-type-select" class="cm-me-input">
+                                        <option value="fade-slide" data-i18n="anim_team_fade_slide">Fade &amp; Slide (Default)</option>
+                                        <option value="pop" data-i18n="anim_team_pop">Pop Scale</option>
+                                        <option value="slide-left" data-i18n="anim_team_slide_left">Slide From Left</option>
+                                        <option value="zoom" data-i18n="anim_team_zoom">Zoom In</option>
+                                        <option value="none" data-i18n="anim_type_none">Instant (No Motion)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="cm-anim-actions">
+                                <button type="button" id="anim-preview-team-btn" class="btn btn-outline cm-btn-outline-sm">
+                                    <img src="../assets/icons/play.svg" class="btn-icon" alt="" />
+                                    <span data-i18n="anim_preview_team">Test Team Animation</span>
+                                </button>
+                            </div>
+                        </section>
+
+                        <section class="config-section">
+                            <h3 class="cm-anim-sec-hdr" data-i18n="anim_blink_section"><img src="../assets/icons/user-check.svg" class="btn-icon" alt="" /> Student Pick Highlight</h3>
+                            <div class="cm-anim-row">
+                                <div class="cm-anim-field">
+                                    <label for="anim-blink-type-select" class="cm-me-label" data-i18n="anim_blink_type_label">Highlight Style</label>
+                                    <select id="anim-blink-type-select" class="cm-me-input">
+                                        <option value="blink" data-i18n="anim_blink_blink">Blink (Default)</option>
+                                        <option value="glow" data-i18n="anim_blink_glow">Glow</option>
+                                        <option value="inverse" data-i18n="anim_blink_inverse">Inverse Colours</option>
+                                        <option value="none" data-i18n="anim_type_none">Instant (No Motion)</option>
+                                    </select>
+                                </div>
+                                <div class="cm-anim-field">
+                                    <label for="anim-blink-duration-slider" class="cm-me-label">
+                                        <span data-i18n="anim_blink_duration_label">Highlight Duration</span>
+                                        <span id="anim-blink-duration-val" class="cm-anim-val-pill">4 s</span>
+                                    </label>
+                                    <input type="range" id="anim-blink-duration-slider" min="1" max="15" step="0.5" value="4" class="cm-anim-range" />
+                                </div>
+                            </div>
+                            <div class="cm-anim-actions cm-anim-actions-split">
+                                <button type="button" id="anim-preview-blink-btn" class="btn btn-outline cm-btn-outline-sm">
+                                    <img src="../assets/icons/play.svg" class="btn-icon" alt="" />
+                                    <span data-i18n="anim_preview_blink">Test Student Highlight</span>
+                                </button>
+                                <button type="button" id="anim-reset-defaults-btn" class="btn btn-outline cm-btn-reset-sm" data-i18n="af_btn_reset">Reset Defaults</button>
+                            </div>
+                        </section>
+                    </div>
                 </div>
             </div>
         </div>
@@ -928,6 +1028,9 @@
                                     </button>
                                     <button type="button" class="ucm-icon-btn" id="interval-preset-save-btn" data-cmev-111="1" data-hover-help="Save sequence as preset" data-i18n-help="interval_preset_save_title" aria-label="Save preset">
                                         <img src="../assets/icons/save.svg" class="btn-icon" alt="" />
+                                    </button>
+                                    <button type="button" class="ucm-icon-btn" id="interval-sequence-reset-btn" data-hover-help="Reset sequence" data-i18n-help="interval_sequence_reset_title" aria-label="Reset sequence">
+                                        <img src="../assets/icons/refresh.svg" class="btn-icon" alt="" />
                                     </button>
                                     <button type="button" class="ucm-icon-btn" id="interval-preset-delete-btn" data-cmev-112="1" data-hover-help="Delete selected preset" data-i18n-help="interval_preset_delete_title" aria-label="Delete preset" style="display:none;">
                                         <img src="../assets/icons/delete.svg" class="btn-icon" alt="" />
@@ -2249,6 +2352,7 @@
     <script src="../js/class-management/cm-badges-and-scoring.js"></script>
     <script src="../js/class-management/cm-audio-and-timers.js"></script>
     <script src="../js/class-management/cm-modes-and-shortcuts.js"></script>
+    <script src="../js/class-management/cm-animations.js"></script>
     <script src="../js/pages/class-management-1.js"></script>
     <!-- Fullscreen date/time overlay -->
     <div id="datetime-overlay" data-cmev-399="1">

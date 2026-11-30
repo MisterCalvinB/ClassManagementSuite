@@ -2607,6 +2607,28 @@ syncState();
             if (typeof showToast === 'function') showToast(_tInterval('interval_preset_deleted', 'Preset deleted'));
         }
 
+        function resetIntervalSequence() {
+            intervalSteps = [
+                { label: '', minutes: 5, seconds: 0, beeps: null, modeId: '', sound: '' },
+                { label: '', minutes: 3, seconds: 0, beeps: null, modeId: '', sound: '' }
+            ];
+            intervalCycles = 1;
+            intervalInfinite = false;
+            intervalSelectedPresetId = '';
+            const cycInput = document.getElementById('interval-cycles-input');
+            if (cycInput) {
+                cycInput.value = intervalCycles;
+                cycInput.disabled = false;
+            }
+            const infBtn = document.getElementById('interval-infinite-btn');
+            if (infBtn) infBtn.classList.remove('active');
+            renderIntervalPresetSelect();
+            renderIntervalStepsList();
+            updateIntervalSummary();
+            _saveIntervalStateToStorage(true);
+            if (typeof showToast === 'function') showToast(_tInterval('interval_sequence_reset', 'Sequence reset'));
+        }
+
         function _getIntervalSoundOptionGroups() {
             const defaultOpt = {
                 value: '',

@@ -1380,8 +1380,8 @@
                 : [];
               let commentBadge = '';
               if (numsOnly.length > 0) {
-                const numsText = numsOnly.map(n => `[${n}]`).join(' ');
-                commentBadge = `<span class="chip-comment-badge">${escapeHtml(numsText)}</span>`;
+                const numsHtml = numsOnly.map(n => `<span class="chip-comment-num">${escapeHtml(n)}</span>`).join('');
+                commentBadge = `<span class="chip-comment-badge">${numsHtml}</span>`;
               } else if (hasTextComment) {
                 commentBadge = `<span class="chip-comment-badge"><img src="../assets/icons/comments.svg" class="chip-comment-icon" alt="" style="width:8px;height:8px;vertical-align:middle;display:inline-block;" /></span>`;
               }

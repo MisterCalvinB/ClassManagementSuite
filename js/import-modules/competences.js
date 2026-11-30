@@ -140,8 +140,23 @@ window.IMPORT_MODULE_COMPETENCES = {
 
     try {
       var localExisting = JSON.parse(localStorage.getItem('cmt-lesson-competences') || '[]');
-      var combined = localExisting.concat(existing);
-      localStorage.setItem('cmt-lesson-competences', JSON.stringify(combined));
+      var byKey = {};
+      var merged = [];
+      localExisting.concat(existing).forEach(function (item) {
+        if (!item) return;
+        var key = String(item.id || item.code || item.title || '').trim().toLowerCase();
+        if (!key) {
+          merged.push(item);
+          return;
+        }
+        if (byKey[key] !== undefined) {
+          merged[byKey[key]] = Object.assign({}, merged[byKey[key]], item);
+        } else {
+          byKey[key] = merged.length;
+          merged.push(item);
+        }
+      });
+      localStorage.setItem('cmt-lesson-competences', JSON.stringify(merged));
     } catch (_) {}
 
     return { ok: true, added: added, updated: updated, skipped: skipped };

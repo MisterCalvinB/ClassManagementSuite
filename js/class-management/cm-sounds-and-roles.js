@@ -1737,17 +1737,23 @@
                 });
             }
 
+            const cfg = (typeof animationSettings !== 'undefined' && animationSettings) ? animationSettings : { teamDurationSec: 5, teamAnimType: 'fade-slide' };
+            const animType = String(cfg.teamAnimType || 'fade-slide').toLowerCase();
+            if (animType === 'none') return;
+
             // Hide everything first
             allItems.forEach(el => el.classList.add('team-reveal-pending'));
 
-            // Stagger reveals over 5 seconds (budget: totalDuration / number of batches)
-            const totalDuration = 5000;
+            // Stagger reveals over configured duration (budget: totalDuration / number of batches)
+            const durSec = Number.isFinite(Number(cfg.teamDurationSec)) ? Math.max(1, Math.min(15, Number(cfg.teamDurationSec))) : 5;
+            const totalDuration = durSec * 1000;
             const stagger = totalDuration / sequence.length;
+            const enterClass = 'team-reveal-enter--' + animType;
             sequence.forEach((batch, i) => {
                 setTimeout(() => {
                     batch.forEach(el => {
                         el.classList.remove('team-reveal-pending');
-                        el.classList.add('team-reveal-enter');
+                        el.classList.add('team-reveal-enter', enterClass);
                     });
                 }, i * stagger);
             });
@@ -3050,7 +3056,8 @@
                     lastTeamId = student.teamId;
                 }
 
-                const isBlinking = typeof _activeBlinkStudentId !== 'undefined' && _activeBlinkStudentId === student.id && (Date.now() - _activeBlinkTime < 4000);
+                const blinkMs = (typeof getStudentBlinkDurationMs === 'function') ? getStudentBlinkDurationMs() : 4000;
+                const isBlinking = blinkMs > 0 && typeof _activeBlinkStudentId !== 'undefined' && _activeBlinkStudentId === student.id && (Date.now() - _activeBlinkTime < blinkMs);
                 const li = document.createElement('li');
                 li.className = `roster-item ${student.isPicked ? 'picked' : ''} ${student.isAbsent ? 'absent' : ''} ${student.isFlagged ? 'flagged-student' : ''} ${student.inExam ? 'in-exam' : ''} ${isBlinking ? 'picked-blink' : ''}`;
                 li.setAttribute('draggable', currentTeamsActive && !student.isAbsent ? 'true' : 'false');

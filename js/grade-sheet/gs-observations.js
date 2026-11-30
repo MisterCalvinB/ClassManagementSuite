@@ -372,7 +372,7 @@
         }
       }
 
-      if (!Array.isArray(XLSM_CRITERIA)) return [];
+      if (typeof XLSM_CRITERIA === "undefined" || !Array.isArray(XLSM_CRITERIA)) return [];
       const out = [];
       const seen = new Set();
       XLSM_CRITERIA.forEach(c => {
@@ -785,13 +785,15 @@
         ? `<span class="obs-pill-name" style="text-decoration:underline;text-decoration-thickness:${underlineThickness};text-underline-offset:2px;">${escapeHtml(name)}</span>`
         : `<span class="obs-pill-name">${escapeHtml(name)}</span>`;
 
+      const renderRemarkNumBadge = (displayNum) => `<sup class="obs-pill-remark-num" style="display:inline-flex;align-items:center;justify-content:center;min-width:1.45em;height:1.45em;padding:0 0.25em;box-sizing:border-box;border:1px solid currentColor;border-radius:999px;font-size:0.72em;font-weight:800;line-height:1;vertical-align:super;margin-left:2px;">${escapeHtml(displayNum)}</sup>`;
+
       const numOnlyRemarks = remarks.filter(r => (!r.text || !r.text.trim()) && r.num && r.num.trim());
       const textRemarks = remarks.filter(r => r.text && r.text.trim());
       let numOnlyHtml = '';
       if (numOnlyRemarks.length > 0) {
         numOnlyHtml = numOnlyRemarks.map(rem => {
           const displayNum = remarkAllocator ? remarkAllocator.next(rem) : rem.num.trim();
-          return `<sup class="obs-pill-remark-num" style="font-size:0.75em;font-weight:800;line-height:0;vertical-align:super;margin-left:2px;">[${escapeHtml(displayNum)}]</sup>`;
+          return renderRemarkNumBadge(displayNum);
         }).join('');
       }
       let commentHtml = '';
@@ -803,7 +805,7 @@
           }
           const displayNum = remarkAllocator ? remarkAllocator.next(rem) : rawNum;
           return displayNum
-            ? `${escapeHtml(rem.text)}<sup class="obs-pill-remark-num" style="font-size:0.75em;font-weight:800;line-height:0;vertical-align:super;margin-left:2px;">[${escapeHtml(displayNum)}]</sup>`
+            ? `${escapeHtml(rem.text)}${renderRemarkNumBadge(displayNum)}`
             : escapeHtml(rem.text);
         }).join(', ');
         commentHtml = `<span class="obs-pill-comment" style="font-weight:600;margin-left:2px;opacity:0.95;">: ${joined}</span>`;
@@ -1848,6 +1850,7 @@
     // Returns the descriptor text for a named xlsm criterion at the given grade level.
     // Grade is mapped to the nearest available descriptor level: 6, 5, 4, 3, 2, or 1.5.
     function xlsmCommentForGrade(criterionName, grade, points, minPts, maxPts) {
+      if (typeof XLSM_CRITERIA === "undefined" || !Array.isArray(XLSM_CRITERIA)) return null;
       const crit = XLSM_CRITERIA.find(c => c.name.trim().toLowerCase() === criterionName.trim().toLowerCase());
       if (!crit || !crit.comments) return null;
       const key = nearestCriterionGradeKey(crit, grade, points, minPts, maxPts);

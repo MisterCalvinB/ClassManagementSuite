@@ -2978,16 +2978,19 @@
             const winner = weightedPool[Math.floor(Math.random() * weightedPool.length)];
             winner.isPicked = true;
             const dn = document.getElementById('display-name');
+            const blinkMs = (typeof getStudentBlinkDurationMs === 'function') ? getStudentBlinkDurationMs() : 4000;
             dn.innerText = getDisplayName(winner);
             dn.style.color = '';
             dn.classList.remove('blinking');
-            void dn.offsetWidth; // reflow to restart animation
-            dn.classList.add('blinking');
-            clearTimeout(dn._blinkTimeout);
-            dn._blinkTimeout = setTimeout(() => {
-                dn.classList.remove('blinking');
-                dn.style.color = '';
-            }, 4000);
+            if (blinkMs > 0) {
+                void dn.offsetWidth; // reflow to restart animation
+                dn.classList.add('blinking');
+                clearTimeout(dn._blinkTimeout);
+                dn._blinkTimeout = setTimeout(() => {
+                    dn.classList.remove('blinking');
+                    dn.style.color = '';
+                }, blinkMs);
+            }
             _activeBlinkStudentId = winner.id;
             _activeBlinkTime = Date.now();
             renderRoster();

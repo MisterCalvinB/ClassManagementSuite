@@ -351,7 +351,7 @@
 
           // Drag (bar)
           let _drag = false, _ox = 0, _oy = 0, _sx = 0, _sy = 0, _pre = null;
-          let _tableOffsets = [], _tblNodeOffsets = [], _tblNoteOffsets = [], _tblDrawOffsets = [], _tblShapeOffsets = [];
+          let _tableOffsets = [], _tblNodeOffsets = [], _tblNoteOffsets = [], _tblDrawOffsets = [], _tblShapeOffsets = [], _tblMediaOffsets = [];
           let _tblMoveRaf = null;
           bar.addEventListener('mousedown', function (e) {
             if (e.button !== 0 || tbl.locked) return;

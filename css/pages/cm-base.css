@@ -2489,9 +2489,67 @@ button:hover {
   animation: teamRevealItem 0.55s ease forwards;
 }
 
+.team-reveal-enter--fade-slide {
+  animation: teamRevealItem 0.55s ease forwards;
+}
+
+.team-reveal-enter--pop {
+  animation: teamRevealPop 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.team-reveal-enter--slide-left {
+  animation: teamRevealSlideLeft 0.48s ease-out forwards;
+}
+
+.team-reveal-enter--zoom {
+  animation: teamRevealZoom 0.45s ease-out forwards;
+}
+
+@keyframes teamRevealPop {
+  0% { opacity: 0; transform: scale(0.65); }
+  65% { opacity: 1; transform: scale(1.06); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes teamRevealSlideLeft {
+  0% { opacity: 0; transform: translateX(-28px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes teamRevealZoom {
+  0% { opacity: 0; transform: scale(1.22); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
 #display-name.blinking {
-  animation: namePickBlink 0.55s step-start 0s 10;
+  animation: namePickBlink 0.55s step-start 0s infinite;
   color: #e00;
+}
+
+body.cm-blink-type-glow #display-name.blinking {
+  animation: namePickGlow 0.8s ease-in-out infinite alternate;
+  color: #2563eb;
+}
+
+body.cm-blink-type-inverse #display-name.blinking {
+  animation: namePickInverse 0.65s step-start infinite;
+  padding: 2px 14px;
+  border-radius: 8px;
+}
+
+body.cm-blink-type-none #display-name.blinking {
+  animation: none;
+  color: #111;
+}
+
+@keyframes namePickGlow {
+  0% { transform: scale(1); text-shadow: 0 0 6px rgba(91, 143, 204, 0.45); }
+  100% { transform: scale(1.06); text-shadow: 0 0 18px rgba(91, 143, 204, 0.9); }
+}
+
+@keyframes namePickInverse {
+  0%, 49% { background: transparent; color: #111111; }
+  50%, 100% { background: #111111; color: #ffffff; }
 }
 
 

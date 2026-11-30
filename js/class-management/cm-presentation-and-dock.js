@@ -281,6 +281,7 @@
                     displayNameBlinking: _dn ? _dn.classList.contains('blinking') : false,
                     displayNameColor: _dn ? (_dn.style.color || '') : '',
                     presSettings: { ...presSettings },
+                    animationSettings: (typeof animationSettings !== 'undefined' && animationSettings) ? { ...animationSettings } : undefined,
                     nameSizeRem: studentNameSizeRem,
                     presNameSizeRem: presNameSizeRem,
                     planAbbrevLen: planAbbrevLen,
@@ -417,13 +418,16 @@
                 } catch (_) { }
             };
 
+            const blinkMs = (typeof getStudentBlinkDurationMs === 'function') ? getStudentBlinkDurationMs() : 4000;
+            if (blinkMs <= 0) return;
+
             applyBlink();
             setTimeout(applyBlink, 40);
             _activeBlinkClearTimer = setTimeout(() => {
                 try {
                     document.querySelectorAll(`[data-student-id="${studentId}"].picked-blink`).forEach(el => el.classList.remove('picked-blink'));
                 } catch (_) { }
-            }, 4000);
+            }, blinkMs);
         }
 
         function highlightStudentManually(studentId) {
@@ -431,18 +435,21 @@
             const student = studentGroups[selectedGroupName].find(s => s.id === studentId);
             if (!student) return;
 
+            const blinkMs = (typeof getStudentBlinkDurationMs === 'function') ? getStudentBlinkDurationMs() : 4000;
             const dn = document.getElementById('display-name');
             if (dn) {
                 dn.innerText = getDisplayName(student);
                 dn.style.color = '';
                 dn.classList.remove('blinking');
-                void dn.offsetWidth;
-                dn.classList.add('blinking');
-                clearTimeout(dn._blinkTimeout);
-                dn._blinkTimeout = setTimeout(() => {
-                    dn.classList.remove('blinking');
-                    dn.style.color = '';
-                }, 4000);
+                if (blinkMs > 0) {
+                    void dn.offsetWidth;
+                    dn.classList.add('blinking');
+                    clearTimeout(dn._blinkTimeout);
+                    dn._blinkTimeout = setTimeout(() => {
+                        dn.classList.remove('blinking');
+                        dn.style.color = '';
+                    }, blinkMs);
+                }
             }
 
             _activeBlinkStudentId = student.id;
@@ -476,6 +483,13 @@
                 if (data.kind === 'timer-fullscreen-close') { closeTimerFullscreen(); return; }
                 if (data.kind === 'overlay-view-change') { if (typeof setOverlayView === 'function') setOverlayView(data.view, false); return; }
                 if (data.kind === 'overlay-theater-toggle') { if (data.theater !== undefined && data.theater !== overlayTheaterMode) toggleOverlayTheaterMode(false); return; }
+                if (data.kind === 'animation-settings') {
+                    if (data.settings && typeof normalizeAnimationSettings === 'function') {
+                        animationSettings = normalizeAnimationSettings(data.settings);
+                        if (typeof applyAnimationSettingsToDom === 'function') applyAnimationSettingsToDom();
+                    }
+                    return;
+                }
                 if (!_presAnimEnabled) return;
                 if (data.kind === 'score-flash') showScoreFlash(data.label, data.color);
                 else if (data.kind === 'badge-flash') showBadgeFlash(data.icon);
@@ -604,6 +618,10 @@
                 return;
             }
             if (data.type !== 'state') return;
+            if (data.animationSettings && typeof normalizeAnimationSettings === 'function') {
+                animationSettings = normalizeAnimationSettings(data.animationSettings);
+                if (typeof applyAnimationSettingsToDom === 'function') applyAnimationSettingsToDom();
+            }
             if (data.presSettings) {
                 _presAnimEnabled = data.presSettings.anim !== false;
                 document.body.classList.toggle('pres-show-autoflag', !!data.presSettings.autoflag);

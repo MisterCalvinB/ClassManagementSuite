@@ -2124,14 +2124,14 @@
       const activeCriteriaBank = (_availableCriteriaBanks || []).find(b => b.filename === (_refEditorActiveCriteriaBank || 'correction-criteria.js')) || (_availableCriteriaBanks || [])[0] || null;
       const rawCriteria = (activeCriteriaBank && Array.isArray(activeCriteriaBank.criteria))
         ? activeCriteriaBank.criteria
-        : (Array.isArray(XLSM_CRITERIA) ? XLSM_CRITERIA : []);
+        : (typeof XLSM_CRITERIA !== "undefined" && Array.isArray(XLSM_CRITERIA) ? XLSM_CRITERIA : []);
       const criteria = rawCriteria.map((entry, index) => normalizeReferenceCriterion(entry, index));
 
       // Scale models: use the currently active scale bank in the ref editor, fall back to global XLSM_SCALE_MODELS
       const activeScaleBank = (_availableScaleBanks || []).find(b => b.filename === (_refEditorActiveScaleBank || 'grade-scale-models.js')) || (_availableScaleBanks || [])[0] || null;
       const rawScales = (activeScaleBank && Array.isArray(activeScaleBank.scales))
         ? activeScaleBank.scales
-        : (Array.isArray(XLSM_SCALE_MODELS) ? XLSM_SCALE_MODELS : []);
+        : (typeof XLSM_SCALE_MODELS !== "undefined" && Array.isArray(XLSM_SCALE_MODELS) ? XLSM_SCALE_MODELS : []);
       const existingKeys = new Set();
       const scaleModels = rawScales.map((entry, index) => normalizeReferenceScaleModel(entry, index, existingKeys));
 
