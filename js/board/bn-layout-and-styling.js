@@ -2571,7 +2571,7 @@
           const dd = document.getElementById('con-note-convert-modal');
           if (dd) dd.style.display = 'none';
         }
-        if (!_boardMenuLocked && !e.target.closest('#con-board-ctx-menu')) {
+        if (!_boardMenuLocked && !e.target.closest('#con-board-ctx-menu') && !e.target.closest('#con-board-lines-popover')) {
           const bmenu = document.getElementById('con-board-ctx-menu');
           if (bmenu && bmenu.classList.contains('visible')) conBoardCtxClose();
         }

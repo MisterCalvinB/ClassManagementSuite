@@ -1986,40 +1986,13 @@
             </span>
             <div class="con-board-ctx-setting-links">
               <button type="button" class="con-board-ctx-sublink" data-lines-reset="1" data-i18n="conReset">Reset</button>
-              <button type="button" class="con-board-ctx-sublink" data-lines-apply-all="1" data-i18n="conLinesApplyAll">All pages</button>
+              <button type="button" class="con-board-ctx-sublink" data-lines-open-popover="1" data-i18n="conLinesOptionsEllipsis">Options…</button>
             </div>
           </div>
           <div class="con-lines-mode-row">
             <button type="button" class="con-lines-mode-btn" data-lines-mode="none" data-i18n="conLinesNone">None</button>
             <button type="button" class="con-lines-mode-btn" data-lines-mode="lined" data-i18n="conLinesLined">Lined</button>
             <button type="button" class="con-lines-mode-btn" data-lines-mode="squared" data-i18n="conLinesSquared">Squared</button>
-          </div>
-          <div class="con-lines-options-wrap">
-            <div class="con-lines-control-row">
-              <span class="con-lines-sublabel" data-i18n="conLinesColor">Colour</span>
-              <input type="color" class="con-lines-color-input" value="#cbd5e1" aria-label="Line colour" />
-              <div class="con-lines-swatches"></div>
-            </div>
-            <div class="con-lines-control-row">
-              <span class="con-lines-sublabel" data-i18n="conLinesSpacing">Spacing</span>
-              <div class="con-lines-spacing-presets">
-                <button type="button" class="con-lines-spacing-btn" data-lines-spacing="20">20</button>
-                <button type="button" class="con-lines-spacing-btn" data-lines-spacing="32">32</button>
-                <button type="button" class="con-lines-spacing-btn" data-lines-spacing="48">48</button>
-                <button type="button" class="con-lines-spacing-btn" data-lines-spacing="64">64</button>
-              </div>
-              <input type="number" class="con-lines-spacing-input" min="12" max="160" step="2" value="32" aria-label="Line spacing px" />
-            </div>
-          </div>
-          <div class="con-lines-styles-section">
-            <div class="con-lines-styles-header">
-              <span class="con-lines-sublabel" data-i18n="conLinesStyles">Styles</span>
-              <button type="button" class="con-board-ctx-sublink" data-lines-save-style="1" data-i18n="conLinesSaveStyle">+ Save Style</button>
-            </div>
-            <div class="con-lines-styles-list"></div>
-          </div>
-          <div class="con-lines-reuse-row">
-            <select class="con-lines-copy-page-select" aria-label="Copy ruling from page"></select>
           </div>
         </div>
 
@@ -5222,35 +5195,45 @@
             <!-- 1b. Per-Object Type Animation Overrides -->
             <div class="bc-section">
               <div class="bc-section-title" data-i18n="bcAnimPerTypeTitle">Animation by Object Type</div>
-              <div class="bc-section-hint" data-i18n="bcAnimPerTypeHint">Optionally choose a specific default/attention animation and reveal animation for each object type, or leave on Use Global Default.</div>
+              <div class="bc-section-hint" data-i18n="bcAnimPerTypeHint">Optionally choose a specific default/attention animation, reveal animation, and durations for each object type, or leave on Use Global Default.</div>
               <table class="bc-anim-per-type-table">
                 <thead>
                   <tr>
                     <th data-i18n="bcAnimPerTypeObjectCol">Object Type</th>
                     <th data-i18n="bcAnimPerTypeDefaultCol">Default / Attention</th>
+                    <th data-i18n="bcAnimPerTypeAttentionDurCol">Attention Dur.</th>
                     <th data-i18n="bcAnimPerTypeRevealCol">Reveal Animation</th>
+                    <th data-i18n="bcAnimPerTypeRevealDurCol">Reveal Dur.</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
                     <td data-i18n="bcAnimTypeNode">Node</td>
                     <td><select id="bc-anim-type-node-default" class="bc-anim-type-select"></select></td>
+                    <td><div class="bc-anim-type-dur-wrap"><input type="number" id="bc-anim-type-node-attention-dur" class="bc-anim-type-dur" min="0.5" max="15" step="0.5" placeholder="Global" data-i18n-placeholder="bcAnimGlobalShort" /><span class="bc-unit">s</span></div></td>
                     <td><select id="bc-anim-type-node-reveal" class="bc-anim-type-select"></select></td>
+                    <td><div class="bc-anim-type-dur-wrap"><input type="number" id="bc-anim-type-node-reveal-dur" class="bc-anim-type-dur" min="0.5" max="15" step="0.5" placeholder="Global" data-i18n-placeholder="bcAnimGlobalShort" /><span class="bc-unit">s</span></div></td>
                   </tr>
                   <tr>
                     <td data-i18n="bcAnimTypeNote">Note</td>
                     <td><select id="bc-anim-type-note-default" class="bc-anim-type-select"></select></td>
+                    <td><div class="bc-anim-type-dur-wrap"><input type="number" id="bc-anim-type-note-attention-dur" class="bc-anim-type-dur" min="0.5" max="15" step="0.5" placeholder="Global" data-i18n-placeholder="bcAnimGlobalShort" /><span class="bc-unit">s</span></div></td>
                     <td><select id="bc-anim-type-note-reveal" class="bc-anim-type-select"></select></td>
+                    <td><div class="bc-anim-type-dur-wrap"><input type="number" id="bc-anim-type-note-reveal-dur" class="bc-anim-type-dur" min="0.5" max="15" step="0.5" placeholder="Global" data-i18n-placeholder="bcAnimGlobalShort" /><span class="bc-unit">s</span></div></td>
                   </tr>
                   <tr>
                     <td data-i18n="bcAnimTypeGroup">Group</td>
                     <td><select id="bc-anim-type-group-default" class="bc-anim-type-select"></select></td>
+                    <td><div class="bc-anim-type-dur-wrap"><input type="number" id="bc-anim-type-group-attention-dur" class="bc-anim-type-dur" min="0.5" max="15" step="0.5" placeholder="Global" data-i18n-placeholder="bcAnimGlobalShort" /><span class="bc-unit">s</span></div></td>
                     <td><select id="bc-anim-type-group-reveal" class="bc-anim-type-select"></select></td>
+                    <td><div class="bc-anim-type-dur-wrap"><input type="number" id="bc-anim-type-group-reveal-dur" class="bc-anim-type-dur" min="0.5" max="15" step="0.5" placeholder="Global" data-i18n-placeholder="bcAnimGlobalShort" /><span class="bc-unit">s</span></div></td>
                   </tr>
                   <tr>
                     <td data-i18n="bcAnimTypeMedia">Image / PDF</td>
                     <td><select id="bc-anim-type-media-default" class="bc-anim-type-select"></select></td>
+                    <td><div class="bc-anim-type-dur-wrap"><input type="number" id="bc-anim-type-media-attention-dur" class="bc-anim-type-dur" min="0.5" max="15" step="0.5" placeholder="Global" data-i18n-placeholder="bcAnimGlobalShort" /><span class="bc-unit">s</span></div></td>
                     <td><select id="bc-anim-type-media-reveal" class="bc-anim-type-select"></select></td>
+                    <td><div class="bc-anim-type-dur-wrap"><input type="number" id="bc-anim-type-media-reveal-dur" class="bc-anim-type-dur" min="0.5" max="15" step="0.5" placeholder="Global" data-i18n-placeholder="bcAnimGlobalShort" /><span class="bc-unit">s</span></div></td>
                   </tr>
                 </tbody>
               </table>

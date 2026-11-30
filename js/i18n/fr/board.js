@@ -1057,6 +1057,7 @@
   "drFilterStartsPh": "Commence par : dé, re...",
   "drFilterEndsPh": "Finit par : ait, ment...",
   "conCtxLines": "Lignes",
+  "conLinesOptionsEllipsis": "Options…",
   "conLinesNone": "Aucune",
   "conLinesLined": "Ligné",
   "conLinesSquared": "Quadrillé",

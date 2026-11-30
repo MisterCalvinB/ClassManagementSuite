@@ -1056,6 +1056,7 @@
   "drFilterStartsPh": "Starts with: un, re...",
   "drFilterEndsPh": "Ends with: ing, ed...",
   "conCtxLines": "Lines",
+  "conLinesOptionsEllipsis": "Options…",
   "conLinesNone": "None",
   "conLinesLined": "Lined",
   "conLinesSquared": "Squared",

@@ -17882,6 +17882,25 @@ body.con-anim-paused .con-media-item[class*="con-anim-"]::before {
       cursor: pointer;
     }
 
+    .bc-anim-type-dur-wrap {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .bc-anim-type-dur {
+      width: 64px;
+      padding: 5px 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      font-family: inherit;
+      background: #ffffff;
+      color: #111111;
+      border: 2px solid #333333;
+      border-radius: 6px;
+      text-align: center;
+    }
+
     .bc-anim-preview-bar {
       display: flex;
       align-items: center;
@@ -17947,7 +17966,9 @@ body.con-anim-paused .con-media-item[class*="con-anim-"]::before {
     body.dark-mode .con-anim-select,
     html.dark .con-anim-select,
     body.dark-mode .bc-anim-type-select,
-    html.dark .bc-anim-type-select {
+    html.dark .bc-anim-type-select,
+    body.dark-mode .bc-anim-type-dur,
+    html.dark .bc-anim-type-dur {
       background: #242424;
       color: #eeeeee;
       border-color: #555555;

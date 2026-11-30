@@ -1056,6 +1056,7 @@
   "drFilterStartsPh": "Inizia con: ri, dis...",
   "drFilterEndsPh": "Finisce con: ato, mente...",
   "conCtxLines": "Righe",
+  "conLinesOptionsEllipsis": "Opzioni…",
   "conLinesNone": "Nessuna",
   "conLinesLined": "Righe",
   "conLinesSquared": "Quadretti",

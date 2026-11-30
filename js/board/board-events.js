@@ -6526,11 +6526,27 @@
 
       function wireLinesContainer(container) {
         if (!container) return;
+        var isCtxBlock = container.id === 'con-board-ctx-lines-block';
         container.addEventListener('click', function (e) {
+          if (e.target.closest('[data-lines-open-popover]')) {
+            e.stopPropagation();
+            if (typeof window.conOpenBoardLinesPopover === 'function') {
+              window.conOpenBoardLinesPopover(container, { preferSide: true });
+            }
+            return;
+          }
           var modeBtn = e.target.closest('[data-lines-mode]');
           if (modeBtn) {
+            var mode = modeBtn.getAttribute('data-lines-mode');
             if (typeof window.conUpdateBoardLinesProp === 'function') {
-              window.conUpdateBoardLinesProp({ type: modeBtn.getAttribute('data-lines-mode') });
+              window.conUpdateBoardLinesProp({ type: mode });
+            }
+            if (isCtxBlock) {
+              if (mode === 'none') {
+                if (typeof window.conCloseBoardLinesPopover === 'function') window.conCloseBoardLinesPopover();
+              } else if (typeof window.conOpenBoardLinesPopover === 'function') {
+                window.conOpenBoardLinesPopover(container, { forceOpen: true, preferSide: true });
+              }
             }
             return;
           }

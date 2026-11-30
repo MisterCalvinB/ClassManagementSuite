@@ -4177,13 +4177,34 @@
       }
       window.conGetDefaultRevealAnim = global.conGetDefaultRevealAnim = conGetDefaultRevealAnim;
 
-      function conGetDefaultRevealDurationMs() {
+      function conGetDefaultRevealDurationMs(entityType) {
         const cfg = _conGetBoardAnimCfg();
+        if (entityType && cfg && cfg.perType && typeof cfg.perType === 'object') {
+          const entry = cfg.perType[String(entityType)];
+          if (entry && entry.revealDurationSec !== undefined && entry.revealDurationSec !== null && entry.revealDurationSec !== '') {
+            const sec = Number(entry.revealDurationSec);
+            if (Number.isFinite(sec) && sec > 0) return Math.max(250, sec * 1000);
+          }
+        }
         const sec = (cfg && Number(cfg.revealDurationSec)) ? Number(cfg.revealDurationSec)
           : ((cfg && Number(cfg.doubleClickDurationSec)) ? Number(cfg.doubleClickDurationSec) : 3.0);
         return Math.max(250, sec * 1000);
       }
       window.conGetDefaultRevealDurationMs = global.conGetDefaultRevealDurationMs = conGetDefaultRevealDurationMs;
+
+      function conGetDefaultAttentionDurationMs(entityType) {
+        const cfg = _conGetBoardAnimCfg();
+        if (entityType && cfg && cfg.perType && typeof cfg.perType === 'object') {
+          const entry = cfg.perType[String(entityType)];
+          if (entry && entry.attentionDurationSec !== undefined && entry.attentionDurationSec !== null && entry.attentionDurationSec !== '') {
+            const sec = Number(entry.attentionDurationSec);
+            if (Number.isFinite(sec) && sec > 0) return Math.max(250, sec * 1000);
+          }
+        }
+        const sec = (cfg && Number(cfg.doubleClickDurationSec)) ? Number(cfg.doubleClickDurationSec) : 3.0;
+        return Math.max(250, sec * 1000);
+      }
+      window.conGetDefaultAttentionDurationMs = global.conGetDefaultAttentionDurationMs = conGetDefaultAttentionDurationMs;
 
       function conPopulateRevealAnimSelect(selectEl, currentVal) {
         if (!selectEl) return;
@@ -4217,7 +4238,7 @@
         const resolved = rawOverride || conGetDefaultRevealAnim(entityType);
         if (!resolved || resolved === 'none') return;
 
-        const totalMs = Math.max(250, Number(options.durationMs) || conGetDefaultRevealDurationMs());
+        const totalMs = Math.max(250, Number(options.durationMs) || conGetDefaultRevealDurationMs(entityType));
         const entityId = entity && entity.id !== undefined ? String(entity.id) : (el.id || (el.dataset && el.dataset.id) || '');
 
         if (el._conRevealTimeout) {
@@ -4305,6 +4326,10 @@
 
       function conApplyBoardAnimationConfig(animCfg) {
         const cfg = animCfg && typeof animCfg === 'object' ? animCfg : {};
+        if (typeof window !== 'undefined') {
+          if (!window.BOARD_CONFIG || typeof window.BOARD_CONFIG !== 'object') window.BOARD_CONFIG = {};
+          window.BOARD_CONFIG.animation = cfg;
+        }
         const root = document.documentElement;
         if (root && root.style) {
           const color = /^#[0-9a-fA-F]{6}$/i.test(cfg.color || '') ? cfg.color : '#ef4444';
@@ -4450,11 +4475,7 @@
 
       function conBlinkNodeAttention(el, durationMs) {
         if (!el) return;
-        const animCfg = _conGetBoardAnimCfg();
-        const cfgDur = (animCfg && Number(animCfg.doubleClickDurationSec))
-          ? animCfg.doubleClickDurationSec * 1000
-          : 3000;
-        const totalMs = Math.max(250, Number(durationMs) || cfgDur);
+        const totalMs = Math.max(250, Number(durationMs) || conGetDefaultAttentionDurationMs('node'));
         const node = conNodes.find(n => n.id === el.id) || null;
         const animKey = conGetDefaultAnim('node');
         const resolved = CON_ANIMATIONS.some(a => a.key === animKey) ? animKey : 'pulse';

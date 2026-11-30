@@ -3458,10 +3458,18 @@
           doubleClickDurationSec: Math.max(0.5, Math.min(15, parseFloat(document.getElementById('bc-anim-dblclick-sec')?.value || '3.0') || 3.0)),
           perType: (() => {
             const out = {};
+            const parseOptDur = (id) => {
+              const raw = (document.getElementById(id)?.value || '').trim();
+              if (!raw) return '';
+              const n = parseFloat(raw);
+              return Number.isFinite(n) ? Math.max(0.5, Math.min(15, n)) : '';
+            };
             ['node', 'note', 'group', 'media'].forEach(type => {
               out[type] = {
                 defaultEffect: getVal('bc-anim-type-' + type + '-default', ''),
-                revealEffect: getVal('bc-anim-type-' + type + '-reveal', '')
+                attentionDurationSec: parseOptDur('bc-anim-type-' + type + '-attention-dur'),
+                revealEffect: getVal('bc-anim-type-' + type + '-reveal', ''),
+                revealDurationSec: parseOptDur('bc-anim-type-' + type + '-reveal-dur')
               };
             });
             return out;
@@ -3792,6 +3800,20 @@
             revSel.appendChild(opt);
           });
           revSel.value = (typeCfg.revealEffect !== undefined && typeCfg.revealEffect !== null) ? String(typeCfg.revealEffect) : '';
+        }
+
+        const attDurInp = document.getElementById('bc-anim-type-' + type + '-attention-dur');
+        if (attDurInp) {
+          attDurInp.value = (typeCfg.attentionDurationSec !== undefined && typeCfg.attentionDurationSec !== null && typeCfg.attentionDurationSec !== '')
+            ? String(typeCfg.attentionDurationSec)
+            : '';
+        }
+
+        const revDurInp = document.getElementById('bc-anim-type-' + type + '-reveal-dur');
+        if (revDurInp) {
+          revDurInp.value = (typeCfg.revealDurationSec !== undefined && typeCfg.revealDurationSec !== null && typeCfg.revealDurationSec !== '')
+            ? String(typeCfg.revealDurationSec)
+            : '';
         }
       });
     };

@@ -3675,6 +3675,7 @@
         conRenderBoardBgPresetsInContextMenu();
         conRenderBoardLayoutOptionsInContextMenu();
         if (typeof window.conRenderBoardLinesControls === 'function') window.conRenderBoardLinesControls();
+        if (typeof window.conCloseBoardLinesPopover === 'function') window.conCloseBoardLinesPopover();
       };
 
       window.conBoardCtxOpenRecord = function () {

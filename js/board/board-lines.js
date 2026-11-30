@@ -424,11 +424,12 @@
     });
   }
 
-  function conOpenBoardLinesPopover(anchorEl) {
+  function conOpenBoardLinesPopover(anchorEl, opts) {
+    opts = opts || {};
     var pop = document.getElementById('con-board-lines-popover');
     if (!pop) return;
     var isOpen = pop.style.display === 'block';
-    if (isOpen) {
+    if (isOpen && !opts.forceOpen) {
       conCloseBoardLinesPopover();
       return;
     }
@@ -436,11 +437,24 @@
     pop.style.display = 'block';
     if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function') {
       var rect = anchorEl.getBoundingClientRect();
-      var popW = pop.offsetWidth || 290;
-      var left = Math.max(8, Math.min(window.innerWidth - popW - 8, rect.left));
-      var top = Math.min(window.innerHeight - (pop.offsetHeight || 260) - 8, rect.bottom + 6);
+      var popW = pop.offsetWidth || 292;
+      var popH = pop.offsetHeight || 260;
+      var left, top;
+      if (opts.preferSide) {
+        var menuEl = anchorEl.closest ? anchorEl.closest('#con-board-ctx-menu') : null;
+        var refRect = menuEl ? menuEl.getBoundingClientRect() : rect;
+        left = refRect.right + 8;
+        if (left + popW > window.innerWidth - 8) {
+          left = refRect.left - popW - 8;
+        }
+        left = Math.max(8, Math.min(window.innerWidth - popW - 8, left));
+        top = Math.max(8, Math.min(window.innerHeight - popH - 8, rect.top));
+      } else {
+        left = Math.max(8, Math.min(window.innerWidth - popW - 8, rect.left));
+        top = Math.max(8, Math.min(window.innerHeight - popH - 8, rect.bottom + 6));
+      }
       pop.style.left = left + 'px';
-      pop.style.top = Math.max(8, top) + 'px';
+      pop.style.top = top + 'px';
     }
   }
 
@@ -522,7 +536,7 @@
     var pop = document.getElementById('con-board-lines-popover');
     if (!pop || pop.style.display !== 'block') return;
     if (pop.contains(e.target)) return;
-    if (e.target && e.target.closest && e.target.closest('#con-tb-lines-btn')) return;
+    if (e.target && e.target.closest && (e.target.closest('#con-tb-lines-btn') || e.target.closest('#con-board-ctx-lines-block'))) return;
     conCloseBoardLinesPopover();
   });
 
