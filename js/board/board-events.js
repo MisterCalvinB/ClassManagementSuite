@@ -5738,6 +5738,13 @@
       el.addEventListener('click', handler);
     })();
     (function () {
+      var el = document.getElementById('con-img-sp-anim-select');
+      if (!el) return;
+      el.addEventListener('change', function () {
+        if (typeof window.conImgSpSetAnimation === 'function') window.conImgSpSetAnimation(this.value);
+      });
+    })();
+    (function () {
       var el = document.querySelector('[data-bev-955]');
       if (!el) return;
       var handler = function (event) { conImgSpSetRevealAnimation(this.value) };
@@ -5886,6 +5893,13 @@
       if (!el) return;
       var handler = function (event) { conPdfSpDelete() };
       el.addEventListener('click', handler);
+    })();
+    (function () {
+      var el = document.getElementById('con-pdf-sp-anim-select');
+      if (!el) return;
+      el.addEventListener('change', function () {
+        if (typeof window.conPdfSpSetAnimation === 'function') window.conPdfSpSetAnimation(this.value);
+      });
     })();
     (function () {
       var el = document.querySelector('[data-bev-980]');
@@ -6329,13 +6343,37 @@
           );
           return;
         }
+        var pFilterBtn = e.target.closest('[data-dr-passage-filter]');
+        if (pFilterBtn) {
+          window.DistantReadingUI.setPassageFilter(pFilterBtn.getAttribute('data-dr-passage-filter'));
+          return;
+        }
+        var pChipBtn = e.target.closest('[data-dr-passage-chip]');
+        if (pChipBtn) {
+          window.DistantReadingUI.runPassages(pChipBtn.getAttribute('data-dr-passage-chip'));
+          return;
+        }
+        var pSendBtn = e.target.closest('[data-dr-send-passage]');
+        if (pSendBtn) {
+          window.DistantReadingUI.sendSinglePassageToBoard(Number(pSendBtn.getAttribute('data-dr-send-passage')));
+          return;
+        }
         var btn = e.target.closest('button');
         if (!btn || !btn.id) return;
         var map = {
+          'dr-import-passage-btn': function () { window.DistantReadingUI.openPassageImporter(); },
+          'dr-scope-toggle-btn': function () { window.DistantReadingUI.toggleScopeDrawer(); },
+          'dr-scope-all-btn': function () { window.DistantReadingUI.selectAllSections(true); },
+          'dr-scope-none-btn': function () { window.DistantReadingUI.selectAllSections(false); },
+          'dr-scope-apply-btn': function () { window.DistantReadingUI.applySectionSelection(); },
+          'dr-scope-close-btn': function () { window.DistantReadingUI.toggleScopeDrawer(false); },
           'dr-paste-toggle-btn': function () { window.DistantReadingUI.togglePasteDrawer(); },
           'dr-paste-cancel-btn': function () { window.DistantReadingUI.togglePasteDrawer(false); },
           'dr-paste-apply-btn': function () { window.DistantReadingUI.applyPastedText(); },
           'dr-load-board-btn': function () { window.DistantReadingUI.loadBoardNotesAsText(); },
+          'dr-analyze-all-btn': function () { window.DistantReadingUI.runAllAnalyses(); },
+          'dr-filter-apply-btn': function () { window.DistantReadingUI.applyFilters(); },
+          'dr-filter-reset-btn': function () { window.DistantReadingUI.resetFilters(); },
           'dr-run-stylistics-btn': function () { window.DistantReadingUI.runStylistics(); },
           'dr-project-stylistics-btn': function () { window.DistantReadingUI.projectStylisticsToBoard(); },
           'dr-run-themes-btn': function () { window.DistantReadingUI.runThemes(); },
@@ -6344,6 +6382,8 @@
           'dr-run-collocations-btn': function () { window.DistantReadingUI.runCollocations(); },
           'dr-project-collocations-btn': function () { window.DistantReadingUI.projectCollocationsToBoard(); },
           'dr-kwic-search-btn': function () { window.DistantReadingUI.runKwicSearch(); },
+          'dr-run-passages-btn': function () { window.DistantReadingUI.runPassages(); },
+          'dr-project-passages-btn': function () { window.DistantReadingUI.projectPassagesToBoard(); },
           'dr-run-compare-btn': function () { window.DistantReadingUI.runComparison(); },
           'dr-project-compare-btn': function () { window.DistantReadingUI.projectComparisonToBoard(); },
           'dr-ai-summary-btn': function () { window.DistantReadingUI.runAiSummary(); },
@@ -6378,8 +6418,24 @@
       }
       var drFilterMaxPct = document.getElementById('dr-filter-maxpct');
       if (drFilterMaxPct) {
+        var _drMaxPctTimer = null;
         drFilterMaxPct.addEventListener('change', function () {
+          clearTimeout(_drMaxPctTimer);
           if (window.DistantReadingUI) window.DistantReadingUI.onFilterChange({ maxPercentage: Math.max(0, parseFloat(this.value) || 0) });
+        });
+        drFilterMaxPct.addEventListener('input', function () {
+          var val = Math.max(0, parseFloat(this.value) || 0);
+          clearTimeout(_drMaxPctTimer);
+          _drMaxPctTimer = setTimeout(function () {
+            if (window.DistantReadingUI) window.DistantReadingUI.onFilterChange({ maxPercentage: val });
+          }, 300);
+        });
+        drFilterMaxPct.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' && window.DistantReadingUI) {
+            e.preventDefault();
+            clearTimeout(_drMaxPctTimer);
+            window.DistantReadingUI.applyFilters();
+          }
         });
       }
       var drFilterStarts = document.getElementById('dr-filter-starts');
@@ -6392,6 +6448,13 @@
             if (window.DistantReadingUI) window.DistantReadingUI.onFilterChange({ excludeStartsWith: val });
           }, 300);
         });
+        drFilterStarts.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' && window.DistantReadingUI) {
+            e.preventDefault();
+            clearTimeout(_drStartsTimer);
+            window.DistantReadingUI.applyFilters();
+          }
+        });
       }
       var drFilterEnds = document.getElementById('dr-filter-ends');
       if (drFilterEnds) {
@@ -6402,6 +6465,13 @@
           _drEndsTimer = setTimeout(function () {
             if (window.DistantReadingUI) window.DistantReadingUI.onFilterChange({ excludeEndsWith: val });
           }, 300);
+        });
+        drFilterEnds.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' && window.DistantReadingUI) {
+            e.preventDefault();
+            clearTimeout(_drEndsTimer);
+            window.DistantReadingUI.applyFilters();
+          }
         });
       }
       var drFilterRules = document.getElementById('dr-filter-rules');
@@ -6414,6 +6484,28 @@
             if (window.DistantReadingUI) window.DistantReadingUI.onFilterChange({ excludeRules: val });
           }, 300);
         });
+        drFilterRules.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' && window.DistantReadingUI) {
+            e.preventDefault();
+            clearTimeout(_drRulesTimer);
+            window.DistantReadingUI.applyFilters();
+          }
+        });
+      }
+      var scopeList = document.getElementById('dr-scope-sections-list');
+      if (scopeList) {
+        scopeList.addEventListener('change', function (e) {
+          var chk = e.target.closest('[data-dr-sec-idx]');
+          if (chk && window.DistantReadingUI) {
+            window.DistantReadingUI.toggleSectionIndex(Number(chk.getAttribute('data-dr-sec-idx')), chk.checked);
+          }
+        });
+      }
+      var charNetTargetLoc = document.getElementById('char-net-target-location');
+      var drProjTarget = document.getElementById('dr-projection-target');
+      if (charNetTargetLoc && drProjTarget) {
+        charNetTargetLoc.addEventListener('change', function () { drProjTarget.value = this.value; });
+        drProjTarget.addEventListener('change', function () { charNetTargetLoc.value = this.value; });
       }
       var cmpSel = document.getElementById('dr-compare-book-b-select');
       if (cmpSel) {
@@ -6433,6 +6525,23 @@
           if (e.key === 'Enter' && window.DistantReadingUI) {
             e.preventDefault();
             window.DistantReadingUI.runKwicSearch();
+          }
+        });
+      }
+      var passageInp = document.getElementById('dr-passage-query-input');
+      if (passageInp) {
+        passageInp.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' && window.DistantReadingUI) {
+            e.preventDefault();
+            window.DistantReadingUI.runPassages();
+          }
+        });
+      }
+      var passageCtxSel = document.getElementById('dr-passage-context-select');
+      if (passageCtxSel) {
+        passageCtxSel.addEventListener('change', function () {
+          if (window.DistantReadingUI && passageInp && passageInp.value.trim()) {
+            window.DistantReadingUI.runPassages();
           }
         });
       }

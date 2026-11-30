@@ -450,14 +450,12 @@
           imgEl.style.filter = '';
         }
       }
+      var mediaAnim = item.anim || (item.blink ? (typeof window.conGetDefaultAnim === 'function' ? window.conGetDefaultAnim('media') : 'pulse') : '');
       if (typeof window.conApplyEntityAnimClass === 'function') {
         wrap.classList.remove('con-media-blink');
-        var mediaAnim = item.blink
-          ? (item.anim || (typeof window.conGetDefaultAnim === 'function' ? window.conGetDefaultAnim('media') : 'pulse'))
-          : (item.anim || '');
         window.conApplyEntityAnimClass(wrap, mediaAnim, false);
       } else {
-        wrap.classList.toggle('con-media-blink', !!item.blink);
+        wrap.classList.toggle('con-media-blink', !!mediaAnim);
       }
       wrap.classList.toggle('con-media-locked', !!item.locked);
       wrap.classList.toggle('con-media-hidden', !!item.hidden);
@@ -467,7 +465,7 @@
         wrap.title = '';
       }
       var miniBlink = wrap.querySelector('.con-media-mini-btn[data-action="blink"]');
-      if (miniBlink) miniBlink.classList.toggle('active', !!item.blink);
+      if (miniBlink) miniBlink.classList.toggle('active', !!mediaAnim);
       var miniLock = wrap.querySelector('.con-media-mini-btn[data-action="lock"]');
       if (miniLock) {
         miniLock.innerHTML = '<img src="../assets/icons/' + (item.locked ? 'unlock' : 'lock') + '.svg" class="btn-icon" alt="" />';
@@ -532,6 +530,7 @@
       newItem.y = (Number(item.y) || 0) + 24;
       newItem.emojiStickers = [];
       newItem.blink = false;
+      newItem.anim = '';
       if (typeof conMediaItems !== 'undefined') conMediaItems.push(newItem);
       if (typeof conBuildMediaWidget === 'function') conBuildMediaWidget(newItem);
     }
@@ -721,8 +720,13 @@
       if (satVal) satVal.textContent = sat + '%';
       var bwBtn = document.getElementById('con-img-sp-preset-bw');
       if (bwBtn) bwBtn.classList.toggle('active', sat === 0);
+      var activeAnim = item.anim || (item.blink ? ((typeof window.conGetDefaultAnim === 'function') ? window.conGetDefaultAnim('media') : 'pulse') : '');
       var blinkBtn = document.getElementById('con-img-sp-blink-btn');
-      if (blinkBtn) blinkBtn.classList.toggle('active', !!item.blink);
+      if (blinkBtn) blinkBtn.classList.toggle('active', !!activeAnim);
+      var imgAnimSel = document.getElementById('con-img-sp-anim-select');
+      if (imgAnimSel && typeof window.conPopulateAnimSelect === 'function') {
+        window.conPopulateAnimSelect(imgAnimSel, activeAnim);
+      }
       var lockBtn = document.getElementById('con-img-sp-lock-btn');
       if (lockBtn) {
         lockBtn.innerHTML = '<img src="../assets/icons/' + (item.locked ? 'unlock' : 'lock') + '.svg" class="btn-icon" alt="" />';
@@ -879,12 +883,39 @@
       if (typeof conMarkBoardDirty === 'function') conMarkBoardDirty();
       else if (typeof boardSetDirty === 'function') boardSetDirty(true);
     };
+    function _conSetMediaAnimation(item, animKey) {
+      if (!item) return;
+      var resolved = String(animKey || '');
+      item.anim = resolved;
+      item.blink = !!resolved;
+      _conApplyMediaStyles(item, _conMediaGetWrap(item));
+      if (_conCtxItem === item) {
+        var imgBlinkBtn = document.getElementById('con-img-sp-blink-btn');
+        if (imgBlinkBtn) imgBlinkBtn.classList.toggle('active', !!resolved);
+        var imgAnimSel = document.getElementById('con-img-sp-anim-select');
+        if (imgAnimSel && imgAnimSel.value !== resolved) imgAnimSel.value = resolved;
+        var pdfBlinkBtn = document.getElementById('con-pdf-sp-blink-btn');
+        if (pdfBlinkBtn) pdfBlinkBtn.classList.toggle('active', !!resolved);
+        var pdfAnimSel = document.getElementById('con-pdf-sp-anim-select');
+        if (pdfAnimSel && pdfAnimSel.value !== resolved) pdfAnimSel.value = resolved;
+      }
+      if (window._conMirrorSend) {
+        window._conMirrorSend({ type: 'media-anim', id: String(item.id), anim: resolved, blink: !!resolved });
+      }
+      if (typeof window.conMarkBoardDirty === 'function') window.conMarkBoardDirty();
+      else if (typeof boardSetDirty === 'function') boardSetDirty(true);
+    }
+    window.conSetMediaAnimation = global.conSetMediaAnimation = _conSetMediaAnimation;
+
+    window.conImgSpSetAnimation = function (animKey) {
+      if (!_conCtxItem) return;
+      _conSetMediaAnimation(_conCtxItem, animKey);
+    };
     window.conImgSpToggleBlink = function () {
       if (!_conCtxItem) return;
-      _conCtxItem.blink = !_conCtxItem.blink;
-      _conApplyMediaStyles(_conCtxItem, _conMediaGetWrap(_conCtxItem));
-      var btn = document.getElementById('con-img-sp-blink-btn');
-      if (btn) btn.classList.toggle('active', !!_conCtxItem.blink);
+      var cur = _conCtxItem.anim || (_conCtxItem.blink ? ((typeof window.conGetDefaultAnim === 'function') ? window.conGetDefaultAnim('media') : 'pulse') : '');
+      var defAnim = (typeof window.conGetDefaultAnim === 'function') ? window.conGetDefaultAnim('media') : 'pulse';
+      _conSetMediaAnimation(_conCtxItem, cur ? '' : defAnim);
     };
     window.conImgSpToggleFullscreen = function (targetItem) {
       var item = targetItem || _conCtxItem || window._conCtxItem;
@@ -1109,8 +1140,13 @@
       var op = (item.opacity != null && Number.isFinite(Number(item.opacity))) ? Number(item.opacity) : 1;
       if (opSlider) opSlider.value = String(op);
       if (opVal) opVal.textContent = Math.round(op * 100) + '%';
+      var activePdfAnim = item.anim || (item.blink ? ((typeof window.conGetDefaultAnim === 'function') ? window.conGetDefaultAnim('media') : 'pulse') : '');
       var blinkBtn = document.getElementById('con-pdf-sp-blink-btn');
-      if (blinkBtn) blinkBtn.classList.toggle('active', !!item.blink);
+      if (blinkBtn) blinkBtn.classList.toggle('active', !!activePdfAnim);
+      var pdfAnimSel = document.getElementById('con-pdf-sp-anim-select');
+      if (pdfAnimSel && typeof window.conPopulateAnimSelect === 'function') {
+        window.conPopulateAnimSelect(pdfAnimSel, activePdfAnim);
+      }
       var lockBtn = document.getElementById('con-pdf-sp-lock-btn');
       if (lockBtn) {
         lockBtn.innerHTML = '<img src="../assets/icons/' + (item.locked ? 'unlock' : 'lock') + '.svg" class="btn-icon" alt="" />';
@@ -1191,12 +1227,15 @@
       _conCtxItem.opacity = v;
       _conApplyMediaStyles(_conCtxItem, _conMediaGetWrap(_conCtxItem));
     };
+    window.conPdfSpSetAnimation = function (animKey) {
+      if (!_conCtxItem) return;
+      _conSetMediaAnimation(_conCtxItem, animKey);
+    };
     window.conPdfSpToggleBlink = function () {
       if (!_conCtxItem) return;
-      _conCtxItem.blink = !_conCtxItem.blink;
-      _conApplyMediaStyles(_conCtxItem, _conMediaGetWrap(_conCtxItem));
-      var btn = document.getElementById('con-pdf-sp-blink-btn');
-      if (btn) btn.classList.toggle('active', !!_conCtxItem.blink);
+      var cur = _conCtxItem.anim || (_conCtxItem.blink ? ((typeof window.conGetDefaultAnim === 'function') ? window.conGetDefaultAnim('media') : 'pulse') : '');
+      var defAnim = (typeof window.conGetDefaultAnim === 'function') ? window.conGetDefaultAnim('media') : 'pulse';
+      _conSetMediaAnimation(_conCtxItem, cur ? '' : defAnim);
     };
     window.conPdfSpToggleFullscreen = function (targetItem) {
       var item = targetItem || _conCtxItem || window._conCtxItem;

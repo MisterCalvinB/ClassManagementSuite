@@ -2676,9 +2676,17 @@
           if (window._conMirrorSend) window._conMirrorSend({ type: 'media-hide', id: item.id, hidden: !!item.hidden });
         });
         const blinkMiniBtn = _mkMini('blink', 'Blink on/off', 'blink', () => {
-          item.blink = !item.blink;
-          if (typeof _conApplyMediaStyles === 'function') _conApplyMediaStyles(item, wrap);
-          if (window._conMirrorSend) window._conMirrorSend({ type: 'media-blink', id: item.id, blink: !!item.blink });
+          const cur = item.anim || (item.blink ? ((typeof window.conGetDefaultAnim === 'function') ? window.conGetDefaultAnim('media') : 'pulse') : '');
+          const defAnim = (typeof window.conGetDefaultAnim === 'function') ? window.conGetDefaultAnim('media') : 'pulse';
+          const next = cur ? '' : defAnim;
+          if (typeof window.conSetMediaAnimation === 'function') {
+            window.conSetMediaAnimation(item, next);
+          } else {
+            item.anim = next;
+            item.blink = !!next;
+            if (typeof _conApplyMediaStyles === 'function') _conApplyMediaStyles(item, wrap);
+            if (window._conMirrorSend) window._conMirrorSend({ type: 'media-anim', id: String(item.id), anim: next, blink: !!next });
+          }
         });
         const fullMiniBtn = _mkMini('fullscreen', 'Fullscreen', 'fullscreen', () => {
           window._conCtxItem = item;
@@ -3305,6 +3313,8 @@
           hidden: !!raw.hidden,
           locked: !!raw.locked,
           blink: !!raw.blink,
+          anim: raw.anim ? String(raw.anim) : '',
+          revealAnim: raw.revealAnim ? String(raw.revealAnim) : '',
           borderWidth: Number(raw.borderWidth) || 0,
           borderStyle: raw.borderStyle || 'solid',
           borderColor: raw.borderColor || '#111111',

@@ -71,6 +71,7 @@
     const jaccardPct = union > 0 ? Math.round((intersection / union) * 1000) / 10 : 0;
 
     // Log-odds ratio with smoothing for distinctive vocabulary
+    const maxPercentage = Math.max(0, parseFloat((options || {}).maxPercentage) || 0);
     const nA = Math.max(1, tokA.length);
     const nB = Math.max(1, tokB.length);
     const allWords = new Set([...vocabA, ...vocabB]);
@@ -81,6 +82,7 @@
       const cA = freqA.get(w) || 0;
       const cB = freqB.get(w) || 0;
       if (cA + cB < 3) return;
+      if (maxPercentage > 0 && (((cA / nA) * 100 > maxPercentage) || ((cB / nB) * 100 > maxPercentage))) return;
       const rA = (cA + 0.5) / (nA + 1);
       const rB = (cB + 0.5) / (nB + 1);
       const logRatio = Math.log2(rA / rB);

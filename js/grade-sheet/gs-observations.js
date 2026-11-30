@@ -785,7 +785,15 @@
         ? `<span class="obs-pill-name" style="text-decoration:underline;text-decoration-thickness:${underlineThickness};text-underline-offset:2px;">${escapeHtml(name)}</span>`
         : `<span class="obs-pill-name">${escapeHtml(name)}</span>`;
 
-      const renderRemarkNumBadge = (displayNum) => `<sup class="obs-pill-remark-num" style="display:inline-flex;align-items:center;justify-content:center;min-width:1.45em;height:1.45em;padding:0 0.25em;box-sizing:border-box;border:1px solid currentColor;border-radius:999px;font-size:0.72em;font-weight:800;line-height:1;vertical-align:super;margin-left:2px;">${escapeHtml(displayNum)}</sup>`;
+      const renderRemarkNumBadge = (displayNum) => {
+        const text = String(displayNum == null ? '' : displayNum).trim();
+        const isSingle = text.length <= 1;
+        const w = isSingle ? 10 : Math.max(12, 5 + text.length * 4);
+        const shape = isSingle
+          ? `<circle cx="5" cy="5" r="4.4" fill="none" stroke="currentColor" stroke-width="1"/>`
+          : `<rect x="0.6" y="0.6" width="${w - 1.2}" height="8.8" rx="4.4" ry="4.4" fill="none" stroke="currentColor" stroke-width="1"/>`;
+        return `<span class="obs-pill-remark-num" style="display:inline-flex;align-items:center;vertical-align:middle;position:relative;top:-0.5px;margin-left:2px;"><svg width="${w}" height="10" viewBox="0 0 ${w} 10" style="display:block;overflow:visible;" aria-hidden="true">${shape}<text x="${w / 2}" y="5.25" text-anchor="middle" dominant-baseline="central" fill="currentColor" font-size="6.2" font-weight="800" font-family="inherit">${escapeHtml(text)}</text></svg></span>`;
+      };
 
       const numOnlyRemarks = remarks.filter(r => (!r.text || !r.text.trim()) && r.num && r.num.trim());
       const textRemarks = remarks.filter(r => r.text && r.text.trim());

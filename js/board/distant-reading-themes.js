@@ -349,16 +349,27 @@
       for (let i = 0; i < rawTokens.length; i++) {
         let tok = rawTokens[i].trim();
         if (!tok) continue;
-        if (!/^[a-zà-öø-ÿ]+$/.test(tok) || isExcludedWord(tok) || tok.length < 3) {
+        let skipTok = !/^[a-zà-öø-ÿ]+$/.test(tok) || isExcludedWord(tok) || tok.length < 3;
+        if (!skipTok && tokenFilter) {
+          if (tokenFilter.inflectionMode === 'fold') {
+            tok = tokenFilter.normalize(tok, knownSet);
+            if (tok.length < 3 || isExcludedWord(tok)) skipTok = true;
+          } else if (tokenFilter.inflectionMode === 'filter') {
+            const lemma = tokenFilter.normalize(tok, knownSet);
+            if (lemma !== tok && (knownSet.has(lemma) || isExcludedWord(lemma))) skipTok = true;
+          }
+        }
+        if (!skipTok && maxPercentage > 0) {
+          const tc = tfTotal.get(tok) || 0;
+          if (tc > 0 && ((tc / totalWords) * 100) > maxPercentage) skipTok = true;
+        }
+        if (skipTok) {
           if (currentPhrase.length >= 2 && currentPhrase.length <= 3) {
             const p = currentPhrase.join(' ');
             phraseCounts.set(p, (phraseCounts.get(p) || 0) + 1);
           }
           currentPhrase = [];
         } else {
-          if (tokenFilter && tokenFilter.inflectionMode === 'fold') {
-            tok = tokenFilter.normalize(tok, knownSet);
-          }
           currentPhrase.push(tok);
           if (currentPhrase.length > 3) currentPhrase = [];
         }
@@ -600,6 +611,163 @@
         }
       }
       return results;
+    },
+
+    /**
+     * Find passages linked to a query word either directly or implicitly via semantic themes & co-occurrence.
+     */
+    findWordAndThemePassages(rawText, query, options = {}) {
+      const cleanQuery = String(query || '').trim();
+      if (!rawText || !cleanQuery) {
+        return { query: cleanQuery, matchedThemes: [], cooccurringWords: [], passages: [] };
+      }
+
+      const lang = _detectLang(rawText, options.lang);
+      const contextMode = options.contextMode || 'window'; // 'sentence' | 'window' | 'paragraph'
+      const maxResults = Math.max(10, options.maxResults || 45);
+      const qLower = cleanQuery.toLowerCase();
+      const qParts = qLower.split(/\s+/).filter(Boolean);
+      const filterOpts = options.filterOptions || {};
+
+      const tokenFilter = (global.DocumentWordbankFilters && typeof global.DocumentWordbankFilters.createTokenFilter === 'function')
+        ? global.DocumentWordbankFilters.createTokenFilter({
+            lang,
+            commonWordTier: filterOpts.commonWordTier != null ? filterOpts.commonWordTier : 'basic',
+            inflectionMode: filterOpts.inflectionMode || 'off',
+            excludeStartsWith: filterOpts.excludeStartsWith || '',
+            excludeEndsWith: filterOpts.excludeEndsWith || '',
+            excludeRules: filterOpts.excludeRules || '',
+            fallbackStopwords: THEME_STOPWORDS
+          })
+        : null;
+      const isExcluded = (w) => tokenFilter ? tokenFilter.isExcluded(w) : THEME_STOPWORDS.has(w);
+
+      // 1. Find semantic themes containing the query word (or its base form)
+      const qNorm = (tokenFilter && typeof tokenFilter.normalize === 'function')
+        ? tokenFilter.normalize(qLower, null)
+        : qLower;
+      const allThemes = [...this.getBuiltInThemes(lang), ...(Array.isArray(options.customThemes) ? options.customThemes : [])];
+      const matchedThemes = [];
+      const themeTermSet = new Set();
+      const themeTermToLabels = new Map();
+
+      allThemes.forEach(theme => {
+        const terms = (theme.terms || []).map(t => String(t || '').toLowerCase().trim()).filter(Boolean);
+        const hitsQuery = terms.some(t => t === qLower || t === qNorm || (qParts.length === 1 && t.includes(qLower) && qLower.length >= 4));
+        if (hitsQuery) {
+          matchedThemes.push({ id: theme.id, label: theme.label, labelKey: theme.labelKey, color: theme.color, terms });
+          terms.forEach(t => {
+            if (t !== qLower && !THEME_STOPWORDS.has(t)) {
+              themeTermSet.add(t);
+              if (!themeTermToLabels.has(t)) themeTermToLabels.set(t, []);
+              themeTermToLabels.get(t).push(theme);
+            }
+          });
+        }
+      });
+
+      // 2. Discover top co-occurring content words around direct mentions (±15 words)
+      const allWords = tokenizeLower(rawText);
+      const coocCounts = new Map();
+      if (qParts.length === 1) {
+        for (let i = 0; i < allWords.length; i++) {
+          if (allWords[i] === qLower || (qNorm !== qLower && allWords[i] === qNorm)) {
+            const start = Math.max(0, i - 15);
+            const end = Math.min(allWords.length, i + 16);
+            for (let j = start; j < end; j++) {
+              if (j === i) continue;
+              const cw = allWords[j];
+              if (cw.length < 3 || cw === qLower || isExcluded(cw)) continue;
+              coocCounts.set(cw, (coocCounts.get(cw) || 0) + 1);
+            }
+          }
+        }
+      }
+      const cooccurringWords = Array.from(coocCounts.entries())
+        .filter(([, cnt]) => cnt >= 2 || coocCounts.size <= 12)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 10)
+        .map(([term, count]) => ({ term, count }));
+      const coocSet = new Set(cooccurringWords.map(c => c.term));
+
+      // 3. Build passage units with optional section labels
+      const sections = Array.isArray(options.sections) && options.sections.length > 0
+        ? options.sections
+        : [{ title: '', text: String(rawText) }];
+
+      const units = [];
+      sections.forEach(sec => {
+        const secText = String(sec.text || '');
+        if (!secText.trim()) return;
+        if (contextMode === 'paragraph') {
+          const paras = secText.split(/\r?\n\s*\r?\n+/).map(p => p.replace(/\s+/g, ' ').trim()).filter(Boolean);
+          paras.forEach(p => units.push({ text: p, sectionTitle: sec.title || '' }));
+        } else {
+          const sents = secText
+            .replace(/\r?\n+/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .split(/(?<=[.!?…])\s+(?=["«"'(\[]?[A-ZÀ-ÖØ-ß0-9])/);
+          if (contextMode === 'sentence') {
+            sents.forEach(s => { if (s.trim()) units.push({ text: s.trim(), sectionTitle: sec.title || '' }); });
+          } else {
+            // 'window': 3-sentence sliding window (step 2 to avoid near-duplicate overlaps)
+            for (let i = 0; i < sents.length; i += 2) {
+              const slice = sents.slice(i, i + 3).map(s => s.trim()).filter(Boolean);
+              if (slice.length > 0) units.push({ text: slice.join(' '), sectionTitle: sec.title || '' });
+            }
+          }
+        }
+      });
+
+      const escQ = qLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const directRe = new RegExp('(?:^|[^a-zà-öø-ÿ0-9])' + escQ + '(?:$|[^a-zà-öø-ÿ0-9])', 'i');
+
+      const passages = [];
+      for (let i = 0; i < units.length; i++) {
+        const u = units[i];
+        const hasDirect = directRe.test(u.text);
+        const tokens = u.text.toLowerCase().match(/[a-zà-öø-ÿ]+/g) || [];
+        const matchedThemeTerms = [];
+        const matchedThemesMap = new Map();
+        const matchedCooc = [];
+
+        for (let k = 0; k < tokens.length; k++) {
+          const tok = tokens[k];
+          if (themeTermSet.has(tok)) {
+            if (matchedThemeTerms.indexOf(tok) === -1) matchedThemeTerms.push(tok);
+            (themeTermToLabels.get(tok) || []).forEach(th => matchedThemesMap.set(th.id, th));
+          }
+          if (coocSet.has(tok) && matchedCooc.indexOf(tok) === -1) {
+            matchedCooc.push(tok);
+          }
+        }
+
+        const hasTheme = matchedThemeTerms.length > 0;
+        const hasCooc = matchedCooc.length >= (matchedThemes.length > 0 ? 2 : 1);
+        if (!hasDirect && !hasTheme && !hasCooc) continue;
+
+        const matchType = hasDirect ? 'direct' : (hasTheme ? 'theme' : 'cooccurrence');
+        const score = (hasDirect ? 100 : 0) + (matchedThemeTerms.length * 10) + (matchedCooc.length * 6);
+        passages.push({
+          text: u.text,
+          sectionTitle: u.sectionTitle,
+          matchType,
+          directTerms: hasDirect ? [cleanQuery] : [],
+          themeTerms: matchedThemeTerms,
+          cooccurringTerms: matchedCooc,
+          themes: Array.from(matchedThemesMap.values()),
+          score
+        });
+      }
+
+      passages.sort((a, b) => b.score - a.score);
+      return {
+        query: cleanQuery,
+        matchedThemes,
+        cooccurringWords,
+        passages: passages.slice(0, maxResults)
+      };
     }
   };
 

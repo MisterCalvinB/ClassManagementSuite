@@ -935,12 +935,20 @@
           <option value="it">IT</option>
         </select>
         <span id="char-net-book-status" style="font-size:0.75rem; font-weight:700; color:#555;"></span>
+        <button type="button" class="action-btn btn-grey btn-sm" id="dr-import-passage-btn" data-i18n="drImportPassageBtn">Select Passage…</button>
+        <button type="button" class="action-btn btn-grey btn-sm" id="dr-scope-toggle-btn" data-i18n="drScopeToggleBtn">Sections</button>
+        <span id="dr-scope-summary" class="char-net-badge" style="font-size:0.72rem;">Full text</span>
         <button type="button" class="action-btn btn-grey btn-sm" id="dr-paste-toggle-btn" data-i18n="drPasteTextBtn">Paste Text</button>
         <label class="action-btn btn-grey btn-sm" style="cursor:pointer; margin:0;">
           <span data-i18n="drUploadFileBtn">Upload .txt/.md</span>
           <input type="file" id="dr-file-upload-input" accept=".txt,.md,.csv" style="display:none;" />
         </label>
         <button type="button" class="action-btn btn-grey btn-sm" id="dr-load-board-btn" data-i18n="drLoadBoardBtn">Analyze Board Notes</button>
+        <button type="button" class="action-btn btn-sm" id="dr-analyze-all-btn"
+          style="background:#e2c96e; font-weight:800; display:inline-flex; align-items:center; gap:5px;">
+          <img src="../assets/icons/search.svg" class="btn-icon" alt="" />
+          <span data-i18n="drAnalyzeAllBtn">Analyze All</span>
+        </button>
       </div>
 
       <!-- Vocabulary Filter Bar -->
@@ -970,6 +978,10 @@
           <input type="number" id="dr-filter-maxpct" min="0" max="100" step="0.1" value="0"
             style="width:62px; padding:4px 6px; border:2px solid #333; border-radius:6px; font-size:0.78rem; background:#fff;" />
         </label>
+        <button type="button" class="action-btn btn-sm" id="dr-filter-apply-btn"
+          style="padding:4px 10px; background:#e2c96e; font-weight:800; font-size:0.75rem;" data-i18n="drFilterApplyBtn">Apply</button>
+        <button type="button" class="action-btn btn-grey btn-sm" id="dr-filter-reset-btn"
+          style="padding:4px 10px; font-size:0.75rem;" data-i18n="drFilterResetBtn">Reset</button>
       </div>
 
       <!-- Optional Paste Drawer -->
@@ -978,6 +990,26 @@
         <div style="display:flex; justify-content:flex-end; gap:8px;">
           <button type="button" class="action-btn btn-grey btn-sm" id="dr-paste-cancel-btn" data-i18n="btnCancel">Cancel</button>
           <button type="button" class="action-btn btn-sm" id="dr-paste-apply-btn" style="background:#e2c96e; font-weight:800;" data-i18n="drApplyTextBtn">Use Text</button>
+        </div>
+      </div>
+
+      <!-- Analyzed Text Scope & Sections Drawer -->
+      <div id="dr-scope-drawer" class="dr-scope-drawer" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span style="font-size:0.78rem; font-weight:800; color:#333;" data-i18n="drScopeTitle">Analyzed Text Elements &amp; Sections</span>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button type="button" class="action-btn btn-grey btn-sm" id="dr-scope-all-btn" data-i18n="charNetSelectAll">Select All</button>
+            <button type="button" class="action-btn btn-grey btn-sm" id="dr-scope-none-btn" data-i18n="charNetDeselectAll">Deselect All</button>
+            <button type="button" class="action-btn btn-sm" id="dr-scope-apply-btn" style="background:#e2c96e; font-weight:800;" data-i18n="drScopeApplyBtn">Apply Selection</button>
+            <button type="button" class="action-btn btn-grey btn-sm" id="dr-scope-close-btn" data-i18n="charNetCloseBtn">Close</button>
+          </div>
+        </div>
+        <div class="dr-scope-grid">
+          <div id="dr-scope-sections-list" class="dr-scope-sections"></div>
+          <div style="display:flex; flex-direction:column; gap:4px;">
+            <div style="font-size:0.72rem; font-weight:700; color:#555;" data-i18n="drScopePreviewLabel">Included Text Preview (what is currently analyzed):</div>
+            <textarea id="dr-scope-preview-text" class="dr-scope-preview" readonly spellcheck="false"></textarea>
+          </div>
         </div>
       </div>
 
@@ -993,6 +1025,7 @@
         <button type="button" class="dr-tab-btn" data-dr-tab="stylistics" data-i18n="drTabStylistics">Stylistics (Kincaid)</button>
         <button type="button" class="dr-tab-btn" data-dr-tab="themes" data-i18n="drTabThemes">Themes & Narrative Arc</button>
         <button type="button" class="dr-tab-btn" data-dr-tab="collocations" data-i18n="drTabCollocations">Collocations & Idioms</button>
+        <button type="button" class="dr-tab-btn" data-dr-tab="passages" data-i18n="drTabPassages">Passage Explorer</button>
         <button type="button" class="dr-tab-btn" data-dr-tab="compare" data-i18n="drTabCompare">Compare Books</button>
       </div>
 
@@ -1042,10 +1075,17 @@
           <div class="char-net-card">
             <div class="char-net-section-title">
               <span data-i18n="charNetSettingsHeading">Network & Interaction Settings</span>
-              <label style="font-size:0.74rem; font-weight:700; display:inline-flex; align-items:center; gap:5px; text-transform:none;">
-                <input type="checkbox" id="dr-color-communities" checked style="accent-color:#333;" />
-                <span data-i18n="drColorCommunities">Color by Community</span>
-              </label>
+              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <label style="font-size:0.74rem; font-weight:700; display:inline-flex; align-items:center; gap:5px; text-transform:none;">
+                  <input type="checkbox" id="dr-color-communities" checked style="accent-color:#333;" />
+                  <span data-i18n="drColorCommunities">Color by Community</span>
+                </label>
+                <button type="button" class="action-btn btn-sm" id="char-net-generate-btn" data-bev-150="1"
+                  style="padding:5px 14px; background:#e2c96e; font-weight:800; font-size:0.78rem; display:inline-flex; align-items:center; gap:6px;">
+                  <img src="../assets/icons/links.svg" class="btn-icon" alt="" />
+                  <span data-i18n="charNetGenerateBtn">Generate Network Constellation</span>
+                </button>
+              </div>
             </div>
             <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
               <div>
@@ -1163,7 +1203,34 @@
           </div>
         </div>
 
-        <!-- PANE 5: COMPARE BOOKS -->
+        <!-- PANE 5: PASSAGE EXPLORER (Direct & Thematic Links) -->
+        <div class="dr-tab-pane" data-dr-pane="passages" style="display:none; flex-direction:column; gap:12px;">
+          <div class="dr-passage-toolbar">
+            <input type="text" id="dr-passage-query-input" class="char-net-alias-input" style="flex:1; min-width:200px;"
+              data-i18n-placeholder="drPassageQueryPh" placeholder="Type a word or motif (e.g. crown, forest, fear)..." />
+            <select id="dr-passage-context-select" aria-label="Passage context"
+              style="padding:5px 8px; border:2px solid #333; border-radius:6px; font-weight:600; background:#fff; font-size:0.78rem;">
+              <option value="window" selected data-i18n="drPassageCtxWindow">±2 Sentences</option>
+              <option value="sentence" data-i18n="drPassageCtxSentence">Single Sentence</option>
+              <option value="paragraph" data-i18n="drPassageCtxParagraph">Paragraph</option>
+            </select>
+            <button type="button" class="action-btn" id="dr-run-passages-btn" style="background:#e2c96e; font-weight:800;" data-i18n="drRunPassagesBtn">Find Passages</button>
+            <button type="button" class="action-btn btn-grey" id="dr-project-passages-btn" data-i18n="drProjectPassagesBtn">Send Passages to Board</button>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+            <div style="display:flex; gap:6px; align-items:center;" id="dr-passage-filter-pills">
+              <button type="button" class="dr-filter-pill active" data-dr-passage-filter="all" data-i18n="drPassageFilterAll">All</button>
+              <button type="button" class="dr-filter-pill" data-dr-passage-filter="direct" data-i18n="drPassageFilterDirect">Direct</button>
+              <button type="button" class="dr-filter-pill" data-dr-passage-filter="implicit" data-i18n="drPassageFilterImplicit">Implicit (Themes)</button>
+            </div>
+            <div id="dr-passage-related-chips" class="dr-chip-wrap" style="flex:1; justify-content:flex-end;"></div>
+          </div>
+          <div id="dr-passage-results" class="dr-passage-list">
+            <div class="dr-empty-hint" data-i18n="drPassageEmptyHint">Enter a word above to preview direct mentions and thematically linked passages.</div>
+          </div>
+        </div>
+
+        <!-- PANE 6: COMPARE BOOKS -->
         <div class="dr-tab-pane" data-dr-pane="compare" style="display:none; flex-direction:column; gap:12px;">
           <div class="char-net-card">
             <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
@@ -1237,12 +1304,7 @@
           </select>
         </div>
         <div style="display:flex; gap:10px; align-items:center;">
-          <button type="button" class="action-btn btn-grey" data-bev-149="1" data-i18n="btnCancel">Cancel</button>
-          <button type="button" class="action-btn" id="char-net-generate-btn" data-bev-150="1"
-            style="padding:8px 20px; background:#e2c96e; font-weight:800; display:inline-flex; align-items:center; gap:6px;">
-            <img src="../assets/icons/links.svg" class="btn-icon" alt="" />
-            <span data-i18n="charNetGenerateBtn">Generate Network Constellation</span>
-          </button>
+          <button type="button" class="action-btn btn-grey" data-bev-149="1" data-i18n="charNetCloseBtn">Close</button>
         </div>
       </div>
     </div>
@@ -6011,6 +6073,9 @@
             data-hover-help="Delete" data-i18n-help="conSpDelete"><img src="../assets/icons/delete.svg" class="btn-icon" alt="" /></button>
         </div>
         <div class="con-anim-picker-row">
+          <select id="con-img-sp-anim-select" class="con-anim-select" data-hover-help="Animation effect" data-i18n-help="conAnimEffectLabel"></select>
+        </div>
+        <div class="con-anim-picker-row">
           <select id="con-img-sp-reveal-anim-select" class="con-anim-select" data-bev-955="1" data-hover-help="Reveal animation" data-i18n-help="conRevealAnimLabel"></select>
         </div>
       </div>
@@ -6112,6 +6177,9 @@
             data-hover-help="Open Folder" data-i18n-help="conSpFolder"><img src="../assets/icons/file-manager.svg" class="btn-icon" alt="" /></button>
           <button type="button" class="con-board-ctx-action-btn danger" data-bev-979="1"
             data-hover-help="Delete" data-i18n-help="conSpDelete"><img src="../assets/icons/delete.svg" class="btn-icon" alt="" /></button>
+        </div>
+        <div class="con-anim-picker-row">
+          <select id="con-pdf-sp-anim-select" class="con-anim-select" data-hover-help="Animation effect" data-i18n-help="conAnimEffectLabel"></select>
         </div>
         <div class="con-anim-picker-row">
           <select id="con-pdf-sp-reveal-anim-select" class="con-anim-select" data-bev-980="1" data-hover-help="Reveal animation" data-i18n-help="conRevealAnimLabel"></select>

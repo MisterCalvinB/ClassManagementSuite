@@ -18,7 +18,10 @@
   ];
 
   const state = {
+    fullText: '',
     rawText: '',
+    sections: [],
+    selectedSectionIndices: new Set(),
     bookLabel: '',
     lang: 'en',
     langOverride: 'auto',
@@ -33,6 +36,10 @@
     collocations: null,
     idiomsResult: null,
     kwicQuery: '',
+    passageQuery: '',
+    passageContextMode: 'window',
+    passageFilter: 'all',
+    passageResult: null,
     aiSummaryText: '',
     compareTextB: '',
     compareBookBLabel: '',
@@ -109,17 +116,96 @@
     if (cmpA) cmpA.textContent = state.bookLabel || _t('drCustomTextLabel', 'Custom Text');
   }
 
-  function _resetCachedAnalyses() {
+  function _syncFilterOptionsFromDom() {
+    const tierEl = document.getElementById('dr-filter-tier');
+    const inflectEl = document.getElementById('dr-filter-inflect');
+    const startsEl = document.getElementById('dr-filter-starts');
+    const endsEl = document.getElementById('dr-filter-ends');
+    const rulesEl = document.getElementById('dr-filter-rules');
+    const maxPctEl = document.getElementById('dr-filter-maxpct');
+
+    if (tierEl) state.filterOptions.commonWordTier = tierEl.value || 'basic';
+    if (inflectEl) state.filterOptions.inflectionMode = inflectEl.value || 'off';
+    if (startsEl) state.filterOptions.excludeStartsWith = startsEl.value || '';
+    if (endsEl) state.filterOptions.excludeEndsWith = endsEl.value || '';
+    if (rulesEl) state.filterOptions.excludeRules = rulesEl.value || '';
+    if (maxPctEl) state.filterOptions.maxPercentage = Math.max(0, parseFloat(maxPctEl.value) || 0);
+  }
+
+  function _clearAnalysisDom(clearCharacters) {
+    if (clearCharacters) {
+      renderCharactersTable();
+    }
+    const ids = [
+      'dr-stylistics-kpis', 'dr-sentence-hist', 'dr-readability-curve',
+      'dr-theme-fields-list', 'dr-theme-keywords', 'dr-sentiment-arc', 'dr-char-theme-matrix',
+      'dr-collocations-tbody', 'dr-idioms-list', 'dr-kwic-results',
+      'dr-passage-related-chips'
+    ];
+    ids.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = '';
+    });
+    const passEl = document.getElementById('dr-passage-results');
+    if (passEl) {
+      passEl.innerHTML = '<div class="dr-empty-hint">' + _t('drPassageEmptyHint', 'Enter a word above to preview direct mentions and thematically linked passages.') + '</div>';
+    }
+    const cmpWrap = document.getElementById('dr-compare-results');
+    if (cmpWrap) cmpWrap.style.display = 'none';
+  }
+
+  function _resetCachedAnalyses(options = {}) {
     state.stylistics = null;
     state.themes = null;
     state.collocations = null;
     state.idiomsResult = null;
     state.lastMetrics = null;
+    state.passageResult = null;
+    state.compareResult = null;
     state.aiSummaryText = '';
+    if (options.clearCharacters) {
+      state.detectedCharacters = [];
+      state.mergeSelectedIds.clear();
+      state.pairExcerpts = {};
+    }
     const aiBox = document.getElementById('dr-ai-summary-output');
     if (aiBox) {
       aiBox.textContent = '';
       aiBox.style.display = 'none';
+    }
+    _clearAnalysisDom(!!options.clearCharacters);
+  }
+
+  async function runActiveTabAnalysis() {
+    if (!state.rawText || !state.rawText.trim()) return;
+    if (state.activeTab === 'characters') await scanCharacters({ silent: true });
+    else if (state.activeTab === 'stylistics') await runStylistics();
+    else if (state.activeTab === 'themes') await runThemes();
+    else if (state.activeTab === 'collocations') await runCollocations();
+    else if (state.activeTab === 'passages' && state.passageQuery) runPassages(state.passageQuery);
+    else if (state.activeTab === 'compare' && state.compareTextB && state.compareTextB.trim()) await runComparison();
+  }
+
+  async function runAllAnalyses() {
+    if (!state.rawText || !state.rawText.trim()) {
+      _toast(_t('charNetNoBookError', 'Please select or load a novel first.'), true);
+      return;
+    }
+    _syncFilterOptionsFromDom();
+    _resetCachedAnalyses({ clearCharacters: true });
+    const btn = document.getElementById('dr-analyze-all-btn');
+    try {
+      if (btn) btn.disabled = true;
+      await scanCharacters({ silent: true });
+      await runStylistics();
+      await runThemes();
+      await runCollocations();
+      if (state.compareTextB && state.compareTextB.trim()) {
+        await runComparison();
+      }
+      _toast(_t('drTextLoadedToast', 'Analysis complete.'), false);
+    } finally {
+      if (btn) btn.disabled = false;
     }
   }
 
@@ -136,11 +222,17 @@
       pane.style.display = isMatch ? 'flex' : 'none';
     });
 
-    // Auto-run lightweight tab analysis on first visit if text is loaded
+    // Consistently auto-run unpopulated tab analysis when text is loaded
     if (state.rawText && state.rawText.trim().length > 0) {
-      if (state.activeTab === 'stylistics' && !state.stylistics) runStylistics();
-      else if (state.activeTab === 'themes' && !state.themes) runThemes();
-      else if (state.activeTab === 'collocations' && !state.collocations) runCollocations();
+      if (state.activeTab === 'characters' && (!state.detectedCharacters || state.detectedCharacters.length === 0)) {
+        scanCharacters({ silent: true });
+      } else if (state.activeTab === 'stylistics' && !state.stylistics) {
+        runStylistics();
+      } else if (state.activeTab === 'themes' && !state.themes) {
+        runThemes();
+      } else if (state.activeTab === 'collocations' && !state.collocations) {
+        runCollocations();
+      }
     }
   }
 
@@ -178,17 +270,15 @@
     populateSelect(document.getElementById('dr-compare-book-b-select'), true);
 
     if (typeof presetText === 'string' && presetText.trim().length > 0) {
-      state.rawText = presetText;
-      state.bookLabel = 'Current Book';
+      _setSourceText(presetText, 'Current Book');
       if (bookSelect) bookSelect.value = '__loaded_search_book__';
       if (bookStatus) bookStatus.textContent = Math.round(presetText.length / 1024) + ' KB';
-      _resetCachedAnalyses();
+      _resetCachedAnalyses({ clearCharacters: true });
     } else if (loadedBookText.trim().length > 0 && !state.rawText) {
-      state.rawText = loadedBookText;
-      state.bookLabel = 'Current Book';
+      _setSourceText(loadedBookText, 'Current Book');
       if (bookSelect) bookSelect.value = '__loaded_search_book__';
       if (bookStatus) bookStatus.textContent = Math.round(loadedBookText.length / 1024) + ' KB';
-      _resetCachedAnalyses();
+      _resetCachedAnalyses({ clearCharacters: true });
     }
 
     _updateCorpusStats();
@@ -205,24 +295,182 @@
     if (overlay) overlay.style.display = 'none';
   }
 
+  function _parseSections(text) {
+    const src = String(text || '');
+    if (!src.trim()) return [];
+    const lines = src.split(/\r?\n/);
+    const headingRe = /^(?:\s*(?:#{1,4}\s+.+|(?:chapter|chapitre|kapitel|capitolo|part|partie|teil|parte|book|livre|buch|libro|act|acte|scene|scène)\s+[0-9ivxlcdm]+.*|---\s*page\s+\d+\s*---|\[\s*page\s+\d+\s*\]))$/i;
+    const sections = [];
+    let currentTitle = _t('drScopeIntroLabel', 'Opening / Front Matter');
+    let currentLines = [];
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (headingRe.test(line.trim())) {
+        const body = currentLines.join('\n').trim();
+        if (body.length > 0) {
+          sections.push({ title: currentTitle, text: body, words: (body.match(/\S+/g) || []).length });
+        }
+        currentTitle = line.replace(/^#+\s*/, '').trim().slice(0, 70);
+        currentLines = [line];
+      } else {
+        currentLines.push(line);
+      }
+    }
+    const tail = currentLines.join('\n').trim();
+    if (tail.length > 0) {
+      sections.push({ title: currentTitle, text: tail, words: (tail.match(/\S+/g) || []).length });
+    }
+
+    // Fallback: if no structural headings were found and text is sizeable, split into ~2500-word parts
+    if (sections.length <= 1) {
+      const words = src.trim().split(/\s+/);
+      if (words.length > 3000) {
+        const chunkSize = 2500;
+        const parts = [];
+        for (let i = 0; i < words.length; i += chunkSize) {
+          const chunk = words.slice(i, i + chunkSize).join(' ');
+          const idx = parts.length + 1;
+          parts.push({ title: 'Part ' + idx + ' (words ' + (i + 1) + '–' + Math.min(words.length, i + chunkSize) + ')', text: chunk, words: Math.min(chunkSize, words.length - i) });
+        }
+        return parts;
+      }
+    }
+    return sections;
+  }
+
+  function _updateScopeSummary() {
+    const el = document.getElementById('dr-scope-summary');
+    if (!el) return;
+    if (!state.fullText || !state.fullText.trim()) {
+      el.textContent = '--';
+      return;
+    }
+    const total = state.sections.length;
+    const sel = state.selectedSectionIndices.size;
+    if (total === 0 || sel === total) {
+      el.textContent = _t('drScopeFullText', 'Full text');
+    } else {
+      const tpl = _t('drScopePartText', '{selected}/{total} sections');
+      el.textContent = tpl.replace('{selected}', String(sel)).replace('{total}', String(total));
+    }
+  }
+
+  function _setSourceText(fullText, label) {
+    state.fullText = String(fullText || '');
+    state.rawText = state.fullText;
+    state.bookLabel = label || '';
+    state.sections = _parseSections(state.fullText);
+    state.selectedSectionIndices = new Set(state.sections.map((_, i) => i));
+    _updateScopeSummary();
+    renderScopeDrawer();
+  }
+
+  function renderScopeDrawer() {
+    const listEl = document.getElementById('dr-scope-sections-list');
+    const previewEl = document.getElementById('dr-scope-preview-text');
+    if (previewEl) {
+      const txt = state.rawText || '';
+      previewEl.value = txt.length > 12000 ? (txt.slice(0, 12000) + '\n\n… [' + (txt.length - 12000).toLocaleString() + ' more chars]') : txt;
+    }
+    if (!listEl) return;
+    if (!state.sections || state.sections.length === 0) {
+      listEl.innerHTML = '<div class="dr-empty-hint">' + _t('drNoTextLoaded', 'No text loaded') + '</div>';
+      return;
+    }
+    listEl.innerHTML = state.sections.map((sec, idx) => {
+      const checked = state.selectedSectionIndices.has(idx) ? ' checked' : '';
+      return '<label class="dr-scope-item">' +
+        '<span style="display:flex; align-items:center; gap:6px; min-width:0;">' +
+          '<input type="checkbox" data-dr-sec-idx="' + idx + '"' + checked + ' style="accent-color:#333;" />' +
+          '<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + _esc(sec.title) + '</span>' +
+        '</span>' +
+        '<span class="char-net-badge">' + sec.words.toLocaleString() + '</span>' +
+      '</label>';
+    }).join('');
+  }
+
+  function toggleScopeDrawer(forceShow) {
+    const drawer = document.getElementById('dr-scope-drawer');
+    if (!drawer) return;
+    const show = typeof forceShow === 'boolean' ? forceShow : (drawer.style.display === 'none' || !drawer.style.display);
+    drawer.style.display = show ? 'flex' : 'none';
+    if (show) renderScopeDrawer();
+  }
+
+  function toggleSectionIndex(idx, checked) {
+    if (checked) state.selectedSectionIndices.add(idx);
+    else state.selectedSectionIndices.delete(idx);
+  }
+
+  function selectAllSections(checked) {
+    if (checked) {
+      state.selectedSectionIndices = new Set(state.sections.map((_, i) => i));
+    } else {
+      state.selectedSectionIndices.clear();
+    }
+    renderScopeDrawer();
+  }
+
+  function applySectionSelection() {
+    if (!state.sections || state.sections.length === 0) return;
+    const chosen = state.sections
+      .filter((_, i) => state.selectedSectionIndices.has(i))
+      .map(s => s.text);
+    if (chosen.length === 0) {
+      _toast(_t('charNetNoBookError', 'Select at least one section.'), true);
+      return;
+    }
+    state.rawText = chosen.join('\n\n');
+    const bookStatus = document.getElementById('char-net-book-status');
+    if (bookStatus) bookStatus.textContent = Math.round(state.rawText.length / 1024) + ' KB';
+    _updateScopeSummary();
+    renderScopeDrawer();
+    _resetCachedAnalyses({ clearCharacters: true });
+    _updateCorpusStats();
+    runActiveTabAnalysis();
+  }
+
+  function openPassageImporter() {
+    if (typeof global.taOpenImport !== 'function') {
+      _toast('Book importer is not available.', true);
+      return;
+    }
+    global.taOpenImport();
+    const confirmBtn = document.getElementById('ta-imp-confirm-btn');
+    if (confirmBtn) confirmBtn.textContent = _t('drApplyTextBtn', 'Use Text');
+    global._conImportTextCallback = function (selectedText) {
+      if (!selectedText || !selectedText.trim()) return;
+      const titleEl = document.getElementById('ta-imp-title');
+      const label = titleEl ? titleEl.textContent.trim() : _t('drCustomTextLabel', 'Selected Passage');
+      _setSourceText(selectedText, label);
+      const bookStatus = document.getElementById('char-net-book-status');
+      if (bookStatus) bookStatus.textContent = Math.round(state.rawText.length / 1024) + ' KB';
+      _resetCachedAnalyses({ clearCharacters: true });
+      _updateCorpusStats();
+      _toast(_t('drTextLoadedToast', 'Selected passage loaded into Distant Reading Studio.'), false);
+      runActiveTabAnalysis();
+    };
+  }
+
   async function onBookChange() {
     const bookSelect = document.getElementById('char-net-book-select');
     const bookStatus = document.getElementById('char-net-book-status');
     if (!bookSelect || !bookSelect.value) {
-      state.rawText = '';
-      state.bookLabel = '';
+      _setSourceText('', '');
       if (bookStatus) bookStatus.textContent = '';
-      _resetCachedAnalyses();
+      _resetCachedAnalyses({ clearCharacters: true });
       _updateCorpusStats();
       return;
     }
 
     if (bookSelect.value === '__loaded_search_book__') {
-      state.rawText = typeof global.searchBookText === 'string' ? global.searchBookText : '';
-      state.bookLabel = 'Current Book';
+      const txt = typeof global.searchBookText === 'string' ? global.searchBookText : '';
+      _setSourceText(txt, 'Current Book');
       if (bookStatus) bookStatus.textContent = Math.round(state.rawText.length / 1024) + ' KB';
-      _resetCachedAnalyses();
+      _resetCachedAnalyses({ clearCharacters: true });
       _updateCorpusStats();
+      await runActiveTabAnalysis();
       return;
     }
 
@@ -236,11 +484,11 @@
       const text = await global.searchReadShortcutBook(match.path, target);
       if (!text) throw new Error('File produced no readable text.');
 
-      state.rawText = text;
-      state.bookLabel = match.label || match.fileName;
+      _setSourceText(text, match.label || match.fileName);
       if (bookStatus) bookStatus.textContent = Math.round(text.length / 1024) + ' KB';
-      _resetCachedAnalyses();
+      _resetCachedAnalyses({ clearCharacters: true });
       _updateCorpusStats();
+      await runActiveTabAnalysis();
     } catch (err) {
       if (bookStatus) bookStatus.textContent = 'Error';
       _toast(err && err.message ? err.message : 'Failed to read novel', true);
@@ -261,13 +509,13 @@
       _toast(_t('charNetNoBookError', 'Please enter or load text first.'), true);
       return;
     }
-    state.rawText = ta.value;
-    state.bookLabel = _t('drCustomTextLabel', 'Custom Text');
+    _setSourceText(ta.value, _t('drCustomTextLabel', 'Custom Text'));
     if (bookStatus) bookStatus.textContent = Math.round(state.rawText.length / 1024) + ' KB';
     togglePasteDrawer(false);
-    _resetCachedAnalyses();
+    _resetCachedAnalyses({ clearCharacters: true });
     _updateCorpusStats();
     _toast(_t('drTextLoadedToast', 'Text loaded into Distant Reading Studio.'), false);
+    runActiveTabAnalysis();
   }
 
   function loadBoardNotesAsText() {
@@ -287,13 +535,13 @@
       _toast(_t('drNoBoardText', 'No text or notes found on the current board.'), true);
       return;
     }
-    state.rawText = combined;
-    state.bookLabel = _t('drBoardNotesLabel', 'Board Notes');
+    _setSourceText(combined, _t('drBoardNotesLabel', 'Board Notes'));
     const bookStatus = document.getElementById('char-net-book-status');
     if (bookStatus) bookStatus.textContent = Math.round(combined.length / 1024) + ' KB';
-    _resetCachedAnalyses();
+    _resetCachedAnalyses({ clearCharacters: true });
     _updateCorpusStats();
     _toast(_t('drTextLoadedToast', 'Board text loaded into Distant Reading Studio.'), false);
+    runActiveTabAnalysis();
   }
 
   function handleFileUpload(fileInput) {
@@ -301,13 +549,13 @@
     if (!file) return;
     const reader = new FileReader();
     reader.onload = function () {
-      state.rawText = String(reader.result || '');
-      state.bookLabel = file.name;
+      _setSourceText(String(reader.result || ''), file.name);
       const bookStatus = document.getElementById('char-net-book-status');
       if (bookStatus) bookStatus.textContent = Math.round(state.rawText.length / 1024) + ' KB';
-      _resetCachedAnalyses();
+      _resetCachedAnalyses({ clearCharacters: true });
       _updateCorpusStats();
       _toast(file.name + ' loaded.', false);
+      runActiveTabAnalysis();
     };
     reader.readAsText(file);
   }
@@ -316,9 +564,10 @@
   // TAB 1: CHARACTERS & NETWORK
   // ================================================================
 
-  async function scanCharacters() {
+  async function scanCharacters(opts) {
+    const silent = !!(opts && opts.silent);
     if (!state.rawText || !state.rawText.trim()) {
-      _toast(_t('charNetNoBookError', 'Please select or load a novel first.'), true);
+      if (!silent) _toast(_t('charNetNoBookError', 'Please select or load a novel first.'), true);
       return;
     }
     const scanBtn = document.getElementById('char-net-scan-btn');
@@ -337,7 +586,7 @@
       state.detectedCharacters = candidates;
       state.mergeSelectedIds.clear();
       renderCharactersTable();
-      _toast(candidates.length + ' character entities identified.', false);
+      if (!silent) _toast(candidates.length + ' character entities identified.', false);
     } catch (e) {
       _toast(e && e.message ? e.message : 'Error scanning characters', true);
     } finally {
@@ -855,6 +1104,7 @@
       return;
     }
     if (!global.DistantReadingThemes) return;
+    _syncFilterOptionsFromDom();
     _setProgress(35, true);
     try {
       const [kp, fields, arc] = await Promise.all([
@@ -1033,6 +1283,7 @@
       return;
     }
     if (!global.DistantReadingCollocations) return;
+    _syncFilterOptionsFromDom();
     _setProgress(35, true);
     try {
       const col = await global.DistantReadingCollocations.extractCollocations(state.rawText, {
@@ -1043,7 +1294,8 @@
         inflectionMode: state.filterOptions.inflectionMode,
         excludeStartsWith: state.filterOptions.excludeStartsWith,
         excludeEndsWith: state.filterOptions.excludeEndsWith,
-        excludeRules: state.filterOptions.excludeRules
+        excludeRules: state.filterOptions.excludeRules,
+        maxPercentage: state.filterOptions.maxPercentage
       });
       const idm = await global.DistantReadingCollocations.detectIdiomsAndMWEs(state.rawText, state.lang, col);
       state.collocations = col;
@@ -1168,7 +1420,7 @@
         state.stylistics = await global.DistantReadingStylistics.analyze(state.rawText, { lang: state.lang });
       }
       if (!state.themes && global.DistantReadingThemes) {
-        const fields = await global.DistantReadingThemes.analyzeSemanticFields(state.rawText, state.customThemes);
+        const fields = await global.DistantReadingThemes.analyzeSemanticFields(state.rawText, state.customThemes, { lang: state.lang });
         state.themes = { fields };
       }
 
@@ -1421,7 +1673,214 @@
   }
 
   // ================================================================
-  // TAB 5: COMPARE BOOKS
+  // TAB 5: PASSAGE EXPLORER (Direct & Implicit Thematic Links)
+  // ================================================================
+
+  function runPassages(queryOverride) {
+    const input = document.getElementById('dr-passage-query-input');
+    const ctxSel = document.getElementById('dr-passage-context-select');
+    const query = typeof queryOverride === 'string' ? queryOverride : (input ? input.value : '');
+    if (input && typeof queryOverride === 'string') input.value = queryOverride;
+    state.passageQuery = String(query || '').trim();
+    state.passageContextMode = ctxSel ? (ctxSel.value || 'window') : (state.passageContextMode || 'window');
+
+    if (!state.rawText || !state.rawText.trim()) {
+      _toast(_t('charNetNoBookError', 'Please select or load a novel first.'), true);
+      return;
+    }
+    if (!state.passageQuery) {
+      _toast(_t('drPassageNeedQuery', 'Enter a word or motif to search.'), true);
+      return;
+    }
+    if (!global.DistantReadingThemes || typeof global.DistantReadingThemes.findWordAndThemePassages !== 'function') return;
+
+    _syncFilterOptionsFromDom();
+    state.passageResult = global.DistantReadingThemes.findWordAndThemePassages(state.rawText, state.passageQuery, {
+      lang: state.lang,
+      customThemes: state.customThemes,
+      contextMode: state.passageContextMode,
+      sections: state.sections,
+      filterOptions: state.filterOptions,
+      maxResults: 45
+    });
+    renderPassages();
+  }
+
+  function setPassageFilter(filterType) {
+    state.passageFilter = filterType || 'all';
+    const pills = document.querySelectorAll('#dr-passage-filter-pills [data-dr-passage-filter]');
+    pills.forEach(p => {
+      p.classList.toggle('active', p.getAttribute('data-dr-passage-filter') === state.passageFilter);
+    });
+    renderPassages();
+  }
+
+  function _highlightPassageHtml(text, directTerms, implicitTerms) {
+    let html = _esc(text || '');
+    const applyTerms = (terms, cls) => {
+      (terms || []).forEach(t => {
+        const clean = String(t || '').trim();
+        if (!clean) return;
+        const escRe = clean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const re = new RegExp('((?:^|[^a-zà-öø-ÿ0-9])' + escRe + '(?=$|[^a-zà-öø-ÿ0-9]))', 'gi');
+        html = html.replace(re, m => {
+          const lead = /^[a-zà-öø-ÿ0-9]/i.test(m[0]) ? '' : m[0];
+          const core = lead ? m.slice(1) : m;
+          return lead + '<mark class="' + cls + '">' + core + '</mark>';
+        });
+      });
+    };
+    applyTerms(implicitTerms, 'char-mark-b');
+    applyTerms(directTerms, 'char-mark-a');
+    return html;
+  }
+
+  function renderPassages() {
+    const listEl = document.getElementById('dr-passage-results');
+    const chipsEl = document.getElementById('dr-passage-related-chips');
+    const res = state.passageResult;
+    if (!listEl) return;
+
+    if (!res) {
+      listEl.innerHTML = '<div class="dr-empty-hint">' + _t('drPassageEmptyHint', 'Enter a word above to preview direct mentions and thematically linked passages.') + '</div>';
+      if (chipsEl) chipsEl.innerHTML = '';
+      return;
+    }
+
+    if (chipsEl) {
+      const themeChips = (res.matchedThemes || []).map(th => {
+        const lbl = th.labelKey ? _t(th.labelKey, th.label) : th.label;
+        return '<span class="char-net-badge" style="border-left:4px solid ' + _esc(th.color || '#6abf8e') + ';">' + _esc(lbl) + '</span>';
+      });
+      const coocChips = (res.cooccurringWords || []).slice(0, 6).map(c =>
+        '<button type="button" class="dr-chip-btn" data-dr-passage-chip="' + _esc(c.term) + '">' + _esc(c.term) + ' (' + c.count + ')</button>'
+      );
+      chipsEl.innerHTML = [...themeChips, ...coocChips].join('');
+    }
+
+    const allPassages = res.passages || [];
+    const directCount = allPassages.filter(p => p.matchType === 'direct').length;
+    const implicitCount = allPassages.length - directCount;
+
+    const pills = document.querySelectorAll('#dr-passage-filter-pills [data-dr-passage-filter]');
+    pills.forEach(p => {
+      const ft = p.getAttribute('data-dr-passage-filter');
+      p.classList.toggle('active', ft === state.passageFilter);
+      if (ft === 'all') p.textContent = _t('drPassageFilterAll', 'All') + ' (' + allPassages.length + ')';
+      else if (ft === 'direct') p.textContent = _t('drPassageFilterDirect', 'Direct') + ' (' + directCount + ')';
+      else if (ft === 'implicit') p.textContent = _t('drPassageFilterImplicit', 'Implicit (Themes)') + ' (' + implicitCount + ')';
+    });
+
+    const filtered = allPassages.filter(p => {
+      if (state.passageFilter === 'direct') return p.matchType === 'direct';
+      if (state.passageFilter === 'implicit') return p.matchType !== 'direct';
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div class="dr-empty-hint">' + _t('drNoExamplesFound', 'No matching passages found.') + '</div>';
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(p => {
+      const origIdx = allPassages.indexOf(p);
+      let badgeCls = 'dr-badge-direct';
+      let badgeText = _t('drPassageBadgeDirect', 'Direct');
+      if (p.matchType === 'theme') {
+        badgeCls = 'dr-badge-theme';
+        const tNames = (p.themes || []).map(th => th.labelKey ? _t(th.labelKey, th.label) : th.label).join(', ');
+        badgeText = _t('drPassageBadgeTheme', 'Theme') + (tNames ? ': ' + tNames : '');
+      } else if (p.matchType === 'cooccurrence') {
+        badgeCls = 'dr-badge-cooc';
+        badgeText = _t('drPassageBadgeCooc', 'Related') + ': ' + (p.cooccurringTerms || []).slice(0, 3).join(', ');
+      }
+      const secHtml = p.sectionTitle ? ('<span class="char-net-badge">' + _esc(p.sectionTitle) + '</span>') : '';
+      const bodyHtml = _highlightPassageHtml(p.text, p.directTerms, [...(p.themeTerms || []), ...(p.cooccurringTerms || [])]);
+      return '<div class="dr-passage-card">' +
+        '<div class="dr-passage-meta">' +
+          '<div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">' +
+            '<span class="char-net-badge ' + badgeCls + '">' + _esc(badgeText) + '</span>' +
+            secHtml +
+          '</div>' +
+          '<button type="button" class="action-btn btn-grey btn-sm" data-dr-send-passage="' + origIdx + '" style="padding:2px 8px; font-size:0.72rem;">' +
+            _t('drPassageAddNoteBtn', '+ Note') +
+          '</button>' +
+        '</div>' +
+        '<div style="font-size:0.82rem; line-height:1.45; color:#222;">' + bodyHtml + '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function sendSinglePassageToBoard(idx) {
+    const res = state.passageResult;
+    if (!res || !Array.isArray(res.passages) || !res.passages[idx]) return;
+    if (typeof global.conAddNoteObject !== 'function') return;
+    const p = res.passages[idx];
+    const targetLoc = (document.getElementById('dr-projection-target') || {}).value || 'current';
+    closeModal();
+    _prepareBoardTarget(targetLoc);
+    const { offsetX, offsetY } = _getTargetOrigin();
+    const header = p.sectionTitle ? ('[' + p.sectionTitle + ']\n') : '';
+    global.conAddNoteObject({
+      text: header + p.text,
+      x: offsetX + 60,
+      y: offsetY + 60,
+      bg: p.matchType === 'direct' ? '#fef9c3' : '#dcfce7',
+      color: '#1e1e1e',
+      fontSize: 13,
+      width: 320,
+      height: 130
+    });
+    if (typeof global.conMirrorBroadcastAll === 'function') global.conMirrorBroadcastAll();
+    _toast(_t('drProjectedBoardToast', 'Projected onto Board.'), false);
+  }
+
+  function projectPassagesToBoard() {
+    const res = state.passageResult;
+    if (!res || !Array.isArray(res.passages) || res.passages.length === 0) {
+      _toast(_t('drRunAnalysisFirst', 'Run the analysis first.'), true);
+      return;
+    }
+    const targetLoc = (document.getElementById('dr-projection-target') || {}).value || 'new_page';
+    closeModal();
+    _prepareBoardTarget(targetLoc);
+
+    const { offsetX, offsetY } = _getTargetOrigin();
+    const addWordFn = global.conAddWordAt;
+    const addNoteFn = global.conAddNoteObject;
+    const addEdgeFn = global.conAddEdge;
+    if (typeof addWordFn !== 'function' || typeof addNoteFn !== 'function') return;
+
+    const hubId = addWordFn(res.query, offsetX + 360, offsetY + 60);
+    const top = res.passages.slice(0, 6);
+    top.forEach((p, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const nx = offsetX + 80 + col * 360;
+      const ny = offsetY + 160 + row * 160;
+      const prefix = p.sectionTitle ? ('[' + p.sectionTitle + '] ') : '';
+      const noteObj = addNoteFn({
+        text: prefix + p.text,
+        x: nx,
+        y: ny,
+        bg: p.matchType === 'direct' ? '#fef9c3' : '#dcfce7',
+        color: '#1e1e1e',
+        fontSize: 12,
+        width: 310,
+        height: 120
+      });
+      if (noteObj && noteObj.nodeId && typeof addEdgeFn === 'function') {
+        addEdgeFn(hubId, noteObj.nodeId, 'none', '#5b8fcc', null, 2);
+      }
+    });
+
+    if (typeof global.conRedrawEdges === 'function') global.conRedrawEdges();
+    if (typeof global.conMirrorBroadcastAll === 'function') global.conMirrorBroadcastAll();
+    _toast(_t('drProjectedBoardToast', 'Projected onto Board.'), false);
+  }
+
+  // ================================================================
+  // TAB 6: COMPARE BOOKS
   // ================================================================
 
   async function onCompareBookBChange() {
@@ -1473,6 +1932,7 @@
       return;
     }
     if (!global.DistantReadingCompare) return;
+    _syncFilterOptionsFromDom();
     _setProgress(35, true);
     try {
       const res = await global.DistantReadingCompare.compareTexts(state.rawText, state.compareTextB, {
@@ -1482,7 +1942,8 @@
         inflectionMode: state.filterOptions.inflectionMode,
         excludeStartsWith: state.filterOptions.excludeStartsWith,
         excludeEndsWith: state.filterOptions.excludeEndsWith,
-        excludeRules: state.filterOptions.excludeRules
+        excludeRules: state.filterOptions.excludeRules,
+        maxPercentage: state.filterOptions.maxPercentage
       });
       state.compareResult = res;
       renderComparison(res);
@@ -1613,6 +2074,7 @@
   }
 
   function onFilterChange(partial) {
+    _syncFilterOptionsFromDom();
     if (partial && typeof partial === 'object') {
       Object.assign(state.filterOptions, partial);
     }
@@ -1624,15 +2086,38 @@
     }
   }
 
+  function applyFilters() {
+    _syncFilterOptionsFromDom();
+    _resetCachedAnalyses();
+    if (state.rawText && state.rawText.trim()) {
+      runActiveTabAnalysis();
+    }
+  }
+
+  function resetFilters() {
+    const tierEl = document.getElementById('dr-filter-tier');
+    const inflectEl = document.getElementById('dr-filter-inflect');
+    const startsEl = document.getElementById('dr-filter-starts');
+    const endsEl = document.getElementById('dr-filter-ends');
+    const rulesEl = document.getElementById('dr-filter-rules');
+    const maxPctEl = document.getElementById('dr-filter-maxpct');
+
+    if (tierEl) tierEl.value = 'basic';
+    if (inflectEl) inflectEl.value = 'off';
+    if (startsEl) startsEl.value = '';
+    if (endsEl) endsEl.value = '';
+    if (rulesEl) rulesEl.value = '';
+    if (maxPctEl) maxPctEl.value = '0';
+
+    applyFilters();
+  }
+
   function onLangChange(langVal) {
     state.langOverride = langVal || 'auto';
     _resetCachedAnalyses();
     _updateCorpusStats();
     if (state.rawText && state.rawText.trim()) {
-      if (state.activeTab === 'stylistics') runStylistics();
-      else if (state.activeTab === 'themes') runThemes();
-      else if (state.activeTab === 'collocations') runCollocations();
-      else if (state.activeTab === 'compare' && state.compareTextB) runComparison();
+      runActiveTabAnalysis();
     }
   }
 
@@ -1643,6 +2128,14 @@
     onBookChange,
     onLangChange,
     onFilterChange,
+    applyFilters,
+    resetFilters,
+    runAllAnalyses,
+    openPassageImporter,
+    toggleScopeDrawer,
+    toggleSectionIndex,
+    selectAllSections,
+    applySectionSelection,
     togglePasteDrawer,
     applyPastedText,
     loadBoardNotesAsText,
@@ -1661,6 +2154,10 @@
     runCollocations,
     runKwicSearch,
     projectCollocationsToBoard,
+    runPassages,
+    setPassageFilter,
+    sendSinglePassageToBoard,
+    projectPassagesToBoard,
     onCompareBookBChange,
     handleCompareFileBUpload,
     runComparison,

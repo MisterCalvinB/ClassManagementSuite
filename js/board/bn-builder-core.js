@@ -4468,6 +4468,22 @@
           applied = true;
         }
 
+        // 4. Selected media items (images, PDFs, etc.)
+        const selMediaEls = Array.from(document.querySelectorAll('#constellation-board .con-media-item.con-media-selected'));
+        if (selMediaEls.length > 0 && typeof window.conGetMediaItems === 'function' && typeof window.conSetMediaAnimation === 'function') {
+          const liveMedia = window.conGetMediaItems() || [];
+          const mediaTarget = usePerTypeDefault ? conGetDefaultAnim('media') : requested;
+          selMediaEls.forEach(mel => {
+            const mid = mel && mel.dataset ? String(mel.dataset.id || '') : '';
+            const m = mid ? liveMedia.find(x => x && String(x.id) === mid) : null;
+            if (!m) return;
+            const cur = m.anim || (m.blink ? conGetDefaultAnim('media') : '');
+            const next = (toggleIfSame && cur === mediaTarget) ? '' : mediaTarget;
+            window.conSetMediaAnimation(m, next);
+            applied = true;
+          });
+        }
+
         if (applied && typeof conSave === 'function') conSave();
         return applied;
       }

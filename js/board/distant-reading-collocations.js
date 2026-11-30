@@ -98,6 +98,7 @@
 
       const minFreq = Math.max(2, options.minFreq || 3);
       const maxResults = Math.max(10, options.maxResults || 40);
+      const maxPercentage = Math.max(0, parseFloat(options.maxPercentage) || 0);
       const excludeFunctionPairs = options.excludeFunctionPairs !== false;
       const tokenFilter = (global.DocumentWordbankFilters && typeof global.DocumentWordbankFilters.createTokenFilter === 'function')
         ? global.DocumentWordbankFilters.createTokenFilter({
@@ -115,18 +116,33 @@
 
       // Split into sentence-like spans so n-grams never cross sentence boundaries
       const spans = text.split(/[.!?;:\r\n]+/);
+      const spanTokens = [];
+      const knownSet = (tokenFilter && tokenFilter.inflectionMode !== 'off') ? new Set() : null;
+      for (let s = 0; s < spans.length; s++) {
+        const toks = (spans[s].toLowerCase().match(/[a-zà-öø-ÿ']+/g) || [])
+          .map(t => t.replace(/^'+|'+$/g, ''))
+          .filter(t => t.length >= 2);
+        if (knownSet) {
+          for (let i = 0; i < toks.length; i++) knownSet.add(toks[i]);
+        }
+        spanTokens.push(toks);
+      }
+
       const unigramCounts = new Map();
       const bigramCounts = new Map();
       const trigramCounts = new Map();
       let totalTokens = 0;
       let totalBigrams = 0;
 
-      for (let s = 0; s < spans.length; s++) {
-        let tokens = (spans[s].toLowerCase().match(/[a-zà-öø-ÿ']+/g) || [])
-          .map(t => t.replace(/^'+|'+$/g, ''))
-          .filter(t => t.length >= 2);
+      for (let s = 0; s < spanTokens.length; s++) {
+        let tokens = spanTokens[s];
         if (tokenFilter && tokenFilter.inflectionMode === 'fold') {
-          tokens = tokens.map(t => tokenFilter.normalize(t, null));
+          tokens = tokens.map(t => tokenFilter.normalize(t, knownSet));
+        } else if (tokenFilter && tokenFilter.inflectionMode === 'filter') {
+          tokens = tokens.filter(t => {
+            const lemma = tokenFilter.normalize(t, knownSet);
+            return !(lemma !== t && (knownSet.has(lemma) || isFuncWord(lemma)));
+          });
         }
 
         for (let i = 0; i < tokens.length; i++) {
@@ -147,8 +163,8 @@
           if (i + 2 < tokens.length) {
             const w2 = tokens[i + 1];
             const w3 = tokens[i + 2];
-            const skipTri = excludeFunctionPairs && isFuncWord(w1) && isFuncWord(w3);
-            if (!skipTri && (!isFuncWord(w1) || !isFuncWord(w2) || !isFuncWord(w3))) {
+            const skipTri = excludeFunctionPairs && (isFuncWord(w1) || isFuncWord(w3));
+            if (!skipTri) {
               const tKey = w1 + ' ' + w2 + ' ' + w3;
               trigramCounts.set(tKey, (trigramCounts.get(tKey) || 0) + 1);
             }
@@ -157,10 +173,17 @@
         if (s % 400 === 399) await new Promise(r => setTimeout(r, 0));
       }
 
+      const exceedsMaxPct = (w) => {
+        if (maxPercentage <= 0 || totalTokens <= 0) return false;
+        const c = unigramCounts.get(w) || 0;
+        return ((c / totalTokens) * 100) > maxPercentage;
+      };
+
       const bigrams = [];
       bigramCounts.forEach((count, phrase) => {
         if (count < minFreq) return;
         const [w1, w2] = phrase.split(' ');
+        if (exceedsMaxPct(w1) || exceedsMaxPct(w2)) return;
         const c1 = unigramCounts.get(w1) || 1;
         const c2 = unigramCounts.get(w2) || 1;
         const p12 = count / Math.max(1, totalBigrams);
@@ -185,6 +208,7 @@
       trigramCounts.forEach((count, phrase) => {
         if (count < minFreq) return;
         const parts = phrase.split(' ');
+        if (exceedsMaxPct(parts[0]) || exceedsMaxPct(parts[1]) || exceedsMaxPct(parts[2])) return;
         const c1 = unigramCounts.get(parts[0]) || 1;
         const c2 = unigramCounts.get(parts[1]) || 1;
         const c3 = unigramCounts.get(parts[2]) || 1;

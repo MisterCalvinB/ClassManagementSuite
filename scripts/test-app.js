@@ -672,6 +672,39 @@ test('DistantReading modules: integrate DocumentWordbankFilters for themes, coll
   assert.equal(cmp.distinctiveA.some((d) => d.term === 'went'), false);
   assert.equal(cmp.distinctiveB.some((d) => d.term === 'making'), false);
   assert.equal(cmp.distinctiveA.some((d) => d.term === 'galaxy' || d.term === 'galaxies'), true);
+
+  // Verify inflectionMode: 'filter' and maxPercentage in Collocations & Compare
+  const colFiltered = await Collocations.extractCollocations(
+    'star shining, star shining, star shining, stars shining, stars shining, stars shining',
+    { lang: 'en', commonWordTier: 'none', inflectionMode: 'filter', minFreq: 2 }
+  );
+  assert.equal(colFiltered.bigrams.some((b) => b.phrase.startsWith('stars ')), false);
+
+  const colMaxPct = await Collocations.extractCollocations(
+    'bright stars shine, bright stars shine, bright stars shine, silver moon glow, silver moon glow',
+    { lang: 'en', commonWordTier: 'none', maxPercentage: 18, minFreq: 2 }
+  );
+  assert.equal(colMaxPct.bigrams.some((b) => b.phrase.includes('bright')), false);
+  assert.equal(colMaxPct.bigrams.some((b) => b.phrase.includes('silver')), true);
+
+  const cmpMaxPct = Compare.computeDistinctiveAndOverlap(
+    'nebula nebula nebula nebula nebula nebula nebula nebula nebula nebula rare rare rare',
+    'quasar quasar quasar',
+    10,
+    { lang: 'en', commonWordTier: 'none', maxPercentage: 30 }
+  );
+  assert.equal(cmpMaxPct.distinctiveA.some((d) => d.term === 'nebula'), false);
+  assert.equal(cmpMaxPct.distinctiveA.some((d) => d.term === 'rare'), true);
+
+  // Verify Passage Explorer (direct mention + implicit theme + co-occurrence)
+  const passageRes = Themes.findWordAndThemePassages(
+    'The king wore his golden crown in the hall. Later, the monarch ruled the empire with absolute power. A cold wind blew.',
+    'crown',
+    { lang: 'en', contextMode: 'sentence' }
+  );
+  assert.equal(passageRes.matchedThemes.some((t) => t.id === 'power_politics'), true);
+  assert.equal(passageRes.passages.some((p) => p.matchType === 'direct' && /crown/i.test(p.text)), true);
+  assert.equal(passageRes.passages.some((p) => p.matchType === 'theme' && /monarch|empire|power/i.test(p.text)), true);
 });
 
 require('./test-data-integrity.js');

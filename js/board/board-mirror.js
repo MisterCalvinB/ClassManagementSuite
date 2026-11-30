@@ -175,6 +175,9 @@
           el.style.removeProperty('--wn-blink-delay');
           el.classList.remove('wn-blink-hl');
         });
+        document.querySelectorAll('#constellation-board .con-media-item.con-media-blink').forEach(function (el) {
+          el.classList.remove('con-media-blink');
+        });
         if (Array.isArray(window.CON_ANIMATIONS)) {
           document.querySelectorAll('#constellation-board [class*="con-anim-"]').forEach(function (el) {
             window.CON_ANIMATIONS.forEach(function (a) { el.classList.remove('con-anim-' + a.key); });
@@ -215,6 +218,23 @@
                 window.conApplyEntityAnimClass(nEl, n.anim, !!n.blink);
               } else if (n.blink) {
                 nEl.classList.add('wn-blink');
+              }
+            }
+          }
+        });
+        var _liveMedia = window.conGetMediaItems ? window.conGetMediaItems() : [];
+        _liveMedia.forEach(function (m) {
+          if (m && (m.anim || m.blink)) {
+            var mEl = (typeof _conMediaGetWrap === 'function')
+              ? _conMediaGetWrap(m)
+              : document.querySelector('#constellation-board .con-media-item[data-id="' + m.id + '"]');
+            if (mEl) {
+              if (typeof _conApplyMediaStyles === 'function') {
+                _conApplyMediaStyles(m, mEl);
+              } else if (typeof window.conApplyEntityAnimClass === 'function') {
+                window.conApplyEntityAnimClass(mEl, m.anim || 'pulse', !!m.blink);
+              } else if (m.blink) {
+                mEl.classList.add('con-media-blink');
               }
             }
           }
@@ -1073,7 +1093,24 @@
             if (d.boardBgRender && d.snapshot && d.snapshot.boardBg && typeof window.conSetBoardBgCacheFromMirror === 'function') {
               window.conSetBoardBgCacheFromMirror(d.snapshot.boardBg, d.boardBgRender);
             }
-            _syncBlinkPhase();
+            var _liveMedia = window.conGetMediaItems ? window.conGetMediaItems() : [];
+        _liveMedia.forEach(function (m) {
+          if (m && (m.anim || m.blink)) {
+            var mEl = (typeof _conMediaGetWrap === 'function')
+              ? _conMediaGetWrap(m)
+              : document.querySelector('#constellation-board .con-media-item[data-id="' + m.id + '"]');
+            if (mEl) {
+              if (typeof _conApplyMediaStyles === 'function') {
+                _conApplyMediaStyles(m, mEl);
+              } else if (typeof window.conApplyEntityAnimClass === 'function') {
+                window.conApplyEntityAnimClass(mEl, m.anim || 'pulse', !!m.blink);
+              } else if (m.blink) {
+                mEl.classList.add('con-media-blink');
+              }
+            }
+          }
+        });
+        _syncBlinkPhase();
             // Re-apply any active node attention blinks that survived the re-render
             Object.keys(_activeNodeBlinks).forEach(function (nid) {
               _mirrorApplyNodeBlink(nid, _activeNodeBlinks[nid]);
@@ -1761,6 +1798,28 @@
           }
           if (mTransWrap && mTransItem && typeof _conFsApplyTransform === 'function') {
             _conFsApplyTransform(mTransItem, mTransWrap);
+          }
+          return;
+        }
+
+        if (d.type === 'media-anim' || d.type === 'media-blink') {
+          if (_mirrorIsFrozen) return;
+          var _liveMediaA = window.conGetMediaItems ? window.conGetMediaItems() : [];
+          var mObjA = _liveMediaA.find(function (m) { return String(m.id) === String(d.id); });
+          var nextAnim = (d.type === 'media-anim')
+            ? String(d.anim || '')
+            : (d.blink ? ((typeof window.conGetDefaultAnim === 'function') ? window.conGetDefaultAnim('media') : 'pulse') : '');
+          if (mObjA) {
+            mObjA.anim = nextAnim;
+            mObjA.blink = (d.blink !== undefined) ? !!d.blink : !!nextAnim;
+            if (typeof _conApplyMediaStyles === 'function' && typeof _conMediaGetWrap === 'function') {
+              _conApplyMediaStyles(mObjA, _conMediaGetWrap(mObjA));
+            }
+          } else {
+            var mWrapA = document.querySelector('#constellation-board .con-media-item[data-id="' + d.id + '"]');
+            if (mWrapA && typeof window.conApplyEntityAnimClass === 'function') {
+              window.conApplyEntityAnimClass(mWrapA, nextAnim, false);
+            }
           }
           return;
         }
@@ -2670,6 +2729,28 @@
               }
             }
           });
+          return;
+        }
+
+        if (d.type === 'media-anim' || d.type === 'media-blink') {
+          if (_mirrorIsFrozen) return;
+          var _liveMediaA = window.conGetMediaItems ? window.conGetMediaItems() : [];
+          var mObjA = _liveMediaA.find(function (m) { return String(m.id) === String(d.id); });
+          var nextAnim = (d.type === 'media-anim')
+            ? String(d.anim || '')
+            : (d.blink ? ((typeof window.conGetDefaultAnim === 'function') ? window.conGetDefaultAnim('media') : 'pulse') : '');
+          if (mObjA) {
+            mObjA.anim = nextAnim;
+            mObjA.blink = (d.blink !== undefined) ? !!d.blink : !!nextAnim;
+            if (typeof _conApplyMediaStyles === 'function' && typeof _conMediaGetWrap === 'function') {
+              _conApplyMediaStyles(mObjA, _conMediaGetWrap(mObjA));
+            }
+          } else {
+            var mWrapA = document.querySelector('#constellation-board .con-media-item[data-id="' + d.id + '"]');
+            if (mWrapA && typeof window.conApplyEntityAnimClass === 'function') {
+              window.conApplyEntityAnimClass(mWrapA, nextAnim, false);
+            }
+          }
           return;
         }
 

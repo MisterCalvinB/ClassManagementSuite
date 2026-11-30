@@ -649,6 +649,8 @@
           hidden: m.hidden ? true : undefined,
           locked: m.locked ? true : undefined,
           blink: m.blink ? true : undefined,
+          anim: m.anim ? String(m.anim) : undefined,
+          revealAnim: m.revealAnim ? String(m.revealAnim) : undefined,
           borderWidth: Number(m.borderWidth) || 0,
           borderStyle: m.borderStyle || 'solid',
           borderColor: m.borderColor || '#111111',

@@ -1,22 +1,43 @@
     let _gsPdfExportModalCallback = null;
+    let _gsPdfExportDefaultFilename = 'export.pdf';
+    function sanitizeGsPdfFilename(raw, fallback) {
+      let str = String(raw || '').trim();
+      if (!str) str = String(fallback || 'export.pdf').trim() || 'export.pdf';
+      str = str.replace(/[/\\?%*:|"<>]/g, '_');
+      if (!/\.pdf$/i.test(str)) str += '.pdf';
+      return str;
+    }
+
     function closeGsPdfExportModal(choice = null) {
       const overlay = document.getElementById("gs-pdf-export-overlay");
       if (overlay) overlay.classList.add("hidden");
       const fitEl = document.getElementById("gs-pdf-export-fit-page");
       if (fitEl) setReportFitToOnePage(fitEl.checked);
+      const filenameInput = document.getElementById("gs-pdf-export-filename-input");
+      const result = choice
+        ? {
+            destination: choice,
+            filename: sanitizeGsPdfFilename(filenameInput ? filenameInput.value : '', _gsPdfExportDefaultFilename)
+          }
+        : null;
       const cb = _gsPdfExportModalCallback;
       _gsPdfExportModalCallback = null;
-      if (cb) cb(choice);
+      if (cb) cb(result);
     }
 
-    function openGsPdfExportModal() {
+    function openGsPdfExportModal(options = {}) {
       const titleEl = document.getElementById("gs-pdf-export-title");
       const textEl = document.getElementById("gs-pdf-export-text");
+      const filenameLabel = document.getElementById("gs-pdf-export-filename-label");
+      const filenameInput = document.getElementById("gs-pdf-export-filename-input");
       const toPrintBtn = document.getElementById("gs-btn-pdf-export-to-print");
       const pickerBtn = document.getElementById("gs-btn-pdf-export-picker");
       const fitEl = document.getElementById("gs-pdf-export-fit-page");
+      _gsPdfExportDefaultFilename = (options && options.defaultFilename) ? String(options.defaultFilename) : 'export.pdf';
       if (titleEl) titleEl.textContent = t('deExportPdfDestinationTitle') || 'Export PDF';
       if (textEl) textEl.textContent = t('deExportPdfDestinationPrompt') || 'Where do you want to save the PDF?';
+      if (filenameLabel) filenameLabel.textContent = t('exportFileNameLabel') || 'File Name:';
+      if (filenameInput) filenameInput.value = _gsPdfExportDefaultFilename;
       if (toPrintBtn) toPrintBtn.textContent = t('deExportPdfToPrintFolder') || 'Export to Print folder';
       if (pickerBtn) pickerBtn.textContent = t('deExportPdfFilePicker') || 'Choose with file picker';
       if (fitEl) fitEl.checked = getReportFitToOnePage();
@@ -35,7 +56,17 @@
         const overlay = document.getElementById("gs-pdf-export-overlay");
         if (overlay) overlay.classList.remove("hidden");
         setTimeout(() => {
-          if (toPrintBtn) toPrintBtn.focus();
+          if (filenameInput) {
+            filenameInput.focus();
+            const dot = _gsPdfExportDefaultFilename.lastIndexOf('.');
+            if (dot > 0) {
+              try { filenameInput.setSelectionRange(0, dot); } catch (_) {}
+            } else {
+              filenameInput.select();
+            }
+          } else if (toPrintBtn) {
+            toPrintBtn.focus();
+          }
         }, 0);
       });
     }
@@ -88,10 +119,13 @@
       const incMeans = getReportIncludeExerciseMeans();
       const { criteriaStats, classMeanTotalScored } = calcTestExerciseClassStats(classObj, sem, testIndex, config);
 
+      let defaultName = `${slugifyForPath(classObj.name || "class")}-${sem}-t${testNo}-${new Date().toISOString().slice(0, 10)}.pdf`;
       let destination = null;
       if (window.Desktop && Desktop.isElectron()) {
-        destination = await openGsPdfExportModal();
-        if (!destination) return;
+        const modalRes = await openGsPdfExportModal({ defaultFilename: defaultName });
+        if (!modalRes || !modalRes.destination) return;
+        destination = modalRes.destination;
+        defaultName = modalRes.filename || defaultName;
       }
 
       const pdfSettings = getPdfExportSettings();
@@ -467,7 +501,6 @@
       }
       if (window.Desktop && Desktop.isElectron()) {
         try {
-          let defaultName = `${slugifyForPath(classObj.name || "class")}-${sem}-t${testNo}-${new Date().toISOString().slice(0, 10)}.pdf`;
           const gsTarget = window.cmtResolveExportTarget ? window.cmtResolveExportTarget(destination) : (destination === 'to-print' ? 'toPrint' : null);
           if (gsTarget && window.resolveExportFilenameConflict) {
             const conflictRes = await window.resolveExportFilenameConflict({ filename: defaultName, target: gsTarget });
@@ -4117,10 +4150,12 @@
       const { html, defaultFilename, isLandscape, rebuild } = report;
       if (window.Desktop && Desktop.isElectron()) {
         try {
-          const destination = await openGsPdfExportModal();
-          if (!destination) return;
-          const pdfSettings = getPdfExportSettings();
           let fname = `${defaultFilename || 'report'}-${new Date().toISOString().slice(0, 10)}.pdf`;
+          const modalRes = await openGsPdfExportModal({ defaultFilename: fname });
+          if (!modalRes || !modalRes.destination) return;
+          const destination = modalRes.destination;
+          fname = modalRes.filename || fname;
+          const pdfSettings = getPdfExportSettings();
 
           let finalHtml = html;
           if (rebuild && typeof rebuild === 'function') {
@@ -5383,8 +5418,10 @@ ${blocks}
 
       if (window.Desktop && Desktop.isElectron()) {
         try {
-          const destination = await openGsPdfExportModal();
-          if (!destination) return;
+          const modalRes = await openGsPdfExportModal({ defaultFilename: defaultName });
+          if (!modalRes || !modalRes.destination) return;
+          const destination = modalRes.destination;
+          defaultName = modalRes.filename || defaultName;
           const gsTarget = window.cmtResolveExportTarget ? window.cmtResolveExportTarget(destination) : (destination === 'to-print' ? 'toPrint' : null);
           if (gsTarget && window.resolveExportFilenameConflict) {
             const conflictRes = await window.resolveExportFilenameConflict({ filename: defaultName, target: gsTarget });
@@ -5496,12 +5533,14 @@ ${blocks}
 
       if (window.Desktop && Desktop.isElectron()) {
         try {
-          const destination = await openGsPdfExportModal();
-          if (!destination) return;
-
-          const pdfSettings = getPdfExportSettings();
           const slug = slugifyForPath(classObj.name || "class");
           let defaultName = `${slug}-${sem}-grades-${new Date().toISOString().slice(0, 10)}.pdf`;
+          const modalRes = await openGsPdfExportModal({ defaultFilename: defaultName });
+          if (!modalRes || !modalRes.destination) return;
+          const destination = modalRes.destination;
+          defaultName = modalRes.filename || defaultName;
+
+          const pdfSettings = getPdfExportSettings();
           const gsTarget = window.cmtResolveExportTarget ? window.cmtResolveExportTarget(destination) : (destination === 'to-print' ? 'toPrint' : null);
           if (gsTarget && window.resolveExportFilenameConflict) {
             const conflictRes = await window.resolveExportFilenameConflict({ filename: defaultName, target: gsTarget });
