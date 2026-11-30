@@ -449,9 +449,9 @@
 .presentation-mode #mode-animation-overlay,
 .presentation-mode #timer-inline-controls,
 .presentation-mode #timer-resize-handle,
-.presentation-mode #objectives-edit-btn,
 .presentation-mode #main-title,
-.presentation-mode #class-selection-btn {
+.presentation-mode #class-selection-btn,
+.presentation-mode #cms-active-context {
   display: none !important;
 }
 
@@ -550,10 +550,6 @@ body.presentation-mode {
 }
 
 .presentation-mode .student-name:hover {
-  text-decoration: none !important;
-}
-
-.presentation-mode #objectives-bar-text:hover {
   text-decoration: none !important;
 }
 

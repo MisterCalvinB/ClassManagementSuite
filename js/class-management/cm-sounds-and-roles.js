@@ -1279,7 +1279,6 @@
             currentTeamsActive = studentGroups[groupName].some(s => s.teamId != null);
             const teamBtn = document.getElementById('pick-team-btn');
             if (teamBtn) { teamBtn.style.display = currentTeamsActive ? '' : 'none'; teamBtn.disabled = !currentTeamsActive; }
-            loadObjectivesForClass(groupName);
             updateUtilityButtons();
             _cmsUpdatePlanChip();
             await applyBadgeSetForClass(groupName);

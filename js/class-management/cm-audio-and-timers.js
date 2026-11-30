@@ -3112,10 +3112,6 @@ syncState();
             intervalActiveSteps = valid;
             _startIntervalStep(0, 1);
 
-            const objEl = document.getElementById('timer-overlay-objective');
-            const objText = currentObjectives.trim();
-            if (objEl) { objEl.textContent = objText; objEl.className = objText ? 'has-content' : ''; }
-
             document.getElementById('popup-add30s-btn').style.display = 'block';
             document.getElementById('popup-sub30s-btn').style.display = 'block';
             document.getElementById('popup-pause-btn').style.display = 'block';
@@ -3217,10 +3213,6 @@ syncState();
             if (mProg) { mProg.style.display = ''; }
             const modeTimer = document.getElementById('mode-overlay-timer');
             if (modeTimer) { modeTimer.style.display = ''; }
-
-            const objEl = document.getElementById('timer-overlay-objective');
-            const objText = currentObjectives.trim();
-            if (objEl) { objEl.textContent = objText; objEl.className = objText ? 'has-content' : ''; }
 
             if (timerInterval) clearInterval(timerInterval);
             timerInterval = setInterval(updateTimerDisplay, 500);

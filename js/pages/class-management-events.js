@@ -9,12 +9,6 @@
       el.addEventListener('click', handler);
     })();
     (function () {
-      var el = document.querySelector('[data-cmev-2]');
-      if (!el) return;
-      var handler = function (event) { toggleObjectivesBar() };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
       var el = document.querySelector('[data-cmev-3]');
       if (!el) return;
       var handler = function (event) { toggleDbPopup() };
@@ -1254,18 +1248,6 @@
       el.addEventListener('click', handler);
     })();
     (function () {
-      var el = document.querySelector('[data-cmev-205]');
-      if (!el) return;
-      var handler = function (event) { openObjectivesModal() };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-cmev-206]');
-      if (!el) return;
-      var handler = function (event) { openObjectivesModal() };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
       var el = document.querySelector('[data-cmev-207]');
       if (!el) return;
       var handler = function (event) { openEditBadgesModal() };
@@ -1847,60 +1829,6 @@
       if (!el) return;
       var handler = function (event) { closeCommentPopup() };
       el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-cmev-301]');
-      if (!el) return;
-      var handler = function (event) { closeObjectivesModal() };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-cmev-302]');
-      if (!el) return;
-      var handler = function (event) { event.stopPropagation() };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-cmev-303]');
-      if (!el) return;
-      var handler = function (event) { closeObjectivesModal() };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-cmev-304]');
-      if (!el) return;
-      var handler = function (event) { saveObjectives() };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-cmev-305]');
-      if (!el) return;
-      var handler = function (event) { this.style.background='#fff';this.style.color='#111' };
-      el.addEventListener('mouseover', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-cmev-306]');
-      if (!el) return;
-      var handler = function (event) { this.style.background='#111';this.style.color='#fff' };
-      el.addEventListener('mouseout', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-cmev-307]');
-      if (!el) return;
-      var handler = function (event) { clearObjectives() };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-cmev-308]');
-      if (!el) return;
-      var handler = function (event) { this.style.background='#111';this.style.color='#fff';this.style.borderColor='#111' };
-      el.addEventListener('mouseover', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-cmev-309]');
-      if (!el) return;
-      var handler = function (event) { this.style.background='#fff';this.style.color='#888';this.style.borderColor='#ccc' };
-      el.addEventListener('mouseout', handler);
     })();
     (function () {
       var el = document.querySelector('[data-cmev-310]');

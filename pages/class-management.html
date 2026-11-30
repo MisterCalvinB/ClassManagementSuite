@@ -165,8 +165,6 @@
         </div>
         <!-- Floating buttons -->
         <div class="floating-buttons">
-            <button class="tut-trigger-btn" data-cmev-2="1"
-                data-hover-help="Objectives" data-i18n-help="btn_objectives"><img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" /> <span data-i18n="btn_objectives">Objectives</span></button>
             <button class="tut-trigger-btn" data-cmev-3="1" id="db-hub-btn" data-i18n-help="btn_db_title"
                 data-hover-help="Database &amp; Time Machine"><img src="../assets/icons/manage-database.svg" class="btn-icon"
                     alt="" /> <span data-i18n="btn_db_label">DB</span></button>
@@ -1452,14 +1450,6 @@
                 </div>
             </div>
 
-            <!-- Lesson Objectives Bar -->
-            <div id="objectives-bar">
-                <div id="objectives-bar-label" data-i18n="objectives_label">Lesson Objectives</div>
-                <div id="objectives-bar-text" class="empty" data-cmev-205="1"
-                    data-i18n="objectives_placeholder">Click to set lesson objectives…</div>
-                <button id="objectives-edit-btn" data-cmev-206="1"
-                    data-i18n="objectives_edit" data-i18n-help="hhCmsObjectivesEdit" data-hover-help="Edit **lesson objectives** for this class.&#10;{muted:*Also shown in presentation mode.*}">Edit</button>
-            </div>
             <!-- Groups -->
             <div class="roster-panel">
                 <div class="roster-panel-header">
@@ -1576,7 +1566,6 @@
             <div id="timer-overlay-progress">
                 <div id="timer-overlay-progress-bar"></div>
             </div>
-            <div id="timer-overlay-objective"></div>
 
             <div class="overlay-noise-panel" id="timer-overlay-noise-panel" style="margin-top:8px;">
                 <button class="overlay-noise-type-btn" id="timer-noise-btn-white" data-cmev-230="1"
@@ -1824,32 +1813,6 @@
         <div class="comment-popup-row">
             <button class="comment-save-btn" data-cmev-299="1" data-i18n="comment_add_btn">Add Note</button>
             <button class="comment-clear-btn" data-cmev-300="1" data-i18n="comment_close_btn">Close</button>
-        </div>
-    </div>
-
-    <!-- OBJECTIVES MODAL -->
-    <div class="modal-overlay" id="objectives-modal" data-cmev-301="1">
-        <div class="modal-content cm-modal-540" id="objectives-modal-content" data-cmev-302="1">
-            <button class="close-modal neo-icon-btn neo-close-btn" data-cmev-303="1" aria-label="Close"><img src="../assets/icons/close.svg" class="neo-icon" alt="" /></button>
-            <h2 class="cm-modal-title-uc" data-i18n="objectives_label">
-                Lesson Objectives</h2>
-            <p class="cm-modal-hint" data-i18n="objectives_hint">
-                These will appear below the title and inside the fullscreen timer.</p>
-            <textarea id="objectives-textarea"
-                placeholder="e.g.&#10;1. Identify key vocabulary&#10;2. Discuss the main argument&#10;3. Write a structured response"
-                data-i18n-placeholder="objectives_textarea_placeholder"></textarea>
-            <div class="cm-modal-actions-row">
-                <button data-cmev-304="1"
-                    class="cm-btn-primary cm-btn-flex"
-                    data-cmev-305="1"
-                    data-cmev-306="1"
-                    data-i18n="objectives_save_btn">Save</button>
-                <button data-cmev-307="1"
-                    class="cm-btn-reset-sm"
-                    data-cmev-308="1"
-                    data-cmev-309="1"
-                    data-i18n="btn_clear">Clear</button>
-            </div>
         </div>
     </div>
 

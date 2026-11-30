@@ -117,7 +117,6 @@
                 activeGroupTitle: activeGroupTitle,
                 isExam: isExamSessionActive(selectedGroupName),
                 groups: activeGroupSnapshot,
-                lessonObjectives: currentObjectives,
                 sessionHistory: activeGroupHistory,
                 teamCustomNames: getSessionTeamCustomNames(),
                 plannerEntryId: currentPlannerEntryId || '',
@@ -167,7 +166,6 @@
                     isExam: isExamSessionActive(selectedGroupName),
                     groups: studentGroups,
                     sessionHistory: typeof sessionHistory !== 'undefined' ? sessionHistory : [],
-                    lessonObjectives: currentObjectives,
                     teamCustomNames: getSessionTeamCustomNames(),
                     plannerEntryId: currentPlannerEntryId || '',
                     plannerSlot: selectedPlannerSlot || null
@@ -527,11 +525,6 @@
                 }
             }
 
-            const latestObjectivesSession = todaySessions.find(s => typeof (s && (s.lessonObjectives ?? s.objectives)) === 'string');
-            if (latestObjectivesSession) {
-                restoreObjectivesFromSession(latestObjectivesSession);
-            }
-
             const latestTeamNamesSession = todaySessions.find(s => s && s.teamCustomNames);
             if (latestTeamNamesSession && latestTeamNamesSession.teamCustomNames) {
                 applySessionTeamCustomNames(latestTeamNamesSession.teamCustomNames);
@@ -594,7 +587,6 @@
                 activeGroup: selectedGroupName,
                 isExam: isExamSessionActive(selectedGroupName),
                 groups: snapshot,
-                lessonObjectives: currentObjectives,
                 sessionHistory: targetHistory,
                 teamCustomNames: getSessionTeamCustomNames(),
                 plannerEntryId: currentPlannerEntryId || (existingSession ? existingSession.plannerEntryId || '' : ''),
@@ -684,7 +676,6 @@
                     activeGroup: gName,
                     isExam: isExamSessionActive(gName),
                     groups: snapshot,
-                    lessonObjectives: currentObjectives,
                     sessionHistory: groupHistory,
                     teamCustomNames: getSessionTeamCustomNames(),
                     plannerEntryId: gName === selectedGroupName ? (currentPlannerEntryId || '') : (existingSession ? existingSession.plannerEntryId || '' : ''),
@@ -757,7 +748,6 @@
                     ? sessionHistory.filter(e => e && e.group === gName).map(e => JSON.parse(JSON.stringify(e)))
                     : [];
 
-                const existingObjectives = existingIdx !== -1 ? (sessions[existingIdx].lessonObjectives || '') : '';
                 const existingTeamNames = existingIdx !== -1 ? sessions[existingIdx].teamCustomNames : null;
                 const activeTeamNames = getSessionTeamCustomNames();
                 const sessionTeamNames = gName === selectedGroupName ? activeTeamNames : (existingTeamNames || activeTeamNames);
@@ -769,7 +759,6 @@
                     activeGroup: gName,
                     isExam: isExamSessionActive(gName),
                     groups: { [gName]: _ensureUniqueStudentSessionIds(JSON.parse(JSON.stringify(groupStudents))) },
-                    lessonObjectives: gName === selectedGroupName ? currentObjectives : existingObjectives,
                     sessionHistory: groupHistory,
                     ...(sessionTeamNames ? { teamCustomNames: sessionTeamNames } : {}),
                     plannerEntryId: gName === selectedGroupName ? (currentPlannerEntryId || '') : (existingIdx !== -1 ? sessions[existingIdx].plannerEntryId || '' : ''),
@@ -951,7 +940,6 @@
                 liveStudentGroups = {
                     _backup: JSON.parse(JSON.stringify(studentGroups)),
                     _activeGroup: selectedGroupName,
-                    _objectives: currentObjectives,
                     _plannerEntryId: currentPlannerEntryId,
                     _groupExamModes: { ...groupExamModes },
                     _viewingId: session.id
@@ -974,9 +962,6 @@
             // Re-select the group from the snapshot
             selectedGroupName = session.activeGroup;
             groupExamModes[session.activeGroup] = !!session.isExam;
-
-            // Restore objectives from this session
-            restoreObjectivesFromSession(session);
 
             // Update UI
             closeTimeMachine();
@@ -1035,7 +1020,6 @@
             // Restore live state
             studentGroups = liveStudentGroups._backup;
             selectedGroupName = liveStudentGroups._activeGroup;
-            currentObjectives = liveStudentGroups._objectives || '';
             currentPlannerEntryId = liveStudentGroups._plannerEntryId || '';
             groupExamModes = liveStudentGroups._groupExamModes || {};
             liveStudentGroups = null;
@@ -1067,7 +1051,6 @@
             document.getElementById('time-machine-modal').style.display = 'none';
 
             if (selectedGroupName) {
-                updateObjectivesDisplay();
                 updateUtilityButtons();
                 renderRoster();
                 renderRanking();

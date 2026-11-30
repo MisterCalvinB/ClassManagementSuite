@@ -252,24 +252,6 @@
                 height: 14px !important;
             }
 
-            /* Objectives Bar in Narrow Screens */
-            #objectives-bar {
-                padding: 6px 48px 6px 8px !important;
-                box-sizing: border-box !important;
-            }
-
-            #objectives-bar-text {
-                font-size: 0.82rem !important;
-                line-height: 1.35 !important;
-            }
-
-            #objectives-edit-btn {
-                top: 6px !important;
-                right: 6px !important;
-                padding: 2px 7px !important;
-                font-size: 0.72rem !important;
-            }
-
             /* Roster Panel in Narrow Screens */
             .roster-panel {
                 padding: 6px 6px !important;

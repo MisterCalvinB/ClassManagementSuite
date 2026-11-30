@@ -89,10 +89,6 @@
       <p>${kbdify(d.help_s_timer_p)}</p>
     </div>
     <div class="help-section">
-      <h3>${d.help_s_objectives_title}</h3>
-      <p>${kbdify(d.help_s_objectives_p)}</p>
-    </div>
-    <div class="help-section">
       <h3>${d.help_s_mode_title}</h3>
       <p>${kbdify(d.help_s_mode_p)}</p>
     </div>
@@ -208,12 +204,6 @@
                 if (countSpan) h2.appendChild(countSpan);
                 h2.appendChild(document.createTextNode(': '));
                 if (span) h2.appendChild(span);
-            }
-
-            // Objectives placeholder (only when empty)
-            const objText = document.getElementById('objectives-bar-text');
-            if (objText && objText.classList.contains('empty')) {
-                objText.textContent = dict['objectives_placeholder'];
             }
 
             // Dynamic utility buttons (re-render)
