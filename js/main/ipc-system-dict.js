@@ -175,6 +175,30 @@ function registerSystemDictIpc(ctx) {
     }
   });
 
+  ipcMain.handle('app:get-app-windows', async (event) => {
+    try {
+      const senderWin = BrowserWindow.fromWebContents(event.sender);
+      const senderId = senderWin && !senderWin.isDestroyed() ? senderWin.id : null;
+      const wins = BrowserWindow.getAllWindows()
+        .filter((w) => w && !w.isDestroyed() && w.webContents && !w.webContents.isDestroyed())
+        .map((w) => {
+          const mediaSourceId = typeof w.getMediaSourceId === 'function' ? w.getMediaSourceId() : null;
+          return {
+            windowId: w.id,
+            webContentsId: w.webContents.id,
+            title: w.getTitle() || 'App Window',
+            pageFile: typeof getLoadedPageFile === 'function' ? getLoadedPageFile(w) : '',
+            mediaSourceId,
+            isSelf: senderId ? w.id === senderId : false,
+            isMirror: typeof isPresentationWindow === 'function' ? isPresentationWindow(w) : false
+          };
+        });
+      return { ok: true, windows: wins };
+    } catch (err) {
+      return { ok: false, error: err?.message || String(err), windows: [] };
+    }
+  });
+
   // ── Board recording: direct WebContents (tab) capture target ─────────────────
   // OS-level window capture (desktopCapturer window sources) on Windows stops
   // receiving frames / returns black as soon as a Chromium window loses focus or
@@ -191,6 +215,15 @@ function registerSystemDictIpc(ctx) {
     if (target === 'mirror' && (!getMirrorWindow() || getMirrorWindow().isDestroyed())) {
       return { ok: false, reason: 'mirror-not-open' };
     }
+    if (target.startsWith('wc:')) {
+      const wcId = Number(target.slice(3));
+      const targetWin = BrowserWindow.getAllWindows().find(
+        (w) => w && !w.isDestroyed() && w.webContents && !w.webContents.isDestroyed() && w.webContents.id === wcId
+      );
+      if (!targetWin) {
+        return { ok: false, reason: 'window-not-found' };
+      }
+    }
     pendingDisplayCaptureTargets.set(event.sender.id, { target, expires: Date.now() + 15000 });
     return { ok: true };
   });
@@ -205,10 +238,6 @@ function registerSystemDictIpc(ctx) {
     } catch (_) { }
     return (request && (request.frame?.webContents || request.webContents)) || null;
   }
-
-  // ── Media Converter IPC Handlers & Engine ────────────────────────────────────
-  const _activeMediaJobs = new Map(); // jobId -> { process, outputPath }
-
 
   // ── Quick Dictionary (worker-thread backed word bank search) ─────────────────
   const _dictionaryService = createDictionaryService({

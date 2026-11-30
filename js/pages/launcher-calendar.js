@@ -223,7 +223,9 @@
         lessonPlanId: (ent && ent.lessonPlanId) || '',
         gsLink: (ent && ent.gsLink) || null,
         isCorrectionDeadline: !!(ent && ent.isCorrectionDeadline),
-        _gradeRef: (ent && ent._gradeRef) || null
+        _gradeRef: (ent && ent._gradeRef) || null,
+        isSubscribed: !!(ent && (ent._isSubscribed || String(ent.id || '').startsWith('sub_'))),
+        subName: (ent && ent.subName) || ''
       });
     }
 
@@ -310,7 +312,9 @@
             lessonPlanId: oe.lessonPlanId || '',
             gsLink: oe.gsLink || null,
             isCorrectionDeadline: !!oe.isCorrectionDeadline,
-            _gradeRef: oe._gradeRef || null
+            _gradeRef: oe._gradeRef || null,
+            isSubscribed: !!(oe._isSubscribed || String(oe.id || '').startsWith('sub_')),
+            subName: oe.subName || ''
           });
         }
       }
@@ -409,6 +413,120 @@
     return html;
   }
 
+  function renderAgendaBadgesHtml(ev) {
+    if (!ev) return '';
+    var ctx = global.LauncherEventCtx;
+    var boardIdx = (ctx && typeof ctx.getCachedBoardIndex === 'function') ? ctx.getCachedBoardIndex() : null;
+    var lpIdx = (ctx && typeof ctx.getCachedLessonPlanIndex === 'function') ? ctx.getCachedLessonPlanIndex() : null;
+
+    var hasBoard = false;
+    var hasLp = !!(ev.lessonPlanId && ev.lessonPlanId !== '__unlinked__');
+    var hasGs = !!(ev.gsLink || ev._gradeRef || ev.isCorrectionDeadline);
+    var hasDoc = false;
+    var hasFile = false;
+    var hasOtherLink = false;
+    var hasSub = !!ev.isSubscribed;
+
+    if (ctx && typeof ctx.boardLinkId === 'function' && boardIdx && boardIdx.byLinkId) {
+      var lid = ctx.boardLinkId(ev);
+      if (lid && boardIdx.byLinkId[lid] && boardIdx.byLinkId[lid].length) {
+        hasBoard = true;
+      }
+    }
+
+    if (!hasLp && ctx && typeof ctx.findLinkedLessonPlan === 'function' && lpIdx) {
+      if (ctx.findLinkedLessonPlan(ev, lpIdx)) {
+        hasLp = true;
+      }
+    }
+
+    if (ev.entryId && global.LinksService) {
+      var urn = 'cmt:planner:' + ev.entryId;
+      var linksList = (typeof global.LinksService.getLinksForSync === 'function')
+        ? (global.LinksService.getLinksForSync(urn) || [])
+        : [];
+      var tagsList = (typeof global.LinksService.getTagsForSync === 'function')
+        ? (global.LinksService.getTagsForSync(urn) || [])
+        : [];
+      for (var li = 0; li < linksList.length; li++) {
+        var ou = linksList[li] && linksList[li].otherUrn ? String(linksList[li].otherUrn) : '';
+        if (!ou) continue;
+        if (ou.indexOf('cmt:doc:') === 0) hasDoc = true;
+        else if (ou.indexOf('cmt:file:') === 0) hasFile = true;
+        else if (ou.indexOf('cmt:board:') === 0 || ou.indexOf('cmt:mindmap:') === 0) hasBoard = true;
+        else if (ou.indexOf('cmt:lesson:') === 0) hasLp = true;
+        else hasOtherLink = true;
+      }
+      if (tagsList.length > 0) {
+        hasOtherLink = true;
+      }
+    }
+
+    var badges = '';
+    if (hasSub) {
+      badges += '<span class="sb-cal-agenda-badge sb-cal-badge-sub" title="' + esc(ev.subName || tr('sbCalBadgeSub', 'Subscribed calendar')) + '"><img src="assets/icons/feed.svg" alt="" /></span>';
+    }
+    if (hasBoard) {
+      badges += '<span class="sb-cal-agenda-badge sb-cal-badge-board" title="' + esc(tr('sbCalBadgeBoard', 'Linked Board file')) + '"><img src="assets/icons/board.svg" alt="" /></span>';
+    }
+    if (hasLp) {
+      badges += '<span class="sb-cal-agenda-badge sb-cal-badge-lp" title="' + esc(tr('sbCalBadgeLessonPlan', 'Linked Lesson Plan')) + '"><img src="assets/icons/lesson-creator.svg" alt="" /></span>';
+    }
+    if (hasGs) {
+      badges += '<span class="sb-cal-agenda-badge sb-cal-badge-gs" title="' + esc(tr('sbCalBadgeGradeSheet', 'Linked to Grade Sheet')) + '"><img src="assets/icons/grade-sheet.svg" alt="" /></span>';
+    }
+    if (hasDoc) {
+      badges += '<span class="sb-cal-agenda-badge sb-cal-badge-doc" title="' + esc(tr('sbCalBadgeDoc', 'Linked Document')) + '"><img src="assets/icons/document-editor.svg" alt="" /></span>';
+    }
+    if (hasFile) {
+      badges += '<span class="sb-cal-agenda-badge sb-cal-badge-file" title="' + esc(tr('sbCalBadgeFile', 'Linked File')) + '"><img src="assets/icons/file-text.svg" alt="" /></span>';
+    }
+    if (hasOtherLink) {
+      badges += '<span class="sb-cal-agenda-badge sb-cal-badge-link" title="' + esc(tr('sbCalBadgeLink', 'Links & Tags')) + '"><img src="assets/icons/links.svg" alt="" /></span>';
+    }
+    return badges;
+  }
+
+  function refreshAgendaBadgesInPlace() {
+    var bodyEl = document.getElementById('sbCalBody');
+    if (!bodyEl) return;
+    var items = bodyEl.querySelectorAll('.sb-cal-agenda-item');
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i];
+      var eds = item.getAttribute('data-date');
+      var idx = parseInt(item.getAttribute('data-idx'), 10);
+      var info = eds ? getDayInfo(eds) : null;
+      var ev = (info && info.events && !isNaN(idx)) ? info.events[idx] : null;
+      if (!ev) continue;
+      var wrap = item.querySelector('.sb-cal-agenda-badges');
+      if (!wrap) continue;
+      var nextHtml = renderAgendaBadgesHtml(ev);
+      if (wrap.innerHTML !== nextHtml) {
+        wrap.innerHTML = nextHtml;
+      }
+    }
+  }
+
+  var _prewarmPromise = null;
+  function prewarmAgendaBadges() {
+    if (_prewarmPromise) return _prewarmPromise;
+    var tasks = [];
+    if (global.LauncherEventCtx && typeof global.LauncherEventCtx.prewarmIndexes === 'function') {
+      tasks.push(global.LauncherEventCtx.prewarmIndexes());
+    }
+    if (global.LinksService && typeof global.LinksService.getAllTags === 'function') {
+      tasks.push(global.LinksService.getAllTags().catch(function () {}));
+    }
+    if (!tasks.length) return Promise.resolve();
+    _prewarmPromise = Promise.all(tasks).then(function () {
+      _prewarmPromise = null;
+      refreshAgendaBadgesInPlace();
+    }, function () {
+      _prewarmPromise = null;
+    });
+    return _prewarmPromise;
+  }
+
   function renderAgendaList(ds, info) {
     var loc = getLocaleStr();
     var dObj = parseYmd(ds);
@@ -439,6 +557,7 @@
         html += '<span class="sb-tag ' + typeClass(ev.type) + '">' + esc(typeLabel(ev.type)) + '</span>';
         if (ev.time) html += '<span class="sb-cal-agenda-time">' + esc(ev.time) + '</span>';
         html += '<span class="sb-cal-agenda-title" title="' + esc(title) + '">' + esc(title) + '</span>';
+        html += '<span class="sb-cal-agenda-badges">' + renderAgendaBadgesHtml(ev) + '</span>';
         html += '</button>';
       }
       html += '</div>';
@@ -710,6 +829,7 @@
     state.dateCache = Object.create(null);
     bindEvents();
     render();
+    prewarmAgendaBadges();
   }
 
   function init() {

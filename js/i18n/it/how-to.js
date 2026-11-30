@@ -130,7 +130,7 @@
   "ht_dc_a1": "<p>Quando un file CSV, Excel o di testo ha colonne da dividere, unire o pulire prima dell'importazione.</p>",
   "ht_dc_q2": "In quali formati posso esportare?",
   "ht_dc_a2": "<p>Direttamente nelle banche dell'app, oppure in CSV, XLSX, JSON o HTML.</p>",
-  "ht_sec_mc_title": "Convertitore Media",
+  "ht_sec_mc_title": "Media Studio",
   "ht_sec_mc_desc": "Taglia audio/video, regola la velocità e converti per la classe.",
   "ht_mc_q1": "Come taglio una clip audio o video?",
   "ht_mc_a1": "<ol class='steps'><li>Trascina il file nel Convertitore Media.</li><li>Sposta i cursori di inizio e fine sulla forma d'onda.</li><li>Scegli un formato (es. <strong>MP3 Audio</strong>) e clicca <strong>Converti</strong>.</li></ol>",

@@ -17,6 +17,7 @@
   var _activeFile = null;
   var _nativeEngine = { hasNative: false, path: '', isUserTools: false };
   var _outputDirectory = '';
+  var _setStudioMode = null;
 
   var PRESETS = {
     'classroom-video': {
@@ -99,6 +100,16 @@
     setupTimelineStudio();
     renderQueue();
     await checkUrlInputParam();
+
+    var wizardBtn = document.getElementById('mediaWizardBtn');
+    if (wizardBtn && window.MediaStudioWizard) {
+      wizardBtn.addEventListener('click', function () {
+        window.MediaStudioWizard.open(true);
+      });
+    }
+    if (window.MediaStudioWizard && typeof window.MediaStudioWizard.openIfNeeded === 'function') {
+      window.MediaStudioWizard.openIfNeeded();
+    }
   });
 
   function setupBroadcastListener() {
@@ -168,6 +179,10 @@
   async function checkUrlInputParam() {
     try {
       var params = new URLSearchParams(window.location.search);
+      var modeParam = params.get('mode');
+      if (modeParam && typeof _setStudioMode === 'function') {
+        _setStudioMode(modeParam);
+      }
       var inputPath = params.get('input') || params.get('file') || params.get('path');
       if (!inputPath) return;
       await loadFileFromPath(inputPath);
@@ -1299,7 +1314,11 @@
   function setupTimelineStudio() {
     var tabConverter = document.getElementById('tabConverterMode');
     var tabEditor = document.getElementById('tabEditorMode');
+    var tabAudioRec = document.getElementById('tabAudioRecMode');
+    var tabVideoRec = document.getElementById('tabVideoRecMode');
     var timelinePanel = document.getElementById('timelineEditorPanel');
+    var audioRecPanel = document.getElementById('audioRecorderPanel');
+    var videoRecPanel = document.getElementById('videoRecorderPanel');
     var dropzonePanel = document.getElementById('dropzonePanel');
     var presetsPanel = document.getElementById('presetsPanel');
     var settingsGrid = document.querySelector('.settings-grid');
@@ -1307,28 +1326,41 @@
     var trimmerPanel = document.getElementById('trimmerPanel');
 
     function setMode(mode) {
+      [tabConverter, tabEditor, tabAudioRec, tabVideoRec].forEach(function (el) {
+        if (el) el.classList.remove('active');
+      });
+      if (timelinePanel) timelinePanel.style.display = 'none';
+      if (audioRecPanel) audioRecPanel.style.display = 'none';
+      if (videoRecPanel) videoRecPanel.style.display = 'none';
+      if (dropzonePanel) dropzonePanel.style.display = 'none';
+      if (presetsPanel) presetsPanel.style.display = 'none';
+      if (settingsGrid) settingsGrid.style.display = 'none';
+      if (queuePanel) queuePanel.style.display = 'none';
+      if (trimmerPanel) trimmerPanel.style.display = 'none';
+
       if (mode === 'editor') {
         if (tabEditor) tabEditor.classList.add('active');
-        if (tabConverter) tabConverter.classList.remove('active');
         if (timelinePanel) timelinePanel.style.display = 'flex';
-        if (dropzonePanel) dropzonePanel.style.display = 'none';
-        if (presetsPanel) presetsPanel.style.display = 'none';
-        if (settingsGrid) settingsGrid.style.display = 'none';
-        if (queuePanel) queuePanel.style.display = 'none';
-        if (trimmerPanel) trimmerPanel.style.display = 'none';
-
         setupTimelineWaveSurfer();
-
-        // Convenience: auto-import active file from converter if editor is empty
         if (_activeFile && _timelineClips.length === 0) {
           addClipToTimeline(_activeFile.path || _activeFile.fileObj || _activeFile);
         } else {
           renderTimelineClips();
         }
+      } else if (mode === 'audio-recorder') {
+        if (tabAudioRec) tabAudioRec.classList.add('active');
+        if (audioRecPanel) audioRecPanel.style.display = 'block';
+        if (window.MediaStudioAudioRecorder && typeof window.MediaStudioAudioRecorder.init === 'function') {
+          window.MediaStudioAudioRecorder.init();
+        }
+      } else if (mode === 'video-recorder') {
+        if (tabVideoRec) tabVideoRec.classList.add('active');
+        if (videoRecPanel) videoRecPanel.style.display = 'block';
+        if (window.MediaStudioVideoRecorder && typeof window.MediaStudioVideoRecorder.init === 'function') {
+          window.MediaStudioVideoRecorder.init();
+        }
       } else {
         if (tabConverter) tabConverter.classList.add('active');
-        if (tabEditor) tabEditor.classList.remove('active');
-        if (timelinePanel) timelinePanel.style.display = 'none';
         if (dropzonePanel) dropzonePanel.style.display = 'block';
         if (presetsPanel) presetsPanel.style.display = 'block';
         if (settingsGrid) settingsGrid.style.display = 'grid';
@@ -1337,11 +1369,19 @@
       }
     }
 
+    _setStudioMode = setMode;
+
     if (tabConverter) {
       tabConverter.addEventListener('click', function () { setMode('converter'); });
     }
     if (tabEditor) {
       tabEditor.addEventListener('click', function () { setMode('editor'); });
+    }
+    if (tabAudioRec) {
+      tabAudioRec.addEventListener('click', function () { setMode('audio-recorder'); });
+    }
+    if (tabVideoRec) {
+      tabVideoRec.addEventListener('click', function () { setMode('video-recorder'); });
     }
 
     // Add clip button & file input
@@ -2710,6 +2750,69 @@
     },
     exportTimeline: function () {
       return openSaveMovieModal('all');
+    },
+    setMode: function (mode) {
+      if (typeof _setStudioMode === 'function') _setStudioMode(mode);
+    },
+    addRecordedBlobToQueue: async function (blob, filename) {
+      if (!blob) return;
+      var recName = (filename || ('recording_' + Date.now() + '.webm')).replace(/[^\w.-]/g, '_');
+      if (window.Desktop && typeof window.Desktop.saveFile === 'function') {
+        try {
+          var buf = await blob.arrayBuffer();
+          var bytes = new Uint8Array(buf);
+          var parts = [];
+          for (var i = 0; i < bytes.length; i += 0x8000) {
+            parts.push(String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)));
+          }
+          var res = await window.Desktop.saveFile({
+            target: 'user',
+            subdir: 'temp_media',
+            filename: recName,
+            content: btoa(parts.join('')),
+            encoding: 'base64'
+          });
+          var savedPath = res && res.ok ? ((typeof res.file === 'string') ? res.file : (res.file && res.file.path ? res.file.path : '')) : '';
+          if (savedPath) {
+            await loadFileFromPath(savedPath);
+            return;
+          }
+        } catch (err) {
+          console.warn('[MediaStudio] Failed to stage recording for converter:', err);
+        }
+      }
+      var file = new File([blob], recName, { type: blob.type || 'audio/webm' });
+      addFilesToQueue([file]);
+    },
+    addRecordedBlobToTimeline: async function (blob, filename) {
+      if (!blob) return;
+      if (typeof _setStudioMode === 'function') _setStudioMode('editor');
+      var recName = (filename || ('recording_' + Date.now() + '.webm')).replace(/[^\w.-]/g, '_');
+      if (window.Desktop && typeof window.Desktop.saveFile === 'function') {
+        try {
+          var buf = await blob.arrayBuffer();
+          var bytes = new Uint8Array(buf);
+          var parts = [];
+          for (var i = 0; i < bytes.length; i += 0x8000) {
+            parts.push(String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)));
+          }
+          var res = await window.Desktop.saveFile({
+            target: 'user',
+            subdir: 'temp_media',
+            filename: recName,
+            content: btoa(parts.join('')),
+            encoding: 'base64'
+          });
+          var savedPath = res && res.ok ? ((typeof res.file === 'string') ? res.file : (res.file && res.file.path ? res.file.path : '')) : '';
+          if (savedPath) {
+            return await addClipToTimeline(savedPath);
+          }
+        } catch (err) {
+          console.warn('[MediaStudio] Failed to stage recording for editor:', err);
+        }
+      }
+      var file = new File([blob], recName, { type: blob.type || 'audio/webm' });
+      return await addClipToTimeline(file);
     }
   };
 
@@ -2719,10 +2822,50 @@
 
     var isEditorMode = document.getElementById('timelineEditorPanel') &&
       document.getElementById('timelineEditorPanel').style.display !== 'none';
+    var isAudioRecMode = document.getElementById('audioRecorderPanel') &&
+      document.getElementById('audioRecorderPanel').style.display !== 'none';
+    var isVideoRecMode = document.getElementById('videoRecorderPanel') &&
+      document.getElementById('videoRecorderPanel').style.display !== 'none';
 
     var steps = [];
 
-    if (isEditorMode) {
+    if (isAudioRecMode) {
+      steps = [
+        {
+          selector: '#arMicSelect',
+          title: t('tourArMicTitle', 'Microphone & Format'),
+          text: t('tourArMicDesc', 'Choose your microphone input and preferred output format (WAV or WebM).')
+        },
+        {
+          selector: '.rec-visualizer-box',
+          title: t('tourArWaveTitle', 'Live Waveform & Level Meter'),
+          text: t('tourArWaveDesc', 'Monitor your voice level in real time while recording.')
+        },
+        {
+          selector: '#arStartBtn',
+          title: t('tourArControlsTitle', 'Record, Pause & Export'),
+          text: t('tourArControlsDesc', 'Record, pause, preview your audio, save it, or send it straight to the Converter or Timeline Editor.')
+        }
+      ];
+    } else if (isVideoRecMode) {
+      steps = [
+        {
+          selector: '#vrSourcesGrid',
+          title: t('tourVrSourcesTitle', 'Select Any App Window or Screen'),
+          text: t('tourVrSourcesDesc', 'Pick any open Class Management Tools window (such as Board, Planner, or Presentation) or your full screen.')
+        },
+        {
+          selector: '#vrMicSelect',
+          title: t('tourVrSettingsTitle', 'Microphone, Format & Frame Rate'),
+          text: t('tourVrSettingsDesc', 'Add optional microphone narration and choose MP4 or WebM output.')
+        },
+        {
+          selector: '#vrStartBtn',
+          title: t('tourVrControlsTitle', 'Record & Post-Process'),
+          text: t('tourVrControlsDesc', 'Start recording, pause/resume anytime, then save or send directly to the Timeline Editor or Converter.')
+        }
+      ];
+    } else if (isEditorMode) {
       steps = [
         {
           selector: '.movie-maker-ribbon',

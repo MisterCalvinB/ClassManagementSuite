@@ -14,6 +14,7 @@ function registerFileOpsIpc(ctx) {
     path,
     crypto,
     buildZip,
+    collectDirEntries,
     getSaveTargets,
     getRequestingPage,
     listAllowedPathFiles,
@@ -870,6 +871,7 @@ function registerFileOpsIpc(ctx) {
     await fs.mkdir(archivedDir, { recursive: true });
     const finalZipPath = path.join(archivedDir, zipFilename);
 
+    let finalZipSize = 0;
     try {
       const zipRes = await runBackupWorker({
         op: 'zip-entries',
@@ -885,6 +887,7 @@ function registerFileOpsIpc(ctx) {
       if (!zipRes || !zipRes.ok) {
         return { ok: false, error: 'Failed to write zip file: ' + ((zipRes && zipRes.error) || 'Unknown error') };
       }
+      finalZipSize = typeof zipRes.size === 'number' ? zipRes.size : (await fs.stat(finalZipPath)).size;
     } catch (err) {
       return { ok: false, error: 'Failed to write zip file: ' + (err && err.message ? err.message : String(err)) };
     }
@@ -917,7 +920,7 @@ function registerFileOpsIpc(ctx) {
       path: finalZipPath,
       count: entriesToDelete.length,
       deletedCount,
-      size: zipBuffer.length
+      size: finalZipSize
     };
   });
 

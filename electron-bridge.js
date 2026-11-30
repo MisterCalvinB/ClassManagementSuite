@@ -1301,6 +1301,18 @@
     return { ok: false, error: 'Screen capture API unavailable' };
   }
 
+  async function getAppWindows() {
+    const api = getDesktopApi();
+    if (api && typeof api.getAppWindows === 'function') {
+      try {
+        return await api.getAppWindows();
+      } catch (e) {
+        return { ok: false, error: e?.message || String(e), windows: [] };
+      }
+    }
+    return { ok: false, error: 'App windows API unavailable', windows: [] };
+  }
+
   async function setDisplayCaptureTarget(target) {
     const api = getDesktopApi();
     if (api && typeof api.setDisplayCaptureTarget === 'function') {
@@ -1521,6 +1533,7 @@
     duplicateByPath,
     exportFiles,
     getScreenSources,
+    getAppWindows,
     setDisplayCaptureTarget,
     goToLauncher,
     closeWindow,

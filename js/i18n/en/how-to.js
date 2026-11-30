@@ -132,7 +132,7 @@
   "ht_dc_a1": "<p>Use it when you have a messy CSV, Excel, or text table that needs columns split, merged, or cleaned before importing into Games or Manage Database.</p>",
   "ht_dc_q2": "What formats can I export to?",
   "ht_dc_a2": "<p>You can export directly into Class Management Tools banks, or download as clean CSV, XLSX, JSON, or HTML.</p>",
-  "ht_sec_mc_title": "Media Converter",
+  "ht_sec_mc_title": "Media Studio",
   "ht_sec_mc_desc": "Trim audio/video, adjust playback speed, and convert media for class.",
   "ht_mc_q1": "How do I trim an audio or video clip?",
   "ht_mc_a1": "<ol class='steps'><li>Drop your audio or video file into Media Converter.</li><li>Drag the start and end handles on the visual waveform/timeline.</li><li>Choose a preset (e.g. <strong>MP3 Audio</strong> or <strong>Classroom Video</strong>) and click <strong>Convert</strong>.</li></ol>",

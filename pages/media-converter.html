@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; script-src 'self' 'unsafe-inline' file: blob:; style-src 'self' 'unsafe-inline' file:; media-src 'self' file: data: blob:; img-src 'self' file: data: blob:;">
-  <title>Video &amp; Sound Converter</title>
+  <title>Media Studio</title>
   <link rel="stylesheet" href="../modules/lexend/lexend.css">
   <link rel="stylesheet" href="../css/neo-ui.css">
   <link rel="stylesheet" href="../css/wizard.css">
@@ -20,6 +20,9 @@
   <script src="../modules/wavesurfer/wavesurfer.regions.min.js"></script>
   <script src="../js/shared/media-audio-encoder.js"></script>
   <script src="../js/shared/media-converter-service.js"></script>
+  <script src="../js/media-studio/studio-wizard.js"></script>
+  <script src="../js/media-studio/audio-recorder.js"></script>
+  <script src="../js/media-studio/video-recorder.js"></script>
   <script src="../js/pages/media-converter.js"></script>
 </head>
 <body data-neo-hover-all="1">
@@ -28,7 +31,7 @@
   <header class="app-header">
     <div class="header-left">
       <img src="../assets/icons/media-converter.svg" class="header-icon" alt="" />
-      <span class="header-title" data-i18n="mediaConverterTitle">Video &amp; Sound Converter</span>
+      <span class="header-title" data-i18n="mediaConverterTitle">Media Studio</span>
       <span id="engineBadge" class="engine-badge builtin">
         <img src="../assets/icons/media.svg" alt="" />
         <span id="engineBadgeText" data-i18n="engineDetecting">Detecting engine...</span>
@@ -42,10 +45,21 @@
       </button>
       <button type="button" class="mode-tab-btn" id="tabEditorMode" data-mode="editor">
         <img src="../assets/icons/scissors.svg" class="js-media-fallback-icon" alt="" />
-        <span data-i18n="modeTimelineEditor">Video &amp; Sound Editor (Movie Maker)</span>
+        <span data-i18n="modeTimelineEditor">Video &amp; Sound Editor</span>
+      </button>
+      <button type="button" class="mode-tab-btn" id="tabAudioRecMode" data-mode="audio-recorder">
+        <img src="../assets/icons/mic.svg" alt="" />
+        <span data-i18n="modeAudioRecorder">Audio Recorder</span>
+      </button>
+      <button type="button" class="mode-tab-btn" id="tabVideoRecMode" data-mode="video-recorder">
+        <img src="../assets/icons/presentation.svg" alt="" />
+        <span data-i18n="modeVideoRecorder">Video Recorder</span>
       </button>
     </div>
     <div class="header-actions">
+      <button class="btn btn-sm" id="mediaWizardBtn" data-i18n-help="btnStartupWizard" data-hover-help="Open Media Studio Wizard">
+        <img src="../assets/icons/sparkles.svg" alt="" /> <span data-i18n="msWizardBtn">Wizard</span>
+      </button>
       <button class="btn btn-sm" id="mediaTourBtn" data-i18n-help="btnTour" data-hover-help="Interactive Tour">
         <img src="../assets/icons/how-to.svg" alt="" /> <span data-i18n="tour">Tour</span>
       </button>
@@ -56,6 +70,189 @@
   </header>
 
   <main class="main-container">
+
+    <!-- Audio Recorder Panel -->
+    <section class="card-panel rec-studio-panel" id="audioRecorderPanel" style="display: none;">
+      <div class="panel-header">
+        <div class="panel-title">
+          <img src="../assets/icons/mic.svg" alt="" />
+          <span data-i18n="arTitle">Audio Recorder</span>
+        </div>
+        <span class="rec-status-badge idle" id="arStatusBadge" data-i18n="arStatusReady">READY</span>
+      </div>
+
+      <div class="rec-controls-grid">
+        <div class="form-group">
+          <label class="form-label" for="arMicSelect" data-i18n="arMicSourceLabel">Microphone Input</label>
+          <div class="rec-input-row">
+            <select id="arMicSelect" class="form-select"></select>
+            <button type="button" class="btn btn-sm" id="arRefreshMicBtn" title="Refresh Microphones">
+              <img src="../assets/icons/refresh.svg" alt="" />
+            </button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="arFormatSelect" data-i18n="outputFormatLabel">Output Format</label>
+          <select id="arFormatSelect" class="form-select">
+            <option value="wav" selected data-i18n="arFmtWav">WAV (Uncompressed Studio Audio)</option>
+            <option value="ogg" data-i18n="optOggVorbis">OGG (Vorbis Audio)</option>
+            <option value="mp3" data-i18n="optMp3Universal">MP3 (Universal Speech &amp; Music)</option>
+            <option value="m4a" data-i18n="optM4aAac">M4A / AAC (Apple Voice Memo)</option>
+            <option value="flac" data-i18n="optFlacLossless">FLAC (Lossless Master)</option>
+            <option value="webm" data-i18n="arFmtWebm">WebM (Compact Opus Audio)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="rec-visualizer-box">
+        <canvas id="arWaveformCanvas" width="760" height="110"></canvas>
+        <div class="rec-vu-row">
+          <span class="rec-vu-label" data-i18n="arMicLevelLabel">Level</span>
+          <div class="rec-vu-track">
+            <div class="rec-vu-fill" id="arVuFill"></div>
+          </div>
+          <span class="rec-timer" id="arTimerDisplay">00:00</span>
+        </div>
+      </div>
+
+      <div class="rec-transport-bar">
+        <button type="button" class="btn btn-primary" id="arStartBtn">
+          <img src="../assets/icons/mic.svg" alt="" />
+          <span data-i18n="arStartBtn">Start Recording</span>
+        </button>
+        <button type="button" class="btn" id="arPauseBtn" disabled>
+          <img src="../assets/icons/pause.svg" alt="" />
+          <span id="arPauseBtnText" data-i18n="arPauseBtn">Pause</span>
+        </button>
+        <button type="button" class="btn btn-danger" id="arStopBtn" disabled>
+          <img src="../assets/icons/close.svg" alt="" />
+          <span data-i18n="arStopBtn">Stop</span>
+        </button>
+      </div>
+
+      <div class="rec-preview-card" id="arPreviewCard" style="display: none;">
+        <div class="rec-preview-header">
+          <strong data-i18n="arPreviewTitle">Recorded Audio Preview</strong>
+          <span class="rec-preview-meta" id="arPreviewMeta"></span>
+        </div>
+        <audio id="arPreviewPlayer" controls class="rec-audio-player"></audio>
+        <div class="rec-post-actions">
+          <button type="button" class="btn btn-success" id="arSaveBtn">
+            <img src="../assets/icons/save.svg" alt="" />
+            <span data-i18n="arSaveBtn">Save Audio</span>
+          </button>
+          <button type="button" class="btn btn-primary" id="arToConverterBtn">
+            <img src="../assets/icons/refresh.svg" alt="" />
+            <span data-i18n="recSendToConverter">Send to Converter</span>
+          </button>
+          <button type="button" class="btn" id="arToEditorBtn">
+            <img src="../assets/icons/scissors.svg" alt="" />
+            <span data-i18n="recSendToEditor">Send to Editor</span>
+          </button>
+          <button type="button" class="btn btn-danger" id="arDiscardBtn">
+            <img src="../assets/icons/trash.svg" alt="" />
+            <span data-i18n="recDiscardBtn">Discard</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Video Recorder Panel -->
+    <section class="card-panel rec-studio-panel" id="videoRecorderPanel" style="display: none;">
+      <div class="panel-header">
+        <div class="panel-title">
+          <img src="../assets/icons/presentation.svg" alt="" />
+          <span data-i18n="vrTitle">Video Recorder (App Windows &amp; Screen)</span>
+        </div>
+        <div class="header-actions">
+          <span class="rec-status-badge idle" id="vrStatusBadge" data-i18n="arStatusReady">READY</span>
+          <button type="button" class="btn btn-sm" id="vrRefreshSourcesBtn">
+            <img src="../assets/icons/refresh.svg" alt="" />
+            <span data-i18n="vrRefreshSources">Refresh Windows</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="vr-sources-section">
+        <label class="form-label" data-i18n="vrSelectWindowLabel">Select Window or Screen to Record</label>
+        <div class="vr-sources-grid" id="vrSourcesGrid"></div>
+      </div>
+
+      <div class="rec-controls-grid rec-controls-grid-3">
+        <div class="form-group">
+          <label class="form-label" for="vrMicSelect" data-i18n="arMicSourceLabel">Microphone Input</label>
+          <select id="vrMicSelect" class="form-select"></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="vrFormatSelect" data-i18n="outputFormatLabel">Output Format</label>
+          <select id="vrFormatSelect" class="form-select">
+            <option value="mp4" selected>MP4 (Video)</option>
+            <option value="webm">WebM (Web Video)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="vrFpsSelect" data-i18n="vrFpsLabel">Frame Rate</label>
+          <select id="vrFpsSelect" class="form-select">
+            <option value="15">15 fps (Compact)</option>
+            <option value="30" selected>30 fps (Standard)</option>
+            <option value="60">60 fps (Smooth)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="rec-vu-row">
+        <span class="rec-vu-label" data-i18n="arMicLevelLabel">Level</span>
+        <div class="rec-vu-track">
+          <div class="rec-vu-fill" id="vrVuFill"></div>
+        </div>
+        <span class="rec-timer" id="vrTimerDisplay">00:00</span>
+      </div>
+
+      <div class="rec-transport-bar">
+        <button type="button" class="btn btn-primary" id="vrStartBtn">
+          <img src="../assets/icons/presentation.svg" alt="" />
+          <span data-i18n="vrStartBtn">Start Video Recording</span>
+        </button>
+        <button type="button" class="btn" id="vrPauseBtn" disabled>
+          <img src="../assets/icons/pause.svg" alt="" />
+          <span id="vrPauseBtnText" data-i18n="arPauseBtn">Pause</span>
+        </button>
+        <button type="button" class="btn btn-danger" id="vrStopBtn" disabled>
+          <img src="../assets/icons/close.svg" alt="" />
+          <span data-i18n="arStopBtn">Stop</span>
+        </button>
+      </div>
+
+      <div class="vr-live-monitor-box" id="vrLiveMonitorBox" style="display: none;">
+        <video id="vrLiveVideo" muted autoplay playsinline></video>
+      </div>
+
+      <div class="rec-preview-card" id="vrPreviewCard" style="display: none;">
+        <div class="rec-preview-header">
+          <strong data-i18n="vrPreviewTitle">Recorded Video Preview</strong>
+          <span class="rec-preview-meta" id="vrPreviewMeta"></span>
+        </div>
+        <video id="vrPreviewPlayer" controls class="rec-video-player"></video>
+        <div class="rec-post-actions">
+          <button type="button" class="btn btn-success" id="vrSaveBtn">
+            <img src="../assets/icons/save.svg" alt="" />
+            <span data-i18n="vrSaveBtn">Save Video</span>
+          </button>
+          <button type="button" class="btn btn-primary" id="vrToConverterBtn">
+            <img src="../assets/icons/refresh.svg" alt="" />
+            <span data-i18n="recSendToConverter">Send to Converter</span>
+          </button>
+          <button type="button" class="btn" id="vrToEditorBtn">
+            <img src="../assets/icons/scissors.svg" alt="" />
+            <span data-i18n="recSendToEditor">Send to Editor</span>
+          </button>
+          <button type="button" class="btn btn-danger" id="vrDiscardBtn">
+            <img src="../assets/icons/trash.svg" alt="" />
+            <span data-i18n="recDiscardBtn">Discard</span>
+          </button>
+        </div>
+      </div>
+    </section>
 
     <!-- Timeline Studio Panel (Movie Maker Style) -->
     <section class="card-panel" id="timelineEditorPanel" style="display: none;">

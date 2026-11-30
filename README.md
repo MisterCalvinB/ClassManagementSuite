@@ -33,7 +33,7 @@ Welcome to the **Class Management Tools** comprehensive documentation. This guid
   - [Group Editor (`group-editor.html`)](#group-editorhtml)
   - [Import Tool (`import-tool.html`)](#import-toolhtml)
   - [Database Converter (`database-converter.html`)](#database-converterhtml)
-  - [Video & Sound Converter (`media-converter.html`)](#media-converterhtml)
+  - [Media Studio (`media-converter.html`)](#media-converterhtml)
   - [Dictionary (`dictionary.html`)](#dictionaryhtml)
   - [Planner (`planner.html`)](#plannerhtml)
   - [Lesson Creator (`lesson-creator.html`)](#lesson-creatorhtml)
@@ -103,7 +103,7 @@ If you downloaded a ZIP file, extract the entire folder before launching. Double
 | [`group-editor.html`](#group-editorhtml) | Single source of truth for class rosters, active terms, student UUIDs, display name formatting (First/Last, Last/First, Nicknames), and Planner terms | Sinks to all roster-aware tools |
 | [`import-tool.html`](#import-toolhtml) | Bulk-import students, classes, word banks, and quizzes from CSV, XLSX, or JSON (with custom static values mapping), or copy media files directly | Populates `students.js`, database, sounds, docs |
 | [`database-converter.html`](#database-converterhtml) | Universal bidirectional database & table converter (CSV, XLSX, JSON, TSV, ODS, JSONL, SQL, XML, HTML, Markdown) with live preview, schema editing, and direct CMT application format exports | Sinks to [Manage Database](#manage-databasehtml), [Grade Sheet](#grade-sheethtml), [Competence Portfolio](#competence-portfoliohtml), [Group Editor](#group-editorhtml) |
-| [`media-converter.html`](#media-converterhtml) | Standalone media conversion, audio extraction, volume normalization, and visual waveform trimmer with teacher presets (720p Video, Oral Exam MP3, WAV extraction, LMS compression, slow listening speed) | Sinks to [Board](#boardhtml), [Oral Marking](#oral-markinghtml), [Document Editor](#document-editorhtml) |
+| [`media-converter.html`](#media-converterhtml) | **Media Studio**: startup activity wizard (Convert / Edit / Create), batch media converter with teacher presets, Movie Maker timeline editor, Audio Recorder, and any-window Video Recorder | Sinks to [Board](#boardhtml), [Oral Marking](#oral-markinghtml), [Document Editor](#document-editorhtml) |
 | [`dictionary.html`](#dictionaryhtml) | Lightning-fast offline word bank dictionary search with tiered scope selector (word only, other forms, synonyms/antonyms, full definitions/examples) and dynamic word bank filter | Sourced from `user/custom-data/wordbanks` |
 | [`planner.html`](#plannerhtml) | Weekly lesson & test planner with ICS, PDF, CSV, DOCX, and HTML export options, weeks drawer, and linked Board mind maps | Connects to [Grade Sheet](#grade-sheethtml), [Board](#boardhtml), [Class Management](#class-managementhtml), [Lesson Creator](#lesson-creatorhtml) |
 | [`lesson-creator.html`](#lesson-creatorhtml) | Neobrutalist lesson planning studio with drag-and-drop phases, curriculum descriptor coverage matrix, live HUD runner in Class Management, and Board mindmap exports | Links to [Planner](#plannerhtml), [Class Management](#class-managementhtml), [Board](#boardhtml) |
@@ -691,9 +691,12 @@ Comprehensive offline-first **Database & Table Converter** enabling seamless bid
 
 ### media-converter.html
 
-Offline-first **Video & Sound Converter** with visual waveform trimming, audio extraction, loudness normalization, tempo adjustment, and teacher quick presets.
+Offline-first **Media Studio** featuring a startup activity wizard (**Convert Files**, **Edit Files**, **Create Files**), batch media conversion, Movie Maker timeline editing, an **Audio Recorder**, and a **Video Recorder** capable of capturing any open Class Management Tools window.
 
 #### Key Features & Architecture
+- **Startup Wizard (`js/media-studio/studio-wizard.js`)**: Guides teachers on launch to pick **Convert Files**, **Edit Files**, or **Create Files** (Audio Recorder or Video Recorder), with an optional "Do not show on startup" preference.
+- **Audio Recorder (`js/media-studio/audio-recorder.js`)**: Microphone input selector, live VU meter and waveform canvas, pause/resume, WAV/WebM saving, and 1-click Send to Converter or Timeline Editor.
+- **Video Recorder (`js/media-studio/video-recorder.js`)**: Captures any open Class Management Tools window (Board, Presentation, Planner, etc.) via direct `WebContents` compositor capture (`app:get-app-windows` / `wc:<id>`), as well as full screens or external windows via `desktopCapturer`, with optional microphone narration, pause/resume, and 1-click Send to Converter or Timeline Editor.
 - **Streamlined Exercise Cards**: Every block card shares one compact header (grip, type, title, points, **Settings**, and a more-actions menu for move/duplicate/delete). Options and export Style live in a single collapsed Settings panel, and one floating formatting toolbar follows the focused title or instructions field.
 - **Hybrid Engine Architecture (Approach E)**:
   - **Tier 1 (Built-in Web Engine — <500 KB build footprint)**: Pure Web Audio API + PCM WAV encoding + LameJS MP3 encoding + Canvas-to-WebP generator. Converts speech, music, and waveforms directly in-browser/Electron without external dependencies.

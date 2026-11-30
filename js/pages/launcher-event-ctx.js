@@ -652,7 +652,17 @@
   global.LauncherEventCtx = {
     show: showEventCtx,
     invalidateBoardCache: invalidateBoardCache,
-    invalidateLessonPlanCache: invalidateLessonPlanCache
+    invalidateLessonPlanCache: invalidateLessonPlanCache,
+    boardLinkId: boardLinkId,
+    findLinkedLessonPlan: findLinkedLessonPlan,
+    getCachedBoardIndex: function () { return _boardIndexCache; },
+    getCachedLessonPlanIndex: function () { return _lessonIndexCache; },
+    prewarmIndexes: function () {
+      return Promise.all([
+        ensureBoardIndex().catch(function () { return { byLinkId: {} }; }),
+        ensureLessonPlanIndex().catch(function () { return { byId: {}, byEntryId: {}, bySlotKey: {} }; })
+      ]);
+    }
   };
   global.sbShowEventCtx = showEventCtx;
 })(window);

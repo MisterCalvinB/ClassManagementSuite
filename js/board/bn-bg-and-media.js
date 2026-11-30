@@ -1801,7 +1801,7 @@
           convBtn.type = 'button';
           convBtn.className = 'con-media-manage-btn';
           convBtn.innerHTML = '<img src="../assets/icons/media-converter.svg" style="width:11px;height:11px;vertical-align:-1px;margin-right:2px;" alt="" />' + (typeof t === 'function' ? t('conMediaConvertBtn', 'Convert') : 'Convert');
-          convBtn.title = 'Open in Media Converter';
+          convBtn.title = 'Open in Media Studio';
           convBtn.onclick = async () => {
             const targetPath = (typeof window.conResolveAttachmentDiskPath === 'function')
               ? await window.conResolveAttachmentDiskPath(att)

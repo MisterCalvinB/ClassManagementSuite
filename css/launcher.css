@@ -3094,3 +3094,70 @@
   flex: 1;
   min-width: 0;
 }
+
+.sb-cal-agenda-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.sb-cal-agenda-badges:empty {
+  display: none;
+}
+
+.sb-cal-agenda-badge {
+  width: 12px;
+  height: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  border: 1px solid #333333;
+  background: #f4f4ee;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.sb-cal-agenda-badge img {
+  width: 9px;
+  height: 9px;
+  display: block;
+  pointer-events: none;
+}
+
+.sb-cal-badge-board {
+  background: #e6effa;
+  border-color: #5b8fcc;
+}
+
+.sb-cal-badge-lp {
+  background: #e8f6ee;
+  border-color: #6abf8e;
+}
+
+.sb-cal-badge-gs {
+  background: #fae8e8;
+  border-color: #c96b6b;
+}
+
+.sb-cal-badge-doc {
+  background: #efecf9;
+  border-color: #8b7cc2;
+}
+
+.sb-cal-badge-file {
+  background: #e5f6f6;
+  border-color: #4aabac;
+}
+
+.sb-cal-badge-link {
+  background: #fcf6df;
+  border-color: #d4895a;
+}
+
+.sb-cal-badge-sub {
+  background: #eef2f6;
+  border-color: #64748b;
+}

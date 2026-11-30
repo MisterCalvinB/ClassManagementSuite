@@ -161,6 +161,71 @@ async function collectDirEntries(dirPath, zipPrefix) {
   }
   return entries;
 }
+
+async function parseZipEntries(zipBuffer, entryFilter = null) {
+  const entries = [];
+  let offset = 0;
+  let loopCount = 0;
+
+  while (offset < zipBuffer.length - 22) {
+    const signature = zipBuffer.readUInt32LE(offset);
+
+    if (signature === 0x04034b50) {
+      const filenameLen = zipBuffer.readUInt16LE(offset + 26);
+      const extraLen = zipBuffer.readUInt16LE(offset + 28);
+      const compressedSize = zipBuffer.readUInt32LE(offset + 18);
+      const uncompressedSize = zipBuffer.readUInt32LE(offset + 22);
+      const compressionMethod = zipBuffer.readUInt16LE(offset + 8);
+      const dosTime = zipBuffer.readUInt16LE(offset + 10);
+      const dosDate = zipBuffer.readUInt16LE(offset + 12);
+      const mtimeMs = dosDateTimeToMs(dosTime, dosDate);
+
+      const filename = zipBuffer.toString('utf8', offset + 30, offset + 30 + filenameLen);
+      const dataStart = offset + 30 + filenameLen + extraLen;
+      const dataEnd = dataStart + compressedSize;
+
+      if (typeof entryFilter === 'function' && !entryFilter(filename)) {
+        offset = dataEnd;
+        continue;
+      }
+
+      let data;
+      if (compressionMethod === 8) {
+        data = await new Promise((resolve) => {
+          zlib.inflateRaw(zipBuffer.slice(dataStart, dataEnd), (err, res) => {
+            resolve(err ? null : res);
+          });
+        });
+      } else if (compressionMethod === 0) {
+        data = zipBuffer.slice(dataStart, dataEnd);
+      }
+
+      if (data && uncompressedSize === data.length) {
+        entries.push({ name: filename, data, mtimeMs: mtimeMs || undefined });
+      }
+
+      offset = dataEnd;
+      loopCount++;
+      if (loopCount % 10 === 0) {
+        await new Promise((r) => setImmediate(r));
+      }
+    } else {
+      offset += 1;
+    }
+  }
+
+  return entries;
+}
+
+function normalizeZipEntryPath(entryName) {
+  const raw = String(entryName || '').replace(/\\+/g, '/').trim();
+  if (!raw) return null;
+  const normalized = path.posix.normalize(raw).replace(/^\.\//, '');
+  if (!normalized || normalized === '.' || normalized.startsWith('../') || normalized.includes('/../')) {
+    return null;
+  }
+  return normalized;
+}
 // ──────────────────────────────────────────────────────────────────────
 
 module.exports = {
@@ -168,5 +233,7 @@ module.exports = {
   msToDosDateTime,
   dosDateTimeToMs,
   buildZip,
-  collectDirEntries
+  collectDirEntries,
+  parseZipEntries,
+  normalizeZipEntryPath
 };

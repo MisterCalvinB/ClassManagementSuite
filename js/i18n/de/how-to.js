@@ -130,7 +130,7 @@
   "ht_dc_a1": "<p>Wenn eine CSV-, Excel- oder Textdatei vor dem Import aufgeteilt, bereinigt oder umstrukturiert werden muss.</p>",
   "ht_dc_q2": "In welche Formate kann ich exportieren?",
   "ht_dc_a2": "<p>Direkt in die App-Banken oder als CSV, XLSX, JSON oder HTML.</p>",
-  "ht_sec_mc_title": "Medien-Konverter",
+  "ht_sec_mc_title": "Media Studio",
   "ht_sec_mc_desc": "Audio/Video schneiden, Tempo anpassen und für den Unterricht umwandeln.",
   "ht_mc_q1": "Wie schneide ich einen Audio- oder Videoclip?",
   "ht_mc_a1": "<ol class='steps'><li>Datei hineinziehen.</li><li>Start- und Endpunkte auf der Wellenform verschieben.</li><li>Preset wählen (z. B. <strong>MP3 Audio</strong>) und auf <strong>Konvertieren</strong> klicken.</li></ol>",

@@ -2288,6 +2288,7 @@ function registerBackupSyncIpc(ctx) {
     runWebdavTransfer,
     loadAutoSyncEnabled,
     startAutoSyncWatcher,
+    copyTreeForBackup,
     runCloudSync: cloudSyncCoordinator.runCloudSync,
     readCloudSyncPair: cloudSyncCoordinator.readCloudSyncPair,
     applyCloudSyncChoices: cloudSyncCoordinator.applyCloudSyncChoices

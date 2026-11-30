@@ -1,6 +1,8 @@
 // Media converter, Whisper, and SLM IPC handlers extracted from electron-main.js
 'use strict';
 
+const { parseZipEntries, normalizeZipEntryPath } = require('./zip-utils');
+
 function registerMediaAiIpc(ctx) {
   const {
     BrowserWindow,
@@ -16,6 +18,8 @@ function registerMediaAiIpc(ctx) {
     PAGE_FILES,
     getWritableRootDir
   } = ctx;
+
+  const _activeMediaJobs = new Map(); // jobId -> { process, outputPath }
 
 function _findFfmpegExecutable() {
   const isWin = process.platform === 'win32';

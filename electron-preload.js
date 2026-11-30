@@ -50,6 +50,9 @@ const exposedApi = {
   getScreenSources(request) {
     return invoke('app:get-screen-sources', request);
   },
+  getAppWindows() {
+    return invoke('app:get-app-windows');
+  },
   setDisplayCaptureTarget(request) {
     return invoke('app:set-display-capture-target', request);
   },

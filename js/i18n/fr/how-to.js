@@ -132,7 +132,7 @@
   "ht_dc_a1": "<p>Utilisez-le lorsque vous avez un fichier CSV, Excel ou texte dont les colonnes doivent être séparées, fusionnées ou nettoyées avant l'import.</p>",
   "ht_dc_q2": "Quels formats puis-je exporter ?",
   "ht_dc_a2": "<p>Exportez directement vers les banques de l'application, ou téléchargez en CSV, XLSX, JSON ou HTML.</p>",
-  "ht_sec_mc_title": "Convertisseur média",
+  "ht_sec_mc_title": "Media Studio",
   "ht_sec_mc_desc": "Couper des fichiers audio/vidéo, ajuster la vitesse et convertir pour la classe.",
   "ht_mc_q1": "Comment couper un extrait audio ou vidéo ?",
   "ht_mc_a1": "<ol class='steps'><li>Déposez votre fichier dans le Convertisseur média.</li><li>Ajustez les curseurs de début et de fin sur la forme d'onde.</li><li>Choisissez un préréglage (ex. <strong>Audio MP3</strong>) et cliquez sur <strong>Convertir</strong>.</li></ol>",

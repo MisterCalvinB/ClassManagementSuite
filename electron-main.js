@@ -151,6 +151,7 @@ const PAGE_ARG_MAP = {
   examcreator: PAGE_FILES.testCreator,
   exams: PAGE_FILES.testCreator,
   mediaconverter: PAGE_FILES.mediaConverter,
+  mediastudio: PAGE_FILES.mediaConverter,
   videoconverter: PAGE_FILES.mediaConverter,
   audioconverter: PAGE_FILES.mediaConverter,
   soundconverter: PAGE_FILES.mediaConverter,
@@ -186,7 +187,7 @@ const PAGE_LABELS = {
   [PAGE_FILES.competencePortfolio]: 'Competence Portfolio',
   [PAGE_FILES.databaseConverter]: 'Data Studio',
   [PAGE_FILES.testCreator]: 'Test Creator',
-  [PAGE_FILES.mediaConverter]: 'Video & Sound Converter',
+  [PAGE_FILES.mediaConverter]: 'Media Studio',
   [PAGE_FILES.dictionary]: 'Dictionary',
   [PAGE_FILES.setupWizard]: 'Setup Wizard',
   [PAGE_FILES.auditConsole]: 'Audit Console'
@@ -618,6 +619,7 @@ const PAGE_PERMISSIONS = {
   [PAGE_FILES.competencePortfolio]: new Set(['user', 'lessons', 'mindmaps', 'constellations', 'grades', 'groupParticipation', 'customCompetences', 'customDescriptors', 'toPrint', 'tests', 'docEditorDocs', 'customCriteria', 'customScales', 'data', 'customData', 'customWordbanks', 'docEditorTemplates']),
   [PAGE_FILES.testCreator]: new Set(['user', 'tests', 'testImages', 'customExercises', 'data', 'customData', 'grades', 'groupParticipation', 'classPlans', 'seatingPlans', 'customWordbanks', 'customQuotes', 'customGapfillbanks', 'customErrorbanks', 'customDictations', 'customGrammarbanks', 'customSentences', 'customStorybanks', 'customQuizzes', 'customCompetences', 'customDescriptors', 'customCriteria', 'customScales', 'customChips', 'toPrint', 'docEditorDocs', 'mindmaps', 'constellations', 'lessons', 'exportCss', 'userExportCss']),
   [PAGE_FILES.databaseConverter]: new Set(['user', 'data', 'customData', 'toPrint', 'docEditorDocs', 'groupParticipation', 'customWordbanks', 'customQuotes', 'customGapfillbanks', 'customErrorbanks', 'customDictations', 'customGrammarbanks', 'customSentences', 'customStorybanks', 'customQuizzes', 'customCompetences', 'customDescriptors', 'customPhases', 'customActivities', 'customCriteria', 'customScales', 'customChips', 'customExercises']),
+  [PAGE_FILES.mediaConverter]: new Set(['user', 'mindmaps', 'constellations', 'lessons', 'docEditorDocs', 'toPrint']),
   [PAGE_FILES.setupWizard]: new Set(['user', 'classPlans', 'seatingPlans', 'grades', 'gradeSheet'])
 };
 
@@ -3026,7 +3028,7 @@ async function ensureWritableSeedDataWithFallback() {
 }
 
 // ── ZIP builder (no external dependencies) ────────────────────────────
-const { crc32, msToDosDateTime, dosDateTimeToMs, buildZip, collectDirEntries } = require('./js/main/zip-utils');
+const { crc32, msToDosDateTime, dosDateTimeToMs, buildZip, collectDirEntries, parseZipEntries, normalizeZipEntryPath } = require('./js/main/zip-utils');
 
 const { registerBackupBoardIpc } = require('./js/main/ipc-backup-board');
 registerBackupBoardIpc({
@@ -4487,7 +4489,7 @@ const { registerPrintIpc } = require('./js/main/ipc-print');
 registerPrintIpc({ app, BrowserWindow, dialog, ipcMain, fs, fsSync, os, path, ROOT_DIR, getWritableRootDir, getRequestingPage, writeAllowedFile });
 const { registerFileOpsIpc } = require('./js/main/ipc-file-ops');
 registerFileOpsIpc({
-  app, dialog, ipcMain, fs, fsSync, os, path, crypto, buildZip, getSaveTargets,
+  app, dialog, ipcMain, fs, fsSync, os, path, crypto, buildZip, collectDirEntries, getSaveTargets,
   getRequestingPage, listAllowedPathFiles, createAllowedPathDirectory, _broadcastDataChanged,
   resolveAllowedTargetDir, sanitizeFilename, renameAllowedPathEntry, statAllowedPathEntry,
   copyAllowedPathEntry, moveAllowedPathEntry, deleteAllowedPathEntry, sanitizeRelativePath, resolveAllowedTargetPath,
@@ -4504,7 +4506,7 @@ const {
   loadFtpConfig, saveFtpConfig, startFtpAutoSyncTimer, runFtpTransfer,
   loadDriveConfig, saveDriveConfig, startDriveOAuthFlow, runDriveTransfer,
   loadWebdavConfig, saveWebdavConfig, startWebdavAutoSyncTimer, runWebdavTransfer,
-  loadAutoSyncEnabled, startAutoSyncWatcher,
+  loadAutoSyncEnabled, startAutoSyncWatcher, copyTreeForBackup,
   runCloudSync, readCloudSyncPair, applyCloudSyncChoices
 } = registerBackupSyncIpc({
   app, BrowserWindow, dialog, ipcMain, fs, fsSync, path, zlib, http, crypto,
@@ -4717,6 +4719,12 @@ app.whenReady().then(async () => {
             targetWc = mirrorWindow.webContents;
           } else if (pending.target === 'self' && requesterWc && !requesterWc.isDestroyed()) {
             targetWc = requesterWc;
+          } else if (pending.target.startsWith('wc:')) {
+            const wcId = Number(pending.target.slice(3));
+            const targetWin = BrowserWindow.getAllWindows().find(
+              (w) => w && !w.isDestroyed() && w.webContents && !w.webContents.isDestroyed() && w.webContents.id === wcId
+            );
+            if (targetWin) targetWc = targetWin.webContents;
           }
           if (targetWc && !targetWc.isDestroyed()) {
             try {
