@@ -152,8 +152,8 @@
 
 .dwb-stats-bar {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .dwb-stat {
@@ -470,4 +470,68 @@
 .dwb-row-exclude-btn:hover {
   background: #f3d6d6;
   transform: translate(-1px, -1px);
+}
+
+.dwb-opt-preview-layout {
+  display: grid;
+  grid-template-columns: minmax(420px, 1.08fr) minmax(380px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.dwb-opt-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 62vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.dwb-preview-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.dwb-preview-col .dwb-table-wrap {
+  min-height: 260px;
+  max-height: 46vh;
+}
+
+.dwb-passage-status {
+  margin-top: 6px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #475569;
+  line-height: 1.35;
+}
+
+.dwb-passage-status.is-ok {
+  color: #2f7d57;
+}
+
+.dwb-passage-status.is-warn {
+  color: #c96b6b;
+}
+
+@media (max-width: 960px) {
+  .dwb-opt-preview-layout {
+    grid-template-columns: 1fr;
+  }
+  .dwb-opt-col {
+    max-height: none;
+    overflow-y: visible;
+    padding-right: 0;
+  }
+  .dwb-preview-col .dwb-table-wrap {
+    max-height: 320px;
+  }
+}
+
+@media (max-width: 640px) {
+  .dwb-stats-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

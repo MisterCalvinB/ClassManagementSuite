@@ -60,8 +60,8 @@
       excludeStopwords: false,
       excludeContractions: false,
       excludeWords: '',
-      excludeStartsWith: '',
-      excludeEndsWith: '',
+      passageStart: '',
+      passageEnd: '',
       excludeRules: '',
       excludeChars: '',
       excludeBankFile: '',
@@ -72,6 +72,7 @@
       theme: '',
       analysis: null,
       selectedKeys: null,
+      deselectedKeys: new Set(),
       searchQuery: '',
       targetMode: opts.defaultTargetFile ? 'existing' : 'new',
       newFilename: '',
@@ -87,6 +88,8 @@
         return;
       }
       var res = root.DocumentWordbankExtractor.analyzeTextToWordbank(state.rawText, {
+        passageStart: state.passageStart,
+        passageEnd: state.passageEnd,
         sourceLanguage: state.sourceLanguage,
         caseMode: state.caseMode,
         inflectionMode: state.inflectionMode,
@@ -101,8 +104,6 @@
         excludeStopwords: state.commonWordTier !== 'none',
         excludeContractions: state.excludeContractions,
         excludeWords: state.excludeWords,
-        excludeStartsWith: state.excludeStartsWith,
-        excludeEndsWith: state.excludeEndsWith,
         excludeRules: state.excludeRules,
         excludeChars: state.excludeChars,
         excludeExistingWordsSet: state.excludeBankWordsSet,
@@ -111,14 +112,19 @@
         theme: state.theme
       });
       state.analysis = res;
-      state.selectedKeys = new Set(res.entries.map(function (e) { return e.word; }));
+      if (!state.deselectedKeys) state.deselectedKeys = new Set();
+      state.selectedKeys = new Set(
+        res.entries
+          .filter(function (e) { return !state.deselectedKeys.has(e.word); })
+          .map(function (e) { return e.word; })
+      );
     }
 
     return root.CmtWizard.open({
       id: 'doc-wordbank-wizard',
       title: tr('docWbWizTitle', 'Document to Wordbank Wizard'),
       icon: 'book.svg',
-      width: '860px',
+      width: '1160px',
       finishLabel: tr('docWbWizSaveBtn', 'Save Wordbank .js'),
       finishIcon: 'save.svg',
       initialState: initialState,
@@ -202,6 +208,7 @@
               state.extracting = true;
               state.extractError = '';
               state.rawText = '';
+              state.deselectedKeys = new Set();
               if (!state.newFilename) {
                 state.newFilename = file.name.replace(/\.[^.]+$/, '') + '-wordbank';
               }
@@ -237,6 +244,7 @@
               state.extracting = true;
               state.extractError = '';
               state.rawText = '';
+              state.deselectedKeys = new Set();
               if (!state.newFilename) {
                 state.newFilename = docItem.name.replace(/\.[^.]+$/, '') + '-wordbank';
               }
@@ -359,135 +367,177 @@
         },
         {
           id: 'options',
-          label: tr('docWbStepOptions', 'Options'),
+          label: tr('docWbStepOptionsPreview', 'Options & Preview'),
           render: function (container, state) {
+            if (!state.analysis) recomputeAnalysis(state);
             var wrap = document.createElement('div');
             wrap.className = 'dwb-step-wrap';
             wrap.innerHTML =
-              '<div class="dwb-opt-section">' +
-                '<div class="dwb-opt-section-title">' + esc(tr('docWbSecLangMorph', 'Language & Inflections')) + '</div>' +
-                '<div class="dwb-opt-grid dwb-opt-grid-3">' +
-                  '<div class="dwb-field">' +
-                    '<label>' + esc(tr('importWbFieldSourceLang', 'Source Language')) + '</label>' +
-                    '<select id="dwb-opt-lang">' +
-                      '<option value="en">English (en)</option>' +
-                      '<option value="fr">Français (fr)</option>' +
-                      '<option value="de">Deutsch (de)</option>' +
-                      '<option value="it">Italiano (it)</option>' +
-                    '</select>' +
+              '<div class="dwb-opt-preview-layout">' +
+                '<div class="dwb-opt-col">' +
+                  '<div class="dwb-opt-section">' +
+                    '<div class="dwb-opt-section-title">' + esc(tr('docWbSecPassage', 'Passage Selection (Optional)')) + '</div>' +
+                    '<div class="dwb-opt-grid">' +
+                      '<div class="dwb-field">' +
+                        '<label>' + esc(tr('docWbOptPassageStart', 'Passage Starts With')) + '</label>' +
+                        '<input type="text" id="dwb-opt-passagestart" value="' + esc(state.passageStart) + '" placeholder="' + esc(tr('docWbOptPassageStartPh', 'e.g. Chapter 1')) + '" />' +
+                      '</div>' +
+                      '<div class="dwb-field">' +
+                        '<label>' + esc(tr('docWbOptPassageEnd', 'Passage Ends With')) + '</label>' +
+                        '<input type="text" id="dwb-opt-passageend" value="' + esc(state.passageEnd) + '" placeholder="' + esc(tr('docWbOptPassageEndPh', 'e.g. Chapter 2')) + '" />' +
+                      '</div>' +
+                    '</div>' +
+                    '<div class="dwb-passage-status" id="dwb-passage-status"></div>' +
                   '</div>' +
-                  '<div class="dwb-field">' +
-                    '<label>' + esc(tr('docWbOptCase', 'Case Normalization')) + '</label>' +
-                    '<select id="dwb-opt-case">' +
-                      '<option value="lower">' + esc(tr('docWbOptCaseLower', 'Lowercase (merge capitalized)')) + '</option>' +
-                      '<option value="preserve">' + esc(tr('docWbOptCasePreserve', 'Preserve original casing')) + '</option>' +
-                    '</select>' +
+
+                  '<div class="dwb-opt-section">' +
+                    '<div class="dwb-opt-section-title">' + esc(tr('docWbSecLangMorph', 'Language & Inflections')) + '</div>' +
+                    '<div class="dwb-opt-grid dwb-opt-grid-3">' +
+                      '<div class="dwb-field">' +
+                        '<label>' + esc(tr('importWbFieldSourceLang', 'Source Language')) + '</label>' +
+                        '<select id="dwb-opt-lang">' +
+                          '<option value="en">English (en)</option>' +
+                          '<option value="fr">Français (fr)</option>' +
+                          '<option value="de">Deutsch (de)</option>' +
+                          '<option value="it">Italiano (it)</option>' +
+                        '</select>' +
+                      '</div>' +
+                      '<div class="dwb-field">' +
+                        '<label>' + esc(tr('docWbOptCase', 'Case Normalization')) + '</label>' +
+                        '<select id="dwb-opt-case">' +
+                          '<option value="lower">' + esc(tr('docWbOptCaseLower', 'Lowercase (merge capitalized)')) + '</option>' +
+                          '<option value="preserve">' + esc(tr('docWbOptCasePreserve', 'Preserve original casing')) + '</option>' +
+                        '</select>' +
+                      '</div>' +
+                      '<div class="dwb-field">' +
+                        '<label>' + esc(tr('docWbOptInflections', 'Plurals & Conjugated Verbs')) + '</label>' +
+                        '<select id="dwb-opt-inflect">' +
+                          '<option value="off">' + esc(tr('docWbInflectOff', 'Keep all forms')) + '</option>' +
+                          '<option value="fold">' + esc(tr('docWbInflectFold', 'Merge into base form')) + '</option>' +
+                          '<option value="filter">' + esc(tr('docWbInflectFilter', 'Drop inflected forms')) + '</option>' +
+                        '</select>' +
+                      '</div>' +
+                    '</div>' +
                   '</div>' +
-                  '<div class="dwb-field">' +
-                    '<label>' + esc(tr('docWbOptInflections', 'Plurals & Conjugated Verbs')) + '</label>' +
-                    '<select id="dwb-opt-inflect">' +
-                      '<option value="off">' + esc(tr('docWbInflectOff', 'Keep all forms')) + '</option>' +
-                      '<option value="fold">' + esc(tr('docWbInflectFold', 'Merge into base form')) + '</option>' +
-                      '<option value="filter">' + esc(tr('docWbInflectFilter', 'Drop inflected forms')) + '</option>' +
-                    '</select>' +
+
+                  '<div class="dwb-opt-section">' +
+                    '<div class="dwb-opt-section-title">' + esc(tr('docWbSecCommonRules', 'Common Words & Exclusion Rules')) + '</div>' +
+                    '<div class="dwb-opt-grid">' +
+                      '<div class="dwb-field">' +
+                        '<label>' + esc(tr('docWbOptCommonTier', 'Preexisting Common-Word List')) + '</label>' +
+                        '<select id="dwb-opt-tier">' +
+                          '<option value="none">' + esc(tr('docWbTierNone', 'None (keep all)')) + '</option>' +
+                          '<option value="basic">' + esc(tr('docWbTierBasic', 'Basic stopwords (~100)')) + '</option>' +
+                          '<option value="common">' + esc(tr('docWbTierCommon', 'Common words & verbs (~400)')) + '</option>' +
+                          '<option value="extended">' + esc(tr('docWbTierExtended', 'Extended core vocabulary (~900)')) + '</option>' +
+                        '</select>' +
+                      '</div>' +
+                      '<div class="dwb-field">' +
+                        '<label>' + esc(tr('docWbOptExcludeBank', 'Exclude Words Already in Wordbank')) + '</label>' +
+                        '<select id="dwb-opt-excludebank">' +
+                          '<option value="">' + esc(tr('docWbLinkNone', '— None —')) + '</option>' +
+                        '</select>' +
+                      '</div>' +
+                      '<div class="dwb-field">' +
+                        '<label>' + esc(tr('docWbOptExcludeWords', 'Exclude Specific Words')) + '</label>' +
+                        '<input type="text" id="dwb-opt-excludewords" value="' + esc(state.excludeWords) + '" placeholder="' + esc(tr('docWbOptExcludeWordsPh', 'e.g. chapter, page, isbn')) + '" />' +
+                      '</div>' +
+                      '<div class="dwb-field">' +
+                        '<label>' + esc(tr('docWbOptExcludeChars', 'Exclude Words Containing Characters')) + '</label>' +
+                        '<input type="text" id="dwb-opt-excludechars" value="' + esc(state.excludeChars) + '" placeholder="' + esc(tr('docWbOptExcludeCharsPh', 'e.g. - _ ’')) + '" />' +
+                      '</div>' +
+                      '<div class="dwb-field dwb-col-span-2">' +
+                        '<label>' + esc(tr('docWbOptExcludeRules', 'Exclude Pattern Rules (*suffix, prefix*, /regex/)')) + '</label>' +
+                        '<input type="text" id="dwb-opt-excluderules" value="' + esc(state.excludeRules) + '" placeholder="' + esc(tr('docWbOptExcludeRulesPh', 'e.g. *ing, *ed, un*, /^tmp/i')) + '" />' +
+                        '<div class="dwb-preset-chips" id="dwb-rule-presets"></div>' +
+                      '</div>' +
+                    '</div>' +
+                  '</div>' +
+
+                  '<div class="dwb-opt-section">' +
+                    '<div class="dwb-opt-section-title">' + esc(tr('docWbSecFreqRange', 'Frequency, Range & Output')) + '</div>' +
+                    '<div class="dwb-opt-grid dwb-opt-grid-3">' +
+                      '<div class="dwb-field">' +
+                        '<label>' + esc(tr('docWbOptMinLen', 'Minimum Word Length')) + '</label>' +
+                        '<input type="number" id="dwb-opt-minlen" min="1" max="20" value="' + esc(state.minLength) + '" />' +
+                      '</div>' +
+                      '<div class="dwb-field">' +
+                        '<label>' + esc(tr('docWbOptMinOcc', 'Minimum Occurrences')) + '</label>' +
+                        '<input type="number" id="dwb-opt-minocc" min="1" max="1000" value="' + esc(state.minOccurrences) + '" />' +
+                      '</div>' +
+                      '<div class="dwb-field">' +
+                        '<label>' + esc(tr('docWbOptMaxOcc', 'Max Occurrences (0 = all)')) + '</label>' +
+                        '<input type="number" id="dwb-opt-maxocc" min="0" max="100000" value="' + esc(state.maxOccurrences) + '" />' +
+                      '</div>' +
+                      '<div class="dwb-field">' +
+                        '<label>' + esc(tr('docWbOptMaxPct', 'Max Frequency % (0 = all)')) + '</label>' +
+                        '<input type="number" id="dwb-opt-maxpct" min="0" max="100" step="0.1" value="' + esc(state.maxPercentage) + '" />' +
+                      '</div>' +
+                      '<div class="dwb-field">' +
+                        '<label>' + esc(tr('docWbOptMinPctl', 'Min Percentile (0–100)')) + '</label>' +
+                        '<input type="number" id="dwb-opt-minpctl" min="0" max="100" step="1" value="' + esc(state.minPercentile) + '" />' +
+                      '</div>' +
+                      '<div class="dwb-field">' +
+                        '<label>' + esc(tr('docWbOptMaxPctl', 'Max Percentile (0–100)')) + '</label>' +
+                        '<input type="number" id="dwb-opt-maxpctl" min="0" max="100" step="1" value="' + esc(state.maxPercentile) + '" />' +
+                      '</div>' +
+                      '<div class="dwb-field">' +
+                        '<label>' + esc(tr('docWbOptMaxWords', 'Max Words (0 = all)')) + '</label>' +
+                        '<input type="number" id="dwb-opt-maxwords" min="0" max="50000" value="' + esc(state.maxWords) + '" />' +
+                      '</div>' +
+                      '<div class="dwb-field">' +
+                        '<label>' + esc(tr('docWbOptSort', 'Sort Order')) + '</label>' +
+                        '<select id="dwb-opt-sort">' +
+                          '<option value="frequency_desc">' + esc(tr('docWbSortFreq', 'Most frequent first')) + '</option>' +
+                          '<option value="alpha_asc">' + esc(tr('docWbSortAlpha', 'Alphabetical (A-Z)')) + '</option>' +
+                          '<option value="appearance">' + esc(tr('docWbSortAppear', 'Order of appearance')) + '</option>' +
+                        '</select>' +
+                      '</div>' +
+                      '<div class="dwb-field">' +
+                        '<label>' + esc(tr('docWbOptTheme', 'Theme / Source Tag')) + '</label>' +
+                        '<input type="text" id="dwb-opt-theme" value="' + esc(state.theme) + '" placeholder="e.g. Chapter 1, Novel..." />' +
+                      '</div>' +
+                    '</div>' +
+                  '</div>' +
+
+                  '<div class="dwb-checks-row">' +
+                    '<label class="dwb-check-lbl"><input type="checkbox" id="dwb-opt-contractions"' + (state.excludeContractions ? ' checked' : '') + ' /> ' + esc(tr('docWbOptExcludeContractions', 'Exclude contractions (don\'t, it\'s, l\'...)')) + '</label>' +
+                    '<label class="dwb-check-lbl"><input type="checkbox" id="dwb-opt-ex"' + (state.includeExample ? ' checked' : '') + ' /> ' + esc(tr('docWbOptExample', 'Include example sentence from text')) + '</label>' +
                   '</div>' +
                 '</div>' +
-              '</div>' +
 
-              '<div class="dwb-opt-section">' +
-                '<div class="dwb-opt-section-title">' + esc(tr('docWbSecCommonRules', 'Common Words & Exclusion Rules')) + '</div>' +
-                '<div class="dwb-opt-grid">' +
-                  '<div class="dwb-field">' +
-                    '<label>' + esc(tr('docWbOptCommonTier', 'Preexisting Common-Word List')) + '</label>' +
-                    '<select id="dwb-opt-tier">' +
-                      '<option value="none">' + esc(tr('docWbTierNone', 'None (keep all)')) + '</option>' +
-                      '<option value="basic">' + esc(tr('docWbTierBasic', 'Basic stopwords (~100)')) + '</option>' +
-                      '<option value="common">' + esc(tr('docWbTierCommon', 'Common words & verbs (~400)')) + '</option>' +
-                      '<option value="extended">' + esc(tr('docWbTierExtended', 'Extended core vocabulary (~900)')) + '</option>' +
-                    '</select>' +
+                '<div class="dwb-preview-col">' +
+                  '<div class="dwb-stats-bar">' +
+                    '<div class="dwb-stat"><span class="dwb-stat-val" id="dwb-stat-tokens">0</span><span class="dwb-stat-lbl">' + esc(tr('docWbStatTokens', 'Total Words')) + '</span></div>' +
+                    '<div class="dwb-stat"><span class="dwb-stat-val" id="dwb-stat-unique">0</span><span class="dwb-stat-lbl">' + esc(tr('docWbStatUnique', 'Unique Words')) + '</span></div>' +
+                    '<div class="dwb-stat"><span class="dwb-stat-val" id="dwb-stat-filtered">0</span><span class="dwb-stat-lbl">' + esc(tr('docWbStatFiltered', 'Filtered Out')) + '</span></div>' +
+                    '<div class="dwb-stat"><span class="dwb-stat-val" id="dwb-selected-count">0</span><span class="dwb-stat-lbl">' + esc(tr('docWbStatSelected', 'Selected')) + '</span></div>' +
                   '</div>' +
-                  '<div class="dwb-field">' +
-                    '<label>' + esc(tr('docWbOptExcludeBank', 'Exclude Words Already in Wordbank')) + '</label>' +
-                    '<select id="dwb-opt-excludebank">' +
-                      '<option value="">' + esc(tr('docWbLinkNone', '— None —')) + '</option>' +
-                    '</select>' +
+                  '<div class="dwb-preview-toolbar">' +
+                    '<input type="text" id="dwb-preview-search" class="dwb-search-input" placeholder="' + esc(tr('docWbSearchPlaceholder', 'Filter words...')) + '" value="' + esc(state.searchQuery) + '" />' +
+                    '<button type="button" class="btn btn-secondary btn-sm" id="dwb-sel-all">' + esc(tr('mdbBtnSelectAll', 'Select All')) + '</button>' +
+                    '<button type="button" class="btn btn-secondary btn-sm" id="dwb-sel-none">' + esc(tr('mdbBtnNone', 'None')) + '</button>' +
                   '</div>' +
-                  '<div class="dwb-field">' +
-                    '<label>' + esc(tr('docWbOptExcludeWords', 'Exclude Specific Words')) + '</label>' +
-                    '<input type="text" id="dwb-opt-excludewords" value="' + esc(state.excludeWords) + '" placeholder="' + esc(tr('docWbOptExcludeWordsPh', 'e.g. chapter, page, isbn')) + '" />' +
+                  '<div class="dwb-table-wrap">' +
+                    '<table class="dwb-table">' +
+                      '<thead><tr>' +
+                        '<th></th>' +
+                        '<th>' + esc(tr('importWbFieldWord', 'Word')) + '</th>' +
+                        '<th>' + esc(tr('importWbFieldOccurrences', 'Count')) + '</th>' +
+                        '<th>' + esc(tr('importWbFieldPercentage', '%')) + '</th>' +
+                        '<th>' + esc(tr('importWbFieldPercentile', 'Percentile')) + '</th>' +
+                        '<th>' + esc(tr('importWbFieldExample', 'Example')) + '</th>' +
+                        '<th></th>' +
+                      '</tr></thead>' +
+                      '<tbody id="dwb-preview-tbody"></tbody>' +
+                    '</table>' +
                   '</div>' +
-                  '<div class="dwb-field">' +
-                    '<label>' + esc(tr('docWbOptExcludeChars', 'Exclude Words Containing Characters')) + '</label>' +
-                    '<input type="text" id="dwb-opt-excludechars" value="' + esc(state.excludeChars) + '" placeholder="' + esc(tr('docWbOptExcludeCharsPh', 'e.g. - _ ’')) + '" />' +
-                  '</div>' +
-                  '<div class="dwb-field">' +
-                    '<label>' + esc(tr('docWbOptExcludeStarts', 'Exclude Words Starting With')) + '</label>' +
-                    '<input type="text" id="dwb-opt-startswith" value="' + esc(state.excludeStartsWith) + '" placeholder="' + esc(tr('docWbOptExcludeStartsPh', 'e.g. un, re, dis')) + '" />' +
-                  '</div>' +
-                  '<div class="dwb-field">' +
-                    '<label>' + esc(tr('docWbOptExcludeEnds', 'Exclude Words Ending With')) + '</label>' +
-                    '<input type="text" id="dwb-opt-endswith" value="' + esc(state.excludeEndsWith) + '" placeholder="' + esc(tr('docWbOptExcludeEndsPh', 'e.g. ing, ed, ly, s')) + '" />' +
-                  '</div>' +
-                  '<div class="dwb-field dwb-col-span-2">' +
-                    '<label>' + esc(tr('docWbOptExcludeRules', 'Exclude Pattern Rules (*suffix, prefix*, /regex/)')) + '</label>' +
-                    '<input type="text" id="dwb-opt-excluderules" value="' + esc(state.excludeRules) + '" placeholder="' + esc(tr('docWbOptExcludeRulesPh', 'e.g. *ing, *ed, un*, /^tmp/i')) + '" />' +
-                    '<div class="dwb-preset-chips" id="dwb-rule-presets"></div>' +
-                  '</div>' +
+                  '<div class="dwb-table-note" id="dwb-table-note"></div>' +
                 '</div>' +
-              '</div>' +
-
-              '<div class="dwb-opt-section">' +
-                '<div class="dwb-opt-section-title">' + esc(tr('docWbSecFreqRange', 'Frequency, Range & Output')) + '</div>' +
-                '<div class="dwb-opt-grid dwb-opt-grid-3">' +
-                  '<div class="dwb-field">' +
-                    '<label>' + esc(tr('docWbOptMinLen', 'Minimum Word Length')) + '</label>' +
-                    '<input type="number" id="dwb-opt-minlen" min="1" max="20" value="' + esc(state.minLength) + '" />' +
-                  '</div>' +
-                  '<div class="dwb-field">' +
-                    '<label>' + esc(tr('docWbOptMinOcc', 'Minimum Occurrences')) + '</label>' +
-                    '<input type="number" id="dwb-opt-minocc" min="1" max="1000" value="' + esc(state.minOccurrences) + '" />' +
-                  '</div>' +
-                  '<div class="dwb-field">' +
-                    '<label>' + esc(tr('docWbOptMaxOcc', 'Max Occurrences (0 = all)')) + '</label>' +
-                    '<input type="number" id="dwb-opt-maxocc" min="0" max="100000" value="' + esc(state.maxOccurrences) + '" />' +
-                  '</div>' +
-                  '<div class="dwb-field">' +
-                    '<label>' + esc(tr('docWbOptMaxPct', 'Max Frequency % (0 = all)')) + '</label>' +
-                    '<input type="number" id="dwb-opt-maxpct" min="0" max="100" step="0.1" value="' + esc(state.maxPercentage) + '" />' +
-                  '</div>' +
-                  '<div class="dwb-field">' +
-                    '<label>' + esc(tr('docWbOptMinPctl', 'Min Percentile (0–100)')) + '</label>' +
-                    '<input type="number" id="dwb-opt-minpctl" min="0" max="100" step="1" value="' + esc(state.minPercentile) + '" />' +
-                  '</div>' +
-                  '<div class="dwb-field">' +
-                    '<label>' + esc(tr('docWbOptMaxPctl', 'Max Percentile (0–100)')) + '</label>' +
-                    '<input type="number" id="dwb-opt-maxpctl" min="0" max="100" step="1" value="' + esc(state.maxPercentile) + '" />' +
-                  '</div>' +
-                  '<div class="dwb-field">' +
-                    '<label>' + esc(tr('docWbOptMaxWords', 'Max Words (0 = all)')) + '</label>' +
-                    '<input type="number" id="dwb-opt-maxwords" min="0" max="50000" value="' + esc(state.maxWords) + '" />' +
-                  '</div>' +
-                  '<div class="dwb-field">' +
-                    '<label>' + esc(tr('docWbOptSort', 'Sort Order')) + '</label>' +
-                    '<select id="dwb-opt-sort">' +
-                      '<option value="frequency_desc">' + esc(tr('docWbSortFreq', 'Most frequent first')) + '</option>' +
-                      '<option value="alpha_asc">' + esc(tr('docWbSortAlpha', 'Alphabetical (A-Z)')) + '</option>' +
-                      '<option value="appearance">' + esc(tr('docWbSortAppear', 'Order of appearance')) + '</option>' +
-                    '</select>' +
-                  '</div>' +
-                  '<div class="dwb-field">' +
-                    '<label>' + esc(tr('docWbOptTheme', 'Theme / Source Tag')) + '</label>' +
-                    '<input type="text" id="dwb-opt-theme" value="' + esc(state.theme) + '" placeholder="e.g. Chapter 1, Novel..." />' +
-                  '</div>' +
-                '</div>' +
-              '</div>' +
-
-              '<div class="dwb-checks-row">' +
-                '<label class="dwb-check-lbl"><input type="checkbox" id="dwb-opt-contractions"' + (state.excludeContractions ? ' checked' : '') + ' /> ' + esc(tr('docWbOptExcludeContractions', 'Exclude contractions (don\'t, it\'s, l\'...)')) + '</label>' +
-                '<label class="dwb-check-lbl"><input type="checkbox" id="dwb-opt-ex"' + (state.includeExample ? ' checked' : '') + ' /> ' + esc(tr('docWbOptExample', 'Include example sentence from text')) + '</label>' +
               '</div>';
             container.appendChild(wrap);
 
+            var optCol = wrap.querySelector('.dwb-opt-col');
             var langSel = wrap.querySelector('#dwb-opt-lang');
             var caseSel = wrap.querySelector('#dwb-opt-case');
             var inflectSel = wrap.querySelector('#dwb-opt-inflect');
@@ -496,12 +546,99 @@
             var rulesInput = wrap.querySelector('#dwb-opt-excluderules');
             var presetsWrap = wrap.querySelector('#dwb-rule-presets');
             var excludeBankSel = wrap.querySelector('#dwb-opt-excludebank');
+            var excludeWordsInput = wrap.querySelector('#dwb-opt-excludewords');
+            var passageStatusEl = wrap.querySelector('#dwb-passage-status');
+
+            var tbody = wrap.querySelector('#dwb-preview-tbody');
+            var countEl = wrap.querySelector('#dwb-selected-count');
+            var tokensEl = wrap.querySelector('#dwb-stat-tokens');
+            var uniqueEl = wrap.querySelector('#dwb-stat-unique');
+            var filteredEl = wrap.querySelector('#dwb-stat-filtered');
+            var noteEl = wrap.querySelector('#dwb-table-note');
+            var searchEl = wrap.querySelector('#dwb-preview-search');
+            var debounceTimer = null;
 
             langSel.value = state.sourceLanguage;
             caseSel.value = state.caseMode;
             inflectSel.value = state.inflectionMode;
             tierSel.value = state.commonWordTier;
             sortSel.value = state.sortBy;
+
+            function updatePassageStatus() {
+              if (!passageStatusEl) return;
+              var info = state.analysis && state.analysis.passageInfo;
+              if (!info || !info.sliced) {
+                passageStatusEl.className = 'dwb-passage-status';
+                passageStatusEl.textContent = info
+                  ? tr('docWbPassageFull', 'Full document') + ' (' + info.totalLength.toLocaleString() + ' ' + tr('docWbCharsUnit', 'chars') + ')'
+                  : '';
+                return;
+              }
+              if (!info.startFound) {
+                passageStatusEl.className = 'dwb-passage-status is-warn';
+                passageStatusEl.textContent = tr('docWbPassageStartNotFound', 'Start text not found in document.');
+                return;
+              }
+              if (!info.endFound) {
+                passageStatusEl.className = 'dwb-passage-status is-warn';
+                passageStatusEl.textContent = tr('docWbPassageEndNotFound', 'End text not found after start; using text to end') + ' (' + info.passageLength.toLocaleString() + ' / ' + info.totalLength.toLocaleString() + ' ' + tr('docWbCharsUnit', 'chars') + ').';
+                return;
+              }
+              passageStatusEl.className = 'dwb-passage-status is-ok';
+              passageStatusEl.textContent = tr('docWbPassageSelected', 'Passage selected:') + ' ' + info.passageLength.toLocaleString() + ' / ' + info.totalLength.toLocaleString() + ' ' + tr('docWbCharsUnit', 'chars');
+            }
+
+            function renderRows() {
+              var entries = state.analysis ? state.analysis.entries : [];
+              if (!state.selectedKeys) {
+                state.selectedKeys = new Set(entries.map(function (e) { return e.word; }));
+              }
+              var q = (state.searchQuery || '').trim().toLowerCase();
+              var visible = q ? entries.filter(function (e) { return e.word.toLowerCase().indexOf(q) !== -1; }) : entries;
+              var limit = 250;
+              var slice = visible.slice(0, limit);
+              var html = '';
+              for (var i = 0; i < slice.length; i++) {
+                var e = slice[i];
+                var checked = state.selectedKeys.has(e.word) ? ' checked' : '';
+                html += '<tr>' +
+                  '<td><input type="checkbox" class="dwb-row-chk" data-word="' + esc(e.word) + '"' + checked + ' /></td>' +
+                  '<td><strong>' + esc(e.word) + '</strong></td>' +
+                  '<td>' + esc(e.occurrences) + '</td>' +
+                  '<td>' + esc(e.percentage.toFixed(2)) + '%</td>' +
+                  '<td>' + esc(e.percentile.toFixed(1)) + '</td>' +
+                  '<td class="dwb-ex-cell">' + esc(e.exampleSentence || '') + '</td>' +
+                  '<td><button type="button" class="dwb-row-exclude-btn" data-exclude-word="' + esc(e.word) + '" title="' + esc(tr('docWbQuickExcludeTitle', 'Add to Exclude Words')) + '"><img src="../assets/icons/close.svg" class="btn-icon btn-icon-xs" alt="" /></button></td>' +
+                '</tr>';
+              }
+              tbody.innerHTML = html;
+              if (tokensEl) tokensEl.textContent = state.analysis ? state.analysis.totalTokens.toLocaleString() : '0';
+              if (uniqueEl) uniqueEl.textContent = entries.length.toLocaleString();
+              if (filteredEl) filteredEl.textContent = (state.analysis && state.analysis.filteredOutCount != null) ? state.analysis.filteredOutCount.toLocaleString() : '0';
+              if (countEl) countEl.textContent = state.selectedKeys.size.toLocaleString();
+              if (!entries.length) {
+                noteEl.textContent = tr('docWbErrNoWordsAfterFilter', 'No words matched your filter settings. Try lowering minimum length or occurrences.');
+              } else if (visible.length > limit) {
+                noteEl.textContent = tr('docWbPreviewTruncated', 'Showing first 250 matching words. All selected words will be exported.');
+              } else {
+                noteEl.textContent = '';
+              }
+            }
+
+            function refreshLivePreview() {
+              if (debounceTimer) {
+                clearTimeout(debounceTimer);
+                debounceTimer = null;
+              }
+              recomputeAnalysis(state);
+              renderRows();
+              updatePassageStatus();
+            }
+
+            function scheduleLivePreview() {
+              if (debounceTimer) clearTimeout(debounceTimer);
+              debounceTimer = setTimeout(refreshLivePreview, 150);
+            }
 
             function renderPresetChips() {
               if (!root.DocumentWordbankFilters || typeof root.DocumentWordbankFilters.getPresetRules !== 'function') {
@@ -526,6 +663,7 @@
                   rulesInput.value = list.join(', ');
                   state.excludeRules = rulesInput.value;
                   renderPresetChips();
+                  refreshLivePreview();
                 });
                 presetsWrap.appendChild(btn);
               });
@@ -562,15 +700,19 @@
               state.excludeBankFile = excludeBankSel.value;
               if (!state.excludeBankFile) {
                 state.excludeBankWordsSet = null;
+                refreshLivePreview();
                 return;
               }
               if (root.DocumentWordbankExtractor && typeof root.DocumentWordbankExtractor.loadExistingWordbankWords === 'function') {
                 state.excludeBankWordsSet = await root.DocumentWordbankExtractor.loadExistingWordbankWords(state.excludeBankFile);
               }
+              refreshLivePreview();
             });
 
             function syncFromInputs() {
               var prevLang = state.sourceLanguage;
+              state.passageStart = wrap.querySelector('#dwb-opt-passagestart').value;
+              state.passageEnd = wrap.querySelector('#dwb-opt-passageend').value;
               state.sourceLanguage = langSel.value;
               state.caseMode = caseSel.value;
               state.inflectionMode = inflectSel.value;
@@ -587,9 +729,7 @@
               state.maxWords = Math.max(0, parseInt(wrap.querySelector('#dwb-opt-maxwords').value, 10) || 0);
               state.sortBy = sortSel.value;
               state.theme = wrap.querySelector('#dwb-opt-theme').value;
-              state.excludeWords = wrap.querySelector('#dwb-opt-excludewords').value;
-              state.excludeStartsWith = wrap.querySelector('#dwb-opt-startswith').value;
-              state.excludeEndsWith = wrap.querySelector('#dwb-opt-endswith').value;
+              state.excludeWords = excludeWordsInput.value;
               state.excludeRules = rulesInput.value;
               state.excludeChars = wrap.querySelector('#dwb-opt-excludechars').value;
               state.excludeContractions = wrap.querySelector('#dwb-opt-contractions').checked;
@@ -599,98 +739,16 @@
               }
             }
 
-            wrap.addEventListener('change', syncFromInputs);
-            wrap.addEventListener('input', syncFromInputs);
-            renderPresetChips();
-          },
-          validate: function (state) {
-            recomputeAnalysis(state);
-            if (!state.analysis || !state.analysis.entries.length) {
-              return tr('docWbErrNoWordsAfterFilter', 'No words matched your filter settings. Try lowering minimum length or occurrences.');
-            }
-            return true;
-          }
-        },
-        {
-          id: 'preview',
-          label: tr('docWbStepPreview', 'Preview'),
-          render: function (container, state) {
-            if (!state.analysis) recomputeAnalysis(state);
-            var entries = state.analysis ? state.analysis.entries : [];
-            if (!state.selectedKeys) {
-              state.selectedKeys = new Set(entries.map(function (e) { return e.word; }));
-            }
-
-            var wrap = document.createElement('div');
-            wrap.className = 'dwb-step-wrap';
-            wrap.innerHTML =
-              '<div class="dwb-stats-bar">' +
-                '<div class="dwb-stat"><span class="dwb-stat-val" id="dwb-stat-tokens">' + (state.analysis ? state.analysis.totalTokens.toLocaleString() : 0) + '</span><span class="dwb-stat-lbl">' + esc(tr('docWbStatTokens', 'Total Words')) + '</span></div>' +
-                '<div class="dwb-stat"><span class="dwb-stat-val" id="dwb-stat-unique">' + entries.length.toLocaleString() + '</span><span class="dwb-stat-lbl">' + esc(tr('docWbStatUnique', 'Unique Words')) + '</span></div>' +
-                '<div class="dwb-stat"><span class="dwb-stat-val" id="dwb-stat-filtered">' + ((state.analysis && state.analysis.filteredOutCount != null) ? state.analysis.filteredOutCount.toLocaleString() : 0) + '</span><span class="dwb-stat-lbl">' + esc(tr('docWbStatFiltered', 'Filtered Out')) + '</span></div>' +
-                '<div class="dwb-stat"><span class="dwb-stat-val" id="dwb-selected-count">' + state.selectedKeys.size.toLocaleString() + '</span><span class="dwb-stat-lbl">' + esc(tr('docWbStatSelected', 'Selected')) + '</span></div>' +
-              '</div>' +
-              '<div class="dwb-preview-toolbar">' +
-                '<input type="text" id="dwb-preview-search" class="dwb-search-input" placeholder="' + esc(tr('docWbSearchPlaceholder', 'Filter words...')) + '" value="' + esc(state.searchQuery) + '" />' +
-                '<button type="button" class="btn btn-secondary btn-sm" id="dwb-sel-all">' + esc(tr('mdbBtnSelectAll', 'Select All')) + '</button>' +
-                '<button type="button" class="btn btn-secondary btn-sm" id="dwb-sel-none">' + esc(tr('mdbBtnNone', 'None')) + '</button>' +
-              '</div>' +
-              '<div class="dwb-table-wrap">' +
-                '<table class="dwb-table">' +
-                  '<thead><tr>' +
-                    '<th></th>' +
-                    '<th>' + esc(tr('importWbFieldWord', 'Word')) + '</th>' +
-                    '<th>' + esc(tr('importWbFieldOccurrences', 'Count')) + '</th>' +
-                    '<th>' + esc(tr('importWbFieldPercentage', '%')) + '</th>' +
-                    '<th>' + esc(tr('importWbFieldPercentile', 'Percentile')) + '</th>' +
-                    '<th>' + esc(tr('importWbFieldExample', 'Example')) + '</th>' +
-                    '<th></th>' +
-                  '</tr></thead>' +
-                  '<tbody id="dwb-preview-tbody"></tbody>' +
-                '</table>' +
-              '</div>' +
-              '<div class="dwb-table-note" id="dwb-table-note"></div>';
-            container.appendChild(wrap);
-
-            var tbody = wrap.querySelector('#dwb-preview-tbody');
-            var countEl = wrap.querySelector('#dwb-selected-count');
-            var tokensEl = wrap.querySelector('#dwb-stat-tokens');
-            var uniqueEl = wrap.querySelector('#dwb-stat-unique');
-            var filteredEl = wrap.querySelector('#dwb-stat-filtered');
-            var noteEl = wrap.querySelector('#dwb-table-note');
-            var searchEl = wrap.querySelector('#dwb-preview-search');
-
-            function renderRows() {
-              entries = state.analysis ? state.analysis.entries : [];
-              var q = (state.searchQuery || '').trim().toLowerCase();
-              var visible = q ? entries.filter(function (e) { return e.word.toLowerCase().indexOf(q) !== -1; }) : entries;
-              var limit = 250;
-              var slice = visible.slice(0, limit);
-              var html = '';
-              for (var i = 0; i < slice.length; i++) {
-                var e = slice[i];
-                var checked = state.selectedKeys.has(e.word) ? ' checked' : '';
-                html += '<tr>' +
-                  '<td><input type="checkbox" class="dwb-row-chk" data-word="' + esc(e.word) + '"' + checked + ' /></td>' +
-                  '<td><strong>' + esc(e.word) + '</strong></td>' +
-                  '<td>' + esc(e.occurrences) + '</td>' +
-                  '<td>' + esc(e.percentage.toFixed(2)) + '%</td>' +
-                  '<td>' + esc(e.percentile.toFixed(1)) + '</td>' +
-                  '<td class="dwb-ex-cell">' + esc(e.exampleSentence || '') + '</td>' +
-                  '<td><button type="button" class="dwb-row-exclude-btn" data-exclude-word="' + esc(e.word) + '" title="' + esc(tr('docWbQuickExcludeTitle', 'Add to Exclude Words')) + '"><img src="../assets/icons/close.svg" class="btn-icon btn-icon-xs" alt="" /></button></td>' +
-                '</tr>';
-              }
-              tbody.innerHTML = html;
-              if (tokensEl) tokensEl.textContent = state.analysis ? state.analysis.totalTokens.toLocaleString() : '0';
-              if (uniqueEl) uniqueEl.textContent = entries.length.toLocaleString();
-              if (filteredEl) filteredEl.textContent = (state.analysis && state.analysis.filteredOutCount != null) ? state.analysis.filteredOutCount.toLocaleString() : '0';
-              countEl.textContent = state.selectedKeys.size.toLocaleString();
-              if (visible.length > limit) {
-                noteEl.textContent = tr('docWbPreviewTruncated', 'Showing first 250 matching words. All selected words will be exported.');
-              } else {
-                noteEl.textContent = '';
-              }
-            }
+            optCol.addEventListener('change', function (ev) {
+              if (ev.target === excludeBankSel) return;
+              syncFromInputs();
+              refreshLivePreview();
+            });
+            optCol.addEventListener('input', function (ev) {
+              if (ev.target && ev.target.tagName === 'SELECT') return;
+              syncFromInputs();
+              scheduleLivePreview();
+            });
 
             tbody.addEventListener('click', function (ev) {
               var exBtn = ev.target.closest('.dwb-row-exclude-btn');
@@ -701,23 +759,25 @@
               if (!list.some(function (w) { return w.toLowerCase() === exWord.toLowerCase(); })) {
                 list.push(exWord.toLowerCase());
                 state.excludeWords = list.join(', ');
+                if (excludeWordsInput) excludeWordsInput.value = state.excludeWords;
               }
-              var prevSelected = new Set(state.selectedKeys || []);
-              prevSelected.delete(exWord);
-              recomputeAnalysis(state);
-              state.selectedKeys = new Set((state.analysis ? state.analysis.entries : []).filter(function (e) {
-                return prevSelected.has(e.word);
-              }).map(function (e) { return e.word; }));
-              renderRows();
+              if (state.deselectedKeys) state.deselectedKeys.delete(exWord);
+              refreshLivePreview();
             });
 
             tbody.addEventListener('change', function (ev) {
               var chk = ev.target.closest('.dwb-row-chk');
               if (!chk) return;
               var w = chk.getAttribute('data-word');
-              if (chk.checked) state.selectedKeys.add(w);
-              else state.selectedKeys.delete(w);
-              countEl.textContent = state.selectedKeys.size.toLocaleString();
+              if (!state.deselectedKeys) state.deselectedKeys = new Set();
+              if (chk.checked) {
+                state.deselectedKeys.delete(w);
+                state.selectedKeys.add(w);
+              } else {
+                state.deselectedKeys.add(w);
+                state.selectedKeys.delete(w);
+              }
+              if (countEl) countEl.textContent = state.selectedKeys.size.toLocaleString();
             });
 
             searchEl.addEventListener('input', function () {
@@ -726,18 +786,32 @@
             });
 
             wrap.querySelector('#dwb-sel-all').addEventListener('click', function () {
-              entries.forEach(function (e) { state.selectedKeys.add(e.word); });
+              var entries = state.analysis ? state.analysis.entries : [];
+              if (!state.deselectedKeys) state.deselectedKeys = new Set();
+              entries.forEach(function (e) {
+                state.deselectedKeys.delete(e.word);
+                state.selectedKeys.add(e.word);
+              });
               renderRows();
             });
 
             wrap.querySelector('#dwb-sel-none').addEventListener('click', function () {
+              var entries = state.analysis ? state.analysis.entries : [];
+              if (!state.deselectedKeys) state.deselectedKeys = new Set();
+              entries.forEach(function (e) { state.deselectedKeys.add(e.word); });
               state.selectedKeys.clear();
               renderRows();
             });
 
+            renderPresetChips();
             renderRows();
+            updatePassageStatus();
           },
           validate: function (state) {
+            recomputeAnalysis(state);
+            if (!state.analysis || !state.analysis.entries.length) {
+              return tr('docWbErrNoWordsAfterFilter', 'No words matched your filter settings. Try lowering minimum length or occurrences.');
+            }
             if (!state.selectedKeys || state.selectedKeys.size === 0) {
               return tr('docWbErrNoSelected', 'Please select at least one word to save.');
             }

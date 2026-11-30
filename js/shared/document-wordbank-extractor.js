@@ -390,8 +390,66 @@
     return wordSet;
   }
 
-  function analyzeTextToWordbank(text, options) {
+  function sliceTextPassage(rawText, passageStart, passageEnd) {
+    var text = String(rawText || '');
+    var startStr = String(passageStart || '').trim();
+    var endStr = String(passageEnd || '').trim();
+    if (!startStr && !endStr) {
+      return {
+        text: text,
+        startFound: true,
+        endFound: true,
+        totalLength: text.length,
+        passageLength: text.length,
+        sliced: false
+      };
+    }
+
+    var lower = text.toLowerCase();
+    var startIdx = 0;
+    var startFound = true;
+    if (startStr) {
+      var sIdx = lower.indexOf(startStr.toLowerCase());
+      if (sIdx === -1) {
+        return {
+          text: '',
+          startFound: false,
+          endFound: !endStr,
+          totalLength: text.length,
+          passageLength: 0,
+          sliced: true
+        };
+      }
+      startIdx = sIdx;
+    }
+
+    var endIdx = text.length;
+    var endFound = true;
+    if (endStr) {
+      var searchFrom = startStr ? (startIdx + startStr.length) : 0;
+      var eIdx = lower.indexOf(endStr.toLowerCase(), searchFrom);
+      if (eIdx === -1) {
+        endFound = false;
+      } else {
+        endIdx = eIdx + endStr.length;
+      }
+    }
+
+    var slicedText = text.slice(startIdx, endIdx);
+    return {
+      text: slicedText,
+      startFound: startFound,
+      endFound: endFound,
+      totalLength: text.length,
+      passageLength: slicedText.length,
+      sliced: true
+    };
+  }
+
+  function analyzeTextToWordbank(rawText, options) {
     var opts = Object.assign({
+      passageStart: '',
+      passageEnd: '',
       caseMode: 'lower',
       minLength: 2,
       minOccurrences: 1,
@@ -426,6 +484,8 @@
     if (isNaN(maxPctl)) maxPctl = 100;
     var maxWords = Math.max(0, parseInt(opts.maxWords, 10) || 0);
     var lang = String(opts.sourceLanguage || 'en').trim().toLowerCase();
+    var passageInfo = sliceTextPassage(rawText, opts.passageStart, opts.passageEnd);
+    var text = passageInfo.text;
     var tier = opts.commonWordTier ? String(opts.commonWordTier).trim().toLowerCase() : (opts.excludeStopwords ? 'basic' : 'none');
     var inflectionMode = String(opts.inflectionMode || 'off').trim().toLowerCase();
 
@@ -641,6 +701,7 @@
       uniqueWords: totalUnique,
       filteredOutCount: Math.max(0, rawUniqueBeforeFilter.size - entries.length),
       returnedWords: entries.length,
+      passageInfo: passageInfo,
       entries: entries
     };
   }
@@ -747,6 +808,7 @@
     listAppDocumentSources: listAppDocumentSources,
     linkWordbankToDocument: linkWordbankToDocument,
     loadExistingWordbankWords: loadExistingWordbankWords,
+    sliceTextPassage: sliceTextPassage,
     analyzeTextToWordbank: analyzeTextToWordbank,
     toTableRows: toTableRows,
     saveWordbankRecords: saveWordbankRecords

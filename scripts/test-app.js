@@ -634,6 +634,30 @@ test('DocumentWordbankFilters & Extractor: common-word tiers, inflection fold/fi
     includeExample: false
   });
   assert.deepEqual(affixFiltered.entries.map((e) => e.word), ['galaxy']);
+
+  // 5. Passage selection (passageStart / passageEnd)
+  const bookSample = 'Preface intro words. Chapter 1: The brave fox jumped. Chapter 2: Epilogue extra words.';
+  const passageOnly = Extractor.analyzeTextToWordbank(bookSample, {
+    sourceLanguage: 'en',
+    passageStart: 'chapter 1',
+    passageEnd: 'jumped.',
+    includeExample: false
+  });
+  const passageWords = passageOnly.entries.map((e) => e.word);
+  assert.equal(passageWords.includes('brave'), true);
+  assert.equal(passageWords.includes('fox'), true);
+  assert.equal(passageWords.includes('preface'), false);
+  assert.equal(passageWords.includes('epilogue'), false);
+  assert.equal(passageOnly.passageInfo.startFound, true);
+  assert.equal(passageOnly.passageInfo.endFound, true);
+
+  const missingStart = Extractor.analyzeTextToWordbank(bookSample, {
+    sourceLanguage: 'en',
+    passageStart: 'Chapter 99',
+    includeExample: false
+  });
+  assert.equal(missingStart.entries.length, 0);
+  assert.equal(missingStart.passageInfo.startFound, false);
 });
 
 test('DistantReading modules: integrate DocumentWordbankFilters for themes, collocations, and compare', async () => {
