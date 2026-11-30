@@ -2407,15 +2407,18 @@
            (_pasteTarget.media && _pasteTarget.media.length));
 
         const plain = String(osPlainText || '').trim();
+        const hasOsImage = Boolean(osImageDataUrl);
 
         // 3. Disambiguate Internal Board payload vs External Clipboard
         const isInternalCopyMatch = hasValidInternalPayload && (
-          !plain ||
           _conOsClipboardWritePending ||
-          plain === (_pasteTarget.plainText || '').trim() ||
-          plain === (_lastConCopiedText || '').trim() ||
-          (_lastConCopiedOsText != null && plain === _lastConCopiedOsText.trim()) ||
-          (plain.startsWith('[ClassBoard:') && _lastConCopiedOsText != null && plain === _lastConCopiedOsText.trim())
+          (!hasOsImage && (
+            !plain ||
+            plain === (_pasteTarget.plainText || '').trim() ||
+            plain === (_lastConCopiedText || '').trim() ||
+            (_lastConCopiedOsText != null && plain === _lastConCopiedOsText.trim()) ||
+            (plain.startsWith('[ClassBoard:') && _lastConCopiedOsText != null && plain === _lastConCopiedOsText.trim())
+          ))
         );
 
         if (isInternalCopyMatch) {
@@ -3147,6 +3150,15 @@
         const html = clip.getData ? clip.getData('text/html') : '';
         const plain = String(text || '').trim();
 
+        const items = clip.items || [];
+        const imageItems = [];
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].type && items[i].type.startsWith('image/')) {
+            imageItems.push(items[i]);
+          }
+        }
+        const hasOsImage = imageItems.length > 0;
+
         // 1. Check for Internal Board Clipboard first if it matches
         const _pasteTarget = _conClipboardRead();
         const hasValidInternalPayload = _pasteTarget && _pasteTarget.type === 'constellation-selection' &&
@@ -3158,14 +3170,16 @@
            (_pasteTarget.media && _pasteTarget.media.length));
 
         // If internal payload was copied and the OS clipboard matches the copied text,
-        // or hasn't changed since copy, or is empty, paste the internal payload
+        // or hasn't changed since copy, or is empty (with no OS image), paste the internal payload
         const isInternalCopyMatch = hasValidInternalPayload && (
-          !plain ||
           _conOsClipboardWritePending ||
-          plain === (_pasteTarget.plainText || '').trim() ||
-          plain === (_lastConCopiedText || '').trim() ||
-          (_lastConCopiedOsText != null && plain === _lastConCopiedOsText.trim()) ||
-          (plain.startsWith('[ClassBoard:') && _lastConCopiedOsText != null && plain === _lastConCopiedOsText.trim())
+          (!hasOsImage && (
+            !plain ||
+            plain === (_pasteTarget.plainText || '').trim() ||
+            plain === (_lastConCopiedText || '').trim() ||
+            (_lastConCopiedOsText != null && plain === _lastConCopiedOsText.trim()) ||
+            (plain.startsWith('[ClassBoard:') && _lastConCopiedOsText != null && plain === _lastConCopiedOsText.trim())
+          ))
         );
 
         if (isInternalCopyMatch) {
@@ -3181,13 +3195,6 @@
         }
 
         // 2. Check for image attachments from system clipboard (external copy)
-        const items = clip.items || [];
-        const imageItems = [];
-        for (let i = 0; i < items.length; i++) {
-          if (items[i].type && items[i].type.startsWith('image/')) {
-            imageItems.push(items[i]);
-          }
-        }
         if (imageItems.length > 0) {
           e.preventDefault();
           imageItems.forEach((clipItem, idx) => {
