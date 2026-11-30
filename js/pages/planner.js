@@ -4270,11 +4270,27 @@
 
       var menu = document.getElementById('planner-board-menu');
       if (!menu) return false;
-      var x = Math.max(8, Math.min(event.clientX || 0, window.innerWidth - 220));
-      var y = Math.max(8, Math.min(event.clientY || 0, window.innerHeight - 120));
+      var margin = 8;
+      var clickX = event.clientX || 0;
+      var clickY = event.clientY || 0;
+      menu.style.left = '0px';
+      menu.style.top = '0px';
+      menu.classList.add('active');
+      var rect = menu.getBoundingClientRect();
+      var menuW = rect.width || menu.offsetWidth || 220;
+      var menuH = rect.height || menu.offsetHeight || 120;
+      var x = Math.max(margin, Math.min(clickX, window.innerWidth - menuW - margin));
+      var y = clickY;
+      if (y + menuH + margin > window.innerHeight) {
+        if (clickY - menuH >= margin) {
+          y = clickY - menuH;
+        } else {
+          y = Math.max(margin, window.innerHeight - menuH - margin);
+        }
+      }
+      y = Math.max(margin, y);
       menu.style.left = x + 'px';
       menu.style.top = y + 'px';
-      menu.classList.add('active');
       return false;
     }
 

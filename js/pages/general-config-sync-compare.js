@@ -455,7 +455,9 @@
 
     overlay.classList.add('open');
 
-    var res = await window.electronApi.readSyncPair({ relativePath: relativePath });
+    var res = window._isCloudSyncConflict && typeof window.electronApi.cloudReadSyncPair === 'function'
+      ? await window.electronApi.cloudReadSyncPair({ relativePath: relativePath })
+      : await window.electronApi.readSyncPair({ relativePath: relativePath });
     if (!res || !res.ok) {
       if (diffContainer) diffContainer.innerHTML = '<div class="sync-compare-notice is-error">' + escHtml((res && res.error) || tr('gcSyncReadFailed', 'Failed to read files for comparison.')) + '</div>';
       return;

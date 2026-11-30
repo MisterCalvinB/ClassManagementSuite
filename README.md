@@ -592,9 +592,9 @@ Centralized settings page organized into **four dedicated tabs** for intuitive n
 - **Local Backup**: Select target directory and backup format (*Folder*, *ZIP Archive (.zip)*, or *TAR.GZ Archive (.tar.gz)*), then click **Backup Now**.
 - **Local Sync**: Configure target sync directory (cloud folder, USB, network drive), monitor real-time accessibility status (`Accessible` / `Not accessible`), enable **Keep target up to date automatically**, configure **Check location and offer to sync on startup** (with interactive confirmation banner or automatic background sync upon app launch), reset baseline, trigger manual **Sync Now**, or inspect/clear the **Sync Log** (`sync-log.json`, recording saved, deleted, archived, and errored files per sync run).
 - **Cloud & Server Sync (Dev)**:
-  - **WebDAV Sync**: Compatible with kDrive, Nextcloud, ownCloud. Server URL, username, app password, remote path, and interval sync.
-  - **FTP / FTPS Sync (beta)**: Configure Host, Port, Credentials, Remote Path, FTPS security toggle, and auto-sync intervals (5 to 60 minutes).
-  - **Google Drive Sync (beta)**: OAuth 2.0 Client ID & Secret configuration, Google login authentication, and selective folder upload/download.
+  - **WebDAV Sync**: Compatible with kDrive, Nextcloud, ownCloud. Server URL, username, app password, remote path, interval sync, and two-way bidirectional sync with conflict resolution.
+  - **FTP / FTPS Sync (beta)**: Configure Host, Port, Credentials, Remote Path, FTPS security toggle, auto-sync intervals (5 to 60 minutes), and two-way bidirectional sync with conflict resolution.
+  - **Google Drive Sync (beta)**: OAuth 2.0 Client ID & Secret configuration, Google login authentication, selective folder sync, and two-way bidirectional sync with conflict resolution.
 - **Backup Files Manager**: Open modal to browse, inspect, and batch delete saved backup files.
 - **Year-End & Term Archiving**: Launch the Batch Archiving Wizard to package and archive time-related data (Planner entries, Grade evaluations, Participation logs, Mindmaps, Schedules, and Print queues) with automatic safety snapshots while preserving student UUIDs and app settings.
 - **Reset App**: Safety wizard to permanently erase selected app data folders. Requires typing `ERASE` to confirm and offers a compulsory backup ZIP creation first.

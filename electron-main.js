@@ -4504,7 +4504,8 @@ const {
   loadFtpConfig, saveFtpConfig, startFtpAutoSyncTimer, runFtpTransfer,
   loadDriveConfig, saveDriveConfig, startDriveOAuthFlow, runDriveTransfer,
   loadWebdavConfig, saveWebdavConfig, startWebdavAutoSyncTimer, runWebdavTransfer,
-  loadAutoSyncEnabled, startAutoSyncWatcher
+  loadAutoSyncEnabled, startAutoSyncWatcher,
+  runCloudSync, readCloudSyncPair, applyCloudSyncChoices
 } = registerBackupSyncIpc({
   app, BrowserWindow, dialog, ipcMain, fs, fsSync, path, zlib, http, crypto,
   ROOT_DIR, getWritableRootDir, _broadcastDataChanged
@@ -4517,7 +4518,8 @@ registerCloudSyncIpc({
   ipcMain, fs, path, getWritableRootDir,
   loadFtpConfig, saveFtpConfig, startFtpAutoSyncTimer, runFtpTransfer,
   loadDriveConfig, saveDriveConfig, startDriveOAuthFlow, runDriveTransfer,
-  loadWebdavConfig, saveWebdavConfig, startWebdavAutoSyncTimer, runWebdavTransfer
+  loadWebdavConfig, saveWebdavConfig, startWebdavAutoSyncTimer, runWebdavTransfer,
+  runCloudSync, readCloudSyncPair, applyCloudSyncChoices
 });
 
 const { registerRemoteQuizIpc } = require('./js/main/ipc-remote-quiz');

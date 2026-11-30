@@ -18,6 +18,7 @@
   <script src="js/shared/quick-switcher.js"></script>
   <script src="js/shared/window-helper.js"></script>
   <script src="js/pages/launcher-calendar.js"></script>
+  <script src="js/pages/launcher-event-ctx.js"></script>
   <script>
     // Startup: open configured apps in the background after the launcher renders.
     // Runs once per window session — navigating back to the launcher skips this.
@@ -4129,7 +4130,15 @@
       return;
     }
     if (isLauncherDocsRelated) {
+      if (data.target === 'mindmaps' && window.LauncherEventCtx && typeof LauncherEventCtx.invalidateBoardCache === 'function') {
+        LauncherEventCtx.invalidateBoardCache();
+      }
       launcherScheduleDocsRefresh();
+    }
+    if (data.target === 'lessons' || dataSubdir === 'lessons' || dataRel.indexOf('lessons/') === 0) {
+      if (window.LauncherEventCtx && typeof LauncherEventCtx.invalidateLessonPlanCache === 'function') {
+        LauncherEventCtx.invalidateLessonPlanCache();
+      }
     }
   });
 
@@ -4513,115 +4522,7 @@
     });
   };
 
-  /* ── Sidebar: Calendar Events context menu ── */
-  window.sbShowEventCtx = function(clientX, clientY, slot) {
-    if (!slot) return;
-    if (slot.type === 'correction-deadline') {
-      var snoozeKey = slot.classId + '|' + slot.semester + '|' + slot.testIndex;
-      var todayStr = sbTodayStr();
-      var snoozes = {};
-      try { snoozes = JSON.parse(localStorage.getItem('cmt-deadline-snoozes') || '{}'); } catch(ex) {}
-      var isSnoozed = !!(snoozes[snoozeKey] && snoozes[snoozeKey] >= todayStr);
-      var menuItems = [
-        {
-          label: typeof t === 'function' ? t('sbDeadlineOpenGradeSheet') : 'Open in Grade Sheet',
-          action: function() {
-            try {
-              localStorage.setItem('cmt-grade-sheet-nav', JSON.stringify({
-                classId: slot.classId,
-                semester: slot.semester,
-                testIndex: slot.testIndex
-              }));
-            } catch(ex) {}
-            openApp('pages/grade-sheet.html');
-          }
-        },
-        '-'
-      ];
-
-      if (isSnoozed) {
-        menuItems.push({
-          label: typeof t === 'function' ? t('sbDeadlineClearSnooze') : 'Clear snooze',
-          action: function() {
-            try {
-              var s = JSON.parse(localStorage.getItem('cmt-deadline-snoozes') || '{}');
-              delete s[snoozeKey];
-              localStorage.setItem('cmt-deadline-snoozes', JSON.stringify(s));
-            } catch(ex) {}
-            sbLoadEvents(true);
-          }
-        });
-      } else {
-        menuItems.push({
-          label: typeof t === 'function' ? t('sbDeadlineSnoozeTomorrow') : 'Snooze reminder until tomorrow',
-          action: function() {
-            try {
-              var s = JSON.parse(localStorage.getItem('cmt-deadline-snoozes') || '{}');
-              var d = new Date();
-              d.setDate(d.getDate() + 1);
-              s[snoozeKey] = d.toISOString().slice(0, 10);
-              localStorage.setItem('cmt-deadline-snoozes', JSON.stringify(s));
-            } catch(ex) {}
-            sbLoadEvents(true);
-          }
-        });
-        menuItems.push({
-          label: typeof t === 'function' ? t('sbDeadlineSnooze3Days') : 'Snooze reminder for 3 days',
-          action: function() {
-            try {
-              var s = JSON.parse(localStorage.getItem('cmt-deadline-snoozes') || '{}');
-              var d = new Date();
-              d.setDate(d.getDate() + 3);
-              s[snoozeKey] = d.toISOString().slice(0, 10);
-              localStorage.setItem('cmt-deadline-snoozes', JSON.stringify(s));
-            } catch(ex) {}
-            sbLoadEvents(true);
-          }
-        });
-      }
-
-      if (typeof showCtx === 'function') {
-        showCtx(clientX, clientY, menuItems);
-      }
-      return;
-    }
-
-    if (!window.Pins) return;
-
-    var pinInfo = {
-      type: 'planner-entry',
-      classId: slot.classId || '',
-      date: slot.date,
-      time: slot.time || '',
-      timeEnd: slot.timeEnd || '',
-      entryId: slot.entryId || ''
-    };
-
-    Pins.isPinned(pinInfo).then(function(pinned) {
-      var menuItems = [
-        { label: tl('sbOpenInPlanner', 'Open in Planner'), action: function() {
-          try { localStorage.removeItem('cmt-planner-todo'); localStorage.setItem('cmt-planner-nav', JSON.stringify({ date: slot.date, classId: slot.classId || '', time: slot.time || '' })); } catch(ex) {}
-          openApp('planner.html');
-        }},
-        '-',
-        {
-          label: pinned ? (typeof t === 'function' ? t('ctxUnpinItem') : 'Unpin from sidebar') : (typeof t === 'function' ? t('ctxPinItem') : 'Pin to sidebar'),
-          action: async function() {
-            if (pinned) {
-              await Pins.unpinItem(pinInfo);
-            } else {
-              var displayTitle = (slot.topic || (typeof t === 'function' ? t('pl_emptySlot') : 'Lesson')).trim();
-              var className = sbResolveClassTitle(slot.classId, slot.className);
-              if (className) displayTitle = className + ': ' + displayTitle;
-              await Pins.pinItem(Object.assign({ title: displayTitle }, pinInfo));
-            }
-            sbLoadPinned(true);
-          }
-        }
-      ];
-      showCtx(clientX, clientY, menuItems);
-    });
-  };
+  /* ── Sidebar: Calendar Events context menu (implemented in js/pages/launcher-event-ctx.js) ── */
   window.sbEventAttachCtx = function(item, slot) {
     item.addEventListener('contextmenu', function(e) {
       e.preventDefault();

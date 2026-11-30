@@ -3,6 +3,7 @@
 
 const { runBackupWorker } = require('./backup-worker-client');
 const { readSyncPair, writeMergedSyncFile } = require('./sync-diff-merge');
+const { createCloudSyncCoordinator } = require('./cloud-sync-adapters');
 
 function registerBackupSyncIpc(ctx) {
   const {
@@ -505,7 +506,7 @@ function registerBackupSyncIpc(ctx) {
     const cfg = await loadFtpConfig();
     if (!cfg.autoSync || !cfg.host) return;
     const intervalMs = Math.max(5, cfg.syncIntervalMinutes || 30) * 60 * 1000;
-    _ftpAutoSyncTimer = setInterval(() => { runFtpTransfer('upload').catch(() => { }); }, intervalMs);
+    _ftpAutoSyncTimer = setInterval(() => { cloudSyncCoordinator.runCloudSync('ftp').catch(() => { }); }, intervalMs);
   }
 
   // Rename localPath → localPath.YYYY-MM-DDTHH-MM.bak before overwriting.
@@ -1040,7 +1041,7 @@ function registerBackupSyncIpc(ctx) {
     const cfg = await loadWebdavConfig();
     if (!cfg.autoSync || !cfg.serverUrl) return;
     const intervalMs = Math.max(5, cfg.syncIntervalMinutes || 30) * 60 * 1000;
-    _webdavAutoSyncTimer = setInterval(() => { runWebdavTransfer('upload').catch(() => { }); }, intervalMs);
+    _webdavAutoSyncTimer = setInterval(() => { cloudSyncCoordinator.runCloudSync('webdav').catch(() => { }); }, intervalMs);
   }
 
   async function webdavEnsureDir(client, remotePath) {
@@ -2244,6 +2245,34 @@ function registerBackupSyncIpc(ctx) {
     return { ok: true, autoSync };
   });
 
+  const cloudSyncCoordinator = createCloudSyncCoordinator({
+    fs,
+    fsSync,
+    path,
+    crypto,
+    getWritableRootDir,
+    hashFile,
+    bakIfExists,
+    appendSyncLog,
+    _broadcastDataChanged,
+    REMOTE_SYNC_FOLDERS,
+    loadFtpConfig,
+    loadFtpManifest,
+    saveFtpManifest,
+    loadDriveConfig,
+    saveDriveConfig,
+    getDriveApiClient,
+    driveEnsureFolder,
+    escapeDriveQueryVal,
+    loadDriveManifest,
+    saveDriveManifest,
+    loadWebdavConfig,
+    loadWebdavManifest,
+    saveWebdavManifest,
+    webdavEnsureDir,
+    webdavBakRemote,
+  });
+
   return {
     loadFtpConfig,
     saveFtpConfig,
@@ -2258,7 +2287,10 @@ function registerBackupSyncIpc(ctx) {
     startWebdavAutoSyncTimer,
     runWebdavTransfer,
     loadAutoSyncEnabled,
-    startAutoSyncWatcher
+    startAutoSyncWatcher,
+    runCloudSync: cloudSyncCoordinator.runCloudSync,
+    readCloudSyncPair: cloudSyncCoordinator.readCloudSyncPair,
+    applyCloudSyncChoices: cloudSyncCoordinator.applyCloudSyncChoices
   };
 }
 

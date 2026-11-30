@@ -502,6 +502,7 @@ const exposedApi = {
   ftpTest()              { return invoke('app:ftp-test'); },
   ftpUpload()            { return invoke('app:ftp-upload'); },
   ftpDownload()          { return invoke('app:ftp-download'); },
+  ftpSync()              { return invoke('app:ftp-sync'); },
 
   // ── Google Drive Sync ───────────────────────────────────────────────────────
   driveGetConfig()                  { return invoke('app:drive-get-config'); },
@@ -510,6 +511,7 @@ const exposedApi = {
   driveDisconnect()                 { return invoke('app:drive-disconnect'); },
   driveUpload()                     { return invoke('app:drive-upload'); },
   driveDownload()                   { return invoke('app:drive-download'); },
+  driveSync()                       { return invoke('app:drive-sync'); },
 
   // ── WebDAV Sync ─────────────────────────────────────────────────────────────
   webdavGetConfig()         { return invoke('app:webdav-get-config'); },
@@ -517,6 +519,11 @@ const exposedApi = {
   webdavTest()              { return invoke('app:webdav-test'); },
   webdavUpload()            { return invoke('app:webdav-upload'); },
   webdavDownload()          { return invoke('app:webdav-download'); },
+  webdavSync()              { return invoke('app:webdav-sync'); },
+
+  // ── Cloud Bidirectional Conflict Resolution ─────────────────────────────────
+  cloudReadSyncPair(request)     { return invoke('app:cloud-read-sync-pair', request); },
+  cloudApplySyncChoices(request) { return invoke('app:cloud-apply-sync-choices', request); },
 
   // ── Backup file management ──────────────────────────────────────────────────
   listBakFiles()              { return invoke('app:list-bak-files'); },

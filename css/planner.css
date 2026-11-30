@@ -1934,6 +1934,8 @@ body {
   display: none;
   z-index: 1100;
   min-width: 180px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
   background: #fff;
   border: 2px solid #111;
   border-radius: 8px;

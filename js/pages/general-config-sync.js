@@ -1092,6 +1092,7 @@
 
   function closeSyncConflictModal() {
     syncConflictOverlay.classList.remove('open');
+    window._isCloudSyncConflict = false;
     var runSyncBtn = document.getElementById('runSyncBtn');
     if (runSyncBtn) runSyncBtn.disabled = false;
   }
@@ -1119,11 +1120,15 @@
 
   syncConflictApply.addEventListener('click', async function () {
     var decisions = collectSyncDecisions();
+    var isCloud = !!window._isCloudSyncConflict;
     syncConflictApply.disabled = true;
     syncConflictOverlay.classList.remove('open');
+    window._isCloudSyncConflict = false;
     setSyncStatus(t('gcApplyingResolutions'), '');
     try {
-      var res = await window.electronApi.applySyncChoices({ decisions: decisions });
+      var res = isCloud && typeof window.electronApi.cloudApplySyncChoices === 'function'
+        ? await window.electronApi.cloudApplySyncChoices({ decisions: decisions })
+        : await window.electronApi.applySyncChoices({ decisions: decisions });
       if (!res || !res.ok) { setSyncStatus((res && res.error) || t('gcResolutionsFailed'), 'err'); return; }
       var errCount = (res.errors && res.errors.length) || 0;
       if (res.applied > 0) {
@@ -1141,6 +1146,7 @@
   });
 
   async function doSync() {
+    window._isCloudSyncConflict = false;
     document.getElementById('runSyncBtn').disabled = true;
     setSyncStatus(t('gcSyncing'), '');
     syncAddedDetails.style.display = 'none';
@@ -1475,6 +1481,40 @@
     finally { this.disabled = false; }
   });
 
+  async function runCloudProviderSync(provider, btnEl, statusElId, apiFn) {
+    if (!window.electronApi || typeof apiFn !== 'function') return;
+    setRemoteStatus(statusElId, t('gcSyncing'), '');
+    btnEl.disabled = true;
+    try {
+      var res = await apiFn();
+      if (!res || !res.ok) {
+        setRemoteStatus(statusElId, tFmt('gcCloudSyncFailed', { error: (res && res.error) || '' }), 'err');
+        return;
+      }
+      if (res.conflicts && res.conflicts.length > 0) {
+        window._isCloudSyncConflict = true;
+        buildSyncConflictModal(res.conflicts, res.newFiles || []);
+        syncConflictOverlay.classList.add('open');
+        setRemoteStatus(statusElId, tFmt('gcSyncConflictsCount', { n: res.conflicts.length }), 'err');
+      } else {
+        var msg = tFmt('gcCloudSyncDone', { copied: res.copied || 0, deleted: res.deleted || 0 });
+        setRemoteStatus(statusElId, msg, 'ok');
+        if ((res.downloaded || 0) > 0 || (res.deleted || 0) > 0) {
+          notifySyncCompleted({ remote: provider });
+        }
+      }
+      refreshSyncLog();
+    } catch (e) {
+      setRemoteStatus(statusElId, String(e && e.message || e), 'err');
+    } finally {
+      btnEl.disabled = false;
+    }
+  }
+
+  document.getElementById('ftpSyncBtn').addEventListener('click', function () {
+    runCloudProviderSync('ftp', this, 'ftpStatus', window.electronApi && window.electronApi.ftpSync);
+  });
+
   document.getElementById('ftpUploadBtn').addEventListener('click', async function () {
     if (!window.electronApi) return;
     setRemoteStatus('ftpStatus', t('gcFtpUploading'), '');
@@ -1517,6 +1557,7 @@
   function setDriveConnectedState(connected, email) {
     document.getElementById('driveNotConnectedRow').style.display = connected ? 'none' : '';
     document.getElementById('driveConnectedRow').style.display = connected ? 'flex' : 'none';
+    document.getElementById('driveSyncBtn').disabled = !connected;
     document.getElementById('driveUploadBtn').disabled = !connected;
     document.getElementById('driveDownloadBtn').disabled = !connected;
     if (connected && email) {
@@ -1563,6 +1604,12 @@
     await window.electronApi.driveDisconnect();
     setDriveConnectedState(false, '');
     setRemoteStatus('driveStatus', '', '');
+  });
+
+  document.getElementById('driveSyncBtn').addEventListener('click', async function () {
+    if (!window.electronApi) return;
+    await window.electronApi.driveSaveCredentials({ subfolders: getCheckedSubfolders('driveSubfolderGrid') });
+    runCloudProviderSync('drive', this, 'driveStatus', window.electronApi.driveSync);
   });
 
   document.getElementById('driveUploadBtn').addEventListener('click', async function () {
@@ -1647,6 +1694,10 @@
       setRemoteStatus('webdavStatus', res && res.ok ? t('gcFtpConnected') : tFmt('gcFtpConnFailed', { error: (res && res.error) || '' }), res && res.ok ? 'ok' : 'err');
     } catch (e) { setRemoteStatus('webdavStatus', String(e && e.message || e), 'err'); }
     finally { this.disabled = false; }
+  });
+
+  document.getElementById('webdavSyncBtn').addEventListener('click', function () {
+    runCloudProviderSync('webdav', this, 'webdavStatus', window.electronApi && window.electronApi.webdavSync);
   });
 
   document.getElementById('webdavUploadBtn').addEventListener('click', async function () {

@@ -80,6 +80,7 @@
     'grade-sheet': ['grade-sheet'],
     'group-editor': ['group-editor'],
     'how-to': ['how-to'],
+    'launcher': ['planner'],
     'lesson-creator': ['lesson-creator'],
     'manage-database': ['manage-database'],
     'oral-marking': ['oral-marking'],

@@ -18,7 +18,10 @@ function registerCloudSyncIpc(ctx) {
     loadWebdavConfig,
     saveWebdavConfig,
     startWebdavAutoSyncTimer,
-    runWebdavTransfer
+    runWebdavTransfer,
+    runCloudSync,
+    readCloudSyncPair,
+    applyCloudSyncChoices
   } = ctx;
 
 ipcMain.handle('app:ftp-get-config', async () => {
@@ -56,6 +59,7 @@ ipcMain.handle('app:ftp-test', async () => {
 
 ipcMain.handle('app:ftp-upload',   async () => runFtpTransfer('upload'));
 ipcMain.handle('app:ftp-download', async () => runFtpTransfer('download'));
+ipcMain.handle('app:ftp-sync',     async () => runCloudSync('ftp'));
 
 // ── Google Drive Sync IPC ─────────────────────────────────────────────────────
 
@@ -106,6 +110,7 @@ ipcMain.handle('app:drive-disconnect', async () => {
 
 ipcMain.handle('app:drive-upload',   async () => runDriveTransfer('upload'));
 ipcMain.handle('app:drive-download', async () => runDriveTransfer('download'));
+ipcMain.handle('app:drive-sync',     async () => runCloudSync('drive'));
 
 // ── WebDAV Sync IPC ───────────────────────────────────────────────────────────
 
@@ -149,6 +154,10 @@ ipcMain.handle('app:webdav-test', async () => {
 
 ipcMain.handle('app:webdav-upload',   async () => runWebdavTransfer('upload'));
 ipcMain.handle('app:webdav-download', async () => runWebdavTransfer('download'));
+ipcMain.handle('app:webdav-sync',     async () => runCloudSync('webdav'));
+
+ipcMain.handle('app:cloud-read-sync-pair',     async (_event, { relativePath } = {}) => readCloudSyncPair(relativePath));
+ipcMain.handle('app:cloud-apply-sync-choices', async (_event, { decisions = [] } = {}) => applyCloudSyncChoices(decisions));
 
 // ── Backup file management ────────────────────────────────────────────────────
 

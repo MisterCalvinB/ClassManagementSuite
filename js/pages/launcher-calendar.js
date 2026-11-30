@@ -192,8 +192,9 @@
     var events = [];
     var consumed = Object.create(null);
 
-    // Map entries for this date
+    // Map entries for this date (deduplicated by entry id)
     var emap = Object.create(null);
+    var seenEntryIds = Object.create(null);
     for (var i = 0; i < state.entries.length; i++) {
       var e = state.entries[i];
       if (!e || e.date !== ds || e.isCorrectionDeadline || e.type === 'correction-deadline') continue;
@@ -201,9 +202,29 @@
         holiday = true;
         continue;
       }
+      if (e.id) {
+        if (seenEntryIds[e.id]) continue;
+        seenEntryIds[e.id] = true;
+      }
       var k = e.classId || '';
       if (!emap[k]) emap[k] = [];
       emap[k].push(e);
+    }
+
+    function pushEntryEvent(cid, ent, slot) {
+      events.push({
+        date: ds,
+        classId: cid,
+        time: (ent && ent.time) || (slot && slot.time) || '',
+        timeEnd: (ent && ent.timeEnd) || (slot && slot.timeEnd) || '',
+        type: (ent && ent.type) || 'lesson',
+        topic: (ent && ent.topic) || '',
+        entryId: (ent && ent.id) || '',
+        lessonPlanId: (ent && ent.lessonPlanId) || '',
+        gsLink: (ent && ent.gsLink) || null,
+        isCorrectionDeadline: !!(ent && ent.isCorrectionDeadline),
+        _gradeRef: (ent && ent._gradeRef) || null
+      });
     }
 
     // Scheduled classes inside semester range (when not on holiday)
@@ -217,22 +238,52 @@
         var cCfg = cfg.classes[cid] || {};
         if (semKey && cCfg.semesters && cCfg.semesters[semKey] === false) continue;
         var sched = cCfg.schedule || [];
+        var daySlots = [];
         for (var sIdx = 0; sIdx < sched.length; sIdx++) {
-          var s = sched[sIdx];
-          if (parseInt(s.day, 10) !== dow) continue;
-          consumed[cid] = true;
-          var entArr = emap[cid] || [null];
-          for (var ei = 0; ei < entArr.length; ei++) {
-            var ent = entArr[ei];
-            events.push({
-              date: ds,
-              classId: cid,
-              time: (ent && ent.time) || s.time || '',
-              timeEnd: (ent && ent.timeEnd) || s.timeEnd || '',
-              type: (ent && ent.type) || 'lesson',
-              topic: (ent && ent.topic) || '',
-              entryId: (ent && ent.id) || ''
-            });
+          if (parseInt(sched[sIdx].day, 10) === dow) daySlots.push(sched[sIdx]);
+        }
+        if (!daySlots.length) continue;
+
+        consumed[cid] = true;
+        var dayEntries = emap[cid] || [];
+        var usedEntries = new Array(dayEntries.length);
+        var slotMatched = new Array(daySlots.length);
+
+        // Pass 1: pair slots and entries with matching start time
+        for (var si = 0; si < daySlots.length; si++) {
+          var slotTime = daySlots[si].time || '';
+          for (var ei = 0; ei < dayEntries.length; ei++) {
+            if (usedEntries[ei]) continue;
+            if ((dayEntries[ei].time || '') === slotTime) {
+              usedEntries[ei] = true;
+              slotMatched[si] = dayEntries[ei];
+              break;
+            }
+          }
+        }
+
+        // Pass 2: pair remaining unmatched slots with untimed entries (or single-slot fallback)
+        for (var si2 = 0; si2 < daySlots.length; si2++) {
+          if (slotMatched[si2]) continue;
+          for (var ei2 = 0; ei2 < dayEntries.length; ei2++) {
+            if (usedEntries[ei2]) continue;
+            if (!dayEntries[ei2].time || (daySlots.length === 1 && dayEntries.length === 1)) {
+              usedEntries[ei2] = true;
+              slotMatched[si2] = dayEntries[ei2];
+              break;
+            }
+          }
+        }
+
+        // Emit one event per scheduled slot
+        for (var si3 = 0; si3 < daySlots.length; si3++) {
+          pushEntryEvent(cid, slotMatched[si3] || null, daySlots[si3]);
+        }
+
+        // Emit any extra entries for this class on this day that didn't match a slot
+        for (var ei3 = 0; ei3 < dayEntries.length; ei3++) {
+          if (!usedEntries[ei3]) {
+            pushEntryEvent(cid, dayEntries[ei3], null);
           }
         }
       }
@@ -255,7 +306,11 @@
             timeEnd: oe.timeEnd || '',
             type: oe.type || 'lesson',
             topic: oe.topic || '',
-            entryId: oe.id || ''
+            entryId: oe.id || '',
+            lessonPlanId: oe.lessonPlanId || '',
+            gsLink: oe.gsLink || null,
+            isCorrectionDeadline: !!oe.isCorrectionDeadline,
+            _gradeRef: oe._gradeRef || null
           });
         }
       }
