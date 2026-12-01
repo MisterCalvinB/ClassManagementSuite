@@ -1156,6 +1156,10 @@ Interactive mind-map, visual board, constellation session maps, and whiteboard c
     - **Clear old and start new**: Wipes all previously assigned numbers across the board and starts a new numbering list from `1`.
   - **Right-Click List Editing**: Right-clicking any existing number badge opens an inline edit popover to live-update the **Type**, **Style** (Default or Node Presets), and **Direction** (re-ordering the list) for that entire numbering list, remove the single badge, or clear the list.
   - **Multi-Sequence Format Support**: Choose sequence numbering formats via the Customise Board dialog (`data-pane="nodes"`): **Arabic Numbers** (`1, 2, 3...`), **Uppercase Roman** (`I, II, III...`), **Lowercase Roman** (`i, ii, iii...`), **Uppercase Letters** (`A, B, C...`), or **Lowercase Letters** (`a, b, c...`).
+- **Spatial Entity Sorting (`Alt+S`)**: Sort any explicit selection of 2 or more elements (word nodes, sticky notes, and media items) spatially via the **Sort** toolbar button, selection context menu, board context menu, or <kbd>Alt+S</kbd> (`js/board/board-sort.js`):
+  - **Sort Criteria**: **A -> Z** / **Z -> A** (natural locale-aware alphabetical), **Shortest** / **Longest** (by Unicode letter count only), **1 -> 9** (by entity badge number), **Color** (by color/preset), **Shuffle** (random), and **Reverse**.
+  - **Spatial Directions**: Reuses the 8 directional flow options (row-by-row from any corner, column-by-column left-to-right or right-to-left, strictly horizontal, or strictly vertical).
+  - **Layout Modes**: **Keep Positions** (swaps sorted items into the existing spatial slots), **Tidy Grid** (arranges items in a non-overlapping grid with Compact / Normal / Wide spacing), and **Row / Column** (lines items up in a single row or column), with full Undo/Redo, group refitting, edge redrawing, and Mirror display synchronization.
   - **Customisation & Number Badge Size**: Pinned to the top-left corner of each element as a refined Light Neobrutalist badge. In the **Customise Board** modal, teachers can customize the **Badge / number size** (14px–64px with proportional typography and corner scaling), background color, text color, border color (all three supporting both `#hex` and `rgba(...)` color values with opacity and live bidirectional color-picker sync), and border width with live preview and persistence to `board-config.js`.
   - **Context Menu & Clear Actions**: Right-click context menus provide direct **Number Selected Elements** and **Clear Numbers** (on selection), as well as canvas-wide **Clear All Numbers**.
   - **Full Mirror & Vector Export Parity**: Number badges stream live in-place micro-messages to secondary presentation displays (`_conMirrorSend`, including real-time `entity-number-style` size/color synchronization) and render cleanly in high-resolution vector SVG, Canvas, and PDF exports.
@@ -1234,6 +1238,7 @@ Interactive mind-map, visual board, constellation session maps, and whiteboard c
 | `Ctrl/Cmd + S` | Save constellation archive (`.cstz`) |
 | `Ctrl/Cmd + F` | Search board words, notes, tables, and groups |
 | `Alt + N` | Toggle interactive numbering mode / number selected elements |
+| `Alt + S` | Sort selected elements spatially |
 | `Ctrl/Cmd + Alt + V` | Toggle voice dictation (speech-to-text) |
 | `Ctrl/Cmd + Z` / `Y` | Undo / Redo |
 | `Ctrl/Cmd + G` | Group selected nodes |

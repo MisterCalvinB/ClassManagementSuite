@@ -526,6 +526,11 @@
           window.conCloseNumberingPopover();
           return;
         }
+        const sortPop = document.getElementById('con-sort-popover');
+        if (sortPop && typeof window.conCloseSortPopover === 'function') {
+          window.conCloseSortPopover();
+          return;
+        }
         if (document.body && document.body.classList.contains('laser-active')) { if (typeof window.laserToggle === 'function') window.laserToggle(); return; }
         if (typeof window.conIsLinkModeActive === 'function' && window.conIsLinkModeActive()) { if (typeof window.conCancelLinkMode === 'function') window.conCancelLinkMode(); return; }
         if (typeof window.conGetMode === 'function' && window.conGetMode() === 'draw') { if (typeof window.conSetMode === 'function') window.conSetMode('move'); return; }
@@ -578,6 +583,9 @@
       { id: 'add_table', name: 'Add Table', desc: 'Add an editable table to the board', category: 'selection', categoryName: 'Selection & Edit', icon: '../assets/icons/table.svg', defaultShortcut: null, fn: () => { if (typeof window.conAddTableDialog === 'function') window.conAddTableDialog(); else if (typeof conAddTableDialog === 'function') conAddTableDialog(); } },
       { id: 'toggle_number_mode', name: 'Number Elements', desc: 'Number selected elements or toggle interactive numbering mode', category: 'selection', categoryName: 'Selection & Edit', icon: '../assets/icons/number-badge.svg', defaultShortcut: { alt: true, key: 'n' }, fn: () => {
         if (typeof window.conTriggerEntityNumbering === 'function') window.conTriggerEntityNumbering();
+      } },
+      { id: 'sort_elements', name: 'Sort Elements Spatially', desc: 'Sort selected elements alphabetically, by length, number, or color', category: 'selection', categoryName: 'Selection & Edit', icon: '../assets/icons/order.svg', defaultShortcut: { alt: true, key: 's' }, fn: () => {
+        if (typeof window.conTriggerSpatialSort === 'function') window.conTriggerSpatialSort();
       } },
       { id: 'clear_numbers_selected', name: 'Clear Numbers', desc: 'Remove numbers from selected elements or all elements', category: 'selection', categoryName: 'Selection & Edit', icon: '../assets/icons/clear-numbers.svg', defaultShortcut: null, fn: () => {
         if (typeof window.conClearEntityNumbers === 'function') window.conClearEntityNumbers('selection');

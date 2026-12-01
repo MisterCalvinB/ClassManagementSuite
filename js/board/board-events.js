@@ -2923,6 +2923,16 @@
       el.addEventListener('click', handler);
     })();
     (function () {
+      var el = document.getElementById('con-tb-versions-btn');
+      if (!el) return;
+      var handler = function (event) {
+        if (typeof window.conOpenCurrentFileVersions === 'function') {
+          window.conOpenCurrentFileVersions();
+        }
+      };
+      el.addEventListener('click', handler);
+    })();
+    (function () {
       var el = document.querySelector('[data-bev-486]');
       if (!el) return;
       var handler = function (event) { conOpenCurrentFileNative() };
@@ -3046,6 +3056,24 @@
       var el = document.querySelector('[data-bev-506]');
       if (!el) return;
       var handler = function (event) { conTriggerEntityNumbering() };
+      el.addEventListener('click', handler);
+    })();
+    (function () {
+      var el = document.querySelector('[data-bev-sort]');
+      if (!el) return;
+      var handler = function (event) { if (typeof conTriggerSpatialSort === 'function') conTriggerSpatialSort(el); };
+      el.addEventListener('click', handler);
+    })();
+    (function () {
+      var el = document.querySelector('[data-bev-sort-ctx]');
+      if (!el) return;
+      var handler = function (event) { if (typeof conCtxClose === 'function') conCtxClose(); if (typeof conTriggerSpatialSort === 'function') conTriggerSpatialSort(); };
+      el.addEventListener('click', handler);
+    })();
+    (function () {
+      var el = document.querySelector('[data-bev-sort-board]');
+      if (!el) return;
+      var handler = function (event) { if (typeof conBoardCtxClose === 'function') conBoardCtxClose(); if (typeof conTriggerSpatialSort === 'function') conTriggerSpatialSort(); };
       el.addEventListener('click', handler);
     })();
     (function () {

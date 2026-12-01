@@ -16552,8 +16552,9 @@ body.con-anim-paused .con-media-item[class*="con-anim-"]::before {
       user-select: none;
     }
 
-    /* Numbering Popover (start numbering & right-click list edit) */
-    #con-numbering-popover {
+    /* Numbering & Sort Popovers */
+    #con-numbering-popover,
+    #con-sort-popover {
       position: fixed;
       background: #ffffff;
       border: 2px solid #333333;
@@ -16569,6 +16570,13 @@ body.con-anim-paused .con-media-item[class*="con-anim-"]::before {
       min-width: 280px;
       max-width: min(360px, 92vw);
       animation: conNumPopIn 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .con-sort-gap-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 4px;
     }
 
     @keyframes conNumPopIn {

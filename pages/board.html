@@ -63,6 +63,7 @@
   <script src="../js/board/bn-nodes-and-edges.js"></script>
   <script src="../js/board/bn-special-nodes.js"></script>
   <script src="../js/board/bn-layout-and-styling.js"></script>
+  <script src="../js/board/board-sort.js"></script>
   <script src="../js/board/board-nodes.js"></script>
   <script src="../js/board/board-groups.js"></script>
   <script src="../js/board/board-tables.js"></script>
@@ -1727,6 +1728,9 @@
         <button type="button" class="con-board-ctx-action-btn" id="con-ctx-clear-number-btn" data-bev-265="1" data-hover-help="Clear numbers from selection" data-i18n-help="conCtxClearNumbers">
           <img src="../assets/icons/clear-numbers.svg" class="btn-icon" alt="" />
         </button>
+        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-sort-btn" data-bev-sort-ctx="1" data-hover-help="Sort selected elements (Alt+S)" data-i18n-help="conTbSortTitle">
+          <img src="../assets/icons/order.svg" class="btn-icon" alt="" />
+        </button>
         <button type="button" class="con-board-ctx-action-btn danger" data-bev-266="1" data-hover-help="Remove word" data-i18n-help="conCtxRemove">
           <img src="../assets/icons/delete.svg" class="btn-icon" alt="" />
         </button>
@@ -2017,6 +2021,9 @@
           </button>
           <button type="button" class="con-ctx-icon-btn" data-bev-310="1" data-hover-help="Clear All Numbers" data-i18n-help="conCtxClearAllNumbers">
             <img src="../assets/icons/clear-numbers.svg" class="btn-icon" alt="" />
+          </button>
+          <button type="button" class="con-ctx-icon-btn" data-bev-sort-board="1" data-hover-help="Sort Selected Elements (Alt+S)" data-i18n-help="conTbSortTitle">
+            <img src="../assets/icons/order.svg" class="btn-icon" alt="" />
           </button>
         </div>
 
@@ -3177,6 +3184,10 @@
             <button class="action-btn btn-grey" data-bev-485="1"
               data-hover-help="Duplicate the current board file"><img src="../assets/icons/duplicate.svg" class="btn-icon"
                 alt="" /> Duplicate</button>
+            <button class="action-btn btn-grey" id="con-tb-versions-btn"
+              data-hover-help="View and restore previous saved versions of the current file"
+              data-i18n-help="conTbVersionsTitle"><img src="../assets/icons/history.svg" class="btn-icon" alt="" />
+              <span data-i18n="conTbVersions">Versions</span></button>
             <button class="action-btn btn-grey" data-bev-488="1"
               data-hover-help="Load a saved board .js file"><img src="../assets/icons/folder.svg" class="btn-icon" alt="" />
               Load</button>
@@ -3273,6 +3284,10 @@
               data-hover-help="Number elements (Alt+N) — Click elements sequentially or number selection"
               data-i18n-help="conTbNumberTitle"><img
                 src="../assets/icons/number-badge.svg" class="btn-icon" alt="" /> <span data-i18n="conTbNumberBtn">Number</span></button>
+            <button class="action-btn btn-grey" id="con-sort-btn" data-bev-sort="1"
+              data-hover-help="Sort selected elements spatially (Alt+S)"
+              data-i18n-help="conTbSortTitle"><img
+                src="../assets/icons/order.svg" class="btn-icon" alt="" /> <span data-i18n="conTbSortBtn">Sort</span></button>
           </div>
         </div>
 

@@ -631,8 +631,20 @@
     }
     window.conOpenNewBoardWindow = conOpenNewBoardWindow;
 
+    function _conVersionTr(key, fallback) {
+      if (typeof t === 'function') {
+        const val = t(key);
+        if (val && val !== key) return val;
+      }
+      if (typeof i18n !== 'undefined' && i18n && typeof i18n.t === 'function') {
+        const val = i18n.t(key);
+        if (val && val !== key) return val;
+      }
+      return fallback;
+    }
+
     function conFormatVersionDate(filename) {
-      const m = String(filename).match(/\.v(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})\.js$/i);
+      const m = String(filename).match(/\.v(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})\.(js|json)$/i);
       if (!m) return filename;
       const dt = new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}`);
       const loc = typeof getLocale === 'function' ? getLocale() : ((typeof getLang === 'function' && { en: 'en-GB', fr: 'fr-FR', de: 'de-DE', it: 'it-IT' }[getLang()]) || 'fr-FR');
@@ -642,18 +654,26 @@
 
     async function conSaveHistorySnapshot(folderName, filename, data) {
       if (!(window.Desktop && Desktop.isElectron())) return;
-      if (!folderName || /\.(cstz|zip)$/i.test(String(filename || ''))) return; // Skip loose disk snapshots for .cstz/.zip archives (even inside class folders)
+      if (!filename) return;
       try {
         const base = boardStripJsonExt(filename);
+        if (!base) return;
+        const cleanFolder = String(folderName || '').trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+        const histSubdir = cleanFolder ? (cleanFolder + '/history') : 'history';
         const now = new Date();
         const p = n => String(n).padStart(2, '0');
         const ts = `${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}`;
         const histFilename = `${base}.v${ts}.js`;
         const content = boardBuildSessionFileContent(data, 'CONSTELLATION_SESSION_EXPORT');
-        await Desktop.saveFiles('mindmaps', [{ filename: histFilename, subdir: folderName + '/history', content, encoding: 'utf8' }]);
+        await Desktop.saveFiles('mindmaps', [{ filename: histFilename, subdir: histSubdir, content, encoding: 'utf8' }]);
         if (typeof Desktop.listByPath === 'function') {
-          const listed = await Desktop.listByPath('mindmaps', folderName + '/history', { extensions: ['.js', '.json'], recursive: false });
-          const vFiles = (listed && listed.ok && Array.isArray(listed.files)) ? listed.files : [];
+          const listed = await Desktop.listByPath('mindmaps', histSubdir, { extensions: ['.js', '.json'], recursive: false });
+          const allFiles = (listed && listed.ok && Array.isArray(listed.files)) ? listed.files : [];
+          const prefix = base + '.v';
+          const vFiles = allFiles.filter(f => {
+            const fn = f.filename || (f.relativePath || '').split('/').pop() || '';
+            return fn.startsWith(prefix);
+          });
           if (vFiles.length > 20) {
             const sorted = vFiles.slice().sort((a, b) => (a.mtimeMs || 0) - (b.mtimeMs || 0));
             for (const f of sorted.slice(0, sorted.length - 20)) {
@@ -664,20 +684,59 @@
       } catch (e) { /* silent — history is best-effort */ }
     }
 
+    /**
+     * Rename version history files in `history/` when a board file is renamed.
+     */
+    async function conRenameVersionHistoryFiles(oldRelPath, newRelPath) {
+      if (!(window.Desktop && Desktop.isElectron() && typeof Desktop.listByPath === 'function' && typeof Desktop.renameByPath === 'function')) return;
+      const cleanOld = String(oldRelPath || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+      const cleanNew = String(newRelPath || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+      if (!cleanOld || !cleanNew) return;
+      const oldDir = cleanOld.includes('/') ? cleanOld.slice(0, cleanOld.lastIndexOf('/')) : '';
+      const newDir = cleanNew.includes('/') ? cleanNew.slice(0, cleanNew.lastIndexOf('/')) : '';
+      const oldFname = cleanOld.includes('/') ? cleanOld.slice(cleanOld.lastIndexOf('/') + 1) : cleanOld;
+      const newFname = cleanNew.includes('/') ? cleanNew.slice(cleanNew.lastIndexOf('/') + 1) : cleanNew;
+      const oldBase = boardStripJsonExt(oldFname);
+      const newBase = boardStripJsonExt(newFname);
+      if (!oldBase || !newBase || (oldBase === newBase && oldDir === newDir)) return;
+      const histPath = (newDir || oldDir) ? ((newDir || oldDir) + '/history') : 'history';
+      try {
+        const listed = await Desktop.listByPath('mindmaps', histPath, { extensions: ['.js', '.json', '.cstz', '.zip'], recursive: false });
+        const vFiles = (listed && listed.ok && Array.isArray(listed.files)) ? listed.files : [];
+        for (const vf of vFiles) {
+          const vfname = (vf.relativePath || '').split('/').pop() || vf.filename || '';
+          if (vfname.startsWith(oldBase + '.v')) {
+            const suffix = vfname.slice(oldBase.length);
+            await Desktop.renameByPath('mindmaps', histPath + '/' + vfname, histPath + '/' + newBase + suffix).catch(() => { });
+          }
+        }
+      } catch (e) { /* version renames are best-effort */ }
+    }
+
     function conGetVersionModal() {
       let modal = document.getElementById('con-version-history-modal');
       if (!modal) {
         modal = document.createElement('div');
         modal.id = 'con-version-history-modal';
-        modal.style.cssText = 'display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;align-items:center;justify-content:center;';
-        modal.innerHTML = '<div style="background:#fff;border-radius:10px;max-width:520px;width:93%;max-height:78vh;display:flex;flex-direction:column;box-shadow:0 8px 40px rgba(0,0,0,.35);">'
-          + '<div style="display:flex;align-items:center;padding:14px 18px;border-bottom:1px solid #e0e0e0;">'
-          + '<span id="con-version-history-title" style="flex:1;font-size:.95rem;font-weight:800;"></span>'
-          + '<button onclick="document.getElementById(\'con-version-history-modal\').style.display=\'none\'" style="background:none;border:none;font-size:1.1rem;cursor:pointer;padding:2px 8px;color:#666;line-height:1;"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>'
+        modal.style.cssText = 'display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:12000;align-items:center;justify-content:center;';
+        modal.innerHTML = '<div style="background:#f5f5f0;border:2px solid #333333;border-radius:10px;max-width:540px;width:93%;max-height:78vh;display:flex;flex-direction:column;box-shadow:4px 4px 0 #555555;overflow:hidden;">'
+          + '<div style="display:flex;align-items:center;padding:12px 16px;background:#ffffff;border-bottom:2px solid #333333;gap:8px;">'
+          + '<img src="../assets/icons/history.svg" class="btn-icon" alt="" style="width:16px;height:16px;flex-shrink:0;" />'
+          + '<span id="con-version-history-title" style="flex:1;font-size:.95rem;font-weight:800;color:#2b2b2b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>'
+          + '<button type="button" id="con-version-history-close-btn" class="action-btn btn-grey" style="padding:4px 8px;min-width:0;line-height:1;"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>'
           + '</div>'
-          + '<div id="con-version-history-body" style="overflow-y:auto;flex:1;min-height:80px;"></div>'
+          + '<div id="con-version-history-body" style="overflow-y:auto;flex:1;min-height:80px;background:#f5f5f0;"></div>'
           + '</div>';
+        const closeBtn = modal.querySelector('#con-version-history-close-btn');
+        if (closeBtn) {
+          closeBtn.addEventListener('click', function () { modal.style.display = 'none'; });
+        }
         modal.addEventListener('click', function (e) { if (e.target === modal) modal.style.display = 'none'; });
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' && modal.style.display === 'flex') {
+            modal.style.display = 'none';
+          }
+        });
         document.body.appendChild(modal);
       }
       return modal;
@@ -685,55 +744,78 @@
 
     async function conShowVersionHistory(entry) {
       if (!entry || entry.target !== 'mindmaps') return;
-      const relPath = historyEntryRelativePath(entry);
-      const folderName = relPath.includes('/') ? relPath.split('/')[0] : boardStripJsonExt(entry.filename || '');
-      if (!folderName) return;
+      if (!(window.Desktop && Desktop.isElectron())) {
+        mdbToast(' ' + _conVersionTr('conVersionsDesktopOnly', 'Version history is only available in the Desktop application.'));
+        return;
+      }
+      const rawRel = typeof historyEntryRelativePath === 'function' ? historyEntryRelativePath(entry) : (entry.relativePath || entry.filename || '');
+      const normRel = String(rawRel || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+      const dir = normRel.includes('/') ? normRel.slice(0, normRel.lastIndexOf('/')) : '';
+      const fname = normRel.includes('/') ? normRel.slice(normRel.lastIndexOf('/') + 1) : (entry.filename || '');
+      const base = boardStripJsonExt(fname || entry.baseName || '');
+      if (!base) return;
 
       const modal = conGetVersionModal();
       const title = document.getElementById('con-version-history-title');
       const body = document.getElementById('con-version-history-body');
-      title.textContent = 'Version History — ' + (entry.baseName || entry.filename);
-      body.innerHTML = '<div style="padding:24px;text-align:center;color:#888;font-size:.85rem;">Loading versions…</div>';
+      title.textContent = _conVersionTr('conVersionsModalTitle', 'Version History') + ' — ' + (entry.baseName || fname || base);
+      body.innerHTML = '<div style="padding:24px;text-align:center;color:#555;font-size:.85rem;">' + boardEscapeHtml(_conVersionTr('conVersionsLoading', 'Loading versions…')) + '</div>';
       modal.style.display = 'flex';
+
+      const histSubdir = dir ? (dir + '/history') : 'history';
+      const prefix = base + '.v';
+      const listFilteredVersions = async (subdirPath) => {
+        if (typeof Desktop.listByPath !== 'function') return [];
+        const r = await Desktop.listByPath('mindmaps', subdirPath, { extensions: ['.js', '.json'], recursive: false });
+        const rawFiles = (r && r.ok && Array.isArray(r.files)) ? r.files : [];
+        return rawFiles.filter(f => {
+          const fn = f.filename || (f.relativePath || '').split('/').pop() || '';
+          return fn.startsWith(prefix);
+        });
+      };
 
       let files = [];
       try {
-        if (typeof Desktop.listByPath === 'function') {
-          const r = await Desktop.listByPath('mindmaps', folderName + '/history', { extensions: ['.js', '.json'], recursive: false });
-          files = (r && r.ok && Array.isArray(r.files)) ? r.files : [];
+        files = await listFilteredVersions(histSubdir);
+        if (!files.length && !dir) {
+          // Legacy fallback: older versions stored under <base>/history/
+          files = await listFilteredVersions(base + '/history');
         }
       } catch (e) { }
 
-      files.sort((a, b) => (b.mtimeMs || 0) - (a.mtimeMs || 0));
+      files.sort((a, b) => (b.mtimeMs || 0) - (a.mtimeMs || 0) || String(b.filename || '').localeCompare(String(a.filename || '')));
 
       if (!files.length) {
-        body.innerHTML = '<div style="padding:24px;text-align:center;color:#888;font-size:.85rem;">No saved versions yet.<br>Versions are created on every manual save.</div>';
+        body.innerHTML = '<div style="padding:24px;text-align:center;color:#555;font-size:.85rem;line-height:1.5;">'
+          + boardEscapeHtml(_conVersionTr('conVersionsEmpty', 'No saved versions yet. Versions are created on every manual save.'))
+          + '</div>';
         return;
       }
 
       body.innerHTML = '';
       const list = document.createElement('div');
-      list.style.cssText = 'display:flex;flex-direction:column;gap:6px;padding:12px;';
+      list.style.cssText = 'display:flex;flex-direction:column;gap:8px;padding:12px;';
 
       files.forEach(f => {
         const rp = f.relativePath || '';
-        const fname = f.filename || rp.split('/').pop() || '';
+        const vfname = f.filename || rp.split('/').pop() || '';
         const row = document.createElement('div');
-        row.style.cssText = 'display:flex;align-items:center;gap:8px;border:1.5px solid #e0e0e0;border-radius:7px;padding:8px 12px;';
+        row.style.cssText = 'display:flex;align-items:center;gap:8px;background:#ffffff;border:2px solid #333333;border-radius:6px;padding:8px 12px;box-shadow:2px 2px 0 #555555;';
 
         const label = document.createElement('span');
-        label.style.cssText = 'flex:1;font-size:.83rem;font-weight:600;';
-        label.textContent = conFormatVersionDate(fname);
+        label.style.cssText = 'flex:1;font-size:.83rem;font-weight:700;color:#2b2b2b;';
+        label.textContent = conFormatVersionDate(vfname);
 
         const size = document.createElement('span');
-        size.style.cssText = 'font-size:.72rem;color:#999;white-space:nowrap;flex-shrink:0;';
+        size.style.cssText = 'font-size:.72rem;color:#666;white-space:nowrap;flex-shrink:0;';
         size.textContent = f.size ? historyFormatSize(f.size) : '';
 
         const restoreBtn = document.createElement('button');
+        restoreBtn.type = 'button';
         restoreBtn.className = 'action-btn btn-grey';
-        restoreBtn.textContent = 'Restore';
+        restoreBtn.textContent = _conVersionTr('conVersionsRestoreBtn', 'Restore');
         restoreBtn.onclick = async () => {
-          if (!await showConfirm('Restore this version? The current board content will be replaced.')) return;
+          if (!await showConfirm(_conVersionTr('conVersionsRestoreConfirm', 'Restore this version? The current board content will be replaced.'))) return;
           try {
             const r = await Desktop.readByPath('mindmaps', rp);
             if (!r || !r.ok || !r.content) throw new Error('Could not read version file.');
@@ -741,27 +823,45 @@
             if (!data || (data._type !== 'constellation' && !String(data._type || '').endsWith('-constellation'))) {
               throw new Error('File does not look like a Constellation session.');
             }
+            // Preserve embedded media map from parent .cstz/.zip archive if available
+            if (/\.(cstz|zip)$/i.test(fname) && typeof Desktop.readBoardArchive === 'function') {
+              try {
+                const arch = await Desktop.readBoardArchive('mindmaps', normRel);
+                if (arch && arch.ok && arch.media) {
+                  data._mediaMap = arch.media;
+                }
+              } catch (_) { /* best-effort */ }
+            }
             _conRestoreSession(data);
+            if (fname) {
+              _conCurrentFileName = global._conCurrentFileName = fname;
+              _conCurrentFolderName = global._conCurrentFolderName = dir || null;
+              if (typeof conUpdateRenameButtonVisibility === 'function') conUpdateRenameButtonVisibility();
+              if (typeof boardUpdateDocumentTitle === 'function') boardUpdateDocumentTitle();
+            }
             boardSetSessionFileMetaFromData('constellation', data);
             setTimeout(() => {
-              boardSetAutosaveFingerprint('constellation', conBuildSessionData());
-              _boardIsDirty = false;
+              if (typeof boardSetDirty === 'function') boardSetDirty(true);
+              else _boardIsDirty = true;
             }, 200);
             modal.style.display = 'none';
-            mdbToast(' Version restored — save to keep the changes.');
+            mdbToast(' ' + _conVersionTr('conVersionsRestoredToast', 'Version restored — save to keep the changes.'));
           } catch (e) { mdbToast(' Could not restore: ' + (e && e.message ? e.message : String(e))); }
         };
 
         const delBtn = document.createElement('button');
+        delBtn.type = 'button';
         delBtn.className = 'action-btn btn-red';
-        delBtn.textContent = 'Delete';
+        delBtn.textContent = _conVersionTr('conVersionsDeleteBtn', 'Delete');
         delBtn.onclick = async () => {
-          if (!await showConfirm('Delete this version?')) return;
+          if (!await showConfirm(_conVersionTr('conVersionsDeleteConfirm', 'Delete this version?'))) return;
           try {
             await Desktop.deleteByPath('mindmaps', rp);
             row.remove();
             if (!list.children.length) {
-              body.innerHTML = '<div style="padding:24px;text-align:center;color:#888;font-size:.85rem;">No saved versions.</div>';
+              body.innerHTML = '<div style="padding:24px;text-align:center;color:#555;font-size:.85rem;">'
+                + boardEscapeHtml(_conVersionTr('conVersionsEmptyShort', 'No saved versions.'))
+                + '</div>';
             }
           } catch (e) { mdbToast(' Could not delete version.'); }
         };
@@ -774,6 +874,28 @@
       });
 
       body.appendChild(list);
+    }
+
+    /**
+     * Open the Version History modal directly for the currently opened board file.
+     */
+    async function conOpenCurrentFileVersions() {
+      if (!_conCurrentFileName && !_conCurrentFolderName) {
+        mdbToast(' ' + _conVersionTr('conSaveFirstToViewVersions', 'Please save or open a board file first to view its versions.'));
+        return;
+      }
+      if (!(window.Desktop && Desktop.isElectron())) {
+        mdbToast(' ' + _conVersionTr('conVersionsDesktopOnly', 'Version history is only available in the Desktop application.'));
+        return;
+      }
+      const filename = _conCurrentFileName || (_conCurrentFolderName ? (_conCurrentFolderName + '.js') : '');
+      const relPath = _conCurrentFolderName ? (_conCurrentFolderName + '/' + filename) : filename;
+      await conShowVersionHistory({
+        target: 'mindmaps',
+        filename,
+        relativePath: relPath,
+        baseName: boardStripJsonExt(filename || _conCurrentFolderName || '')
+      });
     }
 
     async function conLoadSession(event) {
@@ -1098,6 +1220,8 @@
   window.conSaveSession = global.conSaveSession = conSaveSession;
   window.conDuplicateCurrentFile = global.conDuplicateCurrentFile = conDuplicateCurrentFile;
   window.conShowVersionHistory = global.conShowVersionHistory = conShowVersionHistory;
+  window.conOpenCurrentFileVersions = global.conOpenCurrentFileVersions = conOpenCurrentFileVersions;
+  window.conRenameVersionHistoryFiles = global.conRenameVersionHistoryFiles = conRenameVersionHistoryFiles;
   window.conLoadSession = global.conLoadSession = conLoadSession;
   window.conOpenTemplatePopup = global.conOpenTemplatePopup = conOpenTemplatePopup;
   window.conCloseTemplatePopup = global.conCloseTemplatePopup = conCloseTemplatePopup;

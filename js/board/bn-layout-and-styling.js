@@ -4211,6 +4211,7 @@
 
       function _conCreatePopoverShell(titleText, countText) {
         conCloseNumberingPopover();
+        if (typeof window.conCloseSortPopover === 'function') window.conCloseSortPopover();
         if (typeof window.conCloseAllContextMenus === 'function') window.conCloseAllContextMenus();
 
         const pop = document.createElement('div');

@@ -1849,6 +1849,9 @@
           if (res && res.ok === false) {
             throw new Error(res.error || 'Could not rename archive');
           }
+          if (typeof window.conRenameVersionHistoryFiles === 'function') {
+            await window.conRenameVersionHistoryFiles(fromRel, toRel);
+          }
         } else if (hasFolder) {
           if (oldFolder && oldFolder !== newFolder) {
             const rFolder = await Desktop.renameByPath('mindmaps', oldFolder, newFolder);
@@ -1862,29 +1865,17 @@
             await Desktop.renameByPath('mindmaps', innerFrom, innerTo).catch(() => { });
           }
 
-          if (typeof Desktop.listByPath === 'function') {
-            const oldBase = boardStripJsonExt(oldFilename);
-            const newBase = targetFolder;
-            if (oldBase !== newBase) {
-              const histPath = newFolder + '/history';
-              try {
-                const listed = await Desktop.listByPath('mindmaps', histPath, { extensions: ['.js', '.json', '.cstz', '.zip'], recursive: false });
-                const vFiles = (listed && listed.ok && Array.isArray(listed.files)) ? listed.files : [];
-                for (const vf of vFiles) {
-                  const vfname = (vf.relativePath || '').split('/').pop() || vf.filename || '';
-                  if (vfname.startsWith(oldBase + '.v')) {
-                    const suffix = vfname.slice(oldBase.length);
-                    await Desktop.renameByPath('mindmaps', histPath + '/' + vfname, histPath + '/' + newBase + suffix).catch(() => { });
-                  }
-                }
-              } catch (e) { }
-            }
+          if (typeof window.conRenameVersionHistoryFiles === 'function') {
+            await window.conRenameVersionHistoryFiles(newFolder + '/' + oldFilename, newFolder + '/' + nextFilename);
           }
           _conCurrentFolderName = newFolder;
         } else {
           const res = await Desktop.renameByPath('mindmaps', oldFilename, nextFilename);
           if (res && res.ok === false) {
             throw new Error(res.error || 'Could not rename file');
+          }
+          if (typeof window.conRenameVersionHistoryFiles === 'function') {
+            await window.conRenameVersionHistoryFiles(oldFilename, nextFilename);
           }
           _conCurrentFolderName = null;
         }
@@ -2007,6 +1998,9 @@
           if (res && res.ok === false) {
             throw new Error(res.error || 'Could not rename archive');
           }
+          if (typeof window.conRenameVersionHistoryFiles === 'function') {
+            await window.conRenameVersionHistoryFiles(fromRel, toRel);
+          }
         } else if (hasFolder) {
           if (oldFolder && oldFolder !== newFolder) {
             const rFolder = await Desktop.renameByPath('mindmaps', oldFolder, newFolder);
@@ -2020,29 +2014,17 @@
             await Desktop.renameByPath('mindmaps', innerFrom, innerTo).catch(() => { });
           }
 
-          if (typeof Desktop.listByPath === 'function') {
-            const oldBase = boardStripJsonExt(oldFilename);
-            const newBase = cleanBase;
-            if (oldBase !== newBase) {
-              const histPath = newFolder + '/history';
-              try {
-                const listed = await Desktop.listByPath('mindmaps', histPath, { extensions: ['.js', '.json', '.cstz', '.zip'], recursive: false });
-                const vFiles = (listed && listed.ok && Array.isArray(listed.files)) ? listed.files : [];
-                for (const vf of vFiles) {
-                  const vfname = (vf.relativePath || '').split('/').pop() || vf.filename || '';
-                  if (vfname.startsWith(oldBase + '.v')) {
-                    const suffix = vfname.slice(oldBase.length);
-                    await Desktop.renameByPath('mindmaps', histPath + '/' + vfname, histPath + '/' + newBase + suffix).catch(() => { });
-                  }
-                }
-              } catch (e) { }
-            }
+          if (typeof window.conRenameVersionHistoryFiles === 'function') {
+            await window.conRenameVersionHistoryFiles(newFolder + '/' + oldFilename, newFolder + '/' + nextFilename);
           }
           _conCurrentFolderName = newFolder;
         } else {
           const res = await Desktop.renameByPath('mindmaps', oldFilename, nextFilename);
           if (res && res.ok === false) {
             throw new Error(res.error || 'Could not rename file');
+          }
+          if (typeof window.conRenameVersionHistoryFiles === 'function') {
+            await window.conRenameVersionHistoryFiles(oldFilename, nextFilename);
           }
           _conCurrentFolderName = null;
         }
