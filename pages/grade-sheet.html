@@ -17,8 +17,7 @@
   <script src="../js/shared/scoring-motivators.js"></script>
   <script src="../js/shared/shortcuts-modal.js"></script>
   <script src="../js/shared/tutorial.js"></script>
-  <script src="../modules/xlsx.min.js"></script>
-  <script src="../modules/marked/marked.umd.js"></script>
+  <script src="../modules/marked/marked.umd.js" defer></script>
   <script src="../js/shared/competence-aggregator-service.js"></script>
   <script src="../js/shared/test-creator-service.js"></script>
   <script src="../js/shared/menus.js"></script>
@@ -60,14 +59,44 @@
       }
 
       window.__gsUserBootstrapPromise = (async function () {
-        try { await loadUserScript('config.js'); } catch (e) { console.warn('Failed to load user/config.js:', e); }
-        try { await loadUserScript('class-groups.js'); } catch (e) { console.warn('Failed to load user/class-groups.js:', e); }
-        try { await loadUserScript('planner-config.js'); } catch (e) { /* planner-config may not exist yet */ }
-        try { await loadUserScript('students.js'); } catch (e) { /* students.js may not exist yet */ }
-        try { await loadUserScript('grade-scale-models.js'); } catch (e) { console.warn('Failed to load user/grade-scale-models.js:', e); }
-        try { await loadUserScript('correction-criteria.js'); } catch (e) { console.warn('Failed to load user/correction-criteria.js:', e); }
-        try { await loadUserScript('report-options.js'); } catch (e) { /* report-options.js may not exist yet */ }
-        try { await loadUserScript('summary-display-settings.js'); } catch (e) { /* summary-display-settings.js may not exist yet */ }
+        var scripts = [
+          { path: 'config.js', warn: true },
+          { path: 'class-groups.js', warn: true },
+          { path: 'planner-config.js', warn: false },
+          { path: 'students.js', warn: false },
+          { path: 'grade-scale-models.js', warn: true },
+          { path: 'correction-criteria.js', warn: true },
+          { path: 'report-options.js', warn: false },
+          { path: 'summary-display-settings.js', warn: false }
+        ];
+        if (window.Desktop && Desktop.isElectron() && typeof Desktop.readText === 'function') {
+          var results = await Promise.all(scripts.map(function (item) {
+            return Desktop.readText('user', item.path).then(
+              function (res) { return { item: item, res: res }; },
+              function (err) { return { item: item, err: err }; }
+            );
+          }));
+          for (var i = 0; i < results.length; i++) {
+            var entry = results[i];
+            if (entry.res && entry.res.ok) {
+              try {
+                injectClassicScript(entry.res.content || '', 'user/' + entry.item.path);
+              } catch (e) {
+                if (entry.item.warn) console.warn('Failed to execute user/' + entry.item.path + ':', e);
+              }
+            } else if (entry.item.warn) {
+              var msg = (entry.res && entry.res.error) || (entry.err && entry.err.message) || ('Missing user/' + entry.item.path);
+              console.warn('Failed to load user/' + entry.item.path + ':', msg);
+            }
+          }
+          return;
+        }
+        for (var j = 0; j < scripts.length; j++) {
+          var item = scripts[j];
+          try { await loadScriptBySrc('user/' + item.path); } catch (e) {
+            if (item.warn) console.warn('Failed to load user/' + item.path + ':', e);
+          }
+        }
       })();
     })();
   </script>

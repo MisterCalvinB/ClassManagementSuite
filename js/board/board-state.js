@@ -574,6 +574,50 @@
     } catch (_) {}
   };
 
+  /**
+   * Set the virtual scrollable canvas height on #con-board-sizer without stretching
+   * #constellation-board beyond the viewport (so horizontal scrollbars remain visible on screen).
+   */
+  function conSetBoardVirtualHeight(heightPxOrNull) {
+    if (typeof document === 'undefined') return;
+    var brd = document.getElementById('constellation-board');
+    if (!brd) return;
+    if (!document.documentElement.classList.contains('con-mirror-mode')) {
+      brd.style.height = '';
+    }
+    if (heightPxOrNull === null || heightPxOrNull === undefined || heightPxOrNull === '') {
+      brd.style.removeProperty('--con-board-virtual-height');
+    } else if (typeof heightPxOrNull === 'number' && Number.isFinite(heightPxOrNull) && heightPxOrNull > 0) {
+      brd.style.setProperty('--con-board-virtual-height', Math.round(heightPxOrNull) + 'px');
+    } else {
+      var str = String(heightPxOrNull).trim();
+      if (/^\d+(\.\d+)?$/.test(str)) {
+        brd.style.setProperty('--con-board-virtual-height', Math.round(Number(str)) + 'px');
+      } else if (str) {
+        brd.style.setProperty('--con-board-virtual-height', str);
+      } else {
+        brd.style.removeProperty('--con-board-virtual-height');
+      }
+    }
+    if (typeof window !== 'undefined' && typeof window._conSyncDrawOverlaySize === 'function') {
+      window._conSyncDrawOverlaySize();
+    }
+  }
+  function conGetBoardVirtualHeight() {
+    if (typeof document === 'undefined') return 0;
+    var sizer = document.getElementById('con-board-sizer');
+    if (sizer && sizer.offsetHeight > 0) return sizer.offsetHeight;
+    var brd = document.getElementById('constellation-board');
+    if (brd) return brd.scrollHeight || brd.clientHeight || 0;
+    return 0;
+  }
+  global.conSetBoardVirtualHeight = conSetBoardVirtualHeight;
+  global.conGetBoardVirtualHeight = conGetBoardVirtualHeight;
+  if (typeof window !== 'undefined') {
+    window.conSetBoardVirtualHeight = conSetBoardVirtualHeight;
+    window.conGetBoardVirtualHeight = conGetBoardVirtualHeight;
+  }
+
   global.boardT = function (key) {
     if (typeof window !== 'undefined' && typeof window.t === 'function') return window.t(key);
     if (typeof t === 'function') return t(key);

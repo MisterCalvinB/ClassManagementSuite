@@ -829,7 +829,13 @@
 
       // Ensure canvas height is expanded
       const brd = document.getElementById('constellation-board');
-      if (brd) brd.style.height = showcaseData.boardHeight + 'px';
+      if (brd) {
+        if (typeof window.conSetBoardVirtualHeight === 'function') {
+          window.conSetBoardVirtualHeight(showcaseData.boardHeight);
+        } else {
+          brd.style.height = showcaseData.boardHeight + 'px';
+        }
+      }
 
       // Keep dirty flag false on fresh load so user doesn't get prompted when closing immediately
       if (typeof window.boardSetDirty === 'function') {

@@ -2598,7 +2598,7 @@
           // 2. Close any open dialogs/overlays (either .active or display !== 'none')
           const overlays = [
             '#char-net-excerpts-overlay', '#character-network-overlay', '#board-rec-preview-overlay',
-            '#board-rec-setup-overlay', '#con-bp-all-overlay', '#wn-planner-modal', '#con-crop-overlay',
+            '#board-rec-setup-overlay', '#con-duplicate-choice-overlay', '#con-bp-all-overlay', '#wn-planner-modal', '#con-crop-overlay',
             '#con-learning-import-overlay', '#new-session-overlay', '#con-close-overlay',
             '#save-filename-overlay', '#session-load-overlay', '#con-template-overlay',
             '#tour-choice-overlay', '#history-delete-overlay', '#history-duplicate-overlay',
@@ -2621,6 +2621,7 @@
               if (overlayId === 'character-network-overlay' && typeof window.characterNetworkCloseModal === 'function') { window.characterNetworkCloseModal(); return; }
               if (overlayId === 'board-rec-setup-overlay' && typeof window.boardVideoCloseSetup === 'function') { window.boardVideoCloseSetup(); return; }
               if (overlayId === 'board-rec-preview-overlay' && typeof window.boardVideoPromptClosePreview === 'function') { window.boardVideoPromptClosePreview(); return; }
+              if (overlayId === 'con-duplicate-choice-overlay' && typeof window.conCancelDuplicateChoiceModal === 'function') { window.conCancelDuplicateChoiceModal(); return; }
               if (overlayId === 'con-bp-all-overlay' && typeof window.bpAllClose === 'function') { window.bpAllClose(); return; }
               if (overlayId === 'wn-planner-modal' && typeof window.wnpClose === 'function') { window.wnpClose(); return; }
               if (overlayId === 'con-crop-overlay' && typeof window.conCloseCropOverlay === 'function') { window.conCloseCropOverlay(); return; }

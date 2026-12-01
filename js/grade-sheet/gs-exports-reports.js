@@ -1454,6 +1454,9 @@
     }
 
     async function exportSemesterGradesXlsx(classObj, sem, format = 'xlsx') {
+      if (typeof XLSX === "undefined" && typeof ensureXlsxLoaded === "function") {
+        await ensureXlsxLoaded();
+      }
       if (typeof XLSX === "undefined") {
         await showAlert(t('gsAlertXlsxNotLoaded') || "XLSX library not loaded");
         return;

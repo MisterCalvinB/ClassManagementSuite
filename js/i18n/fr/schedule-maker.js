@@ -199,5 +199,8 @@
   "smBreakStartLabel": "Début",
   "smToggleTableView": "Vue tableau",
   "smPrepShort": "Prép.",
-  "smExamShort": "Oral"
+  "smExamShort": "Oral",
+  "smGsSubgroupLabel": "Sous-groupe",
+  "smGsSubgroupComment": "Sous-groupe {num} ({date})",
+  "smGsSubgroupCommentNoDate": "Sous-groupe {num}"
 });

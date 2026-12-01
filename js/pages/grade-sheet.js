@@ -1015,27 +1015,60 @@
     });
 
 
+    async function loadDeletedClassIdsBackupIfNeeded() {
+      if (window.Desktop && Desktop.isElectron() && !localStorage.getItem(DELETED_CLASS_IDS_KEY)) {
+        try {
+          const r = await Desktop.readJson('gradeSheet', 'deleted-class-ids-backup.json');
+          if (r && r.ok && Array.isArray(r.data) && r.data.length) {
+            localStorage.setItem(DELETED_CLASS_IDS_KEY, JSON.stringify(r.data));
+          }
+        } catch (e) {}
+      }
+    }
+
     // ── Boot ─────────────────────────────────────────────────────
     async function boot() {
       initHamburger();
       if (window.applyTranslations) applyTranslations();
-      await initializeReferenceData();
-      await loadReportOptionsConfigFile();
-      if (window.Desktop && Desktop.isElectron() && !localStorage.getItem(DELETED_CLASS_IDS_KEY)) {
-        try {
-          const r = await Desktop.readJson('gradeSheet', 'deleted-class-ids-backup.json');
-          if (r && r.ok && Array.isArray(r.data) && r.data.length)
-            localStorage.setItem(DELETED_CLASS_IDS_KEY, JSON.stringify(r.data));
-        } catch (e) {}
-      }
+      await Promise.all([
+        initializeReferenceData(),
+        loadReportOptionsConfigFile(),
+        loadDeletedClassIdsBackupIfNeeded()
+      ]);
       await loadState();
       if (syncFromClassGroups()) saveState();
-      await syncTestsFromPlanner();
-      await syncLinkedParticipationGrades({ silent: true });
-      await loadAvailableCriteriaBanks();
-      await loadAvailableScaleBanks();
-      await loadAvailableChipBanks();
-      await loadLessonCompetences();
+
+      const urlParams = new URLSearchParams(window.location.search);
+      const initialParams = {};
+      for (const [k, v] of urlParams.entries()) {
+        initialParams[k] = v;
+      }
+      let storedNavParams = null;
+      try {
+        const storedNav = localStorage.getItem('cmt-grade-sheet-nav');
+        if (storedNav) {
+          localStorage.removeItem('cmt-grade-sheet-nav');
+          storedNavParams = JSON.parse(storedNav);
+        }
+      } catch (e) {}
+      const hasNavTarget = Object.keys(initialParams).length > 0 || !!storedNavParams;
+
+      const backgroundInitPromise = Promise.allSettled([
+        syncTestsFromPlanner().then(changed => {
+          if (changed && appState.currentScreen === 'classes') renderClasses();
+          return changed;
+        }),
+        syncLinkedParticipationGrades({ silent: true }),
+        loadAvailableCriteriaBanks(),
+        loadAvailableScaleBanks(),
+        loadAvailableChipBanks(),
+        loadLessonCompetences()
+      ]);
+
+      if (hasNavTarget) {
+        await backgroundInitPromise;
+      }
+
       wireEvents();
       renderClasses();
       showScreen("classes");
@@ -1213,20 +1246,12 @@
 
       window.gsNavigateToTarget = navigateToTarget;
 
-      const urlParams = new URLSearchParams(window.location.search);
-      const initialParams = {};
-      for (const [k, v] of urlParams.entries()) {
-        initialParams[k] = v;
+      if (Object.keys(initialParams).length > 0) {
+        navigateToTarget(initialParams);
       }
-      navigateToTarget(initialParams);
-
-      try {
-        const storedNav = localStorage.getItem('cmt-grade-sheet-nav');
-        if (storedNav) {
-          localStorage.removeItem('cmt-grade-sheet-nav');
-          navigateToTarget(JSON.parse(storedNav));
-        }
-      } catch (e) {}
+      if (storedNavParams) {
+        navigateToTarget(storedNavParams);
+      }
 
       if (typeof BroadcastChannel !== 'undefined') {
         try {

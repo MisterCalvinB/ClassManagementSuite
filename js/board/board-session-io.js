@@ -2868,11 +2868,7 @@
           setTimeout(() => {
             _conPendingDuplicateRelinkRename = true;
             if (typeof bpShowAll === 'function') {
-              bpShowAll();
-              const chooseMsg = typeof i18n !== 'undefined' && typeof i18n.t === 'function'
-                ? i18n.t('boardDuplicateChooseTimeslot')
-                : 'Choose a class timeslot to link this duplicate file.';
-              mdbToast(' ' + chooseMsg);
+              bpShowAll({ relinkMode: true });
             }
           }, 400);
         }
@@ -3451,20 +3447,19 @@
               const linkedId = String(parsed._plannerEntryId || parsed.plannerEntryId || '').trim();
               if (linkedId) {
                 const linkedEntry = bpGetAllEntries().find(e => e.id === linkedId);
-                const linkedLabel = linkedEntry ? ('\n\nCurrent link: ' + bpBuildLabel(linkedEntry)) : '';
-                const proceed = await showConfirm(
-                  'This file is linked to a Planner class timeslot.'
-                  + '\nDuplicating it will break that link in the duplicate file.'
-                  + linkedLabel
-                  + '\n\nContinue with duplication?'
-                );
-                if (!proceed) return;
-
-                relinkAfterDuplicate = await showConfirm(
-                  'After duplicating, do you want to create a new Planner link for the duplicate file?'
-                  + '\n\nOK = open class timeslot picker'
-                  + '\nCancel = keep duplicate unlinked'
-                );
+                const linkedLabel = linkedEntry ? bpBuildLabel(linkedEntry) : '';
+                if (typeof window.conPromptDuplicateChoice === 'function') {
+                  const choice = await window.conPromptDuplicateChoice(linkedLabel);
+                  if (!choice) return;
+                  relinkAfterDuplicate = choice === 'relink';
+                } else {
+                  const proceed = await showConfirm(
+                    'This file is linked to a Planner class timeslot.'
+                    + (linkedLabel ? ('\n\nCurrent link: ' + linkedLabel) : '')
+                    + '\n\nContinue with duplication?'
+                  );
+                  if (!proceed) return;
+                }
               }
               delete parsed._plannerEntryIds;
               delete parsed.plannerEntryIds;
@@ -3515,8 +3510,7 @@
             section: 'constellation'
           });
           _conPendingDuplicateRelinkRename = true;
-          mdbToast(' Choose a class timeslot to link this duplicate file.');
-          bpShowAll();
+          bpShowAll({ relinkMode: true });
         }
       } catch (error) {
         mdbToast(' Could not duplicate file: ' + (error && error.message ? error.message : String(error)));

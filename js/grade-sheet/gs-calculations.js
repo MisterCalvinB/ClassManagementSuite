@@ -1304,9 +1304,19 @@
       const classMap = new Map(); // classId -> class structure
       const foundMaxTestIndex = new Map(); // classId -> { sem1: -1, sem2: -1 }
 
-      for (const cf of classFiles) {
+      const classResults = await Promise.all(
+        classFiles.map(cf => Desktop.readByPath('grades', cf.relativePath).then(
+          res => ({ cf, res }),
+          err => ({ cf, err })
+        ))
+      );
+
+      for (const { cf, res, err } of classResults) {
+        if (err) {
+          console.warn('loadGradesStructured: failed to read _class.js', cf.relativePath, err);
+          continue;
+        }
         try {
-          const res = await Desktop.readByPath('grades', cf.relativePath);
           if (!res || !res.content) continue;
           const meta = parseGradeFile(res.content);
           if (!meta || !meta.classId) continue;
@@ -1366,9 +1376,18 @@
       if (!classMap.size) return null;
 
       const testFiles = listResult.files.filter(f => f.filename !== '_class.js');
-      for (const tf of testFiles) {
+      const testResults = await Promise.all(
+        testFiles.map(tf => Desktop.readByPath('grades', tf.relativePath).then(
+          res => ({ tf, res }),
+          err => ({ tf, err })
+        ))
+      );
+      for (const { tf, res, err } of testResults) {
+        if (err) {
+          console.warn('loadGradesStructured: failed to read test file', tf.relativePath, err);
+          continue;
+        }
         try {
-          const res = await Desktop.readByPath('grades', tf.relativePath);
           if (!res || !res.content) continue;
           const testData = parseGradeFile(res.content);
           if (!testData) continue;

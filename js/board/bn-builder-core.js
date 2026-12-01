@@ -1793,9 +1793,11 @@
         const _clearBoardEl = document.getElementById('constellation-board');
         if (_clearBoardEl) {
           if (window._bcBoardLayoutConfig && window._bcBoardLayoutConfig.dims && window._bcBoardLayoutConfig.dims.h) {
-            _clearBoardEl.style.height = window._bcBoardLayoutConfig.dims.h + 'px';
+            if (typeof window.conSetBoardVirtualHeight === 'function') window.conSetBoardVirtualHeight(window._bcBoardLayoutConfig.dims.h);
+            else _clearBoardEl.style.height = window._bcBoardLayoutConfig.dims.h + 'px';
           } else {
-            _clearBoardEl.style.height = '';
+            if (typeof window.conSetBoardVirtualHeight === 'function') window.conSetBoardVirtualHeight('');
+            else _clearBoardEl.style.height = '';
           }
         }
         try {

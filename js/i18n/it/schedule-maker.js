@@ -199,5 +199,8 @@
   "smBreakStartLabel": "Inizio",
   "smToggleTableView": "Vista tabella",
   "smPrepShort": "Prep.",
-  "smExamShort": "Esame"
+  "smExamShort": "Esame",
+  "smGsSubgroupLabel": "Sottogruppo",
+  "smGsSubgroupComment": "Sottogruppo {num} ({date})",
+  "smGsSubgroupCommentNoDate": "Sottogruppo {num}"
 });

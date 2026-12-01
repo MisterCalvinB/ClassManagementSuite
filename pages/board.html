@@ -3728,6 +3728,7 @@
 
       <!-- Board -->
       <div id="constellation-board">
+        <div id="con-board-sizer" aria-hidden="true"></div>
         <div id="con-board-lines-layer" aria-hidden="true"></div>
         <svg id="constellation-svg" xmlns="http://www.w3.org/2000/svg"></svg>
         <svg id="con-draw-live-svg" xmlns="http://www.w3.org/2000/svg"></svg>
@@ -6572,16 +6573,59 @@
   </div>
 
   <!-- ── Planner timeslot "browse all" overlay ──────────────────────────── -->
-  <div id="con-bp-all-overlay"
-    style="display:none;position:fixed;inset:0;z-index:12500;background:rgba(0,0,0,.45);align-items:center;justify-content:center;">
-    <div
-      style="background:#fff;border:2px solid #111;border-radius:8px;padding:16px 18px;min-width:300px;max-width:480px;width:90%;max-height:80vh;display:flex;flex-direction:column;gap:10px;box-shadow:3px 3px 0 #bbb;font-family:inherit;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
-        <div id="con-bp-all-title" style="font-weight:900;font-size:0.85rem;letter-spacing:0.01em;"></div>
-        <button id="con-bp-all-close-btn" class="action-btn btn-grey" style="font-size:0.75rem;flex-shrink:0;"
+  <div id="con-bp-all-overlay" class="con-bp-all-overlay" style="display:none;">
+    <div class="con-bp-all-modal" role="dialog" aria-modal="true" aria-labelledby="con-bp-all-title">
+      <div class="con-bp-all-header">
+        <div class="con-bp-all-title-wrap">
+          <img src="../assets/icons/planner.svg" class="con-bp-header-icon" alt="" />
+          <div id="con-bp-all-title" class="con-bp-all-title"></div>
+        </div>
+        <button id="con-bp-all-close-btn" class="action-btn btn-grey con-bp-all-close-btn" type="button"
           data-bev-1044="1"></button>
       </div>
-      <div id="con-bp-all-list" style="overflow-y:auto;flex:1;min-height:60px;"></div>
+      <div id="con-bp-all-banner" class="con-bp-all-banner" style="display:none;">
+        <img src="../assets/icons/info.svg" class="con-bp-banner-icon" alt="" />
+        <span id="con-bp-all-banner-text"></span>
+      </div>
+      <div class="con-bp-all-search-wrap">
+        <div class="con-bp-search-box">
+          <img src="../assets/icons/search.svg" class="con-bp-search-icon" alt="" />
+          <input type="text" id="con-bp-all-search" class="con-bp-search-input" autocomplete="off" />
+          <button type="button" id="con-bp-all-search-clear" class="con-bp-search-clear" style="display:none;" aria-label="Clear">x</button>
+        </div>
+      </div>
+      <div id="con-bp-all-list" class="con-bp-all-list"></div>
+      <div id="con-bp-all-footer" class="con-bp-all-footer">
+        <button id="con-bp-all-skip-btn" class="action-btn btn-grey con-bp-all-footer-btn" type="button" style="display:none;"></button>
+        <button id="con-bp-all-done-btn" class="action-btn con-bp-all-done-btn" type="button"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Duplicate board choice modal ────────────────────────────────────── -->
+  <div id="con-duplicate-choice-overlay" class="con-bp-all-overlay" style="display:none;">
+    <div class="con-dup-modal" role="dialog" aria-modal="true" aria-labelledby="con-dup-modal-title">
+      <div class="con-bp-all-header">
+        <div class="con-bp-all-title-wrap">
+          <img src="../assets/icons/duplicate.svg" class="con-bp-header-icon" alt="" />
+          <div id="con-dup-modal-title" class="con-bp-all-title"></div>
+        </div>
+        <button id="con-dup-close-btn" class="action-btn btn-grey con-bp-all-close-btn" type="button"></button>
+      </div>
+      <div class="con-dup-modal-body">
+        <div id="con-dup-current-link" class="con-dup-current-link" style="display:none;"></div>
+        <div id="con-dup-hint" class="con-dup-hint"></div>
+        <div class="con-dup-actions">
+          <button id="con-dup-assign-btn" class="action-btn con-dup-primary-btn" type="button">
+            <img src="../assets/icons/planner.svg" class="btn-icon" alt="" />
+            <span id="con-dup-assign-label"></span>
+          </button>
+          <button id="con-dup-unlinked-btn" class="action-btn btn-grey con-dup-secondary-btn" type="button">
+            <img src="../assets/icons/duplicate.svg" class="btn-icon" alt="" />
+            <span id="con-dup-unlinked-label"></span>
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 

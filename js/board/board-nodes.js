@@ -100,7 +100,11 @@
             } catch (_) { return null; }
           })();
         if (_initSnapH && _initSnapH > 0) {
-          _initBrd.style.height = _initSnapH + 'px';
+          if (typeof window.conSetBoardVirtualHeight === 'function') {
+            window.conSetBoardVirtualHeight(_initSnapH);
+          } else {
+            _initBrd.style.height = _initSnapH + 'px';
+          }
           if (conPageSnapshots && conPageSnapshots[_pIdx]) {
             conPageSnapshots[_pIdx].boardHeight = _initSnapH;
           }
@@ -1560,8 +1564,12 @@
 
         board.style.width = '100%';
         board.style.maxWidth = '';
-        board.style.height = (savedH && savedH > 0) ? (savedH + 'px') : 'calc(100vh - 180px)';
-        board.style.minHeight = '600px';
+        if (typeof window.conSetBoardVirtualHeight === 'function') {
+          window.conSetBoardVirtualHeight((savedH && savedH > 0) ? savedH : '');
+        } else {
+          board.style.height = (savedH && savedH > 0) ? (savedH + 'px') : '';
+        }
+        board.style.minHeight = '';
         board.style.marginLeft = '';
         board.style.marginRight = '';
         board.style.overflowX = 'auto';
@@ -1588,12 +1596,16 @@
           })();
         if (savedH && savedH > dims.h) targetH = savedH;
       }
-      board.style.height = targetH + 'px';
+      if (typeof window.conSetBoardVirtualHeight === 'function') {
+        window.conSetBoardVirtualHeight(targetH);
+      } else {
+        board.style.height = targetH + 'px';
+      }
       board.style.marginLeft = 'auto';
       board.style.marginRight = 'auto';
 
-      board.style.overflowX = 'hidden';
-      board.style.overflowY = 'hidden';
+      board.style.overflowX = 'auto';
+      board.style.overflowY = 'auto';
 
       if (expandBtn) expandBtn.style.display = 'none';
 

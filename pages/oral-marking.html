@@ -2878,18 +2878,40 @@
         };
       });
 
+      // Read existing test file if updating a linked/existing test slot (e.g. divided class subgroups)
+      const testLabel = `${semKey}-test-${String(nextTestIndex + 1).padStart(2, '0')}`;
+      let existingTestData = null;
+      if (isElec) {
+        try {
+          const exRes = await Desktop.readByPath('grades', `${classId}/${testLabel}.js`);
+          if (exRes?.ok && exRes?.content) {
+            existingTestData = parseJsVar(exRes.content, 'GRADE_TEST_DATA');
+          }
+        } catch (_) {}
+      }
+      const existingResultById = new Map();
+      if (existingTestData && Array.isArray(existingTestData.results)) {
+        existingTestData.results.forEach(r => {
+          if (r && r.studentId) existingResultById.set(r.studentId, r);
+        });
+      }
+
       // Build results matching class students
       const results = classStudents.map(cs => {
+        const prevResult = existingResultById.get(cs.id);
         const match = doneStudents.find(s => matchesStudent(s, cs));
-        if (!match) return {
-          studentId: cs.id,
-          name: (cs.firstName + ' ' + cs.lastName).trim() || cs.customName || '',
-          score: null,
-          testNotes: [],
-          criteriaResults: {},
-          correctionTime: null,
-          gradeOverride: false
-        };
+        if (!match) {
+          if (prevResult) return prevResult;
+          return {
+            studentId: cs.id,
+            name: (cs.firstName + ' ' + cs.lastName).trim() || cs.customName || '',
+            score: null,
+            testNotes: [],
+            criteriaResults: {},
+            correctionTime: null,
+            gradeOverride: false
+          };
+        }
 
         const criteriaResults = {};
         criteriaDefs.forEach(def => {
@@ -2903,13 +2925,18 @@
           };
         });
 
+        const preservedNotes = (prevResult && Array.isArray(prevResult.testNotes))
+          ? prevResult.testNotes.filter(n => n && n.label !== 'Teacher observations')
+          : [];
+        const newNotes = match.notes
+          ? [{ label: 'Teacher observations', text: match.notes, checklist: [] }]
+          : [];
+
         return {
           studentId:       cs.id,
           name:            (cs.firstName + ' ' + cs.lastName).trim() || match.name || '',
           score:           match.grade != null ? Number(match.grade) : null,
-          testNotes:       match.notes
-            ? [{ label: 'Teacher observations', text: match.notes, checklist: [] }]
-            : [],
+          testNotes:       preservedNotes.concat(newNotes),
           criteriaResults,
           correctionTime:  match.actualDuration || null,
           gradeOverride:   false
@@ -2917,7 +2944,7 @@
       });
 
       // Build testConfig
-      const testUuid = existingLinked?.testUuid || generateUuid();
+      const testUuid = existingLinked?.testUuid || existingTestData?.testUuid || generateUuid();
       const testConfig = {
         testUuid,
         source: 'oral-marking',
@@ -2925,9 +2952,9 @@
         coefficient: 1,
         fixedWeight:  null,
         testName:     schedule?.title || 'Oral Exam',
-        testDate:     schedule?.date  || '',
+        testDate:     existingTestData?.testConfig?.testDate || schedule?.date || '',
         type:         'oral',
-        scope:        '',
+        scope:        existingTestData?.testConfig?.scope || '',
         criteria:     criteriaDefs,
         grading:      {
           mode: 'manual',
@@ -2942,7 +2969,6 @@
         }
       };
 
-      const testLabel = `${semKey}-test-${String(nextTestIndex + 1).padStart(2, '0')}`;
       const testData  = { _savedAt: now, classId, semester: semKey, testIndex: nextTestIndex, testUuid, testConfig, results };
       if (isElec) {
         await Desktop.saveText('grades', `${testLabel}.js`,

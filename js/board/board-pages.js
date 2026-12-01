@@ -2099,11 +2099,14 @@
           const brd = conGetBoard();
           if (brd) {
             if (data && data.boardHeight && Number(data.boardHeight) > 0) {
-              brd.style.height = data.boardHeight + 'px';
+              if (typeof window.conSetBoardVirtualHeight === 'function') window.conSetBoardVirtualHeight(data.boardHeight);
+              else brd.style.height = data.boardHeight + 'px';
             } else if (window._bcBoardLayoutConfig && window._bcBoardLayoutConfig.dims && window._bcBoardLayoutConfig.dims.h) {
-              brd.style.height = window._bcBoardLayoutConfig.dims.h + 'px';
+              if (typeof window.conSetBoardVirtualHeight === 'function') window.conSetBoardVirtualHeight(window._bcBoardLayoutConfig.dims.h);
+              else brd.style.height = window._bcBoardLayoutConfig.dims.h + 'px';
             } else {
-              brd.style.height = '';
+              if (typeof window.conSetBoardVirtualHeight === 'function') window.conSetBoardVirtualHeight('');
+              else brd.style.height = '';
             }
           }
           if (!isMirrorSync) {
@@ -2934,16 +2937,19 @@
       }
       if (contentBottom > 0 && (!resolvedHeight || resolvedHeight < contentBottom + 120)) {
         const minNeeded = Math.round(contentBottom + 120);
-        const defaultH = (brd ? (brd.offsetHeight || brd.clientHeight) : 0) || (window.innerHeight * 2);
+        const defaultH = (typeof window.conGetBoardVirtualHeight === 'function' ? window.conGetBoardVirtualHeight() : 0) || (brd ? (brd.scrollHeight || brd.clientHeight) : 0) || (window.innerHeight * 2);
         if (minNeeded > defaultH) resolvedHeight = minNeeded;
       }
       if (brd) {
         if (resolvedHeight && resolvedHeight > 0) {
-          brd.style.height = resolvedHeight + 'px';
+          if (typeof window.conSetBoardVirtualHeight === 'function') window.conSetBoardVirtualHeight(resolvedHeight);
+          else brd.style.height = resolvedHeight + 'px';
         } else if (window._bcBoardLayoutConfig && window._bcBoardLayoutConfig.dims && window._bcBoardLayoutConfig.dims.h) {
-          brd.style.height = window._bcBoardLayoutConfig.dims.h + 'px';
+          if (typeof window.conSetBoardVirtualHeight === 'function') window.conSetBoardVirtualHeight(window._bcBoardLayoutConfig.dims.h);
+          else brd.style.height = window._bcBoardLayoutConfig.dims.h + 'px';
         } else {
-          brd.style.height = '';
+          if (typeof window.conSetBoardVirtualHeight === 'function') window.conSetBoardVirtualHeight('');
+          else brd.style.height = '';
         }
       }
       const curPIdx = (typeof conCurrentPageIndex === 'number') ? conCurrentPageIndex : 0;

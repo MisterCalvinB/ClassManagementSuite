@@ -1618,7 +1618,10 @@
       downloadTextFile(html, filename, "text/html;charset=utf-8");
     }
 
-    function exportCompareXlsx() {
+    async function exportCompareXlsx(format = 'xlsx') {
+      if (typeof XLSX === 'undefined' && typeof ensureXlsxLoaded === 'function') {
+        await ensureXlsxLoaded();
+      }
       if (typeof XLSX === 'undefined') {
         showToast('XLSX export library unavailable', true);
         return;

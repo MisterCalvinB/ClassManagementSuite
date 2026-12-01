@@ -403,6 +403,7 @@
         // 5. Harvest live board DOM elements into a detached holder div (excluding static chrome)
         const boardHolder = document.createElement('div');
         const staticIds = new Set([
+          'con-board-sizer',
           'con-board-lines-layer',
           'constellation-svg',
           'con-draw-live-svg',
@@ -439,7 +440,7 @@
             boardBgColor: (typeof _conBoardBgColor !== 'undefined' ? _conBoardBgColor : ''),
             boardLines: (typeof _conBoardLines !== 'undefined' && _conBoardLines) ? Object.assign({}, _conBoardLines) : null,
             boardStickers: Array.isArray(window._conBoardStickers) ? window._conBoardStickers.slice() : [],
-            boardHeight: boardEl.style.height || null,
+            boardHeight: (boardEl.style.getPropertyValue('--con-board-virtual-height') || '').trim() || null,
             undoStack: (typeof _conUndoStack !== 'undefined' && _conUndoStack) ? _conUndoStack.slice() : [],
             redoStack: (typeof _conRedoStack !== 'undefined' && _conRedoStack) ? _conRedoStack.slice() : []
           },
@@ -502,6 +503,7 @@
 
         // Ensure boardEl and svgEl do not retain any lingering dynamic elements from an aborted state
         const staticIds = new Set([
+          'con-board-sizer',
           'con-board-lines-layer',
           'constellation-svg',
           'con-draw-live-svg',
@@ -624,7 +626,11 @@
         if (typeof window.conApplyBoardLines === 'function') window.conApplyBoardLines();
 
         window._conBoardStickers = cached.state.boardStickers.slice();
-        boardEl.style.height = cached.state.boardHeight || '';
+        if (typeof window.conSetBoardVirtualHeight === 'function') {
+          window.conSetBoardVirtualHeight(cached.state.boardHeight || '');
+        } else {
+          boardEl.style.height = cached.state.boardHeight || '';
+        }
 
         // 6. Restore page undo/redo stacks
         if (typeof _conUndoStack !== 'undefined') _conUndoStack = cached.state.undoStack.slice();
@@ -4254,9 +4260,13 @@
       window.conExpandBoardHeight = function (deltaPx = 400, opts = {}) {
         const board = document.getElementById('constellation-board');
         if (!board) return;
-        const currentH = board.offsetHeight || board.clientHeight || 1200;
+        const currentH = (typeof window.conGetBoardVirtualHeight === 'function' ? window.conGetBoardVirtualHeight() : 0) || board.scrollHeight || board.offsetHeight || board.clientHeight || 1200;
         const newH = Math.round(currentH + Number(deltaPx || 400));
-        board.style.height = newH + 'px';
+        if (typeof window.conSetBoardVirtualHeight === 'function') {
+          window.conSetBoardVirtualHeight(newH);
+        } else {
+          board.style.height = newH + 'px';
+        }
         const pIdx = (typeof conCurrentPageIndex === 'number') ? conCurrentPageIndex : 0;
         if (typeof conPageSnapshots !== 'undefined' && conPageSnapshots[pIdx]) {
           conPageSnapshots[pIdx].boardHeight = newH;
@@ -4289,7 +4299,7 @@
         if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList.contains('con-mirror-mode')) return false;
         const board = document.getElementById('constellation-board');
         if (!board) return false;
-        const currentH = board.offsetHeight || board.clientHeight || 0;
+        const currentH = (typeof window.conGetBoardVirtualHeight === 'function' ? window.conGetBoardVirtualHeight() : 0) || board.scrollHeight || board.offsetHeight || board.clientHeight || 0;
         if (!currentH) return false;
         const threshold = (opts && typeof opts.threshold === 'number') ? opts.threshold : 120;
         const yVal = Number(bottomY);

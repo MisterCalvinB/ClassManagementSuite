@@ -62,25 +62,30 @@
               let legacyRes = await Desktop.listFiles('customDescriptors', { extensions: ['.js', '.json'] });
               flist = Array.isArray(legacyRes) ? legacyRes : (legacyRes && Array.isArray(legacyRes.files) ? legacyRes.files : []);
             }
-            for (let i = 0; i < flist.length; i++) {
-              const fn = typeof flist[i] === 'string' ? flist[i] : flist[i].filename;
-              if (!fn) continue;
-              let raw = await Desktop.readText('customCompetences', fn);
-              if (!raw || !raw.ok) raw = await Desktop.readText('customDescriptors', fn);
-              if (raw && raw.ok && raw.content) {
-                try {
-                  const arr = parseCriteriaFileContent(raw.content);
-                  if (Array.isArray(arr)) {
-                    arr.forEach(addOrUpdateComp);
-                  } else {
-                    const sandbox = {};
-                    const func = new Function('window', raw.content);
-                    func(sandbox);
-                    const arr2 = sandbox.LESSON_COMPETENCES || sandbox.LESSON_DESCRIPTORS || sandbox.COMPETENCES || JSON.parse(raw.content);
-                    if (Array.isArray(arr2)) arr2.forEach(addOrUpdateComp);
-                  }
-                } catch (_) {}
-              }
+            const fileResults = await Promise.all(
+              flist.map(item => {
+                const fn = typeof item === 'string' ? item : item.filename;
+                if (!fn) return Promise.resolve(null);
+                return Desktop.readText('customCompetences', fn)
+                  .then(raw => (!raw || !raw.ok) ? Desktop.readText('customDescriptors', fn) : raw)
+                  .then(raw => ({ fn, raw }), () => null);
+              })
+            );
+            for (const entry of fileResults) {
+              if (!entry || !entry.raw || !entry.raw.ok || !entry.raw.content) continue;
+              const raw = entry.raw;
+              try {
+                const arr = parseCriteriaFileContent(raw.content);
+                if (Array.isArray(arr)) {
+                  arr.forEach(addOrUpdateComp);
+                } else {
+                  const sandbox = {};
+                  const func = new Function('window', raw.content);
+                  func(sandbox);
+                  const arr2 = sandbox.LESSON_COMPETENCES || sandbox.LESSON_DESCRIPTORS || sandbox.COMPETENCES || JSON.parse(raw.content);
+                  if (Array.isArray(arr2)) arr2.forEach(addOrUpdateComp);
+                }
+              } catch (_) {}
             }
           }
         } catch (_) {}
@@ -898,14 +903,18 @@
       // 1. Default bank from correction-criteria.js (XLSM_CRITERIA & SCORING_DECISIONS)
       let defaultCriteria = (typeof XLSM_CRITERIA !== 'undefined' && Array.isArray(XLSM_CRITERIA)) ? XLSM_CRITERIA : [];
       let defaultDecisions = (typeof SCORING_DECISIONS !== 'undefined' && Array.isArray(SCORING_DECISIONS)) ? SCORING_DECISIONS : [];
-      if (window.Desktop && typeof Desktop.readText === 'function') {
+      if ((!defaultCriteria.length || !defaultDecisions.length) && window.Desktop && typeof Desktop.readText === 'function') {
         try {
           const rootRes = await Desktop.readText('user', 'correction-criteria.js');
           if (rootRes && rootRes.ok && rootRes.content) {
-            const parsed = parseCriteriaFileContent(rootRes.content);
-            if (Array.isArray(parsed) && parsed.length) defaultCriteria = parsed;
-            const parsedDec = parseScoringDecisionsFileContent(rootRes.content);
-            if (Array.isArray(parsedDec) && parsedDec.length) defaultDecisions = parsedDec;
+            if (!defaultCriteria.length) {
+              const parsed = parseCriteriaFileContent(rootRes.content);
+              if (Array.isArray(parsed) && parsed.length) defaultCriteria = parsed;
+            }
+            if (!defaultDecisions.length) {
+              const parsedDec = parseScoringDecisionsFileContent(rootRes.content);
+              if (Array.isArray(parsedDec) && parsedDec.length) defaultDecisions = parsedDec;
+            }
           }
         } catch (_) {}
       }
@@ -943,30 +952,35 @@
         try {
           const res = await Desktop.listFiles('customCriteria', { extensions: ['.js', '.json'] });
           const list = Array.isArray(res) ? res : (res && Array.isArray(res.files) ? res.files : []);
-          for (let i = 0; i < list.length; i++) {
-            const item = list[i];
-            const fn = typeof item === 'string' ? item : (item.filename || item.name);
-            if (!fn || fn === 'correction-criteria.js') continue;
-            try {
-              const fileRes = await Desktop.readText('customCriteria', fn);
-              const content = fileRes?.content || (typeof fileRes === 'string' ? fileRes : null);
-              if (content) {
-                const critArr = parseCriteriaFileContent(content);
-                const decArr = parseScoringDecisionsFileContent(content);
-                if (Array.isArray(critArr)) {
-                  if (!banks.some(b => b.filename === fn)) {
-                    banks.push({
-                      id: fn,
-                      filename: fn,
-                      name: fn.replace(/\.(js|json)$/i, ''),
-                      criteria: critArr,
-                      scoringDecisions: decArr
-                    });
-                  }
-                }
+          const fileResults = await Promise.all(
+            list.map(item => {
+              const fn = typeof item === 'string' ? item : (item.filename || item.name);
+              if (!fn || fn === 'correction-criteria.js') return Promise.resolve(null);
+              return Desktop.readText('customCriteria', fn).then(
+                fileRes => ({ fn, fileRes }),
+                err => ({ fn, err })
+              );
+            })
+          );
+          for (const entry of fileResults) {
+            if (!entry) continue;
+            if (entry.err) {
+              console.warn('Error reading custom criteria file:', entry.fn, entry.err);
+              continue;
+            }
+            const content = entry.fileRes?.content || (typeof entry.fileRes === 'string' ? entry.fileRes : null);
+            if (content) {
+              const critArr = parseCriteriaFileContent(content);
+              const decArr = parseScoringDecisionsFileContent(content);
+              if (Array.isArray(critArr) && !banks.some(b => b.filename === entry.fn)) {
+                banks.push({
+                  id: entry.fn,
+                  filename: entry.fn,
+                  name: entry.fn.replace(/\.(js|json)$/i, ''),
+                  criteria: critArr,
+                  scoringDecisions: decArr
+                });
               }
-            } catch (err) {
-              console.warn('Error reading custom criteria file:', fn, err);
             }
           }
         } catch (e) {
@@ -1127,28 +1141,33 @@
         try {
           const res = await Desktop.listFiles('customScales', { extensions: ['.js', '.json'] });
           const list = Array.isArray(res) ? res : (res && Array.isArray(res.files) ? res.files : []);
-          for (let i = 0; i < list.length; i++) {
-            const item = list[i];
-            const fn = typeof item === 'string' ? item : (item.filename || item.name);
-            if (!fn || fn === 'grade-scale-models.js') continue;
-            try {
-              const fileRes = await Desktop.readText('customScales', fn);
-              const content = fileRes?.content || (typeof fileRes === 'string' ? fileRes : null);
-              if (content) {
-                const arr = parseScaleModelsFileContent(content);
-                if (Array.isArray(arr)) {
-                  if (!banks.some(b => b.filename === fn)) {
-                    banks.push({
-                      id: fn,
-                      filename: fn,
-                      name: fn.replace(/\.(js|json)$/i, ''),
-                      scales: arr
-                    });
-                  }
-                }
+          const fileResults = await Promise.all(
+            list.map(item => {
+              const fn = typeof item === 'string' ? item : (item.filename || item.name);
+              if (!fn || fn === 'grade-scale-models.js') return Promise.resolve(null);
+              return Desktop.readText('customScales', fn).then(
+                fileRes => ({ fn, fileRes }),
+                err => ({ fn, err })
+              );
+            })
+          );
+          for (const entry of fileResults) {
+            if (!entry) continue;
+            if (entry.err) {
+              console.warn('Error reading custom scales file:', entry.fn, entry.err);
+              continue;
+            }
+            const content = entry.fileRes?.content || (typeof entry.fileRes === 'string' ? entry.fileRes : null);
+            if (content) {
+              const arr = parseScaleModelsFileContent(content);
+              if (Array.isArray(arr) && !banks.some(b => b.filename === entry.fn)) {
+                banks.push({
+                  id: entry.fn,
+                  filename: entry.fn,
+                  name: entry.fn.replace(/\.(js|json)$/i, ''),
+                  scales: arr
+                });
               }
-            } catch (err) {
-              console.warn('Error reading custom scales file:', fn, err);
             }
           }
         } catch (e) {
@@ -1298,28 +1317,33 @@
         try {
           const res = await Desktop.listFiles('customChips', { extensions: ['.js', '.json'] });
           const list = Array.isArray(res) ? res : (res && Array.isArray(res.files) ? res.files : []);
-          for (let i = 0; i < list.length; i++) {
-            const item = list[i];
-            const fn = typeof item === 'string' ? item : (item.filename || item.name);
-            if (!fn || fn === 'correction-criteria.js') continue;
-            try {
-              const fileRes = await Desktop.readText('customChips', fn);
-              const content = fileRes?.content || (typeof fileRes === 'string' ? fileRes : null);
-              if (content) {
-                const arr = parseChipGroupsFileContent(content);
-                if (Array.isArray(arr)) {
-                  if (!banks.some(b => b.filename === fn)) {
-                    banks.push({
-                      id: fn,
-                      filename: fn,
-                      name: fn.replace(/\.(js|json)$/i, ''),
-                      chips: arr
-                    });
-                  }
-                }
+          const fileResults = await Promise.all(
+            list.map(item => {
+              const fn = typeof item === 'string' ? item : (item.filename || item.name);
+              if (!fn || fn === 'correction-criteria.js') return Promise.resolve(null);
+              return Desktop.readText('customChips', fn).then(
+                fileRes => ({ fn, fileRes }),
+                err => ({ fn, err })
+              );
+            })
+          );
+          for (const entry of fileResults) {
+            if (!entry) continue;
+            if (entry.err) {
+              console.warn('Error reading custom chips file:', entry.fn, entry.err);
+              continue;
+            }
+            const content = entry.fileRes?.content || (typeof entry.fileRes === 'string' ? entry.fileRes : null);
+            if (content) {
+              const arr = parseChipGroupsFileContent(content);
+              if (Array.isArray(arr) && !banks.some(b => b.filename === entry.fn)) {
+                banks.push({
+                  id: entry.fn,
+                  filename: entry.fn,
+                  name: entry.fn.replace(/\.(js|json)$/i, ''),
+                  chips: arr
+                });
               }
-            } catch (err) {
-              console.warn('Error reading custom chips file:', fn, err);
             }
           }
         } catch (e) {

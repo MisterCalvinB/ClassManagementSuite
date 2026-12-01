@@ -496,6 +496,80 @@
       return sourceBase + ' (copy ' + Date.now() + ')' + ext;
     }
 
+    let _conDupChoiceResolver = null;
+    function conCancelDuplicateChoiceModal() {
+      const overlay = document.getElementById('con-duplicate-choice-overlay');
+      if (overlay) overlay.style.display = 'none';
+      if (typeof _conDupChoiceResolver === 'function') {
+        const res = _conDupChoiceResolver;
+        _conDupChoiceResolver = null;
+        res(null);
+      }
+    }
+    window.conCancelDuplicateChoiceModal = conCancelDuplicateChoiceModal;
+
+    function conPromptDuplicateChoice(linkedLabel) {
+      return new Promise((resolve) => {
+        const overlay = document.getElementById('con-duplicate-choice-overlay');
+        if (!overlay) {
+          resolve('unlinked');
+          return;
+        }
+        const titleEl = document.getElementById('con-dup-modal-title');
+        const closeBtn = document.getElementById('con-dup-close-btn');
+        const linkEl = document.getElementById('con-dup-current-link');
+        const hintEl = document.getElementById('con-dup-hint');
+        const assignLbl = document.getElementById('con-dup-assign-label');
+        const unlinkedLbl = document.getElementById('con-dup-unlinked-label');
+        const assignBtn = document.getElementById('con-dup-assign-btn');
+        const unlinkedBtn = document.getElementById('con-dup-unlinked-btn');
+
+        const tr = (key, fallback) => (typeof t === 'function' ? t(key) : (typeof i18n !== 'undefined' && typeof i18n.t === 'function' ? i18n.t(key) : fallback)) || fallback;
+
+        if (titleEl) titleEl.textContent = tr('bpDupModalTitle', 'Duplicate board');
+        if (closeBtn) closeBtn.textContent = tr('btnCancel', 'Cancel');
+        if (hintEl) hintEl.textContent = tr('bpDupUnlinkedHint', 'Choose whether to assign the duplicate copy to a Planner timeslot or keep it unlinked.');
+        if (assignLbl) assignLbl.textContent = tr('bpDupAssignSlot', 'Duplicate & assign slot');
+        if (unlinkedLbl) unlinkedLbl.textContent = tr('bpDupKeepUnlinked', 'Duplicate unlinked');
+
+        if (linkEl) {
+          if (linkedLabel) {
+            const fmt = (typeof tFmt === 'function')
+              ? tFmt('bpDupCurrentLink', { label: linkedLabel })
+              : tr('bpDupCurrentLink', 'Currently linked to: {label}').replace('{label}', linkedLabel);
+            linkEl.textContent = fmt;
+            linkEl.style.display = '';
+          } else {
+            linkEl.style.display = 'none';
+          }
+        }
+
+        if (_conDupChoiceResolver) {
+          _conDupChoiceResolver(null);
+          _conDupChoiceResolver = null;
+        }
+        _conDupChoiceResolver = resolve;
+
+        const finish = (choice) => {
+          overlay.style.display = 'none';
+          if (_conDupChoiceResolver === resolve) {
+            _conDupChoiceResolver = null;
+          }
+          resolve(choice);
+        };
+
+        if (assignBtn) assignBtn.onclick = () => finish('relink');
+        if (unlinkedBtn) unlinkedBtn.onclick = () => finish('unlinked');
+        if (closeBtn) closeBtn.onclick = () => finish(null);
+        overlay.onclick = (ev) => {
+          if (ev.target === overlay) finish(null);
+        };
+
+        overlay.style.display = 'flex';
+      });
+    }
+    window.conPromptDuplicateChoice = conPromptDuplicateChoice;
+
     async function conDuplicateCurrentFile() {
       if (!(window.Desktop && Desktop.isElectron())) {
         mdbToast(' Duplicating files requires the Electron desktop app.');
@@ -517,20 +591,15 @@
         return;
       }
 
-      let relinkAfterDuplicate = false;
-      if (activePlannerEntryId) {
+      let linkedLabel = '';
+      if (activePlannerEntryId && typeof bpGetAllEntries === 'function' && typeof bpBuildLabel === 'function') {
         const linkedEntry = bpGetAllEntries().find(e => e.id === activePlannerEntryId);
-        const linkedLabel = linkedEntry ? ('\n\nCurrent link: ' + bpBuildLabel(linkedEntry)) : '';
-        const promptMsg = (typeof i18n !== 'undefined' && typeof i18n.t === 'function')
-          ? i18n.t('boardDuplicatePlannerRelinkPrompt')
-          : 'This board is linked to a Planner class timeslot.\nDo you want to link the duplicated board to a new timeslot in the new window?';
-        relinkAfterDuplicate = await showConfirm(
-          promptMsg
-          + linkedLabel
-          + '\n\nOK = open class timeslot picker in the new window'
-          + '\nCancel = keep duplicate unlinked'
-        );
+        if (linkedEntry) linkedLabel = bpBuildLabel(linkedEntry);
       }
+
+      const dupChoice = await conPromptDuplicateChoice(linkedLabel);
+      if (!dupChoice) return;
+      const relinkAfterDuplicate = dupChoice === 'relink';
 
       try {
         const sourceName = _conCurrentFileName || (_conCurrentFolderName ? (_conCurrentFolderName + '.js') : (boardDefaultFileName('constellation', window.conGetTitle ? window.conGetTitle() : '') + '.cstz'));

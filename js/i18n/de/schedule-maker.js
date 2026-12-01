@@ -199,5 +199,8 @@
   "smBreakStartLabel": "Beginn",
   "smToggleTableView": "Tabellenansicht",
   "smPrepShort": "Vorb.",
-  "smExamShort": "Prüf."
+  "smExamShort": "Prüf.",
+  "smGsSubgroupLabel": "Untergruppe",
+  "smGsSubgroupComment": "Untergruppe {num} ({date})",
+  "smGsSubgroupCommentNoDate": "Untergruppe {num}"
 });

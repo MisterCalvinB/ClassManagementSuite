@@ -1375,15 +1375,16 @@
                 ? `<span class="chip-label-text" style="text-decoration:underline;text-decoration-thickness:${thickness};text-underline-offset:2px;">${escapeHtml(displayLabel)}</span>`
                 : `<span class="chip-label-text">${escapeHtml(displayLabel)}</span>`;
               const hasAnyText = isSelected && resolvedRemarks.some(r => r.text && r.text.trim());
-              const numsOnly = isSelected && !hasAnyText
+              const nums = isSelected
                 ? resolvedRemarks.map(r => (r.num || '').trim()).filter(Boolean)
                 : [];
               let commentBadge = '';
-              if (numsOnly.length > 0) {
-                const numsHtml = numsOnly.map(n => `<span class="chip-comment-num">${escapeHtml(n)}</span>`).join('');
-                commentBadge = `<span class="chip-comment-badge">${numsHtml}</span>`;
-              } else if (hasTextComment) {
-                commentBadge = `<span class="chip-comment-badge"><img src="../assets/icons/comments.svg" class="chip-comment-icon" alt="" style="width:8px;height:8px;vertical-align:middle;display:inline-block;" /></span>`;
+              if (nums.length > 0 || hasAnyText) {
+                const numsHtml = nums.map(n => `<span class="chip-comment-num">${escapeHtml(n)}</span>`).join('');
+                const iconHtml = hasAnyText
+                  ? `<img src="../assets/icons/comments.svg" class="chip-comment-icon" alt="" style="width:8px;height:8px;vertical-align:middle;display:inline-block;" />`
+                  : '';
+                commentBadge = `<span class="chip-comment-badge">${numsHtml}${iconHtml}</span>`;
               }
 
               chip.innerHTML = `${nameSpan}${commentBadge}`;

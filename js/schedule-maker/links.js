@@ -111,6 +111,100 @@
     return String(s || 'class').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'class';
   }
 
+  function normalizePersonName(s) {
+    return String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  }
+
+  function formatSubgroupComment(subgroupNum, dateStr) {
+    var d = String(dateStr || '').trim();
+    if (d) {
+      return tr('smGsSubgroupComment', 'Subgroup {num} ({date})')
+        .replace(/\{num\}/g, String(subgroupNum))
+        .replace(/\{date\}/g, d);
+    }
+    return tr('smGsSubgroupCommentNoDate', 'Subgroup {num}')
+      .replace(/\{num\}/g, String(subgroupNum));
+  }
+
+  function buildSessionSubgroupMap(sessions) {
+    var map = {};
+    if (!Array.isArray(sessions)) return map;
+    sessions.forEach(function (sess, sIdx) {
+      if (!sess || !Array.isArray(sess.items)) return;
+      var subgroupNum = sIdx + 1;
+      var dateStr = String(sess.date || '').trim();
+      var commentText = formatSubgroupComment(subgroupNum, dateStr);
+      var info = { subgroupNum: subgroupNum, date: dateStr, commentText: commentText };
+
+      function registerName(rawName) {
+        var key = normalizePersonName(rawName);
+        if (key && !map[key]) map[key] = info;
+      }
+
+      sess.items.forEach(function (item) {
+        if (!item || item.type === 'break' || item.excluded) return;
+        if (item.type === 'student') {
+          if (item.firstName || item.lastName) registerName((item.firstName || '') + ' ' + (item.lastName || ''));
+          if (item.name) registerName(item.name);
+          if (item.customName) registerName(item.customName);
+        } else if (item.type === 'group') {
+          if (Array.isArray(item.memberDetails)) {
+            item.memberDetails.forEach(function (md) {
+              if (!md) return;
+              if (md.firstName || md.lastName) registerName((md.firstName || '') + ' ' + (md.lastName || ''));
+              if (md.name) registerName(md.name);
+              if (md.customName) registerName(md.customName);
+            });
+          }
+          if (Array.isArray(item.members)) {
+            item.members.forEach(registerName);
+          }
+        }
+      });
+    });
+    return map;
+  }
+
+  function buildStudentsFromClassGroup(classId, ctx) {
+    var meta = (ctx && ctx.classGroupsMeta && ctx.classGroupsMeta[classId]) || null;
+    var raw = (meta && Array.isArray(meta.students) && meta.students.length)
+      ? meta.students
+      : ((ctx && ctx.classGroups && Array.isArray(ctx.classGroups[classId])) ? ctx.classGroups[classId] : []);
+    var roster = (ctx && ctx.studentRoster) || {};
+    return raw.map(function (entry, idx) {
+      if (typeof entry === 'string' && entry.indexOf('st-') === 0 && roster[entry]) {
+        var r = roster[entry];
+        return {
+          id: r.uuid || entry,
+          index: idx + 1,
+          firstName: r.firstName || '',
+          lastName: r.lastName || '',
+          customName: r.customName || '',
+          comments: ''
+        };
+      }
+      if (typeof entry === 'string') {
+        var parts = entry.trim().split(/\s+/);
+        return {
+          id: genId('st-'),
+          index: idx + 1,
+          firstName: parts[0] || '',
+          lastName: parts.slice(1).join(' ') || '',
+          customName: '',
+          comments: ''
+        };
+      }
+      return {
+        id: (entry && (entry.uuid || entry.id)) || genId('st-'),
+        index: idx + 1,
+        firstName: (entry && entry.firstName) || '',
+        lastName: (entry && entry.lastName) || '',
+        customName: (entry && entry.customName) || '',
+        comments: ''
+      };
+    });
+  }
+
   async function findGradeSheetFolder(classId, groupTitle) {
     if (!window.Desktop || !Desktop.isElectron || !Desktop.isElectron() || typeof Desktop.listByPath !== 'function') {
       return null;
@@ -394,31 +488,85 @@
       createBtn.addEventListener('click', async function () {
         var testName = ctx.title || tr('smTitle', 'Oral Exam');
         var testLabel = semKey + '-test-' + String(nextFreeIdx + 1).padStart(2, '0');
+        var isMulti = !!(ctx.multiMode && Array.isArray(ctx.sessions) && ctx.sessions.length > 0);
+        var firstSessionDate = isMulti
+          ? (ctx.sessions.map(function (s) { return s && s.date ? String(s.date).trim() : ''; }).filter(Boolean)[0] || '')
+          : '';
+        var resolvedTestDate = isMulti ? (firstSessionDate || ctx.date || '') : (ctx.date || '');
+        var resolvedScope = isMulti
+          ? ctx.sessions.map(function (s, idx) { return formatSubgroupComment(idx + 1, s && s.date ? s.date : ''); }).join(' / ')
+          : '';
+
+        if (gsFolder.meta && (!Array.isArray(gsFolder.meta.students) || gsFolder.meta.students.length === 0)) {
+          gsFolder.meta.students = buildStudentsFromClassGroup(classId, ctx);
+        }
+
+        var subgroupMap = isMulti ? buildSessionSubgroupMap(ctx.sessions) : {};
+        var subgroupLabel = tr('smGsSubgroupLabel', 'Subgroup');
+        var studentsList = (gsFolder.meta && Array.isArray(gsFolder.meta.students)) ? gsFolder.meta.students : [];
+        var results = studentsList.map(function (st) {
+          var fullName = ((st.firstName || '') + ' ' + (st.lastName || '')).trim() || st.customName || '';
+          var sgInfo = isMulti
+            ? (subgroupMap[normalizePersonName((st.firstName || '') + ' ' + (st.lastName || ''))] ||
+               subgroupMap[normalizePersonName(st.customName)] ||
+               subgroupMap[normalizePersonName(fullName)] ||
+               null)
+            : null;
+          if (sgInfo && sgInfo.commentText) {
+            var existingComments = String(st.comments || '').trim();
+            if (existingComments.indexOf(sgInfo.commentText) === -1) {
+              st.comments = existingComments ? (existingComments + '\n' + sgInfo.commentText) : sgInfo.commentText;
+            }
+          }
+          return {
+            studentId: st.id,
+            name: fullName,
+            score: null,
+            testNotes: (sgInfo && sgInfo.commentText)
+              ? [{ label: subgroupLabel, text: sgInfo.commentText, checklist: [] }]
+              : [],
+            criteriaResults: {},
+            correctionTime: null,
+            gradeOverride: false
+          };
+        });
+
+        var now = Date.now();
         var testData = {
-          _savedAt: Date.now(),
+          _savedAt: now,
           classId: gsFolder.meta.classId || gsFolder.classSlug,
+          className: (gsFolder.meta && gsFolder.meta.className) || ctx.group || '',
           semester: semKey,
           testIndex: nextFreeIdx,
           testConfig: {
             coefficient: 1,
             fixedWeight: null,
             testName: testName,
-            testDate: ctx.date || '',
+            testDate: resolvedTestDate,
+            type: 'oral',
             testType: 'Oral',
-            scope: ''
+            scope: resolvedScope,
+            criteria: []
           },
-          criteria: [],
-          grades: {}
+          results: results
         };
-        var content = '// _savedAt: ' + Date.now() + '\nwindow.GRADE_TEST_DATA = ' + JSON.stringify(testData, null, 2) + ';\n';
+        var content = '// _savedAt: ' + now + '\nwindow.GRADE_TEST_DATA = ' + JSON.stringify(testData, null, 2) + ';\n';
         await Desktop.saveText('grades', testLabel + '.js', content, gsFolder.classSlug);
 
         if (gsFolder.meta) {
           gsFolder.meta.testCounts = gsFolder.meta.testCounts || { sem1: 0, sem2: 0 };
           gsFolder.meta.testCounts[semKey] = Math.max(gsFolder.meta.testCounts[semKey] || 0, nextFreeIdx + 1);
-          gsFolder.meta._savedAt = Date.now();
-          var metaContent = '// _savedAt: ' + Date.now() + '\nwindow.GRADE_CLASS = ' + JSON.stringify(gsFolder.meta, null, 2) + ';\n';
+          gsFolder.meta._savedAt = now;
+          var metaContent = '// _savedAt: ' + now + '\nwindow.GRADE_CLASS = ' + JSON.stringify(gsFolder.meta, null, 2) + ';\n';
           await Desktop.saveText('grades', '_class.js', metaContent, gsFolder.classSlug);
+        }
+
+        if (typeof BroadcastChannel !== 'undefined') {
+          try {
+            var gCh = new BroadcastChannel('cmt-grades');
+            gCh.postMessage({ action: 'grades-updated', classId: gsFolder.meta.classId || gsFolder.classSlug, semester: semKey, testIndex: nextFreeIdx, source: 'schedule-maker' });
+            setTimeout(function () { try { gCh.close(); } catch (_) {} }, 500);
+          } catch (_) {}
         }
 
         if (typeof window.smSetLinkedGradeTest === 'function') {

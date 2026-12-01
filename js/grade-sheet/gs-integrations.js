@@ -1452,9 +1452,19 @@
 
         let changed = false;
 
-        for (const file of listResult.files) {
+        const plannerResults = await Promise.all(
+          listResult.files.map(file => Desktop.readByPath('user', 'planner/' + file.filename).then(
+            res => ({ file, res }),
+            err => ({ file, err })
+          ))
+        );
+
+        for (const { file, res, err } of plannerResults) {
+          if (err) {
+            console.warn('syncTestsFromPlanner: error reading planner file', file.filename, err);
+            continue;
+          }
           try {
-            const res = await Desktop.readByPath('user', 'planner/' + file.filename);
             if (!res || !res.content) continue;
             const fake = {};
             new Function('window', res.content)(fake);
@@ -1472,11 +1482,33 @@
               ensureClassStructures(classObj);
 
               const testEntries = pEntries.filter(e => e && e.type === 'test');
+              const scheduleFilenameCount = new Map();
+              for (const te of testEntries) {
+                const sf = te && te.scheduleLink && te.scheduleLink.filename ? String(te.scheduleLink.filename) : '';
+                if (sf) scheduleFilenameCount.set(sf, (scheduleFilenameCount.get(sf) || 0) + 1);
+              }
+              const scheduleFilenameToSlot = new Map();
+
               for (const te of testEntries) {
                 if (!te.date) continue;
                 const sem = (te.gsLink && (te.gsLink.semester === 'sem1' || te.gsLink.semester === 'sem2'))
                   ? te.gsLink.semester
                   : (classObj.semester === '2' ? 'sem2' : 'sem1');
+
+                const schedFile = te.scheduleLink && te.scheduleLink.filename ? String(te.scheduleLink.filename) : '';
+                if (schedFile && scheduleFilenameToSlot.has(schedFile)) {
+                  const prevSlot = scheduleFilenameToSlot.get(schedFile);
+                  if (te.gsLink && typeof te.gsLink === 'object') te.gsLink.testIndex = prevSlot.testIdx;
+                  const prevCfg = (classObj.testConfigs[prevSlot.sem] || [])[prevSlot.testIdx];
+                  if (prevCfg && te.date && prevCfg.testDate !== te.date) {
+                    const scopeStr = String(prevCfg.scope || '');
+                    if (scopeStr.indexOf(te.date) === -1) {
+                      prevCfg.scope = scopeStr ? `${scopeStr} / ${te.date}` : `${prevCfg.testDate || ''} / ${te.date}`.replace(/^ \/ /, '');
+                      changed = true;
+                    }
+                  }
+                  continue;
+                }
 
                 const configs = classObj.testConfigs[sem] || [];
                 const currentCount = classObj.testCounts[sem] || 0;
@@ -1514,9 +1546,14 @@
                 }
 
                 if (testIdx >= 0 && testIdx < TEST_COUNT_PER_SEM) {
+                  if (schedFile) scheduleFilenameToSlot.set(schedFile, { sem, testIdx });
                   const cfg = configs[testIdx] || createDefaultTestConfig();
                   if (!cfg.testDate || cfg.testDate !== te.date) { cfg.testDate = te.date; changed = true; }
-                  if (!cfg.testName && te.topic) { cfg.testName = te.topic; changed = true; }
+                  const isMultiSchedule = schedFile && (scheduleFilenameCount.get(schedFile) || 0) > 1;
+                  const cleanTopic = (isMultiSchedule && te.topic)
+                    ? String(te.topic).replace(/\s*\([^)]+\)\s*$/, '').trim() || te.topic
+                    : te.topic;
+                  if (!cfg.testName && cleanTopic) { cfg.testName = cleanTopic; changed = true; }
                   if (!cfg.scope && te.objective) { cfg.scope = te.objective; changed = true; }
                   configs[testIdx] = cfg;
                   classObj.testConfigs[sem] = configs;

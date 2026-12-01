@@ -2076,6 +2076,141 @@
       }
     }
 
+    function _bpCreateChevronImg() {
+      const img = document.createElement('img');
+      img.src = '../assets/icons/chevron-down.svg';
+      img.className = 'con-bp-chevron';
+      img.alt = '';
+      return img;
+    }
+
+    function _bpCreateSlotCard(e, opts = {}) {
+      const isLinked = !!opts.isLinked;
+      const showClass = opts.showClass !== false;
+      const todayStr = opts.todayStr || bpGetLocalDateStr();
+      const stopProp = !!opts.stopProp;
+      const isToday = e.date === todayStr;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'con-bp-slot'
+        + (isLinked ? ' is-linked' : '')
+        + (isToday ? ' is-today' : '');
+
+      const checkBox = document.createElement('span');
+      checkBox.className = 'con-bp-slot-check';
+      if (isLinked) {
+        const checkImg = document.createElement('img');
+        checkImg.src = '../assets/icons/check-white.svg';
+        checkImg.className = 'con-bp-check-icon';
+        checkImg.alt = '';
+        checkBox.appendChild(checkImg);
+      }
+      btn.appendChild(checkBox);
+
+      const main = document.createElement('div');
+      main.className = 'con-bp-slot-main';
+
+      const meta = document.createElement('div');
+      meta.className = 'con-bp-slot-meta';
+
+      if (showClass && e.classId) {
+        const clsPill = document.createElement('span');
+        clsPill.className = 'con-bp-class-pill';
+        clsPill.textContent = bpClassDisplayName(e.classId);
+        meta.appendChild(clsPill);
+      }
+
+      const dateEl = document.createElement('span');
+      dateEl.className = 'con-bp-slot-date';
+      dateEl.textContent = bpFmtDate(e.date);
+      meta.appendChild(dateEl);
+
+      if (e.time) {
+        const timeEl = document.createElement('span');
+        timeEl.className = 'con-bp-slot-time';
+        const clockImg = document.createElement('img');
+        clockImg.src = '../assets/icons/clock.svg';
+        clockImg.className = 'con-bp-mini-icon';
+        clockImg.alt = '';
+        timeEl.appendChild(clockImg);
+        timeEl.appendChild(document.createTextNode(e.time + (e.timeEnd ? ' - ' + e.timeEnd : '')));
+        meta.appendChild(timeEl);
+      }
+
+      if (isToday) {
+        const todayEl = document.createElement('span');
+        todayEl.className = 'con-bp-today-pill';
+        todayEl.textContent = t('bpToday') || 'Today';
+        meta.appendChild(todayEl);
+      }
+
+      main.appendChild(meta);
+
+      if (e.topic) {
+        const topicEl = document.createElement('div');
+        topicEl.className = 'con-bp-slot-topic';
+        topicEl.textContent = e.topic;
+        main.appendChild(topicEl);
+      }
+
+      btn.appendChild(main);
+      btn.addEventListener('click', (ev) => {
+        if (stopProp) ev.stopPropagation();
+        bpToggleEntry(e);
+      });
+      return btn;
+    }
+
+    function _bpCreatePastAccordion(pastEntries, opts = {}) {
+      const linkedSet = opts.linkedSet || new Set();
+      const showClass = opts.showClass !== false;
+      const todayStr = opts.todayStr || bpGetLocalDateStr();
+      const stopProp = !!opts.stopProp;
+      const forceOpen = !!opts.forceOpen;
+
+      const pastWrap = document.createElement('div');
+      pastWrap.className = 'con-bp-past-wrap';
+
+      const pastToggle = document.createElement('button');
+      pastToggle.type = 'button';
+      pastToggle.className = 'con-bp-past-toggle';
+
+      const pastLabel = document.createElement('span');
+      pastLabel.className = 'con-bp-past-label';
+      pastLabel.appendChild(_bpCreateChevronImg());
+      pastLabel.appendChild(document.createTextNode((t('bpPastSlots') || 'Past slots') + ' (' + pastEntries.length + ')'));
+      pastToggle.appendChild(pastLabel);
+
+      const pastList = document.createElement('div');
+      pastList.className = 'con-bp-past-list';
+
+      pastEntries.forEach(e => {
+        pastList.appendChild(_bpCreateSlotCard(e, {
+          isLinked: linkedSet.has(e.id),
+          showClass,
+          todayStr,
+          stopProp
+        }));
+      });
+
+      const activeInPast = forceOpen || pastEntries.some(e => linkedSet.has(e.id));
+      const setPastOpen = (open) => {
+        pastList.style.display = open ? 'flex' : 'none';
+        pastToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      };
+      setPastOpen(activeInPast);
+      pastToggle.addEventListener('click', (ev) => {
+        if (stopProp) ev.stopPropagation();
+        const isOpen = pastList.style.display !== 'none';
+        setPastOpen(!isOpen);
+      });
+
+      pastWrap.appendChild(pastToggle);
+      pastWrap.appendChild(pastList);
+      return { pastWrap, activeInPast };
+    }
+
     function _bpRenderPopoverContents() {
       const listEl = document.getElementById('con-bp-pop-list');
       const titleEl = document.getElementById('con-bp-pop-title');
@@ -2109,24 +2244,28 @@
       // Show currently linked slots at top when any are linked
       if (linkedSet.size > 0) {
         const linkedWrap = document.createElement('div');
-        linkedWrap.style.cssText = 'background:#f5f5f0;border:1.5px solid #333;border-radius:6px;padding:6px;margin-bottom:6px;';
+        linkedWrap.className = 'con-bp-linked-box';
         const linkedHdr = document.createElement('div');
-        linkedHdr.style.cssText = 'font-size:0.68rem;font-weight:800;text-transform:uppercase;color:#333;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;';
-        linkedHdr.textContent = (t('bpLinkedSlotsHeader') || 'Linked slots') + ' (' + linkedSet.size + ')';
+        linkedHdr.className = 'con-bp-linked-hdr';
+        const chkIcon = document.createElement('img');
+        chkIcon.src = '../assets/icons/check.svg';
+        chkIcon.className = 'con-bp-mini-icon';
+        chkIcon.alt = '';
+        linkedHdr.appendChild(chkIcon);
+        linkedHdr.appendChild(document.createTextNode((t('bpLinkedSlotsHeader') || 'Linked slots') + ' (' + linkedSet.size + ')'));
         linkedWrap.appendChild(linkedHdr);
 
         Array.from(linkedSet).forEach(lid => {
           const ent = all.find(x => x.id === lid);
           const row = document.createElement('div');
-          row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:4px;background:#fff;border:1.5px solid #333;border-radius:4px;padding:3px 6px;margin-bottom:3px;font-size:0.7rem;font-weight:700;';
+          row.className = 'con-bp-linked-chip';
           const lblSpan = document.createElement('span');
-          lblSpan.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;';
+          lblSpan.className = 'con-bp-linked-chip-text';
           lblSpan.textContent = ent ? bpBuildLabel(ent) : lid;
           const rmBtn = document.createElement('button');
           rmBtn.type = 'button';
-          rmBtn.className = 'action-btn btn-grey';
-          rmBtn.style.cssText = 'padding:0 5px;font-size:0.72rem;line-height:1.2;min-width:auto;flex-shrink:0;';
-          rmBtn.textContent = '×';
+          rmBtn.className = 'con-bp-linked-rm';
+          rmBtn.textContent = 'x';
           rmBtn.title = t('bpClear') || 'Unlink';
           rmBtn.addEventListener('click', (ev) => {
             ev.stopPropagation();
@@ -2139,80 +2278,28 @@
         listEl.appendChild(linkedWrap);
       }
 
-      const styleSlotBtn = (btn, isLinked) => {
-        btn.style.cssText = 'font-size:0.72rem;text-align:left;white-space:normal;line-height:1.35;padding:4px 8px;width:100%;margin-bottom:3px;'
-          + (isLinked ? 'border:2px solid #333;background:#e4f2ea;font-weight:900;' : '');
-      };
-
       if (!upcoming.length && !past.length) {
         const empty = document.createElement('div');
-        empty.style.cssText = 'font-size:0.75rem;color:#888;padding:4px 0;';
+        empty.className = 'con-bp-empty-msg';
         empty.textContent = t('bpNoNear');
         listEl.appendChild(empty);
       } else {
         upcoming.slice(0, 10).forEach(e => {
-          const isLinked = linkedSet.has(e.id);
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'action-btn btn-grey';
-          styleSlotBtn(btn, isLinked);
-          btn.textContent = (isLinked ? '[x] ' : '[ ] ') + bpBuildLabel(e);
-          btn.addEventListener('click', (ev) => {
-            ev.stopPropagation();
-            bpToggleEntry(e);
-          });
-          listEl.appendChild(btn);
+          listEl.appendChild(_bpCreateSlotCard(e, {
+            isLinked: linkedSet.has(e.id),
+            showClass: true,
+            todayStr,
+            stopProp: true
+          }));
         });
 
         if (past.length > 0) {
-          const pastWrap = document.createElement('div');
-          pastWrap.style.cssText = 'border-top:1px dashed #ccc;margin-top:5px;padding-top:4px;';
-
-          const pastToggle = document.createElement('button');
-          pastToggle.type = 'button';
-          pastToggle.className = 'action-btn btn-grey';
-          pastToggle.style.cssText = 'display:flex;align-items:center;justify-content:space-between;width:100%;font-size:0.7rem;font-weight:700;color:#666;padding:4px 6px;margin-bottom:3px;';
-
-          const pastLabel = document.createElement('span');
-          pastLabel.style.cssText = 'display:flex;align-items:center;gap:5px;';
-          const pastChevron = document.createElement('span');
-          pastChevron.style.cssText = 'display:inline-block;width:10px;text-align:center;font-size:0.65rem;';
-          pastLabel.appendChild(pastChevron);
-          pastLabel.appendChild(document.createTextNode((t('bpPastSlots') || 'Past slots') + ' (' + past.length + ')'));
-          pastToggle.appendChild(pastLabel);
-
-          const pastList = document.createElement('div');
-          pastList.style.cssText = 'display:none;padding-top:2px;';
-
-          past.slice(0, 15).forEach(e => {
-            const isLinked = linkedSet.has(e.id);
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'action-btn btn-grey';
-            styleSlotBtn(btn, isLinked);
-            btn.textContent = (isLinked ? '[x] ' : '[ ] ') + bpBuildLabel(e);
-            btn.addEventListener('click', (ev) => {
-              ev.stopPropagation();
-              bpToggleEntry(e);
-            });
-            pastList.appendChild(btn);
+          const { pastWrap } = _bpCreatePastAccordion(past.slice(0, 15), {
+            linkedSet,
+            showClass: true,
+            todayStr,
+            stopProp: true
           });
-
-          const activeInPast = past.some(e => linkedSet.has(e.id));
-          const setPastOpen = (open) => {
-            pastList.style.display = open ? 'block' : 'none';
-            pastChevron.textContent = open ? 'v' : '>';
-            pastToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-          };
-          setPastOpen(activeInPast);
-          pastToggle.addEventListener('click', (ev) => {
-            ev.stopPropagation();
-            const isOpen = pastList.style.display !== 'none';
-            setPastOpen(!isOpen);
-          });
-
-          pastWrap.appendChild(pastToggle);
-          pastWrap.appendChild(pastList);
           listEl.appendChild(pastWrap);
         }
       }
@@ -2250,9 +2337,12 @@
       document.removeEventListener('click', _bpOutsideClick, true);
     }
 
-    async function bpRemoveEntryId(entryId) {
+    let _bpRelinkMode = false;
+
+    async function bpRemoveEntryId(entryId, options = {}) {
       const targetId = String(entryId || '').trim();
       if (!targetId) return;
+      const ent = bpGetAllEntries().find(x => x.id === targetId);
       const next = bpGetEntryIds().filter(id => id !== targetId);
       _bpSyncEntryIdsState(next);
       bpUpdateBtn();
@@ -2274,10 +2364,21 @@
       if (typeof boardAutosaveAllNow === 'function') {
         boardAutosaveAllNow({ force: true });
       }
+
+      if (!options.silent && typeof mdbToast === 'function') {
+        const label = ent ? bpBuildLabel(ent) : targetId;
+        const msg = typeof tFmt === 'function' ? tFmt('bpSlotUnlinkedToast', { label }) : ('Unlinked: ' + label);
+        mdbToast(' ' + msg);
+      }
     }
 
     async function bpToggleEntry(e) {
       if (!e || !e.id) return;
+      if (_bpRelinkMode) {
+        await bpSelect(e, { append: false });
+        bpAllClose({ silentSkip: true });
+        return;
+      }
       const curIds = bpGetEntryIds();
       if (curIds.includes(e.id)) {
         await bpRemoveEntryId(e.id);
@@ -2294,7 +2395,7 @@
       const nextIds = append ? bpNormalizeEntryIds(prevIds, e.id) : bpNormalizeEntryIds(e.id);
       _bpSyncEntryIdsState(nextIds);
 
-      if (e.classId && (!activeClassGroup || wasEmpty)) {
+      if (e.classId && (!activeClassGroup || wasEmpty || !append || prevIds.length === 1)) {
         setActiveClassGroup(e.classId);
       }
       bpUpdateBtn();
@@ -2315,7 +2416,7 @@
         || curTitle.toLowerCase() === 'constellation'
         || (wasEmpty && curTitle.includes('·'));
 
-      if (titleInput && isAutoTitle && wasEmpty) {
+      if (titleInput && isAutoTitle && (wasEmpty || !append)) {
         titleInput.value = slotTitle;
         if (window.conSetTitle) conSetTitle(slotTitle);
       }
@@ -2359,6 +2460,12 @@
       // Persist timeslot linking even when board content itself is unchanged (if rename didn't already save)
       if (!didRenameSave && typeof boardAutosaveAllNow === 'function') {
         boardAutosaveAllNow({ force: true });
+      }
+
+      if (!didRenameSave && typeof mdbToast === 'function') {
+        const label = bpBuildLabel(e);
+        const msg = typeof tFmt === 'function' ? tFmt('bpSlotLinkedToast', { label }) : ('Linked: ' + label);
+        mdbToast(' ' + msg);
       }
     }
 
@@ -2440,168 +2547,232 @@
       bpSetFromEntryIds(entryId);
     }
 
+    let _bpAllSearchWired = false;
+    function _bpEnsureAllOverlayWired() {
+      if (_bpAllSearchWired) return;
+      _bpAllSearchWired = true;
+      const overlay = document.getElementById('con-bp-all-overlay');
+      const searchEl = document.getElementById('con-bp-all-search');
+      const clearBtn = document.getElementById('con-bp-all-search-clear');
+      const skipBtn = document.getElementById('con-bp-all-skip-btn');
+      const doneBtn = document.getElementById('con-bp-all-done-btn');
+      if (overlay) {
+        overlay.addEventListener('click', (ev) => {
+          if (ev.target === overlay) bpAllClose();
+        });
+      }
+      if (skipBtn) {
+        skipBtn.addEventListener('click', () => bpAllClose());
+      }
+      if (doneBtn) {
+        doneBtn.addEventListener('click', () => bpAllClose({ silentSkip: true }));
+      }
+      if (searchEl) {
+        let _bpSearchTimer = null;
+        searchEl.addEventListener('input', () => {
+          if (clearBtn) clearBtn.style.display = searchEl.value ? '' : 'none';
+          clearTimeout(_bpSearchTimer);
+          _bpSearchTimer = setTimeout(_bpRenderAllOverlayContents, 80);
+        });
+      }
+      if (clearBtn && searchEl) {
+        clearBtn.addEventListener('click', () => {
+          searchEl.value = '';
+          clearBtn.style.display = 'none';
+          _bpRenderAllOverlayContents();
+          searchEl.focus();
+        });
+      }
+    }
+
     function _bpRenderAllOverlayContents() {
+      _bpEnsureAllOverlayWired();
       const all = bpGetAllEntries();
       const todayStr = bpGetLocalDateStr();
       const listEl = document.getElementById('con-bp-all-list');
       if (!listEl) return;
       const linkedSet = new Set(bpGetEntryIds());
-      document.getElementById('con-bp-all-title').textContent = t('bpAllTitle');
-      document.getElementById('con-bp-all-close-btn').textContent = t('btnClose');
+      const titleEl = document.getElementById('con-bp-all-title');
+      const closeBtn = document.getElementById('con-bp-all-close-btn');
+      const searchEl = document.getElementById('con-bp-all-search');
+      const clearBtn = document.getElementById('con-bp-all-search-clear');
+      if (titleEl) titleEl.textContent = t('bpAllTitle');
+      if (closeBtn) closeBtn.textContent = t('btnClose');
+      if (searchEl) searchEl.placeholder = t('bpSearchPlaceholder') || 'Filter by class, date, or topic...';
+      if (clearBtn && searchEl) clearBtn.style.display = searchEl.value ? '' : 'none';
+
+      const query = searchEl ? String(searchEl.value || '').trim().toLowerCase() : '';
+      const filtered = query
+        ? all.filter(e => {
+            const clsName = bpClassDisplayName(e.classId).toLowerCase();
+            const dt = bpFmtDate(e.date).toLowerCase();
+            const rawDate = String(e.date || '').toLowerCase();
+            const time = String(e.time || '').toLowerCase();
+            const topic = String(e.topic || '').toLowerCase();
+            return clsName.includes(query) || dt.includes(query) || rawDate.includes(query) || time.includes(query) || topic.includes(query);
+          })
+        : all;
+
       listEl.innerHTML = '';
 
       if (!all.length) {
-        listEl.innerHTML = '<div style="color:#888;font-size:0.8rem;padding:8px 0;">' + boardEscapeHtml(t('bpNoNear')) + '</div>';
-      } else {
-        const byClass = {};
-        all.forEach(e => {
-          const cid = e.classId || '—';
-          if (!byClass[cid]) byClass[cid] = [];
-          byClass[cid].push(e);
+        const empty = document.createElement('div');
+        empty.className = 'con-bp-empty-msg';
+        empty.textContent = t('bpNoNear');
+        listEl.appendChild(empty);
+        return;
+      }
+
+      if (!filtered.length) {
+        const empty = document.createElement('div');
+        empty.className = 'con-bp-empty-msg';
+        empty.textContent = t('bpNoSearchResults') || 'No matching planner slots.';
+        listEl.appendChild(empty);
+        return;
+      }
+
+      const byClass = {};
+      filtered.forEach(e => {
+        const cid = e.classId || '—';
+        if (!byClass[cid]) byClass[cid] = [];
+        byClass[cid].push(e);
+      });
+      const sortedCids = Object.keys(byClass).sort((a, b) => bpClassDisplayName(a).localeCompare(bpClassDisplayName(b)));
+      const activeCids = new Set(
+        filtered.filter(e => linkedSet.has(e.id)).map(e => e.classId || '—')
+      );
+
+      sortedCids.forEach((cid) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'con-bp-class-group';
+
+        const head = document.createElement('button');
+        head.type = 'button';
+        head.className = 'con-bp-class-head';
+
+        const left = document.createElement('span');
+        left.className = 'con-bp-class-left';
+        left.appendChild(_bpCreateChevronImg());
+
+        const label = document.createElement('span');
+        label.className = 'con-bp-class-name';
+        label.textContent = bpClassDisplayName(cid);
+        left.appendChild(label);
+
+        const badges = document.createElement('span');
+        badges.className = 'con-bp-class-badges';
+        const linkedInClass = byClass[cid].filter(e => linkedSet.has(e.id)).length;
+        if (linkedInClass > 0) {
+          const linkedBadge = document.createElement('span');
+          linkedBadge.className = 'con-bp-badge-linked';
+          const chkImg = document.createElement('img');
+          chkImg.src = '../assets/icons/check.svg';
+          chkImg.className = 'con-bp-mini-icon';
+          chkImg.alt = '';
+          linkedBadge.appendChild(chkImg);
+          linkedBadge.appendChild(document.createTextNode(linkedInClass + ' ' + (t('bpLinkedBadge') || 'linked')));
+          badges.appendChild(linkedBadge);
+        }
+        const countBadge = document.createElement('span');
+        countBadge.className = 'con-bp-badge-count';
+        countBadge.textContent = String(byClass[cid].length);
+        badges.appendChild(countBadge);
+
+        head.appendChild(left);
+        head.appendChild(badges);
+
+        const group = document.createElement('div');
+        group.className = 'con-bp-class-body';
+
+        const upcoming = byClass[cid].filter(e => e.date >= todayStr);
+        upcoming.sort((a, b) => {
+          if (a.date !== b.date) return a.date > b.date ? 1 : -1;
+          return (a.time || '') > (b.time || '') ? 1 : -1;
         });
-        const sortedCids = Object.keys(byClass).sort((a, b) => bpClassDisplayName(a).localeCompare(bpClassDisplayName(b)));
-        const activeCids = new Set(
-          all.filter(e => linkedSet.has(e.id)).map(e => e.classId || '—')
-        );
-        sortedCids.forEach((cid) => {
-          const wrap = document.createElement('div');
-          wrap.style.cssText = 'border-top:1px solid #eee;margin-top:4px;padding-top:4px;';
 
-          const head = document.createElement('button');
-          head.type = 'button';
-          head.className = 'action-btn btn-grey';
-          head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;font-weight:900;font-size:0.72rem;text-transform:uppercase;letter-spacing:0.5px;color:#555;padding:6px 8px;';
-
-          const label = document.createElement('span');
-          label.textContent = bpClassDisplayName(cid);
-          const linkedInClass = byClass[cid].filter(e => linkedSet.has(e.id)).length;
-          const count = document.createElement('span');
-          count.style.cssText = 'font-size:0.66rem;font-weight:700;color:#888;letter-spacing:0;text-transform:none;';
-          count.textContent = (linkedInClass > 0 ? '[' + linkedInClass + ' linked] ' : '') + '(' + byClass[cid].length + ')';
-
-          const left = document.createElement('span');
-          left.style.cssText = 'display:flex;align-items:center;gap:7px;min-width:0;';
-          const chevron = document.createElement('span');
-          chevron.style.cssText = 'display:inline-block;width:10px;text-align:center;font-size:0.7rem;';
-          left.appendChild(chevron);
-          left.appendChild(label);
-
-          head.appendChild(left);
-          head.appendChild(count);
-
-          const group = document.createElement('div');
-          group.style.cssText = 'padding:4px 0 2px 0;';
-
-          const upcoming = byClass[cid].filter(e => e.date >= todayStr);
-          upcoming.sort((a, b) => {
-            if (a.date !== b.date) return a.date > b.date ? 1 : -1;
-            return (a.time || '') > (b.time || '') ? 1 : -1;
-          });
-
-          const past = byClass[cid].filter(e => e.date < todayStr);
-          past.sort((a, b) => {
-            if (a.date !== b.date) return b.date > a.date ? 1 : -1;
-            return (b.time || '') > (a.time || '') ? 1 : -1;
-          });
-
-          upcoming.forEach(e => {
-            const isLinked = linkedSet.has(e.id);
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'action-btn btn-grey';
-            btn.style.cssText = 'font-size:0.72rem;text-align:left;white-space:normal;line-height:1.35;padding:4px 8px;width:100%;margin-bottom:3px;'
-              + (isLinked ? 'border:2px solid #333;background:#e4f2ea;font-weight:900;' : '');
-            const dt = bpFmtDate(e.date);
-            const time = e.time ? ' ' + e.time + (e.timeEnd ? '–' + e.timeEnd : '') : '';
-            const topic = e.topic ? ' · ' + e.topic : '';
-            btn.textContent = (isLinked ? '[x] ' : '[ ] ') + dt + time + topic;
-            btn.addEventListener('click', () => { bpToggleEntry(e); });
-            group.appendChild(btn);
-          });
-
-          let activeInPast = false;
-          if (past.length > 0) {
-            const pastWrap = document.createElement('div');
-            pastWrap.style.cssText = 'border-top:1px dashed #ccc;margin-top:4px;padding-top:4px;';
-
-            const pastToggle = document.createElement('button');
-            pastToggle.type = 'button';
-            pastToggle.className = 'action-btn btn-grey';
-            pastToggle.style.cssText = 'display:flex;align-items:center;justify-content:space-between;width:100%;font-size:0.68rem;font-weight:700;color:#666;padding:3px 6px;margin-bottom:3px;';
-
-            const pastLabel = document.createElement('span');
-            pastLabel.style.cssText = 'display:flex;align-items:center;gap:5px;';
-            const pastChevron = document.createElement('span');
-            pastChevron.style.cssText = 'display:inline-block;width:10px;text-align:center;font-size:0.65rem;';
-            pastLabel.appendChild(pastChevron);
-            pastLabel.appendChild(document.createTextNode((t('bpPastSlots') || 'Past slots') + ' (' + past.length + ')'));
-            pastToggle.appendChild(pastLabel);
-
-            const pastList = document.createElement('div');
-            pastList.style.cssText = 'display:none;padding-top:2px;';
-
-            past.forEach(e => {
-              const isLinked = linkedSet.has(e.id);
-              const btn = document.createElement('button');
-              btn.type = 'button';
-              btn.className = 'action-btn btn-grey';
-              btn.style.cssText = 'font-size:0.72rem;text-align:left;white-space:normal;line-height:1.35;padding:4px 8px;width:100%;margin-bottom:3px;'
-                + (isLinked ? 'border:2px solid #333;background:#e4f2ea;font-weight:900;' : '');
-              const dt = bpFmtDate(e.date);
-              const time = e.time ? ' ' + e.time + (e.timeEnd ? '–' + e.timeEnd : '') : '';
-              const topic = e.topic ? ' · ' + e.topic : '';
-              btn.textContent = (isLinked ? '[x] ' : '[ ] ') + dt + time + topic;
-              btn.addEventListener('click', () => { bpToggleEntry(e); });
-              pastList.appendChild(btn);
-            });
-
-            activeInPast = past.some(e => linkedSet.has(e.id));
-            const setPastOpen = (open) => {
-              pastList.style.display = open ? 'block' : 'none';
-              pastChevron.textContent = open ? 'v' : '>';
-              pastToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-            };
-            setPastOpen(activeInPast);
-            pastToggle.addEventListener('click', () => {
-              const isOpen = pastList.style.display !== 'none';
-              setPastOpen(!isOpen);
-            });
-
-            pastWrap.appendChild(pastToggle);
-            pastWrap.appendChild(pastList);
-            group.appendChild(pastWrap);
-          }
-
-          const shouldOpen = activeCids.has(cid) || (activeCids.size === 0 && activeClassGroup && cid === activeClassGroup);
-          const setOpen = (open) => {
-            group.style.display = open ? '' : 'none';
-            chevron.textContent = open ? 'v' : '>';
-            head.setAttribute('aria-expanded', open ? 'true' : 'false');
-          };
-          setOpen(shouldOpen);
-          head.addEventListener('click', () => {
-            const isOpen = group.style.display !== 'none';
-            setOpen(!isOpen);
-          });
-
-          wrap.appendChild(head);
-          wrap.appendChild(group);
-          listEl.appendChild(wrap);
+        const past = byClass[cid].filter(e => e.date < todayStr);
+        past.sort((a, b) => {
+          if (a.date !== b.date) return b.date > a.date ? 1 : -1;
+          return (b.time || '') > (a.time || '') ? 1 : -1;
         });
+
+        upcoming.forEach(e => {
+          group.appendChild(_bpCreateSlotCard(e, {
+            isLinked: linkedSet.has(e.id),
+            showClass: false,
+            todayStr,
+            stopProp: false
+          }));
+        });
+
+        if (past.length > 0) {
+          const { pastWrap } = _bpCreatePastAccordion(past, {
+            linkedSet,
+            showClass: false,
+            todayStr,
+            stopProp: false,
+            forceOpen: !!query
+          });
+          group.appendChild(pastWrap);
+        }
+
+        const shouldOpen = !!query || sortedCids.length === 1 || activeCids.has(cid) || (activeCids.size === 0 && activeClassGroup && cid === activeClassGroup);
+        const setOpen = (open) => {
+          group.style.display = open ? 'flex' : 'none';
+          head.setAttribute('aria-expanded', open ? 'true' : 'false');
+        };
+        setOpen(shouldOpen);
+        head.addEventListener('click', () => {
+          const isOpen = group.style.display !== 'none';
+          setOpen(!isOpen);
+        });
+
+        wrap.appendChild(head);
+        wrap.appendChild(group);
+        listEl.appendChild(wrap);
+      });
+    }
+
+    function _bpSyncAllOverlayChrome() {
+      const bannerEl = document.getElementById('con-bp-all-banner');
+      const bannerTextEl = document.getElementById('con-bp-all-banner-text');
+      const skipBtn = document.getElementById('con-bp-all-skip-btn');
+      const doneBtn = document.getElementById('con-bp-all-done-btn');
+      if (bannerEl) bannerEl.style.display = _bpRelinkMode ? 'flex' : 'none';
+      if (bannerTextEl) bannerTextEl.textContent = t('bpRelinkBanner') || 'Duplicated board — select a Planner slot to link and rename this file, or click Skip.';
+      if (skipBtn) {
+        skipBtn.style.display = _bpRelinkMode ? '' : 'none';
+        skipBtn.textContent = t('bpSkipUnlinked') || 'Skip (keep unlinked)';
+      }
+      if (doneBtn) {
+        doneBtn.style.display = _bpRelinkMode ? 'none' : '';
+        doneBtn.textContent = t('bpDone') || 'Done';
       }
     }
 
-    function bpShowAll() {
+    function bpShowAll(options = {}) {
       bpClose();
       const overlay = document.getElementById('con-bp-all-overlay');
       if (!overlay) return;
+      _bpRelinkMode = !!(options && options.relinkMode) || !!_conPendingDuplicateRelinkRename;
+      const searchEl = document.getElementById('con-bp-all-search');
+      if (searchEl) searchEl.value = '';
+      _bpSyncAllOverlayChrome();
       _bpRenderAllOverlayContents();
       overlay.style.display = 'flex';
+      if (searchEl) setTimeout(() => searchEl.focus(), 40);
     }
 
-    function bpAllClose() {
+    function bpAllClose(options = {}) {
       const overlay = document.getElementById('con-bp-all-overlay');
       if (overlay) overlay.style.display = 'none';
+      if (_bpRelinkMode && !(options && options.silentSkip)) {
+        _conPendingDuplicateRelinkRename = false;
+        if (typeof mdbToast === 'function') {
+          mdbToast(' ' + (t('bpKeptUnlinked') || 'Duplicate kept unlinked.'));
+        }
+      }
+      _bpRelinkMode = false;
     }
 
     // ================================================================

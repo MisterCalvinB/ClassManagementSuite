@@ -1270,4 +1270,21 @@
       });
     }
 
+    let _xlsxLoadPromise = null;
+    function ensureXlsxLoaded() {
+      if (typeof XLSX !== 'undefined') return Promise.resolve(true);
+      if (_xlsxLoadPromise) return _xlsxLoadPromise;
+      _xlsxLoadPromise = new Promise((resolve) => {
+        const s = document.createElement('script');
+        s.src = '../modules/xlsx.min.js';
+        s.onload = () => resolve(typeof XLSX !== 'undefined');
+        s.onerror = () => {
+          _xlsxLoadPromise = null;
+          resolve(false);
+        };
+        document.head.appendChild(s);
+      });
+      return _xlsxLoadPromise;
+    }
+
     // ── Import grades from JSON ────────────────────────────────────
