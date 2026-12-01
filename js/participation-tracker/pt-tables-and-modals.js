@@ -494,44 +494,58 @@ function updateStudentDetails() {
         `;
     }
 
-    // Update detail stats
+    // Update detail stats (delegated to overhauled profile renderer when available)
     const detailStats = document.getElementById('studentDetailStats');
-    detailStats.innerHTML = `
-        <div class="detail-stat">
-            <div class="detail-stat-label">${t('ptStatsSessionsRecorded')}</div>
-            <div class="detail-stat-value">${total}</div>
-        </div>
-        <div class="detail-stat">
-            <div class="detail-stat-label">${t('ptStatsTimesPicked')}</div>
-            <div class="detail-stat-value">${picks}</div>
-        </div>
-        <div class="detail-stat">
-            <div class="detail-stat-label">${t('ptStatsAbsent')}</div>
-            <div class="detail-stat-value">${absent}</div>
-        </div>
-        <div class="detail-stat">
-            <div class="detail-stat-label">${t('ptStatsNetPoints')}</div>
-            <div class="detail-stat-value" style="color: ${net >= 0 ? '#2ca02c' : '#d62728'}">${net >= 0 ? '+' : ''}${net}</div>
-        </div>
-        <div class="detail-stat">
-            <div class="detail-stat-label">${t('ptStatsTeamPts')}</div>
-            <div class="detail-stat-value" style="color: #444">${teamPluses} / ${teamMinuses}</div>
-        </div>
-        <div class="detail-stat">
-            <div class="detail-stat-label">${t('ptStatsBadgesEarned')}</div>
-            <div class="detail-stat-value" style="color: #7a5a00">${badges}</div>
-        </div>
-        <div class="detail-stat">
-            <div class="detail-stat-label">${t('ptStatsPosBadges')}</div>
-            <div class="detail-stat-value" style="color: #2ca02c">${badgePositive}</div>
-        </div>
-        <div class="detail-stat">
-            <div class="detail-stat-label">${t('ptStatsNegBadges')}</div>
-            <div class="detail-stat-value" style="color: #d62728">${badgeNegative}</div>
-        </div>
-        ${provGradeHtml}
-        ${crossGroupHtml}
-    `;
+    if (typeof renderStudentStatsProfile === 'function') {
+        renderStudentStatsProfile({
+            container: detailStats,
+            studentName: currentStudentName,
+            groupId: currentGroupId,
+            overallData,
+            stOverview,
+            gradeDetails,
+            allSessionsInRange,
+            participationSessions,
+            rosterStudent
+        });
+    } else {
+        detailStats.innerHTML = `
+            <div class="detail-stat">
+                <div class="detail-stat-label">${t('ptStatsSessionsRecorded')}</div>
+                <div class="detail-stat-value">${total}</div>
+            </div>
+            <div class="detail-stat">
+                <div class="detail-stat-label">${t('ptStatsTimesPicked')}</div>
+                <div class="detail-stat-value">${picks}</div>
+            </div>
+            <div class="detail-stat">
+                <div class="detail-stat-label">${t('ptStatsAbsent')}</div>
+                <div class="detail-stat-value">${absent}</div>
+            </div>
+            <div class="detail-stat">
+                <div class="detail-stat-label">${t('ptStatsNetPoints')}</div>
+                <div class="detail-stat-value" style="color: ${net >= 0 ? '#2ca02c' : '#d62728'}">${net >= 0 ? '+' : ''}${net}</div>
+            </div>
+            <div class="detail-stat">
+                <div class="detail-stat-label">${t('ptStatsTeamPts')}</div>
+                <div class="detail-stat-value" style="color: #444">${teamPluses} / ${teamMinuses}</div>
+            </div>
+            <div class="detail-stat">
+                <div class="detail-stat-label">${t('ptStatsBadgesEarned')}</div>
+                <div class="detail-stat-value" style="color: #7a5a00">${badges}</div>
+            </div>
+            <div class="detail-stat">
+                <div class="detail-stat-label">${t('ptStatsPosBadges')}</div>
+                <div class="detail-stat-value" style="color: #2ca02c">${badgePositive}</div>
+            </div>
+            <div class="detail-stat">
+                <div class="detail-stat-label">${t('ptStatsNegBadges')}</div>
+                <div class="detail-stat-value" style="color: #d62728">${badgeNegative}</div>
+            </div>
+            ${provGradeHtml}
+            ${crossGroupHtml}
+        `;
+    }
 
     // Filter student sessions and sort them
     const studentSessions = [];
@@ -630,7 +644,7 @@ function updateStudentDetails() {
 
     document.getElementById('studentDetailsArea').classList.remove('hidden');
     applyHiddenCols('studentTable');
-    renderStudentChart(participationSessions, currentStudentName);
+    renderStudentChart(allSessionsInRange, currentStudentName);
 }
 
 function showDetailModal(metric, session) {

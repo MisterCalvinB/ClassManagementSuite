@@ -559,8 +559,8 @@ function updateDashboard() {
     // Exclude exam sessions from general participation stats and overview
     const participationSessions = sessions.filter(s => !isExamSession(s, currentGroupId));
 
-    // Update chart (participation sessions)
-    renderChart(participationSessions);
+    // Update chart (all sessions in range so exam sessions appear as markers on the timeline)
+    renderChart(sessions);
 
     // Update stats (participation sessions)
     updateStats(participationSessions);

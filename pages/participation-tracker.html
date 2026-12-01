@@ -194,10 +194,26 @@
 
         <!-- Dashboard Section -->
         <div class="dashboard">
-            <div class="chart-container">
-                <h2 data-i18n="ptTrendTitle">Participation Trend</h2>
-                <canvas id="participationChart"></canvas>
-                <div class="chart-legend">
+            <div class="chart-container pt-chart-card">
+                <div class="pt-chart-header">
+                    <h2 data-i18n="ptTrendTitle" style="margin:0; border:none;">Participation Trend</h2>
+                    <div class="pt-chart-controls">
+                        <div class="pt-chart-mode-group" role="group" aria-label="Class chart mode">
+                            <button type="button" class="pt-chart-mode-btn active" id="btnClassChartActivity" data-class-chart-mode="activity" data-i18n="ptChartModeActivity">Activity</button>
+                            <button type="button" class="pt-chart-mode-btn" id="btnClassChartNet" data-class-chart-mode="net" data-i18n="ptChartModeNet">Net / Student</button>
+                            <button type="button" class="pt-chart-mode-btn" id="btnClassChartGrade" data-class-chart-mode="grade" data-i18n="ptChartModeGrade">Avg Grade</button>
+                        </div>
+                        <button type="button" class="pt-exam-toggle-btn active" id="btnClassChartExams" data-i18n-help="hhPtShowExams" data-hover-help="Toggle exam session markers on the graph">
+                            <img src="../assets/icons/test-creator.svg" class="btn-icon" alt="" />
+                            <span data-i18n="ptChartShowExams">Exams</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="pt-chart-canvas-wrap" id="classChartWrap">
+                    <canvas id="participationChart"></canvas>
+                    <div id="classChartTooltip" class="pt-chart-tooltip hidden"></div>
+                </div>
+                <div class="chart-legend" id="classChartLegend">
                     <div class="legend-item">
                         <div class="legend-color picks"></div>
                         <span data-i18n="ptLegendPicks">Picks</span>
@@ -211,6 +227,7 @@
                         <span data-i18n="ptLegendMinuses">Negative Points</span>
                     </div>
                 </div>
+                <div id="classExamImpactBar" class="pt-exam-impact-bar hidden"></div>
             </div>
 
             <div>
@@ -455,19 +472,32 @@
 
             <h2 id="studentDetailTitle" class="hidden" style="margin-top: 30px;" data-i18n="ptStudentDetailTitle">Individual Student Analysis</h2>
             <div id="studentDetailsArea" class="hidden">
-                <div class="student-details" id="studentDetailStats">
+                <div class="student-details-overhauled" id="studentDetailStats">
                 </div>
 
                 <!-- Individual Student Chart -->
-                <div class="chart-container" style="margin-top: 20px; margin-bottom: 20px; background: white; border: 1px solid #e0e0e0; border-radius: 6px; padding: 15px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
-                        <h3 style="margin:0; font-size:14px; font-weight:600; color:#444;" data-i18n="ptStudentTrendTitle">Student Performance Trend</h3>
-                        <div style="display:flex; gap:6px;">
-                            <button class="date-preset-btn active" id="btnStudentTrendPoints" data-ptev-23="1" style="padding:4px 10px; font-size:11px;" data-i18n="ptBtnTrendPoints">Points & Picks</button>
-                            <button class="date-preset-btn" id="btnStudentTrendCumulative" data-ptev-24="1" style="padding:4px 10px; font-size:11px;" data-i18n="ptBtnTrendCumulative">Cumulative Net Score</button>
+                <div class="chart-container pt-chart-card" style="margin-top: 18px; margin-bottom: 20px;">
+                    <div class="pt-chart-header">
+                        <h3 style="margin:0; font-size:15px; font-weight:800; color:#222;" data-i18n="ptStudentTrendTitle">Student Performance Trend</h3>
+                        <div class="pt-chart-controls">
+                            <div class="pt-chart-mode-group" role="group" aria-label="Student chart mode">
+                                <button type="button" class="pt-chart-mode-btn active" id="btnStudentTrendPoints" data-student-chart-mode="points" data-ptev-23="1" data-i18n="ptBtnTrendPoints">Points &amp; Picks</button>
+                                <button type="button" class="pt-chart-mode-btn" id="btnStudentTrendCumulative" data-student-chart-mode="cumulative" data-ptev-24="1" data-i18n="ptBtnTrendCumulative">Cumulative Net</button>
+                                <button type="button" class="pt-chart-mode-btn" id="btnStudentTrendNet" data-student-chart-mode="net" data-i18n="ptBtnTrendNet">Net &amp; Rolling Avg</button>
+                                <button type="button" class="pt-chart-mode-btn" id="btnStudentTrendGrade" data-student-chart-mode="grade" data-i18n="ptBtnTrendGrade">Participation Grade</button>
+                            </div>
+                            <button type="button" class="pt-exam-toggle-btn active" id="btnStudentChartExams" data-i18n-help="hhPtShowExams" data-hover-help="Toggle exam session markers on the graph">
+                                <img src="../assets/icons/test-creator.svg" class="btn-icon" alt="" />
+                                <span data-i18n="ptChartShowExams">Exams</span>
+                            </button>
                         </div>
                     </div>
-                    <canvas id="studentTrendChart" style="width: 100%; height: 220px; display: block;"></canvas>
+                    <div class="pt-chart-canvas-wrap" id="studentChartWrap">
+                        <canvas id="studentTrendChart" style="width: 100%; height: 260px; display: block;"></canvas>
+                        <div id="studentChartTooltip" class="pt-chart-tooltip hidden"></div>
+                    </div>
+                    <div class="chart-legend" id="studentChartLegend"></div>
+                    <div id="studentExamImpactBar" class="pt-exam-impact-bar hidden"></div>
                 </div>
 
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-top:20px;margin-bottom:15px;">
@@ -1232,6 +1262,7 @@
     <script src="../js/participation-tracker/pt-tables-and-modals.js"></script>
     <script src="../js/participation-tracker/pt-exports.js"></script>
     <script src="../js/participation-tracker/pt-rules-and-grading.js"></script>
+    <script src="../js/participation-tracker/pt-analytics-charts.js"></script>
     <script src="../js/pages/participation-tracker.js"></script>
 <!-- Credits Modal -->
 <div id="credits-overlay" data-ptev-134="1" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:99999;align-items:center;justify-content:center;">

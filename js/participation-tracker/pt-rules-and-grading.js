@@ -1745,7 +1745,7 @@ function getRuleLabel(rule, idx) {
     return `Rule ${ruleNum} (${label})`;
 }
 
-function calculateStudentProvisionalGradeDetails(studentData, customRulesConfig = null) {
+function calculateStudentProvisionalGradeDetails(studentData, customRulesConfig = null, options = {}) {
     const dataToUse = (studentData && studentData.overall) ? studentData.overall : studentData;
     if (!dataToUse) return null;
     const groupRulesConfig = customRulesConfig
@@ -1755,8 +1755,12 @@ function calculateStudentProvisionalGradeDetails(studentData, customRulesConfig 
         return null;
     }
 
-    const dateRange = getDateRange();
-    const totalSessions = filterSessionsByDateAndGroup(currentGroupId, dateRange.from, dateRange.to).filter(s => !isExamSession(s, currentGroupId)).length;
+    const totalSessions = (options && typeof options.totalSessions === 'number')
+        ? options.totalSessions
+        : (() => {
+            const dateRange = getDateRange();
+            return filterSessionsByDateAndGroup(currentGroupId, dateRange.from, dateRange.to).filter(s => !isExamSession(s, currentGroupId)).length;
+        })();
     const sessionDenom = Math.max(1, totalSessions || dataToUse.sessions || 1);
     
     const picks = dataToUse.picks;
