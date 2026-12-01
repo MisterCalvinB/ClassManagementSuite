@@ -1809,21 +1809,34 @@
       const isArchive = /\.(cstz|zip)$/i.test(oldFilename);
       const cleanBase = conPlannerSlotBaseName(e);
       let nextFilename = cleanBase + ext;
-      if (nextFilename === oldFilename) return true;
 
-      const hasFolder = !!_conCurrentFolderName;
+      const oldArchiveFolder = _conCurrentFolderName ? String(_conCurrentFolderName).trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '') : '';
+      const targetClassGroup = (e && e.classId) || (typeof activeClassGroup === 'string' ? activeClassGroup : '');
+      const targetArchiveSubdir = isArchive
+        ? (targetClassGroup
+          ? (typeof boardGetClassSubdirForGroup === 'function' ? boardGetClassSubdirForGroup(targetClassGroup) : '')
+          : oldArchiveFolder)
+        : '';
+
+      if (nextFilename === oldFilename && (!isArchive || targetArchiveSubdir === oldArchiveFolder)) return true;
+
+      const hasFolder = !!oldArchiveFolder;
       let targetFolder = cleanBase;
 
       if (typeof Desktop.statByPath === 'function') {
         try {
-          const checkTarget = hasFolder ? (isArchive ? (_conCurrentFolderName + '/' + nextFilename) : targetFolder) : nextFilename;
+          const checkTarget = isArchive
+            ? (targetArchiveSubdir ? (targetArchiveSubdir + '/' + nextFilename) : nextFilename)
+            : (hasFolder ? targetFolder : nextFilename);
           const stat = await Desktop.statByPath('mindmaps', checkTarget);
           if (stat && stat.ok && stat.exists) {
             let i = 2;
             while (i < 1000) {
               const testBase = `${cleanBase} (${i})`;
               const testFilename = testBase + ext;
-              const testTarget = hasFolder ? (isArchive ? (_conCurrentFolderName + '/' + testFilename) : testBase) : testFilename;
+              const testTarget = isArchive
+                ? (targetArchiveSubdir ? (targetArchiveSubdir + '/' + testFilename) : testFilename)
+                : (hasFolder ? testBase : testFilename);
               const s = await Desktop.statByPath('mindmaps', testTarget);
               if (!s || !s.ok || !s.exists) {
                 targetFolder = testBase;
@@ -1836,22 +1849,25 @@
         } catch (_) { }
       }
 
-      if (nextFilename === oldFilename) return true;
+      if (nextFilename === oldFilename && (!isArchive || targetArchiveSubdir === oldArchiveFolder)) return true;
 
-      const oldFolder = _conCurrentFolderName || boardStripJsonExt(oldFilename);
-      const newFolder = isArchive ? _conCurrentFolderName : targetFolder;
+      const oldFolder = oldArchiveFolder || boardStripJsonExt(oldFilename);
+      const newFolder = isArchive ? targetArchiveSubdir : targetFolder;
 
       try {
-        if (hasFolder && isArchive) {
-          const fromRel = _conCurrentFolderName + '/' + oldFilename;
-          const toRel = _conCurrentFolderName + '/' + nextFilename;
-          const res = await Desktop.renameByPath('mindmaps', fromRel, toRel);
-          if (res && res.ok === false) {
-            throw new Error(res.error || 'Could not rename archive');
+        if (isArchive) {
+          const fromRel = oldArchiveFolder ? (oldArchiveFolder + '/' + oldFilename) : oldFilename;
+          const toRel = newFolder ? (newFolder + '/' + nextFilename) : nextFilename;
+          if (fromRel !== toRel) {
+            const res = await Desktop.renameByPath('mindmaps', fromRel, toRel);
+            if (res && res.ok === false) {
+              throw new Error(res.error || 'Could not rename archive');
+            }
+            if (typeof window.conRenameVersionHistoryFiles === 'function') {
+              await window.conRenameVersionHistoryFiles(fromRel, toRel);
+            }
           }
-          if (typeof window.conRenameVersionHistoryFiles === 'function') {
-            await window.conRenameVersionHistoryFiles(fromRel, toRel);
-          }
+          _conCurrentFolderName = global._conCurrentFolderName = newFolder || null;
         } else if (hasFolder) {
           if (oldFolder && oldFolder !== newFolder) {
             const rFolder = await Desktop.renameByPath('mindmaps', oldFolder, newFolder);
@@ -1913,7 +1929,8 @@
         const titleEl = document.getElementById('con-title-input');
         if (titleEl) titleEl.value = nextTitleLabel;
         if (typeof historyUpdateRenamedEntry === 'function') {
-          historyUpdateRenamedEntry('mindmaps', oldFileValue, nextFilename, newFolder ? (newFolder + '/' + nextFilename) : nextFilename);
+          const oldRelForHistory = oldArchiveFolder ? (oldArchiveFolder + '/' + oldFileValue) : oldFileValue;
+          historyUpdateRenamedEntry('mindmaps', oldRelForHistory, nextFilename, newFolder ? (newFolder + '/' + nextFilename) : nextFilename);
         } else if (typeof historyRenderList === 'function') {
           historyRenderList();
         }

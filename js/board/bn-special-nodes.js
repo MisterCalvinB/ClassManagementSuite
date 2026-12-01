@@ -4207,6 +4207,13 @@
 
       function conCommitSelectedLayout(targets) {
         if (!targets || !targets.length) return;
+        const wasDragging = !!window._conMirrorDragging;
+        window._conMirrorDragging = true;
+        if (window._conCommitLayoutMirrorTimer) {
+          clearTimeout(window._conCommitLayoutMirrorTimer);
+          window._conCommitLayoutMirrorTimer = null;
+        }
+        try {
         const brd = board();
         const movedNodes = [];
         const movedNotes = [];
@@ -4293,6 +4300,14 @@
               type: 'media-move',
               positions: movedMedia.map(m => ({ id: m.id, x: m.x, y: m.y }))
             });
+          }
+        }
+        } finally {
+          if (!wasDragging) {
+            window._conCommitLayoutMirrorTimer = setTimeout(function () {
+              window._conCommitLayoutMirrorTimer = null;
+              window._conMirrorDragging = false;
+            }, 60);
           }
         }
       }
@@ -4803,6 +4818,55 @@
         return totalMoved;
       }
 
+      function _conCommitAnimatedNodeMoves(movedNodes) {
+        if (!Array.isArray(movedNodes) || !movedNodes.length) return;
+        const wasDragging = !!window._conMirrorDragging;
+        window._conMirrorDragging = true;
+        if (window._conAnimatedLayoutMirrorTimer) {
+          clearTimeout(window._conAnimatedLayoutMirrorTimer);
+          window._conAnimatedLayoutMirrorTimer = null;
+        }
+        try {
+          movedNodes.forEach(n => {
+            if (!n || !n.el) return;
+            n.el.style.transition = 'left 0.4s ease, top 0.4s ease';
+            n.el.style.left = n.x + 'px';
+            n.el.style.top = n.y + 'px';
+          });
+          conRedrawEdges();
+          conGroupRefitAll();
+          if (window._conMirrorSend) {
+            window._conMirrorSend({
+              type: 'node-move',
+              positions: movedNodes.map(n => ({ id: n.id, x: n.x, y: n.y }))
+            });
+          }
+        } finally {
+          if (!wasDragging) {
+            window._conAnimatedLayoutMirrorTimer = setTimeout(() => {
+              window._conAnimatedLayoutMirrorTimer = null;
+              window._conMirrorDragging = false;
+            }, 60);
+          }
+        }
+        setTimeout(() => {
+          const prevDrag = !!window._conMirrorDragging;
+          window._conMirrorDragging = true;
+          try {
+            movedNodes.forEach(n => {
+              if (n && n.el) n.el.style.transition = '';
+            });
+            conRedrawEdges();
+            conGroupRefitAll();
+          } finally {
+            if (!prevDrag) {
+              setTimeout(() => { window._conMirrorDragging = false; }, 60);
+            }
+          }
+        }, 450);
+      }
+      window._conCommitAnimatedNodeMoves = _conCommitAnimatedNodeMoves;
+
       function conCompactNodeSet(ids, axis = 'both') {
         const selectedNodes = ids.map(id => conNodes.find(n => n.id === id)).filter(n => n && !conIsNodeLocked(n));
         if (selectedNodes.length < 2) return;
@@ -4815,13 +4879,12 @@
         const centY = units.reduce((s, u) => s + u.cy, 0) / units.length;
         const totalMoved = _conCompactRunUnits(units, centX, centY, 4, axis);
         if (totalMoved < 1) { if (typeof mdbToast === 'function') mdbToast('ℹ Already as compact as possible.'); return; }
+        const movedNodes = [];
         units.forEach(u => {
           u.n.x = u.cx - u.w / 2; u.n.y = u.cy - u.h / 2;
-          u.n.el.style.transition = 'left 0.4s ease, top 0.4s ease';
-          u.n.el.style.left = u.n.x + 'px'; u.n.el.style.top = u.n.y + 'px';
+          movedNodes.push(u.n);
         });
-        conGroupRefitAll(); conRedrawEdges();
-        setTimeout(() => { units.forEach(u => { u.n.el.style.transition = ''; }); conRedrawEdges(); conGroupRefitAll(); }, 450);
+        _conCommitAnimatedNodeMoves(movedNodes);
       }
 
       window.conCtxCompactSelected = function (axis = 'both') {
@@ -4969,27 +5032,22 @@
         if (totalMoved < 1) { if (typeof mdbToast === 'function') mdbToast('ℹ Already as compact as possible.'); return; }
         conPushUndo();
         const bcx = bw / 2, bcy = bh / 2;
+        const movedNodes = [];
         units.forEach(unit => {
           if (unit.isGroup) {
             unit.memberOffsets.forEach(({ n, dx, dy, w, h }) => {
               n.x = unit.cx + dx - w / 2; n.y = unit.cy + dy - h / 2;
               n.baseX = bcx + (n.x - bcx) / conCurrentZoom; n.baseY = bcy + (n.y - bcy) / conCurrentZoom;
-              n.el.style.transition = 'left 0.4s ease, top 0.4s ease';
-              n.el.style.left = n.x + 'px'; n.el.style.top = n.y + 'px';
+              movedNodes.push(n);
             });
-          } else {
+          } else if (!unit.locked) {
             unit.node.x = unit.cx - unit.w / 2; unit.node.y = unit.cy - unit.h / 2;
             unit.node.baseX = bcx + (unit.node.x - bcx) / conCurrentZoom;
             unit.node.baseY = bcy + (unit.node.y - bcy) / conCurrentZoom;
-            unit.node.el.style.transition = 'left 0.4s ease, top 0.4s ease';
-            if (!unit.locked) { unit.node.el.style.left = unit.node.x + 'px'; unit.node.el.style.top = unit.node.y + 'px'; }
+            movedNodes.push(unit.node);
           }
         });
-        conRedrawEdges(); conGroupRefitAll();
-        setTimeout(() => {
-          units.forEach(u => { if (u.isGroup) u.memberOffsets.forEach(({ n }) => { n.el.style.transition = ''; }); else u.node.el.style.transition = ''; });
-          conRedrawEdges(); conGroupRefitAll();
-        }, 450);
+        _conCommitAnimatedNodeMoves(movedNodes);
       };
 
       window.conBoardCtxCompactRegion = function (radius = 220) {
@@ -5040,6 +5098,7 @@
         if (totalMoved < 1) { if (typeof mdbToast === 'function') mdbToast('ℹ Already as compact as possible.'); return; }
         conPushUndo();
         const boardCenterX = brd.clientWidth / 2, boardCenterY = brd.clientHeight / 2;
+        const movedNodes = [];
         units.forEach(unit => {
           if (unit.isGroup) {
             unit.memberOffsets.forEach(({ n, dx, dy, w, h }) => {
@@ -5047,22 +5106,16 @@
               n.x = unit.cx + dx - w / 2; n.y = unit.cy + dy - h / 2;
               n.baseX = boardCenterX + (n.x - boardCenterX) / conCurrentZoom;
               n.baseY = boardCenterY + (n.y - boardCenterY) / conCurrentZoom;
-              n.el.style.transition = 'left 0.4s ease, top 0.4s ease';
-              n.el.style.left = n.x + 'px'; n.el.style.top = n.y + 'px';
+              movedNodes.push(n);
             });
           } else if (!unit.locked) {
             unit.node.x = unit.cx - unit.w / 2; unit.node.y = unit.cy - unit.h / 2;
             unit.node.baseX = boardCenterX + (unit.node.x - boardCenterX) / conCurrentZoom;
             unit.node.baseY = boardCenterY + (unit.node.y - boardCenterY) / conCurrentZoom;
-            unit.node.el.style.transition = 'left 0.4s ease, top 0.4s ease';
-            unit.node.el.style.left = unit.node.x + 'px'; unit.node.el.style.top = unit.node.y + 'px';
+            movedNodes.push(unit.node);
           }
         });
-        conRedrawEdges(); conGroupRefitAll();
-        setTimeout(() => {
-          units.forEach(u => { if (u.isGroup) u.memberOffsets.forEach(({ n }) => { n.el.style.transition = ''; }); else u.node.el.style.transition = ''; });
-          conRedrawEdges(); conGroupRefitAll();
-        }, 450);
+        _conCommitAnimatedNodeMoves(movedNodes);
       };
 
       // ---- Node formatting helpers ----

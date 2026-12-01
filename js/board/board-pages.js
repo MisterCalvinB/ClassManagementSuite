@@ -1977,6 +1977,13 @@
           if (typeof _attachmentDataUrlCache !== 'undefined' && _attachmentDataUrlCache.clear) {
             _attachmentDataUrlCache.clear();
           }
+          if (!isMirrorSync && !isUndoRedo) {
+            if (Array.isArray(data._embeddedHistory)) {
+              window._conEmbeddedHistory = data._embeddedHistory.slice(-20);
+            } else if (!data._preserveEmbeddedHistory) {
+              window._conEmbeddedHistory = [];
+            }
+          }
         }
         if (!isPageRestore) {
           global._conCurrentCompetences = Array.isArray(data.competences)

@@ -606,6 +606,8 @@
         const clean = Object.assign({}, data);
         delete clean._mediaMap;
         delete clean._thumbnails;
+        delete clean._embeddedHistory;
+        delete clean._preserveEmbeddedHistory;
         if (Array.isArray(clean.pages)) {
           clean.pages = clean.pages.map(p => {
             if (!p || typeof p !== 'object') return p;
@@ -743,6 +745,8 @@
         delete clean.currentPage;
         delete clean._mediaMap;
         delete clean._thumbnails;
+        delete clean._embeddedHistory;
+        delete clean._preserveEmbeddedHistory;
 
         function cleanPageData(page) {
           if (!page || typeof page !== 'object') return;
@@ -2391,6 +2395,7 @@
         if (r && r.ok && r.boardData) {
           r.boardData._mediaMap = r.media || null;
           r.boardData._thumbnails = r.thumbnails || null;
+          r.boardData._embeddedHistory = Array.isArray(r.history) ? r.history.slice(-20) : [];
           if (r.manifest) {
             if (!r.boardData._createdAt && (r.manifest.createdAt || r.manifest._createdAt)) {
               r.boardData._createdAt = Number(r.manifest.createdAt || r.manifest._createdAt);
@@ -3273,17 +3278,6 @@
       const rawBase = boardStripJsonExt(entry.filename || '');
       const bareTitle = historyDisplayBaseName({ baseName: rawBase, classGroup: entry.classGroup });
 
-      if (typeof window.showPrompt === 'function') {
-        const result = await window.showPrompt('Duplicate session — enter new title:', bareTitle);
-        if (result === null) return;
-        const input = document.getElementById('history-duplicate-input');
-        if (input) input.value = result;
-        const sel = document.getElementById('history-duplicate-class');
-        if (sel) sel.value = entry.classGroup || '';
-        await historyDuplicateCommit();
-        return;
-      }
-
       const input = document.getElementById('history-duplicate-input');
       if (input) input.value = bareTitle;
 
@@ -3360,8 +3354,9 @@
 
         if (isArchive && typeof Desktop.readBoardArchive === 'function' && typeof Desktop.saveBoardArchive === 'function') {
           const rel = historyEntryRelativePath(entry) || entry.filename;
-          const existingParentDir = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '';
-          dupArchiveSubdir = safePrefix || existingParentDir || '';
+          dupArchiveSubdir = newClassGroup
+            ? (typeof boardGetClassSubdirForGroup === 'function' ? boardGetClassSubdirForGroup(newClassGroup) : safePrefix)
+            : '';
           const readArch = await Desktop.readBoardArchive(entry.target, rel);
           if (!readArch || !readArch.ok || !readArch.boardData) {
             throw new Error(readArch && readArch.error ? readArch.error : 'Could not read archive.');
@@ -3395,13 +3390,16 @@
           if (newClassGroup) {
             parsedData._classGroup = newClassGroup;
             parsedData.classGroup = newClassGroup;
+          } else {
+            delete parsedData._classGroup;
+            delete parsedData.classGroup;
           }
 
           // Build archive entries from the read archive components
           const baseName = boardStripJsonExt(duplicateFilename);
           const manifest = Object.assign({}, readArch.manifest || {}, {
             title: baseName,
-            classGroup: newClassGroup || (readArch.manifest && readArch.manifest.classGroup) || '',
+            classGroup: newClassGroup || '',
             plannerEntryIds: [],
             plannerEntryId: '',
             updatedAt: Date.now(),
@@ -3475,6 +3473,9 @@
               if (newClassGroup) {
                 parsed._classGroup = newClassGroup;
                 parsed.classGroup = newClassGroup;
+              } else {
+                delete parsed._classGroup;
+                delete parsed.classGroup;
               }
               duplicateContent = boardBuildSessionFileContent(parsed, 'CONSTELLATION_SESSION_EXPORT');
             }

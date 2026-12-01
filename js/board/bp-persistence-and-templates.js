@@ -216,6 +216,9 @@
 
     async function _conSaveSessionFolderBundleImpl(sessionFilename, persistedData, options = {}) {
       if (window.Desktop && Desktop.isElectron() && typeof Desktop.saveBoardArchive === 'function') {
+        if (!options.isAutosave && !options.preserveCurrentSession && !options.skipHistorySnapshot) {
+          conAppendEmbeddedHistoryVersion(persistedData);
+        }
         const archiveBundle = await conBuildSessionArchiveBundle(sessionFilename, persistedData, options);
         let targetSubdir = '';
         if (typeof options.subdir === 'string') {
@@ -369,7 +372,9 @@
         boardPersistLocalSession('constellation', finalData || persistedData, { source: 'manual-save', name: savedName });
         boardSetDirty(false, { justSaved: true });
         mdbToast(' Saved: ' + savedName);
-        if (folderName || savedName) conSaveHistorySnapshot(folderName, savedName, finalData || persistedData);
+        if ((folderName || savedName) && !/\.(cstz|zip)$/i.test(String(savedName || ''))) {
+          conSaveHistorySnapshot(folderName, savedName, finalData || persistedData);
+        }
         if (typeof boardReportActiveFileContext === 'function') boardReportActiveFileContext();
         else if (typeof window.boardReportActiveFileContext === 'function') window.boardReportActiveFileContext();
 
@@ -541,7 +546,8 @@
         const saved = await conSaveSessionFolderBundle(duplicateFilename, persistedData, {
           isManualSave: true,
           preserveCurrentSession: true,
-          subdir: dupSubdir
+          subdir: dupSubdir,
+          embeddedHistory: []
         });
 
         if (typeof historyRenderList === 'function') historyRenderList();
@@ -644,12 +650,42 @@
     }
 
     function conFormatVersionDate(filename) {
-      const m = String(filename).match(/\.v(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})\.(js|json)$/i);
+      const m = String(filename).match(/(?:^|\.)v(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:-\d+)?\.(js|json)$/i);
       if (!m) return filename;
       const dt = new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}`);
       const loc = typeof getLocale === 'function' ? getLocale() : ((typeof getLang === 'function' && { en: 'en-GB', fr: 'fr-FR', de: 'de-DE', it: 'it-IT' }[getLang()]) || 'fr-FR');
       return dt.toLocaleDateString(loc, { day: '2-digit', month: 'short', year: 'numeric' })
         + ' — ' + dt.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+
+    function conAppendEmbeddedHistoryVersion(persistedData) {
+      if (!persistedData || typeof persistedData !== 'object') return;
+      if (!Array.isArray(window._conEmbeddedHistory)) {
+        window._conEmbeddedHistory = [];
+      }
+      const now = new Date();
+      const p = n => String(n).padStart(2, '0');
+      const baseTs = `v${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}`;
+      const existingNames = new Set(window._conEmbeddedHistory.map(h => h && h.name));
+      let histFilename = `${baseTs}.json`;
+      if (existingNames.has(histFilename)) {
+        let idx = 1;
+        while (existingNames.has(`${baseTs}-${idx}.json`)) idx += 1;
+        histFilename = `${baseTs}-${idx}.json`;
+      }
+      const snapshot = JSON.parse(JSON.stringify(persistedData));
+      delete snapshot._mediaMap;
+      delete snapshot._thumbnails;
+      delete snapshot._embeddedHistory;
+      delete snapshot._preserveEmbeddedHistory;
+      window._conEmbeddedHistory.push({
+        name: histFilename,
+        data: snapshot,
+        mtimeMs: now.getTime()
+      });
+      if (window._conEmbeddedHistory.length > 20) {
+        window._conEmbeddedHistory = window._conEmbeddedHistory.slice(-20);
+      }
     }
 
     async function conSaveHistorySnapshot(folderName, filename, data) {
@@ -762,6 +798,31 @@
       body.innerHTML = '<div style="padding:24px;text-align:center;color:#555;font-size:.85rem;">' + boardEscapeHtml(_conVersionTr('conVersionsLoading', 'Loading versions…')) + '</div>';
       modal.style.display = 'flex';
 
+      const isArchive = /\.(cstz|zip)$/i.test(fname);
+      let loadedArch = null;
+      let files = [];
+
+      if (isArchive && typeof Desktop.readBoardArchive === 'function') {
+        try {
+          loadedArch = await Desktop.readBoardArchive('mindmaps', normRel);
+          if (loadedArch && loadedArch.ok && Array.isArray(loadedArch.history)) {
+            loadedArch.history.forEach(h => {
+              if (!h || !h.name || !h.data) return;
+              const vname = String(h.name).split('/').pop() || h.name;
+              const approxSize = typeof h.data === 'string' ? h.data.length : JSON.stringify(h.data).length;
+              files.push({
+                _source: 'embedded',
+                filename: vname,
+                relativePath: 'history/' + vname,
+                mtimeMs: Number(h.mtimeMs) || 0,
+                size: approxSize,
+                data: h.data
+              });
+            });
+          }
+        } catch (e) { }
+      }
+
       const histSubdir = dir ? (dir + '/history') : 'history';
       const prefix = base + '.v';
       const listFilteredVersions = async (subdirPath) => {
@@ -774,13 +835,15 @@
         });
       };
 
-      let files = [];
       try {
-        files = await listFilteredVersions(histSubdir);
-        if (!files.length && !dir) {
+        let extFiles = await listFilteredVersions(histSubdir);
+        if (!extFiles.length && !dir) {
           // Legacy fallback: older versions stored under <base>/history/
-          files = await listFilteredVersions(base + '/history');
+          extFiles = await listFilteredVersions(base + '/history');
         }
+        extFiles.forEach(ef => {
+          files.push(Object.assign({}, ef, { _source: 'external' }));
+        });
       } catch (e) { }
 
       files.sort((a, b) => (b.mtimeMs || 0) - (a.mtimeMs || 0) || String(b.filename || '').localeCompare(String(a.filename || '')));
@@ -799,6 +862,7 @@
       files.forEach(f => {
         const rp = f.relativePath || '';
         const vfname = f.filename || rp.split('/').pop() || '';
+        const isEmbedded = f._source === 'embedded';
         const row = document.createElement('div');
         row.style.cssText = 'display:flex;align-items:center;gap:8px;background:#ffffff;border:2px solid #333333;border-radius:6px;padding:8px 12px;box-shadow:2px 2px 0 #555555;';
 
@@ -817,21 +881,34 @@
         restoreBtn.onclick = async () => {
           if (!await showConfirm(_conVersionTr('conVersionsRestoreConfirm', 'Restore this version? The current board content will be replaced.'))) return;
           try {
-            const r = await Desktop.readByPath('mindmaps', rp);
-            if (!r || !r.ok || !r.content) throw new Error('Could not read version file.');
-            const data = boardParseSessionText(r.content);
+            let data = null;
+            if (isEmbedded) {
+              data = JSON.parse(JSON.stringify(f.data));
+              if (loadedArch && loadedArch.media) {
+                data._mediaMap = loadedArch.media;
+              }
+              if (loadedArch && Array.isArray(loadedArch.history)) {
+                data._embeddedHistory = loadedArch.history.slice(-20);
+              }
+            } else {
+              const r = await Desktop.readByPath('mindmaps', rp);
+              if (!r || !r.ok || !r.content) throw new Error('Could not read version file.');
+              data = boardParseSessionText(r.content);
+            }
             if (!data || (data._type !== 'constellation' && !String(data._type || '').endsWith('-constellation'))) {
               throw new Error('File does not look like a Constellation session.');
             }
             // Preserve embedded media map from parent .cstz/.zip archive if available
-            if (/\.(cstz|zip)$/i.test(fname) && typeof Desktop.readBoardArchive === 'function') {
+            if (!isEmbedded && isArchive && typeof Desktop.readBoardArchive === 'function') {
               try {
-                const arch = await Desktop.readBoardArchive('mindmaps', normRel);
-                if (arch && arch.ok && arch.media) {
-                  data._mediaMap = arch.media;
+                const arch = loadedArch || await Desktop.readBoardArchive('mindmaps', normRel);
+                if (arch && arch.ok) {
+                  if (arch.media) data._mediaMap = arch.media;
+                  if (Array.isArray(arch.history)) data._embeddedHistory = arch.history.slice(-20);
                 }
               } catch (_) { /* best-effort */ }
             }
+            data._preserveEmbeddedHistory = true;
             _conRestoreSession(data);
             if (fname) {
               _conCurrentFileName = global._conCurrentFileName = fname;
@@ -856,7 +933,54 @@
         delBtn.onclick = async () => {
           if (!await showConfirm(_conVersionTr('conVersionsDeleteConfirm', 'Delete this version?'))) return;
           try {
-            await Desktop.deleteByPath('mindmaps', rp);
+            if (isEmbedded) {
+              if (!(loadedArch && loadedArch.ok && typeof Desktop.saveBoardArchive === 'function')) {
+                throw new Error('Could not update archive.');
+              }
+              loadedArch.history = (loadedArch.history || []).filter(h => (String(h.name || '').split('/').pop() || h.name) !== vfname);
+              const entriesToSave = [
+                { name: 'manifest.json', data: JSON.stringify(loadedArch.manifest || {}, null, 2), encoding: 'utf8', store: true },
+                { name: 'board.json', data: JSON.stringify(loadedArch.boardData || {}, null, 2), encoding: 'utf8', store: true }
+              ];
+              if (loadedArch.thumbnails && typeof loadedArch.thumbnails === 'object') {
+                for (const [tName, tDataUrl] of Object.entries(loadedArch.thumbnails)) {
+                  if (tDataUrl && typeof tDataUrl === 'string') {
+                    const cIdx = tDataUrl.indexOf(',');
+                    const b64 = cIdx >= 0 ? tDataUrl.slice(cIdx + 1) : tDataUrl;
+                    entriesToSave.push({ name: tName, data: b64, encoding: 'base64', store: true });
+                  }
+                }
+              }
+              if (loadedArch.media && typeof loadedArch.media === 'object') {
+                const seenMedia = new Set();
+                for (const mEntry of Object.values(loadedArch.media)) {
+                  if (mEntry && mEntry.subPath && mEntry.base64 && !seenMedia.has(mEntry.subPath)) {
+                    seenMedia.add(mEntry.subPath);
+                    const zipPath = mEntry.subPath.startsWith('media/') ? mEntry.subPath : ('media/' + mEntry.subPath);
+                    entriesToSave.push({ name: zipPath, data: mEntry.base64, encoding: 'base64', store: true });
+                  }
+                }
+              }
+              for (const h of loadedArch.history.slice(-20)) {
+                if (!h || !h.name || !h.data) continue;
+                const cleanHName = String(h.name).replace(/^history\//, '').replace(/^\/+/, '');
+                entriesToSave.push({
+                  name: 'history/' + cleanHName,
+                  data: typeof h.data === 'string' ? h.data : JSON.stringify(h.data),
+                  encoding: 'utf8',
+                  store: false
+                });
+              }
+              const saveRes = await Desktop.saveBoardArchive('mindmaps', fname, entriesToSave, dir || undefined);
+              if (!saveRes || !saveRes.ok) {
+                throw new Error(saveRes && saveRes.error ? saveRes.error : 'Could not save archive.');
+              }
+              if (_conCurrentFileName === fname && (_conCurrentFolderName || '') === dir && Array.isArray(window._conEmbeddedHistory)) {
+                window._conEmbeddedHistory = window._conEmbeddedHistory.filter(h => (String(h.name || '').split('/').pop() || h.name) !== vfname);
+              }
+            } else {
+              await Desktop.deleteByPath('mindmaps', rp);
+            }
             row.remove();
             if (!list.children.length) {
               body.innerHTML = '<div style="padding:24px;text-align:center;color:#555;font-size:.85rem;">'

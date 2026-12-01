@@ -969,6 +969,33 @@
         });
       }
 
+      const rawEmbeddedHistory = Array.isArray(options.embeddedHistory)
+        ? options.embeddedHistory
+        : (Array.isArray(window._conEmbeddedHistory) ? window._conEmbeddedHistory : []);
+      const cappedHistory = rawEmbeddedHistory.slice(-20);
+      for (const h of cappedHistory) {
+        if (!h || !h.name || !h.data) continue;
+        const cleanName = String(h.name).replace(/^history\//, '').replace(/^\/+/, '');
+        if (!cleanName) continue;
+        let jsonStr = '';
+        if (typeof h.data === 'string') {
+          jsonStr = h.data;
+        } else {
+          const snap = Object.assign({}, h.data);
+          delete snap._mediaMap;
+          delete snap._thumbnails;
+          delete snap._embeddedHistory;
+          delete snap._preserveEmbeddedHistory;
+          jsonStr = JSON.stringify(snap);
+        }
+        entries.push({
+          name: 'history/' + cleanName,
+          data: jsonStr,
+          encoding: 'utf8',
+          store: false
+        });
+      }
+
       return {
         filename: normalizedFilename,
         baseName,

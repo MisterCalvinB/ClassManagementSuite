@@ -6463,6 +6463,70 @@
           let _handDragDrawingSnaps = null;
           let _handDragSceneSnaps = null;
           let _handUndoPushed = false;
+          let _handMirrorRaf = null;
+          let _handMirrorClearTimer = null;
+
+          function _conSendHandMirrorDelta(drawingSnaps, sceneSnaps) {
+            if (!window._conMirrorSend) return;
+            if (drawingSnaps && drawingSnaps.length) {
+              window._conMirrorSend({
+                type: 'drawing-move',
+                positions: drawingSnaps.map(({ dr }) => ({ id: String(dr.id), x: dr.x, y: dr.y }))
+              });
+              return;
+            }
+            if (!sceneSnaps) return;
+            if (sceneSnaps.nodes && sceneSnaps.nodes.length > 0) {
+              window._conMirrorSend({
+                type: 'node-move',
+                positions: sceneSnaps.nodes.map(({ n }) => ({ id: n.id, x: n.x, y: n.y }))
+              });
+            }
+            if (sceneSnaps.notes && sceneSnaps.notes.length > 0) {
+              window._conMirrorSend({
+                type: 'note-move',
+                positions: sceneSnaps.notes.map(({ note }) => ({ id: note.id, x: note.x, y: note.y }))
+              });
+            }
+            if (sceneSnaps.drawings && sceneSnaps.drawings.length > 0) {
+              window._conMirrorSend({
+                type: 'drawing-move',
+                positions: sceneSnaps.drawings.map(({ dr }) => ({ id: String(dr.id), x: dr.x, y: dr.y }))
+              });
+            }
+            if (sceneSnaps.shapes && sceneSnaps.shapes.length > 0) {
+              window._conMirrorSend({
+                type: 'shape-move',
+                positions: sceneSnaps.shapes.map(({ s }) => ({
+                  id: s.id, x: s.x, y: s.y,
+                  lx1: s.lx1, ly1: s.ly1, lx2: s.lx2, ly2: s.ly2,
+                  pts: s.pts ? s.pts.map(p => ({ ...p })) : undefined
+                }))
+              });
+            }
+            if (sceneSnaps.tables && sceneSnaps.tables.length > 0) {
+              window._conMirrorSend({
+                type: 'table-move',
+                positions: sceneSnaps.tables.map(({ tbl }) => ({ id: tbl.id, x: tbl.x, y: tbl.y }))
+              });
+            }
+            if (sceneSnaps.media && sceneSnaps.media.length > 0) {
+              window._conMirrorSend({
+                type: 'media-move',
+                positions: sceneSnaps.media.map(({ item }) => ({ id: item.id, x: item.x, y: item.y }))
+              });
+            }
+            if (sceneSnaps.masks && sceneSnaps.masks.length > 0) {
+              sceneSnaps.masks.forEach(({ m }) => {
+                window._conMirrorSend({ type: 'mask-move', id: m.id, x: m.x, y: m.y });
+              });
+            }
+            if (sceneSnaps.groups && sceneSnaps.groups.length > 0) {
+              sceneSnaps.groups.forEach(({ g }) => {
+                window._conMirrorSend({ type: 'group-move', groupId: g.id, gx: g._px, gy: g._py });
+              });
+            }
+          }
 
           function _conBuildHandSceneSnaps() {
             const boardEl = document.getElementById('constellation-board');
@@ -6609,43 +6673,7 @@
               });
             }
             if (typeof conGroupRefitAll === 'function') conGroupRefitAll();
-            // Mirror sync
-            if (window._conMirrorSend) {
-              if (snaps.nodes && snaps.nodes.length > 0) {
-                window._conMirrorSend({
-                  type: 'node-move',
-                  positions: snaps.nodes.map(({ n }) => ({ id: n.id, x: n.x, y: n.y }))
-                });
-              }
-              if (snaps.notes && snaps.notes.length > 0) {
-                window._conMirrorSend({
-                  type: 'note-move',
-                  positions: snaps.notes.map(({ note }) => ({ id: note.id, x: note.x, y: note.y }))
-                });
-              }
-              if (snaps.drawings && snaps.drawings.length > 0) {
-                window._conMirrorSend({
-                  type: 'drawing-move',
-                  positions: snaps.drawings.map(({ dr }) => ({ id: dr.id, x: dr.x, y: dr.y }))
-                });
-              }
-              if (snaps.shapes && snaps.shapes.length > 0) {
-                window._conMirrorSend({
-                  type: 'shape-move',
-                  positions: snaps.shapes.map(({ s }) => ({
-                    id: s.id, x: s.x, y: s.y,
-                    lx1: s.lx1, ly1: s.ly1, lx2: s.lx2, ly2: s.ly2,
-                    pts: s.pts ? s.pts.map(p => ({ ...p })) : undefined
-                  }))
-                });
-              }
-              if (snaps.tables && snaps.tables.length > 0) {
-                window._conMirrorSend({
-                  type: 'table-move',
-                  positions: snaps.tables.map(({ tbl }) => ({ id: tbl.id, x: tbl.x, y: tbl.y }))
-                });
-              }
-            }
+            _conSendHandMirrorDelta(null, snaps);
             if (typeof conMarkDirty === 'function') conMarkDirty();
             else if (typeof window.conMarkBoardDirty === 'function') window.conMarkBoardDirty();
         if (typeof window.boardSetDirty === 'function') window.boardSetDirty(true);
@@ -6670,6 +6698,11 @@
             if (!_conDrawHandMode) return;
             e.preventDefault();
             drawOverlay.setPointerCapture(e.pointerId);
+            if (_handMirrorClearTimer) {
+              clearTimeout(_handMirrorClearTimer);
+              _handMirrorClearTimer = null;
+            }
+            window._conMirrorDragging = true;
             const b = document.getElementById('constellation-board');
             const pos = getBoardPos(e);
             _handActive = true;
@@ -6716,8 +6749,20 @@
                 }
                 if (typeof _conDrawingUpdateHandles === 'function') _conDrawingUpdateHandles(dr);
               });
+              if (window._conMirrorSend && !_handMirrorRaf) {
+                _handMirrorRaf = requestAnimationFrame(function () {
+                  _handMirrorRaf = null;
+                  _conSendHandMirrorDelta(_handDragDrawingSnaps, null);
+                });
+              }
             } else if (_handDragSceneSnaps) {
               _conApplyHandSceneDelta(_handDragSceneSnaps, dx, dy);
+              if (window._conMirrorSend && !_handMirrorRaf) {
+                _handMirrorRaf = requestAnimationFrame(function () {
+                  _handMirrorRaf = null;
+                  _conSendHandMirrorDelta(null, _handDragSceneSnaps);
+                });
+              }
             } else {
               const b = document.getElementById('constellation-board');
               if (b) {
@@ -6729,12 +6774,12 @@
 
           function _conHandEnd() {
             if (!_handActive) return;
+            if (_handMirrorRaf) {
+              cancelAnimationFrame(_handMirrorRaf);
+              _handMirrorRaf = null;
+            }
             if (_handDragDrawingSnaps && _handDragDrawingSnaps.length) {
-              if (window._conMirrorSend) {
-                _handDragDrawingSnaps.forEach(function (snap) {
-                  window._conMirrorSend({ type: 'drawing-move', id: String(snap.dr.id), x: snap.dr.x, y: snap.dr.y });
-                });
-              }
+              _conSendHandMirrorDelta(_handDragDrawingSnaps, null);
               if (typeof conMarkDirty === 'function') conMarkDirty();
               else if (typeof window.conMarkBoardDirty === 'function') window.conMarkBoardDirty();
         if (typeof window.boardSetDirty === 'function') window.boardSetDirty(true);
@@ -6745,6 +6790,10 @@
             _handDragSceneSnaps = null;
             _handUndoPushed = false;
             _conDrawSyncOverlayCursor();
+            _handMirrorClearTimer = setTimeout(function () {
+              _handMirrorClearTimer = null;
+              window._conMirrorDragging = false;
+            }, 60);
           }
 
           drawOverlay.addEventListener('pointerup', _conHandEnd, true);
@@ -6923,34 +6972,25 @@
         // Apply
         const boardCenterX = bw / 2;
         const boardCenterY = bh / 2;
+        const movedNodes = [];
         units.forEach(unit => {
           if (unit.isGroup) {
             unit.memberOffsets.forEach(({ n, dx, dy, w, h }) => {
               n.x = unit.cx + dx - w / 2; n.y = unit.cy + dy - h / 2;
               n.baseX = boardCenterX + (n.x - boardCenterX) / conCurrentZoom;
               n.baseY = boardCenterY + (n.y - boardCenterY) / conCurrentZoom;
-              n.el.style.transition = 'left 0.4s ease, top 0.4s ease';
-              n.el.style.left = n.x + 'px'; n.el.style.top = n.y + 'px';
+              movedNodes.push(n);
             });
-          } else {
+          } else if (!unit.locked) {
             unit.node.x = unit.cx - unit.w / 2; unit.node.y = unit.cy - unit.h / 2;
             unit.node.baseX = boardCenterX + (unit.node.x - boardCenterX) / conCurrentZoom;
             unit.node.baseY = boardCenterY + (unit.node.y - boardCenterY) / conCurrentZoom;
-            unit.node.el.style.transition = 'left 0.4s ease, top 0.4s ease';
-            if (!unit.locked) {
-              unit.node.el.style.left = unit.node.x + 'px'; unit.node.el.style.top = unit.node.y + 'px';
-            }
+            movedNodes.push(unit.node);
           }
         });
-
-        conRedrawEdges(); conGroupRefitAll();
-        setTimeout(() => {
-          units.forEach(u => {
-            if (u.isGroup) u.memberOffsets.forEach(({ n }) => { n.el.style.transition = ''; });
-            else u.node.el.style.transition = '';
-          });
-          conRedrawEdges(); conGroupRefitAll();
-        }, 450);
+        if (typeof window._conCommitAnimatedNodeMoves === 'function') {
+          window._conCommitAnimatedNodeMoves(movedNodes);
+        }
       };
 
       // Spread members within a single group (e.g., newly created group from drag & drop)
