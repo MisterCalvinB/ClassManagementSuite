@@ -133,15 +133,18 @@
     try {
       var res = await global.Desktop.listByPath('mindmaps', '', {
         extensions: ['.cstz', '.js', '.json'],
-        recursive: true
+        recursive: true,
+        excludeDirs: ['archived', 'history', 'pics', 'sounds', 'videos', 'pdf', 'templates']
       });
       var files = (res && res.ok && Array.isArray(res.files)) ? res.files : [];
       var BATCH = 8;
       for (var i = 0; i < files.length; i += BATCH) {
         var chunk = files.slice(i, i + BATCH);
         await Promise.all(chunk.map(async function (f) {
-          var rel = f.relativePath || f.filename || '';
+          var rel = String((f && (f.relativePath || f.filename)) || '').replace(/\\/g, '/');
           if (!rel) return;
+          if (rel.startsWith('history/') || rel.indexOf('/history/') !== -1) return;
+          if (/\.v\d{8}-\d{6}\.(js|json|cstz|zip)$/i.test(rel) || /-Autosave\.(js|json|cstz|zip)$/i.test(rel)) return;
           var ids = [];
           var savedAt = f.mtimeMs || 0;
           try {

@@ -642,7 +642,7 @@
 
     async function conSaveHistorySnapshot(folderName, filename, data) {
       if (!(window.Desktop && Desktop.isElectron())) return;
-      if (!folderName) return; // For .cstz archives without companion folders, skip loose disk snapshots
+      if (!folderName || /\.(cstz|zip)$/i.test(String(filename || ''))) return; // Skip loose disk snapshots for .cstz/.zip archives (even inside class folders)
       try {
         const base = boardStripJsonExt(filename);
         const now = new Date();
