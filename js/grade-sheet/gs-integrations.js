@@ -544,6 +544,9 @@
         config.grading.modelKey = testObj.scaleModelId;
         config.grading.pendingModelKey = testObj.scaleModelId;
         if (testObj.scaleBank) config.grading.scaleBank = testObj.scaleBank;
+        if (typeof applyScaleModelToConfig === 'function') {
+          applyScaleModelToConfig(config, testObj.scaleModelId, testObj.scaleBank || null);
+        }
       }
 
       // 4. Record linkage

@@ -1837,28 +1837,36 @@
         rebuildManualInputs();
       };
 
-      modelSel.onchange = () => { draft.pendingModelKey = modelSel.value; };
-
-      document.getElementById("grading-popup-apply-model").onclick = () => {
-        const key = draft.pendingModelKey;
+      function applyDraftModel(key) {
         if (key === "custom") {
+          draft.modelKey = "custom";
           draft.mode = "manual";
           syncModeSelectFromDraft();
         } else {
           // Apply model thresholds temporarily to draft
-          const tmpConfig = { grading: { mode: draft.mode, passPercentGrade4: draft.passPercentGrade4, modelKey: draft.pendingModelKey, pendingModelKey: draft.pendingModelKey, scaleBank: draft.scaleBank, manualThresholds: Object.assign({}, draft.manualThresholds) } };
+          const tmpConfig = { criteria: config.criteria, grading: { mode: draft.mode, passPercentGrade4: draft.passPercentGrade4, modelKey: key, pendingModelKey: key, scaleBank: draft.scaleBank, manualThresholds: Object.assign({}, draft.manualThresholds) } };
           applyScaleModelToConfig(tmpConfig, key, draft.scaleBank);
           Object.assign(draft, tmpConfig.grading);
           draft.mode = tmpConfig.grading.mode;
           modeEl.value = draft.mode;
-          draft.manualPoints = buildManualPointsFromPercents(draft.manualThresholds, totalPossible);
+          const steps = getTestGradeSteps({ ...config, grading: draft });
+          draft.manualPoints = buildManualPointsFromPercents(draft.manualThresholds, totalPossible, steps);
           if (draft.manualInputMode === "points") {
-            draft.manualThresholds = buildManualPercentsFromPoints(draft.manualPoints, totalPossible, draft.manualThresholds);
+            draft.manualThresholds = buildManualPercentsFromPoints(draft.manualPoints, totalPossible, draft.manualThresholds, steps);
           }
         }
         syncModeSelectFromDraft();
         rebuildManualInputs();
         refreshManualVis();
+      }
+
+      modelSel.onchange = () => {
+        draft.pendingModelKey = modelSel.value;
+        applyDraftModel(modelSel.value);
+      };
+
+      document.getElementById("grading-popup-apply-model").onclick = () => {
+        applyDraftModel(draft.pendingModelKey);
       };
 
       pass4El.oninput = () => { draft.passPercentGrade4 = evaluatePass4Formula(pass4El.value, draft.passPercentGrade4 || 66.67); };
@@ -3147,18 +3155,16 @@
         syncGradingModeSelect(); refreshGradingVis();
       });
 
-      gradingModelChips.addEventListener("click", e => {
-        const chip = e.target.closest(".chip[data-value]");
-        if (!chip) return;
-        _toptGradingChanged = true;
+      function applyModelToDraft(key) {
         totalPossible = getCurrentTotalPossible();
-        const key = chip.dataset.value;
         gradingDraft.pendingModelKey = key;
         if (key === "custom") {
-          gradingDraft.mode = "manual"; gradingDraft.manualInputMode = "percent";
+          gradingDraft.modelKey = "custom";
+          gradingDraft.mode = "manual";
+          gradingDraft.manualInputMode = "percent";
           syncGradingModeSelect();
         } else {
-          const tmpConfig = { grading: { mode: gradingDraft.mode, passPercentGrade4: gradingDraft.passPercentGrade4, modelKey: key, pendingModelKey: key, scaleBank: gradingDraft.scaleBank, manualThresholds: Object.assign({}, gradingDraft.manualThresholds) } };
+          const tmpConfig = { criteria: config.criteria, grading: { mode: gradingDraft.mode, passPercentGrade4: gradingDraft.passPercentGrade4, modelKey: key, pendingModelKey: key, scaleBank: gradingDraft.scaleBank, manualThresholds: Object.assign({}, gradingDraft.manualThresholds) } };
           applyScaleModelToConfig(tmpConfig, key, gradingDraft.scaleBank);
           Object.assign(gradingDraft, tmpConfig.grading);
           gradingDraft.mode = tmpConfig.grading.mode;
@@ -3173,7 +3179,16 @@
           if (gradingDraft.manualInputMode === "points") gradingDraft.manualThresholds = buildManualPercentsFromPoints(gradingDraft.manualPoints, totalPossible, gradingDraft.manualThresholds, steps);
           syncGradingModeSelect();
         }
-        rebuildModelChips(); rebuildGradingManualInputs(); refreshGradingVis();
+        rebuildModelChips();
+        rebuildGradingManualInputs();
+        refreshGradingVis();
+      }
+
+      gradingModelChips.addEventListener("click", e => {
+        const chip = e.target.closest(".chip[data-value]");
+        if (!chip) return;
+        _toptGradingChanged = true;
+        applyModelToDraft(chip.dataset.value);
       });
 
       gradingPass4El.oninput = () => {
@@ -3630,16 +3645,14 @@
                   break;
                 }
               }
-              if (matchedModelKey) {
+              if (matchedModelKey && !overlay.classList.contains('hidden')) {
                 if (matchedBankFn) {
                   gradingDraft.scaleBank = matchedBankFn;
                   const scaleBankEl = document.getElementById('topt-grading-scale-bank');
                   if (scaleBankEl) scaleBankEl.value = matchedBankFn;
                 }
-                gradingDraft.pendingModelKey = matchedModelKey;
-                gradingDraft.modelKey = matchedModelKey;
-                if (typeof rebuildModelChips === 'function') rebuildModelChips();
-                if (typeof updateLiveGradePreview === 'function') updateLiveGradePreview();
+                applyModelToDraft(matchedModelKey);
+                _toptGradingChanged = true;
               }
             }
             const inheritBadge = document.getElementById("topt-criteria-inherited-badge");
