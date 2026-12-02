@@ -1780,11 +1780,12 @@
             }
         }
 
-        const DARK_BG_MODE_ANIMS = new Set(['aurora-waves', 'starfield-twinkle']);
+        const DARK_BG_MODE_ANIMS = new Set(['aurora-waves', 'starfield-twinkle', 'falling-snow']);
         const BG_MODE_ANIMS = new Set([
             'gradient-shift', 'shimmer-dots', 'aurora-waves', 'floating-shapes',
             'breathing-halo', 'ripple-rings', 'starfield-twinkle', 'lava-blobs',
-            'confetti-drift', 'horizon-glow'
+            'confetti-drift', 'horizon-glow',
+            'falling-leaves', 'falling-snow', 'spring-prairie', 'summer-flower-field', 'water-pebbles'
         ]);
 
         function resolveModeTextColor(rawColor, animId) {
@@ -1913,6 +1914,188 @@
                 const sun = document.createElement('div');
                 sun.className = 'mode-horizon-sun';
                 bg.appendChild(sun);
+            } else if (anim === 'falling-leaves') {
+                const leafColors = ['#c96b4b', '#e2b659', '#b85a44', '#8fa86b', '#d9934c', '#a85d46'];
+                const mapleSvg = (c) => `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 L19 10 L27 8 L22 15 L29 19 L21 21 L22 26 L16 23 L10 26 L11 21 L3 19 L10 15 L5 8 L13 10 Z" fill="${c}" opacity="0.88"/><path d="M16 23 L16 30 M16 22 L16 9 M16 17 L10 13 M16 17 L22 13" stroke="rgba(60,30,15,0.28)" stroke-width="1.2" stroke-linecap="round" fill="none"/></svg>`;
+                const ovalSvg = (c) => `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 C23 8 25 18 16 25 C7 18 9 8 16 3 Z" fill="${c}" opacity="0.86"/><path d="M16 25 L16 30 M16 24 L16 7 M16 18 L12 14 M16 14 L20 10" stroke="rgba(60,30,15,0.28)" stroke-width="1.2" stroke-linecap="round" fill="none"/></svg>`;
+                for (let i = 0; i < 22; i++) {
+                    const wrap = document.createElement('div');
+                    wrap.className = 'mode-leaf-wrap';
+                    wrap.style.left = ((i * 29 + 5) % 94 + 2) + '%';
+                    wrap.style.animationDuration = (9.5 + (i % 6) * 1.4) + 's';
+                    wrap.style.animationDelay = ((i % 9) * -1.4) + 's';
+                    const inner = document.createElement('div');
+                    inner.className = 'mode-leaf-inner';
+                    const size = 22 + ((i * 5) % 18);
+                    inner.style.width = size + 'px';
+                    inner.style.height = size + 'px';
+                    inner.style.animationDuration = (2.8 + (i % 5) * 0.55) + 's';
+                    inner.style.animationDelay = ((i % 4) * -0.7) + 's';
+                    const color = leafColors[i % leafColors.length];
+                    inner.innerHTML = (i % 2 === 0) ? mapleSvg(color) : ovalSvg(color);
+                    wrap.appendChild(inner);
+                    bg.appendChild(wrap);
+                }
+            } else if (anim === 'falling-snow') {
+                for (let i = 1; i <= 2; i++) {
+                    const hill = document.createElement('div');
+                    hill.className = 'mode-snow-hill mode-snow-hill-' + i;
+                    bg.appendChild(hill);
+                }
+                for (let i = 0; i < 18; i++) {
+                    const bokeh = document.createElement('span');
+                    bokeh.className = 'mode-snow-bokeh';
+                    const size = 4 + (i % 7);
+                    bokeh.style.width = size + 'px';
+                    bokeh.style.height = size + 'px';
+                    bokeh.style.left = ((i * 37 + 7) % 96 + 2) + '%';
+                    bokeh.style.animationDuration = (11 + (i % 6) * 1.8) + 's';
+                    bokeh.style.animationDelay = ((i % 8) * -1.6) + 's';
+                    bg.appendChild(bokeh);
+                }
+                const crystalSvgA = `<svg viewBox="0 0 32 32" aria-hidden="true"><g stroke="#f8fafc" stroke-width="1.6" stroke-linecap="round" fill="none"><line x1="16" y1="2" x2="16" y2="30"/><line x1="3.9" y1="9" x2="28.1" y2="23"/><line x1="3.9" y1="23" x2="28.1" y2="9"/><path d="M13 6 L16 9 L19 6 M13 26 L16 23 L19 26 M6.5 13 L9.5 12.2 L8.7 9.2 M25.5 19 L22.5 19.8 L23.3 22.8 M8.7 22.8 L9.5 19.8 L6.5 19 M23.3 9.2 L22.5 12.2 L25.5 13"/></g></svg>`;
+                const crystalSvgB = `<svg viewBox="0 0 32 32" aria-hidden="true"><g stroke="#dbeafe" stroke-width="1.5" stroke-linecap="round" fill="none"><line x1="16" y1="3" x2="16" y2="29"/><line x1="4.7" y1="9.5" x2="27.3" y2="22.5"/><line x1="4.7" y1="22.5" x2="27.3" y2="9.5"/><circle cx="16" cy="16" r="4.2"/></g></svg>`;
+                for (let i = 0; i < 18; i++) {
+                    const wrap = document.createElement('div');
+                    wrap.className = 'mode-snow-wrap';
+                    wrap.style.left = ((i * 43 + 3) % 94 + 3) + '%';
+                    wrap.style.animationDuration = (8.5 + (i % 5) * 1.7) + 's';
+                    wrap.style.animationDelay = ((i % 7) * -1.5) + 's';
+                    const flake = document.createElement('div');
+                    flake.className = 'mode-snow-flake';
+                    const size = 14 + ((i * 5) % 16);
+                    flake.style.width = size + 'px';
+                    flake.style.height = size + 'px';
+                    flake.style.animationDuration = (3.4 + (i % 4) * 0.8) + 's';
+                    flake.innerHTML = (i % 2 === 0) ? crystalSvgA : crystalSvgB;
+                    wrap.appendChild(flake);
+                    bg.appendChild(wrap);
+                }
+            } else if (anim === 'spring-prairie') {
+                for (let i = 1; i <= 3; i++) {
+                    const hill = document.createElement('div');
+                    hill.className = 'mode-prairie-hill mode-prairie-hill-' + i;
+                    bg.appendChild(hill);
+                }
+                const grassColors = ['#6abf8e', '#58ad7d', '#7dcf9e', '#4c996d'];
+                for (let i = 0; i < 28; i++) {
+                    const blade = document.createElement('div');
+                    blade.className = 'mode-prairie-blade';
+                    blade.style.left = (i * 3.6 + (i % 3) * 0.7) + '%';
+                    const h = 44 + ((i * 17) % 52);
+                    blade.style.height = h + 'px';
+                    blade.style.animationDuration = (2.8 + (i % 5) * 0.45) + 's';
+                    blade.style.animationDelay = ((i % 6) * -0.5) + 's';
+                    const col = grassColors[i % grassColors.length];
+                    const hasBud = i % 4 === 0;
+                    blade.innerHTML = `<svg viewBox="0 0 24 80" preserveAspectRatio="none" aria-hidden="true"><path d="M12 80 Q10 42 15 8 Q17 42 15 80 Z" fill="${col}" opacity="0.82"/>${hasBud ? '<circle cx="15" cy="9" r="3.5" fill="#f2b5d4" opacity="0.9"/>' : ''}</svg>`;
+                    bg.appendChild(blade);
+                }
+                const petalColors = ['#f6c1d8', '#ffffff', '#fde68a', '#f9d5e5'];
+                for (let i = 0; i < 14; i++) {
+                    const petal = document.createElement('span');
+                    petal.className = 'mode-prairie-petal';
+                    petal.style.left = ((i * 31 + 6) % 92 + 4) + '%';
+                    petal.style.background = petalColors[i % petalColors.length];
+                    petal.style.animationDuration = (9 + (i % 5) * 1.6) + 's';
+                    petal.style.animationDelay = ((i % 7) * -1.4) + 's';
+                    bg.appendChild(petal);
+                }
+                const bflyColors = ['#d97fa8', '#e2c96e', '#5b8fcc'];
+                for (let i = 0; i < 3; i++) {
+                    const bf = document.createElement('div');
+                    bf.className = 'mode-prairie-butterfly mode-prairie-butterfly-' + (i + 1);
+                    const c = bflyColors[i % bflyColors.length];
+                    bf.innerHTML = `<svg viewBox="0 0 36 28" aria-hidden="true"><path class="bf-wing-l" d="M18 14 C10 2 2 4 4 13 C5 19 13 18 18 15 Z" fill="${c}" opacity="0.85"/><path class="bf-wing-r" d="M18 14 C26 2 34 4 32 13 C31 19 23 18 18 15 Z" fill="${c}" opacity="0.85"/><path class="bf-wing-l" d="M18 15 C11 17 6 24 11 26 C15 27 17 21 18 16 Z" fill="${c}" opacity="0.7"/><path class="bf-wing-r" d="M18 15 C25 17 30 24 25 26 C21 27 19 21 18 16 Z" fill="${c}" opacity="0.7"/><rect x="17" y="9" width="2" height="12" rx="1" fill="#475569"/></svg>`;
+                    bg.appendChild(bf);
+                }
+            } else if (anim === 'summer-flower-field') {
+                const sun = document.createElement('div');
+                sun.className = 'mode-summer-sun';
+                const rays = document.createElement('div');
+                rays.className = 'mode-summer-rays';
+                rays.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${Array.from({ length: 12 }, (_, k) => `<polygon points="50,50 46,2 54,2" fill="rgba(255,244,184,0.45)" transform="rotate(${k * 30} 50 50)"/>`).join('')}</svg>`;
+                sun.appendChild(rays);
+                bg.appendChild(sun);
+                const bloomColors = ['#e2c96e', '#d97fa8', '#5b8fcc', '#c96b6b', '#f4a261', '#ffffff'];
+                for (let i = 0; i < 22; i++) {
+                    const flower = document.createElement('div');
+                    flower.className = 'mode-summer-flower';
+                    flower.style.left = (i * 4.6 + (i % 3) * 0.8) + '%';
+                    const h = 74 + ((i * 23) % 72);
+                    flower.style.height = h + 'px';
+                    flower.style.animationDuration = (3.2 + (i % 5) * 0.5) + 's';
+                    flower.style.animationDelay = ((i % 7) * -0.55) + 's';
+                    const petalCol = bloomColors[i % bloomColors.length];
+                    const centerCol = petalCol === '#e2c96e' ? '#b86b35' : '#f2c94c';
+                    const petals = Array.from({ length: 6 }, (_, p) => `<ellipse cx="24" cy="11" rx="4.2" ry="7.2" fill="${petalCol}" transform="rotate(${p * 60} 24 20)"/>`).join('');
+                    flower.innerHTML = `<svg viewBox="0 0 48 110" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><path d="M24 110 Q21 68 24 22" stroke="#58a36f" stroke-width="2.6" stroke-linecap="round" fill="none"/><path d="M23 76 Q13 68 11 58 Q19 61 23 72 Z" fill="#6abf8e"/><path d="M24 64 Q34 56 36 46 Q28 49 24 60 Z" fill="#6abf8e"/>${petals}<circle cx="24" cy="20" r="5" fill="${centerCol}"/></svg>`;
+                    bg.appendChild(flower);
+                }
+                for (let i = 0; i < 18; i++) {
+                    const mote = document.createElement('span');
+                    mote.className = 'mode-summer-pollen';
+                    const size = 4 + (i % 5);
+                    mote.style.width = size + 'px';
+                    mote.style.height = size + 'px';
+                    mote.style.left = ((i * 37 + 5) % 94 + 3) + '%';
+                    mote.style.top = ((i * 47 + 12) % 75 + 15) + '%';
+                    mote.style.animationDuration = (5.5 + (i % 5) * 1.1) + 's';
+                    mote.style.animationDelay = ((i % 6) * -1.1) + 's';
+                    bg.appendChild(mote);
+                }
+            } else if (anim === 'water-pebbles') {
+                for (let i = 1; i <= 3; i++) {
+                    const caustic = document.createElement('div');
+                    caustic.className = 'mode-water-caustic mode-water-caustic-' + i;
+                    bg.appendChild(caustic);
+                }
+                const stoneColors = ['#8fa3a8', '#a6b5b0', '#c4bcb0', '#7c8e94', '#b8aea2', '#9ab0a9'];
+                for (let i = 0; i < 20; i++) {
+                    const pebble = document.createElement('div');
+                    pebble.className = 'mode-pebble';
+                    const w = 36 + ((i * 19) % 52);
+                    const h = Math.round(w * (0.64 + (i % 3) * 0.08));
+                    pebble.style.width = w + 'px';
+                    pebble.style.height = h + 'px';
+                    pebble.style.left = ((i * 29 + 6) % 90 + 3) + '%';
+                    pebble.style.top = ((i * 41 + 8) % 82 + 6) + '%';
+                    pebble.style.transform = `rotate(${((i * 37) % 50) - 25}deg)`;
+                    const col = stoneColors[i % stoneColors.length];
+                    pebble.innerHTML = `<svg viewBox="0 0 60 44" aria-hidden="true"><path d="M10 24 C6 12 18 4 32 5 C48 6 56 14 54 26 C52 37 38 40 24 39 C13 38 12 32 10 24 Z" fill="${col}" opacity="0.62"/><path d="M16 14 C22 9 34 8 42 12" stroke="rgba(255,255,255,0.45)" stroke-width="2.5" stroke-linecap="round" fill="none"/><path d="M16 34 C26 38 40 37 48 31" stroke="rgba(15,35,45,0.18)" stroke-width="2.5" stroke-linecap="round" fill="none"/></svg>`;
+                    bg.appendChild(pebble);
+                    if (i % 4 === 0) {
+                        const eddy = document.createElement('span');
+                        eddy.className = 'mode-pebble-eddy';
+                        eddy.style.width = (w + 26) + 'px';
+                        eddy.style.height = (h + 20) + 'px';
+                        eddy.style.left = pebble.style.left;
+                        eddy.style.top = pebble.style.top;
+                        eddy.style.animationDelay = ((i % 5) * -0.9) + 's';
+                        bg.appendChild(eddy);
+                    }
+                }
+                for (let i = 0; i < 18; i++) {
+                    const stream = document.createElement('div');
+                    stream.className = 'mode-water-current';
+                    stream.style.top = ((i * 31 + 4) % 90 + 5) + '%';
+                    stream.style.width = (90 + (i % 5) * 35) + 'px';
+                    stream.style.animationDuration = (4.8 + (i % 6) * 0.9) + 's';
+                    stream.style.animationDelay = ((i % 8) * -0.9) + 's';
+                    stream.innerHTML = `<svg viewBox="0 0 120 20" preserveAspectRatio="none" aria-hidden="true"><path d="M2 10 Q32 3 62 10 T118 10" stroke="rgba(255,255,255,0.58)" stroke-width="2" stroke-linecap="round" fill="none"/></svg>`;
+                    bg.appendChild(stream);
+                }
+                for (let i = 0; i < 12; i++) {
+                    const bubble = document.createElement('span');
+                    bubble.className = 'mode-water-bubble';
+                    const size = 5 + (i % 6);
+                    bubble.style.width = size + 'px';
+                    bubble.style.height = size + 'px';
+                    bubble.style.top = ((i * 43 + 9) % 86 + 7) + '%';
+                    bubble.style.animationDuration = (6.2 + (i % 5) * 1.1) + 's';
+                    bubble.style.animationDelay = ((i % 7) * -1.1) + 's';
+                    bg.appendChild(bubble);
+                }
             }
 
             overlay.insertBefore(bg, overlay.firstChild);

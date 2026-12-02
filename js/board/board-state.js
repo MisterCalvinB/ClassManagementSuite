@@ -102,6 +102,28 @@
     global._conPageSnapshotPngs = _conPageSnapshotPngsList;
   }
 
+  // Global property descriptor for _conPreviewSelectedIdx (checked page indices in Pages popup)
+  var _conPreviewSelectedIdxSet = (global._conPreviewSelectedIdx instanceof Set) ? global._conPreviewSelectedIdx : new Set();
+  try {
+    Object.defineProperty(global, '_conPreviewSelectedIdx', {
+      get: function () { return _conPreviewSelectedIdxSet; },
+      set: function (v) { _conPreviewSelectedIdxSet = (v instanceof Set) ? v : new Set(); },
+      configurable: true,
+      enumerable: true
+    });
+    if (typeof window !== 'undefined' && window !== global) {
+      Object.defineProperty(window, '_conPreviewSelectedIdx', {
+        get: function () { return _conPreviewSelectedIdxSet; },
+        set: function (v) { _conPreviewSelectedIdxSet = (v instanceof Set) ? v : new Set(); },
+        configurable: true,
+        enumerable: true
+      });
+    }
+  } catch (_) {
+    global._conPreviewSelectedIdx = _conPreviewSelectedIdxSet;
+    if (typeof window !== 'undefined') window._conPreviewSelectedIdx = _conPreviewSelectedIdxSet;
+  }
+
   var conTitle = global.conTitle = global.conTitle || '';
   var _conCurrentPageIndex = 0;
 

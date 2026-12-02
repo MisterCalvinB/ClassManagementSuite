@@ -42,7 +42,6 @@
     function svg() { return document.getElementById('constellation-svg'); }
     global.svg = window.svg = svg;
     let _conCopiedPages = []; // clipboard for copy/paste page(s)
-    let _conPreviewSelectedIdx = new Set(); // checked page indices in Pages popup
     let _conAttachmentCounter = 0;
     // conAttachments is managed globally in board-state.js
     let _conMirrorAttachmentPreload = {}; // attachmentId -> dataUrl, populated by mirror mode

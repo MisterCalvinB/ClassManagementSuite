@@ -349,24 +349,59 @@
     return res;
   }
 
+  function getCalPrefs() {
+    if (global.LauncherConfig && global.LauncherConfig.get().calendar) {
+      return global.LauncherConfig.get().calendar;
+    }
+    return { defaultView: 'month', weekStart: 1, showWeekends: true, hidePastToday: false, lookaheadDays: 7, hiddenTypes: [], classFilter: '' };
+  }
+
+  function isPastEventToday(ev) {
+    if (!ev || !ev.time) return false;
+    var parts = String(ev.timeEnd || ev.time).split(':');
+    var h = parseInt(parts[0], 10);
+    var m = parseInt(parts[1], 10) || 0;
+    if (isNaN(h)) return false;
+    var now = new Date();
+    var evMin = h * 60 + m;
+    var nowMin = now.getHours() * 60 + now.getMinutes();
+    return evMin < nowMin;
+  }
+
+  function filterDayEvents(events, ds) {
+    var prefs = getCalPrefs();
+    var hiddenTypes = Array.isArray(prefs.hiddenTypes) ? prefs.hiddenTypes : [];
+    var clsFilter = prefs.classFilter || '';
+    var today = localTodayStr();
+    var hidePast = !!prefs.hidePastToday && ds === today;
+    return (events || []).filter(function (ev) {
+      if (hiddenTypes.indexOf(ev.type || 'lesson') !== -1) return false;
+      if (clsFilter && ev.classId !== clsFilter) return false;
+      if (hidePast && isPastEventToday(ev)) return false;
+      return true;
+    });
+  }
+
+  function getFilteredDayInfo(ds) {
+    var raw = getDayInfo(ds);
+    return { holiday: raw.holiday, events: filterDayEvents(raw.events, ds), allEvents: raw.events };
+  }
+
   function loadSavedView() {
+    var prefs = getCalPrefs();
+    if (prefs.defaultView && VALID_VIEWS[prefs.defaultView]) return prefs.defaultView;
     try {
-      if (typeof global.sbGetPrefs === 'function') {
-        var v = global.sbGetPrefs()[STORAGE_VIEW_KEY];
-        if (v && VALID_VIEWS[v]) return v;
-      }
+      var v = localStorage.getItem(STORAGE_VIEW_KEY);
+      if (v && VALID_VIEWS[v]) return v;
     } catch (e) {}
     return 'month';
   }
 
   function saveView(view) {
-    try {
-      if (typeof global.sbSavePrefs === 'function') {
-        var obj = {};
-        obj[STORAGE_VIEW_KEY] = view;
-        global.sbSavePrefs(obj);
-      }
-    } catch (e) {}
+    if (global.LauncherConfig) {
+      global.LauncherConfig.update({ calendar: { defaultView: view } }, false);
+    }
+    try { localStorage.setItem(STORAGE_VIEW_KEY, view); } catch (e) {}
   }
 
   function openSlot(slot) {
@@ -553,7 +588,10 @@
         var ev = info.events[i];
         var clsName = resolveClassName(ev.classId, ev.className);
         var title = ev.topic || clsName || '—';
-        html += '<button type="button" class="sb-cal-agenda-item" data-action="open-event" data-date="' + esc(ds) + '" data-idx="' + i + '">';
+        var clsColor = (ev.classId && state.classMeta[ev.classId] && state.classMeta[ev.classId].color) || '';
+        var styleAttr = clsColor ? ' style="border-left: 4px solid ' + esc(clsColor) + ';"' : '';
+        var rawIdx = info.allEvents ? info.allEvents.indexOf(ev) : i;
+        html += '<button type="button" class="sb-cal-agenda-item" data-action="open-event" data-date="' + esc(ds) + '" data-idx="' + rawIdx + '"' + styleAttr + '>';
         html += '<span class="sb-tag ' + typeClass(ev.type) + '">' + esc(typeLabel(ev.type)) + '</span>';
         if (ev.time) html += '<span class="sb-cal-agenda-time">' + esc(ev.time) + '</span>';
         html += '<span class="sb-cal-agenda-title" title="' + esc(title) + '">' + esc(title) + '</span>';
@@ -566,14 +604,14 @@
     return html;
   }
 
-  function getWeekdayLabels(loc) {
-    // 2024-01-01 was a Monday
-    var base = new Date(2024, 0, 1, 12, 0, 0, 0);
+  function getWeekdayLabels(loc, weekStart) {
+    // 2024-01-01 was a Monday; 2023-12-31 was a Sunday
+    var base = weekStart === 0 ? new Date(2023, 11, 31, 12, 0, 0, 0) : new Date(2024, 0, 1, 12, 0, 0, 0);
     var labels = [];
     for (var i = 0; i < 7; i++) {
       var d = new Date(base);
       d.setDate(base.getDate() + i);
-      labels.push(d.toLocaleDateString(loc, { weekday: 'narrow' }));
+      labels.push({ label: d.toLocaleDateString(loc, { weekday: 'narrow' }), dow: d.getDay() });
     }
     return labels;
   }
@@ -582,27 +620,36 @@
     var ds = state.cursorDate;
     var dObj = parseYmd(ds);
     periodEl.textContent = dObj.toLocaleDateString(loc, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-    var info = getDayInfo(ds);
+    var info = getFilteredDayInfo(ds);
     bodyEl.innerHTML = renderAgendaList(ds, info);
   }
 
   function renderWeekView(bodyEl, periodEl, loc) {
-    var mon = getMondayOfWeek(state.cursorDate);
-    var sun = addDays(mon, 6);
-    var monObj = parseYmd(mon);
-    var sunObj = parseYmd(sun);
-    if (monObj.getMonth() === sunObj.getMonth()) {
-      periodEl.textContent = monObj.getDate() + '–' + sunObj.getDate() + ' ' + sunObj.toLocaleDateString(loc, { month: 'short', year: 'numeric' });
+    var prefs = getCalPrefs();
+    var weekStart = prefs.weekStart === 0 ? 0 : 1;
+    var showWeekends = prefs.showWeekends !== false;
+    var cur = parseYmd(state.cursorDate);
+    var dow = cur.getDay();
+    var diff = weekStart === 0 ? -dow : (dow === 0 ? -6 : 1 - dow);
+    var startDate = addDays(state.cursorDate, diff);
+    var endDate = addDays(startDate, 6);
+    var startObj = parseYmd(startDate);
+    var endObj = parseYmd(endDate);
+    if (startObj.getMonth() === endObj.getMonth()) {
+      periodEl.textContent = startObj.getDate() + '–' + endObj.getDate() + ' ' + endObj.toLocaleDateString(loc, { month: 'short', year: 'numeric' });
     } else {
-      periodEl.textContent = monObj.toLocaleDateString(loc, { day: 'numeric', month: 'short' }) + ' – ' + sunObj.toLocaleDateString(loc, { day: 'numeric', month: 'short', year: 'numeric' });
+      periodEl.textContent = startObj.toLocaleDateString(loc, { day: 'numeric', month: 'short' }) + ' – ' + endObj.toLocaleDateString(loc, { day: 'numeric', month: 'short', year: 'numeric' });
     }
 
     var today = localTodayStr();
-    var html = '<div class="sb-cal-week-strip">';
+    var colCount = showWeekends ? 7 : 5;
+    var html = '<div class="sb-cal-week-strip" style="grid-template-columns:repeat(' + colCount + ',minmax(0,1fr));">';
     for (var i = 0; i < 7; i++) {
-      var ds = addDays(mon, i);
+      var ds = addDays(startDate, i);
       var dObj = parseYmd(ds);
-      var info = getDayInfo(ds);
+      var dDow = dObj.getDay();
+      if (!showWeekends && (dDow === 0 || dDow === 6)) continue;
+      var info = getFilteredDayInfo(ds);
       var cls = 'sb-cal-day sb-cal-week-day';
       if (ds === today) cls += ' is-today';
       if (ds === state.cursorDate) cls += ' is-selected';
@@ -615,35 +662,42 @@
       html += '</button>';
     }
     html += '</div>';
-    html += renderAgendaList(state.cursorDate, getDayInfo(state.cursorDate));
+    html += renderAgendaList(state.cursorDate, getFilteredDayInfo(state.cursorDate));
     bodyEl.innerHTML = html;
   }
 
   function renderMonthView(bodyEl, periodEl, loc) {
+    var prefs = getCalPrefs();
+    var weekStart = prefs.weekStart === 0 ? 0 : 1;
+    var showWeekends = prefs.showWeekends !== false;
     var cur = parseYmd(state.cursorDate);
     var year = cur.getFullYear();
     var month = cur.getMonth();
     periodEl.textContent = new Date(year, month, 1, 12, 0, 0).toLocaleDateString(loc, { month: 'long', year: 'numeric' });
 
-    var wkLabels = getWeekdayLabels(loc);
-    var html = '<div class="sb-cal-weekdays">';
+    var wkLabels = getWeekdayLabels(loc, weekStart);
+    var colCount = showWeekends ? 7 : 5;
+    var html = '<div class="sb-cal-weekdays" style="grid-template-columns:repeat(' + colCount + ',minmax(0,1fr));">';
     for (var w = 0; w < 7; w++) {
-      html += '<span>' + esc(wkLabels[w]) + '</span>';
+      if (!showWeekends && (wkLabels[w].dow === 0 || wkLabels[w].dow === 6)) continue;
+      html += '<span>' + esc(wkLabels[w].label) + '</span>';
     }
     html += '</div>';
 
     var firstDay = new Date(year, month, 1, 12, 0, 0);
-    var startOffset = (firstDay.getDay() + 6) % 7; // Monday = 0
+    var startOffset = weekStart === 0 ? firstDay.getDay() : ((firstDay.getDay() + 6) % 7);
     var gridStart = new Date(year, month, 1 - startOffset, 12, 0, 0);
     var today = localTodayStr();
 
-    html += '<div class="sb-cal-grid">';
+    html += '<div class="sb-cal-grid" style="grid-template-columns:repeat(' + colCount + ',minmax(0,1fr));">';
     for (var i = 0; i < 42; i++) {
       var cellDate = new Date(gridStart);
       cellDate.setDate(gridStart.getDate() + i);
+      var cDow = cellDate.getDay();
+      if (!showWeekends && (cDow === 0 || cDow === 6)) continue;
       var ds = formatYmd(cellDate);
       var isOutside = cellDate.getMonth() !== month;
-      var info = getDayInfo(ds);
+      var info = getFilteredDayInfo(ds);
       var cls = 'sb-cal-day';
       if (isOutside) cls += ' is-outside';
       if (info.holiday) cls += ' is-holiday';
@@ -656,7 +710,7 @@
       html += '</button>';
     }
     html += '</div>';
-    html += renderAgendaList(state.cursorDate, getDayInfo(state.cursorDate));
+    html += renderAgendaList(state.cursorDate, getFilteredDayInfo(state.cursorDate));
     bodyEl.innerHTML = html;
   }
 
@@ -819,6 +873,280 @@
     }
   }
 
+  function parseHmToMin(hm) {
+    if (!hm || typeof hm !== 'string' || hm.indexOf(':') === -1) return null;
+    var p = hm.split(':');
+    var h = parseInt(p[0], 10);
+    var m = parseInt(p[1], 10) || 0;
+    if (isNaN(h)) return null;
+    return h * 60 + m;
+  }
+
+  function renderLiveClassBanner() {
+    var banner = document.getElementById('sbLiveClassBanner');
+    if (!banner) return;
+    var today = localTodayStr();
+    var info = getDayInfo(today);
+    if (!info || info.holiday || !info.events || !info.events.length) {
+      banner.hidden = true;
+      return;
+    }
+    var now = new Date();
+    var nowMin = now.getHours() * 60 + now.getMinutes();
+    var activeEv = null;
+    var nextEv = null;
+    var activeStatus = '';
+
+    for (var i = 0; i < info.events.length; i++) {
+      var ev = info.events[i];
+      if (!ev.time || ev.type === 'correction-deadline') continue;
+      var startMin = parseHmToMin(ev.time);
+      if (startMin === null) continue;
+      var endMin = parseHmToMin(ev.timeEnd) || (startMin + 45);
+      if (nowMin >= startMin && nowMin < endMin) {
+        activeEv = ev;
+        activeStatus = tr('sbLiveInProgress', 'In progress · {n}m left').replace('{n}', Math.max(1, endMin - nowMin));
+        break;
+      }
+      if (nowMin < startMin && !nextEv) {
+        nextEv = ev;
+        var diff = startMin - nowMin;
+        activeStatus = diff < 60
+          ? tr('sbLiveStartsInMin', 'Starts in {n}m').replace('{n}', diff)
+          : tr('sbLiveNextAt', 'Next at {t}').replace('{t}', ev.time);
+      }
+    }
+
+    var targetEv = activeEv || nextEv;
+    if (!targetEv) {
+      banner.hidden = true;
+      return;
+    }
+
+    var clsName = resolveClassName(targetEv.classId, targetEv.className) || targetEv.topic || '—';
+    var titleText = targetEv.topic ? (clsName + ' · ' + targetEv.topic) : clsName;
+    banner.hidden = false;
+    banner.classList.toggle('is-live-now', !!activeEv);
+    banner.innerHTML =
+      '<div class="sb-live-meta">' +
+        '<span class="sb-live-dot"></span>' +
+        '<span class="sb-live-status">' + esc(activeStatus) + '</span>' +
+      '</div>' +
+      '<div class="sb-live-row">' +
+        '<span class="sb-live-title" title="' + esc(titleText) + '">' + esc(titleText) + '</span>' +
+        '<button type="button" class="sb-live-launch-btn" id="sbLiveLaunchBtn">' + esc(tr('sbLiveStartBtn', 'Launch')) + '</button>' +
+      '</div>';
+
+    var launchBtn = document.getElementById('sbLiveLaunchBtn');
+    if (launchBtn) {
+      launchBtn.onclick = function () {
+        var ctx = global.LauncherEventCtx;
+        var boardIdx = (ctx && typeof ctx.getCachedBoardIndex === 'function') ? ctx.getCachedBoardIndex() : null;
+        var lid = (ctx && typeof ctx.boardLinkId === 'function') ? ctx.boardLinkId(targetEv) : '';
+        if (lid && boardIdx && boardIdx.byLinkId && boardIdx.byLinkId[lid] && boardIdx.byLinkId[lid].length) {
+          var bf = boardIdx.byLinkId[lid][0];
+          global.Desktop.openTool('board.html', global.withBoardCardConfig({
+            query: { openSession: '1', openTarget: bf.target || 'mindmaps', openFilename: bf.filename, openRelPath: bf.relativePath }
+          }));
+          return;
+        }
+        if (targetEv.classId && global.Desktop && global.Desktop.isElectron()) {
+          global.Desktop.openTool('class-management.html', { query: { classId: targetEv.classId } });
+          return;
+        }
+        openSlot(targetEv);
+      };
+    }
+  }
+
+  function populateClassFilterDropdown() {
+    var sel = document.getElementById('sbCalClassFilter');
+    if (!sel) return;
+    var prefs = getCalPrefs();
+    var curVal = prefs.classFilter || '';
+    var seen = Object.create(null);
+    var list = [];
+
+    Object.keys(state.classMeta || {}).forEach(function (cid) {
+      var m = state.classMeta[cid];
+      if (!m || m.archived || !m.name) return;
+      seen[cid] = true;
+      list.push({ id: cid, name: m.name });
+    });
+
+    if (state.cfg && state.cfg.classes) {
+      Object.keys(state.cfg.classes).forEach(function (cid) {
+        if (seen[cid]) return;
+        var m = state.classMeta && state.classMeta[cid];
+        if (m && m.archived) return;
+        var cName = (m && m.name) || (state.cfg.classes[cid] && state.cfg.classes[cid].name) || (state.gradeClassNames && state.gradeClassNames[cid]) || '';
+        if (!cName) return;
+        seen[cid] = true;
+        list.push({ id: cid, name: cName });
+      });
+    }
+
+    list.sort(function (a, b) { return a.name.localeCompare(b.name); });
+    var html = '<option value="">' + esc(tr('sbCalAllClasses', 'All classes')) + '</option>';
+    list.forEach(function (c) {
+      html += '<option value="' + esc(c.id) + '"' + (curVal === c.id ? ' selected' : '') + '>' + esc(c.name) + '</option>';
+    });
+    sel.innerHTML = html;
+  }
+
+  async function saveQuickPlannerEvent(dateStr, timeStr, classId, typeVal, topicStr) {
+    if (!global.Desktop || !global.Desktop.isElectron()) return false;
+    var newEntry = {
+      id: (global.crypto && typeof global.crypto.randomUUID === 'function')
+        ? global.crypto.randomUUID()
+        : ('ent-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)),
+      date: dateStr,
+      time: timeStr || '',
+      classId: classId || '',
+      type: typeVal || 'lesson',
+      topic: topicStr || ''
+    };
+    state.entries.push(newEntry);
+    state.dateCache = Object.create(null);
+
+    try {
+      var targetFile = classId ? ('planner/planner-' + classId + '.js') : 'planner-entries.js';
+      if (classId) {
+        var existing = [];
+        try {
+          var rr = await global.Desktop.readByPath('user', targetFile);
+          if (rr && rr.content) {
+            var m = rr.content.match(/PLANNER_ENTRIES_BY_CLASS\[[^\]]+\]\s*=\s*(\[[\s\S]*?\]);/);
+            if (m) existing = JSON.parse(m[1]);
+          }
+        } catch (_) {}
+        existing.push(newEntry);
+        var jsOut = 'window.PLANNER_ENTRIES_BY_CLASS = window.PLANNER_ENTRIES_BY_CLASS || {};\nwindow.PLANNER_ENTRIES_BY_CLASS[' + JSON.stringify(classId) + '] = ' + JSON.stringify(existing, null, 2) + ';\n';
+        await global.Desktop.saveText('user', targetFile, jsOut);
+      } else {
+        var legacy = [];
+        try {
+          var r2 = await global.Desktop.readByPath('user', 'planner-entries.js');
+          if (r2 && r2.content) {
+            var m2 = r2.content.match(/PLANNER_ENTRIES\s*=\s*(\[[\s\S]*?\])\s*;/);
+            if (m2) legacy = JSON.parse(m2[1]);
+          }
+        } catch (_) {}
+        legacy.push(newEntry);
+        await global.Desktop.saveText('user', 'planner-entries.js', 'window.PLANNER_ENTRIES = ' + JSON.stringify(legacy, null, 2) + ';\n');
+      }
+      render();
+      renderLiveClassBanner();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function bindCalendarFilterControls() {
+    var filterBar = document.getElementById('sbCalFilterBar');
+    var filterBtn = document.getElementById('sbCalFilterBtn');
+
+    function syncFilterBtnState() {
+      if (!filterBtn) return;
+      var prefs = getCalPrefs();
+      var hasActiveFilter = Boolean(prefs.classFilter) || (Array.isArray(prefs.hiddenTypes) && prefs.hiddenTypes.length > 0);
+      var isOpen = Boolean(filterBar && !filterBar.hidden);
+      filterBtn.classList.toggle('active', isOpen || hasActiveFilter);
+    }
+
+    if (filterBtn && filterBar) {
+      filterBar.hidden = true;
+      syncFilterBtnState();
+      filterBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        filterBar.hidden = !filterBar.hidden;
+        syncFilterBtnState();
+      });
+    }
+
+    var clsSel = document.getElementById('sbCalClassFilter');
+    if (clsSel) {
+      clsSel.addEventListener('change', function () {
+        if (global.LauncherConfig) global.LauncherConfig.update({ calendar: { classFilter: clsSel.value } }, false);
+        syncFilterBtnState();
+        render();
+      });
+    }
+
+    var filterWrap = document.getElementById('sbCalTypeFilters');
+    if (filterWrap) {
+      var prefs = getCalPrefs();
+      var hiddenSet = new Set(prefs.hiddenTypes || []);
+      filterWrap.querySelectorAll('.sb-cal-type-chip').forEach(function (chip) {
+        chip.classList.toggle('is-off', hiddenSet.has(chip.dataset.type));
+      });
+      filterWrap.addEventListener('click', function (e) {
+        var chip = e.target.closest('.sb-cal-type-chip');
+        if (!chip) return;
+        var tp = chip.dataset.type;
+        var curHidden = (getCalPrefs().hiddenTypes || []).slice();
+        var idx = curHidden.indexOf(tp);
+        if (idx === -1) curHidden.push(tp);
+        else curHidden.splice(idx, 1);
+        chip.classList.toggle('is-off', idx === -1);
+        if (global.LauncherConfig) global.LauncherConfig.update({ calendar: { hiddenTypes: curHidden } }, false);
+        syncFilterBtnState();
+        render();
+      });
+    }
+
+    var addBtn = document.getElementById('sbCalQuickAddBtn');
+    var addWrap = document.getElementById('sbCalQuickAddWrap');
+    var saveBtn = document.getElementById('sbCalQuickSaveBtn');
+    if (addBtn && addWrap) {
+      addBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        addWrap.hidden = !addWrap.hidden;
+        if (!addWrap.hidden) {
+          var dIn = document.getElementById('sbCalQuickDate');
+          if (dIn && !dIn.value) dIn.value = state.cursorDate || localTodayStr();
+          var cIn = document.getElementById('sbCalQuickClass');
+          if (cIn) {
+            cIn.innerHTML = '<option value="">' + esc(tr('sbCalNoClass', 'No class')) + '</option>';
+            Object.keys(state.classMeta || {}).forEach(function (cid) {
+              var m = state.classMeta[cid];
+              if (m && !m.archived && m.name) {
+                var opt = document.createElement('option');
+                opt.value = cid;
+                opt.textContent = m.name;
+                cIn.appendChild(opt);
+              }
+            });
+          }
+          var tIn = document.getElementById('sbCalQuickTopic');
+          if (tIn) tIn.focus();
+        }
+      });
+    }
+    if (saveBtn) {
+      saveBtn.addEventListener('click', async function () {
+        var dIn = document.getElementById('sbCalQuickDate');
+        var tmIn = document.getElementById('sbCalQuickTime');
+        var cIn = document.getElementById('sbCalQuickClass');
+        var tpIn = document.getElementById('sbCalQuickType');
+        var topIn = document.getElementById('sbCalQuickTopic');
+        var ok = await saveQuickPlannerEvent(
+          (dIn && dIn.value) || state.cursorDate,
+          tmIn ? tmIn.value : '',
+          cIn ? cIn.value : '',
+          tpIn ? tpIn.value : 'lesson',
+          topIn ? topIn.value.trim() : ''
+        );
+        if (ok) {
+          if (topIn) topIn.value = '';
+          if (addWrap) addWrap.hidden = true;
+          if (typeof global.showToast === 'function') global.showToast(tr('sbCalEventAddedToast', 'Event added to Planner'));
+        }
+      });
+    }
+  }
+
   function setData(payload) {
     if (!payload) return;
     state.cfg = payload.cfg || null;
@@ -828,18 +1156,33 @@
     state.gradeClassNames = payload.gradeClassNames || {};
     state.dateCache = Object.create(null);
     bindEvents();
+    populateClassFilterDropdown();
     render();
+    renderLiveClassBanner();
     prewarmAgendaBadges();
   }
 
+  var _liveTimer = null;
   function init() {
     bindEvents();
+    bindCalendarFilterControls();
     render();
+    renderLiveClassBanner();
+    if (!_liveTimer) {
+      _liveTimer = setInterval(renderLiveClassBanner, 60000);
+    }
+  }
+
+  function applyPrefs() {
+    state.view = loadSavedView();
+    render();
+    renderLiveClassBanner();
   }
 
   global.LauncherCalendar = {
     init: init,
     render: render,
+    applyPrefs: applyPrefs,
     setData: setData
   };
 })(window);

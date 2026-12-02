@@ -111,7 +111,8 @@
       'none', 'pulse', 'float', 'bounce', 'rotate', 'shush', 'bubbles',
       'gradient-shift', 'shimmer-dots', 'aurora-waves', 'floating-shapes',
       'breathing-halo', 'ripple-rings', 'starfield-twinkle', 'lava-blobs',
-      'confetti-drift', 'horizon-glow'
+      'confetti-drift', 'horizon-glow',
+      'falling-leaves', 'falling-snow', 'spring-prairie', 'summer-flower-field', 'water-pebbles'
     ];
     if (validAnims.indexOf(pictureAnim) === -1) pictureAnim = 'none';
 

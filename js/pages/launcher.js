@@ -1,0 +1,833 @@
+/**
+ * js/pages/launcher.js
+ * Main Launcher orchestrator: general config, modals, startup sync, first-run,
+ * sidebar calendar/event loading, coalesced sync, IPC listeners, and context menus.
+ */
+(function (global) {
+  'use strict';
+
+  var _frCompleted = false;
+  var sbGradeClassNames = {};
+  var sbPlannerCfg = null;
+  var _refreshSyncTimer = null;
+  var _sbSyncTimer = null;
+  var _sbPendingTasks = { pinned: false, planner: false, docs: false, tags: false, deadlines: false };
+  var _sbSyncRunning = false;
+  var _sbDirtyTasksWhileInactive = { pinned: false, planner: false, docs: false, tags: false, deadlines: false };
+  var _sbCountTarget = null;
+  var _sbCountBtn = null;
+
+  var MODAL_WIDE = { 'pages/about.html': true, 'pages/general-config.html': true, 'pages/setup-wizard.html': true };
+  var MODAL_HEIGHT = { 'pages/about.html': '80vh', 'pages/credits.html': '80vh', 'pages/general-config.html': '86vh', 'pages/setup-wizard.html': '88vh' };
+
+  function tr(key, fallback) {
+    if (typeof global.t === 'function') {
+      var val = global.t(key);
+      if (val && val !== key) return val;
+    }
+    return fallback !== undefined ? fallback : key;
+  }
+
+  function getGeneralConfig() {
+    try { return JSON.parse(localStorage.getItem('cmt-general-config') || '{}'); } catch (e) { return {}; }
+  }
+
+  function applyTitle() {
+    var cfg = getGeneralConfig();
+    var title = (cfg.appTitle && cfg.appTitle.trim()) || 'Class Management Tools';
+    var titleEl = document.getElementById('appTitle');
+    if (titleEl) titleEl.textContent = title;
+    document.title = title;
+  }
+
+  // ── Header More Menu ────────────────────────────────────
+  var _lastToggleHeaderMoreTime = 0;
+  function toggleHeaderMoreMenu(e) {
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+    var now = Date.now();
+    if (now - _lastToggleHeaderMoreTime < 150) return;
+    _lastToggleHeaderMoreTime = now;
+
+    var menu = document.getElementById('headerMoreMenu');
+    var btn = document.getElementById('headerMoreBtn');
+    if (!menu || !btn) return;
+    var isHidden = menu.hidden || menu.hasAttribute('hidden');
+    if (isHidden) {
+      menu.hidden = false;
+      menu.removeAttribute('hidden');
+      btn.setAttribute('aria-expanded', 'true');
+      btn.classList.add('active');
+    } else {
+      menu.hidden = true;
+      menu.setAttribute('hidden', '');
+      btn.setAttribute('aria-expanded', 'false');
+      btn.classList.remove('active');
+    }
+  }
+
+  function closeHeaderMoreMenu() {
+    var menu = document.getElementById('headerMoreMenu');
+    var btn = document.getElementById('headerMoreBtn');
+    if (menu) { menu.hidden = true; menu.setAttribute('hidden', ''); }
+    if (btn) { btn.setAttribute('aria-expanded', 'false'); btn.classList.remove('active'); }
+  }
+
+  // ── iframe Modal ────────────────────────────────────────
+  function openModalAndSync() {
+    sessionStorage.setItem('cmt-config-tab', 'storage');
+    sessionStorage.setItem('cmt-config-section', 'sync');
+    openModal('pages/general-config.html#sync');
+  }
+
+  function openModal(src) {
+    var overlay = document.getElementById('launcherModal');
+    var box = document.getElementById('launcherModalBox');
+    var frame = document.getElementById('launcherModalFrame');
+    if (!overlay || !box || !frame) return;
+    box.classList.toggle('lm-wide', !!MODAL_WIDE[src]);
+    frame.style.height = MODAL_HEIGHT[src] || '75vh';
+    frame.src = src;
+    overlay.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeModal() {
+    var overlay = document.getElementById('launcherModal');
+    var frame = document.getElementById('launcherModalFrame');
+    if (!overlay || !overlay.classList.contains('open')) return;
+    var hadConfig = frame && frame.src && frame.src.indexOf('general-config.html') !== -1;
+    overlay.classList.remove('open');
+    if (frame) frame.src = '';
+    document.body.style.overflow = '';
+    if (hadConfig) refreshLauncherAfterSync({ showToast: false });
+  }
+
+  function updateLauncherWizardBadge(done, total) {
+    var badge = document.getElementById('launcherWizardBadge');
+    if (!badge) return;
+    if (typeof done === 'undefined' || typeof total === 'undefined') {
+      try {
+        var saved = JSON.parse(localStorage.getItem('cmt-setup-progress') || '{}');
+        done = typeof saved.done === 'number' ? saved.done : 0;
+        total = typeof saved.total === 'number' ? saved.total : 7;
+      } catch (_) { done = 0; total = 7; }
+    }
+    badge.textContent = done + '/' + total;
+    badge.classList.toggle('all-done', done >= total);
+  }
+
+  function openModalWithConflicts(conflicts, newFiles) {
+    sessionStorage.setItem('cmt-config-tab', 'storage');
+    sessionStorage.setItem('cmt-config-section', 'sync');
+    sessionStorage.setItem('cmt-pending-sync-conflicts', JSON.stringify({
+      conflicts: conflicts || [],
+      newFiles: newFiles || []
+    }));
+    openModal('pages/general-config.html#sync');
+  }
+
+  async function checkStartupSync() {
+    if (!global.electronApi || !global.electronApi.getSyncLocation) return;
+    try {
+      if (sessionStorage.getItem('cmt-startup-sync-checked')) return;
+      var res = await global.electronApi.getSyncLocation();
+      if (!res || !res.ok || !res.syncLocation || !res.accessible || !res.startupSync) return;
+      sessionStorage.setItem('cmt-startup-sync-checked', '1');
+
+      if (res.startupSyncMode === 'auto') {
+        if (typeof global.showToast === 'function') global.showToast(tr('launcherStartupSyncing', 'Syncing data with target location...'), 3000);
+        var syncRes = await global.electronApi.runSync({ mode: 'both' });
+        if (syncRes && syncRes.ok) {
+          var hasConflicts = (syncRes.conflicts && syncRes.conflicts.length > 0) || (syncRes.newFiles && syncRes.newFiles.length > 0);
+          if (hasConflicts) { openModalWithConflicts(syncRes.conflicts, syncRes.newFiles); return; }
+          refreshLauncherAfterSync({ showToast: false });
+          if (typeof global.showToast === 'function') global.showToast(tr('launcherStartupSyncSuccess', 'Startup sync completed successfully.'), 3500);
+        }
+        return;
+      }
+
+      var banner = document.getElementById('startupSyncBanner');
+      var pathEl = document.getElementById('startupSyncPathText');
+      var actBtn = document.getElementById('startupSyncActionBtn');
+      var dsmBtn = document.getElementById('startupSyncDismissBtn');
+      if (!banner) return;
+      if (pathEl) pathEl.textContent = res.syncLocation;
+      banner.style.display = 'block';
+
+      if (actBtn) {
+        actBtn.onclick = async function () {
+          actBtn.disabled = true;
+          if (dsmBtn) dsmBtn.disabled = true;
+          var originalText = actBtn.textContent;
+          actBtn.textContent = tr('gcSyncing', 'Syncing...');
+          try {
+            var sr = await global.electronApi.runSync({ mode: 'both' });
+            if (!sr || !sr.ok) {
+              if (typeof global.showToast === 'function') global.showToast((sr && sr.error) || tr('gcSyncFailed', 'Sync failed.'), true);
+              actBtn.disabled = false;
+              if (dsmBtn) dsmBtn.disabled = false;
+              actBtn.textContent = originalText;
+              return;
+            }
+            var hasC = (sr.conflicts && sr.conflicts.length > 0) || (sr.newFiles && sr.newFiles.length > 0);
+            if (hasC) { banner.style.display = 'none'; openModalWithConflicts(sr.conflicts, sr.newFiles); return; }
+            banner.style.display = 'none';
+            refreshLauncherAfterSync({ showToast: false });
+            if (typeof global.showToast === 'function') global.showToast(tr('launcherStartupSyncSuccess', 'Startup sync completed successfully.'), 3500);
+          } catch (err) {
+            if (typeof global.showToast === 'function') global.showToast(String(err && err.message ? err.message : err), true);
+            actBtn.disabled = false;
+            if (dsmBtn) dsmBtn.disabled = false;
+            actBtn.textContent = originalText;
+          }
+        };
+      }
+      if (dsmBtn) dsmBtn.onclick = function () { banner.style.display = 'none'; };
+    } catch (e) {
+      console.warn('[Launcher] Startup sync check error:', e);
+    }
+  }
+
+  function checkSetupWizardFirstRun() {
+    var isDone = localStorage.getItem('cmt-setup-completed') === 'true';
+    var isDeferred = sessionStorage.getItem('cmt-setup-deferred') === 'true';
+    if (!isDone && !isDeferred) {
+      setTimeout(function () { openModal('pages/setup-wizard.html'); }, 350);
+    }
+  }
+
+  async function checkFirstRunWelcome() {
+    if (!global.electronApi || !global.electronApi.getDataLocation) {
+      checkSetupWizardFirstRun();
+      return;
+    }
+    try {
+      var res = await global.electronApi.getDataLocation();
+      if (res && res.ok && res.isFirstRun) {
+        openFirstRunModal(res.resolvedWritableRoot, res.folderMissingReason, res.lastConfiguredPath);
+      } else {
+        checkSetupWizardFirstRun();
+      }
+    } catch (err) {
+      console.warn('[FirstRun] Could not check data location:', err);
+      checkSetupWizardFirstRun();
+    }
+  }
+
+  function openFirstRunModal(currentPath, reason, lastConfiguredPath) {
+    var overlay = document.getElementById('firstRunModal');
+    if (!overlay) return;
+    var pathEl = document.getElementById('frPathDisplay');
+    var titleEl = document.querySelector('#firstRunModal .fr-title');
+    var subEl = document.querySelector('#firstRunModal .fr-subtitle');
+    var pickSpan = document.querySelector('#frPickBtn span');
+
+    if (reason === 'configured_missing') {
+      if (titleEl) { titleEl.textContent = tr('frMissingTitle', 'User Data Folder Not Found'); titleEl.setAttribute('data-i18n', 'frMissingTitle'); }
+      if (subEl) { subEl.textContent = tr('frMissingSubtitle', 'Your data folder could not be found at its configured location.'); subEl.setAttribute('data-i18n', 'frMissingSubtitle'); }
+      if (pathEl) pathEl.textContent = lastConfiguredPath ? (tr('frLastKnownPath', 'Previous location (missing):') + ' ' + lastConfiguredPath) : (currentPath || '…');
+      if (pickSpan) { pickSpan.textContent = tr('frLocateFolderBtn', 'Locate / Choose Folder…'); pickSpan.setAttribute('data-i18n', 'frLocateFolderBtn'); }
+    } else {
+      if (titleEl) { titleEl.textContent = tr('frWelcomeTitle', 'Welcome to Class Management Tools'); titleEl.setAttribute('data-i18n', 'frWelcomeTitle'); }
+      if (subEl) { subEl.textContent = tr('frWelcomeSubtitle', 'Configure your preferences and data storage to get started.'); subEl.setAttribute('data-i18n', 'frWelcomeSubtitle'); }
+      if (pathEl) pathEl.textContent = currentPath || '…';
+      if (pickSpan) { pickSpan.textContent = tr('frPickBtn', 'Choose Folder…'); pickSpan.setAttribute('data-i18n', 'frPickBtn'); }
+    }
+
+    var currentLang = (typeof global.getLang === 'function') ? global.getLang() : 'fr';
+    document.querySelectorAll('#frLangGrid .fr-lang-chip').forEach(function (chip) {
+      chip.classList.toggle('active', chip.dataset.lang === currentLang);
+    });
+    overlay.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  async function closeFirstRunModal(autoConfirm) {
+    var overlay = document.getElementById('firstRunModal');
+    if (!overlay || !overlay.classList.contains('open')) return;
+    overlay.classList.remove('open');
+    document.body.style.overflow = '';
+    if (!_frCompleted && autoConfirm !== false && global.electronApi && global.electronApi.confirmDefaultDataLocation) {
+      _frCompleted = true;
+      try { await global.electronApi.confirmDefaultDataLocation(); } catch (e) {}
+    }
+    checkSetupWizardFirstRun();
+  }
+
+  // ── Sidebar helpers ─────────────────────────────────────
+  function sbGetPrefs() {
+    if (global.LauncherConfig) {
+      var cfg = global.LauncherConfig.get();
+      return { open: cfg.sidebar.open, docsCount: cfg.recent.count };
+    }
+    try { return JSON.parse(localStorage.getItem('cmt-launcher-sidebar') || '{}'); } catch (e) { return {}; }
+  }
+
+  function sbSavePrefs(data) {
+    if (global.LauncherConfig && data) {
+      var patch = {};
+      if (typeof data.open === 'boolean') patch.sidebar = { open: data.open };
+      if (data.docsCount !== undefined) patch.recent = { count: data.docsCount };
+      global.LauncherConfig.update(patch, false);
+      return;
+    }
+    var p = sbGetPrefs();
+    try { localStorage.setItem('cmt-launcher-sidebar', JSON.stringify(Object.assign(p, data))); } catch (_) {}
+  }
+
+  function sbIsOpen() { return sbGetPrefs().open !== false; }
+
+  function sbToggle() {
+    var open = !sbIsOpen();
+    sbSavePrefs({ open: open });
+    var layout = document.getElementById('launcherLayout');
+    var btn = document.getElementById('sbToggleBtn');
+    if (layout) layout.classList.toggle('sb-collapsed', !open);
+    if (btn) btn.classList.toggle('active', open);
+    if (open) sbLoadAll();
+  }
+
+  function sbTodayStr() { return new Date().toISOString().slice(0, 10); }
+  function sbTomorrowStr() { var d = new Date(); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); }
+
+  function sbFormatDate(dateStr) {
+    if (!dateStr) return '';
+    if (dateStr === sbTodayStr()) return tr('sbToday', 'Today');
+    if (dateStr === sbTomorrowStr()) return tr('sbTomorrow', 'Tomorrow');
+    var loc = typeof global.getLocale === 'function' ? global.getLocale() : 'fr-FR';
+    return new Date(dateStr + 'T12:00:00').toLocaleDateString(loc, { weekday: 'short', day: 'numeric', month: 'short' });
+  }
+
+  function sbTypeLabel(type) {
+    var map = { lesson: 'sbTypeLesson', test: 'sbTypeTest', assignment: 'sbTypeAssignment', 'correction-deadline': 'sbTagDeadline' };
+    return map[type] ? tr(map[type], 'Event') : tr('sbTypeOther', 'Event');
+  }
+
+  function sbTypeClass(type) {
+    return { lesson: 'sb-tag-lesson', test: 'sb-tag-test', assignment: 'sb-tag-assignment', 'correction-deadline': 'sb-tag-deadline' }[type] || 'sb-tag-other';
+  }
+
+  function initSidebarCollapse() {
+    var collapsedList = (global.LauncherConfig && global.LauncherConfig.get().sidebar.collapsedSections) || [];
+    document.querySelectorAll('.sb-section').forEach(function (section) {
+      var header = section.querySelector('.sb-section-hd');
+      var id = section.id;
+      if (!header || !id) return;
+      var isCollapsed = collapsedList.indexOf(id) !== -1 || localStorage.getItem('sb-collapsed-' + id) === 'true';
+      if (isCollapsed) section.classList.add('collapsed');
+
+      header.addEventListener('click', function (e) {
+        if (e.target.closest('button, input, select, a')) return;
+        var collapsedNow = section.classList.toggle('collapsed');
+        localStorage.setItem('sb-collapsed-' + id, collapsedNow ? 'true' : 'false');
+        if (global.LauncherConfig) {
+          var cur = (global.LauncherConfig.get().sidebar.collapsedSections || []).filter(function (x) { return x !== id; });
+          if (collapsedNow) cur.push(id);
+          global.LauncherConfig.update({ sidebar: { collapsedSections: cur } }, false);
+        }
+      });
+    });
+  }
+
+  function sbApplyFilterTab(tab) {
+    var validTabs = ['all', 'agenda', 'library'];
+    var activeTab = validTabs.indexOf(tab) !== -1 ? tab : 'all';
+    if (global.LauncherConfig) {
+      global.LauncherConfig.update({ sidebar: { activeTab: activeTab } }, false);
+    } else {
+      try { localStorage.setItem('cmt-launcher-sb-tab', activeTab); } catch (_) {}
+    }
+
+    var sidebar = document.getElementById('launcherSidebar');
+    if (sidebar) {
+      sidebar.classList.toggle('sb-filter-agenda', activeTab === 'agenda');
+      sidebar.classList.toggle('sb-filter-library', activeTab === 'library');
+    }
+    document.querySelectorAll('#sbTabToggles .sb-tab-btn').forEach(function (btn) {
+      btn.classList.toggle('active', btn.dataset.tab === activeTab);
+    });
+  }
+
+  function sbUpdateHeaderDate() {
+    var dateEl = document.getElementById('sbHeaderDate');
+    if (!dateEl) return;
+    var d = new Date();
+    var lang = (typeof global.getLang === 'function') ? global.getLang() : 'en';
+    try {
+      var locale = lang === 'fr' ? 'fr-FR' : (lang === 'de' ? 'de-DE' : (lang === 'it' ? 'it-IT' : 'en-US'));
+      dateEl.textContent = d.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric' });
+    } catch (e) {
+      dateEl.textContent = d.toISOString().slice(5, 10);
+    }
+  }
+
+  function sbInitFilterTabs() {
+    sbUpdateHeaderDate();
+    var savedTab = (global.LauncherConfig && global.LauncherConfig.get().sidebar.activeTab) || localStorage.getItem('cmt-launcher-sb-tab') || 'all';
+    sbApplyFilterTab(savedTab);
+    var toggleContainer = document.getElementById('sbTabToggles');
+    if (toggleContainer) {
+      toggleContainer.addEventListener('click', function (e) {
+        var btn = e.target.closest('.sb-tab-btn');
+        if (!btn || !btn.dataset.tab) return;
+        sbApplyFilterTab(btn.dataset.tab);
+      });
+    }
+  }
+
+  async function sbLoadEvents() {
+    if (!global.Desktop || !global.Desktop.isElectron()) {
+      if (global.LauncherCalendar && typeof global.LauncherCalendar.setData === 'function') {
+        global.LauncherCalendar.setData({ cfg: null, classMeta: {}, entries: [], deadlines: [], gradeClassNames: {} });
+      }
+      return;
+    }
+
+    var cfg = null;
+    var classMeta = {};
+    var entries = [];
+    var deadlines = [];
+    await Promise.all([
+      (async function () {
+        try {
+          var rc = await global.Desktop.readByPath('user', 'planner-config.js');
+          if (rc && rc.content) {
+            var mc = rc.content.match(/PLANNER_CONFIG\s*=\s*(\{[\s\S]*\})\s*;/);
+            if (mc) { cfg = JSON.parse(mc[1]); sbPlannerCfg = cfg; global.sbPlannerCfg = cfg; }
+          }
+        } catch (e) {}
+      })(),
+      (async function () {
+        try {
+          var rg = await global.Desktop.readByPath('user', 'class-groups.js');
+          if (rg && rg.content && typeof global.rfParseClassGroups === 'function') {
+            classMeta = global.rfParseClassGroups(rg.content);
+            if (global.rfGroupMeta) Object.assign(global.rfGroupMeta, classMeta);
+          }
+        } catch (e) {}
+      })(),
+      (async function () {
+        try {
+          var r = await global.Desktop.listByPath('user', 'planner', { extensions: ['.js'] });
+          if (r && r.ok && r.files && r.files.length) {
+            var results = await Promise.all(r.files.map(async function (f) {
+              try {
+                var rr = await global.Desktop.readByPath('user', f.relativePath || ('planner/' + f.filename));
+                if (rr && rr.content) {
+                  var m = rr.content.match(/PLANNER_ENTRIES_BY_CLASS\[[^\]]+\]\s*=\s*(\[[\s\S]*?\]);/);
+                  if (m) return JSON.parse(m[1]);
+                }
+              } catch (e) {}
+              return [];
+            }));
+            results.forEach(function (arr) { if (Array.isArray(arr)) entries = entries.concat(arr); });
+          }
+        } catch (e) {}
+        if (!entries.length) {
+          try {
+            var r2 = await global.Desktop.readByPath('user', 'planner-entries.js');
+            if (r2 && r2.content) {
+              var m2 = r2.content.match(/PLANNER_ENTRIES\s*=\s*(\[[\s\S]*?\])\s*;/);
+              if (m2) entries = JSON.parse(m2[1]);
+            }
+          } catch (e) {}
+        }
+      })(),
+      (async function () {
+        try {
+          if (typeof global.Desktop.listByPath !== 'function') return;
+          var gr = await global.Desktop.listByPath('grades', '', { extensions: ['.js'], recursive: true });
+          if (gr && gr.ok && Array.isArray(gr.files)) {
+            var classFiles = gr.files.filter(function (f) { return (f.filename || f.relativePath || '').endsWith('_class.js'); });
+            var classDatas = await Promise.all(classFiles.map(async function (f) {
+              try {
+                var res = await global.Desktop.readByPath('grades', f.relativePath || f.filename);
+                if (!res || !res.content) return null;
+                var sandbox = {};
+                (new Function('window', res.content))(sandbox);
+                return sandbox.GRADE_CLASS || null;
+              } catch (e) { return null; }
+            }));
+            classDatas.forEach(function (gc) {
+              if (!gc) return;
+              if (gc.classId && gc.className) sbGradeClassNames[gc.classId] = gc.className;
+              if (gc.groupId && gc.className) sbGradeClassNames[gc.groupId] = gc.className;
+            });
+
+            var testFiles = gr.files.filter(function (f) { return /-test-\d+\.js$/i.test(f.filename || f.relativePath || ''); });
+            var testDatas = await Promise.all(testFiles.map(async function (f) {
+              try {
+                var res = await global.Desktop.readByPath('grades', f.relativePath || f.filename);
+                if (!res || !res.content) return null;
+                var sandbox = {};
+                (new Function('window', res.content))(sandbox);
+                var td = sandbox.GRADE_TEST_DATA;
+                if (!td || !td.testConfig || !td.testConfig.correctionDeadline || td.testConfig.deadlineReminders === false) return null;
+                return td;
+              } catch (err) { return null; }
+            }));
+
+            testDatas.forEach(function (td) {
+              if (!td) return;
+              var tcfg = td.testConfig || {};
+              if (!tcfg.correctionDeadline || tcfg.markingCompleted) return;
+              var excludedIds = new Set((Array.isArray(tcfg.excludedStudentIds) ? tcfg.excludedStudentIds : []).filter(Boolean).map(String));
+              var absentIds = new Set((Array.isArray(tcfg.absentStudentIds) ? tcfg.absentStudentIds : []).filter(Boolean).map(String));
+              var total = 0, scored = 0;
+              (Array.isArray(td.results) ? td.results : []).forEach(function (r) {
+                if (r.studentId && (excludedIds.has(String(r.studentId)) || absentIds.has(String(r.studentId)))) return;
+                total++;
+                var hasScore = r.score !== null && r.score !== undefined && r.score !== '' && !isNaN(Number(r.score));
+                var hasCrit = Array.isArray(tcfg.criteria) && tcfg.criteria.length > 0 && tcfg.criteria.every(function (cr) {
+                  var c = r.criteriaResults && r.criteriaResults[cr.id];
+                  return c && c.points !== null && c.points !== undefined && c.points !== '' && !isNaN(Number(c.points));
+                });
+                if (hasScore || hasCrit) scored++;
+              });
+              var remaining = Math.max(0, total - scored);
+              if (remaining === 0) return;
+              deadlines.push({
+                classId: td.classId || '',
+                className: td.className || sbGradeClassNames[td.classId] || '',
+                semester: td.semester || 'sem1',
+                testIndex: typeof td.testIndex === 'number' ? td.testIndex : 0,
+                testTitle: tcfg.title || ('Test ' + ((td.testIndex || 0) + 1)),
+                deadline: tcfg.correctionDeadline,
+                time: tcfg.correctionDeadlineTime || '18:00',
+                total: total,
+                scored: scored,
+                remaining: remaining
+              });
+            });
+          }
+        } catch (e) {}
+      })()
+    ]);
+
+    if (global.LauncherCalendar && typeof global.LauncherCalendar.setData === 'function') {
+      global.LauncherCalendar.setData({
+        cfg: cfg,
+        classMeta: classMeta,
+        entries: entries,
+        deadlines: deadlines,
+        gradeClassNames: sbGradeClassNames
+      });
+    }
+
+    var todayStr = sbTodayStr();
+    var dlSnoozes = {};
+    try { dlSnoozes = JSON.parse(localStorage.getItem('cmt-deadline-snoozes') || '{}'); } catch (e) {}
+    var hasOverdue = false, hasToday = false;
+    deadlines.forEach(function (dl) {
+      if (dl.classId && (classMeta[dl.classId] || {}).archived) return;
+      var snoozedUntil = dlSnoozes[dl.classId + '|' + dl.semester + '|' + dl.testIndex] || null;
+      if (!(snoozedUntil && snoozedUntil >= todayStr)) {
+        if (dl.deadline < todayStr) hasOverdue = true;
+        if (dl.deadline === todayStr) hasToday = true;
+      }
+    });
+    if (!global._cmtDeadlineToastFired && (hasOverdue || hasToday)) {
+      global._cmtDeadlineToastFired = true;
+      if (typeof global.showToast === 'function') {
+        if (hasOverdue) global.showToast(tr('sbDeadlineOverdueToast', 'Correction deadline overdue!'), true);
+        else if (hasToday) global.showToast(tr('sbDeadlineTodayToast', 'Correction deadline due today!'), false);
+      }
+    }
+  }
+
+  async function sbLoadAll(silent) {
+    if (global.Desktop && global.Desktop.isElectron()) {
+      try {
+        var cgr = await global.Desktop.readByPath('user', 'class-groups.js');
+        if (cgr && cgr.content && typeof global.rfParseClassGroups === 'function') {
+          var meta = global.rfParseClassGroups(cgr.content);
+          if (global.rfGroupMeta) Object.assign(global.rfGroupMeta, meta);
+        }
+      } catch (e) {}
+    }
+    await Promise.all([
+      typeof global.sbLoadPinned === 'function' ? global.sbLoadPinned(silent) : Promise.resolve(),
+      sbLoadEvents(silent),
+      typeof global.sbLoadTodos === 'function' ? global.sbLoadTodos(silent) : Promise.resolve(),
+      typeof global.sbLoadDocs === 'function' ? global.sbLoadDocs(silent) : Promise.resolve(),
+      typeof global.sbLoadTags === 'function' ? global.sbLoadTags(silent) : Promise.resolve()
+    ]);
+  }
+
+  function isLauncherActive() { return !document.hidden; }
+
+  function flushInactiveTasks(force) {
+    if (_sbDirtyTasksWhileInactive.pinned || _sbDirtyTasksWhileInactive.planner || _sbDirtyTasksWhileInactive.docs || _sbDirtyTasksWhileInactive.tags || _sbDirtyTasksWhileInactive.deadlines) {
+      var tasksToRun = Object.assign({}, _sbDirtyTasksWhileInactive);
+      _sbDirtyTasksWhileInactive = { pinned: false, planner: false, docs: false, tags: false, deadlines: false };
+      sbScheduleSync(tasksToRun, force, 50);
+    }
+  }
+
+  function sbScheduleSync(tasks, force, delayMs) {
+    if (!tasks) tasks = {};
+    if (tasks.pinned) _sbPendingTasks.pinned = true;
+    if (tasks.planner) _sbPendingTasks.planner = true;
+    if (tasks.docs) _sbPendingTasks.docs = true;
+    if (tasks.tags) _sbPendingTasks.tags = true;
+    if (tasks.deadlines) _sbPendingTasks.deadlines = true;
+
+    if (!isLauncherActive() && !force) {
+      Object.keys(tasks).forEach(function (k) { if (tasks[k] && k in _sbDirtyTasksWhileInactive) _sbDirtyTasksWhileInactive[k] = true; });
+      return;
+    }
+    var wait = (typeof delayMs === 'number') ? delayMs : 1200;
+    if (_sbSyncTimer) clearTimeout(_sbSyncTimer);
+    _sbSyncTimer = setTimeout(async function () {
+      _sbSyncTimer = null;
+      if (!isLauncherActive() && !force) {
+        Object.keys(_sbPendingTasks).forEach(function (k) { if (_sbPendingTasks[k]) _sbDirtyTasksWhileInactive[k] = true; });
+        _sbPendingTasks = { pinned: false, planner: false, docs: false, tags: false, deadlines: false };
+        return;
+      }
+      if (_sbSyncRunning) { sbScheduleSync({}, force, wait); return; }
+      _sbSyncRunning = true;
+      var run = Object.assign({}, _sbPendingTasks);
+      _sbPendingTasks = { pinned: false, planner: false, docs: false, tags: false, deadlines: false };
+
+      try {
+        var promises = [];
+        if (sbIsOpen()) {
+          if (run.pinned && typeof global.sbLoadPinned === 'function') promises.push(global.sbLoadPinned(true));
+          if (run.planner || run.deadlines) promises.push(sbLoadEvents(true));
+          if (run.planner && typeof global.sbLoadTodos === 'function') promises.push(global.sbLoadTodos(true));
+          if (run.docs && typeof global.sbLoadDocs === 'function') promises.push(global.sbLoadDocs(true));
+          if (run.tags && typeof global.sbLoadTags === 'function') promises.push(global.sbLoadTags(true));
+        }
+        var rfModal = document.getElementById('rfModal');
+        if (run.docs && rfModal && rfModal.classList.contains('open') && global.Desktop && global.Desktop.isElectron()) {
+          promises.push(global.rfLoadRecentSources().then(function () { global.rfApplyFilters(); }));
+        }
+        var ueModal = document.getElementById('unitExplorerModal');
+        if (run.tags && ueModal && ueModal.classList.contains('open') && typeof global.ueLoadTagsList === 'function') {
+          promises.push(global.ueLoadTagsList(typeof global.getUeActiveTag === 'function' ? global.getUeActiveTag() : undefined));
+        }
+        await Promise.all(promises);
+      } catch (e) {} finally {
+        _sbSyncRunning = false;
+      }
+    }, wait);
+  }
+
+  function sbShowCountPopup(btn, target) {
+    _sbCountTarget = target;
+    _sbCountBtn = btn;
+    var prefs = sbGetPrefs();
+    var n = target === 'events' ? (prefs.eventsCount || 5) : (prefs.docsCount || 5);
+    var popup = document.getElementById('sbCountPopup');
+    var input = document.getElementById('sbCountInput');
+    if (!popup || !input) return;
+    input.value = n;
+    popup.style.visibility = 'hidden';
+    popup.hidden = false;
+    var rect = btn.getBoundingClientRect();
+    var pw = popup.offsetWidth, ph = popup.offsetHeight;
+    var top = rect.bottom + 6;
+    if (top + ph > global.innerHeight - 8) top = rect.top - ph - 6;
+    var left = rect.left;
+    if (left + pw > global.innerWidth - 8) left = global.innerWidth - pw - 8;
+    if (left < 8) left = 8;
+    popup.style.top = top + 'px';
+    popup.style.left = left + 'px';
+    popup.style.visibility = '';
+    input.focus();
+    input.select();
+  }
+
+  function sbHideCountPopup() {
+    var popup = document.getElementById('sbCountPopup');
+    if (popup) popup.hidden = true;
+    _sbCountTarget = null;
+    _sbCountBtn = null;
+  }
+
+  function sbApplyCount(val) {
+    var n = Math.max(1, Math.min(20, parseInt(val, 10) || 5));
+    if (_sbCountTarget === 'docs') {
+      sbSavePrefs({ docsCount: n });
+      var btn = document.getElementById('sbDocsCountBtn');
+      if (btn) btn.textContent = String(n);
+      if (typeof global.sbLoadDocs === 'function') global.sbLoadDocs();
+    }
+    sbHideCountPopup();
+  }
+
+  async function refreshLauncherAfterSync(options) {
+    options = options || {};
+    if (_refreshSyncTimer) clearTimeout(_refreshSyncTimer);
+    _refreshSyncTimer = setTimeout(async function () {
+      _refreshSyncTimer = null;
+      try {
+        if (global.Desktop && global.Desktop.isElectron && global.Desktop.isElectron() && typeof global.Desktop.readJson === 'function') {
+          try {
+            var appRes = await global.Desktop.readJson('user', 'app-settings.json');
+            var settings = (appRes && appRes.ok && appRes.data && typeof appRes.data === 'object') ? appRes.data : null;
+            if (!settings) {
+              var cfgResult = await global.Desktop.readJson('user', 'config.js');
+              if (cfgResult && cfgResult.ok && cfgResult.data && cfgResult.data.launcherSettings) settings = cfgResult.data.launcherSettings;
+            }
+            if (settings) {
+              var merged = Object.assign({}, getGeneralConfig() || {}, settings);
+              localStorage.setItem('cmt-general-config', JSON.stringify(merged));
+              applyTitle();
+              var curLang = typeof global.getLang === 'function' ? global.getLang() : null;
+              if (settings.language && curLang && settings.language !== curLang) {
+                if (typeof global.setLang === 'function') global.setLang(settings.language);
+                localStorage.setItem('cmt-lang-launcher', settings.language);
+                if (typeof global.applyTranslations === 'function') global.applyTranslations();
+                applyTitle();
+                sbUpdateHeaderDate();
+              }
+            }
+          } catch (e) {}
+        }
+
+        if (typeof global.loadLauncherConfigFile === 'function') await global.loadLauncherConfigFile();
+        if (global.LauncherCustomize) global.LauncherCustomize.applySidebarLayout();
+        if (typeof global.renderSections === 'function') global.renderSections();
+        updateLauncherWizardBadge();
+        await sbLoadAll(true);
+
+        var rfModal = document.getElementById('rfModal');
+        if (rfModal && rfModal.classList.contains('open') && global.Desktop && global.Desktop.isElectron()) {
+          await global.rfLoadRecentSources();
+          global.rfApplyFilters();
+        }
+        var ueModal = document.getElementById('unitExplorerModal');
+        if (ueModal && ueModal.classList.contains('open') && typeof global.ueLoadTagsList === 'function') {
+          await global.ueLoadTagsList(typeof global.getUeActiveTag === 'function' ? global.getUeActiveTag() : undefined);
+        }
+        if (options.showToast !== false && typeof global.showToast === 'function') {
+          global.showToast(tr('launcherSyncUpdated', 'Launcher updated with latest synced data.'));
+        }
+      } catch (err) {
+        console.warn('[Launcher] Error refreshing after sync:', err);
+      }
+    }, 150);
+  }
+
+  function startLauncherTutorial() {
+    if (!sbIsOpen()) sbToggle();
+    var firstCard = document.querySelector('.app-card');
+    var firstGear = document.querySelector('.card-gear-btn');
+    var firstHandle = document.querySelector('.card-drag-handle');
+    var moreBtn = document.getElementById('headerMoreBtn');
+    if (!global.Tutorial) return;
+    global.Tutorial.start([
+      { selector: '#sectionsContainer', title: tr('tutLn1Title'), text: tr('tutLn1Text') },
+      firstCard ? { selector: '.app-card', title: tr('tutLn2Title'), text: tr('tutLn2Text') } : null,
+      firstGear ? { selector: '.card-gear-btn', title: tr('tutLn3Title'), text: tr('tutLn3Text') } : null,
+      firstHandle ? { selector: '.card-drag-handle', title: tr('tutLn4Title'), text: tr('tutLn4Text') } : null,
+      { selector: '#addSectionBtn', title: tr('tutLn5Title'), text: tr('tutLn5Text') },
+      moreBtn ? { selector: '#headerMoreBtn', title: tr('tutLn6Title'), text: tr('tutLn6Text') } : null,
+      { selector: '#sbToggleBtn', title: tr('tutLn7Title'), text: tr('tutLn7Text') },
+      { selector: '#sbCal', title: tr('tutLn8Title'), text: tr('tutLn8Text') },
+      { selector: '#sbTodoList', title: tr('tutLn9Title'), text: tr('tutLn9Text') },
+      { selector: '#sbDocsList', title: tr('tutLn10Title'), text: tr('tutLn10Text') }
+    ].filter(Boolean), {
+      next: tr('tutNext', 'Next'),
+      prev: tr('tutPrev', 'Previous'),
+      skip: tr('tutSkip', 'Skip'),
+      done: tr('tutDone', 'Done')
+    });
+  }
+
+  function init() {
+    var popup = document.getElementById('cfgPopup');
+    if (popup && typeof global.initPopupControls === 'function') {
+      global.initPopupControls();
+    }
+
+    applyTitle();
+    if (typeof global.initViewMode === 'function') global.initViewMode();
+    if (typeof global.renderSections === 'function') global.renderSections();
+    if (typeof global.loadLauncherConfigFile === 'function') global.loadLauncherConfigFile();
+    if (typeof global.initSearchFilter === 'function') global.initSearchFilter();
+    initSidebarCollapse();
+    sbInitFilterTabs();
+    if (typeof global.initLauncherPinned === 'function') global.initLauncherPinned();
+    if (typeof global.initLauncherRecent === 'function') global.initLauncherRecent();
+    if (typeof global.initLauncherTodos === 'function') global.initLauncherTodos();
+    if (global.LauncherCustomize) global.LauncherCustomize.init();
+    checkFirstRunWelcome();
+    updateLauncherWizardBadge();
+    setTimeout(checkStartupSync, 600);
+
+    // Sync app-settings.json in background
+    if (global.Desktop && global.Desktop.isElectron() && typeof global.Desktop.readJson === 'function') {
+      (async function () {
+        try {
+          var settings = null;
+          var appRes = await global.Desktop.readJson('user', 'app-settings.json');
+          if (appRes && appRes.ok && appRes.data && typeof appRes.data === 'object') settings = appRes.data;
+          if (settings) {
+            var merged = Object.assign({}, getGeneralConfig() || {}, settings);
+            localStorage.setItem('cmt-general-config', JSON.stringify(merged));
+            applyTitle();
+          }
+        } catch (e) {}
+      })();
+    }
+
+    var _sbPrefs = sbGetPrefs();
+    var _sbOpen = _sbPrefs.open !== false;
+    var layoutEl = document.getElementById('launcherLayout');
+    if (layoutEl) layoutEl.classList.toggle('sb-collapsed', !_sbOpen);
+    var toggleBtn = document.getElementById('sbToggleBtn');
+    if (toggleBtn) {
+      toggleBtn.classList.toggle('active', _sbOpen);
+      toggleBtn.addEventListener('click', sbToggle);
+    }
+    var docBtn = document.getElementById('sbDocsCountBtn');
+    if (docBtn) {
+      docBtn.textContent = String(_sbPrefs.docsCount || 5);
+      docBtn.addEventListener('click', function (e) { e.stopPropagation(); sbShowCountPopup(this, 'docs'); });
+    }
+
+    if (global.LauncherCalendar && typeof global.LauncherCalendar.init === 'function') {
+      global.LauncherCalendar.init();
+    }
+
+    if (_sbOpen) {
+      setTimeout(function () { sbLoadAll(); }, 50);
+    }
+  }
+
+  global.sbGradeClassNames = sbGradeClassNames;
+  global.sbPlannerCfg = sbPlannerCfg;
+  global.applyTitle = applyTitle;
+  global.toggleHeaderMoreMenu = toggleHeaderMoreMenu;
+  global.closeHeaderMoreMenu = closeHeaderMoreMenu;
+  global.openModalAndSync = openModalAndSync;
+  global.openModal = openModal;
+  global.closeModal = closeModal;
+  global.updateLauncherWizardBadge = updateLauncherWizardBadge;
+  global.closeFirstRunModal = closeFirstRunModal;
+  global.sbGetPrefs = sbGetPrefs;
+  global.sbSavePrefs = sbSavePrefs;
+  global.sbIsOpen = sbIsOpen;
+  global.sbToggle = sbToggle;
+  global.sbTodayStr = sbTodayStr;
+  global.sbTomorrowStr = sbTomorrowStr;
+  global.sbFormatDate = sbFormatDate;
+  global.sbTypeLabel = sbTypeLabel;
+  global.sbTypeClass = sbTypeClass;
+  global.sbLoadEvents = sbLoadEvents;
+  global.sbLoadAll = sbLoadAll;
+  global.sbScheduleSync = sbScheduleSync;
+  global.flushInactiveTasks = flushInactiveTasks;
+  global.sbShowCountPopup = sbShowCountPopup;
+  global.sbHideCountPopup = sbHideCountPopup;
+  global.sbApplyCount = sbApplyCount;
+  global.getSbCountBtn = function () { return _sbCountBtn; };
+  global.refreshLauncherAfterSync = refreshLauncherAfterSync;
+  global.startLauncherTutorial = startLauncherTutorial;
+  global.sbUpdateHeaderDate = sbUpdateHeaderDate;
+  global.initLauncher = init;
+  global.setFrCompleted = function (v) { _frCompleted = !!v; };
+})(window);

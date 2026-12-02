@@ -1511,7 +1511,8 @@
           'none', 'pulse', 'float', 'bounce', 'rotate', 'shush', 'bubbles',
           'gradient-shift', 'shimmer-dots', 'aurora-waves', 'floating-shapes',
           'breathing-halo', 'ripple-rings', 'starfield-twinkle', 'lava-blobs',
-          'confetti-drift', 'horizon-glow'
+          'confetti-drift', 'horizon-glow',
+          'falling-leaves', 'falling-snow', 'spring-prairie', 'summer-flower-field', 'water-pebbles'
         ] });
         addStr('pictureFit', { useSelect: true, uniqueVals: ['fit', 'stretch', 'clip', 'cover', 'contain'] });
         addStr('soundType', { useSelect: true, uniqueVals: ['none', 'white', 'pink', 'brown', 'file', 'whitenoise', 'binaural', 'custom_audio'] });
@@ -3792,7 +3793,12 @@
           { val: 'starfield-twinkle', lbl: 'Starfield Twinkle (Dark)' },
           { val: 'lava-blobs', lbl: 'Soft Lava Blobs' },
           { val: 'confetti-drift', lbl: 'Gentle Confetti Drift' },
-          { val: 'horizon-glow', lbl: 'Warm Horizon Glow' }
+          { val: 'horizon-glow', lbl: 'Warm Horizon Glow' },
+          { val: 'falling-leaves', lbl: 'Falling Leaves' },
+          { val: 'falling-snow', lbl: 'Falling Snow (Dark)' },
+          { val: 'spring-prairie', lbl: 'Spring Prairie' },
+          { val: 'summer-flower-field', lbl: 'Summer Flower Field' },
+          { val: 'water-pebbles', lbl: 'Water Flowing Through Pebbles' }
         ];
         input = `<select id="${id}">${animOpts.map(o => `<option value="${o.val}"${curAnim === o.val ? ' selected' : ''}>${esc(o.lbl)}</option>`).join('')}</select>`;
       } else if (S.typeKey === 'modebanks' && field.key === 'pictureFit') {
@@ -7881,7 +7887,7 @@ Rules:
 - "name", "title", "pictureType", "pictureAnim", "soundType", and "soundVol" (0-100) are required.
 - "textSize": normal, medium, large, xlarge.
 - "pictureType": emoji, speech_bubbles, group_icons, custom_url, custom_file.
-- "pictureAnim": none, pulse, float, bounce, rotate, shush, bubbles, gradient-shift, shimmer-dots, aurora-waves, floating-shapes, breathing-halo, ripple-rings, starfield-twinkle, lava-blobs, confetti-drift, horizon-glow.
+- "pictureAnim": none, pulse, float, bounce, rotate, shush, bubbles, gradient-shift, shimmer-dots, aurora-waves, floating-shapes, breathing-halo, ripple-rings, starfield-twinkle, lava-blobs, confetti-drift, horizon-glow, falling-leaves, falling-snow, spring-prairie, summer-flower-field, water-pebbles.
 - "soundType": none, white, pink, brown, file, whitenoise, binaural, custom_audio.
 - No markdown or explanation text.`,
 

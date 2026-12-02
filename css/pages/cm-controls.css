@@ -3029,6 +3029,394 @@ html:has(#mode-animation-overlay.active) .main-wrapper {
   50%      { transform: scale(1.12); opacity: 1; }
 }
 
+/* 11. Falling Leaves */
+.mode-bg-falling-leaves {
+  background: linear-gradient(170deg, #fbf6ea 0%, #f5e6cc 55%, #edd5b4 100%);
+}
+.mode-bg-falling-leaves::before {
+  content: '';
+  position: absolute;
+  top: -20%;
+  right: -12%;
+  width: 68vmin;
+  height: 68vmin;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(226, 201, 110, 0.42) 0%, rgba(226, 201, 110, 0) 72%);
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: modeAutumnGlow 10s ease-in-out infinite alternate;
+}
+.mode-leaf-wrap {
+  position: absolute;
+  top: -48px;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: modeLeafFall 12s linear infinite;
+}
+.mode-leaf-inner {
+  will-change: transform;
+  animation: modeLeafSway 3.4s ease-in-out infinite alternate;
+}
+.mode-leaf-inner svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+@keyframes modeAutumnGlow {
+  0%   { transform: scale(0.95); opacity: 0.65; }
+  100% { transform: scale(1.12); opacity: 0.95; }
+}
+@keyframes modeLeafFall {
+  0%   { transform: translate3d(0, 0, 0); opacity: 0; }
+  10%  { opacity: 0.9; }
+  88%  { opacity: 0.85; }
+  100% { transform: translate3d(9vw, 112vh, 0); opacity: 0; }
+}
+@keyframes modeLeafSway {
+  0%   { transform: translateX(-22px) rotate(-28deg) scaleX(0.92); }
+  50%  { transform: translateX(6px) rotate(12deg) scaleX(1.02); }
+  100% { transform: translateX(24px) rotate(32deg) scaleX(0.84); }
+}
+
+/* 12. Falling Snow (Dark) */
+.mode-bg-falling-snow {
+  background: linear-gradient(180deg, #162238 0%, #243b55 56%, #34526f 100%);
+}
+.mode-snow-hill {
+  position: absolute;
+  bottom: -14vh;
+  border-radius: 50% 50% 0 0;
+  pointer-events: none;
+}
+.mode-snow-hill-1 {
+  left: -15%;
+  width: 78%;
+  height: 28vh;
+  background: rgba(226, 236, 248, 0.12);
+}
+.mode-snow-hill-2 {
+  right: -12%;
+  width: 76%;
+  height: 24vh;
+  background: rgba(248, 250, 252, 0.18);
+}
+.mode-snow-bokeh {
+  position: absolute;
+  top: -16px;
+  border-radius: 50%;
+  background: rgba(248, 250, 252, 0.42);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: modeSnowBokehFall 13s linear infinite;
+}
+.mode-snow-wrap {
+  position: absolute;
+  top: -36px;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: modeSnowFall 10s linear infinite;
+}
+.mode-snow-flake {
+  will-change: transform;
+  animation: modeSnowSway 4s ease-in-out infinite alternate;
+}
+.mode-snow-flake svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+@keyframes modeSnowBokehFall {
+  0%   { transform: translate3d(0, 0, 0); opacity: 0; }
+  12%  { opacity: 0.45; }
+  88%  { opacity: 0.35; }
+  100% { transform: translate3d(-4vw, 110vh, 0); opacity: 0; }
+}
+@keyframes modeSnowFall {
+  0%   { transform: translate3d(0, 0, 0); opacity: 0; }
+  10%  { opacity: 0.9; }
+  88%  { opacity: 0.85; }
+  100% { transform: translate3d(5vw, 112vh, 0); opacity: 0; }
+}
+@keyframes modeSnowSway {
+  0%   { transform: translateX(-14px) rotate(0deg); }
+  100% { transform: translateX(16px) rotate(90deg); }
+}
+
+/* 13. Spring Prairie */
+.mode-bg-spring-prairie {
+  background: linear-gradient(180deg, #e8f4fc 0%, #f1f8ee 55%, #e2f2d8 100%);
+}
+.mode-prairie-hill {
+  position: absolute;
+  bottom: -12vh;
+  border-radius: 50% 50% 0 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.mode-prairie-hill-1 {
+  left: -18%;
+  width: 76%;
+  height: 30vh;
+  background: rgba(184, 223, 192, 0.72);
+  animation: modeHillBreathe 14s ease-in-out infinite alternate;
+}
+.mode-prairie-hill-2 {
+  right: -16%;
+  width: 82%;
+  height: 26vh;
+  background: rgba(147, 207, 161, 0.68);
+  animation: modeHillBreathe 18s ease-in-out infinite alternate-reverse;
+}
+.mode-prairie-hill-3 {
+  left: 14%;
+  width: 78%;
+  height: 20vh;
+  background: rgba(116, 188, 136, 0.52);
+  animation: modeHillBreathe 16s ease-in-out infinite alternate;
+}
+.mode-prairie-blade {
+  position: absolute;
+  bottom: -4px;
+  width: 18px;
+  transform-origin: bottom center;
+  will-change: transform;
+  animation: modeMeadowSway 3.2s ease-in-out infinite alternate;
+}
+.mode-prairie-blade svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.mode-prairie-petal {
+  position: absolute;
+  top: -18px;
+  width: 10px;
+  height: 7px;
+  border-radius: 70% 30% 70% 30%;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: modePetalDrift 10s linear infinite;
+}
+.mode-prairie-butterfly {
+  position: absolute;
+  width: 34px;
+  height: 26px;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.mode-prairie-butterfly svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.mode-prairie-butterfly .bf-wing-l,
+.mode-prairie-butterfly .bf-wing-r {
+  transform-origin: 18px 14px;
+  animation: modeWingFlap 0.42s ease-in-out infinite alternate;
+}
+.mode-prairie-butterfly-1 {
+  top: 28%;
+  left: -40px;
+  animation: modeButterflyA 19s ease-in-out infinite;
+}
+.mode-prairie-butterfly-2 {
+  top: 52%;
+  left: -40px;
+  animation: modeButterflyB 23s ease-in-out -7s infinite;
+}
+.mode-prairie-butterfly-3 {
+  top: 38%;
+  left: -40px;
+  animation: modeButterflyA 25s ease-in-out -14s infinite;
+}
+@keyframes modeHillBreathe {
+  0%   { transform: scaleY(1) translateY(0); }
+  100% { transform: scaleY(1.05) translateY(-4px); }
+}
+@keyframes modeMeadowSway {
+  0%   { transform: rotate(-9deg); }
+  100% { transform: rotate(9deg); }
+}
+@keyframes modePetalDrift {
+  0%   { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+  12%  { opacity: 0.78; }
+  88%  { opacity: 0.7; }
+  100% { transform: translate3d(18vw, 108vh, 0) rotate(260deg); opacity: 0; }
+}
+@keyframes modeWingFlap {
+  0%   { transform: scaleX(1); }
+  100% { transform: scaleX(0.38); }
+}
+@keyframes modeButterflyA {
+  0%   { transform: translate3d(0, 0, 0) rotate(-6deg); opacity: 0; }
+  8%   { opacity: 0.9; }
+  35%  { transform: translate3d(38vw, -8vh, 0) rotate(8deg); }
+  68%  { transform: translate3d(74vw, 6vh, 0) rotate(-5deg); }
+  92%  { opacity: 0.9; }
+  100% { transform: translate3d(112vw, -4vh, 0) rotate(6deg); opacity: 0; }
+}
+@keyframes modeButterflyB {
+  0%   { transform: translate3d(0, 0, 0) rotate(5deg); opacity: 0; }
+  8%   { opacity: 0.88; }
+  40%  { transform: translate3d(42vw, 7vh, 0) rotate(-8deg); }
+  75%  { transform: translate3d(78vw, -9vh, 0) rotate(6deg); }
+  92%  { opacity: 0.88; }
+  100% { transform: translate3d(112vw, 3vh, 0) rotate(-4deg); opacity: 0; }
+}
+
+/* 14. Summer Flower Field */
+.mode-bg-summer-flower-field {
+  background: linear-gradient(180deg, #fff9e6 0%, #fef0c7 48%, #e9f5d8 100%);
+}
+.mode-summer-sun {
+  position: absolute;
+  top: -10vmin;
+  right: -8vmin;
+  width: 44vmin;
+  height: 44vmin;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(242, 201, 76, 0.65) 0%, rgba(226, 201, 110, 0.25) 55%, transparent 74%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.mode-summer-rays {
+  width: 120%;
+  height: 120%;
+  will-change: transform;
+  animation: modeSunRaysSpin 42s linear infinite;
+}
+.mode-summer-rays svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.mode-summer-flower {
+  position: absolute;
+  bottom: -4px;
+  width: 44px;
+  transform-origin: bottom center;
+  will-change: transform;
+  animation: modeMeadowSway 3.6s ease-in-out infinite alternate;
+}
+.mode-summer-flower svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.mode-summer-pollen {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(226, 201, 110, 0.72);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: modePollenFloat 6.5s ease-in-out infinite;
+}
+@keyframes modeSunRaysSpin {
+  0%   { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+@keyframes modePollenFloat {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(0.8); opacity: 0.15; }
+  50%      { transform: translate3d(22px, -28px, 0) scale(1.25); opacity: 0.75; }
+}
+
+/* 15. Water Flowing Through Pebbles */
+.mode-bg-water-pebbles {
+  background: linear-gradient(175deg, #e0f4f7 0%, #cdecf2 45%, #bce2ea 100%);
+}
+.mode-water-caustic {
+  position: absolute;
+  left: -30%;
+  width: 160%;
+  height: 48%;
+  border-radius: 50%;
+  opacity: 0.34;
+  pointer-events: none;
+  will-change: transform;
+}
+.mode-water-caustic-1 {
+  top: -10%;
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0) 70%);
+  animation: modeCausticGlide 14s ease-in-out infinite alternate;
+}
+.mode-water-caustic-2 {
+  top: 28%;
+  background: radial-gradient(ellipse at center, rgba(167, 233, 240, 0.65) 0%, rgba(167, 233, 240, 0) 72%);
+  animation: modeCausticGlide 19s ease-in-out infinite alternate-reverse;
+}
+.mode-water-caustic-3 {
+  bottom: -12%;
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0) 70%);
+  animation: modeCausticGlide 16s ease-in-out infinite alternate;
+}
+.mode-pebble {
+  position: absolute;
+  pointer-events: none;
+}
+.mode-pebble svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.mode-pebble-eddy {
+  position: absolute;
+  margin-left: -13px;
+  margin-top: -10px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.65);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: modeEddyPulse 4.6s ease-out infinite;
+}
+.mode-water-current {
+  position: absolute;
+  left: -160px;
+  height: 18px;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: modeStreamFlow 5.8s linear infinite;
+}
+.mode-water-current svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.mode-water-bubble {
+  position: absolute;
+  left: -24px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.78);
+  background: rgba(255, 255, 255, 0.28);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: modeBubbleFlow 7s linear infinite;
+}
+@keyframes modeCausticGlide {
+  0%   { transform: translate3d(-6%, -3%, 0) scale(1); }
+  100% { transform: translate3d(8%, 4%, 0) scale(1.08); }
+}
+@keyframes modeEddyPulse {
+  0%   { transform: scale(0.85); opacity: 0.65; }
+  100% { transform: scale(1.55); opacity: 0; }
+}
+@keyframes modeStreamFlow {
+  0%   { transform: translate3d(0, 0, 0); opacity: 0; }
+  14%  { opacity: 0.65; }
+  85%  { opacity: 0.55; }
+  100% { transform: translate3d(calc(100vw + 220px), 2vh, 0); opacity: 0; }
+}
+@keyframes modeBubbleFlow {
+  0%   { transform: translate3d(0, 0, 0) scale(0.85); opacity: 0; }
+  15%  { opacity: 0.72; }
+  85%  { opacity: 0.62; }
+  100% { transform: translate3d(calc(100vw + 60px), -5vh, 0) scale(1.1); opacity: 0; }
+}
+
 /* ============================================================
    SESSION HISTORY
    ============================================================ */
