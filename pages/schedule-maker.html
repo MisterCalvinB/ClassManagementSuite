@@ -1677,9 +1677,21 @@
           }
         }
       }
-      if (smLinkedGradeTest && smLinkedGradeTest.classId) {
-        const gsUrn = 'cmt:gradesheet:' + smLinkedGradeTest.classId + ':' + (smLinkedGradeTest.semester || 'sem1') + ':' + smLinkedGradeTest.testIndex;
-        await LinksService.addLink(schedUrn, gsUrn, {
+      const expectedGsUrn = (smLinkedGradeTest && smLinkedGradeTest.classId)
+        ? ('cmt:gradesheet:' + smLinkedGradeTest.classId + ':' + (smLinkedGradeTest.semester || 'sem1') + ':' + smLinkedGradeTest.testIndex)
+        : null;
+      if (typeof LinksService.getLinksFor === 'function' && typeof LinksService.removeLink === 'function') {
+        const existingLinks = await LinksService.getLinksFor(schedUrn);
+        if (Array.isArray(existingLinks)) {
+          for (const l of existingLinks) {
+            if (l && l.otherUrn && l.otherUrn.startsWith('cmt:gradesheet:') && l.otherUrn !== expectedGsUrn) {
+              await LinksService.removeLink(schedUrn, l.otherUrn);
+            }
+          }
+        }
+      }
+      if (expectedGsUrn) {
+        await LinksService.addLink(schedUrn, expectedGsUrn, {
           relation: 'assessment',
           sourceMeta: { title: schedTitle },
           targetMeta: { title: smLinkedGradeTest.testName || 'Oral Exam' }

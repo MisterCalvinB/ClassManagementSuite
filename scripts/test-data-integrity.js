@@ -389,3 +389,38 @@ test('Data integrity: Planner <-> Grade Sheet test slot synchronization round-tr
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('Data integrity: Auto Scale anchor interpolation, evaluatePass4Formula, and legacy equation rounding/clamping', () => {
+  const gs = loadGradeSheetCalcSandbox();
+
+  // 1. evaluatePass4Formula: 1 means 1%, 0.6 means 60%, 3.75/6 means 62.5%
+  assert.equal(gs.evaluatePass4Formula('1'), 1);
+  assert.equal(gs.evaluatePass4Formula('0.6'), 60);
+  assert.equal(gs.evaluatePass4Formula('3.75/6'), 62.5);
+
+  // 2. computeAnchoredThresholds: Swiss 1.5-6 with pass=4 at 60% and top buffer 6 at 92%
+  const steps = gs.computeScaleGradeSteps(6, 1.5, 0.5);
+  const anchored = gs.computeAnchoredThresholds(steps, 1.5, 6, 4, 60, [{ grade: 6, percent: 92 }]);
+  const map = new Map(anchored.map(t => [t.grade, t.ratio]));
+  assert.ok(Math.abs(map.get(1.5) - 0) < 1e-6);
+  assert.ok(Math.abs(map.get(4) - 0.6) < 1e-6);
+  assert.ok(Math.abs(map.get(5) - 0.76) < 1e-6); // halfway between 4 (60%) and 6 (92%)
+  assert.ok(Math.abs(map.get(6) - 0.92) < 1e-6);
+
+  // 3. Custom scale 0-20 with pass=10 at 55% and anchor 16 at 85%
+  const steps20 = gs.computeScaleGradeSteps(20, 0, 2);
+  const anchored20 = gs.computeAnchoredThresholds(steps20, 0, 20, 10, 55, [{ grade: 16, percent: 85 }]);
+  const map20 = new Map(anchored20.map(t => [t.grade, t.ratio]));
+  assert.ok(Math.abs(map20.get(10) - 0.55) < 1e-6);
+  assert.ok(Math.abs(map20.get(16) - 0.85) < 1e-6);
+  assert.ok(Math.abs(map20.get(18) - 0.925) < 1e-6);
+  assert.ok(Math.abs(map20.get(20) - 1.0) < 1e-6);
+
+  // 4. evaluateGradingEquation clamps after rounding so minGrade=1.2 with 0.5 rounding never drops to 1.0
+  const eqRes = gs.evaluateGradingEquation('minGrade', {
+    pts: 0, totalPts: 100, minPts: 0, passPts: 60,
+    minGrade: 1.2, maxGrade: 6, passGrade: 4, rounding: '0.5'
+  });
+  assert.equal(eqRes.ok, true);
+  assert.equal(eqRes.grade, 1.2);
+});

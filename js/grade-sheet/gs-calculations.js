@@ -20,7 +20,8 @@
       const steps = computeScaleGradeSteps(maxGrade, minGrade, interval);
       const ext = (typeof getActiveSummaryDisplaySettings === "function") ? getActiveSummaryDisplaySettings() : null;
       const defWeight = (ext && Number.isFinite(Number(ext.defaultTestWeight))) ? Number(ext.defaultTestWeight) : 1;
-      const defMode = (ext && ext.defaultGradingMode === "equation") ? "equation" : "manual";
+      const defMode = (ext && (ext.defaultGradingMode === "auto" || ext.defaultGradingMode === "equation")) ? ext.defaultGradingMode : "manual";
+      const defPassGrade = (ext && Number.isFinite(Number(ext.passThreshold))) ? Number(ext.passThreshold) : 4;
       const defRound = (ext && ext.defaultPointsRounding) ? String(ext.defaultPointsRounding) : "0.5";
       const defCritBank = (ext && ext.defaultCriteriaBank) ? String(ext.defaultCriteriaBank) : "correction-criteria.js";
       const defScaleBank = (ext && ext.defaultScaleBank) ? String(ext.defaultScaleBank) : "grade-scale-models.js";
@@ -51,7 +52,9 @@
         grading: {
           mode: defMode,
           manualInputMode: "percent",
+          passGrade: defPassGrade,
           passPercentGrade4: 66.67,
+          anchors: [],
           minGrade,
           maxGrade,
           interval,
@@ -60,7 +63,7 @@
           scaleBank: defScaleBank,
           manualThresholds,
           manualPoints: buildManualPointsFromPercents(manualThresholds, 0, steps),
-          equationFormula: "minGrade + 2 * (passGrade - minGrade) * pts / totalPts",
+          equationFormula: "minGrade + 2 * (passGrade - minGrade) * (pts - minPts) / (totalPts - minPts)",
           equationRounding: defRound,
           pointsRounding: defRound
         }
@@ -181,12 +184,21 @@
         }
 
         for (let i = 0; i < TEST_COUNT_PER_SEM; i++) {
-          const cfg = classObj.testConfigs[sem][i];
+          let cfg = classObj.testConfigs[sem][i];
+          if (!cfg || typeof cfg !== "object") {
+            cfg = createDefaultTestConfig();
+            classObj.testConfigs[sem][i] = cfg;
+          }
           if (cfg && typeof cfg === "object") {
+            if (typeof cfg.coefficient !== "number" || isNaN(cfg.coefficient)) {
+              cfg.coefficient = 1;
+            }
             if (typeof cfg.testName !== "string") cfg.testName = "";
             if (typeof cfg.testDate !== "string") cfg.testDate = "";
             if (typeof cfg.scope !== "string") cfg.scope = "";
             if (typeof cfg.type !== "string") cfg.type = "";
+            if (!Array.isArray(cfg.criteria)) cfg.criteria = [];
+            if (!Array.isArray(cfg.observationSections)) cfg.observationSections = [];
             if (typeof cfg.correctionDeadline !== "string") cfg.correctionDeadline = "";
             if (typeof cfg.correctionDeadlineTime !== "string") cfg.correctionDeadlineTime = "";
             if (typeof cfg.correctionDeadlineDaysAfter !== "number" || isNaN(cfg.correctionDeadlineDaysAfter)) {
@@ -231,7 +243,22 @@
               });
             }
 
+            if (!cfg.grading || typeof cfg.grading !== "object") {
+              cfg.grading = createDefaultTestConfig().grading;
+            }
             if (cfg.grading && typeof cfg.grading === "object") {
+              if (!cfg.grading.mode) cfg.grading.mode = "manual";
+              if (!cfg.grading.manualInputMode) cfg.grading.manualInputMode = "percent";
+              if (cfg.grading.passGrade == null || isNaN(Number(cfg.grading.passGrade))) {
+                const extSettings = (typeof getActiveSummaryDisplaySettings === "function") ? getActiveSummaryDisplaySettings() : null;
+                cfg.grading.passGrade = (extSettings && Number.isFinite(Number(extSettings.passThreshold))) ? Number(extSettings.passThreshold) : 4;
+              }
+              if (cfg.grading.passPercentGrade4 == null || isNaN(Number(cfg.grading.passPercentGrade4))) {
+                cfg.grading.passPercentGrade4 = 66.67;
+              }
+              if (!Array.isArray(cfg.grading.anchors)) {
+                cfg.grading.anchors = [];
+              }
               if (cfg.grading.minGrade == null) cfg.grading.minGrade = isParticipationTestConfig(cfg) ? 0 : 1.5;
               if (cfg.grading.maxGrade == null) cfg.grading.maxGrade = 6;
               if (cfg.grading.interval == null) cfg.grading.interval = 0.5;
@@ -383,7 +410,12 @@
 
     function getTestConfig(classObj, semester, testIndex) {
       ensureClassStructures(classObj);
-      return classObj.testConfigs[semester][testIndex];
+      const semArr = classObj.testConfigs && classObj.testConfigs[semester];
+      if (!Array.isArray(semArr)) return createDefaultTestConfig();
+      if (!semArr[testIndex] || typeof semArr[testIndex] !== "object") {
+        semArr[testIndex] = createDefaultTestConfig();
+      }
+      return semArr[testIndex];
     }
 
     function calcCriteriaTotals(config, criteriaResultMap) {
@@ -488,8 +520,9 @@
           grade = Math.round(grade * 100) / 100;
         } else if (rMode !== "none" && !isNaN(Number(rMode)) && Number(rMode) > 0) {
           const step = Number(rMode);
-          grade = Math.round(grade / step) * step;
+          grade = Number((Math.round(grade / step) * step).toFixed(4));
         }
+        grade = Math.max(minG, Math.min(maxG, grade));
         return { ok: true, grade, raw };
       } catch (err) {
         return { ok: false, error: err.message || "Syntax error", grade: null };
@@ -502,14 +535,14 @@
       if (!str) return defaultVal;
       const num = Number(str);
       if (!isNaN(num)) {
-        if (num > 0 && num <= 1) return Math.max(0, Math.min(100, Math.round(num * 10000) / 100));
+        if (num > 0 && num < 1) return Math.max(0, Math.min(100, Math.round(num * 10000) / 100));
         return Math.max(0, Math.min(100, num));
       }
       try {
         if (!/^[0-9\.\s\+\-\*\/\(\)]+$/.test(str)) return defaultVal;
         const res = new Function(`return (${str});`)();
         if (typeof res === "number" && isFinite(res)) {
-          if (res > 0 && res <= 1) return Math.max(0, Math.min(100, Math.round(res * 10000) / 100));
+          if (res > 0 && res < 1) return Math.max(0, Math.min(100, Math.round(res * 10000) / 100));
           return Math.max(0, Math.min(100, Math.round(res * 100) / 100));
         }
       } catch (e) {}
@@ -568,30 +601,68 @@
         return usePoints ? manualList : applyPointsRoundingToThresholds(manualList, config);
       }
 
+      if (grading.mode === "auto") {
+        const passGradeVal = grading.passGrade != null && !isNaN(Number(grading.passGrade))
+          ? Number(grading.passGrade)
+          : ((typeof getActiveSummaryDisplaySettings === "function" && getActiveSummaryDisplaySettings()?.passThreshold != null)
+            ? Number(getActiveSummaryDisplaySettings().passThreshold)
+            : 4);
+        const passPct = evaluatePass4Formula(grading.passPercentGrade4Formula || grading.passPercentGrade4, 66.67);
+        const autoList = computeAnchoredThresholds(
+          steps,
+          minG,
+          maxG,
+          passGradeVal,
+          passPct,
+          Array.isArray(grading.anchors) ? grading.anchors : []
+        );
+        return applyPointsRoundingToThresholds(autoList, config);
+      }
+
       if (grading.mode === "equation") {
-        const totals = Array.isArray(config && config.criteria) ? calcCriteriaTotals(config, {}) : { totalPossible: 0 };
+        const totals = Array.isArray(config && config.criteria) ? calcCriteriaTotals(config, {}) : { totalPossible: 0, totalMin: 0 };
         const totalPossible = Math.max(0, totals.totalPossible);
         const totalPts = totalPossible > 0 ? totalPossible : 100;
+        const minPts = totals.totalMin || 0;
         const passPercent = grading.passPercentGrade4 || 66.67;
-        const passPts = totalPts * (passPercent / 100);
-        const passGrade = 4;
-        const formula = grading.equationFormula || "minGrade + 2 * (passGrade - minGrade) * pts / totalPts";
+        const passPts = minPts + (totalPts - minPts) * (passPercent / 100);
+        const passGrade = grading.passGrade != null ? Number(grading.passGrade) : 4;
+        const formula = grading.equationFormula || "minGrade + 2 * (passGrade - minGrade) * (pts - minPts) / (totalPts - minPts)";
+        const eqRounding = grading.equationRounding || "0.5";
+
+        const probe = evaluateGradingEquation(formula, {
+          pts: passPts,
+          totalPts,
+          minPts,
+          passPts,
+          maxGrade: maxG,
+          minGrade: minG,
+          passGrade,
+          rounding: eqRounding
+        });
+        if (!probe || !probe.ok) {
+          const spanGrade = maxG - minG;
+          return steps.map(grade => ({
+            grade,
+            ratio: spanGrade > 0 ? Math.max(0, Math.min(1, (grade - minG) / spanGrade)) : 0
+          })).sort((a, b) => b.grade - a.grade);
+        }
 
         return steps.map(grade => {
           let lowestRatio = 1.0;
           const numSamples = 1000;
           for (let i = 0; i <= numSamples; i++) {
             const r = i / numSamples;
-            const pts = r * totalPts;
+            const pts = minPts + r * (totalPts - minPts);
             const res = evaluateGradingEquation(formula, {
               pts,
               totalPts,
-              minPts: 0,
+              minPts,
               passPts,
               maxGrade: maxG,
               minGrade: minG,
               passGrade,
-              rounding: "none"
+              rounding: eqRounding
             });
             const g = (res && res.ok && res.grade != null) ? res.grade : (minG + (maxG - minG) * r);
             if (g + 1e-4 >= grade) {
@@ -824,15 +895,17 @@
       let grade;
       if (config.grading && config.grading.mode === "equation") {
         const passPercent = config.grading.passPercentGrade4 || 66.67;
-        const passPts = totals.totalPossible * (passPercent / 100);
+        const minPts = totals.totalMin || 0;
+        const passPts = minPts + (totals.totalPossible - minPts) * (passPercent / 100);
+        const eqPts = capAtMax ? Math.min(scored, totals.totalPossible) : scored;
         const res = evaluateGradingEquation(config.grading.equationFormula, {
-          pts: scored,
+          pts: eqPts,
           totalPts: totals.totalPossible,
-          minPts: 0,
+          minPts,
           passPts,
           maxGrade: config.grading.maxGrade != null ? config.grading.maxGrade : 6,
           minGrade: config.grading.minGrade != null ? config.grading.minGrade : 1.5,
-          passGrade: 4,
+          passGrade: config.grading.passGrade != null ? config.grading.passGrade : 4,
           rounding: config.grading.equationRounding || "0.5"
         });
         grade = (res && res.ok && res.grade != null) ? res.grade : gradeFromRatio(ratio, config);
@@ -1364,7 +1437,8 @@
                 sem2: Array(TEST_COUNT_PER_SEM).fill(null)
               }
             })),
-            testConfigs: createDefaultTestConfigs()
+            testConfigs: createDefaultTestConfigs(),
+            _diskFolders: new Set([cf.relativePath.split('/')[0]])
           };
           classMap.set(meta.classId, cls);
           foundMaxTestIndex.set(meta.classId, { sem1: -1, sem2: -1 });
@@ -1398,6 +1472,8 @@
                     [...classMap.values()].find(c => c.id === folderName || (c.name && (c.name === folderName || slugifyForPath(c.name) === folderName)) || c.groupId === folderName);
 
           if (!cls) continue;
+          if (!cls._diskFolders) cls._diskFolders = new Set();
+          cls._diskFolders.add(folderName);
           const sem = testData.semester;
           const idx = testData.testIndex;
           if (sem !== 'sem1' && sem !== 'sem2') continue;

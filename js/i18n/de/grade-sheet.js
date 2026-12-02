@@ -1082,5 +1082,20 @@
   "gsConfirmClearStudentEntry": "Alle Punkte, Note und Notizen für {name} in diesem Test löschen?",
   "gsToastStudentCleared": "Alle Testdaten für {name} gelöscht.",
   "gsSmodPointsGiven": "{scored} / {total} Pkt.",
-  "gsSmodPointsGivenTooltip": "Vergebene Gesamtpunkte von der Maximalpunktzahl"
+  "gsSmodPointsGivenTooltip": "Vergebene Gesamtpunkte von der Maximalpunktzahl",
+  "gsGradingModeAuto": "Auto-Skala",
+  "gsGradingPassGradeLabel": "Bestehensnote",
+  "gsGradingPassPctLabel": "% zum Bestehen",
+  "gsGradingAnchorsLabel": "Zusätzliche Ankerpunkte",
+  "gsGradingAddAnchor": "Anker hinzufügen",
+  "gsGradingAnchorsEmpty": "Lineare Interpolation bis Min (0%) und Max (100%).",
+  "gsGradingPresetLinear": "Linear (0-100%)",
+  "gsGradingPresetBuffer90": "Oberer Puffer (90% = Max)",
+  "gsScaleCustom": "Benutzerdefiniert",
+  "gsBtnRemove": "Entfernen",
+  "gsGradingSavePreset": "Vorlage speichern",
+  "gsGradingSavePresetPrompt": "Vorlagenname:",
+  "gsGradingPresetSaved": "Vorlage „{name}“ gespeichert.",
+  "gsGradingConfirmDeletePreset": "Vorlage „{name}“ löschen?",
+  "gsGradingPresetDeleted": "Vorlage gelöscht."
 });

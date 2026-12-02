@@ -1490,7 +1490,7 @@
               const scheduleFilenameToSlot = new Map();
 
               for (const te of testEntries) {
-                if (!te.date) continue;
+                if (!te.date || te._gsDeleted) continue;
                 const sem = (te.gsLink && (te.gsLink.semester === 'sem1' || te.gsLink.semester === 'sem2'))
                   ? te.gsLink.semester
                   : (classObj.semester === '2' ? 'sem2' : 'sem1');
@@ -1851,6 +1851,7 @@
                   continue; // drop GS-created entry
                 } else {
                   e.gsLink = null; // unlink user-created planner entry
+                  e._gsDeleted = true; // prevent syncTestsFromPlanner from resurrecting deleted test
                 }
               } else if (e.gsLink.testIndex > ti) {
                 e.gsLink.testIndex--;
@@ -1920,14 +1921,19 @@
         appState.activeTest = null;
       }
 
-      // 4. Delete the shifted-off / excess test file from disk immediately
+      // 4. Delete the shifted-off / excess test file from disk immediately (across all known folders for this class)
       if (window.Desktop && Desktop.isElectron && Desktop.isElectron() && typeof Desktop.deleteByPath === 'function') {
+        const foldersToClean = new Set([classObj.id, slugifyForPath(classObj.name)]);
+        if (classObj._diskFolders && typeof classObj._diskFolders.forEach === 'function') {
+          classObj._diskFolders.forEach(f => { if (f) foldersToClean.add(f); });
+        }
         for (let k = classObj.testCounts[sem]; k < TEST_COUNT_PER_SEM; k++) {
           const deadLabel = `${sem}-test-${String(k + 1).padStart(2, '0')}.js`;
-          Desktop.deleteByPath('grades', `${classObj.id}/${deadLabel}`).catch(() => {});
-          Desktop.deleteByPath('grades', `${slugifyForPath(classObj.name)}/${deadLabel}`).catch(() => {});
-          _lastSavedTestDataJson.delete(`${classObj.id}/${sem}-test-${String(k + 1).padStart(2, '0')}`);
-          _lastSavedTestDataJson.delete(`${slugifyForPath(classObj.name)}/${sem}-test-${String(k + 1).padStart(2, '0')}`);
+          const keySuffix = `${sem}-test-${String(k + 1).padStart(2, '0')}`;
+          foldersToClean.forEach(folder => {
+            Desktop.deleteByPath('grades', `${folder}/${deadLabel}`).catch(() => {});
+            _lastSavedTestDataJson.delete(`${folder}/${keySuffix}`);
+          });
         }
       }
 

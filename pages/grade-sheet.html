@@ -969,10 +969,10 @@
                   <span data-i18n="gsSettingDefaultGradingMode">Default Grading Mode:</span>
                   <select id="gs-set-default-grading-mode" class="gs-set-select-md">
                     <option value="manual" data-i18n="gsModeManual">Manual Thresholds</option>
-                    <option value="equation" data-i18n="gsModeEquation">Equation Formula</option>
+                    <option value="auto" data-i18n="gsGradingModeAuto">Auto Scale</option>
                   </select>
                 </span>
-                <span class="gs-setting-hint" data-i18n="gsHintDefaultGradingMode">Choose manual percentage thresholds or linear equation for new tests.</span>
+                <span class="gs-setting-hint" data-i18n="gsHintDefaultGradingMode">Choose manual thresholds or anchor-based auto scale for new tests.</span>
               </label>
               <label class="gs-settings-field">
                 <span class="gs-setting-row">
@@ -1621,11 +1621,9 @@
               <div class="form-group">
                 <label data-i18n="gsGradingLabelMode">Calculation Mode</label>
                 <div id="topt-grading-mode" class="chip-group">
-                  <button type="button" class="chip" data-value="formula" data-i18n="gsGradingModeFormula">Swiss Pivot</button>
-                  <button type="button" class="chip" data-value="linear" data-i18n="gsGradingModeLinear">Linear</button>
+                  <button type="button" class="chip" data-value="auto" data-i18n="gsGradingModeAuto">Auto Scale</button>
                   <button type="button" class="chip" data-value="manual" data-i18n="gsGradingModeManual">Manual %</button>
                   <button type="button" class="chip" data-value="manual-points" data-i18n="gsGradingModeManualPts">Manual pts</button>
-                  <button type="button" class="chip" data-value="equation" data-i18n="gsToptModeEquation">Equation</button>
                 </div>
                 <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px;">
                   <div class="form-group" style="margin:0;">
@@ -1657,72 +1655,47 @@
                   </div>
                 </div>
               </div>
-              <div id="topt-grading-formula-wrap" class="form-group">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;">
-                  <label for="topt-grading-pass4" data-i18n="gsGradingLabelPass4">% required for grade 4</label>
-                  <span id="topt-grading-pass4-eval" style="font-size:0.75rem;font-weight:700;color:var(--primary,#2563eb);"></span>
-                </div>
-                <input id="topt-grading-pass4" class="input" type="text" placeholder="e.g. 60 or 3.75/6" />
-              </div>
-              <div id="topt-grading-equation-wrap" class="form-group hidden">
+              <div id="topt-grading-auto-wrap" class="form-group">
                 <div class="eq-builder-wrap">
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;">
-                    <label for="topt-grading-equation-input" class="eq-section-label" style="margin:0;" data-i18n="gsGradingEqFormula">Custom Formula</label>
-                    <div style="display:flex;align-items:center;gap:6px;">
-                      <label for="topt-grading-equation-round" class="eq-section-label" style="margin:0;font-size:0.68rem;" data-i18n="gsGradingEqRounding">Rounding</label>
-                      <select id="topt-grading-equation-round" class="input" style="padding:2px 6px;font-size:0.75rem;height:24px;width:68px;">
-                        <option value="0.5">0.5</option>
-                        <option value="0.25">0.25</option>
-                        <option value="0.1">0.1</option>
-                        <option value="0.01">0.01</option>
-                        <option value="none">None</option>
-                      </select>
+                  <div style="display:grid;grid-template-columns:130px 1fr;gap:8px;align-items:end;">
+                    <div class="form-group" style="margin:0;">
+                      <label for="topt-grading-pass-grade" data-i18n="gsGradingPassGradeLabel">Pass Grade</label>
+                      <select id="topt-grading-pass-grade" class="input"></select>
                     </div>
-                  </div>
-                  <input id="topt-grading-equation-input" class="eq-formula-input" type="text" placeholder="e.g. minGrade + (maxGrade - minGrade) * (pts - minPts) / (totalPts - minPts)" data-i18n-placeholder="gsGradingEqPlaceholder" spellcheck="false" autocomplete="off" />
-                  
-                  <div>
-                    <div class="eq-section-label" data-i18n="gsGradingEqVars">Metrics &amp; Variables</div>
-                    <div class="eq-chips-row" id="topt-eq-var-chips">
-                      <button type="button" class="eq-chip eq-chip-var" data-insert="pts" data-hover-help="Student Scored Points" data-i18n-help="gsGradingEqVarPts">pts</button>
-                      <button type="button" class="eq-chip eq-chip-var" data-insert="totalPts" data-hover-help="Total Available Test Points" data-i18n-help="gsGradingEqVarTotalPts">totalPts</button>
-                      <button type="button" class="eq-chip eq-chip-var" data-insert="minPts" data-hover-help="Minimum Points" data-i18n-help="gsGradingEqVarMinPts">minPts</button>
-                      <button type="button" class="eq-chip eq-chip-var" data-insert="passPts" data-hover-help="Passing Points (Grade 4)" data-i18n-help="gsGradingEqVarPassPts">passPts</button>
-                      <button type="button" class="eq-chip eq-chip-var" data-insert="maxGrade" data-hover-help="Max Grade (e.g. 6)" data-i18n-help="gsGradingEqVarMaxGrade">maxGrade</button>
-                      <button type="button" class="eq-chip eq-chip-var" data-insert="minGrade" data-hover-help="Min Grade (e.g. 1.5)" data-i18n-help="gsGradingEqVarMinGrade">minGrade</button>
-                      <button type="button" class="eq-chip eq-chip-var" data-insert="passGrade" data-hover-help="Pass Grade (e.g. 4)" data-i18n-help="gsGradingEqVarPassGrade">passGrade</button>
+                    <div class="form-group" style="margin:0;">
+                      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;">
+                        <label for="topt-grading-pass4" data-i18n="gsGradingPassPctLabel">% required for pass</label>
+                        <span id="topt-grading-pass4-eval" style="font-size:0.75rem;font-weight:700;color:var(--primary,#2563eb);"></span>
+                      </div>
+                      <input id="topt-grading-pass4" class="input" type="text" placeholder="e.g. 60 or 3.75/6" />
                     </div>
                   </div>
 
-                  <div>
-                    <div class="eq-section-label" data-i18n="gsGradingEqOperators">Operators &amp; Math</div>
-                    <div class="eq-chips-row" id="topt-eq-op-chips">
-                      <button type="button" class="eq-chip eq-chip-op" data-insert=" + ">+</button>
-                      <button type="button" class="eq-chip eq-chip-op" data-insert=" - ">-</button>
-                      <button type="button" class="eq-chip eq-chip-op" data-insert=" * ">*</button>
-                      <button type="button" class="eq-chip eq-chip-op" data-insert=" / ">/</button>
-                      <button type="button" class="eq-chip eq-chip-op" data-insert=" ^ ">^</button>
-                      <button type="button" class="eq-chip eq-chip-op" data-insert="()">()</button>
-                      <button type="button" class="eq-chip eq-chip-op" data-insert=" >= ">&gt;=</button>
-                      <button type="button" class="eq-chip eq-chip-op" data-insert=" ? : ">? :</button>
-                      <button type="button" class="eq-chip eq-chip-op" data-insert="min(, )">min</button>
-                      <button type="button" class="eq-chip eq-chip-op" data-insert="max(, )">max</button>
-                      <button type="button" class="eq-chip eq-chip-op" data-insert="round(, 0.5)">round</button>
+                  <div style="margin-top:8px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                      <span class="eq-section-label" style="margin:0;" data-i18n="gsGradingAnchorsLabel">Additional Grade Anchors</span>
+                      <button type="button" id="topt-auto-add-anchor" class="eq-chip" style="display:inline-flex;align-items:center;gap:4px;">
+                        <img src="../assets/icons/plus.svg" class="btn-icon" alt="" style="width:11px;height:11px;" />
+                        <span data-i18n="gsGradingAddAnchor">Add Anchor</span>
+                      </button>
                     </div>
+                    <div id="topt-auto-anchors-list" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;"></div>
                   </div>
 
-                  <div>
-                    <div class="eq-section-label" data-i18n="gsGradingEqPresets">Presets</div>
-                    <div class="eq-chips-row" id="topt-eq-preset-chips">
-                      <button type="button" class="eq-chip eq-chip-preset" data-preset="swiss" data-i18n="gsGradingEqPresetSwiss" data-i18n-help="gsGradingEqPresetSwissDesc" data-hover-help-accent="blue" data-hover-help="{blue:**Two-slope scale:**} 5 equal intervals below *Grade 4*, and 5 above *Grade 4*.">Swiss Pivot (Pass %)</button>
-                      <button type="button" class="eq-chip eq-chip-preset" data-preset="linear" data-i18n="gsGradingEqPresetLinear" data-i18n-help="gsGradingEqPresetLinearDesc" data-hover-help-accent="green" data-hover-help="{green:**Uniform slope**} from *Min Grade (0%)* to *Max Grade (100%)*.">Pure Linear (100% = Max)</button>
-                      <button type="button" class="eq-chip eq-chip-preset" data-preset="linearBuffer" data-i18n="gsGradingEqPresetLinearBuffer" data-i18n-help="gsGradingEqPresetLinearBufferDesc" data-hover-help-accent="purple" data-hover-help="{purple:**Linear slope**} reaching *Max Grade at 90%* with top buffer for full marks (**6+**).">Linear with Buffer (90% = Max)</button>
+                  <div style="margin-top:8px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                      <div class="eq-section-label" style="margin:0;" data-i18n="gsGradingEqPresets">Presets</div>
+                      <button type="button" id="topt-auto-save-preset" class="eq-chip" style="display:inline-flex;align-items:center;gap:4px;">
+                        <img src="../assets/icons/save.svg" class="btn-icon" alt="" style="width:11px;height:11px;" />
+                        <span data-i18n="gsGradingSavePreset">Save Preset</span>
+                      </button>
                     </div>
-                  </div>
-
-                  <div class="eq-status-row">
-                    <span id="topt-eq-status" class="eq-status-badge valid" data-i18n="gsGradingEqValid">Valid formula</span>
-                    <div id="topt-eq-samples" class="eq-samples-bar"></div>
+                    <div class="eq-chips-row" id="topt-auto-preset-chips">
+                      <button type="button" class="eq-chip eq-chip-preset" data-auto-preset="linear" data-i18n="gsGradingPresetLinear">Linear (0-100%)</button>
+                      <button type="button" class="eq-chip eq-chip-preset" data-auto-preset="swiss" data-i18n="gsGradingModeFormula">Swiss Pivot</button>
+                      <button type="button" class="eq-chip eq-chip-preset" data-auto-preset="buffer90" data-i18n="gsGradingPresetBuffer90">Top Buffer (90% = Max)</button>
+                    </div>
+                    <div class="eq-chips-row" id="topt-auto-custom-presets" style="margin-top:5px;"></div>
                   </div>
                 </div>
               </div>

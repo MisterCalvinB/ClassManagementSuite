@@ -205,13 +205,14 @@
     });
   }
 
-  async function findGradeSheetFolder(classId, groupTitle) {
+  async function findGradeSheetFolder(classId, groupTitle, createIfMissing) {
     if (!window.Desktop || !Desktop.isElectron || !Desktop.isElectron() || typeof Desktop.listByPath !== 'function') {
       return null;
     }
     var listRes = await Desktop.listByPath('grades', '', { recursive: true, extensions: ['.js'] });
     var files = (listRes && Array.isArray(listRes.files)) ? listRes.files : [];
     var metaFiles = files.filter(function (f) { return f.filename === '_class.js'; });
+    var matched = null;
     for (var i = 0; i < metaFiles.length; i++) {
       var mf = metaFiles[i];
       var slug = String(mf.relativePath || '').replace(/\\/g, '/').split('/')[0];
@@ -220,16 +221,22 @@
         if (r && r.ok && r.content) {
           var meta = parseGradeFile(r.content);
           if (meta && (meta.classId === classId || meta.groupId === classId || meta.className === groupTitle || slug === classId)) {
-            return { classSlug: slug, meta: meta };
+            // Prefer canonical folder whose directory name equals classId (Grade Sheet's subdir)
+            if (slug === classId) {
+              return { classSlug: slug, meta: meta };
+            }
+            if (!matched) matched = { classSlug: slug, meta: meta };
           }
         }
       } catch (_) {}
     }
+    if (matched) return matched;
+    if (!createIfMissing) return null;
 
-    // Auto-create Grade Sheet _class.js if not yet present (mirrors Planner's findGradeSheetClass)
+    // Auto-create Grade Sheet _class.js using classId as folder name (matches Grade Sheet & Oral Marking)
     var cName = groupTitle || classId;
     if (!cName) return null;
-    var cSlug = slugifyPathPart(cName);
+    var cSlug = classId || slugifyPathPart(cName);
     var newMeta = {
       _savedAt: Date.now(),
       classId: classId || cSlug,
@@ -330,6 +337,15 @@
         var classEntries = byClass[targetCid];
         var linked = [];
 
+        var existingGsLink = (ctx.linkedGradeTest && ctx.linkedGradeTest.classId)
+          ? {
+              classId: ctx.linkedGradeTest.classId,
+              classSlug: ctx.linkedGradeTest.classSlug || ctx.linkedGradeTest.classId,
+              semester: ctx.linkedGradeTest.semester || 'sem1',
+              testIndex: ctx.linkedGradeTest.testIndex
+            }
+          : null;
+
         sessions.forEach(function (sess) {
           var targetDate = sess.date || new Date().toISOString().slice(0, 10);
           var topic = (ctx.title || tr('smTitle', 'Oral Exam')) + (ctx.multiMode && sess.label ? ' (' + sess.label + ')' : '');
@@ -346,6 +362,10 @@
             if (sess.endTime) existingEntry.timeEnd = sess.endTime;
             if (sess.room) existingEntry.room = sess.room;
             existingEntry.scheduleLink = { filename: ctx.currentFilename || null, sessionId: sess.id || null };
+            if (existingGsLink) {
+              existingEntry.gsLink = Object.assign({}, existingGsLink);
+              delete existingEntry._gsDeleted;
+            }
             linked.push({ entryId: existingEntry.id, date: existingEntry.date, label: sess.label || topic, sessionId: sess.id || null });
           } else {
             var newId = genId('pl-');
@@ -360,7 +380,8 @@
               timeEnd: sess.endTime || '',
               room: sess.room || '',
               objective: sess.room ? (tr('smLabelRoom', 'Room') + ': ' + sess.room) : '',
-              scheduleLink: { filename: ctx.currentFilename || null, sessionId: sess.id || null }
+              scheduleLink: { filename: ctx.currentFilename || null, sessionId: sess.id || null },
+              gsLink: existingGsLink ? Object.assign({}, existingGsLink) : null
             };
             classEntries.push(newEntry);
             linked.push({ entryId: newId, date: targetDate, label: sess.label || topic, sessionId: sess.id || null });
@@ -390,6 +411,15 @@
         var entry = classEntries.find(function (e) { return e && e.id === entryId; });
         if (!entry) return;
         entry.scheduleLink = { filename: ctx.currentFilename || null, sessionId: null };
+        if (ctx.linkedGradeTest && ctx.linkedGradeTest.classId) {
+          entry.gsLink = {
+            classId: ctx.linkedGradeTest.classId,
+            classSlug: ctx.linkedGradeTest.classSlug || ctx.linkedGradeTest.classId,
+            semester: ctx.linkedGradeTest.semester || 'sem1',
+            testIndex: ctx.linkedGradeTest.testIndex
+          };
+          delete entry._gsDeleted;
+        }
         var saveRes = await savePlannerClassEntries(entryCid, classEntries);
         if (saveRes && saveRes.ok) {
           if (typeof window.smSetLinkedPlannerEntries === 'function') {
@@ -400,6 +430,59 @@
         }
       });
     });
+  }
+
+  async function syncLinkedPlannerEntriesGsLink(linkedPlannerEntries, gsLink) {
+    if (!Array.isArray(linkedPlannerEntries) || !linkedPlannerEntries.length) return;
+    if (!window.Desktop || !Desktop.isElectron || !Desktop.isElectron() || typeof Desktop.listByPath !== 'function') return;
+    var entryIdSet = new Set(linkedPlannerEntries.map(function (l) { return l && l.entryId; }).filter(Boolean));
+    if (!entryIdSet.size) return;
+    try {
+      var listRes = await Desktop.listByPath('user', 'planner/', { extensions: ['.js'], recursive: false });
+      var files = (listRes && Array.isArray(listRes.files)) ? listRes.files : [];
+      for (var i = 0; i < files.length; i++) {
+        var f = files[i];
+        if (!f || !f.filename) continue;
+        var r = await Desktop.readByPath('user', 'planner/' + f.filename);
+        if (!r || !r.ok || !r.content) continue;
+        var fn = new Function('var window = {}; ' + r.content + '; return window.PLANNER_ENTRIES_BY_CLASS || {};');
+        var parsed = fn();
+        if (!parsed || typeof parsed !== 'object') continue;
+        var fileChanged = false;
+        Object.keys(parsed).forEach(function (cid) {
+          var arr = parsed[cid];
+          if (!Array.isArray(arr)) return;
+          arr.forEach(function (e) {
+            if (e && entryIdSet.has(e.id)) {
+              if (gsLink) {
+                e.gsLink = Object.assign({}, gsLink);
+                delete e._gsDeleted;
+              } else {
+                e.gsLink = null;
+              }
+              fileChanged = true;
+            }
+          });
+        });
+        if (fileChanged) {
+          var cids = Object.keys(parsed);
+          var out = 'window.PLANNER_ENTRIES_BY_CLASS = window.PLANNER_ENTRIES_BY_CLASS || {};\n';
+          cids.forEach(function (cid) {
+            out += 'window.PLANNER_ENTRIES_BY_CLASS[' + JSON.stringify(cid) + '] = ' + JSON.stringify(parsed[cid], null, 2) + ';\n';
+          });
+          await Desktop.saveText('user', f.filename, out, 'planner');
+        }
+      }
+    } catch (_) {}
+  }
+
+  function broadcastGradesUpdated(classId, semKey, testIndex) {
+    if (typeof BroadcastChannel === 'undefined') return;
+    try {
+      var gCh = new BroadcastChannel('cmt-grades');
+      gCh.postMessage({ action: 'grades-updated', classId: classId, semester: semKey, testIndex: testIndex, source: 'schedule-maker' });
+      setTimeout(function () { try { gCh.close(); } catch (_) {} }, 500);
+    } catch (_) {}
   }
 
   async function openGradeSheetLinkModal() {
@@ -414,42 +497,39 @@
     }
 
     var classId = resolvePlannerClassId(ctx.group, ctx.classGroupsMeta);
-    var gsFolder = await findGradeSheetFolder(classId, ctx.group);
+    var gsFolder = await findGradeSheetFolder(classId, ctx.group, false);
     var semKey = ctx.semester === '2' ? 'sem2' : 'sem1';
 
-    if (!gsFolder) {
-      openModal(tr('smLinkGsModalTitle', 'Link to Grade Sheet'),
-        '<div class="sm-modal-empty">' + esc(tr('smLinkGsNoClass', 'No Grade Sheet folder found for this class yet. Open Grade Sheet once for this class or save grades from Oral Marking.')) + '</div>');
-      return;
-    }
-
     var existingTests = [];
-    try {
-      var listRes = await Desktop.listByPath('grades', gsFolder.classSlug, { extensions: ['.js'], recursive: false });
-      var testFiles = (listRes && Array.isArray(listRes.files))
-        ? listRes.files.filter(function (f) { return f && f.filename && /^sem[12]-test-\d+\.js$/i.test(f.filename); })
-        : [];
-      testFiles.sort(function (a, b) { return String(a.filename).localeCompare(String(b.filename)); });
-      for (var fi = 0; fi < testFiles.length; fi++) {
-        var tf = testFiles[fi];
-        var m = tf.filename.match(/^(sem[12])-test-(\d+)\.js$/i);
-        if (!m) continue;
-        var fSem = m[1].toLowerCase();
-        var fIdx = parseInt(m[2], 10) - 1;
-        try {
-          var trRes = await Desktop.readByPath('grades', gsFolder.classSlug + '/' + tf.filename);
-          if (trRes && trRes.ok && trRes.content) {
-            var tData = parseGradeFile(trRes.content);
-            existingTests.push({
-              semester: fSem,
-              index: fIdx,
-              testName: (tData && tData.testConfig && tData.testConfig.testName) || ('Test ' + (fIdx + 1)),
-              testDate: (tData && tData.testConfig && tData.testConfig.testDate) || ''
-            });
-          }
-        } catch (_) {}
-      }
-    } catch (_) {}
+    if (gsFolder) {
+      try {
+        var listRes = await Desktop.listByPath('grades', gsFolder.classSlug, { extensions: ['.js'], recursive: false });
+        var testFiles = (listRes && Array.isArray(listRes.files))
+          ? listRes.files.filter(function (f) { return f && f.filename && /^sem[12]-test-\d+\.js$/i.test(f.filename); })
+          : [];
+        testFiles.sort(function (a, b) { return String(a.filename).localeCompare(String(b.filename)); });
+        for (var fi = 0; fi < testFiles.length; fi++) {
+          var tf = testFiles[fi];
+          var m = tf.filename.match(/^(sem[12])-test-(\d+)\.js$/i);
+          if (!m) continue;
+          var fSem = m[1].toLowerCase();
+          var fIdx = parseInt(m[2], 10) - 1;
+          try {
+            var trRes = await Desktop.readByPath('grades', gsFolder.classSlug + '/' + tf.filename);
+            if (trRes && trRes.ok && trRes.content) {
+              var tData = parseGradeFile(trRes.content);
+              existingTests.push({
+                semester: fSem,
+                index: fIdx,
+                filename: tf.filename,
+                testName: (tData && tData.testConfig && tData.testConfig.testName) || ('Test ' + (fIdx + 1)),
+                testDate: (tData && tData.testConfig && tData.testConfig.testDate) || ''
+              });
+            }
+          } catch (_) {}
+        }
+      } catch (_) {}
+    }
 
     var nextFreeIdx = -1;
     var usedSet = new Set(existingTests.filter(function (tItem) { return tItem.semester === semKey; }).map(function (tItem) { return tItem.index; }));
@@ -457,25 +537,56 @@
       if (!usedSet.has(k)) { nextFreeIdx = k; break; }
     }
 
+    var canonicalClassId = gsFolder ? ((gsFolder.meta && gsFolder.meta.classId) || gsFolder.classSlug) : (classId || slugifyPathPart(ctx.group));
     var curLinked = ctx.linkedGradeTest;
+    var activeLinkedTest = null;
+    if (curLinked && curLinked.classId && gsFolder) {
+      var classMatches = (curLinked.classId === gsFolder.classSlug || curLinked.classId === canonicalClassId || curLinked.classSlug === gsFolder.classSlug);
+      if (classMatches) {
+        activeLinkedTest = existingTests.find(function (tItem) {
+          return tItem.semester === curLinked.semester && tItem.index === curLinked.testIndex;
+        }) || null;
+      }
+    }
+    // Clear stale link if the Grade Sheet test was deleted
+    if (curLinked && !activeLinkedTest && typeof window.smSetLinkedGradeTest === 'function') {
+      window.smSetLinkedGradeTest(null, true);
+      curLinked = null;
+    }
+
     var listHtml = existingTests.length
       ? existingTests.map(function (tItem) {
-          var isLinked = !!(curLinked && curLinked.classId === gsFolder.classSlug && curLinked.semester === tItem.semester && curLinked.testIndex === tItem.index);
+          var isLinked = !!(activeLinkedTest && activeLinkedTest.semester === tItem.semester && activeLinkedTest.index === tItem.index);
           return '<button type="button" class="sm-link-pick-item' + (isLinked ? ' active' : '') + '" data-test-sem="' + esc(tItem.semester) + '" data-test-idx="' + tItem.index + '" data-test-name="' + esc(tItem.testName) + '">'
-            + '<span class="sm-link-pick-title">' + esc(tItem.testName) + (isLinked ? ' (Linked)' : '') + '</span>'
+            + '<span class="sm-link-pick-title">' + esc(tItem.testName) + (isLinked ? ' (' + esc(tr('smLinkLinkedTag', 'Linked')) + ')' : '') + '</span>'
             + '<span class="sm-link-pick-meta">' + esc(tItem.semester.toUpperCase()) + ' · Test ' + (tItem.index + 1) + (tItem.testDate ? ' · ' + esc(tItem.testDate) : '') + '</span>'
             + '</button>';
         }).join('')
       : '<div class="sm-modal-empty">' + esc(tr('smLinkGsNoTests', 'No tests created in this term yet.')) + '</div>';
 
-    var createHtml = nextFreeIdx >= 0
-      ? '<div class="sm-link-section">'
-        + '<div class="sm-label" style="margin-bottom:6px;">' + esc(tr('smLinkCreateGsTitle', 'Create New Oral Test Slot')) + ' (' + esc(semKey.toUpperCase()) + ' · Test ' + (nextFreeIdx + 1) + ')</div>'
-        + '<button type="button" id="sm-link-create-gs-btn" class="sm-group-modal-create-btn">' + esc(tr('smLinkCreateGsBtn', 'Create & Link Oral Test')) + '</button>'
+    var topHtml = '';
+    if (activeLinkedTest) {
+      topHtml = '<div class="sm-link-section">'
+        + '<div class="sm-label">' + esc(tr('smLinkGsCurrentTitle', 'Linked Grade Sheet Test')) + ' (' + esc(activeLinkedTest.semester.toUpperCase()) + ' · Test ' + (activeLinkedTest.index + 1) + ')</div>'
+        + '<label class="sm-label" for="sm-link-gs-name-input" style="margin-top:4px;">' + esc(tr('smLinkGsNameLabel', 'Grade Sheet test name')) + '</label>'
+        + '<input type="text" id="sm-link-gs-name-input" class="sm-input" value="' + esc(activeLinkedTest.testName) + '" placeholder="' + esc(tr('smLinkGsNamePlaceholder', 'e.g. Oral Exam')) + '" />'
+        + '<div class="sm-link-action-group" style="margin-top:6px;flex-wrap:wrap;">'
+        + '<button type="button" id="sm-link-rename-gs-btn" class="sm-link-btn sm-link-btn-primary">' + esc(tr('smLinkGsRenameBtn', 'Save Name')) + '</button>'
+        + '<button type="button" id="sm-link-open-gs-btn" class="sm-link-btn">' + esc(tr('smLinkGsOpenBtn', 'Open in Grade Sheet')) + '</button>'
+        + '<button type="button" id="sm-link-unlink-gs-btn" class="sm-link-btn">' + esc(tr('smLinkGsUnlinkBtn', 'Unlink')) + '</button>'
         + '</div>'
-      : '';
+        + '</div>';
+    } else if (nextFreeIdx >= 0) {
+      var defaultTestName = ctx.title || tr('smTitle', 'Oral Exam');
+      topHtml = '<div class="sm-link-section">'
+        + '<div class="sm-label">' + esc(tr('smLinkCreateGsTitle', 'Create New Oral Test Slot')) + ' (' + esc(semKey.toUpperCase()) + ' · Test ' + (nextFreeIdx + 1) + ')</div>'
+        + '<label class="sm-label" for="sm-link-gs-name-input" style="margin-top:4px;">' + esc(tr('smLinkGsNameLabel', 'Grade Sheet test name')) + '</label>'
+        + '<input type="text" id="sm-link-gs-name-input" class="sm-input" value="' + esc(defaultTestName) + '" placeholder="' + esc(tr('smLinkGsNamePlaceholder', 'e.g. Oral Exam')) + '" />'
+        + '<button type="button" id="sm-link-create-gs-btn" class="sm-group-modal-create-btn" style="margin-top:6px;">' + esc(tr('smLinkCreateGsBtn', 'Create & Link Oral Test')) + '</button>'
+        + '</div>';
+    }
 
-    var html = createHtml
+    var html = topHtml
       + '<div class="sm-link-section" style="margin-top:14px;">'
       + '<div class="sm-label" style="margin-bottom:6px;">' + esc(tr('smLinkPickGsTitle', 'Or link to an existing Grade Sheet test')) + '</div>'
       + '<div class="sm-link-pick-list">' + listHtml + '</div>'
@@ -483,10 +594,77 @@
 
     openModal(tr('smLinkGsModalTitle', 'Link to Grade Sheet'), html);
 
+    var nameInput = document.getElementById('sm-link-gs-name-input');
+    if (nameInput) {
+      setTimeout(function () { try { nameInput.focus(); nameInput.select(); } catch (_) {} }, 30);
+    }
+
+    var renameBtn = document.getElementById('sm-link-rename-gs-btn');
+    if (renameBtn && activeLinkedTest && gsFolder) {
+      renameBtn.addEventListener('click', async function () {
+        var newName = (nameInput && nameInput.value ? nameInput.value.trim() : '') || activeLinkedTest.testName;
+        try {
+          var trRes = await Desktop.readByPath('grades', gsFolder.classSlug + '/' + activeLinkedTest.filename);
+          if (trRes && trRes.ok && trRes.content) {
+            var tData = parseGradeFile(trRes.content) || {};
+            tData._savedAt = Date.now();
+            tData.testConfig = tData.testConfig || {};
+            tData.testConfig.testName = newName;
+            var content = '// _savedAt: ' + tData._savedAt + '\nwindow.GRADE_TEST_DATA = ' + JSON.stringify(tData, null, 2) + ';\n';
+            await Desktop.saveText('grades', activeLinkedTest.filename, content, gsFolder.classSlug);
+            broadcastGradesUpdated(canonicalClassId, activeLinkedTest.semester, activeLinkedTest.index);
+          }
+        } catch (_) {}
+        if (typeof window.smSetLinkedGradeTest === 'function') {
+          window.smSetLinkedGradeTest({
+            classId: canonicalClassId,
+            classSlug: gsFolder.classSlug,
+            className: ctx.group,
+            semester: activeLinkedTest.semester,
+            testIndex: activeLinkedTest.index,
+            testName: newName
+          });
+        }
+        closeModal();
+        if (typeof window.showNotice === 'function') window.showNotice(tr('smLinkGsSaved', 'Linked to Grade Sheet!'));
+      });
+    }
+
+    var openGsBtn = document.getElementById('sm-link-open-gs-btn');
+    if (openGsBtn && activeLinkedTest) {
+      openGsBtn.addEventListener('click', function () {
+        closeModal();
+        openInGradeSheet({
+          classId: canonicalClassId,
+          classSlug: gsFolder ? gsFolder.classSlug : canonicalClassId,
+          semester: activeLinkedTest.semester,
+          testIndex: activeLinkedTest.index
+        });
+      });
+    }
+
+    var unlinkBtn = document.getElementById('sm-link-unlink-gs-btn');
+    if (unlinkBtn) {
+      unlinkBtn.addEventListener('click', async function () {
+        await syncLinkedPlannerEntriesGsLink(ctx.linkedPlannerEntries, null);
+        if (typeof window.smSetLinkedGradeTest === 'function') {
+          window.smSetLinkedGradeTest(null);
+        }
+        closeModal();
+        if (typeof window.showNotice === 'function') window.showNotice(tr('smLinkGsUnlinked', 'Unlinked from Grade Sheet.'));
+      });
+    }
+
     var createBtn = document.getElementById('sm-link-create-gs-btn');
-    if (createBtn && nextFreeIdx >= 0) {
+    if (createBtn && !activeLinkedTest && nextFreeIdx >= 0) {
       createBtn.addEventListener('click', async function () {
-        var testName = ctx.title || tr('smTitle', 'Oral Exam');
+        var folder = gsFolder || await findGradeSheetFolder(classId, ctx.group, true);
+        if (!folder) {
+          if (typeof window.showNotice === 'function') window.showNotice(tr('smLinkGsNoClass', 'No Grade Sheet folder found for this class yet.'), true);
+          return;
+        }
+        var cId = (folder.meta && folder.meta.classId) || folder.classSlug;
+        var testName = (nameInput && nameInput.value ? nameInput.value.trim() : '') || ctx.title || tr('smTitle', 'Oral Exam');
         var testLabel = semKey + '-test-' + String(nextFreeIdx + 1).padStart(2, '0');
         var isMulti = !!(ctx.multiMode && Array.isArray(ctx.sessions) && ctx.sessions.length > 0);
         var firstSessionDate = isMulti
@@ -497,13 +675,13 @@
           ? ctx.sessions.map(function (s, idx) { return formatSubgroupComment(idx + 1, s && s.date ? s.date : ''); }).join(' / ')
           : '';
 
-        if (gsFolder.meta && (!Array.isArray(gsFolder.meta.students) || gsFolder.meta.students.length === 0)) {
-          gsFolder.meta.students = buildStudentsFromClassGroup(classId, ctx);
+        if (folder.meta && (!Array.isArray(folder.meta.students) || folder.meta.students.length === 0)) {
+          folder.meta.students = buildStudentsFromClassGroup(classId, ctx);
         }
 
         var subgroupMap = isMulti ? buildSessionSubgroupMap(ctx.sessions) : {};
         var subgroupLabel = tr('smGsSubgroupLabel', 'Subgroup');
-        var studentsList = (gsFolder.meta && Array.isArray(gsFolder.meta.students)) ? gsFolder.meta.students : [];
+        var studentsList = (folder.meta && Array.isArray(folder.meta.students)) ? folder.meta.students : [];
         var results = studentsList.map(function (st) {
           var fullName = ((st.firstName || '') + ' ' + (st.lastName || '')).trim() || st.customName || '';
           var sgInfo = isMulti
@@ -534,8 +712,8 @@
         var now = Date.now();
         var testData = {
           _savedAt: now,
-          classId: gsFolder.meta.classId || gsFolder.classSlug,
-          className: (gsFolder.meta && gsFolder.meta.className) || ctx.group || '',
+          classId: cId,
+          className: (folder.meta && folder.meta.className) || ctx.group || '',
           semester: semKey,
           testIndex: nextFreeIdx,
           testConfig: {
@@ -551,27 +729,29 @@
           results: results
         };
         var content = '// _savedAt: ' + now + '\nwindow.GRADE_TEST_DATA = ' + JSON.stringify(testData, null, 2) + ';\n';
-        await Desktop.saveText('grades', testLabel + '.js', content, gsFolder.classSlug);
+        await Desktop.saveText('grades', testLabel + '.js', content, folder.classSlug);
 
-        if (gsFolder.meta) {
-          gsFolder.meta.testCounts = gsFolder.meta.testCounts || { sem1: 0, sem2: 0 };
-          gsFolder.meta.testCounts[semKey] = Math.max(gsFolder.meta.testCounts[semKey] || 0, nextFreeIdx + 1);
-          gsFolder.meta._savedAt = now;
-          var metaContent = '// _savedAt: ' + now + '\nwindow.GRADE_CLASS = ' + JSON.stringify(gsFolder.meta, null, 2) + ';\n';
-          await Desktop.saveText('grades', '_class.js', metaContent, gsFolder.classSlug);
+        if (folder.meta) {
+          folder.meta.testCounts = folder.meta.testCounts || { sem1: 0, sem2: 0 };
+          folder.meta.testCounts[semKey] = Math.max(folder.meta.testCounts[semKey] || 0, nextFreeIdx + 1);
+          folder.meta._savedAt = now;
+          var metaContent = '// _savedAt: ' + now + '\nwindow.GRADE_CLASS = ' + JSON.stringify(folder.meta, null, 2) + ';\n';
+          await Desktop.saveText('grades', '_class.js', metaContent, folder.classSlug);
         }
 
-        if (typeof BroadcastChannel !== 'undefined') {
-          try {
-            var gCh = new BroadcastChannel('cmt-grades');
-            gCh.postMessage({ action: 'grades-updated', classId: gsFolder.meta.classId || gsFolder.classSlug, semester: semKey, testIndex: nextFreeIdx, source: 'schedule-maker' });
-            setTimeout(function () { try { gCh.close(); } catch (_) {} }, 500);
-          } catch (_) {}
-        }
+        await syncLinkedPlannerEntriesGsLink(ctx.linkedPlannerEntries, {
+          classId: cId,
+          classSlug: folder.classSlug,
+          semester: semKey,
+          testIndex: nextFreeIdx
+        });
+
+        broadcastGradesUpdated(cId, semKey, nextFreeIdx);
 
         if (typeof window.smSetLinkedGradeTest === 'function') {
           window.smSetLinkedGradeTest({
-            classId: gsFolder.classSlug,
+            classId: cId,
+            classSlug: folder.classSlug,
             className: ctx.group,
             semester: semKey,
             testIndex: nextFreeIdx,
@@ -584,13 +764,21 @@
     }
 
     document.querySelectorAll('#sm-link-modal-body .sm-link-pick-item').forEach(function (btn) {
-      btn.addEventListener('click', function () {
+      btn.addEventListener('click', async function () {
+        if (!gsFolder) return;
         var sem = btn.getAttribute('data-test-sem') || semKey;
         var idx = parseInt(btn.getAttribute('data-test-idx'), 10);
         var name = btn.getAttribute('data-test-name') || ('Test ' + (idx + 1));
+        await syncLinkedPlannerEntriesGsLink(ctx.linkedPlannerEntries, {
+          classId: canonicalClassId,
+          classSlug: gsFolder.classSlug,
+          semester: sem,
+          testIndex: idx
+        });
         if (typeof window.smSetLinkedGradeTest === 'function') {
           window.smSetLinkedGradeTest({
-            classId: gsFolder.classSlug,
+            classId: canonicalClassId,
+            classSlug: gsFolder.classSlug,
             className: ctx.group,
             semester: sem,
             testIndex: idx,

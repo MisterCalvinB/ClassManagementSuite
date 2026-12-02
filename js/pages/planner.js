@@ -5756,10 +5756,10 @@
         }
       }
 
-      // Auto-create Grade Sheet _class.js if not yet present
+      // Auto-create Grade Sheet _class.js if not yet present (canonical classId folder)
       var cName = plannerClassDisplayName(classId);
       if (!cName) return null;
-      var cSlug = slugifyForPath(cName);
+      var cSlug = classId || slugifyForPath(cName);
       var newMeta = {
         _savedAt: Date.now(),
         classId: classId,

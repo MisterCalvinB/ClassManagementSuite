@@ -285,16 +285,16 @@
       color: #dc2626;
     }
     .sb-tag {
-      font-size: 0.59rem;
-      font-weight: 800;
+      font-size: 0.52rem;
+      font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.3px;
-      padding: 1px 4px;
+      letter-spacing: 0.1px;
+      padding: 0 3px;
       border-radius: 3px;
-      border: 1.5px solid currentColor;
+      border: 1px solid currentColor;
       white-space: nowrap;
       flex-shrink: 0;
-      line-height: 1.35;
+      line-height: 1.25;
     }
     .sb-tag-lesson     { color: #1d6b3f; }
     .sb-tag-test       { color: #b91c1c; }

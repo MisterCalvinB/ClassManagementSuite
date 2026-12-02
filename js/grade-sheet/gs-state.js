@@ -208,6 +208,11 @@
 
       if (grade <= minG) return 0;
       if (grade > maxG) return 1;
+      if (maxG <= minG) return 0;
+
+      if (passG <= minG || passG >= maxG) {
+        return Math.max(0, Math.min(1, (grade - minG) / (maxG - minG)));
+      }
 
       if (grade <= passG) {
         const halfStepsBelow = (passG - minG) / step;
@@ -221,6 +226,73 @@
         const ratioAbove = passRatio + (currentHalfStepsAbove / halfStepsAboveTotal) * (1 - passRatio);
         return Math.max(0, Math.min(1, ratioAbove));
       }
+    }
+
+    function computeAnchoredThresholds(steps, minGrade, maxGrade, passGrade, passPercent, extraAnchors = []) {
+      const minG = Number(minGrade != null ? minGrade : 1.5);
+      const maxG = Number(maxGrade != null ? maxGrade : 6);
+      if (!Array.isArray(steps) || steps.length === 0) return [];
+      if (maxG <= minG) {
+        return steps.map(grade => ({ grade, ratio: 0 })).sort((a, b) => b.grade - a.grade);
+      }
+
+      const pointMap = new Map();
+      const roundKey = g => Math.round(Number(g) * 10000) / 10000;
+
+      if (Array.isArray(extraAnchors)) {
+        extraAnchors.forEach(a => {
+          if (!a || typeof a !== "object") return;
+          const g = toNumber(a.grade);
+          let p = toNumber(a.percent);
+          if (p == null && a.formula != null && typeof evaluatePass4Formula === "function") {
+            p = evaluatePass4Formula(a.formula, null);
+          }
+          if (g == null || p == null) return;
+          if (g < minG - 1e-6 || g > maxG + 1e-6) return;
+          pointMap.set(roundKey(g), { grade: g, percent: Math.max(0, Math.min(100, p)) });
+        });
+      }
+
+      const passG = toNumber(passGrade);
+      const passP = toNumber(passPercent);
+      if (passG != null && passP != null && passG >= minG - 1e-6 && passG <= maxG + 1e-6) {
+        pointMap.set(roundKey(passG), { grade: passG, percent: Math.max(0, Math.min(100, passP)) });
+      }
+
+      if (!pointMap.has(roundKey(minG))) {
+        pointMap.set(roundKey(minG), { grade: minG, percent: 0 });
+      }
+      if (!pointMap.has(roundKey(maxG))) {
+        pointMap.set(roundKey(maxG), { grade: maxG, percent: 100 });
+      }
+
+      const sorted = Array.from(pointMap.values()).sort((a, b) => a.grade - b.grade);
+      for (let i = 1; i < sorted.length; i++) {
+        if (sorted[i].percent < sorted[i - 1].percent) {
+          sorted[i].percent = sorted[i - 1].percent;
+        }
+      }
+
+      return steps.map(grade => {
+        if (grade <= sorted[0].grade) {
+          return { grade, ratio: Math.max(0, Math.min(1, sorted[0].percent / 100)) };
+        }
+        const last = sorted[sorted.length - 1];
+        if (grade >= last.grade) {
+          return { grade, ratio: Math.max(0, Math.min(1, last.percent / 100)) };
+        }
+        for (let i = 0; i < sorted.length - 1; i++) {
+          const lo = sorted[i];
+          const hi = sorted[i + 1];
+          if (grade >= lo.grade - 1e-9 && grade <= hi.grade + 1e-9) {
+            const span = hi.grade - lo.grade;
+            const tVal = span > 1e-9 ? (grade - lo.grade) / span : 0;
+            const pct = lo.percent + tVal * (hi.percent - lo.percent);
+            return { grade, ratio: Math.max(0, Math.min(1, pct / 100)) };
+          }
+        }
+        return { grade, ratio: 0 };
+      }).sort((a, b) => b.grade - a.grade);
     }
 
     function getCriteriaMinMaxGrades(criteria = []) {
@@ -430,6 +502,7 @@
       reportSubjectName: "",
       confirmBeforeDelete: true,
       anchors: ["6", "4", "1"],
+      autoScalePresets: [],
       gradeColors: { ...DEFAULT_GRADE_COLORS }
     };
 
@@ -459,6 +532,32 @@
       }
       if (!Array.isArray(window.SUMMARY_DISPLAY_SETTINGS.anchors)) {
         window.SUMMARY_DISPLAY_SETTINGS.anchors = ["6", "4", "1"];
+      }
+      if (!Array.isArray(window.SUMMARY_DISPLAY_SETTINGS.autoScalePresets)) {
+        window.SUMMARY_DISPLAY_SETTINGS.autoScalePresets = [];
+      }
+    }
+
+    function getSavedAutoScalePresets() {
+      if (!window.SUMMARY_DISPLAY_SETTINGS) loadSummaryDisplaySettings();
+      const list = window.SUMMARY_DISPLAY_SETTINGS && window.SUMMARY_DISPLAY_SETTINGS.autoScalePresets;
+      return Array.isArray(list) ? list : [];
+    }
+
+    async function saveSavedAutoScalePresets(presets) {
+      if (!window.SUMMARY_DISPLAY_SETTINGS) loadSummaryDisplaySettings();
+      window.SUMMARY_DISPLAY_SETTINGS.autoScalePresets = Array.isArray(presets) ? presets : [];
+      try {
+        localStorage.setItem("cmt-summary-display-settings", JSON.stringify(window.SUMMARY_DISPLAY_SETTINGS));
+      } catch (_) {}
+      if (window.Desktop && Desktop.isElectron()) {
+        const text = `// Class Summary Display Settings\n// Automatically updated\nwindow.SUMMARY_DISPLAY_SETTINGS = ${JSON.stringify(window.SUMMARY_DISPLAY_SETTINGS, null, 2)};\n`;
+        await Desktop.saveText("user", "summary-display-settings.js", text).catch(() => {});
+      }
+      if (typeof BroadcastChannel !== "undefined") {
+        try {
+          new BroadcastChannel("cmt-summary-settings").postMessage({ updated: true });
+        } catch (_) {}
       }
     }
 

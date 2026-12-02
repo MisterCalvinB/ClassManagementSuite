@@ -1082,5 +1082,20 @@
   "gsConfirmClearStudentEntry": "Cancellare tutti i punteggi, il voto e le note di {name} per questa verifica?",
   "gsToastStudentCleared": "Tutti i dati della verifica per {name} sono stati cancellati.",
   "gsSmodPointsGiven": "{scored} / {total} pt",
-  "gsSmodPointsGivenTooltip": "Totale punti assegnati sul punteggio massimo"
+  "gsSmodPointsGivenTooltip": "Totale punti assegnati sul punteggio massimo",
+  "gsGradingModeAuto": "Scala automatica",
+  "gsGradingPassGradeLabel": "Voto di sufficienza",
+  "gsGradingPassPctLabel": "% richiesta per la sufficienza",
+  "gsGradingAnchorsLabel": "Soglie di ancoraggio aggiuntive",
+  "gsGradingAddAnchor": "Aggiungi soglia",
+  "gsGradingAnchorsEmpty": "Interpolazione lineare verso min (0%) e max (100%).",
+  "gsGradingPresetLinear": "Lineare (0-100%)",
+  "gsGradingPresetBuffer90": "Margine superiore (90% = Max)",
+  "gsScaleCustom": "Personalizzato",
+  "gsBtnRemove": "Rimuovi",
+  "gsGradingSavePreset": "Salva modello",
+  "gsGradingSavePresetPrompt": "Nome del modello:",
+  "gsGradingPresetSaved": "Modello \"{name}\" salvato.",
+  "gsGradingConfirmDeletePreset": "Eliminare il modello \"{name}\"?",
+  "gsGradingPresetDeleted": "Modello eliminato."
 });

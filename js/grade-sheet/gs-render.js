@@ -2304,13 +2304,48 @@
         config.grading.manualPoints &&
         typeof config.grading.manualPoints === "object" &&
         Object.values(config.grading.manualPoints).some(v => Number(v) > 0);
+      const extDefaults = (typeof getActiveSummaryDisplaySettings === "function") ? getActiveSummaryDisplaySettings() : null;
+      const defaultAppPassGrade = (extDefaults && Number.isFinite(Number(extDefaults.passThreshold))) ? Number(extDefaults.passThreshold) : 4;
+      const initMinG = config.grading.minGrade != null ? Number(config.grading.minGrade) : 1.5;
+      const initMaxG = config.grading.maxGrade != null ? Number(config.grading.maxGrade) : 6;
+      const initInt = config.grading.interval != null && Number(config.grading.interval) > 0 ? Number(config.grading.interval) : 0.5;
+      const initPassPct = evaluatePass4Formula(config.grading.passPercentGrade4Formula || config.grading.passPercentGrade4, 66.67);
+      let initMode = config.grading.mode || "manual";
+      let initPassGrade = config.grading.passGrade != null ? Number(config.grading.passGrade) : defaultAppPassGrade;
+      let initAnchors = Array.isArray(config.grading.anchors)
+        ? config.grading.anchors.map(a => ({
+            grade: Number(a.grade),
+            percent: Number(a.percent),
+            ...(a.formula ? { formula: String(a.formula) } : {})
+          }))
+        : [];
+      let initPassPctDisplay = initPassPct;
+      let initPassFormulaDisplay = config.grading.passPercentGrade4Formula || (config.grading.passPercentGrade4 != null ? String(config.grading.passPercentGrade4) : "66.67");
+
+      if (initMode === "formula") {
+        initMode = "auto";
+        initPassGrade = 4;
+        const upperTotal = Math.max(1, (initMaxG - 4 + initInt) / initInt);
+        const topRatio = (initPassPct / 100) + (((initMaxG - 4) / initInt) / upperTotal) * (1 - initPassPct / 100);
+        initAnchors = [{ grade: initMaxG, percent: Math.round(topRatio * 10000) / 100 }];
+      } else if (initMode === "linear") {
+        initMode = "auto";
+        const span = initMaxG - initMinG;
+        const linPass = span > 0 ? Math.round(((initPassGrade - initMinG) / span) * 10000) / 100 : 50;
+        initPassPctDisplay = linPass;
+        initPassFormulaDisplay = String(linPass);
+        initAnchors = [];
+      }
+
       const gradingDraft = {
-        mode: config.grading.mode,
-        passPercentGrade4: evaluatePass4Formula(config.grading.passPercentGrade4Formula || config.grading.passPercentGrade4, 66.67),
-        passPercentGrade4Formula: config.grading.passPercentGrade4Formula || (config.grading.passPercentGrade4 != null ? String(config.grading.passPercentGrade4) : "66.67"),
-        minGrade: config.grading.minGrade != null ? config.grading.minGrade : 1.5,
-        maxGrade: config.grading.maxGrade != null ? config.grading.maxGrade : 6,
-        interval: config.grading.interval != null ? config.grading.interval : 0.5,
+        mode: initMode,
+        passGrade: initPassGrade,
+        passPercentGrade4: initPassPctDisplay,
+        passPercentGrade4Formula: initPassFormulaDisplay,
+        anchors: initAnchors,
+        minGrade: initMinG,
+        maxGrade: initMaxG,
+        interval: initInt,
         customManualScale: !!config.grading.customManualScale,
         modelKey: config.grading.modelKey,
         pendingModelKey: config.grading.pendingModelKey,
@@ -2321,13 +2356,20 @@
           buildManualPointsFromPercents(config.grading.manualThresholds, totalPossible, initSteps),
           hasValidManualPoints ? config.grading.manualPoints : {}
         ),
-        equationFormula: config.grading.equationFormula || "minGrade + 2 * (passGrade - minGrade) * pts / totalPts",
+        equationFormula: config.grading.equationFormula || "minGrade + 2 * (passGrade - minGrade) * (pts - minPts) / (totalPts - minPts)",
         equationRounding: config.grading.equationRounding || "0.5",
         pointsRounding: config.grading.pointsRounding || "0.5"
       };
 
       const gradingModeEl = document.getElementById("topt-grading-mode");
+      const gradingAutoWrap = document.getElementById("topt-grading-auto-wrap");
+      const gradingPassGradeEl = document.getElementById("topt-grading-pass-grade");
       const gradingPass4El = document.getElementById("topt-grading-pass4");
+      const autoAnchorsListEl = document.getElementById("topt-auto-anchors-list");
+      const autoAddAnchorBtn = document.getElementById("topt-auto-add-anchor");
+      const autoPresetChipsEl = document.getElementById("topt-auto-preset-chips");
+      const autoCustomPresetsEl = document.getElementById("topt-auto-custom-presets");
+      const autoSavePresetBtn = document.getElementById("topt-auto-save-preset");
       const gradingMinGradeEl = document.getElementById("topt-grading-min-grade");
       const gradingMaxGradeEl = document.getElementById("topt-grading-max-grade");
       const gradingIntervalEl = document.getElementById("topt-grading-interval");
@@ -2335,11 +2377,6 @@
       const gradingPointsRoundWrap = document.getElementById("topt-grading-points-round-wrap");
       const gradingModelChips = document.getElementById("topt-grading-model");
       const gradingThreshWrap = document.getElementById("topt-grading-thresholds");
-      const gradingEqWrap = document.getElementById("topt-grading-equation-wrap");
-      const gradingEqInput = document.getElementById("topt-grading-equation-input");
-      const gradingEqRound = document.getElementById("topt-grading-equation-round");
-      const gradingEqStatus = document.getElementById("topt-eq-status");
-      const gradingEqSamples = document.getElementById("topt-eq-samples");
 
       // ── Live Grade Simulation Preview ─────────────────────────
       function updateLiveGradePreview() {
@@ -2425,15 +2462,18 @@
           `;
         });
 
-        // Add 100% end marker with max grade
-        markersHtml += `
-          <div class="topt-scale-marker" style="left:100%;">
-            <div class="topt-scale-pip" style="background:#111;"></div>
-            <div class="topt-scale-pts">${fmtN(totPossible)}p</div>
-            <div class="topt-scale-pct">100%</div>
-            <div class="topt-scale-badge" style="background:#111;color:#fff;">${fmt(maxG)}</div>
-          </div>
-        `;
+        // Add 100% end marker with max grade (unless highest step already sits at 100%)
+        const lastStepRatio = stepsAsc.length > 0 ? (stepsAsc[stepsAsc.length - 1].ratio || 0) : 0;
+        if (lastStepRatio < 0.9999) {
+          markersHtml += `
+            <div class="topt-scale-marker" style="left:100%;">
+              <div class="topt-scale-pip" style="background:#111;"></div>
+              <div class="topt-scale-pts">${fmtN(totPossible)}p</div>
+              <div class="topt-scale-pct">100%</div>
+              <div class="topt-scale-badge" style="background:#111;color:#fff;">${fmt(maxG)}</div>
+            </div>
+          `;
+        }
 
         // Helper to evaluate grade for any points value
         function calcGradeForPts(ptsVal) {
@@ -2441,15 +2481,16 @@
           const r = totPossible > 0 ? safeP / totPossible : 0;
           if (tmpConfig.grading && tmpConfig.grading.mode === "equation") {
             const passPercent = tmpConfig.grading.passPercentGrade4 || 66.67;
-            const passPts = totPossible * (passPercent / 100);
+            const minPts = currentTotals.totalMin || 0;
+            const passPts = minPts + (totPossible - minPts) * (passPercent / 100);
             const res = evaluateGradingEquation(tmpConfig.grading.equationFormula, {
               pts: safeP,
               totalPts: totPossible,
-              minPts: 0,
+              minPts,
               passPts,
               maxGrade: tmpConfig.grading.maxGrade != null ? tmpConfig.grading.maxGrade : 6,
               minGrade: tmpConfig.grading.minGrade != null ? tmpConfig.grading.minGrade : 1.5,
-              passGrade: 4,
+              passGrade: tmpConfig.grading.passGrade != null ? tmpConfig.grading.passGrade : 4,
               rounding: tmpConfig.grading.equationRounding || "0.5"
             });
             return (res && res.ok && res.grade != null) ? res.grade : gradeFromRatio(r, tmpConfig);
@@ -2599,105 +2640,332 @@
         }
       }
 
-      function updateEquationValidation() {
-        if (!gradingEqInput || !gradingEqStatus || !gradingEqSamples) return;
-        const formula = gradingEqInput.value.trim();
-        gradingDraft.equationFormula = formula;
-        const rounding = gradingEqRound ? gradingEqRound.value : "0.5";
-        gradingDraft.equationRounding = rounding;
-
-        const minG = gradingDraft.minGrade != null ? gradingDraft.minGrade : (config.grading.minGrade != null ? config.grading.minGrade : 1.5);
-        const maxG = gradingDraft.maxGrade != null ? gradingDraft.maxGrade : (config.grading.maxGrade != null ? config.grading.maxGrade : 6);
-        const passG = 4;
-        const totP = totalPossible > 0 ? totalPossible : 100;
-        const passP = totP * ((gradingDraft.passPercentGrade4 || 66.67) / 100);
-
-        const testVars = {
-          pts: passP,
-          totalPts: totP,
-          minPts: 0,
-          passPts: passP,
-          maxGrade: maxG,
-          minGrade: minG,
-          passGrade: passG,
-          rounding
-        };
-
-        const testRes = evaluateGradingEquation(formula, testVars);
-        if (testRes.ok) {
-          gradingEqStatus.className = "eq-status-badge valid";
-          gradingEqStatus.textContent = t('gsGradingEqValid') || "Valid formula";
-          
-          const pts0 = 0;
-          const ptsPass = passP;
-          const ptsMax = totP;
-          const res0 = evaluateGradingEquation(formula, { ...testVars, pts: pts0 });
-          const resPass = evaluateGradingEquation(formula, { ...testVars, pts: ptsPass });
-          const resMax = evaluateGradingEquation(formula, { ...testVars, pts: ptsMax });
-
-          gradingEqSamples.innerHTML = `
-            <span class="eq-sample-pill">Min (${fmtN(pts0)}p): <strong>${res0.ok ? fmt(res0.grade) : '—'}</strong></span>
-            <span class="eq-sample-pill">Pass (${fmtN(ptsPass)}p): <strong>${resPass.ok ? fmt(resPass.grade) : '—'}</strong></span>
-            <span class="eq-sample-pill">Max (${fmtN(ptsMax)}p): <strong>${resMax.ok ? fmt(resMax.grade) : '—'}</strong></span>
-          `;
+      function updateGradingSummaryBadge() {
+        const gradSum = document.getElementById("topt-grading-summary");
+        if (!gradSum) return;
+        const reqPts = totalPossible > 0 ? Math.round((totalPossible * (gradingDraft.passPercentGrade4 / 100)) * 100) / 100 : null;
+        if (gradingDraft.mode === "manual") {
+          gradSum.textContent = gradingDraft.manualInputMode === "points"
+            ? (t('gsGradingModeManualPts') || "Manual pts")
+            : (t('gsGradingModeManual') || "Manual %");
+        } else if (gradingDraft.mode === "equation") {
+          gradSum.textContent = t('gsToptModeEquation') || "Equation";
         } else {
-          gradingEqStatus.className = "eq-status-badge invalid";
-          gradingEqStatus.textContent = (t('gsGradingEqInvalid') || "Syntax error") + (testRes.error ? `: ${testRes.error}` : "");
-          gradingEqSamples.innerHTML = "";
+          const pg = fmt(gradingDraft.passGrade != null ? gradingDraft.passGrade : 4);
+          gradSum.textContent = reqPts != null
+            ? `${fmt(gradingDraft.passPercentGrade4)}% (${fmtN(reqPts)}p) -> ${pg}`
+            : `${fmt(gradingDraft.passPercentGrade4)}% -> ${pg}`;
         }
-        updateLiveGradePreview();
       }
 
-      function insertTextAtCursor(inputEl, textToInsert) {
-        if (!inputEl) return;
-        const start = inputEl.selectionStart ?? inputEl.value.length;
-        const end = inputEl.selectionEnd ?? inputEl.value.length;
-        const before = inputEl.value.substring(0, start);
-        const after = inputEl.value.substring(end);
-        inputEl.value = before + textToInsert + after;
-        const nextPos = start + textToInsert.length;
-        inputEl.focus();
-        inputEl.setSelectionRange(nextPos, nextPos);
-        updateEquationValidation();
-      }
-
-      if (gradingEqWrap) {
-        gradingEqWrap.querySelectorAll(".eq-chip[data-insert]").forEach(chip => {
-          chip.onclick = () => {
-            _toptGradingChanged = true;
-            insertTextAtCursor(gradingEqInput, chip.dataset.insert);
-          };
+      function populatePassGradeSelect() {
+        if (!gradingPassGradeEl) return;
+        const steps = getTestGradeSteps({ ...config, grading: gradingDraft });
+        const sortedAsc = [...steps].sort((a, b) => a - b);
+        gradingPassGradeEl.innerHTML = "";
+        let matched = false;
+        sortedAsc.forEach(g => {
+          const opt = document.createElement("option");
+          opt.value = String(g);
+          opt.textContent = fmt(g);
+          if (Math.abs(g - Number(gradingDraft.passGrade)) < 1e-6) {
+            opt.selected = true;
+            matched = true;
+          }
+          gradingPassGradeEl.appendChild(opt);
         });
-        gradingEqWrap.querySelectorAll(".eq-chip[data-preset]").forEach(chip => {
-          chip.onclick = () => {
+        if (!matched && sortedAsc.length > 0) {
+          const target = Number(gradingDraft.passGrade);
+          let nearest = sortedAsc[0];
+          sortedAsc.forEach(g => {
+            if (Math.abs(g - target) < Math.abs(nearest - target)) nearest = g;
+          });
+          gradingDraft.passGrade = nearest;
+          gradingPassGradeEl.value = String(nearest);
+        }
+      }
+
+      function rebuildAutoAnchorsList() {
+        if (!autoAnchorsListEl) return;
+        autoAnchorsListEl.innerHTML = "";
+        const steps = getTestGradeSteps({ ...config, grading: gradingDraft });
+        const sortedAsc = [...steps].sort((a, b) => a - b);
+        if (!Array.isArray(gradingDraft.anchors)) gradingDraft.anchors = [];
+
+        if (gradingDraft.anchors.length === 0) {
+          const hint = document.createElement("span");
+          hint.style.cssText = "font-size:0.75rem;color:var(--muted);";
+          hint.textContent = t('gsGradingAnchorsEmpty') || "Interpolates linearly to min (0%) and max (100%).";
+          autoAnchorsListEl.appendChild(hint);
+          return;
+        }
+
+        gradingDraft.anchors.forEach((anchor, idx) => {
+          const row = document.createElement("div");
+          row.style.cssText = "display:inline-flex;align-items:center;gap:4px;padding:3px 6px;border:1.5px solid #333;border-radius:6px;background:#fff;";
+
+          const gSel = document.createElement("select");
+          gSel.className = "input";
+          gSel.style.cssText = "width:64px;padding:2px 4px;font-size:0.78rem;height:26px;";
+          sortedAsc.forEach(g => {
+            if (Math.abs(g - Number(gradingDraft.passGrade)) < 1e-6) return;
+            const takenElsewhere = gradingDraft.anchors.some((other, oIdx) => oIdx !== idx && Math.abs(Number(other.grade) - g) < 1e-6);
+            if (takenElsewhere) return;
+            const opt = document.createElement("option");
+            opt.value = String(g);
+            opt.textContent = fmt(g);
+            if (Math.abs(g - Number(anchor.grade)) < 1e-6) opt.selected = true;
+            gSel.appendChild(opt);
+          });
+          gSel.onchange = () => {
             _toptGradingChanged = true;
-            const preset = chip.dataset.preset;
-            if (preset === "swiss") {
-              gradingEqInput.value = "pts >= passPts ? min(maxGrade, passGrade + 2.5 * (pts - passPts) / (totalPts - passPts)) : (minGrade + (passGrade - minGrade) * (pts - minPts) / (passPts - minPts))";
-            } else if (preset === "linear") {
-              gradingEqInput.value = "minGrade + (maxGrade - minGrade) * (pts - minPts) / (totalPts - minPts)";
-            } else if (preset === "linearBuffer") {
-              gradingEqInput.value = "minGrade + 2 * (passGrade - minGrade) * (pts - minPts) / (totalPts - minPts)";
+            anchor.grade = Number(gSel.value);
+            rebuildAutoAnchorsList();
+            updateLiveGradePreview();
+          };
+
+          const pctInp = document.createElement("input");
+          pctInp.type = "text";
+          pctInp.placeholder = "80 or 5/6";
+          pctInp.className = "input";
+          pctInp.style.cssText = "width:76px;padding:2px 5px;font-size:0.78rem;height:26px;";
+          pctInp.value = anchor.formula ? String(anchor.formula) : String(Math.round((Number(anchor.percent) || 0) * 100) / 100);
+
+          const pctLbl = document.createElement("span");
+          pctLbl.style.cssText = "font-size:0.73rem;font-weight:700;color:var(--muted);white-space:nowrap;";
+          const updateAnchorEvalLabel = (rawStr, evalPct) => {
+            const isExpr = /[\/\*\+\-\(\)]/.test(rawStr) || (Number(rawStr) > 0 && Number(rawStr) < 1);
+            pctLbl.textContent = isExpr ? `= ${fmt(evalPct)}%` : "%";
+            pctLbl.style.color = isExpr ? "var(--primary, #2563eb)" : "var(--muted)";
+          };
+          updateAnchorEvalLabel(pctInp.value.trim(), Number(anchor.percent) || 0);
+
+          pctInp.oninput = () => {
+            _toptGradingChanged = true;
+            const raw = pctInp.value.trim();
+            const evaluated = evaluatePass4Formula(raw, Number(anchor.percent) || 0);
+            anchor.percent = Math.max(0, Math.min(100, evaluated));
+            anchor.formula = raw;
+            updateAnchorEvalLabel(raw, anchor.percent);
+            updateLiveGradePreview();
+          };
+
+          const rmBtn = document.createElement("button");
+          rmBtn.type = "button";
+          rmBtn.title = t('gsBtnRemove') || "Remove";
+          rmBtn.style.cssText = "background:none;border:none;padding:2px;cursor:pointer;display:inline-flex;align-items:center;";
+          const rmIcon = document.createElement("img");
+          rmIcon.src = "../assets/icons/close.svg";
+          rmIcon.className = "btn-icon";
+          rmIcon.alt = "";
+          rmIcon.style.cssText = "width:11px;height:11px;";
+          rmBtn.appendChild(rmIcon);
+          rmBtn.onclick = () => {
+            _toptGradingChanged = true;
+            gradingDraft.anchors.splice(idx, 1);
+            rebuildAutoAnchorsList();
+            updateLiveGradePreview();
+          };
+
+          row.append(gSel, pctInp, pctLbl, rmBtn);
+          autoAnchorsListEl.appendChild(row);
+        });
+      }
+
+      if (gradingPassGradeEl) {
+        populatePassGradeSelect();
+        gradingPassGradeEl.onchange = () => {
+          _toptGradingChanged = true;
+          const newPass = Number(gradingPassGradeEl.value);
+          gradingDraft.passGrade = newPass;
+          if (Array.isArray(gradingDraft.anchors)) {
+            gradingDraft.anchors = gradingDraft.anchors.filter(a => Math.abs(Number(a.grade) - newPass) > 1e-6);
+          }
+          rebuildAutoAnchorsList();
+          updateGradingSummaryBadge();
+          updateLiveGradePreview();
+        };
+      }
+
+      if (autoAddAnchorBtn) {
+        autoAddAnchorBtn.onclick = () => {
+          _toptGradingChanged = true;
+          const steps = getTestGradeSteps({ ...config, grading: gradingDraft });
+          const sortedAsc = [...steps].sort((a, b) => a - b);
+          const used = new Set([Math.round(Number(gradingDraft.passGrade) * 10000) / 10000]);
+          (gradingDraft.anchors || []).forEach(a => used.add(Math.round(Number(a.grade) * 10000) / 10000));
+          const available = sortedAsc.filter(g => !used.has(Math.round(g * 10000) / 10000));
+          if (available.length === 0) return;
+          const maxGVal = sortedAsc[sortedAsc.length - 1];
+          const minGVal = sortedAsc[0];
+          let pick = available.includes(maxGVal) ? maxGVal : (available.includes(minGVal) ? minGVal : available[Math.floor(available.length / 2)]);
+          const curThresholds = computeAnchoredThresholds(
+            steps,
+            gradingDraft.minGrade,
+            gradingDraft.maxGrade,
+            gradingDraft.passGrade,
+            gradingDraft.passPercentGrade4,
+            gradingDraft.anchors
+          );
+          const found = curThresholds.find(tItem => Math.abs(tItem.grade - pick) < 1e-6);
+          const curPct = found ? Math.round(found.ratio * 10000) / 100 : 50;
+          gradingDraft.anchors.push({ grade: pick, percent: curPct });
+          rebuildAutoAnchorsList();
+          updateLiveGradePreview();
+        };
+      }
+
+      if (autoPresetChipsEl) {
+        autoPresetChipsEl.querySelectorAll("[data-auto-preset]").forEach(btn => {
+          btn.onclick = () => {
+            _toptGradingChanged = true;
+            const preset = btn.dataset.autoPreset;
+            const minG = Number(gradingDraft.minGrade != null ? gradingDraft.minGrade : 1.5);
+            const maxG = Number(gradingDraft.maxGrade != null ? gradingDraft.maxGrade : 6);
+            const step = Number(gradingDraft.interval != null && gradingDraft.interval > 0 ? gradingDraft.interval : 0.5);
+            const passG = Number(gradingDraft.passGrade != null ? gradingDraft.passGrade : 4);
+            const span = maxG - minG;
+            if (preset === "linear") {
+              const linPct = span > 0 ? Math.round(((passG - minG) / span) * 10000) / 100 : 50;
+              gradingDraft.passPercentGrade4 = linPct;
+              gradingDraft.passPercentGrade4Formula = String(linPct);
+              if (gradingPass4El) gradingPass4El.value = String(linPct);
+              gradingDraft.anchors = [];
+            } else if (preset === "swiss") {
+              const passPct = evaluatePass4Formula(gradingPass4El ? gradingPass4El.value : gradingDraft.passPercentGrade4, 66.67);
+              const upperTotal = Math.max(1, (maxG - passG + step) / step);
+              const topRatio = (passPct / 100) + (((maxG - passG) / step) / upperTotal) * (1 - passPct / 100);
+              const topPct = Math.round(Math.max(0, Math.min(1, topRatio)) * 10000) / 100;
+              gradingDraft.anchors = [{ grade: maxG, percent: topPct }];
+            } else if (preset === "buffer90") {
+              const lin90 = span > 0 ? Math.round(((passG - minG) / span) * 9000) / 100 : 45;
+              gradingDraft.passPercentGrade4 = lin90;
+              gradingDraft.passPercentGrade4Formula = String(lin90);
+              if (gradingPass4El) gradingPass4El.value = String(lin90);
+              gradingDraft.anchors = [{ grade: maxG, percent: 90 }];
             }
-            updateEquationValidation();
+            updatePass4Display();
+            rebuildAutoAnchorsList();
+            updateGradingSummaryBadge();
+            updateLiveGradePreview();
           };
         });
-        if (gradingEqInput) {
-          gradingEqInput.value = gradingDraft.equationFormula;
-          gradingEqInput.oninput = () => {
-            _toptGradingChanged = true;
-            updateEquationValidation();
-          };
-        }
-        if (gradingEqRound) {
-          gradingEqRound.value = gradingDraft.equationRounding || "0.5";
-          gradingEqRound.onchange = () => {
-            _toptGradingChanged = true;
-            updateEquationValidation();
-          };
-        }
-        updateEquationValidation();
       }
+
+      function rebuildCustomAutoPresets() {
+        if (!autoCustomPresetsEl) return;
+        autoCustomPresetsEl.innerHTML = "";
+        const presets = (typeof getSavedAutoScalePresets === "function") ? getSavedAutoScalePresets() : [];
+        if (!presets.length) {
+          autoCustomPresetsEl.style.display = "none";
+          return;
+        }
+        autoCustomPresetsEl.style.display = "flex";
+        presets.forEach(p => {
+          const wrap = document.createElement("div");
+          wrap.style.cssText = "display:inline-flex;align-items:center;gap:2px;border:1.5px solid #333;border-radius:6px;background:#fef9c3;padding:0 4px 0 0;";
+
+          const applyBtn = document.createElement("button");
+          applyBtn.type = "button";
+          applyBtn.className = "eq-chip eq-chip-preset";
+          applyBtn.style.cssText = "border:none;background:transparent;box-shadow:none;margin:0;";
+          applyBtn.textContent = p.name || "Preset";
+          applyBtn.onclick = () => {
+            _toptGradingChanged = true;
+            if (p.minGrade != null) {
+              gradingDraft.minGrade = Number(p.minGrade);
+              if (gradingMinGradeEl) gradingMinGradeEl.value = fmt(gradingDraft.minGrade);
+            }
+            if (p.maxGrade != null) {
+              gradingDraft.maxGrade = Number(p.maxGrade);
+              if (gradingMaxGradeEl) gradingMaxGradeEl.value = fmt(gradingDraft.maxGrade);
+            }
+            if (p.interval != null) {
+              gradingDraft.interval = Number(p.interval);
+              if (gradingIntervalEl) gradingIntervalEl.value = String(gradingDraft.interval);
+            }
+            if (p.pointsRounding) {
+              gradingDraft.pointsRounding = String(p.pointsRounding);
+              if (gradingPointsRoundEl) gradingPointsRoundEl.value = gradingDraft.pointsRounding;
+            }
+            if (p.passGrade != null) {
+              gradingDraft.passGrade = Number(p.passGrade);
+            }
+            gradingDraft.passPercentGrade4 = Number(p.passPercentGrade4 != null ? p.passPercentGrade4 : 66.67);
+            gradingDraft.passPercentGrade4Formula = p.passPercentGrade4Formula != null ? String(p.passPercentGrade4Formula) : String(gradingDraft.passPercentGrade4);
+            if (gradingPass4El) gradingPass4El.value = gradingDraft.passPercentGrade4Formula;
+            gradingDraft.anchors = Array.isArray(p.anchors)
+              ? p.anchors.map(a => ({
+                  grade: Number(a.grade),
+                  percent: Number(a.percent),
+                  ...(a.formula ? { formula: String(a.formula) } : {})
+                }))
+              : [];
+            populatePassGradeSelect();
+            updatePass4Display();
+            rebuildAutoAnchorsList();
+            updateGradingSummaryBadge();
+            updateLiveGradePreview();
+          };
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.title = t('gsBtnRemove') || "Remove";
+          delBtn.style.cssText = "background:none;border:none;padding:2px;cursor:pointer;display:inline-flex;align-items:center;";
+          const delIcon = document.createElement("img");
+          delIcon.src = "../assets/icons/close.svg";
+          delIcon.className = "btn-icon";
+          delIcon.alt = "";
+          delIcon.style.cssText = "width:10px;height:10px;";
+          delBtn.appendChild(delIcon);
+          delBtn.onclick = async (e) => {
+            e.stopPropagation();
+            const ok = await showConfirm(tFmt('gsGradingConfirmDeletePreset', { name: p.name || 'Preset' }) || `Delete preset "${p.name}"?`);
+            if (!ok) return;
+            const next = getSavedAutoScalePresets().filter(item => item.id !== p.id);
+            await saveSavedAutoScalePresets(next);
+            rebuildCustomAutoPresets();
+            showToast(t('gsGradingPresetDeleted') || "Preset deleted.");
+          };
+
+          wrap.append(applyBtn, delBtn);
+          autoCustomPresetsEl.appendChild(wrap);
+        });
+      }
+
+      if (autoSavePresetBtn) {
+        autoSavePresetBtn.onclick = async () => {
+          const name = await showPrompt(t('gsGradingSavePresetPrompt') || "Preset name:", "");
+          if (!name || !name.trim()) return;
+          const cleanName = name.trim();
+          const current = [...getSavedAutoScalePresets()];
+          const existingIdx = current.findIndex(item => (item.name || "").toLowerCase() === cleanName.toLowerCase());
+          const entry = {
+            id: existingIdx >= 0 ? current[existingIdx].id : uid(),
+            name: cleanName,
+            minGrade: Number(gradingDraft.minGrade != null ? gradingDraft.minGrade : 1.5),
+            maxGrade: Number(gradingDraft.maxGrade != null ? gradingDraft.maxGrade : 6),
+            interval: Number(gradingDraft.interval != null ? gradingDraft.interval : 0.5),
+            passGrade: Number(gradingDraft.passGrade != null ? gradingDraft.passGrade : 4),
+            passPercentGrade4: Number(gradingDraft.passPercentGrade4 != null ? gradingDraft.passPercentGrade4 : 66.67),
+            passPercentGrade4Formula: gradingDraft.passPercentGrade4Formula || String(gradingDraft.passPercentGrade4),
+            anchors: (gradingDraft.anchors || []).map(a => ({
+              grade: Number(a.grade),
+              percent: Number(a.percent),
+              ...(a.formula ? { formula: String(a.formula) } : {})
+            })),
+            pointsRounding: gradingDraft.pointsRounding || "0.5"
+          };
+          if (existingIdx >= 0) current[existingIdx] = entry;
+          else current.push(entry);
+          await saveSavedAutoScalePresets(current);
+          rebuildCustomAutoPresets();
+          showToast(tFmt('gsGradingPresetSaved', { name: cleanName }) || `Preset "${cleanName}" saved.`);
+        };
+      }
+
+      rebuildCustomAutoPresets();
+      rebuildAutoAnchorsList();
 
       function syncGradingModeSelect() {
         const val = (gradingDraft.mode === "manual" && gradingDraft.manualInputMode === "points")
@@ -2719,7 +2987,7 @@
         const bankFn = gradingDraft.scaleBank || (toptScaleBankSel ? toptScaleBankSel.value : 'grade-scale-models.js');
         const models = getScaleModelsList(bankFn);
         gradingModelChips.innerHTML =
-          `<button type="button" class="chip${gradingDraft.pendingModelKey === "custom" ? " active" : ""}" data-value="custom">Custom</button>` +
+          `<button type="button" class="chip${gradingDraft.pendingModelKey === "custom" ? " active" : ""}" data-value="custom">${escapeHtml(t('gsScaleCustom') || 'Custom')}</button>` +
           models.map(m => `<button type="button" class="chip${gradingDraft.pendingModelKey === m.key ? " active" : ""}" data-value="${m.key}">${m.label}</button>`).join("");
       }
 
@@ -2735,7 +3003,7 @@
           if (reqPts != null) {
             pass4EvalEl.textContent = `= ${fmt(evaluated)}% → ${fmtN(reqPts)} / ${fmtN(totalPossible)} pts`;
           } else {
-            const isExpr = /[\/\*\+\-\(\)]/.test(raw) || (Number(raw) > 0 && Number(raw) <= 1);
+            const isExpr = /[\/\*\+\-\(\)]/.test(raw) || (Number(raw) > 0 && Number(raw) < 1);
             pass4EvalEl.textContent = isExpr ? `= ${fmt(evaluated)}%` : "";
           }
         }
@@ -2750,8 +3018,10 @@
         gradingMinGradeEl.oninput = () => {
           _toptGradingChanged = true;
           gradingDraft.minGrade = toNumber(gradingMinGradeEl.value) ?? 1.5;
+          populatePassGradeSelect();
+          rebuildAutoAnchorsList();
           rebuildGradingManualInputs();
-          updateEquationValidation();
+          updateGradingSummaryBadge();
           updateLiveGradePreview();
         };
       }
@@ -2760,8 +3030,10 @@
         gradingMaxGradeEl.oninput = () => {
           _toptGradingChanged = true;
           gradingDraft.maxGrade = toNumber(gradingMaxGradeEl.value) ?? 6;
+          populatePassGradeSelect();
+          rebuildAutoAnchorsList();
           rebuildGradingManualInputs();
-          updateEquationValidation();
+          updateGradingSummaryBadge();
           updateLiveGradePreview();
         };
       }
@@ -2770,8 +3042,10 @@
         gradingIntervalEl.onchange = () => {
           _toptGradingChanged = true;
           gradingDraft.interval = toNumber(gradingIntervalEl.value) ?? 0.5;
+          populatePassGradeSelect();
+          rebuildAutoAnchorsList();
           rebuildGradingManualInputs();
-          updateEquationValidation();
+          updateGradingSummaryBadge();
           updateLiveGradePreview();
         };
       }
@@ -2785,32 +3059,20 @@
       }
 
       rebuildModelChips();
-      const gradSum = document.getElementById("topt-grading-summary");
-      if (gradSum) {
-        const reqPts = totalPossible > 0 ? Math.round((totalPossible * (gradingDraft.passPercentGrade4 / 100)) * 100) / 100 : null;
-        gradSum.textContent = config.grading.mode === "equation"
-          ? (t('gsToptModeEquation') || "Equation")
-          : (config.grading.mode === "linear"
-            ? (t('gsGradingModeLinear') || "Linear")
-            : (config.grading.mode === "manual"
-              ? (config.grading.manualInputMode === "points" ? "Manual pts" : "Manual %")
-              : (reqPts != null ? `${fmt(config.grading.passPercentGrade4)}% (${fmtN(reqPts)}p) → 4` : `${fmt(config.grading.passPercentGrade4)}% → 4`)));
-      }
+      updateGradingSummaryBadge();
 
       function refreshGradingVis() {
         const isManual = gradingDraft.mode === "manual";
-        const isFormula = gradingDraft.mode === "formula";
-        const isLinear = gradingDraft.mode === "linear";
-        const isEquation = gradingDraft.mode === "equation";
+        const isAuto = gradingDraft.mode === "auto";
         const isManualPercent = isManual && gradingDraft.manualInputMode !== "points";
 
         document.getElementById("topt-grading-manual-wrap").classList.toggle("hidden", !isManual);
-        document.getElementById("topt-grading-formula-wrap").classList.toggle("hidden", !isFormula);
-        if (gradingEqWrap) gradingEqWrap.classList.toggle("hidden", !isEquation);
+        if (gradingAutoWrap) gradingAutoWrap.classList.toggle("hidden", !isAuto);
         document.getElementById("topt-grading-model-wrap").classList.toggle("hidden", !isManualPercent);
-        const pointsRoundApplies = isFormula || isLinear || isManualPercent;
+        const pointsRoundApplies = isAuto || isManualPercent || gradingDraft.mode === "formula" || gradingDraft.mode === "linear";
         if (gradingPointsRoundEl) gradingPointsRoundEl.disabled = !pointsRoundApplies;
         if (gradingPointsRoundWrap) gradingPointsRoundWrap.style.opacity = pointsRoundApplies ? "" : "0.5";
+        updateGradingSummaryBadge();
         updateLiveGradePreview();
       }
 
@@ -2882,9 +3144,6 @@
           gradingDraft.manualInputMode = "percent";
           rebuildGradingManualInputs();
         }
-        if (sel === "equation") {
-          updateEquationValidation();
-        }
         syncGradingModeSelect(); refreshGradingVis();
       });
 
@@ -2920,6 +3179,7 @@
       gradingPass4El.oninput = () => {
         _toptGradingChanged = true;
         updatePass4Display();
+        updateGradingSummaryBadge();
         updateLiveGradePreview();
       };
 
@@ -4102,12 +4362,6 @@
             gradingDraft.manualThresholds = buildManualPercentsFromPoints(gradingDraft.manualPoints, curTotalPossible, gradingDraft.manualThresholds, curSteps);
           else
             gradingDraft.manualPoints = buildManualPointsFromPercents(gradingDraft.manualThresholds, curTotalPossible, curSteps);
-          if (gradingEqInput) {
-            gradingDraft.equationFormula = gradingEqInput.value.trim() || gradingDraft.equationFormula;
-          }
-          if (gradingEqRound) {
-            gradingDraft.equationRounding = gradingEqRound.value || gradingDraft.equationRounding || "0.5";
-          }
           if (gradingPointsRoundEl) {
             gradingDraft.pointsRounding = gradingPointsRoundEl.value || gradingDraft.pointsRounding || "0.5";
           }
