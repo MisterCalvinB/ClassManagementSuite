@@ -4513,13 +4513,21 @@
       }
     });
 
-    // Tour helper trigger stub
+    // Tour helper trigger for Learning Activities modal
     window.conOpenLearningToolsTour = function () {
-      if (typeof window.startTour === 'function') {
-        window.startTour('board-learning-tools');
-      } else if (typeof showToast === 'function') {
-        showToast('Spotlight tour for Learning Activities will be available once tour guide is loaded.');
-      }
+      if (typeof Tutorial === 'undefined' || typeof Tutorial.start !== 'function') return;
+      var labels = { next: t('tutNext'), prev: t('tutPrev'), skip: t('tutSkip'), done: t('tutDone') };
+      var steps = [
+        { selector: '#con-learning-import-dialog .con-modal-header', title: t('tutBdLt1Title', 'Learning Activities & Quizzes'), text: t('tutBdLt1Text', 'Browse quizzes, vocabulary games, and grammar tools to insert directly onto your board.') },
+        { selector: '.con-learning-tab-bar', title: t('tutBdLt2Title', 'Activity Categories'), text: t('tutBdLt2Text', 'Switch between Quizzes, Vocabulary Games, and Grammar & Tools.') },
+        { selector: '#con-learning-tab-content', title: t('tutBdLt3Title', 'Filter & Insert'), text: t('tutBdLt3Text', 'Filter by bank, level, or theme, then insert an interactive widget or launch it directly.') }
+      ].filter(function (s) {
+        var el = document.querySelector(s.selector);
+        if (!el) return false;
+        var rect = el.getBoundingClientRect();
+        return rect.width > 0 || rect.height > 0;
+      });
+      if (steps.length) Tutorial.start(steps, labels);
     };
 
     // Expose alias for cross-window sync

@@ -1565,7 +1565,15 @@
       { selector: '#dest-options', title: tt('tutImp3Title', 'Destination Module'), text: tt('tutImp3Text', 'Choose what type of data you are importing: Students & Class Groups, Wordbank, Quizzes, Dictations, Stories, or Documents.') },
       { selector: '#step-1', title: tt('tutImp4Title', 'Target File & Group Settings'), text: tt('tutImp4Text', 'Create a new group/file or select an existing database file to append your imported data.') },
       { selector: '#wizard-footer', title: tt('tutImp5Title', 'Wizard Controls'), text: tt('tutImp5Text', 'Use Back and Next / Import buttons to advance through the step-by-step wizard.') }
-    ];
+    ].filter(function (s) {
+      if (!s || !s.selector) return false;
+      var el = null;
+      try { el = document.querySelector(s.selector); } catch (e) {}
+      if (!el) return false;
+      var rect = el.getBoundingClientRect();
+      return rect.width > 0 || rect.height > 0;
+    });
+    if (!steps.length) return;
     Tutorial.start(steps, {
       next: tt('tutNext', 'Next'),
       prev: tt('tutPrev', 'Prev'),

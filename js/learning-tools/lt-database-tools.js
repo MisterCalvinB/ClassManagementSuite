@@ -1200,12 +1200,23 @@
 
     // ── Tutorial ──────────────────────────────────────────────────────────────
     function startLtTutorial() {
-      Tutorial.start([
+      if (typeof Tutorial === 'undefined' || typeof Tutorial.start !== 'function') return;
+      const steps = [
         { selector: '.filter-bar', title: t('tutLt1Title'), text: t('tutLt1Text') },
         { selector: '#team-setup', title: t('tutLt2Title'), text: t('tutLt2Text') },
         { selector: '.menu-grid', title: t('tutLt3Title'), text: t('tutLt3Text') },
         { selector: 'button.help-btn', title: t('tutLt4Title'), text: t('tutLt4Text') }
-      ], { next: t('tutNext'), prev: t('tutPrev'), skip: t('tutSkip'), done: t('tutDone') });
+      ].filter(function (s) {
+        if (!s || !s.selector) return false;
+        let el = null;
+        try { el = document.querySelector(s.selector); } catch (e) {}
+        if (!el) return false;
+        const rect = el.getBoundingClientRect();
+        return rect.width > 0 || rect.height > 0;
+      });
+      if (steps.length > 0) {
+        Tutorial.start(steps, { next: t('tutNext'), prev: t('tutPrev'), skip: t('tutSkip'), done: t('tutDone') });
+      }
     }
 
     // Initialise language on page load
@@ -1288,6 +1299,14 @@
             _quizMpSetMode('local');
           }
           if (typeof refreshCurrentGame === 'function') refreshCurrentGame();
+        } else {
+          try {
+            const tourKey = 'cmt_tour_seen_learning_tools';
+            if (!localStorage.getItem(tourKey)) {
+              localStorage.setItem(tourKey, '1');
+              setTimeout(function () { startLtTutorial(); }, 600);
+            }
+          } catch (e) {}
         }
       }, 200);
     });

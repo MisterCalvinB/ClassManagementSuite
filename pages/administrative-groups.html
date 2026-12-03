@@ -813,7 +813,14 @@
         { selector: '#groupSelect', title: t('tutAg1Title'), text: t('tutAg1Text') },
         { selector: '.ag-actions-bar', title: t('tutAg2Title'), text: t('tutAg2Text') },
         { selector: '#agMainTabsBar', title: t('tutAg3Title'), text: t('tutAg3Text') }
-      ].filter(function (s) { return s && s.selector && document.querySelector(s.selector); });
+      ].filter(function (s) {
+        if (!s || !s.selector) return false;
+        var el = null;
+        try { el = document.querySelector(s.selector); } catch (e) {}
+        if (!el) return false;
+        var rect = el.getBoundingClientRect();
+        return rect.width > 0 || rect.height > 0;
+      });
       if (!steps.length) return;
       Tutorial.start(steps, {
         next: t('tutNext', 'Next'),

@@ -5077,14 +5077,35 @@
 
   // ── Tutorial ────────────────────────────────────────────
   function startSmTutorial() {
-    Tutorial.start([
+    if (typeof Tutorial === 'undefined' || typeof Tutorial.start !== 'function') return;
+    const steps = [
       { selector: '.sm-config',        title: t('tutSm1Title'), text: t('tutSm1Text') },
       { selector: '.sm-apply-btn',     title: t('tutSm2Title'), text: t('tutSm2Text') },
       { selector: '.sm-order-panel',   title: t('tutSm3Title'), text: t('tutSm3Text') },
       { selector: '.sm-schedule-panel',title: t('tutSm4Title'), text: t('tutSm4Text') },
       { selector: '#app-nav',          title: t('tutSm5Title'), text: t('tutSm5Text') }
-    ], { next: t('tutNext'), prev: t('tutPrev'), skip: t('tutSkip'), done: t('tutDone') });
+    ].filter(function (s) {
+      if (!s || !s.selector) return false;
+      let el = null;
+      try { el = document.querySelector(s.selector); } catch (e) {}
+      if (!el) return false;
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 || rect.height > 0;
+    });
+    if (steps.length > 0) {
+      Tutorial.start(steps, { next: t('tutNext'), prev: t('tutPrev'), skip: t('tutSkip'), done: t('tutDone') });
+    }
   }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    try {
+      const tourKey = 'cmt_tour_seen_schedule_maker';
+      if (!localStorage.getItem(tourKey)) {
+        localStorage.setItem(tourKey, '1');
+        setTimeout(function () { startSmTutorial(); }, 600);
+      }
+    } catch (e) {}
+  });
 
   // ── Pin / Unpin ──────────────────────────────────────────
   async function smUpdatePinButtonState() {

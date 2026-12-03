@@ -9489,6 +9489,57 @@ body.is-dragging-mini-thumb .con-page-mini-thumb img,
   align-items: center;
   gap: 10px;
 }
+.con-lib-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 2px solid #333333;
+  padding-bottom: 10px;
+}
+.con-lib-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  background: #fafaf7;
+  color: #222222;
+  border: 2px solid #333333;
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 #888888;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+.con-lib-tab-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 #555555;
+}
+.con-lib-tab-btn.active {
+  background: #e2c96e;
+  color: #111111;
+  box-shadow: 3px 3px 0 #555555;
+}
+.con-lib-tab-btn .btn-icon {
+  width: 14px;
+  height: 14px;
+}
+.con-lib-tab-panel {
+  display: none;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+.con-lib-tab-panel.active {
+  display: flex;
+}
+#con-lib-panel-templates #con-template-list {
+  flex: 1;
+  max-height: none;
+  overflow-y: auto;
+}
 .con-lib-filter-bar {
   display: flex;
   align-items: center;

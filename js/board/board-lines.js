@@ -536,7 +536,7 @@
     var pop = document.getElementById('con-board-lines-popover');
     if (!pop || pop.style.display !== 'block') return;
     if (pop.contains(e.target)) return;
-    if (e.target && e.target.closest && (e.target.closest('#con-tb-lines-btn') || e.target.closest('#con-board-ctx-lines-block'))) return;
+    if (e.target && e.target.closest && (e.target.closest('#con-tb-lines-btn') || e.target.closest('#con-board-ctx-lines-block') || e.target.closest('[data-action="board_lines"]'))) return;
     conCloseBoardLinesPopover();
   });
 

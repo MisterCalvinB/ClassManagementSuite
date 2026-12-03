@@ -1195,14 +1195,27 @@
 
     // ── BOARD TEMPLATES ──────────────────────────────────────────────
     function conOpenTemplatePopup() {
-      const titleVal = window.conGetTitle ? window.conGetTitle() : '';
-      document.getElementById('con-template-name-input').value = boardStripJsonExt(titleVal.trim());
+      const nameInput = document.getElementById('con-template-name-input');
+      if (nameInput) {
+        const titleVal = window.conGetTitle ? window.conGetTitle() : '';
+        nameInput.value = boardStripJsonExt(titleVal.trim());
+      }
+      if (typeof window.conOpenPremadeLibraryModal === 'function') {
+        window.conOpenPremadeLibraryModal(null, null, 'templates');
+        return;
+      }
       conRenderTemplateList();
-      document.getElementById('con-template-overlay').classList.add('active');
+      const overlay = document.getElementById('con-premade-library-overlay');
+      if (overlay) overlay.classList.add('active');
     }
 
     function conCloseTemplatePopup() {
-      document.getElementById('con-template-overlay').classList.remove('active');
+      if (typeof window.conClosePremadeLibraryModal === 'function') {
+        window.conClosePremadeLibraryModal();
+        return;
+      }
+      const overlay = document.getElementById('con-premade-library-overlay');
+      if (overlay) overlay.classList.remove('active');
     }
 
     async function conSaveTemplate() {
@@ -1214,18 +1227,25 @@
         mdbToast(' Nothing to save as a template. Add at least one word first.');
         return;
       }
+      const pageCount = Array.isArray(data.pages) && data.pages.length > 0 ? data.pages.length : 1;
       const templateData = Object.assign({}, data, { _type: 'constellation-template', _templateName: name });
       const filename = name.endsWith('.js') ? name : boardStripJsonExt(name) + '.js';
       const blob = boardBuildSessionBlob(templateData, 'CONSTELLATION_TEMPLATE_EXPORT');
       if (window.Desktop && Desktop.isElectron()) {
         await Desktop.saveBlob('constellationTemplates', filename, blob);
         conRenderTemplateList();
+        if (typeof mdbToast === 'function') {
+          mdbToast(pageCount > 1 ? `Template saved (${pageCount} pages)` : 'Template saved');
+        }
       } else {
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
         a.download = filename;
         a.click();
         URL.revokeObjectURL(a.href);
+        if (typeof mdbToast === 'function') {
+          mdbToast(pageCount > 1 ? `Template exported (${pageCount} pages)` : 'Template exported');
+        }
       }
     }
 
@@ -1418,6 +1438,7 @@
   window.conLoadSession = global.conLoadSession = conLoadSession;
   window.conOpenTemplatePopup = global.conOpenTemplatePopup = conOpenTemplatePopup;
   window.conCloseTemplatePopup = global.conCloseTemplatePopup = conCloseTemplatePopup;
+  window.conRenderTemplateList = global.conRenderTemplateList = conRenderTemplateList;
   window.conSaveTemplate = global.conSaveTemplate = conSaveTemplate;
   window.conLoadTemplateFromFile = global.conLoadTemplateFromFile = conLoadTemplateFromFile;
   window.conScheduleLayoutRefresh = global.conScheduleLayoutRefresh = conScheduleLayoutRefresh;

@@ -3280,23 +3280,42 @@
   }
 
   function startOmTutorial() {
-    if (typeof Tutorial === 'undefined') return;
+    if (typeof Tutorial === 'undefined' || typeof Tutorial.start !== 'function') return;
     const steps = [
       { selector: '#app-nav', title: t('tutOm1Title'), text: t('tutOm1Text') },
       { selector: '#om-load-btn', title: t('tutOm2Title'), text: t('tutOm2Text') },
       { selector: '#om-setup-configured', title: t('tutOm3Title'), text: t('tutOm3Text') },
-      { selector: '#om-sidebar', title: t('tutOm4Title'), text: t('tutOm4Text') },
+      { selector: '.om-sidebar', title: t('tutOm4Title'), text: t('tutOm4Text') },
       { selector: '#om-timer-bar', title: t('tutOm5Title'), text: t('tutOm5Text') },
       { selector: '#om-presenter-btn', title: t('tutOm6Title'), text: t('tutOm6Text') },
       { selector: '#om-save-gs-btn', title: t('tutOm7Title'), text: t('tutOm7Text') }
-    ];
-    Tutorial.start(steps, {
-      next: t('tutNext') || 'Next',
-      prev: t('tutPrev') || 'Prev',
-      skip: t('tutSkip') || 'Skip',
-      done: t('tutDone') || 'Done'
+    ].filter(function (s) {
+      if (!s || !s.selector) return false;
+      let el = null;
+      try { el = document.querySelector(s.selector); } catch (e) {}
+      if (!el) return false;
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 || rect.height > 0;
     });
+    if (steps.length > 0) {
+      Tutorial.start(steps, {
+        next: t('tutNext') || 'Next',
+        prev: t('tutPrev') || 'Prev',
+        skip: t('tutSkip') || 'Skip',
+        done: t('tutDone') || 'Done'
+      });
+    }
   }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    try {
+      const tourKey = 'cmt_tour_seen_oral_marking';
+      if (!localStorage.getItem(tourKey)) {
+        localStorage.setItem(tourKey, '1');
+        setTimeout(function () { startOmTutorial(); }, 600);
+      }
+    } catch (e) {}
+  });
 
   // ── Public surface ───────────────────────────────────────
   window.goBack             = goBack;

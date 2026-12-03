@@ -428,7 +428,13 @@
       { selector: '#dictBanksField', title: t('qdTourBanksTitle', 'Choose your word banks'), text: t('qdTourBanksDesc', 'Pick which word banks are searched.') },
       { selector: '#dictResultsPanel', title: t('qdTourResultsTitle', 'Results'), text: t('qdTourResultsDesc', 'Best matches come first.') },
       { selector: '#dictDetailPanel', title: t('qdTourDetailTitle', 'Entry details'), text: t('qdTourDetailDesc', 'See definition, examples, synonyms and forms.') }
-    ].filter(function (step) { return document.querySelector(step.selector) !== null; });
+    ].filter(function (step) {
+      var el = document.querySelector(step.selector);
+      if (!el) return false;
+      var rect = el.getBoundingClientRect();
+      return rect.width > 0 || rect.height > 0;
+    });
+    if (!steps.length) return;
 
     window.Tutorial.start(steps, {
       next: t('tourNext', 'Next'),

@@ -717,8 +717,8 @@
     var firstGear = document.querySelector('.card-gear-btn');
     var firstHandle = document.querySelector('.card-drag-handle');
     var moreBtn = document.getElementById('headerMoreBtn');
-    if (!global.Tutorial) return;
-    global.Tutorial.start([
+    if (!global.Tutorial || typeof global.Tutorial.start !== 'function') return;
+    var steps = [
       { selector: '#sectionsContainer', title: tr('tutLn1Title'), text: tr('tutLn1Text') },
       firstCard ? { selector: '.app-card', title: tr('tutLn2Title'), text: tr('tutLn2Text') } : null,
       firstGear ? { selector: '.card-gear-btn', title: tr('tutLn3Title'), text: tr('tutLn3Text') } : null,
@@ -729,7 +729,16 @@
       { selector: '#sbCal', title: tr('tutLn8Title'), text: tr('tutLn8Text') },
       { selector: '#sbTodoList', title: tr('tutLn9Title'), text: tr('tutLn9Text') },
       { selector: '#sbDocsList', title: tr('tutLn10Title'), text: tr('tutLn10Text') }
-    ].filter(Boolean), {
+    ].filter(function (s) {
+      if (!s || !s.selector) return false;
+      var el = null;
+      try { el = document.querySelector(s.selector); } catch (e) {}
+      if (!el) return false;
+      var rect = el.getBoundingClientRect();
+      return rect.width > 0 || rect.height > 0;
+    });
+    if (!steps.length) return;
+    global.Tutorial.start(steps, {
       next: tr('tutNext', 'Next'),
       prev: tr('tutPrev', 'Previous'),
       skip: tr('tutSkip', 'Skip'),

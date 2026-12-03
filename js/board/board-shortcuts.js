@@ -501,9 +501,19 @@
       { id: 'file_load', name: 'Load Session', desc: 'Load a saved board file', category: 'history', categoryName: 'History & File', icon: '../assets/icons/folder.svg', defaultShortcut: null, fn: () => { if (typeof window.openSessionLoadPopup === 'function') window.openSessionLoadPopup('constellation'); else if (typeof openSessionLoadPopup === 'function') openSessionLoadPopup('constellation'); } },
       { id: 'file_export', name: 'Export Board', desc: 'Export words as PNG, CSV or PDF', category: 'history', categoryName: 'History & File', icon: '../assets/icons/export.svg', defaultShortcut: null, fn: () => { if (typeof window.conExport === 'function') window.conExport(); else if (typeof conExport === 'function') conExport(); else if (typeof window.conExportJS === 'function') window.conExportJS(); else if (typeof conExportJS === 'function') conExportJS(); } },
       { id: 'file_duplicate', name: 'Duplicate File', desc: 'Duplicate the current board file', category: 'history', categoryName: 'History & File', icon: '../assets/icons/duplicate.svg', defaultShortcut: null, fn: () => { if (typeof window.conDuplicateCurrentFile === 'function') window.conDuplicateCurrentFile(); else if (typeof conDuplicateCurrentFile === 'function') conDuplicateCurrentFile(); } },
+      { id: 'file_versions', name: 'File Versions', desc: 'View and restore previous saved versions of the current file', category: 'history', categoryName: 'History & File', icon: '../assets/icons/history.svg', defaultShortcut: null, fn: () => { if (typeof window.conOpenCurrentFileVersions === 'function') window.conOpenCurrentFileVersions(); else if (typeof conOpenCurrentFileVersions === 'function') conOpenCurrentFileVersions(); } },
+      { id: 'file_close', name: 'Close Session', desc: 'Close the current file without saving', category: 'history', categoryName: 'History & File', icon: '../assets/icons/clear.svg', defaultShortcut: null, fn: () => { if (typeof window.conCloseSession === 'function') window.conCloseSession(); else if (typeof conCloseSession === 'function') conCloseSession(); } },
       { id: 'file_templates', name: 'Templates', desc: 'Save or load reusable board templates', category: 'history', categoryName: 'History & File', icon: '../assets/icons/template.svg', defaultShortcut: null, fn: () => { if (typeof window.conOpenTemplatePopup === 'function') window.conOpenTemplatePopup(); else if (typeof conOpenTemplatePopup === 'function') conOpenTemplatePopup(); } },
-      { id: 'file_media', name: 'Media Attachments', desc: 'Manage media attachments', category: 'history', categoryName: 'History & File', icon: '../assets/icons/media.svg', defaultShortcut: null, fn: () => { const btn = document.getElementById('con-manage-media-btn'); if (typeof window.conOpenManageMediaChooser === 'function') window.conOpenManageMediaChooser(btn); else if (typeof conOpenManageMediaChooser === 'function') conOpenManageMediaChooser(btn); } },
+      { id: 'file_save_zip', name: 'Save as Zip', desc: 'Download a ZIP archive of all boards and local data', category: 'history', categoryName: 'History & File', icon: '../assets/icons/zip.svg', defaultShortcut: null, fn: () => { if (typeof window.downloadData === 'function') window.downloadData(); else if (typeof downloadData === 'function') downloadData(); } },
+      { id: 'file_load_zip', name: 'Load from Zip', desc: 'Restore boards and data from a ZIP archive', category: 'history', categoryName: 'History & File', icon: '../assets/icons/upload.svg', defaultShortcut: null, fn: () => { if (typeof window.uploadData === 'function') window.uploadData(); else if (typeof uploadData === 'function') uploadData(); } },
+      { id: 'file_sync', name: 'Sync Board Data', desc: 'Synchronise board data with your sync folder', category: 'history', categoryName: 'History & File', icon: '../assets/icons/refresh.svg', defaultShortcut: null, fn: () => { if (typeof window.syncData === 'function') window.syncData(); else if (typeof syncData === 'function') syncData(); } },
+      { id: 'file_pin_map', name: 'Pin Map to Launcher', desc: 'Pin or unpin this board to the Launcher quick-access bar', category: 'history', categoryName: 'History & File', icon: '../assets/icons/pin.svg', defaultShortcut: null, fn: () => { if (typeof window.boardTogglePin === 'function') window.boardTogglePin(); else if (typeof boardTogglePin === 'function') boardTogglePin(); } },
+      { id: 'file_media', name: 'Media Attachments', desc: 'Manage media attachments', category: 'history', categoryName: 'History & File', icon: '../assets/icons/media.svg', defaultShortcut: null, fn: (coords, ctx) => { const btn = (ctx && ctx.anchorEl) || document.getElementById('con-manage-media-btn'); if (typeof window.conOpenManageMediaChooser === 'function') window.conOpenManageMediaChooser(btn); else if (typeof conOpenManageMediaChooser === 'function') conOpenManageMediaChooser(btn); } },
       { id: 'file_competences', name: 'Competence Tags', desc: 'Add or manage competence tags for this board', category: 'history', categoryName: 'History & File', icon: '../assets/icons/award.svg', defaultShortcut: null, fn: () => { if (typeof window.conOpenCompetenceModal === 'function') window.conOpenCompetenceModal('board'); else if (typeof conOpenCompetenceModal === 'function') conOpenCompetenceModal('board'); } },
+      { id: 'session_links', name: 'Links & Tags', desc: 'View or edit links and tags for this board', category: 'history', categoryName: 'History & File', icon: '../assets/icons/links.svg', defaultShortcut: null, fn: () => { if (typeof window.boardOpenSessionLinksModal === 'function') window.boardOpenSessionLinksModal(); else if (typeof boardOpenSessionLinksModal === 'function') boardOpenSessionLinksModal(); } },
+      { id: 'universal_import', name: 'Universal Import', desc: 'Import from Databases, Classes, Grades & Participation', category: 'history', categoryName: 'History & File', icon: '../assets/icons/import.svg', defaultShortcut: null, fn: (coords, ctx) => { const ev = ctx && ctx.event; if (typeof window.conOpenImportWizard === 'function' && !(ev && ev.shiftKey)) window.conOpenImportWizard(); else if (typeof window.conOpenUniversalImportModal === 'function') window.conOpenUniversalImportModal(); } },
+      { id: 'open_library', name: 'Library & Templates', desc: 'Open premade items, widgets & reusable board templates', category: 'creation', categoryName: 'Creation & Pages', icon: '../assets/icons/library.svg', defaultShortcut: null, fn: () => { if (typeof window.conOpenPremadeLibraryModal === 'function') window.conOpenPremadeLibraryModal(); else if (typeof conOpenPremadeLibraryModal === 'function') conOpenPremadeLibraryModal(); } },
+      { id: 'load_showcase', name: 'Showcase Board', desc: 'Load the Showcase Board demonstrating nodes, notes, media, links & tables', category: 'creation', categoryName: 'Creation & Pages', icon: '../assets/icons/star.svg', defaultShortcut: null, fn: () => { if (typeof window.conLoadWelcomeShowcaseBoard === 'function') window.conLoadWelcomeShowcaseBoard(true); else if (typeof conLoadWelcomeShowcaseBoard === 'function') conLoadWelcomeShowcaseBoard(true); } },
       { id: 'node_competences', name: 'Tag Node Competences', desc: 'Attach competence tags to selected node', category: 'selection', categoryName: 'Selection & Edit', icon: '../assets/icons/award.svg', defaultShortcut: null, fn: () => { if (typeof window.conCtxOpenCompetenceModal === 'function') window.conCtxOpenCompetenceModal(); else if (typeof conCtxOpenCompetenceModal === 'function') conCtxOpenCompetenceModal(); } },
 
       // Selection & Manipulation
@@ -581,16 +591,30 @@
       { id: 'toggle_mask_all', name: 'Hide / Reveal All Words', desc: 'Hide or reveal all words on the board', category: 'selection', categoryName: 'Selection & Edit', icon: '../assets/icons/eye.svg', defaultShortcut: null, fn: () => { if (typeof window.conToggleMaskAll === 'function') window.conToggleMaskAll(); else if (typeof conToggleMaskAll === 'function') conToggleMaskAll(); } },
       { id: 'add_mask_box', name: 'Add Mask Rectangle', desc: 'Add a movable mask overlay box', category: 'selection', categoryName: 'Selection & Edit', icon: '../assets/icons/mask-rect.svg', defaultShortcut: null, fn: () => { if (typeof window.conAddMask === 'function') window.conAddMask(); else if (typeof conAddMask === 'function') conAddMask(); } },
       { id: 'add_table', name: 'Add Table', desc: 'Add an editable table to the board', category: 'selection', categoryName: 'Selection & Edit', icon: '../assets/icons/table.svg', defaultShortcut: null, fn: () => { if (typeof window.conAddTableDialog === 'function') window.conAddTableDialog(); else if (typeof conAddTableDialog === 'function') conAddTableDialog(); } },
+      { id: 'add_group', name: 'Add Empty Group', desc: 'Add an empty group container to the board', category: 'selection', categoryName: 'Selection & Edit', icon: '../assets/icons/group.svg', defaultShortcut: null, fn: () => { if (typeof window.conBoardCtxCreateGroup === 'function') window.conBoardCtxCreateGroup(true); else if (typeof conBoardCtxCreateGroup === 'function') conBoardCtxCreateGroup(true); } },
       { id: 'toggle_number_mode', name: 'Number Elements', desc: 'Number selected elements or toggle interactive numbering mode', category: 'selection', categoryName: 'Selection & Edit', icon: '../assets/icons/number-badge.svg', defaultShortcut: { alt: true, key: 'n' }, fn: () => {
         if (typeof window.conTriggerEntityNumbering === 'function') window.conTriggerEntityNumbering();
       } },
-      { id: 'sort_elements', name: 'Sort Elements Spatially', desc: 'Sort selected elements alphabetically, by length, number, or color', category: 'selection', categoryName: 'Selection & Edit', icon: '../assets/icons/order.svg', defaultShortcut: { alt: true, key: 's' }, fn: () => {
-        if (typeof window.conTriggerSpatialSort === 'function') window.conTriggerSpatialSort();
+      { id: 'sort_elements', name: 'Sort Elements Spatially', desc: 'Sort selected elements alphabetically, by length, number, or color', category: 'selection', categoryName: 'Selection & Edit', icon: '../assets/icons/order.svg', defaultShortcut: { alt: true, key: 's' }, fn: (coords, ctx) => {
+        const anchor = (ctx && ctx.anchorEl) || document.getElementById('con-sort-btn');
+        if (typeof window.conTriggerSpatialSort === 'function') window.conTriggerSpatialSort(anchor);
       } },
       { id: 'clear_numbers_selected', name: 'Clear Numbers', desc: 'Remove numbers from selected elements or all elements', category: 'selection', categoryName: 'Selection & Edit', icon: '../assets/icons/clear-numbers.svg', defaultShortcut: null, fn: () => {
         if (typeof window.conClearEntityNumbers === 'function') window.conClearEntityNumbers('selection');
       } },
       { id: 'toggle_snap', name: 'Toggle Snap to Align', desc: 'Toggle snapping when dragging elements or resizing notes', category: 'selection', categoryName: 'Selection & Edit', icon: '../assets/icons/snap.svg', defaultShortcut: null, fn: () => { if (typeof window.conToggleSnap === 'function') window.conToggleSnap(); else if (typeof conToggleSnap === 'function') conToggleSnap(); } },
+      { id: 'board_lines', name: 'Board Lines & Grid', desc: 'Configure board lines (lined / squared), colour, spacing & styles', category: 'selection', categoryName: 'Selection & Edit', icon: '../assets/icons/grid.svg', defaultShortcut: null, fn: (coords, ctx) => {
+        const anchor = (ctx && ctx.anchorEl) || document.getElementById('con-tb-lines-btn');
+        if (typeof window.conOpenBoardLinesPopover === 'function') window.conOpenBoardLinesPopover(anchor);
+      } },
+      { id: 'board_spread', name: 'Spread Board Words', desc: 'Spread words on the board to remove overlaps (choose axis)', category: 'selection', categoryName: 'Selection & Edit', icon: '../assets/icons/spread.svg', defaultShortcut: null, fn: (coords, ctx) => {
+        if (typeof window.conOpenAxisPicker === 'function') window.conOpenAxisPicker('spread', (ctx && ctx.event) || null, 'board');
+        else if (typeof window.conSpreadNodes === 'function') window.conSpreadNodes();
+      } },
+      { id: 'board_compact', name: 'Compact Board Words', desc: 'Compact words on the board closer together (choose axis)', category: 'selection', categoryName: 'Selection & Edit', icon: '../assets/icons/compact.svg', defaultShortcut: null, fn: (coords, ctx) => {
+        if (typeof window.conOpenAxisPicker === 'function') window.conOpenAxisPicker('compact', (ctx && ctx.event) || null, 'board');
+        else if (typeof window.conCompactNodes === 'function') window.conCompactNodes();
+      } },
       { id: 'spread_nodes', name: 'Spread Words', desc: 'Spread selected words to remove overlaps', category: 'selection', categoryName: 'Selection & Edit', icon: '../assets/icons/spread.svg', defaultShortcut: null, fn: () => { if (typeof window.conCtxSpreadSelected === 'function') window.conCtxSpreadSelected(); } },
       { id: 'compact_nodes', name: 'Compact Words', desc: 'Compact words closer together without overlapping', category: 'selection', categoryName: 'Selection & Edit', icon: '../assets/icons/compact.svg', defaultShortcut: null, fn: () => { if (typeof window.conCompactNodes === 'function') window.conCompactNodes(); } },
       { id: 'save_to_library', name: 'Save to Premade Library', desc: 'Save selected elements to the premade library', category: 'selection', categoryName: 'Selection & Edit', icon: '../assets/icons/library.svg', defaultShortcut: null, fn: () => { if (typeof window.conSaveSelectionToLibraryPrompt === 'function') window.conSaveSelectionToLibraryPrompt(); } },
@@ -685,6 +709,12 @@
       { id: 'vocab_ipa_keyboard', name: 'IPA Phonetic Keyboard', desc: 'Toggle the International Phonetic Alphabet keyboard (Alt+I)', category: 'vocab', categoryName: 'Vocab & Language', icon: '../assets/icons/ipa-keyboard.svg', defaultShortcut: { alt: true, key: 'i' }, fn: () => { if (typeof window.boardToggleIpaKeyboard === 'function') window.boardToggleIpaKeyboard(); else if (typeof boardToggleIpaKeyboard === 'function') boardToggleIpaKeyboard(); } },
       { id: 'vocab_toggle_fr', name: 'Toggle French Translation', desc: 'Show or hide French translation for all words', category: 'vocab', categoryName: 'Vocab & Language', icon: '../assets/icons/french.svg', defaultShortcut: null, fn: () => { if (typeof window.conToggleAllFrench === 'function') window.conToggleAllFrench(); else if (typeof conToggleAllFrench === 'function') conToggleAllFrench(); } },
       { id: 'vocab_export_db', name: 'Export to Word Bank', desc: 'Export board words into a custom word bank database', category: 'vocab', categoryName: 'Vocab & Language', icon: '../assets/icons/add-db.svg', defaultShortcut: null, fn: () => { if (typeof window.conDbExportOpen === 'function') window.conDbExportOpen(); else if (typeof conDbExportOpen === 'function') conDbExportOpen(); } },
+      { id: 'vocab_from_db', name: 'From DB (Generate Mindmap)', desc: 'Auto-generate word clusters from your wordbank', category: 'vocab', categoryName: 'Vocab & Language', icon: '../assets/icons/mindmap-db.svg', defaultShortcut: null, fn: () => { if (typeof window.conGenerateMindmapFromDb === 'function') window.conGenerateMindmapFromDb(); else if (typeof conGenerateMindmapFromDb === 'function') conGenerateMindmapFromDb(); } },
+      { id: 'vocab_sync_db', name: 'Sync to DB', desc: 'Save new words from the board into your wordbank', category: 'vocab', categoryName: 'Vocab & Language', icon: '../assets/icons/upload.svg', defaultShortcut: null, fn: () => { if (typeof window.conSyncNewNodesToDb === 'function') window.conSyncNewNodesToDb(); else if (typeof conSyncNewNodesToDb === 'function') conSyncNewNodesToDb(); } },
+      { id: 'vocab_games', name: 'Games & Quizzes', desc: 'Open Vocabulary Games & Quizzes', category: 'vocab', categoryName: 'Vocab & Language', icon: '../assets/icons/learning-tools.svg', defaultShortcut: null, fn: () => { if (typeof window.conOpenLearningImportModal === 'function') window.conOpenLearningImportModal('vocab'); else if (typeof conOpenLearningImportModal === 'function') conOpenLearningImportModal('vocab'); } },
+      { id: 'distant_reading', name: 'Distant Reading Studio', desc: 'Open Distant Reading Studio (Character Network, Stylistics, Themes, Collocations)', category: 'vocab', categoryName: 'Vocab & Language', icon: '../assets/icons/network.svg', defaultShortcut: null, fn: () => { if (typeof window.characterNetworkOpenModal === 'function') window.characterNetworkOpenModal(); else if (typeof characterNetworkOpenModal === 'function') characterNetworkOpenModal(); } },
+      { id: 'ai_studio', name: 'AI Studio', desc: 'Open AI Studio — expand mind map nodes & generate sentences/analysis', category: 'modes', categoryName: 'Modes & Tools', icon: '../assets/icons/sparkles.svg', defaultShortcut: null, fn: (coords, ctx) => { const anchor = (ctx && ctx.anchorEl) || document.getElementById('con-tb-ai-studio-btn'); if (typeof window.boardAiOpenPopover === 'function') window.boardAiOpenPopover(null, anchor); } },
+      { id: 'ai_models', name: 'AI Models', desc: 'Manage Offline AI Language Models', category: 'modals', categoryName: 'Modals & Settings', icon: '../assets/icons/brain.svg', defaultShortcut: null, fn: () => { if (typeof window.openSlmModelManager === 'function') window.openSlmModelManager(); } },
 
       // Text & Formatting
       { id: 'font_size_increase', name: 'Increase Font Size', desc: 'Increase font size for selected nodes, notes, or selected text in notes', category: 'formatting', categoryName: 'Text & Formatting', symbol: 'A+', defaultShortcut: { ctrl: true, key: 'ArrowUp' }, fn: () => {
@@ -693,11 +723,6 @@
       { id: 'font_size_decrease', name: 'Decrease Font Size', desc: 'Decrease font size for selected nodes, notes, or selected text in notes', category: 'formatting', categoryName: 'Text & Formatting', symbol: 'A-', defaultShortcut: { ctrl: true, key: 'ArrowDown' }, fn: () => {
         if (typeof window.conAdjustSelectedFontSize === 'function') window.conAdjustSelectedFontSize(-1);
       } },
-      { id: 'align_left', name: 'Align Left', desc: 'Align selected nodes to left edge', category: 'formatting', categoryName: 'Text & Formatting', icon: '../assets/icons/arrow-left.svg', defaultShortcut: { ctrl: true, key: 'ArrowLeft' }, fn: () => { if (typeof window.conCtxAlignSelected === 'function') window.conCtxAlignSelected('vertical', 'left'); else if (typeof conCtxAlignSelected === 'function') conCtxAlignSelected('vertical', 'left'); } },
-      { id: 'align_right', name: 'Align Right', desc: 'Align selected nodes to right edge', category: 'formatting', categoryName: 'Text & Formatting', icon: '../assets/icons/arrow-right.svg', defaultShortcut: { ctrl: true, key: 'ArrowRight' }, fn: () => { if (typeof window.conCtxAlignSelected === 'function') window.conCtxAlignSelected('vertical', 'right'); else if (typeof conCtxAlignSelected === 'function') conCtxAlignSelected('vertical', 'right'); } },
-      { id: 'align_center', name: 'Align Center', desc: 'Align selected nodes horizontally center', category: 'formatting', categoryName: 'Text & Formatting', symbol: '⫿', defaultShortcut: null, fn: () => { if (typeof window.conCtxAlignSelected === 'function') window.conCtxAlignSelected('vertical', 'center'); else if (typeof conCtxAlignSelected === 'function') conCtxAlignSelected('vertical', 'center'); } },
-      { id: 'align_top', name: 'Align Top', desc: 'Align selected nodes to top edge', category: 'formatting', categoryName: 'Text & Formatting', symbol: '⊼', defaultShortcut: null, fn: () => { if (typeof window.conCtxAlignSelected === 'function') window.conCtxAlignSelected('horizontal', 'top'); else if (typeof conCtxAlignSelected === 'function') conCtxAlignSelected('horizontal', 'top'); } },
-      { id: 'align_bottom', name: 'Align Bottom', desc: 'Align selected nodes to bottom edge', category: 'formatting', categoryName: 'Text & Formatting', symbol: '⊻', defaultShortcut: null, fn: () => { if (typeof window.conCtxAlignSelected === 'function') window.conCtxAlignSelected('horizontal', 'bottom'); else if (typeof conCtxAlignSelected === 'function') conCtxAlignSelected('horizontal', 'bottom'); } },
       { id: 'align_left', name: 'Align Left', desc: 'Align selected nodes or notes to left edge', category: 'formatting', categoryName: 'Text & Formatting', icon: '../assets/icons/align-left.svg', defaultShortcut: { ctrl: true, key: 'ArrowLeft' }, fn: () => { if (typeof window.conCtxAlignSelected === 'function') window.conCtxAlignSelected('vertical', 'left'); else if (typeof conCtxAlignSelected === 'function') conCtxAlignSelected('vertical', 'left'); } },
       { id: 'align_right', name: 'Align Right', desc: 'Align selected nodes or notes to right edge', category: 'formatting', categoryName: 'Text & Formatting', icon: '../assets/icons/align-right.svg', defaultShortcut: { ctrl: true, key: 'ArrowRight' }, fn: () => { if (typeof window.conCtxAlignSelected === 'function') window.conCtxAlignSelected('vertical', 'right'); else if (typeof conCtxAlignSelected === 'function') conCtxAlignSelected('vertical', 'right'); } },
       { id: 'align_center', name: 'Align Center', desc: 'Align selected nodes or notes horizontally center', category: 'formatting', categoryName: 'Text & Formatting', icon: '../assets/icons/align-center-h.svg', defaultShortcut: null, fn: () => { if (typeof window.conCtxAlignSelected === 'function') window.conCtxAlignSelected('vertical', 'center'); else if (typeof conCtxAlignSelected === 'function') conCtxAlignSelected('vertical', 'center'); } },
@@ -708,14 +733,6 @@
       { id: 'distribute_grid', name: 'Arrange in Grid', desc: 'Organise selected nodes or notes in a balanced grid', category: 'formatting', categoryName: 'Text & Formatting', icon: '../assets/icons/grid.svg', defaultShortcut: null, fn: () => { if (typeof window.conCtxGridSelected === 'function') window.conCtxGridSelected(); else if (typeof conCtxGridSelected === 'function') conCtxGridSelected(); } },
 
       // Movement & Nudging
-      { id: 'nudge_up', name: 'Nudge 1px Up', desc: 'Nudge selected nodes 1px up', category: 'movement', categoryName: 'Movement & Nudging', symbol: '↑', defaultShortcut: { key: 'ArrowUp' }, fn: () => { return _boardNudgeSelected(0, -1); } },
-      { id: 'nudge_down', name: 'Nudge 1px Down', desc: 'Nudge selected nodes 1px down', category: 'movement', categoryName: 'Movement & Nudging', symbol: '↓', defaultShortcut: { key: 'ArrowDown' }, fn: () => { return _boardNudgeSelected(0, 1); } },
-      { id: 'nudge_left', name: 'Nudge 1px Left', desc: 'Nudge selected nodes 1px left', category: 'movement', categoryName: 'Movement & Nudging', symbol: '←', defaultShortcut: { key: 'ArrowLeft' }, fn: () => { return _boardNudgeSelected(-1, 0); } },
-      { id: 'nudge_right', name: 'Nudge 1px Right', desc: 'Nudge selected nodes 1px right', category: 'movement', categoryName: 'Movement & Nudging', symbol: '→', defaultShortcut: { key: 'ArrowRight' }, fn: () => { return _boardNudgeSelected(1, 0); } },
-      { id: 'nudge_fast_up', name: 'Fast Nudge 10px Up', desc: 'Nudge selected nodes 10px up', category: 'movement', categoryName: 'Movement & Nudging', symbol: '⇑', defaultShortcut: { shift: true, key: 'ArrowUp' }, fn: () => { return _boardNudgeSelected(0, -10); } },
-      { id: 'nudge_fast_down', name: 'Fast Nudge 10px Down', desc: 'Nudge selected nodes 10px down', category: 'movement', categoryName: 'Movement & Nudging', symbol: '⇓', defaultShortcut: { shift: true, key: 'ArrowDown' }, fn: () => { return _boardNudgeSelected(0, 10); } },
-      { id: 'nudge_fast_left', name: 'Fast Nudge 10px Left', desc: 'Nudge selected nodes 10px left', category: 'movement', categoryName: 'Movement & Nudging', symbol: '⇐', defaultShortcut: { shift: true, key: 'ArrowLeft' }, fn: () => { return _boardNudgeSelected(-10, 0); } },
-      { id: 'nudge_fast_right', name: 'Fast Nudge 10px Right', desc: 'Nudge selected nodes 10px right', category: 'movement', categoryName: 'Movement & Nudging', symbol: '⇒', defaultShortcut: { shift: true, key: 'ArrowRight' }, fn: () => { return _boardNudgeSelected(10, 0); } },
       { id: 'nudge_up', name: 'Nudge 1px Up', desc: 'Nudge selected nodes, notes, or objects 1px up', category: 'movement', categoryName: 'Movement & Nudging', symbol: '↑', defaultShortcut: { key: 'ArrowUp' }, fn: () => { return _boardNudgeSelected(0, -1); } },
       { id: 'nudge_down', name: 'Nudge 1px Down', desc: 'Nudge selected nodes, notes, or objects 1px down', category: 'movement', categoryName: 'Movement & Nudging', symbol: '↓', defaultShortcut: { key: 'ArrowDown' }, fn: () => { return _boardNudgeSelected(0, 1); } },
       { id: 'nudge_left', name: 'Nudge 1px Left', desc: 'Nudge selected nodes, notes, or objects 1px left', category: 'movement', categoryName: 'Movement & Nudging', symbol: '←', defaultShortcut: { key: 'ArrowLeft' }, fn: () => { return _boardNudgeSelected(-1, 0); } },
@@ -735,8 +752,10 @@
       { id: 'page_next', name: 'Next Page', desc: 'Navigate to next page', category: 'creation', categoryName: 'Creation & Pages', icon: '../assets/icons/arrow-right.svg', defaultShortcut: null, fn: () => { if (window.conGoToNextPage) window.conGoToNextPage(); } },
 
       // Modals & Settings
+      { id: 'toggle_toolbar_pin', name: 'Pin / Auto-Hide Toolbar', desc: 'Toggle between pinned toolbar and auto-hide on hover', category: 'modals', categoryName: 'Modals & Settings', icon: '../assets/icons/pin.svg', defaultShortcut: null, fn: () => { if (typeof window.conToggleToolbarPin === 'function') window.conToggleToolbarPin(); else if (typeof conToggleToolbarPin === 'function') conToggleToolbarPin(); } },
       { id: 'open_customise', name: 'Customise Board', desc: 'Open board customization modal', category: 'modals', categoryName: 'Modals & Settings', icon: '../assets/icons/palette.svg', defaultShortcut: null, fn: () => { if (typeof window.boardCustomiseOpen === 'function') window.boardCustomiseOpen(); else if (typeof boardCustomiseOpen === 'function') boardCustomiseOpen(); } },
-      { id: 'open_shortcuts_help', name: 'Keyboard Shortcuts Help', desc: 'Open keyboard shortcuts helper modal', category: 'modals', categoryName: 'Modals & Settings', icon: '../assets/icons/how-to.svg', defaultShortcut: null, fn: () => { if (typeof window.openBoardShortcuts === 'function') window.openBoardShortcuts(); else if (typeof openBoardShortcuts === 'function') openBoardShortcuts(); } }
+      { id: 'open_shortcuts_help', name: 'Keyboard Shortcuts Help', desc: 'Open keyboard shortcuts helper modal', category: 'modals', categoryName: 'Modals & Settings', icon: '../assets/icons/how-to.svg', defaultShortcut: null, fn: () => { if (typeof window.openBoardShortcuts === 'function') window.openBoardShortcuts(); else if (typeof openBoardShortcuts === 'function') openBoardShortcuts(); } },
+      { id: 'open_tour', name: 'Interactive Tour', desc: 'Launch the interactive Board guided tour', category: 'modals', categoryName: 'Modals & Settings', icon: '../assets/icons/play.svg', defaultShortcut: null, fn: () => { if (typeof window.showBoardTour === 'function') window.showBoardTour(); else if (typeof showBoardTour === 'function') showBoardTour(); } }
     ];
 
     function getBoardCustomShortcutsMap() {
@@ -980,7 +999,7 @@
           }
           btn.onclick = (e) => {
             e.stopPropagation();
-            if (typeof def.fn === 'function') def.fn();
+            if (typeof def.fn === 'function') def.fn(null, { event: e, anchorEl: btn });
           };
           bar.appendChild(btn);
         });
@@ -1025,7 +1044,7 @@
           `;
           btn.onclick = (e) => {
             e.stopPropagation();
-            if (typeof def.fn === 'function') def.fn();
+            if (typeof def.fn === 'function') def.fn(null, { event: e, anchorEl: btn });
           };
           menuList.appendChild(btn);
         });
@@ -1067,7 +1086,7 @@
               ? { x: ctxX, y: ctxY }
               : null;
             if (typeof window.conBoardCtxClose === 'function') window.conBoardCtxClose();
-            if (typeof def.fn === 'function') def.fn(coords);
+            if (typeof def.fn === 'function') def.fn(coords, { event: e, anchorEl: item });
           };
           ctxPinnedList.appendChild(item);
         });
@@ -1083,9 +1102,9 @@
     }
 
     window.renderQuickActionsToolbar = renderQuickActionsToolbar;
-    async function boardExecuteActionById(actionId, coords) {
+    async function boardExecuteActionById(actionId, coords, ctx) {
       const def = await resolveBoardActionDef(actionId);
-      if (def && typeof def.fn === 'function') def.fn(coords);
+      if (def && typeof def.fn === 'function') def.fn(coords, ctx);
     }
     window.boardExecuteActionById = boardExecuteActionById;
 
@@ -3962,44 +3981,66 @@
     function closeTourChoice() {
       document.getElementById('tour-choice-overlay').classList.remove('active');
     }
+    function _filterBoardTourSteps(steps) {
+      if (!Array.isArray(steps)) return [];
+      return steps.filter(function (s) {
+        if (!s || !s.selector) return false;
+        var el = null;
+        try { el = document.querySelector(s.selector); } catch (e) {}
+        if (!el) return false;
+        if (typeof s.onShow === 'function') return true;
+        var rect = el.getBoundingClientRect();
+        return rect.width > 0 || rect.height > 0;
+      });
+    }
+    function _getBoardTourSteps() {
+      return _filterBoardTourSteps([
+        { selector: '#app-nav-board-tabs', title: t('tutBd1Title'), text: t('tutBd1Text') },
+        { selector: '#con-tb-file', title: t('tutBd2Title'), text: t('tutBd2Text') },
+        { selector: '#con-tb-insert', title: t('tutBd13Title'), text: t('tutBd13Text') },
+        { selector: '#con-tb-board', title: t('tutBd3Title'), text: t('tutBd3Text') },
+        { selector: '#con-tb-vocab', title: t('tutBd5Title'), text: t('tutBd5Text') },
+        { selector: '#con-tb-view', title: t('tutBd6Title'), text: t('tutBd6Text') },
+        { selector: '#con-tb-pages', title: t('tutBd7Title'), text: t('tutBd7Text') },
+        { selector: '#con-title-group', title: t('tutBd8Title'), text: t('tutBd8Text') },
+        { selector: '#con-tb-mode-toggle', title: t('tutBd4Title'), text: t('tutBd4Text') },
+        { selector: '#con-page-nav', title: t('tutBd9Title'), text: t('tutBd9Text') },
+        { selector: '#constellation-board', title: t('tutBd10Title'), text: t('tutBd10Text') },
+        { selector: '#constellation-board', title: t('tutBd11Title'), text: t('tutBd11Text') },
+        { selector: '#con-draw-panel', title: t('tutBd12Title'), text: t('tutBd12Text') }
+      ]);
+    }
+    function _getHistoryTourSteps() {
+      return _filterBoardTourSteps([
+        { selector: '#history-modal-dialog .history-modal-header', title: t('tutHi1Title'), text: t('tutHi1Text') },
+        { selector: '#history-toolbar', title: t('tutHi2Title'), text: t('tutHi2Text') },
+        { selector: '#history-view-tabs', title: t('tutHi3Title'), text: t('tutHi3Text') },
+        { selector: '#history-filter-bar', title: t('tutHi4Title'), text: t('tutHi4Text') },
+        { selector: '#history-search-bar', title: t('tutHi5Title'), text: t('tutHi5Text') },
+        { selector: '#history-table-wrap', title: t('tutHi6Title'), text: t('tutHi6Text') }
+      ]);
+    }
     function startTourChoice(tourType) {
       closeTourChoice();
+      if (typeof Tutorial === 'undefined' || typeof Tutorial.start !== 'function') return;
       var labels = { next: t('tutNext'), prev: t('tutPrev'), skip: t('tutSkip'), done: t('tutDone') };
       if (tourType === 'main' || tourType === 'history') {
         if (typeof window.openHistoryModal === 'function') window.openHistoryModal();
         setTimeout(function () {
-          Tutorial.start([
-            { selector: '#history-modal-dialog .history-modal-header', title: t('tutHi1Title'), text: t('tutHi1Text') },
-            { selector: '#history-toolbar', title: t('tutHi2Title'), text: t('tutHi2Text') },
-            { selector: '#history-view-tabs', title: t('tutHi3Title'), text: t('tutHi3Text') },
-            { selector: '#history-filter-bar', title: t('tutHi4Title'), text: t('tutHi4Text') },
-            { selector: '#history-search-bar', title: t('tutHi5Title'), text: t('tutHi5Text') },
-            { selector: '#history-table-wrap', title: t('tutHi6Title'), text: t('tutHi6Text') }
-          ], labels);
+          var steps = _getHistoryTourSteps();
+          if (steps.length) Tutorial.start(steps, labels);
         }, 120);
       } else if (tourType === 'board') {
         navTo('constellation-section');
         setTimeout(function () {
-          Tutorial.start([
-            { selector: '#app-nav-board-tabs', title: t('tutBd1Title'), text: t('tutBd1Text') },
-            { selector: '#con-tb-file', title: t('tutBd2Title'), text: t('tutBd2Text') },
-            { selector: '#con-tb-board', title: t('tutBd3Title'), text: t('tutBd3Text') },
-            { selector: '#con-tb-draw', title: t('tutBd4Title'), text: t('tutBd4Text') },
-            { selector: '#con-tb-vocab', title: t('tutBd5Title'), text: t('tutBd5Text') },
-            { selector: '#con-tb-view', title: t('tutBd6Title'), text: t('tutBd6Text') },
-            { selector: '#con-tb-pages', title: t('tutBd7Title'), text: t('tutBd7Text') },
-            { selector: '#con-title-group', title: t('tutBd8Title'), text: t('tutBd8Text') },
-            { selector: '#con-page-nav', title: t('tutBd9Title'), text: t('tutBd9Text') },
-            { selector: '#constellation-board', title: t('tutBd10Title'), text: t('tutBd10Text') },
-            { selector: '#constellation-board', title: t('tutBd11Title'), text: t('tutBd11Text') },
-            { selector: '#con-draw-btn', title: t('tutBd12Title'), text: t('tutBd12Text') },
-            { selector: '#con-add-table-btn', title: t('tutBd13Title'), text: t('tutBd13Text') }
-          ], labels);
+          var steps = _getBoardTourSteps();
+          if (steps.length) Tutorial.start(steps, labels);
         }, 350);
       }
     }
 
     function showBoardTour() {
+      if (typeof Tutorial === 'undefined' || typeof Tutorial.start !== 'function') return;
       var active = '';
       document.querySelectorAll('.game').forEach(function (el) {
         if (!el.classList.contains('hidden')) active = el.id;
@@ -4007,35 +4048,24 @@
 
       var labels = { next: t('tutNext'), prev: t('tutPrev'), skip: t('tutSkip'), done: t('tutDone') };
 
+      var learningOverlay = document.getElementById('con-learning-import-overlay');
+      if (learningOverlay && learningOverlay.style.display !== 'none') {
+        if (typeof window.conOpenLearningToolsTour === 'function') {
+          window.conOpenLearningToolsTour();
+          return;
+        }
+      }
+
       var historyOverlay = document.getElementById('history-modal-overlay');
       if (historyOverlay && historyOverlay.style.display !== 'none' && historyOverlay.classList.contains('active')) {
-        Tutorial.start([
-          { selector: '#history-modal-dialog .history-modal-header', title: t('tutHi1Title'), text: t('tutHi1Text') },
-          { selector: '#history-toolbar', title: t('tutHi2Title'), text: t('tutHi2Text') },
-          { selector: '#history-view-tabs', title: t('tutHi3Title'), text: t('tutHi3Text') },
-          { selector: '#history-filter-bar', title: t('tutHi4Title'), text: t('tutHi4Text') },
-          { selector: '#history-search-bar', title: t('tutHi5Title'), text: t('tutHi5Text') },
-          { selector: '#history-table-wrap', title: t('tutHi6Title'), text: t('tutHi6Text') }
-        ], labels);
+        var histSteps = _getHistoryTourSteps();
+        if (histSteps.length) Tutorial.start(histSteps, labels);
         return;
       }
 
       var launch = function () {
-        Tutorial.start([
-          { selector: '#app-nav-board-tabs', title: t('tutBd1Title'), text: t('tutBd1Text') },
-          { selector: '#con-tb-file', title: t('tutBd2Title'), text: t('tutBd2Text') },
-          { selector: '#con-tb-board', title: t('tutBd3Title'), text: t('tutBd3Text') },
-          { selector: '#con-tb-draw', title: t('tutBd4Title'), text: t('tutBd4Text') },
-          { selector: '#con-tb-vocab', title: t('tutBd5Title'), text: t('tutBd5Text') },
-          { selector: '#con-tb-view', title: t('tutBd6Title'), text: t('tutBd6Text') },
-          { selector: '#con-tb-pages', title: t('tutBd7Title'), text: t('tutBd7Text') },
-          { selector: '#con-title-group', title: t('tutBd8Title'), text: t('tutBd8Text') },
-          { selector: '#con-page-nav', title: t('tutBd9Title'), text: t('tutBd9Text') },
-          { selector: '#constellation-board', title: t('tutBd10Title'), text: t('tutBd10Text') },
-          { selector: '#constellation-board', title: t('tutBd11Title'), text: t('tutBd11Text') },
-          { selector: '#con-draw-btn', title: t('tutBd12Title'), text: t('tutBd12Text') },
-          { selector: '#con-add-table-btn', title: t('tutBd13Title'), text: t('tutBd13Text') }
-        ], labels);
+        var steps = _getBoardTourSteps();
+        if (steps.length) Tutorial.start(steps, labels);
       };
 
       if (active !== 'constellation-section') {
@@ -4045,6 +4075,25 @@
         launch();
       }
     }
+
+    (function _initBoardAutoOnboarding() {
+      var seenKey = 'cmt_tour_seen_board';
+      function _tryStart() {
+        try {
+          if (localStorage.getItem(seenKey)) return;
+          localStorage.setItem(seenKey, '1');
+          setTimeout(function () {
+            var sec = document.getElementById('constellation-section');
+            if (sec && !sec.classList.contains('hidden')) showBoardTour();
+          }, 600);
+        } catch (e) {}
+      }
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', _tryStart);
+      } else {
+        _tryStart();
+      }
+    })();
 
   Board.shortcuts = Board.shortcuts || {};
   Board.shortcuts.boardSoundPreviewAction = boardSoundPreviewAction;

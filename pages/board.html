@@ -3237,11 +3237,8 @@
               style="font-size:0.62rem;color:#555;max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px;">No
               attachments</span>
             <button class="action-btn btn-grey" id="con-tb-btn-library" data-bev-491="1"
-              data-hover-help="Premade notes, widgets & reusable nodes library" data-i18n-help="premadeLibraryTooltip"><img src="../assets/icons/library.svg" class="btn-icon" alt="" />
-              <span data-i18n="btnPremadeLibrary">Library</span></button>
-            <button class="action-btn btn-grey" data-bev-490="1"
-              data-hover-help="Save/load reusable board templates"><img src="../assets/icons/template.svg" class="btn-icon" alt="" />
-              Templates</button>
+              data-hover-help="Premade items, widgets &amp; reusable board templates" data-i18n-help="libraryAndTemplatesTooltip"><img src="../assets/icons/library.svg" class="btn-icon" alt="" />
+              <span data-i18n="btnLibraryAndTemplates">Library &amp; Templates</span></button>
             <button class="action-btn btn-grey" id="con-tb-btn-showcase" data-bev-492="1"
               data-hover-help="Showcase Board demonstrating nodes, notes, media, links & tables" data-i18n-help="conTbShowcaseTitle"><img src="../assets/icons/star.svg" class="btn-icon" alt="" />
               <span data-i18n="conTbShowcase">Showcase</span></button>
@@ -4242,7 +4239,7 @@
 
   <div id="tour-choice-overlay" data-bev-733="1">
     <div id="tour-choice-popup">
-      <h4 data-i18n="tutChoiceTitle">▶ Start Tour</h4>
+      <h4 data-i18n="tutChoiceTitle">Start Tour</h4>
       <p data-i18n="tutChoiceDesc">Which tour would you like to take?</p>
       <div class="sfn-btns">
         <button class="action-btn btn-grey" data-bev-734="1" data-i18n="btnCancel">Cancel</button>
@@ -4293,27 +4290,7 @@
     </div>
   </div>
 
-  <!-- Board Templates popup -->
-  <div id="con-template-overlay" data-bev-749="1">
-    <div id="con-template-popup">
-      <h4 id="con-template-title"> Board Templates</h4>
-      <div id="con-template-save-row">
-        <input type="text" id="con-template-name-input" placeholder="Template name…" maxlength="80"
-          data-bev-750="1">
-        <button class="action-btn" data-bev-751="1"> Save current</button>
-      </div>
-      <div id="con-template-list-label">Saved templates</div>
-      <div id="con-template-list"></div>
-      <input type="file" id="con-template-load-input" accept=".js,.json" style="display:none"
-        data-bev-752="1">
-      <div class="sfn-btns">
-        <button class="action-btn btn-grey" data-bev-753="1">Close</button>
-        <button class="action-btn btn-grey" data-bev-754="1">
-          Load
-          from file</button>
-      </div>
-    </div>
-  </div>
+
 
   <!-- Competence Picker Modal Overlay -->
   <div id="con-competence-overlay" class="modal-bg" style="display:none;position:fixed;inset:0;z-index:100060;background:rgba(0,0,0,0.45);align-items:center;justify-content:center;" data-bev-755="1">
@@ -5584,28 +5561,55 @@
     </div>
   </div>
 
-  <!-- Premade Library Modal -->
+  <!-- Premade Library & Templates Modal -->
   <div id="con-premade-library-overlay" data-bev-871="1">
     <div id="con-premade-library-popup">
       <div id="con-premade-library-header">
         <h3 style="margin:0;font-size:0.95rem;font-weight:900;text-transform:uppercase;letter-spacing:1px;display:flex;align-items:center;gap:6px;">
-          <span data-i18n="premadeLibraryTitle">Premade Library</span>
+          <img src="../assets/icons/library.svg" class="btn-icon" alt="" />
+          <span data-i18n="libraryAndTemplatesTitle">Library &amp; Templates</span>
         </h3>
-        <button class="action-btn btn-grey" data-bev-872="1" style="margin-left:auto;padding:4px 10px;font-size:0.72rem;">
-          <span data-i18n="premadeSaveBtn">Save Selection to Library</span>
+        <div style="margin-left:auto;display:flex;align-items:center;gap:8px;">
+          <button class="action-btn btn-grey" id="con-lib-save-sel-btn" data-bev-872="1" style="padding:4px 10px;font-size:0.72rem;">
+            <span data-i18n="premadeSaveBtn">Save Selection to Library</span>
+          </button>
+          <button class="action-btn btn-grey" data-bev-873="1" style="padding:3px 9px;font-size:0.8rem;" aria-label="Close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        </div>
+      </div>
+      <div class="con-lib-tabs" role="tablist">
+        <button type="button" class="con-lib-tab-btn active" id="con-lib-tab-btn-library" data-tab="library" data-bev-882="1">
+          <img src="../assets/icons/library.svg" class="btn-icon" alt="" />
+          <span data-i18n="premadeLibraryTab">Premade Library</span>
         </button>
-        <button class="action-btn btn-grey" data-bev-873="1" style="padding:3px 9px;font-size:0.8rem;"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button type="button" class="con-lib-tab-btn" id="con-lib-tab-btn-templates" data-tab="templates" data-bev-883="1">
+          <img src="../assets/icons/template.svg" class="btn-icon" alt="" />
+          <span data-i18n="boardTemplatesTab">Board Templates</span>
+        </button>
       </div>
-      <div class="con-lib-filter-bar">
-        <input type="text" id="con-lib-search" class="con-lib-search-input" placeholder="Search widgets and notes..." data-i18n-placeholder="premadeLibrarySearch" data-bev-874="1">
-        <button class="con-lib-cat-btn active" data-cat="all" data-bev-875="1" data-i18n="premadeCatAll">All</button>
-        <button class="con-lib-cat-btn" data-cat="templates" data-bev-876="1" data-i18n="premadeCatTemplates">Templates</button>
-        <button class="con-lib-cat-btn" data-cat="widgets" data-bev-877="1" data-i18n="premadeCatWidgets">Widgets</button>
-        <button class="con-lib-cat-btn" data-cat="callouts" data-bev-878="1" data-i18n="premadeCatCallouts">Callouts</button>
-        <button class="con-lib-cat-btn" data-cat="custom" data-bev-879="1" data-i18n="premadeCatCustom">My Saved</button>
-        <button class="con-lib-cat-btn" data-cat="pinned" data-bev-880="1" data-hover-help="Show pinned items" data-i18n="conPinnedToMenu"> Pinned</button>
+      <div id="con-lib-panel-library" class="con-lib-tab-panel active">
+        <div class="con-lib-filter-bar">
+          <input type="text" id="con-lib-search" class="con-lib-search-input" placeholder="Search widgets and notes..." data-i18n-placeholder="premadeLibrarySearch" data-bev-874="1">
+          <button class="con-lib-cat-btn active" data-cat="all" data-bev-875="1" data-i18n="premadeCatAll">All</button>
+          <button class="con-lib-cat-btn" data-cat="templates" data-bev-876="1" data-i18n="premadeCatTemplates">Templates</button>
+          <button class="con-lib-cat-btn" data-cat="widgets" data-bev-877="1" data-i18n="premadeCatWidgets">Widgets</button>
+          <button class="con-lib-cat-btn" data-cat="callouts" data-bev-878="1" data-i18n="premadeCatCallouts">Callouts</button>
+          <button class="con-lib-cat-btn" data-cat="custom" data-bev-879="1" data-i18n="premadeCatCustom">My Saved</button>
+          <button class="con-lib-cat-btn" data-cat="pinned" data-bev-880="1" data-hover-help="Show pinned items" data-i18n="conPinnedToMenu">Pinned</button>
+        </div>
+        <div id="con-premade-library-list"></div>
       </div>
-      <div id="con-premade-library-list"></div>
+      <div id="con-lib-panel-templates" class="con-lib-tab-panel">
+        <div id="con-template-save-row">
+          <input type="text" id="con-template-name-input" placeholder="Template name…" data-i18n-placeholder="conTemplateNamePlaceholder" maxlength="80" data-bev-750="1">
+          <button class="action-btn" data-bev-751="1" data-i18n="conTemplateSaveCurrent">Save current</button>
+        </div>
+        <div id="con-template-list-label" data-i18n="conTemplateSavedLabel">Saved templates</div>
+        <div id="con-template-list"></div>
+        <input type="file" id="con-template-load-input" accept=".js,.json" style="display:none" data-bev-752="1">
+        <div class="sfn-btns">
+          <button class="action-btn btn-grey" data-bev-754="1" data-i18n="conTemplateLoadFromFile">Load from file</button>
+        </div>
+      </div>
     </div>
   </div>
 

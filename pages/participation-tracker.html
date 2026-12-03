@@ -1288,10 +1288,23 @@ function closeCreditsModal(){var o=document.getElementById('credits-overlay');if
 })();
 </script>
 <script>
+function _startPtTour(steps) {
+  if (typeof Tutorial === 'undefined' || typeof Tutorial.start !== 'function') return;
+  var labels = { next: t('tutNext', 'Next →'), prev: t('tutPrev', '← Back'), skip: t('tutSkip', 'Skip'), done: t('tutDone', 'Done') };
+  var validSteps = (steps || []).filter(function (s) {
+    if (!s || !s.selector) return false;
+    var el = null;
+    try { el = document.querySelector(s.selector); } catch (e) {}
+    if (!el) return false;
+    if (typeof s.onShow === 'function') return true;
+    var rect = el.getBoundingClientRect();
+    return rect.width > 0 || rect.height > 0;
+  });
+  if (validSteps.length > 0) Tutorial.start(validSteps, labels);
+}
+
 function showPtMainWindowTour() {
-  if (typeof Tutorial === 'undefined') return;
-  var labels = { next: t('tutNext', 'Next →'), prev: t('tutPrev', '← Back'), skip: t('tutSkip', 'Skip'), done: t('tutDone', 'Done ') };
-  var steps = [
+  _startPtTour([
     { selector: '#ptStudentSearchInput', title: t('tutPtM1Title'), text: t('tutPtM1Text') },
     { selector: '#groupButtons', title: t('tutPtM2Title'), text: t('tutPtM2Text') },
     { selector: '.date-controls', title: t('tutPtM3Title'), text: t('tutPtM3Text') },
@@ -1300,8 +1313,7 @@ function showPtMainWindowTour() {
     { selector: '#historyTable', title: t('tutPtM6Title'), text: t('tutPtM6Text') },
     { selector: '#sessionTimelineSection, #historyTable', title: t('tutPtTimelineTitle'), text: t('tutPtTimelineText') },
     { selector: '#classOverviewTable', title: t('tutPtM7Title'), text: t('tutPtM7Text') }
-  ];
-  Tutorial.start(steps.filter(function (s) { return Boolean(document.querySelector(s.selector)); }), labels);
+  ]);
 }
 
 function showPtRulesTour() {
@@ -1310,8 +1322,7 @@ function showPtRulesTour() {
   if (!rulesModal || !rulesModal.classList.contains('active')) {
     if (typeof openRulesModal === 'function') openRulesModal();
   }
-  var labels = { next: t('tutNext', 'Next →'), prev: t('tutPrev', '← Back'), skip: t('tutSkip', 'Skip'), done: t('tutDone', 'Done ') };
-  var steps = [
+  _startPtTour([
     { selector: '#rulesModalTitle', title: t('tutPtR1Title'), text: t('tutPtR1Text') },
     { selector: '#rulesModalGroupSelect', title: t('tutPtR2Title'), text: t('tutPtR2Text') },
     { selector: '#rulesModal .btn-preset-modal-all', title: t('tutPtR3Title'), text: t('tutPtR3Text') },
@@ -1327,8 +1338,7 @@ function showPtRulesTour() {
       }
     },
     { selector: '#rulesModal .button-group', title: t('tutPtR7Title'), text: t('tutPtR7Text') }
-  ];
-  Tutorial.start(steps.filter(function (s) { return Boolean(document.querySelector(s.selector)); }), labels);
+  ]);
 }
 
 function showPtDetailTour() {
@@ -1349,14 +1359,12 @@ function showPtDetailTour() {
       showStudentDetailModal(stName, null);
     }
   }
-  var labels = { next: t('tutNext', 'Next →'), prev: t('tutPrev', '← Back'), skip: t('tutSkip', 'Skip'), done: t('tutDone', 'Done ') };
-  var steps = [
+  _startPtTour([
     { selector: '#detailModalTitle', title: t('tutPtD1Title'), text: t('tutPtD1Text') },
     { selector: '#detailModalBody', title: t('tutPtD2Title'), text: t('tutPtD2Text') },
     { selector: '#notesTextarea', title: t('tutPtD3Title'), text: t('tutPtD3Text') },
     { selector: '#detailModal .button-group', title: t('tutPtD4Title'), text: t('tutPtD4Text') }
-  ];
-  Tutorial.start(steps.filter(function (s) { return Boolean(document.querySelector(s.selector)); }), labels);
+  ]);
 }
 
 function showPtTour() {
@@ -1372,6 +1380,16 @@ function showPtTour() {
   }
   showPtMainWindowTour();
 }
+
+document.addEventListener('DOMContentLoaded', function () {
+  var key = 'cmt_tour_seen_participation_tracker';
+  try {
+    if (!localStorage.getItem(key)) {
+      localStorage.setItem(key, '1');
+      setTimeout(function () { showPtTour(); }, 600);
+    }
+  } catch (e) {}
+});
 
 window.showPtTour = showPtTour;
 window.showPtMainWindowTour = showPtMainWindowTour;

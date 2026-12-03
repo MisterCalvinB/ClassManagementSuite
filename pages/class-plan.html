@@ -328,13 +328,34 @@ let _dirty = false;
 
 // ── Tutorial ──────────────────────────────────────────────────────────────────
 function startCpTutorial() {
-  Tutorial.start([
+  if (typeof Tutorial === 'undefined' || typeof Tutorial.start !== 'function') return;
+  const steps = [
     { selector: '#plans-sidebar',  title: t('tutCp1Title'), text: t('tutCp1Text') },
     { selector: '#group-sel',      title: t('tutCp2Title'), text: t('tutCp2Text') },
     { selector: '#new-plan-btn',   title: t('tutCp3Title'), text: t('tutCp3Text') },
     { selector: '#editor-panel',   title: t('tutCp4Title'), text: t('tutCp4Text') }
-  ], { next: t('tutNext'), prev: t('tutPrev'), skip: t('tutSkip'), done: t('tutDone') });
+  ].filter(function (s) {
+    if (!s || !s.selector) return false;
+    let el = null;
+    try { el = document.querySelector(s.selector); } catch (e) {}
+    if (!el) return false;
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 || rect.height > 0;
+  });
+  if (steps.length > 0) {
+    Tutorial.start(steps, { next: t('tutNext'), prev: t('tutPrev'), skip: t('tutSkip'), done: t('tutDone') });
+  }
 }
+
+document.addEventListener('DOMContentLoaded', function () {
+  try {
+    const tourKey = 'cmt_tour_seen_class_plan';
+    if (!localStorage.getItem(tourKey)) {
+      localStorage.setItem(tourKey, '1');
+      setTimeout(function () { startCpTutorial(); }, 600);
+    }
+  } catch (e) {}
+});
 
 // ── Pin / Unpin ──────────────────────────────────────────────
 async function cpUpdatePinButtonState() {

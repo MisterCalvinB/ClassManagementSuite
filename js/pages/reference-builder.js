@@ -727,8 +727,22 @@
       { selector: '#rb-subjects-list', title: _t('tutRbSubjectsTitle', 'Subjects & Categories'), text: _t('tutRbSubjectsText', 'Create subjects (English, Biology, History, etc.) to organize your reference manuals.') },
       { selector: '#rb-search-input', title: _t('tutRbSearchTitle', 'Search & Filter'), text: _t('tutRbSearchText', 'Filter references by keyword, level, year, or sub-discipline.') },
       { selector: '#rb-btn-library', title: _t('tutRbLibraryTitle', 'Library & Editor'), text: _t('tutRbLibraryText', 'Switch between your subject library and the modular reference manual editor.') }
-    ].filter(function (s) { return !!document.querySelector(s.selector); });
-    if (steps.length) root.Tutorial.start(steps);
+    ].filter(function (s) {
+      if (!s || !s.selector) return false;
+      var el = null;
+      try { el = document.querySelector(s.selector); } catch (e) {}
+      if (!el) return false;
+      var rect = el.getBoundingClientRect();
+      return rect.width > 0 || rect.height > 0;
+    });
+    if (steps.length) {
+      root.Tutorial.start(steps, {
+        next: _t('tutNext', 'Next'),
+        prev: _t('tutPrev', 'Back'),
+        skip: _t('tutSkip', 'Skip'),
+        done: _t('tutDone', 'Done')
+      });
+    }
   }
 
   async function init() {
@@ -742,6 +756,13 @@
     } else {
       showLibraryView();
     }
+    try {
+      var tourKey = 'cmt_tour_seen_reference_builder';
+      if (!localStorage.getItem(tourKey)) {
+        localStorage.setItem(tourKey, '1');
+        setTimeout(function () { startTour(); }, 600);
+      }
+    } catch (e) {}
   }
 
   root.RbApp = {

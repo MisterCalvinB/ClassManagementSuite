@@ -21,15 +21,50 @@ window.tcOpenShortcuts = function () {
 };
 
 window.tcStartTutorial = function () {
-  if (window.Tutorial) {
-    Tutorial.start([
-      { element: '#testTitle', title: 'Header Details', text: 'Set your test title, subject, target class, date, and duration here.' },
-      { element: '#exerciseCardsList', title: 'Exercise Builder', text: 'Add, drag to reorder, configure points, rubrics, and answer keys for 11 exercise types.' },
-      { element: '#testDrawer', title: 'Resource Drawer', text: 'Pull from Test Banks, custom learning databases, correction criteria, or curriculum competences.' },
-      { element: '#totalPointsBadge', title: 'Live Points Score', text: 'Dynamic calculation of points with scale models.' }
-    ]);
-  }
+  if (!window.Tutorial || typeof window.Tutorial.start !== 'function') return;
+  var tr = function (k, fb) { return typeof t === 'function' ? (t(k) || fb) : fb; };
+  var labels = {
+    next: tr('tutNext', 'Next'),
+    prev: tr('tutPrev', 'Back'),
+    skip: tr('tutSkip', 'Skip'),
+    done: tr('tutDone', 'Done')
+  };
+  var steps = [
+    { selector: '#testTitle', title: tr('tutTc1Title', 'Header Details'), text: tr('tutTc1Text', 'Set your test title, subject, target class, date, and duration here.') },
+    { selector: '#exerciseCardsList', title: tr('tutTc2Title', 'Exercise Builder'), text: tr('tutTc2Text', 'Add, drag to reorder, configure points, rubrics, and answer keys for 11 exercise types.') },
+    {
+      selector: '#testDrawer',
+      title: tr('tutTc3Title', 'Resource Drawer'),
+      text: tr('tutTc3Text', 'Pull from Test Banks, custom learning databases, correction criteria, or curriculum competences.'),
+      onShow: function () {
+        var drawer = document.getElementById('testDrawer');
+        if (drawer && drawer.classList.contains('collapsed') && typeof tcToggleDrawer === 'function') {
+          tcToggleDrawer();
+        }
+      }
+    },
+    { selector: '#totalPointsBadge', title: tr('tutTc4Title', 'Live Points Score'), text: tr('tutTc4Text', 'Dynamic calculation of points with scale models.') }
+  ].filter(function (s) {
+    if (!s || !s.selector) return false;
+    var el = null;
+    try { el = document.querySelector(s.selector); } catch (e) {}
+    if (!el) return false;
+    if (typeof s.onShow === 'function') return true;
+    var rect = el.getBoundingClientRect();
+    return rect.width > 0 || rect.height > 0;
+  });
+  if (steps.length > 0) window.Tutorial.start(steps, labels);
 };
+
+document.addEventListener('DOMContentLoaded', function () {
+  try {
+    var tourKey = 'cmt_tour_seen_test_creator';
+    if (!localStorage.getItem(tourKey)) {
+      localStorage.setItem(tourKey, '1');
+      setTimeout(function () { if (typeof window.tcStartTutorial === 'function') window.tcStartTutorial(); }, 600);
+    }
+  } catch (e) {}
+});
 
 // ── Floating Toolbar & Selection Formatting ───────────────────────────
 var _lastFocusedInput = null;

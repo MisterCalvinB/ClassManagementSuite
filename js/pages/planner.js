@@ -600,14 +600,27 @@
     }
 
     // ── Tutorial ───────────────────────────────────────────────────────────────
+    function _filterPlTourSteps(steps) {
+      return (steps || []).filter(function (s) {
+        if (!s || !s.selector) return false;
+        var el = null;
+        try { el = document.querySelector(s.selector); } catch (e) {}
+        if (!el) return false;
+        if (typeof s.onShow === 'function') return true;
+        var rect = el.getBoundingClientRect();
+        return rect.width > 0 || rect.height > 0;
+      });
+    }
+
     function startPlTutorial() {
+      if (typeof Tutorial === 'undefined' || typeof Tutorial.start !== 'function') return;
       var tbWrap = document.getElementById('toolbar-wrap');
       if (tbWrap && tbWrap.classList.contains('autocollapse')) {
         tbWrap.classList.add('force-open');
       }
       if (!_todoPanelOpen) toggleTodoPanel();
       var labels = { next: t('tutNext'), prev: t('tutPrev'), skip: t('tutSkip'), done: t('tutDone') };
-      Tutorial.start([
+      var validSteps = _filterPlTourSteps([
         { selector: 'button[data-i18n="pl_btnAddSem"]', title: t('tutPl1Title'), text: t('tutPl1Text') },
         { selector: 'button[data-i18n="pl_btnClasses"]', title: t('tutPl2Title'), text: t('tutPl2Text') },
         { selector: '#viewBtn', title: t('tutPlViewTitle'), text: t('tutPlViewText') },
@@ -619,7 +632,9 @@
         { selector: '#tp-tab-btn', title: t('tutPl7Title'), text: t('tutPl7Text') },
         { selector: '.tp-header', title: t('tutPl8Title'), text: t('tutPl8Text') },
         { selector: '#td-list', title: t('tutPl9Title'), text: t('tutPl9Text') }
-      ], labels);
+      ]);
+      if (validSteps.length === 0) return;
+      Tutorial.start(validSteps, labels);
       if (tbWrap && tbWrap.classList.contains('force-open')) {
         var obs = new MutationObserver(function () {
           if (!document.getElementById('tut-overlay')) {
@@ -632,15 +647,17 @@
     }
 
     function startTodoModalTour() {
+      if (typeof Tutorial === 'undefined' || typeof Tutorial.start !== 'function') return;
       var labels = { next: t('tutNext'), prev: t('tutPrev'), skip: t('tutSkip'), done: t('tutDone') };
-      Tutorial.start([
+      var validSteps = _filterPlTourSteps([
         { selector: '#td-text', title: t('tutPlTd1Title'), text: t('tutPlTd1Text') },
         { selector: '.td-2col', title: t('tutPlTd2Title'), text: t('tutPlTd2Text') },
         { selector: '#td-reminder-wrap', title: t('tutPlTd3Title'), text: t('tutPlTd3Text') },
         { selector: '#td-links-wrap', title: t('tutPlTd4Title'), text: t('tutPlTd4Text') },
         { selector: '#td-subtasks-wrap', title: t('tutPlTd5Title'), text: t('tutPlTd5Text') },
         { selector: '.td-modal-ft', title: t('tutPlTd6Title'), text: t('tutPlTd6Text') }
-      ], labels);
+      ]);
+      if (validSteps.length > 0) Tutorial.start(validSteps, labels);
     }
 
     // ── Boot ───────────────────────────────────────────────────────────────────
@@ -654,6 +671,13 @@
       loadViewOpts();
       await loadData();
       render();
+      try {
+        var tourKey = 'cmt_tour_seen_planner';
+        if (!localStorage.getItem(tourKey)) {
+          localStorage.setItem(tourKey, '1');
+          setTimeout(function () { startPlTutorial(); }, 600);
+        }
+      } catch (e) {}
 
       var params = new URLSearchParams(window.location.search);
       var qClassId = params.get('classId');

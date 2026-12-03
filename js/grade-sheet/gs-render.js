@@ -2256,11 +2256,15 @@
         toptChipBankSel.onchange = () => {
           config.chipBank = toptChipBankSel.value;
           _activeChipBankFilename = toptChipBankSel.value;
+          const tabSel = document.getElementById("topt-chips-bank-select");
+          if (tabSel) tabSel.value = toptChipBankSel.value;
           if (classObj) {
             if (!Array.isArray(classObj.chipBanks)) classObj.chipBanks = [];
             if (!classObj.chipBanks.includes(toptChipBankSel.value)) classObj.chipBanks.push(toptChipBankSel.value);
             if (!classObj.chipBank) classObj.chipBank = toptChipBankSel.value;
           }
+          if (typeof renderToptChipsPreview === "function") renderToptChipsPreview();
+          if (typeof syncDraftSectionsWithBank === "function") syncDraftSectionsWithBank(toptChipBankSel.value);
           saveState();
         };
       }
@@ -3318,7 +3322,10 @@
             const numRow = document.createElement("div");
             numRow.style.cssText = "display:flex;gap:8px;";
 
-            const xlsm = findMatchingReferenceCriterion(crit.name, config.criteriaBank);
+            const activeCritBankFn = (typeof getSelectedToptCriteriaBankFilename === "function")
+              ? getSelectedToptCriteriaBankFilename()
+              : (config.criteriaBank || (classObj && classObj.criteriaBank) || null);
+            const xlsm = findMatchingReferenceCriterion(crit.name, activeCritBankFn);
             const fallbackMin = xlsm && xlsm.minPoints != null ? xlsm.minPoints : 0;
             const fallbackMax = xlsm && xlsm.maxPoints != null ? xlsm.maxPoints : 1;
             const fallbackInt = xlsm && xlsm.interval != null ? xlsm.interval : 0.5;
@@ -3557,6 +3564,7 @@
         if (critSum) {
           critSum.textContent = config.criteria.length > 0 ? tFmt('gsCriteriaCountLabel', { n: config.criteria.length }) : t('gsCriteriaNone');
         }
+        if (typeof updatePass4Display === "function") updatePass4Display();
         updateLiveGradePreview();
       }
 
@@ -3565,8 +3573,15 @@
       const toptBankSel = document.getElementById("topt-criteria-bank-select");
       const toptApplyAllBtn = document.getElementById("topt-apply-all-template-criteria-btn");
 
+      function getSelectedToptCriteriaBankFilename() {
+        if (toptBankSel && toptBankSel.value) return toptBankSel.value;
+        const active = getTestCriteriaBank(classObj, config);
+        return (active && active.filename) || config.criteriaBank || (classObj && classObj.criteriaBank) || 'correction-criteria.js';
+      }
+
       function updateToptPresetsForBank(bankFilename) {
-        const bank = _availableCriteriaBanks.find(b => b.filename === bankFilename)
+        const bank = (typeof findCriteriaBankByRef === 'function' ? findCriteriaBankByRef(bankFilename) : null)
+          || _availableCriteriaBanks.find(b => b.filename === bankFilename)
           || _availableCriteriaBanks[0]
           || null;
         const presetCriteriaSource = (bank && Array.isArray(bank.criteria) && bank.criteria.length > 0)
@@ -3607,18 +3622,28 @@
 
         const activeBankForTest = getTestCriteriaBank(classObj, config);
         const selectedFilename = activeBankForTest ? activeBankForTest.filename : (loadedBanks[0]?.filename || 'correction-criteria.js');
-        toptBankSel.value = selectedFilename;
+        if (Array.from(toptBankSel.options).some(o => o.value === selectedFilename)) {
+          toptBankSel.value = selectedFilename;
+        } else if (toptBankSel.options.length > 0) {
+          toptBankSel.selectedIndex = 0;
+        }
 
-        updateToptPresetsForBank(selectedFilename);
+        updateToptPresetsForBank(toptBankSel.value || selectedFilename);
 
         if (typeof LinksService !== 'undefined') {
           LinksService.resolveContext({ type: 'eval', id: `${classObj.id}:${sem}:${testIndex}`, classId: classObj.id }).then(inheritedCtx => {
             if (!inheritedCtx) return;
             if (inheritedCtx.criteriaPreset && !config.criteriaBank) {
-              const matchedBank = _availableCriteriaBanks.find(b => b.filename === inheritedCtx.criteriaPreset || b.name === inheritedCtx.criteriaPreset);
+              const matchedBank = (typeof findCriteriaBankByRef === 'function' ? findCriteriaBankByRef(inheritedCtx.criteriaPreset) : null)
+                || _availableCriteriaBanks.find(b => b.filename === inheritedCtx.criteriaPreset || b.name === inheritedCtx.criteriaPreset);
               if (matchedBank) {
                 toptBankSel.value = matchedBank.filename;
+                config.criteriaBank = matchedBank.filename;
+                if (Array.isArray(classObj.criteriaBanks) && !classObj.criteriaBanks.includes(matchedBank.filename)) {
+                  classObj.criteriaBanks.push(matchedBank.filename);
+                }
                 updateToptPresetsForBank(matchedBank.filename);
+                rebuildToptCriteriaList();
               }
             }
             if (inheritedCtx.gradingScale && (!config.grading || !config.grading.modelKey || config.grading.modelKey === 'custom') && !_toptGradingChanged) {
@@ -3650,6 +3675,7 @@
                   gradingDraft.scaleBank = matchedBankFn;
                   const scaleBankEl = document.getElementById('topt-grading-scale-bank');
                   if (scaleBankEl) scaleBankEl.value = matchedBankFn;
+                  if (typeof rebuildModelChips === 'function') rebuildModelChips();
                 }
                 applyModelToDraft(matchedModelKey);
                 _toptGradingChanged = true;
@@ -3670,11 +3696,19 @@
 
         toptBankSel.onchange = () => {
           config.criteriaBank = toptBankSel.value;
-          if (Array.isArray(classObj.criteriaBanks) && !classObj.criteriaBanks.includes(config.criteriaBank)) {
-            classObj.criteriaBanks.push(config.criteriaBank);
+          if (classObj) {
+            if (!Array.isArray(classObj.criteriaBanks)) classObj.criteriaBanks = [];
+            if (!classObj.criteriaBanks.includes(config.criteriaBank)) {
+              classObj.criteriaBanks.push(config.criteriaBank);
+            }
+            if (!classObj.criteriaBank) classObj.criteriaBank = config.criteriaBank;
           }
           updateToptPresetsForBank(config.criteriaBank);
+          rebuildToptCriteriaList();
           saveState();
+          renderTestSheet();
+          renderSummary();
+          syncTestAutoLinks(classObj, activeSem, activeTestIndex);
         };
       } else {
         const activeBankForTest = getTestCriteriaBank(classObj, config);
@@ -3683,7 +3717,9 @@
 
       if (toptApplyAllBtn) {
         toptApplyAllBtn.onclick = async () => {
-          const activeBank = getTestCriteriaBank(classObj, config);
+          const selectedBankFn = getSelectedToptCriteriaBankFilename();
+          const activeBank = (typeof findCriteriaBankByRef === 'function' ? findCriteriaBankByRef(selectedBankFn) : null)
+            || getTestCriteriaBank(classObj, config);
           if (!activeBank || !Array.isArray(activeBank.criteria) || !activeBank.criteria.length) {
             showToast(t('gsAlertNoCriteriaInTemplate') || "No criteria found in this template", true);
             return;
@@ -3692,6 +3728,7 @@
             const ok = await showConfirm(tFmt('gsApplyTemplateConfirm', { template: activeBank.name }));
             if (!ok) return;
           }
+          config.criteriaBank = activeBank.filename;
           activeBank.criteria.forEach(c => {
             const compIds = Array.isArray(c.competenceIds) ? [...c.competenceIds] : [];
             config.criteria.push(makeCriterion(
@@ -3715,14 +3752,16 @@
           rebuildToptCriteriaList();
           renderTestSheet();
           renderSummary();
-          syncTestAutoLinks(classObj, sem, testIndex);
+          syncTestAutoLinks(classObj, activeSem, activeTestIndex);
           showToast(tFmt('gsCriteriaCountLabel', { n: activeBank.criteria.length }) + ' applied from ' + activeBank.name);
         };
       }
 
       toptPresetSel.onchange = () => {
         if (toptPresetSel.value) {
-          const activeBank = getTestCriteriaBank(classObj, config);
+          const selectedBankFn = getSelectedToptCriteriaBankFilename();
+          const activeBank = (typeof findCriteriaBankByRef === 'function' ? findCriteriaBankByRef(selectedBankFn) : null)
+            || getTestCriteriaBank(classObj, config);
           const presetList = (activeBank && Array.isArray(activeBank.criteria)) ? activeBank.criteria : ((typeof XLSM_CRITERIA !== "undefined" && Array.isArray(XLSM_CRITERIA)) ? XLSM_CRITERIA : []);
           const entry = presetList.find(c => c.name === toptPresetSel.value);
           document.getElementById("topt-criteria-name").value = toptPresetSel.value;
@@ -3752,7 +3791,9 @@
         const start = config.criteria.length + 1;
         let compIdsToAdd = _toptPresetCompetenceIds ? [..._toptPresetCompetenceIds] : [];
         if (!compIdsToAdd.length) {
-          const activeBank = getTestCriteriaBank(classObj, config);
+          const selectedBankFn = getSelectedToptCriteriaBankFilename();
+          const activeBank = (typeof findCriteriaBankByRef === 'function' ? findCriteriaBankByRef(selectedBankFn) : null)
+            || getTestCriteriaBank(classObj, config);
           const presetList = (activeBank && Array.isArray(activeBank.criteria)) ? activeBank.criteria : ((typeof XLSM_CRITERIA !== "undefined" && Array.isArray(XLSM_CRITERIA)) ? XLSM_CRITERIA : []);
           const matchEntry = presetList.find(c => c && c.name && c.name.trim().toLowerCase() === name.toLowerCase());
           if (matchEntry && Array.isArray(matchEntry.competenceIds)) {
@@ -3771,6 +3812,7 @@
         }
         rebuildGradingManualInputs();
         saveState(); rebuildToptCriteriaList(); renderTestSheet(); renderSummary();
+        syncTestAutoLinks(classObj, activeSem, activeTestIndex);
       };
 
       // ── Observation Chips tab controller ────────────────────────
@@ -4360,6 +4402,14 @@
             if (!Array.isArray(classObj.chipBanks)) classObj.chipBanks = [];
             if (!classObj.chipBanks.includes(toptSelectedChipBank)) classObj.chipBanks.push(toptSelectedChipBank);
             if (!classObj.chipBank) classObj.chipBank = toptSelectedChipBank;
+          }
+        }
+        if (toptBankSel && toptBankSel.value) {
+          config.criteriaBank = toptBankSel.value;
+          if (classObj) {
+            if (!Array.isArray(classObj.criteriaBanks)) classObj.criteriaBanks = [];
+            if (!classObj.criteriaBanks.includes(config.criteriaBank)) classObj.criteriaBanks.push(config.criteriaBank);
+            if (!classObj.criteriaBank) classObj.criteriaBank = config.criteriaBank;
           }
         }
 

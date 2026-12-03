@@ -2600,7 +2600,7 @@
             '#char-net-excerpts-overlay', '#character-network-overlay', '#board-rec-preview-overlay',
             '#board-rec-setup-overlay', '#con-duplicate-choice-overlay', '#con-bp-all-overlay', '#wn-planner-modal', '#con-crop-overlay',
             '#con-learning-import-overlay', '#new-session-overlay', '#con-close-overlay',
-            '#save-filename-overlay', '#session-load-overlay', '#con-template-overlay',
+            '#save-filename-overlay', '#session-load-overlay',
             '#tour-choice-overlay', '#history-delete-overlay', '#history-duplicate-overlay',
             '#history-rename-overlay', '#board-customise-overlay', '#con-pages-overlay',
             '#con-search-overlay', '#con-premade-library-overlay', '#con-merge-choice-overlay',
@@ -2630,7 +2630,6 @@
               if (overlayId === 'con-close-overlay' && typeof window.conCloseCancel === 'function') { window.conCloseCancel(); return; }
               if (overlayId === 'save-filename-overlay' && typeof window.sfnCancel === 'function') { window.sfnCancel(); return; }
               if (overlayId === 'session-load-overlay' && typeof window.closeSessionLoadPopup === 'function') { window.closeSessionLoadPopup(); return; }
-              if (overlayId === 'con-template-overlay' && typeof window.conCloseTemplatePopup === 'function') { window.conCloseTemplatePopup(); return; }
               if (overlayId === 'tour-choice-overlay' && typeof window.closeTourChoice === 'function') { window.closeTourChoice(); return; }
               if (overlayId === 'history-delete-overlay' && typeof window.historyDeleteCancel === 'function') { window.historyDeleteCancel(); return; }
               if (overlayId === 'history-duplicate-overlay' && typeof window.historyDuplicateCancel === 'function') { window.historyDuplicateCancel(); return; }

@@ -12201,10 +12201,11 @@ Rules:
     // TUTORIAL
     // ─────────────────────────────────────────────────────────────────────
     async function startMdbTutorial() {
+      if (typeof Tutorial === 'undefined' || typeof Tutorial.start !== 'function') return;
       if (!S.typeKey && typeof DATA_TYPES !== 'undefined' && DATA_TYPES.length > 0) {
         await selectType(DATA_TYPES[0].key);
       }
-      Tutorial.start([
+      const steps = [
         { selector: '#app-nav', title: t('tutMdb1Title'), text: t('tutMdb1Text') },
         { selector: '#sidebar', title: t('tutMdb2Title'), text: t('tutMdb2Text') },
         { selector: '#pills-row', title: t('tutMdb4Title'), text: t('tutMdb4Text') },
@@ -12220,12 +12221,23 @@ Rules:
             if (exp && exp.style.display === 'none') exp.style.display = 'inline-block';
           }
         }
-      ], {
-        next: t('tutNext'),
-        prev: t('tutPrev'),
-        skip: t('tutSkip'),
-        done: t('tutDone')
+      ].filter(function (s) {
+        if (!s || !s.selector) return false;
+        let el = null;
+        try { el = document.querySelector(s.selector); } catch (e) {}
+        if (!el) return false;
+        if (typeof s.onShow === 'function') return true;
+        const rect = el.getBoundingClientRect();
+        return rect.width > 0 || rect.height > 0;
       });
+      if (steps.length > 0) {
+        Tutorial.start(steps, {
+          next: t('tutNext'),
+          prev: t('tutPrev'),
+          skip: t('tutSkip'),
+          done: t('tutDone')
+        });
+      }
     }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -12357,6 +12369,13 @@ Rules:
     });
     document.addEventListener('DOMContentLoaded', function () {
       init();
+      try {
+        const tourKey = 'cmt_tour_seen_manage_database';
+        if (!localStorage.getItem(tourKey)) {
+          localStorage.setItem(tourKey, '1');
+          setTimeout(function () { startMdbTutorial(); }, 600);
+        }
+      } catch (e) {}
       if (window.SlmService) {
         var wsEl = document.getElementById('ai-studio-worker-status');
         if (wsEl && typeof SlmService.mountStatusBanner === 'function') {

@@ -2957,12 +2957,6 @@
       el.addEventListener('click', handler);
     })();
     (function () {
-      var el = document.querySelector('[data-bev-490]');
-      if (!el) return;
-      var handler = function (event) { conOpenTemplatePopup() };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
       var el = document.querySelector('[data-bev-491]');
       if (!el) return;
       var handler = function (event) { conOpenPremadeLibraryModal() };
@@ -4523,12 +4517,6 @@
       el.addEventListener('click', handler);
     })();
     (function () {
-      var el = document.querySelector('[data-bev-749]');
-      if (!el) return;
-      var handler = function (event) { if(event.target===this)conCloseTemplatePopup() };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
       var el = document.querySelector('[data-bev-750]');
       if (!el) return;
       var handler = function (event) { if(event.key==='Enter')conSaveTemplate() };
@@ -4545,12 +4533,6 @@
       if (!el) return;
       var handler = function (event) { conLoadTemplateFromFile(event) };
       el.addEventListener('change', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-bev-753]');
-      if (!el) return;
-      var handler = function (event) { conCloseTemplatePopup() };
-      el.addEventListener('click', handler);
     })();
     (function () {
       var el = document.querySelector('[data-bev-754]');
@@ -5312,6 +5294,18 @@
       var el = document.querySelector('[data-bev-880]');
       if (!el) return;
       var handler = function (event) { conSetPremadeLibraryCategory('pinned', this) };
+      el.addEventListener('click', handler);
+    })();
+    (function () {
+      var el = document.querySelector('[data-bev-882]');
+      if (!el) return;
+      var handler = function (event) { if (typeof window.conSetLibraryModalTab === 'function') window.conSetLibraryModalTab('library'); };
+      el.addEventListener('click', handler);
+    })();
+    (function () {
+      var el = document.querySelector('[data-bev-883]');
+      if (!el) return;
+      var handler = function (event) { if (typeof window.conSetLibraryModalTab === 'function') window.conSetLibraryModalTab('templates'); };
       el.addEventListener('click', handler);
     })();
     (function () {

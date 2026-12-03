@@ -2141,11 +2141,46 @@
         mdbToast(msg);
       };
 
-      // ---- Premade Library UI Controller ----
+      // ---- Premade Library & Templates UI Controller ----
       let _conActiveLibCategory = 'all';
+      let _conActiveLibTab = 'library';
       let _conPremadeTargetPos = null;
 
-      window.conOpenPremadeLibraryModal = async function (targetPos, targetY) {
+      window.conSetLibraryModalTab = async function (tabName) {
+        const nextTab = (tabName === 'templates') ? 'templates' : 'library';
+        _conActiveLibTab = nextTab;
+        const libBtn = document.getElementById('con-lib-tab-btn-library');
+        const tplBtn = document.getElementById('con-lib-tab-btn-templates');
+        const libPanel = document.getElementById('con-lib-panel-library');
+        const tplPanel = document.getElementById('con-lib-panel-templates');
+        const saveSelBtn = document.getElementById('con-lib-save-sel-btn');
+        if (libBtn) libBtn.classList.toggle('active', nextTab === 'library');
+        if (tplBtn) tplBtn.classList.toggle('active', nextTab === 'templates');
+        if (libPanel) libPanel.classList.toggle('active', nextTab === 'library');
+        if (tplPanel) tplPanel.classList.toggle('active', nextTab === 'templates');
+        if (saveSelBtn) saveSelBtn.style.display = (nextTab === 'library') ? '' : 'none';
+
+        if (nextTab === 'templates') {
+          const nameInput = document.getElementById('con-template-name-input');
+          if (nameInput && !nameInput.value.trim()) {
+            const titleVal = window.conGetTitle ? window.conGetTitle() : '';
+            if (typeof window.boardStripJsonExt === 'function') {
+              nameInput.value = window.boardStripJsonExt(titleVal.trim());
+            } else {
+              nameInput.value = titleVal.trim().replace(/\.(js|json|cstz|cst)$/i, '');
+            }
+          }
+          if (typeof window.conRenderTemplateList === 'function') {
+            await window.conRenderTemplateList();
+          }
+        } else {
+          const searchInput = document.getElementById('con-lib-search');
+          if (searchInput) searchInput.focus();
+          await conRenderPremadeLibraryList(true);
+        }
+      };
+
+      window.conOpenPremadeLibraryModal = async function (targetPos, targetY, initialTab) {
         if (targetPos && typeof targetPos === 'object' && Number.isFinite(Number(targetPos.x)) && Number.isFinite(Number(targetPos.y))) {
           _conPremadeTargetPos = { x: Number(targetPos.x), y: Number(targetPos.y) };
         } else if (Number.isFinite(Number(targetPos)) && Number.isFinite(Number(targetY))) {
@@ -2158,11 +2193,8 @@
         if (!overlay) return;
         overlay.classList.add('active');
         const searchInput = document.getElementById('con-lib-search');
-        if (searchInput) {
-          searchInput.value = '';
-          searchInput.focus();
-        }
-        await conRenderPremadeLibraryList(true);
+        if (searchInput) searchInput.value = '';
+        await window.conSetLibraryModalTab(initialTab === 'templates' ? 'templates' : 'library');
       };
 
       window.conClosePremadeLibraryModal = function () {

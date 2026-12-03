@@ -14,7 +14,12 @@
       '.tut-target{position:relative!important;z-index:1000002!important;outline:2px solid rgba(255,255,255,.6)!important;outline-offset:6px}',
       '.tut-tooltip{position:fixed;z-index:1000003;background:#fff;border-radius:10px;padding:16px 18px 14px;width:300px;box-shadow:0 8px 32px rgba(0,0,0,.28);font-family:"Segoe UI",Tahoma,Geneva,Verdana,sans-serif;box-sizing:border-box;user-select:none;-webkit-user-select:none}',
       '.tut-tt-title{font-weight:800;font-size:.92rem;margin-bottom:6px;color:#111;user-select:none;-webkit-user-select:none}',
-      '.tut-tt-body{font-size:.82rem;color:#555;line-height:1.55;margin-bottom:14px}',
+      '.tut-tt-body{font-size:.82rem;color:#555;line-height:1.55;margin-bottom:10px}',
+      '.tut-tt-steps{max-height:112px;overflow-y:auto;margin-bottom:12px;padding:5px 6px;background:#f5f5f0;border:1.5px solid #d4d4c8;border-radius:6px;display:flex;flex-direction:column;gap:2px}',
+      '.tut-step-link{display:flex;align-items:baseline;gap:5px;font-size:.73rem;line-height:1.35;color:#555;text-decoration:none;cursor:pointer;padding:2px 5px;border-radius:4px;transition:background .1s,color .1s}',
+      '.tut-step-link:hover{background:#e8e8df;color:#111}',
+      '.tut-step-link.is-active{font-weight:800;color:#111;background:#e2c96e}',
+      '.tut-step-num{font-weight:700;min-width:16px;color:inherit;flex-shrink:0}',
       '.tut-tt-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;user-select:none;-webkit-user-select:none}',
       '.tut-tt-counter{font-size:.72rem;font-weight:700;color:#aaa;white-space:nowrap;user-select:none;-webkit-user-select:none}',
       '.tut-tt-btns{display:flex;gap:6px}',
@@ -106,7 +111,7 @@
     _highlighted = target;
     target.classList.add('tut-target');
 
-    target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
     // Wait for scroll to settle before computing rects
     setTimeout(function () { _layout(target, index); }, 300);
   }
@@ -124,9 +129,18 @@
 
     var step = _steps[index];
     var isLast = (index === _steps.length - 1);
+    var stepsHtml = '';
+    if (_steps.length > 1) {
+      stepsHtml = '<div class="tut-tt-steps">' + _steps.map(function (st, i) {
+        var activeCls = i === index ? ' is-active' : '';
+        var label = (st && st.title) ? String(st.title).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') : ('Step ' + (i + 1));
+        return '<a href="#" class="tut-step-link' + activeCls + '" data-step-idx="' + i + '"><span class="tut-step-num">' + (i + 1) + '.</span><span>' + label + '</span></a>';
+      }).join('') + '</div>';
+    }
     _tooltip.innerHTML =
       '<div class="tut-tt-title">' + (step.title || '') + '</div>' +
       '<div class="tut-tt-body">'  + (step.text  || '') + '</div>' +
+      stepsHtml +
       '<div class="tut-tt-foot">' +
         '<span class="tut-tt-counter">' + (index + 1) + ' / ' + _steps.length + '</span>' +
         '<div class="tut-tt-btns">' +
@@ -135,6 +149,24 @@
           '<button class="tut-btn tut-next">' + (isLast ? _labels.done : _labels.next) + '</button>' +
         '</div>' +
       '</div>';
+
+    var stepsList = _tooltip.querySelector('.tut-tt-steps');
+    if (stepsList) {
+      var activeLink = stepsList.querySelector('.tut-step-link.is-active');
+      if (activeLink) {
+        stepsList.scrollTop = Math.max(0, activeLink.offsetTop - stepsList.clientHeight / 2 + activeLink.offsetHeight / 2);
+      }
+      stepsList.addEventListener('click', function (e) {
+        var link = e.target && e.target.closest ? e.target.closest('.tut-step-link') : null;
+        if (!link) return;
+        e.preventDefault();
+        var targetIdx = parseInt(link.getAttribute('data-step-idx'), 10);
+        if (!isNaN(targetIdx) && targetIdx >= 0 && targetIdx < _steps.length) {
+          _cur = targetIdx;
+          _show(_cur);
+        }
+      });
+    }
 
     _tooltip.querySelector('.tut-next').addEventListener('click', isLast ? _teardown : _next);
     _tooltip.querySelector('.tut-skip').addEventListener('click', _teardown);
@@ -167,6 +199,8 @@
       top  = Math.min(Math.max(r.top, margin), vh - th - margin);
     }
 
+    left = Math.min(Math.max(left, margin), Math.max(margin, vw - tw - margin));
+    top  = Math.min(Math.max(top, margin), Math.max(margin, vh - th - margin));
     _tooltip.style.left = left + 'px';
     _tooltip.style.top  = top  + 'px';
     _tooltip.style.visibility = 'visible';

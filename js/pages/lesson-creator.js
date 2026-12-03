@@ -6673,15 +6673,50 @@
   };
 
   window.lcStartTutorial = function () {
-    if (typeof Tutorial !== 'undefined') {
-      Tutorial.start([
-        { selector: '#planTitle', title: 'Lesson Title & Subject', text: 'Set your lesson topic, target subject, class group, and planned duration.' },
-        { selector: '#phaseCardsList', title: 'Interactive Timeline Builder', text: 'Add, drag to reorder, split, and edit timing, objectives, activity types, and interaction modes with built-in beginner explanations (click "?" on any phase).' },
-        { selector: '#descriptorDrawer', title: 'Descriptor Bank', text: 'Filter curriculum standards by year, semester, and category. Click "+ Tag" to link standards to phases.' },
-        { selector: '#app-nav', title: 'Tools & Navigation', text: 'Instantly launch your plan in Class Management, export to mindmaps, or manage your descriptor database.' }
-      ]);
-    }
+    if (typeof Tutorial === 'undefined' || typeof Tutorial.start !== 'function') return;
+    var tr = function (k, fb) { return typeof t === 'function' ? (t(k) || fb) : fb; };
+    var labels = {
+      next: tr('tutNext', 'Next'),
+      prev: tr('tutPrev', 'Back'),
+      skip: tr('tutSkip', 'Skip'),
+      done: tr('tutDone', 'Done')
+    };
+    var steps = [
+      { selector: '#planTitle', title: tr('tutLc1Title', 'Lesson Title & Subject'), text: tr('tutLc1Text', 'Set your lesson topic, target subject, class group, and planned duration.') },
+      { selector: '#phaseCardsList', title: tr('tutLc2Title', 'Interactive Timeline Builder'), text: tr('tutLc2Text', 'Add, drag to reorder, split, and edit timing, objectives, activity types, and interaction modes with built-in beginner explanations (click "?" on any phase).') },
+      {
+        selector: '#descriptorDrawer',
+        title: tr('tutLc3Title', 'Descriptor Bank'),
+        text: tr('tutLc3Text', 'Filter curriculum standards by year, semester, and category. Click "+ Tag" to link standards to phases.'),
+        onShow: function () {
+          var drawer = document.getElementById('descriptorDrawer');
+          if (drawer && drawer.classList.contains('collapsed') && typeof lcToggleDrawer === 'function') {
+            lcToggleDrawer('competences');
+          }
+        }
+      },
+      { selector: '#app-nav', title: tr('tutLc4Title', 'Tools & Navigation'), text: tr('tutLc4Text', 'Instantly launch your plan in Class Management, export to mindmaps, or manage your descriptor database.') }
+    ].filter(function (s) {
+      if (!s || !s.selector) return false;
+      var el = null;
+      try { el = document.querySelector(s.selector); } catch (e) {}
+      if (!el) return false;
+      if (typeof s.onShow === 'function') return true;
+      var rect = el.getBoundingClientRect();
+      return rect.width > 0 || rect.height > 0;
+    });
+    if (steps.length > 0) Tutorial.start(steps, labels);
   };
+
+  document.addEventListener('DOMContentLoaded', function () {
+    try {
+      var tourKey = 'cmt_tour_seen_lesson_creator';
+      if (!localStorage.getItem(tourKey)) {
+        localStorage.setItem(tourKey, '1');
+        setTimeout(function () { if (typeof window.lcStartTutorial === 'function') window.lcStartTutorial(); }, 600);
+      }
+    } catch (e) {}
+  });
 
   function setupShortcuts() {
     window.addEventListener('keydown', function (e) {

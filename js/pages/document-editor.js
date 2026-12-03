@@ -1921,12 +1921,19 @@ window.addEventListener('DOMContentLoaded', function () {
 
 // ── Interactive Spotlight Tour ───────────────────────────
 function startDeTutorial() {
-  if (typeof Tutorial === 'undefined') return;
+  if (typeof Tutorial === 'undefined' || typeof Tutorial.start !== 'function') return;
   var steps = [
-    { selector: '#app-nav', title: t('tutDe1Title'), text: t('tutDe1Text') },
-    { selector: '#de-tour-btn', title: t('tutDe2Title'), text: t('tutDe2Text') },
-    { selector: '#pl-close-btn', title: t('tutDe3Title'), text: t('tutDe3Text') }
-  ].filter(function (s) { return s && s.selector && document.querySelector(s.selector); });
+    { selector: '#app-nav .nav-group', title: t('tutDe1Title'), text: t('tutDe1Text') },
+    { selector: '#app-nav', title: t('tutDe2Title'), text: t('tutDe2Text') },
+    { selector: '#btn-page-layout', title: t('tutDe3Title'), text: t('tutDe3Text') }
+  ].filter(function (s) {
+    if (!s || !s.selector) return false;
+    var el = null;
+    try { el = document.querySelector(s.selector); } catch (e) {}
+    if (!el) return false;
+    var rect = el.getBoundingClientRect();
+    return rect.width > 0 || rect.height > 0;
+  });
   if (!steps.length) return;
   Tutorial.start(steps, {
     next: t('tutNext', 'Next'),

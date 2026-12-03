@@ -2929,8 +2929,14 @@
     }
 
     steps = steps.filter(function (s) {
-      return document.querySelector(s.selector) !== null;
+      if (!s || !s.selector) return false;
+      var el = null;
+      try { el = document.querySelector(s.selector); } catch (e) {}
+      if (!el) return false;
+      var rect = el.getBoundingClientRect();
+      return rect.width > 0 || rect.height > 0;
     });
+    if (!steps.length) return;
 
     window.Tutorial.start(steps, {
       next: t('tourNext', 'Next →'),

@@ -2085,6 +2085,7 @@
 
         // ── Tutorial ─────────────────────────────────────────────────────────────────
         function startCmsTutorial() {
+            if (typeof Tutorial === 'undefined' || typeof Tutorial.start !== 'function') return;
             const isElectron = !!((window.Desktop && typeof window.Desktop.isElectron === 'function' && window.Desktop.isElectron()) || (window.electronApi && window.electronApi.isElectron));
             const steps = [
                 { selector: '#class-selection-anchor', title: t('tut1_title'), text: t('tut1_text') },
@@ -2098,11 +2099,33 @@
             if (!isElectron) {
                 steps.push({ selector: '#db-hub-btn', title: t('tut4_title'), text: t('tut4_text') });
             }
-            Tutorial.start(steps, { next: t('tutNext'), prev: t('tutPrev'), skip: t('tutSkip'), done: t('tutDone') });
+            const validSteps = steps.filter(function (s) {
+                if (!s || !s.selector) return false;
+                let el = null;
+                try { el = document.querySelector(s.selector); } catch (e) {}
+                if (!el) return false;
+                if (typeof s.onShow === 'function') return true;
+                const rect = el.getBoundingClientRect();
+                return rect.width > 0 || rect.height > 0;
+            });
+            if (validSteps.length > 0) {
+                Tutorial.start(validSteps, { next: t('tutNext'), prev: t('tutPrev'), skip: t('tutSkip'), done: t('tutDone') });
+            }
+        }
+
+        function _checkCmsAutoOnboarding() {
+            const key = 'cmt_tour_seen_class_management';
+            try {
+                if (!localStorage.getItem(key)) {
+                    localStorage.setItem(key, '1');
+                    setTimeout(function () { startCmsTutorial(); }, 600);
+                }
+            } catch (e) {}
         }
 
         // Show the banner on startup (after a short delay so the UI is painted)
         document.addEventListener('DOMContentLoaded', () => {
+            _checkCmsAutoOnboarding();
             const banner = document.getElementById('startup-load-banner');
             const isElectron = !!((window.Desktop && typeof window.Desktop.isElectron === 'function' && window.Desktop.isElectron()) || (window.electronApi && window.electronApi.isElectron));
             if (isElectron) {

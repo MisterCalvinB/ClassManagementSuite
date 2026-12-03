@@ -2434,6 +2434,15 @@
             { selector: '#stepPane3', title: '3. Preview & Export', text: 'Inspect the paginated table or generated code, then copy or export with one click.' }
           ];
         }
+        steps = steps.filter(function (s) {
+          if (!s || !s.selector) return false;
+          var el = null;
+          try { el = document.querySelector(s.selector); } catch (e) {}
+          if (!el) return false;
+          var rect = el.getBoundingClientRect();
+          return rect.width > 0 || rect.height > 0;
+        });
+        if (!steps.length) return;
         var ttFn = typeof t === 'function' ? t : function (k, d) { return d || k; };
         Tutorial.start(steps, {
           next: ttFn('tutNext', 'Next'),

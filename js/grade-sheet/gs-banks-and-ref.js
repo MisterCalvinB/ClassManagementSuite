@@ -100,6 +100,17 @@
     function parseCriteriaFileContent(content) {
       if (!content || typeof content !== 'string') return null;
       const trimmed = content.trim();
+      const extractFromObj = (obj) => {
+        if (!obj || typeof obj !== 'object') return null;
+        if (Array.isArray(obj)) return obj;
+        if (Array.isArray(obj.criteria)) return obj.criteria;
+        if (Array.isArray(obj.records)) return obj.records;
+        if (Array.isArray(obj.XLSM_CRITERIA)) return obj.XLSM_CRITERIA;
+        if (Array.isArray(obj.customCriteria)) return obj.customCriteria;
+        if (Array.isArray(obj.items)) return obj.items;
+        if (Array.isArray(obj.data)) return obj.data;
+        return null;
+      };
       if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
         try {
           const parsed = JSON.parse(trimmed);
@@ -108,21 +119,30 @@
       }
       if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
         try {
-          const obj = JSON.parse(trimmed);
-          if (Array.isArray(obj.criteria)) return obj.criteria;
-          if (Array.isArray(obj.records)) return obj.records;
-          if (Array.isArray(obj.XLSM_CRITERIA)) return obj.XLSM_CRITERIA;
+          const extracted = extractFromObj(JSON.parse(trimmed));
+          if (Array.isArray(extracted)) return extracted;
         } catch (_) {}
       }
-      const varMatch = content.match(/(?:(?:const|let|var)\s+(\w+)\s*=|window\.([A-Za-z0-9_$]+)\s*=)\s*\[/);
+      const varMatch = content.match(/(?:(?:const|let|var)\s+(\w+)\s*=|window\.([A-Za-z0-9_$]+)\s*=)\s*[\[{]/);
       if (varMatch) {
-        const varName = varMatch[1] || varMatch[2];
+        const localVar = varMatch[1];
+        const winVar = varMatch[2];
         try {
-          const fn = new Function(content + `\n;try{return ${varName};}catch(e){return [];}`);
-          const data = fn();
-          if (Array.isArray(data)) return data;
+          const sandbox = {};
+          const suffix = localVar
+            ? `\n;try{return ${localVar};}catch(e){return null;}`
+            : `\n;try{return window[${JSON.stringify(winVar)}];}catch(e){return null;}`;
+          const fn = new Function('window', content + suffix);
+          const extracted = extractFromObj(fn(sandbox));
+          if (Array.isArray(extracted)) return extracted;
         } catch (_) {}
       }
+      try {
+        const sandbox = {};
+        const fn = new Function('window', content + `\n;try{return window.XLSM_CRITERIA || window.customCriteria || window.CRITERIA || (typeof XLSM_CRITERIA !== 'undefined' ? XLSM_CRITERIA : null) || (typeof customCriteria !== 'undefined' ? customCriteria : null);}catch(e){return null;}`);
+        const extracted = extractFromObj(fn(sandbox));
+        if (Array.isArray(extracted)) return extracted;
+      } catch (_) {}
       try {
         const firstBracket = trimmed.indexOf('[');
         const lastBracket = trimmed.lastIndexOf(']');
@@ -243,20 +263,21 @@
     let _saveScoringDecisionsTimer = null;
 
     function getTestCriteriaBankFilename(classObj, config) {
-      if (config && config.criteriaBank) return config.criteriaBank;
-      if (classObj && classObj.criteriaBank) return classObj.criteriaBank;
-      if (classObj && Array.isArray(classObj.criteriaBanks) && classObj.criteriaBanks.length && classObj.criteriaBanks[0]) {
-        return classObj.criteriaBanks[0];
-      }
-      return 'correction-criteria.js';
+      const ref = (config && config.criteriaBank)
+        || (classObj && classObj.criteriaBank)
+        || (classObj && Array.isArray(classObj.criteriaBanks) && classObj.criteriaBanks.length && classObj.criteriaBanks[0])
+        || getLinkedCriteriaBankRef(classObj, config)
+        || 'correction-criteria.js';
+      const resolved = findCriteriaBankByRef(ref);
+      return resolved ? resolved.filename : ref;
     }
 
     function getScoringDecisionsBank(bankFilename) {
       const fn = bankFilename || 'correction-criteria.js';
-      const bank = (_availableCriteriaBanks || []).find(b => b.filename === fn);
+      const bank = findCriteriaBankByRef(fn);
       if (bank) {
         if (!Array.isArray(bank.scoringDecisions)) bank.scoringDecisions = [];
-        return { bank, filename: fn, list: bank.scoringDecisions };
+        return { bank, filename: bank.filename, list: bank.scoringDecisions };
       }
       if (!Array.isArray(window.SCORING_DECISIONS)) window.SCORING_DECISIONS = [];
       return { bank: null, filename: fn || 'correction-criteria.js', list: window.SCORING_DECISIONS };
@@ -1897,12 +1918,60 @@
       }, 50);
     }
 
+    function findCriteriaBankByRef(ref) {
+      if (!ref || !Array.isArray(_availableCriteriaBanks) || !_availableCriteriaBanks.length) return null;
+      const raw = String(ref).trim();
+      if (!raw) return null;
+      const base = raw.split(/[\\/]/).pop();
+      const stem = base.replace(/\.(js|json)$/i, '').toLowerCase();
+      const lower = raw.toLowerCase();
+      return _availableCriteriaBanks.find(b => b.filename === raw)
+        || _availableCriteriaBanks.find(b => b.filename === base)
+        || _availableCriteriaBanks.find(b => b.filename && b.filename.toLowerCase() === lower)
+        || _availableCriteriaBanks.find(b => b.filename && b.filename.replace(/\.(js|json)$/i, '').toLowerCase() === stem)
+        || _availableCriteriaBanks.find(b => b.name && b.name.toLowerCase() === lower)
+        || null;
+    }
+
+    function getLinkedCriteriaBankRef(classObj, config) {
+      if (typeof LinksService === 'undefined' || typeof LinksService.getLinksForSync !== 'function' || !classObj || !classObj.id) {
+        return null;
+      }
+      const urnsToCheck = [];
+      if (typeof appState !== 'undefined' && appState && appState.activeTest && classObj.testConfigs) {
+        const { semester, testIndex } = appState.activeTest;
+        const activeCfg = classObj.testConfigs?.[semester]?.[testIndex];
+        if (!config || activeCfg === config) {
+          urnsToCheck.push(`cmt:eval:${classObj.id}:${semester}:${testIndex}`);
+        }
+      }
+      urnsToCheck.push(`cmt:class:${classObj.id}`);
+      for (const urn of urnsToCheck) {
+        try {
+          const links = LinksService.getLinksForSync(urn) || [];
+          const critLink = links.find(l => l && l.otherUrn && String(l.otherUrn).startsWith('cmt:criteria:'));
+          if (critLink) {
+            return (critLink.meta && critLink.meta.bank) || String(critLink.otherUrn).slice('cmt:criteria:'.length);
+          }
+        } catch (_) {}
+      }
+      return null;
+    }
+
     function getClassLoadedCriteriaBanks(classObj) {
       if (!classObj) return _availableCriteriaBanks.slice(0, 1);
-      const names = Array.isArray(classObj.criteriaBanks) && classObj.criteriaBanks.length
-        ? classObj.criteriaBanks
-        : (classObj.criteriaBank ? [classObj.criteriaBank] : ['correction-criteria.js']);
-      const matched = _availableCriteriaBanks.filter(b => names.includes(b.filename));
+      const rawNames = Array.isArray(classObj.criteriaBanks) && classObj.criteriaBanks.length
+        ? [...classObj.criteriaBanks]
+        : (classObj.criteriaBank ? [classObj.criteriaBank] : []);
+      if (!rawNames.length) {
+        const linked = getLinkedCriteriaBankRef(classObj, null);
+        rawNames.push(linked || 'correction-criteria.js');
+      }
+      const matched = [];
+      rawNames.forEach(n => {
+        const b = findCriteriaBankByRef(n);
+        if (b && !matched.some(m => m.filename === b.filename)) matched.push(b);
+      });
       if (!matched.length && _availableCriteriaBanks.length) {
         matched.push(_availableCriteriaBanks[0]);
       }
@@ -1913,8 +1982,9 @@
       const bankName = (config && config.criteriaBank)
         || (classObj && classObj.criteriaBank)
         || ((classObj && Array.isArray(classObj.criteriaBanks) && classObj.criteriaBanks[0]))
+        || getLinkedCriteriaBankRef(classObj, config)
         || 'correction-criteria.js';
-      return _availableCriteriaBanks.find(b => b.filename === bankName) || _availableCriteriaBanks[0] || null;
+      return findCriteriaBankByRef(bankName) || _availableCriteriaBanks[0] || null;
     }
 
     function getClassLoadedChipBanks(classObj) {
@@ -3019,6 +3089,16 @@
         loadAvailableScaleBanks(),
         loadAvailableChipBanks()
       ]).catch(() => {});
+      if (_refEditorActiveCriteriaBank === 'correction-criteria.js' && typeof getActiveClass === 'function') {
+        const actClass = getActiveClass();
+        const actTest = (actClass && typeof appState !== 'undefined' && appState && appState.activeTest)
+          ? actClass.testConfigs?.[appState.activeTest.semester]?.[appState.activeTest.testIndex]
+          : null;
+        const resolvedBank = typeof getTestCriteriaBank === 'function' ? getTestCriteriaBank(actClass, actTest) : null;
+        if (resolvedBank && resolvedBank.filename && resolvedBank.filename !== 'correction-criteria.js') {
+          _refEditorActiveCriteriaBank = resolvedBank.filename;
+        }
+      }
       _referenceDataEditorDraft = cloneReferenceDrafts();
       initSummarySettingsDraft();
       document.getElementById("reference-data-popup-overlay").classList.remove("hidden");

@@ -4925,7 +4925,7 @@
           document.addEventListener('mousedown', ev => {
             const p = document.getElementById('con-axis-picker');
             if (!p || !p.classList.contains('active')) return;
-            if (!p.contains(ev.target) && !ev.target.closest('[data-bev-224], [data-bev-225], [data-bev-499], [data-bev-500]')) {
+            if (!p.contains(ev.target) && !ev.target.closest('[data-bev-224], [data-bev-225], [data-bev-499], [data-bev-500], [data-action="board_spread"], [data-action="board_compact"]')) {
               conCloseAxisPicker();
             }
           }, true);

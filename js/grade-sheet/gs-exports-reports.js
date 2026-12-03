@@ -4804,33 +4804,62 @@
       };
     }
 
-    // ── Criteria reference & export ───────────────────────────────
-    function buildCriteriaRefHtml(config, classObj, sem, testIndex) {
-      // Resolve the active criteria bank for this test, then fall back to the default XLSM_CRITERIA
+    function resolveCriteriaRefEntries(config, classObj) {
       const activeBank = (typeof getTestCriteriaBank === 'function') ? getTestCriteriaBank(classObj, config) : null;
       const bankCriteria = (activeBank && Array.isArray(activeBank.criteria)) ? activeBank.criteria : [];
       const fallbackCriteria = (typeof XLSM_CRITERIA !== 'undefined' && Array.isArray(XLSM_CRITERIA)) ? XLSM_CRITERIA : [];
       function findXlsm(name) {
         const key = String(name || '').trim().toLowerCase();
-        return bankCriteria.find(x => x.name.trim().toLowerCase() === key)
-          || fallbackCriteria.find(x => x.name.trim().toLowerCase() === key)
-          || null;
+        if (!key) return null;
+        const direct = bankCriteria.find(x => x && x.name && String(x.name).trim().toLowerCase() === key);
+        if (direct) return direct;
+        if (typeof findMatchingReferenceCriterion === 'function') {
+          const matched = findMatchingReferenceCriterion(name, activeBank ? activeBank.filename : null);
+          if (matched) return matched;
+        }
+        return fallbackCriteria.find(x => x && x.name && String(x.name).trim().toLowerCase() === key) || null;
       }
-      const usedCriteria = (config.criteria || []).map(c => {
-        const xlsm = findXlsm(c.name);
+      const sourceCriteria = (Array.isArray(config.criteria) && config.criteria.length > 0)
+        ? config.criteria
+        : bankCriteria;
+      return sourceCriteria.map(c => {
+        const cName = (c && (c.name || c.title)) || 'Criterion';
+        const xlsm = findXlsm(cName);
         const resolved = resolveCriterionRefRows(c, xlsm);
         return {
-          configName: c.name,
-          minPoints: c.minPoints,
-          maxPoints: c.maxPoints,
-          pointCoefficient: c.pointCoefficient,
-          isBonus: c.isBonus,
+          configName: cName,
+          minPoints: c ? c.minPoints : null,
+          maxPoints: c ? c.maxPoints : null,
+          pointCoefficient: c ? c.pointCoefficient : 1,
+          isBonus: !!(c && c.isBonus),
           grades: resolved.grades,
           isPersonalised: resolved.isPersonalised,
           xlsm,
           criterion: c
         };
       });
+    }
+
+    async function ensureCriteriaRefContextLoaded(classObj, config, sem, testIndex) {
+      await loadAvailableCriteriaBanks().catch(() => {});
+      if (classObj && config && !config.criteriaBank && typeof LinksService !== 'undefined' && typeof LinksService.resolveContext === 'function') {
+        try {
+          const inheritedCtx = await LinksService.resolveContext({ type: 'eval', id: `${classObj.id}:${sem}:${testIndex}`, classId: classObj.id });
+          if (inheritedCtx && inheritedCtx.criteriaPreset) {
+            const matched = (typeof findCriteriaBankByRef === 'function')
+              ? findCriteriaBankByRef(inheritedCtx.criteriaPreset)
+              : (_availableCriteriaBanks || []).find(b => b.filename === inheritedCtx.criteriaPreset || b.name === inheritedCtx.criteriaPreset);
+            if (matched) {
+              config.criteriaBank = matched.filename;
+            }
+          }
+        } catch (_) {}
+      }
+    }
+
+    // ── Criteria reference & export ───────────────────────────────
+    function buildCriteriaRefHtml(config, classObj, sem, testIndex) {
+      const usedCriteria = resolveCriteriaRefEntries(config, classObj);
 
       const esc = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -5311,8 +5340,7 @@ ${blocks}
       if (!classObj || !appState.activeTest) return;
       const { semester, testIndex } = appState.activeTest;
       const config = classObj.testConfigs[semester][testIndex];
-      // Ensure criteria banks are loaded so getTestCriteriaBank() works for custom banks
-      await loadAvailableCriteriaBanks().catch(() => {});
+      await ensureCriteriaRefContextLoaded(classObj, config, semester, testIndex);
       const html = buildCriteriaRefHtml(config, classObj, semester, testIndex);
 
       if (window.Desktop && Desktop.isElectron()) {
@@ -5341,31 +5369,7 @@ ${blocks}
       lines.push("---");
       lines.push("");
 
-      // Resolve the active criteria bank for this test, then fall back to the default XLSM_CRITERIA
-      const activeBank = (typeof getTestCriteriaBank === 'function') ? getTestCriteriaBank(classObj, config) : null;
-      const bankCriteria = (activeBank && Array.isArray(activeBank.criteria)) ? activeBank.criteria : [];
-      const fallbackCriteria = (typeof XLSM_CRITERIA !== 'undefined' && Array.isArray(XLSM_CRITERIA)) ? XLSM_CRITERIA : [];
-      function findXlsm(name) {
-        const key = String(name || '').trim().toLowerCase();
-        return bankCriteria.find(x => x.name.trim().toLowerCase() === key)
-          || fallbackCriteria.find(x => x.name.trim().toLowerCase() === key)
-          || null;
-      }
-      const usedCriteria = (config.criteria || []).map(c => {
-        const xlsm = findXlsm(c.name);
-        const resolved = resolveCriterionRefRows(c, xlsm);
-        return {
-          configName: c.name,
-          minPoints: c.minPoints,
-          maxPoints: c.maxPoints,
-          pointCoefficient: c.pointCoefficient,
-          isBonus: c.isBonus,
-          grades: resolved.grades,
-          isPersonalised: resolved.isPersonalised,
-          xlsm,
-          criterion: c
-        };
-      });
+      const usedCriteria = resolveCriteriaRefEntries(config, classObj);
 
       if (usedCriteria.length === 0) {
         lines.push(`_${t('gsAlertNoCriteriaToExport') || 'No criteria configured for this test.'}_`);
@@ -5405,12 +5409,12 @@ ${blocks}
       if (!classObj || !appState.activeTest) return;
       const { semester, testIndex } = appState.activeTest;
       const config = classObj.testConfigs[semester][testIndex];
-      if (!config || !Array.isArray(config.criteria) || config.criteria.length === 0) {
+      await ensureCriteriaRefContextLoaded(classObj, config, semester, testIndex);
+      const usedEntries = resolveCriteriaRefEntries(config, classObj);
+      if (!config || usedEntries.length === 0) {
         await showAlert(t('gsAlertNoCriteriaToExport') || 'No criteria configured for this test.');
         return;
       }
-      // Ensure criteria banks are loaded so getTestCriteriaBank() works for custom banks
-      await loadAvailableCriteriaBanks().catch(() => {});
       let html = buildCriteriaRefHtml(config, classObj, semester, testIndex);
       if (window.ExportStylesService) {
         const sId = ExportStylesService.getSelectedStyle('gradeSheet');
@@ -5490,12 +5494,12 @@ ${blocks}
       if (!classObj || !appState.activeTest) return;
       const { semester, testIndex } = appState.activeTest;
       const config = classObj.testConfigs[semester][testIndex];
-      if (!config || !Array.isArray(config.criteria) || config.criteria.length === 0) {
+      await ensureCriteriaRefContextLoaded(classObj, config, semester, testIndex);
+      const usedEntries = resolveCriteriaRefEntries(config, classObj);
+      if (!config || usedEntries.length === 0) {
         await showAlert(t('gsAlertNoCriteriaToExport') || 'No criteria configured for this test.');
         return;
       }
-      // Ensure criteria banks are loaded so getTestCriteriaBank() works for custom banks
-      await loadAvailableCriteriaBanks().catch(() => {});
       const md = buildCriteriaRefMarkdown(config, classObj, semester, testIndex);
       const slug = slugifyForPath(classObj.name || "class");
       const filename = `${slug}-${semester}-t${testIndex + 1}-criteria-reference-${new Date().toISOString().slice(0, 10)}.md`;
@@ -5507,12 +5511,12 @@ ${blocks}
       if (!classObj || !appState.activeTest) return;
       const { semester, testIndex } = appState.activeTest;
       const config = classObj.testConfigs[semester][testIndex];
-      if (!config || !Array.isArray(config.criteria) || config.criteria.length === 0) {
+      await ensureCriteriaRefContextLoaded(classObj, config, semester, testIndex);
+      const usedEntries = resolveCriteriaRefEntries(config, classObj);
+      if (!config || usedEntries.length === 0) {
         await showAlert(t('gsAlertNoCriteriaToExport') || 'No criteria configured for this test.');
         return;
       }
-      // Ensure criteria banks are loaded so getTestCriteriaBank() works for custom banks
-      await loadAvailableCriteriaBanks().catch(() => {});
       let html = buildCriteriaRefHtml(config, classObj, semester, testIndex);
       if (window.ExportStylesService) {
         const sId = ExportStylesService.getSelectedStyle('gradeSheet');

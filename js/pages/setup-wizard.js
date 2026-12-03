@@ -1086,9 +1086,16 @@
       { selector: '#swProgressCard', title: i18n.t('tutSw3Title') || 'Live Progress', text: i18n.t('tutSw3Text') || 'This bar tracks your overall progress as configuration items are completed or detected.' },
       { selector: '#swStepsList', title: i18n.t('tutSw4Title') || 'Setup Steps', text: i18n.t('tutSw4Text') || 'Expand each step to use quick inline controls or click Open Full Tool for advanced setup.' },
       { selector: '#swFooter', title: i18n.t('tutSw5Title') || 'Finish & Dismiss', text: i18n.t('tutSw5Text') || 'You can dismiss the wizard for now, disable auto-opening on startup, or finish and return to the Launcher.' }
-    ];
+    ].filter(function (s) {
+      if (!s || !s.selector) return false;
+      var el = null;
+      try { el = document.querySelector(s.selector); } catch (e) {}
+      if (!el) return false;
+      var rect = el.getBoundingClientRect();
+      return rect.width > 0 || rect.height > 0;
+    });
 
-    Tutorial.start(steps, labels);
+    if (steps.length) Tutorial.start(steps, labels);
   };
 
   // ── Initialization on DOM Ready ────────────────────────────

@@ -4725,7 +4725,14 @@ function openFmShortcuts() {
       { selector: '#rfSearch', title: t('tutFm1Title'), text: t('tutFm1Text') },
       { selector: '.tabs', title: t('tutFm2Title'), text: t('tutFm2Text') },
       { selector: '#rfList', title: t('tutFm3Title'), text: t('tutFm3Text') }
-    ].filter(function (s) { return s && s.selector && document.querySelector(s.selector); });
+    ].filter(function (s) {
+      if (!s || !s.selector) return false;
+      var el = null;
+      try { el = document.querySelector(s.selector); } catch (e) {}
+      if (!el) return false;
+      var rect = el.getBoundingClientRect();
+      return rect.width > 0 || rect.height > 0;
+    });
     if (!steps.length) return;
     Tutorial.start(steps, {
       next: t('tutNext', 'Next'),

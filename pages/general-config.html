@@ -2950,7 +2950,15 @@
             if (typeof gcSetTab === 'function') gcSetTab('general');
           }
         }
-      ].filter(function (s) { return s && s.selector && document.querySelector(s.selector); });
+      ].filter(function (s) {
+        if (!s || !s.selector) return false;
+        var el = null;
+        try { el = document.querySelector(s.selector); } catch (e) {}
+        if (!el) return false;
+        if (typeof s.onShow === 'function') return true;
+        var rect = el.getBoundingClientRect();
+        return rect.width > 0 || rect.height > 0;
+      });
       if (!steps.length) return;
       Tutorial.start(steps, {
         next: t('tutNext', 'Next'),

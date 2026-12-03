@@ -2570,79 +2570,88 @@
 function openCreditsModal(){var o=document.getElementById('credits-overlay');if(o)o.style.display='flex';}
 function closeCreditsModal(){var o=document.getElementById('credits-overlay');if(o)o.style.display='none';}
 
-function showGsModalTour() {
+function _startGsTour(steps) {
+  if (typeof Tutorial === 'undefined' || typeof Tutorial.start !== 'function') return;
   var labels = { next: t('tutNext'), prev: t('tutPrev'), skip: t('tutSkip'), done: t('tutDone') };
+  var validSteps = (steps || []).filter(function (s) {
+    if (!s || !s.selector) return false;
+    var el = null;
+    try { el = document.querySelector(s.selector); } catch (e) {}
+    if (!el) return false;
+    if (typeof s.onShow === 'function') return true;
+    var rect = el.getBoundingClientRect();
+    return rect.width > 0 || rect.height > 0;
+  });
+  if (validSteps.length > 0) Tutorial.start(validSteps, labels);
+}
+
+function showGsModalTour() {
   if (typeof window._toptSwitchTab === 'function') {
     window._toptSwitchTab('info');
   }
-  Tutorial.start([
-    { selector: '.topt-tab-btn[data-tab="info"]', title: t('tutGsM1Title'), text: t('tutGsM1Text'), onEnter: function() { if (window._toptSwitchTab) window._toptSwitchTab('info'); } },
-    { selector: '.topt-tab-btn[data-tab="coeff"]', title: t('tutGsM2Title'), text: t('tutGsM2Text'), onEnter: function() { if (window._toptSwitchTab) window._toptSwitchTab('coeff'); } },
-    { selector: '.topt-tab-btn[data-tab="grading"]', title: t('tutGsM3Title'), text: t('tutGsM3Text'), onEnter: function() { if (window._toptSwitchTab) window._toptSwitchTab('grading'); } },
-    { selector: '.topt-tab-btn[data-tab="criteria"]', title: t('tutGsM4Title'), text: t('tutGsM4Text'), onEnter: function() { if (window._toptSwitchTab) window._toptSwitchTab('criteria'); } },
-    { selector: '.topt-tab-btn[data-tab="chips"]', title: t('gsToptTabChips', 'Observation Chips'), text: t('tutGsMChipsText'), onEnter: function() { if (window._toptSwitchTab) window._toptSwitchTab('chips'); } },
-    { selector: '.topt-tab-btn[data-tab="preview"]', title: t('tutGsM6Title'), text: t('tutGsM6Text'), onEnter: function() { if (window._toptSwitchTab) window._toptSwitchTab('preview'); } },
+  _startGsTour([
+    { selector: '.topt-tab-btn[data-tab="info"]', title: t('tutGsM1Title'), text: t('tutGsM1Text'), onShow: function() { if (window._toptSwitchTab) window._toptSwitchTab('info'); } },
+    { selector: '.topt-tab-btn[data-tab="coeff"]', title: t('tutGsM2Title'), text: t('tutGsM2Text'), onShow: function() { if (window._toptSwitchTab) window._toptSwitchTab('coeff'); } },
+    { selector: '.topt-tab-btn[data-tab="grading"]', title: t('tutGsM3Title'), text: t('tutGsM3Text'), onShow: function() { if (window._toptSwitchTab) window._toptSwitchTab('grading'); } },
+    { selector: '.topt-tab-btn[data-tab="criteria"]', title: t('tutGsM4Title'), text: t('tutGsM4Text'), onShow: function() { if (window._toptSwitchTab) window._toptSwitchTab('criteria'); } },
+    { selector: '.topt-tab-btn[data-tab="chips"]', title: t('gsToptTabChips', 'Observation Chips'), text: t('tutGsMChipsText'), onShow: function() { if (window._toptSwitchTab) window._toptSwitchTab('chips'); } },
+    { selector: '.topt-tab-btn[data-tab="preview"]', title: t('tutGsM6Title'), text: t('tutGsM6Text'), onShow: function() { if (window._toptSwitchTab) window._toptSwitchTab('preview'); } },
     { selector: '#test-options-overlay .topt-footer-bar', title: t('tutGsM5Title'), text: t('tutGsM5Text') }
-  ], labels);
+  ]);
 }
 
 function showGsClassesTour() {
-  var labels = { next: t('tutNext'), prev: t('tutPrev'), skip: t('tutSkip'), done: t('tutDone') };
-  Tutorial.start([
+  _startGsTour([
     { selector: '#screen-classes .title-wrap', title: t('tutGsC1Title'), text: t('tutGsC1Text') },
     { selector: '#classes-grid', title: t('tutGsC2Title'), text: t('tutGsC2Text') },
     { selector: '#all-tests-stats-panel', title: t('tutGsC6Title'), text: t('tutGsC6Text') },
     { selector: '#btn-add-class', title: t('tutGsC3Title'), text: t('tutGsC3Text') },
-    { selector: '#btn-export', title: t('tutGsC4Title'), text: t('tutGsC4Text') },
+    { selector: '#btn-overview-backup-trigger', title: t('tutGsC4Title'), text: t('tutGsC4Text') },
     { selector: '#btn-edit-reference-data', title: t('tutGsC5Title'), text: t('tutGsC5Text') }
-  ], labels);
+  ]);
 }
 
 function showGsSummaryTour() {
-  var labels = { next: t('tutNext'), prev: t('tutPrev'), skip: t('tutSkip'), done: t('tutDone') };
-  Tutorial.start([
+  _startGsTour([
     { selector: '#summary-title', title: t('tutGsS1Title'), text: t('tutGsS1Text') },
     { selector: '#summary-chips', title: t('tutGsS2Title'), text: t('tutGsS2Text') },
     { selector: '#summary-table', title: t('tutGsS3Title'), text: t('tutGsS3Text') },
     { selector: '#btn-add-test', title: t('tutGsS4Title'), text: t('tutGsS4Text') },
     { selector: '#btn-add-student', title: t('tutGsS5Title'), text: t('tutGsS5Text') },
     { selector: '#summary-export-dropdown', title: t('tutGsS6Title'), text: t('tutGsS6Text') }
-  ], labels);
+  ]);
 }
 
 function showGsRefDataTour() {
   var refModal = document.getElementById('reference-data-popup-overlay');
   if (refModal) refModal.classList.remove('hidden');
-  var labels = { next: t('tutNext'), prev: t('tutPrev'), skip: t('tutSkip'), done: t('tutDone') };
-  Tutorial.start([
+  _startGsTour([
     { selector: '#reference-data-popup-overlay .ref-data-tabs', title: t('tutGsR1Title'), text: t('tutGsR1Text') },
     { selector: '#ref-section-criteria', title: t('tutGsR2Title'), text: t('tutGsR2Text') },
     { selector: '#tab-btn-scales', title: t('tutGsR3Title'), text: t('tutGsR3Text') },
     { selector: '#tab-btn-chips', title: t('tutGsR5Title'), text: t('tutGsR5Text') },
     { selector: '#reference-data-save', title: t('tutGsR4Title'), text: t('tutGsR4Text') }
-  ], labels);
+  ]);
 }
 
 function showGsTestTour() {
-  var labels = { next: t('tutNext'), prev: t('tutPrev'), skip: t('tutSkip'), done: t('tutDone') };
-  Tutorial.start([
+  _startGsTour([
     { selector: '#test-title', title: t('tutGs1Title'), text: t('tutGs1Text') },
     { selector: '#screen-test .btn-row', title: t('tutGs2Title'), text: t('tutGs2Text') },
     { selector: '#test-config', title: t('tutGs3Title'), text: t('tutGs3Text') },
     { selector: '#test-table thead', title: t('tutGs4Title'), text: t('tutGs4Text') },
     { selector: '#test-table', title: t('tutGs5Title'), text: t('tutGs5Text') }
-  ], labels);
+  ]);
 }
 
 function showGsCompareTour() {
-  var labels = { next: t('tutNext'), prev: t('tutPrev'), skip: t('tutSkip'), done: t('tutDone') };
-  Tutorial.start([
+  _startGsTour([
     { selector: '#screen-compare .title-wrap', title: t('tutGsCmp1Title') || 'Compare Classes', text: t('tutGsCmp1Text') || 'Overview of class performance comparison.' },
     { selector: '#cmp-class-chips', title: t('tutGsCmp2Title') || 'Class Selection', text: t('tutGsCmp2Text') || 'Toggle which classes are included in the comparison.' },
     { selector: '#cmp-scope-nav', title: t('tutGsCmp3Title') || 'Comparison Scope', text: t('tutGsCmp3Text') || 'Switch between Full Year, Semesters, Tests, and Distributions.' },
     { selector: '#cmp-kpi-container', title: t('tutGsCmp4Title') || 'KPIs & Risk Metrics', text: t('tutGsCmp4Text') || 'View averages, medians, and below-passing percentages (< 4.0).' },
     { selector: '#cmp-export-dropdown', title: t('tutGsCmp5Title') || 'Export Reports', text: t('tutGsCmp5Text') || 'Export as PDF, Excel, or HTML.' }
-  ], labels);
+  ]);
 }
 
 function showGsTour() {
@@ -2675,6 +2684,16 @@ function showGsTour() {
     showGsClassesTour();
   }
 }
+
+document.addEventListener('DOMContentLoaded', function () {
+  var key = 'cmt_tour_seen_grade_sheet';
+  try {
+    if (!localStorage.getItem(key)) {
+      localStorage.setItem(key, '1');
+      setTimeout(function () { showGsTour(); }, 600);
+    }
+  } catch (e) {}
+});
 </script>
 <script>
 (function () {

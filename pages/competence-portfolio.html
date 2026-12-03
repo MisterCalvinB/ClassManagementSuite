@@ -1578,7 +1578,14 @@
         { selector: '#cp-class-select', title: t('tutCp1Title'), text: t('tutCp1Text') },
         { selector: '#kpi-total', title: t('tutCp2Title'), text: t('tutCp2Text') },
         { selector: '.cp-top-actions', title: t('tutCp3Title'), text: t('tutCp3Text') }
-      ].filter(function (s) { return s && s.selector && document.querySelector(s.selector); });
+      ].filter(function (s) {
+        if (!s || !s.selector) return false;
+        var el = null;
+        try { el = document.querySelector(s.selector); } catch (e) {}
+        if (!el) return false;
+        var rect = el.getBoundingClientRect();
+        return rect.width > 0 || rect.height > 0;
+      });
       if (!steps.length) return;
       Tutorial.start(steps, {
         next: t('tutNext', 'Next'),

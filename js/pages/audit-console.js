@@ -470,7 +470,14 @@
       { selector: '#auditStatsBar', title: _t('tutAudit1Title', 'Live System Stats'), text: _t('tutAudit1Text', 'Monitor open windows, Main process memory usage, Classroom Server status, and log buffer capacity.') },
       { selector: '#auditLevelChips', title: _t('tutAudit2Title', 'Filter by Stream & Level'), text: _t('tutAudit2Text', 'Isolate errors, warnings, IPC calls, cross-window sync, file I/O, or server logs with one click.') },
       { selector: '#auditStreamWrap', title: _t('tutAudit3Title', 'Inspect Payloads'), text: _t('tutAudit3Text', 'Click any log entry with a {...} badge to expand and inspect its full JSON payload or stack trace.') }
-    ].filter((s) => s && s.selector && document.querySelector(s.selector));
+    ].filter((s) => {
+      if (!s || !s.selector) return false;
+      let el = null;
+      try { el = document.querySelector(s.selector); } catch (e) {}
+      if (!el) return false;
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 || rect.height > 0;
+    });
     if (!steps.length) return;
     window.Tutorial.start(steps, {
       next: _t('tutNext', 'Next'),

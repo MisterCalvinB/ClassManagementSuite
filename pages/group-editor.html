@@ -5559,19 +5559,31 @@
 
   // ── Tutorial ─────────────────────────────────────────────────
   function startGeTutorial() {
-    Tutorial.start([
+    if (typeof Tutorial === 'undefined' || typeof Tutorial.start !== 'function') return;
+    var steps = [
       { selector: '#app-hamburger', title: t('tutGe1Title'), text: t('tutGe1Text') },
       { selector: '.ge-active-banner', title: t('tutGe2Title'), text: t('tutGe2Text') },
       { selector: '#ge-groups-body', title: t('tutGe3Title'), text: t('tutGe3Text') },
-      { selector: '#app-nav', title: t('tutGe4Title'), text: t('tutGe4Text') },
+      { selector: '#app-nav .nav-group', title: t('tutGe4Title'), text: t('tutGe4Text') },
       { selector: '#ge-open-add-modal-btn', title: t('tutGe5Title'), text: t('tutGe5Text') },
       { selector: '#app-nav', title: t('tutGe6Title'), text: t('tutGe6Text') }
-    ], {
-      next: t('tutNext'),
-      prev: t('tutPrev'),
-      skip: t('tutSkip'),
-      done: t('tutDone')
+    ].filter(function (s) {
+      if (!s || !s.selector) return false;
+      var el = null;
+      try { el = document.querySelector(s.selector); } catch (e) {}
+      if (!el) return false;
+      if (typeof s.onShow === 'function') return true;
+      var rect = el.getBoundingClientRect();
+      return rect.width > 0 || rect.height > 0;
     });
+    if (steps.length > 0) {
+      Tutorial.start(steps, {
+        next: t('tutNext'),
+        prev: t('tutPrev'),
+        skip: t('tutSkip'),
+        done: t('tutDone')
+      });
+    }
   }
 
   // ── Init ─────────────────────────────────────────────────────
@@ -5580,6 +5592,13 @@
     if (typeof applyTranslations === 'function') applyTranslations();
     loadGroups();
     _initCompetenceOptionsForGroupEditor();
+    try {
+      var tourKey = 'cmt_tour_seen_group_editor';
+      if (!localStorage.getItem(tourKey)) {
+        localStorage.setItem(tourKey, '1');
+        setTimeout(function () { startGeTutorial(); }, 600);
+      }
+    } catch (e) {}
     if (window.Desktop && typeof Desktop.onDataChanged === 'function') {
       window._cmtHotReload = function () { return loadGroups(); };
       Desktop.onDataChanged(function (data) {

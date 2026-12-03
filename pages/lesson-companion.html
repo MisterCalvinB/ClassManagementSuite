@@ -952,7 +952,14 @@
         { selector: '.comp-header-title-wrap', title: t('tutLcComp1Title'), text: t('tutLcComp1Text') },
         { selector: '.comp-header-actions', title: t('tutLcComp2Title'), text: t('tutLcComp2Text') },
         { selector: '#phasesContainer', title: t('tutLcComp3Title'), text: t('tutLcComp3Text') }
-      ].filter(function (s) { return s && s.selector && document.querySelector(s.selector); });
+      ].filter(function (s) {
+        if (!s || !s.selector) return false;
+        var el = null;
+        try { el = document.querySelector(s.selector); } catch (e) {}
+        if (!el) return false;
+        var rect = el.getBoundingClientRect();
+        return rect.width > 0 || rect.height > 0;
+      });
       if (!steps.length) return;
       Tutorial.start(steps, {
         next: t('tutNext', 'Next'),
