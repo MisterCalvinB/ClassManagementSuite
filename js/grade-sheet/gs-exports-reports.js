@@ -1942,7 +1942,8 @@
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font-family: var(--exp-font-family, 'Lexend', system-ui, -apple-system, sans-serif); font-size: ${fitToOnePage ? '10px' : '11px'}; color: var(--exp-text-color, #1e293b); background: var(--exp-bg-page, #fff); line-height: ${fitToOnePage ? '1.25' : '1.35'}; }
         .report-page {
-          width: ${isLandscape ? '297mm' : '210mm'};
+          width: 100%;
+          max-width: ${isLandscape ? '297mm' : '210mm'};
           min-height: ${isLandscape ? '210mm' : '297mm'};
           ${fitToOnePage ? `max-height: ${isLandscape ? '210mm' : '297mm'}; overflow: hidden;` : ''}
           padding: ${fitToOnePage ? '6mm 8mm 5mm 8mm' : '12mm 14mm 10mm 14mm'};
@@ -1999,23 +2000,26 @@
         }
         table, table.report-table, .scale-table {
           width: 100%;
+          max-width: 100%;
+          box-sizing: border-box;
           border-collapse: collapse !important;
-          border: 1px solid #000000 !important;
+          border: var(--exp-border-width, 1px) solid var(--exp-border-color, #000000);
           font-size: ${fitToOnePage ? '9px' : '10.5px'};
           background: var(--exp-bg-surface, #ffffff);
           box-shadow: none !important;
         }
         th, td, table.report-table th, table.report-table td, .scale-table th, .scale-table td {
-          border: 1px solid #000000 !important;
+          border: var(--exp-border-width, 1px) solid var(--exp-border-color, #000000);
           padding: ${fitToOnePage ? '2.5px 5px' : '4px 6px'};
           text-align: left;
           color: var(--exp-text-color, #1e293b);
+          overflow-wrap: anywhere;
         }
         table.report-table { table-layout: auto; }
         table.report-table th, table.report-table td {
           padding: ${fitToOnePage ? '2px 4px' : '3px 5px'};
         }
-        table.report-table th:first-child, table.report-table td:first-child { white-space: nowrap; }
+        table.report-table th:first-child, table.report-table td:first-child { white-space: normal; word-break: break-word; }
         th, thead th, table.report-table th, .scale-table thead th { background: var(--exp-table-th-bg, #f0f0eb); font-weight: 800; color: var(--exp-text-color, #1e293b); border-bottom: 2px solid #000000 !important; }
         table.report-table td.center, table.report-table th.center { text-align: center; padding: ${fitToOnePage ? '2px 3px' : '3px 3px'}; white-space: nowrap; }
         table.report-table td.right, table.report-table th.right { text-align: right; padding: ${fitToOnePage ? '2px 3px' : '3px 3px'}; white-space: nowrap; }
@@ -2142,7 +2146,7 @@
             width: 100% !important;
             max-width: 100% !important;
             min-height: auto !important;
-            padding: 0 5px 6px 0 !important;
+            padding: 2px 6px 6px 6px !important;
             margin: 0 !important;
             page-break-after: always;
             page-break-inside: avoid;
@@ -2150,12 +2154,14 @@
             box-sizing: border-box !important;
           }
           table, table.report-table, .scale-table {
-            border: 1px solid #000000 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            border: var(--exp-border-width, 1px) solid var(--exp-border-color, #000000) !important;
             border-collapse: collapse !important;
             box-shadow: none !important;
           }
           th, td, table.report-table th, table.report-table td, .scale-table th, .scale-table td {
-            border: 1px solid #000000 !important;
+            border: var(--exp-border-width, 1px) solid var(--exp-border-color, #000000) !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
           }
@@ -2235,7 +2241,7 @@
         bars += `<text x="${x + barWidth / 2}" y="${h - 10}" font-size="9.5" font-weight="700" fill="#1e293b" text-anchor="middle">${b.label}</text>`;
       });
 
-      return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" xmlns="http://www.w3.org/2000/svg" style="background:#fff;border:2px solid #333333;box-shadow:3px 3px 0 #555555;border-radius:6px;overflow:visible;">
+      return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" xmlns="http://www.w3.org/2000/svg" style="background:var(--exp-bg-surface, #fff);border:var(--exp-border-width, 2px) solid var(--exp-border-color, #333333);box-shadow:var(--exp-shadow-sm, 3px 3px 0 #555555);border-radius:var(--exp-border-radius-sm, 6px);overflow:visible;">
         <text x="12" y="18" font-size="10.5" font-weight="800" fill="#1e293b" text-transform="uppercase" letter-spacing="0.04em">${title || 'Grade Distribution'}</text>
         ${gridLines}
         <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="#333333" stroke-width="2"/>
@@ -2315,7 +2321,7 @@
         legX -= (s.name.length * 6 + 28);
       });
 
-      return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" xmlns="http://www.w3.org/2000/svg" style="background:#fff;border:2px solid #333333;box-shadow:3px 3px 0 #555555;border-radius:6px;overflow:visible;">
+      return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" xmlns="http://www.w3.org/2000/svg" style="background:var(--exp-bg-surface, #fff);border:var(--exp-border-width, 2px) solid var(--exp-border-color, #333333);box-shadow:var(--exp-shadow-sm, 3px 3px 0 #555555);border-radius:var(--exp-border-radius-sm, 6px);overflow:visible;">
         <text x="12" y="18" font-size="10.5" font-weight="800" fill="#1e293b" text-transform="uppercase" letter-spacing="0.04em">${title || 'Progression'}</text>
         ${legend}
         ${yTicks}
@@ -2392,7 +2398,7 @@
         legX -= (s.name.length * 6 + 28);
       });
 
-      return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" xmlns="http://www.w3.org/2000/svg" style="background:#fff;border:2px solid #333333;box-shadow:3px 3px 0 #555555;border-radius:6px;overflow:visible;">
+      return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" xmlns="http://www.w3.org/2000/svg" style="background:var(--exp-bg-surface, #fff);border:var(--exp-border-width, 2px) solid var(--exp-border-color, #333333);box-shadow:var(--exp-shadow-sm, 3px 3px 0 #555555);border-radius:var(--exp-border-radius-sm, 6px);overflow:visible;">
         <text x="12" y="18" font-size="10.5" font-weight="800" fill="#1e293b" text-transform="uppercase" letter-spacing="0.04em">${title || 'Comparison'}</text>
         ${legend}
         ${yTicks}
@@ -2404,14 +2410,14 @@
 
     function renderNeobrutalistSvgQuartileBox({ min, q1, median, q3, max, studentVal = null, title = "Class Distribution (Quartiles & Extremes)" }) {
       const w = 500;
-      const h = 100;
-      const padL = 36;
-      const padR = 36;
-      const padT = 32;
+      const h = 76;
+      const padL = 32;
+      const padR = 32;
+      const padT = 22;
       const plotW = w - padL - padR;
 
       if (min == null || max == null || min === max) {
-        return `<svg viewBox="0 0 ${w} 50" width="100%" height="50" xmlns="http://www.w3.org/2000/svg" style="background:#fff;border:2px solid #333333;border-radius:6px;"><text x="20" y="30" font-size="10" font-weight="700" fill="#64748b">Insufficient data for distribution box</text></svg>`;
+        return `<svg viewBox="0 0 ${w} 46" width="100%" height="46" xmlns="http://www.w3.org/2000/svg" style="background:#fff;border:2px solid #333333;border-radius:6px;"><text x="16" y="27" font-size="9.5" font-weight="700" fill="#64748b">Insufficient data for distribution box</text></svg>`;
       }
 
       const scaleMin = 1.0;
@@ -2424,33 +2430,33 @@
       const xQ3 = getX(q3 != null ? q3 : max);
       const xMax = getX(max);
 
-      const boxY = padT + 8;
-      const boxH = 22;
+      const boxY = padT + 6;
+      const boxH = 16;
 
       const whisker = `<line x1="${xMin}" y1="${boxY + boxH / 2}" x2="${xMax}" y2="${boxY + boxH / 2}" stroke="#333333" stroke-width="2"/>
-        <line x1="${xMin}" y1="${boxY + 3}" x2="${xMin}" y2="${boxY + boxH - 3}" stroke="#333333" stroke-width="2"/>
-        <line x1="${xMax}" y1="${boxY + 3}" x2="${xMax}" y2="${boxY + boxH - 3}" stroke="#333333" stroke-width="2"/>`;
+        <line x1="${xMin}" y1="${boxY + 2}" x2="${xMin}" y2="${boxY + boxH - 2}" stroke="#333333" stroke-width="2"/>
+        <line x1="${xMax}" y1="${boxY + 2}" x2="${xMax}" y2="${boxY + boxH - 2}" stroke="#333333" stroke-width="2"/>`;
 
       const box = `<rect x="${xQ1}" y="${boxY}" width="${Math.max(2, xQ3 - xQ1)}" height="${boxH}" fill="#e0f2fe" stroke="#333333" stroke-width="2" rx="2"/>
         <line x1="${xMed}" y1="${boxY}" x2="${xMed}" y2="${boxY + boxH}" stroke="#333333" stroke-width="3"/>`;
 
       const labels = `
-        <text x="${xMin}" y="${boxY + boxH + 14}" font-size="8.5" font-weight="800" fill="#1e293b" text-anchor="middle">Min: ${min.toFixed(1)}</text>
-        <text x="${xMed}" y="${boxY - 4}" font-size="8.5" font-weight="800" fill="#1e293b" text-anchor="middle">Median: ${median.toFixed(2)}</text>
-        <text x="${xMax}" y="${boxY + boxH + 14}" font-size="8.5" font-weight="800" fill="#1e293b" text-anchor="middle">Max: ${max.toFixed(1)}</text>
+        <text x="${xMin}" y="${boxY + boxH + 12}" font-size="8" font-weight="800" fill="#1e293b" text-anchor="middle">Min: ${min.toFixed(1)}</text>
+        <text x="${xMed}" y="${boxY + boxH + 12}" font-size="8" font-weight="800" fill="#1e293b" text-anchor="middle">Med: ${median.toFixed(2)}</text>
+        <text x="${xMax}" y="${boxY + boxH + 12}" font-size="8" font-weight="800" fill="#1e293b" text-anchor="middle">Max: ${max.toFixed(1)}</text>
       `;
 
       let studentMarker = '';
       if (studentVal != null && !isNaN(studentVal)) {
         const stuX = getX(studentVal);
         studentMarker = `
-          <polygon points="${stuX},${boxY - 8} ${stuX - 5},${boxY - 16} ${stuX + 5},${boxY - 16}" fill="#e53935" stroke="#333333" stroke-width="1.2" />
-          <text x="${stuX}" y="${boxY - 19}" font-size="9" font-weight="800" fill="#e53935" text-anchor="middle">Student (${studentVal.toFixed(2)})</text>
+          <polygon points="${stuX},${boxY - 1} ${stuX - 4.5},${boxY - 8} ${stuX + 4.5},${boxY - 8}" fill="#e53935" stroke="#333333" stroke-width="1" />
+          <text x="${stuX}" y="${boxY - 10}" font-size="8.5" font-weight="800" fill="#e53935" text-anchor="middle">You: ${studentVal.toFixed(2)}</text>
         `;
       }
 
-      return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" xmlns="http://www.w3.org/2000/svg" style="background:#fff;border:2px solid #333333;box-shadow:3px 3px 0 #555555;border-radius:6px;overflow:visible;">
-        <text x="12" y="18" font-size="10.5" font-weight="800" fill="#1e293b" text-transform="uppercase" letter-spacing="0.04em">${title}</text>
+      return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" style="background:var(--exp-bg-surface, #fff);border:var(--exp-border-width, 2px) solid var(--exp-border-color, #333333);box-shadow:var(--exp-shadow-sm, 3px 3px 0 #555555);border-radius:var(--exp-border-radius-sm, 6px);overflow:visible;box-sizing:border-box;max-height:${h}px;">
+        <text x="10" y="14" font-size="9.5" font-weight="800" fill="#1e293b" text-transform="uppercase" letter-spacing="0.04em">${title}</text>
         ${whisker}
         ${box}
         ${labels}
@@ -2458,16 +2464,16 @@
       </svg>`;
     }
 
-    function renderNeobrutalistSvgBenchmarkGauge({ studentVal, classAvg, maxVal = 6, minVal = 1, label = "Grade Benchmark" }) {
+    function renderNeobrutalistSvgBenchmarkGauge({ studentVal, classAvg, maxVal = 6, minVal = 1, label = "Grade Benchmark", showScaleTicks = true }) {
       const w = 480;
-      const h = 76;
-      const padL = 32;
-      const padR = 32;
-      const padT = 28;
+      const h = showScaleTicks ? 72 : 58;
+      const padL = 24;
+      const padR = 24;
+      const padT = 22;
       const plotW = w - padL - padR;
 
       const getX = v => padL + ((Math.max(minVal, Math.min(maxVal, v)) - minVal) / (maxVal - minVal)) * plotW;
-      const barH = 14;
+      const barH = 10;
       const barY = padT + 4;
 
       const passX = getX(4.0);
@@ -2477,16 +2483,39 @@
       const stuX = getX(studentVal != null ? studentVal : minVal);
       const avgX = getX(classAvg != null ? classAvg : minVal);
 
-      return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" style="background:#fff;border:2px solid #333333;box-shadow:3px 3px 0 #555555;border-radius:6px;overflow:visible;box-sizing:border-box;min-height:${h}px;">
-        <text x="12" y="16" font-size="10" font-weight="800" fill="#1e293b" text-transform="uppercase" letter-spacing="0.04em">${label}</text>
-        <rect x="${padL}" y="${barY}" width="${redW}" height="${barH}" fill="#ffcdd2" stroke="#333333" stroke-width="2"/>
-        <rect x="${passX}" y="${barY}" width="${greenW}" height="${barH}" fill="#c8e6c9" stroke="#333333" stroke-width="2"/>
-        
-        <line x1="${avgX}" y1="${barY - 3}" x2="${avgX}" y2="${barY + barH + 3}" stroke="#1976d2" stroke-width="2.5"/>
-        <text x="${avgX}" y="${barY + barH + 15}" font-size="8.5" font-weight="800" fill="#1976d2" text-anchor="middle">Class Mean: ${classAvg != null ? classAvg.toFixed(2) : '-'}</text>
+      const youLbl = (typeof t === 'function' && t('gsRptYouMarker') && t('gsRptYouMarker') !== 'gsRptYouMarker')
+        ? t('gsRptYouMarker').replace('{val}', studentVal != null ? studentVal.toFixed(2) : '-')
+        : `You: ${studentVal != null ? studentVal.toFixed(2) : '-'}`;
+      const avgLbl = (typeof t === 'function' && t('gsRptClassAvgMarker') && t('gsRptClassAvgMarker') !== 'gsRptClassAvgMarker')
+        ? t('gsRptClassAvgMarker').replace('{val}', classAvg != null ? classAvg.toFixed(2) : '-')
+        : `Class Avg: ${classAvg != null ? classAvg.toFixed(2) : '-'}`;
+      const passLbl = (typeof t === 'function' && t('gsRptPassThreshold') && t('gsRptPassThreshold') !== 'gsRptPassThreshold')
+        ? t('gsRptPassThreshold').replace('{val}', '4.0')
+        : 'Pass (4.0)';
 
-        <polygon points="${stuX},${barY} ${stuX - 5},${barY - 8} ${stuX + 5},${barY - 8}" fill="#333333" stroke="#333333" stroke-width="1"/>
-        <text x="${stuX}" y="${barY - 11}" font-size="9" font-weight="800" fill="#1e293b" text-anchor="middle">Score: ${studentVal != null ? studentVal.toFixed(2) : '-'}</text>
+      let ticksSvg = '';
+      if (showScaleTicks) {
+        const ticks = [];
+        for (let v = minVal; v <= maxVal; v += 1) {
+          const tx = getX(v);
+          const isPass = v === 4;
+          ticks.push(`<line x1="${tx}" y1="${barY + barH}" x2="${tx}" y2="${barY + barH + 3}" stroke="#333333" stroke-width="${isPass ? 2 : 1}"/>`);
+          ticks.push(`<text x="${tx}" y="${barY + barH + 11}" font-size="7.5" font-weight="${isPass ? '800' : '600'}" fill="${isPass ? '#166534' : '#64748b'}" text-anchor="middle">${isPass ? passLbl : v}</text>`);
+        }
+        ticksSvg = ticks.join('');
+      }
+      const avgLabelY = showScaleTicks ? (barY + barH + 22) : (barY + barH + 12);
+
+      return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" style="background:var(--exp-bg-surface, #fff);border:var(--exp-border-width, 2px) solid var(--exp-border-color, #333333);box-shadow:var(--exp-shadow-sm, 3px 3px 0 #555555);border-radius:var(--exp-border-radius-sm, 6px);overflow:visible;box-sizing:border-box;max-height:${h}px;">
+        <text x="10" y="13" font-size="9.5" font-weight="800" fill="#1e293b" text-transform="uppercase" letter-spacing="0.04em">${escapeHtml(label)}</text>
+        <rect x="${padL}" y="${barY}" width="${redW}" height="${barH}" fill="#ffcdd2" stroke="#333333" stroke-width="1.8"/>
+        <rect x="${passX}" y="${barY}" width="${greenW}" height="${barH}" fill="#c8e6c9" stroke="#333333" stroke-width="1.8"/>
+        ${ticksSvg}
+        <line x1="${avgX}" y1="${barY - 2}" x2="${avgX}" y2="${barY + barH + 2}" stroke="#1976d2" stroke-width="2.2"/>
+        <text x="${avgX}" y="${avgLabelY}" font-size="8" font-weight="800" fill="#1976d2" text-anchor="middle">${escapeHtml(avgLbl)}</text>
+
+        <polygon points="${stuX},${barY} ${stuX - 4.5},${barY - 7} ${stuX + 4.5},${barY - 7}" fill="#333333" stroke="#333333" stroke-width="1"/>
+        <text x="${stuX}" y="${barY - 9}" font-size="8.5" font-weight="800" fill="#1e293b" text-anchor="middle">${escapeHtml(youLbl)}</text>
       </svg>`;
     }
 
@@ -2519,7 +2548,7 @@
         `;
       });
 
-      return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" xmlns="http://www.w3.org/2000/svg" style="background:#fff;border:2px solid #333333;box-shadow:3px 3px 0 #555555;border-radius:6px;overflow:visible;">
+      return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" xmlns="http://www.w3.org/2000/svg" style="background:var(--exp-bg-surface, #fff);border:var(--exp-border-width, 2px) solid var(--exp-border-color, #333333);box-shadow:var(--exp-shadow-sm, 3px 3px 0 #555555);border-radius:var(--exp-border-radius-sm, 6px);overflow:visible;">
         <text x="12" y="18" font-size="10.5" font-weight="800" fill="#1e293b" text-transform="uppercase" letter-spacing="0.04em">${title}</text>
         ${rows}
       </svg>`;
@@ -2527,9 +2556,32 @@
 
     // ── Class Report HTML Builders ──
 
+    function buildClassChartsHtml(charts) {
+      const visible = (charts || []).filter(Boolean);
+      if (!visible.length) return '';
+      const rows = [];
+      for (let i = 0; i < visible.length; i += 2) {
+        const pair = visible.slice(i, i + 2);
+        const cols = pair.length === 1 ? '1fr' : '1fr 1fr';
+        rows.push(`<div class="charts-row" style="grid-template-columns:${cols};margin-top:${i > 0 ? '4px' : '0'};">${pair.map(svg => `<div>${svg}</div>`).join('')}</div>`);
+      }
+      return rows.join('');
+    }
+
     function buildClassYearReportHtml(classObj, fitToOnePage = getReportFitToOnePage(), options = {}) {
       ensureClassStructures(classObj);
       const opts = (typeof options === 'object' && options !== null) ? options : {};
+      const incKpi = opts.classKpi !== undefined ? !!opts.classKpi : getClassReportOpt('classKpi', true);
+      const incHist = opts.classHist !== undefined ? !!opts.classHist : getClassReportOpt('classHist', true);
+      const incTimeline = opts.classTimeline !== undefined ? !!opts.classTimeline : getClassReportOpt('classTimeline', true);
+      const incQuartile = opts.classQuartile !== undefined ? !!opts.classQuartile : getClassReportOpt('classQuartile', true);
+      const incS1S2 = opts.classS1S2 !== undefined ? !!opts.classS1S2 : getClassReportOpt('classS1S2', true);
+      const progStyle = opts.classProgStyle || getClassReportOpt('classProgStyle', 'line');
+      const colRank = opts.classColRank !== undefined ? !!opts.classColRank : getClassReportOpt('classColRank', true);
+      const colTests = opts.classColTests !== undefined ? !!opts.classColTests : getClassReportOpt('classColTests', true);
+      const colAvg = opts.classColAvg !== undefined ? !!opts.classColAvg : getClassReportOpt('classColAvg', true);
+      const showStatsRow = opts.classStatsRow !== undefined ? !!opts.classStatsRow : getClassReportOpt('classStatsRow', true);
+      const sortOrder = opts.classSortOrder || getClassReportOpt('classSortOrder', 'rank');
       const incChips = opts.includeObservationChips !== undefined
         ? !!opts.includeObservationChips
         : (opts.includeObservations !== undefined ? !!opts.includeObservations : getReportIncludeObservationChips());
@@ -2599,11 +2651,19 @@
         title: t('gsChartS1S2Dist') || "S1 vs S2 Grade Distribution"
       });
 
-      const timelineSvg = renderNeobrutalistSvgTimeline({
-        series: [{ name: t('gsKpiClassAvg') || "Class Mean", data: classTimelineData, color: "#111", strokeWidth: 3 }],
-        categories: allTestCategories.length ? allTestCategories : [t('gsCardNoTests') || "No tests"],
-        title: t('gsChartAnnualProgression') || "Annual Test Progression Timeline"
-      });
+      const timelineSvg = progStyle === 'bar'
+        ? renderNeobrutalistSvgGroupedBars({
+            categories: allTestCategories.length ? allTestCategories : [t('gsCardNoTests') || "No tests"],
+            series: [{ name: t('gsKpiClassAvg') || "Class Mean", data: classTimelineData, color: "#5b8fcc" }],
+            title: t('gsChartAnnualProgression') || "Annual Test Progression Timeline",
+            yMin: 1,
+            yMax: 6
+          })
+        : renderNeobrutalistSvgTimeline({
+            series: [{ name: t('gsKpiClassAvg') || "Class Mean", data: classTimelineData, color: "#111", strokeWidth: 3 }],
+            categories: allTestCategories.length ? allTestCategories : [t('gsCardNoTests') || "No tests"],
+            title: t('gsChartAnnualProgression') || "Annual Test Progression Timeline"
+          });
 
       const quartileSvg = renderNeobrutalistSvgQuartileBox({
         min: yearStats.min,
@@ -2615,30 +2675,57 @@
       });
 
       // Build Table
-      const sortedStudents = [...studentRows].sort((a, b) => (b.yearAvg || 0) - (a.yearAvg || 0));
+      const nameMode = getGsNameDisplayMode();
+      const sortedStudents = [...studentRows].sort((a, b) => {
+        if (sortOrder === 'name') {
+          const na = (a.student.lastName || '') + ' ' + (a.student.firstName || '');
+          const nb = (b.student.lastName || '') + ' ' + (b.student.firstName || '');
+          return na.localeCompare(nb);
+        }
+        return (b.yearAvg || 0) - (a.yearAvg || 0);
+      });
       const trs = sortedStudents.map((r, idx) => {
-        const nameMode = getGsNameDisplayMode();
         const fullName = (window.StudentNameUtils && typeof StudentNameUtils.formatStudentName === 'function')
           ? StudentNameUtils.formatStudentName(r.student, nameMode)
           : `${r.student.firstName || ''} ${r.student.lastName || ''}`.trim();
-        const s1Cells = r.s1Grades.map((g, ti) => {
+        const s1Cells = colTests ? r.s1Grades.map((g, ti) => {
           const cfg = classObj.testConfigs && classObj.testConfigs.sem1 ? classObj.testConfigs.sem1[ti] : null;
           return `<td class="center" style="${gradeColor(g, cfg)}">${g != null ? fmtN(g) : '-'}</td>`;
-        }).join('');
-        const s2Cells = r.s2Grades.map((g, ti) => {
+        }).join('') : '';
+        const s2Cells = colTests ? r.s2Grades.map((g, ti) => {
           const cfg = classObj.testConfigs && classObj.testConfigs.sem2 ? classObj.testConfigs.sem2[ti] : null;
           return `<td class="center" style="${gradeColor(g, cfg)}">${g != null ? fmtN(g) : '-'}</td>`;
-        }).join('');
+        }).join('') : '';
         return `<tr>
-          <td class="center" style="font-weight:700;">${idx + 1}</td>
+          ${colRank ? `<td class="center" style="font-weight:700;">${idx + 1}</td>` : ''}
           <td style="font-weight:700;">${escapeHtml(fullName)}</td>
           ${s1Cells}
-          <td class="center" style="font-weight:700;${gradeColor(r.sem1Avg)}">${r.sem1Avg != null ? fmtAvg(r.sem1Avg) : '-'}</td>
+          ${colAvg ? `<td class="center" style="font-weight:700;${gradeColor(r.sem1Avg)}">${r.sem1Avg != null ? fmtAvg(r.sem1Avg) : '-'}</td>` : ''}
           ${s2Cells}
-          <td class="center" style="font-weight:700;${gradeColor(r.sem2Avg)}">${r.sem2Avg != null ? fmtAvg(r.sem2Avg) : '-'}</td>
-          <td class="center" style="font-weight:800;${gradeColor(r.yearAvg)}">${r.yearAvg != null ? fmtAvg(r.yearAvg) : '-'}</td>
+          ${colAvg ? `<td class="center" style="font-weight:700;${gradeColor(r.sem2Avg)}">${r.sem2Avg != null ? fmtAvg(r.sem2Avg) : '-'}</td>` : ''}
+          ${colAvg ? `<td class="center" style="font-weight:800;${gradeColor(r.yearAvg)}">${r.yearAvg != null ? fmtAvg(r.yearAvg) : '-'}</td>` : ''}
         </tr>`;
       }).join('');
+
+      const s1TestStats = Array.from({ length: n1 }, (_, i) => calcComprehensiveStats(studentRows.map(r => r.s1Grades[i]).filter(v => v != null)));
+      const s2TestStats = Array.from({ length: n2 }, (_, i) => calcComprehensiveStats(studentRows.map(r => r.s2Grades[i]).filter(v => v != null)));
+      const buildYearStatRow = (label, fn) => {
+        const span = colRank ? 2 : 1;
+        return `<tr class="stats-row">
+          <td colspan="${span}" style="font-weight:800;">${escapeHtml(label)}</td>
+          ${colTests ? s1TestStats.map(s => `<td class="center">${s[fn] != null ? fmtN(s[fn]) : '-'}</td>`).join('') : ''}
+          ${colAvg ? `<td class="center">${s1Stats[fn] != null ? fmtAvg(s1Stats[fn]) : '-'}</td>` : ''}
+          ${colTests ? s2TestStats.map(s => `<td class="center">${s[fn] != null ? fmtN(s[fn]) : '-'}</td>`).join('') : ''}
+          ${colAvg ? `<td class="center">${s2Stats[fn] != null ? fmtAvg(s2Stats[fn]) : '-'}</td>` : ''}
+          ${colAvg ? `<td class="center">${yearStats[fn] != null ? fmtAvg(yearStats[fn]) : '-'}</td>` : ''}
+        </tr>`;
+      };
+      const yearStatsRowsHtml = showStatsRow
+        ? buildYearStatRow(t('gsStatAvg') || 'Mean', 'mean')
+          + buildYearStatRow(t('gsStatMedian') || 'Median', 'median')
+          + buildYearStatRow(t('gsStatMin') || 'Min', 'min')
+          + buildYearStatRow(t('gsStatMax') || 'Max', 'max')
+        : '';
 
       const esc = escapeHtml;
       return `<!DOCTYPE html><html><head><meta charset="utf-8">
@@ -2653,7 +2740,7 @@
             <div class="report-meta">${t('gsReportGenerated') || 'Generated:'} ${new Date().toLocaleDateString()}</div>
           </div>
 
-          <div class="kpi-grid">
+          ${incKpi ? `<div class="kpi-grid">
             <div class="kpi-card">
               <div class="kpi-label">${t('gsKpiAnnualClassMean') || 'Annual Class Mean'}</div>
               <div class="kpi-value">${yearStats.mean != null ? yearStats.mean.toFixed(2) : '-'}</div>
@@ -2684,33 +2771,31 @@
               <div class="kpi-value">${yearStats.min != null ? yearStats.min.toFixed(1) : '-'} / ${yearStats.max != null ? yearStats.max.toFixed(1) : '-'}</div>
               <div class="kpi-sub">Range: ${yearStats.min != null && yearStats.max != null ? (yearStats.max - yearStats.min).toFixed(1) : '-'} pts</div>
             </div>
-          </div>
+          </div>` : ''}
 
-          <div class="charts-row">
-            <div>${histSvg}</div>
-            <div>${compBarsSvg}</div>
-          </div>
-
-          <div class="charts-row" style="margin-top:2px;">
-            <div>${timelineSvg}</div>
-            <div>${quartileSvg}</div>
-          </div>
+          ${buildClassChartsHtml([
+            incHist ? histSvg : null,
+            incS1S2 ? compBarsSvg : null,
+            incTimeline ? timelineSvg : null,
+            incQuartile ? quartileSvg : null
+          ])}
 
           <div class="section-heading" style="margin-top:6px;">${t('gsReportMatrixTitle') || 'Annual Student Roster & Performance Matrix'}</div>
           <table class="report-table">
             <thead>
               <tr>
-                <th class="center" style="width:36px;">#</th>
+                ${colRank ? `<th class="center" style="width:36px;">#</th>` : ''}
                 <th style="width:180px;">${t('gsColStudentName') || 'Student Name'}</th>
-                ${s1TestNames.map(t => `<th class="center">${esc(t)}</th>`).join('')}
-                <th class="center cell-sem1-avg">${t('gsColS1Avg') || 'S1 Avg'}</th>
-                ${s2TestNames.map(t => `<th class="center">${esc(t)}</th>`).join('')}
-                <th class="center cell-sem2-avg">${t('gsColS2Avg') || 'S2 Avg'}</th>
-                <th class="center cell-year-avg">${t('gsColYearAvg') || 'Year Avg'}</th>
+                ${colTests ? s1TestNames.map(t => `<th class="center">${esc(t)}</th>`).join('') : ''}
+                ${colAvg ? `<th class="center cell-sem1-avg">${t('gsColS1Avg') || 'S1 Avg'}</th>` : ''}
+                ${colTests ? s2TestNames.map(t => `<th class="center">${esc(t)}</th>`).join('') : ''}
+                ${colAvg ? `<th class="center cell-sem2-avg">${t('gsColS2Avg') || 'S2 Avg'}</th>` : ''}
+                ${colAvg ? `<th class="center cell-year-avg">${t('gsColYearAvg') || 'Year Avg'}</th>` : ''}
               </tr>
             </thead>
             <tbody>
               ${trs}
+              ${yearStatsRowsHtml}
             </tbody>
           </table>
           ${(() => {
@@ -2730,6 +2815,16 @@
     function buildClassSemesterReportHtml(classObj, sem, fitToOnePage = getReportFitToOnePage(), options = {}) {
       ensureClassStructures(classObj);
       const opts = (typeof options === 'object' && options !== null) ? options : {};
+      const incKpi = opts.classKpi !== undefined ? !!opts.classKpi : getClassReportOpt('classKpi', true);
+      const incHist = opts.classHist !== undefined ? !!opts.classHist : getClassReportOpt('classHist', true);
+      const incTimeline = opts.classTimeline !== undefined ? !!opts.classTimeline : getClassReportOpt('classTimeline', true);
+      const incQuartile = opts.classQuartile !== undefined ? !!opts.classQuartile : getClassReportOpt('classQuartile', true);
+      const progStyle = opts.classProgStyle || getClassReportOpt('classProgStyle', 'line');
+      const colRank = opts.classColRank !== undefined ? !!opts.classColRank : getClassReportOpt('classColRank', true);
+      const colTests = opts.classColTests !== undefined ? !!opts.classColTests : getClassReportOpt('classColTests', true);
+      const colAvg = opts.classColAvg !== undefined ? !!opts.classColAvg : getClassReportOpt('classColAvg', true);
+      const showStatsRow = opts.classStatsRow !== undefined ? !!opts.classStatsRow : getClassReportOpt('classStatsRow', true);
+      const sortOrder = opts.classSortOrder || getClassReportOpt('classSortOrder', 'rank');
       const incChips = opts.includeObservationChips !== undefined
         ? !!opts.includeObservationChips
         : (opts.includeObservations !== undefined ? !!opts.includeObservations : getReportIncludeObservationChips());
@@ -2762,11 +2857,19 @@
         title: `${semLabel} — ${t('gsChartGradeDist') || 'Grade Distribution'}`
       });
 
-      const timelineSvg = renderNeobrutalistSvgTimeline({
-        series: [{ name: t('gsKpiClassAvg') || "Class Mean", data: testMeans, color: "#111", strokeWidth: 3 }],
-        categories: testNames.length ? testNames : [t('gsCardNoTests') || "No tests"],
-        title: t('gsChartDifficultyProgression') || "Test Difficulty & Mean Progression"
-      });
+      const timelineSvg = progStyle === 'bar'
+        ? renderNeobrutalistSvgGroupedBars({
+            categories: testNames.length ? testNames : [t('gsCardNoTests') || "No tests"],
+            series: [{ name: t('gsKpiClassAvg') || "Class Mean", data: testMeans, color: "#5b8fcc" }],
+            title: t('gsChartDifficultyProgression') || "Test Difficulty & Mean Progression",
+            yMin: 1,
+            yMax: 6
+          })
+        : renderNeobrutalistSvgTimeline({
+            series: [{ name: t('gsKpiClassAvg') || "Class Mean", data: testMeans, color: "#111", strokeWidth: 3 }],
+            categories: testNames.length ? testNames : [t('gsCardNoTests') || "No tests"],
+            title: t('gsChartDifficultyProgression') || "Test Difficulty & Mean Progression"
+          });
 
       const quartileSvg = renderNeobrutalistSvgQuartileBox({
         min: semStats.min,
@@ -2777,23 +2880,46 @@
         title: `${semLabel} — ${t('gsChartQuartilesExtremes') || 'Quartiles & Extremes'}`
       });
 
-      const sortedStudents = [...studentRows].sort((a, b) => (b.semAvg || 0) - (a.semAvg || 0));
+      const nameMode = getGsNameDisplayMode();
+      const sortedStudents = [...studentRows].sort((a, b) => {
+        if (sortOrder === 'name') {
+          const na = (a.student.lastName || '') + ' ' + (a.student.firstName || '');
+          const nb = (b.student.lastName || '') + ' ' + (b.student.firstName || '');
+          return na.localeCompare(nb);
+        }
+        return (b.semAvg || 0) - (a.semAvg || 0);
+      });
       const trs = sortedStudents.map((r, idx) => {
-        const nameMode = getGsNameDisplayMode();
         const fullName = (window.StudentNameUtils && typeof StudentNameUtils.formatStudentName === 'function')
           ? StudentNameUtils.formatStudentName(r.student, nameMode)
           : `${r.student.firstName || ''} ${r.student.lastName || ''}`.trim();
-        const testCells = r.grades.map((g, ti) => {
+        const testCells = colTests ? r.grades.map((g, ti) => {
           const cfg = (classObj.testConfigs && classObj.testConfigs[sem]) ? classObj.testConfigs[sem][ti] : null;
           return `<td class="center" style="${gradeColor(g, cfg)}">${g != null ? fmtN(g) : '-'}</td>`;
-        }).join('');
+        }).join('') : '';
         return `<tr>
-          <td class="center" style="font-weight:700;">${idx + 1}</td>
+          ${colRank ? `<td class="center" style="font-weight:700;">${idx + 1}</td>` : ''}
           <td style="font-weight:700;">${escapeHtml(fullName)}</td>
           ${testCells}
-          <td class="center" style="font-weight:800;${gradeColor(r.semAvg)}">${r.semAvg != null ? fmtAvg(r.semAvg) : '-'}</td>
+          ${colAvg ? `<td class="center" style="font-weight:800;${gradeColor(r.semAvg)}">${r.semAvg != null ? fmtAvg(r.semAvg) : '-'}</td>` : ''}
         </tr>`;
       }).join('');
+
+      const semTestStats = Array.from({ length: n }, (_, i) => calcComprehensiveStats(studentRows.map(r => r.grades[i]).filter(v => v != null)));
+      const buildSemStatRow = (label, fn) => {
+        const span = colRank ? 2 : 1;
+        return `<tr class="stats-row">
+          <td colspan="${span}" style="font-weight:800;">${escapeHtml(label)}</td>
+          ${colTests ? semTestStats.map(s => `<td class="center">${s[fn] != null ? fmtN(s[fn]) : '-'}</td>`).join('') : ''}
+          ${colAvg ? `<td class="center">${semStats[fn] != null ? fmtAvg(semStats[fn]) : '-'}</td>` : ''}
+        </tr>`;
+      };
+      const semStatsRowsHtml = showStatsRow
+        ? buildSemStatRow(t('gsStatAvg') || 'Mean', 'mean')
+          + buildSemStatRow(t('gsStatMedian') || 'Median', 'median')
+          + buildSemStatRow(t('gsStatMin') || 'Min', 'min')
+          + buildSemStatRow(t('gsStatMax') || 'Max', 'max')
+        : '';
 
       const esc = escapeHtml;
       return `<!DOCTYPE html><html><head><meta charset="utf-8">
@@ -2808,7 +2934,7 @@
             <div class="report-meta">${t('gsReportGenerated') || 'Generated:'} ${new Date().toLocaleDateString()}</div>
           </div>
 
-          <div class="kpi-grid">
+          ${incKpi ? `<div class="kpi-grid">
             <div class="kpi-card">
               <div class="kpi-label">${t('gsKpiSemesterMean') || 'Semester Mean'}</div>
               <div class="kpi-value">${semStats.mean != null ? semStats.mean.toFixed(2) : '-'}</div>
@@ -2829,27 +2955,27 @@
               <div class="kpi-value">${semStats.min != null ? semStats.min.toFixed(1) : '-'} / ${semStats.max != null ? semStats.max.toFixed(1) : '-'}</div>
               <div class="kpi-sub">Range: ${semStats.min != null && semStats.max != null ? (semStats.max - semStats.min).toFixed(1) : '-'} pts</div>
             </div>
-          </div>
+          </div>` : ''}
 
-          <div class="charts-row">
-            <div>${histSvg}</div>
-            <div>${timelineSvg}</div>
-          </div>
-
-          <div style="margin-top:2px;">${quartileSvg}</div>
+          ${buildClassChartsHtml([
+            incHist ? histSvg : null,
+            incTimeline ? timelineSvg : null,
+            incQuartile ? quartileSvg : null
+          ])}
 
           <div class="section-heading" style="margin-top:6px;">${t('gsReportSemesterRoster') || 'Semester Student Roster & Grades'}</div>
           <table class="report-table">
             <thead>
               <tr>
-                <th class="center" style="width:36px;">#</th>
+                ${colRank ? `<th class="center" style="width:36px;">#</th>` : ''}
                 <th style="width:200px;">${t('gsColStudentName') || 'Student Name'}</th>
-                ${testNames.map(t => `<th class="center">${esc(t)}</th>`).join('')}
-                <th class="center" style="background:#fff9c4;width:80px;">${t('gsHeaderSemAvg') || 'Sem Avg'}</th>
+                ${colTests ? testNames.map(t => `<th class="center">${esc(t)}</th>`).join('') : ''}
+                ${colAvg ? `<th class="center" style="background:#fff9c4;width:80px;">${t('gsHeaderSemAvg') || 'Sem Avg'}</th>` : ''}
               </tr>
             </thead>
             <tbody>
               ${trs}
+              ${semStatsRowsHtml}
             </tbody>
           </table>
           ${(() => {
@@ -3118,8 +3244,10 @@
 
     // ── Student Report HTML Builders ──
 
-    function buildStudentYearReportHtml(classObj, student, fitToOnePage = getReportFitToOnePage()) {
+    function buildStudentYearReportHtml(classObj, student, fitToOnePage = getReportFitToOnePage(), options = {}) {
       ensureClassStructures(classObj);
+      const opts = (typeof options === 'object' && options !== null) ? options : {};
+      const templateId = opts.individualTemplate || getReportTemplate();
       const n1 = classObj.testCounts.sem1;
       const n2 = classObj.testCounts.sem2;
 
@@ -3208,6 +3336,29 @@
       });
 
       const esc = escapeHtml;
+      if (templateId !== 'classic' && window.GsReportTemplates) {
+        const reportCss = getNeobrutalistReportCss(false, fitToOnePage);
+        const autoScaleScript = getReportAutoScaleScript(false, fitToOnePage);
+        const customTpl = templateId.startsWith('custom-') ? GsReportTemplates.getCustomTemplateById(templateId) : null;
+        if (customTpl) {
+          return GsReportTemplates.renderCustomTemplateHtml(customTpl, 'year', {
+            fullName, className: classObj.name, year: classObj.year || '',
+            studentVal: c.yearAvg, classMean: classYearStats.mean, fmtFn: fmtAvg,
+            gradeStr: c.yearAvg != null ? fmtAvg(c.yearAvg) : '—',
+            gradeBadgeHtml: `${t('gsColGrade') || 'Grade'}: ${c.yearAvg != null ? fmtAvg(c.yearAvg) : '—'}`,
+            timelineSvg, quartileSvg,
+            criteriaBlockHtml: `<table class="report-table"><tbody>${testRows.join('')}</tbody></table>`,
+            classRankStr: `#${c.rank || '-'} / ${classObj.students.length}`,
+            fitPage: fitToOnePage, reportCss, autoScaleScript
+          });
+        }
+        return GsReportTemplates.buildStudentYearHtml(templateId, {
+          fullName, className: classObj.name, year: classObj.year || '',
+          c, classYearStats, totalStudents: classObj.students.length,
+          timelineSvg, quartileSvg, testRowsHtml: testRows.join(''),
+          fitPage: fitToOnePage, reportCss, autoScaleScript, fmtAvg
+        });
+      }
       return `<!DOCTYPE html><html><head><meta charset="utf-8">
         <title>${esc(fullName)} - Annual Student Report</title>
         <style>${getNeobrutalistReportCss(false, fitToOnePage)}</style></head><body>
@@ -3270,8 +3421,10 @@
       </body></html>`;
     }
 
-    function buildStudentSemesterReportHtml(classObj, student, sem, fitToOnePage = getReportFitToOnePage()) {
+    function buildStudentSemesterReportHtml(classObj, student, sem, fitToOnePage = getReportFitToOnePage(), options = {}) {
       ensureClassStructures(classObj);
+      const opts = (typeof options === 'object' && options !== null) ? options : {};
+      const templateId = opts.individualTemplate || getReportTemplate();
       const semLabel = sem === "sem2" ? t('gsSem2') : t('gsSem1');
       const n = classObj.testCounts[sem];
 
@@ -3303,7 +3456,7 @@
       const gaugeSvg = renderNeobrutalistSvgBenchmarkGauge({
         studentVal: studentAvg,
         classAvg: classSemStats.mean,
-        label: `${semLabel} Performance Benchmark`
+        label: (t('gsRptGaugeTitle') && t('gsRptGaugeTitle') !== 'gsRptGaugeTitle') ? t('gsRptGaugeTitle') : `${semLabel} Performance Benchmark`
       });
 
       const nameMode = getGsNameDisplayMode();
@@ -3338,6 +3491,34 @@
       }
 
       const esc = escapeHtml;
+      if (templateId !== 'classic' && window.GsReportTemplates) {
+        const reportCss = getNeobrutalistReportCss(false, fitToOnePage);
+        const autoScaleScript = getReportAutoScaleScript(false, fitToOnePage);
+        const passedCount = studentGrades.filter(g => g != null && g >= 4.0).length;
+        const gradedCount = studentGrades.filter(g => g != null).length;
+        const belowPassCount = studentGrades.filter(g => g != null && g < 4.0).length;
+        const customTpl = templateId.startsWith('custom-') ? GsReportTemplates.getCustomTemplateById(templateId) : null;
+        if (customTpl) {
+          return GsReportTemplates.renderCustomTemplateHtml(customTpl, 'semester', {
+            fullName, className: classObj.name, year: classObj.year || '', semLabel,
+            studentVal: studentAvg, classMean: classSemStats.mean, fmtFn: fmtAvg,
+            gradeStr: studentAvg != null ? fmtAvg(studentAvg) : '—',
+            gradeBadgeHtml: `${t('gsColGrade') || 'Grade'}: ${studentAvg != null ? fmtAvg(studentAvg) : '—'}`,
+            gaugeSvg, timelineSvg,
+            criteriaBlockHtml: `<table class="report-table"><tbody>${testRows.join('')}</tbody></table>`,
+            classRankStr: `#${c.rank || '-'} / ${classObj.students.length}`,
+            testsPassedStr: `${passedCount} / ${gradedCount}`,
+            fitPage: fitToOnePage, reportCss, autoScaleScript
+          });
+        }
+        return GsReportTemplates.buildStudentSemesterHtml(templateId, {
+          fullName, className: classObj.name, year: classObj.year || '', semLabel,
+          studentAvg, classSemStats, rank: c.rank, totalStudents: classObj.students.length,
+          passedCount, gradedCount, belowPassCount,
+          timelineSvg, gaugeSvg, testRowsHtml: testRows.join(''),
+          fitPage: fitToOnePage, reportCss, autoScaleScript, fmtAvg
+        });
+      }
       return `<!DOCTYPE html><html><head><meta charset="utf-8">
         <title>${esc(fullName)} - ${esc(semLabel)} Student Report</title>
         <style>${getNeobrutalistReportCss(false, fitToOnePage)}</style></head><body>
@@ -3438,7 +3619,7 @@
       const gaugeSvg = renderNeobrutalistSvgBenchmarkGauge({
         studentVal: grade,
         classAvg: classTestStats.mean,
-        label: "Student Score vs. Class Mean"
+        label: (t('gsRptGaugeTitle') && t('gsRptGaugeTitle') !== 'gsRptGaugeTitle') ? t('gsRptGaugeTitle') : "Student Score vs. Class Mean"
       });
 
       // Criteria Table Rows
@@ -3513,6 +3694,36 @@
       </table>`;
 
       const esc = escapeHtml;
+      const templateId = opts.individualTemplate || getReportTemplate();
+      if (templateId !== 'classic' && window.GsReportTemplates) {
+        const reportCss = getNeobrutalistReportCss(false, fitPage);
+        const autoScaleScript = getReportAutoScaleScript(false, fitPage);
+        const scoredTotal = (totals.totalScored || 0) + (totals.totalBonusScored || 0);
+        const maxTotal = defaultTotals.totalPossible || 0;
+        const ptsPct = maxTotal > 0 ? Math.round((scoredTotal / maxTotal) * 100) + '%' : '-';
+        const customTpl = templateId.startsWith('custom-') ? GsReportTemplates.getCustomTemplateById(templateId) : null;
+        if (customTpl) {
+          return GsReportTemplates.renderCustomTemplateHtml(customTpl, 'test', {
+            fullName, className: classObj.name, semLabel, testLabel, testDate: config.testDate || 'N/A',
+            studentVal: grade, classMean: classTestStats.mean, fmtFn: fmtN,
+            gradeStr: grade != null ? fmtN(grade) : '—',
+            gradeBadgeHtml: `${t('gsColGrade') || 'Grade'}: ${grade != null ? fmtN(grade) : '—'}`,
+            pointsScoredStr: fmtN(scoredTotal), pointsPossibleStr: fmtN(maxTotal), pointsPercentStr: ptsPct,
+            gaugeSvg,
+            criteriaBlockHtml: (incCriteria && criteriaRows) ? `<table class="report-table"><tbody>${criteriaRows}</tbody></table>` : '',
+            obsHtml: incObs ? obsHtml : '',
+            scaleTableHtml: incScale ? scaleTableHtml : '',
+            fitPage, reportCss, autoScaleScript
+          });
+        }
+        return GsReportTemplates.buildStudentTestHtml(templateId, {
+          fullName, className: classObj.name, semLabel, testLabel, testDate: config.testDate || 'N/A',
+          grade, gradeBadgeStyle: gradeColor(grade, config), totals, defaultTotals,
+          classTestStats, gaugeSvg, criteriaRowsHtml: criteriaRows, obsHtml, scaleTableHtml,
+          incKpi, incCharts, incCriteria, incComments, incObs, incScale, incMeans,
+          fitPage, reportCss, autoScaleScript, classMeanTotalScored, fmtN
+        });
+      }
       return `<!DOCTYPE html><html><head><meta charset="utf-8">
         <title>${esc(fullName)} - ${esc(testLabel)} Test Report</title>
         <style>${getNeobrutalistReportCss(false, fitPage)}</style></head><body>
@@ -3971,6 +4182,43 @@
       saveReportOptionsConfigFile();
     }
 
+    function getReportTemplate() {
+      if (window.GRADE_SHEET_REPORT_OPTIONS && typeof window.GRADE_SHEET_REPORT_OPTIONS.individualTemplate === 'string') {
+        return window.GRADE_SHEET_REPORT_OPTIONS.individualTemplate;
+      }
+      const cached = localStorage.getItem('cmt-gs-report-individual-template');
+      return cached || 'student-friendly';
+    }
+
+    function setReportTemplate(val) {
+      const strVal = String(val || 'student-friendly');
+      if (!window.GRADE_SHEET_REPORT_OPTIONS) window.GRADE_SHEET_REPORT_OPTIONS = {};
+      window.GRADE_SHEET_REPORT_OPTIONS.individualTemplate = strVal;
+      localStorage.setItem('cmt-gs-report-individual-template', strVal);
+      const sel = document.getElementById('gs-report-template-select');
+      if (sel) sel.value = strVal;
+      saveReportOptionsConfigFile();
+    }
+
+    function getClassReportOpt(key, defaultVal) {
+      if (window.GRADE_SHEET_REPORT_OPTIONS && window.GRADE_SHEET_REPORT_OPTIONS[key] !== undefined) {
+        return window.GRADE_SHEET_REPORT_OPTIONS[key];
+      }
+      const cached = localStorage.getItem('cmt-gs-report-' + key);
+      if (cached !== null) {
+        if (typeof defaultVal === 'boolean') return cached !== 'false';
+        return cached;
+      }
+      return defaultVal;
+    }
+
+    function setClassReportOpt(key, val) {
+      if (!window.GRADE_SHEET_REPORT_OPTIONS) window.GRADE_SHEET_REPORT_OPTIONS = {};
+      window.GRADE_SHEET_REPORT_OPTIONS[key] = val;
+      localStorage.setItem('cmt-gs-report-' + key, typeof val === 'boolean' ? (val ? 'true' : 'false') : String(val));
+      saveReportOptionsConfigFile();
+    }
+
     function getReportOptions() {
       return {
         includeKpi: getReportIncludeKpi(),
@@ -3982,32 +4230,61 @@
         includeScale: getReportIncludeScale(),
         includeCompetences: getReportIncludeCompetences(),
         includeExerciseMeans: getReportIncludeExerciseMeans(),
-        fitToOnePage: getReportFitToOnePage()
+        fitToOnePage: getReportFitToOnePage(),
+        individualTemplate: getReportTemplate(),
+        classKpi: getClassReportOpt('classKpi', true),
+        classHist: getClassReportOpt('classHist', true),
+        classTimeline: getClassReportOpt('classTimeline', true),
+        classQuartile: getClassReportOpt('classQuartile', true),
+        classS1S2: getClassReportOpt('classS1S2', true),
+        classProgStyle: getClassReportOpt('classProgStyle', 'line'),
+        classColRank: getClassReportOpt('classColRank', true),
+        classColTests: getClassReportOpt('classColTests', true),
+        classColAvg: getClassReportOpt('classColAvg', true),
+        classStatsRow: getClassReportOpt('classStatsRow', true),
+        classSortOrder: getClassReportOpt('classSortOrder', 'rank')
       };
     }
 
     function syncReportOptionControls() {
       const opts = getReportOptions();
-      const elKpi = document.getElementById('gs-report-toggle-kpi');
-      if (elKpi) elKpi.checked = opts.includeKpi;
-      const elCharts = document.getElementById('gs-report-toggle-charts');
-      if (elCharts) elCharts.checked = opts.includeCharts;
-      const elCriteria = document.getElementById('gs-report-toggle-criteria');
-      if (elCriteria) elCriteria.checked = opts.includeCriteria;
-      const elComments = document.getElementById('gs-report-toggle-comments');
-      if (elComments) elComments.checked = opts.includeComments;
-      const elObs = document.getElementById('gs-report-toggle-observations');
-      if (elObs) elObs.checked = opts.includeObservations;
-      const elChips = document.getElementById('gs-report-toggle-observation-chips');
-      if (elChips) elChips.checked = opts.includeObservationChips;
-      const elScale = document.getElementById('gs-report-toggle-scale');
-      if (elScale) elScale.checked = opts.includeScale;
-      const elComp = document.getElementById('gs-report-toggle-competences');
-      if (elComp) elComp.checked = opts.includeCompetences;
-      const elMeans = document.getElementById('gs-report-toggle-exercise-means');
-      if (elMeans) elMeans.checked = opts.includeExerciseMeans;
-      const elFit = document.getElementById('gs-report-toggle-fit-page');
-      if (elFit) elFit.checked = opts.fitToOnePage;
+      const reportType = _currentActiveReport ? _currentActiveReport.reportType : null;
+      const isClassSummary = reportType === 'class-semester' || reportType === 'class-year';
+
+      const testGrid = document.getElementById('gs-report-options-test-grid');
+      const classGrid = document.getElementById('gs-report-options-class-grid');
+      if (testGrid) testGrid.classList.toggle('hidden', isClassSummary);
+      if (classGrid) classGrid.classList.toggle('hidden', !isClassSummary);
+
+      const s1s2Wrap = document.getElementById('gs-report-toggle-class-s1s2-wrap');
+      if (s1s2Wrap) s1s2Wrap.style.display = (reportType === 'class-year') ? '' : 'none';
+
+      const setChecked = (id, val) => { const el = document.getElementById(id); if (el) el.checked = !!val; };
+      setChecked('gs-report-toggle-kpi', opts.includeKpi);
+      setChecked('gs-report-toggle-charts', opts.includeCharts);
+      setChecked('gs-report-toggle-criteria', opts.includeCriteria);
+      setChecked('gs-report-toggle-comments', opts.includeComments);
+      setChecked('gs-report-toggle-observations', opts.includeObservations);
+      setChecked('gs-report-toggle-observation-chips', opts.includeObservationChips);
+      setChecked('gs-report-toggle-scale', opts.includeScale);
+      setChecked('gs-report-toggle-competences', opts.includeCompetences);
+      setChecked('gs-report-toggle-exercise-means', opts.includeExerciseMeans);
+      setChecked('gs-report-toggle-fit-page', opts.fitToOnePage);
+
+      setChecked('gs-report-toggle-class-kpi', opts.classKpi);
+      setChecked('gs-report-toggle-class-hist', opts.classHist);
+      setChecked('gs-report-toggle-class-timeline', opts.classTimeline);
+      setChecked('gs-report-toggle-class-quartile', opts.classQuartile);
+      setChecked('gs-report-toggle-class-s1s2', opts.classS1S2);
+      setChecked('gs-report-toggle-class-col-rank', opts.classColRank);
+      setChecked('gs-report-toggle-class-col-tests', opts.classColTests);
+      setChecked('gs-report-toggle-class-col-avg', opts.classColAvg);
+      setChecked('gs-report-toggle-class-stats-row', opts.classStatsRow);
+      setChecked('gs-report-toggle-class-obs-chips', opts.includeObservationChips);
+      const progSel = document.getElementById('gs-report-select-class-prog-style');
+      if (progSel) progSel.value = opts.classProgStyle || 'line';
+      const sortSel = document.getElementById('gs-report-select-class-sort');
+      if (sortSel) sortSel.value = opts.classSortOrder || 'rank';
     }
 
     function toggleReportOptionsMenu(forceState) {
@@ -4039,6 +4316,9 @@
       const opts = getReportOptions();
       const newHtml = _currentActiveReport.rebuild(opts);
       _currentActiveReport.html = newHtml;
+      if (typeof _currentActiveReport.rebuildMarkdown === 'function') {
+        _currentActiveReport.markdown = _currentActiveReport.rebuildMarkdown(opts);
+      }
       const frame = document.getElementById('gs-report-preview-frame');
       if (frame) {
         frame.srcdoc = newHtml;
@@ -4048,6 +4328,59 @@
             ExportStylesService.applyStyleToIframe(frame, sId);
           }
         };
+      }
+    }
+
+    function renderReportTemplateSelector(reportType) {
+      const wrap = document.getElementById('gs-report-template-selector-wrap');
+      if (!wrap) return;
+      const isIndividual = reportType === 'student-test' || reportType === 'student-semester' || reportType === 'student-year';
+      if (!isIndividual || !window.GsReportTemplates) {
+        wrap.style.display = 'none';
+        wrap.innerHTML = '';
+        return;
+      }
+      wrap.style.display = 'inline-flex';
+      const activeId = getReportTemplate();
+      const builtins = GsReportTemplates.BUILTIN_TEMPLATES.map(b => {
+        const lbl = (typeof t === 'function' && t(b.labelKey) && t(b.labelKey) !== b.labelKey) ? t(b.labelKey) : b.fallback;
+        return `<option value="${escapeHtml(b.id)}"${activeId === b.id ? ' selected' : ''}>${escapeHtml(lbl)}</option>`;
+      }).join('');
+      const customs = GsReportTemplates.getCustomTemplates(reportType).map(c =>
+        `<option value="${escapeHtml(c.id)}"${activeId === c.id ? ' selected' : ''}>${escapeHtml(c.name)}</option>`
+      ).join('');
+      const tplLabel = (typeof t === 'function' && t('gsReportTemplateLabel') && t('gsReportTemplateLabel') !== 'gsReportTemplateLabel')
+        ? t('gsReportTemplateLabel') : 'Template:';
+      const mgrLabel = (typeof t === 'function' && t('gsReportBtnManageTemplates') && t('gsReportBtnManageTemplates') !== 'gsReportBtnManageTemplates')
+        ? t('gsReportBtnManageTemplates') : 'Manage Templates';
+
+      wrap.innerHTML = `<label for="gs-report-template-select" style="font-size:0.8rem;font-weight:700;margin-right:2px;">${escapeHtml(tplLabel)}</label>
+        <select id="gs-report-template-select" class="input" style="font-size:0.8rem;font-weight:700;padding:4px 8px;border:1.5px solid #111;border-radius:4px;background:#f8fafc;">
+          ${builtins}${customs}
+        </select>
+        <button id="gs-report-btn-manage-templates" class="btn btn-sm" type="button" style="font-size:0.78rem;padding:4px 8px;border:1.5px solid #111;background:#fff;" title="${escapeHtml(mgrLabel)}">
+          <img src="../assets/icons/edit.svg" class="btn-icon" alt="" /> <span>${escapeHtml(mgrLabel)}</span>
+        </button>`;
+
+      const sel = document.getElementById('gs-report-template-select');
+      if (sel) {
+        sel.addEventListener('change', (e) => {
+          setReportTemplate(e.target.value);
+          refreshActiveReportPreview();
+        });
+      }
+      const mgrBtn = document.getElementById('gs-report-btn-manage-templates');
+      if (mgrBtn) {
+        mgrBtn.addEventListener('click', () => {
+          GsReportTemplates.openCustomTemplateManager({
+            activeTemplateId: getReportTemplate(),
+            onApply: (newTplId) => {
+              if (newTplId) setReportTemplate(newTplId);
+              renderReportTemplateSelector(reportType);
+              refreshActiveReportPreview();
+            }
+          });
+        });
       }
     }
 
@@ -4078,8 +4411,17 @@
         isLandscape: !!options.isLandscape,
         markdown: options.markdown || null,
         reportType: options.reportType || null,
-        rebuild: typeof options.rebuild === 'function' ? options.rebuild : null
+        rebuild: typeof options.rebuild === 'function' ? options.rebuild : null,
+        rebuildMarkdown: typeof options.rebuildMarkdown === 'function' ? options.rebuildMarkdown : null
       };
+
+      syncReportOptionControls();
+      renderReportTemplateSelector(_currentActiveReport.reportType);
+      if (window.GsReportTemplates && (_currentActiveReport.reportType === 'student-test' || _currentActiveReport.reportType === 'student-semester' || _currentActiveReport.reportType === 'student-year')) {
+        GsReportTemplates.loadCustomTemplates().then(() => {
+          if (_currentActiveReport) renderReportTemplateSelector(_currentActiveReport.reportType);
+        }).catch(() => {});
+      }
 
       const fitToggle = document.getElementById('gs-report-toggle-fit-page');
       if (fitToggle) {
@@ -4117,6 +4459,9 @@
           onChange: async function () {
             if (!_currentActiveReport || typeof _currentActiveReport.rebuild !== 'function') return;
             const rebuilt = await ExportLangService.withExportLang('gradeSheet', () => _currentActiveReport.rebuild());
+            if (typeof _currentActiveReport.rebuildMarkdown === 'function') {
+              _currentActiveReport.markdown = await ExportLangService.withExportLang('gradeSheet', () => _currentActiveReport.rebuildMarkdown());
+            }
             if (rebuilt) {
               _currentActiveReport.html = rebuilt;
               var f = document.getElementById('gs-report-preview-frame');
@@ -4332,15 +4677,28 @@
     function openStudentYearReport(classObj, student) {
       if (!classObj || !student) return;
       const opts = getReportOptions();
-      const html = buildStudentYearReportHtml(classObj, student, opts.fitToOnePage);
+      const html = buildStudentYearReportHtml(classObj, student, opts.fitToOnePage, opts);
       const slug = slugifyForPath(classObj.name || "class");
       const stuSlug = slugifyForPath(student.lastName || student.firstName || "student");
+      const buildMd = () => {
+        if (!window.GsReportTemplates) return null;
+        const c = computeStudent(student, classObj);
+        const allAvgs = classObj.students.map(s => computeStudent(s, classObj).yearAvg).filter(v => v != null);
+        const stats = calcComprehensiveStats(allAvgs);
+        return GsReportTemplates.buildStudentReportMarkdown('year', {
+          fullName: `${student.firstName || ''} ${student.lastName || ''}`.trim(),
+          className: classObj.name, year: classObj.year || '',
+          studentVal: c.yearAvg, classMean: stats.mean, fmtFn: fmtAvg
+        });
+      };
       openReportModal(html, `${student.firstName} ${student.lastName} — Annual Student Report`, `${slug}-${stuSlug}-year-report`, {
         isLandscape: false,
         reportType: 'student-year',
+        markdown: buildMd(),
+        rebuildMarkdown: buildMd,
         rebuild: (options) => {
           const o = (typeof options === 'object' && options !== null) ? options : getReportOptions();
-          return buildStudentYearReportHtml(classObj, student, o.fitToOnePage);
+          return buildStudentYearReportHtml(classObj, student, o.fitToOnePage, o);
         }
       });
     }
@@ -4348,15 +4706,29 @@
     function openStudentSemesterReport(classObj, student, sem) {
       if (!classObj || !student) return;
       const opts = getReportOptions();
-      const html = buildStudentSemesterReportHtml(classObj, student, sem, opts.fitToOnePage);
+      const html = buildStudentSemesterReportHtml(classObj, student, sem, opts.fitToOnePage, opts);
       const slug = slugifyForPath(classObj.name || "class");
       const stuSlug = slugifyForPath(student.lastName || student.firstName || "student");
+      const buildMd = () => {
+        if (!window.GsReportTemplates) return null;
+        const c = computeStudent(student, classObj);
+        const stuAvg = sem === 'sem2' ? c.sem2Avg : c.sem1Avg;
+        const allAvgs = classObj.students.map(s => { const sc = computeStudent(s, classObj); return sem === 'sem2' ? sc.sem2Avg : sc.sem1Avg; }).filter(v => v != null);
+        const stats = calcComprehensiveStats(allAvgs);
+        return GsReportTemplates.buildStudentReportMarkdown('semester', {
+          fullName: `${student.firstName || ''} ${student.lastName || ''}`.trim(),
+          className: classObj.name, semLabel: sem === 'sem2' ? t('gsSem2') : t('gsSem1'),
+          studentVal: stuAvg, classMean: stats.mean, fmtFn: fmtAvg
+        });
+      };
       openReportModal(html, `${student.firstName} ${student.lastName} — ${sem.toUpperCase()} Student Report`, `${slug}-${stuSlug}-${sem}-report`, {
         isLandscape: false,
         reportType: 'student-semester',
+        markdown: buildMd(),
+        rebuildMarkdown: buildMd,
         rebuild: (options) => {
           const o = (typeof options === 'object' && options !== null) ? options : getReportOptions();
-          return buildStudentSemesterReportHtml(classObj, student, sem, o.fitToOnePage);
+          return buildStudentSemesterReportHtml(classObj, student, sem, o.fitToOnePage, o);
         }
       });
     }
@@ -4367,9 +4739,32 @@
       const html = buildStudentTestReportHtml(classObj, student, sem, testIndex, opts.includeCompetences, opts.includeExerciseMeans, opts.fitToOnePage, opts);
       const slug = slugifyForPath(classObj.name || "class");
       const stuSlug = slugifyForPath(student.lastName || student.firstName || "student");
+      const buildMd = () => {
+        if (!window.GsReportTemplates) return null;
+        const config = getTestConfig(classObj, sem, testIndex);
+        const grade = getTestDisplayGrade(student, classObj, sem, testIndex);
+        const allGrades = classObj.students.map(s => getTestDisplayGrade(s, classObj, sem, testIndex)).filter(v => v != null);
+        const stats = calcComprehensiveStats(allGrades);
+        const criteriaMap = (student.criteriaResults[sem] && student.criteriaResults[sem][testIndex]) || {};
+        const totals = calcCriteriaTotals(config, criteriaMap);
+        const defTotals = calcCriteriaTotals(config, {});
+        const scored = (totals.totalScored || 0) + (totals.totalBonusScored || 0);
+        const maxPts = defTotals.totalPossible || 0;
+        return GsReportTemplates.buildStudentReportMarkdown('test', {
+          fullName: `${student.firstName || ''} ${student.lastName || ''}`.trim(),
+          className: classObj.name,
+          semLabel: sem === 'sem2' ? t('gsSem2') : t('gsSem1'),
+          testLabel: config.testName || `T${testIndex + 1}`,
+          studentVal: grade, classMean: stats.mean, fmtFn: fmtN,
+          pointsScoredStr: fmtN(scored), pointsPossibleStr: fmtN(maxPts),
+          pointsPercentStr: maxPts > 0 ? Math.round((scored / maxPts) * 100) + '%' : '-'
+        });
+      };
       openReportModal(html, `${student.firstName} ${student.lastName} — ${sem.toUpperCase()} T${testIndex + 1} Report`, `${slug}-${stuSlug}-${sem}-t${testIndex + 1}-report`, {
         isLandscape: false,
         reportType: 'student-test',
+        markdown: buildMd(),
+        rebuildMarkdown: buildMd,
         rebuild: (options) => {
           const o = (typeof options === 'object' && options !== null) ? options : getReportOptions();
           return buildStudentTestReportHtml(classObj, student, sem, testIndex, o.includeCompetences, o.includeExerciseMeans, o.fitToOnePage, o);
@@ -4411,11 +4806,11 @@
       </body></html>`;
     }
 
-    function buildBatchStudentYearReportHtml(classObj, fitToOnePage = getReportFitToOnePage()) {
+    function buildBatchStudentYearReportHtml(classObj, fitToOnePage = getReportFitToOnePage(), options = {}) {
       ensureClassStructures(classObj);
       const esc = escapeHtml;
       const pages = (classObj.students || []).map(s => {
-        const singleHtml = buildStudentYearReportHtml(classObj, s, fitToOnePage);
+        const singleHtml = buildStudentYearReportHtml(classObj, s, fitToOnePage, options);
         return extractReportPages(singleHtml);
       }).join('\n');
 
@@ -4427,11 +4822,11 @@
       </body></html>`;
     }
 
-    function buildBatchStudentSemesterReportHtml(classObj, sem, fitToOnePage = getReportFitToOnePage()) {
+    function buildBatchStudentSemesterReportHtml(classObj, sem, fitToOnePage = getReportFitToOnePage(), options = {}) {
       ensureClassStructures(classObj);
       const esc = escapeHtml;
       const pages = (classObj.students || []).map(s => {
-        const singleHtml = buildStudentSemesterReportHtml(classObj, s, sem, fitToOnePage);
+        const singleHtml = buildStudentSemesterReportHtml(classObj, s, sem, fitToOnePage, options);
         return extractReportPages(singleHtml);
       }).join('\n');
 
@@ -4461,14 +4856,14 @@
     function openBatchStudentYearReport(classObj) {
       if (!classObj) return;
       const opts = getReportOptions();
-      const html = buildBatchStudentYearReportHtml(classObj, opts.fitToOnePage);
+      const html = buildBatchStudentYearReportHtml(classObj, opts.fitToOnePage, opts);
       const slug = slugifyForPath(classObj.name || "class");
       openReportModal(html, `${classObj.name} — All Students: Annual Reports`, `${slug}-all-students-year-reports`, {
         isLandscape: false,
         reportType: 'student-year',
         rebuild: (options) => {
           const o = (typeof options === 'object' && options !== null) ? options : getReportOptions();
-          return buildBatchStudentYearReportHtml(classObj, o.fitToOnePage);
+          return buildBatchStudentYearReportHtml(classObj, o.fitToOnePage, o);
         }
       });
     }
@@ -4476,14 +4871,14 @@
     function openBatchStudentSemesterReport(classObj, sem) {
       if (!classObj) return;
       const opts = getReportOptions();
-      const html = buildBatchStudentSemesterReportHtml(classObj, sem, opts.fitToOnePage);
+      const html = buildBatchStudentSemesterReportHtml(classObj, sem, opts.fitToOnePage, opts);
       const slug = slugifyForPath(classObj.name || "class");
       openReportModal(html, `${classObj.name} — All Students: ${sem.toUpperCase()} Reports`, `${slug}-all-students-${sem}-reports`, {
         isLandscape: false,
         reportType: 'student-semester',
         rebuild: (options) => {
           const o = (typeof options === 'object' && options !== null) ? options : getReportOptions();
-          return buildBatchStudentSemesterReportHtml(classObj, sem, o.fitToOnePage);
+          return buildBatchStudentSemesterReportHtml(classObj, sem, o.fitToOnePage, o);
         }
       });
     }

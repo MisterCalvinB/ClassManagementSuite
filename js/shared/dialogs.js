@@ -94,6 +94,33 @@
     'background:transparent;border-color:#666666;color:#cccccc;',
     '}',
     '#cmt-sync-banner .cmt-sync-dismiss:hover{background:#333333;color:#ffffff;}',
+    // USB sync prompt banner (composite-only transform + opacity)
+    '#cmt-usb-sync-banner{',
+    'position:fixed;top:0;left:50%;transform:translate(-50%,-120%);opacity:0;pointer-events:none;',
+    'background:#ffffff;color:#222222;',
+    'border:2px solid #333333;border-top:none;border-radius:0 0 10px 10px;',
+    'box-shadow:4px 4px 0 #555555;',
+    'padding:10px 16px 10px 14px;',
+    'display:flex;align-items:center;gap:10px;flex-wrap:wrap;',
+    'font-size:.84rem;z-index:999998;',
+    'transition:transform .2s cubic-bezier(.22,1,.36,1),opacity .2s ease;',
+    'max-width:min(92vw,720px);',
+    'user-select:none;-webkit-user-select:none;',
+    '}',
+    '#cmt-usb-sync-banner.cmt-usb-show{transform:translate(-50%,0);opacity:1;pointer-events:auto;}',
+    '#cmt-usb-sync-banner .cmt-usb-icon{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:4px;background:#e2c96e;border:1.5px solid #333333;flex-shrink:0;}',
+    '#cmt-usb-sync-banner .cmt-usb-msg{flex:1;min-width:180px;font-weight:600;}',
+    '#cmt-usb-sync-banner .cmt-usb-path{display:block;font-size:.76rem;color:#555555;font-weight:400;font-family:Consolas,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:380px;}',
+    '#cmt-usb-sync-banner .cmt-usb-btns{display:flex;gap:6px;flex-shrink:0;}',
+    '#cmt-usb-sync-banner button{',
+    'padding:5px 12px;border-radius:6px;border:1.5px solid #333333;',
+    'font-family:inherit;font-size:.78rem;font-weight:700;cursor:pointer;background:#6abf8e;color:#111111;',
+    'box-shadow:2px 2px 0 #555555;transition:transform .12s ease;',
+    'user-select:none;-webkit-user-select:none;',
+    '}',
+    '#cmt-usb-sync-banner button:hover{transform:translate(-1px,-1px);}',
+    '#cmt-usb-sync-banner button:disabled{opacity:.6;cursor:default;transform:none;}',
+    '#cmt-usb-sync-banner .cmt-usb-dismiss{background:#f5f5f0;color:#333333;}',
   ].join('');
   document.head.appendChild(style);
 
@@ -755,6 +782,196 @@
     // Auto-dismiss after 30s if no action
     syncHideTimer = setTimeout(_hideSyncBanner, 30000);
   };
+
+  // ── USB Sync Prompt Banner ──────────────────────────────────────────────────
+  var usbSyncBanner = null;
+  var usbSyncHideTimer = null;
+
+  function _usbSyncT(key, fallback) {
+    var lang = 'en';
+    try {
+      var cfg = JSON.parse(localStorage.getItem('cmt-general-config') || '{}');
+      if (cfg.language) lang = cfg.language;
+    } catch (e) { }
+    var map = {
+      en: {
+        usbSyncDetectedMsg: 'USB sync drive detected.',
+        usbSyncNow: 'Sync now',
+        usbSyncSyncing: 'Syncing...',
+        usbSyncSuccess: 'USB sync completed.',
+        usbSyncConflicts: 'Sync paused: conflicts need review in General Config.',
+        usbSyncFailed: 'USB sync failed.',
+        dataSyncDismiss: 'Dismiss'
+      },
+      fr: {
+        usbSyncDetectedMsg: 'Clé USB de synchronisation détectée.',
+        usbSyncNow: 'Synchroniser',
+        usbSyncSyncing: 'Synchronisation...',
+        usbSyncSuccess: 'Synchronisation USB terminée.',
+        usbSyncConflicts: 'Synchronisation en pause : conflits à résoudre dans Configuration.',
+        usbSyncFailed: 'Échec de la synchronisation USB.',
+        dataSyncDismiss: 'Ignorer'
+      },
+      de: {
+        usbSyncDetectedMsg: 'USB-Synchronisationslaufwerk erkannt.',
+        usbSyncNow: 'Jetzt synchronisieren',
+        usbSyncSyncing: 'Synchronisiere...',
+        usbSyncSuccess: 'USB-Synchronisation abgeschlossen.',
+        usbSyncConflicts: 'Synchronisation pausiert: Konflikte in den Einstellungen prüfen.',
+        usbSyncFailed: 'USB-Synchronisation fehlgeschlagen.',
+        dataSyncDismiss: 'Schließen'
+      },
+      it: {
+        usbSyncDetectedMsg: 'Unità USB di sincronizzazione rilevata.',
+        usbSyncNow: 'Sincronizza ora',
+        usbSyncSyncing: 'Sincronizzazione...',
+        usbSyncSuccess: 'Sincronizzazione USB completata.',
+        usbSyncConflicts: 'Sincronizzazione in pausa: conflitti da verificare nelle Impostazioni.',
+        usbSyncFailed: 'Sincronizzazione USB non riuscita.',
+        dataSyncDismiss: 'Ignora'
+      }
+    };
+    var lm = map[lang] || map.en;
+    if (typeof window.i18nT === 'function') {
+      try {
+        var r1 = window.i18nT(key);
+        if (r1 && r1 !== key) return r1;
+      } catch (e) { }
+    }
+    if (typeof window.t === 'function') {
+      try {
+        var r2 = window.t(key);
+        if (r2 && r2 !== key) return r2;
+      } catch (e) { }
+    }
+    return lm[key] || fallback || key;
+  }
+
+  function _hideUsbSyncBanner() {
+    if (!usbSyncBanner) return;
+    usbSyncBanner.classList.remove('cmt-usb-show');
+    clearTimeout(usbSyncHideTimer);
+  }
+
+  function ensureUsbSyncBanner() {
+    if (usbSyncBanner) return;
+    usbSyncBanner = document.createElement('div');
+    usbSyncBanner.id = 'cmt-usb-sync-banner';
+    usbSyncBanner.innerHTML =
+      '<span class="cmt-usb-icon" aria-hidden="true">' +
+        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#222222" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+          '<circle cx="10" cy="7" r="2"></circle>' +
+          '<circle cx="4" cy="20" r="2"></circle>' +
+          '<circle cx="18" cy="14" r="2"></circle>' +
+          '<path d="M12 2v14"></path><path d="M12 16l-6 4"></path><path d="M12 11l6 3"></path>' +
+        '</svg>' +
+      '</span>' +
+      '<div class="cmt-usb-msg"><span class="cmt-usb-title"></span><span class="cmt-usb-path"></span></div>' +
+      '<div class="cmt-usb-btns">' +
+        '<button type="button" class="cmt-usb-now"></button>' +
+        '<button type="button" class="cmt-usb-dismiss"></button>' +
+      '</div>';
+    document.body.appendChild(usbSyncBanner);
+  }
+
+  window.showUsbSyncPromptBanner = function (data) {
+    if (!document.body) return;
+    ensureUsbSyncBanner();
+    var titleEl = usbSyncBanner.querySelector('.cmt-usb-title');
+    var pathEl = usbSyncBanner.querySelector('.cmt-usb-path');
+    var nowBtn = usbSyncBanner.querySelector('.cmt-usb-now');
+    var dismissBtn = usbSyncBanner.querySelector('.cmt-usb-dismiss');
+
+    titleEl.textContent = _usbSyncT('usbSyncDetectedMsg', 'USB sync drive detected.');
+    pathEl.textContent = (data && data.syncLocation) ? String(data.syncLocation) : '';
+
+    var newNowBtn = nowBtn.cloneNode(true);
+    var newDismissBtn = dismissBtn.cloneNode(true);
+    newNowBtn.textContent = _usbSyncT('usbSyncNow', 'Sync now');
+    newNowBtn.disabled = false;
+    newDismissBtn.textContent = _usbSyncT('dataSyncDismiss', 'Dismiss');
+    newDismissBtn.disabled = false;
+    nowBtn.replaceWith(newNowBtn);
+    dismissBtn.replaceWith(newDismissBtn);
+
+    newDismissBtn.addEventListener('click', function () {
+      _hideUsbSyncBanner();
+      if (window.electronApi && typeof window.electronApi.dismissUsbSync === 'function') {
+        window.electronApi.dismissUsbSync();
+      }
+    });
+
+    newNowBtn.addEventListener('click', async function () {
+      if (!window.electronApi || typeof window.electronApi.runSync !== 'function') return;
+      newNowBtn.disabled = true;
+      newDismissBtn.disabled = true;
+      newNowBtn.textContent = _usbSyncT('usbSyncSyncing', 'Syncing...');
+      try {
+        var res = await window.electronApi.runSync({ mode: 'both' });
+        if (!res || !res.ok) {
+          if (typeof window.showToast === 'function') {
+            window.showToast((res && res.error) || _usbSyncT('usbSyncFailed', 'USB sync failed.'), true);
+          }
+          newNowBtn.disabled = false;
+          newDismissBtn.disabled = false;
+          newNowBtn.textContent = _usbSyncT('usbSyncNow', 'Sync now');
+          return;
+        }
+        _hideUsbSyncBanner();
+        if (typeof window.electronApi.dismissUsbSync === 'function') {
+          window.electronApi.dismissUsbSync();
+        }
+        var hasConflicts = (res.conflicts && res.conflicts.length > 0) || (res.newFiles && res.newFiles.length > 0);
+        if (hasConflicts) {
+          var payloadStr = JSON.stringify({
+            conflicts: res.conflicts || [],
+            newFiles: res.newFiles || []
+          });
+          if (typeof window.gcOpenSyncConflicts === 'function') {
+            window.gcOpenSyncConflicts(res.conflicts || [], res.newFiles || []);
+          } else if (typeof window.openModal === 'function') {
+            sessionStorage.setItem('cmt-config-tab', 'storage');
+            sessionStorage.setItem('cmt-config-section', 'sync');
+            sessionStorage.setItem('cmt-pending-sync-conflicts', payloadStr);
+            window.openModal('pages/general-config.html#sync');
+          } else if (window.electronApi && typeof window.electronApi.openTool === 'function') {
+            try { localStorage.setItem('cmt-pending-sync-conflicts', payloadStr); } catch (e) { }
+            window.electronApi.openTool('pages/general-config.html?tab=sync&section=sync');
+          } else if (typeof window.showToast === 'function') {
+            window.showToast(_usbSyncT('usbSyncConflicts', 'Sync paused: conflicts need review in General Config.'), true);
+          }
+          return;
+        }
+        if (typeof window.showToast === 'function') {
+          window.showToast(_usbSyncT('usbSyncSuccess', 'USB sync completed.'), false);
+        }
+      } catch (err) {
+        if (typeof window.showToast === 'function') {
+          window.showToast(String(err && err.message ? err.message : err), true);
+        }
+        newNowBtn.disabled = false;
+        newDismissBtn.disabled = false;
+        newNowBtn.textContent = _usbSyncT('usbSyncNow', 'Sync now');
+      }
+    });
+
+    clearTimeout(usbSyncHideTimer);
+    usbSyncBanner.classList.add('cmt-usb-show');
+    usbSyncHideTimer = setTimeout(_hideUsbSyncBanner, 45000);
+  };
+
+  if (window.electronApi && typeof window.electronApi.onUsbSyncDetected === 'function') {
+    var _unsubUsbDetected = window.electronApi.onUsbSyncDetected(function (data) {
+      window.showUsbSyncPromptBanner(data);
+    });
+    var _unsubUsbDismissed = typeof window.electronApi.onUsbSyncDismissed === 'function'
+      ? window.electronApi.onUsbSyncDismissed(function () { _hideUsbSyncBanner(); })
+      : function () {};
+    window.addEventListener('beforeunload', function () {
+      try { _unsubUsbDetected(); } catch (e) { }
+      try { _unsubUsbDismissed(); } catch (e) { }
+    });
+  }
 
   // ── Drag-select guard ──────────────────────────────────────────────────────
   // Prevents outside-click dismiss handlers from firing after a text-selection

@@ -230,6 +230,7 @@
   "mdbErrModeDuplicate": "Un mode portant ce nom existe déjà dans ce fichier.",
   "mdbColShortcutKey": "Touche de raccourci (1-9)",
   "mdbTypeRoles": "Rôles de classe",
+  "mdbTypeReportTemplates": "Modèles de rapports",
   "mdbRoleStartFromDefault": "Partir des rôles de config.js",
   "mdbRoleStartFromDefaultDesc": "Pré-remplit le nouveau jeu de rôles avec les rôles actuellement enregistrés dans config.js.",
   "mdbErrRoleTitleReq": "Le titre du rôle est requis.",

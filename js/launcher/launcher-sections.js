@@ -971,8 +971,7 @@
     container.replaceChildren(frag);
     setupSectionContainerDrag(container);
     updateHiddenToolsToggleBadge();
-    var sIn = document.getElementById('launcherSearchInput');
-    filterLauncherApps(sIn ? sIn.value : '');
+    applyHiddenToolsVisibility();
   }
 
   function setLauncherDensity(mode) {
@@ -994,12 +993,13 @@
   }
 
   function setLauncherCardSize(size) {
-    var s = (size === 'sm' || size === 'lg') ? size : 'md';
+    var s = (size === 'xs' || size === 'sm' || size === 'lg') ? size : 'md';
     if (global.LauncherConfig) {
       global.LauncherConfig.update({ view: { cardSize: s } }, false);
     }
     var layout = document.getElementById('launcherLayout');
     if (layout) {
+      layout.classList.toggle('card-size-xs', s === 'xs');
       layout.classList.toggle('card-size-sm', s === 'sm');
       layout.classList.toggle('card-size-md', s === 'md');
       layout.classList.toggle('card-size-lg', s === 'lg');
@@ -1042,196 +1042,13 @@
     }
   }
 
-  function filterLauncherApps(query) {
-    var q = (query || '').trim().toLowerCase();
+  function applyHiddenToolsVisibility() {
     var container = document.getElementById('sectionsContainer');
     if (!container) return;
-    var sections = container.querySelectorAll('.app-section');
-    var totalVisible = 0;
-    var clearBtn = document.getElementById('launcherSearchClearBtn');
-    if (clearBtn) clearBtn.hidden = !q;
-
-    sections.forEach(function (sec) {
-      var cards = sec.querySelectorAll('.app-card');
-      var secVisible = 0;
-      cards.forEach(function (card) {
-        var appId = card.dataset.id || '';
-        var hiddenApp = isAppHidden(appId);
-        if (!q) {
-          var show = !hiddenApp || _showHiddenTools;
-          card.classList.toggle('l-card-hidden', !show);
-          if (show) { secVisible++; totalVisible++; }
-          return;
-        }
-        var titleEl = card.querySelector('.card-title');
-        var descEl = card.querySelector('.card-desc');
-        var titleText = (titleEl ? titleEl.textContent : '').toLowerCase();
-        var descText = (descEl ? descEl.textContent : '').toLowerCase();
-        var cardCfg = getCardConfig(appId) || {};
-        var notesText = (cardCfg.notes || '').toLowerCase();
-
-        var match = (
-          titleText.indexOf(q) !== -1 ||
-          descText.indexOf(q) !== -1 ||
-          appId.toLowerCase().indexOf(q) !== -1 ||
-          notesText.indexOf(q) !== -1
-        );
-        if (match) {
-          card.classList.remove('l-card-hidden');
-          secVisible++;
-          totalVisible++;
-        } else {
-          card.classList.add('l-card-hidden');
-        }
-      });
-
-      if (q && secVisible === 0) {
-        sec.classList.add('l-section-hidden');
-      } else {
-        sec.classList.remove('l-section-hidden');
-      }
-      sec.classList.toggle('is-search-expanded', !!(q && secVisible > 0));
-    });
-
-    var quickEl = document.getElementById('launcherQuickResults');
-    var quickMatches = 0;
-    if (quickEl && global.QuickSwitcher) {
-      if (!q) {
-        quickEl.hidden = true;
-        quickEl.style.display = 'none';
-        quickEl.innerHTML = '';
-      } else {
-        var matches = global.QuickSwitcher.search(q, 16);
-        quickMatches = matches.length;
-        if (matches.length === 0) {
-          quickEl.hidden = true;
-          quickEl.style.display = 'none';
-          quickEl.innerHTML = '';
-        } else {
-          quickEl.hidden = false;
-          quickEl.style.display = 'flex';
-          quickEl.innerHTML = '';
-          matches.forEach(function (item) {
-            var card = document.createElement('div');
-            card.className = 'l-quick-result-chip';
-            var img = document.createElement('img');
-            img.src = 'assets/icons/' + item.icon;
-            img.alt = '';
-            img.className = 'l-quick-result-icon';
-            var info = document.createElement('div');
-            info.className = 'l-quick-result-info';
-            var ttl = document.createElement('span');
-            ttl.textContent = item.title;
-            var sub = document.createElement('span');
-            sub.className = 'l-quick-result-sub';
-            sub.textContent = item.catLabel + (item.sub ? ' · ' + item.sub : '');
-            info.appendChild(ttl);
-            info.appendChild(sub);
-            card.appendChild(img);
-            card.appendChild(info);
-
-            if (item.cat === 'student' || item.cat === 'class') {
-              var acts = document.createElement('span');
-              acts.className = 'l-quick-result-acts';
-              [
-                { short: 'Grades', href: 'pages/grade-sheet.html', mode: 'grades' },
-                { short: 'Tracker', href: 'pages/participation-tracker.html', mode: 'tracker' },
-                { short: '360', href: 'pages/file-manager.html', mode: 'dossier' }
-              ].forEach(function (qd) {
-                var b = document.createElement('button');
-                b.type = 'button';
-                b.className = 'l-quick-result-act-btn';
-                b.textContent = qd.short;
-                b.addEventListener('click', function (ev) {
-                  ev.stopPropagation();
-                  global.QuickSwitcher.launchAction({
-                    url: qd.href,
-                    mode: qd.mode,
-                    studentName: item.cat === 'student' ? item.title : '',
-                    studentId: item.cat === 'student' ? (item.studentId || '') : '',
-                    className: item.cat === 'student' ? item.sub : item.title,
-                    classId: item.classId || ''
-                  });
-                });
-                acts.appendChild(b);
-              });
-              card.appendChild(acts);
-            }
-
-            card.addEventListener('click', function () {
-              global.QuickSwitcher.openForTarget(item);
-            });
-            quickEl.appendChild(card);
-          });
-        }
-      }
-    }
-
-    var emptyEl = document.getElementById('launcherSearchEmpty');
-    if (emptyEl) {
-      emptyEl.hidden = !(q && totalVisible === 0 && quickMatches === 0);
-    }
-  }
-
-  function initSearchFilter() {
-    var searchInput = document.getElementById('launcherSearchInput');
-    var clearBtn = document.getElementById('launcherSearchClearBtn');
-
-    if (searchInput) {
-      searchInput.addEventListener('focus', function () {
-        if (global.QuickSwitcher && typeof global.QuickSwitcher.ensureLoaded === 'function') {
-          global.QuickSwitcher.ensureLoaded().then(function () {
-            if (searchInput.value) filterLauncherApps(searchInput.value);
-          });
-        }
-      });
-      searchInput.addEventListener('input', function () {
-        if (global.QuickSwitcher && typeof global.QuickSwitcher.ensureLoaded === 'function') {
-          global.QuickSwitcher.ensureLoaded().then(function () {
-            filterLauncherApps(searchInput.value);
-          });
-        }
-        filterLauncherApps(this.value);
-      });
-
-      searchInput.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          var firstVisibleCard = document.querySelector('.app-section:not(.l-section-hidden) .app-card:not(.l-card-hidden)');
-          if (firstVisibleCard) {
-            var body = firstVisibleCard.querySelector('.card-body');
-            if (body) body.click();
-          }
-        } else if (e.key === 'Escape') {
-          e.preventDefault();
-          this.value = '';
-          filterLauncherApps('');
-          this.blur();
-        }
-      });
-    }
-
-    if (clearBtn) {
-      clearBtn.addEventListener('click', function () {
-        if (searchInput) {
-          searchInput.value = '';
-          searchInput.focus();
-        }
-        filterLauncherApps('');
-      });
-    }
-
-    // Keep '/' for local tool filter; Ctrl+K / Cmd+K is handled by QuickSwitcher!
-    global.addEventListener('keydown', function (e) {
-      var tag = (document.activeElement && document.activeElement.tagName) ? document.activeElement.tagName.toUpperCase() : '';
-      var isInput = tag === 'INPUT' || tag === 'TEXTAREA' || (document.activeElement && document.activeElement.isContentEditable);
-      if (!isInput && e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        e.preventDefault();
-        if (searchInput) {
-          searchInput.focus();
-          searchInput.select();
-        }
-      }
+    container.querySelectorAll('.app-card').forEach(function (card) {
+      var appId = card.dataset.id || '';
+      var show = !isAppHidden(appId) || _showHiddenTools;
+      card.classList.toggle('l-card-hidden', !show);
     });
   }
 
@@ -1257,6 +1074,5 @@
   global.setLauncherDensity = setLauncherDensity;
   global.setLauncherCardSize = setLauncherCardSize;
   global.initViewMode = initViewMode;
-  global.filterLauncherApps = filterLauncherApps;
-  global.initSearchFilter = initSearchFilter;
+  global.applyHiddenToolsVisibility = applyHiddenToolsVisibility;
 })(window);

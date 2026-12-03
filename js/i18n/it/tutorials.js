@@ -368,5 +368,15 @@
   "tutRbSearchTitle": "Ricerca e filtri",
   "tutRbSearchText": "Filtra i riferimenti per parola chiave, livello, anno o sotto-disciplina.",
   "tutRbLibraryTitle": "Libreria ed editor",
-  "tutRbLibraryText": "Passa tra la libreria delle materie e l'editor modulare dei manuali."
+  "tutRbLibraryText": "Passa tra la libreria delle materie e l'editor modulare dei manuali.",
+  "tutGcNavTitle": "Categorie impostazioni",
+  "tutGcNavText": "Passa tra Generale, Avvio, Dati e Backup, Sincronizzazione, Modelli IA e Controllo remoto e Diagnostica.",
+  "tutGcExportTitle": "Cartelle di esportazione",
+  "tutGcExportText": "Imposta le cartelle predefinite per documenti esportati, report dei voti e backup.",
+  "tutGcSyncTitle": "Sincronizzazione",
+  "tutGcSyncText": "Sincronizza i tuoi dati con una cartella locale/di rete o archiviazione cloud e risolvi eventuali conflitti.",
+  "tutGcAiTitle": "Modelli IA offline",
+  "tutGcAiText": "Scarica e gestisci i modelli locali Whisper (dettatura) e LLM offline senza dipendenze cloud.",
+  "tutGcRemoteTitle": "Controllo remoto e diagnostica",
+  "tutGcRemoteText": "Configura l'accesso remoto mobile, ispeziona i report di errore o apri la Console di audit."
 });

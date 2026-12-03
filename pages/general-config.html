@@ -532,6 +532,14 @@
                 <option value="auto" data-i18n="gcStartupSyncAuto">Sync automatically in background</option>
               </select>
             </div>
+            <div style="margin-top:8px;">
+              <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:0.88rem;">
+                <input type="checkbox" id="usbSyncToggle" disabled
+                  style="width:15px;height:15px;cursor:pointer;accent-color:var(--accent);">
+                <span data-i18n="gcUsbSync">Prompt to sync when this USB drive is plugged in</span>
+              </label>
+              <p class="field-hint" style="margin:2px 0 0 22px;" data-i18n="gcUsbSyncHint">Places a small .cmt-sync-marker.json marker file in the sync folder so the USB drive is recognized even if its drive letter changes.</p>
+            </div>
             <div class="status" style="margin-top:8px;" id="syncStatus"></div>
             <div id="syncLastSync" style="font-size:0.83rem;color:var(--muted);margin-top:4px;"></div>
             <details id="syncAddedDetails" style="display:none;margin-top:8px;">
@@ -2843,11 +2851,12 @@
       var targetTab = sessionStorage.getItem('cmt-config-tab');
       var targetSec = sessionStorage.getItem('cmt-config-section');
       var autoRun = sessionStorage.getItem('cmt-auto-run-sync');
-      var pendingConflictsRaw = sessionStorage.getItem('cmt-pending-sync-conflicts');
+      var pendingConflictsRaw = sessionStorage.getItem('cmt-pending-sync-conflicts') || localStorage.getItem('cmt-pending-sync-conflicts');
       sessionStorage.removeItem('cmt-config-tab');
       sessionStorage.removeItem('cmt-config-section');
       sessionStorage.removeItem('cmt-auto-run-sync');
       sessionStorage.removeItem('cmt-pending-sync-conflicts');
+      localStorage.removeItem('cmt-pending-sync-conflicts');
       sessionStorage.removeItem('cmt-auto-sync');
 
       var hash = (window.location.hash || '').replace(/^#/, '').toLowerCase();
@@ -2878,12 +2887,7 @@
           var confList = parsed.conflicts || [];
           var newList = parsed.newFiles || [];
           if (confList.length > 0 || newList.length > 0) {
-            var parts = [];
-            if (confList.length > 0) parts.push(tFmt('gcSyncConflictsCount', { n: confList.length }));
-            if (newList.length > 0) parts.push(tFmt('gcSyncNewFilesCount', { n: newList.length }));
-            setSyncStatus(tFmt('gcSyncNeedReview', { items: parts.join(', ') }), '');
-            buildSyncConflictModal(confList, newList);
-            syncConflictOverlay.classList.add('open');
+            window.gcOpenSyncConflicts(confList, newList);
           }
         } catch (e) {
           console.warn('Could not parse pending sync conflicts:', e);
@@ -2894,6 +2898,19 @@
         }, 250);
       }
     }
+
+    window.gcOpenSyncConflicts = function (confList, newList) {
+      confList = confList || [];
+      newList = newList || [];
+      if (confList.length === 0 && newList.length === 0) return;
+      if (typeof gcSetTab === 'function') gcSetTab('sync');
+      var parts = [];
+      if (confList.length > 0) parts.push(tFmt('gcSyncConflictsCount', { n: confList.length }));
+      if (newList.length > 0) parts.push(tFmt('gcSyncNewFilesCount', { n: newList.length }));
+      setSyncStatus(tFmt('gcSyncNeedReview', { items: parts.join(', ') }), '');
+      buildSyncConflictModal(confList, newList);
+      syncConflictOverlay.classList.add('open');
+    };
 
     window.addEventListener('hashchange', handleInitialNavigation);
 
@@ -2920,35 +2937,65 @@
   <script src="../js/pages/general-config-sync.js"></script>
   <script>
     function startGcTutorial() {
-      if (typeof Tutorial === 'undefined') return;
+      if (typeof Tutorial === 'undefined' || typeof Tutorial.start !== 'function') return;
+      var tr = function (k, fb) { return typeof t === 'function' ? (t(k) || fb) : fb; };
+      var openTab = function (tabName, sectionId) {
+        if (typeof gcSetTab === 'function') gcSetTab(tabName);
+        if (sectionId) {
+          var sec = document.getElementById(sectionId);
+          if (sec) sec.classList.remove('collapsed');
+        } else if (typeof gcExpandAll === 'function') {
+          gcExpandAll();
+        }
+      };
       var steps = [
         {
+          selector: '.gc-sidebar',
+          title: tr('tutGcNavTitle', 'Settings Categories'),
+          text: tr('tutGcNavText', 'Switch between General, Startup, Data & Backups, Sync, AI Models, and Remote & Diagnostics.'),
+          onShow: function () { openTab('general'); }
+        },
+        {
           selector: '#appTitleInput',
-          title: t('tutGc1Title'),
-          text: t('tutGc1Text'),
-          onShow: function () {
-            if (typeof gcSetTab === 'function') gcSetTab('general');
-            var sec = document.getElementById('gcSecIdentitySection');
-            if (sec) sec.classList.remove('collapsed');
-          }
+          title: tr('tutGc1Title', 'Identity & Language'),
+          text: tr('tutGc1Text', 'Customize the suite title, teacher name, default student name format, and interface language.'),
+          onShow: function () { openTab('general', 'gcSecIdentitySection'); }
+        },
+        {
+          selector: '#gcExportRootsSection',
+          title: tr('tutGcExportTitle', 'Export Folders'),
+          text: tr('tutGcExportText', 'Set custom default output folders for exported documents, grade reports, and backups.'),
+          onShow: function () { openTab('general', 'gcExportRootsSection'); }
         },
         {
           selector: '#layoutGrid',
-          title: t('tutGc2Title'),
-          text: t('tutGc2Text'),
-          onShow: function () {
-            if (typeof gcSetTab === 'function') gcSetTab('startup');
-            var sec = document.getElementById('gcSecStartupSection');
-            if (sec) sec.classList.remove('collapsed');
-          }
+          title: tr('tutGc2Title', 'Launcher Layout & Visible Tools'),
+          text: tr('tutGc2Text', 'Choose your default startup tool, launcher layout, and toggle which tools appear on the home screen.'),
+          onShow: function () { openTab('startup', 'gcSecStartupSection'); }
         },
         {
-          selector: '.gc-sidebar',
-          title: t('tutGc3Title'),
-          text: t('tutGc3Text'),
-          onShow: function () {
-            if (typeof gcSetTab === 'function') gcSetTab('general');
-          }
+          selector: '#dataPathBox',
+          title: tr('tutGc3Title', 'Data Folder & Backups'),
+          text: tr('tutGc3Text', 'Configure your local data directory, automatic backups, and archive retention.'),
+          onShow: function () { openTab('storage'); }
+        },
+        {
+          selector: '#localSyncSection',
+          title: tr('tutGcSyncTitle', 'Synchronisation'),
+          text: tr('tutGcSyncText', 'Sync your user data with a local/network folder or cloud storage and resolve any file conflicts.'),
+          onShow: function () { openTab('sync', 'localSyncSection'); }
+        },
+        {
+          selector: '#gcManageWhisperBtn',
+          title: tr('tutGcAiTitle', 'Offline AI Models'),
+          text: tr('tutGcAiText', 'Download and manage local Whisper speech-to-text and offline language models with zero cloud dependency.'),
+          onShow: function () { openTab('ai'); }
+        },
+        {
+          selector: '#openAuditConsoleBtn',
+          title: tr('tutGcRemoteTitle', 'Remote & Diagnostics'),
+          text: tr('tutGcRemoteText', 'Configure mobile remote access, inspect crash dumps, or open the live Audit Console.'),
+          onShow: function () { openTab('remote'); }
         }
       ].filter(function (s) {
         if (!s || !s.selector) return false;
@@ -2961,10 +3008,10 @@
       });
       if (!steps.length) return;
       Tutorial.start(steps, {
-        next: t('tutNext', 'Next'),
-        prev: t('tutPrev', 'Back'),
-        skip: t('tutSkip', 'Skip'),
-        done: t('tutDone', 'Done')
+        next: tr('tutNext', 'Next'),
+        prev: tr('tutPrev', 'Back'),
+        skip: tr('tutSkip', 'Skip'),
+        done: tr('tutDone', 'Done')
       });
     }
     window.startGcTutorial = startGcTutorial;
@@ -2979,6 +3026,13 @@
         if (el) el.addEventListener('click', fn);
       };
       on('gcTourBtn', startGcTutorial);
+      try {
+        var gcTourKey = 'cmt_tour_seen_general_config';
+        if (!localStorage.getItem(gcTourKey)) {
+          localStorage.setItem(gcTourKey, '1');
+          setTimeout(function () { startGcTutorial(); }, 600);
+        }
+      } catch (e) {}
       on('gcExpandAllBtn', function () { if (typeof gcExpandAll === 'function') gcExpandAll(); });
       on('gcCollapseAllBtn', function () { if (typeof gcCollapseAll === 'function') gcCollapseAll(); });
       on('gcManageWhisperBtn', function () { if (typeof openWhisperModelManager === 'function') openWhisperModelManager({ onModelChanged: gcRefreshWhisperModel }); });

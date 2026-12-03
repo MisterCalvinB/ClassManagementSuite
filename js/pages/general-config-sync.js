@@ -63,6 +63,7 @@
   var startupSyncToggle = document.getElementById('startupSyncToggle');
   var startupSyncModeRow = document.getElementById('startupSyncModeRow');
   var startupSyncModeSelect = document.getElementById('startupSyncModeSelect');
+  var usbSyncToggle = document.getElementById('usbSyncToggle');
   var syncAccessibilityBadge = document.getElementById('syncAccessibilityBadge');
 
   function updateAccessibilityBadge(hasPath, isAccessible) {
@@ -157,6 +158,10 @@
       if (startupSyncModeSelect) {
         startupSyncModeSelect.value = res.startupSyncMode || 'prompt';
       }
+      if (usbSyncToggle) {
+        usbSyncToggle.disabled = false;
+        usbSyncToggle.checked = res.usbSyncPromptEnabled === true;
+      }
     } else {
       var syncPathEl2 = document.getElementById('syncPath');
       if (syncPathEl2) {
@@ -176,6 +181,10 @@
         startupSyncToggle.checked = false;
       }
       if (startupSyncModeRow) startupSyncModeRow.style.display = 'none';
+      if (usbSyncToggle) {
+        usbSyncToggle.disabled = true;
+        usbSyncToggle.checked = false;
+      }
     }
     if (hasSyncLocation && window.electronApi && window.electronApi.getAutoSync) {
       try {
@@ -233,6 +242,28 @@
         setSyncStatus(t('gcStartupSyncUpdated'), 'ok');
       } catch (err) {
         setSyncStatus(String(err && err.message ? err.message : err), 'err');
+      }
+    });
+  }
+
+  if (usbSyncToggle) {
+    usbSyncToggle.addEventListener('change', async function () {
+      if (!window.electronApi || !window.electronApi.setUsbSync) return;
+      usbSyncToggle.disabled = true;
+      try {
+        var res = await window.electronApi.setUsbSync({ enabled: usbSyncToggle.checked });
+        if (!res || !res.ok) {
+          usbSyncToggle.checked = !usbSyncToggle.checked;
+          setSyncStatus(t('gcUsbSyncFailed'), 'err');
+        } else if (res.usbSyncPromptEnabled) {
+          setSyncStatus(t('gcUsbSyncEnabled'), 'ok');
+        } else {
+          setSyncStatus(t('gcUsbSyncDisabled'), '');
+        }
+      } catch (err) {
+        setSyncStatus(String(err && err.message ? err.message : err), 'err');
+      } finally {
+        usbSyncToggle.disabled = false;
       }
     });
   }

@@ -673,82 +673,14 @@
       border-color: #0f3d24;
     }
 
-    /* ── Launcher Toolbar (Search & View Toggles) ──────── */
+    /* ── Launcher Toolbar (View Toggles) ───────────────── */
     .launcher-toolbar {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 16px;
+      justify-content: flex-start;
+      gap: 12px;
       margin-bottom: 24px;
       flex-wrap: wrap;
-    }
-
-    .l-search-box {
-      position: relative;
-      flex: 1;
-      max-width: 480px;
-      min-width: 240px;
-    }
-
-    .l-search-icon {
-      position: absolute;
-      left: 12px;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 18px;
-      height: 18px;
-      pointer-events: none;
-      opacity: 0.6;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .l-search-icon-img {
-      width: 16px;
-      height: 16px;
-      display: block;
-    }
-
-    .l-search-input {
-      width: 100%;
-      border: 2px solid #333333;
-      border-radius: 8px;
-      padding: 8px 36px 8px 38px;
-      font-family: inherit;
-      font-size: 0.88rem;
-      font-weight: 600;
-      color: #222222;
-      background: #ffffff;
-      box-shadow: 2px 2px 0 #555555;
-      transition: box-shadow 0.12s ease, border-color 0.12s ease;
-    }
-
-    .l-search-input:focus {
-      outline: none;
-      border-color: #222222;
-      box-shadow: 0 0 0 2px #e2c96e, 3px 3px 0 #333333;
-    }
-
-    .l-search-clear-btn {
-      position: absolute;
-      right: 10px;
-      top: 50%;
-      transform: translateY(-50%);
-      background: none;
-      border: none;
-      color: #777;
-      font-size: 0.85rem;
-      font-weight: 700;
-      cursor: pointer;
-      padding: 2px 6px;
-      border-radius: 4px;
-      line-height: 1;
-    }
-
-    .l-search-clear-btn:hover {
-      color: #222;
-      background: #e5e5df;
     }
 
     .l-view-toggles {
@@ -807,13 +739,6 @@
       filter: invert(1);
     }
 
-    .l-search-clear-img {
-      width: 11px;
-      height: 11px;
-      vertical-align: middle;
-      display: block;
-    }
-
     .sb-section-icon-img {
       width: 14px;
       height: 14px;
@@ -821,40 +746,7 @@
       display: inline-block;
     }
 
-    .l-search-empty {
-      text-align: center;
-      padding: 44px 24px;
-      background: #ffffff;
-      border: 2px solid #333333;
-      border-radius: 10px;
-      box-shadow: 3px 3px 0 #555555;
-      margin: 16px 0 24px;
-    }
-
-    .l-empty-icon {
-      font-size: 1.8rem;
-      margin-bottom: 8px;
-    }
-
-    .l-empty-icon-img {
-      width: 32px;
-      height: 32px;
-      opacity: 0.5;
-      display: inline-block;
-      margin-bottom: 8px;
-    }
-
-    .l-empty-msg {
-      font-size: 0.95rem;
-      font-weight: 700;
-      color: #475569;
-    }
-
     .l-card-hidden {
-      display: none !important;
-    }
-
-    .l-section-hidden {
       display: none !important;
     }
 
@@ -1256,9 +1148,6 @@
     .app-section.is-collapsed .section-chevron-img {
       transform: rotate(-90deg);
     }
-    .app-section.is-collapsed.is-search-expanded .section-chevron-img {
-      transform: rotate(0deg);
-    }
 
     .section-drag-handle {
       color: #ccc;
@@ -1325,9 +1214,6 @@
       display: inline-flex;
       align-items: center;
     }
-    .app-section.is-collapsed.is-search-expanded .section-count-badge {
-      display: none;
-    }
 
     .section-header-spacer {
       flex: 1;
@@ -1335,9 +1221,6 @@
 
     .app-section.is-collapsed .section-grid {
       display: none;
-    }
-    .app-section.is-collapsed.is-search-expanded .section-grid {
-      display: grid;
     }
     .app-section.is-collapsed .section-header {
       margin-bottom: 0;
@@ -3277,17 +3160,98 @@ body.sb-resizing {
   display: none;
 }
 
+.launcher-layout.card-size-xs.view-compact .apps-grid {
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+.launcher-layout.card-size-xs.view-compact .app-card {
+  min-height: 76px;
+  border-radius: 8px;
+  box-shadow: 2px 2px 0 #555555;
+}
+.launcher-layout.card-size-xs.view-compact .card-body {
+  padding: 10px 6px 8px;
+}
+.launcher-layout.card-size-xs.view-compact .card-icon {
+  margin-bottom: 4px;
+}
+.launcher-layout.card-size-xs.view-compact .l-card-icon-img {
+  width: 24px;
+  height: 24px;
+}
+.launcher-layout.card-size-xs.view-compact .card-title {
+  font-size: 0.75rem;
+  line-height: 1.18;
+}
+.launcher-layout.card-size-xs.view-compact .card-gear-btn,
+.launcher-layout.card-size-xs.view-compact .card-help-btn {
+  width: 20px;
+  height: 20px;
+  top: 4px;
+}
+.launcher-layout.card-size-xs.view-compact .card-gear-btn {
+  right: 4px;
+}
+.launcher-layout.card-size-xs.view-compact .card-help-btn {
+  right: 27px;
+}
+.launcher-layout.card-size-xs.view-compact .card-drag-handle {
+  width: 18px;
+  height: 18px;
+  top: 4px;
+  left: 4px;
+}
 .launcher-layout.card-size-sm.view-compact .apps-grid {
   grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
 }
 .launcher-layout.card-size-lg.view-compact .apps-grid {
   grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
 }
+.launcher-layout.card-size-xs.view-detailed .apps-grid {
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 8px;
+}
+.launcher-layout.card-size-xs.view-detailed .card-body {
+  padding: 8px 10px;
+}
+.launcher-layout.card-size-xs.view-detailed .l-card-icon-img {
+  width: 22px;
+  height: 22px;
+}
+.launcher-layout.card-size-xs.view-detailed .card-title {
+  font-size: 0.82rem;
+  padding-right: 54px;
+}
+.launcher-layout.card-size-xs.view-detailed .card-desc {
+  font-size: 0.72rem;
+  line-height: 1.32;
+}
 .launcher-layout.card-size-sm.view-detailed .apps-grid {
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
 }
 .launcher-layout.card-size-lg.view-detailed .apps-grid {
   grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+}
+.launcher-layout.card-size-xs.view-list .apps-grid {
+  gap: 5px;
+}
+.launcher-layout.card-size-xs.view-list .card-body {
+  padding: 5px 40px 5px 10px;
+  gap: 8px;
+}
+.launcher-layout.card-size-xs.view-list .card-icon {
+  width: 22px;
+  height: 22px;
+}
+.launcher-layout.card-size-xs.view-list .l-card-icon-img {
+  width: 15px;
+  height: 15px;
+}
+.launcher-layout.card-size-xs.view-list .card-title {
+  font-size: 0.82rem;
+}
+.launcher-layout.card-size-xs.view-list .card-desc {
+  font-size: 0.72rem;
 }
 
 /* Card accents, hidden badge & cfgPopup upgrades */
@@ -3386,36 +3350,6 @@ body.sb-resizing {
 }
 .cfg-action-btn.cfg-action-reset:hover {
   background: #fae8e8;
-}
-
-/* Quick search chips */
-.l-quick-result-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 10px;
-  background: #ffffff;
-  border: 2px solid #333333;
-  border-radius: 8px;
-  box-shadow: 3px 3px 0 #555555;
-  cursor: pointer;
-  font-size: 0.84rem;
-  font-weight: 700;
-}
-.l-quick-result-icon { width: 16px; height: 16px; flex-shrink: 0; }
-.l-quick-result-info { display: flex; flex-direction: column; line-height: 1.2; }
-.l-quick-result-sub { font-size: 0.72rem; color: #555555; font-weight: 600; }
-.l-quick-result-acts { display: inline-flex; gap: 4px; margin-left: 4px; }
-.l-quick-result-act-btn {
-  font-family: inherit;
-  font-size: 0.68rem;
-  font-weight: 800;
-  padding: 2px 6px;
-  border: 1.5px solid #333333;
-  border-radius: 4px;
-  background: #e2c96e;
-  color: #222222;
-  cursor: pointer;
 }
 
 /* Sidebar Pinned & Quick-Pin Hover */

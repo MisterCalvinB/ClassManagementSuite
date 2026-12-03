@@ -175,7 +175,7 @@
   "ht_gs_q4": "Comment noter un élève absent ou joindre sa copie ?",
   "ht_gs_a4": "<p>Faites un clic droit sur la ligne d'un élève pour le marquer <strong>Absent</strong> ou choisir <strong>Joindre un travail / PDF</strong>.</p>",
   "ht_gs_q5": "Comment exporter les résultats de la classe ou individuels ?",
-  "ht_gs_a5": "<p>Faites un clic droit sur un test ou cliquez sur <img src='../assets/icons/export.svg' class='ht-inline-icon' alt='' /> <strong>Exporter</strong> pour générer des bilans de classe, des fiches individuelles (PDF/Word/HTML) ou un tableau CSV.</p>",
+  "ht_gs_a5": "<p>Faites un clic droit sur un test ou cliquez sur <img src='../assets/icons/export.svg' class='ht-inline-icon' alt='' /> <strong>Exporter</strong> pour générer des bilans de classe, des fiches individuelles (PDF/Word/HTML) ou un tableau CSV. Pour les rapports individuels et par lot, choisissez parmi 4 modèles intégrés (<strong>Clair (Élève)</strong> avec comparaison de classe côte à côte et jauge graduée 1–6, <strong>Classique / Détaillé</strong>, <strong>Fiche compacte</strong>, <strong>Narratif / Parents</strong>) ou cliquez sur <strong>Gérer les modèles</strong> pour créer vos propres modèles à balises <code>{{token}}</code> (également accessibles dans <strong>Gérer les bases de données → Modèles de rapports</strong>).</p>",
   "ht_sec_cp_title": "Portfolio de compétences",
   "ht_sec_cp_desc": "Suivre les compétences du programme travaillées avec chaque classe.",
   "ht_cp_q1": "Comment la couverture des compétences est-elle calculée ?",

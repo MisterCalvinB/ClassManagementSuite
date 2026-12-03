@@ -241,6 +241,9 @@
       });
 
       // ── Report Modal Buttons ──
+      if (window.GsReportTemplates) {
+        GsReportTemplates.loadCustomTemplates().catch(() => {});
+      }
       document.getElementById("gs-report-btn-print").addEventListener("click", printCurrentReport);
       document.getElementById("gs-report-btn-pdf").addEventListener("click", exportCurrentReportPdf);
       document.getElementById("gs-report-btn-html").addEventListener("click", exportCurrentReportHtml);
@@ -287,6 +290,30 @@
       bindReportToggle("gs-report-toggle-observation-chips", setReportIncludeObservationChips);
       bindReportToggle("gs-report-toggle-scale", setReportIncludeScale);
       bindReportToggle("gs-report-toggle-fit-page", setReportFitToOnePage);
+
+      const bindClassBool = (id, key) => bindReportToggle(id, (v) => setClassReportOpt(key, v));
+      bindClassBool("gs-report-toggle-class-kpi", "classKpi");
+      bindClassBool("gs-report-toggle-class-hist", "classHist");
+      bindClassBool("gs-report-toggle-class-timeline", "classTimeline");
+      bindClassBool("gs-report-toggle-class-quartile", "classQuartile");
+      bindClassBool("gs-report-toggle-class-s1s2", "classS1S2");
+      bindClassBool("gs-report-toggle-class-col-rank", "classColRank");
+      bindClassBool("gs-report-toggle-class-col-tests", "classColTests");
+      bindClassBool("gs-report-toggle-class-col-avg", "classColAvg");
+      bindClassBool("gs-report-toggle-class-stats-row", "classStatsRow");
+      bindReportToggle("gs-report-toggle-class-obs-chips", setReportIncludeObservationChips);
+
+      const bindClassSelect = (id, key) => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.addEventListener("change", () => {
+            setClassReportOpt(key, el.value);
+            refreshActiveReportPreview();
+          });
+        }
+      };
+      bindClassSelect("gs-report-select-class-prog-style", "classProgStyle");
+      bindClassSelect("gs-report-select-class-sort", "classSortOrder");
 
       // ── Student Selector Modal ──
       document.getElementById("gs-student-select-cancel").addEventListener("click", closeStudentSelectModal);

@@ -560,6 +560,7 @@ function getSaveTargets() {
     customBadges: path.join(writableRoot, 'user/custom-data/badges'),
     customModes: path.join(writableRoot, 'user/custom-data/modes'),
     customRoles: path.join(writableRoot, 'user/custom-data/roles'),
+    customReportTemplates: path.join(writableRoot, 'user/custom-data/report-templates'),
     classPlans: path.join(writableRoot, 'user/class-plans'),
     seatingPlans: path.join(writableRoot, 'user/class-plans'),
     customExercises: path.join(writableRoot, 'user/custom-data/exercises'),
@@ -596,14 +597,14 @@ const PAGE_PERMISSIONS = {
   [PAGE_FILES.board]: new Set(['data', 'mindmaps', 'constellations', 'constellationTemplates', 'customData', 'customWordbanks', 'customQuotes', 'customGapfillbanks', 'customErrorbanks', 'customDictations', 'customGrammarbanks', 'customSentences', 'customStorybanks', 'customQuizzes', 'user', 'customBooks', 'lessons', 'customCompetences', 'customDescriptors', 'customPhases', 'customActivities', 'customChips', 'customBadges', 'customModes', 'customRoles', 'customExercises', 'docEditorTemplates', 'docEditorStylesheets', 'docEditorSettings', 'classPlans', 'seatingPlans', 'toPrint', 'docEditorDocs', 'tests', 'customCriteria', 'customScales', 'grades', 'groupParticipation', 'gradeSheet']),
   [PAGE_FILES.classManagement]: new Set(['user', 'lessons', 'groupParticipation', 'data', 'grades', 'classPlans', 'seatingPlans', 'customBadges', 'customModes', 'customRoles']),
   [PAGE_FILES.groupEditor]: new Set(['user', 'groupParticipation', 'grades', 'gradeSheet', 'classPlans', 'seatingPlans']),
-  [PAGE_FILES.gradeSheet]: new Set(['grades', 'user', 'toPrint', 'customCriteria', 'customScales', 'customChips', 'customBadges', 'customCompetences', 'customDescriptors', 'docEditorDocs', 'tests', 'mindmaps', 'constellations', 'lessons', 'data', 'customData', 'customWordbanks', 'customQuotes', 'customGapfillbanks', 'customErrorbanks', 'customDictations', 'customGrammarbanks', 'customSentences', 'customStorybanks', 'customQuizzes', 'customExercises', 'customBooks', 'docEditorTemplates', 'classPlans', 'seatingPlans', 'groupParticipation', 'gradeSheet', 'exportCss', 'userExportCss']),
-  [PAGE_FILES.learningDb]: new Set(['data', 'user', 'customData', 'customWordbanks', 'customQuotes', 'customGapfillbanks', 'customErrorbanks', 'customDictations', 'customGrammarbanks', 'customSentences', 'customStorybanks', 'customQuizzes', 'customBooks', 'customCompetences', 'customDescriptors', 'customPhases', 'customActivities', 'customCriteria', 'customScales', 'customChips', 'customBadges', 'customModes', 'customRoles', 'customExercises', 'references', 'referenceManuals', 'toPrint', 'docEditorDocs', 'tests']),
-  [PAGE_FILES.learningDb2]: new Set(['data', 'user', 'customData', 'customWordbanks', 'customQuotes', 'customGapfillbanks', 'customErrorbanks', 'customDictations', 'customGrammarbanks', 'customSentences', 'customStorybanks', 'customQuizzes', 'customBooks', 'customCompetences', 'customDescriptors', 'customPhases', 'customActivities', 'customCriteria', 'customScales', 'customChips', 'customBadges', 'customModes', 'customRoles', 'toPrint', 'docEditorDocs', 'tests']),
+  [PAGE_FILES.gradeSheet]: new Set(['grades', 'user', 'toPrint', 'customCriteria', 'customScales', 'customChips', 'customBadges', 'customCompetences', 'customDescriptors', 'customReportTemplates', 'docEditorDocs', 'tests', 'mindmaps', 'constellations', 'lessons', 'data', 'customData', 'customWordbanks', 'customQuotes', 'customGapfillbanks', 'customErrorbanks', 'customDictations', 'customGrammarbanks', 'customSentences', 'customStorybanks', 'customQuizzes', 'customExercises', 'customBooks', 'docEditorTemplates', 'classPlans', 'seatingPlans', 'groupParticipation', 'gradeSheet', 'exportCss', 'userExportCss']),
+  [PAGE_FILES.learningDb]: new Set(['data', 'user', 'customData', 'customWordbanks', 'customQuotes', 'customGapfillbanks', 'customErrorbanks', 'customDictations', 'customGrammarbanks', 'customSentences', 'customStorybanks', 'customQuizzes', 'customBooks', 'customCompetences', 'customDescriptors', 'customPhases', 'customActivities', 'customCriteria', 'customScales', 'customChips', 'customBadges', 'customModes', 'customRoles', 'customExercises', 'customReportTemplates', 'references', 'referenceManuals', 'toPrint', 'docEditorDocs', 'tests']),
+  [PAGE_FILES.learningDb2]: new Set(['data', 'user', 'customData', 'customWordbanks', 'customQuotes', 'customGapfillbanks', 'customErrorbanks', 'customDictations', 'customGrammarbanks', 'customSentences', 'customStorybanks', 'customQuizzes', 'customBooks', 'customCompetences', 'customDescriptors', 'customPhases', 'customActivities', 'customCriteria', 'customScales', 'customChips', 'customBadges', 'customModes', 'customRoles', 'customReportTemplates', 'toPrint', 'docEditorDocs', 'tests']),
   [PAGE_FILES.learningTools]: new Set(['data', 'user', 'groupParticipation', 'customData', 'customWordbanks', 'customQuotes', 'customGapfillbanks', 'customErrorbanks', 'customDictations', 'customGrammarbanks', 'customSentences', 'customStorybanks', 'customQuizzes', 'gameResults']),
   [PAGE_FILES.participationTracker]: new Set(['user', 'groupParticipation', 'toPrint', 'grades', 'exportCss', 'userExportCss', 'customBadges']),
-  [PAGE_FILES.launcher]: new Set(['user', 'grades', 'gradeSheet', 'mindmaps', 'constellations', 'docEditorDocs', 'docEditorStylesheets', 'docEditorTemplates', 'toPrint', 'lessons', 'tests', 'data', 'customData', 'groupParticipation', 'classPlans', 'seatingPlans', 'customCompetences', 'customDescriptors', 'customPhases', 'customActivities', 'customCriteria', 'customScales', 'customChips', 'customBadges', 'customModes', 'customRoles', 'customExercises', 'customWordbanks', 'customBooks', 'customDictations', 'customQuizzes', 'exportCss', 'userExportCss']),
+  [PAGE_FILES.launcher]: new Set(['user', 'grades', 'gradeSheet', 'mindmaps', 'constellations', 'docEditorDocs', 'docEditorStylesheets', 'docEditorTemplates', 'toPrint', 'lessons', 'tests', 'data', 'customData', 'groupParticipation', 'classPlans', 'seatingPlans', 'customCompetences', 'customDescriptors', 'customPhases', 'customActivities', 'customCriteria', 'customScales', 'customChips', 'customBadges', 'customModes', 'customRoles', 'customReportTemplates', 'customExercises', 'customWordbanks', 'customBooks', 'customDictations', 'customQuizzes', 'exportCss', 'userExportCss']),
   [PAGE_FILES.generalConfig]: new Set(['user']),
-  [PAGE_FILES.fileManager]: new Set(['user', 'lessons', 'mindmaps', 'constellations', 'data', 'customData', 'customWordbanks', 'customBooks', 'customDictations', 'customQuizzes', 'grades', 'groupParticipation', 'docEditorDocs', 'docEditorStylesheets', 'docEditorTemplates', 'toPrint', 'customCompetences', 'customDescriptors', 'customPhases', 'customActivities', 'customCriteria', 'customScales', 'customChips', 'customBadges', 'customModes', 'customRoles', 'customExercises', 'tests', 'testImages', 'classPlans', 'seatingPlans', 'gradeSheet', 'exportCss', 'userExportCss']),
+  [PAGE_FILES.fileManager]: new Set(['user', 'lessons', 'mindmaps', 'constellations', 'data', 'customData', 'customWordbanks', 'customBooks', 'customDictations', 'customQuizzes', 'grades', 'groupParticipation', 'docEditorDocs', 'docEditorStylesheets', 'docEditorTemplates', 'toPrint', 'customCompetences', 'customDescriptors', 'customPhases', 'customActivities', 'customCriteria', 'customScales', 'customChips', 'customBadges', 'customModes', 'customRoles', 'customReportTemplates', 'customExercises', 'tests', 'testImages', 'classPlans', 'seatingPlans', 'gradeSheet', 'exportCss', 'userExportCss']),
   [PAGE_FILES.howTo]: new Set(['user', 'app']),
   [PAGE_FILES.credits]: new Set([]),
   [PAGE_FILES.scheduleMaker]: new Set(['user', 'data', 'toPrint', 'docEditorDocs', 'grades', 'groupParticipation', 'tests', 'customCriteria', 'customScales', 'customCompetences', 'lessons', 'mindmaps', 'exportCss', 'userExportCss']),
@@ -4506,7 +4507,7 @@ const {
   loadFtpConfig, saveFtpConfig, startFtpAutoSyncTimer, runFtpTransfer,
   loadDriveConfig, saveDriveConfig, startDriveOAuthFlow, runDriveTransfer,
   loadWebdavConfig, saveWebdavConfig, startWebdavAutoSyncTimer, runWebdavTransfer,
-  loadAutoSyncEnabled, startAutoSyncWatcher, copyTreeForBackup,
+  loadAutoSyncEnabled, startAutoSyncWatcher, loadUsbSyncEnabled, startUsbSyncWatcher, copyTreeForBackup,
   runCloudSync, readCloudSyncPair, applyCloudSyncChoices
 } = registerBackupSyncIpc({
   app, BrowserWindow, dialog, ipcMain, fs, fsSync, path, zlib, http, crypto,
@@ -4813,6 +4814,9 @@ app.whenReady().then(async () => {
 
     // Start auto-sync watcher if the user had it enabled.
     loadAutoSyncEnabled().then(enabled => { if (enabled) startAutoSyncWatcher(); }).catch(() => {});
+
+    // Start USB sync drive watcher if enabled.
+    loadUsbSyncEnabled().then(enabled => { if (enabled) startUsbSyncWatcher(); }).catch(() => {});
 
     // Start FTP / WebDAV auto-sync timers if configured.
     startFtpAutoSyncTimer().catch(() => {});

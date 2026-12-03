@@ -230,6 +230,7 @@
   "mdbErrModeDuplicate": "A mode with this name already exists in this file.",
   "mdbColShortcutKey": "Shortcut Key (1-9)",
   "mdbTypeRoles": "Class Roles",
+  "mdbTypeReportTemplates": "Report Templates",
   "mdbRoleStartFromDefault": "Start from config.js roles",
   "mdbRoleStartFromDefaultDesc": "Pre-populates the new role set with the roles currently saved in config.js.",
   "mdbErrRoleTitleReq": "Role title is required.",

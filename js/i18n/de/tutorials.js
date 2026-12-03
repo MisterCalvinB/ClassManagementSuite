@@ -368,5 +368,15 @@
   "tutRbSearchTitle": "Suchen & Filtern",
   "tutRbSearchText": "Filtern Sie Einträge nach Stichwort, Niveau, Jahrgang oder Teilgebiet.",
   "tutRbLibraryTitle": "Bibliothek & Editor",
-  "tutRbLibraryText": "Wechseln Sie zwischen Ihrer Fachbibliothek und dem modularen Handbuch-Editor."
+  "tutRbLibraryText": "Wechseln Sie zwischen Ihrer Fachbibliothek und dem modularen Handbuch-Editor.",
+  "tutGcNavTitle": "Einstellungskategorien",
+  "tutGcNavText": "Wechseln Sie zwischen Allgemein, Start, Daten & Backups, Sync, KI-Modellen sowie Fernzugriff & Diagnose.",
+  "tutGcExportTitle": "Exportordner",
+  "tutGcExportText": "Legen Sie Standard-Ausgabeordner für exportierte Dokumente, Notenberichte und Sicherungen fest.",
+  "tutGcSyncTitle": "Synchronisierung",
+  "tutGcSyncText": "Synchronisieren Sie Ihre Benutzerdaten mit einem lokalen/Netzwerkordner oder Cloud-Speicher und lösen Sie Konflikte.",
+  "tutGcAiTitle": "Offline-KI-Modelle",
+  "tutGcAiText": "Laden und verwalten Sie lokale Whisper-Spracherkennung und Offline-Sprachmodelle ganz ohne Cloud.",
+  "tutGcRemoteTitle": "Fernzugriff & Diagnose",
+  "tutGcRemoteText": "Konfigurieren Sie den mobilen Fernzugriff, prüfen Sie Absturzberichte oder öffnen Sie die Audit-Konsole."
 });

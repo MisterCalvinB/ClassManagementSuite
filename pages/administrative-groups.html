@@ -142,6 +142,7 @@
             </button>
           </div>
         </div>
+        <div id="studentSanctionBanner"></div>
         <div id="studentAttachmentsContainer" style="margin-bottom:16px;"></div>
         <div id="studentTimelineContainer"></div>
       </div>
@@ -767,6 +768,76 @@
       </div>
       <div class="ag-modal-ft">
         <button type="button" class="btn btn-secondary" data-agev-148="1" data-i18n="agBtnCancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── MODAL: Recommended Action / Sanction Decision ── -->
+  <div class="ag-modal-overlay" id="agSanctionDecisionModal">
+    <div class="ag-modal-box">
+      <div class="ag-modal-hd">
+        <div class="ag-modal-title">
+          <img src="../assets/icons/check-circle.svg" class="btn-icon" alt="" />
+          <span><span data-i18n="agSanctionDecisionTitle">Recommended Action &amp; Status</span> — <span id="sanctionDecisionStudentTitle"></span></span>
+        </div>
+        <button type="button" class="ag-modal-close" id="btnCloseSanctionDecisionX"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /></button>
+      </div>
+      <div class="ag-modal-body" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="ag-sanction-rec-box">
+          <div>
+            <div style="font-size:0.7rem; font-weight:800; text-transform:uppercase; color:#64748b;" data-i18n="agSanctionSystemRecLabel">System Recommendation</div>
+            <div id="sanctionDecisionSystemRec" style="font-weight:800; font-size:0.88rem; margin-top:2px;"></div>
+          </div>
+          <span id="sanctionDecisionPointsBadge" class="badge badge-clean">0 pts</span>
+        </div>
+
+        <div>
+          <label style="font-size:0.75rem; font-weight:800; text-transform:uppercase; color:#64748b;" data-i18n="agSanctionStatusLabel">Decision Status</label>
+          <div class="ag-status-grid" id="sanctionDecisionStatusGrid">
+            <button type="button" class="ag-status-pill active" data-status="recommended">
+              <img src="../assets/icons/error.svg" class="btn-icon" alt="" />
+              <span data-i18n="agSanctionStatusPending">Pending</span>
+            </button>
+            <button type="button" class="ag-status-pill" data-status="done">
+              <img src="../assets/icons/check-circle.svg" class="btn-icon" alt="" />
+              <span data-i18n="agSanctionStatusDone">Done</span>
+            </button>
+            <button type="button" class="ag-status-pill" data-status="postponed">
+              <img src="../assets/icons/clock.svg" class="btn-icon" alt="" />
+              <span data-i18n="agSanctionStatusPostponed">Postponed</span>
+            </button>
+            <button type="button" class="ag-status-pill" data-status="dismissed">
+              <img src="../assets/icons/close.svg" class="btn-icon" alt="" />
+              <span data-i18n="agSanctionStatusDismissed">Not Needed</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label for="sanctionDecisionActionSelect" style="font-size:0.75rem; font-weight:800; text-transform:uppercase; color:#64748b;" data-i18n="agSanctionActionChoiceLabel">Action to Apply</label>
+          <select class="ag-select" id="sanctionDecisionActionSelect" style="width:100%; margin-top:4px;"></select>
+        </div>
+
+        <div id="sanctionDecisionCustomWrap" style="display:none;">
+          <input type="text" class="ag-input" id="sanctionDecisionCustomInput" style="width:100%;" data-i18n-placeholder="agSanctionCustomPlaceholder" placeholder="Enter custom action (e.g. Call parents Friday)..." />
+        </div>
+
+        <div>
+          <label for="sanctionDecisionNote" style="font-size:0.75rem; font-weight:800; text-transform:uppercase; color:#64748b;" data-i18n="agSanctionNoteLabel">Note / Reason (optional)</label>
+          <textarea class="ag-textarea" id="sanctionDecisionNote" rows="2" style="width:100%; margin-top:4px;" data-i18n-placeholder="agSanctionNotePlaceholder" placeholder="Reason, postponed date, or details..."></textarea>
+        </div>
+
+        <label style="display:flex; align-items:center; gap:8px; font-size:0.82rem; font-weight:600; cursor:pointer;">
+          <input type="checkbox" id="sanctionDecisionLogAction" />
+          <span data-i18n="agSanctionLogTimeline">Also log this decision in the student's follow-up timeline</span>
+        </label>
+      </div>
+      <div class="ag-modal-ft" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+        <button type="button" class="btn btn-secondary" id="btnResetSanctionDecision" data-i18n="agSanctionResetBtn">Reset to Automatic</button>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-secondary" id="btnCancelSanctionDecision" data-i18n="agBtnCancel">Cancel</button>
+          <button type="button" class="btn btn-primary" id="btnSaveSanctionDecision" data-i18n="agSanctionSaveBtn">Save Decision</button>
+        </div>
       </div>
     </div>
   </div>

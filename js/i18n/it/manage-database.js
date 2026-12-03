@@ -235,6 +235,7 @@
   "mdbErrModeDuplicate": "Una modalità con questo nome esiste già in questo file.",
   "mdbColShortcutKey": "Scorciatoia da tastiera (1-9)",
   "mdbTypeRoles": "Ruoli di classe",
+  "mdbTypeReportTemplates": "Modelli di report",
   "mdbRoleStartFromDefault": "Inizia dai ruoli di config.js",
   "mdbRoleStartFromDefaultDesc": "Pre-popola il nuovo set di ruoli con i ruoli attualmente salvati in config.js.",
   "mdbErrRoleTitleReq": "Il titolo del ruolo è obbligatorio.",

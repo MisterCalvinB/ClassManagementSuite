@@ -263,16 +263,6 @@
         </div>
       </div>
       <div class="launcher-toolbar" id="launcherToolbar">
-        <div class="l-search-box">
-          <span class="l-search-icon" aria-hidden="true"><img src="assets/icons/search.svg" class="l-search-icon-img"
-              alt="" /></span>
-          <input type="search" id="launcherSearchInput" class="l-search-input"
-            placeholder="Filter tools... (Press '/' to search)" data-i18n-placeholder="launcherSearchPlaceholder"
-            autocomplete="off" spellcheck="false" />
-          <button type="button" id="launcherSearchClearBtn" class="l-search-clear-btn" aria-label="Clear search"
-            data-i18n-help="launcherSearchClear" data-hover-help-accent="red" data-hover-help="{red:**Clear**} search"
-            hidden><img src="assets/icons/close.svg" class="l-search-clear-img" alt="" /></button>
-        </div>
         <div class="l-view-toggles" role="group" aria-label="View Mode">
           <button type="button" class="l-view-btn" id="viewBtnCompact" data-view="compact"
             data-i18n-help="viewCompactTitle" data-hover-help="**Compact** tiles view">
@@ -297,12 +287,6 @@
           data-hover-help="Show hidden tools" hidden>
           <img src="assets/icons/eye.svg" class="l-view-icon-img" alt="" /> <span id="hiddenToolsCount">0</span>
         </button>
-      </div>
-      <div id="launcherQuickResults" class="l-quick-results" hidden
-        style="display:none;flex-wrap:wrap;gap:8px;margin:0 0 14px 0;"></div>
-      <div id="launcherSearchEmpty" class="l-search-empty" hidden>
-        <div class="l-empty-icon"><img src="assets/icons/search.svg" class="l-empty-icon-img" alt="" /></div>
-        <div class="l-empty-msg" data-i18n="launcherSearchNoResults">No tools match your search.</div>
       </div>
       <div id="sectionsContainer" class="sections-container"></div>
       <button id="addSectionBtn" class="section-add-btn"><img src="assets/icons/plus.svg" class="btn-icon" alt=""
@@ -722,6 +706,7 @@
             <label class="cust-field">
               <span data-i18n="custCardSize">Tool card size</span>
               <select id="custCardSize" class="cfg-input">
+                <option value="xs" data-i18n="custSizeXs">Very Small</option>
                 <option value="sm" data-i18n="custSizeSm">Small</option>
                 <option value="md" data-i18n="custSizeMd">Medium</option>
                 <option value="lg" data-i18n="custSizeLg">Large</option>

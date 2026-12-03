@@ -368,5 +368,15 @@
   "tutRbSearchTitle": "Recherche et filtres",
   "tutRbSearchText": "Filtrez les références par mot-clé, niveau, année ou sous-discipline.",
   "tutRbLibraryTitle": "Bibliothèque et éditeur",
-  "tutRbLibraryText": "Basculez entre votre bibliothèque de disciplines et l'éditeur modulaire de manuels."
+  "tutRbLibraryText": "Basculez entre votre bibliothèque de disciplines et l'éditeur modulaire de manuels.",
+  "tutGcNavTitle": "Catégories de paramètres",
+  "tutGcNavText": "Naviguez entre Général, Démarrage, Données & Sauvegardes, Synchro, Modèles IA et Contrôle à distance & Diagnostics.",
+  "tutGcExportTitle": "Dossiers d'exportation",
+  "tutGcExportText": "Définissez les dossiers de sortie par défaut pour les documents exportés, relevés de notes et sauvegardes.",
+  "tutGcSyncTitle": "Synchronisation",
+  "tutGcSyncText": "Synchronisez vos données avec un dossier local/réseau ou un stockage cloud et résolvez les conflits.",
+  "tutGcAiTitle": "Modèles IA hors ligne",
+  "tutGcAiText": "Téléchargez et gérez les modèles locaux Whisper (dictée vocale) et LLM sans aucune dépendance cloud.",
+  "tutGcRemoteTitle": "À distance et diagnostics",
+  "tutGcRemoteText": "Configurez l'accès mobile à distance, consultez les rapports d'erreur ou ouvrez la Console d'audit."
 });

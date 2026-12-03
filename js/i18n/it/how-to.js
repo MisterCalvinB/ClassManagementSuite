@@ -173,7 +173,7 @@
   "ht_gs_q4": "Come segno un assente o allego una prova?",
   "ht_gs_a4": "<p>Clic destro sulla riga dello studente per segnare <strong>Assente</strong> o <strong>Allega lavoro / PDF</strong>.</p>",
   "ht_gs_q5": "Come esporto i report di classe o individuali?",
-  "ht_gs_a5": "<p>Clic destro su una verifica o <img src='../assets/icons/export.svg' class='ht-inline-icon' alt='' /> <strong>Esporta</strong> per creare report PDF, Word, HTML o CSV.</p>",
+  "ht_gs_a5": "<p>Clic destro su una verifica o <img src='../assets/icons/export.svg' class='ht-inline-icon' alt='' /> <strong>Esporta</strong> per creare report PDF, Word, HTML o CSV. Per i report individuali e di gruppo potete scegliere tra 4 modelli integrati (<strong>Chiaro (Studente)</strong> con confronto classe fianco a fianco e scala 1–6 etichettata, <strong>Classico / Dettagliato</strong>, <strong>Scheda compatta</strong>, <strong>Narrativo / Genitori</strong>) oppure cliccare su <strong>Gestisci modelli</strong> per creare modelli personalizzati con segnaposto <code>{{token}}</code> (modificabili anche in <strong>Gestisci database → Modelli di report</strong>).</p>",
   "ht_sec_cp_title": "Portfolio Competenze",
   "ht_sec_cp_desc": "Controlla le competenze curricolari coperte da ciascuna classe.",
   "ht_cp_q1": "Come viene calcolata la copertura?",

@@ -1017,6 +1017,35 @@
       var handler = function (event) { window.closePeriodAttachmentsModal() };
       el.addEventListener('click', handler);
     })();
+    (function () {
+      var closeX = document.getElementById('btnCloseSanctionDecisionX');
+      var cancelBtn = document.getElementById('btnCancelSanctionDecision');
+      var saveBtn = document.getElementById('btnSaveSanctionDecision');
+      var resetBtn = document.getElementById('btnResetSanctionDecision');
+      var actionSel = document.getElementById('sanctionDecisionActionSelect');
+      var statusGrid = document.getElementById('sanctionDecisionStatusGrid');
+      if (closeX) closeX.addEventListener('click', function () { if (window.closeSanctionDecisionModal) window.closeSanctionDecisionModal(); });
+      if (cancelBtn) cancelBtn.addEventListener('click', function () { if (window.closeSanctionDecisionModal) window.closeSanctionDecisionModal(); });
+      if (saveBtn) saveBtn.addEventListener('click', function () { if (window.saveSanctionDecision) window.saveSanctionDecision(); });
+      if (resetBtn) resetBtn.addEventListener('click', function () { if (window.resetSanctionDecision) window.resetSanctionDecision(); });
+      if (actionSel) {
+        actionSel.addEventListener('change', function () {
+          var wrap = document.getElementById('sanctionDecisionCustomWrap');
+          if (wrap) wrap.style.display = (this.value === '__custom__') ? 'block' : 'none';
+        });
+      }
+      if (statusGrid) {
+        statusGrid.addEventListener('click', function (ev) {
+          var btn = ev.target && ev.target.closest ? ev.target.closest('.ag-status-pill') : null;
+          if (!btn) return;
+          var pills = statusGrid.querySelectorAll('.ag-status-pill');
+          for (var i = 0; i < pills.length; i++) {
+            pills[i].classList.remove('active');
+          }
+          btn.classList.add('active');
+        });
+      }
+    })();
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', bindEvents);

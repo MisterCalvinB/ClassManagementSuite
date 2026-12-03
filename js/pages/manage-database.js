@@ -21,6 +21,7 @@
       { key: 'badgebanks', labelKey: 'mdbTypeBadges', icon: 'award.svg', target: 'customBadges', defaultView: 'table' },
       { key: 'modebanks', labelKey: 'mdbTypeModes', icon: 'theater.svg', target: 'customModes', defaultView: 'table' },
       { key: 'rolebanks', labelKey: 'mdbTypeRoles', icon: 'user-check.svg', target: 'customRoles', defaultView: 'table' },
+      { key: 'reporttemplates', labelKey: 'mdbTypeReportTemplates', icon: 'file-text.svg', target: 'customReportTemplates', defaultView: 'table' },
     ];
 
     const DATABASE_SECTIONS = [
@@ -32,7 +33,7 @@
       {
         id: 'assessmentCurriculum',
         labelKey: 'mdbSectionAssessmentCurriculum',
-        types: ['testbanks', 'competences', 'phases', 'criteria', 'scales', 'chips', 'badgebanks', 'modebanks', 'rolebanks']
+        types: ['testbanks', 'competences', 'phases', 'criteria', 'scales', 'chips', 'badgebanks', 'modebanks', 'rolebanks', 'reporttemplates']
       }
     ];
 
@@ -45,7 +46,8 @@
       competences: 'customCompetenceBank', descriptors: 'customCompetenceBank',
       phases: 'customPhaseBank', criteria: 'XLSM_CRITERIA',
       scales: 'XLSM_SCALE_MODELS', chips: 'OBSERVATION_CHECKLIST_GROUPS',
-      badgebanks: 'customBadgeBank', modebanks: 'customModeBank', rolebanks: 'customRoleBank'
+      badgebanks: 'customBadgeBank', modebanks: 'customModeBank', rolebanks: 'customRoleBank',
+      reporttemplates: 'customReportTemplateBank'
     };
 
     // ─────────────────────────────────────────────────────────────────────
@@ -1487,6 +1489,12 @@
         addStr('color');
         addStr('type');
         addArr('items', { longArray: true });
+      } else if (typeKey === 'reporttemplates') {
+        addStr('id');
+        addStr('name');
+        addStr('appliesTo', { useSelect: true, uniqueVals: ['all', 'test', 'semester', 'year'] });
+        addStr('htmlBody', { isLong: true });
+        addStr('customCss', { isLong: true });
       } else if (typeKey === 'badgebanks') {
         addStr('icon');
         addStr('label');

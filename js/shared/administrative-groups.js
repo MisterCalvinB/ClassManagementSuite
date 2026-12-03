@@ -327,6 +327,7 @@
         infractions: infractions,
         points: points,
         sanction: sanction,
+        sanctionDecisions: (adm.sanctionDecisions && typeof adm.sanctionDecisions === 'object') ? JSON.parse(JSON.stringify(adm.sanctionDecisions)) : {},
         groups: groups,
         notes: adm.notes || '',
         customFields: adm.customFields || {}
@@ -376,6 +377,97 @@
       return true;
     }
     return activeScopes.some(function (pid) { return scopeList.indexOf(pid) !== -1; });
+  }
+
+  function getPeriodScopeKey(periodsScope) {
+    var scope = periodsScope || state.selectedPeriods || state.currentPeriodId || 'all';
+    if (typeof scope === 'string') {
+      if (!scope || scope === 'all') return 'all';
+      var parts = scope.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+      return parts.length ? parts.slice().sort().join(',') : 'all';
+    }
+    if (Array.isArray(scope)) {
+      if (scope.length === 0 || scope.indexOf('all') !== -1) return 'all';
+      return scope.slice().sort().join(',');
+    }
+    return 'all';
+  }
+
+  function getStudentSanctionDecision(studentOrUuid, periodsScope) {
+    var uuid = typeof studentOrUuid === 'string' ? studentOrUuid : (studentOrUuid && studentOrUuid.uuid);
+    if (!uuid) return null;
+    var key = getPeriodScopeKey(periodsScope);
+    var admDecisions = state.adminData && state.adminData.students && state.adminData.students[uuid] && state.adminData.students[uuid].sanctionDecisions;
+    if (admDecisions && admDecisions[key]) return admDecisions[key];
+    if (typeof studentOrUuid === 'object' && studentOrUuid.sanctionDecisions && studentOrUuid.sanctionDecisions[key]) {
+      return studentOrUuid.sanctionDecisions[key];
+    }
+    return null;
+  }
+
+  function resolveStudentSanctionDisplay(student, pPoints, pSanction, periodsScope) {
+    var isFr = isFrench();
+    var recLabel = pSanction ? (isFr ? (pSanction.nameFr || pSanction.name) : pSanction.name) : '';
+    var decision = getStudentSanctionDecision(student, periodsScope);
+    var status = (decision && decision.status) ? decision.status : (pSanction ? 'recommended' : 'clean');
+    var effectiveLabel = recLabel;
+    var effectiveTier = pSanction;
+    var isCustom = false;
+
+    if (decision && decision.overrideTierId) {
+      if (decision.overrideTierId === '__custom__') {
+        if (decision.customLabel && decision.customLabel.trim()) {
+          effectiveLabel = decision.customLabel.trim();
+          isCustom = true;
+        }
+      } else {
+        var foundTier = (state.config.sanctionTiers || []).find(function (tier) { return tier.id === decision.overrideTierId; });
+        if (foundTier) {
+          effectiveTier = foundTier;
+          effectiveLabel = isFr ? (foundTier.nameFr || foundTier.name) : foundTier.name;
+          isCustom = true;
+        }
+      }
+    }
+
+    if (!effectiveLabel) {
+      effectiveLabel = t('agCleanRecord', 'Clean');
+    }
+
+    var badgeClass = 'badge-clean';
+    var icon = 'check';
+    var displayText = effectiveLabel;
+
+    if (status === 'done') {
+      badgeClass = 'badge-sanction-done';
+      icon = 'check-circle';
+      displayText = t('agSanctionStatusDone', 'Done') + ' · ' + effectiveLabel;
+    } else if (status === 'postponed') {
+      badgeClass = 'badge-sanction-postponed';
+      icon = 'clock';
+      displayText = t('agSanctionStatusPostponed', 'Postponed') + ' · ' + effectiveLabel;
+    } else if (status === 'dismissed') {
+      badgeClass = 'badge-sanction-dismissed';
+      icon = 'close';
+      displayText = t('agSanctionStatusDismissed', 'Not Needed') + (recLabel || isCustom ? (' · ' + effectiveLabel) : '');
+    } else if (effectiveTier || isCustom) {
+      badgeClass = (effectiveTier && effectiveTier.badgeClass) ? effectiveTier.badgeClass : 'badge-tier1';
+      icon = (effectiveTier && effectiveTier.icon) ? effectiveTier.icon : 'error';
+      displayText = effectiveLabel;
+    }
+
+    return {
+      recommendedTier: pSanction,
+      recommendedLabel: recLabel,
+      decision: decision,
+      status: status,
+      effectiveLabel: effectiveLabel,
+      displayText: displayText,
+      badgeClass: badgeClass,
+      icon: icon,
+      note: (decision && decision.note) ? decision.note : '',
+      isCustom: isCustom
+    };
   }
 
   function determineSanctionTier(points, periodScope) {
@@ -760,12 +852,10 @@
           } else if (type === 'points' || key === 'points') {
             html += '<td><strong>' + pPoints + '</strong></td>';
           } else if (type === 'sanction' || key === 'sanction') {
-            if (pSanction) {
-              var sancName = isFr ? (pSanction.nameFr || pSanction.name) : pSanction.name;
-              html += '<td><span class="badge ' + (pSanction.badgeClass || 'badge-tier1') + '">' + svgIcon(pSanction.icon || 'error') + ' ' + escapeHtml(sancName) + '</span></td>';
-            } else {
-              html += '<td><span class="badge badge-clean">' + svgIcon('check') + ' ' + t('agCleanRecord', 'Clean') + '</span></td>';
-            }
+            var resolvedSanc = resolveStudentSanctionDisplay(s, pPoints, pSanction, state.selectedPeriods);
+            var hintTitle = t('agSanctionEditHint', 'Click to change action or mark as done / postponed');
+            if (resolvedSanc.note) hintTitle += ' — ' + resolvedSanc.note;
+            html += '<td><button type="button" class="badge ' + resolvedSanc.badgeClass + ' ag-sanction-btn" onclick="window.openSanctionDecisionModal(\'' + s.uuid + '\')" title="' + escapeHtml(hintTitle) + '">' + svgIcon(resolvedSanc.icon) + ' <span>' + escapeHtml(resolvedSanc.displayText) + '</span></button></td>';
           } else if (type === 'sen' || key === 'sen') {
             var senLabel = s.senDetails || (isFr ? 'PAP/PAI' : 'SEN');
             html += '<td>' + (s.sen ? ('<span class="badge badge-sen">' + svgIcon('award') + ' ' + escapeHtml(senLabel) + '</span>') : '<span style="color:#cbd5e1;">—</span>') + '</td>';
@@ -915,9 +1005,202 @@
     if (!modal) return;
 
     document.getElementById('modalStudentName').textContent = s.lastName.toUpperCase() + ' ' + s.firstName + ' (' + s.adminClass + ')';
+    renderStudentSanctionBanner(uuid);
     renderStudentAttachments(uuid);
     renderStudentActionsTimeline(uuid);
     modal.classList.add('active');
+  };
+
+  function renderStudentSanctionBanner(uuid) {
+    var banner = document.getElementById('studentSanctionBanner');
+    if (!banner) return;
+    var s = state.students.find(function (st) { return st.uuid === uuid; });
+    if (!s) { banner.innerHTML = ''; return; }
+    var pInfractions = getStudentPeriodInfractions(s, state.selectedPeriods);
+    var pPoints = calculateDisciplinePoints(pInfractions);
+    var pSanction = determineSanctionTier(pPoints, state.selectedPeriods);
+    var resolved = resolveStudentSanctionDisplay(s, pPoints, pSanction, state.selectedPeriods);
+
+    var html = '<div class="ag-sanction-banner">';
+    html += '<div class="ag-sanction-banner-info">';
+    html += '<span class="ag-sanction-banner-label">' + escapeHtml(t('agSanctionDecisionTitle', 'Recommended Action & Status')) + ' (' + pPoints + ' pts):</span>';
+    html += '<span class="badge ' + resolved.badgeClass + '">' + svgIcon(resolved.icon) + ' <span>' + escapeHtml(resolved.displayText) + '</span></span>';
+    if (resolved.note) {
+      html += '<span class="ag-sanction-banner-note">' + escapeHtml(resolved.note) + '</span>';
+    }
+    html += '</div>';
+    html += '<button type="button" class="btn btn-secondary" style="padding:4px 10px; font-size:0.76rem;" onclick="window.openSanctionDecisionModal(\'' + escapeHtml(uuid) + '\')">' + svgIcon('edit') + ' <span>' + escapeHtml(t('agSanctionBtnChange', 'Change / Status')) + '</span></button>';
+    html += '</div>';
+    banner.innerHTML = html;
+  }
+
+  state.sanctionDecisionStudentId = null;
+
+  window.openSanctionDecisionModal = function (uuid) {
+    var s = state.students.find(function (st) { return st.uuid === uuid; });
+    if (!s) return;
+    state.sanctionDecisionStudentId = uuid;
+
+    var modal = document.getElementById('agSanctionDecisionModal');
+    if (!modal) return;
+
+    var isFr = isFrench();
+    var pInfractions = getStudentPeriodInfractions(s, state.selectedPeriods);
+    var pPoints = calculateDisciplinePoints(pInfractions);
+    var pSanction = determineSanctionTier(pPoints, state.selectedPeriods);
+    var decision = getStudentSanctionDecision(s, state.selectedPeriods);
+
+    var titleEl = document.getElementById('sanctionDecisionStudentTitle');
+    if (titleEl) titleEl.textContent = s.lastName.toUpperCase() + ' ' + s.firstName + (s.adminClass ? ' (' + s.adminClass + ')' : '');
+
+    var recEl = document.getElementById('sanctionDecisionSystemRec');
+    if (recEl) {
+      recEl.textContent = pSanction
+        ? (isFr ? (pSanction.nameFr || pSanction.name) : pSanction.name)
+        : t('agSanctionNoAction', 'No action required');
+    }
+
+    var ptsEl = document.getElementById('sanctionDecisionPointsBadge');
+    if (ptsEl) {
+      ptsEl.className = 'badge ' + (pSanction ? (pSanction.badgeClass || 'badge-tier1') : 'badge-clean');
+      ptsEl.textContent = pPoints + ' pts';
+    }
+
+    var activeStatus = (decision && decision.status) ? decision.status : 'recommended';
+    var statusGrid = document.getElementById('sanctionDecisionStatusGrid');
+    if (statusGrid) {
+      var pills = statusGrid.querySelectorAll('.ag-status-pill');
+      for (var i = 0; i < pills.length; i++) {
+        pills[i].classList.toggle('active', pills[i].getAttribute('data-status') === activeStatus);
+      }
+    }
+
+    var sel = document.getElementById('sanctionDecisionActionSelect');
+    var customWrap = document.getElementById('sanctionDecisionCustomWrap');
+    var customInput = document.getElementById('sanctionDecisionCustomInput');
+    if (sel) {
+      var recOptLabel = t('agSanctionUseRecommended', 'Use system recommendation');
+      if (pSanction) {
+        recOptLabel += ' (' + (isFr ? (pSanction.nameFr || pSanction.name) : pSanction.name) + ')';
+      }
+      var optsHtml = '<option value="">' + escapeHtml(recOptLabel) + '</option>';
+      (state.config.sanctionTiers || []).forEach(function (tier) {
+        var tierName = isFr ? (tier.nameFr || tier.name) : tier.name;
+        optsHtml += '<option value="' + escapeHtml(tier.id) + '">' + escapeHtml(tierName) + ' (' + (tier.minPoints || 0) + '+ pts)</option>';
+      });
+      optsHtml += '<option value="__custom__">' + escapeHtml(t('agSanctionCustomOption', 'Custom action...')) + '</option>';
+      sel.innerHTML = optsHtml;
+      sel.value = (decision && decision.overrideTierId) ? decision.overrideTierId : '';
+      if (customWrap) customWrap.style.display = (sel.value === '__custom__') ? 'block' : 'none';
+    }
+    if (customInput) {
+      customInput.value = (decision && decision.customLabel) ? decision.customLabel : '';
+    }
+
+    var noteEl = document.getElementById('sanctionDecisionNote');
+    if (noteEl) noteEl.value = (decision && decision.note) ? decision.note : '';
+
+    var logCb = document.getElementById('sanctionDecisionLogAction');
+    if (logCb) logCb.checked = false;
+
+    modal.classList.add('active');
+  };
+
+  window.closeSanctionDecisionModal = function () {
+    var modal = document.getElementById('agSanctionDecisionModal');
+    if (modal) modal.classList.remove('active');
+    state.sanctionDecisionStudentId = null;
+  };
+
+  window.saveSanctionDecision = function () {
+    var uuid = state.sanctionDecisionStudentId;
+    if (!uuid) return;
+    var s = state.students.find(function (st) { return st.uuid === uuid; });
+    if (!s) return;
+
+    var scopeKey = getPeriodScopeKey(state.selectedPeriods);
+    var statusGrid = document.getElementById('sanctionDecisionStatusGrid');
+    var activePill = statusGrid ? statusGrid.querySelector('.ag-status-pill.active') : null;
+    var status = activePill ? activePill.getAttribute('data-status') : 'recommended';
+
+    var sel = document.getElementById('sanctionDecisionActionSelect');
+    var overrideTierId = sel ? (sel.value || null) : null;
+    var customInput = document.getElementById('sanctionDecisionCustomInput');
+    var customLabel = (overrideTierId === '__custom__' && customInput) ? customInput.value.trim() : '';
+    var noteEl = document.getElementById('sanctionDecisionNote');
+    var note = noteEl ? noteEl.value.trim() : '';
+
+    var decisionObj = {
+      status: status,
+      overrideTierId: overrideTierId,
+      customLabel: customLabel,
+      note: note,
+      updatedAt: new Date().toISOString()
+    };
+
+    state.adminData.students = state.adminData.students || {};
+    state.adminData.students[uuid] = state.adminData.students[uuid] || {};
+    state.adminData.students[uuid].sanctionDecisions = state.adminData.students[uuid].sanctionDecisions || {};
+    state.adminData.students[uuid].sanctionDecisions[scopeKey] = decisionObj;
+
+    s.sanctionDecisions = s.sanctionDecisions || {};
+    s.sanctionDecisions[scopeKey] = JSON.parse(JSON.stringify(decisionObj));
+
+    var logCb = document.getElementById('sanctionDecisionLogAction');
+    if (logCb && logCb.checked) {
+      var pInfractions = getStudentPeriodInfractions(s, state.selectedPeriods);
+      var pPoints = calculateDisciplinePoints(pInfractions);
+      var pSanction = determineSanctionTier(pPoints, state.selectedPeriods);
+      var resolved = resolveStudentSanctionDisplay(s, pPoints, pSanction, state.selectedPeriods);
+      state.adminData.actions = state.adminData.actions || [];
+      state.adminData.actions.push({
+        id: 'act-' + Math.floor(Math.random() * 0xffffffff).toString(16).padStart(8, '0'),
+        studentId: uuid,
+        type: 'warning',
+        date: new Date().toISOString().split('T')[0],
+        title: resolved.displayText,
+        summary: note || '',
+        status: status === 'done' ? 'completed' : status,
+        createdAt: new Date().toISOString()
+      });
+    }
+
+    closeSanctionDecisionModal();
+    autoSave();
+    renderTable();
+
+    var studentModal = document.getElementById('agStudentModal');
+    if (studentModal && studentModal.classList.contains('active') && state.selectedStudentId === uuid) {
+      renderStudentSanctionBanner(uuid);
+      renderStudentActionsTimeline(uuid);
+    }
+
+    if (window.showToast) window.showToast(t('agSanctionSavedToast', 'Recommended action decision saved.'));
+  };
+
+  window.resetSanctionDecision = function () {
+    var uuid = state.sanctionDecisionStudentId;
+    if (!uuid) return;
+    var s = state.students.find(function (st) { return st.uuid === uuid; });
+    var scopeKey = getPeriodScopeKey(state.selectedPeriods);
+
+    if (state.adminData.students && state.adminData.students[uuid] && state.adminData.students[uuid].sanctionDecisions) {
+      delete state.adminData.students[uuid].sanctionDecisions[scopeKey];
+    }
+    if (s && s.sanctionDecisions) {
+      delete s.sanctionDecisions[scopeKey];
+    }
+
+    closeSanctionDecisionModal();
+    autoSave();
+    renderTable();
+
+    var studentModal = document.getElementById('agStudentModal');
+    if (studentModal && studentModal.classList.contains('active') && state.selectedStudentId === uuid) {
+      renderStudentSanctionBanner(uuid);
+    }
+
+    if (window.showToast) window.showToast(t('agSanctionResetToast', 'Reset to automatic recommendation.'));
   };
 
   window.closeStudentModal = function () {
@@ -1403,21 +1686,20 @@
 
   window.openAttachment = function (relPath, urn, filename) {
     if (!relPath) return;
-    if (window.Desktop && Desktop.isElectron()) {
-      if (typeof Desktop.openNative === 'function') {
-        Desktop.openNative('user', relPath);
-        return;
-      }
-      if (typeof Desktop.openPath === 'function') {
-        Desktop.openPath('user', relPath);
-        return;
-      }
-    }
-    if (window.TagLinkModal && typeof window.TagLinkModal.previewFile === 'function') {
-      window.TagLinkModal.previewFile('user/' + relPath, filename || 'Attached PDF');
+    var cleanPath = String(relPath).replace(/\\/g, '/').trim();
+    if (!cleanPath) return;
+    var isAbs = /^[a-zA-Z]:\//.test(cleanPath) || cleanPath.startsWith('/');
+    var rel = cleanPath.startsWith('user/') ? cleanPath.slice(5) : cleanPath;
+    var query = isAbs ? { openAbsPath: cleanPath } : { openTarget: 'user', openRelPath: rel };
+    if (window.Desktop && typeof window.Desktop.openTool === 'function') {
+      window.Desktop.openTool('viewer.html', { query: query });
       return;
     }
-    window.open(relPath, '_blank');
+    var isSubPage = window.location && /\/pages\//i.test(window.location.pathname || '');
+    var qs = isAbs
+      ? ('openAbsPath=' + encodeURIComponent(cleanPath))
+      : ('openTarget=user&openRelPath=' + encodeURIComponent(rel));
+    window.open((isSubPage ? '' : 'pages/') + 'viewer.html?' + qs, '_blank');
   };
 
   window.openQuickActionMenu = function (uuid) {
@@ -2486,7 +2768,8 @@
     var isFr = isFrench();
     var customCols = (state.config.columns || []).filter(function (c) { return c.custom === true && c.visible !== false; });
     var rows = students.map(function (s) {
-      var sancName = s.sanction ? (isFr ? (s.sanction.nameFr || s.sanction.name) : s.sanction.name) : (isFr ? 'RAS' : 'None');
+      var resolvedSanc = resolveStudentSanctionDisplay(s, s.points, s.sanction, state.reportPeriods || state.selectedPeriods);
+      var sancName = (resolvedSanc.status === 'clean' && !resolvedSanc.isCustom) ? (isFr ? 'RAS' : 'None') : resolvedSanc.displayText;
       var item;
       if (isFr) {
         item = {
@@ -2553,7 +2836,8 @@
     });
     var lines = [headers.join(';')];
     students.forEach(function (s) {
-      var sancName = s.sanction ? (isFr ? (s.sanction.nameFr || s.sanction.name) : s.sanction.name) : (isFr ? 'RAS' : 'None');
+      var resolvedSanc = resolveStudentSanctionDisplay(s, s.points, s.sanction, state.reportPeriods || state.selectedPeriods);
+      var sancName = (resolvedSanc.status === 'clean' && !resolvedSanc.isCustom) ? (isFr ? 'RAS' : 'None') : resolvedSanc.displayText;
       var row = [
         '"' + s.lastName.toUpperCase() + '"',
         '"' + s.firstName + '"',
@@ -2583,8 +2867,9 @@
     var isFr = isFrench();
     var customCols = (state.config.columns || []).filter(function (c) { return c.custom === true && c.visible !== false; });
     var rowsHtml = students.map(function (s) {
-      var sancName = s.sanction ? (isFr ? (s.sanction.nameFr || s.sanction.name) : s.sanction.name) : (isFr ? 'RAS' : 'Good Standing');
-      var sancBadge = s.sanction ? (s.sanction.badgeClass || 'badge-tier1') : 'badge-success';
+      var resolvedSanc = resolveStudentSanctionDisplay(s, s.points, s.sanction, state.reportPeriods || state.selectedPeriods);
+      var sancName = (resolvedSanc.status === 'clean' && !resolvedSanc.isCustom) ? (isFr ? 'RAS' : 'Good Standing') : resolvedSanc.displayText;
+      var sancBadge = resolvedSanc.badgeClass || 'badge-success';
       var tr = '<tr>' +
         '<td><strong>' + escapeHtml(s.lastName.toUpperCase()) + '</strong></td>' +
         '<td>' + escapeHtml(s.firstName) + '</td>' +

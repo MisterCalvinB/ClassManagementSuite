@@ -373,6 +373,20 @@
     return getDesktopApi().setStartupSync(request);
   }
 
+  async function setUsbSync(request) {
+    if (!isElectron()) return { ok: false };
+    var api = getDesktopApi();
+    if (!api || typeof api.setUsbSync !== 'function') return { ok: false };
+    return api.setUsbSync(request);
+  }
+
+  async function dismissUsbSync() {
+    if (!isElectron()) return { ok: false };
+    var api = getDesktopApi();
+    if (!api || typeof api.dismissUsbSync !== 'function') return { ok: false };
+    return api.dismissUsbSync();
+  }
+
   async function runSync(request) {
     if (!isElectron()) return null;
     return getDesktopApi().runSync(request);
@@ -1174,6 +1188,20 @@
     api.onDataChanged(callback);
   }
 
+  function onUsbSyncDetected(callback) {
+    if (!isElectron()) return function () {};
+    var api = getDesktopApi();
+    if (!api || typeof api.onUsbSyncDetected !== 'function') return function () {};
+    return api.onUsbSyncDetected(callback);
+  }
+
+  function onUsbSyncDismissed(callback) {
+    if (!isElectron()) return function () {};
+    var api = getDesktopApi();
+    if (!api || typeof api.onUsbSyncDismissed !== 'function') return function () {};
+    return api.onUsbSyncDismissed(callback);
+  }
+
   // ── Planner reminder toast ──────────────────────────────────────────────────
   function wireReminderToast() {
     if (!isElectron()) return;
@@ -1563,6 +1591,8 @@
     getSyncLocation,
     checkSyncAccessibility,
     setStartupSync,
+    setUsbSync,
+    dismissUsbSync,
     runSync,
     readSyncPair,
     getSyncLog,
@@ -1630,6 +1660,8 @@
     quizServerStop,
     quizServerStatus,
     onDataChanged,
+    onUsbSyncDetected,
+    onUsbSyncDismissed,
     learningToolsPresentationCommand,
     saveToDisk,
     pickFolder,

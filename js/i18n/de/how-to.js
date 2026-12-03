@@ -173,7 +173,7 @@
   "ht_gs_q4": "Wie markiere ich Abwesende oder hänge Schülerarbeiten an?",
   "ht_gs_a4": "<p>Rechtsklick auf eine Zeile ermöglicht <strong>Abwesend</strong> oder <strong>Arbeit / PDF anhängen</strong>.</p>",
   "ht_gs_q5": "Wie exportiere ich Klassen- oder Einzelberichte?",
-  "ht_gs_a5": "<p>Per Rechtsklick auf einen Test oder über <img src='../assets/icons/export.svg' class='ht-inline-icon' alt='' /> <strong>Export</strong> erstellen Sie PDF-, Word-, HTML- oder CSV-Berichte.</p>",
+  "ht_gs_a5": "<p>Per Rechtsklick auf einen Test oder über <img src='../assets/icons/export.svg' class='ht-inline-icon' alt='' /> <strong>Export</strong> erstellen Sie PDF-, Word-, HTML- oder CSV-Berichte. Für Einzel- und Sammelberichte stehen 4 Vorlagen bereit (<strong>Schülerfreundlich</strong> mit klarem Klassenvergleich &amp; beschrifteter 1–6-Skala, <strong>Klassisch / Detailliert</strong>, <strong>Kompakt-Beleg</strong>, <strong>Ausführlich / Eltern</strong>), oder Sie erstellen über <strong>Vorlagen verwalten</strong> eigene <code>{{token}}</code>-Vorlagen (auch unter <strong>Datenbank verwalten → Berichtsvorlagen</strong> bearbeitbar).</p>",
   "ht_sec_cp_title": "Kompetenz-Portfolio",
   "ht_sec_cp_desc": "Überblick über abgedeckte Lehrplankompetenzen je Klasse.",
   "ht_cp_q1": "Wie wird die Kompetenzabdeckung berechnet?",

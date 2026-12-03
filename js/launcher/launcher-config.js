@@ -170,7 +170,7 @@
     if (!cfg.cardConfigs || typeof cfg.cardConfigs !== 'object') cfg.cardConfigs = {};
     if (!cfg.view || typeof cfg.view !== 'object') cfg.view = { density: 'compact', cardSize: 'md' };
     if (['compact', 'detailed', 'list'].indexOf(cfg.view.density) === -1) cfg.view.density = 'compact';
-    if (['sm', 'md', 'lg'].indexOf(cfg.view.cardSize) === -1) cfg.view.cardSize = 'md';
+    if (['xs', 'sm', 'md', 'lg'].indexOf(cfg.view.cardSize) === -1) cfg.view.cardSize = 'md';
 
     if (!cfg.sidebar || typeof cfg.sidebar !== 'object') cfg.sidebar = createDefaults().sidebar;
     if (typeof cfg.sidebar.open !== 'boolean') cfg.sidebar.open = true;

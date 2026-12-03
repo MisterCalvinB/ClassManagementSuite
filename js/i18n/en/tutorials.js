@@ -368,5 +368,15 @@
   "tutRbSearchTitle": "Search & Filter",
   "tutRbSearchText": "Filter references by keyword, level, year, or sub-discipline.",
   "tutRbLibraryTitle": "Library & Editor",
-  "tutRbLibraryText": "Switch between your subject library and the modular reference manual editor."
+  "tutRbLibraryText": "Switch between your subject library and the modular reference manual editor.",
+  "tutGcNavTitle": "Settings Categories",
+  "tutGcNavText": "Switch between General, Startup, Data & Backups, Sync, AI Models, and Remote & Diagnostics.",
+  "tutGcExportTitle": "Export Folders",
+  "tutGcExportText": "Set custom default output folders for exported documents, grade reports, and backups.",
+  "tutGcSyncTitle": "Synchronisation",
+  "tutGcSyncText": "Sync your user data with a local/network folder or cloud storage and resolve any file conflicts.",
+  "tutGcAiTitle": "Offline AI Models",
+  "tutGcAiText": "Download and manage local Whisper speech-to-text and offline language models with zero cloud dependency.",
+  "tutGcRemoteTitle": "Remote & Diagnostics",
+  "tutGcRemoteText": "Configure mobile remote access, inspect crash dumps, or open the live Audit Console."
 });

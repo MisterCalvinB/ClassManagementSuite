@@ -200,6 +200,7 @@
   "mdbErrModeDuplicate": "Ein Modus mit diesem Namen existiert bereits in dieser Datei.",
   "mdbColShortcutKey": "Tastenkürzel (1-9)",
   "mdbTypeRoles": "Klassenrollen",
+  "mdbTypeReportTemplates": "Berichtsvorlagen",
   "mdbRoleStartFromDefault": "Mit config.js-Rollen beginnen",
   "mdbRoleStartFromDefaultDesc": "Befüllt das neue Rollenset vorab mit den aktuell in config.js gespeicherten Rollen.",
   "mdbErrRoleTitleReq": "Rollentitel ist erforderlich.",

@@ -175,7 +175,7 @@
   "ht_gs_q4": "How do I mark a student absent or attach their exam scan?",
   "ht_gs_a4": "<p>Right-click any student row to toggle <strong>Absent</strong> or choose <strong>Attach Student Work / PDF</strong> to link their scanned test or audio file.</p>",
   "ht_gs_q5": "How do I export class or individual reports?",
-  "ht_gs_a5": "<p>Right-click a test or click <img src='../assets/icons/export.svg' class='ht-inline-icon' alt='' /> <strong>Export</strong> to generate whole-class summaries, individual student feedback sheets (PDF/Word/HTML), or CSV tables.</p>",
+  "ht_gs_a5": "<p>Right-click a test or click <img src='../assets/icons/export.svg' class='ht-inline-icon' alt='' /> <strong>Export</strong> to generate whole-class summaries, individual student feedback sheets (PDF/Word/HTML), or CSV tables. For individual and batch student reports, choose between 4 built-in templates (<strong>Student-Friendly</strong> with clear side-by-side class comparison &amp; labeled 1–6 pass gauge, <strong>Classic / Detailed</strong>, <strong>Compact Slip</strong>, and <strong>Narrative / Parent-Ready</strong>) or click <strong>Manage Templates</strong> to create and clone your own custom <code>{{token}}</code> templates (also editable in <strong>Manage Database → Report Templates</strong>).</p>",
   "ht_sec_cp_title": "Competence Portfolio",
   "ht_sec_cp_desc": "See which curriculum competences and objectives your classes have covered.",
   "ht_cp_q1": "How is competence coverage calculated?",

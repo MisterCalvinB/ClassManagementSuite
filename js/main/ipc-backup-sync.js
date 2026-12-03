@@ -4,6 +4,7 @@
 const { runBackupWorker } = require('./backup-worker-client');
 const { readSyncPair, writeMergedSyncFile } = require('./sync-diff-merge');
 const { createCloudSyncCoordinator } = require('./cloud-sync-adapters');
+const { createUsbSyncWatcher, USB_MARKER_FILENAME } = require('./usb-sync-watcher');
 
 function registerBackupSyncIpc(ctx) {
   const {
@@ -160,6 +161,44 @@ function registerBackupSyncIpc(ctx) {
       console.error('Failed to save autoSync setting:', err);
     }
   }
+
+  async function loadSyncConfig() {
+    try {
+      const raw = await fs.readFile(getSyncLocationConfigPath(), 'utf8');
+      return JSON.parse(raw) || {};
+    } catch {
+      return {};
+    }
+  }
+
+  async function saveSyncConfig(updates = {}) {
+    try {
+      await fs.mkdir(app.getPath('userData'), { recursive: true });
+      const current = await loadSyncConfig();
+      const next = Object.assign({}, current, updates);
+      await fs.writeFile(
+        getSyncLocationConfigPath(),
+        JSON.stringify(next, null, 2),
+        'utf8'
+      );
+      return next;
+    } catch (err) {
+      console.error('Failed to save sync config:', err);
+      return {};
+    }
+  }
+
+  const usbWatcher = createUsbSyncWatcher({
+    app,
+    BrowserWindow,
+    fs,
+    fsSync,
+    path,
+    crypto,
+    loadSyncConfig,
+    saveSyncConfig,
+    saveSyncLocation
+  });
 
   async function loadStartupSyncConfig() {
     try {
@@ -1216,7 +1255,7 @@ function registerBackupSyncIpc(ctx) {
   async function resolveSyncDestDir(syncLocation) {
     const nestedUserPath = path.join(syncLocation, 'user');
     try {
-      const entries = (await fs.readdir(nestedUserPath)).filter(e => e !== 'sync-baseline.json');
+      const entries = (await fs.readdir(nestedUserPath)).filter(e => e !== 'sync-baseline.json' && e !== USB_MARKER_FILENAME);
       if (entries.length > 0) return nestedUserPath;
     } catch { }
     return syncLocation;
@@ -1257,8 +1296,8 @@ function registerBackupSyncIpc(ctx) {
         return result;
       }
       for (const entry of entries) {
-        // Never sync the baseline file — it is machine-specific
-        if (entry.isFile() && entry.name === 'sync-baseline.json') continue;
+        // Never sync the baseline or USB marker file — they are machine/drive-specific
+        if (entry.isFile() && (entry.name === 'sync-baseline.json' || entry.name === USB_MARKER_FILENAME)) continue;
         const rel = prefix ? prefix + '/' + entry.name : entry.name;
         const fullPath = path.join(dir, entry.name);
         if (entry.isDirectory()) {
@@ -1747,14 +1786,43 @@ function registerBackupSyncIpc(ctx) {
     const accessible = syncLocation ? await checkSyncLocationAccessible(syncLocation) : false;
     const startupCfg = await loadStartupSyncConfig();
     const autoSync = await loadAutoSyncEnabled();
+    const fullCfg = await loadSyncConfig();
     return {
       ok: true,
       syncLocation,
       accessible,
       autoSync,
       startupSync: startupCfg.startupSync,
-      startupSyncMode: startupCfg.startupSyncMode
+      startupSyncMode: startupCfg.startupSyncMode,
+      usbSyncPromptEnabled: fullCfg.usbSyncPromptEnabled === true,
+      usbMarkerId: fullCfg.usbMarkerId || null
     };
+  });
+
+  ipcMain.handle('app:set-usb-sync', async (_event, { enabled } = {}) => {
+    const usbSyncPromptEnabled = enabled === true;
+    await saveSyncConfig({ usbSyncPromptEnabled });
+    let markerId = null;
+    let markerCreated = false;
+    if (usbSyncPromptEnabled) {
+      const syncLocation = await loadSavedSyncLocation();
+      if (syncLocation && await checkSyncLocationAccessible(syncLocation)) {
+        const res = await usbWatcher.ensureMarkerForSyncLocation(syncLocation);
+        if (res) {
+          markerId = res.markerId;
+          markerCreated = true;
+        }
+      }
+      usbWatcher.start();
+    } else {
+      usbWatcher.stop();
+    }
+    return { ok: true, usbSyncPromptEnabled, usbMarkerId: markerId, markerCreated };
+  });
+
+  ipcMain.handle('app:dismiss-usb-sync', async () => {
+    usbWatcher.dismissAll();
+    return { ok: true };
   });
 
   ipcMain.handle('app:set-startup-sync', async (_event, { enabled, mode } = {}) => {
@@ -1800,6 +1868,10 @@ function registerBackupSyncIpc(ctx) {
     }
 
     await saveSyncLocation(selected);
+    const cfg = await loadSyncConfig();
+    if (cfg.usbSyncPromptEnabled) {
+      await usbWatcher.ensureMarkerForSyncLocation(selected).catch(() => { });
+    }
     return { ok: true, canceled: false, syncLocation: selected, accessible: true };
   });
 
@@ -2288,6 +2360,11 @@ function registerBackupSyncIpc(ctx) {
     runWebdavTransfer,
     loadAutoSyncEnabled,
     startAutoSyncWatcher,
+    loadUsbSyncEnabled: async () => {
+      const cfg = await loadSyncConfig();
+      return cfg.usbSyncPromptEnabled === true;
+    },
+    startUsbSyncWatcher: () => usbWatcher.start(),
     copyTreeForBackup,
     runCloudSync: cloudSyncCoordinator.runCloudSync,
     readCloudSyncPair: cloudSyncCoordinator.readCloudSyncPair,

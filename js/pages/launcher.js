@@ -756,7 +756,6 @@
     if (typeof global.initViewMode === 'function') global.initViewMode();
     if (typeof global.renderSections === 'function') global.renderSections();
     if (typeof global.loadLauncherConfigFile === 'function') global.loadLauncherConfigFile();
-    if (typeof global.initSearchFilter === 'function') global.initSearchFilter();
     initSidebarCollapse();
     sbInitFilterTabs();
     if (typeof global.initLauncherPinned === 'function') global.initLauncherPinned();

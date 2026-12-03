@@ -257,6 +257,12 @@ const exposedApi = {
   setAutoSync(request) {
     return invoke('app:set-auto-sync', request);
   },
+  setUsbSync(request) {
+    return invoke('app:set-usb-sync', request);
+  },
+  dismissUsbSync() {
+    return invoke('app:dismiss-usb-sync');
+  },
   getSeedConflicts() {
     return invoke('app:get-seed-conflicts');
   },
@@ -490,6 +496,18 @@ const exposedApi = {
   onDataChanged(callback) {
     if (!ipcRenderer) return;
     ipcRenderer.on('app:data-changed', function (_event, data) { callback(data); });
+  },
+  onUsbSyncDetected(callback) {
+    if (!ipcRenderer) return () => {};
+    const sub = (_event, data) => callback(data);
+    ipcRenderer.on('app:usb-sync-detected', sub);
+    return () => ipcRenderer.removeListener('app:usb-sync-detected', sub);
+  },
+  onUsbSyncDismissed(callback) {
+    if (!ipcRenderer) return () => {};
+    const sub = (_event, data) => callback(data);
+    ipcRenderer.on('app:usb-sync-dismissed', sub);
+    return () => ipcRenderer.removeListener('app:usb-sync-dismissed', sub);
   },
   hasSecondDisplay() {
     return invoke('app:has-second-display');

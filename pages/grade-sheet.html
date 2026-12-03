@@ -2384,6 +2384,7 @@
         </div>
         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-left: auto;">
           <div id="gs-report-style-selector-wrap" style="display:inline-flex;align-items:center;"></div>
+          <div id="gs-report-template-selector-wrap" style="display:none;align-items:center;gap:4px;"></div>
           <div id="gs-report-lang-selector-wrap" style="display:inline-flex;align-items:center;"></div>
           <button id="gs-report-btn-options" class="btn" type="button" style="display:inline-flex;align-items:center;gap:6px;font-weight:700;background:#f8fafc;"><img src="../assets/icons/gear.svg" class="btn-icon" alt="" /> <span data-i18n="gsReportCustomizeElements">Elements &amp; Options</span> <span class="neo-caret" aria-hidden="true"></span></button>
           <label id="gs-report-toggle-fit-page-wrap" style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.84rem; font-weight: 700; cursor: pointer; user-select: none; background: #f8fafc; padding: 4px 8px; border: 1.5px solid #111; border-radius: 4px;">
@@ -2410,7 +2411,7 @@
         </div>
         <p style="font-size: 0.76rem; color: var(--muted); margin: 0 0 8px 0;" data-i18n="gsReportOptionsHelp">Choose which sections to include in the generated report preview and exports.</p>
         
-        <div class="report-options-grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 6px; margin-top: 0;">
+        <div id="gs-report-options-test-grid" class="report-options-grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 6px; margin-top: 0;">
           <label class="report-option-item" style="padding: 6px 8px; font-size: 0.78rem;">
             <input type="checkbox" id="gs-report-toggle-competences" checked />
             <span data-i18n="gsReportToggleCompetences">Include Competences</span>
@@ -2448,9 +2449,133 @@
             <span data-i18n="gsReportToggleScale">Include Grading Scale</span>
           </label>
         </div>
+        <div id="gs-report-options-class-grid" class="report-options-grid hidden" style="grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 6px; margin-top: 0;">
+          <label class="report-option-item" style="padding: 6px 8px; font-size: 0.78rem;">
+            <input type="checkbox" id="gs-report-toggle-class-kpi" checked />
+            <span data-i18n="gsReportToggleKpi">Include KPI Summary Cards</span>
+          </label>
+          <label class="report-option-item" style="padding: 6px 8px; font-size: 0.78rem;">
+            <input type="checkbox" id="gs-report-toggle-class-hist" checked />
+            <span data-i18n="gsRptOptClassHist">Chart: Grade Distribution Histogram</span>
+          </label>
+          <label class="report-option-item" style="padding: 6px 8px; font-size: 0.78rem;">
+            <input type="checkbox" id="gs-report-toggle-class-timeline" checked />
+            <span data-i18n="gsRptOptClassTimeline">Chart: Test Mean Progression</span>
+          </label>
+          <label class="report-option-item" style="padding: 6px 8px; font-size: 0.78rem;">
+            <input type="checkbox" id="gs-report-toggle-class-quartile" checked />
+            <span data-i18n="gsRptOptClassQuartile">Chart: Quartiles &amp; Extremes Box</span>
+          </label>
+          <label id="gs-report-toggle-class-s1s2-wrap" class="report-option-item" style="padding: 6px 8px; font-size: 0.78rem;">
+            <input type="checkbox" id="gs-report-toggle-class-s1s2" checked />
+            <span data-i18n="gsRptOptClassS1S2">Chart: S1 vs S2 Distribution</span>
+          </label>
+          <label class="report-option-item" style="padding: 6px 8px; font-size: 0.78rem;">
+            <input type="checkbox" id="gs-report-toggle-class-col-rank" checked />
+            <span data-i18n="gsRptOptClassColRank">Column: Rank (#)</span>
+          </label>
+          <label class="report-option-item" style="padding: 6px 8px; font-size: 0.78rem;">
+            <input type="checkbox" id="gs-report-toggle-class-col-tests" checked />
+            <span data-i18n="gsRptOptClassColTests">Columns: Individual Tests</span>
+          </label>
+          <label class="report-option-item" style="padding: 6px 8px; font-size: 0.78rem;">
+            <input type="checkbox" id="gs-report-toggle-class-col-avg" checked />
+            <span data-i18n="gsRptOptClassColAvg">Column: Semester / Year Avg</span>
+          </label>
+          <label class="report-option-item" style="padding: 6px 8px; font-size: 0.78rem;">
+            <input type="checkbox" id="gs-report-toggle-class-stats-row" checked />
+            <span data-i18n="gsRptOptClassStatsRow">Include Class Stats Row (Avg/Med/Min/Max)</span>
+          </label>
+          <label class="report-option-item" style="padding: 6px 8px; font-size: 0.78rem;">
+            <input type="checkbox" id="gs-report-toggle-class-obs-chips" checked />
+            <span data-i18n="gsReportToggleObservationChips">Include Observation Chips Stats</span>
+          </label>
+          <div class="report-option-item" style="padding: 4px 8px; font-size: 0.78rem; justify-content: space-between;">
+            <label for="gs-report-select-class-prog-style" style="font-weight:700;" data-i18n="gsRptOptClassProgStyle">Progression Chart Type:</label>
+            <select id="gs-report-select-class-prog-style" class="input" style="font-size:0.76rem;padding:2px 6px;">
+              <option value="line" data-i18n="gsRptOptProgLine">Line Chart</option>
+              <option value="bar" data-i18n="gsRptOptProgBar">Bar Chart</option>
+            </select>
+          </div>
+          <div class="report-option-item" style="padding: 4px 8px; font-size: 0.78rem; justify-content: space-between;">
+            <label for="gs-report-select-class-sort" style="font-weight:700;" data-i18n="gsRptOptClassSort">Student Sort Order:</label>
+            <select id="gs-report-select-class-sort" class="input" style="font-size:0.76rem;padding:2px 6px;">
+              <option value="rank" data-i18n="gsRptOptSortRank">By Rank (Highest First)</option>
+              <option value="name" data-i18n="gsRptOptSortName">Alphabetical (Name)</option>
+            </select>
+          </div>
+        </div>
       </div>
       <div id="gs-report-modal-body" style="flex: 1; min-height: 480px; overflow: hidden; background: #f0f0f0; border: 2px solid #111; border-radius: 4px; padding: 8px;">
         <iframe id="gs-report-preview-frame" style="width: 100%; height: 100%; min-height: 480px; border: none; background: #fff;"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── CUSTOM REPORT TEMPLATE MANAGER MODAL ── -->
+  <div id="gs-custom-template-modal-overlay" class="crit-popup-overlay hidden" style="z-index: 10550;">
+    <div class="crit-popup" style="max-width: 940px; width: 95vw; max-height: 92vh; display: flex; flex-direction: column; padding: 18px 22px; border: 2px solid #333333; box-shadow: 4px 4px 0 #555555; border-radius: 10px; background: #f5f5f0;">
+      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #333333; padding-bottom: 10px; margin-bottom: 10px; gap: 10px;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <img src="../assets/icons/file-text.svg" style="width: 20px; height: 20px;" alt="" />
+          <h2 style="margin: 0; font-size: 1.15rem; font-weight: 800;" data-i18n="gsTplMgrTitle">Custom Individual Report Templates</h2>
+        </div>
+        <button id="gs-tpl-mgr-close" class="btn" type="button" style="border: 2px solid #333333;"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /></button>
+      </div>
+      <p style="margin: 0 0 10px 0; font-size: 0.8rem; color: #475569;" data-i18n="gsTplMgrHelp">Create or clone templates using {{token}} placeholders. Saved templates are also accessible in Manage Database.</p>
+      <div style="display: grid; grid-template-columns: 230px 1fr; gap: 14px; flex: 1; min-height: 0; overflow: hidden;">
+        <div style="display: flex; flex-direction: column; gap: 8px; background: #fff; border: 2px solid #333333; border-radius: 8px; padding: 10px; overflow-y: auto;">
+          <div style="font-size: 0.78rem; font-weight: 800; text-transform: uppercase; color: #334155;" data-i18n="gsTplMgrSavedList">Saved Templates</div>
+          <button id="gs-tpl-mgr-new" class="btn btn-sm primary" type="button" style="width: 100%;"><img src="../assets/icons/plus.svg" class="btn-icon" alt="" /> <span data-i18n="gsTplMgrBtnNew">New Template</span></button>
+          <div style="display: flex; flex-direction: column; gap: 4px; padding: 6px; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 6px;">
+            <label for="gs-tpl-mgr-clone-select" style="font-size: 0.72rem; font-weight: 700;" data-i18n="gsTplMgrCloneLabel">Clone from:</label>
+            <div style="display: flex; gap: 4px;">
+              <select id="gs-tpl-mgr-clone-select" class="input" style="flex: 1; font-size: 0.76rem; padding: 3px 6px;">
+                <option value="student-friendly" data-i18n="gsReportTplStudentFriendly">Student-Friendly</option>
+                <option value="compact" data-i18n="gsReportTplCompact">Compact Slip</option>
+                <option value="narrative" data-i18n="gsReportTplNarrative">Narrative / Parent-Ready</option>
+              </select>
+              <button id="gs-tpl-mgr-clone-btn" class="btn btn-sm" type="button" data-i18n="gsTplMgrBtnClone">Clone</button>
+            </div>
+          </div>
+          <div id="gs-tpl-mgr-list" style="flex: 1; overflow-y: auto;"></div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px; background: #fff; border: 2px solid #333333; border-radius: 8px; padding: 12px; overflow-y: auto;">
+          <div style="display: grid; grid-template-columns: 1fr 180px; gap: 8px;">
+            <div>
+              <label for="gs-tpl-mgr-name" style="display: block; font-size: 0.76rem; font-weight: 700; margin-bottom: 3px;" data-i18n="gsTplMgrFieldName">Template Name</label>
+              <input id="gs-tpl-mgr-name" class="input" type="text" style="width: 100%;" data-i18n-placeholder="gsTplMgrNamePlaceholder" placeholder="e.g. Parent Meeting Summary" />
+            </div>
+            <div>
+              <label for="gs-tpl-mgr-applies" style="display: block; font-size: 0.76rem; font-weight: 700; margin-bottom: 3px;" data-i18n="gsTplMgrFieldAppliesTo">Applies To</label>
+              <select id="gs-tpl-mgr-applies" class="input" style="width: 100%;">
+                <option value="all" data-i18n="gsTplMgrAppliesAll">All Individual Reports</option>
+                <option value="test" data-i18n="gsTplMgrAppliesTest">Test Report</option>
+                <option value="semester" data-i18n="gsTplMgrAppliesSemester">Semester Report</option>
+                <option value="year" data-i18n="gsTplMgrAppliesYear">Annual Report</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <div style="font-size: 0.74rem; font-weight: 700; margin-bottom: 4px; color: #334155;" data-i18n="gsTplMgrTokensLabel">Insert Placeholder Token (click to insert)</div>
+            <div id="gs-tpl-mgr-tokens" style="display: flex; flex-wrap: wrap; gap: 4px;"></div>
+          </div>
+          <div>
+            <label for="gs-tpl-mgr-html" style="display: block; font-size: 0.76rem; font-weight: 700; margin-bottom: 3px;" data-i18n="gsTplMgrFieldHtml">HTML Body Template</label>
+            <textarea id="gs-tpl-mgr-html" class="input" rows="8" style="width: 100%; font-family: monospace; font-size: 0.8rem; resize: vertical;"></textarea>
+          </div>
+          <div>
+            <label for="gs-tpl-mgr-css" style="display: block; font-size: 0.76rem; font-weight: 700; margin-bottom: 3px;" data-i18n="gsTplMgrFieldCss">Custom CSS (optional)</label>
+            <textarea id="gs-tpl-mgr-css" class="input" rows="3" style="width: 100%; font-family: monospace; font-size: 0.78rem; resize: vertical;"></textarea>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 6px; border-top: 1.5px solid #e2e8f0;">
+            <button id="gs-tpl-mgr-delete" class="btn btn-sm" type="button" style="display: none; background: #fee2e2; color: #991b1b;" data-i18n="gsTplMgrBtnDelete">Delete</button>
+            <div style="display: flex; gap: 8px; margin-left: auto;">
+              <button id="gs-tpl-mgr-save" class="btn" type="button" data-i18n="gsTplMgrBtnSave">Save Template</button>
+              <button id="gs-tpl-mgr-save-apply" class="btn primary" type="button" data-i18n="gsTplMgrBtnSaveApply">Save &amp; Apply</button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -2557,6 +2682,7 @@
   <script src="../js/grade-sheet/gs-integrations.js"></script>
   <script src="../js/grade-sheet/gs-student-copy.js"></script>
   <script src="../js/grade-sheet/gs-timeline-compare.js"></script>
+  <script src="../js/grade-sheet/gs-report-templates.js"></script>
   <script src="../js/grade-sheet/gs-exports-reports.js"></script>
   <script src="../js/pages/grade-sheet.js"></script>
 <!-- Credits Modal -->
