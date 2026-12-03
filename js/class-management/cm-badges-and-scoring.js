@@ -512,6 +512,74 @@
             }
         }
 
+        function getSessionTagsForGroup(groupName = selectedGroupName) {
+            if (!groupName) return [];
+            const raw = Array.isArray(groupSessionTags[groupName]) ? groupSessionTags[groupName] : [];
+            const isExam = isExamSessionActive(groupName);
+            return (window.SessionTags && typeof SessionTags.normalizeTags === 'function')
+                ? SessionTags.normalizeTags(raw, isExam ? true : undefined)
+                : raw;
+        }
+
+        function updateCmSessionTagsUi() {
+            const pillsEl = document.getElementById('cm-session-tags-pills');
+            if (!pillsEl) return;
+            const tags = getSessionTagsForGroup(selectedGroupName);
+            if (window.SessionTags && typeof SessionTags.renderTagPillsHtml === 'function') {
+                pillsEl.innerHTML = SessionTags.renderTagPillsHtml(tags, { compact: true, max: 4 });
+            } else {
+                pillsEl.innerHTML = '';
+            }
+        }
+
+        async function setSessionTagsForGroup(groupName, tags) {
+            if (!groupName) return;
+            const normalized = (window.SessionTags && typeof SessionTags.normalizeTags === 'function')
+                ? SessionTags.normalizeTags(tags)
+                : (Array.isArray(tags) ? [...tags] : []);
+            groupSessionTags[groupName] = normalized;
+            const hasExam = normalized.some(t => String(t || '').toLowerCase() === 'exam');
+            if (hasExam !== isExamSessionActive(groupName)) {
+                await setExamSessionMode(groupName, hasExam);
+            } else {
+                updateCmSessionTagsUi();
+                if (typeof forceSaveCurrentSessionToDb === 'function') {
+                    forceSaveCurrentSessionToDb('session-tags');
+                } else if (typeof autosaveToDb === 'function') {
+                    autosaveToDb('session-tags');
+                }
+            }
+        }
+
+        let _cmTagPickerCtrl = null;
+        function openCmSessionTagsModal() {
+            if (!selectedGroupName) {
+                if (typeof showToast === 'function') showToast('Please select a class first.', true);
+                return;
+            }
+            const modal = document.getElementById('cmSessionTagsModal');
+            const container = document.getElementById('cmSessionTagsPickerContainer');
+            if (!modal || !container) return;
+            const current = getSessionTagsForGroup(selectedGroupName);
+            if (window.SessionTags && typeof SessionTags.renderTagPicker === 'function') {
+                _cmTagPickerCtrl = SessionTags.renderTagPicker(container, current);
+            }
+            modal.style.display = 'flex';
+        }
+
+        function closeCmSessionTagsModal() {
+            const modal = document.getElementById('cmSessionTagsModal');
+            if (modal) modal.style.display = 'none';
+            _cmTagPickerCtrl = null;
+        }
+
+        async function saveCmSessionTagsModal() {
+            if (!selectedGroupName) return;
+            const tags = _cmTagPickerCtrl ? _cmTagPickerCtrl.flushInput() : [];
+            closeCmSessionTagsModal();
+            await setSessionTagsForGroup(selectedGroupName, tags);
+        }
+
         function isExamSessionActive(groupName = selectedGroupName) {
             if (!groupName) return false;
             if (groupExamModes[groupName] !== undefined) return !!groupExamModes[groupName];
@@ -526,6 +594,13 @@
         async function setExamSessionMode(groupName, enable) {
             if (!groupName) return;
             groupExamModes[groupName] = !!enable;
+            if (Array.isArray(groupSessionTags[groupName]) || enable) {
+                const cur = Array.isArray(groupSessionTags[groupName]) ? groupSessionTags[groupName] : [];
+                groupSessionTags[groupName] = (window.SessionTags && typeof SessionTags.normalizeTags === 'function')
+                    ? SessionTags.normalizeTags(cur, !!enable)
+                    : cur;
+            }
+            if (typeof updateCmSessionTagsUi === 'function') updateCmSessionTagsUi();
             const students = studentGroups[groupName] || [];
             students.forEach(s => {
                 s.inExam = !!enable;

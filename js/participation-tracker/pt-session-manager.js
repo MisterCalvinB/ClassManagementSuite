@@ -410,16 +410,24 @@
 
     function renderSessionTagPillsHtml(session, groupId) {
         const tags = getSessionTags(session, groupId);
-        if (!tags.length) return '';
+        const effects = (typeof resolveSessionTagEffects === 'function') ? resolveSessionTagEffects(session, groupId) : null;
+        const multText = (window.PtTagRules && typeof PtTagRules.formatMultiplierBadgeText === 'function')
+            ? PtTagRules.formatMultiplierBadgeText(effects)
+            : '';
+        if (!tags.length && !multText) return '';
         const sid = session ? session.id : '';
         const esc = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || ''));
-        return tags.map(tag => {
+        let html = tags.map(tag => {
             const lower = tag.toLowerCase();
             if (lower === 'exam') {
                 return ` <span class="pt-exam-pill" title="${esc(_t('ptActionExitExamTitle', 'Remove Exam status'))}" onclick="event.stopPropagation(); toggleSessionExam('${esc(sid)}')">${esc(_t('ptBadgeExam', 'Exam'))}</span>`;
             }
             return ` <span class="pt-session-tag-pill" title="${esc(_t('ptEditSessionTagsTitle', 'Edit Session Details & Tags'))}" onclick="event.stopPropagation(); openAddSessionModal('${esc(sid)}')">${esc(getTagDisplayLabel(tag))}</span>`;
         }).join('');
+        if (multText) {
+            html += ` <span class="pt-tag-mult-badge" title="${esc(_t('ptTagMultBadgeTitle', 'Active tag multiplier for this session'))}">${esc(multText)}</span>`;
+        }
+        return html;
     }
 
     window.getSessionTags = getSessionTags;

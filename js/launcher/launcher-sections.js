@@ -168,13 +168,20 @@
       icon: 'assets/icons/dictionary.svg',
       title: 'Dictionary',
       desc: 'Lightning-fast dictionary that searches your word banks. Choose the search scope and which banks to include.'
+    },
+    {
+      id: 'cssStudio',
+      pageFile: 'css-studio.html',
+      icon: 'assets/icons/palette.svg',
+      title: 'CSS Studio',
+      desc: 'Design custom export CSS themes visually or in code and preview them across all printable tools.'
     }
   ];
 
   var DEFAULT_GROUPS = [
     { id: 'grp-classroom', labelKey: 'sectionClassroom', cardIds: ['board', 'classManagement', 'learningTools'], collapsed: false },
     { id: 'grp-students', labelKey: 'sectionStudents', cardIds: ['administrativeGroups', 'competencePortfolio', 'testCreator', 'lessonCreator', 'participationTracker', 'gradeSheet', 'oralMarking', 'groupEditor', 'classPlan', 'planner', 'scheduleMaker'], collapsed: false },
-    { id: 'grp-content', labelKey: 'sectionContent', cardIds: ['manageDatabase', 'dictionary', 'mediaConverter', 'importTool', 'databaseConverter', 'documentEditor', 'referenceBuilder', 'fileManager'], collapsed: true },
+    { id: 'grp-content', labelKey: 'sectionContent', cardIds: ['manageDatabase', 'dictionary', 'mediaConverter', 'importTool', 'databaseConverter', 'documentEditor', 'referenceBuilder', 'cssStudio', 'fileManager'], collapsed: true },
     { id: 'grp-system', labelKey: 'sectionSystem', cardIds: ['generalConfig'], collapsed: true }
   ];
 

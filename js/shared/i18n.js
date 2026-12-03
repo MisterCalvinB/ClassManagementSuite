@@ -64,7 +64,7 @@
   };
 
   var ALL_NAMESPACES = [
-    'core', 'tutorials', 'audit-console', 'board', 'class-plan', 'document-editor', 'file-manager',
+    'core', 'tutorials', 'audit-console', 'board', 'class-plan', 'css-studio', 'document-editor', 'file-manager',
     'general-config', 'grade-sheet', 'group-editor', 'how-to', 'lesson-creator',
     'manage-database', 'oral-marking', 'participation-tracker', 'planner',
     'reference-builder', 'schedule-maker', 'test-creator'
@@ -74,6 +74,7 @@
     'audit-console': ['audit-console'],
     'board': ['board'],
     'class-plan': ['class-plan'],
+    'css-studio': ['css-studio'],
     'document-editor': ['document-editor'],
     'file-manager': ['file-manager'],
     'general-config': ['general-config'],

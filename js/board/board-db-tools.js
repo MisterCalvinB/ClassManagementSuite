@@ -1385,7 +1385,92 @@
     let activeClassGroup = '';
     let activePlannerEntryId = '';
     let activePlannerEntryIds = [];
+    let activeSessionTags = [];
     let _conPendingDuplicateRelinkRename = false;
+
+    function boardGetSessionTags() {
+      return (window.SessionTags && typeof SessionTags.normalizeTags === 'function')
+        ? SessionTags.normalizeTags(activeSessionTags)
+        : (Array.isArray(activeSessionTags) ? [...activeSessionTags] : []);
+    }
+
+    function conUpdateSessionTagsUi() {
+      const pillsEl = document.getElementById('con-session-tags-pills');
+      if (!pillsEl) return;
+      const tags = boardGetSessionTags();
+      if (window.SessionTags && typeof SessionTags.renderTagPillsHtml === 'function') {
+        pillsEl.innerHTML = SessionTags.renderTagPillsHtml(tags, { compact: true, max: 3 });
+      } else {
+        pillsEl.innerHTML = '';
+      }
+    }
+
+    function boardSetSessionTags(tags, opts) {
+      const options = opts || {};
+      activeSessionTags = (window.SessionTags && typeof SessionTags.normalizeTags === 'function')
+        ? SessionTags.normalizeTags(tags)
+        : (Array.isArray(tags) ? [...tags] : []);
+      conUpdateSessionTagsUi();
+      if (!options.silent) {
+        if (typeof boardMarkDirty === 'function') boardMarkDirty();
+        if (typeof boardScheduleAutosave === 'function') boardScheduleAutosave('constellation');
+      }
+    }
+
+    function conCloseSessionTagsPopover() {
+      const pop = document.getElementById('con-session-tags-modal');
+      if (pop) pop.style.display = 'none';
+    }
+
+    function conEnsureSessionTagsModal() {
+      let modal = document.getElementById('con-session-tags-modal');
+      if (modal) return modal;
+      modal = document.createElement('div');
+      modal.id = 'con-session-tags-modal';
+      modal.style.cssText = 'display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:99999; align-items:center; justify-content:center;';
+      modal.innerHTML = `
+        <div style="background:#fff; border:2px solid #333333; box-shadow:4px 4px 0 #555555; border-radius:10px; max-width:460px; width:92%; padding:18px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #333333; padding-bottom:10px; margin-bottom:14px;">
+            <h3 style="margin:0; font-weight:800; font-size:1.05rem;">${(window.i18n && i18n.t('ptSessionTagsLabel')) || 'Session Tags'}</h3>
+            <button type="button" id="con-session-tags-close-btn" class="icon-btn neo-icon-btn neo-close-btn" aria-label="Close"><img src="../assets/icons/close.svg" class="neo-icon" alt="" /></button>
+          </div>
+          <div id="con-session-tags-picker" style="margin-bottom:16px;"></div>
+          <div style="display:flex; justify-content:flex-end; border-top:2px solid #333333; padding-top:12px;">
+            <button type="button" id="con-session-tags-done-btn" class="action-btn" style="background:#6abf8e; color:#111; font-weight:800;">${(window.i18n && i18n.t('ptBtnClose')) || 'Done'}</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+      modal.addEventListener('click', (e) => { if (e.target === modal) conCloseSessionTagsPopover(); });
+      const closeBtn = modal.querySelector('#con-session-tags-close-btn');
+      const doneBtn = modal.querySelector('#con-session-tags-done-btn');
+      if (closeBtn) closeBtn.addEventListener('click', conCloseSessionTagsPopover);
+      if (doneBtn) doneBtn.addEventListener('click', conCloseSessionTagsPopover);
+      return modal;
+    }
+
+    function conToggleSessionTagsPopover() {
+      const modal = conEnsureSessionTagsModal();
+      const pickerEl = modal.querySelector('#con-session-tags-picker');
+      if (!modal || !pickerEl) return;
+      const isOpen = modal.style.display === 'flex';
+      if (isOpen) {
+        conCloseSessionTagsPopover();
+        return;
+      }
+      if (window.SessionTags && typeof SessionTags.renderTagPicker === 'function') {
+        SessionTags.renderTagPicker(pickerEl, boardGetSessionTags(), (nextTags) => {
+          boardSetSessionTags(nextTags);
+        });
+      }
+      modal.style.display = 'flex';
+    }
+
+    window.boardGetSessionTags = boardGetSessionTags;
+    window.boardSetSessionTags = boardSetSessionTags;
+    window.conUpdateSessionTagsUi = conUpdateSessionTagsUi;
+    window.conToggleSessionTagsPopover = conToggleSessionTagsPopover;
+    window.conCloseSessionTagsPopover = conCloseSessionTagsPopover;
 
     function bpNormalizeEntryIds(...sources) {
       const out = [];
@@ -2397,6 +2482,11 @@
 
       if (e.classId && (!activeClassGroup || wasEmpty || !append || prevIds.length === 1)) {
         setActiveClassGroup(e.classId);
+      }
+      if (Array.isArray(e.tags) && e.tags.length > 0 && boardGetSessionTags().length === 0) {
+        boardSetSessionTags(e.tags);
+      } else if (e.type === 'test' && boardGetSessionTags().length === 0) {
+        boardSetSessionTags(['exam']);
       }
       bpUpdateBtn();
 

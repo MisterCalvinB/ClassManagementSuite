@@ -731,5 +731,41 @@ test('DistantReading modules: integrate DocumentWordbankFilters for themes, coll
   assert.equal(passageRes.passages.some((p) => p.matchType === 'theme' && /monarch|empire|power/i.test(p.text)), true);
 });
 
+test('SessionTags and PtTagRules: normalization, single-match multipliers, and exam inclusion overrides', () => {
+  const SessionTags = require('../js/shared/session-tags.js');
+  const PtTagRules = require('../js/participation-tracker/pt-tag-rules.js');
+
+  assert.deepEqual(SessionTags.normalizeTags([' Lab ', 'lab', 'Quiz'], true), ['exam', 'Lab', 'Quiz']);
+  assert.deepEqual(SessionTags.normalizeTags(['exam', 'Lab'], false), ['Lab']);
+  assert.equal(SessionTags.hasExamTag(['Quiz', 'EXAM']), true);
+
+  const rules = PtTagRules.normalizeTagRules([
+    { tag: 'lab', posMultiplier: 2, negMultiplier: 0.5, includeInStats: true },
+    { tag: 'oral', posMultiplier: 3, negMultiplier: 2, includeInStats: true },
+    { tag: 'exam', posMultiplier: 1, negMultiplier: 1, includeInStats: true }
+  ]);
+
+  // Single matching rule: first matching rule ('lab') wins over 'oral'
+  const sessionLabOral = { id: '2026-12-03T09:00:00', tags: ['oral', 'lab'] };
+  const eff = PtTagRules.resolveSessionTagEffects(sessionLabOral, 'g1', rules);
+  assert.equal(eff.matchedRule.tag, 'lab');
+  assert.equal(eff.posMultiplier, 2);
+  assert.equal(eff.negMultiplier, 0.5);
+  assert.equal(eff.includeInStats, true);
+
+  // Weighted student metrics preserve raw counts while weighting net
+  const wm = PtTagRules.getWeightedStudentSessionMetrics(sessionLabOral, { pluses: 3, minuses: 2, teamPluses: 0, teamMinuses: 0, badges: [] }, 'g1', rules);
+  assert.equal(wm.raw.pluses, 3);
+  assert.equal(wm.raw.minuses, 2);
+  assert.equal(wm.weighted.pluses, 6);
+  assert.equal(wm.weighted.minuses, 1);
+  assert.equal(wm.weighted.net, 5);
+
+  // Exam session excluded by default, included when explicit rule overrides includeInStats
+  const examSession = { id: '2026-12-03T10:00:00', isExam: true, tags: ['exam'] };
+  assert.equal(PtTagRules.isSessionIncludedInStats(examSession, 'g1', []), false);
+  assert.equal(PtTagRules.isSessionIncludedInStats(examSession, 'g1', rules), true);
+});
+
 require('./test-data-integrity.js');
 require('./test-ipc-server.js');

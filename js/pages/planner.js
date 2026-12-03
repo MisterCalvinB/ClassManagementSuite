@@ -2849,6 +2849,9 @@
         r += '<button class="entry-btn add-btn" data-pl-action="add-entry" data-pl-class="' + esc(s.classId) +
           '" data-pl-date="' + esc(s.date) + '" data-pl-time="' + esc(s.time || '') + '" data-pl-timeend="' + esc(s.timeEnd || '') + '">+</button>';
       r += '</div></div>';
+      if (entry && Array.isArray(entry.tags) && entry.tags.length > 0 && window.SessionTags && typeof SessionTags.renderTagPillsHtml === 'function') {
+        r += '<div class="entry-detail-row" data-pl-stop="1">' + SessionTags.renderTagPillsHtml(entry.tags, { compact: true, max: 4 }) + '</div>';
+      }
       // Detail row
       if (entry && (viewOpts.details || viewOpts.custom)) {
         var pillsHtml = '';
@@ -3927,6 +3930,7 @@
       document.getElementById('e-topic').value = '';
 
       document.getElementById('e-notes').value = '';
+      if (typeof populateEntrySessionTags === 'function') populateEntrySessionTags([], 'lesson');
       document.getElementById('e-reminder').value = '';
       document.getElementById('e-reminder-end').value = '';
       document.getElementById('e-obj-custom').style.display = 'none';
@@ -4033,6 +4037,7 @@
       populateTypeSelect(e.type || 'lesson');
       document.getElementById('e-topic').value = e.topic || '';
       document.getElementById('e-notes').value = e.notes || '';
+      if (typeof populateEntrySessionTags === 'function') populateEntrySessionTags(e.tags || [], e.type || 'lesson');
       document.getElementById('e-reminder').value = (e.reminder && e.reminder.minutesBefore) ? String(e.reminder.minutesBefore) : '';
       document.getElementById('e-reminder-end').value = (e.reminderEnd && e.reminderEnd.minutesBefore) ? String(e.reminderEnd.minutesBefore) : '';
       renderCustomFieldInputs(e);
@@ -4391,6 +4396,14 @@
       Desktop.openTool('grade-sheet.html', { query: query });
     }
 
+    var _entrySessionTagsPicker = null;
+    function populateEntrySessionTags(tags, entryType) {
+      var container = document.getElementById('e-session-tags-picker');
+      if (!container || !window.SessionTags || typeof SessionTags.renderTagPicker !== 'function') return;
+      var norm = SessionTags.normalizeTags(tags, entryType === 'test' ? true : undefined);
+      _entrySessionTagsPicker = SessionTags.renderTagPicker(container, norm);
+    }
+
     function plannerOpenClassManagementAction(entryId) {
       var id = String(entryId || _plannerBoardMenuEntryId || editingId || '').trim();
       plannerHideBoardEntryMenu();
@@ -4404,18 +4417,21 @@
       if (!cId) return;
       var dateVal = source.date || '';
       var entId = (entry && entry.id) || (source && source.id) || '';
+      var entryTags = (window.SessionTags && typeof SessionTags.normalizeTags === 'function')
+        ? SessionTags.normalizeTags(source.tags || [], source.type === 'test' ? true : undefined)
+        : (Array.isArray(source.tags) ? source.tags : []);
 
       if (window.Desktop && Desktop.isElectron()) {
-        Desktop.openTool('class-management.html', {
-          query: {
-            classId: String(cId),
-            date: String(dateVal),
-            plannerEntryId: String(entId)
-          }
-        });
+        var q = {
+          classId: String(cId),
+          date: String(dateVal),
+          plannerEntryId: String(entId)
+        };
+        if (entryTags.length > 0) q.tags = entryTags.join(',');
+        Desktop.openTool('class-management.html', { query: q });
       } else {
         try {
-          localStorage.setItem('cmt-cm-nav', JSON.stringify({ classId: cId, date: dateVal, plannerEntryId: entId }));
+          localStorage.setItem('cmt-cm-nav', JSON.stringify({ classId: cId, date: dateVal, plannerEntryId: entId, tags: entryTags }));
         } catch (_) {}
         window.open('class-management.html', '_blank');
       }
@@ -4432,18 +4448,22 @@
       if (!cId) return;
       var dateVal = source.date || '';
       var entId = (entry && entry.id) || (source && source.id) || '';
+      var modalTags = _entrySessionTagsPicker ? _entrySessionTagsPicker.flushInput() : (Array.isArray(source.tags) ? source.tags : []);
+      var entryTags = (window.SessionTags && typeof SessionTags.normalizeTags === 'function')
+        ? SessionTags.normalizeTags(modalTags, source.type === 'test' ? true : undefined)
+        : modalTags;
 
       if (window.Desktop && Desktop.isElectron()) {
-        Desktop.openTool('class-management.html', {
-          query: {
-            classId: String(cId),
-            date: String(dateVal),
-            plannerEntryId: String(entId)
-          }
-        });
+        var q = {
+          classId: String(cId),
+          date: String(dateVal),
+          plannerEntryId: String(entId)
+        };
+        if (entryTags.length > 0) q.tags = entryTags.join(',');
+        Desktop.openTool('class-management.html', { query: q });
       } else {
         try {
-          localStorage.setItem('cmt-cm-nav', JSON.stringify({ classId: cId, date: dateVal, plannerEntryId: entId }));
+          localStorage.setItem('cmt-cm-nav', JSON.stringify({ classId: cId, date: dateVal, plannerEntryId: entId, tags: entryTags }));
         } catch (_) {}
         window.open('class-management.html', '_blank');
       }
@@ -5377,6 +5397,13 @@
           topic: document.getElementById('e-topic').value.trim(),
           objective: objective,
           notes: document.getElementById('e-notes').value.trim(),
+          tags: (function () {
+            var tList = _entrySessionTagsPicker ? _entrySessionTagsPicker.flushInput() : (prevEntry && Array.isArray(prevEntry.tags) ? prevEntry.tags : []);
+            if (window.SessionTags && typeof SessionTags.normalizeTags === 'function') {
+              tList = SessionTags.normalizeTags(tList, newType === 'test' ? true : undefined);
+            }
+            return tList && tList.length ? tList : undefined;
+          })(),
           reminder: (function () { var v = document.getElementById('e-reminder').value; return v ? { minutesBefore: parseInt(v, 10) } : null; })(),
           reminderEnd: (function () { var v = document.getElementById('e-reminder-end').value; return v ? { minutesBefore: parseInt(v, 10) } : null; })(),
           customFields: Object.keys(customFields).length ? customFields : undefined,
@@ -6484,12 +6511,42 @@
       return cfg.exportStyles[key] || { color: '', weight: 'normal', underline: false, italic: false };
     }
 
+    function syncExportStyleRowUI(key) {
+      var acc = document.getElementById('exp-style-accordion');
+      if (!acc) return false;
+      var rows = acc.querySelectorAll('.exp-style-row[data-pl-row-key]');
+      if (!rows.length) return false;
+      for (var i = 0; i < rows.length; i++) {
+        var row = rows[i];
+        var rowKey = row.getAttribute('data-pl-row-key');
+        if (key && rowKey !== key) continue;
+        var st = getExportStyle(rowKey);
+        var pill = row.querySelector('.exp-preview-pill');
+        if (pill) {
+          pill.style.color = st.color || '';
+          pill.style.fontWeight = st.weight || '';
+          pill.style.textDecoration = st.underline ? 'underline' : '';
+          pill.style.fontStyle = st.italic ? 'italic' : '';
+        }
+        var colorInp = row.querySelector('.exp-style-color');
+        if (colorInp) colorInp.value = st.color || '#000000';
+        var weightSel = row.querySelector('.exp-style-select');
+        if (weightSel) weightSel.value = st.weight === 'bold' ? 'bold' : 'normal';
+        var uBtn = row.querySelector('[data-pl-prop="underline"]');
+        if (uBtn) uBtn.classList.toggle('active', !!st.underline);
+        var iBtn = row.querySelector('[data-pl-prop="italic"]');
+        if (iBtn) iBtn.classList.toggle('active', !!st.italic);
+        if (key) return true;
+      }
+      return !key;
+    }
+
     function setExportStyle(key, prop, val) {
       if (!cfg.exportStyles) cfg.exportStyles = {};
       if (!cfg.exportStyles[key]) cfg.exportStyles[key] = { color: '', weight: 'normal', underline: false, italic: false };
       cfg.exportStyles[key][prop] = val;
       persistCfg();
-      renderExportStyleControls();
+      if (!syncExportStyleRowUI(key)) renderExportStyleControls();
     }
 
     function toggleExportStyle(key, prop) {
@@ -6501,13 +6558,13 @@
       if (!cfg.exportStyles) return;
       delete cfg.exportStyles[key];
       persistCfg();
-      renderExportStyleControls();
+      if (!syncExportStyleRowUI(key)) renderExportStyleControls();
     }
 
     function resetExportStyles() {
       cfg.exportStyles = {};
       persistCfg();
-      renderExportStyleControls();
+      if (!syncExportStyleRowUI()) renderExportStyleControls();
     }
 
     function getExportStyleCss() {
@@ -6625,7 +6682,7 @@
           if (st.underline) previewStyle += 'text-decoration:underline;';
           if (st.italic) previewStyle += 'font-style:italic;';
 
-          html += '<div class="exp-style-row">' +
+          html += '<div class="exp-style-row" data-pl-row-key="' + esc(it.key) + '">' +
             '<div class="exp-style-label">' +
             '<span>' + esc(it.label) + '</span>' +
             '<span class="exp-preview-pill" style="' + esc(previewStyle) + '">' + esc(it.label) + '</span>' +

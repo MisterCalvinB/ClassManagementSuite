@@ -1367,3 +1367,137 @@ button.action-btn:not(.btn-grey):not(.btn-yellow):not(.btn-orange):not(.btn-blue
   .neo-modal-footer .neo-btn { flex: 1 1 auto; }
 }
 
+/* Shared Session Tag Picker & Pills */
+.cmt-tag-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cmt-tag-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cmt-tag-chip-btn {
+  padding: 4px 10px;
+  border: 2px solid var(--neo-border-color, #333333);
+  border-radius: 6px;
+  background: var(--neo-bg, #f5f5f0);
+  color: var(--neo-text, #222222);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 #555555;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.cmt-tag-chip-btn:hover {
+  transform: translate(-1px, -1px);
+  background: #eaeae2;
+}
+
+.cmt-tag-chip-btn.active {
+  background: #5b8fcc;
+  color: #ffffff;
+}
+
+.cmt-tag-chip-btn.is-exam.active {
+  background: #8b7cc2;
+  color: #ffffff;
+}
+
+.cmt-custom-tag-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.cmt-tag-input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 2px solid var(--neo-border-color, #333333);
+  border-radius: 6px;
+  background: #ffffff;
+  color: #222222;
+  font-family: inherit;
+  font-size: 0.84rem;
+  box-shadow: 2px 2px 0 #888888;
+}
+
+.cmt-tag-add-btn {
+  padding: 6px 12px;
+  border: 2px solid var(--neo-border-color, #333333);
+  border-radius: 6px;
+  background: #ffffff;
+  color: #222222;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 #555555;
+  white-space: nowrap;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.cmt-tag-add-btn:hover {
+  background: #e2c96e;
+  transform: translate(-1px, -1px);
+}
+
+.cmt-active-tags-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 22px;
+  align-items: center;
+}
+
+.cmt-tags-empty {
+  font-size: 0.78rem;
+  color: #777777;
+  font-style: italic;
+}
+
+.cmt-session-tag-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: #e0f2fe;
+  color: #1e40af;
+  border: 1.5px solid #333333;
+  border-radius: 4px;
+  padding: 1px 6px;
+  box-shadow: 1px 1px 0 #555555;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  vertical-align: middle;
+}
+
+.cmt-session-tag-pill.is-exam {
+  background: #ede9fe;
+  color: #5b21b6;
+}
+
+.cmt-session-tag-pill.compact {
+  font-size: 0.64rem;
+  padding: 0 4px;
+  box-shadow: none;
+}
+
+.cmt-tag-remove-btn {
+  background: transparent;
+  border: none;
+  color: inherit;
+  font-weight: 800;
+  font-size: 0.72rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+

@@ -947,6 +947,7 @@
   "exportStyleBuiltInHeader": "Modèles standard",
   "exportStyleUserCustomHeader": "Styles personnalisés (user/)",
   "exportStyleNoResults": "Aucun style correspondant",
+  "exportStyleOpenStudio": "Personnaliser dans CSS Studio",
   "exportPreviewBtn": "Aperçu en direct",
   "exportLivePreviewModalTitle": "Aperçu de l'exportation",
   "exportLivePreviewModalSub": "Aperçu en direct avec le modèle CSS choisi avant l'exportation.",
@@ -3905,5 +3906,17 @@
   "tourVrSettingsTitle": "Microphone, Format & Images/s",
   "tourVrSettingsDesc": "Ajoutez une narration au microphone et choisissez le format MP4 ou WebM.",
   "tourVrControlsTitle": "Enregistrer & Traiter",
-  "tourVrControlsDesc": "Démarrez l'enregistrement, mettez en pause à tout moment, puis sauvegardez ou envoyez vers l'Éditeur ou le Convertisseur."
+  "tourVrControlsDesc": "Démarrez l'enregistrement, mettez en pause à tout moment, puis sauvegardez ou envoyez vers l'Éditeur ou le Convertisseur.",
+  "cmSessionTagsBtn": "Tags de session",
+  "cmSessionTagsTitle": "Taguer cette session (Examen, Quiz, TP, etc.)",
+  "ptSessionTagsLabel": "Tags de session",
+  "ptCustomTagPlaceholder": "Tag personnalisé (ex. Sortie, Intervenant)...",
+  "ptAddTagBtn": "Ajouter",
+  "ptNoTagsSelected": "Aucun tag sélectionné",
+  "ptTagExam": "Examen",
+  "ptTagQuiz": "Quiz",
+  "ptTagLab": "TP / Labo",
+  "ptTagReview": "Révision",
+  "ptTagOral": "Oral",
+  "ptTagProject": "Projet"
 });

@@ -64,6 +64,9 @@ function loadRulesForActiveGroup() {
     // Clear and render rules rows
     const tbody = document.getElementById('rulesTableBody');
     tbody.innerHTML = '';
+    if (window.PtTagRules && typeof PtTagRules.renderTagRulesEditor === 'function') {
+        PtTagRules.renderTagRulesEditor(targetGroup, updateProvisionalGradesPreview);
+    }
     
     if (config.rules && config.rules.length > 0) {
         config.rules.forEach(rule => {
@@ -506,6 +509,9 @@ function getRulesFromModal() {
 
 async function saveRulesConfig() {
     const rules = getRulesFromModal();
+    const tagRules = (window.PtTagRules && typeof PtTagRules.collectTagRulesFromEditor === 'function')
+        ? PtTagRules.collectTagRulesFromEditor()
+        : [];
     const maxGrade = parseFloat(document.getElementById('rulesMaxGrade').value) || 20;
     const scaleToMax = document.getElementById('rulesScaleToMax').checked;
 
@@ -515,12 +521,14 @@ async function saveRulesConfig() {
     if (targetGroupId) {
         window.CMS_PARTICIPATION_RULES[targetGroupId] = {
             rules,
+            tagRules,
             maxGrade,
             scaleToMax
         };
     } else {
         window.CMS_PARTICIPATION_RULES['_default'] = {
             rules,
+            tagRules,
             maxGrade,
             scaleToMax
         };
@@ -1973,11 +1981,16 @@ function updateProvisionalGradesPreview() {
 
     // Calculate grades for all students in active group
     const dateRange = getDateRange();
-    const sessions = filterSessionsByDateAndGroup(targetGroupId, dateRange.from, dateRange.to);
+    const editorTagRules = (window.PtTagRules && typeof PtTagRules.collectTagRulesFromEditor === 'function')
+        ? PtTagRules.collectTagRulesFromEditor()
+        : [];
+    const sessions = filterSessionsByDateAndGroup(targetGroupId, dateRange.from, dateRange.to)
+        .filter(s => (typeof isSessionIncludedInStats === 'function') ? isSessionIncludedInStats(s, targetGroupId, editorTagRules) : !isExamSession(s, targetGroupId));
     
     // Re-aggregate student map for calculation
     const studentMap = {};
     sessions.forEach(session => {
+        const wEffects = (typeof getWeightedStudentSessionMetrics === 'function') ? true : false;
         (session.groups[targetGroupId] || []).filter(s => isStudentInCurrentHalfGroup(s.name)).forEach(student => {
             if (!studentMap[student.name]) {
                 studentMap[student.name] = {
@@ -1990,6 +2003,12 @@ function updateProvisionalGradesPreview() {
                     minuses: 0,
                     teamPluses: 0,
                     teamMinuses: 0,
+                    weightedPluses: 0,
+                    weightedMinuses: 0,
+                    weightedTeamPluses: 0,
+                    weightedTeamMinuses: 0,
+                    weightedBadgePositive: 0,
+                    weightedBadgeNegative: 0,
                     badges: [],
                     badgePositive: 0,
                     badgeNegative: 0
@@ -2009,6 +2028,22 @@ function updateProvisionalGradesPreview() {
             s.badges = s.badges.concat(studentBadges);
             s.badgePositive += badgeSentiment.positive;
             s.badgeNegative += badgeSentiment.negative;
+            if (wEffects) {
+                const wm = getWeightedStudentSessionMetrics(session, student, targetGroupId, editorTagRules);
+                s.weightedPluses += wm.weighted.pluses;
+                s.weightedMinuses += wm.weighted.minuses;
+                s.weightedTeamPluses += wm.weighted.teamPluses;
+                s.weightedTeamMinuses += wm.weighted.teamMinuses;
+                s.weightedBadgePositive += wm.weighted.badgePositive;
+                s.weightedBadgeNegative += wm.weighted.badgeNegative;
+            } else {
+                s.weightedPluses += student.pluses || 0;
+                s.weightedMinuses += student.minuses || 0;
+                s.weightedTeamPluses += student.teamPluses || 0;
+                s.weightedTeamMinuses += student.teamMinuses || 0;
+                s.weightedBadgePositive += badgeSentiment.positive;
+                s.weightedBadgeNegative += badgeSentiment.negative;
+            }
         });
     });
 

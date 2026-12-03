@@ -14,6 +14,7 @@
   <script src="../js/shared/pins.js"></script>
   <script src="../js/shared/dialogs.js"></script>
   <script src="../js/shared/export-lang-service.js"></script>
+  <script src="../js/shared/export-styles-service.js"></script>
   <script src="../js/shared/color-picker.js"></script>
   <script src="../js/shared/shortcuts-modal.js"></script>
   <script src="../js/shared/menus.js"></script>
@@ -118,6 +119,7 @@
     <button class="nav-btn" data-i18n="menuExport">Export</button>
     <div class="nav-group-popup">
       <div id="cp-export-lang-selector-wrap" style="padding:6px 10px;border-bottom:1.5px solid #ddddda;" data-ev-stop="1"></div>
+      <div id="cp-export-style-selector-wrap" style="padding:6px 10px;border-bottom:1.5px solid #ddddda;" data-ev-stop="1"></div>
       <button class="nav-pop-item" data-ev-nav-6="1"><span data-i18n="mdbBtnPrintPdf">Print PDF</span></button>
       <button class="nav-pop-item" data-ev-nav-7="1"><span data-i18n="mdbBtnExportCsv">CSV</span></button>
       <button class="nav-pop-item" data-ev-nav-8="1"><span data-i18n="mdbBtnExportXlsx">Export XLSX</span></button>
@@ -1616,7 +1618,11 @@ function downloadExportFile(filename, content, mimeType) {
 
 async function exportPdf() {
   if (!selectedPlan) return;
-  const html = buildPrintHtml(selectedPlan, false);
+  let html = buildPrintHtml(selectedPlan, false);
+  if (window.ExportStylesService) {
+    const sId = ExportStylesService.getSelectedStyle('classPlan');
+    html = await ExportStylesService.injectStyleIntoHtml(html, sId, 'classPlan');
+  }
   const pdfSettings = getPdfExportSettings();
   const safeTitle = selectedPlan.name.toLowerCase().replace(/\s+/g, '_').replace(/[\\/:*?"<>|]/g, '_');
   const defaultName = `class_plan_${safeTitle}.pdf`;
@@ -1779,9 +1785,13 @@ function exportDocx() {
   }
 }
 
-function exportHtml() {
+async function exportHtml() {
   if (!selectedPlan) return;
-  const htmlContent = buildPrintHtml(selectedPlan, true);
+  let htmlContent = buildPrintHtml(selectedPlan, true);
+  if (window.ExportStylesService) {
+    const sId = ExportStylesService.getSelectedStyle('classPlan');
+    htmlContent = await ExportStylesService.injectStyleIntoHtml(htmlContent, sId, 'classPlan');
+  }
   const safeTitle = selectedPlan.name.toLowerCase().replace(/\s+/g, '_').replace(/[\\/:*?"<>|]/g, '_');
   downloadExportFile(`class_plan_${safeTitle}.html`, htmlContent, 'text/html');
 }
@@ -1794,10 +1804,14 @@ document.addEventListener('click', function(e) {
   }
 });
 
-function printPlanById(planId) {
+async function printPlanById(planId) {
   const plan = getPlanById(planId);
   if (!plan) return;
-  const html = buildPrintHtml(plan);
+  let html = buildPrintHtml(plan);
+  if (window.ExportStylesService) {
+    const sId = ExportStylesService.getSelectedStyle('classPlan');
+    html = await ExportStylesService.injectStyleIntoHtml(html, sId, 'classPlan');
+  }
   if (window.Desktop && typeof Desktop.printHtml === 'function') {
     Desktop.printHtml(html)
       .then(function (res) {
@@ -2570,6 +2584,11 @@ function deleteSavedLayout() {
       if (cpLangWrap && window.ExportLangService) {
         ExportLangService.renderLangSelector(cpLangWrap, { toolKey: 'classPlan' });
         cpLangWrap.addEventListener('click', function (ev) { ev.stopPropagation(); });
+      }
+      var cpStyleWrap = document.getElementById('cp-export-style-selector-wrap');
+      if (cpStyleWrap && window.ExportStylesService) {
+        ExportStylesService.renderStyleSelector(cpStyleWrap, { toolKey: 'classPlan' });
+        cpStyleWrap.addEventListener('click', function (ev) { ev.stopPropagation(); });
       }
     })();
   });

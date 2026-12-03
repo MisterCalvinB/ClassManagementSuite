@@ -34,6 +34,7 @@
   <script src="../js/shared/board-export-service.js"></script>
   <script src="../js/board/board-units.js"></script>
   <script src="../js/shared/tag-link-modal.js"></script>
+  <script src="../js/shared/session-tags.js"></script>
   <script src="../js/shared/universal-importer.js"></script>
   <script src="../js/shared/media-audio-encoder.js"></script>
   <script src="../js/shared/media-converter-service.js"></script>
@@ -104,23 +105,6 @@
         </button>
       </div>
       <button id="con-linked-lesson-btn" class="con-hdr-linked-btn" data-bev-5="1" style="display:none;" data-i18n-help="hhBoardLinkedLesson" data-hover-help-accent="blue" data-hover-help="Open the linked {blue:**Planner lesson**} for this board."></button>
-    </div>
-    <div id="nav-action-btns">
-      <div id="save-sync-wrap">
-        <button id="save-sync-btn" class="action-btn btn-grey" data-bev-6="1"
-          data-hover-help="Save / Sync options">Save <span class="neo-caret" aria-hidden="true"></span></button>
-        <div id="save-sync-menu">
-          <button class="ssm-item" data-bev-7="1" data-i18n-help="hhBoardSaveZip" data-hover-help-accent="blue" data-hover-help="Download a {blue:**ZIP archive**} of all boards and local data.">⬇ Save as Zip</button>
-          <button class="ssm-item" data-bev-8="1" data-i18n-help="hhBoardLoadZip" data-hover-help-accent="amber" data-hover-help="Restore boards and data from a {amber:**ZIP archive**}.">⬆ Load from Zip</button>
-          <div class="ssm-divider"></div>
-          <button class="ssm-item" id="ssm-sync-btn" data-bev-9="1" data-i18n-help="hhBoardSync" data-hover-help-accent="green" data-hover-help="{green:**Synchronise**} board data with your sync folder."> Sync</button>
-          <div class="ssm-divider" id="ssm-pin-divider" style="display:none"></div>
-          <button class="ssm-item" id="ssm-pin-btn" data-bev-10="1"
-            style="display:none" data-i18n-help="hhBoardPinMap" data-hover-help="**Pin or unpin** this board to the Launcher quick-access bar."> Pin Map</button>
-        </div>
-      </div>
-      <button id="board-customise-btn" class="action-btn btn-grey" data-bev-11="1"
-        data-hover-help="Customise board defaults">Customise</button>
     </div>
     <div id="app-hamburger" class="hm-wrap">
       <button class="tut-trigger-btn" data-bev-12="1" data-i18n-help="skmTitle"
@@ -3194,6 +3178,13 @@
             <button class="action-btn btn-grey" data-bev-489="1"
               data-hover-help="Close the current file without saving"><img src="../assets/icons/clear.svg" class="btn-icon"
                 alt="" /> Close</button>
+            <button class="action-btn btn-grey" id="con-session-tags-btn" type="button" data-i18n-help="cmSessionTagsTitle" data-hover-help="Tag this session (Exam, Quiz, Lab, etc.)"><img src="../assets/icons/plus.svg" class="btn-icon" alt="" /> <span data-i18n="cmSessionTagsBtn">Session Tags</span> <span id="con-session-tags-pills" style="display:inline-flex;gap:3px;align-items:center;margin-left:4px;"></span></button>
+            <button class="action-btn btn-grey" id="con-add-competence-btn" data-bev-494="1"
+              data-hover-help="Add or manage competence tags for this board"><img src="../assets/icons/award.svg" class="btn-icon"
+                alt="" /> <span data-i18n="btnCompetenceTags">Competences</span></button>
+            <button class="action-btn btn-grey" id="ssm-pin-btn" data-bev-10="1" style="display:none"
+              data-i18n-help="hhBoardPinMap" data-hover-help="**Pin or unpin** this board to the Launcher quick-access bar."><img
+                src="../assets/icons/pin.svg" class="btn-icon" alt="" /> <span id="ssm-pin-label" data-i18n="conTbPinMap">Pin Map</span></button>
             <div class="con-tb-menu-sep"></div>
             <div class="con-tb-menu-hdr" data-i18n="conMenuSecDisk">Disk &amp; Export</div>
             <button class="action-btn btn-grey" id="con-tb-open-file-btn" data-bev-486="1"
@@ -3245,9 +3236,6 @@
             <button class="action-btn btn-grey" id="con-tb-universal-import-btn" data-bev-496="1"
               data-hover-help="Universal Import from Databases, Classes, Grades & Participation" data-i18n-help="conBtnUniversalImportTitle"><img src="../assets/icons/import.svg" class="btn-icon"
                 alt="" /> <span data-i18n="conBtnUniversalImport">[IMPORT]</span></button>
-            <button class="action-btn btn-grey" id="con-add-competence-btn" data-bev-494="1"
-              data-hover-help="Add or manage competence tags for this board"><img src="../assets/icons/award.svg" class="btn-icon"
-                alt="" /> <span data-i18n="btnCompetenceTags">Competences</span></button>
             <button class="action-btn btn-grey" id="con-tb-links-btn" data-bev-495="1"
               data-hover-help="Links & Tags for this board"><img src="../assets/icons/links.svg" class="btn-icon"
                 alt="" /> <span id="con-tb-links-btn-text" data-i18n="conBoardLinks">[LINKS: 0]</span></button>
@@ -3379,6 +3367,27 @@
             <button class="action-btn btn-grey" id="con-freeze-btn" data-bev-527="1"
               data-hover-help="Freeze the presentation window — board changes won't update until unfrozen"><img
                 src="../assets/icons/snowflake.svg" class="btn-icon" alt="" /> Freeze Board</button>
+            <div class="con-tb-menu-sep"></div>
+            <div class="con-tb-menu-hdr" data-i18n="conTbMenuPrefs">Menus</div>
+            <div id="con-tb-menu-prefs-pop" class="con-tb-menu-prefs-inline">
+              <div class="con-tb-menu-hdr" data-i18n="conMenuLayoutLabel">Menu Layout</div>
+              <div class="con-tb-prefs-modes">
+                <button type="button" class="con-tb-mode-pill" data-menu-mode="standard" data-i18n="conMenuModeStandard">Standard</button>
+                <button type="button" class="con-tb-mode-pill" data-menu-mode="twocol" data-i18n="conMenuModeTwoCol">2-Column</button>
+                <button type="button" class="con-tb-mode-pill" data-menu-mode="compact" data-i18n="conMenuModeCompact">Compact</button>
+              </div>
+              <div class="con-tb-menu-hdr" data-i18n="conMenuVisibleLabel">Visible Menus</div>
+              <div class="con-tb-prefs-checks">
+                <label><input type="checkbox" data-menu-vis="con-tb-file" checked> <span data-i18n="conTbFile">File</span></label>
+                <label><input type="checkbox" data-menu-vis="con-tb-insert" checked> <span data-i18n="conTbInsert">Insert</span></label>
+                <label><input type="checkbox" data-menu-vis="con-tb-board" checked> <span data-i18n="conTbBoard">Board</span></label>
+                <label><input type="checkbox" data-menu-vis="con-tb-vocab" checked> <span data-i18n="conTbTools">Tools</span></label>
+                <label><input type="checkbox" data-menu-vis="con-tb-view" checked> <span data-i18n="conTbView">View</span></label>
+                <label><input type="checkbox" data-menu-vis="con-tb-pages" checked> <span data-i18n="conTbPages">Pages</span></label>
+                <label><input type="checkbox" data-menu-vis="con-tb-customise" checked> <span data-i18n="conTbCustomise">Customise</span></label>
+              </div>
+              <button type="button" class="action-btn btn-grey" id="con-tb-menu-prefs-reset" style="width:100%; font-size:0.72rem;" data-i18n="conMenuReset">Reset Default</button>
+            </div>
           </div>
         </div>
         <div class="con-tb-group" id="con-tb-pages">
@@ -3394,6 +3403,54 @@
             <button class="action-btn btn-grey" data-bev-534="1"
               data-hover-help="Preview, reorder and delete pages"><img src="../assets/icons/pages-preview.svg" class="btn-icon"
                 alt="" /> Preview</button>
+          </div>
+        </div>
+        <div class="con-tb-group" id="con-tb-customise">
+          <span class="con-tb-group-label" data-i18n="conTbCustomise">Customise</span>
+          <div class="con-tb-group-body">
+            <div class="con-tb-menu-hdr" data-i18n="conMenuSecCustomise">Board Defaults</div>
+            <button class="action-btn btn-grey" id="con-tb-customise-open-btn" data-bev-11="1"
+              data-i18n-help="conTbCustomiseTitle" data-hover-help="Customise board defaults">
+              <img src="../assets/icons/palette.svg" class="btn-icon" alt="" />
+              <span data-i18n="conTbCustomiseOpen">Customise Board…</span>
+            </button>
+            <div class="con-tb-menu-sep"></div>
+            <div class="con-tb-menu-hdr" data-i18n="conMenuSecCustomiseTabs">Sections</div>
+            <button class="action-btn btn-grey" data-bc-quick-tab="nodes" data-i18n-help="conTbCustomiseNodesTitle"
+              data-hover-help="Default node colours, borders, and typography">
+              <img src="../assets/icons/nodes.svg" class="btn-icon" alt="" />
+              <span data-i18n="conTbCustomiseNodes">Nodes</span>
+            </button>
+            <button class="action-btn btn-grey" data-bc-quick-tab="notes" data-i18n-help="conTbCustomiseNotesTitle"
+              data-hover-help="Default sticky note colours and typography">
+              <img src="../assets/icons/note.svg" class="btn-icon" alt="" />
+              <span data-i18n="conTbCustomiseNotes">Notes</span>
+            </button>
+            <button class="action-btn btn-grey" data-bc-quick-tab="canvas" data-i18n-help="conTbCustomiseCanvasTitle"
+              data-hover-help="Canvas grid, zoom, and layout defaults">
+              <img src="../assets/icons/layout.svg" class="btn-icon" alt="" />
+              <span data-i18n="conTbCustomiseCanvas">Canvas &amp; Layout</span>
+            </button>
+            <button class="action-btn btn-grey" data-bc-quick-tab="tools" data-i18n-help="conTbCustomiseToolsTitle"
+              data-hover-help="Drawing pen, shapes, and tool defaults">
+              <img src="../assets/icons/draw.svg" class="btn-icon" alt="" />
+              <span data-i18n="conTbCustomiseTools">Drawing &amp; Tools</span>
+            </button>
+            <button class="action-btn btn-grey" data-bc-quick-tab="shortcuts" data-i18n-help="conTbCustomiseShortcutsTitle"
+              data-hover-help="Keyboard shortcuts and quick actions">
+              <img src="../assets/icons/keyboard.svg" class="btn-icon" alt="" />
+              <span data-i18n="conTbCustomiseShortcuts">Shortcuts &amp; Quick Actions</span>
+            </button>
+            <button class="action-btn btn-grey" data-bc-quick-tab="sounds" data-i18n-help="conTbCustomiseSoundsTitle"
+              data-hover-help="Sound effects for board actions">
+              <img src="../assets/icons/music.svg" class="btn-icon" alt="" />
+              <span data-i18n="bcTabSounds">Sound Effects</span>
+            </button>
+            <button class="action-btn btn-grey" data-bc-quick-tab="animation" data-i18n-help="conTbCustomiseAnimTitle"
+              data-hover-help="Animation and motion preferences">
+              <img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" />
+              <span data-i18n="bcTabAnimation">Animation</span>
+            </button>
           </div>
         </div>
         <div class="con-tb-group" id="con-tb-quick-actions" style="display:none;">
@@ -3448,9 +3505,9 @@
 
         <div class="con-tb-group" id="con-tb-mode-toggle" style="margin-left: auto;">
           <span class="con-tb-group-label" id="con-mode-group-label"
-            style="font-weight: 800; color: #111; cursor: pointer; display: inline-flex; align-items: center; gap: 3px;">Mode:
-            <span id="con-mode-label-text" style="display:inline-flex; align-items:center; gap:2px;"><img
-                src="../assets/icons/text.svg" class="btn-icon" alt="" /> Text</span> <span class="neo-caret" aria-hidden="true"></span></span>
+            data-hover-help="Mode: Text"
+            style="font-weight: 800; color: #111; cursor: pointer; display: inline-flex; align-items: center; gap: 3px;"><span id="con-mode-label-text" style="display:inline-flex; align-items:center;"><img
+                src="../assets/icons/text.svg" class="btn-icon" alt="" /></span> <span class="neo-caret" aria-hidden="true"></span></span>
           <div class="con-tb-group-body" style="right: 0; left: auto; border-radius: 4px 0 4px 4px; min-width: 125px;">
             <button class="action-btn btn-grey con-mode-option-btn active-mode" id="con-mode-opt-text" type="button"
               data-bev-544="1" data-hover-help="Text & selection mode">
@@ -3471,41 +3528,13 @@
           </div>
         </div>
 
-        <div class="con-tb-group" id="con-tb-menu-prefs-group">
-          <button type="button" class="action-btn btn-grey" id="con-tb-menu-prefs-btn"
-            data-hover-help="Choose menu layout (Standard, Compact, 2-Column) & visible menus">
-            <img src="../assets/icons/general-config.svg" class="btn-icon" alt="" />
-            <span data-i18n="conTbMenuPrefs">Menus</span>
-          </button>
-          <div id="con-tb-menu-prefs-pop" class="con-tb-menu-prefs-pop" style="display:none;">
-            <div class="con-tb-menu-hdr" data-i18n="conMenuLayoutLabel">Menu Layout</div>
-            <div class="con-tb-prefs-modes">
-              <button type="button" class="con-tb-mode-pill" data-menu-mode="standard" data-i18n="conMenuModeStandard">Standard</button>
-              <button type="button" class="con-tb-mode-pill" data-menu-mode="twocol" data-i18n="conMenuModeTwoCol">2-Column</button>
-              <button type="button" class="con-tb-mode-pill" data-menu-mode="compact" data-i18n="conMenuModeCompact">Compact</button>
-            </div>
-            <div class="con-tb-menu-sep"></div>
-            <div class="con-tb-menu-hdr" data-i18n="conMenuVisibleLabel">Visible Menus</div>
-            <div class="con-tb-prefs-checks">
-              <label><input type="checkbox" data-menu-vis="con-tb-file" checked> <span data-i18n="conTbFile">File</span></label>
-              <label><input type="checkbox" data-menu-vis="con-tb-insert" checked> <span data-i18n="conTbInsert">Insert</span></label>
-              <label><input type="checkbox" data-menu-vis="con-tb-board" checked> <span data-i18n="conTbBoard">Board</span></label>
-              <label><input type="checkbox" data-menu-vis="con-tb-vocab" checked> <span data-i18n="conTbTools">Tools</span></label>
-              <label><input type="checkbox" data-menu-vis="con-tb-view" checked> <span data-i18n="conTbView">View</span></label>
-              <label><input type="checkbox" data-menu-vis="con-tb-pages" checked> <span data-i18n="conTbPages">Pages</span></label>
-            </div>
-            <div class="con-tb-menu-sep"></div>
-            <button type="button" class="action-btn btn-grey" id="con-tb-menu-prefs-reset" style="width:100%; font-size:0.72rem;" data-i18n="conMenuReset">Reset Default</button>
-          </div>
-        </div>
-
         <div class="con-tb-group" id="con-tb-pin-group">
           <button type="button" class="action-btn btn-grey is-pinned" id="con-tb-pin-btn"
             data-bev-548="1"
+            aria-label="Toolbar is pinned (click to auto-hide on hover)"
             data-hover-help="Toolbar is pinned (click to auto-hide on hover)"
             data-i18n-help="conToolbarPinTitle">
             <img src="../assets/icons/pin.svg" class="btn-icon" alt="" />
-            <span id="con-tb-pin-label" data-i18n="conToolbarPinned">Pinned</span>
           </button>
         </div>
 

@@ -27,6 +27,7 @@
     <script src="../js/shared/lesson-creator-service.js"></script>
     <script src="../js/shared/links-service.js"></script>
     <script src="../js/shared/tag-link-modal.js"></script>
+    <script src="../js/shared/session-tags.js"></script>
     <script>
         (function () {
             function injectClassicScript(source, name) {
@@ -210,6 +211,11 @@
             data-i18n-help="ctx_exam_session_title"><img
                 src="../assets/icons/test-creator.svg" class="btn-icon" alt="" />
             <span id="ctx-exam-session-text" data-i18n="ctx_exam_session">Exam Session</span></button>
+        <button type="button" id="ctx-session-tags-btn"
+            data-hover-help="Tag this session (Exam, Quiz, Lab, etc.)"
+            data-i18n-help="cmSessionTagsTitle"><img
+                src="../assets/icons/plus.svg" class="btn-icon" alt="" />
+            <span data-i18n="cmSessionTagsBtn">Session Tags</span></button>
         <details id="ctx-team-assign-details" class="ctx-flags-details ctx-links-details"
             style="display:none;">
             <summary class="ctx-details-summary">
@@ -1379,6 +1385,10 @@
                                     data-hover-help="Copy roster names (with teams and roles) to clipboard, without badges or scores"
                                     data-i18n-help="rsp_copy_roster_title"><img src="../assets/icons/copy.svg"
                                         class="btn-icon" alt="" /> <span data-i18n="rsp_copy_roster_btn">Copy roster</span></button>
+                                <button class="rsp-item" id="rsp-session-tags-btn" type="button"
+                                    data-hover-help="Tag this session (Exam, Quiz, Lab, etc.)"
+                                    data-i18n-help="cmSessionTagsTitle"><img src="../assets/icons/plus.svg"
+                                        class="btn-icon" alt="" /> <span data-i18n="cmSessionTagsBtn">Session Tags</span></button>
                                 <button class="rsp-item rsp-item-danger"
                                     data-cmev-194="1"
                                     data-i18n="btn_reset_points" data-i18n-help="hhCmsResetPoints" data-hover-help-accent="red" data-hover-help="{red:**Clear live session points**}&#10;{muted:*Saved history is kept.*}">Reset points</button>
@@ -1456,7 +1466,8 @@
                     <h2 data-i18n-prefix="students_label">Students <span id="students-present-count"
                             style="font-weight:normal; font-size:0.85em; color:#666;"></span>: <span
                             id="display-name">--</span><span id="cms-badge-set-chip" class="badge-set-chip" style="display:none;" data-cmev-207="1" data-hover-help="Badge set"><img src="../assets/icons/award.svg" class="btn-icon" alt="" /><span id="cms-badge-set-chip-label">Default</span></span></h2>
-                    <div style="display:flex; gap:6px; align-items:center;">
+                    <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                        <div id="cm-session-tags-pills" style="display:inline-flex; gap:4px; align-items:center; flex-wrap:wrap;"></div>
                     </div>
                 </div>
                 <div id="cms-plan-chip"
@@ -2553,6 +2564,21 @@
             </div>
         </div>
     </div>
+    <!-- Session Tags Modal -->
+    <div class="modal-overlay" id="cmSessionTagsModal" style="display:none; z-index:99999;">
+        <div class="modal-content" style="max-width:480px; width:92%; border:2px solid #333333; box-shadow:4px 4px 0 #555555; border-radius:10px; padding:18px; background:#ffffff;">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #333333; padding-bottom:10px; margin-bottom:14px;">
+                <h3 style="margin:0; font-weight:800; font-size:1.05rem;" data-i18n="ptSessionTagsLabel">Session Tags</h3>
+                <button type="button" id="cmSessionTagsCloseBtn" class="icon-btn neo-icon-btn neo-close-btn" aria-label="Close"><img src="../assets/icons/close.svg" class="neo-icon" alt="" /></button>
+            </div>
+            <div id="cmSessionTagsPickerContainer" style="margin-bottom:16px;"></div>
+            <div style="display:flex; justify-content:flex-end; gap:10px; border-top:2px solid #333333; padding-top:12px;">
+                <button type="button" id="cmSessionTagsCancelBtn" class="action-btn" data-i18n="btnCancel">Cancel</button>
+                <button type="button" id="cmSessionTagsSaveBtn" class="action-btn" style="background:#6abf8e; color:#111; font-weight:800;" data-i18n="ptBtnSave">Save</button>
+            </div>
+        </div>
+    </div>
+
     <script>
         function openCreditsModal() { var o = document.getElementById('credits-overlay'); if (o) o.style.display = 'flex'; }
         function closeCreditsModal() { var o = document.getElementById('credits-overlay'); if (o) o.style.display = 'none'; }

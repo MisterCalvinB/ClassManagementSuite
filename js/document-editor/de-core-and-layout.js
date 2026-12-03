@@ -838,6 +838,21 @@ function deConfigureInlineStylesheetUi() {
     const btn = document.getElementById(id);
     if (btn) btn.disabled = true;
   });
+  const styleWrap = document.getElementById('de-export-style-selector-wrap');
+  if (styleWrap && window.ExportStylesService && !styleWrap.dataset.bound) {
+    styleWrap.dataset.bound = '1';
+    window.ExportStylesService.renderStyleSelector(styleWrap, {
+      toolKey: 'documentEditor',
+      onChange: async (styleId) => {
+        const cssText = await window.ExportStylesService.getStyleContent(styleId, null, true);
+        if (cssText) {
+          deSetCssEditorValue(cssText, false);
+          if (typeof updatePreview === 'function') updatePreview();
+          if (typeof showToast === 'function') showToast(t('deStylePresetApplied') || 'Export style applied');
+        }
+      }
+    });
+  }
 }
 
 // ── Insert text at editor cursor ──────────────────────────

@@ -110,15 +110,15 @@
       const t_ = (k, fb) => (typeof t === 'function' ? t(k) : fb);
       const hasComps = global._conCurrentCompetences && global._conCurrentCompetences.length > 0;
 
-      /* --- Reuse existing button + popup if already rendered, mutate in-place --- */
-      let btn = bar.querySelector('.con-comp-group-btn');
+      /* --- Reuse existing pill + popup if already rendered, mutate in-place --- */
+      let btn = bar.querySelector('.con-comp-pill');
       let popup = bar.querySelector('.con-comp-popup');
 
       if (!btn) {
         btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'con-comp-group-btn';
-        btn.id = 'con-comp-group-toggle';
+        btn.className = 'con-comp-pill';
+        btn.id = 'con-comp-pill';
         bar.appendChild(btn);
       }
 
@@ -148,15 +148,24 @@
         _conCompPopupSelectedSet.clear();
       }
 
-      /* --- Update toggle button label --- */
+      /* --- Update compact (C) pill + tooltip --- */
+      btn.textContent = 'C';
       if (hasComps) {
-        btn.className = 'con-comp-group-btn';
-        btn.title = t_('btnCompetenceTags', 'Competences');
-        btn.innerHTML = `<img src="../assets/icons/award.svg" alt="" /><span>${t_('btnCompetenceTags', 'Competences')}</span><span class="con-comp-group-badge">${global._conCurrentCompetences.length}</span>`;
+        btn.className = 'con-comp-pill';
+        const compListText = global._conCurrentCompetences
+          .map(c => (c.code ? c.code + (c.title ? ' — ' + c.title : '') : (c.title || '')))
+          .filter(Boolean)
+          .join('\n');
+        const tip = t_('btnCompetenceTags', 'Competences') + ' (' + global._conCurrentCompetences.length + ')' + (compListText ? '\n' + compListText : '');
+        btn.title = tip;
+        btn.setAttribute('data-hover-help', tip);
+        btn.setAttribute('aria-label', tip);
       } else {
-        btn.className = 'con-comp-group-btn con-comp-group-btn-empty';
-        btn.title = t_('compTagsNone', 'No competence tags') + ' — Click to add';
-        btn.innerHTML = `<img src="../assets/icons/award.svg" alt="" /><span>+ ${t_('btnCompetenceTags', 'Competences')}</span>`;
+        btn.className = 'con-comp-pill con-comp-pill-empty';
+        const emptyTip = t_('compTagsNone', 'No competence tags') + ' — ' + t_('btnCompetenceTags', 'Competences');
+        btn.title = emptyTip;
+        btn.setAttribute('data-hover-help', emptyTip);
+        btn.setAttribute('aria-label', emptyTip);
       }
 
       /* Toggle popup on click */
@@ -1959,6 +1968,9 @@
         const isMirrorSync = !!data._isMirrorSync;
         const isUndoRedo = !!data._isUndoRedo;
         if (!isPageRestore) {
+          if (!isMirrorSync && !isUndoRedo && typeof window.boardSetSessionTags === 'function') {
+            window.boardSetSessionTags(Array.isArray(data._sessionTags) ? data._sessionTags : [], { silent: true });
+          }
           if (typeof window.conExitNumberingMode === 'function') window.conExitNumberingMode();
           if (typeof _conClearPageDomCache === 'function') _conClearPageDomCache();
           _conUndoStack = []; _conRedoStack = [];
@@ -1986,6 +1998,9 @@
           }
         }
         if (!isPageRestore) {
+          if (!isMirrorSync && !isUndoRedo && typeof window.boardSetSessionTags === 'function') {
+            window.boardSetSessionTags(Array.isArray(data._sessionTags) ? data._sessionTags : [], { silent: true });
+          }
           global._conCurrentCompetences = Array.isArray(data.competences)
             ? data.competences.slice()
             : (Array.isArray(data.competenceTags) ? data.competenceTags.slice() : []);
@@ -2020,6 +2035,9 @@
 
         // ---- Multi-page format detection ----
         if (!isPageRestore) {
+          if (!isMirrorSync && !isUndoRedo && typeof window.boardSetSessionTags === 'function') {
+            window.boardSetSessionTags(Array.isArray(data._sessionTags) ? data._sessionTags : [], { silent: true });
+          }
           if (data.pages && Array.isArray(data.pages) && data.pages.length > 0) {
             const restoreIdx = Math.max(0, Math.min(Number(data.currentPage) || 0, data.pages.length - 1));
             conPageSnapshots = data.pages.map(p => p ? {

@@ -15,7 +15,16 @@ function updateStats(sessions) {
 
     const totalPositive = totals.pluses + totals.teamPluses;
     const totalNegative = totals.minuses + totals.teamMinuses;
-    const totalNet = totalPositive + totals.badgePositive - totalNegative - totals.badgeNegative;
+    const weightedTotalNet = sessions.reduce((sum, session) => {
+        const grp = (session && session.groups && session.groups[currentGroupId]) || [];
+        return sum + grp.filter(st => isStudentInCurrentHalfGroup(st.name)).reduce((sSum, st) => {
+            if (typeof getWeightedStudentSessionMetrics === 'function') {
+                return sSum + getWeightedStudentSessionMetrics(session, st, currentGroupId).weighted.net;
+            }
+            return sSum + ((st.pluses || 0) + (st.teamPluses || 0) - (st.minuses || 0) - (st.teamMinuses || 0));
+        }, 0);
+    }, 0);
+    const totalNet = parseFloat(weightedTotalNet.toFixed(2));
     const perSession = sessionCount > 0
         ? {
             positive: totalPositive / sessionCount,
@@ -119,12 +128,14 @@ function updateHistoryTable(sessions) {
         const session = sessions.find(s => s.id === metric.date);
         const isExam = isExamSession(session, currentGroupId);
         const sessionTags = (typeof getSessionTags === 'function') ? getSessionTags(session, currentGroupId) : [];
+        const effects = (typeof resolveSessionTagEffects === 'function') ? resolveSessionTagEffects(session, currentGroupId) : null;
+        const multKey = (window.PtTagRules && typeof PtTagRules.formatMultiplierBadgeText === 'function') ? PtTagRules.formatMultiplierBadgeText(effects) : '';
         const notes = getGroupSessionNotes(session);
         const objectives = getSessionObjectives(session);
         const sessionEvents = getSessionTeamRoleEvents(session, currentGroupId);
         const slot = resolveSessionPlannerSlot(session, currentGroupId);
 
-        const sig = `${orderKey}|${hiddenKey}|${metric.time || ''}|${metric.picks}|${metric.pluses}|${metric.minuses}|${metric.teamPluses || 0}|${metric.teamMinuses || 0}|${metric.badgePositive || 0}|${metric.badgeNegative || 0}|${sessionEvents.length}|${metric.students}|${metric.badges || ''}|${isExam ? 1 : 0}|${sessionTags.join(',')}|${notes || ''}|${objectives || ''}|${slot ? slot.time + '-' + slot.timeEnd : ''}`;
+        const sig = `${orderKey}|${hiddenKey}|${metric.time || ''}|${metric.picks}|${metric.pluses}|${metric.minuses}|${metric.teamPluses || 0}|${metric.teamMinuses || 0}|${metric.badgePositive || 0}|${metric.badgeNegative || 0}|${sessionEvents.length}|${metric.students}|${metric.badges || ''}|${isExam ? 1 : 0}|${sessionTags.join(',')}|${multKey}|${notes || ''}|${objectives || ''}|${slot ? slot.time + '-' + slot.timeEnd : ''}`;
         if (row.dataset.syncSig === sig) return;
         row.dataset.syncSig = sig;
 

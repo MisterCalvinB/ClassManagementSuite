@@ -344,12 +344,8 @@
       var handler = function (event) { if(event.target===this)closeModal('batchActionModal') };
       el.addEventListener('click', handler);
     })();
-    (function () {
-      var el = document.querySelector('[data-plev-58]');
-      if (!el) return;
-      var handler = function (event) { event.stopPropagation() };
-      el.addEventListener('click', handler);
-    })();
+    // Note: modal-overlay handlers check (event.target === this), so modal-box
+    // does not need stopPropagation (which would block delegated document click handlers).
     (function () {
       var el = document.querySelector('[data-plev-59]');
       if (!el) return;
@@ -380,12 +376,7 @@
       var handler = function (event) { if(event.target===this)closeModal('semModal') };
       el.addEventListener('click', handler);
     })();
-    (function () {
-      var el = document.querySelector('[data-plev-64]');
-      if (!el) return;
-      var handler = function (event) { event.stopPropagation() };
-      el.addEventListener('click', handler);
-    })();
+
     (function () {
       var el = document.querySelector('[data-plev-65]');
       if (!el) return;
@@ -459,12 +450,7 @@
       var handler = function (event) { if(event.target===this)closeModal('classModal') };
       el.addEventListener('click', handler);
     })();
-    (function () {
-      var el = document.querySelector('[data-plev-72]');
-      if (!el) return;
-      var handler = function (event) { event.stopPropagation() };
-      el.addEventListener('click', handler);
-    })();
+
     (function () {
       var el = document.querySelector('[data-plev-73]');
       if (!el) return;
@@ -519,12 +505,7 @@
       var handler = function (event) { if(event.target===this)closeModal('entryModal') };
       el.addEventListener('click', handler);
     })();
-    (function () {
-      var el = document.querySelector('[data-plev-82]');
-      if (!el) return;
-      var handler = function (event) { event.stopPropagation() };
-      el.addEventListener('click', handler);
-    })();
+
     (function () {
       var el = document.querySelector('[data-plev-83]');
       if (!el) return;
@@ -711,12 +692,7 @@
       var handler = function (event) { if(event.target===this)closeModal('boardLinkModal') };
       el.addEventListener('click', handler);
     })();
-    (function () {
-      var el = document.querySelector('[data-plev-114]');
-      if (!el) return;
-      var handler = function (event) { event.stopPropagation() };
-      el.addEventListener('click', handler);
-    })();
+
     (function () {
       var el = document.querySelector('[data-plev-115]');
       if (!el) return;
@@ -759,12 +735,7 @@
       var handler = function (event) { if(event.target===this)closeModal('lpLinkModal') };
       el.addEventListener('click', handler);
     })();
-    (function () {
-      var el = document.querySelector('[data-plev-122]');
-      if (!el) return;
-      var handler = function (event) { event.stopPropagation() };
-      el.addEventListener('click', handler);
-    })();
+
     (function () {
       var el = document.querySelector('[data-plev-123]');
       if (!el) return;
@@ -807,12 +778,7 @@
       var handler = function (event) { if(event.target===this)resolveConfirm(false) };
       el.addEventListener('click', handler);
     })();
-    (function () {
-      var el = document.querySelector('[data-plev-130]');
-      if (!el) return;
-      var handler = function (event) { event.stopPropagation() };
-      el.addEventListener('click', handler);
-    })();
+
     (function () {
       var el = document.querySelector('[data-plev-131]');
       if (!el) return;
@@ -828,13 +794,7 @@
     (function () {
       var el = document.querySelector('[data-plev-133]');
       if (!el) return;
-      var handler = function (event) { cancelRecurScope() };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-plev-134]');
-      if (!el) return;
-      var handler = function (event) { event.stopPropagation() };
+      var handler = function (event) { if (event.target === this) cancelRecurScope(); };
       el.addEventListener('click', handler);
     })();
     (function () {
@@ -867,12 +827,7 @@
       var handler = function (event) { if(event.target===this)closeModal('exportModal') };
       el.addEventListener('click', handler);
     })();
-    (function () {
-      var el = document.querySelector('[data-plev-140]');
-      if (!el) return;
-      var handler = function (event) { event.stopPropagation() };
-      el.addEventListener('click', handler);
-    })();
+
     (function () {
       var el = document.querySelector('[data-plev-141]');
       if (!el) return;
@@ -979,12 +934,7 @@
       var handler = function (event) { if(event.target===this)closePdfExportModal(null) };
       el.addEventListener('click', handler);
     })();
-    (function () {
-      var el = document.querySelector('[data-plev-157]');
-      if (!el) return;
-      var handler = function (event) { event.stopPropagation() };
-      el.addEventListener('click', handler);
-    })();
+
     (function () {
       var el = document.querySelector('[data-plev-158]');
       if (!el) return;
@@ -1015,12 +965,7 @@
       var handler = function (event) { if(event.target===this)closeModal('icsImportModal') };
       el.addEventListener('click', handler);
     })();
-    (function () {
-      var el = document.querySelector('[data-plev-163]');
-      if (!el) return;
-      var handler = function (event) { event.stopPropagation() };
-      el.addEventListener('click', handler);
-    })();
+
     (function () {
       var el = document.querySelector('[data-plev-164]');
       if (!el) return;
@@ -1087,12 +1032,7 @@
       var handler = function (event) { if(event.target===this)closeModal('fieldsModal') };
       el.addEventListener('click', handler);
     })();
-    (function () {
-      var el = document.querySelector('[data-plev-175]');
-      if (!el) return;
-      var handler = function (event) { event.stopPropagation() };
-      el.addEventListener('click', handler);
-    })();
+
     (function () {
       var el = document.querySelector('[data-plev-176]');
       if (!el) return;
@@ -1129,12 +1069,7 @@
       var handler = function (event) { if(event.target===this)closeModal('subscriptionsModal') };
       el.addEventListener('click', handler);
     })();
-    (function () {
-      var el = document.querySelector('[data-plev-182]');
-      if (!el) return;
-      var handler = function (event) { event.stopPropagation() };
-      el.addEventListener('click', handler);
-    })();
+
     (function () {
       var el = document.querySelector('[data-plev-183]');
       if (!el) return;
@@ -1171,12 +1106,7 @@
       var handler = function (event) { if(event.target===this)closeModal('subscribedEventModal') };
       el.addEventListener('click', handler);
     })();
-    (function () {
-      var el = document.querySelector('[data-plev-189]');
-      if (!el) return;
-      var handler = function (event) { event.stopPropagation() };
-      el.addEventListener('click', handler);
-    })();
+
     (function () {
       var el = document.querySelector('[data-plev-190]');
       if (!el) return;

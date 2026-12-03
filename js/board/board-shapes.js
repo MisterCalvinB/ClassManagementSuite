@@ -1311,7 +1311,12 @@
         };
 
         const curr = modeDetails[mode] || modeDetails.text;
-        labelText.innerHTML = `<img src="${curr.icon}" class="btn-icon" alt="" /> ${curr.label}`;
+        labelText.innerHTML = `<img src="${curr.icon}" class="btn-icon" alt="" />`;
+        const groupLabel = document.getElementById('con-mode-group-label');
+        if (groupLabel) {
+          groupLabel.setAttribute('data-hover-help', 'Mode: ' + curr.label);
+          groupLabel.title = 'Mode: ' + curr.label;
+        }
 
         ['text', 'drawings', 'hand', 'laser'].forEach(m => {
           const optBtn = document.getElementById('con-mode-opt-' + m);

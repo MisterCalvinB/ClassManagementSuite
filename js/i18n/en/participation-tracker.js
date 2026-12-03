@@ -381,5 +381,14 @@
   "ptMsgSelectClassFirst": "Please select a class first.",
   "ptAddSessionErrDate": "Please select a valid date.",
   "ptMsgSessionAdded": "Session added to history.",
-  "ptMsgSessionUpdated": "Session details updated."
+  "ptMsgSessionUpdated": "Session details updated.",
+  "ptTagRulesTitle": "Session Tag Rules (Multipliers & Inclusion)",
+  "ptTagRulesDesc": "Apply positive/negative point multipliers or override participation inclusion for tagged sessions (first matching rule applies).",
+  "ptBtnAddTagRule": "+ Add Tag Rule",
+  "ptTagRuleColTag": "Tag",
+  "ptTagRuleColPos": "Pos. Multiplier (x)",
+  "ptTagRuleColNeg": "Neg. Multiplier (x)",
+  "ptTagRuleColInclude": "Include in Stats",
+  "ptTagRuleTagPlaceholder": "e.g. Lab, Oral, Exam",
+  "ptTagMultBadgeTitle": "Active tag multiplier for this session"
 });

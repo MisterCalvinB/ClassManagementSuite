@@ -158,9 +158,15 @@
     const fallbackCoeff = getConfiguredPlusMinusCoefficient();
     const plusCoeff = plusDef ? plusDef.coefficient : fallbackCoeff;
     const minusCoeff = minusDef ? minusDef.coefficient : fallbackCoeff;
-    const raw = ((data.pluses || 0) + (data.teamPluses || 0)) * plusCoeff
-      - ((data.minuses || 0) + (data.teamMinuses || 0)) * minusCoeff
-      + (data.badgePositive || 0) - (data.badgeNegative || 0);
+    const plusesVal = data.weightedPluses != null ? data.weightedPluses : (data.pluses || 0);
+    const minusesVal = data.weightedMinuses != null ? data.weightedMinuses : (data.minuses || 0);
+    const teamPlusesVal = data.weightedTeamPluses != null ? data.weightedTeamPluses : (data.teamPluses || 0);
+    const teamMinusesVal = data.weightedTeamMinuses != null ? data.weightedTeamMinuses : (data.teamMinuses || 0);
+    const badgePosVal = data.weightedBadgePositive != null ? data.weightedBadgePositive : (data.badgePositive || 0);
+    const badgeNegVal = data.weightedBadgeNegative != null ? data.weightedBadgeNegative : (data.badgeNegative || 0);
+    const raw = (plusesVal + teamPlusesVal) * plusCoeff
+      - (minusesVal + teamMinusesVal) * minusCoeff
+      + badgePosVal - badgeNegVal;
     return parseFloat(raw.toFixed(2));
   }
 
@@ -447,8 +453,13 @@
     const picks = dataToUse.picks || 0;
     const net = getOverviewNet(dataToUse, definitions);
     const attendanceRate = totalSessions > 0 ? ((dataToUse.attendedSessions || 0) / totalSessions) * 100 : 0;
-    const badgePositive = dataToUse.badgePositive || 0;
-    const positivePoints = (dataToUse.pluses || 0) + (dataToUse.teamPluses || 0);
+    const effPluses = dataToUse.weightedPluses != null ? dataToUse.weightedPluses : (dataToUse.pluses || 0);
+    const effMinuses = dataToUse.weightedMinuses != null ? dataToUse.weightedMinuses : (dataToUse.minuses || 0);
+    const effTeamPluses = dataToUse.weightedTeamPluses != null ? dataToUse.weightedTeamPluses : (dataToUse.teamPluses || 0);
+    const effTeamMinuses = dataToUse.weightedTeamMinuses != null ? dataToUse.weightedTeamMinuses : (dataToUse.teamMinuses || 0);
+    const badgePositive = dataToUse.weightedBadgePositive != null ? dataToUse.weightedBadgePositive : (dataToUse.badgePositive || 0);
+    const effBadgeNeg = dataToUse.weightedBadgeNegative != null ? dataToUse.weightedBadgeNegative : (dataToUse.badgeNegative || 0);
+    const positivePoints = effPluses + effTeamPluses;
     const badgeCounts = getStudentBadgeCounts(dataToUse.badges, definitions);
 
     const badgeSessionCounts = {};
@@ -459,11 +470,11 @@
     });
 
     const attendedSessions = dataToUse.attendedSessions || 0;
-    const posRatio = attendedSessions ? ((dataToUse.pluses || 0) + (dataToUse.teamPluses || 0) + (dataToUse.badgePositive || 0)) / attendedSessions : 0;
-    const negRatio = attendedSessions ? ((dataToUse.minuses || 0) + (dataToUse.teamMinuses || 0) + (dataToUse.badgeNegative || 0)) / attendedSessions : 0;
+    const posRatio = attendedSessions ? (effPluses + effTeamPluses + badgePositive) / attendedSessions : 0;
+    const negRatio = attendedSessions ? (effMinuses + effTeamMinuses + effBadgeNeg) / attendedSessions : 0;
     const netRatio = attendedSessions ? net / attendedSessions : 0;
-    const totalGood = (dataToUse.pluses || 0) + (dataToUse.teamPluses || 0) + (dataToUse.badgePositive || 0);
-    const totalBad = (dataToUse.minuses || 0) + (dataToUse.teamMinuses || 0) + (dataToUse.badgeNegative || 0);
+    const totalGood = effPluses + effTeamPluses + badgePositive;
+    const totalBad = effMinuses + effTeamMinuses + effBadgeNeg;
     const ratio = totalBad > 0 ? totalGood / totalBad : (totalGood > 0 ? 999 : 0);
     const trendStr = dataToUse.sessionNets ? computeTrend(dataToUse.sessionNets) : 'flat';
     const trend = trendStr === 'up' ? 1 : (trendStr === 'down' ? -1 : 0);
@@ -483,11 +494,11 @@
       if (rule.metric === 'formula') {
         const context = {
           netPoints: net, net, picks, attendanceRate, attendance: attendanceRate,
-          positivePoints, positive: positivePoints, pluses: dataToUse.pluses || 0,
-          minuses: dataToUse.minuses || 0, teamPluses: dataToUse.teamPluses || 0, teamMinuses: dataToUse.teamMinuses || 0,
-          badgePositive, badgeNegative: dataToUse.badgeNegative || 0,
+          positivePoints, positive: positivePoints, pluses: effPluses,
+          minuses: effMinuses, teamPluses: effTeamPluses, teamMinuses: effTeamMinuses,
+          badgePositive, badgeNegative: effBadgeNeg,
           badgePositiveSession: parseFloat((badgePositive / sessionDenom).toFixed(2)),
-          badgeNegativeSession: parseFloat(((dataToUse.badgeNegative || 0) / sessionDenom).toFixed(2)),
+          badgeNegativeSession: parseFloat((effBadgeNeg / sessionDenom).toFixed(2)),
           sessions: dataToUse.sessions || 0,
           absent: dataToUse.absent || 0, posRatio, negRatio, netRatio, ratio,
           trend, teamRoleEvents: dataToUse.teamRoleEvents || 0, ...badgeCounts, ...badgeSessionCounts
@@ -509,12 +520,12 @@
         else if (rule.metric === 'positivePoints') studentValue = positivePoints;
         else if (rule.metric === 'badgePositive') studentValue = badgePositive;
         else if (rule.metric === 'badgePositiveSession') studentValue = parseFloat((badgePositive / sessionDenom).toFixed(2));
-        else if (rule.metric === 'badgeNegative') studentValue = dataToUse.badgeNegative || 0;
-        else if (rule.metric === 'badgeNegativeSession') studentValue = parseFloat(((dataToUse.badgeNegative || 0) / sessionDenom).toFixed(2));
-        else if (rule.metric === 'pluses') studentValue = dataToUse.pluses || 0;
-        else if (rule.metric === 'minuses') studentValue = dataToUse.minuses || 0;
-        else if (rule.metric === 'teamPluses') studentValue = dataToUse.teamPluses || 0;
-        else if (rule.metric === 'teamMinuses') studentValue = dataToUse.teamMinuses || 0;
+        else if (rule.metric === 'badgeNegative') studentValue = effBadgeNeg;
+        else if (rule.metric === 'badgeNegativeSession') studentValue = parseFloat((effBadgeNeg / sessionDenom).toFixed(2));
+        else if (rule.metric === 'pluses') studentValue = effPluses;
+        else if (rule.metric === 'minuses') studentValue = effMinuses;
+        else if (rule.metric === 'teamPluses') studentValue = effTeamPluses;
+        else if (rule.metric === 'teamMinuses') studentValue = effTeamMinuses;
         else if (rule.metric === 'absent') studentValue = dataToUse.absent || 0;
         else if (rule.metric === 'sessions') studentValue = dataToUse.sessions || 0;
         else if (rule.metric === 'posRatio') studentValue = posRatio;

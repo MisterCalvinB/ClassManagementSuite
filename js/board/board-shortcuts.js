@@ -1988,7 +1988,10 @@
       });
     }
 
-    async function boardCustomiseOpen() {
+    async function boardCustomiseOpen(tabName) {
+      if (typeof tabName === 'string' && tabName) {
+        window._bcActiveTab = tabName;
+      }
       let bc = (window.BOARD_CONFIG && Object.keys(window.BOARD_CONFIG).length)
         ? window.BOARD_CONFIG
         : ((typeof BOARD_CONFIG !== 'undefined' && BOARD_CONFIG && Object.keys(BOARD_CONFIG).length) ? BOARD_CONFIG : {});

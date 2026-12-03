@@ -415,7 +415,7 @@
   "ht_pt_q6": "What keyboard shortcuts work in Participation Tracker?",
   "ht_pt_a6": "<p>Click <img src='../assets/icons/keyboard.svg' class='ht-inline-icon' alt='' /> <strong>Shortcuts</strong> in the header to view navigation and filtering shortcuts.</p>",
   "ht_pt_q7": "Can I add a session manually without student interactions and tag it?",
-  "ht_pt_a7": "<p>Yes. Click <strong>Add Session</strong> above the Session History table, pick the date and time, optionally add objectives or include the roster at 0 points, and select preset tags (<strong>Exam</strong>, <strong>Quiz</strong>, <strong>Lab</strong>, <strong>Review</strong>, <strong>Oral</strong>, <strong>Project</strong>) or any custom tag. You can also click <strong>Tags</strong> on any row to edit tags later.</p>",
+  "ht_pt_a7": "<p>Yes. You can tag sessions in <strong>Planner</strong>, <strong>Class Management</strong>, <strong>Board</strong>, or directly in <strong>Participation Tracker</strong> (click <strong>Add Session</strong> or <strong>Tags</strong> on any row) using preset tags (<strong>Exam</strong>, <strong>Quiz</strong>, <strong>Lab</strong>, <strong>Review</strong>, <strong>Oral</strong>, <strong>Project</strong>) or custom tags. In <strong>Grading Rules</strong>, you can also configure per-tag positive/negative point multipliers and inclusion overrides.</p>",
   "ht_cp_q4": "How do I inspect the exact lesson or test behind a competence score?",
   "ht_cp_a4": "<p>Click any cell in the matrix or timeline to open the <strong>Provenance Modal</strong>, showing every linked lesson, activity, and test evaluation.</p>",
   "ht_cp_q5": "How do I view the Audit Timeline or filter by domain?",

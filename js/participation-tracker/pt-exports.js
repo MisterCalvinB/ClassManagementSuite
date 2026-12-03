@@ -171,7 +171,7 @@ function formatTeamRoleEventsWithTime(events, session) {
 
 
 function aggregateMetricsForGroup(groupId, fromDate, toDate) {
-    const sessions = filterSessionsByDateAndGroup(groupId, fromDate, toDate).filter(s => !isExamSession(s, groupId));
+    const sessions = filterSessionsByDateAndGroup(groupId, fromDate, toDate).filter(s => (typeof isSessionIncludedInStats === 'function') ? isSessionIncludedInStats(s, groupId) : !isExamSession(s, groupId));
     const sessionCount = sessions.length;
     
     const studentSet = new Set();

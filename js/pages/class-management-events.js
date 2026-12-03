@@ -9,6 +9,31 @@
       el.addEventListener('click', handler);
     })();
     (function () {
+      var openTagsModal = function () {
+        var ctx = document.getElementById('roster-context-menu');
+        if (ctx) ctx.style.display = 'none';
+        var rsp = document.getElementById('roster-settings-popup');
+        if (rsp) rsp.classList.remove('active');
+        if (typeof openCmSessionTagsModal === 'function') openCmSessionTagsModal();
+      };
+      var ctxBtn = document.getElementById('ctx-session-tags-btn');
+      if (ctxBtn) ctxBtn.addEventListener('click', openTagsModal);
+      var rspBtn = document.getElementById('rsp-session-tags-btn');
+      if (rspBtn) rspBtn.addEventListener('click', openTagsModal);
+      var closeBtn = document.getElementById('cmSessionTagsCloseBtn');
+      if (closeBtn) closeBtn.addEventListener('click', function () { if (typeof closeCmSessionTagsModal === 'function') closeCmSessionTagsModal(); });
+      var cancelBtn = document.getElementById('cmSessionTagsCancelBtn');
+      if (cancelBtn) cancelBtn.addEventListener('click', function () { if (typeof closeCmSessionTagsModal === 'function') closeCmSessionTagsModal(); });
+      var saveBtn = document.getElementById('cmSessionTagsSaveBtn');
+      if (saveBtn) saveBtn.addEventListener('click', function () { if (typeof saveCmSessionTagsModal === 'function') saveCmSessionTagsModal(); });
+      var modal = document.getElementById('cmSessionTagsModal');
+      if (modal) {
+        modal.addEventListener('click', function (e) {
+          if (e.target === modal && typeof closeCmSessionTagsModal === 'function') closeCmSessionTagsModal();
+        });
+      }
+    })();
+    (function () {
       var el = document.querySelector('[data-cmev-3]');
       if (!el) return;
       var handler = function (event) { toggleDbPopup() };

@@ -32,6 +32,7 @@
         let rosterContextStudentId = null;
         let currentPlannerEntryId = '';
         let groupExamModes = {}; // { [groupName]: boolean }
+        let groupSessionTags = {}; // { [groupName]: string[] }
         let _promptedExamSessionKeys = new Set(); // Prevent repeated prompts per class per day
         var _cmsCurrentAssociatedTest = null;
         var _cmsGradesChannel = null;

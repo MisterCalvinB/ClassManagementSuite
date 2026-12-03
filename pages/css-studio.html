@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; script-src 'self' 'unsafe-inline' file: blob:; style-src 'self' 'unsafe-inline' file:; img-src 'self' file: data: blob:;">
+  <title>CSS Studio</title>
+  <link rel="stylesheet" href="../modules/lexend/lexend.css">
+  <link rel="stylesheet" href="../css/neo-ui.css">
+  <link rel="stylesheet" href="../css/pages/css-studio.css">
+  <script src="../electron-bridge.js"></script>
+  <script src="../js/shared/i18n.js"></script>
+  <script src="../js/shared/dialogs.js"></script>
+  <script src="../js/shared/export-styles-service.js"></script>
+  <script src="../js/shared/tutorial.js"></script>
+  <script src="../js/shared/menus.js"></script>
+  <script src="../modules/monaco-editor/min/vs/loader.js"></script>
+  <script src="../js/css-studio/css-studio-parser.js"></script>
+  <script src="../js/css-studio/css-studio-samples.js"></script>
+  <script src="../js/css-studio/css-studio-visual.js"></script>
+  <script src="../js/css-studio/css-studio-editor.js"></script>
+  <script src="../js/pages/css-studio.js"></script>
+  <script src="../js/pages/css-studio-events.js"></script>
+</head>
+<body data-neo-hover-all="1">
+  <div class="cs-app-shell">
+    <header class="cs-header">
+      <div class="cs-header-left">
+        <img src="../assets/icons/palette.svg" class="cs-header-icon" alt="" />
+        <span class="cs-header-title" data-i18n="cssStudioTitle">CSS Studio</span>
+        <span id="csDirtyBadge" class="cs-dirty-badge" data-i18n="cssStudioUnsaved" hidden>Unsaved</span>
+      </div>
+      <div class="cs-header-actions">
+        <button type="button" class="cs-btn" id="csNewBtn">
+          <img src="../assets/icons/plus.svg" alt="" />
+          <span data-i18n="cssStudioNew">New Theme</span>
+        </button>
+        <button type="button" class="cs-btn" id="csDuplicateBtn">
+          <img src="../assets/icons/copy.svg" alt="" />
+          <span data-i18n="cssStudioDuplicate">Duplicate</span>
+        </button>
+        <button type="button" class="cs-btn cs-btn-primary" id="csSaveBtn">
+          <img src="../assets/icons/save.svg" alt="" />
+          <span data-i18n="cssStudioSave">Save</span>
+        </button>
+        <button type="button" class="cs-btn" id="csImportBtn">
+          <img src="../assets/icons/upload.svg" alt="" />
+          <span data-i18n="cssStudioImport">Import .css</span>
+        </button>
+        <button type="button" class="cs-btn" id="csDownloadBtn">
+          <img src="../assets/icons/download.svg" alt="" />
+          <span data-i18n="cssStudioDownload">Download .css</span>
+        </button>
+        <button type="button" class="cs-btn cs-btn-danger" id="csDeleteBtn">
+          <img src="../assets/icons/delete.svg" alt="" />
+          <span data-i18n="cssStudioDelete">Delete</span>
+        </button>
+        <button type="button" class="cs-btn tut-trigger-btn" id="csTourBtn" data-i18n-title="btnTour" title="Interactive Tour">?</button>
+        <button type="button" class="cs-btn" id="csLauncherBtn">
+          <img src="../assets/icons/launcher.svg" alt="" />
+          <span data-i18n="launcher">Launcher</span>
+        </button>
+        <input type="file" id="csImportFileInput" accept=".css,text/css" hidden />
+      </div>
+    </header>
+
+    <main class="cs-workspace">
+      <!-- Left: Theme Library -->
+      <section class="cs-panel" id="csLibraryPanel">
+        <div class="cs-panel-hd">
+          <span data-i18n="cssStudioLibraryTitle">Export Themes</span>
+        </div>
+        <div class="cs-lib-search-wrap">
+          <input type="search" id="csLibrarySearch" class="cs-input" data-i18n-placeholder="exportStyleSearchPlaceholder" placeholder="Search styles..." />
+        </div>
+        <ul class="cs-lib-list" id="csThemeList"></ul>
+      </section>
+
+      <!-- Center: Visual Designer / Code Editor -->
+      <section class="cs-panel" id="csEditorPanel">
+        <div class="cs-panel-hd">
+          <span data-i18n="cssStudioEditorTitle">Theme Designer</span>
+          <div class="cs-mode-tabs" id="csEditorModeTabs">
+            <button type="button" class="cs-tab-btn active" id="csTabVisual" data-i18n="cssStudioTabVisual">Visual</button>
+            <button type="button" class="cs-tab-btn" id="csTabCode" data-i18n="cssStudioTabCode">CSS Code</button>
+          </div>
+        </div>
+
+        <div class="cs-ro-banner" id="csReadOnlyBanner" hidden>
+          <span data-i18n="cssStudioReadOnlyMsg">Built-in themes are read-only. Duplicate to create an editable custom copy.</span>
+          <button type="button" class="cs-btn cs-btn-sm cs-btn-accent" id="csRoForkBtn" data-i18n="cssStudioForkBtn">Duplicate to Custom</button>
+        </div>
+
+        <div class="cs-visual-pane" id="csVisualPane">
+          <div class="cs-section-card">
+            <h3 class="cs-section-title" data-i18n="cssStudioSecMeta">Theme Metadata</h3>
+            <div class="cs-grid-2">
+              <div class="cs-field">
+                <label for="csMetaName" data-i18n="cssStudioMetaName">Name</label>
+                <input type="text" id="csMetaName" class="cs-input" />
+              </div>
+              <div class="cs-field">
+                <label for="csMetaTags" data-i18n="cssStudioMetaTags">Tags</label>
+                <input type="text" id="csMetaTags" class="cs-input" placeholder="school, print, clean" />
+              </div>
+              <div class="cs-field full">
+                <label for="csMetaDesc" data-i18n="cssStudioMetaDesc">Description</label>
+                <input type="text" id="csMetaDesc" class="cs-input" />
+              </div>
+            </div>
+          </div>
+
+          <div class="cs-section-card">
+            <h3 class="cs-section-title" data-i18n="cssStudioSecTypo">Typography</h3>
+            <div class="cs-grid-2">
+              <div class="cs-field full">
+                <label for="csFontFamily" data-i18n="cssStudioFontFamily">Font Family</label>
+                <select id="csFontFamily" class="cs-select">
+                  <option value="'Lexend', system-ui, -apple-system, sans-serif">Lexend (Accessible Sans)</option>
+                  <option value="'Inter', system-ui, sans-serif">Inter (Modern Clean)</option>
+                  <option value="'Georgia', 'Times New Roman', serif">Georgia (Classic Serif)</option>
+                  <option value="'OpenDyslexic', 'Lexend', Verdana, sans-serif">OpenDyslexic (Dyslexia Friendly)</option>
+                  <option value="'Courier New', monospace">Courier New (Monospace)</option>
+                </select>
+              </div>
+              <div class="cs-field">
+                <label for="csFontSize"><span data-i18n="cssStudioFontSize">Base Size</span> <span id="csFontSizeVal">13px</span></label>
+                <input type="range" id="csFontSize" min="10" max="20" step="0.5" value="13" />
+              </div>
+              <div class="cs-field">
+                <label for="csLineHeight"><span data-i18n="cssStudioLineHeight">Line Height</span> <span id="csLineHeightVal">1.5</span></label>
+                <input type="range" id="csLineHeight" min="1.1" max="2.2" step="0.05" value="1.5" />
+              </div>
+              <div class="cs-field full">
+                <label for="csLetterSpacing"><span data-i18n="cssStudioLetterSpacing">Letter Spacing</span> <span id="csLetterSpacingVal">normal</span></label>
+                <input type="range" id="csLetterSpacing" min="0" max="0.12" step="0.01" value="0" />
+              </div>
+            </div>
+          </div>
+
+          <div class="cs-section-card">
+            <h3 class="cs-section-title" data-i18n="cssStudioSecColors">Colors &amp; Surfaces</h3>
+            <div class="cs-grid-3">
+              <div class="cs-field">
+                <label for="csBgPage" data-i18n="cssStudioBgPage">Page</label>
+                <input type="color" id="csBgPage" value="#ffffff" />
+              </div>
+              <div class="cs-field">
+                <label for="csBgSurface" data-i18n="cssStudioBgSurface">Card Surface</label>
+                <input type="color" id="csBgSurface" value="#ffffff" />
+              </div>
+              <div class="cs-field">
+                <label for="csBgAlt" data-i18n="cssStudioBgAlt">Alt Surface</label>
+                <input type="color" id="csBgAlt" value="#f8fafc" />
+              </div>
+              <div class="cs-field">
+                <label for="csTextColor" data-i18n="cssStudioTextColor">Text</label>
+                <input type="color" id="csTextColor" value="#1e293b" />
+              </div>
+              <div class="cs-field">
+                <label for="csTextMuted" data-i18n="cssStudioTextMuted">Muted Text</label>
+                <input type="color" id="csTextMuted" value="#64748b" />
+              </div>
+              <div class="cs-field">
+                <label for="csBorderColor" data-i18n="cssStudioBorderColor">Border</label>
+                <input type="color" id="csBorderColor" value="#333333" />
+              </div>
+            </div>
+          </div>
+
+          <div class="cs-section-card">
+            <h3 class="cs-section-title" data-i18n="cssStudioSecAccents">Badge &amp; Accent Palette</h3>
+            <div class="cs-grid-3">
+              <div class="cs-field">
+                <label for="csAccentYellow" data-i18n="cssStudioAccentYellow">Yellow</label>
+                <input type="color" id="csAccentYellow" value="#e2c96e" />
+              </div>
+              <div class="cs-field">
+                <label for="csAccentGreen" data-i18n="cssStudioAccentGreen">Green</label>
+                <input type="color" id="csAccentGreen" value="#6abf8e" />
+              </div>
+              <div class="cs-field">
+                <label for="csAccentBlue" data-i18n="cssStudioAccentBlue">Blue</label>
+                <input type="color" id="csAccentBlue" value="#5b8fcc" />
+              </div>
+              <div class="cs-field">
+                <label for="csAccentCoral" data-i18n="cssStudioAccentCoral">Coral</label>
+                <input type="color" id="csAccentCoral" value="#c96b6b" />
+              </div>
+              <div class="cs-field">
+                <label for="csAccentPurple" data-i18n="cssStudioAccentPurple">Purple</label>
+                <input type="color" id="csAccentPurple" value="#8b7cc2" />
+              </div>
+            </div>
+          </div>
+
+          <div class="cs-section-card">
+            <h3 class="cs-section-title" data-i18n="cssStudioSecGeometry">Borders, Shadows &amp; Tables</h3>
+            <div class="cs-grid-2">
+              <div class="cs-field">
+                <label for="csBorderWidth"><span data-i18n="cssStudioBorderWidth">Border Width</span> <span id="csBorderWidthVal">2px</span></label>
+                <input type="range" id="csBorderWidth" min="0" max="4" step="0.5" value="2" />
+              </div>
+              <div class="cs-field">
+                <label for="csBorderRadius"><span data-i18n="cssStudioBorderRadius">Corner Radius</span> <span id="csBorderRadiusVal">6px</span></label>
+                <input type="range" id="csBorderRadius" min="0" max="16" step="1" value="6" />
+              </div>
+              <div class="cs-field">
+                <label for="csShadowPreset" data-i18n="cssStudioShadow">Shadow Style</label>
+                <select id="csShadowPreset" class="cs-select">
+                  <option value="none">None (Flat)</option>
+                  <option value="soft">Soft Drop Shadow</option>
+                  <option value="neo-sm">Neobrutalist Small (2px)</option>
+                  <option value="neo-md">Neobrutalist Medium (3px)</option>
+                  <option value="neo-lg">Neobrutalist Bold (4px)</option>
+                </select>
+              </div>
+              <div class="cs-field">
+                <label for="csTableCollapse" data-i18n="cssStudioTableCollapse">Table Borders</label>
+                <select id="csTableCollapse" class="cs-select">
+                  <option value="collapse">Collapsed</option>
+                  <option value="separate">Separate</option>
+                </select>
+              </div>
+              <div class="cs-field">
+                <label for="csTableThBg" data-i18n="cssStudioTableThBg">Table Header BG</label>
+                <input type="color" id="csTableThBg" value="#f1f5f9" />
+              </div>
+              <div class="cs-field">
+                <label for="csTableRowEven" data-i18n="cssStudioTableRowEven">Even Row BG</label>
+                <input type="color" id="csTableRowEven" value="#f8fafc" />
+              </div>
+            </div>
+          </div>
+
+          <div class="cs-section-card">
+            <h3 class="cs-section-title" data-i18n="cssStudioSecPrint">Page &amp; Print (@page)</h3>
+            <div class="cs-grid-3">
+              <div class="cs-field">
+                <label for="csPageSize" data-i18n="cssStudioPageSize">Paper Size</label>
+                <select id="csPageSize" class="cs-select">
+                  <option value="A4">A4</option>
+                  <option value="Letter">Letter</option>
+                  <option value="auto">Auto</option>
+                </select>
+              </div>
+              <div class="cs-field">
+                <label for="csPageOrientation" data-i18n="cssStudioPageOrientation">Orientation</label>
+                <select id="csPageOrientation" class="cs-select">
+                  <option value="portrait">Portrait</option>
+                  <option value="landscape">Landscape</option>
+                </select>
+              </div>
+              <div class="cs-field">
+                <label for="csPageMargin" data-i18n="cssStudioPageMargin">Margins</label>
+                <input type="text" id="csPageMargin" class="cs-input" value="14mm" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="cs-code-pane" id="csCodePane" hidden>
+          <div class="cs-snippet-bar" id="csSnippetBar">
+            <span class="cs-snippet-label" data-i18n="cssStudioSnippets">Insert Snippet:</span>
+            <button type="button" class="cs-btn cs-btn-sm" data-snippet="card">.report-card</button>
+            <button type="button" class="cs-btn cs-btn-sm" data-snippet="table">table / th</button>
+            <button type="button" class="cs-btn cs-btn-sm" data-snippet="badge">.badge</button>
+            <button type="button" class="cs-btn cs-btn-sm" data-snippet="print">@media print</button>
+          </div>
+          <div class="cs-monaco-wrap">
+            <div id="csMonacoContainer"></div>
+            <textarea id="csCodeFallback" class="cs-code-fallback" spellcheck="false"></textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Live Multi-App Preview -->
+      <section class="cs-panel" id="csPreviewPanel">
+        <div class="cs-panel-hd">
+          <span data-i18n="cssStudioPreviewTitle">Live Export Preview</span>
+          <div class="cs-mode-tabs">
+            <button type="button" class="cs-tab-btn active" id="csPreviewScreenBtn" data-i18n="cssStudioScreenView">Screen</button>
+            <button type="button" class="cs-tab-btn" id="csPreviewPaperBtn" data-i18n="cssStudioPaperView">A4 Paper</button>
+          </div>
+        </div>
+        <div class="cs-preview-toolbar">
+          <select id="csSampleSelect" class="cs-select"></select>
+        </div>
+        <div class="cs-preview-frame-wrap" id="csPreviewFrameWrap">
+          <iframe id="csPreviewIframe" class="cs-preview-iframe" title="Export Preview"></iframe>
+        </div>
+        <div class="cs-preview-footer">
+          <button type="button" class="cs-btn" id="csSetDefaultBtn">
+            <img src="../assets/icons/check.svg" alt="" />
+            <span data-i18n="cssStudioSetDefault">Set as Suite Default</span>
+          </button>
+          <button type="button" class="cs-btn cs-btn-accent" id="csTestExportBtn">
+            <img src="../assets/icons/export.svg" alt="" />
+            <span data-i18n="cssStudioTestExport">Test Export HTML</span>
+          </button>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

@@ -218,32 +218,43 @@
         const points = [];
         sorted.forEach((session, idx) => {
             const isExam = typeof isExamSession === 'function' ? isExamSession(session, groupId) : false;
+            const isIncluded = (typeof isSessionIncludedInStats === 'function') ? isSessionIncludedInStats(session, groupId) : !isExam;
             const grpStudents = (session.groups && session.groups[groupId]) || [];
             const student = grpStudents.find(s => s && s.name === studentName);
 
             // Include exam sessions even if student wasn't explicitly listed in exam array
             if (!student && !isExam) return;
 
-            if (!isExam) partSessionCount++;
+            if (isIncluded) partSessionCount++;
 
             const isAbsent = !!(student && student.isAbsent);
-            const badgeSent = (!isExam && student && !isAbsent && typeof countBadgeSentiment === 'function')
+            const badgeSent = (isIncluded && student && !isAbsent && typeof countBadgeSentiment === 'function')
                 ? countBadgeSentiment(student.badges || [])
                 : { positive: 0, negative: 0 };
 
-            const picks = (!isExam && student && student.isPicked) ? 1 : 0;
-            const pluses = (!isExam && student && !isAbsent) ? (student.pluses || 0) : 0;
-            const minuses = (!isExam && student && !isAbsent) ? (student.minuses || 0) : 0;
-            const teamPluses = (!isExam && student && !isAbsent) ? (student.teamPluses || 0) : 0;
-            const teamMinuses = (!isExam && student && !isAbsent) ? (student.teamMinuses || 0) : 0;
-            const badgePos = (!isExam && student && !isAbsent) ? badgeSent.positive : 0;
-            const badgeNeg = (!isExam && student && !isAbsent) ? badgeSent.negative : 0;
+            const picks = (isIncluded && student && student.isPicked) ? 1 : 0;
+            let pluses = (isIncluded && student && !isAbsent) ? (student.pluses || 0) : 0;
+            let minuses = (isIncluded && student && !isAbsent) ? (student.minuses || 0) : 0;
+            let teamPluses = (isIncluded && student && !isAbsent) ? (student.teamPluses || 0) : 0;
+            let teamMinuses = (isIncluded && student && !isAbsent) ? (student.teamMinuses || 0) : 0;
+            let badgePos = (isIncluded && student && !isAbsent) ? badgeSent.positive : 0;
+            let badgeNeg = (isIncluded && student && !isAbsent) ? badgeSent.negative : 0;
+
+            if (isIncluded && student && !isAbsent && typeof getWeightedStudentSessionMetrics === 'function') {
+                const wm = getWeightedStudentSessionMetrics(session, student, groupId);
+                pluses = wm.weighted.pluses;
+                minuses = wm.weighted.minuses;
+                teamPluses = wm.weighted.teamPluses;
+                teamMinuses = wm.weighted.teamMinuses;
+                badgePos = wm.weighted.badgePositive;
+                badgeNeg = wm.weighted.badgeNegative;
+            }
 
             const posPoints = pluses + teamPluses + badgePos;
             const negPoints = minuses + teamMinuses + badgeNeg;
-            const net = posPoints - negPoints;
+            const net = parseFloat((posPoints - negPoints).toFixed(2));
 
-            if (!isExam) {
+            if (isIncluded) {
                 cumulativeNet += net;
                 if (!isAbsent) {
                     rollingWindow.push(net);

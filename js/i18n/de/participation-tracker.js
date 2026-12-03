@@ -381,5 +381,14 @@
   "ptMsgSelectClassFirst": "Bitte wählen Sie zuerst eine Klasse aus.",
   "ptAddSessionErrDate": "Bitte wählen Sie ein gültiges Datum aus.",
   "ptMsgSessionAdded": "Sitzung zum Verlauf hinzugefügt.",
-  "ptMsgSessionUpdated": "Sitzungsdetails aktualisiert."
+  "ptMsgSessionUpdated": "Sitzungsdetails aktualisiert.",
+  "ptTagRulesTitle": "Sitzungs-Tag-Regeln (Multiplikatoren & Einbeziehung)",
+  "ptTagRulesDesc": "Positive/negative Punktemultiplikatoren oder Statistik-Einbeziehung für getaggte Sitzungen festlegen (die erste passende Regel gilt).",
+  "ptBtnAddTagRule": "+ Tag-Regel hinzufügen",
+  "ptTagRuleColTag": "Tag",
+  "ptTagRuleColPos": "Pos. Multiplikator (x)",
+  "ptTagRuleColNeg": "Neg. Multiplikator (x)",
+  "ptTagRuleColInclude": "In Statistik einbeziehen",
+  "ptTagRuleTagPlaceholder": "z. B. Labor, Mündlich, Prüfung",
+  "ptTagMultBadgeTitle": "Aktiver Tag-Multiplikator für diese Sitzung"
 });

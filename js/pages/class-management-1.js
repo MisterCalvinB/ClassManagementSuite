@@ -53,7 +53,7 @@
             const snapshot = {};
             Object.keys(sourceGroups || {}).forEach(gName => {
                 const groupStudents = sourceGroups[gName] || [];
-                if (groupStudents.some(studentHasInteraction) || isExamSessionActive(gName)) {
+                if (groupStudents.some(studentHasInteraction) || isExamSessionActive(gName) || (typeof getSessionTagsForGroup === 'function' && getSessionTagsForGroup(gName).length > 0)) {
                     snapshot[gName] = _ensureUniqueStudentSessionIds(JSON.parse(JSON.stringify(groupStudents)));
                 }
             });
@@ -116,6 +116,7 @@
                 activeGroup: selectedGroupName,
                 activeGroupTitle: activeGroupTitle,
                 isExam: isExamSessionActive(selectedGroupName),
+                tags: typeof getSessionTagsForGroup === 'function' ? getSessionTagsForGroup(selectedGroupName) : [],
                 groups: activeGroupSnapshot,
                 sessionHistory: activeGroupHistory,
                 teamCustomNames: getSessionTeamCustomNames(),
@@ -164,6 +165,7 @@
                 return JSON.stringify({
                     activeGroup: selectedGroupName,
                     isExam: isExamSessionActive(selectedGroupName),
+                    tags: typeof getSessionTagsForGroup === 'function' ? getSessionTagsForGroup(selectedGroupName) : [],
                     groups: studentGroups,
                     sessionHistory: typeof sessionHistory !== 'undefined' ? sessionHistory : [],
                     teamCustomNames: getSessionTeamCustomNames(),
@@ -494,6 +496,11 @@
                 if (source.isExam || studentGroups[groupName].every(s => s.inExam === true)) {
                     groupExamModes[groupName] = true;
                 }
+                if (Array.isArray(source.tags)) {
+                    groupSessionTags[groupName] = (window.SessionTags && typeof SessionTags.normalizeTags === 'function')
+                        ? SessionTags.normalizeTags(source.tags, !!groupExamModes[groupName])
+                        : [...source.tags];
+                }
                 restoredGroups++;
             });
 
@@ -586,6 +593,7 @@
                 time: (existingSession && existingSession.time) ? existingSession.time : timeStr,
                 activeGroup: selectedGroupName,
                 isExam: isExamSessionActive(selectedGroupName),
+                tags: typeof getSessionTagsForGroup === 'function' ? getSessionTagsForGroup(selectedGroupName) : [],
                 groups: snapshot,
                 sessionHistory: targetHistory,
                 teamCustomNames: getSessionTeamCustomNames(),
@@ -623,6 +631,7 @@
 
         function groupHasInteraction(gName) {
             if (isExamSessionActive(gName)) return true;
+            if (typeof getSessionTagsForGroup === 'function' && getSessionTagsForGroup(gName).length > 0) return true;
             const students = studentGroups[gName] || [];
             return students.some(studentHasInteraction);
         }
@@ -726,7 +735,7 @@
 
             Object.keys(studentGroups).forEach((gName, i) => {
                 const groupStudents = studentGroups[gName] || [];
-                const hasInteractions = groupStudents.some(studentHasInteraction) || isExamSessionActive(gName);
+                const hasInteractions = groupStudents.some(studentHasInteraction) || isExamSessionActive(gName) || (typeof getSessionTagsForGroup === 'function' && getSessionTagsForGroup(gName).length > 0);
 
                 const existingIdx = sessions.findIndex(s => {
                     const sDate = new Date(s.id);
@@ -758,6 +767,7 @@
                     time: (existingSession && existingSession.time) ? existingSession.time : timeStr,
                     activeGroup: gName,
                     isExam: isExamSessionActive(gName),
+                    tags: typeof getSessionTagsForGroup === 'function' ? getSessionTagsForGroup(gName) : [],
                     groups: { [gName]: _ensureUniqueStudentSessionIds(JSON.parse(JSON.stringify(groupStudents))) },
                     sessionHistory: groupHistory,
                     ...(sessionTeamNames ? { teamCustomNames: sessionTeamNames } : {}),
@@ -942,6 +952,7 @@
                     _activeGroup: selectedGroupName,
                     _plannerEntryId: currentPlannerEntryId,
                     _groupExamModes: { ...groupExamModes },
+                    _groupSessionTags: JSON.parse(JSON.stringify(groupSessionTags || {})),
                     _viewingId: session.id
                 };
             } else {
@@ -962,6 +973,10 @@
             // Re-select the group from the snapshot
             selectedGroupName = session.activeGroup;
             groupExamModes[session.activeGroup] = !!session.isExam;
+            if (Array.isArray(session.tags)) {
+                groupSessionTags[session.activeGroup] = [...session.tags];
+            }
+            if (typeof updateCmSessionTagsUi === 'function') updateCmSessionTagsUi();
 
             // Update UI
             closeTimeMachine();
@@ -1022,6 +1037,8 @@
             selectedGroupName = liveStudentGroups._activeGroup;
             currentPlannerEntryId = liveStudentGroups._plannerEntryId || '';
             groupExamModes = liveStudentGroups._groupExamModes || {};
+            groupSessionTags = liveStudentGroups._groupSessionTags || {};
+            if (typeof updateCmSessionTagsUi === 'function') updateCmSessionTagsUi();
             liveStudentGroups = null;
             updateExamSessionBanner();
 

@@ -2877,6 +2877,55 @@ col.col-hidden {
     gap: 10px;
 }
 
+.pt-tag-mult-badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.66rem;
+    font-weight: 800;
+    background: #fef3c7;
+    color: #92400e;
+    border: 1.5px solid #333333;
+    border-radius: 4px;
+    padding: 1px 5px;
+    margin-left: 4px;
+    box-shadow: 1px 1px 0 #555555;
+    vertical-align: middle;
+}
+
+.pt-tag-rules-table td {
+    padding: 6px 8px;
+    border-bottom: 1px solid #e5e5e0;
+}
+
+.pt-tag-rule-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 4px 6px;
+    border: 1.5px solid #333333;
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 0.8rem;
+    background: #ffffff;
+}
+
+.pt-tag-rule-pos,
+.pt-tag-rule-neg {
+    width: 78px;
+}
+
+.pt-tag-rule-del-btn {
+    background: #ffffff;
+    border: 1.5px solid #333333;
+    border-radius: 4px;
+    padding: 3px 6px;
+    cursor: pointer;
+    box-shadow: 1px 1px 0 #888888;
+}
+
+.pt-tag-rule-del-btn:hover {
+    background: #fee2e2;
+}
+
 .history-row-actions {
     display: inline-flex;
     align-items: center;

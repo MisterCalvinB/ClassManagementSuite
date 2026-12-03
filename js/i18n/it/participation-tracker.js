@@ -381,5 +381,14 @@
   "ptMsgSelectClassFirst": "Seleziona prima una classe.",
   "ptAddSessionErrDate": "Seleziona una data valida.",
   "ptMsgSessionAdded": "Sessione aggiunta alla cronologia.",
-  "ptMsgSessionUpdated": "Dettagli della sessione aggiornati."
+  "ptMsgSessionUpdated": "Dettagli della sessione aggiornati.",
+  "ptTagRulesTitle": "Regole Tag Sessione (Moltiplicatori e Inclusione)",
+  "ptTagRulesDesc": "Applica moltiplicatori di punti positivi/negativi o modifica l'inclusione nelle statistiche per le sessioni taggate (si applica la prima regola corrispondente).",
+  "ptBtnAddTagRule": "+ Aggiungi regola tag",
+  "ptTagRuleColTag": "Tag",
+  "ptTagRuleColPos": "Molt. Positivo (x)",
+  "ptTagRuleColNeg": "Molt. Negativo (x)",
+  "ptTagRuleColInclude": "Includi nelle statistiche",
+  "ptTagRuleTagPlaceholder": "es. Laboratorio, Orale, Esame",
+  "ptTagMultBadgeTitle": "Moltiplicatore tag attivo per questa sessione"
 });

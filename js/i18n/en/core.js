@@ -968,6 +968,7 @@
   "exportStyleBuiltInHeader": "Standard Models",
   "exportStyleUserCustomHeader": "Custom Styles (user/)",
   "exportStyleNoResults": "No matching styles found",
+  "exportStyleOpenStudio": "Customize in CSS Studio",
   "exportPreviewBtn": "Live Preview",
   "exportLivePreviewModalTitle": "Live Export Preview",
   "exportLivePreviewModalSub": "Live rendered view with chosen CSS model before exporting.",
@@ -3904,5 +3905,17 @@
   "tourVrSettingsTitle": "Microphone, Format & Frame Rate",
   "tourVrSettingsDesc": "Add optional microphone narration and choose MP4 or WebM output.",
   "tourVrControlsTitle": "Record & Post-Process",
-  "tourVrControlsDesc": "Start recording, pause/resume anytime, then save or send directly to the Timeline Editor or Converter."
+  "tourVrControlsDesc": "Start recording, pause/resume anytime, then save or send directly to the Timeline Editor or Converter.",
+  "cmSessionTagsBtn": "Session Tags",
+  "cmSessionTagsTitle": "Tag this session (Exam, Quiz, Lab, etc.)",
+  "ptSessionTagsLabel": "Session Tags",
+  "ptCustomTagPlaceholder": "Custom tag (e.g. Field Trip, Guest)...",
+  "ptAddTagBtn": "Add Tag",
+  "ptNoTagsSelected": "No tags selected",
+  "ptTagExam": "Exam",
+  "ptTagQuiz": "Quiz",
+  "ptTagLab": "Lab",
+  "ptTagReview": "Review",
+  "ptTagOral": "Oral",
+  "ptTagProject": "Project"
 });

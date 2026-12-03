@@ -1027,6 +1027,7 @@
   "exportStyleBuiltInHeader": "Standard-Modelle",
   "exportStyleUserCustomHeader": "Eigene Stile (user/)",
   "exportStyleNoResults": "Keine passenden Stile gefunden",
+  "exportStyleOpenStudio": "In CSS Studio anpassen",
   "exportPreviewBtn": "Live-Vorschau",
   "exportLivePreviewModalTitle": "Live-Exportvorschau",
   "exportLivePreviewModalSub": "Live gerenderte Ansicht mit gewähltem CSS-Modell vor dem Export.",
@@ -3905,5 +3906,17 @@
   "tourVrSettingsTitle": "Mikrofon, Format & Bildrate",
   "tourVrSettingsDesc": "Optionales Mikrofon hinzufügen und MP4 oder WebM wählen.",
   "tourVrControlsTitle": "Aufnehmen & Weiterverarbeiten",
-  "tourVrControlsDesc": "Aufnahme starten, pausieren, speichern oder direkt an den Timeline-Editor oder Konverter senden."
+  "tourVrControlsDesc": "Aufnahme starten, pausieren, speichern oder direkt an den Timeline-Editor oder Konverter senden.",
+  "cmSessionTagsBtn": "Sitzungs-Tags",
+  "cmSessionTagsTitle": "Diese Sitzung taggen (Prüfung, Quiz, Labor usw.)",
+  "ptSessionTagsLabel": "Sitzungs-Tags",
+  "ptCustomTagPlaceholder": "Eigenes Tag (z. B. Exkursion, Gast)...",
+  "ptAddTagBtn": "Hinzufügen",
+  "ptNoTagsSelected": "Keine Tags ausgewählt",
+  "ptTagExam": "Prüfung",
+  "ptTagQuiz": "Quiz",
+  "ptTagLab": "Labor / Übung",
+  "ptTagReview": "Wiederholung",
+  "ptTagOral": "Mündlich",
+  "ptTagProject": "Projekt"
 });

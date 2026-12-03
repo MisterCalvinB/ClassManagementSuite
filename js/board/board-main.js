@@ -6,44 +6,51 @@
   'use strict';
   var Board = global.Board = global.Board || {};
 
+    function refreshBoardFileSyncAndPinState() {
+      // Disable Sync button if no sync location is configured
+      const syncBtn = document.getElementById('ssm-sync-btn');
+      if (syncBtn && Desktop.isElectron() && window.electronApi && window.electronApi.getSyncLocation) {
+        window.electronApi.getSyncLocation().then(res => {
+          syncBtn.disabled = !(res && res.ok && res.syncLocation);
+          syncBtn.title = (res && res.ok && res.syncLocation)
+            ? 'Sync with: ' + res.syncLocation
+            : 'No sync location configured — set one in Data';
+        }).catch(() => { syncBtn.disabled = true; });
+      }
+
+      // Update Pin button
+      const pinBtn = document.getElementById('ssm-pin-btn');
+      const pinDiv = document.getElementById('ssm-pin-divider');
+      const pinLabel = document.getElementById('ssm-pin-label') || pinBtn;
+      const curFileName = global._conCurrentFileName;
+      const curFolderName = global._conCurrentFolderName;
+      if (pinBtn && curFileName) {
+        if (pinDiv) pinDiv.style.display = '';
+        pinBtn.style.display = '';
+        const relPath = curFolderName ? (curFolderName + '/' + curFileName) : curFileName;
+        Pins.isPinned({
+          type: 'mindmap',
+          relativePath: relPath,
+          target: 'mindmaps'
+        }).then(pinned => {
+          if (pinLabel) {
+            const key = pinned ? 'conTbUnpinMap' : 'conTbPinMap';
+            const fallback = pinned ? 'Unpin Map' : 'Pin Map';
+            pinLabel.textContent = (typeof i18n !== 'undefined' && i18n.t && i18n.t(key) !== key) ? i18n.t(key) : fallback;
+          }
+        });
+      } else if (pinBtn) {
+        if (pinDiv) pinDiv.style.display = 'none';
+        pinBtn.style.display = 'none';
+      }
+    }
+
     function toggleSaveSyncMenu() {
+      refreshBoardFileSyncAndPinState();
       const menu = document.getElementById('save-sync-menu');
       if (!menu) return;
       const isOpen = menu.classList.contains('open');
       menu.classList.toggle('open', !isOpen);
-      if (!isOpen) {
-        // Disable Sync button if no sync location is configured
-        const syncBtn = document.getElementById('ssm-sync-btn');
-        if (syncBtn && Desktop.isElectron() && window.electronApi && window.electronApi.getSyncLocation) {
-          window.electronApi.getSyncLocation().then(res => {
-            syncBtn.disabled = !(res && res.ok && res.syncLocation);
-            syncBtn.title = (res && res.ok && res.syncLocation)
-              ? 'Sync with: ' + res.syncLocation
-              : 'No sync location configured — set one in ⚙ Data';
-          }).catch(() => { syncBtn.disabled = true; });
-        }
-
-        // Update Pin button
-        const pinBtn = document.getElementById('ssm-pin-btn');
-        const pinDiv = document.getElementById('ssm-pin-divider');
-        const curFileName = global._conCurrentFileName;
-        const curFolderName = global._conCurrentFolderName;
-        if (pinBtn && curFileName) {
-          if (pinDiv) pinDiv.style.display = '';
-          pinBtn.style.display = '';
-          const relPath = curFolderName ? (curFolderName + '/' + curFileName) : curFileName;
-          Pins.isPinned({
-            type: 'mindmap',
-            relativePath: relPath,
-            target: 'mindmaps'
-          }).then(pinned => {
-            pinBtn.textContent = pinned ? ' Unpin Map' : ' Pin Map';
-          });
-        } else if (pinBtn) {
-          if (pinDiv) pinDiv.style.display = 'none';
-          pinBtn.style.display = 'none';
-        }
-      }
     }
 
     async function boardTogglePin() {
@@ -84,25 +91,28 @@
         mdbToast(' Save as Zip is only available in the desktop app.');
         return;
       }
-      const btn = document.getElementById('save-sync-btn');
-      const origText = btn.textContent;
-      btn.disabled = true;
-      btn.textContent = '⏳ Saving…';
+      const btn = document.getElementById('ssm-zip-save-btn') || document.getElementById('save-sync-btn');
+      const labelEl = btn ? (btn.querySelector('span') || btn) : null;
+      const origText = labelEl ? labelEl.textContent : '';
+      if (btn) btn.disabled = true;
+      if (labelEl) labelEl.textContent = 'Saving...';
       try {
         const result = await Desktop.backupZip();
-        if (!result) { btn.textContent = origText; btn.disabled = false; return; }
-        if (result.canceled) { btn.textContent = origText; btn.disabled = false; return; }
+        if (!result || result.canceled) {
+          if (labelEl) labelEl.textContent = origText;
+          if (btn) btn.disabled = false;
+          return;
+        }
         if (result.ok) {
           mdbToast(' Zip saved!');
         } else {
           mdbToast(' Save failed: ' + (result.error || 'Unknown error'));
         }
-        btn.textContent = origText;
-        btn.disabled = false;
       } catch (err) {
         mdbToast(' Save error: ' + (err && err.message ? err.message : err));
-        btn.textContent = origText;
-        btn.disabled = false;
+      } finally {
+        if (labelEl) labelEl.textContent = origText;
+        if (btn) btn.disabled = false;
       }
     }
 
@@ -111,22 +121,22 @@
         mdbToast(' Load from Zip is only available in the desktop app.');
         return;
       }
-      const btn = document.getElementById('save-sync-btn');
-      const origText = btn.textContent;
-      btn.disabled = true;
-      btn.textContent = '⏳ Reading…';
+      const btn = document.getElementById('ssm-zip-load-btn') || document.getElementById('save-sync-btn');
+      const labelEl = btn ? (btn.querySelector('span') || btn) : null;
+      const origText = labelEl ? labelEl.textContent : '';
+      if (btn) btn.disabled = true;
+      if (labelEl) labelEl.textContent = 'Reading...';
       try {
         const result = await Desktop.restoreZip();
-        if (!result) { btn.textContent = origText; btn.disabled = false; return; }
-        if (result.canceled) {
-          btn.textContent = origText;
-          btn.disabled = false;
+        if (!result || result.canceled) {
+          if (labelEl) labelEl.textContent = origText;
+          if (btn) btn.disabled = false;
           return;
         }
         if (!result.ok) {
           mdbToast(' Load failed: ' + (result.error || 'Unknown error'));
-          btn.textContent = origText;
-          btn.disabled = false;
+          if (labelEl) labelEl.textContent = origText;
+          if (btn) btn.disabled = false;
           return;
         }
 
@@ -137,13 +147,11 @@
           // No conflicts, apply restore directly
           await applyRestoreChoices(result.zipPath, []);
         }
-
-        btn.textContent = origText;
-        btn.disabled = false;
       } catch (err) {
         mdbToast(' Load error: ' + (err && err.message ? err.message : err));
-        btn.textContent = origText;
-        btn.disabled = false;
+      } finally {
+        if (labelEl) labelEl.textContent = origText;
+        if (btn) btn.disabled = false;
       }
     }
 
@@ -154,29 +162,30 @@
       }
       const locRes = await window.electronApi.getSyncLocation().catch(() => null);
       if (!locRes || !locRes.ok || !locRes.syncLocation) {
-        mdbToast(' No sync location configured — set one in ⚙ Data.');
+        mdbToast(' No sync location configured — set one in Data.');
         return;
       }
-      const btn = document.getElementById('save-sync-btn');
-      const origText = btn.textContent;
-      btn.disabled = true;
-      btn.textContent = '⏳ Syncing…';
+      const btn = document.getElementById('ssm-sync-btn') || document.getElementById('save-sync-btn');
+      const labelEl = btn ? (btn.querySelector('span') || btn) : null;
+      const origText = labelEl ? labelEl.textContent : '';
+      if (btn) btn.disabled = true;
+      if (labelEl) labelEl.textContent = 'Syncing...';
       try {
         const res = await window.electronApi.runSync({ mode: 'both' });
         if (!res || !res.ok) {
           mdbToast(' Sync failed: ' + (res && res.error ? res.error : 'Unknown error'));
-          btn.textContent = origText; btn.disabled = false;
           return;
         }
         if (res.conflicts && res.conflicts.length > 0) {
-          mdbToast(' Sync has ' + res.conflicts.length + ' conflict(s). Resolve them in ⚙ Data.');
+          mdbToast(' Sync has ' + res.conflicts.length + ' conflict(s). Resolve them in Data.');
         } else {
           mdbToast(' Sync complete — ' + (res.copied || 0) + ' file(s) updated.');
         }
-        btn.textContent = origText; btn.disabled = false;
       } catch (err) {
         mdbToast(' Sync error: ' + (err && err.message ? err.message : err));
-        btn.textContent = origText; btn.disabled = false;
+      } finally {
+        if (labelEl) labelEl.textContent = origText;
+        if (btn) btn.disabled = false;
       }
     }
 
@@ -319,6 +328,7 @@
   Board.main = Board.main || {};
 
   // Backward compatibility exports for HTML attributes & cross-module calls
+  window.refreshBoardFileSyncAndPinState = global.refreshBoardFileSyncAndPinState = refreshBoardFileSyncAndPinState;
   window.toggleSaveSyncMenu = global.toggleSaveSyncMenu = toggleSaveSyncMenu;
   window.boardTogglePin = global.boardTogglePin = boardTogglePin;
   window.closeSaveSyncMenu = global.closeSaveSyncMenu = closeSaveSyncMenu;

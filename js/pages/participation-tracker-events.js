@@ -39,6 +39,16 @@
       el.addEventListener('click', handler);
     })();
     (function () {
+      var addTagRuleBtn = document.getElementById('ptAddTagRuleBtn');
+      if (addTagRuleBtn) {
+        addTagRuleBtn.addEventListener('click', function () {
+          if (window.PtTagRules && typeof PtTagRules.addTagRuleRow === 'function') {
+            PtTagRules.addTagRuleRow(null, typeof updateProvisionalGradesPreview === 'function' ? updateProvisionalGradesPreview : null);
+          }
+        });
+      }
+    })();
+    (function () {
       var addBtn = document.getElementById('addSessionBtn');
       if (addBtn) addBtn.addEventListener('click', function () { if (typeof openAddSessionModal === 'function') openAddSessionModal(); });
       var closeBtn = document.getElementById('ptAddSessionCloseBtn');

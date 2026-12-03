@@ -188,11 +188,13 @@
       const savedAt = Number(now) || Date.now();
       const activePids = _boardGetActivePlannerIds();
       const primaryPid = activePids[0] || activePlannerEntryId || undefined;
+      const activeTags = (typeof global.boardGetSessionTags === 'function') ? global.boardGetSessionTags() : [];
       const persisted = Object.assign({
         _type: boardSessionType(section),
         _classGroup: activeClassGroup || undefined,
         _plannerEntryIds: activePids.length ? activePids : undefined,
         _plannerEntryId: primaryPid,
+        _sessionTags: activeTags.length ? activeTags : undefined,
         _createdAt: createdAt,
         _savedAt: savedAt
       }, data, {
@@ -200,6 +202,7 @@
         _savedAt: savedAt,
         _plannerEntryIds: activePids.length ? activePids : undefined,
         _plannerEntryId: primaryPid,
+        _sessionTags: activeTags.length ? activeTags : undefined,
         _classGroup: activeClassGroup || undefined
       });
       boardSetSessionFileMeta(section, createdAt, savedAt);

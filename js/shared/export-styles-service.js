@@ -64,6 +64,36 @@
   var _styleListCache = null;
   var _styleContentCache = {};
   var _activeDropdowns = [];
+  var WEB_CUSTOM_INDEX_KEY = 'cmt_custom_export_css_index';
+  var WEB_CUSTOM_PREFIX = 'cmt_custom_export_css_';
+  var _bc = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('cmt-export-styles-updated') : null;
+  if (_bc) {
+    _bc.onmessage = function () {
+      _styleListCache = null;
+      _styleContentCache = {};
+    };
+  }
+
+  function _readWebCustomIndex() {
+    try {
+      var raw = localStorage.getItem(WEB_CUSTOM_INDEX_KEY);
+      var parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) { return []; }
+  }
+
+  function _writeWebCustomIndex(list) {
+    try { localStorage.setItem(WEB_CUSTOM_INDEX_KEY, JSON.stringify(list || [])); } catch (_) {}
+  }
+
+  function _notifyStylesChanged(styleId) {
+    _styleListCache = null;
+    if (styleId) delete _styleContentCache[styleId];
+    else _styleContentCache = {};
+    if (_bc) {
+      try { _bc.postMessage({ type: 'updated', styleId: styleId || null }); } catch (_) {}
+    }
+  }
 
   // Helper to get localized string if i18n is available
   function t(key, fallback) {
@@ -157,7 +187,10 @@
       '.exp-style-item-badge.builtin { background: #eff6ff; color: #1e40af; border-color: #93c5fd; }',
       '.exp-style-item-badge.custom { background: #fef3c7; color: #92400e; border-color: #fde68a; }',
       '.exp-style-item-desc { font-size: 10px; color: #555555; line-height: 1.3; }',
-      '.exp-style-empty { font-size: 11px; color: #888888; font-style: italic; padding: 8px; text-align: center; }'
+      '.exp-style-empty { font-size: 11px; color: #888888; font-style: italic; padding: 8px; text-align: center; }',
+      '.exp-style-footer { border-top: 1.5px solid #e5e5e0; padding-top: 6px; margin-top: 2px; display: flex; justify-content: flex-end; }',
+      '.exp-style-studio-btn { display: inline-flex; align-items: center; gap: 5px; width: 100%; justify-content: center; padding: 5px 8px; background: #faf5e4; border: 1.5px solid #333333; border-radius: 5px; font-family: inherit; font-size: 11px; font-weight: 700; color: #222222; cursor: pointer; box-shadow: 2px 2px 0 #555555; transition: transform 0.1s ease; }',
+      '.exp-style-studio-btn:hover { background: #e2c96e; transform: translate(-1px, -1px); }'
     ].join('\n');
     document.head.appendChild(s);
   }
@@ -289,9 +322,27 @@
         }
       }
 
-      // If no styles were discovered (web mode or read issue), use default builtin models
+      // If no styles were discovered (web mode or read issue), use default builtin models + web localStorage custom styles
       if (!styles.length) {
         styles = DEFAULT_BUILTIN_STYLES.slice();
+        var webNames = _readWebCustomIndex();
+        for (var w = 0; w < webNames.length; w++) {
+          var wFn = webNames[w];
+          var wSid = 'user:' + wFn;
+          var wCss = '';
+          try { wCss = localStorage.getItem(WEB_CUSTOM_PREFIX + wFn) || ''; } catch (_) {}
+          if (!wCss) continue;
+          var wMeta = parseCssMetadata(wCss, wFn);
+          styles.push({
+            id: wSid,
+            filename: wFn,
+            name: wMeta.name || wFn,
+            description: wMeta.description || '',
+            tags: wMeta.tags || [],
+            isCustom: true,
+            target: 'userExportCss'
+          });
+        }
       } else {
         // Ensure default models are present if somehow missed
         DEFAULT_BUILTIN_STYLES.forEach(function (def) {
@@ -347,7 +398,12 @@
         }
       }
 
-      // Web fallback: fetch from ../css/export-css/
+      // Web fallback: fetch from ../css/export-css/ or read from localStorage for user:
+      if (!cssText && isUser) {
+        try {
+          cssText = localStorage.getItem(WEB_CUSTOM_PREFIX + filename) || '';
+        } catch (_) {}
+      }
       if (!cssText && !isUser) {
         try {
           var fetchUrl = '../css/export-css/' + filename;
@@ -398,28 +454,113 @@
     },
 
     /**
+     * Save a custom user stylesheet to user/export-css/ (or localStorage in web mode)
+     * @param {string} filename e.g. "my-theme.css"
+     * @param {string} cssText
+     * @returns {Promise<{ok:boolean, styleId:string, error?:string}>}
+     */
+    async saveCustomStyle(filename, cssText) {
+      var clean = String(filename || '').trim().replace(/[^a-zA-Z0-9._-]/g, '-');
+      if (!clean) return { ok: false, error: 'Invalid filename' };
+      if (!/\.css$/i.test(clean)) clean += '.css';
+      var styleId = 'user:' + clean;
+
+      if (window.Desktop && Desktop.isElectron()) {
+        try {
+          var r = await Desktop.saveText('userExportCss', clean, cssText);
+          if (r && r.ok) {
+            _notifyStylesChanged(styleId);
+            return { ok: true, styleId: styleId, filename: clean };
+          }
+          return { ok: false, error: (r && r.error) || 'Save failed' };
+        } catch (err) {
+          return { ok: false, error: err && err.message ? err.message : String(err) };
+        }
+      }
+
+      try {
+        localStorage.setItem(WEB_CUSTOM_PREFIX + clean, cssText);
+        var idx = _readWebCustomIndex();
+        if (idx.indexOf(clean) === -1) {
+          idx.push(clean);
+          _writeWebCustomIndex(idx);
+        }
+        _notifyStylesChanged(styleId);
+        return { ok: true, styleId: styleId, filename: clean };
+      } catch (err) {
+        return { ok: false, error: err && err.message ? err.message : String(err) };
+      }
+    },
+
+    /**
+     * Delete a custom user stylesheet from user/export-css/ (or localStorage in web mode)
+     * @param {string} styleIdOrFilename
+     * @returns {Promise<{ok:boolean, error?:string}>}
+     */
+    async deleteCustomStyle(styleIdOrFilename) {
+      var clean = String(styleIdOrFilename || '').replace(/^user:/, '').trim();
+      if (!clean) return { ok: false, error: 'Invalid filename' };
+      var styleId = 'user:' + clean;
+
+      if (window.Desktop && Desktop.isElectron()) {
+        try {
+          var r = await Desktop.deleteByPath('userExportCss', clean);
+          if (r && r.ok) {
+            _notifyStylesChanged(styleId);
+            return { ok: true };
+          }
+          return { ok: false, error: (r && r.error) || 'Delete failed' };
+        } catch (err) {
+          return { ok: false, error: err && err.message ? err.message : String(err) };
+        }
+      }
+
+      try {
+        localStorage.removeItem(WEB_CUSTOM_PREFIX + clean);
+        var idx = _readWebCustomIndex().filter(function (n) { return n !== clean; });
+        _writeWebCustomIndex(idx);
+        _notifyStylesChanged(styleId);
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: err && err.message ? err.message : String(err) };
+      }
+    },
+
+    invalidateCache(styleId) {
+      _notifyStylesChanged(styleId);
+    },
+
+    parseCssMetadata: parseCssMetadata,
+
+    /**
+     * Apply raw CSS text directly to a preview iframe in-place (60fps, zero disk I/O)
+     */
+    applyCssTextToIframe(iframeEl, cssText) {
+      if (!iframeEl || !iframeEl.contentDocument) return;
+      var doc = iframeEl.contentDocument;
+      var head = doc.head || doc.getElementsByTagName('head')[0];
+      if (!head) return;
+      var existing = doc.getElementById('cmt-export-theme');
+      if (existing) {
+        existing.textContent = cssText || '';
+      } else {
+        var styleEl = doc.createElement('style');
+        styleEl.id = 'cmt-export-theme';
+        styleEl.textContent = cssText || '';
+        head.appendChild(styleEl);
+      }
+    },
+
+    /**
      * Apply chosen style directly to a live preview iframe without reloading srcdoc
      * @param {HTMLIFrameElement} iframeEl
      * @param {string} styleId
      */
     async applyStyleToIframe(iframeEl, styleId) {
       if (!iframeEl || !iframeEl.contentDocument) return;
-      var doc = iframeEl.contentDocument;
-      var head = doc.head || doc.getElementsByTagName('head')[0];
-      if (!head) return;
-
       var cssText = await this.getStyleContent(styleId, null, true);
       if (!cssText) return;
-
-      var existing = doc.getElementById('cmt-export-theme');
-      if (existing) {
-        existing.textContent = cssText;
-      } else {
-        var styleEl = doc.createElement('style');
-        styleEl.id = 'cmt-export-theme';
-        styleEl.textContent = cssText;
-        head.appendChild(styleEl);
-      }
+      this.applyCssTextToIframe(iframeEl, cssText);
     },
 
     /**
@@ -525,6 +666,26 @@
 
       popover.appendChild(searchInput);
       popover.appendChild(listEl);
+
+      if (typeof location === 'undefined' || !/css-studio\.html/i.test(location.pathname || '')) {
+        var footer = document.createElement('div');
+        footer.className = 'exp-style-footer';
+        var studioBtn = document.createElement('button');
+        studioBtn.type = 'button';
+        studioBtn.className = 'exp-style-studio-btn';
+        studioBtn.innerHTML = '<img src="../assets/icons/palette.svg" style="width:12px;height:12px;" alt="" /> <span>' + esc(t('exportStyleOpenStudio', 'Customize in CSS Studio')) + '</span>';
+        studioBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          popover.classList.remove('open');
+          if (window.Desktop && typeof Desktop.openTool === 'function') {
+            Desktop.openTool('css-studio.html', { query: { style: ddState.selectedId || '' } });
+          } else {
+            window.open('css-studio.html?style=' + encodeURIComponent(ddState.selectedId || ''), '_blank');
+          }
+        });
+        footer.appendChild(studioBtn);
+        popover.appendChild(footer);
+      }
 
       wrap.appendChild(triggerBtn);
       wrap.appendChild(popover);

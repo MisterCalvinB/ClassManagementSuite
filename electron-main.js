@@ -81,6 +81,7 @@ const PAGE_FILES = {
   testCreator: 'test-creator.html',
   mediaConverter: 'media-converter.html',
   dictionary: 'dictionary.html',
+  cssStudio: 'css-studio.html',
   setupWizard: 'setup-wizard.html',
   auditConsole: 'audit-console.html'
 };
@@ -159,7 +160,9 @@ const PAGE_ARG_MAP = {
   mediatool: PAGE_FILES.mediaConverter,
   dictionary: PAGE_FILES.dictionary,
   dict: PAGE_FILES.dictionary,
-  quickdictionary: PAGE_FILES.dictionary
+  quickdictionary: PAGE_FILES.dictionary,
+  cssstudio: PAGE_FILES.cssStudio,
+  css: PAGE_FILES.cssStudio
 };
 
 const PAGE_LABELS = {
@@ -189,6 +192,7 @@ const PAGE_LABELS = {
   [PAGE_FILES.testCreator]: 'Test Creator',
   [PAGE_FILES.mediaConverter]: 'Media Studio',
   [PAGE_FILES.dictionary]: 'Dictionary',
+  [PAGE_FILES.cssStudio]: 'CSS Studio',
   [PAGE_FILES.setupWizard]: 'Setup Wizard',
   [PAGE_FILES.auditConsole]: 'Audit Console'
 };
@@ -608,7 +612,7 @@ const PAGE_PERMISSIONS = {
   [PAGE_FILES.howTo]: new Set(['user', 'app']),
   [PAGE_FILES.credits]: new Set([]),
   [PAGE_FILES.scheduleMaker]: new Set(['user', 'data', 'toPrint', 'docEditorDocs', 'grades', 'groupParticipation', 'tests', 'customCriteria', 'customScales', 'customCompetences', 'lessons', 'mindmaps', 'exportCss', 'userExportCss']),
-  [PAGE_FILES.classPlan]: new Set(['user', 'classPlans', 'seatingPlans', 'groupParticipation']),
+  [PAGE_FILES.classPlan]: new Set(['user', 'classPlans', 'seatingPlans', 'groupParticipation', 'exportCss', 'userExportCss']),
   [PAGE_FILES.documentEditor]: new Set(['docEditorDocs', 'docEditorStylesheets', 'docEditorTemplates', 'docEditorSettings', 'user', 'app', 'mindmaps', 'constellations', 'data', 'customData', 'customWordbanks', 'customBooks', 'customDictations', 'customQuizzes', 'customQuotes', 'customGapfillbanks', 'customErrorbanks', 'customGrammarbanks', 'customSentences', 'customStorybanks', 'customPhases', 'customActivities', 'customChips', 'customExercises', 'classPlans', 'seatingPlans', 'grades', 'groupParticipation', 'gradeSheet', 'toPrint', 'tests', 'customCriteria', 'customScales', 'customCompetences', 'customDescriptors', 'lessons', 'exportCss', 'userExportCss']),
   [PAGE_FILES.referenceBuilder]: new Set(['references', 'referenceMedia', 'user', 'app', 'data', 'customData', 'customQuizzes', 'customWordbanks', 'customGrammarbanks', 'customQuotes', 'customGapfillbanks', 'customErrorbanks', 'customDictations', 'customSentences', 'customStorybanks', 'customBooks', 'customCompetences', 'customDescriptors', 'customPhases', 'customActivities', 'customExercises', 'docEditorDocs', 'docEditorTemplates', 'docEditorStylesheets', 'toPrint', 'lessons', 'mindmaps', 'constellations', 'tests', 'grades', 'groupParticipation', 'exportCss', 'userExportCss']),
   [PAGE_FILES.pdfViewer]: new Set(['user', 'toPrint', 'docEditorDocs', 'data', 'lessons', 'mindmaps', 'constellations', 'grades', 'exportCss', 'userExportCss']),
@@ -617,10 +621,11 @@ const PAGE_PERMISSIONS = {
   [PAGE_FILES.importTool]: new Set(['user', 'lessons', 'groupParticipation', 'customWordbanks', 'customQuizzes', 'customGapfillbanks', 'customQuotes', 'customErrorbanks', 'customDictations', 'customGrammarbanks', 'customSentences', 'customStorybanks', 'data', 'docEditorDocs', 'customBooks', 'customCompetences', 'customDescriptors', 'customPhases', 'customActivities', 'customExercises', 'classPlans', 'seatingPlans']),
   [PAGE_FILES.administrativeGroups]: new Set(['user', 'grades', 'groupParticipation', 'data', 'customData', 'toPrint', 'docEditorDocs', 'exportCss', 'userExportCss']),
   [PAGE_FILES.oralMarking]: new Set(['user', 'grades', 'groupParticipation']),
-  [PAGE_FILES.competencePortfolio]: new Set(['user', 'lessons', 'mindmaps', 'constellations', 'grades', 'groupParticipation', 'customCompetences', 'customDescriptors', 'toPrint', 'tests', 'docEditorDocs', 'customCriteria', 'customScales', 'data', 'customData', 'customWordbanks', 'docEditorTemplates']),
+  [PAGE_FILES.competencePortfolio]: new Set(['user', 'lessons', 'mindmaps', 'constellations', 'grades', 'groupParticipation', 'customCompetences', 'customDescriptors', 'toPrint', 'tests', 'docEditorDocs', 'customCriteria', 'customScales', 'data', 'customData', 'customWordbanks', 'docEditorTemplates', 'exportCss', 'userExportCss']),
   [PAGE_FILES.testCreator]: new Set(['user', 'tests', 'testImages', 'customExercises', 'data', 'customData', 'grades', 'groupParticipation', 'classPlans', 'seatingPlans', 'customWordbanks', 'customQuotes', 'customGapfillbanks', 'customErrorbanks', 'customDictations', 'customGrammarbanks', 'customSentences', 'customStorybanks', 'customQuizzes', 'customCompetences', 'customDescriptors', 'customCriteria', 'customScales', 'customChips', 'toPrint', 'docEditorDocs', 'mindmaps', 'constellations', 'lessons', 'exportCss', 'userExportCss']),
   [PAGE_FILES.databaseConverter]: new Set(['user', 'data', 'customData', 'toPrint', 'docEditorDocs', 'groupParticipation', 'customWordbanks', 'customQuotes', 'customGapfillbanks', 'customErrorbanks', 'customDictations', 'customGrammarbanks', 'customSentences', 'customStorybanks', 'customQuizzes', 'customCompetences', 'customDescriptors', 'customPhases', 'customActivities', 'customCriteria', 'customScales', 'customChips', 'customExercises']),
   [PAGE_FILES.mediaConverter]: new Set(['user', 'mindmaps', 'constellations', 'lessons', 'docEditorDocs', 'toPrint']),
+  [PAGE_FILES.cssStudio]: new Set(['exportCss', 'userExportCss', 'user', 'toPrint', 'docEditorDocs']),
   [PAGE_FILES.setupWizard]: new Set(['user', 'classPlans', 'seatingPlans', 'grades', 'gradeSheet'])
 };
 

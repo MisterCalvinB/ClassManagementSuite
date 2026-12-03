@@ -1380,6 +1380,8 @@
             var params = new URLSearchParams(window.location.search);
             var qClass = params.get('classId');
             var qPlannerEntryId = params.get('plannerEntryId');
+            var qTagsParam = params.get('tags');
+            var qTags = qTagsParam ? qTagsParam.split(',').map(function (s) { return s.trim(); }).filter(Boolean) : [];
             if (qPlannerEntryId) {
                 currentPlannerEntryId = qPlannerEntryId;
             }
@@ -1393,11 +1395,17 @@
                     if (navObj && navObj.classId && !qClass) {
                         qClass = navObj.classId;
                     }
+                    if (navObj && Array.isArray(navObj.tags) && qTags.length === 0) {
+                        qTags = navObj.tags;
+                    }
                 } catch (_) {}
                 localStorage.removeItem('cmt-cm-nav');
             }
 
             if (qClass && studentGroups && studentGroups[qClass]) {
+                if (qTags.length > 0 && typeof setSessionTagsForGroup === 'function') {
+                    setSessionTagsForGroup(qClass, qTags);
+                }
                 if (!currentPlannerEntryId) {
                     var qDate = params.get('date') || '';
                     var resolvedId = await resolvePlannerEntryUuid(qClass, '', qDate);

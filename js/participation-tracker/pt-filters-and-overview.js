@@ -556,8 +556,8 @@ function updateDashboard() {
         showMessage(t('ptMsgNoDataRange'), 'info');
     }
 
-    // Exclude exam sessions from general participation stats and overview
-    const participationSessions = sessions.filter(s => !isExamSession(s, currentGroupId));
+    // Exclude exam / excluded-tag sessions from general participation stats and overview
+    const participationSessions = sessions.filter(s => (typeof isSessionIncludedInStats === 'function') ? isSessionIncludedInStats(s, currentGroupId) : !isExamSession(s, currentGroupId));
 
     // Update chart (all sessions in range so exam sessions appear as markers on the timeline)
     renderChart(sessions);
@@ -588,7 +588,7 @@ function updateDashboard() {
 }
 function getGroupSummary(groupId, dateFrom, dateTo) {
     const allSessions = filterSessionsByDateAndGroup(groupId, dateFrom, dateTo);
-    const sessions = allSessions.filter(s => !isExamSession(s, groupId));
+    const sessions = allSessions.filter(s => (typeof isSessionIncludedInStats === 'function') ? isSessionIncludedInStats(s, groupId) : !isExamSession(s, groupId));
     const students = new Set();
     const totals = {
         sessions: sessions.length,
@@ -896,7 +896,7 @@ function updateClassOverviewTable(sessions) {
 
     // Compute overall student data across the active date range sessions
     // so provisional grades remain overall and are not collapsed to a single selected session
-    const allRangeSessions = getFilteredSessions().filter(s => !isExamSession(s, currentGroupId));
+    const allRangeSessions = getFilteredSessions().filter(s => (typeof isSessionIncludedInStats === 'function') ? isSessionIncludedInStats(s, currentGroupId) : !isExamSession(s, currentGroupId));
     const overallStudentMap = {};
     allRangeSessions.forEach(session => {
         (session.groups[currentGroupId] || []).filter(s => isStudentInCurrentHalfGroup(s.name)).forEach(student => {
@@ -911,6 +911,12 @@ function updateClassOverviewTable(sessions) {
                     minuses: 0,
                     teamPluses: 0,
                     teamMinuses: 0,
+                    weightedPluses: 0,
+                    weightedMinuses: 0,
+                    weightedTeamPluses: 0,
+                    weightedTeamMinuses: 0,
+                    weightedBadgePositive: 0,
+                    weightedBadgeNegative: 0,
                     badges: [],
                     badgePositive: 0,
                     badgeNegative: 0,
@@ -935,6 +941,24 @@ function updateClassOverviewTable(sessions) {
             os.badges = os.badges.concat(studentBadges);
             os.badgePositive += badgeSentiment.positive;
             os.badgeNegative += badgeSentiment.negative;
+            if (typeof getWeightedStudentSessionMetrics === 'function') {
+                const wm = getWeightedStudentSessionMetrics(session, student, currentGroupId);
+                os.weightedPluses += wm.weighted.pluses;
+                os.weightedMinuses += wm.weighted.minuses;
+                os.weightedTeamPluses += wm.weighted.teamPluses;
+                os.weightedTeamMinuses += wm.weighted.teamMinuses;
+                os.weightedBadgePositive += wm.weighted.badgePositive;
+                os.weightedBadgeNegative += wm.weighted.badgeNegative;
+                if (!student.isAbsent) os.sessionNets.push(wm.weighted.net);
+            } else {
+                os.weightedPluses += student.pluses || 0;
+                os.weightedMinuses += student.minuses || 0;
+                os.weightedTeamPluses += student.teamPluses || 0;
+                os.weightedTeamMinuses += student.teamMinuses || 0;
+                os.weightedBadgePositive += badgeSentiment.positive;
+                os.weightedBadgeNegative += badgeSentiment.negative;
+                if (!student.isAbsent) os.sessionNets.push(getStudentSessionNet(student));
+            }
 
             const studentEvents = getSessionTeamRoleEvents(session, currentGroupId, student.name);
             os.teamRoleEvents += studentEvents.length;
@@ -942,9 +966,6 @@ function updateClassOverviewTable(sessions) {
             const studentNotes = getStudentNotesText(student);
             if (studentNotes) {
                 os.notesCount++;
-            }
-            if (!student.isAbsent) {
-                os.sessionNets.push(getStudentSessionNet(student));
             }
         });
     });
@@ -965,6 +986,12 @@ function updateClassOverviewTable(sessions) {
                     minuses: 0,
                     teamPluses: 0,
                     teamMinuses: 0,
+                    weightedPluses: 0,
+                    weightedMinuses: 0,
+                    weightedTeamPluses: 0,
+                    weightedTeamMinuses: 0,
+                    weightedBadgePositive: 0,
+                    weightedBadgeNegative: 0,
                     badges: [],
                     badgePositive: 0,
                     badgeNegative: 0,
@@ -990,6 +1017,24 @@ function updateClassOverviewTable(sessions) {
             s.badges = s.badges.concat(studentBadges);
             s.badgePositive += badgeSentiment.positive;
             s.badgeNegative += badgeSentiment.negative;
+            if (typeof getWeightedStudentSessionMetrics === 'function') {
+                const wm = getWeightedStudentSessionMetrics(session, student, currentGroupId);
+                s.weightedPluses += wm.weighted.pluses;
+                s.weightedMinuses += wm.weighted.minuses;
+                s.weightedTeamPluses += wm.weighted.teamPluses;
+                s.weightedTeamMinuses += wm.weighted.teamMinuses;
+                s.weightedBadgePositive += wm.weighted.badgePositive;
+                s.weightedBadgeNegative += wm.weighted.badgeNegative;
+                if (!student.isAbsent) s.sessionNets.push(wm.weighted.net);
+            } else {
+                s.weightedPluses += student.pluses || 0;
+                s.weightedMinuses += student.minuses || 0;
+                s.weightedTeamPluses += student.teamPluses || 0;
+                s.weightedTeamMinuses += student.teamMinuses || 0;
+                s.weightedBadgePositive += badgeSentiment.positive;
+                s.weightedBadgeNegative += badgeSentiment.negative;
+                if (!student.isAbsent) s.sessionNets.push(getStudentSessionNet(student));
+            }
 
             const studentEvents = getSessionTeamRoleEvents(session, currentGroupId, student.name);
             s.teamRoleEvents += studentEvents.length;
@@ -1002,9 +1047,6 @@ function updateClassOverviewTable(sessions) {
             if (studentNotes) {
                 s.notesCount++;
                 s.notes = s.notes ? `${s.notes} | ${studentNotes}` : studentNotes;
-            }
-            if (!student.isAbsent) {
-                s.sessionNets.push(getStudentSessionNet(student));
             }
             if (!s.overall && overallStudentMap[student.name]) {
                 s.overall = overallStudentMap[student.name];

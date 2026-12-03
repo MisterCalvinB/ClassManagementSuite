@@ -117,6 +117,9 @@
                 conCloseToolbarMenus(willOpen ? group : null);
                 group.classList.toggle('open', willOpen);
                 label.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+                if (willOpen && group.id === 'con-tb-file' && typeof window.refreshBoardFileSyncAndPinState === 'function') {
+                  window.refreshBoardFileSyncAndPinState();
+                }
                 if (willOpen && typeof window.conCloseAllContextMenus === 'function') {
                   window.conCloseAllContextMenus('con-tb-group');
                 }
@@ -125,7 +128,7 @@
               return;
             }
             const bodyBtn = e.target.closest('.con-tb-group-body button');
-            if (bodyBtn && !bodyBtn.disabled && !bodyBtn.closest('.con-tb-inline-row')) {
+            if (bodyBtn && !bodyBtn.disabled && !bodyBtn.closest('.con-tb-inline-row') && !bodyBtn.closest('.con-tb-menu-prefs-inline')) {
               conCloseToolbarMenus();
             }
           });
@@ -170,7 +173,9 @@
           const titleKey = _conToolbarPinned ? 'conToolbarPinTitle' : 'conToolbarUnpinTitle';
           const titleStr = (typeof i18n !== 'undefined' && i18n.t) ? i18n.t(titleKey) : (_conToolbarPinned ? 'Toolbar is pinned (click to auto-hide on hover)' : 'Toolbar auto-hides on hover (click to pin)');
           pinBtn.setAttribute('title', titleStr);
-          pinBtn.setAttribute('data-i18n-title', titleKey);
+          pinBtn.setAttribute('data-hover-help', titleStr);
+          pinBtn.setAttribute('data-i18n-help', titleKey);
+          pinBtn.setAttribute('aria-label', titleStr);
         }
         if (pinLabel) {
           const labelKey = _conToolbarPinned ? 'conToolbarPinned' : 'conToolbarAutohide';
