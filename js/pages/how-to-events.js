@@ -993,6 +993,11 @@
       el.addEventListener('click', handler);
     })();
     (function () {
+      var el = document.getElementById('ht-acc-pt-7-btn');
+      if (!el) return;
+      el.addEventListener('click', function () { toggleAccordion('acc-pt-7'); });
+    })();
+    (function () {
       var el = document.querySelector('[data-htev-166]');
       if (!el) return;
       var handler = function (event) { openTool('grade-sheet.html') };

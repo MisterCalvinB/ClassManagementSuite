@@ -3100,8 +3100,11 @@
       function conFindFreePosition(x, y, excludeId) {
         const estW = 88, estH = 34, pad = 8;
         const brd = board();
-        const bw = brd ? brd.clientWidth : 1200;
-        const bh = brd ? brd.clientHeight : 800;
+        const _cs = typeof conGetBoardCanvasSize === 'function'
+          ? conGetBoardCanvasSize(brd)
+          : { width: brd ? Math.max(brd.clientWidth || 0, brd.scrollWidth || 0) || 1200 : 1200, height: brd ? Math.max(brd.clientHeight || 0, brd.scrollHeight || 0) || 800 : 800 };
+        const bw = _cs.width;
+        const bh = _cs.height;
 
         function overlaps(tx, ty) {
           return conNodes.some(n => {
@@ -3139,8 +3142,11 @@
         const estW = 88, estH = 34, pad = 8;
         const radiusLimit = Number.isFinite(maxR) && maxR > 0 ? maxR : 150;
         const brd = board();
-        const bw = brd ? brd.clientWidth : 1200;
-        const bh = brd ? brd.clientHeight : 800;
+        const _cs = typeof conGetBoardCanvasSize === 'function'
+          ? conGetBoardCanvasSize(brd)
+          : { width: brd ? Math.max(brd.clientWidth || 0, brd.scrollWidth || 0) || 1200 : 1200, height: brd ? Math.max(brd.clientHeight || 0, brd.scrollHeight || 0) || 800 : 800 };
+        const bw = _cs.width;
+        const bh = _cs.height;
 
         function overlaps(tx, ty) {
           return conNodes.some(n => {
@@ -3221,8 +3227,11 @@
         const nodeH = opts.nodeH || 34;
         const excludeId = opts.excludeId || (srcNode ? srcNode.id : null);
         const brd = board();
-        const bw = brd ? brd.clientWidth : 1200;
-        const bh = brd ? brd.clientHeight : 800;
+        const _cs = typeof conGetBoardCanvasSize === 'function'
+          ? conGetBoardCanvasSize(brd)
+          : { width: brd ? Math.max(brd.clientWidth || 0, brd.scrollWidth || 0) || 1200 : 1200, height: brd ? Math.max(brd.clientHeight || 0, brd.scrollHeight || 0) || 800 : 800 };
+        const bw = _cs.width;
+        const bh = _cs.height;
 
         function clamp(tx, ty) {
           return {
@@ -3499,8 +3508,11 @@
               let nx = baseX + ox;
               let ny = baseY + oy;
               const brd = board();
-              const bw = brd ? brd.clientWidth : 1200;
-              const bh = brd ? brd.clientHeight : 800;
+              const _cs = typeof conGetBoardCanvasSize === 'function'
+                ? conGetBoardCanvasSize(brd)
+                : { width: brd ? Math.max(brd.clientWidth || 0, brd.scrollWidth || 0) || 1200 : 1200, height: brd ? Math.max(brd.clientHeight || 0, brd.scrollHeight || 0) || 800 : 800 };
+              const bw = _cs.width;
+              const bh = _cs.height;
               nx = Math.max(4, Math.min(bw - 88 - 4, nx));
               ny = Math.max(4, Math.min(bh - 34 - 4, ny));
               const _fp = (partIdx > 0 || wordIdx > 0)
@@ -3816,10 +3828,13 @@
         window._conSuppressMirrorObserver = true;
         try {
         const brd = board();
+        const _cs = typeof conGetBoardCanvasSize === 'function'
+          ? conGetBoardCanvasSize(brd)
+          : { width: brd ? Math.max(brd.clientWidth || 0, brd.scrollWidth || 0) || 1200 : 1200, height: brd ? Math.max(brd.clientHeight || 0, brd.scrollHeight || 0) || 800 : 800 };
         const dx = Number.isFinite(offsetX) ? offsetX : 40;
         const dy = Number.isFinite(offsetY) ? offsetY : 28;
-        const maxX = Math.max(0, brd.clientWidth - (src.el.offsetWidth || 80));
-        const maxY = Math.max(0, brd.clientHeight - (src.el.offsetHeight || 32));
+        const maxX = Math.max(0, _cs.width - (src.el.offsetWidth || 80));
+        const maxY = Math.max(0, _cs.height - (src.el.offsetHeight || 32));
         const x = Math.max(0, Math.min(maxX, src.x + dx));
         const y = Math.max(0, Math.min(maxY, src.y + dy));
 
@@ -4189,8 +4204,11 @@
 
       function conClampNodePosition(node, x, y) {
         const brd = board();
-        const maxX = Math.max(0, brd.clientWidth - (node.el.offsetWidth || 80));
-        const maxY = Math.max(0, brd.clientHeight - (node.el.offsetHeight || 32));
+        const _cs = typeof conGetBoardCanvasSize === 'function'
+          ? conGetBoardCanvasSize(brd)
+          : { width: Math.max(brd.clientWidth || 0, brd.scrollWidth || 0), height: Math.max(brd.clientHeight || 0, brd.scrollHeight || 0) };
+        const maxX = Math.max(0, _cs.width - (node.el.offsetWidth || 80));
+        const maxY = Math.max(0, _cs.height - (node.el.offsetHeight || 32));
         return {
           x: Math.max(0, Math.min(maxX, x)),
           y: Math.max(0, Math.min(maxY, y)),
@@ -4231,12 +4249,16 @@
           if (maxTargetBottom > 0) window.conMaybeAutoExpandBoard(maxTargetBottom, { skipSave: true });
         }
 
+        const _layoutBounds = typeof conGetBoardCanvasSize === 'function'
+          ? conGetBoardCanvasSize(brd)
+          : { width: Math.max(brd.clientWidth || 0, brd.scrollWidth || 0), height: Math.max(brd.clientHeight || 0, brd.scrollHeight || 0) };
+
         targets.forEach(t => {
           if (t.type === 'node') {
             const node = t.item;
             if (conIsNodeLocked(node)) return;
-            const maxX = Math.max(0, brd.clientWidth - (t.width || 80));
-            const maxY = Math.max(0, brd.clientHeight - (t.height || 32));
+            const maxX = Math.max(0, _layoutBounds.width - (t.width || 80));
+            const maxY = Math.max(0, _layoutBounds.height - (t.height || 32));
             node.x = Math.max(0, Math.min(maxX, t.x));
             node.y = Math.max(0, Math.min(maxY, t.y));
             if (node.el) {
@@ -4248,8 +4270,8 @@
           } else if (t.type === 'note') {
             const nd = t.item;
             if (nd.locked) return;
-            const maxX = Math.max(0, brd.clientWidth - (t.width || 120));
-            const maxY = Math.max(0, brd.clientHeight - (t.height || 60));
+            const maxX = Math.max(0, _layoutBounds.width - (t.width || 120));
+            const maxY = Math.max(0, _layoutBounds.height - (t.height || 60));
             nd.x = Math.max(0, Math.min(maxX, t.x));
             nd.y = Math.max(0, Math.min(maxY, t.y));
             if (t.el) {
@@ -4262,8 +4284,8 @@
           } else if (t.type === 'media') {
             const m = t.item;
             if (m.locked) return;
-            const maxX = Math.max(0, brd.clientWidth - (t.width || 120));
-            const maxY = Math.max(0, brd.clientHeight - (t.height || 80));
+            const maxX = Math.max(0, _layoutBounds.width - (t.width || 120));
+            const maxY = Math.max(0, _layoutBounds.height - (t.height || 80));
             m.x = Math.max(0, Math.min(maxX, t.x));
             m.y = Math.max(0, Math.min(maxY, t.y));
             if (t.el) {

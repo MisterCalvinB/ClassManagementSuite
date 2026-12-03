@@ -633,11 +633,22 @@
     if (brd) return brd.scrollHeight || brd.clientHeight || 0;
     return 0;
   }
+  function conGetBoardCanvasSize(brdEl) {
+    var brd = brdEl || (typeof document !== 'undefined' ? document.getElementById('constellation-board') : null);
+    if (!brd) return { width: 1200, height: 800 };
+    var vh = conGetBoardVirtualHeight();
+    return {
+      width: Math.max(brd.clientWidth || 0, brd.scrollWidth || 0) || 1200,
+      height: Math.max(brd.clientHeight || 0, brd.scrollHeight || 0, vh || 0) || 800
+    };
+  }
   global.conSetBoardVirtualHeight = conSetBoardVirtualHeight;
   global.conGetBoardVirtualHeight = conGetBoardVirtualHeight;
+  global.conGetBoardCanvasSize = conGetBoardCanvasSize;
   if (typeof window !== 'undefined') {
     window.conSetBoardVirtualHeight = conSetBoardVirtualHeight;
     window.conGetBoardVirtualHeight = conGetBoardVirtualHeight;
+    window.conGetBoardCanvasSize = conGetBoardCanvasSize;
   }
 
   global.boardT = function (key) {

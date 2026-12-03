@@ -1264,8 +1264,32 @@
   <div id="student-modal-overlay" class="student-modal-overlay hidden">
     <div class="student-modal" role="dialog" aria-modal="true" aria-labelledby="student-modal-heading">
       <div class="student-modal-header">
-        <h2 id="student-modal-heading" data-i18n="gsStudentModalTitle">Student</h2>
-        <button class="student-modal-close" id="student-modal-close" data-hover-help="Close" data-i18n-help="gsToptClose" aria-label="Close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /></button>
+        <div class="smod-header-title-group">
+          <h2 id="student-modal-heading" data-i18n="gsStudentModalTitle">Student</h2>
+          <div class="smod-header-nav-btns">
+            <button class="btn smod-header-btn" id="student-modal-prev" type="button" data-i18n-help="gsStudentModalPrevHelp" data-hover-help="Previous student (auto-saves)" aria-label="Previous student">
+              <img src="../assets/icons/arrow-left.svg" class="btn-icon" alt="" />
+            </button>
+            <button class="btn smod-header-btn" id="student-modal-next" type="button" data-i18n-help="gsStudentModalNextHelp" data-hover-help="Next student (auto-saves)" aria-label="Next student">
+              <img src="../assets/icons/arrow-right.svg" class="btn-icon" alt="" />
+            </button>
+          </div>
+        </div>
+        <div class="smod-header-actions">
+          <button class="btn smod-header-btn hidden" id="student-modal-open-test" type="button" data-i18n-help="gsStudentModalOpenTestHelp" data-hover-help="Open this full **Test Sheet**">
+            <img src="../assets/icons/external-link.svg" class="btn-icon" alt="" />
+            <span data-i18n="gsBtnOpenTestSheet">Test Sheet</span>
+          </button>
+          <button class="btn smod-header-btn" id="student-modal-test-report" type="button" data-i18n-help="gsStudentModalTestReportHelp" data-hover-help="View this student's **Test Report**">
+            <img src="../assets/icons/file-text.svg" class="btn-icon" alt="" />
+            <span data-i18n="gsBtnStudentTestReport">Test Report</span>
+          </button>
+          <button class="btn smod-header-btn" id="student-modal-sem-summary" type="button" data-i18n-help="gsStudentModalSemSummaryHelp" data-hover-help="View this student's **Semester Summary**">
+            <img src="../assets/icons/grade-sheet.svg" class="btn-icon" alt="" />
+            <span data-i18n="gsBtnStudentSemSummary">Semester Summary</span>
+          </button>
+          <button class="student-modal-close" id="student-modal-close" data-hover-help="Close" data-i18n-help="gsToptClose" aria-label="Close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /></button>
+        </div>
       </div>
       <div class="student-modal-body" id="student-modal-body"></div>
       <div class="student-modal-footer">
@@ -2378,9 +2402,10 @@
   <div id="gs-report-modal-overlay" class="crit-popup-overlay hidden" style="z-index: 10500;">
     <div class="crit-popup" style="max-width: 1100px; width: 95vw; max-height: 94vh; display: flex; flex-direction: column; padding: 18px 24px; border: 2.5px solid #111; box-shadow: 6px 6px 0 #111; background: #fff;">
       <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #111; padding-bottom: 12px; margin-bottom: 12px; gap: 12px; flex-wrap: wrap;">
-        <div style="display: flex; align-items: center; gap: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
           <img src="../assets/icons/file-text.svg" style="width: 22px; height: 22px;" alt="" />
           <h2 id="gs-report-modal-title" style="margin: 0; font-size: 1.25rem; font-weight: 800;" data-i18n="gsReportModalTitle">Report Preview</h2>
+          <div id="gs-report-scope-pills" class="gs-report-scope-pills hidden"></div>
         </div>
         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-left: auto;">
           <div id="gs-report-style-selector-wrap" style="display:inline-flex;align-items:center;"></div>
@@ -2502,6 +2527,51 @@
             <select id="gs-report-select-class-sort" class="input" style="font-size:0.76rem;padding:2px 6px;">
               <option value="rank" data-i18n="gsRptOptSortRank">By Rank (Highest First)</option>
               <option value="name" data-i18n="gsRptOptSortName">Alphabetical (Name)</option>
+            </select>
+          </div>
+        </div>
+        <div id="gs-report-options-stu-sem-grid" class="report-options-grid hidden" style="grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 6px; margin-top: 0;">
+          <label class="report-option-item" style="padding: 6px 8px; font-size: 0.78rem;">
+            <input type="checkbox" id="gs-report-toggle-stusem-kpi" checked />
+            <span data-i18n="gsReportToggleKpi">Include KPI Summary Cards</span>
+          </label>
+          <label class="report-option-item" style="padding: 6px 8px; font-size: 0.78rem;">
+            <input type="checkbox" id="gs-report-toggle-stusem-rank" checked />
+            <span data-i18n="gsRptOptStuSemRank">Show Class Rank</span>
+          </label>
+          <label class="report-option-item" style="padding: 6px 8px; font-size: 0.78rem;">
+            <input type="checkbox" id="gs-report-toggle-stusem-timeline" checked />
+            <span data-i18n="gsRptOptStuSemTimeline">Chart: Score vs. Class Mean</span>
+          </label>
+          <label class="report-option-item" style="padding: 6px 8px; font-size: 0.78rem;">
+            <input type="checkbox" id="gs-report-toggle-stusem-gauge" checked />
+            <span data-i18n="gsRptOptStuSemGauge">Chart: Benchmark Gauge / Distribution</span>
+          </label>
+          <label class="report-option-item" style="padding: 6px 8px; font-size: 0.78rem;">
+            <input type="checkbox" id="gs-report-toggle-stusem-table" checked />
+            <span data-i18n="gsRptOptStuSemTable">Include Assessment Breakdown Table</span>
+          </label>
+          <label class="report-option-item" style="padding: 6px 8px; font-size: 0.78rem;">
+            <input type="checkbox" id="gs-report-toggle-stusem-col-date" checked />
+            <span data-i18n="gsRptOptStuSemColDate">Column: Date</span>
+          </label>
+          <label class="report-option-item" style="padding: 6px 8px; font-size: 0.78rem;">
+            <input type="checkbox" id="gs-report-toggle-stusem-col-mean" checked />
+            <span data-i18n="gsRptOptStuSemColMean">Column: Class Average</span>
+          </label>
+          <label class="report-option-item" style="padding: 6px 8px; font-size: 0.78rem;">
+            <input type="checkbox" id="gs-report-toggle-stusem-col-delta" checked />
+            <span data-i18n="gsRptOptStuSemColDelta">Column: Delta</span>
+          </label>
+          <label class="report-option-item" style="padding: 6px 8px; font-size: 0.78rem;">
+            <input type="checkbox" id="gs-report-toggle-stusem-col-notes" checked />
+            <span data-i18n="gsRptOptStuSemColNotes">Column: Observations &amp; Notes</span>
+          </label>
+          <div class="report-option-item" style="padding: 4px 8px; font-size: 0.78rem; justify-content: space-between;">
+            <label for="gs-report-select-stusem-prog-style" style="font-weight:700;" data-i18n="gsRptOptClassProgStyle">Progression Chart Type:</label>
+            <select id="gs-report-select-stusem-prog-style" class="input" style="font-size:0.76rem;padding:2px 6px;">
+              <option value="line" data-i18n="gsRptOptProgLine">Line Chart</option>
+              <option value="bar" data-i18n="gsRptOptProgBar">Bar Chart</option>
             </select>
           </div>
         </div>

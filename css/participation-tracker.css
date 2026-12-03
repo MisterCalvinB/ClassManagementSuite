@@ -2670,6 +2670,213 @@ col.col-hidden {
     transform: translate(-0.5px, -0.5px);
 }
 
+/* Custom Session Tag Pills */
+.pt-session-tag-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    background: #e0f2fe;
+    color: #1e40af;
+    border: 1.5px solid #333333;
+    border-radius: 4px;
+    padding: 1px 6px;
+    margin-left: 5px;
+    box-shadow: 1px 1px 0 #555555;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    vertical-align: middle;
+    cursor: pointer;
+    transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.pt-session-tag-pill:hover {
+    background: #bae6fd;
+    transform: translate(-0.5px, -0.5px);
+}
+
+.pt-session-tag-pill.is-exam {
+    background: #ede9fe;
+    color: #5b21b6;
+}
+
+.pt-session-tag-pill.editable {
+    margin-left: 0;
+    cursor: default;
+}
+
+.pt-tag-remove-btn {
+    background: transparent;
+    border: none;
+    color: inherit;
+    font-weight: 800;
+    font-size: 0.72rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 2px;
+}
+
+.btn-tags-row {
+    background: #f5f5f0;
+    border: 1.5px solid #555555;
+    box-shadow: 1.5px 1.5px 0 #888888;
+    color: #333333;
+    padding: 3px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+
+.btn-tags-row:hover {
+    background: #e2c96e;
+    transform: translate(-1px, -1px);
+    box-shadow: 2.5px 2.5px 0 #555555;
+}
+
+/* Add / Tag Session Modal */
+.pt-add-session-modal-content {
+    max-width: 500px;
+}
+
+.pt-add-session-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-bottom: 18px;
+}
+
+.pt-add-session-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.pt-add-session-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.pt-add-session-field label {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #333333;
+}
+
+.pt-neo-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border: 2px solid #333333;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #222222;
+    font-family: inherit;
+    font-size: 0.88rem;
+    box-shadow: 2px 2px 0 #888888;
+}
+
+.pt-add-session-textarea {
+    resize: vertical;
+    min-height: 58px;
+}
+
+.pt-tag-chips-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.pt-tag-chip-btn {
+    padding: 5px 10px;
+    border: 2px solid #333333;
+    border-radius: 6px;
+    background: #f5f5f0;
+    color: #333333;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 2px 2px 0 #555555;
+    transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.pt-tag-chip-btn:hover {
+    transform: translate(-1px, -1px);
+    background: #eaeae2;
+}
+
+.pt-tag-chip-btn.active {
+    background: #5b8fcc;
+    color: #ffffff;
+}
+
+.pt-tag-chip-btn.is-exam.active {
+    background: #8b7cc2;
+    color: #ffffff;
+}
+
+.pt-custom-tag-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.pt-custom-tag-row .pt-neo-input {
+    flex: 1;
+}
+
+.pt-active-tags-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-height: 24px;
+    align-items: center;
+}
+
+.pt-add-session-tags-empty {
+    font-size: 0.8rem;
+    color: #777777;
+    font-style: italic;
+}
+
+.pt-add-session-notice {
+    padding: 8px 10px;
+    border: 2px solid #333333;
+    border-radius: 6px;
+    background: #fef3c7;
+    color: #78350f;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.pt-add-session-roster-row {
+    padding-top: 4px;
+}
+
+.pt-add-session-checkbox-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #333333;
+    cursor: pointer;
+}
+
+.pt-add-session-footer {
+    border-top: 2px solid #333333;
+    padding-top: 12px;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
 .history-row-actions {
     display: inline-flex;
     align-items: center;

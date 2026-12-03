@@ -515,7 +515,10 @@
         const srcWord = node.sourceWord;
         conCtxClose();
         const brd = board();
-        const bw = brd.clientWidth, bh = brd.clientHeight;
+        const _cs = typeof conGetBoardCanvasSize === 'function'
+          ? conGetBoardCanvasSize(brd)
+          : { width: Math.max(brd.clientWidth || 0, brd.scrollWidth || 0), height: Math.max(brd.clientHeight || 0, brd.scrollHeight || 0) };
+        const bw = _cs.width, bh = _cs.height;
         const nx = Math.max(4, Math.min(bw - 120, node.x - 120));
         const ny = Math.max(4, Math.min(bh - 50, node.y));
         const newId = conAddWordAt(srcWord, nx, ny);
@@ -643,7 +646,10 @@
         window.conRelPickerClose();
 
         const brd = board();
-        const bw = brd.clientWidth, bh = brd.clientHeight;
+        const _cs = typeof conGetBoardCanvasSize === 'function'
+          ? conGetBoardCanvasSize(brd)
+          : { width: Math.max(brd.clientWidth || 0, brd.scrollWidth || 0), height: Math.max(brd.clientHeight || 0, brd.scrollHeight || 0) };
+        const bw = _cs.width, bh = _cs.height;
         const originX = node.x + (node.el.offsetWidth || 80) / 2;
         const originY = node.y + (node.el.offsetHeight || 36) / 2;
         const radius = 110;
@@ -820,8 +826,11 @@
         conPushUndo();
 
         const brd = board();
-        const bw = brd.clientWidth;
-        const bh = brd.clientHeight;
+        const _cs = typeof conGetBoardCanvasSize === 'function'
+          ? conGetBoardCanvasSize(brd)
+          : { width: Math.max(brd.clientWidth || 0, brd.scrollWidth || 0), height: Math.max(brd.clientHeight || 0, brd.scrollHeight || 0) };
+        const bw = _cs.width;
+        const bh = _cs.height;
 
         // Map of word (lowercase) → nodeId for all nodes already on the board before spawn.
         // These will be linked-to rather than re-created.
@@ -1022,8 +1031,11 @@
         if (!node || !selected.length) return 0;
 
         const brd = board();
-        const bw = brd.clientWidth;
-        const bh = brd.clientHeight;
+        const _cs = typeof conGetBoardCanvasSize === 'function'
+          ? conGetBoardCanvasSize(brd)
+          : { width: Math.max(brd.clientWidth || 0, brd.scrollWidth || 0), height: Math.max(brd.clientHeight || 0, brd.scrollHeight || 0) };
+        const bw = _cs.width;
+        const bh = _cs.height;
         const originX = node.x + (node.el.offsetWidth || 80) / 2;
         const originY = node.y + (node.el.offsetHeight || 36) / 2;
         const radius = Math.max(110, 96 + selected.length * 6);
@@ -1855,8 +1867,8 @@
         const sourceBounds = payload.bounds || { minX: 0, minY: 0, maxX: 120, maxY: 60 };
         const anchorX = (_lastBoardPastePoint && _lastBoardPastePoint.x) || Number(window._boardCtxNoteX);
         const anchorY = (_lastBoardPastePoint && _lastBoardPastePoint.y) || Number(window._boardCtxNoteY);
-        const baseX = Number.isFinite(anchorX) ? anchorX : Math.round(brd.clientWidth / 2);
-        const baseY = Number.isFinite(anchorY) ? anchorY : Math.round(brd.clientHeight / 2);
+        const baseX = Number.isFinite(anchorX) ? anchorX : Math.round((brd.scrollLeft || 0) + brd.clientWidth / 2);
+        const baseY = Number.isFinite(anchorY) ? anchorY : Math.round((brd.scrollTop || 0) + brd.clientHeight / 2);
         _conClipboardPasteCount = 0;
         const targetMinX = baseX;
         const targetMinY = baseY;
@@ -2341,8 +2353,8 @@
         const brd = board();
         const anchorX = (_lastBoardPastePoint && _lastBoardPastePoint.x) || Number(window._boardCtxNoteX);
         const anchorY = (_lastBoardPastePoint && _lastBoardPastePoint.y) || Number(window._boardCtxNoteY);
-        const x = Number.isFinite(anchorX) ? anchorX : (brd ? Math.round(brd.clientWidth / 2 - 60) : 60);
-        const y = Number.isFinite(anchorY) ? anchorY : (brd ? Math.round(brd.clientHeight / 2 - 20) : 60);
+        const x = Number.isFinite(anchorX) ? anchorX : (brd ? Math.round((brd.scrollLeft || 0) + brd.clientWidth / 2 - 60) : 60);
+        const y = Number.isFinite(anchorY) ? anchorY : (brd ? Math.round((brd.scrollTop || 0) + brd.clientHeight / 2 - 20) : 60);
 
         if (_conOsClipboardWritePending && _conOsClipboardWritePromise) {
           try { await _conOsClipboardWritePromise; } catch (e) {}
@@ -3239,8 +3251,8 @@
         const brd = board();
         const anchorX = (_lastBoardPastePoint && _lastBoardPastePoint.x) || window._boardCtxNoteX;
         const anchorY = (_lastBoardPastePoint && _lastBoardPastePoint.y) || window._boardCtxNoteY;
-        const x = Number.isFinite(anchorX) ? anchorX : (brd ? Math.round(brd.clientWidth / 2) : 100);
-        const y = Number.isFinite(anchorY) ? anchorY : (brd ? Math.round(brd.clientHeight / 2) : 100);
+        const x = Number.isFinite(anchorX) ? anchorX : (brd ? Math.round((brd.scrollLeft || 0) + brd.clientWidth / 2) : 100);
+        const y = Number.isFinite(anchorY) ? anchorY : (brd ? Math.round((brd.scrollTop || 0) + brd.clientHeight / 2) : 100);
 
         // 3. Check for Table data (HTML <table> or TSV)
         if (typeof wnPasteAsConTable === 'function' && (html.includes('<table') || (plain.includes('\t') && plain.includes('\n')))) {
@@ -6846,8 +6858,11 @@
         const nodes = conNodes;
         if (nodes.length < 2) return;
         const brd = board();
-        const bw = brd.clientWidth;
-        const bh = brd.clientHeight;
+        const _cs = typeof conGetBoardCanvasSize === 'function'
+          ? conGetBoardCanvasSize(brd)
+          : { width: Math.max(brd.clientWidth || 0, brd.scrollWidth || 0), height: Math.max(brd.clientHeight || 0, brd.scrollHeight || 0) };
+        const bw = _cs.width;
+        const bh = _cs.height;
 
         const units = [];
         const assignedNodeIds = new Set();

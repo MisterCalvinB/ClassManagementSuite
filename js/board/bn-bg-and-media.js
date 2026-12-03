@@ -4064,8 +4064,11 @@
         } catch (_) {}
       }
 
-      const maxX = Math.max(12, board.clientWidth - baseW - 12);
-      const maxY = Math.max(12, board.clientHeight - resolvedH - 12);
+      const _cs = typeof conGetBoardCanvasSize === 'function'
+        ? conGetBoardCanvasSize(board)
+        : { width: Math.max(board.clientWidth || 0, board.scrollWidth || 0), height: Math.max(board.clientHeight || 0, board.scrollHeight || 0) };
+      const maxX = Math.max(12, _cs.width - baseW - 12);
+      const maxY = Math.max(12, _cs.height - resolvedH - 12);
       const item = {
         id: 'cm' + (conMediaNextId++),
         kind: att.kind,
@@ -4078,10 +4081,10 @@
         dataUrl: (att._cachedDataUrl && att._cachedDataUrl.startsWith('data:')) ? att._cachedDataUrl : '',
         x: hasCustomPos
           ? Math.max(12, Math.min(maxX, Math.round(customX)))
-          : Math.max(12, Math.round((board.clientWidth - baseW) / 2 + Math.random() * 40 - 20)),
+          : Math.max(12, Math.round((board.scrollLeft || 0) + (board.clientWidth - baseW) / 2 + Math.random() * 40 - 20)),
         y: hasCustomPos
           ? Math.max(12, Math.min(maxY, Math.round(customY)))
-          : Math.max(12, Math.round((board.clientHeight - resolvedH) / 2 + Math.random() * 40 - 20)),
+          : Math.max(12, Math.round((board.scrollTop || 0) + (board.clientHeight - resolvedH) / 2 + Math.random() * 40 - 20)),
         w: baseW,
         h: resolvedH
       };

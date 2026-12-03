@@ -18,16 +18,21 @@
       document.getElementById("add-test-overview-overlay").addEventListener("click", e => { if (e.target === document.getElementById("add-test-overview-overlay")) closeAddTestFromOverviewModal(); });
 
       document.getElementById("btn-back-classes").addEventListener("click", () => {
-        appState.activeClassId = null;
-        appState.activeTest = null;
-        showScreen("classes");
-        renderClasses();
+        if (typeof navigateToClassesScreen === 'function') {
+          navigateToClassesScreen();
+        } else {
+          showScreen("classes");
+          renderClasses();
+        }
       });
 
       document.getElementById("btn-back-summary").addEventListener("click", () => {
-        appState.activeTest = null;
-        showScreen("summary");
-        renderSummary();
+        if (typeof navigateToSummaryScreen === 'function') {
+          navigateToSummaryScreen();
+        } else {
+          showScreen("summary");
+          renderSummary();
+        }
       });
 
       document.getElementById("btn-export-semester-csv").addEventListener("click", openCsvExportPopup);
@@ -315,6 +320,17 @@
       bindClassSelect("gs-report-select-class-prog-style", "classProgStyle");
       bindClassSelect("gs-report-select-class-sort", "classSortOrder");
 
+      bindClassBool("gs-report-toggle-stusem-kpi", "stuSemKpi");
+      bindClassBool("gs-report-toggle-stusem-rank", "stuSemRank");
+      bindClassBool("gs-report-toggle-stusem-timeline", "stuSemTimeline");
+      bindClassBool("gs-report-toggle-stusem-gauge", "stuSemGauge");
+      bindClassBool("gs-report-toggle-stusem-table", "stuSemTable");
+      bindClassBool("gs-report-toggle-stusem-col-date", "stuSemColDate");
+      bindClassBool("gs-report-toggle-stusem-col-mean", "stuSemColMean");
+      bindClassBool("gs-report-toggle-stusem-col-delta", "stuSemColDelta");
+      bindClassBool("gs-report-toggle-stusem-col-notes", "stuSemColNotes");
+      bindClassSelect("gs-report-select-stusem-prog-style", "stuSemProgStyle");
+
       // ── Student Selector Modal ──
       document.getElementById("gs-student-select-cancel").addEventListener("click", closeStudentSelectModal);
       document.getElementById("gs-student-select-confirm").addEventListener("click", confirmStudentSelectReport);
@@ -326,6 +342,37 @@
       document.getElementById("student-modal-save").addEventListener("click", commitStudentModal);
       document.getElementById("student-modal-cancel").addEventListener("click", closeStudentModal);
       document.getElementById("student-modal-close").addEventListener("click", closeStudentModal);
+      document.getElementById("student-modal-prev")?.addEventListener("click", () => {
+        if (typeof stepStudentModal === "function") stepStudentModal(-1);
+      });
+      document.getElementById("student-modal-next")?.addEventListener("click", () => {
+        if (typeof stepStudentModal === "function") stepStudentModal(1);
+      });
+      document.getElementById("student-modal-open-test")?.addEventListener("click", () => {
+        if (!_studentModalDraft) return;
+        const { classObj, sem, testIndex } = _studentModalDraft;
+        flushStudentModalAutoSave();
+        persistStudentModalDraft(true);
+        closeStudentModal();
+        appState.activeClassId = classObj.id;
+        appState.activeTest = { semester: sem, testIndex };
+        renderTestSheet();
+        showScreen("test");
+      });
+      document.getElementById("student-modal-test-report")?.addEventListener("click", () => {
+        if (!_studentModalDraft) return;
+        const { student, classObj, sem, testIndex } = _studentModalDraft;
+        flushStudentModalAutoSave();
+        persistStudentModalDraft(true);
+        openStudentTestReport(classObj, student, sem, testIndex);
+      });
+      document.getElementById("student-modal-sem-summary")?.addEventListener("click", () => {
+        if (!_studentModalDraft) return;
+        const { student, classObj, sem } = _studentModalDraft;
+        flushStudentModalAutoSave();
+        persistStudentModalDraft(true);
+        openStudentSemesterReport(classObj, student, sem);
+      });
       document.getElementById("student-modal-copy-to")?.addEventListener("click", () => {
         if (!_studentModalDraft) return;
         openCopyStudentModal(

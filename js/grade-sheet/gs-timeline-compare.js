@@ -1119,6 +1119,9 @@
         }
       }
 
+      window._cmpPreviousScreen = (appState && appState.currentScreen && appState.currentScreen !== "compare")
+        ? appState.currentScreen
+        : "classes";
       renderCompareClasses();
       showScreen("compare");
     }

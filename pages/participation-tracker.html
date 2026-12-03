@@ -265,6 +265,7 @@
         <div class="section-header-actions">
             <h2 data-i18n="ptHistoryTitle">Session History</h2>
             <div style="display:flex;gap:8px;align-items:center;">
+                <button class="btn-primary btn-icon" id="addSessionBtn" type="button"><img src="../assets/icons/plus.svg" class="btn-icon" alt="" /> <span data-i18n="ptAddSessionBtn">Add Session</span></button>
                 <button class="btn-secondary btn-icon" id="historyColsBtn" type="button" data-ptev-6="1"><img src="../assets/icons/table.svg" class="btn-icon" alt="" /> <span data-i18n="ptColumns">Columns <span class="neo-caret" aria-hidden="true"></span></span></button>
             </div>
         </div>
@@ -1129,6 +1130,52 @@
         </div>
     </div>
 
+    <!-- ════ ADD / TAG SESSION MODAL ════ -->
+    <div id="ptAddSessionModal" class="modal">
+        <div class="modal-content pt-add-session-modal-content">
+            <div class="modal-header">
+                <h3 id="ptAddSessionModalTitle" data-i18n="ptAddSessionModalTitle">Add Session to History</h3>
+                <button type="button" class="modal-close neo-icon-btn neo-close-btn" id="ptAddSessionCloseBtn" aria-label="Close"><img src="../assets/icons/close.svg" class="neo-icon" alt="" /></button>
+            </div>
+            <div class="pt-add-session-body">
+                <div class="pt-add-session-row">
+                    <div class="pt-add-session-field">
+                        <label for="ptAddSessionDateInput" data-i18n="ptColDate">Date</label>
+                        <input type="date" id="ptAddSessionDateInput" class="pt-neo-input" />
+                    </div>
+                    <div class="pt-add-session-field">
+                        <label for="ptAddSessionTimeInput" data-i18n="ptColTime">Time</label>
+                        <input type="time" id="ptAddSessionTimeInput" class="pt-neo-input" />
+                    </div>
+                </div>
+                <div id="ptAddSessionDateNotice" class="pt-add-session-notice hidden"></div>
+                <div class="pt-add-session-field">
+                    <label data-i18n="ptSessionTagsLabel">Session Tags</label>
+                    <div id="ptAddSessionPresetTags" class="pt-tag-chips-row"></div>
+                    <div class="pt-custom-tag-row">
+                        <input type="text" id="ptAddSessionCustomTagInput" class="pt-neo-input" data-i18n-placeholder="ptCustomTagPlaceholder" placeholder="Custom tag (e.g. Field Trip, Guest)..." />
+                        <button type="button" id="ptAddSessionAddCustomTagBtn" class="btn-secondary" data-i18n="ptAddTagBtn">Add Tag</button>
+                    </div>
+                    <div id="ptAddSessionActiveTags" class="pt-active-tags-row"></div>
+                </div>
+                <div class="pt-add-session-field">
+                    <label for="ptAddSessionObjectivesInput" data-i18n="ptColObjectives">Objectives</label>
+                    <textarea id="ptAddSessionObjectivesInput" class="pt-neo-input pt-add-session-textarea" rows="2" data-i18n-placeholder="ptAddSessionObjectivesPlaceholder" placeholder="Optional session objectives or notes..."></textarea>
+                </div>
+                <div id="ptAddSessionRosterRow" class="pt-add-session-roster-row">
+                    <label class="pt-add-session-checkbox-label">
+                        <input type="checkbox" id="ptAddSessionIncludeRosterCb" />
+                        <span data-i18n="ptAddSessionIncludeRoster">Include class roster as present (0 points)</span>
+                    </label>
+                </div>
+            </div>
+            <div class="button-group pt-add-session-footer">
+                <button type="button" class="btn-secondary" id="ptAddSessionCancelBtn" data-i18n="ptBtnCancel">Cancel</button>
+                <button type="button" class="btn-primary" id="ptAddSessionSaveBtn" data-i18n="ptBtnSave">Save</button>
+            </div>
+        </div>
+    </div>
+
     <!-- ════ FULL-SCREEN SESSION TIMELINE MODAL ════ -->
     <div id="sessionTimelineModal" class="modal">
         <div class="modal-content">
@@ -1260,6 +1307,7 @@
     <script src="../js/participation-tracker/pt-filters-and-overview.js"></script>
     <script src="../js/participation-tracker/pt-charts-and-timeline.js"></script>
     <script src="../js/participation-tracker/pt-tables-and-modals.js"></script>
+    <script src="../js/participation-tracker/pt-session-manager.js"></script>
     <script src="../js/participation-tracker/pt-exports.js"></script>
     <script src="../js/participation-tracker/pt-rules-and-grading.js"></script>
     <script src="../js/participation-tracker/pt-analytics-charts.js"></script>

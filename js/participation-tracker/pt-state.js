@@ -1071,11 +1071,6 @@ async function initializeApp() {
     setupImportHandlers();
     setupEventListeners();
 
-    if (DB_EXPORT.length === 0) {
-        showMessage(t('ptMsgNoData'), 'error');
-        return;
-    }
-
     if (typeof CLASS_GROUPS_META === 'undefined' || !CLASS_GROUPS_META || Object.keys(CLASS_GROUPS_META).length === 0 || typeof CLASS_GROUPS_DATA === 'undefined' || !CLASS_GROUPS_DATA) {
         // Try loading from user data folder (class-groups.js is not bundled in the packaged app).
         if (window.Desktop && typeof Desktop.readText === 'function') {

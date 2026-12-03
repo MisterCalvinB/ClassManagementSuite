@@ -153,8 +153,13 @@
         }
         // If empty group, open its context menu automatically
         if (_totalGroupItems === 0 && placeholderX !== undefined && !(opts && opts.noCtxMenu)) {
+          const brdEl = board();
+          const brdR = brdEl ? brdEl.getBoundingClientRect() : { left: 0, top: 0 };
+          const sx = brdEl ? (brdEl.scrollLeft || 0) : 0;
+          const sy = brdEl ? (brdEl.scrollTop || 0) : 0;
           const fakeEvt = {
-            clientX: placeholderX + 170, clientY: placeholderY + 30,
+            clientX: brdR.left - sx + placeholderX + 170,
+            clientY: brdR.top - sy + placeholderY + 30,
             preventDefault: () => { }, stopPropagation: () => { }
           };
           setTimeout(() => conGroupCtxOpen(fakeEvt, id), 60);
@@ -1415,8 +1420,11 @@
 
       function conNormalizeMask(mask) {
         const brd = board();
-        const maxW = Math.max(20, (brd && brd.clientWidth) || 2400);
-        const maxH = Math.max(20, (brd && brd.clientHeight) || 2400);
+        const _cs = typeof conGetBoardCanvasSize === 'function'
+          ? conGetBoardCanvasSize(brd)
+          : { width: (brd && Math.max(brd.clientWidth || 0, brd.scrollWidth || 0)) || 2400, height: (brd && Math.max(brd.clientHeight || 0, brd.scrollHeight || 0)) || 2400 };
+        const maxW = Math.max(20, _cs.width || 2400);
+        const maxH = Math.max(20, _cs.height || 2400);
         mask.width = Math.max(20, Math.min(maxW, Number(mask.width) || 160));
         mask.height = Math.max(20, Math.min(maxH, Number(mask.height) || 64));
         mask.x = Math.max(0, Number(mask.x) || 0);
@@ -1683,11 +1691,14 @@
         const brd = board();
         if (!brd) return;
         if (typeof conPushUndo === 'function') conPushUndo();
-        const px = Number.isFinite(x) ? x : Math.max(24, Math.round(brd.clientWidth / 2) - 80);
-        const py = Number.isFinite(y) ? y : Math.max(24, Math.round(brd.clientHeight / 2) - 32);
+        const _cs = typeof conGetBoardCanvasSize === 'function'
+          ? conGetBoardCanvasSize(brd)
+          : { width: Math.max(brd.clientWidth || 0, brd.scrollWidth || 0), height: Math.max(brd.clientHeight || 0, brd.scrollHeight || 0) };
+        const px = Number.isFinite(x) ? x : Math.max(24, Math.round((brd.scrollLeft || 0) + brd.clientWidth / 2) - 80);
+        const py = Number.isFinite(y) ? y : Math.max(24, Math.round((brd.scrollTop || 0) + brd.clientHeight / 2) - 32);
         const newMask = conAddMaskFromData({
-          x: Math.max(0, Math.min(brd.clientWidth - 160, px)),
-          y: Math.max(0, Math.min(brd.clientHeight - 64, py)),
+          x: Math.max(0, Math.min(_cs.width - 160, px)),
+          y: Math.max(0, Math.min(_cs.height - 64, py)),
           width: 160,
           height: 64,
           color: '#111111',

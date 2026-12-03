@@ -5272,8 +5272,8 @@
       const board = document.getElementById('constellation-board');
       if (!board) return;
       if (x === undefined) {
-        x = Math.round(board.clientWidth / 2 - 60 + Math.random() * 40 - 20);
-        y = Math.round(board.clientHeight / 2 - 20 + Math.random() * 40 - 20);
+        x = Math.round((board.scrollLeft || 0) + board.clientWidth / 2 - 60 + Math.random() * 40 - 20);
+        y = Math.round((board.scrollTop || 0) + board.clientHeight / 2 - 20 + Math.random() * 40 - 20);
       }
       const seedText = String(initialText || '').trim();
       const id = conGetNextNoteId();

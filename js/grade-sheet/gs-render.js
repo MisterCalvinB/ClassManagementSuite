@@ -1,4 +1,8 @@
     let _currentActiveScreen = "classes";
+    const _gsScreenScroll = Object.create(null);
+    window._gsNavDirty = { classes: true, summary: true, test: true };
+    let _gsRenderedSummaryClassId = null;
+    let _gsRenderedTestKey = null;
 
     function updateNavTabs(activeScreen) {
       if (activeScreen) _currentActiveScreen = activeScreen;
@@ -52,6 +56,10 @@
     }
 
     function showScreen(name) {
+      const prev = appState.currentScreen;
+      if (prev && prev !== name) {
+        _gsScreenScroll[prev] = window.scrollY || document.documentElement.scrollTop || 0;
+      }
       appState.currentScreen = name;
       appState.activeScreen = name;
       if (!screens[name]) screens[name] = document.getElementById("screen-" + name);
@@ -63,28 +71,45 @@
       if (name === "classes" && typeof renderAllTestsStats === "function") {
         renderAllTestsStats();
       }
+      const savedScroll = _gsScreenScroll[name] || 0;
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: savedScroll, behavior: "instant" });
+      });
+    }
+
+    function navigateToClassesScreen() {
+      const grid = document.getElementById("classes-grid");
+      if (typeof renderClasses === 'function' && (window._gsNavDirty.classes || !grid || !grid.children.length)) {
+        renderClasses();
+      }
+      showScreen("classes");
+    }
+
+    function navigateToSummaryScreen() {
+      const activeClass = typeof getActiveClass === 'function' ? getActiveClass() : null;
+      if (!appState || !appState.activeClassId || !activeClass) return;
+      const tbody = document.querySelector("#summary-table tbody");
+      if (typeof renderSummary === 'function' && (window._gsNavDirty.summary || _gsRenderedSummaryClassId !== activeClass.id || !tbody || !tbody.children.length)) {
+        renderSummary();
+      }
+      showScreen("summary");
+    }
+
+    function navigateToTestScreen() {
+      const activeClass = typeof getActiveClass === 'function' ? getActiveClass() : null;
+      if (!appState || !appState.activeClassId || !appState.activeTest || !activeClass) return;
+      const testKey = `${activeClass.id}:${appState.activeTest.semester}:${appState.activeTest.testIndex}`;
+      const tbody = document.querySelector("#test-table tbody");
+      if (typeof renderTestSheet === 'function' && (window._gsNavDirty.test || _gsRenderedTestKey !== testKey || !tbody || !tbody.children.length)) {
+        renderTestSheet();
+      }
+      showScreen("test");
     }
 
     document.addEventListener("DOMContentLoaded", () => {
-      document.getElementById("gs-tab-classes")?.addEventListener("click", () => {
-        appState.activeClassId = null;
-        appState.activeTest = null;
-        if (typeof renderClasses === 'function') renderClasses();
-        showScreen("classes");
-      });
-      document.getElementById("gs-tab-summary")?.addEventListener("click", () => {
-        if (appState && appState.activeClassId && typeof getActiveClass === 'function' && getActiveClass()) {
-          appState.activeTest = null;
-          if (typeof renderSummary === 'function') renderSummary();
-          showScreen("summary");
-        }
-      });
-      document.getElementById("gs-tab-test")?.addEventListener("click", () => {
-        if (appState && appState.activeClassId && appState.activeTest && typeof getActiveClass === 'function' && getActiveClass()) {
-          if (typeof renderTestSheet === 'function') renderTestSheet();
-          showScreen("test");
-        }
-      });
+      document.getElementById("gs-tab-classes")?.addEventListener("click", navigateToClassesScreen);
+      document.getElementById("gs-tab-summary")?.addEventListener("click", navigateToSummaryScreen);
+      document.getElementById("gs-tab-test")?.addEventListener("click", navigateToTestScreen);
       document.getElementById("gs-tab-compare")?.addEventListener("click", () => {
         if (typeof openCompareClassesScreen === 'function') openCompareClassesScreen();
         else if (window.openCompareClassesScreen) window.openCompareClassesScreen();
@@ -94,7 +119,14 @@
         else if (window.openCompareClassesScreen) window.openCompareClassesScreen();
       });
       document.getElementById("btn-cmp-back")?.addEventListener("click", () => {
-        showScreen("classes");
+        const prev = window._cmpPreviousScreen || "classes";
+        if (prev === "test" && appState && appState.activeClassId && appState.activeTest && typeof getActiveClass === 'function' && getActiveClass()) {
+          navigateToTestScreen();
+        } else if (prev === "summary" && appState && appState.activeClassId && typeof getActiveClass === 'function' && getActiveClass()) {
+          navigateToSummaryScreen();
+        } else {
+          navigateToClassesScreen();
+        }
       });
     });
 
@@ -715,6 +747,7 @@
     function renderClasses() {
       const grid = document.getElementById("classes-grid");
       if (!grid) return;
+      window._gsNavDirty.classes = false;
       grid.innerHTML = "";
       const _cgdGS = (typeof CLASS_GROUPS_DATA !== 'undefined' && CLASS_GROUPS_DATA) ? CLASS_GROUPS_DATA : {};
       const _activeYearGS = _cgdGS.activeYear || '';
@@ -744,9 +777,12 @@
             </div>
           `;
           card.addEventListener("click", () => {
-            appState.activeClassId = c.id;
-            renderSummary();
-            showScreen("summary");
+            if (appState.activeClassId !== c.id) {
+              appState.activeTest = null;
+              appState.activeClassId = c.id;
+              _gsScreenScroll.summary = 0;
+            }
+            navigateToSummaryScreen();
           });
           const editBtn = card.querySelector(".btn-edit-class");
           if (editBtn) {
@@ -779,6 +815,8 @@
     function renderSummary() {
       const classObj = getActiveClass();
       if (!classObj) return;
+      window._gsNavDirty.summary = false;
+      _gsRenderedSummaryClassId = classObj.id;
 
       const fromGroupEditor = isGroupEditorClass(classObj);
       const editClassBtn = document.getElementById("btn-edit-class");
@@ -989,7 +1027,27 @@
             tr.appendChild(td);
             return;
           }
-          td.textContent = String(value);
+          if (idx === 1 || idx === 2) {
+            const textStr = String(value || "");
+            if (textStr) {
+              const nameSpan = document.createElement("span");
+              nameSpan.className = "student-name-link";
+              nameSpan.textContent = textStr;
+              td.textContent = "";
+              td.appendChild(nameSpan);
+            } else {
+              td.textContent = "";
+            }
+            td.style.cursor = "pointer";
+            td.title = t('gsClickOpenStudentReport') || 'Click to open student summary report';
+            td.addEventListener("click", () => {
+              if (showSem1 && !showSem2) openStudentSemesterReport(classObj, student, "sem1");
+              else if (showSem2 && !showSem1) openStudentSemesterReport(classObj, student, "sem2");
+              else openStudentYearReport(classObj, student);
+            });
+          } else {
+            td.textContent = String(value);
+          }
           if (idx <= 2) td.classList.add("col-shrink");
           if (idx >= 3 && idx <= roundedFinalColIdx) td.classList.add("num");
           if (idx >= 3 && idx <= roundedFinalColIdx) {
@@ -1004,6 +1062,23 @@
           }
           if (showRankCol && idx === roundedFinalColIdx + 1) td.style.textAlign = "center";
           if (idx === sem1AvgColIdx || idx === sem2AvgColIdx) td.style.fontWeight = "700";
+          if (idx === sem1AvgColIdx) {
+            td.style.cursor = "pointer";
+            td.title = t('gsReportStudentSem1') || 'Student Semester 1 Report';
+            td.addEventListener("click", () => openStudentSemesterReport(classObj, student, "sem1"));
+          } else if (idx === sem2AvgColIdx) {
+            td.style.cursor = "pointer";
+            td.title = t('gsReportStudentSem2') || 'Student Semester 2 Report';
+            td.addEventListener("click", () => openStudentSemesterReport(classObj, student, "sem2"));
+          } else if (idx === yearAvgColIdx || idx === roundedFinalColIdx) {
+            td.style.cursor = "pointer";
+            td.title = t('gsReportStudentYear') || 'Student Year Report';
+            td.addEventListener("click", () => {
+              if (showSem1 && !showSem2) openStudentSemesterReport(classObj, student, "sem1");
+              else if (showSem2 && !showSem1) openStudentSemesterReport(classObj, student, "sem2");
+              else openStudentYearReport(classObj, student);
+            });
+          }
           if (idx === roundedFinalColIdx || idx === sem1AvgColIdx || idx === sem2AvgColIdx || idx === yearAvgColIdx) {
             const avgVal = rowNums[idx];
             if (highlightFailing && avgVal != null) {
@@ -1021,26 +1096,20 @@
           if (idx >= 3 && idx < 3 + n1) {
             const testIdx = idx - 3;
             td.style.cursor = "pointer";
+            td.title = t('gsClickEditGrade');
             td.addEventListener("click", () => {
-              appState.activeTest = { semester: "sem1", testIndex: testIdx };
-              renderTestSheet();
-              showScreen("test");
               const config = getTestConfig(classObj, "sem1", testIdx);
-              const testTr = document.querySelector(`#test-table tbody tr[data-student-id="${student.id}"]`);
-              openStudentModal(student, classObj, "sem1", testIdx, testTr, config);
+              openStudentModal(student, classObj, "sem1", testIdx, null, config);
             });
           }
           // Sem2 test grade cells
           if (idx >= sem2TestStart && idx < sem2TestStart + n2) {
             const testIdx = idx - sem2TestStart;
             td.style.cursor = "pointer";
+            td.title = t('gsClickEditGrade');
             td.addEventListener("click", () => {
-              appState.activeTest = { semester: "sem2", testIndex: testIdx };
-              renderTestSheet();
-              showScreen("test");
               const config = getTestConfig(classObj, "sem2", testIdx);
-              const testTr = document.querySelector(`#test-table tbody tr[data-student-id="${student.id}"]`);
-              openStudentModal(student, classObj, "sem2", testIdx, testTr, config);
+              openStudentModal(student, classObj, "sem2", testIdx, null, config);
             });
           }
           tr.appendChild(td);
@@ -1168,6 +1237,8 @@
     function renderTestSheet() {
       const classObj = getActiveClass();
       if (!classObj || !appState.activeTest) return;
+      window._gsNavDirty.test = false;
+      _gsRenderedTestKey = `${classObj.id}:${appState.activeTest.semester}:${appState.activeTest.testIndex}`;
 
       const sem = appState.activeTest.semester;
       const testIndex = appState.activeTest.testIndex;
@@ -1359,7 +1430,7 @@
         const tdLast = document.createElement("td");
         tdLast.classList.add("col-shrink");
         const firstNameSpan = document.createElement("span");
-        firstNameSpan.className = "student-name-link student-name-static";
+        firstNameSpan.className = "student-name-link";
         
         let fnText = student.firstName || "";
         let lnText = student.lastName || "";
@@ -1412,7 +1483,7 @@
         }
 
         const lastNameSpan = document.createElement("span");
-        lastNameSpan.className = "student-name-link student-name-static";
+        lastNameSpan.className = "student-name-link";
         lastNameSpan.textContent = lnText;
         tdLast.appendChild(lastNameSpan);
 
@@ -1464,6 +1535,12 @@
         tdCorrTime.textContent = formatCorrectionTime(ctVal);
 
         [tdIdx, tdFirst, tdLast, tdGrade, tdNextDelta, tdNote, tdCriteriaScore, tdCorrTime].forEach(td => tr.appendChild(td));
+
+        tr.style.cursor = "pointer";
+        tr.addEventListener("click", ev => {
+          if (ev.target.closest(".gs-submission-badge, button, input, textarea, select, a, label")) return;
+          openStudentModal(student, classObj, sem, testIndex, tr, config);
+        });
 
         tr.addEventListener("contextmenu", ev => {
           if (ev.target.closest("button,input,textarea,select,a,label")) return;

@@ -311,6 +311,17 @@
         heading.title = `Custom name: ${student.customName}`;
       }
 
+      const studentsList = Array.isArray(classObj && classObj.students) ? classObj.students : [];
+      const curStudentIdx = studentsList.findIndex(s => s && s.id === student.id);
+      const prevBtn = document.getElementById("student-modal-prev");
+      const nextBtn = document.getElementById("student-modal-next");
+      if (prevBtn) prevBtn.disabled = curStudentIdx <= 0;
+      if (nextBtn) nextBtn.disabled = curStudentIdx < 0 || curStudentIdx >= studentsList.length - 1;
+      const openTestBtn = document.getElementById("student-modal-open-test");
+      if (openTestBtn) {
+        openTestBtn.classList.toggle("hidden", appState && appState.currentScreen === "test");
+      }
+
       const body = document.getElementById("student-modal-body");
       body.innerHTML = "";
 
@@ -2436,6 +2447,24 @@
       flushStudentModalAutoSave();
       persistStudentModalDraft(true);
       closeStudentModal();
+    }
+
+    function stepStudentModal(delta) {
+      if (!_studentModalDraft) return;
+      const { student, classObj, sem, testIndex, config } = _studentModalDraft;
+      const students = Array.isArray(classObj && classObj.students) ? classObj.students : [];
+      const idx = students.findIndex(s => s && s.id === student.id);
+      const nextIdx = idx + delta;
+      if (idx < 0 || nextIdx < 0 || nextIdx >= students.length) return;
+      flushStudentModalAutoSave();
+      persistStudentModalDraft(true);
+      if (_studentModalUnregEscape) {
+        _studentModalUnregEscape();
+        _studentModalUnregEscape = null;
+      }
+      const nextStudent = students[nextIdx];
+      const nextTr = document.querySelector(`#test-table tbody tr[data-student-id="${nextStudent.id}"]`);
+      openStudentModal(nextStudent, classObj, sem, testIndex, nextTr, config);
     }
 
     let _studentModalUnregEscape = null;

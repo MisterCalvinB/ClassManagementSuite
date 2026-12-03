@@ -1690,6 +1690,11 @@
     }
 
     function saveState(targetClassId = null, targetSem = null, targetTestIndex = null) {
+      if (window._gsNavDirty) {
+        window._gsNavDirty.classes = true;
+        window._gsNavDirty.summary = true;
+        window._gsNavDirty.test = true;
+      }
       const payload = JSON.stringify({ classes: appState.classes });
       localStorage.setItem(STORAGE_KEY, payload);
       if (window.Desktop && Desktop.isElectron()) {

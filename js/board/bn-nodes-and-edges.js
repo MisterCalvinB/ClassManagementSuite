@@ -2096,10 +2096,13 @@
             const dx = ev.clientX - sx;
             const dy = ev.clientY - sy;
 
-            const aMaxX = Math.max(0, brd.clientWidth - (na.el.offsetWidth || 80));
-            const aMaxY = Math.max(0, brd.clientHeight - (na.el.offsetHeight || 32));
-            const bMaxX = Math.max(0, brd.clientWidth - (nb.el.offsetWidth || 80));
-            const bMaxY = Math.max(0, brd.clientHeight - (nb.el.offsetHeight || 32));
+            const _cs = typeof conGetBoardCanvasSize === 'function'
+              ? conGetBoardCanvasSize(brd)
+              : { width: Math.max(brd.clientWidth || 0, brd.scrollWidth || 0), height: Math.max(brd.clientHeight || 0, brd.scrollHeight || 0) };
+            const aMaxX = Math.max(0, _cs.width - (na.el.offsetWidth || 80));
+            const aMaxY = Math.max(0, _cs.height - (na.el.offsetHeight || 32));
+            const bMaxX = Math.max(0, _cs.width - (nb.el.offsetWidth || 80));
+            const bMaxY = Math.max(0, _cs.height - (nb.el.offsetHeight || 32));
 
             na.x = Math.max(0, Math.min(aMaxX, a0x + dx));
             na.y = Math.max(0, Math.min(aMaxY, a0y + dy));

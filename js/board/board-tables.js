@@ -950,8 +950,8 @@
 
         window.conAddTable = function (x, y, rows, cols) {
           const brd = _brd(); if (!brd) return;
-          const px = Number.isFinite(x) ? x : Math.max(24, Math.round(brd.clientWidth / 2) - 200);
-          const py = Number.isFinite(y) ? y : Math.max(24, Math.round(brd.clientHeight / 2) - 80);
+          const px = Number.isFinite(x) ? x : Math.max(24, Math.round((brd.scrollLeft || 0) + brd.clientWidth / 2) - 200);
+          const py = Number.isFinite(y) ? y : Math.max(24, Math.round((brd.scrollTop || 0) + brd.clientHeight / 2) - 80);
           conPushUndo();
           window.conAddTableFromData({
             x: px, y: py,
@@ -967,8 +967,8 @@
           const cols = m ? Math.max(1, Math.min(20, parseInt(m[2]))) : 4;
           const brd = _brd();
           window.conAddTable(
-            brd ? Math.max(24, Math.round(brd.clientWidth / 2) - cols * 50) : 60,
-            brd ? Math.max(24, Math.round(brd.clientHeight / 2) - rows * 18) : 60,
+            brd ? Math.max(24, Math.round((brd.scrollLeft || 0) + brd.clientWidth / 2) - cols * 50) : 60,
+            brd ? Math.max(24, Math.round((brd.scrollTop || 0) + brd.clientHeight / 2) - rows * 18) : 60,
             rows, cols
           );
         };

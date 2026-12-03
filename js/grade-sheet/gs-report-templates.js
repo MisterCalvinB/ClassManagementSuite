@@ -424,7 +424,10 @@
     const {
       fullName, className, year, semLabel, studentAvg, classSemStats,
       rank, totalStudents, passedCount, gradedCount, belowPassCount,
-      timelineSvg, gaugeSvg, testRowsHtml, fitPage, reportCss, autoScaleScript
+      timelineSvg, gaugeSvg, testRowsHtml, fitPage, reportCss, autoScaleScript,
+      stuSemKpi = true, stuSemRank = true, stuSemTimeline = true, stuSemGauge = true,
+      stuSemTable = true, stuSemColDate = true, stuSemColMean = true,
+      stuSemColDelta = true, stuSemColNotes = true
     } = ctx;
 
     const bm = formatBenchmarkSummary({ studentVal: studentAvg, classMean: classSemStats.mean, fmtFn: ctx.fmtAvg });
@@ -432,19 +435,27 @@
     const statusText = isPassing ? tr('gsRptStatusSufficient', 'Passing') : tr('gsRptStatusInsufficient', 'Needs Support');
     const statusColor = isPassing ? '#166534' : '#991b1b';
 
-    const tableHtml = `<div class="section-heading" style="margin-top:6px;">${esc(tr('gsRptCriteriaBreakdown', 'Assessment Breakdown'))}</div>
+    const rankSubPart = stuSemRank ? ` · ${esc(tr('gsRptClassRank', 'Class Rank'))}: #${rank || '-'} ${esc(tr('gsRptOfStudents', 'of {n} students', { n: totalStudents }))}` : '';
+    const chartsHtml = (stuSemTimeline || stuSemGauge)
+      ? `<div style="display:grid;grid-template-columns:${(stuSemTimeline && stuSemGauge) ? '1.25fr 1fr' : '1fr'};gap:6px;align-items:stretch;margin-bottom:6px;">
+          ${stuSemTimeline ? `<div>${timelineSvg}</div>` : ''}
+          ${stuSemGauge ? `<div style="display:flex;align-items:stretch;">${gaugeSvg}</div>` : ''}
+        </div>`
+      : '';
+
+    const tableHtml = stuSemTable ? `<div class="section-heading" style="margin-top:6px;">${esc(tr('gsRptCriteriaBreakdown', 'Assessment Breakdown'))}</div>
       <table class="report-table">
         <thead><tr>
           <th class="center" style="width:40px;">#</th>
           <th style="width:140px;">${esc(tr('gsTestName', 'Test Name'))}</th>
-          <th class="center" style="width:80px;">${esc(tr('gsColDate', 'Date'))}</th>
+          ${stuSemColDate ? `<th class="center" style="width:80px;">${esc(tr('gsColDate', 'Date'))}</th>` : ''}
           <th class="center" style="width:65px;background:#fff9c4;">${esc(tr('gsColGrade', 'Grade'))}</th>
-          <th class="center" style="width:80px;">${esc(tr('gsRptClassAverage', 'Class Average'))}</th>
-          <th class="center" style="width:65px;">${esc(tr('gsColDelta', 'Delta'))}</th>
-          <th>${esc(tr('gsRptTeacherFeedback', 'Teacher Feedback & Observations'))}</th>
+          ${stuSemColMean ? `<th class="center" style="width:80px;">${esc(tr('gsRptClassAverage', 'Class Average'))}</th>` : ''}
+          ${stuSemColDelta ? `<th class="center" style="width:65px;">${esc(tr('gsColDelta', 'Delta'))}</th>` : ''}
+          ${stuSemColNotes ? `<th>${esc(tr('gsRptTeacherFeedback', 'Teacher Feedback & Observations'))}</th>` : ''}
         </tr></thead>
         <tbody>${testRowsHtml}</tbody>
-      </table>`;
+      </table>` : '';
 
     if (templateId === 'compact') {
       return `<!DOCTYPE html><html><head><meta charset="utf-8">
@@ -454,14 +465,14 @@
           <div class="report-header">
             <div>
               <div class="report-title">${esc(fullName)} — ${esc(semLabel)}</div>
-              <div class="report-subtitle">${esc(className)} · ${esc(year)} · ${esc(tr('gsRptClassRank', 'Class Rank'))}: #${rank || '-'} ${esc(tr('gsRptOfStudents', 'of {n} students', { n: totalStudents }))}</div>
+              <div class="report-subtitle">${esc(className)} · ${esc(year)}${rankSubPart}</div>
             </div>
             <div class="badge" style="font-size:15px;">${studentAvg != null ? esc(ctx.fmtAvg(studentAvg)) : '-'}</div>
           </div>
-          <div style="display:grid;grid-template-columns:1fr 1.2fr;gap:8px;margin-bottom:8px;">
-            ${renderBenchmarkComparisonCard({ studentVal: studentAvg, classMean: classSemStats.mean, fmtFn: ctx.fmtAvg, compact: true })}
-            <div>${gaugeSvg}</div>
-          </div>
+          ${(stuSemKpi || stuSemGauge) ? `<div style="display:grid;grid-template-columns:${(stuSemKpi && stuSemGauge) ? '1fr 1.2fr' : '1fr'};gap:8px;margin-bottom:8px;">
+            ${stuSemKpi ? renderBenchmarkComparisonCard({ studentVal: studentAvg, classMean: classSemStats.mean, fmtFn: ctx.fmtAvg, compact: true }) : ''}
+            ${stuSemGauge ? `<div>${gaugeSvg}</div>` : ''}
+          </div>` : ''}
           ${tableHtml}
         </div>
         ${autoScaleScript}
@@ -480,16 +491,15 @@
           <div class="report-header">
             <div>
               <div class="report-title">${esc(fullName)} — ${esc(semLabel)}</div>
-              <div class="report-subtitle">${esc(className)} · ${esc(year)}</div>
+              <div class="report-subtitle">${esc(className)} · ${esc(year)}${rankSubPart}</div>
             </div>
             <div class="badge" style="font-size:15px;color:${statusColor};">${esc(statusText)} (${studentAvg != null ? esc(ctx.fmtAvg(studentAvg)) : '-'})</div>
           </div>
-          <div style="background:#fffbeb;border:2px solid #333;box-shadow:3px 3px 0 #555;border-radius:6px;padding:10px 12px;font-size:11px;margin-bottom:8px;">
-            <div style="font-weight:700;margin-bottom:4px;">${esc(intro)}</div>
+          <div style="background:var(--exp-bg-alt, #fffbeb);border:var(--exp-border-width, 2px) solid var(--exp-border-color, #333);box-shadow:var(--exp-shadow-sm, 3px 3px 0 #555);border-radius:var(--exp-border-radius-sm, 6px);padding:8px 12px;font-size:11px;margin-bottom:6px;">
+            <div style="font-weight:700;margin-bottom:3px;">${esc(intro)}</div>
             <div>${esc(bm.summarySentence)} ${esc(tr('gsRptTestsPassed', 'Tests Passed'))}: <strong>${passedCount} / ${gradedCount}</strong>.</div>
           </div>
-          <div>${timelineSvg}</div>
-          <div style="margin-top:4px;">${gaugeSvg}</div>
+          ${chartsHtml}
           ${tableHtml}
         </div>
         ${autoScaleScript}
@@ -504,27 +514,24 @@
         <div class="report-header">
           <div>
             <div class="report-title">${esc(fullName)} — ${esc(semLabel)}</div>
-            <div class="report-subtitle">${esc(className)} · ${esc(year)} · ${esc(tr('gsRptClassRank', 'Class Rank'))}: #${rank || '-'} ${esc(tr('gsRptOfStudents', 'of {n} students', { n: totalStudents }))}</div>
+            <div class="report-subtitle">${esc(className)} · ${esc(year)}${rankSubPart}</div>
           </div>
           <div class="report-meta">${new Date().toLocaleDateString()}</div>
         </div>
-        <div style="display:grid;grid-template-columns:1.4fr 0.8fr 0.8fr;gap:6px;margin-bottom:6px;align-items:stretch;">
+        ${stuSemKpi ? `<div style="display:grid;grid-template-columns:${stuSemRank ? '1.4fr 0.8fr 0.8fr' : '1.4fr 1fr'};gap:6px;margin-bottom:6px;align-items:stretch;">
           ${renderBenchmarkComparisonCard({ studentVal: studentAvg, classMean: classSemStats.mean, fmtFn: ctx.fmtAvg })}
           <div class="kpi-card" style="padding:6px 8px;">
             <div class="kpi-label" style="font-size:8.5px;">${esc(tr('gsRptTestsPassed', 'Tests Passed'))}</div>
             <div class="kpi-value" style="font-size:14.5px;">${passedCount} / ${gradedCount}</div>
             <div class="kpi-sub">${belowPassCount ? esc(tr('gsRptTestsBelowPass', '{n} below pass mark', { n: belowPassCount })) : esc(tr('gsRptAllTestsPassed', 'All tests passed'))}</div>
           </div>
-          <div class="kpi-card" style="padding:6px 8px;">
+          ${stuSemRank ? `<div class="kpi-card" style="padding:6px 8px;">
             <div class="kpi-label" style="font-size:8.5px;">${esc(tr('gsRptClassRank', 'Class Rank'))}</div>
             <div class="kpi-value" style="font-size:14.5px;">#${rank || '-'}</div>
             <div class="kpi-sub" style="color:${statusColor};font-weight:700;">${esc(statusText)}</div>
-          </div>
-        </div>
-        <div style="display:grid;grid-template-columns:1.25fr 1fr;gap:6px;align-items:stretch;margin-bottom:6px;">
-          <div>${timelineSvg}</div>
-          <div style="display:flex;align-items:stretch;">${gaugeSvg}</div>
-        </div>
+          </div>` : ''}
+        </div>` : ''}
+        ${chartsHtml}
         ${tableHtml}
       </div>
       ${autoScaleScript}
@@ -534,26 +541,37 @@
   function buildStudentYearHtml(templateId, ctx) {
     const {
       fullName, className, year, c, classYearStats, totalStudents,
-      timelineSvg, quartileSvg, testRowsHtml, fitPage, reportCss, autoScaleScript
+      timelineSvg, quartileSvg, testRowsHtml, fitPage, reportCss, autoScaleScript,
+      stuSemKpi = true, stuSemRank = true, stuSemTimeline = true, stuSemGauge = true,
+      stuSemTable = true, stuSemColDate = true, stuSemColMean = true,
+      stuSemColDelta = true, stuSemColNotes = true
     } = ctx;
 
     const bm = formatBenchmarkSummary({ studentVal: c.yearAvg, classMean: classYearStats.mean, fmtFn: ctx.fmtAvg });
     const prog = (c.sem2Avg != null && c.sem1Avg != null) ? (c.sem2Avg - c.sem1Avg) : null;
     const progLabel = prog == null ? '—' : (Math.abs(prog) < 0.05 ? tr('gsRptSteady', 'Steady vs. S1') : (prog > 0 ? tr('gsRptImproved', 'Improved vs. S1') : tr('gsRptDeclined', 'Lower vs. S1')));
 
-    const tableHtml = `<div class="section-heading" style="margin-top:6px;">${esc(tr('gsRptCriteriaBreakdown', 'Annual Assessment History'))}</div>
+    const rankSubPart = stuSemRank ? ` · ${esc(tr('gsRptClassRank', 'Class Rank'))}: #${c.rank || '-'} ${esc(tr('gsRptOfStudents', 'of {n} students', { n: totalStudents }))}` : '';
+    const chartsHtml = (stuSemTimeline || stuSemGauge)
+      ? `<div style="display:grid;grid-template-columns:${(stuSemTimeline && stuSemGauge) ? '1.25fr 1fr' : '1fr'};gap:6px;align-items:stretch;margin-bottom:4px;">
+          ${stuSemTimeline ? `<div>${timelineSvg}</div>` : ''}
+          ${stuSemGauge ? `<div style="display:flex;align-items:stretch;">${quartileSvg}</div>` : ''}
+        </div>`
+      : '';
+
+    const tableHtml = stuSemTable ? `<div class="section-heading" style="margin-top:6px;">${esc(tr('gsRptCriteriaBreakdown', 'Annual Assessment History'))}</div>
       <table class="report-table">
         <thead><tr>
           <th class="center" style="width:40px;">Sem</th>
           <th style="width:130px;">${esc(tr('gsTestName', 'Test Name'))}</th>
-          <th class="center" style="width:75px;">${esc(tr('gsColDate', 'Date'))}</th>
+          ${stuSemColDate ? `<th class="center" style="width:75px;">${esc(tr('gsColDate', 'Date'))}</th>` : ''}
           <th class="center" style="width:65px;background:#fff9c4;">${esc(tr('gsColGrade', 'Grade'))}</th>
-          <th class="center" style="width:80px;">${esc(tr('gsRptClassAverage', 'Class Average'))}</th>
-          <th class="center" style="width:65px;">${esc(tr('gsColDelta', 'Delta'))}</th>
-          <th>${esc(tr('gsRptTeacherFeedback', 'Teacher Feedback & Observations'))}</th>
+          ${stuSemColMean ? `<th class="center" style="width:80px;">${esc(tr('gsRptClassAverage', 'Class Average'))}</th>` : ''}
+          ${stuSemColDelta ? `<th class="center" style="width:65px;">${esc(tr('gsColDelta', 'Delta'))}</th>` : ''}
+          ${stuSemColNotes ? `<th>${esc(tr('gsRptTeacherFeedback', 'Teacher Feedback & Observations'))}</th>` : ''}
         </tr></thead>
         <tbody>${testRowsHtml}</tbody>
-      </table>`;
+      </table>` : '';
 
     if (templateId === 'compact') {
       return `<!DOCTYPE html><html><head><meta charset="utf-8">
@@ -563,18 +581,18 @@
           <div class="report-header">
             <div>
               <div class="report-title">${esc(fullName)}</div>
-              <div class="report-subtitle">${esc(className)} · ${esc(year)} · #${c.rank || '-'} ${esc(tr('gsRptOfStudents', 'of {n} students', { n: totalStudents }))}</div>
+              <div class="report-subtitle">${esc(className)} · ${esc(year)}${stuSemRank ? ` · #${c.rank || '-'} ${esc(tr('gsRptOfStudents', 'of {n} students', { n: totalStudents }))}` : ''}</div>
             </div>
             <div class="badge" style="font-size:15px;">${c.yearAvg != null ? esc(ctx.fmtAvg(c.yearAvg)) : '-'}</div>
           </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+          ${stuSemKpi ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
             ${renderBenchmarkComparisonCard({ studentVal: c.yearAvg, classMean: classYearStats.mean, fmtFn: ctx.fmtAvg, compact: true })}
             <div class="kpi-card">
               <div class="kpi-label">${esc(tr('gsRptProgression', 'Semester Progression'))}</div>
               <div class="kpi-value">${prog != null ? esc((prog >= 0 ? '+' : '') + prog.toFixed(1)) : '—'}</div>
               <div class="kpi-sub">S1: ${c.sem1Avg != null ? esc(ctx.fmtAvg(c.sem1Avg)) : '-'} · S2: ${c.sem2Avg != null ? esc(ctx.fmtAvg(c.sem2Avg)) : '-'}</div>
             </div>
-          </div>
+          </div>` : ''}
           ${tableHtml}
         </div>
         ${autoScaleScript}
@@ -590,16 +608,15 @@
           <div class="report-header">
             <div>
               <div class="report-title">${esc(fullName)}</div>
-              <div class="report-subtitle">${esc(className)} · ${esc(year)}</div>
+              <div class="report-subtitle">${esc(className)} · ${esc(year)}${rankSubPart}</div>
             </div>
             <div class="badge" style="font-size:15px;">${c.yearAvg != null ? esc(ctx.fmtAvg(c.yearAvg)) : '-'}</div>
           </div>
-          <div style="background:#fffbeb;border:2px solid #333;box-shadow:3px 3px 0 #555;border-radius:6px;padding:10px 12px;font-size:11px;margin-bottom:8px;">
-            <div style="font-weight:700;margin-bottom:4px;">${esc(intro)}</div>
+          <div style="background:var(--exp-bg-alt, #fffbeb);border:var(--exp-border-width, 2px) solid var(--exp-border-color, #333);box-shadow:var(--exp-shadow-sm, 3px 3px 0 #555);border-radius:var(--exp-border-radius-sm, 6px);padding:8px 12px;font-size:11px;margin-bottom:6px;">
+            <div style="font-weight:700;margin-bottom:3px;">${esc(intro)}</div>
             <div>${esc(bm.summarySentence)} ${esc(tr('gsRptProgression', 'Semester Progression'))}: <strong>${esc(progLabel)}</strong>.</div>
           </div>
-          <div>${timelineSvg}</div>
-          <div style="margin-top:4px;">${quartileSvg}</div>
+          ${chartsHtml}
           ${tableHtml}
         </div>
         ${autoScaleScript}
@@ -614,11 +631,11 @@
         <div class="report-header">
           <div>
             <div class="report-title">${esc(fullName)}</div>
-            <div class="report-subtitle">${esc(className)} · ${esc(year)} · ${esc(tr('gsRptClassRank', 'Class Rank'))}: #${c.rank || '-'} ${esc(tr('gsRptOfStudents', 'of {n} students', { n: totalStudents }))}</div>
+            <div class="report-subtitle">${esc(className)} · ${esc(year)}${rankSubPart}</div>
           </div>
           <div class="report-meta">${new Date().toLocaleDateString()}</div>
         </div>
-        <div style="display:grid;grid-template-columns:1.4fr 0.8fr 0.8fr;gap:6px;margin-bottom:6px;align-items:stretch;">
+        ${stuSemKpi ? `<div style="display:grid;grid-template-columns:1.4fr 0.8fr 0.8fr;gap:6px;margin-bottom:6px;align-items:stretch;">
           ${renderBenchmarkComparisonCard({ studentVal: c.yearAvg, classMean: classYearStats.mean, fmtFn: ctx.fmtAvg })}
           <div class="kpi-card" style="padding:6px 8px;">
             <div class="kpi-label" style="font-size:8.5px;">S1 / S2</div>
@@ -630,12 +647,9 @@
             <div class="kpi-value" style="font-size:14px;color:${prog != null && prog >= 0 ? '#166534' : '#991b1b'};">${prog != null ? esc((prog >= 0 ? '+' : '') + prog.toFixed(1)) : '—'}</div>
             <div class="kpi-sub">${esc(progLabel)}</div>
           </div>
-        </div>
-        <div style="display:grid;grid-template-columns:1.25fr 1fr;gap:6px;align-items:stretch;margin-bottom:4px;">
-          <div>${timelineSvg}</div>
-          <div style="display:flex;align-items:stretch;">${quartileSvg}</div>
-        </div>
-        ${classYearStats.median != null ? `<div style="font-size:9.5px;color:#475569;font-weight:600;margin-top:3px;">${esc(tr('gsRptClassMedian', 'Class Middle (Median): {val}', { val: classYearStats.median.toFixed(2) }))} · ${esc(tr('gsRptMiddle50', 'Middle 50% of Class: {q1} - {q3}', { q1: (classYearStats.q1 != null ? classYearStats.q1.toFixed(2) : '-'), q3: (classYearStats.q3 != null ? classYearStats.q3.toFixed(2) : '-') }))}</div>` : ''}
+        </div>` : ''}
+        ${chartsHtml}
+        ${(stuSemGauge && classYearStats.median != null) ? `<div style="font-size:9.5px;color:#475569;font-weight:600;margin-top:3px;">${esc(tr('gsRptClassMedian', 'Class Middle (Median): {val}', { val: classYearStats.median.toFixed(2) }))} · ${esc(tr('gsRptMiddle50', 'Middle 50% of Class: {q1} - {q3}', { q1: (classYearStats.q1 != null ? classYearStats.q1.toFixed(2) : '-'), q3: (classYearStats.q3 != null ? classYearStats.q3.toFixed(2) : '-') }))}</div>` : ''}
         ${tableHtml}
       </div>
       ${autoScaleScript}

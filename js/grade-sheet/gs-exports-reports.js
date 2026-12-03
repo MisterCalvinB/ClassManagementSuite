@@ -2013,13 +2013,18 @@
           padding: ${fitToOnePage ? '2.5px 5px' : '4px 6px'};
           text-align: left;
           color: var(--exp-text-color, #1e293b);
-          overflow-wrap: anywhere;
+          overflow-wrap: normal;
+          word-break: normal;
         }
         table.report-table { table-layout: auto; }
         table.report-table th, table.report-table td {
           padding: ${fitToOnePage ? '2px 4px' : '3px 5px'};
         }
-        table.report-table th:first-child, table.report-table td:first-child { white-space: normal; word-break: break-word; }
+        table.report-table th:first-child, table.report-table td:first-child { white-space: nowrap; }
+        .col-student-name, table.report-table th.col-student-name, table.report-table td.col-student-name {
+          white-space: nowrap !important;
+          width: 1%;
+        }
         th, thead th, table.report-table th, .scale-table thead th { background: var(--exp-table-th-bg, #f0f0eb); font-weight: 800; color: var(--exp-text-color, #1e293b); border-bottom: 2px solid #000000 !important; }
         table.report-table td.center, table.report-table th.center { text-align: center; padding: ${fitToOnePage ? '2px 3px' : '3px 3px'}; white-space: nowrap; }
         table.report-table td.right, table.report-table th.right { text-align: right; padding: ${fitToOnePage ? '2px 3px' : '3px 3px'}; white-space: nowrap; }
@@ -2698,7 +2703,7 @@
         }).join('') : '';
         return `<tr>
           ${colRank ? `<td class="center" style="font-weight:700;">${idx + 1}</td>` : ''}
-          <td style="font-weight:700;">${escapeHtml(fullName)}</td>
+          <td class="col-student-name" style="font-weight:700;">${escapeHtml(fullName)}</td>
           ${s1Cells}
           ${colAvg ? `<td class="center" style="font-weight:700;${gradeColor(r.sem1Avg)}">${r.sem1Avg != null ? fmtAvg(r.sem1Avg) : '-'}</td>` : ''}
           ${s2Cells}
@@ -2785,7 +2790,7 @@
             <thead>
               <tr>
                 ${colRank ? `<th class="center" style="width:36px;">#</th>` : ''}
-                <th style="width:180px;">${t('gsColStudentName') || 'Student Name'}</th>
+                <th class="col-student-name">${t('gsColStudentName') || 'Student Name'}</th>
                 ${colTests ? s1TestNames.map(t => `<th class="center">${esc(t)}</th>`).join('') : ''}
                 ${colAvg ? `<th class="center cell-sem1-avg">${t('gsColS1Avg') || 'S1 Avg'}</th>` : ''}
                 ${colTests ? s2TestNames.map(t => `<th class="center">${esc(t)}</th>`).join('') : ''}
@@ -2899,7 +2904,7 @@
         }).join('') : '';
         return `<tr>
           ${colRank ? `<td class="center" style="font-weight:700;">${idx + 1}</td>` : ''}
-          <td style="font-weight:700;">${escapeHtml(fullName)}</td>
+          <td class="col-student-name" style="font-weight:700;">${escapeHtml(fullName)}</td>
           ${testCells}
           ${colAvg ? `<td class="center" style="font-weight:800;${gradeColor(r.semAvg)}">${r.semAvg != null ? fmtAvg(r.semAvg) : '-'}</td>` : ''}
         </tr>`;
@@ -2968,7 +2973,7 @@
             <thead>
               <tr>
                 ${colRank ? `<th class="center" style="width:36px;">#</th>` : ''}
-                <th style="width:200px;">${t('gsColStudentName') || 'Student Name'}</th>
+                <th class="col-student-name">${t('gsColStudentName') || 'Student Name'}</th>
                 ${colTests ? testNames.map(t => `<th class="center">${esc(t)}</th>`).join('') : ''}
                 ${colAvg ? `<th class="center" style="background:#fff9c4;width:80px;">${t('gsHeaderSemAvg') || 'Sem Avg'}</th>` : ''}
               </tr>
@@ -3078,7 +3083,7 @@
         const ptsStr = defaultTotals.totalPossible > 0 ? `${fmtN(r.scoredTotal)} / ${fmtN(defaultTotals.totalPossible)}` : '-';
         return `<tr>
           <td class="center" style="font-weight:700;">${idx + 1}</td>
-          <td style="font-weight:700;">${escapeHtml(fullName)}</td>
+          <td class="col-student-name" style="font-weight:700;">${escapeHtml(fullName)}</td>
           <td class="center" style="font-weight:800;${gradeColor(r.grade, config)}">${r.grade != null ? fmtN(r.grade) : '-'}</td>
           <td class="center" style="font-weight:700;">${ptsStr}</td>
           ${critCells}
@@ -3135,7 +3140,7 @@
             <thead>
               <tr>
                 <th class="center" style="width:36px;">#</th>
-                <th style="width:180px;">Student Name</th>
+                <th class="col-student-name">Student Name</th>
                 <th class="center" style="width:65px;background:#fff9c4;">Grade</th>
                 <th class="center" style="width:90px;">Total Points</th>
                 ${(config.criteria || []).map(cr => {
@@ -3248,6 +3253,16 @@
       ensureClassStructures(classObj);
       const opts = (typeof options === 'object' && options !== null) ? options : {};
       const templateId = opts.individualTemplate || getReportTemplate();
+      const stuSemKpi = opts.stuSemKpi !== undefined ? !!opts.stuSemKpi : getClassReportOpt('stuSemKpi', true);
+      const stuSemRank = opts.stuSemRank !== undefined ? !!opts.stuSemRank : getClassReportOpt('stuSemRank', true);
+      const stuSemTimeline = opts.stuSemTimeline !== undefined ? !!opts.stuSemTimeline : getClassReportOpt('stuSemTimeline', true);
+      const stuSemGauge = opts.stuSemGauge !== undefined ? !!opts.stuSemGauge : getClassReportOpt('stuSemGauge', true);
+      const stuSemProgStyle = opts.stuSemProgStyle || getClassReportOpt('stuSemProgStyle', 'line');
+      const stuSemTable = opts.stuSemTable !== undefined ? !!opts.stuSemTable : getClassReportOpt('stuSemTable', true);
+      const stuSemColDate = opts.stuSemColDate !== undefined ? !!opts.stuSemColDate : getClassReportOpt('stuSemColDate', true);
+      const stuSemColMean = opts.stuSemColMean !== undefined ? !!opts.stuSemColMean : getClassReportOpt('stuSemColMean', true);
+      const stuSemColDelta = opts.stuSemColDelta !== undefined ? !!opts.stuSemColDelta : getClassReportOpt('stuSemColDelta', true);
+      const stuSemColNotes = opts.stuSemColNotes !== undefined ? !!opts.stuSemColNotes : getClassReportOpt('stuSemColNotes', true);
       const n1 = classObj.testCounts.sem1;
       const n2 = classObj.testCounts.sem2;
 
@@ -3280,14 +3295,25 @@
       const allClassYearAvgs = classObj.students.map(s => computeStudent(s, classObj).yearAvg).filter(v => v != null);
       const classYearStats = calcComprehensiveStats(allClassYearAvgs);
 
-      const timelineSvg = renderNeobrutalistSvgTimeline({
-        series: [
-          { name: "Student Score", data: studentTimeline, color: "#e53935", strokeWidth: 3 },
-          { name: "Class Mean", data: classTimelineData, color: "#1976d2", strokeWidth: 2 }
-        ],
-        categories: allTestCategories.length ? allTestCategories : ["No tests"],
-        title: "Student vs. Class Mean Progression"
-      });
+      const timelineSvg = stuSemProgStyle === 'bar'
+        ? renderNeobrutalistSvgGroupedBars({
+            categories: allTestCategories.length ? allTestCategories : ["No tests"],
+            series: [
+              { name: "Student Score", data: studentTimeline, color: "#e53935" },
+              { name: "Class Mean", data: classTimelineData, color: "#5b8fcc" }
+            ],
+            title: "Student vs. Class Mean Progression",
+            yMin: 1,
+            yMax: 6
+          })
+        : renderNeobrutalistSvgTimeline({
+            series: [
+              { name: "Student Score", data: studentTimeline, color: "#e53935", strokeWidth: 3 },
+              { name: "Class Mean", data: classTimelineData, color: "#1976d2", strokeWidth: 2 }
+            ],
+            categories: allTestCategories.length ? allTestCategories : ["No tests"],
+            title: "Student vs. Class Mean Progression"
+          });
 
       const quartileSvg = renderNeobrutalistSvgQuartileBox({
         min: classYearStats.min,
@@ -3326,11 +3352,11 @@
           testRows.push(`<tr>
             <td class="center" style="font-weight:700;">${sem.toUpperCase()}</td>
             <td style="font-weight:700;">${escapeHtml(tName)}</td>
-            <td class="center">${escapeHtml(cfg.testDate || '-')}</td>
+            ${stuSemColDate ? `<td class="center">${escapeHtml(cfg.testDate || '-')}</td>` : ''}
             <td class="center" style="font-weight:800;${gradeColor(g, cfg)}">${g != null ? fmtN(g) : '-'}</td>
-            <td class="center">${cMean != null ? cMean.toFixed(2) : '-'}</td>
-            <td class="center ${delta != null ? (delta >= 0 ? 'delta-pos' : 'delta-neg') : ''}" style="font-weight:800;">${deltaStr}</td>
-            <td style="font-size:9.5px;color:#333;">${notesHtml || '—'}</td>
+            ${stuSemColMean ? `<td class="center">${cMean != null ? cMean.toFixed(2) : '-'}</td>` : ''}
+            ${stuSemColDelta ? `<td class="center ${delta != null ? (delta >= 0 ? 'delta-pos' : 'delta-neg') : ''}" style="font-weight:800;">${deltaStr}</td>` : ''}
+            ${stuSemColNotes ? `<td style="font-size:9.5px;color:#333;">${notesHtml || '—'}</td>` : ''}
           </tr>`);
         }
       });
@@ -3356,7 +3382,9 @@
           fullName, className: classObj.name, year: classObj.year || '',
           c, classYearStats, totalStudents: classObj.students.length,
           timelineSvg, quartileSvg, testRowsHtml: testRows.join(''),
-          fitPage: fitToOnePage, reportCss, autoScaleScript, fmtAvg
+          fitPage: fitToOnePage, reportCss, autoScaleScript, fmtAvg,
+          stuSemKpi, stuSemRank, stuSemTimeline, stuSemGauge,
+          stuSemTable, stuSemColDate, stuSemColMean, stuSemColDelta, stuSemColNotes
         });
       }
       return `<!DOCTYPE html><html><head><meta charset="utf-8">
@@ -3366,12 +3394,12 @@
           <div class="report-header">
             <div>
               <div class="report-title">${esc(fullName)} — Annual Student Report</div>
-              <div class="report-subtitle">Class: ${esc(classObj.name)} &nbsp;·&nbsp; Year: ${esc(classObj.year || '')} &nbsp;·&nbsp; Rank: #${c.rank || '-'} of ${classObj.students.length}</div>
+              <div class="report-subtitle">Class: ${esc(classObj.name)} &nbsp;·&nbsp; Year: ${esc(classObj.year || '')}${stuSemRank ? ` &nbsp;·&nbsp; Rank: #${c.rank || '-'} of ${classObj.students.length}` : ''}</div>
             </div>
             <div class="report-meta">Generated: ${new Date().toLocaleDateString()}</div>
           </div>
 
-          <div class="kpi-grid">
+          ${stuSemKpi ? `<div class="kpi-grid">
             <div class="kpi-card">
               <div class="kpi-label">Annual Grade Avg</div>
               <div class="kpi-value" style="${gradeColor(c.yearAvg)}">${c.yearAvg != null ? fmtAvg(c.yearAvg) : '-'}</div>
@@ -3394,28 +3422,28 @@
               </div>
               <div class="kpi-sub">${(c.sem2Avg && c.sem1Avg && c.sem2Avg >= c.sem1Avg) ? 'Improved ▲' : 'Declined ▼'}</div>
             </div>
-          </div>
+          </div>` : ''}
 
-          <div>${timelineSvg}</div>
-          <div style="margin-top:2px;">${quartileSvg}</div>
+          ${stuSemTimeline ? `<div>${timelineSvg}</div>` : ''}
+          ${stuSemGauge ? `<div style="margin-top:2px;">${quartileSvg}</div>` : ''}
 
-          <div class="section-heading" style="margin-top:6px;">Complete Annual Assessment History</div>
+          ${stuSemTable ? `<div class="section-heading" style="margin-top:6px;">Complete Annual Assessment History</div>
           <table class="report-table">
             <thead>
               <tr>
                 <th class="center" style="width:40px;">Sem</th>
                 <th style="width:130px;">Test Name</th>
-                <th class="center" style="width:75px;">Date</th>
+                ${stuSemColDate ? `<th class="center" style="width:75px;">Date</th>` : ''}
                 <th class="center" style="width:65px;background:#fff9c4;">Grade</th>
-                <th class="center" style="width:75px;">Class Mean</th>
-                <th class="center" style="width:65px;">Delta</th>
-                <th>Observations & Notes</th>
+                ${stuSemColMean ? `<th class="center" style="width:75px;">Class Mean</th>` : ''}
+                ${stuSemColDelta ? `<th class="center" style="width:65px;">Delta</th>` : ''}
+                ${stuSemColNotes ? `<th>Observations & Notes</th>` : ''}
               </tr>
             </thead>
             <tbody>
               ${testRows.join('')}
             </tbody>
-          </table>
+          </table>` : ''}
         </div>
         ${getReportAutoScaleScript(false, fitToOnePage)}
       </body></html>`;
@@ -3425,6 +3453,16 @@
       ensureClassStructures(classObj);
       const opts = (typeof options === 'object' && options !== null) ? options : {};
       const templateId = opts.individualTemplate || getReportTemplate();
+      const stuSemKpi = opts.stuSemKpi !== undefined ? !!opts.stuSemKpi : getClassReportOpt('stuSemKpi', true);
+      const stuSemRank = opts.stuSemRank !== undefined ? !!opts.stuSemRank : getClassReportOpt('stuSemRank', true);
+      const stuSemTimeline = opts.stuSemTimeline !== undefined ? !!opts.stuSemTimeline : getClassReportOpt('stuSemTimeline', true);
+      const stuSemGauge = opts.stuSemGauge !== undefined ? !!opts.stuSemGauge : getClassReportOpt('stuSemGauge', true);
+      const stuSemProgStyle = opts.stuSemProgStyle || getClassReportOpt('stuSemProgStyle', 'line');
+      const stuSemTable = opts.stuSemTable !== undefined ? !!opts.stuSemTable : getClassReportOpt('stuSemTable', true);
+      const stuSemColDate = opts.stuSemColDate !== undefined ? !!opts.stuSemColDate : getClassReportOpt('stuSemColDate', true);
+      const stuSemColMean = opts.stuSemColMean !== undefined ? !!opts.stuSemColMean : getClassReportOpt('stuSemColMean', true);
+      const stuSemColDelta = opts.stuSemColDelta !== undefined ? !!opts.stuSemColDelta : getClassReportOpt('stuSemColDelta', true);
+      const stuSemColNotes = opts.stuSemColNotes !== undefined ? !!opts.stuSemColNotes : getClassReportOpt('stuSemColNotes', true);
       const semLabel = sem === "sem2" ? t('gsSem2') : t('gsSem1');
       const n = classObj.testCounts[sem];
 
@@ -3444,14 +3482,25 @@
       const allClassSemAvgs = classObj.students.map(s => sem === "sem1" ? computeStudent(s, classObj).sem1Avg : computeStudent(s, classObj).sem2Avg).filter(v => v != null);
       const classSemStats = calcComprehensiveStats(allClassSemAvgs);
 
-      const timelineSvg = renderNeobrutalistSvgTimeline({
-        series: [
-          { name: "Student Score", data: studentGrades, color: "#e53935", strokeWidth: 3 },
-          { name: "Class Mean", data: classMeans, color: "#1976d2", strokeWidth: 2 }
-        ],
-        categories: testNames.length ? testNames : ["No tests"],
-        title: `Student vs. Class Mean (${semLabel})`
-      });
+      const timelineSvg = stuSemProgStyle === 'bar'
+        ? renderNeobrutalistSvgGroupedBars({
+            categories: testNames.length ? testNames : ["No tests"],
+            series: [
+              { name: "Student Score", data: studentGrades, color: "#e53935" },
+              { name: "Class Mean", data: classMeans, color: "#5b8fcc" }
+            ],
+            title: `Student vs. Class Mean (${semLabel})`,
+            yMin: 1,
+            yMax: 6
+          })
+        : renderNeobrutalistSvgTimeline({
+            series: [
+              { name: "Student Score", data: studentGrades, color: "#e53935", strokeWidth: 3 },
+              { name: "Class Mean", data: classMeans, color: "#1976d2", strokeWidth: 2 }
+            ],
+            categories: testNames.length ? testNames : ["No tests"],
+            title: `Student vs. Class Mean (${semLabel})`
+          });
 
       const gaugeSvg = renderNeobrutalistSvgBenchmarkGauge({
         studentVal: studentAvg,
@@ -3482,11 +3531,11 @@
         testRows.push(`<tr>
           <td class="center" style="font-weight:700;">T${ti + 1}</td>
           <td style="font-weight:700;">${escapeHtml(tName)}</td>
-          <td class="center">${escapeHtml(cfg.testDate || '-')}</td>
+          ${stuSemColDate ? `<td class="center">${escapeHtml(cfg.testDate || '-')}</td>` : ''}
           <td class="center" style="font-weight:800;${gradeColor(g, cfg)}">${g != null ? fmtN(g) : '-'}</td>
-          <td class="center">${cMean != null ? cMean.toFixed(2) : '-'}</td>
-          <td class="center ${delta != null ? (delta >= 0 ? 'delta-pos' : 'delta-neg') : ''}" style="font-weight:800;">${deltaStr}</td>
-          <td style="font-size:9.5px;color:#333;">${notesHtml || '—'}</td>
+          ${stuSemColMean ? `<td class="center">${cMean != null ? cMean.toFixed(2) : '-'}</td>` : ''}
+          ${stuSemColDelta ? `<td class="center ${delta != null ? (delta >= 0 ? 'delta-pos' : 'delta-neg') : ''}" style="font-weight:800;">${deltaStr}</td>` : ''}
+          ${stuSemColNotes ? `<td style="font-size:9.5px;color:#333;">${notesHtml || '—'}</td>` : ''}
         </tr>`);
       }
 
@@ -3516,7 +3565,9 @@
           studentAvg, classSemStats, rank: c.rank, totalStudents: classObj.students.length,
           passedCount, gradedCount, belowPassCount,
           timelineSvg, gaugeSvg, testRowsHtml: testRows.join(''),
-          fitPage: fitToOnePage, reportCss, autoScaleScript, fmtAvg
+          fitPage: fitToOnePage, reportCss, autoScaleScript, fmtAvg,
+          stuSemKpi, stuSemRank, stuSemTimeline, stuSemGauge,
+          stuSemTable, stuSemColDate, stuSemColMean, stuSemColDelta, stuSemColNotes
         });
       }
       return `<!DOCTYPE html><html><head><meta charset="utf-8">
@@ -3526,12 +3577,12 @@
           <div class="report-header">
             <div>
               <div class="report-title">${esc(fullName)} — ${esc(semLabel)} Report</div>
-              <div class="report-subtitle">Class: ${esc(classObj.name)} &nbsp;·&nbsp; Year: ${esc(classObj.year || '')} &nbsp;·&nbsp; Rank: #${c.rank || '-'} of ${classObj.students.length}</div>
+              <div class="report-subtitle">Class: ${esc(classObj.name)} &nbsp;·&nbsp; Year: ${esc(classObj.year || '')}${stuSemRank ? ` &nbsp;·&nbsp; Rank: #${c.rank || '-'} of ${classObj.students.length}` : ''}</div>
             </div>
             <div class="report-meta">Generated: ${new Date().toLocaleDateString()}</div>
           </div>
 
-          <div class="kpi-grid">
+          ${stuSemKpi ? `<div class="kpi-grid">
             <div class="kpi-card">
               <div class="kpi-label">${semLabel} Avg</div>
               <div class="kpi-value" style="${gradeColor(studentAvg)}">${studentAvg != null ? fmtAvg(studentAvg) : '-'}</div>
@@ -3554,28 +3605,28 @@
               </div>
               <div class="kpi-sub">Pass threshold: 4.0</div>
             </div>
-          </div>
+          </div>` : ''}
 
-          <div>${timelineSvg}</div>
-          <div style="margin-top:2px;">${gaugeSvg}</div>
+          ${stuSemTimeline ? `<div>${timelineSvg}</div>` : ''}
+          ${stuSemGauge ? `<div style="margin-top:2px;">${gaugeSvg}</div>` : ''}
 
-          <div class="section-heading" style="margin-top:6px;">Semester Assessment Breakdown</div>
+          ${stuSemTable ? `<div class="section-heading" style="margin-top:6px;">Semester Assessment Breakdown</div>
           <table class="report-table">
             <thead>
               <tr>
                 <th class="center" style="width:40px;">#</th>
                 <th style="width:140px;">Test Name</th>
-                <th class="center" style="width:80px;">Date</th>
+                ${stuSemColDate ? `<th class="center" style="width:80px;">Date</th>` : ''}
                 <th class="center" style="width:65px;background:#fff9c4;">Grade</th>
-                <th class="center" style="width:75px;">Class Mean</th>
-                <th class="center" style="width:65px;">Delta</th>
-                <th>Observations & Notes</th>
+                ${stuSemColMean ? `<th class="center" style="width:75px;">Class Mean</th>` : ''}
+                ${stuSemColDelta ? `<th class="center" style="width:65px;">Delta</th>` : ''}
+                ${stuSemColNotes ? `<th>Observations & Notes</th>` : ''}
               </tr>
             </thead>
             <tbody>
               ${testRows.join('')}
             </tbody>
-          </table>
+          </table>` : ''}
         </div>
         ${getReportAutoScaleScript(false, fitToOnePage)}
       </body></html>`;
@@ -4242,7 +4293,17 @@
         classColTests: getClassReportOpt('classColTests', true),
         classColAvg: getClassReportOpt('classColAvg', true),
         classStatsRow: getClassReportOpt('classStatsRow', true),
-        classSortOrder: getClassReportOpt('classSortOrder', 'rank')
+        classSortOrder: getClassReportOpt('classSortOrder', 'rank'),
+        stuSemKpi: getClassReportOpt('stuSemKpi', true),
+        stuSemRank: getClassReportOpt('stuSemRank', true),
+        stuSemTimeline: getClassReportOpt('stuSemTimeline', true),
+        stuSemGauge: getClassReportOpt('stuSemGauge', true),
+        stuSemProgStyle: getClassReportOpt('stuSemProgStyle', 'line'),
+        stuSemTable: getClassReportOpt('stuSemTable', true),
+        stuSemColDate: getClassReportOpt('stuSemColDate', true),
+        stuSemColMean: getClassReportOpt('stuSemColMean', true),
+        stuSemColDelta: getClassReportOpt('stuSemColDelta', true),
+        stuSemColNotes: getClassReportOpt('stuSemColNotes', true)
       };
     }
 
@@ -4250,11 +4311,14 @@
       const opts = getReportOptions();
       const reportType = _currentActiveReport ? _currentActiveReport.reportType : null;
       const isClassSummary = reportType === 'class-semester' || reportType === 'class-year';
+      const isStuSem = reportType === 'student-semester' || reportType === 'student-year';
 
       const testGrid = document.getElementById('gs-report-options-test-grid');
       const classGrid = document.getElementById('gs-report-options-class-grid');
-      if (testGrid) testGrid.classList.toggle('hidden', isClassSummary);
+      const stuSemGrid = document.getElementById('gs-report-options-stu-sem-grid');
+      if (testGrid) testGrid.classList.toggle('hidden', isClassSummary || isStuSem);
       if (classGrid) classGrid.classList.toggle('hidden', !isClassSummary);
+      if (stuSemGrid) stuSemGrid.classList.toggle('hidden', !isStuSem);
 
       const s1s2Wrap = document.getElementById('gs-report-toggle-class-s1s2-wrap');
       if (s1s2Wrap) s1s2Wrap.style.display = (reportType === 'class-year') ? '' : 'none';
@@ -4285,6 +4349,18 @@
       if (progSel) progSel.value = opts.classProgStyle || 'line';
       const sortSel = document.getElementById('gs-report-select-class-sort');
       if (sortSel) sortSel.value = opts.classSortOrder || 'rank';
+
+      setChecked('gs-report-toggle-stusem-kpi', opts.stuSemKpi);
+      setChecked('gs-report-toggle-stusem-rank', opts.stuSemRank);
+      setChecked('gs-report-toggle-stusem-timeline', opts.stuSemTimeline);
+      setChecked('gs-report-toggle-stusem-gauge', opts.stuSemGauge);
+      setChecked('gs-report-toggle-stusem-table', opts.stuSemTable);
+      setChecked('gs-report-toggle-stusem-col-date', opts.stuSemColDate);
+      setChecked('gs-report-toggle-stusem-col-mean', opts.stuSemColMean);
+      setChecked('gs-report-toggle-stusem-col-delta', opts.stuSemColDelta);
+      setChecked('gs-report-toggle-stusem-col-notes', opts.stuSemColNotes);
+      const stuSemProgSel = document.getElementById('gs-report-select-stusem-prog-style');
+      if (stuSemProgSel) stuSemProgSel.value = opts.stuSemProgStyle || 'line';
     }
 
     function toggleReportOptionsMenu(forceState) {
@@ -4432,6 +4508,42 @@
 
       const titleEl = document.getElementById('gs-report-modal-title');
       if (titleEl) titleEl.textContent = _currentActiveReport.title;
+
+      const scopePillsWrap = document.getElementById('gs-report-scope-pills');
+      if (scopePillsWrap) {
+        const ctx = options.studentScopeCtx;
+        if (ctx && ctx.classObj && ctx.student) {
+          scopePillsWrap.innerHTML = '';
+          scopePillsWrap.classList.remove('hidden');
+          const cObj = ctx.classObj;
+          const stu = ctx.student;
+          const isAllSem = !cObj.semester || cObj.semester === 'all' || cObj.semester === 'both';
+          const showS1 = isAllSem || String(cObj.semester) === '1';
+          const showS2 = isAllSem || String(cObj.semester) === '2';
+          const pills = [];
+          if (showS1 && showS2) pills.push({ key: 'year', label: (typeof t === 'function' && t('gsScopeFullYear')) || 'Full Year', onClick: () => openStudentYearReport(cObj, stu) });
+          if (showS1) pills.push({ key: 'sem1', label: (typeof t === 'function' && t('gsSem1')) || 'Sem 1', onClick: () => openStudentSemesterReport(cObj, stu, 'sem1') });
+          if (showS2) pills.push({ key: 'sem2', label: (typeof t === 'function' && t('gsSem2')) || 'Sem 2', onClick: () => openStudentSemesterReport(cObj, stu, 'sem2') });
+          const tSem = ctx.sem || (appState && appState.activeTest ? appState.activeTest.semester : null);
+          const tIdx = ctx.testIndex != null ? ctx.testIndex : (appState && appState.activeTest ? appState.activeTest.testIndex : null);
+          if (tSem && tIdx != null) {
+            const tCfg = typeof getTestConfig === 'function' ? getTestConfig(cObj, tSem, tIdx) : null;
+            const tName = (tCfg && tCfg.testName) ? tCfg.testName : `T${tIdx + 1}`;
+            pills.push({ key: 'test', label: tName, onClick: () => openStudentTestReport(cObj, stu, tSem, tIdx) });
+          }
+          pills.forEach(p => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'gs-report-scope-pill' + (ctx.activeScope === p.key ? ' active' : '');
+            btn.textContent = p.label;
+            btn.addEventListener('click', p.onClick);
+            scopePillsWrap.appendChild(btn);
+          });
+        } else {
+          scopePillsWrap.innerHTML = '';
+          scopePillsWrap.classList.add('hidden');
+        }
+      }
 
       const frame = document.getElementById('gs-report-preview-frame');
       if (frame) {
@@ -4676,6 +4788,7 @@
 
     function openStudentYearReport(classObj, student) {
       if (!classObj || !student) return;
+      window._gsLastSelectedStudentId = student.id;
       const opts = getReportOptions();
       const html = buildStudentYearReportHtml(classObj, student, opts.fitToOnePage, opts);
       const slug = slugifyForPath(classObj.name || "class");
@@ -4694,6 +4807,7 @@
       openReportModal(html, `${student.firstName} ${student.lastName} — Annual Student Report`, `${slug}-${stuSlug}-year-report`, {
         isLandscape: false,
         reportType: 'student-year',
+        studentScopeCtx: { classObj, student, activeScope: 'year' },
         markdown: buildMd(),
         rebuildMarkdown: buildMd,
         rebuild: (options) => {
@@ -4705,6 +4819,7 @@
 
     function openStudentSemesterReport(classObj, student, sem) {
       if (!classObj || !student) return;
+      window._gsLastSelectedStudentId = student.id;
       const opts = getReportOptions();
       const html = buildStudentSemesterReportHtml(classObj, student, sem, opts.fitToOnePage, opts);
       const slug = slugifyForPath(classObj.name || "class");
@@ -4724,6 +4839,7 @@
       openReportModal(html, `${student.firstName} ${student.lastName} — ${sem.toUpperCase()} Student Report`, `${slug}-${stuSlug}-${sem}-report`, {
         isLandscape: false,
         reportType: 'student-semester',
+        studentScopeCtx: { classObj, student, activeScope: sem },
         markdown: buildMd(),
         rebuildMarkdown: buildMd,
         rebuild: (options) => {
@@ -4735,6 +4851,7 @@
 
     function openStudentTestReport(classObj, student, sem, testIndex) {
       if (!classObj || !student) return;
+      window._gsLastSelectedStudentId = student.id;
       const opts = getReportOptions();
       const html = buildStudentTestReportHtml(classObj, student, sem, testIndex, opts.includeCompetences, opts.includeExerciseMeans, opts.fitToOnePage, opts);
       const slug = slugifyForPath(classObj.name || "class");
@@ -4763,6 +4880,7 @@
       openReportModal(html, `${student.firstName} ${student.lastName} — ${sem.toUpperCase()} T${testIndex + 1} Report`, `${slug}-${stuSlug}-${sem}-t${testIndex + 1}-report`, {
         isLandscape: false,
         reportType: 'student-test',
+        studentScopeCtx: { classObj, student, activeScope: 'test', sem, testIndex },
         markdown: buildMd(),
         rebuildMarkdown: buildMd,
         rebuild: (options) => {
@@ -4906,6 +5024,9 @@
             : `${s.firstName || ''} ${s.lastName || ''}`.trim();
           sel.appendChild(opt);
         });
+        if (window._gsLastSelectedStudentId && (classObj.students || []).some(s => s.id === window._gsLastSelectedStudentId)) {
+          sel.value = window._gsLastSelectedStudentId;
+        }
       }
       if (scopeSel) {
         scopeSel.value = defaultScope || "year";

@@ -118,18 +118,21 @@ function updateHistoryTable(sessions) {
 
         const session = sessions.find(s => s.id === metric.date);
         const isExam = isExamSession(session, currentGroupId);
+        const sessionTags = (typeof getSessionTags === 'function') ? getSessionTags(session, currentGroupId) : [];
         const notes = getGroupSessionNotes(session);
         const objectives = getSessionObjectives(session);
         const sessionEvents = getSessionTeamRoleEvents(session, currentGroupId);
         const slot = resolveSessionPlannerSlot(session, currentGroupId);
 
-        const sig = `${orderKey}|${hiddenKey}|${metric.time || ''}|${metric.picks}|${metric.pluses}|${metric.minuses}|${metric.teamPluses || 0}|${metric.teamMinuses || 0}|${metric.badgePositive || 0}|${metric.badgeNegative || 0}|${sessionEvents.length}|${metric.students}|${metric.badges || ''}|${isExam ? 1 : 0}|${notes || ''}|${objectives || ''}|${slot ? slot.time + '-' + slot.timeEnd : ''}`;
+        const sig = `${orderKey}|${hiddenKey}|${metric.time || ''}|${metric.picks}|${metric.pluses}|${metric.minuses}|${metric.teamPluses || 0}|${metric.teamMinuses || 0}|${metric.badgePositive || 0}|${metric.badgeNegative || 0}|${sessionEvents.length}|${metric.students}|${metric.badges || ''}|${isExam ? 1 : 0}|${sessionTags.join(',')}|${notes || ''}|${objectives || ''}|${slot ? slot.time + '-' + slot.timeEnd : ''}`;
         if (row.dataset.syncSig === sig) return;
         row.dataset.syncSig = sig;
 
         const date = new Date(metric.date);
         const dateStr = date.toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
-        const examBadge = isExam ? ` <span class="pt-exam-pill" title="${t('ptActionExitExamTitle') || t('ptBadgeExam')}" onclick="event.stopPropagation(); toggleSessionExam('${session ? session.id : metric.date}')">${t('ptBadgeExam')}</span>` : '';
+        const tagPillsHtml = (typeof renderSessionTagPillsHtml === 'function')
+            ? renderSessionTagPillsHtml(session, currentGroupId)
+            : (isExam ? ` <span class="pt-exam-pill" title="${t('ptActionExitExamTitle') || t('ptBadgeExam')}" onclick="event.stopPropagation(); toggleSessionExam('${session ? session.id : metric.date}')">${t('ptBadgeExam')}</span>` : '');
         const notesPreview = notes ? notes.substring(0, 50) : '';
         const objectivesPreview = objectives ? objectives.replace(/\s+/g, ' ').substring(0, 60) : '';
 
@@ -152,7 +155,7 @@ function updateHistoryTable(sessions) {
         }
 
         const cells = {
-            date: `<td>${dateStr}${examBadge}</td>`,
+            date: `<td>${dateStr}${tagPillsHtml}</td>`,
             time: `<td>${timeCellContent}</td>`,
             picks: `<td>${metric.picks}</td>`,
             pluses: `<td>${metric.pluses}</td>`,
@@ -204,6 +207,19 @@ function updateHistoryTable(sessions) {
             });
             actionsWrap.appendChild(examBtn);
 
+            const tagsBtn = document.createElement('button');
+            tagsBtn.type = 'button';
+            tagsBtn.className = 'btn-tags-row';
+            tagsBtn.title = t('ptEditSessionTagsTitle') || 'Edit Session Details & Tags';
+            tagsBtn.innerHTML = `<img src="../assets/icons/plus.svg" class="btn-icon" alt="" /> <span>${t('ptTagRowBtn') || 'Tags'}</span>`;
+            tagsBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (typeof openAddSessionModal === 'function') {
+                    openAddSessionModal(session ? session.id : metric.date);
+                }
+            });
+            actionsWrap.appendChild(tagsBtn);
+
             const deleteBtn = document.createElement('button');
             deleteBtn.type = 'button';
             deleteBtn.className = 'btn-reset-row';
@@ -252,6 +268,9 @@ async function toggleSessionExam(sessionId) {
 
     session.isExam = newExam;
     session.examSession = newExam;
+    const existingTags = Array.isArray(session.tags) ? session.tags.filter(tag => String(tag || '').toLowerCase() !== 'exam') : [];
+    if (newExam) existingTags.unshift('exam');
+    session.tags = existingTags;
 
     if (session.groups && typeof session.groups === 'object') {
         const targetGroups = (currentGroupId && session.groups[currentGroupId])
@@ -611,7 +630,7 @@ function updateStudentDetails() {
         const examBadge = isExam ? ` <span class="pt-exam-pill" title="${t('ptBadgeExam')}">${t('ptBadgeExam')}</span>` : '';
 
         const cells = {
-            date: `<td>${dateStr}${examBadge}</td>`,
+            date: `<td>${dateStr}${tagPillsHtml}</td>`,
             time: `<td>${session.time || '-'}</td>`,
             picked: `<td>${student.isPicked ? '✓' : '-'}</td>`,
             absent: `<td>${student.isAbsent ? '✓' : '-'}</td>`,

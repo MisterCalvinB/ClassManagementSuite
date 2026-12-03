@@ -39,6 +39,35 @@
       el.addEventListener('click', handler);
     })();
     (function () {
+      var addBtn = document.getElementById('addSessionBtn');
+      if (addBtn) addBtn.addEventListener('click', function () { if (typeof openAddSessionModal === 'function') openAddSessionModal(); });
+      var closeBtn = document.getElementById('ptAddSessionCloseBtn');
+      if (closeBtn) closeBtn.addEventListener('click', function () { if (typeof closeAddSessionModal === 'function') closeAddSessionModal(); });
+      var cancelBtn = document.getElementById('ptAddSessionCancelBtn');
+      if (cancelBtn) cancelBtn.addEventListener('click', function () { if (typeof closeAddSessionModal === 'function') closeAddSessionModal(); });
+      var saveBtn = document.getElementById('ptAddSessionSaveBtn');
+      if (saveBtn) saveBtn.addEventListener('click', function () { if (typeof saveAddSessionModal === 'function') saveAddSessionModal(); });
+      var addTagBtn = document.getElementById('ptAddSessionAddCustomTagBtn');
+      if (addTagBtn) addTagBtn.addEventListener('click', function () { if (typeof addCustomSessionTagFromInput === 'function') addCustomSessionTagFromInput(); });
+      var customTagInput = document.getElementById('ptAddSessionCustomTagInput');
+      if (customTagInput) {
+        customTagInput.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            if (typeof addCustomSessionTagFromInput === 'function') addCustomSessionTagFromInput();
+          }
+        });
+      }
+      var dateInput = document.getElementById('ptAddSessionDateInput');
+      if (dateInput) dateInput.addEventListener('change', function () { if (typeof updateAddSessionDateNotice === 'function') updateAddSessionDateNotice(); });
+      var modal = document.getElementById('ptAddSessionModal');
+      if (modal) {
+        modal.addEventListener('click', function (e) {
+          if (e.target === modal && typeof closeAddSessionModal === 'function') closeAddSessionModal();
+        });
+      }
+    })();
+    (function () {
       var el = document.querySelector('[data-ptev-7]');
       if (!el) return;
       var handler = function (event) { openSessionTimelineModal() };
