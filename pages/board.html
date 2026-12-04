@@ -1320,7 +1320,11 @@
     <div class="con-board-ctx-header">
       <div class="con-board-ctx-header-left">
         <img src="../assets/icons/nodes.svg" class="btn-icon" alt="" />
-        <div class="con-ctx-title" id="con-ctx-word-label">Word</div>
+        <input type="text" id="con-ctx-word-input" class="con-board-ctx-header-input"
+          placeholder="Word / phrase…" maxlength="200"
+          data-i18n-placeholder="conCtxWordPlaceholder"
+          data-hover-help="Edit word" data-i18n-help="conEditWord" />
+        <div class="con-ctx-title" id="con-ctx-word-label" style="display:none;">Word</div>
       </div>
       <button type="button" class="con-board-ctx-close-btn" data-bev-154="1" data-hover-help="Close" aria-label="Close" data-i18n-help="close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /></button>
     </div>

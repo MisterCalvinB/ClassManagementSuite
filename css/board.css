@@ -13821,6 +13821,28 @@ body.con-anim-paused .con-media-item[class*="con-anim-"]::before {
       text-overflow: ellipsis;
     }
 
+    .con-board-ctx-header-input {
+      flex: 1;
+      min-width: 0;
+      width: 100%;
+      padding: 3px 7px;
+      border: 1.5px solid var(--neo-border-color, #333333);
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #222222;
+      background: #ffffff;
+      outline: none;
+      box-sizing: border-box;
+      transition: border-color 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    .con-board-ctx-header-input:focus {
+      border-color: #111111;
+      box-shadow: 2px 2px 0 #555555;
+    }
+
     .con-board-ctx-close-btn {
       background: transparent;
       border: none;
@@ -14271,6 +14293,19 @@ body.con-anim-paused .con-media-item[class*="con-anim-"]::before {
     body.dark-mode .con-board-ctx-header .con-ctx-title,
     html.dark .con-board-ctx-header .con-ctx-title {
       color: #aaaaaa;
+    }
+
+    body.dark-mode .con-board-ctx-header-input,
+    html.dark .con-board-ctx-header-input {
+      background: #1e1e1e;
+      border-color: #555555;
+      color: #f0f0f0;
+    }
+
+    body.dark-mode .con-board-ctx-header-input:focus,
+    html.dark .con-board-ctx-header-input:focus {
+      border-color: #888888;
+      box-shadow: 2px 2px 0 #222222;
     }
 
     body.dark-mode .con-board-ctx-close-btn,

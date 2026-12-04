@@ -3227,77 +3227,18 @@
           conSelect(id);
         }
         const node = conNodes.find(n => n.id === id);
-        const matched = conGetNodeDbEntries(node);
-        const entries = (matched && matched.length)
-          ? matched.map(m => m.entry).filter(Boolean)
-          : (conGetNodeDbEntry(node) ? [conGetNodeDbEntry(node)] : []);
-        const dbWord = entries[0] || null;
-
         const menu = document.getElementById('con-ctx-menu');
         const label = document.getElementById('con-ctx-word-label');
-        const synBtn = document.getElementById('con-ctx-syn-btn');
-        const antBtn = document.getElementById('con-ctx-ant-btn');
-        const cardBtn = document.getElementById('con-ctx-card-btn');
+        const wordInp = document.getElementById('con-ctx-word-input');
 
-        label.textContent = node ? (node.baseWord || node.el.dataset.baseWord || node.el.textContent) : 'Word';
-
-        const allSynonyms = Array.from(new Set(entries.flatMap(e => Array.isArray(e.synonyms) ? e.synonyms : (e.synonyms ? [e.synonyms] : [])).filter(Boolean)));
-        const allAntonyms = Array.from(new Set(entries.flatMap(e => Array.isArray(e.antonyms) ? e.antonyms : (e.antonyms ? [e.antonyms] : [])).filter(Boolean)));
-        const hasSyn = allSynonyms.length > 0;
-        const hasAnt = allAntonyms.length > 0;
-        const hasDef = entries.some(e => Array.isArray(e.definition) ? e.definition.some(d => String(d || '').trim()) : !!String(e.definition || e.def || '').trim());
-        const hasEty = entries.some(e => Array.isArray(e.etymology) ? e.etymology.some(x => String(x || '').trim()) : !!String(e.etymology || '').trim());
-        const hasFr = entries.some(e => Array.isArray(e.french) ? e.french.some(f => String(f || '').trim()) : !!String(e.french || e.translation || '').trim());
-        const hasIpa = entries.some(e => !!String(e.ipa || '').trim());
-
-        if (synBtn) {
-          synBtn.style.display = hasSyn ? '' : 'none';
-          if (hasSyn) {
-            synBtn.innerHTML = `<img src="../assets/icons/syn.svg" class="btn-icon" alt="" /><span class="con-ctx-icon-label">syn·${allSynonyms.length}</span>`;
-          }
+        if (typeof conBindCtxHeaderWordInput === 'function') conBindCtxHeaderWordInput();
+        const dbWord = (typeof conSyncCtxMenuWordUi === 'function') ? conSyncCtxMenuWordUi(node) : null;
+        if (wordInp) {
+          const baseText = node ? (node.baseWord || (node.el && (node.el.dataset.baseWord || node.el.textContent.trim())) || '') : '';
+          const fullVal = node ? (baseText + (node.pageNum != null ? ' ((' + node.pageNum + '))' : '')) : '';
+          wordInp.value = fullVal;
+          wordInp.dataset.initialValue = fullVal;
         }
-        if (antBtn) {
-          antBtn.style.display = hasAnt ? '' : 'none';
-          if (hasAnt) {
-            antBtn.innerHTML = `<img src="../assets/icons/ant.svg" class="btn-icon" alt="" /><span class="con-ctx-icon-label">ant·${allAntonyms.length}</span>`;
-          }
-        }
-
-        const defBtn = document.getElementById('con-fmt-def');
-        if (defBtn) defBtn.style.display = hasDef ? '' : 'none';
-
-        const etyBtn = document.getElementById('con-fmt-ety');
-        if (etyBtn) etyBtn.style.display = hasEty ? '' : 'none';
-
-        const transBtn = document.getElementById('con-fmt-trans');
-        if (transBtn) transBtn.style.display = hasFr ? '' : 'none';
-
-        const ipaBtn = document.getElementById('con-fmt-ipa');
-        if (ipaBtn) ipaBtn.style.display = hasIpa ? '' : 'none';
-
-        const networkBtn = document.getElementById('con-ctx-network-btn');
-        const networkWords = new Set();
-        entries.forEach(e => {
-          ['synonyms', 'antonyms', 'otherForms', 'otherTerms', 'hypernym', 'hyponym'].forEach(k => {
-            const arr = Array.isArray(e[k]) ? e[k] : (e[k] ? [e[k]] : []);
-            arr.forEach(w => { if (w && typeof w === 'string') networkWords.add(w.trim()); });
-          });
-        });
-        const hasNetwork = entries.length > 0 && networkWords.size > 0;
-        if (networkBtn) {
-          networkBtn.style.display = hasNetwork ? '' : 'none';
-          if (hasNetwork) {
-            networkBtn.innerHTML = `NET<span class="con-ctx-icon-label">${networkWords.size}</span>`;
-          }
-        }
-
-        const relSep = document.getElementById('con-ctx-relations-sep');
-        if (relSep) {
-          relSep.style.display = (hasSyn || hasAnt || hasDef || hasEty || hasFr || hasIpa || hasNetwork) ? '' : 'none';
-        }
-
-        // Show/hide Card button
-        if (cardBtn) cardBtn.style.display = entries.length > 0 ? '' : 'none';
 
         // Check for linked PDF to display Extract PDF Page button
         const extractRow = document.getElementById('con-ctx-extract-pdf-row');
@@ -3346,17 +3287,7 @@
         }
 
         // Star button: show only when node has a db entry
-        const starBtn = document.getElementById('con-ctx-star-btn');
-        if (starBtn) {
-          if (dbWord) {
-            starBtn.style.display = '';
-            starBtn.textContent = dbWord.starred ? '★' : '☆';
-            starBtn.classList.toggle('active', !!dbWord.starred);
-            starBtn.title = dbWord.starred ? 'Unstar' : 'Star in DB';
-          } else {
-            starBtn.style.display = 'none';
-          }
-        }
+        if (typeof conSyncCtxStarBtn === 'function') conSyncCtxStarBtn(dbWord);
 
         // Show/hide Remove-from-group button (and its separator)
         const rmGroupBtn = document.getElementById('con-ctx-rmgroup-btn');
@@ -3448,6 +3379,11 @@
         const totalMultiCount = conMultiSelected.size + conNoteSelected.size + conDrawingSelected.size + shapeSelCount + mediaSelCount;
         const isMultiCtx = totalMultiCount > 1 || conMultiSelected.size > 1 || (conMultiSelected.size >= 1 && (conNoteSelected.size > 0 || conDrawingSelected.size > 0 || shapeSelCount > 0 || mediaSelCount > 0)) || (mediaSelCount >= 1 && (conMultiSelected.size > 0 || conNoteSelected.size > 0 || conDrawingSelected.size > 0 || shapeSelCount > 0));
         menu.classList.toggle('is-multi', isMultiCtx);
+        if (wordInp && label) {
+          const showHeaderInput = !isMultiCtx && !!node;
+          wordInp.style.display = showHeaderInput ? '' : 'none';
+          label.style.display = showHeaderInput ? 'none' : '';
+        }
         if (isMultiCtx) {
           multiRow.style.display = '';
           if (multiCount) multiCount.textContent = totalMultiCount;
@@ -4146,6 +4082,274 @@
         document.getElementById('con-page-popup').classList.remove('visible');
       };
 
+      function conSyncCtxStarBtn(dbWord) {
+        const starBtn = document.getElementById('con-ctx-star-btn');
+        if (!starBtn) return;
+        if (dbWord) {
+          starBtn.style.display = '';
+          starBtn.textContent = dbWord.starred ? '★' : '☆';
+          starBtn.classList.toggle('active', !!dbWord.starred);
+          starBtn.title = dbWord.starred ? 'Unstar' : 'Star in DB';
+        } else {
+          starBtn.style.display = 'none';
+        }
+      }
+
+      function conSyncCtxMenuWordUi(node) {
+        const matched = conGetNodeDbEntries(node);
+        const entries = (matched && matched.length)
+          ? matched.map(m => m.entry).filter(Boolean)
+          : (conGetNodeDbEntry(node) ? [conGetNodeDbEntry(node)] : []);
+        const dbWord = entries[0] || null;
+
+        const label = document.getElementById('con-ctx-word-label');
+        const synBtn = document.getElementById('con-ctx-syn-btn');
+        const antBtn = document.getElementById('con-ctx-ant-btn');
+        const cardBtn = document.getElementById('con-ctx-card-btn');
+
+        if (label) {
+          label.textContent = node ? (node.baseWord || (node.el && (node.el.dataset.baseWord || node.el.textContent))) : 'Word';
+        }
+
+        const allSynonyms = Array.from(new Set(entries.flatMap(e => Array.isArray(e.synonyms) ? e.synonyms : (e.synonyms ? [e.synonyms] : [])).filter(Boolean)));
+        const allAntonyms = Array.from(new Set(entries.flatMap(e => Array.isArray(e.antonyms) ? e.antonyms : (e.antonyms ? [e.antonyms] : [])).filter(Boolean)));
+        const hasSyn = allSynonyms.length > 0;
+        const hasAnt = allAntonyms.length > 0;
+        const hasDef = entries.some(e => Array.isArray(e.definition) ? e.definition.some(d => String(d || '').trim()) : !!String(e.definition || e.def || '').trim());
+        const hasEty = entries.some(e => Array.isArray(e.etymology) ? e.etymology.some(x => String(x || '').trim()) : !!String(e.etymology || '').trim());
+        const hasFr = entries.some(e => Array.isArray(e.french) ? e.french.some(f => String(f || '').trim()) : !!String(e.french || e.translation || '').trim());
+        const hasIpa = entries.some(e => !!String(e.ipa || '').trim());
+
+        if (synBtn) {
+          synBtn.style.display = hasSyn ? '' : 'none';
+          if (hasSyn) {
+            synBtn.innerHTML = `<img src="../assets/icons/syn.svg" class="btn-icon" alt="" /><span class="con-ctx-icon-label">syn·${allSynonyms.length}</span>`;
+          }
+        }
+        if (antBtn) {
+          antBtn.style.display = hasAnt ? '' : 'none';
+          if (hasAnt) {
+            antBtn.innerHTML = `<img src="../assets/icons/ant.svg" class="btn-icon" alt="" /><span class="con-ctx-icon-label">ant·${allAntonyms.length}</span>`;
+          }
+        }
+
+        const defBtn = document.getElementById('con-fmt-def');
+        if (defBtn) defBtn.style.display = hasDef ? '' : 'none';
+
+        const etyBtn = document.getElementById('con-fmt-ety');
+        if (etyBtn) etyBtn.style.display = hasEty ? '' : 'none';
+
+        const transBtn = document.getElementById('con-fmt-trans');
+        if (transBtn) transBtn.style.display = hasFr ? '' : 'none';
+
+        const ipaBtn = document.getElementById('con-fmt-ipa');
+        if (ipaBtn) ipaBtn.style.display = hasIpa ? '' : 'none';
+
+        const networkBtn = document.getElementById('con-ctx-network-btn');
+        const networkWords = new Set();
+        entries.forEach(e => {
+          ['synonyms', 'antonyms', 'otherForms', 'otherTerms', 'hypernym', 'hyponym'].forEach(k => {
+            const arr = Array.isArray(e[k]) ? e[k] : (e[k] ? [e[k]] : []);
+            arr.forEach(w => { if (w && typeof w === 'string') networkWords.add(w.trim()); });
+          });
+        });
+        const hasNetwork = entries.length > 0 && networkWords.size > 0;
+        if (networkBtn) {
+          networkBtn.style.display = hasNetwork ? '' : 'none';
+          if (hasNetwork) {
+            networkBtn.innerHTML = `NET<span class="con-ctx-icon-label">${networkWords.size}</span>`;
+          }
+        }
+
+        const relSep = document.getElementById('con-ctx-relations-sep');
+        if (relSep) {
+          relSep.style.display = (hasSyn || hasAnt || hasDef || hasEty || hasFr || hasIpa || hasNetwork) ? '' : 'none';
+        }
+
+        if (cardBtn) cardBtn.style.display = entries.length > 0 ? '' : 'none';
+        conSyncCtxStarBtn(dbWord);
+        return dbWord;
+      }
+
+      async function conApplyNodeTextEdit(node, rawTextInput, options) {
+        if (!node || !node.el) return false;
+        const opts = options || {};
+        const el = node.el;
+        const currentText = node.baseWord || el.dataset.baseWord || el.textContent.trim();
+        const rawText = String(rawTextInput || '').trim() || currentText;
+
+        // Check if edited to timer syntax
+        const parsedTimer = conParseTimerSyntax(rawText);
+        if (parsedTimer) {
+          const choice = await conPromptTimerConversion(parsedTimer);
+          if (!choice) {
+            if (opts.forceRenderOnNoChange) {
+              conRenderNodeLabel(node);
+              conRedrawEdges();
+            }
+            return false;
+          }
+          if (choice === 'timer') {
+            conPushUndo();
+            node.isTimer = true;
+            node.durationSec = parsedTimer.totalSec;
+            node.remainingSec = parsedTimer.totalSec;
+            node.timerState = 'idle';
+            node.timerTarget = null;
+            node.baseWord = conFormatDurationSec(parsedTimer.totalSec);
+            conRenderNodeLabel(node);
+            conRedrawEdges();
+            return true;
+          }
+        } else if (node.isTimer) {
+          node.isTimer = false;
+          node.timerState = 'idle';
+          node.timerTarget = null;
+        }
+
+        const entries = rawText.split(',,').map(w => w.trim()).filter(Boolean);
+
+        function parseEntry(entryRaw, fallbackText) {
+          const actMatch = String(entryRaw || '').match(/\(\(([^)]+)\)\)/);
+          const act = actMatch ? actMatch[1].trim() : undefined;
+          const text = String(entryRaw || '').replace(/\s*\(\([^)]+\)\)\s*/, '').trim() || fallbackText;
+          return { text, act };
+        }
+
+        const first = parseEntry(entries[0] || rawText, currentText);
+        const newText = first.text;
+        const newAct = first.act;
+
+        if (entries.length <= 1 && newText === currentText && newAct === undefined) {
+          if (opts.forceRenderOnNoChange) {
+            conRenderNodeLabel(node);
+            conRedrawEdges();
+          }
+          return false;
+        }
+        conPushUndo();
+        // Underscore-separated text → convert to phrase group
+        if (newText.includes('_') && !newText.startsWith('_') && !newText.endsWith('_')) {
+          const phraseWords = newText.split('_').map(w => w.trim()).filter(Boolean);
+          if (phraseWords.length >= 2) {
+            const firstWord = phraseWords[0];
+            const firstDb = conFindDbEntry(firstWord);
+            node.baseWord = firstWord;
+            node.dbWord = firstDb ? firstDb.word : null;
+            node.phraseOrder = 0;
+            el.className = 'con-node' + (firstDb ? ' con-node-matched' : '');
+            if (newAct !== undefined) node.pageNum = null;
+            conRenderNodeLabel(node);
+            const phraseIds = [node.id];
+            for (let i = 1; i < phraseWords.length; i++) {
+              const nid = conAddWordAt(phraseWords[i], node.x + i * 2, node.y + i);
+              const nn = conNodes.find(n => n.id === nid);
+              if (nn) nn.phraseOrder = i;
+              if (nid) phraseIds.push(nid);
+            }
+            const group = conGroupCreate(phraseIds, node.x, node.y, [], [], [], { phraseGroup: true });
+            if (group) requestAnimationFrame(() => conPhraseGroupLayout(group));
+            if (newAct && typeof window.conCreateNodeActForNode === 'function') {
+              window.conCreateNodeActForNode(phraseIds[phraseIds.length - 1], newAct);
+            }
+            conRedrawEdges();
+            return true;
+          }
+        }
+        const dbMatch = conFindDbEntry(newText);
+        node.baseWord = newText;
+        node.dbWord = dbMatch ? dbMatch.word : null;
+        if (newAct !== undefined) node.pageNum = null;
+        el.className = 'con-node' + (dbMatch ? ' con-node-matched' : '');
+        conRenderNodeLabel(node);
+        conAddNodeStarBtn(node);
+        if (newAct) {
+          const existingAct = node.actNodeId ? conNodes.find(n => n.id === node.actNodeId) : null;
+          if (existingAct) {
+            const actDb = conFindDbEntry(newAct);
+            existingAct.baseWord = newAct;
+            existingAct.dbWord = actDb ? actDb.word : null;
+            conRenderNodeLabel(existingAct);
+          } else if (typeof window.conCreateNodeActForNode === 'function') {
+            window.conCreateNodeActForNode(node.id, newAct);
+          }
+        }
+
+        // Support editing with ",," to create additional nodes from one edit action.
+        if (entries.length > 1) {
+          entries.slice(1).forEach((rawEntry, idx) => {
+            const parsed = parseEntry(rawEntry, '');
+            const text = parsed.text;
+            if (!text) return;
+            const ox = (idx + 1) * 8;
+            const oy = (idx + 1) * 36;
+            if (text.includes('_') && !text.startsWith('_') && !text.endsWith('_')) {
+              const phraseWords = text.split('_').map(w => w.trim()).filter(Boolean);
+              if (phraseWords.length >= 2) {
+                const pIds = conCreatePhraseGroup(phraseWords, node.x + ox, node.y + oy);
+                if (parsed.act && pIds && pIds.length && typeof window.conCreateNodeActForNode === 'function') {
+                  window.conCreateNodeActForNode(pIds[pIds.length - 1], parsed.act);
+                }
+                return;
+              }
+            }
+            const addedId = conAddWordAt(text, node.x + ox, node.y + oy, null);
+            if (addedId && parsed.act && typeof window.conCreateNodeActForNode === 'function') {
+              window.conCreateNodeActForNode(addedId, parsed.act);
+            }
+          });
+        }
+
+        conRedrawEdges();
+        return true;
+      }
+
+      async function conCommitCtxHeaderWordInput() {
+        const wordInp = document.getElementById('con-ctx-word-input');
+        if (!wordInp || wordInp.style.display === 'none' || !conCtxNodeId) return;
+        const node = conNodes.find(n => n.id === conCtxNodeId);
+        if (!node) return;
+        const nextRaw = wordInp.value.trim();
+        const prevRaw = String(wordInp.dataset.initialValue || '').trim();
+        if (!nextRaw) {
+          wordInp.value = prevRaw;
+          return;
+        }
+        if (nextRaw === prevRaw) return;
+        wordInp.dataset.initialValue = nextRaw;
+        await conApplyNodeTextEdit(node, nextRaw, { forceRenderOnNoChange: false });
+        const updatedBase = node.baseWord || (node.el && (node.el.dataset.baseWord || node.el.textContent.trim())) || '';
+        const updatedVal = updatedBase + (node.pageNum != null ? ' ((' + node.pageNum + '))' : '');
+        wordInp.value = updatedVal;
+        wordInp.dataset.initialValue = updatedVal;
+        if (conCtxNodeId === node.id) {
+          conSyncCtxMenuWordUi(node);
+        }
+      }
+
+      function conBindCtxHeaderWordInput() {
+        const wordInp = document.getElementById('con-ctx-word-input');
+        if (!wordInp || wordInp.dataset.bound === '1') return;
+        wordInp.dataset.bound = '1';
+        wordInp.addEventListener('mousedown', e => e.stopPropagation());
+        wordInp.addEventListener('click', e => e.stopPropagation());
+        wordInp.addEventListener('keydown', e => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            conCommitCtxHeaderWordInput();
+            wordInp.blur();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            wordInp.value = wordInp.dataset.initialValue || '';
+            wordInp.blur();
+          }
+          e.stopPropagation();
+        });
+        wordInp.addEventListener('blur', () => {
+          conCommitCtxHeaderWordInput();
+        });
+      }
+
       window.conCtxEditWord = function () {
         const node = conNodes.find(n => n.id === conCtxNodeId);
         conCtxClose();
@@ -4189,128 +4393,7 @@
           const rawText = inp.value.trim() || currentText;
           el.style.minWidth = prevStyleMinWidth;
           el.style.width = prevStyleWidth;
-
-          // Check if edited to timer syntax
-          const parsedTimer = conParseTimerSyntax(rawText);
-          if (parsedTimer) {
-            const choice = await conPromptTimerConversion(parsedTimer);
-            if (!choice) {
-              conRenderNodeLabel(node);
-              conRedrawEdges();
-              return;
-            }
-            if (choice === 'timer') {
-              conPushUndo();
-              node.isTimer = true;
-              node.durationSec = parsedTimer.totalSec;
-              node.remainingSec = parsedTimer.totalSec;
-              node.timerState = 'idle';
-              node.timerTarget = null;
-              node.baseWord = conFormatDurationSec(parsedTimer.totalSec);
-              conRenderNodeLabel(node);
-              conRedrawEdges();
-              return;
-            }
-          } else if (node.isTimer) {
-            node.isTimer = false;
-            node.timerState = 'idle';
-            node.timerTarget = null;
-          }
-
-          const entries = rawText.split(',,').map(w => w.trim()).filter(Boolean);
-
-          function parseEntry(entryRaw, fallbackText) {
-            const actMatch = String(entryRaw || '').match(/\(\(([^)]+)\)\)/);
-            const act = actMatch ? actMatch[1].trim() : undefined;
-            const text = String(entryRaw || '').replace(/\s*\(\([^)]+\)\)\s*/, '').trim() || fallbackText;
-            return { text, act };
-          }
-
-          const first = parseEntry(entries[0] || rawText, currentText);
-          const newText = first.text;
-          const newAct = first.act;
-
-          if (entries.length <= 1 && newText === currentText && newAct === undefined) { // no change, just re-render
-            conRenderNodeLabel(node);
-            conRedrawEdges();
-            return;
-          }
-          conPushUndo();
-          // Underscore-separated text → convert to phrase group
-          if (newText.includes('_') && !newText.startsWith('_') && !newText.endsWith('_')) {
-            const phraseWords = newText.split('_').map(w => w.trim()).filter(Boolean);
-            if (phraseWords.length >= 2) {
-              // Re-use this node as the first phrase word (preserves all edges/styling)
-              const firstWord = phraseWords[0];
-              const firstDb = conFindDbEntry(firstWord);
-              node.baseWord = firstWord;
-              node.dbWord = firstDb ? firstDb.word : null;
-              node.phraseOrder = 0;
-              el.className = 'con-node' + (firstDb ? ' con-node-matched' : '');
-              if (newAct !== undefined) node.pageNum = null;
-              conRenderNodeLabel(node);
-              // Create additional nodes for remaining phrase words
-              const phraseIds = [node.id];
-              for (let i = 1; i < phraseWords.length; i++) {
-                const nid = conAddWordAt(phraseWords[i], node.x + i * 2, node.y + i);
-                const nn = conNodes.find(n => n.id === nid);
-                if (nn) nn.phraseOrder = i;
-                if (nid) phraseIds.push(nid);
-              }
-              const group = conGroupCreate(phraseIds, node.x, node.y, [], [], [], { phraseGroup: true });
-              if (group) requestAnimationFrame(() => conPhraseGroupLayout(group));
-              if (newAct && typeof window.conCreateNodeActForNode === 'function') {
-                window.conCreateNodeActForNode(phraseIds[phraseIds.length - 1], newAct);
-              }
-              conRedrawEdges();
-              return;
-            }
-          }
-          const dbMatch = conFindDbEntry(newText);
-          node.baseWord = newText;
-          node.dbWord = dbMatch ? dbMatch.word : null;
-          if (newAct !== undefined) node.pageNum = null;
-          el.className = 'con-node' + (dbMatch ? ' con-node-matched' : '');
-          conRenderNodeLabel(node);
-          conAddNodeStarBtn(node);
-          if (newAct) {
-            const existingAct = node.actNodeId ? conNodes.find(n => n.id === node.actNodeId) : null;
-            if (existingAct) {
-              const actDb = conFindDbEntry(newAct);
-              existingAct.baseWord = newAct;
-              existingAct.dbWord = actDb ? actDb.word : null;
-              conRenderNodeLabel(existingAct);
-            } else if (typeof window.conCreateNodeActForNode === 'function') {
-              window.conCreateNodeActForNode(node.id, newAct);
-            }
-          }
-
-          // Support editing with ",," to create additional nodes from one edit action.
-          if (entries.length > 1) {
-            entries.slice(1).forEach((rawEntry, idx) => {
-              const parsed = parseEntry(rawEntry, '');
-              const text = parsed.text;
-              if (!text) return;
-              const ox = (idx + 1) * 8;
-              const oy = (idx + 1) * 36;
-              if (text.includes('_') && !text.startsWith('_') && !text.endsWith('_')) {
-                const phraseWords = text.split('_').map(w => w.trim()).filter(Boolean);
-                if (phraseWords.length >= 2) {
-                  const pIds = conCreatePhraseGroup(phraseWords, node.x + ox, node.y + oy);
-                  if (parsed.act && pIds && pIds.length && typeof window.conCreateNodeActForNode === 'function') {
-                    window.conCreateNodeActForNode(pIds[pIds.length - 1], parsed.act);
-                  }
-                  return;
-                }
-              }
-              const addedId = conAddWordAt(text, node.x + ox, node.y + oy, null);
-              if (addedId && parsed.act && typeof window.conCreateNodeActForNode === 'function') {
-                window.conCreateNodeActForNode(addedId, parsed.act);
-              }
-            });
-          }
-
-          conRedrawEdges();
+          await conApplyNodeTextEdit(node, rawText, { forceRenderOnNoChange: true });
         }
 
         inp.addEventListener('blur', commit);
@@ -4369,6 +4452,9 @@
       };
 
       window.conCtxClose = function () {
+        if (typeof conCommitCtxHeaderWordInput === 'function') {
+          conCommitCtxHeaderWordInput();
+        }
         conCtxNodeId = null;
         window.conCtxNodeId = global.conCtxNodeId = null;
         _conApplySizeUndoPushed = false;
