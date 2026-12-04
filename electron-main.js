@@ -915,10 +915,21 @@ function registerWindowForSessionState(win, initialContext = null) {
     _windowSessionContexts.set(win.id, initialContext);
   }
   const onGeometryChange = () => scheduleSaveSessionState(800);
+  const onWindowsStateEvent = () => {
+    if (typeof notifyWindowsChanged === 'function') notifyWindowsChanged();
+  };
   win.on('move', onGeometryChange);
   win.on('resize', onGeometryChange);
+  win.on('minimize', onWindowsStateEvent);
+  win.on('restore', onWindowsStateEvent);
+  win.on('maximize', onWindowsStateEvent);
+  win.on('unmaximize', onWindowsStateEvent);
+  if (win.webContents) {
+    win.webContents.on('did-finish-load', onWindowsStateEvent);
+  }
   win.once('closed', () => {
     _windowSessionContexts.delete(win.id);
+    onWindowsStateEvent();
     // If other windows are still open, update snapshot.
     // If this was the last window closing, preserve the last state instead of writing []!
     const remaining = BrowserWindow.getAllWindows().filter(w => !w.isDestroyed() && w !== win);

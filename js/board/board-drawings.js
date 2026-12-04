@@ -920,6 +920,8 @@
         const _nonNullPts = Array.isArray(src.points) ? src.points.filter(p => p !== null && p !== undefined) : [];
         if (_nonNullPts.length < 2) return null;
         const idStr = (src.id != null && String(src.id).trim()) ? String(src.id).trim() : 'cd' + (_conDrawNextId++);
+        const existing = conDrawings.find(x => x && String(x.id) === idStr);
+        if (existing) return existing;
         const idNum = parseInt(String(idStr).replace(/^cd/, ''), 10);
         if (!isNaN(idNum)) _conDrawNextId = Math.max(_conDrawNextId, idNum + 1);
         const d = {

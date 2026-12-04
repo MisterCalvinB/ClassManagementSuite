@@ -499,6 +499,63 @@ tr.sm-gap-tr td {
   color: var(--exp-text-color);
 }
 
+.report-page, .student-page {
+  background: var(--exp-bg-surface);
+  color: var(--exp-text-color);
+}
+
+.page-header, .section-title {
+  border-bottom: 1.5px solid var(--exp-border-color);
+  color: var(--exp-text-color);
+}
+
+.grade-badge, .benchmark-pill, .bm-delta-badge {
+  border: var(--exp-border-width) solid var(--exp-border-color);
+  border-radius: var(--exp-border-radius);
+  box-shadow: var(--exp-shadow);
+  background: var(--exp-bg-surface);
+  color: var(--exp-text-color);
+}
+
+.bm-stat-box, .narrative-intro {
+  border: var(--exp-border-width) solid var(--exp-border-color);
+  border-radius: var(--exp-border-radius);
+  background: var(--exp-bg-alt);
+  color: var(--exp-text-color);
+  box-shadow: var(--exp-shadow-sm);
+}
+
+.report-chart-svg {
+  background: var(--exp-bg-surface);
+  border: var(--exp-border-width) solid var(--exp-border-color);
+  border-radius: var(--exp-border-radius);
+  box-shadow: var(--exp-shadow);
+}
+
+.header-card, .crit-card {
+  background: var(--exp-bg-surface);
+  border: var(--exp-border-width) solid var(--exp-border-color);
+  border-radius: var(--exp-border-radius);
+  box-shadow: var(--exp-shadow);
+}
+
+.crit-card-header {
+  background: var(--exp-table-th-bg);
+  border-bottom: var(--exp-border-width) solid var(--exp-border-color);
+}
+
+.header-badge {
+  background: var(--exp-table-th-bg);
+  border: var(--exp-border-width) solid var(--exp-border-color);
+  border-radius: var(--exp-border-radius-sm);
+  box-shadow: none;
+}
+
+th.th-highlight, table.report-table th.th-highlight {
+  background: #eff6ff;
+  color: #1e40af;
+}
+
 /* ── Print & PDF Optimizations ── */
 @page {
   margin: 14mm 12mm;

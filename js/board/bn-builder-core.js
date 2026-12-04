@@ -2389,7 +2389,7 @@
           if (_mirrorFrozen && msg.type !== 'freeze-state' && msg.type !== 'mirror-control' && msg.type !== 'mirror-presence') {
             return;
           }
-          try { _mirrorCh.postMessage(msg); } catch (e) { }
+          try { _mirrorCh.postMessage(msg); } catch (e) { console.warn('[BoardMirror] postMessage failed:', e); }
         };
         document.addEventListener('DOMContentLoaded', function () {
           function _setFreezeUi(on) {

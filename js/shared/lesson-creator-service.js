@@ -1212,30 +1212,33 @@
 
       // Default Light Neobrutalist
       return ':root {\n' +
-        '  --neo-border: 2px solid #222222;\n' +
-        '  --neo-shadow: 3px 3px 0px #333333;\n' +
-        '  --neo-bg: #ffffff;\n' +
-        '  --neo-canvas: #f5f5f0;\n' +
-        '  --neo-accent: #fef08a;\n' +
+        '  --neo-border: var(--exp-border-width, 2px) solid var(--exp-border-color, #222222);\n' +
+        '  --neo-shadow: var(--exp-shadow, 3px 3px 0px #333333);\n' +
+        '  --neo-bg: var(--exp-bg-surface, #ffffff);\n' +
+        '  --neo-canvas: var(--exp-bg-page, #f5f5f0);\n' +
+        '  --neo-accent: var(--exp-accent-yellow, #fef08a);\n' +
         '  --neo-blue: #dbeafe;\n' +
         '  --neo-pink: #fce7f3;\n' +
-        '  --neo-radius: 8px;\n' +
-        '  --neo-radius-sm: 4px;\n' +
+        '  --neo-radius: var(--exp-border-radius, 8px);\n' +
+        '  --neo-radius-sm: var(--exp-border-radius-sm, 4px);\n' +
         '}\n' +
         '* { box-sizing: border-box; }\n' +
         'body {\n' +
-        '  font-family: "Lexend", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;\n' +
+        '  font-family: var(--exp-font-family, "Lexend", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);\n' +
+        '  font-size: var(--exp-font-size, 13px);\n' +
         '  background: var(--neo-canvas);\n' +
-        '  color: #111111;\n' +
+        '  color: var(--exp-text-color, #111111);\n' +
         '  margin: 0;\n' +
         '  padding: 24px;\n' +
-        '  line-height: 1.5;\n' +
+        '  line-height: var(--exp-line-height, 1.5);\n' +
+        '  letter-spacing: var(--exp-letter-spacing, normal);\n' +
+        '  word-spacing: var(--exp-word-spacing, normal);\n' +
         '}\n' +
         '.unit-container { max-width: 920px; margin: 0 auto; }\n' +
         '.unit-hero {\n' +
         '  background: var(--neo-bg);\n' +
         '  border: var(--neo-border);\n' +
-        '  box-shadow: 4px 4px 0px #333333;\n' +
+        '  box-shadow: var(--neo-shadow);\n' +
         '  border-radius: var(--neo-radius);\n' +
         '  padding: 20px;\n' +
         '  margin-bottom: 24px;\n' +
@@ -1391,13 +1394,11 @@
         '}\n' +
         '.unit-page-break { page-break-before: always; }\n' +
         '@media print {\n' +
-        '  body { background: #fff !important; padding: 0 !important; font-size: 10pt !important; }\n' +
+        '  body { background: var(--exp-bg-page, #fff); padding: 0 !important; font-size: 10pt; }\n' +
         '  .unit-container { max-width: 100% !important; margin: 0 !important; }\n' +
-        '  .unit-hero, .unit-toc, .unit-lesson-card { box-shadow: none !important; border: 1.5px solid #000 !important; page-break-inside: avoid; }\n' +
-          '  .unit-exam-card { box-shadow: none !important; border: 1.5px solid #000 !important; page-break-inside: auto; }\n' +
-        '  .unit-hero, .unit-toc, .unit-lesson-card, .unit-vocab-card { box-shadow: none !important; border: 1.5px solid #000 !important; page-break-inside: avoid; }\n' +
-        '  .unit-exam-card { box-shadow: none !important; border: 1.5px solid #000 !important; page-break-inside: auto; }\n' +
-        '  .unit-comp-matrix { box-shadow: none !important; border: 1.5px solid #000 !important; page-break-inside: avoid; }\n' +
+        '  .unit-hero, .unit-toc, .unit-lesson-card, .unit-vocab-card { box-shadow: none; border: var(--neo-border); page-break-inside: avoid; }\n' +
+        '  .unit-exam-card { box-shadow: none; border: var(--neo-border); page-break-inside: auto; }\n' +
+        '  .unit-comp-matrix { box-shadow: none; border: var(--neo-border); page-break-inside: avoid; }\n' +
         '  .unit-page-break { page-break-before: always !important; }\n' +
         '  @page { margin: 12mm 10mm; size: A4 portrait; }\n' +
         '}\n';

@@ -639,6 +639,9 @@ function updateStudentDetails() {
 
         const isExam = isExamSession(session, currentGroupId);
         const examBadge = isExam ? ` <span class="pt-exam-pill" title="${t('ptBadgeExam')}">${t('ptBadgeExam')}</span>` : '';
+        const tagPillsHtml = (typeof renderSessionTagPillsHtml === 'function')
+            ? renderSessionTagPillsHtml(session, currentGroupId)
+            : examBadge;
 
         const cells = {
             date: `<td>${dateStr}${tagPillsHtml}</td>`,

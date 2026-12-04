@@ -4061,40 +4061,41 @@
 
     const css = `
       * { box-sizing: border-box; margin: 0; padding: 0; }
-      :where(body) { font-family: 'Lexend', system-ui, -apple-system, sans-serif; font-size: 13px; color: #222222; background: #ffffff; margin: 0; padding: 0; line-height: 1.4; }
-      :where(h1) { font-size: 20px; font-weight: 800; color: #222222; border-bottom: 2px solid #333333; padding-bottom: 6px; margin-bottom: 12px; text-transform: uppercase; letter-spacing: -0.01em; }
-      :where(.sm-session-heading) { font-size: 14px; font-weight: 700; margin: 12px 0 8px; }
+      :where(body) { font-family: var(--exp-font-family, 'Lexend', system-ui, -apple-system, sans-serif); font-size: var(--exp-font-size, 13px); color: var(--exp-text-color, #222222); background: var(--exp-bg-page, #ffffff); margin: 0; padding: 0; line-height: var(--exp-line-height, 1.4); letter-spacing: var(--exp-letter-spacing, normal); word-spacing: var(--exp-word-spacing, normal); }
+      :where(h1) { font-size: 20px; font-weight: 800; color: var(--exp-text-color, #222222); border-bottom: var(--exp-border-width, 2px) solid var(--exp-border-color, #333333); padding-bottom: 6px; margin-bottom: 12px; text-transform: uppercase; letter-spacing: -0.01em; }
+      :where(.sm-session-heading) { font-size: 14px; font-weight: 700; margin: 12px 0 8px; color: var(--exp-text-color, #222222); }
       .sm-session-page + .sm-session-page { margin-top: 28px; page-break-before: always; break-before: page; }
       @media print {
         .sm-session-page + .sm-session-page { margin-top: 0; page-break-before: always; break-before: page; }
       }
-      :where(.meta-box) { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 12px; color: #222222; background: #fafaf7; border: 2px solid #333333; border-radius: 6px; padding: 10px 14px; margin-bottom: 16px; }
+      :where(.meta-box) { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 12px; color: var(--exp-text-color, #222222); background: var(--exp-bg-surface, #fafaf7); border: var(--exp-border-width, 2px) solid var(--exp-border-color, #333333); border-radius: var(--exp-border-radius, 6px); box-shadow: var(--exp-shadow, none); padding: 10px 14px; margin-bottom: 16px; }
       :where(.meta-item) { display: flex; gap: 6px; align-items: center; }
-      :where(.meta-label) { font-weight: 800; color: #222222; text-transform: uppercase; font-size: 11px; letter-spacing: 0.03em; }
-      :where(.meta-val) { font-weight: 600; color: #222222; }
-      :where(table) { width: 100%; max-width: 100%; border-collapse: collapse; table-layout: auto; margin-top: 4px; page-break-inside: auto; }
-      :where(th, td) { border: 1px solid #cbd5e1; padding: 7px 10px; font-size: 11px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
-      :where(th) { font-weight: 800; text-align: left; text-transform: uppercase; font-size: 11px; letter-spacing: 0.05em; }
+      :where(.meta-label) { font-weight: 800; color: var(--exp-text-color, #222222); text-transform: uppercase; font-size: 11px; letter-spacing: 0.03em; }
+      :where(.meta-val) { font-weight: 600; color: var(--exp-text-color, #222222); }
+      :where(table) { width: 100%; max-width: 100%; border-collapse: var(--exp-table-border-collapse, collapse); table-layout: auto; margin-top: 4px; border: var(--exp-border-width, 1px) solid var(--exp-border-color, #cbd5e1); border-radius: var(--exp-border-radius, 0px); box-shadow: var(--exp-table-shadow, none); background: var(--exp-bg-surface, #ffffff); page-break-inside: auto; }
+      :where(th, td) { border: var(--exp-table-cell-border, var(--exp-border-width, 1px) solid var(--exp-border-color, #cbd5e1)); padding: 7px 10px; font-size: 11px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; color: var(--exp-text-color, #222222); }
+      :where(th) { background: var(--exp-table-th-bg, #f8fafc); font-weight: 800; text-align: left; text-transform: uppercase; font-size: 11px; letter-spacing: 0.05em; }
+      :where(tbody tr:nth-child(even) td:not(.sm-break-tr td):not(.sm-gap-tr td):not(.sm-group-tr td)) { background: var(--exp-table-row-even, transparent); }
       :where(.sm-col-num) { width: 50px; text-align: center; font-weight: 800; }
       :where(.sm-col-student) { text-align: left; font-weight: 600; }
       :where(.sm-col-sen) { width: 60px; text-align: center; }
       :where(.sm-col-time) { width: 110px; text-align: center; font-weight: 700; white-space: nowrap; }
       :where(th.sm-col-num, th.sm-col-sen, th.sm-col-time) { text-align: center; }
-      :where(.sm-sen-badge) { display: inline-block; border: 1px solid currentColor; border-radius: 4px; padding: 1px 6px; font-size: 10px; font-weight: 800; text-transform: uppercase; }
-      :where(tr.sm-break-tr td) { font-weight: 700; font-style: italic; text-align: center; text-transform: uppercase; letter-spacing: 0.04em; font-size: 11px; }
-      :where(tr.sm-group-tr td) { font-weight: 700; vertical-align: top; }
+      :where(.sm-sen-badge) { display: inline-block; border: var(--exp-border-width, 1px) solid var(--exp-border-color, currentColor); border-radius: var(--exp-border-radius-sm, 4px); box-shadow: var(--exp-shadow-sm, none); padding: 1px 6px; font-size: 10px; font-weight: 800; text-transform: uppercase; }
+      :where(tr.sm-break-tr td) { font-weight: 700; font-style: italic; text-align: center; text-transform: uppercase; letter-spacing: 0.04em; font-size: 11px; background: var(--exp-bg-alt, #f8fafc); }
+      :where(tr.sm-group-tr td) { font-weight: 700; vertical-align: top; background: var(--exp-bg-alt, #f8fafc); }
       :where(tr.sm-group-tr td.sm-group-names-cell) { font-weight: 600; text-align: left; }
       :where(tr.sm-gap-tr td) { font-weight: 700; text-align: center; font-size: 11px; }
       .th-wrap { position: relative; display: block; padding-right: 8px; }
       .col-resizer { position: absolute; top: 0; right: -4px; width: 8px; height: 100%; cursor: col-resize; user-select: none; }
-      .col-resizer::after { content: ''; position: absolute; right: 3px; top: 18%; bottom: 18%; width: 1.5px; background: #333333; }
-      :where(.schedule-footer) { font-size: 11px; font-weight: 600; color: #475569; margin-top: 14px; text-align: right; border-top: 2px solid #333333; padding-top: 6px; }
+      .col-resizer::after { content: ''; position: absolute; right: 3px; top: 18%; bottom: 18%; width: 1.5px; background: var(--exp-border-color, #333333); }
+      :where(.schedule-footer) { font-size: 11px; font-weight: 600; color: var(--exp-text-muted, #475569); margin-top: 14px; text-align: right; border-top: var(--exp-border-width, 2px) solid var(--exp-border-color, #333333); padding-top: 6px; }
       thead { display: table-header-group; }
       tr { page-break-inside: avoid; break-inside: avoid; }
       @page { size: ${pdfSettings.pageSize} ${pdfSettings.orientation}; margin: ${pdfSettings.margin}; }
       @media print {
-        :where(body) { margin: 0; padding: 0; }
-        :where(table) { max-width: 100%; width: 100%; box-shadow: none; }
+        :where(body) { margin: 0; padding: 0; background: var(--exp-bg-page, #ffffff); }
+        :where(table) { max-width: 100%; width: 100%; box-shadow: var(--exp-table-shadow, none); }
         :where(.meta-box) { box-shadow: none; }
         :where(.sm-sen-badge) { box-shadow: none; }
       }

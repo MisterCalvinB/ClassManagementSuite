@@ -120,19 +120,19 @@ p {
 /* ── Tables ── */
 table, table.report-table, .report-table, .data-table, .exp-table, .scale-table {
   width: 100%;
-  border-collapse: collapse !important;
+  border-collapse: collapse;
   font-size: 11.5px;
   table-layout: fixed;
   margin-bottom: 16px;
-  border: 2px solid #000000 !important;
+  border: var(--exp-border-width) solid var(--exp-border-color);
   background: var(--exp-bg-surface);
-  border-radius: 0 !important;
+  border-radius: 0;
   overflow: visible;
-  box-shadow: none !important;
+  box-shadow: var(--exp-table-shadow, none);
 }
 
 th, td, table.report-table th, table.report-table td, .report-table th, .report-table td, .data-table th, .data-table td, .scale-table th, .scale-table td {
-  border: 2px solid #000000 !important;
+  border: var(--exp-border-width) solid var(--exp-border-color);
   padding: 5px 7px;
   vertical-align: top;
   text-align: left;
@@ -147,7 +147,7 @@ thead th, table.report-table th, .report-table th, .scale-table thead th {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   position: relative;
-  border-bottom: 2px solid #000000 !important;
+  border-bottom: var(--exp-border-width) solid var(--exp-border-color);
 }
 
 tbody tr:nth-child(even) td:not(.sm-break-tr td):not(.sm-gap-tr td):not(.sm-group-tr td):not(.stats-row td),
@@ -177,7 +177,7 @@ table.report-table th.right, table.report-table td.right {
 table.report-table tr.stats-row td, tr.stats-row td, .total-row td {
   background: var(--exp-table-th-bg);
   font-weight: 800;
-  border-top: 2px solid #000000 !important;
+  border-top: var(--exp-border-width) solid var(--exp-border-color);
 }
 
 .crit-comment-cell, td.crit-comment-cell, table.report-table td.crit-comment-cell {
@@ -525,6 +525,77 @@ tr.sm-gap-tr td {
   font-weight: 700;
 }
 
+.report-page, .student-page {
+  background: var(--exp-bg-surface);
+  color: var(--exp-text-color);
+}
+
+.page-header {
+  border-bottom: var(--exp-border-width) solid var(--exp-border-color);
+}
+
+.section-title {
+  color: var(--exp-text-color);
+  border-bottom: var(--exp-border-width) solid var(--exp-border-color);
+}
+
+.grade-badge {
+  border: var(--exp-border-width) solid var(--exp-border-color);
+  border-radius: var(--exp-border-radius);
+  box-shadow: var(--exp-shadow);
+  background: var(--exp-bg-surface);
+  color: var(--exp-text-color);
+}
+
+.benchmark-pill, .bm-delta-badge {
+  border: var(--exp-border-width) solid var(--exp-border-color);
+  border-radius: var(--exp-border-radius-sm);
+  box-shadow: var(--exp-shadow-sm);
+  background: var(--exp-bg-surface);
+  color: var(--exp-text-color);
+}
+
+.bm-stat-box, .narrative-intro {
+  border: var(--exp-border-width) solid var(--exp-border-color);
+  border-radius: var(--exp-border-radius-sm);
+  background: var(--exp-bg-alt);
+  color: var(--exp-text-color);
+}
+
+.narrative-intro {
+  box-shadow: var(--exp-shadow-sm);
+}
+
+.report-chart-svg {
+  background: var(--exp-bg-surface);
+  border: var(--exp-border-width) solid var(--exp-border-color);
+  border-radius: var(--exp-border-radius-sm);
+  box-shadow: var(--exp-shadow-sm);
+}
+
+.header-card, .crit-card {
+  background: var(--exp-bg-surface);
+  border: var(--exp-border-width) solid var(--exp-border-color);
+  border-radius: var(--exp-border-radius);
+  box-shadow: var(--exp-shadow);
+}
+
+.crit-card-header {
+  background: var(--exp-table-th-bg);
+  border-bottom: var(--exp-border-width) solid var(--exp-border-color);
+}
+
+.header-badge {
+  background: var(--exp-accent-yellow);
+  border: var(--exp-border-width) solid var(--exp-border-color);
+  border-radius: var(--exp-border-radius-sm);
+  box-shadow: var(--exp-shadow-sm);
+}
+
+th.th-highlight, table.report-table th.th-highlight {
+  background: var(--exp-accent-yellow);
+}
+
 /* ── Print & PDF Optimizations ── */
 @page {
   margin: 12mm 10mm;
@@ -545,14 +616,14 @@ tr.sm-gap-tr td {
   }
   table, table.report-table, .report-table, .data-table, .exp-table, .scale-table {
     width: 100% !important;
-    box-shadow: none !important;
-    border-collapse: collapse !important;
-    border: 1px solid #000000 !important;
+    box-shadow: var(--exp-table-shadow, none);
+    border-collapse: collapse;
+    border: var(--exp-border-width) solid var(--exp-border-color);
     page-break-inside: auto !important;
     break-inside: auto !important;
   }
   th, td, table.report-table th, table.report-table td, .report-table th, .report-table td, .data-table th, .data-table td, .scale-table th, .scale-table td {
-    border: 1px solid #000000 !important;
+    border: var(--exp-border-width) solid var(--exp-border-color);
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
@@ -565,7 +636,7 @@ tr.sm-gap-tr td {
   }
   .meta-box, .phase-export-card, .exercise-card, .lc-phase-card, .tc-exercise-box, .exercise-box, .section-block-card, .badge, .planner-export-table .exp-week, .sm-sen-badge, .kpi-card, .report-card, .crit-card, .header-card {
     box-shadow: none !important;
-    border: 2px solid #333333 !important;
+    border: var(--exp-border-width) solid var(--exp-border-color);
   }
   .exercise-card, .phase-export-card, .lc-phase-card, .tc-exercise-box, .exercise-box, .section-block-card {
     page-break-inside: auto !important;

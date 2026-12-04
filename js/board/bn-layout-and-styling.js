@@ -1439,9 +1439,16 @@
             bold: !!n.bold,
             italic: !!n.italic,
             underline: !!n.underline,
+            wavy: !!n.wavy,
             strike: !!n.strike,
+            fontFamily: n.fontFamily || null,
+            casing: n.casing || null,
+            blink: !!n.blink,
+            anim: n.anim || '',
+            revealAnim: n.revealAnim || '',
             hidden: !!n.hidden,
             locked: !!n.locked,
+            lockRatio: !!n.lockRatio,
             manualSize: !!n.manualSize,
             width: typeof n.width === 'number' ? n.width : null,
             height: typeof n.height === 'number' ? n.height : null,
@@ -1984,9 +1991,16 @@
               bold: !!n.bold,
               italic: !!n.italic,
               underline: !!n.underline,
+              wavy: !!n.wavy,
               strike: !!n.strike,
+              fontFamily: n.fontFamily || null,
+              casing: n.casing || null,
+              blink: !!n.blink,
+              anim: n.anim || '',
+              revealAnim: n.revealAnim || '',
               hidden: !!n.hidden,
               locked: !!n.locked,
+              lockRatio: !!n.lockRatio,
               manualSize: !!n.manualSize,
               width: typeof n.width === 'number' ? n.width : null,
               height: typeof n.height === 'number' ? n.height : null,
@@ -2265,7 +2279,15 @@
               points: Array.isArray(edge.points) ? edge.points.map(p => ({ x: p.x, y: p.y })) : [],
               avoidObstacles: !!edge.avoidObstacles
             })),
-            notes: createdNotes,
+            notes: createdNotes.map(n => {
+              if (typeof window._conSerializeNoteForMirror === 'function') {
+                return window._conSerializeNoteForMirror(n);
+              }
+              const plain = Object.assign({}, n);
+              delete plain._applyStyle;
+              delete plain._updateContent;
+              return plain;
+            }).filter(Boolean),
             drawings: createdDrawings,
             shapes: createdShapes,
             groups: createdGroups,

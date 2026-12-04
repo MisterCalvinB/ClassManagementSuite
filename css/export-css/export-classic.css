@@ -475,6 +475,63 @@ tr.sm-gap-tr td {
   font-size: 12px;
 }
 
+.report-page, .student-page {
+  background: var(--exp-bg-surface);
+  color: var(--exp-text-color);
+}
+
+.page-header, .section-title {
+  border-bottom: 1.5px solid var(--exp-border-color);
+  color: var(--exp-text-color);
+}
+
+.grade-badge, .benchmark-pill, .bm-delta-badge {
+  border: 1px solid var(--exp-border-color);
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--exp-bg-surface);
+  color: var(--exp-text-color);
+}
+
+.bm-stat-box, .narrative-intro {
+  border: 1px solid var(--exp-border-color);
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--exp-bg-alt);
+  color: var(--exp-text-color);
+}
+
+.report-chart-svg {
+  background: var(--exp-bg-surface);
+  border: 1px solid var(--exp-border-color);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.header-card, .crit-card {
+  background: var(--exp-bg-surface);
+  border: 1px solid var(--exp-border-color);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.crit-card-header {
+  background: var(--exp-bg-alt);
+  border-bottom: 1px solid var(--exp-border-color);
+}
+
+.header-badge {
+  background: transparent;
+  border: 1px solid var(--exp-border-color);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+th.th-highlight, table.report-table th.th-highlight {
+  background: transparent;
+  text-decoration: underline;
+}
+
 /* ── Print & PDF Optimizations ── */
 @page {
   margin: 16mm 14mm;

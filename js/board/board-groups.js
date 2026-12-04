@@ -1220,29 +1220,69 @@
         if (!group) return;
         conPushUndo();
 
-        const duplicatedNodeIds = group.nodeIds
-          .map(nid => conDuplicateNodeById(nid, 52, 38))
-          .filter(Boolean);
+        const _prevSuppress = !!window._conSuppressMirrorObserver;
+        window._conSuppressMirrorObserver = true;
+        try {
+          const duplicatedNodeIds = group.nodeIds
+            .map(nid => conDuplicateNodeById(nid, 52, 38))
+            .filter(Boolean);
 
-        const gx = (parseFloat(group.el.style.left) || 0) + 56;
-        const gy = (parseFloat(group.el.style.top) || 0) + 42;
+          const gx = (parseFloat(group.el.style.left) || 0) + 56;
+          const gy = (parseFloat(group.el.style.top) || 0) + 42;
 
-        let cloneGroup = null;
-        if (duplicatedNodeIds.length >= 2) {
-          cloneGroup = conGroupCreate(duplicatedNodeIds, gx, gy);
-        } else {
-          cloneGroup = conGroupCreate([], gx, gy);
+          let cloneGroup = null;
+          if (duplicatedNodeIds.length >= 2) {
+            cloneGroup = conGroupCreate(duplicatedNodeIds, gx, gy);
+          } else {
+            cloneGroup = conGroupCreate([], gx, gy);
+          }
+          if (!cloneGroup) return;
+
+          cloneGroup.title = '';
+          cloneGroup.paletteIdx = group.paletteIdx;
+          cloneGroup.invisible = !!group.invisible;
+          cloneGroup._manualW = group._manualW;
+          cloneGroup._manualH = group._manualH;
+          conGroupApplyStyle(cloneGroup);
+          conGroupRefit(cloneGroup);
+          conGroupCtxClose();
+
+          if (!_prevSuppress && typeof window._conMirrorSend === 'function') {
+            const rev = (typeof window._conBumpBoardRevision === 'function') ? window._conBumpBoardRevision() : null;
+            const serializedNodes = duplicatedNodeIds
+              .map(nid => conNodes.find(n => n.id === nid))
+              .filter(Boolean)
+              .map(n => (typeof window.conSerializeNodeForMirror === 'function') ? window.conSerializeNodeForMirror(n) : null)
+              .filter(Boolean);
+            window._conMirrorSend({
+              type: 'board-paste',
+              revision: rev,
+              nodes: serializedNodes,
+              groups: [{
+                id: cloneGroup.id,
+                nodeIds: [...(cloneGroup.nodeIds || [])],
+                noteIds: [...(cloneGroup.noteIds || [])],
+                drawingIds: [...(cloneGroup.drawingIds || [])],
+                shapeIds: [...(cloneGroup.shapeIds || [])],
+                mediaIds: [...(cloneGroup.mediaIds || [])],
+                title: cloneGroup.title || '',
+                blink: !!cloneGroup.blink,
+                paletteIdx: cloneGroup.paletteIdx || 0,
+                invisible: !!cloneGroup.invisible,
+                drawingGroup: !!cloneGroup.drawingGroup,
+                phraseGroup: !!cloneGroup.phraseGroup,
+                manualW: cloneGroup._manualW,
+                manualH: cloneGroup._manualH,
+                x: cloneGroup._px,
+                y: cloneGroup._py
+              }]
+            });
+          }
+        } finally {
+          if (!_prevSuppress) {
+            setTimeout(() => { window._conSuppressMirrorObserver = false; }, 60);
+          }
         }
-        if (!cloneGroup) return;
-
-        cloneGroup.title = '';
-        cloneGroup.paletteIdx = group.paletteIdx;
-        cloneGroup.invisible = !!group.invisible;
-        cloneGroup._manualW = group._manualW;
-        cloneGroup._manualH = group._manualH;
-        conGroupApplyStyle(cloneGroup);
-        conGroupRefit(cloneGroup);
-        conGroupCtxClose();
       };
 
       window.conGroupCtxResetSize = function () {

@@ -5755,6 +5755,7 @@
         _zoom: zoom
       };
     }
+    window._conSerializeNoteForMirror = global._conSerializeNoteForMirror = _conSerializeNoteForMirror;
 
     function _conQueueMirrorNoteAdd(noteData, hadExternalSuppress) {
       if (!noteData || !noteData.id) return;

@@ -1132,23 +1132,40 @@
   }
 
   async function getWindowPresets() {
-    if (!isElectron()) return { ok: false, fallback: true, presets: [] };
+    if (!isElectron()) return { ok: false, fallback: true, presets: [], routines: [] };
     const api = getDesktopApi();
-    return typeof api.getWindowPresets === 'function' ? api.getWindowPresets() : { ok: false, presets: [] };
+    return typeof api.getWindowPresets === 'function' ? api.getWindowPresets() : { ok: false, presets: [], routines: [] };
   }
 
-  async function saveWindowPresets(presets) {
+  async function saveWindowPresets(presetsOrPayload, routines) {
     if (!isElectron()) return { ok: false, fallback: true };
     const api = getDesktopApi();
-    return typeof api.saveWindowPresets === 'function'
-      ? api.saveWindowPresets({ presets: Array.isArray(presets) ? presets : [] })
-      : { ok: false };
+    if (typeof api.saveWindowPresets !== 'function') return { ok: false };
+    const payload = (presetsOrPayload && !Array.isArray(presetsOrPayload) && typeof presetsOrPayload === 'object')
+      ? presetsOrPayload
+      : {
+          presets: Array.isArray(presetsOrPayload) ? presetsOrPayload : undefined,
+          routines: Array.isArray(routines) ? routines : undefined
+        };
+    return api.saveWindowPresets(payload);
   }
 
   function onWindowsChanged(callback) {
     if (!isElectron() || typeof callback !== 'function') return function () {};
     const api = getDesktopApi();
     return typeof api.onWindowsChanged === 'function' ? api.onWindowsChanged(callback) : function () {};
+  }
+
+  function onRoutineOffer(callback) {
+    if (!isElectron() || typeof callback !== 'function') return function () {};
+    const api = getDesktopApi();
+    return typeof api.onRoutineOffer === 'function' ? api.onRoutineOffer(callback) : function () {};
+  }
+
+  async function respondRoutineOffer(opts) {
+    if (!isElectron()) return { ok: false, fallback: true };
+    const api = getDesktopApi();
+    return typeof api.respondRoutineOffer === 'function' ? api.respondRoutineOffer(opts || {}) : { ok: false };
   }
 
   async function timerCommand(request) {
@@ -1553,6 +1570,8 @@
     getWindowPresets,
     saveWindowPresets,
     onWindowsChanged,
+    onRoutineOffer,
+    respondRoutineOffer,
     backupZip,
     clipboardReadText,
     clipboardReadHtml,

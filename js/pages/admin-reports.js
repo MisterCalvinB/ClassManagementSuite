@@ -946,9 +946,9 @@
   // 5.8 Standalone Full HTML Document Wrapper
   AdminReports.buildFullStandaloneHtmlReport = function (title, bodyContent) {
     var teacherName = (typeof window.getAppTeacherName === 'function') ? window.getAppTeacherName() : '';
-    var footerHtml = '\n    <footer class="exp-footer report-footer" style="margin-top:24px;padding-top:8px;border-top:1.5px solid #333333;display:flex;align-items:center;justify-content:space-between;font-size:10px;font-weight:600;color:#475569;text-transform:uppercase;letter-spacing:0.04em;break-inside:avoid;page-break-inside:avoid;">\n' +
+    var footerHtml = '\n    <footer class="exp-footer report-footer">\n' +
       '      <span class="exp-footer-left">' + escapeHtml(title) + ' | Class Management Tools</span>\n' +
-      (teacherName ? ('      <span class="exp-footer-center" style="font-weight:700;color:#222;">' + escapeHtml(teacherName) + '</span>\n') : '') +
+      (teacherName ? ('      <span class="exp-footer-center">' + escapeHtml(teacherName) + '</span>\n') : '') +
       '      <span class="exp-footer-right">Exported: ' + new Date().toLocaleDateString() + '</span>\n' +
       '    </footer>\n';
 
@@ -1059,9 +1059,11 @@
       '.ag-timeline-summary { font-size: 0.82rem; color: var(--exp-text-muted, #334155); margin-top: 6px; font-weight: 500; line-height: 1.4; }',
       '.ag-empty-state { padding: 18px; text-align: center; font-weight: 700; color: var(--exp-text-muted, #94a3b8); background: var(--exp-bg-surface, #f8fafc); border: 2px dashed var(--neo-border-color); border-radius: 6px; }',
 
+      '.exp-footer, .report-footer { margin-top: 24px; padding-top: 8px; border-top: var(--neo-border-width) solid var(--neo-border-color); display: flex; align-items: center; justify-content: space-between; font-size: 10px; font-weight: 600; color: var(--exp-text-muted, #475569); text-transform: uppercase; letter-spacing: 0.04em; break-inside: avoid; page-break-inside: avoid; }',
+      '.exp-footer-center { font-weight: 700; color: var(--neo-dark); }',
       /* Print Optimizations */
       '@media print {',
-      '  body { padding: 0; background: #ffffff !important; color: #000000 !important; font-size: 10pt; }',
+      '  body { padding: 0; background: var(--exp-bg-page, #ffffff); color: var(--exp-text-color, #000000); font-size: 10pt; }',
       '  .ag-report-wrap { max-width: 100%; width: 100%; margin: 0; }',
       '  .ag-report-section, .report-card { break-inside: avoid; page-break-inside: avoid; box-shadow: none !important; border-width: 1.5px !important; margin-bottom: 14px !important; }',
       '  .ag-report-header, .report-header { box-shadow: none !important; border-width: 1.5px !important; margin-bottom: 14px !important; }',

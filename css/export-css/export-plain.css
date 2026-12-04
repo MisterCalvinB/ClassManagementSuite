@@ -439,6 +439,33 @@ tr.sm-gap-tr td {
   font-size: 11px;
 }
 
+.report-page, .student-page {
+  background: #ffffff;
+  color: #000000;
+}
+
+.page-header, .section-title {
+  border-bottom: 1.5px solid #000000;
+  color: #000000;
+}
+
+.grade-badge, .benchmark-pill, .bm-delta-badge, .bm-stat-box, .narrative-intro, .report-chart-svg, .header-card, .crit-card, .header-badge {
+  border: 1px solid #000000;
+  border-radius: 0;
+  box-shadow: none;
+  background: #ffffff;
+  color: #000000;
+}
+
+.crit-card-header {
+  background: #f2f2f2;
+  border-bottom: 1px solid #000000;
+}
+
+th.th-highlight, table.report-table th.th-highlight {
+  background: #f2f2f2;
+}
+
 /* ── Print & PDF Optimizations ── */
 @page {
   margin: 10mm 10mm;

@@ -39,16 +39,26 @@
   var _backdrop = null;
   var _modal = null;
   var _unsubWindows = null;
+  var _unsubRoutineOffer = null;
+  var _offerBanner = null;
+  var _offerTimer = null;
   var _state = { displays: [], windows: [] };
   var _mainOrder = [];
   var _mirrorOrder = [];
   var _presets = [];
+  var _routines = [];
   var _openMissing = false;
   var _snapRatio = 50;
   var _splitLayout = 'horizontal';
   var _layoutGap = 0;
   var _layoutDisplayId = null;
   var _showPresetForm = false;
+  var _editingPresetId = null;
+  var _draftPresetName = '';
+  var _draftPresetSlots = [];
+  var _showRoutineForm = false;
+  var _editingRoutineId = null;
+  var _draftRoutine = { name: '', apps: [], presetId: '', openMissing: false };
   var _openMoreId = null;
   var _dragInfo = null; // { role, id }
 
@@ -75,6 +85,7 @@
       '.cmt-wh-list{display:flex;flex-direction:column;gap:6px}',
       '.cmt-wh-row{display:flex;align-items:center;gap:8px;padding:7px 9px;background:#f5f5f0;border:2px solid #333333;border-radius:6px;transition:transform 0.12s ease,background-color 0.12s ease}',
       '.cmt-wh-row.is-current{background:#fffdf0}',
+      '.cmt-wh-row.is-minimized{background:#eaeae4;opacity:0.78}',
       '.cmt-wh-row.dragging{opacity:0.55}',
       '.cmt-wh-row.drag-over{border-style:dashed;background:#eef5fc}',
       '.cmt-wh-grip{cursor:grab;display:inline-flex;align-items:center;padding:2px;flex-shrink:0}',
@@ -109,6 +120,22 @@
       '.cmt-wh-preset-chips{display:flex;flex-wrap:wrap;gap:4px}',
       '.cmt-wh-chip{font-size:0.68rem;font-weight:700;padding:1px 6px;border:1.5px solid #333333;border-radius:4px;background:#ffffff}',
       '.cmt-wh-chip.is-mirror{background:#ebe6fa}',
+      '.cmt-wh-chip.is-minimized{background:#e5e5df;color:#555555;border-style:dashed}',
+      '.cmt-wh-btn.vis-on{background:#e7f6ed}',
+      '.cmt-wh-btn.vis-off{background:#eaeae4;color:#555555}',
+      '.cmt-wh-slot-list{width:100%;display:flex;flex-direction:column;gap:5px;margin-top:4px}',
+      '.cmt-wh-slot-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;background:#ffffff;border:1.5px solid #333333;border-radius:5px;font-size:0.76rem;font-weight:700}',
+      '.cmt-wh-app-grid{width:100%;display:flex;flex-wrap:wrap;gap:5px}',
+      '.cmt-wh-app-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;font-family:inherit;font-size:0.73rem;font-weight:700;background:#ffffff;color:#222222;border:1.5px solid #333333;border-radius:5px;cursor:pointer;transition:background-color 0.1s ease}',
+      '.cmt-wh-app-chip.selected{background:#e2c96e}',
+      '.cmt-wh-routine-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:#f5f5f0;border:2px solid #333333;border-radius:6px;flex-wrap:wrap}',
+      '.cmt-wh-routine-row.disabled{opacity:0.62}',
+      '.cmt-wh-offer-banner{position:fixed;right:18px;bottom:18px;z-index:100500;width:min(380px,calc(100vw - 36px));background:#ffffff;border:2px solid #333333;border-radius:10px;box-shadow:4px 4px 0 #555555;padding:12px 14px;display:flex;flex-direction:column;gap:8px;font-family:"Lexend",system-ui,-apple-system,sans-serif;color:#222222;opacity:0;transform:translateY(14px);transition:opacity 0.16s ease,transform 0.16s ease;pointer-events:none}',
+      '.cmt-wh-offer-banner.open{opacity:1;transform:translateY(0);pointer-events:auto}',
+      '.cmt-wh-offer-head{display:flex;align-items:center;gap:8px;font-size:0.84rem;font-weight:800}',
+      '.cmt-wh-offer-head img{width:18px;height:18px;flex-shrink:0}',
+      '.cmt-wh-offer-msg{font-size:0.78rem;color:#444444;line-height:1.35}',
+      '.cmt-wh-offer-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:2px}',
       '.cmt-wh-empty{font-size:0.82rem;color:#555555;padding:8px 4px;text-align:center}',
       '.cmt-wh-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;background:#ffffff;border-top:2px solid #333333;font-size:0.75rem;color:#555555;flex-wrap:wrap}',
       '.cmt-wh-check{display:inline-flex;align-items:center;gap:6px;font-size:0.76rem;font-weight:700;cursor:pointer;color:#222222}',
@@ -124,38 +151,42 @@
 
   async function _loadPresets() {
     var list = [];
+    var rList = [];
     try {
       if (window.Desktop && window.Desktop.isElectron() && typeof window.Desktop.getWindowPresets === 'function') {
         var res = await window.Desktop.getWindowPresets();
-        if (res && res.ok && Array.isArray(res.presets)) {
-          list = res.presets;
+        if (res && res.ok) {
+          if (Array.isArray(res.presets)) list = res.presets;
+          if (Array.isArray(res.routines)) rList = res.routines;
         }
       }
-      if (list.length === 0) {
+      if (list.length === 0 && rList.length === 0) {
         var ls = localStorage.getItem('cmt-window-presets');
         if (ls) {
           var p2 = JSON.parse(ls);
           if (p2 && Array.isArray(p2.presets)) list = p2.presets;
+          if (p2 && Array.isArray(p2.routines)) rList = p2.routines;
         }
       }
     } catch (_) {}
     _presets = Array.isArray(list) ? list : [];
+    _routines = Array.isArray(rList) ? rList : [];
     return _presets.slice();
   }
 
   async function _savePresets() {
-    var payload = { version: 1, presets: _presets };
+    var payload = { version: 1, presets: _presets, routines: _routines };
     try {
       localStorage.setItem('cmt-window-presets', JSON.stringify(payload));
     } catch (_) {}
     try {
       if (window.Desktop && window.Desktop.isElectron() && typeof window.Desktop.saveWindowPresets === 'function') {
-        await window.Desktop.saveWindowPresets(_presets);
+        await window.Desktop.saveWindowPresets({ presets: _presets, routines: _routines });
       }
     } catch (_) {}
     try {
       if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
-        window.dispatchEvent(new CustomEvent('cmt-wh-presets-changed', { detail: { presets: _presets.slice() } }));
+        window.dispatchEvent(new CustomEvent('cmt-wh-presets-changed', { detail: { presets: _presets.slice(), routines: _routines.slice() } }));
       }
     } catch (_) {}
   }
@@ -204,16 +235,29 @@
         bounds: { x: pctX, y: pctY, width: pctW, height: pctH },
         relBounds: { rx: rx, ry: ry, rw: rw, rh: rh },
         isMaximized: !!w.isMaximized,
+        isMinimized: !!w.isMinimized,
         isAlwaysOnTop: !!w.isAlwaysOnTop
       };
     });
   }
 
-  function _capturePreset(name) {
+  function _saveDraftPreset(name) {
     var trimmed = String(name || '').trim();
     if (!trimmed) return false;
-    var slots = _capturePresetSlots();
+    var slots = (_draftPresetSlots && _draftPresetSlots.length > 0)
+      ? _draftPresetSlots.map(function (s) { return Object.assign({}, s); })
+      : _capturePresetSlots();
     if (slots.length === 0) return false;
+    if (_editingPresetId) {
+      var existing = _presets.find(function (p) { return p.id === _editingPresetId; });
+      if (existing) {
+        existing.name = trimmed;
+        existing.slots = slots;
+        existing.updatedAt = new Date().toISOString();
+        _savePresets();
+        return true;
+      }
+    }
     _presets.push({
       id: 'preset-' + Date.now(),
       name: trimmed,
@@ -222,6 +266,31 @@
     });
     _savePresets();
     return true;
+  }
+
+  function _getKnownApps() {
+    var list = Array.isArray(window.CMT_APPS) ? window.CMT_APPS : [];
+    var seen = {};
+    var out = [];
+    list.forEach(function (item) {
+      if (!item || !item.href || !/\.html$/i.test(item.href)) return;
+      var pf = item.href.replace(/^.*\//, '');
+      if (!pf || seen[pf]) return;
+      seen[pf] = true;
+      out.push({ pageFile: pf, label: item.i18nKey ? _t(item.i18nKey, item.label || pf) : (item.label || pf) });
+    });
+    (_state.windows || []).forEach(function (w) {
+      if (!w || !w.pageFile || w.pageFile === 'unknown' || w.role === 'mirror' || seen[w.pageFile]) return;
+      seen[w.pageFile] = true;
+      out.push({ pageFile: w.pageFile, label: w.title || w.pageFile });
+    });
+    return out;
+  }
+
+  function _appLabel(pageFile) {
+    var apps = _getKnownApps();
+    var found = apps.find(function (a) { return a.pageFile === pageFile; });
+    return found ? found.label : pageFile;
   }
 
   function _syncOrdersFromState() {
@@ -262,7 +331,7 @@
   function _renderWindowRow(w, idx, total, role, multiDisplay) {
     var dispLabel = _t('wh_display_n', 'D{n}').replace('{n}', String((w.displayIndex || 0) + 1));
     var dims = w.bounds ? (w.bounds.width + 'x' + w.bounds.height) : '';
-    var cls = 'cmt-wh-row' + (w.isCurrent ? ' is-current' : '');
+    var cls = 'cmt-wh-row' + (w.isCurrent ? ' is-current' : '') + (w.isMinimized ? ' is-minimized' : '');
     var nextDisplayId = null;
     if (multiDisplay && _state.displays.length > 1) {
       var curIdx = _state.displays.findIndex(function (d) { return d.id === w.displayId; });
@@ -278,15 +347,15 @@
       '  <span class="cmt-wh-idx">' + (idx + 1) + '</span>',
       '  <div class="cmt-wh-row-main">',
       '    <div class="cmt-wh-row-title">' + _esc(w.title || w.pageFile) + '</div>',
-      '    <div class="cmt-wh-row-meta">' + _esc(w.pageFile) + (dims ? ' · ' + dims : '') + (w.isCurrent ? ' · ' + _esc(_t('wh_current', 'Current')) : '') + '</div>',
+      '    <div class="cmt-wh-row-meta">' + _esc(w.pageFile) + (dims ? ' · ' + dims : '') + (w.isCurrent ? ' · ' + _esc(_t('wh_current', 'Current')) : '') + (w.isMinimized ? ' · ' + _esc(_t('wh_minimized', 'Minimized')) : '') + '</div>',
       '  </div>',
       '  <div class="cmt-wh-row-btns">',
       multiDisplay && nextDisplayId !== null
         ? '    <button type="button" class="cmt-wh-btn" data-wh-act="move-display" data-wh-id="' + w.id + '" data-wh-display="' + nextDisplayId + '" title="' + _esc(_t('wh_move_display', 'Move to next display')) + '">' + _icon('monitor') + '<span>' + _esc(dispLabel) + '</span></button>'
         : '    <span class="cmt-wh-pill count">' + _esc(dispLabel) + '</span>',
+      '    <button type="button" class="cmt-wh-btn ' + (w.isMinimized ? 'vis-off' : 'vis-on') + '" data-wh-act="' + (w.isMinimized ? 'focus' : 'minimize') + '" data-wh-id="' + w.id + '" title="' + _esc(_t('wh_toggle_visibility', 'Toggle visible / minimized')) + '">' + _icon(w.isMinimized ? 'minimize' : 'eye') + '<span>' + _esc(w.isMinimized ? _t('wh_minimized', 'Minimized') : _t('wh_visible', 'Visible')) + '</span></button>',
       '    <button type="button" class="cmt-wh-btn icon-only" data-wh-act="snap-left" data-wh-id="' + w.id + '" title="' + _esc(_t('wh_snap_left', 'Snap left') + pctTag) + '">' + _icon('align-left') + '</button>',
       '    <button type="button" class="cmt-wh-btn icon-only" data-wh-act="snap-right" data-wh-id="' + w.id + '" title="' + _esc(_t('wh_snap_right', 'Snap right') + pctTag) + '">' + _icon('align-right') + '</button>',
-      '    <button type="button" class="cmt-wh-btn icon-only" data-wh-act="focus" data-wh-id="' + w.id + '" title="' + _esc(_t('wh_focus', 'Focus')) + '">' + _icon('eye') + '</button>',
       '    <button type="button" class="cmt-wh-btn icon-only' + (w.isAlwaysOnTop ? ' active' : '') + '" data-wh-act="toggle-pin" data-wh-id="' + w.id + '" title="' + _esc(_t('wh_pin', 'Always on top')) + '">' + _icon('pin') + '</button>',
       '    <button type="button" class="cmt-wh-btn icon-only' + (w.isMaximized ? ' active' : '') + '" data-wh-act="maximize" data-wh-id="' + w.id + '" title="' + _esc(_t('wh_maximize', 'Maximize')) + '">' + _icon('maximize') + '</button>',
       '    <div class="cmt-wh-more-wrap">',
@@ -437,9 +506,26 @@
 
     if (_showPresetForm) {
       html.push('  <div class="cmt-wh-preset-form">');
-      html.push('    <input type="text" class="cmt-wh-input" id="cmt-wh-preset-name" placeholder="' + _esc(_t('wh_preset_name_prompt', 'Preset name (e.g. Board + Class Mgmt)...')) + '" />');
+      html.push('    <input type="text" class="cmt-wh-input" id="cmt-wh-preset-name" value="' + _esc(_draftPresetName) + '" placeholder="' + _esc(_t('wh_preset_name_prompt', 'Preset name (e.g. Board + Class Mgmt)...')) + '" />');
       html.push('    <button type="button" class="cmt-wh-btn primary" data-wh-preset-act="confirm-save">' + _esc(_t('wh_save', 'Save')) + '</button>');
       html.push('    <button type="button" class="cmt-wh-btn" data-wh-preset-act="cancel-save">' + _esc(_t('wh_cancel', 'Cancel')) + '</button>');
+      if (_draftPresetSlots && _draftPresetSlots.length > 0) {
+        html.push('    <div class="cmt-wh-slot-list">');
+        _draftPresetSlots.forEach(function (sl, sIdx) {
+          var sLabel = (sl.title || sl.pageFile || '').replace(/\s*[–-]\s*Presentation.*$/i, '');
+          var sMin = !!sl.isMinimized;
+          html.push('      <div class="cmt-wh-slot-item">');
+          html.push('        <span>' + _esc(sLabel) + (sl.role === 'mirror' ? ' [M]' : '') + '</span>');
+          html.push('        <div style="display:flex;align-items:center;gap:6px;">');
+          html.push('          <button type="button" class="cmt-wh-btn ' + (sMin ? 'vis-off' : 'vis-on') + '" data-wh-slot-toggle="' + sIdx + '">' + _icon(sMin ? 'minimize' : 'eye') + '<span>' + _esc(sMin ? _t('wh_minimized', 'Minimized') : _t('wh_visible', 'Visible')) + '</span></button>');
+          if (_draftPresetSlots.length > 1) {
+            html.push('          <button type="button" class="cmt-wh-btn icon-only danger" data-wh-slot-remove="' + sIdx + '" title="' + _esc(_t('wh_delete_preset', 'Delete')) + '">' + _icon('close') + '</button>');
+          }
+          html.push('        </div>');
+          html.push('      </div>');
+        });
+        html.push('    </div>');
+      }
       html.push('  </div>');
     }
 
@@ -454,11 +540,13 @@
         var chips = (p.slots || []).map(function (sl) {
           var label = (sl.title || sl.pageFile || '').replace(/\s*[–-]\s*Presentation.*$/i, '');
           var u = sl.unit === '%' ? '%' : '';
-          var dims = sl.snap === 'full'
-            ? _t('wh_maximize', 'Maximize')
-            : (sl.bounds ? (sl.bounds.width + u + 'x' + sl.bounds.height + u) : '');
+          var dims = sl.isMinimized
+            ? _t('wh_minimized_tag', 'Min')
+            : (sl.snap === 'full'
+              ? _t('wh_maximize', 'Maximize')
+              : (sl.bounds ? (sl.bounds.width + u + 'x' + sl.bounds.height + u) : ''));
           var dTag = 'D' + ((typeof sl.displayIndex === 'number' ? sl.displayIndex : 0) + 1);
-          return '<span class="cmt-wh-chip' + (sl.role === 'mirror' ? ' is-mirror' : '') + '">' + _esc(label) + (sl.role === 'mirror' ? ' [M]' : '') + (dims ? ' · ' + _esc(dims) : '') + ' · ' + dTag + '</span>';
+          return '<span class="cmt-wh-chip' + (sl.role === 'mirror' ? ' is-mirror' : '') + (sl.isMinimized ? ' is-minimized' : '') + '">' + _esc(label) + (sl.role === 'mirror' ? ' [M]' : '') + (dims ? ' · ' + _esc(dims) : '') + ' · ' + dTag + '</span>';
         }).join('');
         html.push('    <div class="cmt-wh-preset-row">');
         html.push('      <div class="cmt-wh-preset-info">');
@@ -467,8 +555,83 @@
         html.push('      </div>');
         html.push('      <div class="cmt-wh-row-btns">');
         html.push('        <button type="button" class="cmt-wh-btn primary" data-wh-preset-act="apply" data-wh-preset-id="' + _esc(p.id) + '">' + _esc(_t('wh_apply_preset', 'Apply')) + '</button>');
+        html.push('        <button type="button" class="cmt-wh-btn icon-only" data-wh-preset-act="edit" data-wh-preset-id="' + _esc(p.id) + '" title="' + _esc(_t('wh_edit_preset', 'Edit')) + '">' + _icon('edit') + '</button>');
         html.push('        <button type="button" class="cmt-wh-btn icon-only' + (p.pinned ? ' active' : '') + '" data-wh-preset-act="toggle-preset-pin" data-wh-preset-id="' + _esc(p.id) + '" title="' + _esc(_t('wh_pin', 'Always on top')) + '">' + _icon('pin') + '</button>');
         html.push('        <button type="button" class="cmt-wh-btn icon-only danger" data-wh-preset-act="delete" data-wh-preset-id="' + _esc(p.id) + '" title="' + _esc(_t('wh_delete_preset', 'Delete')) + '">' + _icon('close') + '</button>');
+        html.push('      </div>');
+        html.push('    </div>');
+      });
+      html.push('  </div>');
+    }
+    html.push('</div>');
+
+    // Section 4: Routines
+    html.push('<div class="cmt-wh-section">');
+    html.push('  <div class="cmt-wh-sec-head">');
+    html.push('    <div class="cmt-wh-sec-title">' + _icon('zap') + '<span>' + _esc(_t('wh_routines', 'Routines')) + '</span><span class="cmt-wh-pill count">' + _routines.length + '</span></div>');
+    html.push('    <button type="button" class="cmt-wh-btn primary" data-wh-routine-act="toggle-form">' + _icon('plus') + '<span>' + _esc(_t('wh_new_routine', 'New Routine')) + '</span></button>');
+    html.push('  </div>');
+
+    if (_showRoutineForm) {
+      var knownApps = _getKnownApps();
+      html.push('  <div class="cmt-wh-preset-form" style="flex-direction:column;align-items:stretch;">');
+      html.push('    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">');
+      html.push('      <input type="text" class="cmt-wh-input" id="cmt-wh-routine-name" value="' + _esc(_draftRoutine.name || '') + '" placeholder="' + _esc(_t('wh_routine_name', 'Routine name (optional)...')) + '" />');
+      html.push('      <select class="cmt-wh-select" id="cmt-wh-routine-preset">');
+      if (_presets.length === 0) {
+        html.push('        <option value="">' + _esc(_t('wh_no_presets_short', 'Save a preset first')) + '</option>');
+      } else {
+        _presets.forEach(function (pr) {
+          var sel = (_draftRoutine.presetId === pr.id) ? ' selected' : '';
+          html.push('        <option value="' + _esc(pr.id) + '"' + sel + '>' + _esc(pr.name) + '</option>');
+        });
+      }
+      html.push('      </select>');
+      html.push('    </div>');
+      html.push('    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">');
+      html.push('      <span class="cmt-wh-lbl">' + _esc(_t('wh_routine_apps', 'When these apps are open:')) + '</span>');
+      html.push('      <button type="button" class="cmt-wh-pill-btn" data-wh-routine-act="use-open">' + _esc(_t('wh_use_open_apps', 'Use Currently Open')) + '</button>');
+      html.push('    </div>');
+      html.push('    <div class="cmt-wh-app-grid">');
+      knownApps.forEach(function (appItem) {
+        var isSel = (_draftRoutine.apps || []).indexOf(appItem.pageFile) !== -1;
+        html.push('      <button type="button" class="cmt-wh-app-chip' + (isSel ? ' selected' : '') + '" data-wh-routine-app="' + _esc(appItem.pageFile) + '">' + _esc(appItem.label) + '</button>');
+      });
+      html.push('    </div>');
+      html.push('    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">');
+      html.push('      <label class="cmt-wh-check"><input type="checkbox" id="cmt-wh-routine-open-missing"' + (_draftRoutine.openMissing ? ' checked' : '') + ' /><span>' + _esc(_t('wh_open_missing', 'Open missing apps')) + '</span></label>');
+      html.push('      <div style="display:flex;gap:6px;">');
+      html.push('        <button type="button" class="cmt-wh-btn primary" data-wh-routine-act="confirm-save">' + _esc(_t('wh_save', 'Save')) + '</button>');
+      html.push('        <button type="button" class="cmt-wh-btn" data-wh-routine-act="cancel-save">' + _esc(_t('wh_cancel', 'Cancel')) + '</button>');
+      html.push('      </div>');
+      html.push('    </div>');
+      html.push('  </div>');
+    }
+
+    if (_routines.length === 0) {
+      html.push('  <div class="cmt-wh-empty">' + _esc(_t('wh_no_routines', 'No routines yet. Create one to get a one-click preset offer when a combination of apps opens.')) + '</div>');
+    } else {
+      html.push('  <div class="cmt-wh-list">');
+      _routines.forEach(function (rt) {
+        var linkedPreset = _presets.find(function (p) { return p.id === rt.presetId; });
+        var appChips = (rt.apps || []).map(function (pf) {
+          return '<span class="cmt-wh-chip">' + _esc(_appLabel(pf)) + '</span>';
+        }).join('');
+        var presetChip = '<span class="cmt-wh-chip" style="background:#e7f6ed">' + _esc(linkedPreset ? linkedPreset.name : _t('wh_preset_missing', 'Missing preset')) + '</span>';
+        html.push('    <div class="cmt-wh-routine-row' + (rt.enabled === false ? ' disabled' : '') + '">');
+        html.push('      <div class="cmt-wh-preset-info">');
+        html.push('        <div class="cmt-wh-preset-name" style="display:flex;align-items:center;gap:6px;">');
+        html.push('          <input type="checkbox" data-wh-routine-toggle="' + _esc(rt.id) + '"' + (rt.enabled !== false ? ' checked' : '') + ' title="' + _esc(_t('wh_routine_enabled', 'Enable routine')) + '" />');
+        html.push('          <span>' + _esc(rt.name || (linkedPreset ? linkedPreset.name : 'Routine')) + '</span>');
+        html.push('        </div>');
+        html.push('        <div class="cmt-wh-preset-chips">' + appChips + '<span class="cmt-wh-lbl">-&gt;</span>' + presetChip + '</div>');
+        html.push('      </div>');
+        html.push('      <div class="cmt-wh-row-btns">');
+        if (linkedPreset) {
+          html.push('        <button type="button" class="cmt-wh-btn primary" data-wh-routine-act="apply" data-wh-routine-id="' + _esc(rt.id) + '">' + _esc(_t('wh_apply_preset', 'Apply')) + '</button>');
+        }
+        html.push('        <button type="button" class="cmt-wh-btn icon-only" data-wh-routine-act="edit" data-wh-routine-id="' + _esc(rt.id) + '" title="' + _esc(_t('wh_edit_preset', 'Edit')) + '">' + _icon('edit') + '</button>');
+        html.push('        <button type="button" class="cmt-wh-btn icon-only danger" data-wh-routine-act="delete" data-wh-routine-id="' + _esc(rt.id) + '" title="' + _esc(_t('wh_delete_preset', 'Delete')) + '">' + _icon('close') + '</button>');
         html.push('      </div>');
         html.push('    </div>');
       });
@@ -555,11 +718,13 @@
         var layout = layoutBtn.getAttribute('data-wh-layout');
         var role = layoutBtn.getAttribute('data-wh-role');
         var wins = _orderedWindows(role);
-        if (wins.length > 0 && window.Desktop && typeof window.Desktop.reorderWindows === 'function') {
+        var visibleWins = wins.filter(function (w) { return !w.isMinimized; });
+        var targetWins = visibleWins.length > 0 ? visibleWins : wins;
+        if (targetWins.length > 0 && window.Desktop && typeof window.Desktop.reorderWindows === 'function') {
           await window.Desktop.reorderWindows({
             scope: role,
-            displayId: _layoutDisplayId !== null ? _layoutDisplayId : wins[0].displayId,
-            orderedIds: wins.map(function (w) { return w.id; }),
+            displayId: _layoutDisplayId !== null ? _layoutDisplayId : targetWins[0].displayId,
+            orderedIds: targetWins.map(function (w) { return w.id; }),
             layout: layout,
             gap: _layoutGap
           });
@@ -589,12 +754,49 @@
         return;
       }
 
+      var slotToggleBtn = e.target.closest('[data-wh-slot-toggle]');
+      if (slotToggleBtn) {
+        var sIdx = Number(slotToggleBtn.getAttribute('data-wh-slot-toggle'));
+        if (_draftPresetSlots[sIdx]) {
+          var nameInput = document.getElementById('cmt-wh-preset-name');
+          if (nameInput) _draftPresetName = nameInput.value;
+          _draftPresetSlots[sIdx].isMinimized = !_draftPresetSlots[sIdx].isMinimized;
+          _render();
+        }
+        return;
+      }
+
+      var slotRemoveBtn = e.target.closest('[data-wh-slot-remove]');
+      if (slotRemoveBtn) {
+        var rIdx = Number(slotRemoveBtn.getAttribute('data-wh-slot-remove'));
+        if (_draftPresetSlots.length > 1 && _draftPresetSlots[rIdx]) {
+          var nameInput2 = document.getElementById('cmt-wh-preset-name');
+          if (nameInput2) _draftPresetName = nameInput2.value;
+          _draftPresetSlots.splice(rIdx, 1);
+          _render();
+        }
+        return;
+      }
+
       var pBtn = e.target.closest('[data-wh-preset-act]');
       if (pBtn) {
         var pa = pBtn.getAttribute('data-wh-preset-act');
         if (pa === 'toggle-form') {
           _showPresetForm = !_showPresetForm;
+          _editingPresetId = null;
+          _draftPresetName = '';
+          _draftPresetSlots = _showPresetForm ? _capturePresetSlots() : [];
           _render();
+        } else if (pa === 'edit') {
+          var epId = pBtn.getAttribute('data-wh-preset-id');
+          var ep = _presets.find(function (p) { return p.id === epId; });
+          if (ep) {
+            _editingPresetId = ep.id;
+            _draftPresetName = ep.name || '';
+            _draftPresetSlots = (ep.slots || []).map(function (s) { return Object.assign({}, s); });
+            _showPresetForm = true;
+            _render();
+          }
         } else if (pa === 'toggle-preset-pin') {
           var ppId = pBtn.getAttribute('data-wh-preset-id');
           var pp = _presets.find(function (p) { return p.id === ppId; });
@@ -605,12 +807,18 @@
           }
         } else if (pa === 'cancel-save') {
           _showPresetForm = false;
+          _editingPresetId = null;
+          _draftPresetName = '';
+          _draftPresetSlots = [];
           _render();
         } else if (pa === 'confirm-save') {
           var inp = document.getElementById('cmt-wh-preset-name');
-          if (inp && _capturePreset(inp.value)) {
+          if (inp && _saveDraftPreset(inp.value)) {
             await _savePresets();
             _showPresetForm = false;
+            _editingPresetId = null;
+            _draftPresetName = '';
+            _draftPresetSlots = [];
             _render();
           }
         } else if (pa === 'apply') {
@@ -626,10 +834,118 @@
           await _savePresets();
           _render();
         }
+        return;
+      }
+
+      var rAppBtn = e.target.closest('[data-wh-routine-app]');
+      if (rAppBtn) {
+        var rNameInp = document.getElementById('cmt-wh-routine-name');
+        if (rNameInp) _draftRoutine.name = rNameInp.value;
+        var rPresSel = document.getElementById('cmt-wh-routine-preset');
+        if (rPresSel) _draftRoutine.presetId = rPresSel.value;
+        var pf = rAppBtn.getAttribute('data-wh-routine-app');
+        var idx = _draftRoutine.apps.indexOf(pf);
+        if (idx === -1) _draftRoutine.apps.push(pf);
+        else _draftRoutine.apps.splice(idx, 1);
+        _render();
+        return;
+      }
+
+      var rBtn = e.target.closest('[data-wh-routine-act]');
+      if (rBtn) {
+        var ra = rBtn.getAttribute('data-wh-routine-act');
+        if (ra === 'toggle-form') {
+          _showRoutineForm = !_showRoutineForm;
+          _editingRoutineId = null;
+          _draftRoutine = {
+            name: '',
+            apps: [],
+            presetId: _presets[0] ? _presets[0].id : '',
+            openMissing: false
+          };
+          _render();
+        } else if (ra === 'use-open') {
+          var rNameInp2 = document.getElementById('cmt-wh-routine-name');
+          if (rNameInp2) _draftRoutine.name = rNameInp2.value;
+          var rPresSel2 = document.getElementById('cmt-wh-routine-preset');
+          if (rPresSel2) _draftRoutine.presetId = rPresSel2.value;
+          var openApps = [];
+          (_state.windows || []).forEach(function (w) {
+            if (w && w.role !== 'mirror' && w.pageFile && w.pageFile !== 'unknown' && openApps.indexOf(w.pageFile) === -1) {
+              openApps.push(w.pageFile);
+            }
+          });
+          _draftRoutine.apps = openApps;
+          _render();
+        } else if (ra === 'cancel-save') {
+          _showRoutineForm = false;
+          _editingRoutineId = null;
+          _render();
+        } else if (ra === 'confirm-save') {
+          var rnEl = document.getElementById('cmt-wh-routine-name');
+          var rpEl = document.getElementById('cmt-wh-routine-preset');
+          var romEl = document.getElementById('cmt-wh-routine-open-missing');
+          var rName = rnEl ? rnEl.value.trim() : '';
+          var rPresetId = rpEl ? rpEl.value : _draftRoutine.presetId;
+          var rOpenMissing = romEl ? !!romEl.checked : !!_draftRoutine.openMissing;
+          if (rPresetId && _draftRoutine.apps && _draftRoutine.apps.length > 0) {
+            var linkedP = _presets.find(function (p) { return p.id === rPresetId; });
+            var finalName = rName || (linkedP ? linkedP.name : 'Routine');
+            if (_editingRoutineId) {
+              var exR = _routines.find(function (r) { return r.id === _editingRoutineId; });
+              if (exR) {
+                exR.name = finalName;
+                exR.apps = _draftRoutine.apps.slice();
+                exR.presetId = rPresetId;
+                exR.openMissing = rOpenMissing;
+              }
+            } else {
+              _routines.push({
+                id: 'routine-' + Date.now(),
+                name: finalName,
+                apps: _draftRoutine.apps.slice(),
+                presetId: rPresetId,
+                enabled: true,
+                openMissing: rOpenMissing
+              });
+            }
+            await _savePresets();
+            _showRoutineForm = false;
+            _editingRoutineId = null;
+            _render();
+          }
+        } else if (ra === 'edit') {
+          var erId = rBtn.getAttribute('data-wh-routine-id');
+          var er = _routines.find(function (r) { return r.id === erId; });
+          if (er) {
+            _editingRoutineId = er.id;
+            _draftRoutine = {
+              name: er.name || '',
+              apps: Array.isArray(er.apps) ? er.apps.slice() : [],
+              presetId: er.presetId || '',
+              openMissing: !!er.openMissing
+            };
+            _showRoutineForm = true;
+            _render();
+          }
+        } else if (ra === 'apply') {
+          var arId = rBtn.getAttribute('data-wh-routine-id');
+          var ar = _routines.find(function (r) { return r.id === arId; });
+          var ap = ar ? _presets.find(function (p) { return p.id === ar.presetId; }) : null;
+          if (ap && window.Desktop && typeof window.Desktop.applyWindowPreset === 'function') {
+            await window.Desktop.applyWindowPreset({ slots: ap.slots || [], openMissing: !!(ar && ar.openMissing) });
+            await _refreshState();
+          }
+        } else if (ra === 'delete') {
+          var drId = rBtn.getAttribute('data-wh-routine-id');
+          _routines = _routines.filter(function (r) { return r.id !== drId; });
+          await _savePresets();
+          _render();
+        }
       }
     });
 
-    _modal.addEventListener('change', function (e) {
+    _modal.addEventListener('change', async function (e) {
       if (!e.target) return;
       if (e.target.id === 'cmt-wh-open-missing') {
         _openMissing = !!e.target.checked;
@@ -643,15 +959,30 @@
         _layoutGap = Math.max(0, Math.min(48, Number(e.target.value) || 0));
       } else if (e.target.id === 'cmt-wh-layout-display') {
         _layoutDisplayId = e.target.value ? Number(e.target.value) : null;
+      } else if (e.target.id === 'cmt-wh-routine-preset') {
+        _draftRoutine.presetId = e.target.value || '';
+      } else if (e.target.id === 'cmt-wh-routine-open-missing') {
+        _draftRoutine.openMissing = !!e.target.checked;
+      } else if (e.target.hasAttribute('data-wh-routine-toggle')) {
+        var rId = e.target.getAttribute('data-wh-routine-toggle');
+        var rt = _routines.find(function (r) { return r.id === rId; });
+        if (rt) {
+          rt.enabled = !!e.target.checked;
+          await _savePresets();
+          _render();
+        }
       }
     });
 
     _modal.addEventListener('keydown', async function (e) {
       if (e.target && e.target.id === 'cmt-wh-preset-name' && e.key === 'Enter') {
         e.preventDefault();
-        if (_capturePreset(e.target.value)) {
+        if (_saveDraftPreset(e.target.value)) {
           await _savePresets();
           _showPresetForm = false;
+          _editingPresetId = null;
+          _draftPresetName = '';
+          _draftPresetSlots = [];
           _render();
         }
       }
@@ -749,6 +1080,67 @@
     else open();
   }
 
+  function _hideRoutineOfferBanner() {
+    if (_offerTimer) {
+      clearTimeout(_offerTimer);
+      _offerTimer = null;
+    }
+    if (_offerBanner) {
+      _offerBanner.classList.remove('open');
+    }
+  }
+
+  function _showRoutineOfferBanner(offer) {
+    if (_isPresMode || !offer || !offer.routineId || !document.body) return;
+    _injectStyles();
+    if (!_offerBanner) {
+      _offerBanner = document.createElement('div');
+      _offerBanner.className = 'cmt-wh-offer-banner';
+      _offerBanner.setAttribute('role', 'status');
+      document.body.appendChild(_offerBanner);
+    }
+    var appNames = (Array.isArray(offer.apps) ? offer.apps : []).map(_appLabel).join(' + ');
+    var msgText = _t('wh_routine_offer_msg', '{apps} are open. Apply preset "{preset}"?')
+      .replace('{apps}', appNames)
+      .replace('{preset}', offer.presetName || '');
+
+    _offerBanner.innerHTML = [
+      '<div class="cmt-wh-offer-head">' + _icon('zap') + '<span>' + _esc(offer.routineName || _t('wh_routine_offer_title', 'Window Routine')) + '</span></div>',
+      '<div class="cmt-wh-offer-msg">' + _esc(msgText) + '</div>',
+      '<div class="cmt-wh-offer-actions">',
+      '  <button type="button" class="cmt-wh-btn" data-wh-offer-act="dismiss">' + _esc(_t('wh_routine_dismiss', 'Dismiss')) + '</button>',
+      '  <button type="button" class="cmt-wh-btn primary" data-wh-offer-act="apply">' + _esc(_t('wh_routine_apply', 'Apply Preset')) + '</button>',
+      '</div>'
+    ].join('');
+
+    var applyBtn = _offerBanner.querySelector('[data-wh-offer-act="apply"]');
+    var dismissBtn = _offerBanner.querySelector('[data-wh-offer-act="dismiss"]');
+    if (applyBtn) {
+      applyBtn.addEventListener('click', function () {
+        _hideRoutineOfferBanner();
+        if (window.Desktop && typeof window.Desktop.respondRoutineOffer === 'function') {
+          window.Desktop.respondRoutineOffer({ routineId: offer.routineId, action: 'apply' });
+        }
+      });
+    }
+    if (dismissBtn) {
+      dismissBtn.addEventListener('click', function () {
+        _hideRoutineOfferBanner();
+        if (window.Desktop && typeof window.Desktop.respondRoutineOffer === 'function') {
+          window.Desktop.respondRoutineOffer({ routineId: offer.routineId, action: 'dismiss' });
+        }
+      });
+    }
+
+    if (_offerTimer) clearTimeout(_offerTimer);
+    requestAnimationFrame(function () {
+      if (_offerBanner) _offerBanner.classList.add('open');
+    });
+    _offerTimer = setTimeout(function () {
+      _hideRoutineOfferBanner();
+    }, 18000);
+  }
+
   if (!_isPresMode && typeof document !== 'undefined') {
     document.addEventListener('keydown', function (e) {
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && String(e.key || '').toLowerCase() === 'w') {
@@ -764,10 +1156,19 @@
         }
       }
     });
+    if (window.Desktop && typeof window.Desktop.onRoutineOffer === 'function') {
+      _unsubRoutineOffer = window.Desktop.onRoutineOffer(function (offer) {
+        _showRoutineOfferBanner(offer);
+      });
+    }
     window.addEventListener('beforeunload', function () {
       if (_unsubWindows) {
         try { _unsubWindows(); } catch (_) {}
         _unsubWindows = null;
+      }
+      if (_unsubRoutineOffer) {
+        try { _unsubRoutineOffer(); } catch (_) {}
+        _unsubRoutineOffer = null;
       }
     });
   }

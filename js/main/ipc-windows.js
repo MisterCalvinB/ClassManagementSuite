@@ -22,6 +22,11 @@ function registerWindowsIpc(ctx) {
   } = ctx;
 
   let _notifyTimer = null;
+  let _cachedPresets = null;
+  let _cachedRoutines = null;
+  let _cacheLoading = false;
+  const _activeRoutineSignatures = new Map();
+  const _dismissedRoutineSignatures = new Map();
 
   function _getDisplayIndexMap() {
     const displays = screen.getAllDisplays();
@@ -142,6 +147,7 @@ function registerWindowsIpc(ctx) {
             } catch (_) {}
           }
         }
+        _evaluateRoutines(snapshot);
       } catch (_) {}
     }, 60);
   }
@@ -368,11 +374,8 @@ function registerWindowsIpc(ctx) {
     return { ok: true, count: targets.length };
   });
 
-  ipcMain.handle('app:apply-window-preset', async (event, request = {}) => {
-    const senderWin = BrowserWindow.fromWebContents(event.sender);
-    const slots = Array.isArray(request.slots) ? request.slots : [];
-    const openMissing = Boolean(request.openMissing);
-    if (slots.length === 0) return { ok: false, error: 'empty-preset' };
+  async function _applyPresetSlots(slots, openMissing, senderWin) {
+    if (!Array.isArray(slots) || slots.length === 0) return { ok: false, error: 'empty-preset' };
 
     if (typeof _teardownLinkedResize === 'function') {
       _teardownLinkedResize();
@@ -383,6 +386,8 @@ function registerWindowsIpc(ctx) {
     const allWins = BrowserWindow.getAllWindows().filter((w) => w && !w.isDestroyed());
     const usedIds = new Set();
     let applied = 0;
+    let senderMinimized = false;
+    let firstVisibleWin = null;
 
     for (const slot of slots) {
       if (!slot || !slot.pageFile) continue;
@@ -410,13 +415,19 @@ function registerWindowsIpc(ctx) {
       const targetDisplay = displays[dispIdx] || primary;
       const wa = targetDisplay.workArea;
 
-      _prepareWindowForBounds(win);
+      const wantsMinimized = Boolean(slot.isMinimized);
+      if (!wantsMinimized) {
+        _prepareWindowForBounds(win);
+      } else {
+        if (win.isFullScreen()) win.setFullScreen(false);
+        if (win.isMaximized()) win.unmaximize();
+      }
 
       let rect = null;
       const snap = String(slot.snap || '');
       const unit = slot.unit === '%' ? '%' : 'px';
 
-      if (snap === 'full') {
+      if (snap === 'full' && !wantsMinimized) {
         _applySafeBounds(win, { x: wa.x, y: wa.y, width: wa.width, height: wa.height });
         win.maximize();
       } else if (snap === 'left' || snap === 'right' || snap === 'top' || snap === 'bottom' || snap === 'center') {
@@ -440,45 +451,63 @@ function registerWindowsIpc(ctx) {
           y = wa.y + Math.round((wa.height - h) / 2);
         }
         rect = { x, y, width: w, height: h };
-        _applySafeBounds(win, rect);
+        if (!wantsMinimized) _applySafeBounds(win, rect);
       } else if (unit === '%' && slot.bounds) {
         const w = Math.max(260, Math.min(wa.width, Math.round(wa.width * ((Number(slot.bounds.width) || 50) / 100))));
         const h = Math.max(200, Math.min(wa.height, Math.round(wa.height * ((Number(slot.bounds.height) || 100) / 100))));
         const x = Math.max(wa.x, Math.min(wa.x + wa.width - w, wa.x + Math.round(wa.width * ((Number(slot.bounds.x) || 0) / 100))));
         const y = Math.max(wa.y, Math.min(wa.y + wa.height - h, wa.y + Math.round(wa.height * ((Number(slot.bounds.y) || 0) / 100))));
         rect = { x, y, width: w, height: h };
-        _applySafeBounds(win, rect);
+        if (!wantsMinimized) _applySafeBounds(win, rect);
       } else if (slot.bounds && (snap === 'custom' || !slot.relBounds)) {
         const w = Math.max(260, Math.min(wa.width, Math.round(slot.bounds.width || 800)));
         const h = Math.max(200, Math.min(wa.height, Math.round(slot.bounds.height || 600)));
         const x = Math.max(wa.x, Math.min(wa.x + wa.width - w, Math.round(slot.bounds.x ?? wa.x)));
         const y = Math.max(wa.y, Math.min(wa.y + wa.height - h, Math.round(slot.bounds.y ?? wa.y)));
         rect = { x, y, width: w, height: h };
-        _applySafeBounds(win, rect);
+        if (!wantsMinimized) _applySafeBounds(win, rect);
       } else if (slot.relBounds && typeof slot.relBounds.rw === 'number' && typeof slot.relBounds.rh === 'number') {
         const w = Math.max(260, Math.min(wa.width, Math.round(wa.width * slot.relBounds.rw)));
         const h = Math.max(200, Math.min(wa.height, Math.round(wa.height * slot.relBounds.rh)));
         const x = Math.max(wa.x, Math.min(wa.x + wa.width - w, wa.x + Math.round(wa.width * (slot.relBounds.rx || 0))));
         const y = Math.max(wa.y, Math.min(wa.y + wa.height - h, wa.y + Math.round(wa.height * (slot.relBounds.ry || 0))));
         rect = { x, y, width: w, height: h };
-        _applySafeBounds(win, rect);
+        if (!wantsMinimized) _applySafeBounds(win, rect);
       }
 
-      if (slot.isMaximized && snap !== 'full') {
-        win.maximize();
-      }
-      if (typeof slot.isAlwaysOnTop === 'boolean') {
-        win.setAlwaysOnTop(slot.isAlwaysOnTop, 'floating');
+      if (wantsMinimized) {
+        if (typeof slot.isAlwaysOnTop === 'boolean') {
+          win.setAlwaysOnTop(slot.isAlwaysOnTop, 'floating');
+        }
+        if (!win.isMinimized()) win.minimize();
+        if (senderWin && win === senderWin) senderMinimized = true;
+      } else {
+        if (slot.isMaximized && snap !== 'full') {
+          win.maximize();
+        }
+        if (typeof slot.isAlwaysOnTop === 'boolean') {
+          win.setAlwaysOnTop(slot.isAlwaysOnTop, 'floating');
+        }
+        if (!firstVisibleWin) firstVisibleWin = win;
       }
       applied++;
     }
 
-    if (senderWin && !senderWin.isDestroyed()) {
+    if (senderWin && !senderWin.isDestroyed() && !senderMinimized) {
       try { senderWin.focus(); } catch (_) {}
+    } else if (firstVisibleWin && !firstVisibleWin.isDestroyed()) {
+      try { firstVisibleWin.focus(); } catch (_) {}
     }
 
     notifyWindowsChanged();
     return { ok: true, applied };
+  }
+
+  ipcMain.handle('app:apply-window-preset', async (event, request = {}) => {
+    const senderWin = BrowserWindow.fromWebContents(event.sender);
+    const slots = Array.isArray(request.slots) ? request.slots : [];
+    const openMissing = Boolean(request.openMissing);
+    return _applyPresetSlots(slots, openMissing, senderWin);
   });
 
   ipcMain.handle('app:window-action', (event, request = {}) => {
@@ -625,30 +654,148 @@ function registerWindowsIpc(ctx) {
     return root ? path.join(root, 'user', 'window-presets.json') : null;
   }
 
-  ipcMain.handle('app:get-window-presets', async () => {
+  async function _readPresetsStore() {
     try {
       const filePath = _getPresetsPath();
-      if (!filePath || !fs) return { ok: false, presets: [] };
+      if (!filePath || !fs) return { ok: false, presets: [], routines: [] };
       const raw = await fs.readFile(filePath, 'utf8');
       const parsed = JSON.parse(raw);
-      return { ok: true, presets: Array.isArray(parsed && parsed.presets) ? parsed.presets : [] };
+      const presets = Array.isArray(parsed && parsed.presets) ? parsed.presets : [];
+      const routines = Array.isArray(parsed && parsed.routines) ? parsed.routines : [];
+      _cachedPresets = presets;
+      _cachedRoutines = routines;
+      return { ok: true, presets, routines };
     } catch (err) {
-      if (err && err.code === 'ENOENT') return { ok: true, presets: [] };
-      return { ok: false, presets: [], error: String(err) };
+      if (err && err.code === 'ENOENT') {
+        _cachedPresets = [];
+        _cachedRoutines = [];
+        return { ok: true, presets: [], routines: [] };
+      }
+      return { ok: false, presets: [], routines: [], error: String(err) };
     }
+  }
+
+  function _routineSignature(apps) {
+    return (Array.isArray(apps) ? apps : []).slice().sort().join('|');
+  }
+
+  function _evaluateRoutines(snapshot) {
+    if (_cachedRoutines === null || _cachedPresets === null) {
+      if (!_cacheLoading) {
+        _cacheLoading = true;
+        _readPresetsStore()
+          .then(() => {
+            _cacheLoading = false;
+            _evaluateRoutines(_buildWindowsSnapshot(null));
+          })
+          .catch(() => { _cacheLoading = false; });
+      }
+      return;
+    }
+
+    const wins = (snapshot && Array.isArray(snapshot.windows)) ? snapshot.windows : [];
+    const openMainPages = new Set(
+      wins
+        .filter((w) => w && w.role !== 'mirror' && w.pageFile && w.pageFile !== 'unknown')
+        .map((w) => w.pageFile)
+    );
+
+    const routines = Array.isArray(_cachedRoutines) ? _cachedRoutines : [];
+    const presets = Array.isArray(_cachedPresets) ? _cachedPresets : [];
+    const presetMap = new Map(presets.map((p) => [p.id, p]));
+
+    for (const [rId] of Array.from(_activeRoutineSignatures.entries())) {
+      const r = routines.find((item) => item && item.id === rId);
+      if (!r || r.enabled === false || !Array.isArray(r.apps) || !r.apps.every((pf) => openMainPages.has(pf))) {
+        _activeRoutineSignatures.delete(rId);
+        _dismissedRoutineSignatures.delete(rId);
+      }
+    }
+
+    const matching = routines.filter((r) => {
+      if (!r || r.enabled === false || !Array.isArray(r.apps) || r.apps.length === 0) return false;
+      if (!presetMap.has(r.presetId)) return false;
+      if (!r.apps.every((pf) => openMainPages.has(pf))) return false;
+      const sig = _routineSignature(r.apps);
+      if (_activeRoutineSignatures.get(r.id) === sig) return false;
+      if (_dismissedRoutineSignatures.get(r.id) === sig) return false;
+      return true;
+    });
+
+    if (matching.length === 0) return;
+    matching.sort((a, b) => (b.apps ? b.apps.length : 0) - (a.apps ? a.apps.length : 0));
+    const best = matching[0];
+    const preset = presetMap.get(best.presetId);
+    if (!preset) return;
+
+    const allMainWins = BrowserWindow.getAllWindows().filter(
+      (w) => w && !w.isDestroyed() && !isPresentationWindow(w) && w.webContents && !w.webContents.isDestroyed()
+    );
+    if (allMainWins.length === 0) return;
+
+    const focused = BrowserWindow.getFocusedWindow();
+    const targetWin = (focused && !focused.isDestroyed() && !isPresentationWindow(focused) && focused.webContents && !focused.webContents.isDestroyed())
+      ? focused
+      : allMainWins[allMainWins.length - 1];
+
+    _activeRoutineSignatures.set(best.id, _routineSignature(best.apps));
+    try {
+      targetWin.webContents.send('app:routine-offer', {
+        routineId: best.id,
+        routineName: best.name || preset.name,
+        apps: best.apps.slice(),
+        presetId: preset.id,
+        presetName: preset.name,
+        openMissing: Boolean(best.openMissing)
+      });
+    } catch (_) {}
+  }
+
+  ipcMain.handle('app:get-window-presets', async () => {
+    return _readPresetsStore();
   });
 
   ipcMain.handle('app:save-window-presets', async (_event, request = {}) => {
     try {
       const filePath = _getPresetsPath();
       if (!filePath || !fs) return { ok: false, error: 'no-presets-path' };
-      const presets = Array.isArray(request.presets) ? request.presets : [];
+      if (_cachedPresets === null || _cachedRoutines === null) {
+        await _readPresetsStore();
+      }
+      const presets = Array.isArray(request.presets) ? request.presets : (Array.isArray(_cachedPresets) ? _cachedPresets : []);
+      const routines = Array.isArray(request.routines) ? request.routines : (Array.isArray(_cachedRoutines) ? _cachedRoutines : []);
+      _cachedPresets = presets;
+      _cachedRoutines = routines;
       await fs.mkdir(path.dirname(filePath), { recursive: true });
-      await fs.writeFile(filePath, JSON.stringify({ version: 1, presets }, null, 2), 'utf8');
-      return { ok: true, count: presets.length };
+      await fs.writeFile(filePath, JSON.stringify({ version: 1, presets, routines }, null, 2), 'utf8');
+      _evaluateRoutines(_buildWindowsSnapshot(null));
+      return { ok: true, count: presets.length, routineCount: routines.length };
     } catch (err) {
       return { ok: false, error: String(err) };
     }
+  });
+
+  ipcMain.handle('app:respond-routine-offer', async (event, request = {}) => {
+    const senderWin = BrowserWindow.fromWebContents(event.sender);
+    const routineId = String(request.routineId || '');
+    const action = String(request.action || 'dismiss');
+    if (_cachedRoutines === null || _cachedPresets === null) {
+      await _readPresetsStore();
+    }
+    const routine = (_cachedRoutines || []).find((r) => r && r.id === routineId);
+    if (routine) {
+      const sig = _routineSignature(routine.apps);
+      _dismissedRoutineSignatures.set(routine.id, sig);
+      _activeRoutineSignatures.set(routine.id, sig);
+      if (action === 'apply') {
+        const preset = (_cachedPresets || []).find((p) => p && p.id === routine.presetId);
+        if (preset && Array.isArray(preset.slots) && preset.slots.length > 0) {
+          return _applyPresetSlots(preset.slots, Boolean(routine.openMissing), senderWin);
+        }
+        return { ok: false, error: 'preset-not-found' };
+      }
+    }
+    return { ok: true };
   });
 
   return { notifyWindowsChanged };

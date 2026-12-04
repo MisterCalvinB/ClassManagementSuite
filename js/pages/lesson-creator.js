@@ -7346,38 +7346,40 @@
       '  <link rel="stylesheet" href="../modules/lexend/lexend.css">\n' +
       '  <style>\n' +
       '    :root {\n' +
-      '      --neo-bg: #f5f5f0;\n' +
-      '      --neo-card-bg: #ffffff;\n' +
-      '      --neo-card-bg-subtle: #fafaf7;\n' +
-      '      --neo-border-color: #333333;\n' +
-      '      --neo-border-width: 2px;\n' +
-      '      --neo-border-sm: 1.5px;\n' +
-      '      --neo-shadow-lg: 4px 4px 0 #555555;\n' +
-      '      --neo-shadow-md: 3px 3px 0 #555555;\n' +
-      '      --neo-shadow-sm: 2px 2px 0 #888888;\n' +
-      '      --neo-radius-lg: 10px;\n' +
-      '      --neo-radius-md: 6px;\n' +
-      '      --neo-radius-sm: 4px;\n' +
-      '      --neo-yellow: #e2c96e;\n' +
-      '      --neo-green: #6abf8e;\n' +
-      '      --neo-blue: #5b8fcc;\n' +
-      '      --neo-purple: #8b7cc2;\n' +
+      '      --neo-bg: var(--exp-bg-page, #f5f5f0);\n' +
+      '      --neo-card-bg: var(--exp-bg-surface, #ffffff);\n' +
+      '      --neo-card-bg-subtle: var(--exp-bg-alt, #fafaf7);\n' +
+      '      --neo-border-color: var(--exp-border-color, #333333);\n' +
+      '      --neo-border-width: var(--exp-border-width, 2px);\n' +
+      '      --neo-border-sm: var(--exp-border-width, 1.5px);\n' +
+      '      --neo-shadow-lg: var(--exp-shadow, 4px 4px 0 #555555);\n' +
+      '      --neo-shadow-md: var(--exp-shadow, 3px 3px 0 #555555);\n' +
+      '      --neo-shadow-sm: var(--exp-shadow-sm, 2px 2px 0 #888888);\n' +
+      '      --neo-radius-lg: var(--exp-border-radius, 10px);\n' +
+      '      --neo-radius-md: var(--exp-border-radius-sm, 6px);\n' +
+      '      --neo-radius-sm: var(--exp-border-radius-sm, 4px);\n' +
+      '      --neo-yellow: var(--exp-accent-yellow, #e2c96e);\n' +
+      '      --neo-green: var(--exp-accent-green, #6abf8e);\n' +
+      '      --neo-blue: var(--exp-accent-blue, #5b8fcc);\n' +
+      '      --neo-purple: var(--exp-accent-purple, #8b7cc2);\n' +
       '      --neo-pink: #d97fa8;\n' +
       '      --neo-orange: #d4895a;\n' +
-      '      --neo-red: #c96b6b;\n' +
+      '      --neo-red: var(--exp-accent-coral, #c96b6b);\n' +
       '      --neo-teal: #4aabac;\n' +
-      '      --neo-dark: #222222;\n' +
-      '      --neo-gray-light: #f8fafc;\n' +
-      '      --neo-gray-dark: #475569;\n' +
+      '      --neo-dark: var(--exp-text-color, #222222);\n' +
+      '      --neo-gray-light: var(--exp-bg-alt, #f8fafc);\n' +
+      '      --neo-gray-dark: var(--exp-text-muted, #475569);\n' +
       '    }\n' +
       '    * { box-sizing: border-box; margin: 0; padding: 0; }\n' +
       '    body {\n' +
-      '      font-family: "Lexend", system-ui, -apple-system, sans-serif;\n' +
+      '      font-family: var(--exp-font-family, "Lexend", system-ui, -apple-system, sans-serif);\n' +
       '      background: var(--neo-bg);\n' +
       '      color: var(--neo-dark);\n' +
       '      padding: 26px 20px;\n' +
-      '      line-height: 1.55;\n' +
-      '      font-size: 14px;\n' +
+      '      line-height: var(--exp-line-height, 1.55);\n' +
+      '      letter-spacing: var(--exp-letter-spacing, normal);\n' +
+      '      word-spacing: var(--exp-word-spacing, normal);\n' +
+      '      font-size: var(--exp-font-size, 14px);\n' +
       '      -webkit-font-smoothing: antialiased;\n' +
       '    }\n' +
       '    .export-container {\n' +
@@ -7878,14 +7880,14 @@
       '      hyphens: none;\n' +
       '    }\n' +
       '    @media print {\n' +
-      '      body { background: #ffffff !important; padding: 0 !important; font-size: 11pt !important; color: #000000 !important; }\n' +
+      '      body { background: var(--exp-bg-page, #ffffff); padding: 0 !important; font-size: 11pt; color: var(--exp-text-color, #000000); }\n' +
       '      .export-container { max-width: 100% !important; margin: 0 !important; }\n' +
-      '      .plan-hero { box-shadow: none !important; border: 1.5px solid #333333 !important; margin-bottom: 12px !important; }\n' +
-      '      .phase-export-card { page-break-inside: avoid !important; break-inside: avoid !important; border: 1.5px solid #333333 !important; box-shadow: none !important; margin-bottom: 10px !important; }\n' +
-      '      .lesson-horiz-table-wrap { box-shadow: none !important; border: 1.5px solid #333333 !important; overflow: hidden !important; }\n' +
-      '      .phase-header { background: #f8fafc !important; border-bottom: 1.5px solid #333333 !important; }\n' +
-      '      .sec-box { border: 1px solid #333333 !important; }\n' +
-      '      .plan-footer { border-top: 1.5px solid #333333 !important; }\n' +
+      '      .plan-hero { box-shadow: none; border: var(--exp-border-width, 1.5px) solid var(--exp-border-color, #333333); margin-bottom: 12px !important; }\n' +
+      '      .phase-export-card { page-break-inside: avoid !important; break-inside: avoid !important; border: var(--exp-border-width, 1.5px) solid var(--exp-border-color, #333333); box-shadow: none; margin-bottom: 10px !important; }\n' +
+      '      .lesson-horiz-table-wrap { box-shadow: none; border: var(--exp-border-width, 1.5px) solid var(--exp-border-color, #333333); overflow: hidden !important; }\n' +
+      '      .phase-header { background: var(--exp-bg-alt, #f8fafc); border-bottom: var(--exp-border-width, 1.5px) solid var(--exp-border-color, #333333); }\n' +
+      '      .sec-box { border: var(--exp-border-width, 1px) solid var(--exp-border-color, #333333); }\n' +
+      '      .plan-footer { border-top: var(--exp-border-width, 1.5px) solid var(--exp-border-color, #333333); }\n' +
       '      .col-resizer { display: none !important; }\n' +
       '      .lesson-horiz-table th .th-text { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }\n' +
       '      @page { margin: ' + (isHorizTable ? '6mm 8mm' : (pdfSettings.margin || '12mm 10mm')) + '; size: ' + (pdfSettings.pageSize || 'A4') + ' ' + (isHorizTable ? 'landscape' : (pdfSettings.orientation || 'portrait')) + '; }\n' +

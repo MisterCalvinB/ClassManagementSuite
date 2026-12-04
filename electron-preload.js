@@ -337,6 +337,17 @@ const exposedApi = {
       try { ipcRenderer.removeListener('app:windows-changed', handler); } catch (_) {}
     };
   },
+  onRoutineOffer(callback) {
+    if (typeof callback !== 'function') return () => {};
+    const handler = (_event, payload) => callback(payload);
+    ipcRenderer.on('app:routine-offer', handler);
+    return () => {
+      try { ipcRenderer.removeListener('app:routine-offer', handler); } catch (_) {}
+    };
+  },
+  respondRoutineOffer(request) {
+    return invoke('app:respond-routine-offer', request);
+  },
   goToLauncher() {
     return invoke('app:go-to-launcher');
   },

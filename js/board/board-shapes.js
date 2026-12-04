@@ -933,6 +933,9 @@
 
       function conShapeFromData(src) {
         const idStr = (src.id != null && String(src.id).trim()) ? String(src.id).trim() : 'cs' + (_conShapeNextId++);
+        const list = (window.conGetShapes ? window.conGetShapes() : conShapes) || conShapes;
+        const existing = list.find(x => x && String(x.id) === idStr);
+        if (existing) return existing;
         const idNum = parseInt(String(idStr).replace(/^cs/, ''), 10);
         if (!isNaN(idNum)) _conShapeNextId = Math.max(_conShapeNextId, idNum + 1);
         const sx = Number(src.x) || 0;
@@ -957,7 +960,6 @@
           pts: Array.isArray(src.pts) ? src.pts.map(p => ({ x: Number(p.x) || 0, y: Number(p.y) || 0 })) : null,
           el: null, svgEl: null, hitEl: null, visEl: null, pad: 0
         };
-        const list = (window.conGetShapes ? window.conGetShapes() : conShapes) || conShapes;
         list.push(s);
         if (Array.isArray(conShapes) && conShapes !== list) conShapes.push(s);
         if (Array.isArray(window.conShapes) && window.conShapes !== list) window.conShapes.push(s);

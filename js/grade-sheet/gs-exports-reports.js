@@ -137,7 +137,7 @@
 
       const pageCSS = `
         * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { font-family: 'Lexend', Arial, Helvetica, sans-serif; font-size: ${fitToOnePage ? '10px' : '13px'}; color: #111; background: #fff; line-height: ${fitToOnePage ? '1.25' : '1.4'}; }
+        body { font-family: var(--exp-font-family, 'Lexend', Arial, Helvetica, sans-serif); font-size: ${fitToOnePage ? '10px' : 'var(--exp-font-size, 13px)'}; color: var(--exp-text-color, #111); background: var(--exp-bg-page, #fff); line-height: ${fitToOnePage ? '1.25' : 'var(--exp-line-height, 1.4)'}; letter-spacing: var(--exp-letter-spacing, normal); word-spacing: var(--exp-word-spacing, normal); }
         .student-page {
           width: ${isLandscape ? '297mm' : '210mm'};
           min-height: ${isLandscape ? '210mm' : '297mm'};
@@ -149,10 +149,11 @@
           display: flex;
           flex-direction: column;
           gap: ${fitToOnePage ? '6px' : '14px'};
+          background: var(--exp-bg-surface, #fff);
         }
         @page { size: ${pageSize} ${orientation}; margin: ${fitToOnePage ? '6mm 9mm 5mm 9mm' : margin}; }
         @media print {
-          body { background: #fff; margin: 0; padding: 0; }
+          body { background: var(--exp-bg-page, #fff); margin: 0; padding: 0; }
           .student-page {
             width: 100% !important;
             max-width: 100% !important;
@@ -166,49 +167,53 @@
           }
         }
         .page-header {
-          border-bottom: 2.5px solid #111;
+          border-bottom: var(--exp-border-width, 2.5px) solid var(--exp-border-color, #111);
           padding-bottom: ${fitToOnePage ? '4px' : '8px'};
           margin-bottom: ${fitToOnePage ? '2px' : '4px'};
           display: flex;
           justify-content: space-between;
           align-items: flex-end;
         }
-        .student-name { font-size: ${fitToOnePage ? '15px' : '18px'}; font-weight: 800; color: #111; }
-        .test-label { font-size: ${fitToOnePage ? '11px' : '13px'}; color: #111; font-weight: 600; }
-        .test-meta { font-size: ${fitToOnePage ? '9.5px' : '11px'}; color: #555; margin-top: 1px; }
+        .student-name { font-size: ${fitToOnePage ? '15px' : '18px'}; font-weight: 800; color: var(--exp-text-color, #111); }
+        .test-label { font-size: ${fitToOnePage ? '11px' : '13px'}; color: var(--exp-text-color, #111); font-weight: 600; }
+        .test-meta { font-size: ${fitToOnePage ? '9.5px' : '11px'}; color: var(--exp-text-muted, #555); margin-top: 1px; }
         .grade-badge {
           font-size: ${fitToOnePage ? '18px' : '24px'};
           font-weight: 800;
-          color: #111;
-          border: 2.5px solid #111;
-          border-radius: 6px;
+          color: var(--exp-text-color, #111);
+          border: var(--exp-border-width, 2.5px) solid var(--exp-border-color, #111);
+          border-radius: var(--exp-border-radius, 6px);
           padding: ${fitToOnePage ? '2px 10px' : '4px 14px'};
           white-space: nowrap;
-          background: #f0f0f0;
-          box-shadow: ${fitToOnePage ? '2px 2px 0 #111' : '3px 3px 0 #111'};
+          background: var(--exp-bg-alt, #f0f0f0);
+          box-shadow: var(--exp-shadow, ${fitToOnePage ? '2px 2px 0 #111' : '3px 3px 0 #111'});
         }
         .section-title {
           font-size: ${fitToOnePage ? '10px' : '12px'};
           font-weight: 800;
           text-transform: uppercase;
           letter-spacing: 0.07em;
-          color: #111;
-          border-bottom: 2px solid #111;
+          color: var(--exp-text-color, #111);
+          border-bottom: var(--exp-border-width, 2px) solid var(--exp-border-color, #111);
           padding-bottom: 2px;
           margin-bottom: ${fitToOnePage ? '3px' : '6px'};
         }
-        table { width: 100%; border-collapse: collapse; font-size: ${fitToOnePage ? '9.5px' : '12px'}; border: 2px solid #111; }
+        table { width: 100%; border-collapse: var(--exp-table-border-collapse, collapse); font-size: ${fitToOnePage ? '9.5px' : '12px'}; border: var(--exp-border-width, 2px) solid var(--exp-border-color, #111); border-radius: var(--exp-border-radius, 0px); box-shadow: var(--exp-table-shadow, none); background: var(--exp-bg-surface, #fff); }
         th {
-          background: #f0f0f0;
+          background: var(--exp-table-th-bg, #f0f0f0);
           font-weight: 800;
           text-align: left;
           padding: ${fitToOnePage ? '3px 6px' : '6px 8px'};
-          border: 1.5px solid #111;
-          color: #111;
+          border: var(--exp-table-cell-border, var(--exp-border-width, 1.5px) solid var(--exp-border-color, #111));
+          color: var(--exp-text-color, #111);
         }
-        td { padding: ${fitToOnePage ? '3px 6px' : '6px 8px'}; border: 1.5px solid #111; vertical-align: top; color: #111; }
+        td { padding: ${fitToOnePage ? '3px 6px' : '6px 8px'}; border: var(--exp-table-cell-border, var(--exp-border-width, 1.5px) solid var(--exp-border-color, #111)); vertical-align: top; color: var(--exp-text-color, #111); }
+        tbody tr:nth-child(even) td:not(.total-row td) { background: var(--exp-table-row-even, transparent); }
         .pts-cell { text-align: right; white-space: nowrap; font-weight: 700; }
-        .total-row td { font-weight: 800; background: #f0f0f0; border-top: 2px solid #111; font-size: ${fitToOnePage ? '9px' : '11px'}; }
+        .pts-cell-muted { color: var(--exp-text-muted, #475569); }
+        .total-row td { font-weight: 800; background: var(--exp-table-th-bg, #f0f0f0); border-top: var(--exp-border-width, 2px) solid var(--exp-border-color, #111); font-size: ${fitToOnePage ? '9px' : '11px'}; color: var(--exp-text-color, #111); }
+        .student-page-footer { margin-top: 16px; padding-top: 6px; border-top: var(--exp-border-width, 1px) solid var(--exp-border-color, #333333); display: flex; align-items: center; justify-content: space-between; font-size: 8pt; color: var(--exp-text-muted, #475569); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; page-break-inside: avoid; break-inside: avoid; }
+        .exp-footer-center { font-weight: 700; color: var(--exp-text-color, #222); }
         .obs-section { margin-bottom: ${fitToOnePage ? '4px' : '8px'}; }
         .obs-label {
           font-size: ${fitToOnePage ? '10px' : '11.5px'};
@@ -305,11 +310,11 @@
         .obs-text { font-size: ${fitToOnePage ? '10.5px' : '13px'}; line-height: 1.4; white-space: normal; color: #111; }
         .no-data { color: #888; font-size: ${fitToOnePage ? '9.5px' : '12px'}; }
         .scale-wrap { margin-top: ${fitToOnePage ? '1px' : '2px'}; }
-        .scale-table { font-size: ${fitToOnePage ? '8.5px' : '10px'}; border-collapse: collapse; width: 100%; border: 1.5px solid #111; }
-        .scale-table th, .scale-table td { padding: ${fitToOnePage ? '2px 4px' : '3px 5px'}; border: 1.5px solid #111; text-align: center; white-space: nowrap; color: #111; }
-        .scale-table thead th { background: #f0f0f0; font-weight: 800; }
-        .scale-table .row-label { background: #f0f0f0; font-weight: 800; text-align: left; }
-        .scale-grade-pass { font-weight: 800; color: #111; }
+        .scale-table { font-size: ${fitToOnePage ? '8.5px' : '10px'}; border-collapse: var(--exp-table-border-collapse, collapse); width: 100%; border: var(--exp-border-width, 1.5px) solid var(--exp-border-color, #111); border-radius: var(--exp-border-radius, 0px); box-shadow: var(--exp-table-shadow, none); background: var(--exp-bg-surface, #fff); }
+        .scale-table th, .scale-table td { padding: ${fitToOnePage ? '2px 4px' : '3px 5px'}; border: var(--exp-table-cell-border, var(--exp-border-width, 1.5px) solid var(--exp-border-color, #111)); text-align: center; white-space: nowrap; color: var(--exp-text-color, #111); }
+        .scale-table thead th { background: var(--exp-table-th-bg, #f0f0f0); font-weight: 800; }
+        .scale-table .row-label { background: var(--exp-table-th-bg, #f0f0f0); font-weight: 800; text-align: left; }
+        .scale-grade-pass { font-weight: 800; color: var(--exp-text-color, #111); }
         @media print {
           body { margin: 0; }
           .student-page { page-break-after: always; }
@@ -461,7 +466,7 @@
         const gradeColorVal = grade != null ? ((scaleModel && scaleModel.colors && scaleModel.colors[String(grade)]) || getScaleGradeColor(grade)) : '#111';
         const gradeTextColor = getHighContrastTextColor(gradeColorVal);
         const gradeBadgeStyle = grade != null
-          ? `style="border-color:${gradeColorVal}; color:${gradeTextColor}; background:${gradeColorVal}18; box-shadow: 3px 3px 0 ${gradeColorVal};"`
+          ? `style="border-color:${gradeColorVal}; color:${gradeTextColor}; background:${gradeColorVal}18;"`
           : "";
         const fullName = esc(window.StudentNameUtils && typeof StudentNameUtils.formatStudentName === 'function' ? StudentNameUtils.formatStudentName(student, getGsNameDisplayMode()) : (student.firstName + " " + student.lastName).trim());
         const testLabel = esc(`${classObj.name} — ${sem.toUpperCase()} — Test T${testNo}`);
@@ -483,9 +488,9 @@
           ${criteriaHtml}
           ${obsHtml}
           ${scaleHtml}
-          <div class="student-page-footer exp-footer" style="margin-top:16px;padding-top:6px;border-top:1px solid #333333;display:flex;align-items:center;justify-content:space-between;font-size:8pt;color:#475569;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;page-break-inside:avoid;break-inside:avoid;">
+          <div class="student-page-footer exp-footer">
             <span class="exp-footer-left">${testLabel}</span>
-            ${(typeof window.getAppTeacherName === 'function' && window.getAppTeacherName()) ? `<span class="exp-footer-center" style="font-weight:700;color:#222;">${esc(window.getAppTeacherName())}</span>` : ''}
+            ${(typeof window.getAppTeacherName === 'function' && window.getAppTeacherName()) ? `<span class="exp-footer-center">${esc(window.getAppTeacherName())}</span>` : ''}
             <span class="exp-footer-right">${new Date().toLocaleDateString()}</span>
           </div>
         </div>`;
@@ -732,10 +737,11 @@
       }).join("");
       const css = `
         * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { font-family: 'Lexend', system-ui, -apple-system, sans-serif; font-size: 13px; color: #1e293b; background: #fff; margin: 0; padding: 0; }
-        h1 { font-size: 18px; font-weight: 800; color: #1e293b; border-bottom: 2px solid #333333; padding-bottom: 6px; margin-bottom: 4px; }
-        .subtitle { font-size: 12px; color: #64748b; margin-bottom: 14px; }
-        table { width: 100%; max-width: 100%; border-collapse: var(--exp-table-border-collapse, collapse); table-layout: fixed; border: var(--exp-border-width, 2px) solid var(--exp-border-color, #333333); background: var(--exp-bg-surface, #ffffff); page-break-inside: auto; }
+        body { font-family: var(--exp-font-family, 'Lexend', system-ui, -apple-system, sans-serif); font-size: var(--exp-font-size, 13px); line-height: var(--exp-line-height, 1.5); letter-spacing: var(--exp-letter-spacing, normal); word-spacing: var(--exp-word-spacing, normal); color: var(--exp-text-color, #1e293b); background: var(--exp-bg-page, #fff); margin: 0; padding: 0; }
+        h1 { font-size: 18px; font-weight: 800; color: var(--exp-text-color, #1e293b); border-bottom: var(--exp-border-width, 2px) solid var(--exp-border-color, #333333); padding-bottom: 6px; margin-bottom: 4px; }
+        .subtitle { font-size: 12px; color: var(--exp-text-muted, #64748b); margin-bottom: 14px; }
+        .section-heading { font-size: 14px; font-weight: 800; border-bottom: var(--exp-border-width, 2px) solid var(--exp-border-color, #333333); padding-bottom: 4px; margin-bottom: 8px; text-transform: uppercase; color: var(--exp-text-color, #1e293b); }
+        table { width: 100%; max-width: 100%; border-collapse: var(--exp-table-border-collapse, collapse); table-layout: fixed; border: var(--exp-border-width, 2px) solid var(--exp-border-color, #333333); border-radius: var(--exp-border-radius, 0px); box-shadow: var(--exp-table-shadow, none); background: var(--exp-bg-surface, #ffffff); page-break-inside: auto; }
         thead { display: table-header-group; }
         tr { page-break-inside: avoid; break-inside: avoid; }
         th, td { border: var(--exp-table-cell-border, var(--exp-border-width, 1.5px) solid var(--exp-border-color, #333333)); padding: 6px 8px; text-align: center; white-space: nowrap; font-size: 11px; overflow: hidden; text-overflow: ellipsis; color: var(--exp-text-color, #1e293b); }
@@ -812,7 +818,7 @@
         </table>
         ${(report.topObservationChips && report.topObservationChips.length > 0) ? `
           <div style="margin-top:20px;">
-            <div style="font-size:14px;font-weight:800;border-bottom:2px solid #333333;padding-bottom:4px;margin-bottom:8px;text-transform:uppercase;">
+            <div class="section-heading">
               ${t('gsTopChipsClassTitle') || 'Top 10 Most Frequent Observation Chips'}
             </div>
             ${renderTopChipsReportSection(report.topObservationChips, report.rows.length)}
@@ -958,7 +964,7 @@
 
       const css = `
         * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { font-family: 'Lexend', system-ui, -apple-system, sans-serif; font-size: 13px; color: #1e293b; background: #fff; }
+        body { font-family: var(--exp-font-family, 'Lexend', system-ui, -apple-system, sans-serif); font-size: var(--exp-font-size, 13px); line-height: var(--exp-line-height, 1.5); letter-spacing: var(--exp-letter-spacing, normal); word-spacing: var(--exp-word-spacing, normal); color: var(--exp-text-color, #1e293b); background: var(--exp-bg-page, #fff); }
         .student-page {
           width: 210mm;
           min-height: 297mm;
@@ -967,52 +973,68 @@
           display: flex;
           flex-direction: column;
           gap: 14px;
+          background: var(--exp-bg-surface, #fff);
         }
         .page-header {
-          border-bottom: 2px solid #333333;
+          border-bottom: var(--exp-border-width, 2px) solid var(--exp-border-color, #333333);
           padding-bottom: 8px;
           margin-bottom: 4px;
           display: flex;
           justify-content: space-between;
           align-items: flex-end;
         }
-        .student-name { font-size: 18px; font-weight: 800; color: #1e293b; }
-        .test-label { font-size: 13px; color: #1e293b; font-weight: 600; }
-        .test-meta { font-size: 11px; color: #64748b; margin-top: 2px; }
+        .student-name { font-size: 18px; font-weight: 800; color: var(--exp-text-color, #1e293b); }
+        .test-label { font-size: 13px; color: var(--exp-text-color, #1e293b); font-weight: 600; }
+        .test-meta { font-size: 11px; color: var(--exp-text-muted, #64748b); margin-top: 2px; }
         .grade-badge {
           font-size: 24px;
           font-weight: 800;
-          color: #1e293b;
-          border: 2px solid #333333;
-          border-radius: 6px;
+          color: var(--exp-text-color, #1e293b);
+          border: var(--exp-border-width, 2px) solid var(--exp-border-color, #333333);
+          border-radius: var(--exp-border-radius, 6px);
           padding: 4px 14px;
           white-space: nowrap;
-          background: #ffffff;
-          box-shadow: 3px 3px 0 #555555;
+          background: var(--exp-bg-surface, #ffffff);
+          box-shadow: var(--exp-shadow, 3px 3px 0 #555555);
+        }
+        .benchmark-pill {
+          font-size: 10px;
+          font-weight: 800;
+          border: var(--exp-border-width, 1.5px) solid var(--exp-border-color, #333333);
+          box-shadow: var(--exp-shadow-sm, 2px 2px 0 #555555);
+          border-radius: var(--exp-border-radius-sm, 4px);
+          padding: 2px 8px;
+          background: var(--exp-bg-surface, #ffffff);
+          color: var(--exp-text-color, #1e293b);
+          white-space: nowrap;
+          display: flex;
+          gap: 6px;
+          margin-top: 4px;
         }
         .section-title {
           font-size: 12px;
           font-weight: 800;
           text-transform: uppercase;
           letter-spacing: 0.07em;
-          color: #1e293b;
-          border-bottom: 2px solid #333333;
+          color: var(--exp-text-color, #1e293b);
+          border-bottom: var(--exp-border-width, 2px) solid var(--exp-border-color, #333333);
           padding-bottom: 3px;
           margin-bottom: 6px;
         }
-        table { width: 100%; border-collapse: collapse !important; font-size: 12px; table-layout: fixed; border: 1px solid #000000 !important; background: var(--exp-bg-surface, #ffffff); }
+        table { width: 100%; border-collapse: var(--exp-table-border-collapse, collapse); font-size: 12px; table-layout: fixed; border: var(--exp-border-width, 1px) solid var(--exp-border-color, #000000); border-radius: var(--exp-border-radius, 0px); box-shadow: var(--exp-table-shadow, none); background: var(--exp-bg-surface, #ffffff); }
         th {
           background: var(--exp-table-th-bg, #f0f0eb);
           font-weight: 800;
           text-align: left;
           padding: 5px 7px;
-          border: 1px solid #000000 !important;
-          border-bottom: 2px solid #000000 !important;
+          border: var(--exp-table-cell-border, var(--exp-border-width, 1px) solid var(--exp-border-color, #000000));
+          border-bottom: var(--exp-border-width, 2px) solid var(--exp-border-color, #000000);
           color: var(--exp-text-color, #1e293b);
         }
-        td { padding: 5px 7px; border: 1px solid #000000 !important; vertical-align: top; overflow: hidden; text-overflow: ellipsis; color: var(--exp-text-color, #1e293b); }
+        td { padding: 5px 7px; border: var(--exp-table-cell-border, var(--exp-border-width, 1px) solid var(--exp-border-color, #000000)); vertical-align: top; overflow: hidden; text-overflow: ellipsis; color: var(--exp-text-color, #1e293b); }
+        tbody tr:nth-child(even) td:not(.total-row td) { background: var(--exp-table-row-even, transparent); }
         .pts-cell { text-align: right; white-space: nowrap; font-weight: 700; }
-        .total-row td { font-weight: 800; background: var(--exp-table-th-bg, #f0f0eb); border-top: 2px solid #000000 !important; color: var(--exp-text-color, #1e293b); }
+        .total-row td { font-weight: 800; background: var(--exp-table-th-bg, #f0f0eb); border-top: var(--exp-border-width, 2px) solid var(--exp-border-color, #000000); color: var(--exp-text-color, #1e293b); }
         .obs-section { margin-bottom: 8px; }
         .obs-label {
           font-size: 11.5px;
@@ -1139,11 +1161,11 @@
         }
         .no-data { color: #888; font-size: 12px; }
         .scale-wrap { margin-top: 2px; }
-        .scale-table { font-size: 10px; border-collapse: collapse !important; width: 100%; table-layout: fixed; border: 1px solid #000000 !important; }
-        .scale-table th, .scale-table td { padding: 3px 5px; border: 1px solid #000000 !important; text-align: center; white-space: nowrap; color: #1e293b; }
-        .scale-table thead th { background: #f0f0eb; font-weight: 800; }
-        .scale-table .row-label { background: #f0f0eb; font-weight: 800; text-align: left; }
-        .scale-grade-pass { font-weight: 800; color: #1e293b; }
+        .scale-table { font-size: 10px; border-collapse: var(--exp-table-border-collapse, collapse); width: 100%; table-layout: fixed; border: var(--exp-border-width, 1px) solid var(--exp-border-color, #000000); border-radius: var(--exp-border-radius, 0px); box-shadow: var(--exp-table-shadow, none); background: var(--exp-bg-surface, #ffffff); }
+        .scale-table th, .scale-table td { padding: 3px 5px; border: var(--exp-table-cell-border, var(--exp-border-width, 1px) solid var(--exp-border-color, #000000)); text-align: center; white-space: nowrap; color: var(--exp-text-color, #1e293b); }
+        .scale-table thead th { background: var(--exp-table-th-bg, #f0f0eb); font-weight: 800; }
+        .scale-table .row-label { background: var(--exp-table-th-bg, #f0f0eb); font-weight: 800; text-align: left; }
+        .scale-grade-pass { font-weight: 800; color: var(--exp-text-color, #1e293b); }
         .th-wrap { position: relative; display: block; padding-right: 8px; }
         .col-resizer { position: absolute; top: 0; right: -4px; width: 8px; height: 100%; cursor: col-resize; user-select: none; }
         .col-resizer::after { content: ''; position: absolute; right: 3px; top: 18%; bottom: 18%; width: 1px; background: #333333; }
@@ -1258,13 +1280,13 @@
         const gradeColorVal = student.grade != null ? ((scaleModel && scaleModel.colors && scaleModel.colors[String(student.grade)]) || getScaleGradeColor(student.grade, report.scaleModelKey, report.config)) : '#111';
         const gradeTextColor = getHighContrastTextColor(gradeColorVal);
         const gradeBadgeStyle = student.grade != null
-          ? `style="border-color:${gradeColorVal}; color:${gradeTextColor}; background:${gradeColorVal}18; box-shadow: 3px 3px 0 ${gradeColorVal};"`
+          ? `style="border-color:${gradeColorVal}; color:${gradeTextColor}; background:${gradeColorVal}18;"`
           : "";
 
         const benchmarkPillHtml = student.classMean != null
-          ? `<div style="font-size:10px; font-weight:800; border:1.5px solid #111; box-shadow:2px 2px 0 #111; border-radius:4px; padding:2px 8px; background:#fff; white-space:nowrap; display:flex; gap:6px; margin-top:4px;">
+          ? `<div class="benchmark-pill">
                <span>${t('gsReportClassMean') || 'Class Mean:'} <strong>${student.classMean.toFixed(2)}</strong></span>
-               ${student.delta != null ? `<span>| ${t('gsColDelta') || 'Delta:'} <strong style="color:${student.delta >= 0 ? '#2e7d32' : '#c62828'}">${student.delta >= 0 ? '+' : ''}${student.delta.toFixed(2)}</strong></span>` : ''}
+               ${student.delta != null ? `<span>| ${t('gsColDelta') || 'Delta:'} <strong class="${student.delta >= 0 ? 'delta-pos' : 'delta-neg'}">${student.delta >= 0 ? '+' : ''}${student.delta.toFixed(2)}</strong></span>` : ''}
              </div>`
           : "";
 
@@ -1940,7 +1962,7 @@
       const pageMargin = fitToOnePage ? '6mm 8mm 6mm 8mm' : (pdfSettings.margin || '12mm');
       return `
         * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { font-family: var(--exp-font-family, 'Lexend', system-ui, -apple-system, sans-serif); font-size: ${fitToOnePage ? '10px' : '11px'}; color: var(--exp-text-color, #1e293b); background: var(--exp-bg-page, #fff); line-height: ${fitToOnePage ? '1.25' : '1.35'}; }
+        body { font-family: var(--exp-font-family, 'Lexend', system-ui, -apple-system, sans-serif); font-size: ${fitToOnePage ? '10px' : 'var(--exp-font-size, 11px)'}; color: var(--exp-text-color, #1e293b); background: var(--exp-bg-page, #fff); line-height: ${fitToOnePage ? '1.25' : 'var(--exp-line-height, 1.35)'}; letter-spacing: var(--exp-letter-spacing, normal); word-spacing: var(--exp-word-spacing, normal); }
         .report-page {
           width: 100%;
           max-width: ${isLandscape ? '297mm' : '210mm'};
@@ -2002,14 +2024,15 @@
           width: 100%;
           max-width: 100%;
           box-sizing: border-box;
-          border-collapse: collapse !important;
+          border-collapse: var(--exp-table-border-collapse, collapse);
           border: var(--exp-border-width, 1px) solid var(--exp-border-color, #000000);
+          border-radius: var(--exp-border-radius, 0px);
           font-size: ${fitToOnePage ? '9px' : '10.5px'};
           background: var(--exp-bg-surface, #ffffff);
-          box-shadow: none !important;
+          box-shadow: var(--exp-table-shadow, none);
         }
         th, td, table.report-table th, table.report-table td, .scale-table th, .scale-table td {
-          border: var(--exp-border-width, 1px) solid var(--exp-border-color, #000000);
+          border: var(--exp-table-cell-border, var(--exp-border-width, 1px) solid var(--exp-border-color, #000000));
           padding: ${fitToOnePage ? '2.5px 5px' : '4px 6px'};
           text-align: left;
           color: var(--exp-text-color, #1e293b);
@@ -2025,11 +2048,60 @@
           white-space: nowrap !important;
           width: 1%;
         }
-        th, thead th, table.report-table th, .scale-table thead th { background: var(--exp-table-th-bg, #f0f0eb); font-weight: 800; color: var(--exp-text-color, #1e293b); border-bottom: 2px solid #000000 !important; }
+        th, thead th, table.report-table th, .scale-table thead th { background: var(--exp-table-th-bg, #f0f0eb); font-weight: 800; color: var(--exp-text-color, #1e293b); border-bottom: var(--exp-border-width, 2px) solid var(--exp-border-color, #000000); }
+        th.th-highlight, table.report-table th.th-highlight { background: var(--exp-accent-yellow, #fff9c4); }
         table.report-table td.center, table.report-table th.center { text-align: center; padding: ${fitToOnePage ? '2px 3px' : '3px 3px'}; white-space: nowrap; }
         table.report-table td.right, table.report-table th.right { text-align: right; padding: ${fitToOnePage ? '2px 3px' : '3px 3px'}; white-space: nowrap; }
-        table.report-table tr.stats-row td, tr.stats-row td, .total-row td { background: var(--exp-table-th-bg, #f0f0eb); font-weight: 800; font-size: ${fitToOnePage ? '8.5px' : '9.5px'}; border-top: 2px solid #000000 !important; }
-        table.report-table tr:nth-child(even) td:not(.stats-row td), tbody tr:nth-child(even) td:not(.stats-row td) { background: var(--exp-table-row-even, #fafafa); }
+        table.report-table tr.stats-row td, tr.stats-row td, .total-row td { background: var(--exp-table-th-bg, #f0f0eb); font-weight: 800; font-size: ${fitToOnePage ? '8.5px' : '9.5px'}; border-top: var(--exp-border-width, 2px) solid var(--exp-border-color, #000000); color: var(--exp-text-color, #1e293b); }
+        table.report-table tr:nth-child(even) td:not(.stats-row td):not(.total-row td), tbody tr:nth-child(even) td:not(.stats-row td):not(.total-row td) { background: var(--exp-table-row-even, #fafafa); }
+        .report-chart-svg {
+          background: var(--exp-bg-surface, #fff);
+          border: var(--exp-border-width, 2px) solid var(--exp-border-color, #333333);
+          box-shadow: var(--exp-shadow-sm, 3px 3px 0 #555555);
+          border-radius: var(--exp-border-radius-sm, 6px);
+          overflow: visible;
+          box-sizing: border-box;
+        }
+        .bm-stat-box {
+          flex: 1;
+          background: var(--exp-bg-alt, #f8fafc);
+          border: var(--exp-border-width, 1.5px) solid var(--exp-border-color, #cbd5e1);
+          border-radius: var(--exp-border-radius-sm, 4px);
+          padding: 2px 6px;
+          display: flex;
+          justify-content: space-between;
+          align-items: baseline;
+          gap: 4px;
+        }
+        .bm-stat-label { font-size: 8px; font-weight: 700; color: var(--exp-text-muted, #64748b); text-transform: uppercase; }
+        .bm-stat-val { font-size: 13px; font-weight: 800; color: var(--exp-text-color, #1e293b); }
+        .bm-delta-badge {
+          display: inline-block;
+          padding: 1px 6px;
+          border-radius: var(--exp-border-radius-sm, 4px);
+          font-size: 9.5px;
+          font-weight: 800;
+          border: var(--exp-border-width, 1.5px) solid var(--exp-border-color, #333333);
+          box-shadow: var(--exp-shadow-sm, none);
+        }
+        .bm-delta-good { background: #dcfce7; color: #166534; }
+        .bm-delta-bad { background: #fee2e2; color: #991b1b; }
+        .bm-delta-eq { background: #fef3c7; color: #92400e; }
+        .bm-delta-none { background: var(--exp-bg-alt, #f1f5f9); color: var(--exp-text-muted, #475569); }
+        .narrative-intro {
+          background: var(--exp-bg-alt, #fffbeb);
+          border: var(--exp-border-width, 2px) solid var(--exp-border-color, #333333);
+          box-shadow: var(--exp-shadow-sm, 3px 3px 0 #555555);
+          border-radius: var(--exp-border-radius-sm, 6px);
+          padding: 7px 10px;
+          font-size: 10px;
+          line-height: 1.35;
+          color: var(--exp-text-color, #1e293b);
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          margin-bottom: 6px;
+        }
         .crit-pts-scored {
           display: inline-block;
           padding: 1px 6px;
@@ -2071,7 +2143,7 @@
         .cell-sem2-avg { background: #e8f5e9 !important; }
         .cell-year-avg { background: #fff9c4 !important; }
         .obs-section { margin-bottom: ${fitToOnePage ? '4px' : '8px'}; }
-        .obs-label { font-size: ${fitToOnePage ? '10px' : '11.5px'}; font-weight: 800; text-transform: uppercase; letter-spacing: 0.03em; color: #1e293b; margin-bottom: 1px; }
+        .obs-label { font-size: ${fitToOnePage ? '10px' : '11.5px'}; font-weight: 800; text-transform: uppercase; letter-spacing: 0.03em; color: var(--exp-text-color, #1e293b); margin-bottom: 1px; }
         .obs-category-span {
           display: inline-flex;
           align-items: center;
@@ -2085,7 +2157,7 @@
           font-weight: 800;
           text-transform: none;
           letter-spacing: 0.02em;
-          color: #333333;
+          color: var(--exp-text-muted, #333333);
           margin-right: 2px;
           white-space: nowrap;
         }
@@ -2114,13 +2186,13 @@
           border: none;
           font-size: ${fitToOnePage ? '8.5px' : '9.5px'};
           line-height: ${fitToOnePage ? '1.2' : '1.35'};
-          color: #1e293b;
+          color: var(--exp-text-color, #1e293b);
         }
         .obs-feedback-body { display: block; white-space: normal; }
         .obs-feedback-body p { margin: 0; }
         .obs-feedback-body p:last-child { margin-bottom: 0; }
         .obs-inline-row { margin-bottom: 2px; }
-        .obs-inline-text { display: block; font-size: ${fitToOnePage ? '8.5px' : '9.5px'}; color: #1e293b; }
+        .obs-inline-text { display: block; font-size: ${fitToOnePage ? '8.5px' : '9.5px'}; color: var(--exp-text-color, #1e293b); }
         .crit-comment-cell, td.crit-comment-cell, table.report-table td.crit-comment-cell {
           font-size: ${fitToOnePage ? '8.5px' : '9.5px'} !important;
           line-height: 1.3 !important;
@@ -2146,7 +2218,7 @@
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
           }
-          body { background: #fff; margin: 0; padding: 0; }
+          body { background: var(--exp-bg-page, #fff); margin: 0; padding: 0; }
           .report-page {
             width: 100% !important;
             max-width: 100% !important;
@@ -2161,21 +2233,21 @@
           table, table.report-table, .scale-table {
             width: 100% !important;
             max-width: 100% !important;
-            border: var(--exp-border-width, 1px) solid var(--exp-border-color, #000000) !important;
-            border-collapse: collapse !important;
-            box-shadow: none !important;
+            border: var(--exp-border-width, 1px) solid var(--exp-border-color, #000000);
+            border-collapse: var(--exp-table-border-collapse, collapse);
+            box-shadow: var(--exp-table-shadow, none);
           }
           th, td, table.report-table th, table.report-table td, .scale-table th, .scale-table td {
-            border: var(--exp-border-width, 1px) solid var(--exp-border-color, #000000) !important;
+            border: var(--exp-table-cell-border, var(--exp-border-width, 1px) solid var(--exp-border-color, #000000));
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
           }
           .kpi-card, .badge, .grade-pill {
-            border: 1.5px solid #333333 !important;
-            box-shadow: none !important;
+            border: var(--exp-border-width, 1.5px) solid var(--exp-border-color, #333333);
+            box-shadow: var(--exp-shadow, none);
           }
           .report-header, .section-heading {
-            border-bottom: 2px solid #333333 !important;
+            border-bottom: var(--exp-border-width, 2px) solid var(--exp-border-color, #333333);
           }
         }
       `;
@@ -2246,7 +2318,7 @@
         bars += `<text x="${x + barWidth / 2}" y="${h - 10}" font-size="9.5" font-weight="700" fill="#1e293b" text-anchor="middle">${b.label}</text>`;
       });
 
-      return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" xmlns="http://www.w3.org/2000/svg" style="background:var(--exp-bg-surface, #fff);border:var(--exp-border-width, 2px) solid var(--exp-border-color, #333333);box-shadow:var(--exp-shadow-sm, 3px 3px 0 #555555);border-radius:var(--exp-border-radius-sm, 6px);overflow:visible;">
+      return `<svg class="report-chart-svg" viewBox="0 0 ${w} ${h}" width="100%" height="${h}" xmlns="http://www.w3.org/2000/svg">
         <text x="12" y="18" font-size="10.5" font-weight="800" fill="#1e293b" text-transform="uppercase" letter-spacing="0.04em">${title || 'Grade Distribution'}</text>
         ${gridLines}
         <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="#333333" stroke-width="2"/>
@@ -2326,7 +2398,7 @@
         legX -= (s.name.length * 6 + 28);
       });
 
-      return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" xmlns="http://www.w3.org/2000/svg" style="background:var(--exp-bg-surface, #fff);border:var(--exp-border-width, 2px) solid var(--exp-border-color, #333333);box-shadow:var(--exp-shadow-sm, 3px 3px 0 #555555);border-radius:var(--exp-border-radius-sm, 6px);overflow:visible;">
+      return `<svg class="report-chart-svg" viewBox="0 0 ${w} ${h}" width="100%" height="${h}" xmlns="http://www.w3.org/2000/svg">
         <text x="12" y="18" font-size="10.5" font-weight="800" fill="#1e293b" text-transform="uppercase" letter-spacing="0.04em">${title || 'Progression'}</text>
         ${legend}
         ${yTicks}
@@ -2403,7 +2475,7 @@
         legX -= (s.name.length * 6 + 28);
       });
 
-      return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" xmlns="http://www.w3.org/2000/svg" style="background:var(--exp-bg-surface, #fff);border:var(--exp-border-width, 2px) solid var(--exp-border-color, #333333);box-shadow:var(--exp-shadow-sm, 3px 3px 0 #555555);border-radius:var(--exp-border-radius-sm, 6px);overflow:visible;">
+      return `<svg class="report-chart-svg" viewBox="0 0 ${w} ${h}" width="100%" height="${h}" xmlns="http://www.w3.org/2000/svg">
         <text x="12" y="18" font-size="10.5" font-weight="800" fill="#1e293b" text-transform="uppercase" letter-spacing="0.04em">${title || 'Comparison'}</text>
         ${legend}
         ${yTicks}
@@ -2422,7 +2494,7 @@
       const plotW = w - padL - padR;
 
       if (min == null || max == null || min === max) {
-        return `<svg viewBox="0 0 ${w} 46" width="100%" height="46" xmlns="http://www.w3.org/2000/svg" style="background:#fff;border:2px solid #333333;border-radius:6px;"><text x="16" y="27" font-size="9.5" font-weight="700" fill="#64748b">Insufficient data for distribution box</text></svg>`;
+        return `<svg class="report-chart-svg" viewBox="0 0 ${w} 46" width="100%" height="46" xmlns="http://www.w3.org/2000/svg"><text x="16" y="27" font-size="9.5" font-weight="700" fill="#64748b">Insufficient data for distribution box</text></svg>`;
       }
 
       const scaleMin = 1.0;
@@ -2460,7 +2532,7 @@
         `;
       }
 
-      return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" style="background:var(--exp-bg-surface, #fff);border:var(--exp-border-width, 2px) solid var(--exp-border-color, #333333);box-shadow:var(--exp-shadow-sm, 3px 3px 0 #555555);border-radius:var(--exp-border-radius-sm, 6px);overflow:visible;box-sizing:border-box;max-height:${h}px;">
+      return `<svg class="report-chart-svg" viewBox="0 0 ${w} ${h}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" style="max-height:${h}px;">
         <text x="10" y="14" font-size="9.5" font-weight="800" fill="#1e293b" text-transform="uppercase" letter-spacing="0.04em">${title}</text>
         ${whisker}
         ${box}
@@ -2511,7 +2583,7 @@
       }
       const avgLabelY = showScaleTicks ? (barY + barH + 22) : (barY + barH + 12);
 
-      return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" style="background:var(--exp-bg-surface, #fff);border:var(--exp-border-width, 2px) solid var(--exp-border-color, #333333);box-shadow:var(--exp-shadow-sm, 3px 3px 0 #555555);border-radius:var(--exp-border-radius-sm, 6px);overflow:visible;box-sizing:border-box;max-height:${h}px;">
+      return `<svg class="report-chart-svg" viewBox="0 0 ${w} ${h}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" style="max-height:${h}px;">
         <text x="10" y="13" font-size="9.5" font-weight="800" fill="#1e293b" text-transform="uppercase" letter-spacing="0.04em">${escapeHtml(label)}</text>
         <rect x="${padL}" y="${barY}" width="${redW}" height="${barH}" fill="#ffcdd2" stroke="#333333" stroke-width="1.8"/>
         <rect x="${passX}" y="${barY}" width="${greenW}" height="${barH}" fill="#c8e6c9" stroke="#333333" stroke-width="1.8"/>
@@ -2535,7 +2607,7 @@
       const h = padT + padB + Math.max(1, criteriaItems.length) * rowH;
 
       if (!criteriaItems.length) {
-        return `<svg viewBox="0 0 ${w} 50" width="100%" height="50" xmlns="http://www.w3.org/2000/svg" style="background:#fff;border:2px solid #333333;border-radius:6px;"><text x="14" y="30" font-size="10" font-weight="700" fill="#64748b">No criteria configured</text></svg>`;
+        return `<svg class="report-chart-svg" viewBox="0 0 ${w} 50" width="100%" height="50" xmlns="http://www.w3.org/2000/svg"><text x="14" y="30" font-size="10" font-weight="700" fill="#64748b">No criteria configured</text></svg>`;
       }
 
       let rows = '';
@@ -2553,7 +2625,7 @@
         `;
       });
 
-      return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" xmlns="http://www.w3.org/2000/svg" style="background:var(--exp-bg-surface, #fff);border:var(--exp-border-width, 2px) solid var(--exp-border-color, #333333);box-shadow:var(--exp-shadow-sm, 3px 3px 0 #555555);border-radius:var(--exp-border-radius-sm, 6px);overflow:visible;">
+      return `<svg class="report-chart-svg" viewBox="0 0 ${w} ${h}" width="100%" height="${h}" xmlns="http://www.w3.org/2000/svg">
         <text x="12" y="18" font-size="10.5" font-weight="800" fill="#1e293b" text-transform="uppercase" letter-spacing="0.04em">${title}</text>
         ${rows}
       </svg>`;
@@ -2975,7 +3047,7 @@
                 ${colRank ? `<th class="center" style="width:36px;">#</th>` : ''}
                 <th class="col-student-name">${t('gsColStudentName') || 'Student Name'}</th>
                 ${colTests ? testNames.map(t => `<th class="center">${esc(t)}</th>`).join('') : ''}
-                ${colAvg ? `<th class="center" style="background:#fff9c4;width:80px;">${t('gsHeaderSemAvg') || 'Sem Avg'}</th>` : ''}
+                ${colAvg ? `<th class="center th-highlight" style="width:80px;">${t('gsHeaderSemAvg') || 'Sem Avg'}</th>` : ''}
               </tr>
             </thead>
             <tbody>
@@ -3141,7 +3213,7 @@
               <tr>
                 <th class="center" style="width:36px;">#</th>
                 <th class="col-student-name">Student Name</th>
-                <th class="center" style="width:65px;background:#fff9c4;">Grade</th>
+                <th class="center th-highlight" style="width:65px;">Grade</th>
                 <th class="center" style="width:90px;">Total Points</th>
                 ${(config.criteria || []).map(cr => {
                   let compBadges = '';
@@ -3434,7 +3506,7 @@
                 <th class="center" style="width:40px;">Sem</th>
                 <th style="width:130px;">Test Name</th>
                 ${stuSemColDate ? `<th class="center" style="width:75px;">Date</th>` : ''}
-                <th class="center" style="width:65px;background:#fff9c4;">Grade</th>
+                <th class="center th-highlight" style="width:65px;">Grade</th>
                 ${stuSemColMean ? `<th class="center" style="width:75px;">Class Mean</th>` : ''}
                 ${stuSemColDelta ? `<th class="center" style="width:65px;">Delta</th>` : ''}
                 ${stuSemColNotes ? `<th>Observations & Notes</th>` : ''}
@@ -3617,7 +3689,7 @@
                 <th class="center" style="width:40px;">#</th>
                 <th style="width:140px;">Test Name</th>
                 ${stuSemColDate ? `<th class="center" style="width:80px;">Date</th>` : ''}
-                <th class="center" style="width:65px;background:#fff9c4;">Grade</th>
+                <th class="center th-highlight" style="width:65px;">Grade</th>
                 ${stuSemColMean ? `<th class="center" style="width:75px;">Class Mean</th>` : ''}
                 ${stuSemColDelta ? `<th class="center" style="width:65px;">Delta</th>` : ''}
                 ${stuSemColNotes ? `<th>Observations & Notes</th>` : ''}
@@ -5445,11 +5517,13 @@
   body {
     margin: 0;
     padding: 24px;
-    font-family: 'Lexend', system-ui, -apple-system, sans-serif;
-    font-size: 13px;
-    color: #1e293b;
-    background: #f5f5f0;
-    line-height: 1.5;
+    font-family: var(--exp-font-family, 'Lexend', system-ui, -apple-system, sans-serif);
+    font-size: var(--exp-font-size, 13px);
+    color: var(--exp-text-color, #1e293b);
+    background: var(--exp-bg-page, #f5f5f0);
+    line-height: var(--exp-line-height, 1.5);
+    letter-spacing: var(--exp-letter-spacing, normal);
+    word-spacing: var(--exp-word-spacing, normal);
   }
   .no-print {
     margin-bottom: 20px;
@@ -5590,10 +5664,10 @@
     display: none !important;
   }
   .header-card {
-    background: #ffffff;
-    border: 2px solid #333333;
-    border-radius: 10px;
-    box-shadow: 4px 4px 0 #555555;
+    background: var(--exp-bg-surface, #ffffff);
+    border: var(--exp-border-width, 2px) solid var(--exp-border-color, #333333);
+    border-radius: var(--exp-border-radius, 10px);
+    box-shadow: var(--exp-shadow, 4px 4px 0 #555555);
     padding: 18px 24px;
     margin-bottom: 24px;
     display: flex;
@@ -5608,39 +5682,39 @@
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: #1e293b;
+    color: var(--exp-text-color, #1e293b);
   }
   .header-subtitle {
     margin-top: 4px;
     font-size: 0.85rem;
     font-weight: 600;
-    color: #64748b;
+    color: var(--exp-text-muted, #64748b);
   }
   .header-badge {
-    background: #e2c96e;
-    border: 2px solid #333333;
-    border-radius: 6px;
+    background: var(--exp-accent-yellow, #e2c96e);
+    border: var(--exp-border-width, 2px) solid var(--exp-border-color, #333333);
+    border-radius: var(--exp-border-radius-sm, 6px);
     padding: 6px 14px;
     font-weight: 800;
     font-size: 0.85rem;
-    box-shadow: 2px 2px 0 #555555;
+    box-shadow: var(--exp-shadow-sm, 2px 2px 0 #555555);
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: #1e293b;
+    color: var(--exp-text-color, #1e293b);
   }
   .crit-card {
-    background: #ffffff;
-    border: 2px solid #333333;
-    border-radius: 10px;
-    box-shadow: 4px 4px 0 #555555;
+    background: var(--exp-bg-surface, #ffffff);
+    border: var(--exp-border-width, 2px) solid var(--exp-border-color, #333333);
+    border-radius: var(--exp-border-radius, 10px);
+    box-shadow: var(--exp-shadow, 4px 4px 0 #555555);
     margin-bottom: 22px;
     overflow: hidden;
     break-inside: avoid;
     page-break-inside: avoid;
   }
   .crit-card-header {
-    background: #f0f0eb;
-    border-bottom: 2px solid #333333;
+    background: var(--exp-table-th-bg, #f0f0eb);
+    border-bottom: var(--exp-border-width, 2px) solid var(--exp-border-color, #333333);
     padding: 10px 16px;
     display: flex;
     justify-content: space-between;
@@ -5653,7 +5727,7 @@
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: #1e293b;
+    color: var(--exp-text-color, #1e293b);
   }
   .crit-badges {
     display: flex;
@@ -5822,7 +5896,7 @@ ${blocks}
         let exportHtml = document.documentElement.outerHTML;
         if (window.ExportStylesService) {
           var sId = ExportStylesService.getSelectedStyle('gradeSheet');
-          exportHtml = await ExportStylesService.injectStyleIntoHtml(exportHtml, sId);
+          exportHtml = await ExportStylesService.injectStyleIntoHtml(exportHtml, sId, 'gradeSheet');
         }
         const pdfReq = {
           html: exportHtml,
@@ -5857,7 +5931,11 @@ ${blocks}
       const { semester, testIndex } = appState.activeTest;
       const config = classObj.testConfigs[semester][testIndex];
       await ensureCriteriaRefContextLoaded(classObj, config, semester, testIndex);
-      const html = buildCriteriaRefHtml(config, classObj, semester, testIndex);
+      let html = buildCriteriaRefHtml(config, classObj, semester, testIndex);
+      if (window.ExportStylesService) {
+        const sId = ExportStylesService.getSelectedStyle('gradeSheet');
+        html = await ExportStylesService.injectStyleIntoHtml(html, sId, 'gradeSheet');
+      }
 
       if (window.Desktop && Desktop.isElectron()) {
         try {

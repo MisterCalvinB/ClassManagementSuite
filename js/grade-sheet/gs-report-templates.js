@@ -111,26 +111,25 @@
    */
   function renderBenchmarkComparisonCard({ studentVal, classMean, fmtFn, compact = false }) {
     const bm = formatBenchmarkSummary({ studentVal, classMean, fmtFn });
-    const badgeBg = !bm.hasData ? '#f1f5f9' : (bm.isEqual ? '#fef3c7' : (bm.isAbove ? '#dcfce7' : '#fee2e2'));
-    const badgeColor = !bm.hasData ? '#475569' : (bm.isEqual ? '#92400e' : (bm.isAbove ? '#166534' : '#991b1b'));
+    const deltaCls = !bm.hasData ? 'bm-delta-none' : (bm.isEqual ? 'bm-delta-eq' : (bm.isAbove ? 'bm-delta-good' : 'bm-delta-bad'));
     const pad = compact ? '5px 7px' : '6px 9px';
 
-    return `<div class="kpi-card bm-card" style="display:flex;flex-direction:column;justify-content:space-between;padding:${pad};background:var(--exp-bg-surface, #fff);border:var(--exp-border-width, 2px) solid var(--exp-border-color, #333333);box-shadow:var(--exp-shadow-sm, 3px 3px 0 #555555);border-radius:var(--exp-border-radius-sm, 6px);">
+    return `<div class="kpi-card bm-card" style="display:flex;flex-direction:column;justify-content:space-between;padding:${pad};">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px;">
         <span class="kpi-label" style="margin:0;font-size:9px;">${esc(tr('gsRptClassComparison', 'Class Comparison'))}</span>
-        <span style="display:inline-block;padding:1px 6px;border-radius:4px;font-size:9.5px;font-weight:800;border:1.5px solid #333333;background:${badgeBg};color:${badgeColor};">${esc(bm.deltaStr)}</span>
+        <span class="bm-delta-badge ${deltaCls}">${esc(bm.deltaStr)}</span>
       </div>
       <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;">
-        <div style="flex:1;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:4px;padding:2px 6px;display:flex;justify-content:space-between;align-items:baseline;gap:4px;">
-          <span style="font-size:8px;font-weight:700;color:#64748b;text-transform:uppercase;">${esc(tr('gsRptYourGrade', 'Your Grade'))}</span>
-          <span style="font-size:${compact ? '12px' : '13.5px'};font-weight:800;color:#1e293b;">${esc(bm.yourGradeStr)}</span>
+        <div class="bm-stat-box">
+          <span class="bm-stat-label">${esc(tr('gsRptYourGrade', 'Your Grade'))}</span>
+          <span class="bm-stat-val" style="font-size:${compact ? '12px' : '13.5px'};">${esc(bm.yourGradeStr)}</span>
         </div>
-        <div style="flex:1;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:4px;padding:2px 6px;display:flex;justify-content:space-between;align-items:baseline;gap:4px;">
-          <span style="font-size:8px;font-weight:700;color:#64748b;text-transform:uppercase;">${esc(tr('gsRptClassAverage', 'Class Avg'))}</span>
-          <span style="font-size:${compact ? '12px' : '13.5px'};font-weight:800;color:#1976d2;">${esc(bm.classMeanStr)}</span>
+        <div class="bm-stat-box">
+          <span class="bm-stat-label">${esc(tr('gsRptClassAverage', 'Class Avg'))}</span>
+          <span class="bm-stat-val bm-stat-avg" style="font-size:${compact ? '12px' : '13.5px'};">${esc(bm.classMeanStr)}</span>
         </div>
       </div>
-      <div style="font-size:8.8px;font-weight:600;color:#334155;line-height:1.25;">${esc(bm.summarySentence)}</div>
+      <div class="kpi-sub" style="font-size:8.8px;line-height:1.25;">${esc(bm.summarySentence)}</div>
     </div>`;
   }
 
@@ -303,10 +302,10 @@
            </tr></thead>
            <tbody>
              ${criteriaRowsHtml}
-             <tr style="background:#f1f5f9;font-weight:800;">
+             <tr class="total-row">
                <td>${esc(tr('gsTotal', 'Total'))}</td>
                <td class="center">${esc(ptsText)}</td>
-               ${incMeans ? `<td class="center" style="color:#475569;">${classMeanTotalScored != null ? esc(`${ctx.fmtN(classMeanTotalScored)} / ${ctx.fmtN(maxTotal)}`) : '—'}</td>` : ''}
+               ${incMeans ? `<td class="center">${classMeanTotalScored != null ? esc(`${ctx.fmtN(classMeanTotalScored)} / ${ctx.fmtN(maxTotal)}`) : '—'}</td>` : ''}
                ${incComments ? '<td></td>' : ''}
              </tr>
            </tbody>
@@ -324,7 +323,7 @@
         <title>${esc(fullName)} - ${esc(testLabel)}</title>
         <style>${reportCss}
           .report-page { padding: 10px 14px; }
-          .compact-top { display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #333; padding-bottom:5px; margin-bottom:6px; gap:10px; }
+          .compact-top { display:flex; justify-content:space-between; align-items:center; border-bottom:var(--exp-border-width, 2px) solid var(--exp-border-color, #333333); padding-bottom:5px; margin-bottom:6px; gap:10px; }
           .compact-row { display:grid; grid-template-columns:${(incKpi && incCharts) ? '0.62fr 1.15fr 1.25fr' : '1fr'}; gap:6px; align-items:stretch; margin-bottom:6px; }
         </style></head><body>
         <div class="report-page ${fitPage ? 'fit-one-page' : ''}">
@@ -449,7 +448,7 @@
           <th class="center" style="width:40px;">#</th>
           <th style="width:140px;">${esc(tr('gsTestName', 'Test Name'))}</th>
           ${stuSemColDate ? `<th class="center" style="width:80px;">${esc(tr('gsColDate', 'Date'))}</th>` : ''}
-          <th class="center" style="width:65px;background:#fff9c4;">${esc(tr('gsColGrade', 'Grade'))}</th>
+          <th class="center th-highlight" style="width:65px;">${esc(tr('gsColGrade', 'Grade'))}</th>
           ${stuSemColMean ? `<th class="center" style="width:80px;">${esc(tr('gsRptClassAverage', 'Class Average'))}</th>` : ''}
           ${stuSemColDelta ? `<th class="center" style="width:65px;">${esc(tr('gsColDelta', 'Delta'))}</th>` : ''}
           ${stuSemColNotes ? `<th>${esc(tr('gsRptTeacherFeedback', 'Teacher Feedback & Observations'))}</th>` : ''}
@@ -495,7 +494,7 @@
             </div>
             <div class="badge" style="font-size:15px;color:${statusColor};">${esc(statusText)} (${studentAvg != null ? esc(ctx.fmtAvg(studentAvg)) : '-'})</div>
           </div>
-          <div style="background:var(--exp-bg-alt, #fffbeb);border:var(--exp-border-width, 2px) solid var(--exp-border-color, #333);box-shadow:var(--exp-shadow-sm, 3px 3px 0 #555);border-radius:var(--exp-border-radius-sm, 6px);padding:8px 12px;font-size:11px;margin-bottom:6px;">
+          <div class="narrative-intro">
             <div style="font-weight:700;margin-bottom:3px;">${esc(intro)}</div>
             <div>${esc(bm.summarySentence)} ${esc(tr('gsRptTestsPassed', 'Tests Passed'))}: <strong>${passedCount} / ${gradedCount}</strong>.</div>
           </div>
@@ -565,7 +564,7 @@
           <th class="center" style="width:40px;">Sem</th>
           <th style="width:130px;">${esc(tr('gsTestName', 'Test Name'))}</th>
           ${stuSemColDate ? `<th class="center" style="width:75px;">${esc(tr('gsColDate', 'Date'))}</th>` : ''}
-          <th class="center" style="width:65px;background:#fff9c4;">${esc(tr('gsColGrade', 'Grade'))}</th>
+          <th class="center th-highlight" style="width:65px;">${esc(tr('gsColGrade', 'Grade'))}</th>
           ${stuSemColMean ? `<th class="center" style="width:80px;">${esc(tr('gsRptClassAverage', 'Class Average'))}</th>` : ''}
           ${stuSemColDelta ? `<th class="center" style="width:65px;">${esc(tr('gsColDelta', 'Delta'))}</th>` : ''}
           ${stuSemColNotes ? `<th>${esc(tr('gsRptTeacherFeedback', 'Teacher Feedback & Observations'))}</th>` : ''}
@@ -612,7 +611,7 @@
             </div>
             <div class="badge" style="font-size:15px;">${c.yearAvg != null ? esc(ctx.fmtAvg(c.yearAvg)) : '-'}</div>
           </div>
-          <div style="background:var(--exp-bg-alt, #fffbeb);border:var(--exp-border-width, 2px) solid var(--exp-border-color, #333);box-shadow:var(--exp-shadow-sm, 3px 3px 0 #555);border-radius:var(--exp-border-radius-sm, 6px);padding:8px 12px;font-size:11px;margin-bottom:6px;">
+          <div class="narrative-intro">
             <div style="font-weight:700;margin-bottom:3px;">${esc(intro)}</div>
             <div>${esc(bm.summarySentence)} ${esc(tr('gsRptProgression', 'Semester Progression'))}: <strong>${esc(progLabel)}</strong>.</div>
           </div>
