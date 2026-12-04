@@ -1032,6 +1032,7 @@
   "exportLivePreviewModalTitle": "Live-Exportvorschau",
   "exportLivePreviewModalSub": "Live gerenderte Ansicht mit gewähltem CSS-Modell vor dem Export.",
   "exportSaveFileTitle": "Datei speichern",
+  "exportPreviewPageEnd": "Ende von Seite {n}",
   "agPageTitle": "Verwaltungsgruppen",
   "app_administrativeGroups_title": "Verwaltungsgruppen",
   "app_pdfViewer_title": "Betrachter",

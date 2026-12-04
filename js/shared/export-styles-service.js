@@ -532,6 +532,194 @@
 
     parseCssMetadata: parseCssMetadata,
 
+    _parseCssLenToPx(token) {
+      var s = String(token || '').trim().toLowerCase();
+      var m = s.match(/^([0-9]+(?:\.[0-9]+)?)(mm|cm|in|pt|px)$/);
+      if (!m) return null;
+      var val = parseFloat(m[1]);
+      var unit = m[2];
+      if (unit === 'mm') return val * (96 / 25.4);
+      if (unit === 'cm') return val * (960 / 25.4);
+      if (unit === 'in') return val * 96;
+      if (unit === 'pt') return val * (96 / 72);
+      return val;
+    },
+
+    _resolvePreviewPageHeightPx(doc) {
+      var paperSizesMm = {
+        a4: [210, 297],
+        letter: [215.9, 279.4],
+        legal: [215.9, 355.6],
+        a3: [297, 420],
+        a5: [148, 210]
+      };
+      var pageSizeKey = 'a4';
+      var isLandscape = false;
+      var marginTopPx = this._parseCssLenToPx('14mm');
+      var marginBottomPx = this._parseCssLenToPx('14mm');
+
+      var pdfSettings = (typeof window !== 'undefined' && window.Desktop && typeof window.Desktop.getPdfExportSettings === 'function')
+        ? window.Desktop.getPdfExportSettings()
+        : ((typeof getPdfExportSettings === 'function') ? getPdfExportSettings() : null);
+      if (pdfSettings) {
+        if (pdfSettings.pageSize && paperSizesMm[String(pdfSettings.pageSize).toLowerCase()]) {
+          pageSizeKey = String(pdfSettings.pageSize).toLowerCase();
+        }
+        if (pdfSettings.isLandscape) isLandscape = true;
+        if (pdfSettings.margin) {
+          var pm = String(pdfSettings.margin).trim().split(/\s+/);
+          var t0 = this._parseCssLenToPx(pm[0]);
+          if (t0 != null) {
+            marginTopPx = t0;
+            marginBottomPx = pm.length >= 3 ? (this._parseCssLenToPx(pm[2]) || t0) : t0;
+          }
+        }
+      }
+
+      if (doc) {
+        var styles = doc.querySelectorAll('style');
+        for (var i = 0; i < styles.length; i++) {
+          var txt = styles[i].textContent || '';
+          var matches = txt.match(/@page\s*\{([^}]*)\}/gi);
+          if (!matches) continue;
+          for (var j = 0; j < matches.length; j++) {
+            var block = matches[j];
+            var sizeM = block.match(/size\s*:\s*([^;]+);/i);
+            if (sizeM && !/auto/i.test(sizeM[1])) {
+              var sLow = sizeM[1].toLowerCase();
+              Object.keys(paperSizesMm).forEach(function (k) {
+                if (sLow.indexOf(k) !== -1) pageSizeKey = k;
+              });
+              if (sLow.indexOf('landscape') !== -1) isLandscape = true;
+              else if (sLow.indexOf('portrait') !== -1) isLandscape = false;
+            }
+            var margM = block.match(/margin\s*:\s*([^;]+);/i);
+            if (margM) {
+              var parts = margM[1].trim().split(/\s+/);
+              var topVal = this._parseCssLenToPx(parts[0]);
+              if (topVal != null) {
+                marginTopPx = topVal;
+                marginBottomPx = parts.length >= 3 ? (this._parseCssLenToPx(parts[2]) || topVal) : topVal;
+              }
+            }
+          }
+        }
+      }
+
+      var dims = paperSizesMm[pageSizeKey] || paperSizesMm.a4;
+      var heightMm = isLandscape ? dims[0] : dims[1];
+      var totalPagePx = heightMm * (96 / 25.4);
+      return Math.max(240, totalPagePx - marginTopPx - marginBottomPx);
+    },
+
+    /**
+     * Render visual dashed page-end indicators inside a multi-page preview iframe
+     * @param {HTMLIFrameElement} iframeEl
+     */
+    renderPreviewPageGuides(iframeEl) {
+      if (!iframeEl || !iframeEl.contentDocument || !iframeEl.contentDocument.body) return;
+      var doc = iframeEl.contentDocument;
+      var head = doc.head || doc.getElementsByTagName('head')[0];
+      var body = doc.body;
+      if (!head || !body) return;
+
+      var existingWrap = doc.getElementById('cmt-preview-page-guides');
+      if (existingWrap) existingWrap.remove();
+
+      var guideCssId = 'cmt-preview-page-guides-css';
+      if (!doc.getElementById(guideCssId)) {
+        var gs = doc.createElement('style');
+        gs.id = guideCssId;
+        gs.textContent = [
+          '.cmt-preview-page-guides { position: absolute; top: 0; left: 0; right: 0; height: 0; pointer-events: none; z-index: 99990; }',
+          '.cmt-preview-page-line { position: absolute; left: 0; right: 0; border-top: 2px dashed #c96b6b; display: flex; justify-content: flex-end; align-items: center; }',
+          '.cmt-preview-page-pill { transform: translateY(-50%); background: #fef08a; color: #222222; border: 1.5px solid #333333; border-radius: 4px; box-shadow: 2px 2px 0 #555555; padding: 1px 8px; font-family: "Lexend", system-ui, sans-serif; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; margin-right: 8px; white-space: nowrap; }',
+          '@media print { .cmt-preview-page-guides, #cmt-preview-page-guides { display: none !important; } }'
+        ].join('\n');
+        head.appendChild(gs);
+      }
+
+      var pageH = this._resolvePreviewPageHeightPx(doc);
+      var bodyStyle = (doc.defaultView && doc.defaultView.getComputedStyle) ? doc.defaultView.getComputedStyle(body) : null;
+      var bodyPadTop = bodyStyle ? (parseFloat(bodyStyle.paddingTop) || 0) : 0;
+      var bodyRect = body.getBoundingClientRect();
+      var totalH = Math.max(body.scrollHeight || 0, doc.documentElement ? doc.documentElement.scrollHeight : 0);
+
+      var guidePositions = [];
+      var explicitPages = body.querySelectorAll('.report-page, .student-page, .sm-session-page');
+      if (explicitPages.length > 1) {
+        for (var p = 0; p < explicitPages.length; p++) {
+          var pEl = explicitPages[p];
+          var pRect = pEl.getBoundingClientRect();
+          var pTop = pRect.top - bodyRect.top;
+          var pHeight = pRect.height;
+          if (!pEl.classList.contains('fit-one-page') && pHeight > pageH * 1.04) {
+            var subY = pTop + pageH;
+            while (subY < pTop + pHeight - 24 && guidePositions.length < 100) {
+              guidePositions.push(subY);
+              subY += pageH;
+            }
+          }
+          if (p < explicitPages.length - 1) {
+            guidePositions.push(pRect.bottom - bodyRect.top);
+          }
+        }
+      } else {
+        var forcedEls = body.querySelectorAll('.page-break-before, .class-page-break, .unit-page-break');
+        var forcedYs = [];
+        for (var f = 0; f < forcedEls.length; f++) {
+          var fy = forcedEls[f].getBoundingClientRect().top - bodyRect.top;
+          if (fy > 20) forcedYs.push(fy);
+        }
+        forcedYs.sort(function (a, b) { return a - b; });
+
+        var cursorY = bodyPadTop;
+        var fIdx = 0;
+        var safety = 0;
+        while (cursorY + pageH * 1.02 < totalH && safety < 100) {
+          safety++;
+          while (fIdx < forcedYs.length && forcedYs[fIdx] <= cursorY + 20) {
+            fIdx++;
+          }
+          var nextAutoY = cursorY + pageH;
+          if (fIdx < forcedYs.length && forcedYs[fIdx] <= nextAutoY + 8) {
+            guidePositions.push(forcedYs[fIdx]);
+            cursorY = forcedYs[fIdx];
+            fIdx++;
+          } else {
+            guidePositions.push(nextAutoY);
+            cursorY = nextAutoY;
+          }
+        }
+      }
+
+      if (!guidePositions.length) return;
+
+      if (bodyStyle && bodyStyle.position === 'static') {
+        body.style.position = 'relative';
+      }
+
+      var labelTpl = t('exportPreviewPageEnd', 'End of Page {n}');
+      var wrap = doc.createElement('div');
+      wrap.id = 'cmt-preview-page-guides';
+      wrap.className = 'cmt-preview-page-guides no-print';
+
+      for (var g = 0; g < guidePositions.length; g++) {
+        var line = doc.createElement('div');
+        line.className = 'cmt-preview-page-line';
+        line.style.top = Math.round(guidePositions[g]) + 'px';
+
+        var pill = doc.createElement('span');
+        pill.className = 'cmt-preview-page-pill';
+        pill.textContent = labelTpl.replace('{n}', String(g + 1));
+
+        line.appendChild(pill);
+        wrap.appendChild(line);
+      }
+
+      body.appendChild(wrap);
+    },
+
     /**
      * Apply raw CSS text directly to a preview iframe in-place (60fps, zero disk I/O)
      */
@@ -548,6 +736,26 @@
         styleEl.id = 'cmt-export-theme';
         styleEl.textContent = cssText || '';
         head.appendChild(styleEl);
+      }
+      var self = this;
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () {
+            self.renderPreviewPageGuides(iframeEl);
+          });
+        });
+      } else {
+        self.renderPreviewPageGuides(iframeEl);
+      }
+      if (!iframeEl.dataset.cmtPageGuidesResizeBound && iframeEl.contentWindow) {
+        iframeEl.dataset.cmtPageGuidesResizeBound = '1';
+        var resizeTimer = null;
+        iframeEl.contentWindow.addEventListener('resize', function () {
+          if (resizeTimer) clearTimeout(resizeTimer);
+          resizeTimer = setTimeout(function () {
+            self.renderPreviewPageGuides(iframeEl);
+          }, 150);
+        });
       }
     },
 

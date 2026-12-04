@@ -4092,3 +4092,676 @@ col.col-hidden {
     height: 14px;
     vertical-align: -2px;
 }
+
+/* ================================================================
+   STICKY QUICK-JUMP BAR, VIEW TABS & STUDENT NAVIGATION UX
+   ================================================================ */
+
+.pt-quick-nav-bar {
+    position: sticky;
+    top: 8px;
+    z-index: 95;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: #ffffff;
+    border: 2px solid #333333;
+    border-radius: 10px;
+    box-shadow: 3px 3px 0 #555555;
+    padding: 8px 14px;
+    margin-bottom: 18px;
+}
+
+.pt-view-tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.pt-view-tab {
+    appearance: none;
+    background: #f5f5f0;
+    color: #222222;
+    border: 2px solid #333333;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 2px 2px 0 #555555;
+    transition: transform 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.pt-view-tab:hover {
+    background: #eaeae2;
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0 #555555;
+}
+
+.pt-view-tab.active {
+    background: #e2c96e;
+    color: #111111;
+    box-shadow: 2px 2px 0 #333333;
+}
+
+.pt-quick-nav-student {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 320px;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+}
+
+.pt-quick-student-select {
+    min-width: 190px;
+    max-width: 240px;
+    height: 36px;
+    padding: 4px 10px;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #111111;
+    background: #f5f5f0;
+    border: 2px solid #333333;
+    border-radius: 6px;
+    box-shadow: 2px 2px 0 #555555;
+    cursor: pointer;
+    outline: none;
+}
+
+.pt-quick-student-select:focus {
+    background: #ffffff;
+    border-color: #111111;
+}
+
+.pt-quick-search-wrap {
+    position: relative;
+    flex: 1 1 220px;
+    min-width: 210px;
+    max-width: 340px;
+}
+
+.pt-quick-search-icon {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 14px;
+    height: 14px;
+    opacity: 0.65;
+    pointer-events: none;
+}
+
+.pt-quick-search-wrap input[type="text"] {
+    width: 100%;
+    height: 36px;
+    padding: 6px 28px 6px 30px;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #111111;
+    background: #ffffff;
+    border: 2px solid #333333;
+    border-radius: 6px;
+    box-shadow: 2px 2px 0 #555555;
+    box-sizing: border-box;
+    outline: none;
+}
+
+.pt-quick-search-wrap input[type="text"]:focus {
+    border-color: #111111;
+    box-shadow: 3px 3px 0 #333333;
+}
+
+.pt-quick-search-clear {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 2px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Search dropdown icons (zero-emoji) */
+.pt-search-inline-icon {
+    width: 13px;
+    height: 13px;
+    vertical-align: -2px;
+    margin-right: 3px;
+}
+
+/* Capped Session History height so Class Overview is never buried */
+.pt-history-table-container {
+    max-height: 360px;
+    overflow-y: auto;
+}
+
+.pt-history-table-container thead th,
+.pt-overview-table-container thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+}
+
+/* Class Overview inline quick-filter & sticky Student column */
+.pt-overview-filter-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-width: 190px;
+    max-width: 260px;
+}
+
+.pt-overview-filter-icon {
+    position: absolute;
+    left: 9px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 13px;
+    height: 13px;
+    opacity: 0.6;
+    pointer-events: none;
+}
+
+.pt-overview-filter-input {
+    width: 100%;
+    height: 32px;
+    padding: 4px 26px 4px 28px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: #111111;
+    background: #ffffff;
+    border: 2px solid #333333;
+    border-radius: 6px;
+    box-shadow: 2px 2px 0 #555555;
+    box-sizing: border-box;
+    outline: none;
+}
+
+.pt-overview-filter-input:focus {
+    border-color: #111111;
+}
+
+.pt-overview-filter-clear {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 2px;
+    line-height: 1;
+}
+
+.pt-overview-table-container {
+    max-height: 520px;
+    overflow: auto;
+}
+
+#classOverviewTable th[data-col="name"],
+#classOverviewTable td[data-col="name"] {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    box-shadow: 2px 0 0 #cbd5e1;
+}
+
+#classOverviewTable thead th[data-col="name"] {
+    z-index: 5;
+    background: #111111;
+}
+
+#classOverviewTable tbody td[data-col="name"] {
+    background: #ffffff;
+}
+
+#classOverviewTable tbody tr:nth-child(even) td[data-col="name"] {
+    background: #f8fafc;
+}
+
+#classOverviewTable tbody tr.selected-student td[data-col="name"] {
+    background: #e2c96e;
+}
+
+#classOverviewTable tfoot td[data-col="name"] {
+    background: #f1f5f9;
+}
+
+/* Scroll margin so sticky bar never overlaps scrolled-to sections */
+#classOverviewTitle,
+#studentDetailTitle,
+#studentDetailsArea {
+    scroll-margin-top: 84px;
+}
+
+/* View Mode Filtering */
+body.pt-view-sessions .student-section {
+    display: none !important;
+}
+
+body.pt-view-students .container > .dashboard,
+body.pt-view-students .container > .section-header-actions,
+body.pt-view-students .container > .section-header-actions-line,
+body.pt-view-students .container > .pt-history-table-container,
+body.pt-view-students .container > #sessionTimelineSection {
+    display: none !important;
+}
+
+body.pt-view-profile .container > .dashboard,
+body.pt-view-profile .container > .section-header-actions,
+body.pt-view-profile .container > .section-header-actions-line,
+body.pt-view-profile .container > .pt-history-table-container,
+body.pt-view-profile .container > #sessionTimelineSection,
+body.pt-view-profile .student-section > .class-overview-header,
+body.pt-view-profile .student-section > .pt-overview-table-container {
+    display: none !important;
+}
+
+/* Empty state when in Student Profile tab with no student selected */
+.pt-student-profile-empty {
+    background: #ffffff;
+    border: 2px dashed #333333;
+    border-radius: 10px;
+    padding: 36px 20px;
+    text-align: center;
+    color: #555555;
+    margin-bottom: 24px;
+}
+
+.pt-student-profile-empty .pt-empty-icon {
+    width: 36px;
+    height: 36px;
+    opacity: 0.6;
+    margin-bottom: 10px;
+}
+
+.pt-student-profile-empty p {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+/* In-Profile Student Navigation Actions */
+.pt-student-nav-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.pt-profile-nav-btn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: #ffffff;
+    color: #111111;
+    border: 2px solid #333333;
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 2px 2px 0 #555555;
+    transition: transform 0.12s ease, background-color 0.12s ease;
+}
+
+.pt-profile-nav-btn:hover:not(:disabled) {
+    background: #e2c96e;
+    transform: translate(-1px, -1px);
+}
+
+.pt-profile-nav-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+
+.pt-profile-nav-btn img.btn-icon {
+    width: 13px;
+    height: 13px;
+}
+
+.pt-profile-pos-badge {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #333333;
+    background: #f5f5f0;
+    border: 1.5px solid #333333;
+    border-radius: 5px;
+    padding: 3px 8px;
+}
+
+/* Multi-Exam Impact Selector Pills & Breakdown Table */
+.pt-exam-selector-pills {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+}
+
+.pt-exam-sel-pill {
+    appearance: none;
+    background: #ffffff;
+    color: #222222;
+    border: 1.5px solid #333333;
+    border-radius: 5px;
+    padding: 2px 8px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 1.5px 1.5px 0 #555555;
+    transition: transform 0.12s ease, background-color 0.12s ease;
+}
+
+.pt-exam-sel-pill:hover {
+    background: #f5f5f0;
+    transform: translate(-1px, -1px);
+}
+
+.pt-exam-sel-pill.active {
+    background: #e2c96e;
+    color: #111111;
+    box-shadow: 2px 2px 0 #333333;
+}
+
+.pt-exam-mini-chip {
+    background: #f5f5f0;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 5px;
+    padding: 2px 8px;
+}
+
+.pt-exam-window-badge {
+    font-size: 11px;
+    font-weight: 700;
+    color: #555555;
+    background: #f5f5f0;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 1px 6px;
+}
+
+.pt-exam-breakdown-wrap {
+    margin-top: 12px;
+    overflow-x: auto;
+    border: 2px solid #333333;
+    border-radius: 6px;
+    background: #ffffff;
+}
+
+.pt-exam-breakdown-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11.5px;
+}
+
+.pt-exam-breakdown-table th {
+    background: #111111;
+    color: #ffffff;
+    padding: 6px 8px;
+    text-align: left;
+    font-size: 10.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    border-bottom: 2px solid #333333;
+}
+
+.pt-exam-breakdown-table td {
+    padding: 6px 8px;
+    border-bottom: 1px solid #e2e8f0;
+    color: #222222;
+    white-space: nowrap;
+}
+
+.pt-exam-breakdown-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.pt-exam-breakdown-table tbody tr.selected {
+    background: #fef9c3;
+}
+
+/* ================================================================
+   OVERHAULED CLASS COMPARISON WORKSPACE
+   ================================================================ */
+
+body.pt-view-compare .container > .dashboard,
+body.pt-view-compare .container > .section-header-actions,
+body.pt-view-compare .container > .section-header-actions-line,
+body.pt-view-compare .container > .pt-history-table-container,
+body.pt-view-compare .container > #sessionTimelineSection,
+body.pt-view-compare .container > .student-section,
+body.pt-view-compare .container > .pt-danger-zone {
+    display: none !important;
+}
+
+.pt-compare-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.pt-compare-empty-state {
+    background: #f5f5f0;
+    border: 2px dashed #333333;
+    border-radius: 10px;
+    padding: 32px 20px;
+    text-align: center;
+    color: #444444;
+    margin-top: 8px;
+}
+
+.pt-compare-empty-state .pt-empty-icon {
+    width: 36px;
+    height: 36px;
+    opacity: 0.65;
+    margin-bottom: 10px;
+}
+
+.pt-compare-empty-state p {
+    margin: 0 0 14px;
+    font-size: 13.5px;
+    font-weight: 700;
+}
+
+.pt-compare-empty-actions {
+    display: inline-flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.pt-compare-highlights {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.pt-compare-hl-card {
+    background: #f5f5f0;
+    border: 2px solid #333333;
+    border-radius: 8px;
+    box-shadow: 3px 3px 0 #555555;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.pt-compare-hl-card.hl-net { background: #eef6ff; }
+.pt-compare-hl-card.hl-att { background: #eefaf2; }
+.pt-compare-hl-card.hl-picks { background: #fef9e7; }
+.pt-compare-hl-card.hl-grade { background: #f3effc; }
+
+.pt-compare-hl-lbl {
+    font-size: 10.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #555555;
+}
+
+.pt-compare-hl-group {
+    font-size: 15px;
+    font-weight: 900;
+    color: #111111;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pt-compare-hl-val {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #333333;
+}
+
+.pt-compare-chart-card {
+    background: #ffffff;
+    border: 2px solid #333333;
+    border-radius: 8px;
+    box-shadow: 3px 3px 0 #555555;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+}
+
+.pt-compare-chart-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 800;
+    color: #111111;
+}
+
+.pt-compare-canvas-wrap {
+    position: relative;
+    width: 100%;
+    min-height: 180px;
+}
+
+#ptCompareChart {
+    width: 100%;
+    display: block;
+}
+
+.pt-compare-table-container {
+    max-height: 480px;
+    overflow: auto;
+}
+
+.pt-compare-table-container thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+}
+
+#compareSummaryTable th:first-child,
+#compareSummaryTable td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    box-shadow: 2px 0 0 #cbd5e1;
+}
+
+#compareSummaryTable thead th:first-child {
+    z-index: 5;
+    background: #111111;
+}
+
+#compareSummaryTable tbody td:first-child {
+    background: #ffffff;
+}
+
+#compareSummaryTable tbody tr:nth-child(even) td:first-child {
+    background: #f8fafc;
+}
+
+#compareSummaryTable tfoot td:first-child {
+    background: #f4f7ff;
+}
+
+.pt-cmp-group-link {
+    appearance: none;
+    background: none;
+    border: none;
+    padding: 0;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #1e40af;
+    cursor: pointer;
+    text-align: left;
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 2px;
+}
+
+.pt-cmp-group-link:hover {
+    color: #111111;
+}
+
+.pt-cmp-meta-sub {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #64748b;
+}
+
+.pt-cmp-bar-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 72px;
+}
+
+.pt-cmp-bar-track {
+    width: 100%;
+    height: 5px;
+    background: #e2e8f0;
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.pt-cmp-bar-fill {
+    height: 100%;
+    border-radius: 3px;
+}
+
+.pt-cmp-best-pill {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 0 5px;
+    font-size: 9.5px;
+    font-weight: 900;
+    background: #e2c96e;
+    color: #111111;
+    border: 1px solid #333333;
+    border-radius: 4px;
+    vertical-align: 1px;
+}
+
+.compare-group-meta {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    color: #64748b;
+    margin-top: 2px;
+}

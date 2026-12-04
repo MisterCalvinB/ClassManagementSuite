@@ -12,6 +12,10 @@
     let _lastClassSessions = [];
     let _lastStudentSessions = [];
     let _lastStudentName = null;
+    let _selectedClassExamIdx = 'all';
+    let _selectedStudentExamIdx = 'all';
+    let _selectedProfileExamIdx = 'all';
+    let _lastProfileOpts = null;
 
     function ptT(key, fallback) {
         if (typeof t === 'function') {
@@ -364,38 +368,16 @@
         return points;
     }
 
-    // ─── Exam Impact Analysis ────────────────────────────────────────────────────
+    // ─── Exam Impact Analysis (Single & Multi-Exam) ─────────────────────────────
 
-    function computeExamImpact(timeline, isStudent) {
-        if (!Array.isArray(timeline) || timeline.length === 0) return null;
-        const examIndices = [];
-        timeline.forEach((pt, idx) => {
-            if (pt.isExam) examIndices.push(idx);
-        });
-        if (examIndices.length === 0) return null;
-
-        // Pick the latest exam that has participation sessions before and after, or fallback to latest exam
-        let pivotIdx = examIndices[examIndices.length - 1];
-        for (let i = examIndices.length - 1; i >= 0; i--) {
-            const eIdx = examIndices[i];
-            const hasBefore = timeline.slice(0, eIdx).some(p => !p.isExam);
-            const hasAfter = timeline.slice(eIdx + 1).some(p => !p.isExam);
-            if (hasBefore && hasAfter) {
-                pivotIdx = eIdx;
-                break;
-            }
-        }
-
-        const beforePts = timeline.slice(0, pivotIdx).filter(p => !p.isExam && (!isStudent || !p.isAbsent));
-        const afterPts = timeline.slice(pivotIdx + 1).filter(p => !p.isExam && (!isStudent || !p.isAbsent));
-        if (beforePts.length === 0 || afterPts.length === 0) {
+    function computeWindowStats(beforePts, afterPts, isStudent) {
+        if (!beforePts.length || !afterPts.length) {
             return {
-                examCount: examIndices.length,
-                examDate: timeline[pivotIdx].date,
-                hasComparison: false
+                hasComparison: false,
+                beforeCount: beforePts.length,
+                afterCount: afterPts.length
             };
         }
-
         const avg = (arr, fn) => arr.reduce((s, x) => s + fn(x), 0) / arr.length;
         const beforeNet = avg(beforePts, p => isStudent ? p.net : p.netPerStudent);
         const afterNet = avg(afterPts, p => isStudent ? p.net : p.netPerStudent);
@@ -410,8 +392,6 @@
         const afterGrade = lastAfterGrade ? (isStudent ? lastAfterGrade.provGrade : lastAfterGrade.avgGrade) : null;
 
         return {
-            examCount: examIndices.length,
-            examDate: timeline[pivotIdx].date,
             hasComparison: true,
             beforeCount: beforePts.length,
             afterCount: afterPts.length,
@@ -430,6 +410,84 @@
         };
     }
 
+    function computeExamImpact(timeline, isStudent, selectedExamIdx) {
+        if (!Array.isArray(timeline) || timeline.length === 0) return null;
+        const examIndices = [];
+        timeline.forEach((pt, idx) => {
+            if (pt.isExam) examIndices.push(idx);
+        });
+        if (examIndices.length === 0) return null;
+
+        const exams = examIndices.map((eIdx, k) => {
+            const prevBoundary = k > 0 ? examIndices[k - 1] : -1;
+            const nextBoundary = k < examIndices.length - 1 ? examIndices[k + 1] : timeline.length;
+            const beforePts = timeline.slice(prevBoundary + 1, eIdx).filter(p => !p.isExam && (!isStudent || !p.isAbsent));
+            const afterPts = timeline.slice(eIdx + 1, nextBoundary).filter(p => !p.isExam && (!isStudent || !p.isAbsent));
+            const stats = computeWindowStats(beforePts, afterPts, isStudent);
+            return {
+                examIndex: k,
+                timelineIdx: eIdx,
+                date: timeline[eIdx].date,
+                shortDate: formatShortDate(timeline[eIdx].date),
+                fullDate: formatFullDate(timeline[eIdx].date),
+                ...stats
+            };
+        });
+
+        // Overall first-before vs latest-after when multiple exams exist
+        const firstBeforePts = timeline.slice(0, examIndices[0]).filter(p => !p.isExam && (!isStudent || !p.isAbsent));
+        const lastAfterPts = timeline.slice(examIndices[examIndices.length - 1] + 1).filter(p => !p.isExam && (!isStudent || !p.isAbsent));
+        const overall = exams.length > 1 ? computeWindowStats(firstBeforePts, lastAfterPts, isStudent) : null;
+
+        let activeIdx = (typeof selectedExamIdx === 'number' && selectedExamIdx >= 0 && selectedExamIdx < exams.length)
+            ? selectedExamIdx
+            : -1;
+        if (activeIdx === -1) {
+            for (let i = exams.length - 1; i >= 0; i--) {
+                if (exams[i].hasComparison) {
+                    activeIdx = i;
+                    break;
+                }
+            }
+            if (activeIdx === -1) activeIdx = exams.length - 1;
+        }
+
+        const active = exams[activeIdx];
+        const anyComparable = exams.some(e => e.hasComparison) || !!(overall && overall.hasComparison);
+
+        return {
+            examCount: exams.length,
+            examDate: active.date,
+            selectedExamIndex: selectedExamIdx === 'all' ? 'all' : activeIdx,
+            activeExamIndex: activeIdx,
+            hasComparison: active.hasComparison,
+            anyComparable,
+            beforeCount: active.beforeCount,
+            afterCount: active.afterCount,
+            beforeNet: active.beforeNet,
+            afterNet: active.afterNet,
+            netDelta: active.netDelta,
+            beforePos: active.beforePos,
+            afterPos: active.afterPos,
+            posDelta: active.posDelta,
+            beforePicks: active.beforePicks,
+            afterPicks: active.afterPicks,
+            picksDelta: active.picksDelta,
+            beforeGrade: active.beforeGrade,
+            afterGrade: active.afterGrade,
+            gradeDelta: active.gradeDelta,
+            exams,
+            overall
+        };
+    }
+
+    function formatImpactDeltaChip(d, decimals = 2) {
+        if (typeof d !== 'number' || Number.isNaN(d)) return '<span class="pt-impact-delta neu">—</span>';
+        const cls = d > 0.01 ? 'pos' : d < -0.01 ? 'neg' : 'neu';
+        const sign = d > 0 ? '+' : '';
+        return `<span class="pt-impact-delta ${cls}">${sign}${d.toFixed(decimals)}</span>`;
+    }
+
     function renderExamImpactStrip(elId, impact, isStudent) {
         const el = document.getElementById(elId);
         if (!el) return;
@@ -439,35 +497,174 @@
             return;
         }
         el.classList.remove('hidden');
-        const examDateStr = formatShortDate(impact.examDate);
 
-        if (!impact.hasComparison) {
+        const isMulti = impact.examCount > 1;
+        const viewMode = isMulti ? impact.selectedExamIndex : 0;
+
+        const selectorHtml = isMulti ? `
+            <div class="pt-exam-selector-pills" role="group" aria-label="Select exam">
+                <button type="button" class="pt-exam-sel-pill ${viewMode === 'all' ? 'active' : ''}" data-exam-sel="all">
+                    ${escapeHtml(ptT('ptExamAllPill', 'All'))} (${impact.examCount})
+                </button>
+                ${impact.exams.map(ex => `
+                    <button type="button" class="pt-exam-sel-pill ${viewMode === ex.examIndex ? 'active' : ''}" data-exam-sel="${ex.examIndex}">
+                        E${ex.examIndex + 1} · ${escapeHtml(ex.shortDate)}
+                    </button>
+                `).join('')}
+            </div>
+        ` : '';
+
+        if (isMulti && viewMode === 'all') {
+            const perExamChips = impact.exams.map(ex => {
+                if (!ex.hasComparison) {
+                    return `<span class="pt-impact-metric pt-exam-mini-chip"><strong>E${ex.examIndex + 1} (${escapeHtml(ex.shortDate)}):</strong> <span class="pt-exam-impact-muted">${escapeHtml(ptT('ptExamPendingShort', 'need before/after'))}</span></span>`;
+                }
+                return `<span class="pt-impact-metric pt-exam-mini-chip"><strong>E${ex.examIndex + 1} (${escapeHtml(ex.shortDate)}):</strong> ${escapeHtml(ptT('ptImpactNetShort', 'Net'))} ${formatImpactDeltaChip(ex.netDelta)} · ${escapeHtml(ptT('ptImpactPicksShort', 'Picks'))} ${formatImpactDeltaChip(ex.picksDelta)}</span>`;
+            }).join('');
+
             el.innerHTML = `
                 <div class="pt-exam-impact-inner">
                     <span class="pt-exam-impact-tag"><img src="../assets/icons/test-creator.svg" class="btn-icon" alt="" /> ${escapeHtml(ptT('ptExamImpactTitle', 'Exam Sessions'))}: ${impact.examCount}</span>
+                    ${selectorHtml}
+                    ${perExamChips}
+                </div>
+            `;
+            return;
+        }
+
+        const activeEx = impact.exams[impact.activeExamIndex] || impact;
+        const examDateStr = formatShortDate(activeEx.date || impact.examDate);
+
+        if (!activeEx.hasComparison) {
+            el.innerHTML = `
+                <div class="pt-exam-impact-inner">
+                    <span class="pt-exam-impact-tag"><img src="../assets/icons/test-creator.svg" class="btn-icon" alt="" /> ${escapeHtml(ptT('ptExamImpactSince', 'Exam Impact'))} (${escapeHtml(examDateStr)})</span>
+                    ${selectorHtml}
                     <span class="pt-exam-impact-muted">${escapeHtml(ptT('ptExamImpactNeedBoth', 'Need participation sessions both before and after an exam to compute delta.'))}</span>
                 </div>
             `;
             return;
         }
 
-        const formatDelta = (d) => {
-            const cls = d > 0.01 ? 'pos' : d < -0.01 ? 'neg' : 'neu';
-            const sign = d > 0 ? '+' : '';
-            return `<span class="pt-impact-delta ${cls}">${sign}${d.toFixed(2)}</span>`;
-        };
-
         const netLabel = isStudent ? ptT('ptImpactNetSession', 'Net / session') : ptT('ptImpactNetStudent', 'Net / student');
-        const gradeHtml = (impact.gradeDelta !== null)
-            ? `<span class="pt-impact-metric"><strong>${escapeHtml(ptT('ptImpactGrade', 'Grade'))}:</strong> ${impact.beforeGrade.toFixed(1)} &rarr; ${impact.afterGrade.toFixed(1)} ${formatDelta(impact.gradeDelta)}</span>`
+        const gradeHtml = (activeEx.gradeDelta !== null)
+            ? `<span class="pt-impact-metric"><strong>${escapeHtml(ptT('ptImpactGrade', 'Grade'))}:</strong> ${activeEx.beforeGrade.toFixed(1)} &rarr; ${activeEx.afterGrade.toFixed(1)} ${formatImpactDeltaChip(activeEx.gradeDelta)}</span>`
             : '';
+        const windowSpan = `<span class="pt-exam-window-badge">${activeEx.beforeCount} &rarr; ${activeEx.afterCount} ${escapeHtml(ptT('ptSessionsShort', 'sess.'))}</span>`;
 
         el.innerHTML = `
             <div class="pt-exam-impact-inner">
-                <span class="pt-exam-impact-tag"><img src="../assets/icons/test-creator.svg" class="btn-icon" alt="" /> ${escapeHtml(ptT('ptExamImpactSince', 'Exam Impact'))} (${escapeHtml(examDateStr)})</span>
-                <span class="pt-impact-metric"><strong>${escapeHtml(netLabel)}:</strong> ${impact.beforeNet.toFixed(2)} &rarr; ${impact.afterNet.toFixed(2)} ${formatDelta(impact.netDelta)}</span>
-                <span class="pt-impact-metric"><strong>${escapeHtml(ptT('ptImpactPicks', 'Picks/sess'))}:</strong> ${impact.beforePicks.toFixed(2)} &rarr; ${impact.afterPicks.toFixed(2)} ${formatDelta(impact.picksDelta)}</span>
+                <span class="pt-exam-impact-tag"><img src="../assets/icons/test-creator.svg" class="btn-icon" alt="" /> ${escapeHtml(ptT('ptExamImpactSince', 'Exam Impact'))}${isMulti ? ` E${activeEx.examIndex + 1}` : ''} (${escapeHtml(examDateStr)})</span>
+                ${selectorHtml}
+                <span class="pt-impact-metric"><strong>${escapeHtml(netLabel)}:</strong> ${activeEx.beforeNet.toFixed(2)} &rarr; ${activeEx.afterNet.toFixed(2)} ${formatImpactDeltaChip(activeEx.netDelta)}</span>
+                <span class="pt-impact-metric"><strong>${escapeHtml(ptT('ptImpactPicks', 'Picks/sess'))}:</strong> ${activeEx.beforePicks.toFixed(2)} &rarr; ${activeEx.afterPicks.toFixed(2)} ${formatImpactDeltaChip(activeEx.picksDelta)}</span>
                 ${gradeHtml}
+                ${windowSpan}
+            </div>
+        `;
+    }
+
+    function buildExamInfluenceCardHtml(examImpact) {
+        if (!examImpact || !examImpact.anyComparable) return '';
+
+        const isMulti = examImpact.examCount > 1;
+        const viewMode = isMulti ? examImpact.selectedExamIndex : 0;
+        const activeEx = examImpact.exams[examImpact.activeExamIndex] || examImpact;
+        const summary = (isMulti && viewMode === 'all')
+            ? ((examImpact.overall && examImpact.overall.hasComparison) ? examImpact.overall : activeEx)
+            : activeEx;
+
+        const selectorHtml = isMulti ? `
+            <div class="pt-exam-selector-pills" role="group" aria-label="Select exam">
+                <button type="button" class="pt-exam-sel-pill ${viewMode === 'all' ? 'active' : ''}" data-exam-sel="all">
+                    ${escapeHtml(ptT('ptExamAllPill', 'All'))} (${examImpact.examCount})
+                </button>
+                ${examImpact.exams.map(ex => `
+                    <button type="button" class="pt-exam-sel-pill ${viewMode === ex.examIndex ? 'active' : ''}" data-exam-sel="${ex.examIndex}">
+                        E${ex.examIndex + 1} · ${escapeHtml(ex.shortDate)}
+                    </button>
+                `).join('')}
+            </div>
+        ` : '';
+
+        const subText = isMulti
+            ? (viewMode === 'all'
+                ? `${examImpact.examCount} ${escapeHtml(ptT('ptExamSessionsLabel', 'exam(s)'))} • ${escapeHtml(ptT('ptExamOverallSpan', 'Baseline → Latest'))}`
+                : `E${activeEx.examIndex + 1} / ${examImpact.examCount} • ${escapeHtml(activeEx.fullDate)} (${activeEx.beforeCount} → ${activeEx.afterCount} ${escapeHtml(ptT('ptSessionsShort', 'sess.'))})`)
+            : `${examImpact.examCount} ${escapeHtml(ptT('ptExamSessionsLabel', 'exam(s)'))} • ${escapeHtml(formatFullDate(examImpact.examDate))}`;
+
+        const gridHtml = summary && summary.hasComparison ? `
+            <div class="pt-exam-influence-grid">
+                <div class="pt-exam-inf-item">
+                    <span class="pt-exam-inf-lbl">${escapeHtml(ptT('ptImpactNetSession', 'Net / session'))}</span>
+                    <span class="pt-exam-inf-val">${summary.beforeNet.toFixed(2)} &rarr; ${summary.afterNet.toFixed(2)} ${formatImpactDeltaChip(summary.netDelta)}</span>
+                </div>
+                <div class="pt-exam-inf-item">
+                    <span class="pt-exam-inf-lbl">${escapeHtml(ptT('ptImpactPosSession', 'Positive / session'))}</span>
+                    <span class="pt-exam-inf-val">${summary.beforePos.toFixed(2)} &rarr; ${summary.afterPos.toFixed(2)} ${formatImpactDeltaChip(summary.posDelta)}</span>
+                </div>
+                <div class="pt-exam-inf-item">
+                    <span class="pt-exam-inf-lbl">${escapeHtml(ptT('ptImpactPicks', 'Picks / session'))}</span>
+                    <span class="pt-exam-inf-val">${summary.beforePicks.toFixed(2)} &rarr; ${summary.afterPicks.toFixed(2)} ${formatImpactDeltaChip(summary.picksDelta)}</span>
+                </div>
+                ${summary.gradeDelta !== null ? `
+                <div class="pt-exam-inf-item">
+                    <span class="pt-exam-inf-lbl">${escapeHtml(ptT('ptImpactGrade', 'Participation Grade'))}</span>
+                    <span class="pt-exam-inf-val">${summary.beforeGrade.toFixed(1)} &rarr; ${summary.afterGrade.toFixed(1)} ${formatImpactDeltaChip(summary.gradeDelta)}</span>
+                </div>` : ''}
+            </div>
+        ` : `<div class="pt-exam-impact-muted" style="padding:8px 0;">${escapeHtml(ptT('ptExamImpactNeedBoth', 'Need participation sessions both before and after an exam to compute delta.'))}</div>`;
+
+        const breakdownHtml = isMulti ? `
+            <div class="pt-exam-breakdown-wrap">
+                <table class="pt-exam-breakdown-table">
+                    <thead>
+                        <tr>
+                            <th>${escapeHtml(ptT('ptExamColExam', 'Exam'))}</th>
+                            <th>${escapeHtml(ptT('ptColDate', 'Date'))}</th>
+                            <th>${escapeHtml(ptT('ptExamColWindow', 'Window'))}</th>
+                            <th>${escapeHtml(ptT('ptImpactNetSession', 'Net / session'))}</th>
+                            <th>${escapeHtml(ptT('ptImpactPosSession', 'Positive / session'))}</th>
+                            <th>${escapeHtml(ptT('ptImpactPicks', 'Picks / session'))}</th>
+                            <th>${escapeHtml(ptT('ptImpactGrade', 'Grade'))}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${examImpact.exams.map(ex => {
+                            const isSelected = viewMode === ex.examIndex;
+                            const winCell = `${ex.beforeCount} &rarr; ${ex.afterCount}`;
+                            if (!ex.hasComparison) {
+                                return `<tr class="${isSelected ? 'selected' : ''}">
+                                    <td><strong>E${ex.examIndex + 1}</strong></td>
+                                    <td>${escapeHtml(ex.shortDate)}</td>
+                                    <td>${winCell}</td>
+                                    <td colspan="4" class="pt-exam-impact-muted">${escapeHtml(ptT('ptExamPendingShort', 'need before/after'))}</td>
+                                </tr>`;
+                            }
+                            return `<tr class="${isSelected ? 'selected' : ''}">
+                                <td><strong>E${ex.examIndex + 1}</strong></td>
+                                <td>${escapeHtml(ex.shortDate)}</td>
+                                <td>${winCell}</td>
+                                <td>${ex.beforeNet.toFixed(2)} &rarr; ${ex.afterNet.toFixed(2)} ${formatImpactDeltaChip(ex.netDelta)}</td>
+                                <td>${ex.beforePos.toFixed(2)} &rarr; ${ex.afterPos.toFixed(2)} ${formatImpactDeltaChip(ex.posDelta)}</td>
+                                <td>${ex.beforePicks.toFixed(2)} &rarr; ${ex.afterPicks.toFixed(2)} ${formatImpactDeltaChip(ex.picksDelta)}</td>
+                                <td>${ex.gradeDelta !== null ? `${ex.beforeGrade.toFixed(1)} &rarr; ${ex.afterGrade.toFixed(1)} ${formatImpactDeltaChip(ex.gradeDelta)}` : '—'}</td>
+                            </tr>`;
+                        }).join('')}
+                    </tbody>
+                </table>
+            </div>
+        ` : '';
+
+        return `
+            <div class="pt-exam-influence-card">
+                <div class="pt-exam-influence-head">
+                    <span class="pt-exam-influence-title"><img src="../assets/icons/test-creator.svg" class="btn-icon" alt="" /> ${escapeHtml(ptT('ptExamInfluenceCardTitle', 'Exam Influence on Participation'))}</span>
+                    ${selectorHtml}
+                    <span class="pt-exam-influence-sub">${subText}</span>
+                </div>
+                ${gridHtml}
+                ${breakdownHtml}
             </div>
         `;
     }
@@ -877,7 +1074,7 @@
     function renderChart(sessions) {
         _lastClassSessions = Array.isArray(sessions) ? sessions : [];
         _lastClassTimeline = buildClassTimelinePoints(_lastClassSessions, currentGroupId);
-        const impact = computeExamImpact(_lastClassTimeline, false);
+        const impact = computeExamImpact(_lastClassTimeline, false, _selectedClassExamIdx);
         renderExamImpactStrip('classExamImpactBar', impact, false);
         renderClassChartCanvas();
     }
@@ -1049,9 +1246,12 @@
 
     function renderStudentChart(sessions, studentName) {
         _lastStudentSessions = Array.isArray(sessions) ? sessions : [];
+        if (_lastStudentName !== studentName) {
+            _selectedStudentExamIdx = 'all';
+        }
         _lastStudentName = studentName;
         _lastStudentTimeline = buildStudentTimelinePoints(_lastStudentSessions, currentGroupId, studentName);
-        const impact = computeExamImpact(_lastStudentTimeline, true);
+        const impact = computeExamImpact(_lastStudentTimeline, true, _selectedStudentExamIdx);
         renderExamImpactStrip('studentExamImpactBar', impact, true);
         renderStudentChartCanvas();
     }
@@ -1184,45 +1384,13 @@
         }
 
         // Exam Influence Card
-        let examCardHtml = '';
-        const stTimeline = buildStudentTimelinePoints(allSessionsInRange || [], groupId, studentName);
-        const examImpact = computeExamImpact(stTimeline, true);
-        if (examImpact) {
-            const examDateStr = formatFullDate(examImpact.examDate);
-            if (examImpact.hasComparison) {
-                const deltaChip = (d) => {
-                    const cls = d > 0.01 ? 'pos' : d < -0.01 ? 'neg' : 'neu';
-                    return `<span class="pt-impact-delta ${cls}">${d > 0 ? '+' : ''}${d.toFixed(2)}</span>`;
-                };
-                examCardHtml = `
-                    <div class="pt-exam-influence-card">
-                        <div class="pt-exam-influence-head">
-                            <span class="pt-exam-influence-title"><img src="../assets/icons/test-creator.svg" class="btn-icon" alt="" /> ${escapeHtml(ptT('ptExamInfluenceCardTitle', 'Exam Influence on Participation'))}</span>
-                            <span class="pt-exam-influence-sub">${examImpact.examCount} ${escapeHtml(ptT('ptExamSessionsLabel', 'exam(s)'))} • ${escapeHtml(examDateStr)}</span>
-                        </div>
-                        <div class="pt-exam-influence-grid">
-                            <div class="pt-exam-inf-item">
-                                <span class="pt-exam-inf-lbl">${escapeHtml(ptT('ptImpactNetSession', 'Net / session'))}</span>
-                                <span class="pt-exam-inf-val">${examImpact.beforeNet.toFixed(2)} &rarr; ${examImpact.afterNet.toFixed(2)} ${deltaChip(examImpact.netDelta)}</span>
-                            </div>
-                            <div class="pt-exam-inf-item">
-                                <span class="pt-exam-inf-lbl">${escapeHtml(ptT('ptImpactPosSession', 'Positive / session'))}</span>
-                                <span class="pt-exam-inf-val">${examImpact.beforePos.toFixed(2)} &rarr; ${examImpact.afterPos.toFixed(2)} ${deltaChip(examImpact.posDelta)}</span>
-                            </div>
-                            <div class="pt-exam-inf-item">
-                                <span class="pt-exam-inf-lbl">${escapeHtml(ptT('ptImpactPicks', 'Picks / session'))}</span>
-                                <span class="pt-exam-inf-val">${examImpact.beforePicks.toFixed(2)} &rarr; ${examImpact.afterPicks.toFixed(2)} ${deltaChip(examImpact.picksDelta)}</span>
-                            </div>
-                            ${examImpact.gradeDelta !== null ? `
-                            <div class="pt-exam-inf-item">
-                                <span class="pt-exam-inf-lbl">${escapeHtml(ptT('ptImpactGrade', 'Participation Grade'))}</span>
-                                <span class="pt-exam-inf-val">${examImpact.beforeGrade.toFixed(1)} &rarr; ${examImpact.afterGrade.toFixed(1)} ${deltaChip(examImpact.gradeDelta)}</span>
-                            </div>` : ''}
-                        </div>
-                    </div>
-                `;
-            }
+        if (!_lastProfileOpts || _lastProfileOpts.studentName !== studentName || _lastProfileOpts.groupId !== groupId) {
+            _selectedProfileExamIdx = 'all';
         }
+        _lastProfileOpts = { allSessionsInRange, groupId, studentName };
+        const stTimeline = buildStudentTimelinePoints(allSessionsInRange || [], groupId, studentName);
+        const examImpact = computeExamImpact(stTimeline, true, _selectedProfileExamIdx);
+        const examCardHtml = buildExamInfluenceCardHtml(examImpact);
 
         // Enrollment History Card (zero emojis)
         let enrollmentHtml = '';
@@ -1268,12 +1436,39 @@
             `;
         }
 
+        const orderedStudents = (window.PtStudentNav && typeof PtStudentNav.getOrderedGroupStudents === 'function')
+            ? PtStudentNav.getOrderedGroupStudents()
+            : [];
+        const studentPosIdx = orderedStudents.indexOf(studentName);
+        const hasPrev = studentPosIdx > 0;
+        const hasNext = studentPosIdx >= 0 && studentPosIdx < orderedStudents.length - 1;
+        const posLabel = studentPosIdx >= 0 ? `${studentPosIdx + 1} / ${orderedStudents.length}` : '';
+
         container.innerHTML = `
             <div class="pt-student-profile-header">
                 <div class="pt-student-profile-id">
                     <span class="pt-student-profile-name">${escapeHtml(displayName)}</span>
                     <span class="pt-student-group-pill">${escapeHtml(groupName)}</span>
                     ${rankStr ? `<span class="pt-student-rank-pill">${escapeHtml(ptT('ptRankLabel', 'Rank'))}: ${escapeHtml(rankStr)}</span>` : ''}
+                </div>
+                <div class="pt-student-nav-actions">
+                    <button type="button" id="ptProfilePrevBtn" class="pt-profile-nav-btn" ${hasPrev ? '' : 'disabled'} title="${escapeHtml(ptT('ptPrevStudent', 'Previous student'))} (Alt+Left)">
+                        <img src="../assets/icons/arrow-left.svg" class="btn-icon" alt="" />
+                        <span>${escapeHtml(ptT('ptPrevShort', 'Prev'))}</span>
+                    </button>
+                    ${posLabel ? `<span class="pt-profile-pos-badge">${escapeHtml(posLabel)}</span>` : ''}
+                    <button type="button" id="ptProfileNextBtn" class="pt-profile-nav-btn" ${hasNext ? '' : 'disabled'} title="${escapeHtml(ptT('ptNextStudent', 'Next student'))} (Alt+Right)">
+                        <span>${escapeHtml(ptT('ptNextShort', 'Next'))}</span>
+                        <img src="../assets/icons/arrow-right.svg" class="btn-icon" alt="" />
+                    </button>
+                    <button type="button" id="ptProfileEditBtn" class="pt-profile-nav-btn">
+                        <img src="../assets/icons/edit.svg" class="btn-icon" alt="" />
+                        <span>${escapeHtml(ptT('ptEditInteractions', 'Edit Interactions'))}</span>
+                    </button>
+                    <button type="button" id="ptProfileBackBtn" class="pt-profile-nav-btn">
+                        <img src="../assets/icons/table.svg" class="btn-icon" alt="" />
+                        <span>${escapeHtml(ptT('ptClassOverviewTitle', 'Class Overview'))}</span>
+                    </button>
                 </div>
                 <div class="pt-student-profile-badges">
                     <span class="pt-student-meta-pill">${escapeHtml(ptT('ptAttendanceRateLabel', 'Attendance'))}: <strong>${attendancePct}%</strong> (${attended}/${total})</span>
@@ -1337,6 +1532,53 @@
         });
         const studentExamBtn = document.getElementById('btnStudentChartExams');
         if (studentExamBtn) studentExamBtn.addEventListener('click', toggleStudentChartExams);
+
+        const classImpactBar = document.getElementById('classExamImpactBar');
+        if (classImpactBar) {
+            classImpactBar.addEventListener('click', (e) => {
+                const pill = e.target.closest('.pt-exam-sel-pill[data-exam-sel]');
+                if (!pill) return;
+                const val = pill.dataset.examSel;
+                _selectedClassExamIdx = val === 'all' ? 'all' : Number(val);
+                const impact = computeExamImpact(_lastClassTimeline, false, _selectedClassExamIdx);
+                renderExamImpactStrip('classExamImpactBar', impact, false);
+            });
+        }
+
+        const studentImpactBar = document.getElementById('studentExamImpactBar');
+        if (studentImpactBar) {
+            studentImpactBar.addEventListener('click', (e) => {
+                const pill = e.target.closest('.pt-exam-sel-pill[data-exam-sel]');
+                if (!pill) return;
+                const val = pill.dataset.examSel;
+                _selectedStudentExamIdx = val === 'all' ? 'all' : Number(val);
+                const impact = computeExamImpact(_lastStudentTimeline, true, _selectedStudentExamIdx);
+                renderExamImpactStrip('studentExamImpactBar', impact, true);
+            });
+        }
+
+        const detailStatsEl = document.getElementById('studentDetailStats');
+        if (detailStatsEl) {
+            detailStatsEl.addEventListener('click', (e) => {
+                const pill = e.target.closest('.pt-exam-sel-pill[data-exam-sel]');
+                if (!pill || !_lastProfileOpts) return;
+                const val = pill.dataset.examSel;
+                _selectedProfileExamIdx = val === 'all' ? 'all' : Number(val);
+                const stTimeline = buildStudentTimelinePoints(
+                    _lastProfileOpts.allSessionsInRange || [],
+                    _lastProfileOpts.groupId,
+                    _lastProfileOpts.studentName
+                );
+                const impact = computeExamImpact(stTimeline, true, _selectedProfileExamIdx);
+                const existingCard = detailStatsEl.querySelector('.pt-exam-influence-card');
+                if (existingCard) {
+                    const tmp = document.createElement('div');
+                    tmp.innerHTML = buildExamInfluenceCardHtml(impact);
+                    const nextCard = tmp.firstElementChild;
+                    if (nextCard) existingCard.replaceWith(nextCard);
+                }
+            });
+        }
 
         let resizeRaf = null;
         window.addEventListener('resize', () => {

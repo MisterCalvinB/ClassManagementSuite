@@ -1425,7 +1425,7 @@ Comprehensive analytics dashboard sourcing session data from [Class Management](
 
 #### Features
 - **Visual Analytics**: Interactive participation trend line charts, total pick counts, positive/negative point distributions, gems, thumbs up/down, and strikes.
-- **Comparative Group Summaries**: Compare engagement across multiple classes and time periods.
+- **Overhauled Comparative Group Summaries (`js/participation-tracker/pt-compare.js`)**: Dedicated **Compare** tab with KPI highlight cards (Top Engagement, Highest Attendance, Most Active Calling, Highest Avg Grade), an interactive HiDPI horizontal bar chart with metric switchers (`Net/s/st`, `Pos vs Neg`, `Pick/s`, `Attendance %`, `Avg Grade`) and 60fps hover tooltips, a sortable comparison table with inline progress bars and sticky group column, click-to-switch class navigation, and metadata-enriched class selection.
 - **Dynamic Window Positioning & Safe Bounds**: Multi-monitor and safe-bound window positioning.
 - **Full Localization (i18n)**: Fully translated UI across English, French, German, and Italian.
 - **Session & Student Overviews**: Detailed tabular logs per session and per student.
@@ -1450,8 +1450,12 @@ Comprehensive analytics dashboard sourcing session data from [Class Management](
   - Configure **Per-Tag Special Rules** inside Participation Tracker's **Grading Rules** modal to set positive/negative point multipliers (`×`) and participation inclusion overrides per tag (first matching rule applies; raw `Pluses (+)` / `Minuses (-)` counts are preserved while **Net**, **Charts**, and **Provisional Grades** reflect the multipliers).
 - **Overhauled Class & Student Analytics Graphs, Grade Evolution & Exam Impact**:
   - *Interactive HiDPI Class & Student Charts (`js/participation-tracker/pt-analytics-charts.js`)*: Both the Class Trend graph and Individual Student Performance graph feature 60fps hover crosshairs with rich Light Neobrutalist tooltips, mode switchers (**Activity**, **Net / Student**, and **Avg Grade** for classes; **Points & Picks**, **Cumulative Net**, **Net & Rolling Avg**, and **Participation Grade** for students), and class-average dashed reference lines on student charts.
-  - *Exam Session Markers & Before/After Impact Analysis*: Exam sessions appear as distinct shaded vertical markers (`EXAM`) on both class and student timelines without diluting participation curves, paired with an **Exam Impact** summary bar comparing pre-exam vs. post-exam Net/session, Picks/session, and Participation Grade.
-  - *Overhauled Student Stats Profile*: Displays a structured Light Neobrutalist profile header (group, class rank, attendance rate, trend), 5-card KPI grid with positive/negative ratio bar, a **Provisional Grade & Objectives Breakdown** meter with per-rule progress bars, and an **Exam Influence** card.
+  - *Exam Session Markers & Multi-Exam Before/After Impact Analysis*: Exam sessions appear as distinct shaded vertical markers (`EXAM`) on both class and student timelines without diluting participation curves, paired with a multi-exam **Exam Impact** bar and **Exam Influence** profile card supporting selectable per-exam windows (`E1`, `E2`, ...), baseline-to-latest progression, and a per-exam breakdown table comparing Net/session, Positive/session, Picks/session, and Participation Grade.
+  - *Overhauled Student Stats Profile*: Displays a structured Light Neobrutalist profile header (group, class rank, attendance rate, trend), 5-card KPI grid with positive/negative ratio bar, a **Provisional Grade & Objectives Breakdown** meter with per-rule progress bars, and an **Exam Influence** card, plus **Prev / Next** student stepping, direct **Edit Interactions**, and **Class Overview** navigation controls.
+- **Sticky Student Quick-Jump Bar, View Tabs & Class Filter (`js/participation-tracker/pt-student-nav.js`)**:
+  - *Sticky Quick-Jump Bar*: Keeps view tabs (**All**, **Sessions & Chart**, **Class Overview**, **Student Profile**), a current-class student dropdown, and the global cross-group search (`Ctrl+K` or `/`) pinned at the top while scrolling.
+  - *Class Overview Filter & Sticky Student Column*: Inline quick-filter input filters class rows in-place (`smooth-dom-sync`), while the **Student** column stays pinned horizontally and **Session History** caps its scroll height so student records are always reachable.
+  - *Keyboard Shortcuts*: `Ctrl+K` / `/` focuses global student search; `Alt+Left` / `Alt+Right` steps through students in the active class.
 - **Multi-Format Analytics Exports**: Export exhaustive reports (HTML) and category breakdowns (XLSX, DOCX) with universal completion popups for immediate opening and editing.
 
 ---

@@ -5,7 +5,18 @@
     (function () {
       var el = document.querySelector('[data-ptev-1]');
       if (!el) return;
-      var handler = function (event) { ShortcutsModal.open({title:t('skmTitle'),rows:[],noShortcutsText:t('skmNone')}) };
+      var handler = function (event) {
+        ShortcutsModal.open({
+          title: t('skmTitle'),
+          rows: [
+            ['Ctrl+K / /', t('ptShortcutSearchStudents') || 'Focus global student search'],
+            ['Alt+Left', t('ptShortcutPrevStudent') || 'Previous student in class'],
+            ['Alt+Right', t('ptShortcutNextStudent') || 'Next student in class'],
+            ['Esc', t('ptShortcutClearClose') || 'Close search dropdown or clear filter']
+          ],
+          noShortcutsText: t('skmNone')
+        });
+      };
       el.addEventListener('click', handler);
     })();
     (function () {

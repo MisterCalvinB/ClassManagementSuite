@@ -20,6 +20,7 @@
   --exp-border-radius-sm: 4px;
   --exp-shadow: 3px 3px 0 #555555;
   --exp-shadow-sm: 2px 2px 0 #555555;
+  --exp-table-shadow: 3px 3px 0 #555555;
   --exp-accent-yellow: #e2c96e;
   --exp-accent-green: #6abf8e;
   --exp-accent-blue: #5b8fcc;
@@ -120,24 +121,51 @@ p {
 /* ── Tables ── */
 table, table.report-table, .report-table, .data-table, .exp-table, .scale-table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: var(--exp-table-border-collapse, separate);
+  border-spacing: 0;
   font-size: 11.5px;
   table-layout: fixed;
   margin-bottom: 16px;
   border: var(--exp-border-width) solid var(--exp-border-color);
   background: var(--exp-bg-surface);
-  border-radius: 0;
-  overflow: visible;
-  box-shadow: var(--exp-table-shadow, none);
+  border-radius: var(--exp-border-radius);
+  overflow: hidden;
+  box-shadow: var(--exp-table-shadow, var(--exp-shadow));
 }
 
 th, td, table.report-table th, table.report-table td, .report-table th, .report-table td, .data-table th, .data-table td, .scale-table th, .scale-table td {
-  border: var(--exp-border-width) solid var(--exp-border-color);
+  border: none;
+  border-bottom: var(--exp-border-width) solid var(--exp-border-color);
+  border-right: var(--exp-border-width) solid var(--exp-border-color);
   padding: 5px 7px;
   vertical-align: top;
   text-align: left;
   word-break: break-word;
   color: var(--exp-text-color);
+}
+
+th:last-child, td:last-child,
+table.report-table th:last-child, table.report-table td:last-child,
+.report-table th:last-child, .report-table td:last-child,
+.data-table th:last-child, .data-table td:last-child,
+.scale-table th:last-child, .scale-table td:last-child {
+  border-right: none;
+}
+
+tbody tr:last-child td,
+table.report-table tbody tr:last-child td,
+.report-table tbody tr:last-child td,
+.data-table tbody tr:last-child td,
+.scale-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+tfoot tr:first-child td {
+  border-top: var(--exp-border-width) solid var(--exp-border-color);
+}
+
+tfoot tr:last-child td {
+  border-bottom: none;
 }
 
 thead th, table.report-table th, .report-table th, .scale-table thead th {
@@ -616,16 +644,34 @@ th.th-highlight, table.report-table th.th-highlight {
   }
   table, table.report-table, .report-table, .data-table, .exp-table, .scale-table {
     width: 100% !important;
-    box-shadow: var(--exp-table-shadow, none);
-    border-collapse: collapse;
+    box-shadow: var(--exp-table-shadow, var(--exp-shadow));
+    border-collapse: var(--exp-table-border-collapse, separate);
+    border-spacing: 0;
+    border-radius: var(--exp-border-radius);
     border: var(--exp-border-width) solid var(--exp-border-color);
     page-break-inside: auto !important;
     break-inside: auto !important;
   }
   th, td, table.report-table th, table.report-table td, .report-table th, .report-table td, .data-table th, .data-table td, .scale-table th, .scale-table td {
-    border: var(--exp-border-width) solid var(--exp-border-color);
+    border: none;
+    border-bottom: var(--exp-border-width) solid var(--exp-border-color);
+    border-right: var(--exp-border-width) solid var(--exp-border-color);
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+  }
+  th:last-child, td:last-child,
+  table.report-table th:last-child, table.report-table td:last-child,
+  .report-table th:last-child, .report-table td:last-child,
+  .data-table th:last-child, .data-table td:last-child,
+  .scale-table th:last-child, .scale-table td:last-child {
+    border-right: none;
+  }
+  tbody tr:last-child td,
+  table.report-table tbody tr:last-child td,
+  .report-table tbody tr:last-child td,
+  .data-table tbody tr:last-child td,
+  .scale-table tbody tr:last-child td {
+    border-bottom: none;
   }
   thead {
     display: table-header-group !important;

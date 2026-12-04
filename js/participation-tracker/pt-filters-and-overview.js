@@ -161,14 +161,14 @@ function renderSearchResultsDropdown(results) {
         const netColor = item.net >= 0 ? '#2ca02c' : '#d62728';
         const netSign = item.net >= 0 ? '+' : '';
         const groupBadge = item.isArchived
-            ? `<span class="pt-search-item-group archived" style="background:#fff0f0; color:#c0392b; border:1px solid #ecc; opacity:0.9; font-weight:600;">📂 ${escapeHtml(item.groupName)} (${escapeHtml(t('rfArchivedLabel'))})</span>`
+            ? `<span class="pt-search-item-group archived" style="background:#fff0f0; color:#c0392b; border:1px solid #ecc; opacity:0.9; font-weight:600;"><img src="../assets/icons/folder.svg" class="pt-search-inline-icon" alt="" />${escapeHtml(item.groupName)} (${escapeHtml(t('rfArchivedLabel'))})</span>`
             : `<span class="pt-search-item-group">${escapeHtml(item.groupName)}</span>`;
 
         const enrollmentList = (item.enrollments && item.enrollments.length > 1)
             ? item.enrollments.map(e => `${e.groupName || e.groupUuid}`).join(', ')
             : '';
         const multiGroupBadge = enrollmentList
-            ? `<div style="font-size:11px; color:#1e40af; margin-top:2px; font-weight:600;">📚 ${escapeHtml(enrollmentList)}</div>`
+            ? `<div style="font-size:11px; color:#1e40af; margin-top:2px; font-weight:600;"><img src="../assets/icons/group.svg" class="pt-search-inline-icon" alt="" />${escapeHtml(enrollmentList)}</div>`
             : '';
 
         const formattedName = getPtStudentDisplayName(item.name);
@@ -184,7 +184,7 @@ function renderSearchResultsDropdown(results) {
                     ${multiGroupBadge}
                 </div>
                 <div class="pt-search-item-stats">
-                    <span class="pt-search-item-stat" title="Picks">🎯 ${item.picks}</span>
+                    <span class="pt-search-item-stat" title="Picks"><img src="../assets/icons/dice.svg" class="pt-search-inline-icon" alt="" />${item.picks}</span>
                     <span class="pt-search-item-stat" style="color:${netColor}; font-weight:700;" title="Net Score">${netSign}${item.net}</span>
                 </div>
             </div>
@@ -225,6 +225,11 @@ function selectStudentFromSearch(studentName, groupId) {
 
     if (currentGroupId !== groupId) {
         selectGroup(groupId);
+    }
+
+    if (window.PtStudentNav && typeof PtStudentNav.selectPtStudent === 'function') {
+        PtStudentNav.selectPtStudent(studentName);
+        return;
     }
 
     currentStudentName = studentName;
@@ -456,13 +461,24 @@ function selectGroup(groupId) {
             const halves = Object.keys(halfGroups).sort();
             chips.push('<span style="margin-left:6px;font-weight:700;color:#666;">½:</span>');
             const allActive = !currentHalfGroup ? 'active' : '';
-            chips.push(`<button class="half-group-btn group-btn ${allActive}" data-half="" onclick="selectHalfGroup(null)" style="padding:2px 10px;font-size:12px;">${t('ptHalfAll')}</button>`);
+            chips.push(`<button type="button" class="half-group-btn group-btn ${allActive}" data-half="" style="padding:2px 10px;font-size:12px;">${t('ptHalfAll')}</button>`);
             halves.forEach(h => {
-                chips.push(`<button class="half-group-btn group-btn" data-half="${h}" onclick="selectHalfGroup('${h}')" style="padding:2px 10px;font-size:12px;">${h}</button>`);
+                chips.push(`<button type="button" class="half-group-btn group-btn" data-half="${escapeHtml(h)}" style="padding:2px 10px;font-size:12px;">${escapeHtml(h)}</button>`);
             });
         }
         metaEl.innerHTML = chips.join('');
+        if (!metaEl.dataset.halfBound) {
+            metaEl.dataset.halfBound = '1';
+            metaEl.addEventListener('click', (e) => {
+                const btn = e.target.closest('.half-group-btn');
+                if (!btn) return;
+                const val = btn.dataset.half || null;
+                if (typeof selectHalfGroup === 'function') selectHalfGroup(val);
+            });
+        }
     }
+    const overviewFilterInput = document.getElementById('ptOverviewFilterInput');
+    if (overviewFilterInput) overviewFilterInput.value = '';
     document.getElementById('studentDetailsArea').classList.add('hidden');
     document.getElementById('studentDetailTitle').classList.add('hidden');
     updateDashboard();
@@ -650,12 +666,25 @@ function openCompareGroupsModal() {
         compareGroupIds = [currentGroupId];
     }
 
+    const dateRange = getDateRange();
     listEl.innerHTML = groups.map(groupId => {
         const checked = compareGroupIds.includes(groupId) ? 'checked' : '';
+        const summary = getGroupSummary(groupId, dateRange.from, dateRange.to);
+        const meta = (typeof CLASS_GROUPS_META !== 'undefined' && CLASS_GROUPS_META) ? CLASS_GROUPS_META[groupId] : null;
+        const metaParts = [];
+        if (meta && meta.year) metaParts.push(meta.year);
+        if (meta && meta.semester) metaParts.push('S' + meta.semester);
+        if (meta && meta.level) metaParts.push(meta.level);
+        if (meta && meta.archived) metaParts.push(t('rfArchivedLabel') || 'Archived');
+        const countsText = `${summary.sessions} sess · ${summary.students} st`;
+        const subText = metaParts.length ? `${countsText} · ${metaParts.join(' · ')}` : countsText;
         return `
             <label class="compare-group-item">
-                <input type="checkbox" class="compare-group-checkbox" value="${groupId}" ${checked}>
-                <span>${groupDisplayName(groupId)}</span>
+                <input type="checkbox" class="compare-group-checkbox" value="${escapeHtml(groupId)}" ${checked}>
+                <div>
+                    <span>${escapeHtml(groupDisplayName(groupId))}</span>
+                    <span class="compare-group-meta">${escapeHtml(subText)}</span>
+                </div>
             </label>
         `;
     }).join('');
@@ -689,6 +718,10 @@ function applyCompareGroupsSelection() {
 }
 
 function renderCompareGroupsSummary() {
+    if (window.PtCompare && typeof PtCompare.render === 'function') {
+        PtCompare.render();
+        return;
+    }
     const section = document.getElementById('compareSummarySection');
     const body = document.getElementById('compareSummaryBody');
     const foot = document.getElementById('compareSummaryFoot');
@@ -1366,6 +1399,10 @@ function renderClassOverviewRows() {
         row.addEventListener('click', () => {
             const name = row.dataset.studentName;
             if (!name) return;
+            if (window.PtStudentNav && typeof PtStudentNav.selectPtStudent === 'function') {
+                PtStudentNav.selectPtStudent(name);
+                return;
+            }
             currentStudentName = name;
             document.querySelectorAll('#classOverviewTableBody tr').forEach(r => r.classList.remove('selected-student'));
             row.classList.add('selected-student');
@@ -1482,6 +1519,10 @@ function renderClassOverviewRows() {
     }
     buildClassOverviewSummaryRows();
     applyHiddenCols('classOverviewTable');
+    if (window.PtStudentNav) {
+        PtStudentNav.syncQuickStudentSelect();
+        PtStudentNav.applyPtOverviewFilter();
+    }
 }
 
 function aggregateMetrics(sessions) {

@@ -973,6 +973,7 @@
   "exportLivePreviewModalTitle": "Live Export Preview",
   "exportLivePreviewModalSub": "Live rendered view with chosen CSS model before exporting.",
   "exportSaveFileTitle": "Save File",
+  "exportPreviewPageEnd": "End of Page {n}",
   "agPageTitle": "Administrative Group Management",
   "app_administrativeGroups_title": "Administrative Groups",
   "app_administrativeGroups_desc": "Spreadsheet roster management, demographic tracking, pedagogical accommodations (SEN), and discipline point scoring.",

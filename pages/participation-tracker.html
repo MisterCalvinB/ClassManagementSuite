@@ -104,12 +104,6 @@
                 <button class="btn-primary btn-icon" id="exportBtn" data-ptev-4="1" data-i18n="ptBtnExport" data-i18n-help="hhPtExport" data-hover-help="Export participation records to Excel, CSV, PDF, or HTML."><img src="../assets/icons/export.svg" class="btn-icon" alt="" /> Export <span class="neo-caret" aria-hidden="true"></span></button>
                 <button class="btn-secondary btn-icon" id="printBtn" data-i18n="ptBtnPrint" data-i18n-help="hhPtPrint" data-hover-help="Print a formatted participation summary for the selected group."><img src="../assets/icons/printer.svg" class="btn-icon" alt="" /> Print</button>
                 <button class="btn-primary btn-icon" id="importBtn" data-i18n="ptBtnImport" data-i18n-help="hhPtImport" data-hover-help="Import and merge participation logs from another file or backup."><img src="../assets/icons/import.svg" class="btn-icon" alt="" /> Import & Merge</button>
-
-                <div style="position:relative; min-width: 240px; max-width: 340px; flex: 1; margin-left: 6px;">
-                    <input type="text" id="ptStudentSearchInput" data-i18n-placeholder="ptSearchStudentsPlaceholder" placeholder="Search students across groups..." autocomplete="off" style="width:100%;">
-                    <button id="ptStudentSearchClearBtn" type="button" style="display:none; position:absolute; right:8px; top:50%; transform:translateY(-50%); background:none; border:none; font-size:16px; cursor:pointer; color:#888; padding:0; line-height:1;" data-hover-help="Clear search" aria-label="Clear search"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /></button>
-                    <div id="ptSearchResultsDropdown" class="pt-search-results-dropdown hidden"></div>
-                </div>
             </div>
 
             <div class="control-group">
@@ -147,40 +141,96 @@
                 </select>
             </div>
         </div>
+
+        <!-- Sticky Quick-Jump & Student Navigation Bar -->
+        <div id="ptQuickNavBar" class="pt-quick-nav-bar">
+            <div class="pt-view-tabs" role="tablist" aria-label="View sections">
+                <button type="button" class="pt-view-tab active" data-pt-view="all" data-i18n="ptViewAll">All</button>
+                <button type="button" class="pt-view-tab" data-pt-view="sessions" data-i18n="ptViewSessions">Sessions &amp; Chart</button>
+                <button type="button" class="pt-view-tab" data-pt-view="students" data-i18n="ptViewStudents">Class Overview</button>
+                <button type="button" class="pt-view-tab" data-pt-view="profile" data-i18n="ptViewProfile">Student Profile</button>
+                <button type="button" class="pt-view-tab" data-pt-view="compare" data-i18n="ptViewCompare">Compare</button>
+            </div>
+            <div class="pt-quick-nav-student">
+                <select id="ptQuickStudentSelect" class="pt-quick-student-select" aria-label="Jump to student">
+                    <option value="" data-i18n="ptQuickJumpStudent">Jump to student...</option>
+                </select>
+                <div class="pt-quick-search-wrap">
+                    <img src="../assets/icons/search.svg" class="pt-quick-search-icon" alt="" />
+                    <input type="text" id="ptStudentSearchInput" data-i18n-placeholder="ptSearchStudentsPlaceholder" placeholder="Search students across groups... (Ctrl+K)" autocomplete="off">
+                    <button id="ptStudentSearchClearBtn" type="button" class="pt-quick-search-clear" style="display:none;" data-hover-help="Clear search" aria-label="Clear search"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /></button>
+                    <div id="ptSearchResultsDropdown" class="pt-search-results-dropdown hidden"></div>
+                </div>
+            </div>
+        </div>
+
         <!-- Compare Groups Summary -->
         <div id="compareSummarySection" class="compare-summary-section hidden">
             <div class="section-header-actions" style="margin-bottom: 8px;">
                 <h2 style="margin:0; border:none;" data-i18n="ptGroupComparisonTitle">Group Comparison Summary</h2>
-                <button id="clearCompareBtn" class="btn-secondary btn-icon" type="button" data-i18n="ptClearComparison" data-i18n-help="hhPtClearCompare" data-hover-help="Close the multi-group comparison panel.">Clear Comparison</button>
+                <div class="pt-compare-header-actions">
+                    <button id="ptCompareEditBtn" class="btn-secondary btn-icon" type="button"><img src="../assets/icons/groups.svg" class="btn-icon" alt="" /> <span data-i18n="ptCompareSelectClasses">Select Classes</span></button>
+                    <button id="ptCompareSelectActiveBtn" class="btn-secondary btn-icon" type="button"><img src="../assets/icons/check-circle.svg" class="btn-icon" alt="" /> <span data-i18n="ptCompareAllActive">All Active</span></button>
+                    <button id="clearCompareBtn" class="btn-secondary btn-icon" type="button" data-i18n="ptClearComparison" data-i18n-help="hhPtClearCompare" data-hover-help="Close the multi-group comparison panel.">Clear Comparison</button>
+                </div>
             </div>
             <div id="compareSummaryMeta" class="compare-meta"></div>
-            <div class="table-container" style="margin-bottom: 0;">
-                <table id="compareSummaryTable" class="compare-table">
-                    <thead>
-                        <tr>
-                            <th data-i18n="ptCmpGroup">Group</th>
-                            <th data-i18n="ptCmpSessions">Sessions</th>
-                            <th data-i18n="ptCmpStudents">Students</th>
-                            <th data-i18n="ptColPicks">Picks</th>
-                            <th data-i18n="ptCmpPickS">Pick/s</th>
-                            <th data-i18n="ptCmpPositive">Positive</th>
-                            <th data-i18n="ptCmpPosS">Pos/s</th>
-                            <th data-i18n="ptCmpPosSStudent">Pos/s/student</th>
-                            <th data-i18n="ptCmpNegative">Negative</th>
-                            <th data-i18n="ptCmpNegS">Neg/s</th>
-                            <th data-i18n="ptCmpNegSStudent">Neg/s/student</th>
-                            <th data-i18n="ptColBadgePlus">Badge +</th>
-                            <th data-i18n="ptColBadgeMinus">Badge -</th>
-                            <th data-i18n="ptColBadges">Badges</th>
-                            <th data-i18n="ptCmpBadgesSSt">Badges/s/student</th>
-                            <th data-i18n="ptColNet">Net</th>
-                            <th data-i18n="ptCmpNetS">Net/s</th>
-                            <th data-i18n="ptCmpNetSStudent">Net/s/student</th>
-                        </tr>
-                    </thead>
-                    <tbody id="compareSummaryBody"></tbody>
-                    <tfoot id="compareSummaryFoot"></tfoot>
-                </table>
+            <div id="ptCompareEmptyState" class="pt-compare-empty-state hidden">
+                <img src="../assets/icons/groups.svg" class="pt-empty-icon" alt="" />
+                <p data-i18n="ptCompareEmptyPrompt">Select two or more classes to compare participation, attendance, and grades side-by-side.</p>
+                <div class="pt-compare-empty-actions">
+                    <button type="button" id="ptCompareEmptyPickBtn" class="btn-primary btn-icon"><img src="../assets/icons/groups.svg" class="btn-icon" alt="" /> <span data-i18n="ptCompareSelectClasses">Select Classes</span></button>
+                    <button type="button" id="ptCompareEmptyAllActiveBtn" class="btn-secondary btn-icon"><img src="../assets/icons/check-circle.svg" class="btn-icon" alt="" /> <span data-i18n="ptCompareAllActive">All Active</span></button>
+                </div>
+            </div>
+            <div id="ptCompareContentWrap">
+                <div id="ptCompareHighlights" class="pt-compare-highlights"></div>
+                <div class="pt-compare-chart-card">
+                    <div class="pt-chart-header">
+                        <h3 class="pt-compare-chart-title" data-i18n="ptCompareChartTitle">Side-by-Side Comparison</h3>
+                        <div class="pt-chart-mode-group" id="ptCompareMetricGroup" role="group" aria-label="Comparison metric">
+                            <button type="button" class="pt-chart-mode-btn active" data-cmp-metric="netPerSt" data-i18n="ptCmpNetSStudent">Net/s/student</button>
+                            <button type="button" class="pt-chart-mode-btn" data-cmp-metric="posNegPerSt" data-i18n="ptCmpPosNegMetric">Pos vs Neg</button>
+                            <button type="button" class="pt-chart-mode-btn" data-cmp-metric="picksPerSess" data-i18n="ptCmpPickS">Pick/s</button>
+                            <button type="button" class="pt-chart-mode-btn" data-cmp-metric="attendanceRate" data-i18n="ptAttendanceRateLabel">Attendance</button>
+                            <button type="button" class="pt-chart-mode-btn" data-cmp-metric="avgGrade" data-i18n="ptChartModeGrade">Avg Grade</button>
+                        </div>
+                    </div>
+                    <div class="pt-compare-canvas-wrap" id="ptCompareCanvasWrap">
+                        <canvas id="ptCompareChart"></canvas>
+                        <div id="ptCompareTooltip" class="pt-chart-tooltip hidden"></div>
+                    </div>
+                </div>
+                <div class="table-container pt-compare-table-container" style="margin-bottom: 0;">
+                    <table id="compareSummaryTable" class="compare-table">
+                        <thead>
+                            <tr>
+                                <th class="sortable" data-cmp-sort="groupName" data-i18n="ptCmpGroup">Group</th>
+                                <th class="sortable" data-cmp-sort="sessions" data-i18n="ptCmpSessions">Sessions</th>
+                                <th class="sortable" data-cmp-sort="students" data-i18n="ptCmpStudents">Students</th>
+                                <th class="sortable" data-cmp-sort="attendanceRate" data-i18n="ptAttendanceRateLabel">Attendance</th>
+                                <th class="sortable" data-cmp-sort="picks" data-i18n="ptColPicks">Picks</th>
+                                <th class="sortable" data-cmp-sort="picksPerSession" data-i18n="ptCmpPickS">Pick/s</th>
+                                <th class="sortable" data-cmp-sort="positive" data-i18n="ptCmpPositive">Positive</th>
+                                <th class="sortable" data-cmp-sort="posPerSession" data-i18n="ptCmpPosS">Pos/s</th>
+                                <th class="sortable" data-cmp-sort="posPerSessionPerStudent" data-i18n="ptCmpPosSStudent">Pos/s/student</th>
+                                <th class="sortable" data-cmp-sort="negative" data-i18n="ptCmpNegative">Negative</th>
+                                <th class="sortable" data-cmp-sort="negPerSession" data-i18n="ptCmpNegS">Neg/s</th>
+                                <th class="sortable" data-cmp-sort="negPerSessionPerStudent" data-i18n="ptCmpNegSStudent">Neg/s/student</th>
+                                <th class="sortable" data-cmp-sort="badgePositive" data-i18n="ptColBadgePlus">Badge +</th>
+                                <th class="sortable" data-cmp-sort="badgeNegative" data-i18n="ptColBadgeMinus">Badge -</th>
+                                <th class="sortable" data-cmp-sort="badges" data-i18n="ptColBadges">Badges</th>
+                                <th class="sortable" data-cmp-sort="badgesPerSessionPerStudent" data-i18n="ptCmpBadgesSSt">Badges/s/student</th>
+                                <th class="sortable" data-cmp-sort="net" data-i18n="ptColNet">Net</th>
+                                <th class="sortable" data-cmp-sort="netPerSession" data-i18n="ptCmpNetS">Net/s</th>
+                                <th class="sortable" data-cmp-sort="netPerSessionPerStudent" data-i18n="ptCmpNetSStudent">Net/s/student</th>
+                                <th class="sortable" data-cmp-sort="avgGrade" data-i18n="ptChartModeGrade">Avg Grade</th>
+                            </tr>
+                        </thead>
+                        <tbody id="compareSummaryBody"></tbody>
+                        <tfoot id="compareSummaryFoot"></tfoot>
+                    </table>
+                </div>
             </div>
         </div>
 
@@ -271,7 +321,7 @@
             </div>
         </div>
         <div class="section-header-actions-line"></div>
-        <div class="table-container">
+        <div class="table-container pt-history-table-container">
             <table id="historyTable">
                 <colgroup id="historyTableColGroup"></colgroup>
                 <thead>
@@ -430,8 +480,13 @@
         <!-- Student Drill-Down Section -->
         <div class="student-section">
             <div class="class-overview-header">
-                <div style="display:flex;align-items:center;gap:10px;">
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                     <h2 id="classOverviewTitle" style="margin:0;" data-i18n="ptClassOverviewTitle">Class Overview</h2>
+                    <div class="pt-overview-filter-wrap">
+                        <img src="../assets/icons/search.svg" class="pt-overview-filter-icon" alt="" />
+                        <input type="text" id="ptOverviewFilterInput" class="pt-overview-filter-input" data-i18n-placeholder="ptFilterStudentsPlaceholder" placeholder="Filter this class..." autocomplete="off">
+                        <button type="button" id="ptOverviewFilterClearBtn" class="pt-overview-filter-clear hidden" aria-label="Clear filter"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /></button>
+                    </div>
                     <span class="right-click-hint-banner" data-i18n="ptRightClickHint">Right-click any student row to edit past interactions & points</span>
                 </div>
                 <div style="display:flex;gap:8px;align-items:center;">
@@ -440,7 +495,7 @@
                     <button id="sessionExamToggleBtn" class="btn-secondary btn-icon hidden" type="button" data-ptev-22="1"><img src="../assets/icons/test-creator.svg" class="btn-icon" alt="" /> <span id="sessionExamToggleBtnText" data-i18n="ptActionMakeExam">Mark as Exam</span></button>
                 </div>
             </div>
-            <div class="table-container">
+            <div class="table-container pt-overview-table-container">
                 <table id="classOverviewTable" class="class-overview-table">
                     <colgroup id="classOverviewTableColGroup"></colgroup>
                     <thead>
@@ -472,6 +527,10 @@
                 </table>
             </div>
 
+            <div id="ptStudentProfileEmpty" class="pt-student-profile-empty hidden">
+                <img src="../assets/icons/users.svg" class="pt-empty-icon" alt="" />
+                <p data-i18n="ptSelectStudentPrompt">Select a student from the dropdown, search bar, or Class Overview to inspect their profile.</p>
+            </div>
             <h2 id="studentDetailTitle" class="hidden" style="margin-top: 30px;" data-i18n="ptStudentDetailTitle">Individual Student Analysis</h2>
             <div id="studentDetailsArea" class="hidden">
                 <div class="student-details-overhauled" id="studentDetailStats">
@@ -1344,6 +1403,8 @@
     <script src="../js/participation-tracker/pt-exports.js"></script>
     <script src="../js/participation-tracker/pt-rules-and-grading.js"></script>
     <script src="../js/participation-tracker/pt-analytics-charts.js"></script>
+    <script src="../js/participation-tracker/pt-student-nav.js"></script>
+    <script src="../js/participation-tracker/pt-compare.js"></script>
     <script src="../js/pages/participation-tracker.js"></script>
 <!-- Credits Modal -->
 <div id="credits-overlay" data-ptev-134="1" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:99999;align-items:center;justify-content:center;">

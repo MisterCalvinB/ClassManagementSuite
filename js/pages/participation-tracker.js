@@ -16,7 +16,7 @@ async function handleResetGroupClick(e, targetGroupId) {
     }
 
     const groupName = (typeof groupDisplayName === 'function') ? groupDisplayName(targetGroup) : ((typeof CLASS_GROUPS_META !== 'undefined' && CLASS_GROUPS_META && CLASS_GROUPS_META[targetGroup]?.name) ? CLASS_GROUPS_META[targetGroup].name : targetGroup);
-    const confirmMsg = `⚠️ RESET GROUP DATA\n\nAre you sure you want to permanently delete all participation data for "${groupName}"?\n\nThis will remove all recorded session logs for this group.`;
+    const confirmMsg = `RESET GROUP DATA\n\nAre you sure you want to permanently delete all participation data for "${groupName}"?\n\nThis will remove all recorded session logs for this group.`;
 
     let confirmed = false;
     if (typeof showConfirm === 'function') {
@@ -27,7 +27,7 @@ async function handleResetGroupClick(e, targetGroupId) {
 
     if (!confirmed) return;
 
-    const finalMsg = `🛑 FINAL WARNING\n\nAll session data and student scores for "${groupName}" will be permanently erased. Proceed?`;
+    const finalMsg = `FINAL WARNING\n\nAll session data and student scores for "${groupName}" will be permanently erased. Proceed?`;
     let finalConfirmed = false;
     if (typeof showConfirm === 'function') {
         finalConfirmed = await showConfirm(finalMsg);
@@ -48,7 +48,7 @@ async function openResetModal(type, payload) {
         if (!isNaN(d.getTime())) {
             dateStr = d.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
         }
-        const confirmMsg = `⚠️ DELETE SESSION\n\nAre you sure you want to permanently delete the session from ${dateStr}?\n\nThis action cannot be undone.`;
+        const confirmMsg = `DELETE SESSION\n\nAre you sure you want to permanently delete the session from ${dateStr}?\n\nThis action cannot be undone.`;
         let confirmed = false;
         if (typeof showConfirm === 'function') {
             confirmed = await showConfirm(confirmMsg);

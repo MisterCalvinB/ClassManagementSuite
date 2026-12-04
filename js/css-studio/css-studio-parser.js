@@ -23,6 +23,7 @@
     '--exp-border-radius-sm': '4px',
     '--exp-shadow': '3px 3px 0 #555555',
     '--exp-shadow-sm': '2px 2px 0 #555555',
+    '--exp-table-shadow': '3px 3px 0 #555555',
     '--exp-accent-yellow': '#e2c96e',
     '--exp-accent-green': '#6abf8e',
     '--exp-accent-blue': '#5b8fcc',
@@ -30,7 +31,7 @@
     '--exp-accent-purple': '#8b7cc2',
     '--exp-table-th-bg': '#f1f5f9',
     '--exp-table-row-even': '#f8fafc',
-    '--exp-table-border-collapse': 'collapse'
+    '--exp-table-border-collapse': 'separate'
   };
 
   function parseHeader(cssText) {
@@ -202,9 +203,10 @@
       'table, table.report-table, .scale-table {',
       '  width: 100%;',
       '  border-collapse: var(--exp-table-border-collapse);',
+      '  border-spacing: 0;',
       '  border: var(--exp-border-width) solid var(--exp-border-color);',
       '  border-radius: var(--exp-border-radius);',
-      '  box-shadow: var(--exp-table-shadow, none);',
+      '  box-shadow: var(--exp-table-shadow, var(--exp-shadow));',
       '  margin: 12px 0 18px;',
       '  overflow: hidden;',
       '  background: var(--exp-bg-surface);',
@@ -213,10 +215,13 @@
       'th, td, table.report-table th, table.report-table td, .scale-table th, .scale-table td {',
       '  padding: 8px 10px;',
       '  text-align: left;',
-      '  border-bottom: 1px solid var(--exp-border-color);',
-      '  border-right: 1px solid var(--exp-border-color);',
+      '  border: none;',
+      '  border-bottom: var(--exp-border-width) solid var(--exp-border-color);',
+      '  border-right: var(--exp-border-width) solid var(--exp-border-color);',
       '  color: var(--exp-text-color);',
       '}',
+      'th:last-child, td:last-child, table.report-table th:last-child, table.report-table td:last-child, .scale-table th:last-child, .scale-table td:last-child { border-right: none; }',
+      'tbody tr:last-child td, table.report-table tbody tr:last-child td, .scale-table tbody tr:last-child td { border-bottom: none; }',
       '',
       'th, table.report-table th, .scale-table thead th { background: var(--exp-table-th-bg); font-weight: 800; border-bottom: var(--exp-border-width) solid var(--exp-border-color); }',
       'th.th-highlight, table.report-table th.th-highlight { background: var(--exp-accent-yellow); }',

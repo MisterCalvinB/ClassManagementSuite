@@ -2007,6 +2007,22 @@ function buildPrintHtml(plan, isContentEditable) {
     table { border-collapse: separate; max-width: 100%; page-break-inside: avoid; break-inside: avoid; }
     tr { page-break-inside: avoid; break-inside: avoid; }
     
+    table.cp-print-grid-table,
+    table.cp-print-ushape-table,
+    table.cp-print-pods-table,
+    table.cp-print-pod-table {
+      border: none !important;
+      box-shadow: none !important;
+      background: transparent !important;
+      border-radius: 0 !important;
+    }
+    table.cp-print-grid-table td,
+    table.cp-print-ushape-table td,
+    table.cp-print-pods-table td,
+    table.cp-print-pod-table td {
+      border: none !important;
+      background: transparent !important;
+    }
     .cp-print-grid-table,
     .cp-print-ushape-table {
       border-spacing: 4px;

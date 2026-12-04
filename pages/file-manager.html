@@ -79,10 +79,14 @@
         <input type="checkbox" id="rfShowVersions" style="width:14px;height:14px;accent-color:#000;cursor:pointer;">
         <span data-i18n="rfShowVersions">Show versions</span>
       </label>
+      <div class="fm-view-toggle" role="group" aria-label="View mode">
+        <button type="button" id="rfViewUnifiedBtn" class="fm-view-toggle-btn active" data-i18n="fmViewUnified">All Recent</button>
+        <button type="button" id="rfViewGroupedBtn" class="fm-view-toggle-btn" data-i18n="fmViewGrouped">Grouped</button>
+      </div>
       <span class="result-count" id="rfCount"></span>
     </div>
     <div class="file-list" id="rfList">
-      <div class="state-msg"><span class="state-icon">⏳</span><span data-i18n="rfLoading">Loading files…</span></div>
+      <div class="state-msg"><span class="state-icon"><img src="../assets/icons/refresh.svg" alt="" /></span><span data-i18n="rfLoading">Loading files…</span></div>
     </div>
     <h2 class="section-heading" id="rfEditorDocsHeading" style="display:none">Doc Editor Files</h2>
     <div class="file-list" id="rfEditorDocsList"></div>
@@ -113,10 +117,44 @@
         <input type="checkbox" id="browseShowVersions" style="width:14px;height:14px;accent-color:#000;cursor:pointer;">
         <span data-i18n="rfShowVersions">Show versions</span>
       </label>
+      <button type="button" id="browseInspectorBtn" class="btn-refresh" data-i18n="fmInspectorBtn">Details</button>
     </div>
-    <div id="breadcrumb" class="breadcrumb"></div>
-    <div id="browseList" class="file-list">
-      <div class="state-msg"><span class="state-icon">⏳</span><span data-i18n="rfLoading">Loading…</span></div>
+    <div id="fmBrowseWorkspace" class="fm-browse-workspace">
+      <aside id="fmBrowseSidebar" class="fm-browse-sidebar" aria-label="Quick places and folders">
+        <div class="fm-sidebar-heading" data-i18n="fmQuickPlaces">Quick Places</div>
+        <div id="fmQuickPlacesList" class="fm-place-list"></div>
+        <div class="fm-sidebar-heading" data-i18n="fmFoldersHeading">Folders</div>
+        <div id="fmFolderTreeList" class="fm-place-list"></div>
+      </aside>
+      <div class="fm-browse-main">
+        <div class="browse-nav-bar">
+          <button type="button" id="browseUpBtn" class="fm-up-btn" disabled>
+            <img src="../assets/icons/arrow-up.svg" class="btn-icon" alt="" />
+            <span data-i18n="fmFolderUp">Up</span>
+          </button>
+          <div id="breadcrumb" class="breadcrumb"></div>
+        </div>
+        <div id="fmSelectionBar" class="fm-selection-bar" aria-live="polite">
+          <span id="fmSelectionCount" class="fm-selection-count"></span>
+          <button type="button" id="fmSelMoveBtn" class="fm-sel-btn"><img src="../assets/icons/folder-open.svg" class="btn-icon" alt="" /><span data-i18n="fmMoveTo">Move to...</span></button>
+          <button type="button" id="fmSelCopyBtn" class="fm-sel-btn"><img src="../assets/icons/copy.svg" class="btn-icon" alt="" /><span data-i18n="fmCopyTo">Copy to...</span></button>
+          <button type="button" id="fmSelCutBtn" class="fm-sel-btn"><img src="../assets/icons/scissors.svg" class="btn-icon" alt="" /><span data-i18n="fmCut">Cut</span></button>
+          <button type="button" id="fmSelClipCopyBtn" class="fm-sel-btn"><img src="../assets/icons/clipboard.svg" class="btn-icon" alt="" /><span data-i18n="fmCopy">Copy</span></button>
+          <button type="button" id="fmSelPasteBtn" class="fm-sel-btn primary" style="display:none;"><img src="../assets/icons/paste.svg" class="btn-icon" alt="" /><span data-i18n="fmPaste">Paste</span></button>
+          <button type="button" id="fmSelDeleteBtn" class="fm-sel-btn danger"><img src="../assets/icons/trash.svg" class="btn-icon" alt="" /><span data-i18n="fmDelete">Delete</span></button>
+          <button type="button" id="fmSelClearBtn" class="fm-sel-btn"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /><span data-i18n="fmClearSelection">Clear</span></button>
+        </div>
+        <div id="browseList" class="file-list">
+          <div class="state-msg"><span class="state-icon"><img src="../assets/icons/refresh.svg" alt="" /></span><span data-i18n="rfLoading">Loading…</span></div>
+        </div>
+      </div>
+      <aside id="fmInspectorPanel" class="fm-inspector-panel" aria-label="File details">
+        <div class="fm-inspector-header">
+          <span id="fmInspectorTitle" class="fm-inspector-title" data-i18n="fmInspectorTitle">Details</span>
+          <button type="button" id="fmInspectorCloseBtn" class="fm-inspector-close" aria-label="Close details"><img src="../assets/icons/close.svg" alt="" /></button>
+        </div>
+        <div id="fmInspectorBody"></div>
+      </aside>
     </div>
   </div>
 
@@ -130,21 +168,21 @@
       <div class="fm-tags-filter-row">
         <input type="search" id="fmTagsSearch" class="fm-tags-search" placeholder="Filter resources by name, topic, or class…" data-i18n-placeholder="ueSearchPlaceholder">
         <div class="fm-tags-cat-filters" id="fmTagsCatFilters">
-          <button type="button" class="fm-cat-btn active" data-cat="all">[ALL]</button>
-          <button type="button" class="fm-cat-btn" data-cat="doc">[DOCS]</button>
-          <button type="button" class="fm-cat-btn" data-cat="lesson">[LESSONS]</button>
-          <button type="button" class="fm-cat-btn" data-cat="board">[MINDMAPS]</button>
-          <button type="button" class="fm-cat-btn" data-cat="test">[TESTS]</button>
-          <button type="button" class="fm-cat-btn" data-cat="planner">[PLANNER]</button>
-          <button type="button" class="fm-cat-btn" data-cat="gradesheet">[GRADES]</button>
-          <button type="button" class="fm-cat-btn" data-cat="dossier">[360° DOSSIER]</button>
+          <button type="button" class="fm-cat-btn active" data-cat="all">All</button>
+          <button type="button" class="fm-cat-btn" data-cat="doc">Docs</button>
+          <button type="button" class="fm-cat-btn" data-cat="lesson">Lessons</button>
+          <button type="button" class="fm-cat-btn" data-cat="board">Mindmaps</button>
+          <button type="button" class="fm-cat-btn" data-cat="test">Tests</button>
+          <button type="button" class="fm-cat-btn" data-cat="planner">Planner</button>
+          <button type="button" class="fm-cat-btn" data-cat="gradesheet">Grades</button>
+          <button type="button" class="fm-cat-btn" data-cat="dossier">360° Dossier</button>
         </div>
         <button type="button" class="btn-refresh" id="fmTagsRefresh" data-i18n="fmRefresh">↺ Refresh</button>
         <span class="result-count" id="fmTagsCount">0 items</span>
       </div>
     </div>
     <div class="file-list fm-tagged-items-list" id="fmTaggedItemsList">
-      <div class="state-msg"><span class="state-icon">⏳</span><span data-i18n="rfLoading">Loading…</span></div>
+      <div class="state-msg"><span class="state-icon"><img src="../assets/icons/refresh.svg" alt="" /></span><span data-i18n="rfLoading">Loading…</span></div>
     </div>
   </div>
 
@@ -222,7 +260,7 @@
     </div>
 
     <div id="fmArchivesList" class="file-list">
-      <div class="state-msg"><span class="state-icon">⏳</span><span data-i18n="rfLoading">Loading…</span></div>
+      <div class="state-msg"><span class="state-icon"><img src="../assets/icons/refresh.svg" alt="" /></span><span data-i18n="rfLoading">Loading…</span></div>
     </div>
   </div>
 
@@ -258,6 +296,10 @@
         <button class="btn-outline" id="fmConflictReplaceBtn" type="button">Replace</button>
         <button class="btn-outline" id="fmConflictSkipBtn" type="button">Skip</button>
       </div>
+      <label class="fm-conflict-apply-all">
+        <input type="checkbox" id="fmConflictApplyAll">
+        <span data-i18n="fmConflictApplyAll">Apply to all remaining conflicts</span>
+      </label>
     </div>
   </div>
 </div>
@@ -1062,7 +1104,8 @@ function makeRfRow(file, isSession, snippet, isArchived) {
   }
 
   var tag = document.createElement('span');
-  tag.className = 'file-type-tag';
+  var rfTypeMod = isSession ? 'board' : (docTypeKey(file.filename) || 'data');
+  tag.className = 'file-type-tag file-type-tag--' + rfTypeMod;
   tag.textContent = isSession ? tt('rfFilterMindmaps','Constellation') : docTypeInfo(file.filename).label;
   row.appendChild(tag);
 
@@ -1182,7 +1225,7 @@ function makeEditorDocRow(file, isArchived) {
 
   var ext = (file.filename || '').split('.').pop().toLowerCase();
   var tag = document.createElement('span');
-  tag.className = 'file-type-tag';
+  tag.className = 'file-type-tag file-type-tag--doc';
   tag.textContent = ext.toUpperCase();
   row.appendChild(tag);
 
@@ -1310,28 +1353,44 @@ function rfRender() {
   filteredAE.sort(rfSortFn(sort));
 
   var rfList = document.getElementById('rfList');
+  var rfEH = document.getElementById('rfEditorDocsHeading');
+  var rfEL = document.getElementById('rfEditorDocsList');
+  var rfDH = document.getElementById('rfDocsHeading');
+  var rfDL = document.getElementById('rfDocsList');
+
   if (!filteredS.length && !filteredD.length && !filteredE.length && !filteredAS.length && !filteredAD.length && !filteredAE.length) {
     var noFilesIcon = uncachedCount > 0 ? '' : '';
     var noFilesMsg = uncachedCount > 0
       ? tt('rfNoFiles','No files found yet') + ' · ' + tt('rfSearchingContent','scanning content…')
       : tt('rfNoFiles','No files found.');
     rfList.innerHTML = '<div class="state-msg"><span class="state-icon">' + noFilesIcon + '</span>' + escHtml(noFilesMsg) + '</div>';
+    rfEH.style.display = 'none'; rfEL.innerHTML = '';
+    rfDH.style.display = 'none'; rfDL.innerHTML = '';
+  } else if (window.rfViewMode !== 'grouped') {
+    var unified = [];
+    filteredS.forEach(function(item) { unified.push({ kind: 'session', file: item.file, snippet: item.snippet }); });
+    filteredE.forEach(function(f) { unified.push({ kind: 'editor', file: f, snippet: '' }); });
+    filteredD.forEach(function(f) { unified.push({ kind: 'doc', file: f, snippet: '' }); });
+    unified.sort(function(a, b) { return rfSortFn(sort)(a.file, b.file); });
+    rfList.innerHTML = '';
+    unified.forEach(function(entry) {
+      if (entry.kind === 'editor') rfList.appendChild(makeEditorDocRow(entry.file, false));
+      else rfList.appendChild(makeRfRow(entry.file, entry.kind === 'session', entry.snippet, false));
+    });
+    rfEH.style.display = 'none'; rfEL.innerHTML = '';
+    rfDH.style.display = 'none'; rfDL.innerHTML = '';
   } else {
     rfList.innerHTML = '';
     filteredS.forEach(function(item) { rfList.appendChild(makeRfRow(item.file, true, item.snippet, false)); });
+
+    rfEH.style.display = filteredE.length ? '' : 'none';
+    rfEL.innerHTML = '';
+    filteredE.forEach(function(f) { rfEL.appendChild(makeEditorDocRow(f, false)); });
+
+    rfDH.style.display = filteredD.length ? '' : 'none';
+    rfDL.innerHTML = '';
+    filteredD.forEach(function(f) { rfDL.appendChild(makeRfRow(f, false, '', false)); });
   }
-
-  var rfEH = document.getElementById('rfEditorDocsHeading');
-  var rfEL = document.getElementById('rfEditorDocsList');
-  rfEH.style.display = filteredE.length ? '' : 'none';
-  rfEL.innerHTML = '';
-  filteredE.forEach(function(f) { rfEL.appendChild(makeEditorDocRow(f, false)); });
-
-  var rfDH = document.getElementById('rfDocsHeading');
-  var rfDL = document.getElementById('rfDocsList');
-  rfDH.style.display = filteredD.length ? '' : 'none';
-  rfDL.innerHTML = '';
-  filteredD.forEach(function(f) { rfDL.appendChild(makeRfRow(f, false, '', false)); });
 
   var rfAH = document.getElementById('rfArchivedHeading');
   var rfAL = document.getElementById('rfArchivedList');
@@ -1350,6 +1409,31 @@ function rfRender() {
 
 document.getElementById('rfTypeFilter').addEventListener('change', rfRender);
 document.getElementById('rfSortOrder').addEventListener('change', rfRender);
+window.rfViewMode = 'unified';
+try {
+  if (localStorage.getItem('cmt-rf-view') === 'grouped') window.rfViewMode = 'grouped';
+} catch (_) {}
+(function wireRfViewToggle() {
+  var uBtn = document.getElementById('rfViewUnifiedBtn');
+  var gBtn = document.getElementById('rfViewGroupedBtn');
+  function syncBtns() {
+    if (uBtn) uBtn.classList.toggle('active', window.rfViewMode !== 'grouped');
+    if (gBtn) gBtn.classList.toggle('active', window.rfViewMode === 'grouped');
+  }
+  syncBtns();
+  if (uBtn) uBtn.addEventListener('click', function() {
+    window.rfViewMode = 'unified';
+    try { localStorage.setItem('cmt-rf-view', 'unified'); } catch (_) {}
+    syncBtns();
+    rfRender();
+  });
+  if (gBtn) gBtn.addEventListener('click', function() {
+    window.rfViewMode = 'grouped';
+    try { localStorage.setItem('cmt-rf-view', 'grouped'); } catch (_) {}
+    syncBtns();
+    rfRender();
+  });
+})();
 document.getElementById('rfShowVersions').addEventListener('change', function() {
   showVersions = this.checked;
   document.getElementById('browseShowVersions').checked = this.checked;
@@ -1589,6 +1673,9 @@ function fmClearSelection() {
   fmSelection.clear();
   fmLastAnchorKey = '';
   fmUpdateSelectionUI();
+  if (typeof window.fmRenderBrowseSidebar === 'function') {
+    window.fmRenderBrowseSidebar();
+  }
 }
 
 function fmSetSingleSelection(item) {
@@ -1596,6 +1683,9 @@ function fmSetSingleSelection(item) {
   fmSelection.set(item.key, item);
   fmLastAnchorKey = item.key;
   fmUpdateSelectionUI();
+  if (typeof window.fmRenderBrowseSidebar === 'function') {
+    window.fmRenderBrowseSidebar();
+  }
 }
 
 function fmHandleBrowseSelection(item, evt) {
@@ -1645,6 +1735,36 @@ function fmUpdateSelectionUI() {
     var key = row.dataset.fmKey;
     row.classList.toggle('is-selected', fmSelection.has(key));
   });
+  var bar = document.getElementById('fmSelectionBar');
+  if (!bar) return;
+  var selected = fmGetCurrentBrowseSelection();
+  var hasClip = !!(fmClipboard && fmClipboard.items && fmClipboard.items.length);
+  var countEl = document.getElementById('fmSelectionCount');
+  var pasteBtn = document.getElementById('fmSelPasteBtn');
+  var selOnlyIds = ['fmSelMoveBtn', 'fmSelCopyBtn', 'fmSelCutBtn', 'fmSelClipCopyBtn', 'fmSelDeleteBtn', 'fmSelClearBtn'];
+
+  if (!selected.length && !hasClip) {
+    bar.classList.remove('is-visible');
+    return;
+  }
+  bar.classList.add('is-visible');
+  if (countEl) {
+    if (selected.length) {
+      countEl.textContent = tt('fmSelectedCount', '{count} selected').replace('{count}', String(selected.length));
+    } else {
+      countEl.textContent = (fmClipboard.mode === 'move' ? tt('fmClipboardCut', 'Cut selected') : tt('fmClipboardCopied', 'Copied selected')) + ' (' + fmClipboard.items.length + ')';
+    }
+  }
+  selOnlyIds.forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el) el.style.display = selected.length ? '' : 'none';
+  });
+  if (pasteBtn) {
+    pasteBtn.style.display = hasClip ? '' : 'none';
+  }
+  if (typeof window.fmRenderInspector === 'function') {
+    window.fmRenderInspector();
+  }
 }
 
 function fmEnsureSelectionForContext(item) {
@@ -1682,6 +1802,7 @@ function fmPromptConflict(itemLabel, destinationRel) {
   var btnRename = document.getElementById('fmConflictRenameBtn');
   var btnReplace = document.getElementById('fmConflictReplaceBtn');
   var btnSkip = document.getElementById('fmConflictSkipBtn');
+  var applyAllCb = document.getElementById('fmConflictApplyAll');
 
   title.textContent = tt('fmConflictTitle', 'Conflict Detected');
   msg.textContent = tt('fmConflictMsg', 'An item with the same name already exists at destination.');
@@ -1689,6 +1810,7 @@ function fmPromptConflict(itemLabel, destinationRel) {
   btnRename.textContent = tt('fmConflictRename', 'Rename');
   btnReplace.textContent = tt('fmConflictReplace', 'Replace');
   btnSkip.textContent = tt('fmConflictSkipOne', 'Skip');
+  if (applyAllCb) applyAllCb.checked = false;
 
   overlay.style.display = 'flex';
 
@@ -1697,11 +1819,12 @@ function fmPromptConflict(itemLabel, destinationRel) {
     function close(action) {
       if (done) return;
       done = true;
+      var applyAll = !!(applyAllCb && applyAllCb.checked);
       overlay.style.display = 'none';
       btnRename.onclick = null;
       btnReplace.onclick = null;
       btnSkip.onclick = null;
-      resolve(action);
+      resolve({ action: action, applyAll: applyAll });
     }
     btnRename.onclick = function() { close('rename'); };
     btnReplace.onclick = function() { close('replace'); };
@@ -1836,6 +1959,7 @@ async function fmRunTransfer(items, destinationTarget, destinationFolderPath, mo
   var skipped = 0;
   var errors = 0;
   var firstErrMsg = '';
+  var batchConflictAction = null;
 
   try {
     for (var i = 0; i < items.length; i++) {
@@ -1862,7 +1986,14 @@ async function fmRunTransfer(items, destinationTarget, destinationFolderPath, mo
         stat = await Desktop.statByPath(destinationTarget, destRel);
       }
       if (stat && stat.exists) {
-        var decision = await fmPromptConflict(baseName, destRel);
+        var decision = batchConflictAction;
+        if (!decision) {
+          var promptRes = await fmPromptConflict(baseName, destRel);
+          decision = (promptRes && promptRes.action) ? promptRes.action : promptRes;
+          if (promptRes && promptRes.applyAll && decision) {
+            batchConflictAction = decision;
+          }
+        }
         if (decision === 'skip') {
           skipped++;
           continue;
@@ -2062,6 +2193,8 @@ async function deleteFolderConfirm(folderName, fileCount, prefix, row) {
 }
 
 function renderBreadcrumb() {
+  var upBtn = document.getElementById('browseUpBtn');
+  if (upBtn) upBtn.disabled = !browsePath;
   var bc = document.getElementById('breadcrumb');
   bc.innerHTML = '';
   var parts = browsePath ? browsePath.split('/') : [];
@@ -2229,13 +2362,30 @@ function renderBrowse() {
     levelFiles = levelFiles.filter(function(f) { return !isVersionFile(f); });
   }
 
+  if (searchVal) {
+    folders = folders.filter(function(folder) {
+      var isGradesDir = (browseTarget === 'grades' && !prefix) || (browseTarget === 'user' && prefix === 'grades/');
+      var isGroupDir = (browseTarget === 'groupParticipation' && !prefix) || (browseTarget === 'user' && (prefix === 'group-participation/' || prefix === 'groupParticipation/'));
+      var isRootUserDir = (browseTarget === 'user' && !prefix);
+      var disp = (isGradesDir && gradeClassNames[folder])
+        ? gradeClassNames[folder]
+        : (isGroupDir && groupClassNames[folder])
+          ? groupClassNames[folder]
+          : isRootUserDir
+            ? fmGetFolderDisplayName(folder, true)
+            : folder;
+      return folder.toLowerCase().indexOf(searchVal) !== -1 || String(disp || '').toLowerCase().indexOf(searchVal) !== -1;
+    });
+  }
+
   if (!folders.length && !levelFiles.length) {
     list.innerHTML = '<div class="state-msg"><span class="state-icon"></span>' + escHtml(tt('rfNoFiles','No files found.')) + '</div>';
+    fmUpdateSelectionUI();
     return;
   }
 
-  // Render folders (hidden when searching to focus on matching files)
-  if (!searchVal) {
+  // Render folders
+  if (folders.length) {
     folders.forEach(function(folder) {
       var row = document.createElement('div');
       row.className = 'folder-row';
@@ -2251,7 +2401,10 @@ function renderBrowse() {
 
       var icon = document.createElement('span');
       icon.className = 'folder-icon';
-      icon.textContent = '';
+      var folderSvg = document.createElement('img');
+      folderSvg.src = '../assets/icons/folder.svg';
+      folderSvg.alt = '';
+      icon.appendChild(folderSvg);
       icon.style.cursor = 'pointer';
 
       var nameEl = document.createElement('span');
@@ -2335,9 +2488,13 @@ function renderBrowse() {
       }
 
       (function(folderName) {
-        icon.addEventListener('click', function() { browsePath = prefix + folderName; renderBrowse(); renderBreadcrumb(); });
-        nameEl.addEventListener('click', function() { browsePath = prefix + folderName; renderBrowse(); renderBreadcrumb(); });
-        cnt.addEventListener('click', function() { browsePath = prefix + folderName; renderBrowse(); renderBreadcrumb(); });
+        row.addEventListener('dblclick', function(ev) {
+          if (ev.target.closest('button,input,a')) return;
+          browsePath = prefix + folderName;
+          fmClearSelection();
+          renderBrowse();
+          renderBreadcrumb();
+        });
         row.addEventListener('contextmenu', function(e) { fmCtxFolder(e, folderName, prefix); });
       })(folder);
 
@@ -2445,6 +2602,9 @@ function renderBrowse() {
   });
 
   fmUpdateSelectionUI();
+  if (typeof window.fmRenderBrowseSidebar === 'function') {
+    window.fmRenderBrowseSidebar();
+  }
 }
 
 function makeBrowseRow(file) {
@@ -2506,15 +2666,21 @@ function makeBrowseRow(file) {
 
   var extRaw = (file.filename || '').split('.').pop().toLowerCase();
   var tagText;
-  if (/^(js|json)$/.test(extRaw)) tagText = 'Data';
-  else if (IMAGE_EXTS.indexOf('.' + extRaw) !== -1) tagText = 'Image';
-  else if (SOUND_EXTS.indexOf('.' + extRaw) !== -1) tagText = 'Sound';
-  else if (extRaw === 'pdf') tagText = 'PDF';
-  else if (extRaw === 'epub') tagText = 'Book';
-  else tagText = extRaw.toUpperCase() || 'FILE';
+  var tagMod = 'data';
+  if (/^(js|json)$/.test(extRaw)) { tagText = 'Data'; tagMod = 'data'; }
+  else if (IMAGE_EXTS.indexOf('.' + extRaw) !== -1) { tagText = 'Image'; tagMod = 'image'; }
+  else if (SOUND_EXTS.indexOf('.' + extRaw) !== -1) { tagText = 'Sound'; tagMod = 'sound'; }
+  else if (extRaw === 'pdf') { tagText = 'PDF'; tagMod = 'pdf'; }
+  else if (extRaw === 'epub') { tagText = 'Book'; tagMod = 'book'; }
+  else if (/^(md|html|txt)$/.test(extRaw)) { tagText = extRaw.toUpperCase(); tagMod = 'doc'; }
+  else { tagText = extRaw.toUpperCase() || 'FILE'; }
+
+  var isMindmapsFolderFile = browseTarget === 'mindmaps' || (browseTarget === 'user' && (file.relativePath || '').startsWith('mindmaps/'));
+  var isConst = /\.(js|json|cstz|zip)$/i.test(file.filename) && isMindmapsFolderFile && !fmIsTemplateMindmapFile(file);
+  if (isConst) { tagMod = 'board'; }
 
   var tag = document.createElement('span');
-  tag.className = 'file-type-tag';
+  tag.className = 'file-type-tag file-type-tag--' + tagMod;
   tag.textContent = tagText;
   row.appendChild(tag);
 
@@ -2536,9 +2702,6 @@ function makeBrowseRow(file) {
   var dirTag = relDir ? (relDir + ' · ') : '';
   meta.textContent = src + dirTag + formatDate(file.mtimeMs || 0) + (kb ? ' · ' + kb : '');
   info.appendChild(meta);
-
-  var isMindmapsFolderFile = browseTarget === 'mindmaps' || (browseTarget === 'user' && (file.relativePath || '').startsWith('mindmaps/'));
-  var isConst = /\.(js|json|cstz|zip)$/i.test(file.filename) && isMindmapsFolderFile && !fmIsTemplateMindmapFile(file);
 
   if (typeof window.appendFileTags === 'function' && window.LinksService) {
     var bUrn = isConst
@@ -2693,7 +2856,7 @@ async function loadBrowse(options) {
   renderBreadcrumb();
 
   var list = document.getElementById('browseList');
-  list.innerHTML = '<div class="state-msg"><span class="state-icon">⏳</span>' + escHtml(tt('rfLoading','Loading…')) + '</div>';
+  list.innerHTML = '<div class="state-msg"><span class="state-icon"><img src="../assets/icons/refresh.svg" alt="" /></span>' + escHtml(tt('rfLoading','Loading…')) + '</div>';
 
   if (!window.Desktop || !Desktop.isElectron()) {
     list.innerHTML = '<div class="state-msg"><span class="state-icon"></span>' + escHtml(tt('rfElectronRequiredPage','Requires the Electron app.')) + '</div>';
@@ -2844,11 +3007,99 @@ document.getElementById('browseList').addEventListener('click', function(ev) {
   if (ev.target === this) fmClearSelection();
 });
 
+function fmNavigateUp() {
+  if (!browsePath) return;
+  var upParts = browsePath.split('/').filter(Boolean);
+  upParts.pop();
+  browsePath = upParts.join('/');
+  fmClearSelection();
+  renderBrowse();
+  renderBreadcrumb();
+}
+
+function fmPasteClipboard() {
+  if (!fmClipboard || !fmClipboard.items || !fmClipboard.items.length) return;
+  if (browseTarget === 'docEditor') {
+    var docDest = fmResolveDocEditorVirtualPath(browsePath);
+    if (!docDest) {
+      showToast(tt('fmDocEditorPasteHint', 'Open a concrete Doc Editor target to paste (Documents / Stylesheets / Templates).'), true);
+      return;
+    }
+    fmRunTransfer(fmClipboard.items, docDest.target, docDest.path, fmClipboard.mode === 'move' ? 'move' : 'copy');
+    return;
+  }
+  fmRunTransfer(fmClipboard.items, browseTarget, browsePath, fmClipboard.mode === 'move' ? 'move' : 'copy');
+}
+
+function fmDeleteSelectedItems(selected) {
+  if (!selected || !selected.length || !window.Desktop || !Desktop.isElectron()) return;
+  var deletable = selected.filter(function(it) {
+    if (it.target === 'user' && !browsePath) {
+      var leaf = fmBaseName(it.relativePath);
+      if (it.kind === 'folder' && SYSTEM_FOLDERS.has(leaf)) return false;
+      if (it.kind === 'file' && SYSTEM_FILES.has(leaf)) return false;
+    }
+    return true;
+  });
+  if (!deletable.length) return;
+  if (deletable.length === 1 && deletable[0].kind === 'folder') {
+    var single = deletable[0];
+    var singleRow = document.querySelector('[data-fm-key="' + CSS.escape(single.key) + '"]');
+    deleteFolderConfirm(fmBaseName(single.relativePath), 0, browsePath ? browsePath + '/' : '', singleRow);
+    return;
+  }
+  (async function() {
+    var confirmMsg = deletable.length === 1
+      ? tt('fmDeleteConfirm', 'Delete this file? This cannot be undone.')
+      : tt('fmDeleteConfirm', 'Delete this file? This cannot be undone.') + ' (' + deletable.length + ')';
+    if (!await showConfirm(confirmMsg)) return;
+    for (var di = 0; di < deletable.length; di++) {
+      var dItem = deletable[di];
+      try {
+        await Desktop.deleteByPath(dItem.target, dItem.relativePath, { trash: dItem.kind !== 'folder' });
+      } catch (_) {}
+    }
+    fmClearSelection();
+    await loadBrowse({ preservePath: true });
+  })();
+}
+
+(function wireBrowseSelectionBar() {
+  var upBtn = document.getElementById('browseUpBtn');
+  if (upBtn) upBtn.addEventListener('click', fmNavigateUp);
+  var moveBtn = document.getElementById('fmSelMoveBtn');
+  if (moveBtn) moveBtn.addEventListener('click', function() { fmMoveCopyViaPicker(fmGetCurrentBrowseSelection(), 'move'); });
+  var copyBtn = document.getElementById('fmSelCopyBtn');
+  if (copyBtn) copyBtn.addEventListener('click', function() { fmMoveCopyViaPicker(fmGetCurrentBrowseSelection(), 'copy'); });
+  var cutBtn = document.getElementById('fmSelCutBtn');
+  if (cutBtn) cutBtn.addEventListener('click', function() {
+    var sel = fmGetCurrentBrowseSelection();
+    if (!sel.length) return;
+    fmClipboard = { mode: 'move', items: sel.map(function(it) { return Object.assign({}, it); }) };
+    fmUpdateSelectionUI();
+    showToast(tt('fmClipboardCut', 'Cut.') + ' ' + sel.length);
+  });
+  var clipCopyBtn = document.getElementById('fmSelClipCopyBtn');
+  if (clipCopyBtn) clipCopyBtn.addEventListener('click', function() {
+    var sel = fmGetCurrentBrowseSelection();
+    if (!sel.length) return;
+    fmClipboard = { mode: 'copy', items: sel.map(function(it) { return Object.assign({}, it); }) };
+    fmUpdateSelectionUI();
+    showToast(tt('fmClipboardCopied', 'Copied.') + ' ' + sel.length);
+  });
+  var pasteBtn = document.getElementById('fmSelPasteBtn');
+  if (pasteBtn) pasteBtn.addEventListener('click', fmPasteClipboard);
+  var delBtn = document.getElementById('fmSelDeleteBtn');
+  if (delBtn) delBtn.addEventListener('click', function() { fmDeleteSelectedItems(fmGetCurrentBrowseSelection()); });
+  var clearBtn = document.getElementById('fmSelClearBtn');
+  if (clearBtn) clearBtn.addEventListener('click', fmClearSelection);
+})();
+
 document.addEventListener('keydown', function(ev) {
   var isBrowseActive = document.getElementById('tab-browse').classList.contains('active');
   var inEditable = !!(ev.target && (ev.target.closest('input,textarea,[contenteditable="true"]')));
   if (ev.key === 'Escape') {
-    var ctxMenu = document.getElementById('fm-ctx-menu');
+    var ctxMenu = document.getElementById('fmCtxMenu');
     if (ctxMenu && ctxMenu.classList.contains('open')) {
       return;
     }
@@ -2876,14 +3127,69 @@ document.addEventListener('keydown', function(ev) {
   }
   if (!isBrowseActive || inEditable) return;
   var mod = ev.ctrlKey || ev.metaKey;
+  var selected = fmGetCurrentBrowseSelection();
+
+  if (!mod && ev.key === 'F2') {
+    if (selected.length === 1) {
+      ev.preventDefault();
+      var rnRow = document.querySelector('[data-fm-key="' + CSS.escape(selected[0].key) + '"]');
+      var rnBtn = rnRow ? rnRow.querySelector('.btn-rename') : null;
+      if (rnBtn && !rnBtn.disabled) rnBtn.click();
+    }
+    return;
+  }
+
+  if (!mod && ev.key === 'Enter') {
+    if (selected.length === 1 && selected[0].kind === 'folder') {
+      ev.preventDefault();
+      var fRow = document.querySelector('[data-fm-key="' + CSS.escape(selected[0].key) + '"]');
+      if (fRow) fRow.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    }
+    return;
+  }
+
+  if (!mod && ev.key === 'Backspace') {
+    if (browsePath) {
+      ev.preventDefault();
+      fmNavigateUp();
+    }
+    return;
+  }
+
+  if (!mod && ev.key === 'Delete') {
+    if (!selected.length) return;
+    ev.preventDefault();
+    fmDeleteSelectedItems(selected);
+    return;
+  }
+
   if (!mod) return;
 
-  var selected = fmGetCurrentBrowseSelection();
+  if (ev.key.toLowerCase() === 'a') {
+    if (!fmVisibleOrder.length) return;
+    ev.preventDefault();
+    fmSelection.clear();
+    fmVisibleOrder.forEach(function(key) {
+      var row = document.querySelector('[data-fm-key="' + CSS.escape(key) + '"]');
+      if (!row) return;
+      fmSelection.set(key, {
+        key: key,
+        scope: 'browse',
+        kind: row.dataset.fmKind,
+        target: row.dataset.fmTarget,
+        relativePath: normPath(row.dataset.fmRelPath || ''),
+        isDirectory: row.dataset.fmKind === 'folder'
+      });
+    });
+    fmUpdateSelectionUI();
+    return;
+  }
 
   if (ev.key.toLowerCase() === 'c') {
     if (!selected.length) return;
     ev.preventDefault();
     fmClipboard = { mode: 'copy', items: selected.map(function(it) { return Object.assign({}, it); }) };
+    fmUpdateSelectionUI();
     showToast(tt('fmClipboardCopied', 'Copied.') + ' ' + selected.length);
     return;
   }
@@ -2892,6 +3198,7 @@ document.addEventListener('keydown', function(ev) {
     if (!selected.length) return;
     ev.preventDefault();
     fmClipboard = { mode: 'move', items: selected.map(function(it) { return Object.assign({}, it); }) };
+    fmUpdateSelectionUI();
     showToast(tt('fmClipboardCut', 'Cut.') + ' ' + selected.length);
     return;
   }
@@ -2899,16 +3206,7 @@ document.addEventListener('keydown', function(ev) {
   if (ev.key.toLowerCase() === 'v') {
     if (!fmClipboard || !fmClipboard.items || !fmClipboard.items.length) return;
     ev.preventDefault();
-    if (browseTarget === 'docEditor') {
-      var docDest = fmResolveDocEditorVirtualPath(browsePath);
-      if (!docDest) {
-        showToast(tt('fmDocEditorPasteHint', 'Open a concrete Doc Editor target to paste (Documents / Stylesheets / Templates).'), true);
-        return;
-      }
-      fmRunTransfer(fmClipboard.items, docDest.target, docDest.path, fmClipboard.mode === 'move' ? 'move' : 'copy');
-      return;
-    }
-    fmRunTransfer(fmClipboard.items, browseTarget, browsePath, fmClipboard.mode === 'move' ? 'move' : 'copy');
+    fmPasteClipboard();
   }
 });
 
@@ -3427,6 +3725,10 @@ function openFmShortcuts() {
     rows: [
       { keys: ['Enter'], desc: t('skmFmConfirm') },
       { keys: ['Escape'], desc: t('skmFmCancel') },
+      { keys: ['F2'], desc: tt('fmRename', 'Rename') },
+      { keys: ['Delete'], desc: tt('fmDelete', 'Delete') },
+      { keys: ['Backspace'], desc: tt('fmFolderUp', 'Up') },
+      { keys: ['Ctrl/Cmd', 'A'], desc: tt('selectAll', 'Select all') },
       { keys: ['Ctrl/Cmd', 'C'], desc: tt('fmClipboardCopied', 'Copy selected') },
       { keys: ['Ctrl/Cmd', 'X'], desc: tt('fmClipboardCut', 'Cut selected') },
       { keys: ['Ctrl/Cmd', 'V'], desc: tt('fmClipboardPaste', 'Paste into current folder') }
@@ -3526,7 +3828,7 @@ function openFmShortcuts() {
     _fmActiveTag = tag;
     var list = document.getElementById('fmTaggedItemsList');
     if (!list) return;
-    list.innerHTML = '<div class="state-msg"><span class="state-icon">⏳</span><span>' + escHtml(tt('sbLoading', 'Loading…')) + ' ' + escHtml(tag) + '…</span></div>';
+    list.innerHTML = '<div class="state-msg"><span class="state-icon"><img src="../assets/icons/refresh.svg" alt="" /></span><span>' + escHtml(tt('sbLoading', 'Loading…')) + ' ' + escHtml(tag) + '…</span></div>';
 
     if (window.LinksService) {
       _fmCachedItems = await LinksService.getItemsForTag(tag);
@@ -3746,7 +4048,7 @@ function openFmShortcuts() {
   window.loadArchivesTab = async function() {
     var container = document.getElementById('fmArchivesList');
     if (!container) return;
-    container.innerHTML = '<div class="state-msg"><span class="state-icon">⏳</span><span>' + tt('rfLoading', 'Loading…') + '</span></div>';
+    container.innerHTML = '<div class="state-msg"><span class="state-icon"><img src="../assets/icons/refresh.svg" alt="" /></span><span>' + tt('rfLoading', 'Loading…') + '</span></div>';
 
     if (!window.Desktop || typeof Desktop.listArchives !== 'function') {
       container.innerHTML = '<div class="state-msg"><span>' + tt('fmArchiveNoArchives', 'No archives created yet.') + '</span></div>';
@@ -3962,7 +4264,7 @@ function openFmShortcuts() {
     var statusEl = document.getElementById('fmWizardStatus');
     var execBtn = document.getElementById('fmWizardExecuteBtn');
     statusEl.style.display = 'block';
-    statusEl.innerHTML = '<span style="color:#333;">⏳ Executing pre-archive safety backup and migrating data stores…</span>';
+    statusEl.innerHTML = '<span style="color:#333;">Executing pre-archive safety backup and migrating data stores…</span>';
     execBtn.disabled = true;
 
     try {
@@ -4005,7 +4307,7 @@ function openFmShortcuts() {
 
     document.getElementById('fmInspectTitle').textContent = arc.name || arc.archiveId;
     var body = document.getElementById('fmInspectBody');
-    body.innerHTML = '<div class="state-msg"><span class="state-icon">⏳</span><span>Loading archive details…</span></div>';
+    body.innerHTML = '<div class="state-msg"><span class="state-icon"><img src="../assets/icons/refresh.svg" alt="" /></span><span>Loading archive details…</span></div>';
 
     try {
       var res = await Desktop.inspectArchive({ archiveId: arc.archiveId });
@@ -4084,7 +4386,7 @@ function openFmShortcuts() {
     var statusEl = document.getElementById('fmRestoreStatus');
     var execBtn = document.getElementById('fmRestoreExecuteBtn');
     statusEl.style.display = 'block';
-    statusEl.innerHTML = '<span style="color:#333;">⏳ Restoring archived datasets…</span>';
+    statusEl.innerHTML = '<span style="color:#333;">Restoring archived datasets…</span>';
     execBtn.disabled = true;
 
     try {
@@ -4792,5 +5094,6 @@ function openFmShortcuts() {
   });
 </script>
 <script src="../js/file-manager/health-check.js"></script>
+<script src="../js/file-manager/browse-sidebar.js"></script>
 </body>
 </html>
