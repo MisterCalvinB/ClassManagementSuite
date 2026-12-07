@@ -4428,9 +4428,11 @@
       }
 
       if (isAdd) {
+        const isWordbanks = S.typeKey === 'wordbanks';
         // Tab bar
         html += `<div style="display:flex;margin-bottom:14px;border:1.5px solid #bbb;border-radius:5px;overflow:hidden;">
       <button id="tab-btn-single" data-mdb-action="switch-add-tab" data-mdb-tab="single" style="flex:1;padding:6px 12px;font-size:0.82rem;font-weight:700;border:none;background:#111;color:#fff;cursor:pointer;"><img src="../assets/icons/file-text.svg" class="btn-icon" alt="" style="filter:brightness(0) invert(1);" /> ${t('mdbTabSingle')}</button>
+      ${isWordbanks ? `<button id="tab-btn-lines" data-mdb-action="switch-add-tab" data-mdb-tab="lines" style="flex:1;padding:6px 12px;font-size:0.82rem;font-weight:700;border:none;background:#fff;color:#111;border-left:1.5px solid #bbb;cursor:pointer;"><img src="../assets/icons/word-card.svg" class="btn-icon" alt="" /> ${t('mdbTabWordLines', 'Words (Lines)')}</button>` : ''}
       <button id="tab-btn-bulk" data-mdb-action="switch-add-tab" data-mdb-tab="bulk" style="flex:1;padding:6px 12px;font-size:0.82rem;font-weight:700;border:none;background:#fff;color:#111;border-left:1.5px solid #bbb;cursor:pointer;"><img src="../assets/icons/table.svg" class="btn-icon" alt="" /> ${t('mdbTabBulkJson')}</button>
       <button id="tab-btn-ai" data-mdb-action="switch-add-tab" data-mdb-tab="ai" style="flex:1;padding:6px 12px;font-size:0.82rem;font-weight:700;border:none;background:#fff;color:#111;border-left:1.5px solid #bbb;cursor:pointer;"><img src="../assets/icons/sparkles.svg" class="btn-icon btn-icon-xs" alt="" /> ${t('mdbTabAiGenerate', 'Generate with AI')}</button>
     </div>`;
@@ -4458,6 +4460,25 @@
           for (const field of activeSchema) html += buildFieldInputHtml(field, {});
         }
         html += `</div>`;
+
+        // Wordbank multi-line / comma-separated tab (hidden by default, wordbanks only)
+        if (isWordbanks) {
+          html += `<div id="tab-lines-content" class="hidden">
+      <div class="form-field">
+        <div class="mdb-word-lines-hd">
+          <label class="form-lbl" for="ff-_wordLines">${t('mdbWordLinesLabel', 'Words (one per line or comma-separated)')}</label>
+          <span id="word-lines-count" class="mdb-word-lines-count">${t('mdbWordLinesCount', '{count} words').replace('{count}', '0')}</span>
+        </div>
+        <textarea id="ff-_wordLines" rows="10" data-mdb-input="word-lines" placeholder="${esc(t('mdbWordLinesPlaceholder', 'apple\nbanana\ncherry\n\nor: apple, banana, cherry'))}"></textarea>
+        <div class="form-hint">${t('mdbHintWordLines', 'Enter one word per line or separate words with commas (auto-detected). Empty entries are ignored and whitespace is trimmed.')}</div>
+      </div>
+      <label class="mdb-word-lines-dedup">
+        <input type="checkbox" id="ff-_wordLinesSkipDup" checked />
+        <span>${t('mdbWordLinesSkipDup', 'Skip words that already exist in the target file')}</span>
+      </label>
+      <div id="word-lines-err" class="form-err"></div>
+    </div>`;
+        }
 
         // Bulk tab (hidden by default)
         html += `<div id="tab-bulk-content" class="hidden">
@@ -4493,41 +4514,70 @@
       return html;
     }
 
+    function parseWordLinesInput(rawText) {
+      const text = String(rawText || '');
+      const hasNewline = /\r?\n/.test(text);
+      const hasComma = text.includes(',');
+      const mode = hasComma && hasNewline ? 'mixed' : hasComma ? 'comma' : 'line';
+      const words = text.split(/[\r\n,]+/).map(s => s.trim()).filter(Boolean);
+      return { words, mode };
+    }
+
+    function updateWordLinesCount() {
+      const el = $('ff-_wordLines');
+      const countEl = $('word-lines-count');
+      if (!el || !countEl) return;
+      const { words, mode } = parseWordLinesInput(el.value);
+      const count = words.length;
+      const tpl = count === 1
+        ? t('mdbWordLinesCountSingular', '{count} word')
+        : t('mdbWordLinesCount', '{count} words');
+      let label = tpl.replace('{count}', String(count));
+      if (count > 0) {
+        const modeLabel = mode === 'comma'
+          ? t('mdbWordLinesModeComma', 'comma-separated')
+          : mode === 'mixed'
+            ? t('mdbWordLinesModeMixed', 'lines & commas')
+            : t('mdbWordLinesModeLine', 'per line');
+        label += ` (${modeLabel})`;
+      }
+      countEl.textContent = label;
+      const errEl = $('word-lines-err');
+      if (errEl && count > 0) errEl.textContent = '';
+    }
+
     function switchAddTab(tab) {
       const isBulk = tab === 'bulk';
       const isAi = tab === 'ai';
-      const isSingle = !isBulk && !isAi;
+      const isLines = tab === 'lines';
+      const isSingle = !isBulk && !isAi && !isLines;
 
       $('tab-single-content')?.classList.toggle('hidden', !isSingle);
+      $('tab-lines-content')?.classList.toggle('hidden', !isLines);
       $('tab-bulk-content')?.classList.toggle('hidden', !isBulk);
       $('tab-ai-content')?.classList.toggle('hidden', !isAi);
 
-      const btnSingle = $('tab-btn-single');
-      const btnBulk = $('tab-btn-bulk');
-      const btnAi = $('tab-btn-ai');
+      const tabs = [
+        [isSingle, $('tab-btn-single')],
+        [isLines, $('tab-btn-lines')],
+        [isBulk, $('tab-btn-bulk')],
+        [isAi, $('tab-btn-ai')]
+      ];
+      for (const [active, btn] of tabs) {
+        if (!btn) continue;
+        btn.style.background = active ? '#111' : '#fff';
+        btn.style.color = active ? '#fff' : '#111';
+        const img = btn.querySelector('.btn-icon');
+        if (img) img.style.filter = active ? 'brightness(0) invert(1)' : 'none';
+      }
 
-      if (btnSingle) {
-        btnSingle.style.background = isSingle ? '#111' : '#fff';
-        btnSingle.style.color = isSingle ? '#fff' : '#111';
-        const img = btnSingle.querySelector('.btn-icon');
-        if (img) img.style.filter = isSingle ? 'brightness(0) invert(1)' : 'none';
-      }
-      if (btnBulk) {
-        btnBulk.style.background = isBulk ? '#111' : '#fff';
-        btnBulk.style.color = isBulk ? '#fff' : '#111';
-        const img = btnBulk.querySelector('.btn-icon');
-        if (img) img.style.filter = isBulk ? 'brightness(0) invert(1)' : 'none';
-      }
-      if (btnAi) {
-        btnAi.style.background = isAi ? '#111' : '#fff';
-        btnAi.style.color = isAi ? '#fff' : '#111';
-        const img = btnAi.querySelector('.btn-icon');
-        if (img) img.style.filter = isAi ? 'brightness(0) invert(1)' : 'none';
-        if (isAi && window.MdbAi && typeof window.MdbAi.renderAddAiTabContent === 'function') {
-          const aiWrap = $('tab-ai-content');
-          if (aiWrap && !aiWrap.hasChildNodes()) {
-            window.MdbAi.renderAddAiTabContent(aiWrap);
-          }
+      if (isLines) {
+        updateWordLinesCount();
+        $('ff-_wordLines')?.focus();
+      } else if (isAi && window.MdbAi && typeof window.MdbAi.renderAddAiTabContent === 'function') {
+        const aiWrap = $('tab-ai-content');
+        if (aiWrap && !aiWrap.hasChildNodes()) {
+          window.MdbAi.renderAddAiTabContent(aiWrap);
         }
       }
     }
@@ -4549,6 +4599,63 @@
             showToast(t('mdbAlertLoadTargetFailed'), true);
             return;
           }
+        }
+
+        const linesEl = $('ff-_wordLines');
+        const isLines = linesEl && !$('tab-lines-content')?.classList.contains('hidden');
+        if (isLines) {
+          const errEl = $('word-lines-err');
+          if (errEl) errEl.textContent = '';
+          const { words: rawWords } = parseWordLinesInput(linesEl.value);
+          if (!rawWords.length) {
+            if (errEl) errEl.textContent = t('mdbErrWordLinesEmpty', 'Enter at least one word (per line or comma-separated).');
+            return;
+          }
+          const skipDup = Boolean($('ff-_wordLinesSkipDup')?.checked);
+          const seen = new Set();
+          if (skipDup) {
+            for (const rec of S.files[fi].records) {
+              const existing = String(rec?.word || rec?.w || '').trim().toLowerCase();
+              if (existing) seen.add(existing);
+            }
+          }
+          const newRecords = [];
+          let skipped = 0;
+          for (const w of rawWords) {
+            const norm = w.toLowerCase();
+            if (skipDup && seen.has(norm)) {
+              skipped++;
+              continue;
+            }
+            if (skipDup) seen.add(norm);
+            const rec = { word: w };
+            indexRecord(rec);
+            newRecords.push(rec);
+          }
+          if (!newRecords.length) {
+            if (errEl) errEl.textContent = t('mdbErrWordLinesAllDup', 'All entered words already exist in the target file.');
+            return;
+          }
+          S.files[fi].records.push(...newRecords);
+          if (!await saveFile(fi)) {
+            S.files[fi].records.splice(-newRecords.length, newRecords.length);
+            return;
+          }
+          try {
+            const _chan = new BroadcastChannel('cmt_data_sync');
+            _chan.postMessage({ file: 'vocab.json', type: 'vocab', action: 'updated', count: newRecords.length });
+          } catch (_) {}
+          const toastMsg = skipped > 0
+            ? t('mdbToastWordLinesAddedSkipped', 'Added {count} word(s) ({skipped} duplicate(s) skipped).')
+                .replace('{count}', String(newRecords.length))
+                .replace('{skipped}', String(skipped))
+            : t('mdbToastWordLinesAdded', 'Added {count} word(s).')
+                .replace('{count}', String(newRecords.length));
+          showToast(toastMsg);
+          closeEdit();
+          S.schema = buildSchema(getAllRecords());
+          renderAll();
+          return;
         }
 
         if (isBulk) {

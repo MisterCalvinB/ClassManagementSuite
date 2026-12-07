@@ -772,6 +772,7 @@
       else if (act === 'all-search') setAllFieldsFilterDebounced(el.value);
       else if (act === 'ms-filter') mdbMsFilterList(el);
       else if (act === 'col-filter') setFilterDebounced(el.getAttribute('data-filter-key') || '', el.value);
+      else if (act === 'word-lines') updateWordLinesCount();
       else if (act === 'inline-color-picker') {
         var wrap = el.closest('.cell-inline-color-wrap');
         var txtEl = wrap ? wrap.querySelector('.cell-inline-input') : null;

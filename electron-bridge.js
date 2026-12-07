@@ -1334,6 +1334,27 @@
     return false;
   }
 
+  async function clipboardWriteImage(dataUrl) {
+    const api = getDesktopApi();
+    if (api && typeof api.clipboardWriteImage === 'function') {
+      try {
+        return await api.clipboardWriteImage(dataUrl);
+      } catch (e) {
+        console.error('electron-bridge: clipboardWriteImage error:', e);
+      }
+    }
+    return false;
+  }
+
+  async function captureHtmlImage(request) {
+    if (!isElectron()) return null;
+    const api = getDesktopApi();
+    if (api && typeof api.captureHtmlImage === 'function') {
+      return api.captureHtmlImage(request);
+    }
+    return null;
+  }
+
   async function getScreenSources(types) {
     const api = getDesktopApi();
     if (api && typeof api.getScreenSources === 'function') {
@@ -1628,6 +1649,8 @@
     isAlwaysOnTop,
     printHtml,
     printPdf,
+    captureHtmlImage,
+    clipboardWriteImage,
     getPdfExportSettings,
     exportDocx,
     exportOdt,

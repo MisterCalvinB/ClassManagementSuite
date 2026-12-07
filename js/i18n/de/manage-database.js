@@ -577,5 +577,19 @@
   "mdbWizSummaryFormat": "Format:",
   "mdbWizSummaryRecords": "Einträge:",
   "mdbWizSummaryCols": "Spalten:",
-  "mdbHintChipItemsAbbr": "Eine pro Zeile. Optionale Abkürzung in eckigen Klammern hinzufügen: Active contributor [AC]"
+  "mdbHintChipItemsAbbr": "Eine pro Zeile. Optionale Abkürzung in eckigen Klammern hinzufügen: Active contributor [AC]",
+  "mdbTabWordLines": "Wortliste",
+  "mdbWordLinesLabel": "Wörter (eines pro Zeile oder kommagetrennt)",
+  "mdbWordLinesPlaceholder": "Apfel\nBanane\nKirsche\n\noder: Apfel, Banane, Kirsche",
+  "mdbHintWordLines": "Geben Sie ein Wort pro Zeile ein oder trennen Sie Wörter mit Kommas (automatisch erkannt). Leere Einträge werden ignoriert und Leerzeichen entfernt.",
+  "mdbWordLinesSkipDup": "Wörter überspringen, die bereits in der Zieldatei vorhanden sind",
+  "mdbWordLinesCount": "{count} Wörter",
+  "mdbWordLinesCountSingular": "{count} Wort",
+  "mdbWordLinesModeLine": "pro Zeile",
+  "mdbWordLinesModeComma": "kommagetrennt",
+  "mdbWordLinesModeMixed": "Zeilen & Kommas",
+  "mdbErrWordLinesEmpty": "Geben Sie mindestens ein Wort ein (pro Zeile oder kommagetrennt).",
+  "mdbErrWordLinesAllDup": "Alle eingegebenen Wörter sind bereits in der Zieldatei vorhanden.",
+  "mdbToastWordLinesAdded": "{count} Wort/Wörter hinzugefügt.",
+  "mdbToastWordLinesAddedSkipped": "{count} Wort/Wörter hinzugefügt ({skipped} Duplikat(e) übersprungen)."
 });

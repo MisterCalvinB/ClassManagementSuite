@@ -101,6 +101,9 @@
       document.getElementById("btn-print-results").addEventListener("click", printTestResults);
       document.getElementById("btn-export-test-docx").addEventListener("click", exportActiveTestDocx);
       document.getElementById("btn-export-test-html").addEventListener("click", exportActiveTestHtml);
+      document.getElementById("btn-copy-test-picture")?.addEventListener("click", () => {
+        if (typeof copyActiveTestAsPicture === 'function') copyActiveTestAsPicture();
+      });
 
       // Test & Summary export dropdown toggles with hover grace delay
       const setupExportDropdown = (triggerId, menuId, dropdownId) => {
@@ -191,6 +194,9 @@
       document.getElementById("btn-cmp-export-html")?.addEventListener("click", () => {
         if (typeof exportCompareHtml === 'function') exportCompareHtml();
       });
+      document.getElementById("btn-cmp-export-picture")?.addEventListener("click", () => {
+        if (typeof copyCompareAsPicture === 'function') copyCompareAsPicture();
+      });
 
       document.getElementById("btn-cmp-select-all")?.addEventListener("click", () => {
         if (typeof getCompareFilteredClasses === 'function') {
@@ -259,6 +265,9 @@
       document.getElementById("gs-report-btn-pdf").addEventListener("click", exportCurrentReportPdf);
       document.getElementById("gs-report-btn-html").addEventListener("click", exportCurrentReportHtml);
       document.getElementById("gs-report-btn-docx").addEventListener("click", exportCurrentReportDocx);
+      document.getElementById("gs-report-btn-copy-picture")?.addEventListener("click", () => {
+        if (typeof copyCurrentReportAsPicture === 'function') copyCurrentReportAsPicture();
+      });
       document.getElementById("gs-report-modal-close").addEventListener("click", closeReportModal);
       document.getElementById("gs-report-modal-overlay").addEventListener("click", e => {
         if (e.target === document.getElementById("gs-report-modal-overlay")) closeReportModal();
@@ -954,6 +963,14 @@
         const sem = await pickSemesterForReport();
         if (!sem) return;
         exportSemesterGradesOds(classObj, sem);
+      });
+
+      document.getElementById("btn-copy-semester-picture")?.addEventListener("click", async () => {
+        const classObj = getActiveClass();
+        if (!classObj) return;
+        const sem = await pickSemesterForReport();
+        if (!sem) return;
+        if (typeof copySemesterAsPicture === 'function') copySemesterAsPicture(classObj, sem);
       });
 
       document.getElementById("btn-export").addEventListener("click", exportJson);

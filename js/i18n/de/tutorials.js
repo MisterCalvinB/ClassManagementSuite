@@ -378,5 +378,13 @@
   "tutGcAiTitle": "Offline-KI-Modelle",
   "tutGcAiText": "Laden und verwalten Sie lokale Whisper-Spracherkennung und Offline-Sprachmodelle ganz ohne Cloud.",
   "tutGcRemoteTitle": "Fernzugriff & Diagnose",
-  "tutGcRemoteText": "Konfigurieren Sie den mobilen Fernzugriff, prüfen Sie Absturzberichte oder öffnen Sie die Audit-Konsole."
+  "tutGcRemoteText": "Konfigurieren Sie den mobilen Fernzugriff, prüfen Sie Absturzberichte oder öffnen Sie die Audit-Konsole.",
+  "tutLt1Title": "Wort- & Inhaltsfilter",
+  "tutLt1Text": "Filtern Sie die aktive Wortbank nach Niveau, Thema, Wortart, Anfangsbuchstabe, Länge, Stichwörtern, Quelle oder Favoriten. Klicken Sie auf Aktive Wörter, um die Treffer anzuzeigen, oder auf Zurücksetzen.",
+  "tutLt2Title": "Team-Modus",
+  "tutLt2Text": "Fügen Sie Teams hinzu, um Punkte über mehrere Runden zu erfassen. Nutzen Sie Punkte zurücksetzen zwischen Runden oder Teams löschen für das Einzelspiel.",
+  "tutLt3Title": "Spiele & Werkzeuge",
+  "tutLt3Text": "Wählen Sie unten ein Wortschatzspiel, eine Grammatikübung, ein Quiz oder ein Werkzeug, um es mit Ihren aktiven Filtern zu starten.",
+  "tutLt4Title": "Wie funktioniert alles?",
+  "tutLt4Text": "Öffnen Sie jederzeit die Anleitung für eine Übersicht der Spielregeln, Tastenkürzel sowie der Wortbanken und Filter."
 });

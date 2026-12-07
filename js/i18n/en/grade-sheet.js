@@ -1223,5 +1223,13 @@
   "gsFsAlreadyFrozenPt": "Already frozen Participation: {list}",
   "gsFsAlreadyCompleted": "Completed on {date}",
   "gsFsToastCompleted": "Semester marked completed! {n} participation test(s) frozen.",
-  "gsFsToastReopened": "Semester reopened."
+  "gsFsToastReopened": "Semester reopened.",
+  "gsReportBtnCopyPicture": "Copy as Picture",
+  "gsOptionCopyPicture": "Copy as Picture (WebP)",
+  "gsOptionCopySemesterPictureDesc": "Copy semester grade sheet as a WebP image to clipboard",
+  "gsOptionCopyTestPictureDesc": "Copy test results sheet as a WebP image to clipboard",
+  "gsOptionCopyComparePictureDesc": "Copy class comparison report as a WebP image to clipboard",
+  "gsCopyingPicture": "Rendering WebP picture...",
+  "gsCopyPictureSuccess": "Copied grade sheet picture (WebP) to clipboard",
+  "gsCopyPictureFailed": "Could not copy picture to clipboard"
 });

@@ -687,6 +687,19 @@ function registerDocExportIpc(ctx) {
     return false;
   });
 
+  ipcMain.handle('app:clipboard-write-image', (_event, dataUrl) => {
+    try {
+      const { nativeImage } = require('electron');
+      if (!clipboard || !nativeImage || !dataUrl) return false;
+      const img = nativeImage.createFromDataURL(String(dataUrl));
+      if (img && !img.isEmpty()) {
+        clipboard.writeImage(img);
+        return true;
+      }
+    } catch (e) { }
+    return false;
+  });
+
   ipcMain.handle('app:export-docx', async (event, request = {}) => {
     try {
       const { _markedDocx, MM2T, parseCssColor, parseCssLineHeight, parseCssFontSize, PAGE_SIZES_MM_DOCX, docxBlockTokens, docxBlocksFromAst, docxAlign, Document, Packer, Paragraph, Footer, PageNumber, TextRun } = _getDocxExporter();

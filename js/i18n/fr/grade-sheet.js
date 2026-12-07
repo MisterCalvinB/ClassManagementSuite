@@ -1223,5 +1223,13 @@
   "gsFsAlreadyFrozenPt": "Participation déjà figée : {list}",
   "gsFsAlreadyCompleted": "Terminé le {date}",
   "gsFsToastCompleted": "Semestre marqué comme terminé ! {n} note(s) de participation figée(s).",
-  "gsFsToastReopened": "Semestre rouvert."
+  "gsFsToastReopened": "Semestre rouvert.",
+  "gsReportBtnCopyPicture": "Copier en image",
+  "gsOptionCopyPicture": "Copier en image (WebP)",
+  "gsOptionCopySemesterPictureDesc": "Copier le relevé semestriel en image WebP dans le presse-papiers",
+  "gsOptionCopyTestPictureDesc": "Copier la feuille de résultats en image WebP dans le presse-papiers",
+  "gsOptionCopyComparePictureDesc": "Copier le rapport comparatif en image WebP dans le presse-papiers",
+  "gsCopyingPicture": "Génération de l'image WebP...",
+  "gsCopyPictureSuccess": "Image WebP du relevé copiée dans le presse-papiers",
+  "gsCopyPictureFailed": "Impossible de copier l'image dans le presse-papiers"
 });

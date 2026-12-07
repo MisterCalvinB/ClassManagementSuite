@@ -356,6 +356,13 @@
                   <div class="dropdown-item-desc" data-i18n="gsOptionExportHtmlDesc">Offline interactive semester table with live editing</div>
                 </div>
               </button>
+              <button class="dropdown-item" id="btn-copy-semester-picture">
+                <img src="../assets/icons/copy.svg" class="btn-icon" alt="" />
+                <div class="dropdown-item-text">
+                  <div class="dropdown-item-title" data-i18n="gsOptionCopyPicture">Copy as Picture (WebP)</div>
+                  <div class="dropdown-item-desc" data-i18n="gsOptionCopySemesterPictureDesc">Copy semester grade sheet as a WebP image to clipboard</div>
+                </div>
+              </button>
             </div>
           </div>
           <div class="dropdown dropdown-hover" id="summary-manage-class-dropdown">
@@ -496,6 +503,13 @@
                   <div class="dropdown-item-desc" data-i18n="gsOptionExportTestHtmlDesc">Offline printable test result sheets</div>
                 </div>
               </button>
+              <button class="dropdown-item" id="btn-copy-test-picture">
+                <img src="../assets/icons/copy.svg" class="btn-icon" alt="" />
+                <div class="dropdown-item-text">
+                  <div class="dropdown-item-title" data-i18n="gsOptionCopyPicture">Copy as Picture (WebP)</div>
+                  <div class="dropdown-item-desc" data-i18n="gsOptionCopyTestPictureDesc">Copy test results sheet as a WebP image to clipboard</div>
+                </div>
+              </button>
 
               <div class="dropdown-section-header" data-i18n="gsSectionCriteriaExports">Criteria &amp; Rubrics</div>
               <button class="dropdown-item" id="btn-export-criteria-pdf">
@@ -620,6 +634,13 @@
                 <div class="dropdown-item-text">
                   <div class="dropdown-item-title" data-i18n="gsCmpExportCompareHtml">Standalone HTML Page (.html)</div>
                   <div class="dropdown-item-desc">Offline interactive comparative dashboard</div>
+                </div>
+              </button>
+              <button class="dropdown-item" id="btn-cmp-export-picture">
+                <img src="../assets/icons/copy.svg" class="btn-icon" alt="" />
+                <div class="dropdown-item-text">
+                  <div class="dropdown-item-title" data-i18n="gsOptionCopyPicture">Copy as Picture (WebP)</div>
+                  <div class="dropdown-item-desc" data-i18n="gsOptionCopyComparePictureDesc">Copy class comparison report as a WebP image to clipboard</div>
                 </div>
               </button>
             </div>
@@ -2468,6 +2489,7 @@
             <button id="gs-report-btn-pdf" class="btn primary" type="button"><img src="../assets/icons/printer.svg" class="btn-icon" alt="" /> <span data-i18n="gsReportBtnExportPdf">Export PDF</span></button>
             <button id="gs-report-btn-html" class="btn" type="button"><img src="../assets/icons/file-text.svg" class="btn-icon" alt="" /> <span data-i18n="gsReportBtnExportHtml">Export HTML</span></button>
             <button id="gs-report-btn-docx" class="btn" type="button"><img src="../assets/icons/document-editor.svg" class="btn-icon" alt="" /> <span data-i18n="gsReportBtnExportDocx">Export DOCX</span></button>
+            <button id="gs-report-btn-copy-picture" class="btn" type="button"><img src="../assets/icons/copy.svg" class="btn-icon" alt="" /> <span data-i18n="gsReportBtnCopyPicture">Copy as Picture</span></button>
             <button id="gs-report-modal-close" class="btn" type="button" style="border: 2px solid #111;"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /></button>
           </div>
         </div>
@@ -2801,6 +2823,7 @@
   <script src="../js/grade-sheet/gs-timeline-compare.js"></script>
   <script src="../js/grade-sheet/gs-report-templates.js"></script>
   <script src="../js/grade-sheet/gs-exports-reports.js"></script>
+  <script src="../js/grade-sheet/gs-picture-export.js"></script>
   <script src="../js/pages/grade-sheet.js"></script>
 <!-- Credits Modal -->
 <div id="credits-overlay" data-ev-25="1" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:99999;align-items:center;justify-content:center;">

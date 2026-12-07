@@ -1223,5 +1223,13 @@
   "gsFsAlreadyFrozenPt": "Bereits eingefrorene Beteiligung: {list}",
   "gsFsAlreadyCompleted": "Abgeschlossen am {date}",
   "gsFsToastCompleted": "Semester abgeschlossen! {n} Beteiligungsnote(n) eingefroren.",
-  "gsFsToastReopened": "Semester wieder geöffnet."
+  "gsFsToastReopened": "Semester wieder geöffnet.",
+  "gsReportBtnCopyPicture": "Als Bild kopieren",
+  "gsOptionCopyPicture": "Als Bild kopieren (WebP)",
+  "gsOptionCopySemesterPictureDesc": "Semesternotenblatt als WebP-Bild in die Zwischenablage kopieren",
+  "gsOptionCopyTestPictureDesc": "Prüfungsergebnisse als WebP-Bild in die Zwischenablage kopieren",
+  "gsOptionCopyComparePictureDesc": "Klassenvergleichsbericht als WebP-Bild in die Zwischenablage kopieren",
+  "gsCopyingPicture": "WebP-Bild wird erstellt...",
+  "gsCopyPictureSuccess": "Notenblatt-Bild (WebP) in die Zwischenablage kopiert",
+  "gsCopyPictureFailed": "Bild konnte nicht in die Zwischenablage kopiert werden"
 });

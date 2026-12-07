@@ -378,5 +378,13 @@
   "tutGcAiTitle": "Offline AI Models",
   "tutGcAiText": "Download and manage local Whisper speech-to-text and offline language models with zero cloud dependency.",
   "tutGcRemoteTitle": "Remote & Diagnostics",
-  "tutGcRemoteText": "Configure mobile remote access, inspect crash dumps, or open the live Audit Console."
+  "tutGcRemoteText": "Configure mobile remote access, inspect crash dumps, or open the live Audit Console.",
+  "tutLt1Title": "Word & Content Filters",
+  "tutLt1Text": "Filter the active wordbank by level, theme, word type, starting letter, length, keywords, source, or starred items. Click Words Active to inspect the matching list or Reset to clear filters.",
+  "tutLt2Title": "Team Mode",
+  "tutLt2Text": "Add teams to track scores across games. Use Reset Scores between rounds or Clear Teams to return to solo play.",
+  "tutLt3Title": "Games & Tools",
+  "tutLt3Text": "Pick any vocabulary game, grammar activity, quiz, or classroom tool below to launch it using your active filters.",
+  "tutLt4Title": "How It Works",
+  "tutLt4Text": "Open the guide at any time for an overview of game rules, keyboard shortcuts, and how wordbanks and filters work."
 });

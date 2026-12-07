@@ -378,5 +378,13 @@
   "tutGcAiTitle": "Modèles IA hors ligne",
   "tutGcAiText": "Téléchargez et gérez les modèles locaux Whisper (dictée vocale) et LLM sans aucune dépendance cloud.",
   "tutGcRemoteTitle": "À distance et diagnostics",
-  "tutGcRemoteText": "Configurez l'accès mobile à distance, consultez les rapports d'erreur ou ouvrez la Console d'audit."
+  "tutGcRemoteText": "Configurez l'accès mobile à distance, consultez les rapports d'erreur ou ouvrez la Console d'audit.",
+  "tutLt1Title": "Filtres de mots et contenus",
+  "tutLt1Text": "Filtrez la banque de mots par niveau, thème, type, lettre initiale, longueur, mots-clés, source ou favoris. Cliquez sur Mots actifs pour voir la liste correspondante ou sur Réinitialiser pour effacer les filtres.",
+  "tutLt2Title": "Mode Équipe",
+  "tutLt2Text": "Ajoutez des équipes pour suivre les scores d'une manche à l'autre. Utilisez Réinitialiser les scores entre les parties ou Effacer les équipes pour jouer en solo.",
+  "tutLt3Title": "Jeux et outils",
+  "tutLt3Text": "Choisissez ci-dessous un jeu de vocabulaire, une activité de grammaire, un quiz ou un outil pour le lancer avec vos filtres actifs.",
+  "tutLt4Title": "Comment ça fonctionne ?",
+  "tutLt4Text": "Ouvrez le guide à tout moment pour consulter les règles des jeux, les raccourcis clavier et le fonctionnement des banques de mots."
 });

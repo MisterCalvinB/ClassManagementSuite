@@ -136,10 +136,15 @@
   function findSemesterForDate(ds) {
     var cfg = state.cfg;
     if (!cfg || !Array.isArray(cfg.semesters) || !cfg.semesters.length) return null;
+    var termsPerYear = Number(cfg.termsPerYear) || 2;
     for (var i = 0; i < cfg.semesters.length; i++) {
       var s = cfg.semesters[i];
       if (s && s.semesterStart && s.semesterEnd && ds >= s.semesterStart && ds <= s.semesterEnd) {
-        return { sem: s, semKey: 'sem' + (i + 1) };
+        var year = s.year || '';
+        var sameYear = cfg.semesters.filter(function (x) { return (x && (x.year || '')) === year; });
+        var idxInYear = sameYear.indexOf(s);
+        if (idxInYear < 0) idxInYear = i;
+        return { sem: s, semKey: 'sem' + ((idxInYear % termsPerYear) + 1) };
       }
     }
     return null;
@@ -156,6 +161,14 @@
         var end = h.dateTo || h.date;
         if (ds >= h.date && ds <= end) return true;
       }
+    }
+    return false;
+  }
+
+  function isNoClassAllDate(ds, semInfo) {
+    var cfg = state.cfg;
+    var sems = semInfo && semInfo.sem ? [semInfo.sem] : (cfg && Array.isArray(cfg.semesters) ? cfg.semesters : []);
+    for (var i = 0; i < sems.length; i++) {
       var ncs = (sems[i] && sems[i].noClassRanges) || [];
       for (var k = 0; k < ncs.length; k++) {
         var nc = ncs[k];
@@ -188,6 +201,7 @@
     var cfg = state.cfg;
     var semInfo = findSemesterForDate(ds);
     var holiday = isHolidayDate(ds, semInfo);
+    var noClassAll = isNoClassAllDate(ds, semInfo);
     var dow = parseYmd(ds).getDay();
     var events = [];
     var consumed = Object.create(null);
@@ -197,7 +211,9 @@
     var seenEntryIds = Object.create(null);
     for (var i = 0; i < state.entries.length; i++) {
       var e = state.entries[i];
-      if (!e || e.date !== ds || e.isCorrectionDeadline || e.type === 'correction-deadline') continue;
+      if (!e || !e.date || e.isCorrectionDeadline || e.type === 'correction-deadline') continue;
+      var matchesDate = (e.date === ds) || (e.dateTo && e.dateTo >= e.date && ds >= e.date && ds <= e.dateTo);
+      if (!matchesDate) continue;
       if (e.type === 'holiday') {
         holiday = true;
         continue;
@@ -206,15 +222,19 @@
         if (seenEntryIds[e.id]) continue;
         seenEntryIds[e.id] = true;
       }
-      var k = e.classId || '';
-      if (!emap[k]) emap[k] = [];
-      emap[k].push(e);
+      var cids = (Array.isArray(e.classIds) && e.classIds.length) ? e.classIds : (e.classId ? [e.classId] : ['']);
+      for (var ci = 0; ci < cids.length; ci++) {
+        var k = cids[ci] || '';
+        if (!emap[k]) emap[k] = [];
+        emap[k].push(e);
+      }
     }
 
     function pushEntryEvent(cid, ent, slot) {
       events.push({
         date: ds,
         classId: cid,
+        classIds: (ent && Array.isArray(ent.classIds) && ent.classIds.length) ? ent.classIds.slice() : null,
         time: (ent && ent.time) || (slot && slot.time) || '',
         timeEnd: (ent && ent.timeEnd) || (slot && slot.timeEnd) || '',
         type: (ent && ent.type) || 'lesson',
@@ -229,8 +249,8 @@
       });
     }
 
-    // Scheduled classes inside semester range (when not on holiday)
-    if (!holiday && cfg && cfg.classes && semInfo) {
+    // Scheduled classes inside semester range (when not on holiday or all-class no-class range)
+    if (!holiday && !noClassAll && cfg && cfg.classes && semInfo) {
       var semKey = semInfo.semKey;
       var classIds = Object.keys(cfg.classes);
       for (var c = 0; c < classIds.length; c++) {
@@ -303,7 +323,8 @@
           var oe = list[li];
           events.push({
             date: ds,
-            classId: oe.classId || '',
+            classId: ecid || oe.classId || '',
+            classIds: (Array.isArray(oe.classIds) && oe.classIds.length) ? oe.classIds.slice() : null,
             time: oe.time || '',
             timeEnd: oe.timeEnd || '',
             type: oe.type || 'lesson',
@@ -376,7 +397,10 @@
     var hidePast = !!prefs.hidePastToday && ds === today;
     return (events || []).filter(function (ev) {
       if (hiddenTypes.indexOf(ev.type || 'lesson') !== -1) return false;
-      if (clsFilter && ev.classId !== clsFilter) return false;
+      if (clsFilter) {
+        var matchesClass = ev.classId === clsFilter || (Array.isArray(ev.classIds) && ev.classIds.indexOf(clsFilter) !== -1);
+        if (!matchesClass) return false;
+      }
       if (hidePast && isPastEventToday(ev)) return false;
       return true;
     });
@@ -1010,31 +1034,25 @@
     state.dateCache = Object.create(null);
 
     try {
-      var targetFile = classId ? ('planner/planner-' + classId + '.js') : 'planner-entries.js';
-      if (classId) {
-        var existing = [];
-        try {
-          var rr = await global.Desktop.readByPath('user', targetFile);
-          if (rr && rr.content) {
-            var m = rr.content.match(/PLANNER_ENTRIES_BY_CLASS\[[^\]]+\]\s*=\s*(\[[\s\S]*?\]);/);
+      var cidKey = classId || '__unassigned';
+      var targetFile = 'planner/' + cidKey + '.js';
+      var existing = [];
+      try {
+        var rr = await global.Desktop.readByPath('user', targetFile);
+        if (rr && rr.content) {
+          var sb = { PLANNER_ENTRIES_BY_CLASS: {} };
+          try { (new Function('window', rr.content))(sb); } catch (_) {}
+          if (sb.PLANNER_ENTRIES_BY_CLASS && Array.isArray(sb.PLANNER_ENTRIES_BY_CLASS[cidKey])) {
+            existing = sb.PLANNER_ENTRIES_BY_CLASS[cidKey];
+          } else {
+            var m = rr.content.match(/PLANNER_ENTRIES_BY_CLASS\[[^\]]+\]\s*=\s*(\[[\s\S]*\])\s*;/);
             if (m) existing = JSON.parse(m[1]);
           }
-        } catch (_) {}
-        existing.push(newEntry);
-        var jsOut = 'window.PLANNER_ENTRIES_BY_CLASS = window.PLANNER_ENTRIES_BY_CLASS || {};\nwindow.PLANNER_ENTRIES_BY_CLASS[' + JSON.stringify(classId) + '] = ' + JSON.stringify(existing, null, 2) + ';\n';
-        await global.Desktop.saveText('user', targetFile, jsOut);
-      } else {
-        var legacy = [];
-        try {
-          var r2 = await global.Desktop.readByPath('user', 'planner-entries.js');
-          if (r2 && r2.content) {
-            var m2 = r2.content.match(/PLANNER_ENTRIES\s*=\s*(\[[\s\S]*?\])\s*;/);
-            if (m2) legacy = JSON.parse(m2[1]);
-          }
-        } catch (_) {}
-        legacy.push(newEntry);
-        await global.Desktop.saveText('user', 'planner-entries.js', 'window.PLANNER_ENTRIES = ' + JSON.stringify(legacy, null, 2) + ';\n');
-      }
+        }
+      } catch (_) {}
+      existing.push(newEntry);
+      var jsOut = 'window.PLANNER_ENTRIES_BY_CLASS = window.PLANNER_ENTRIES_BY_CLASS || {};\nwindow.PLANNER_ENTRIES_BY_CLASS[' + JSON.stringify(cidKey) + '] = ' + JSON.stringify(existing, null, 2) + ';\n';
+      await global.Desktop.saveText('user', targetFile, jsOut);
       render();
       renderLiveClassBanner();
       return true;

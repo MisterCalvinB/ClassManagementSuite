@@ -387,13 +387,30 @@
     var classMeta = {};
     var entries = [];
     var deadlines = [];
+    var gradeTests = [];
+    var subCache = null;
+
+    function evalWindowScript(content, initKeys) {
+      var sandbox = Object.assign({}, initKeys || {});
+      try {
+        (new Function('window', content))(sandbox);
+      } catch (e) {}
+      return sandbox;
+    }
+
     await Promise.all([
       (async function () {
         try {
           var rc = await global.Desktop.readByPath('user', 'planner-config.js');
           if (rc && rc.content) {
-            var mc = rc.content.match(/PLANNER_CONFIG\s*=\s*(\{[\s\S]*\})\s*;/);
-            if (mc) { cfg = JSON.parse(mc[1]); sbPlannerCfg = cfg; global.sbPlannerCfg = cfg; }
+            var sb = evalWindowScript(rc.content);
+            if (sb.PLANNER_CONFIG) {
+              cfg = sb.PLANNER_CONFIG;
+            } else {
+              var mc = rc.content.match(/PLANNER_CONFIG\s*=\s*(\{[\s\S]*\})\s*;/);
+              if (mc) cfg = JSON.parse(mc[1]);
+            }
+            if (cfg) { sbPlannerCfg = cfg; global.sbPlannerCfg = cfg; }
           }
         } catch (e) {}
       })(),
@@ -407,6 +424,19 @@
         } catch (e) {}
       })(),
       (async function () {
+        var seenIds = Object.create(null);
+        function pushUniqueEntries(arr) {
+          if (!Array.isArray(arr)) return;
+          arr.forEach(function (ent) {
+            if (!ent) return;
+            if (ent.id) {
+              if (seenIds[ent.id]) return;
+              seenIds[ent.id] = true;
+            }
+            entries.push(ent);
+          });
+        }
+
         try {
           var r = await global.Desktop.listByPath('user', 'planner', { extensions: ['.js'] });
           if (r && r.ok && r.files && r.files.length) {
@@ -414,24 +444,43 @@
               try {
                 var rr = await global.Desktop.readByPath('user', f.relativePath || ('planner/' + f.filename));
                 if (rr && rr.content) {
-                  var m = rr.content.match(/PLANNER_ENTRIES_BY_CLASS\[[^\]]+\]\s*=\s*(\[[\s\S]*?\]);/);
+                  var sb = evalWindowScript(rr.content, { PLANNER_ENTRIES_BY_CLASS: {} });
+                  var byCls = sb.PLANNER_ENTRIES_BY_CLASS;
+                  if (byCls && typeof byCls === 'object') {
+                    var out = [];
+                    Object.keys(byCls).forEach(function (k) {
+                      if (Array.isArray(byCls[k])) out = out.concat(byCls[k]);
+                    });
+                    if (out.length) return out;
+                  }
+                  var m = rr.content.match(/PLANNER_ENTRIES_BY_CLASS\[[^\]]+\]\s*=\s*(\[[\s\S]*\])\s*;/);
                   if (m) return JSON.parse(m[1]);
                 }
               } catch (e) {}
               return [];
             }));
-            results.forEach(function (arr) { if (Array.isArray(arr)) entries = entries.concat(arr); });
+            results.forEach(pushUniqueEntries);
           }
         } catch (e) {}
-        if (!entries.length) {
-          try {
-            var r2 = await global.Desktop.readByPath('user', 'planner-entries.js');
-            if (r2 && r2.content) {
-              var m2 = r2.content.match(/PLANNER_ENTRIES\s*=\s*(\[[\s\S]*?\])\s*;/);
-              if (m2) entries = JSON.parse(m2[1]);
+
+        try {
+          var r2 = await global.Desktop.readByPath('user', 'planner-entries.js');
+          if (r2 && r2.content) {
+            var sb2 = evalWindowScript(r2.content);
+            if (Array.isArray(sb2.PLANNER_ENTRIES)) {
+              pushUniqueEntries(sb2.PLANNER_ENTRIES);
+            } else {
+              var m2 = r2.content.match(/PLANNER_ENTRIES\s*=\s*(\[[\s\S]*\])\s*;/);
+              if (m2) pushUniqueEntries(JSON.parse(m2[1]));
             }
-          } catch (e) {}
-        }
+          }
+        } catch (e) {}
+      })(),
+      (async function () {
+        try {
+          var rs = await global.Desktop.readByPath('user', 'planner/subscription-cache.json');
+          if (rs && rs.content) subCache = JSON.parse(rs.content);
+        } catch (e) {}
       })(),
       (async function () {
         try {
@@ -462,7 +511,10 @@
                 var sandbox = {};
                 (new Function('window', res.content))(sandbox);
                 var td = sandbox.GRADE_TEST_DATA;
-                if (!td || !td.testConfig || !td.testConfig.correctionDeadline || td.testConfig.deadlineReminders === false) return null;
+                if (!td || !td.testConfig) return null;
+                var hasDate = !!(td.testConfig.testDate && /^\d{4}-\d{2}-\d{2}$/.test(td.testConfig.testDate));
+                var hasDeadline = !!(td.testConfig.correctionDeadline && td.testConfig.deadlineReminders !== false);
+                if (!hasDate && !hasDeadline) return null;
                 return td;
               } catch (err) { return null; }
             }));
@@ -470,7 +522,24 @@
             testDatas.forEach(function (td) {
               if (!td) return;
               var tcfg = td.testConfig || {};
-              if (!tcfg.correctionDeadline || tcfg.markingCompleted) return;
+              var cid = td.classId || td.groupId || '';
+              var sem = td.semester || 'sem1';
+              var tidx = typeof td.testIndex === 'number' ? td.testIndex : 0;
+              var testTitle = tcfg.testName || tcfg.title || ('Test ' + (tidx + 1));
+
+              if (tcfg.testDate && /^\d{4}-\d{2}-\d{2}$/.test(tcfg.testDate)) {
+                gradeTests.push({
+                  classId: cid,
+                  className: td.className || sbGradeClassNames[cid] || '',
+                  semester: sem,
+                  testIndex: tidx,
+                  testTitle: testTitle,
+                  testDate: tcfg.testDate,
+                  testTime: tcfg.testTime || ''
+                });
+              }
+
+              if (!tcfg.correctionDeadline || tcfg.deadlineReminders === false || tcfg.markingCompleted) return;
               var excludedIds = new Set((Array.isArray(tcfg.excludedStudentIds) ? tcfg.excludedStudentIds : []).filter(Boolean).map(String));
               var absentIds = new Set((Array.isArray(tcfg.absentStudentIds) ? tcfg.absentStudentIds : []).filter(Boolean).map(String));
               var total = 0, scored = 0;
@@ -487,11 +556,11 @@
               var remaining = Math.max(0, total - scored);
               if (remaining === 0) return;
               deadlines.push({
-                classId: td.classId || '',
-                className: td.className || sbGradeClassNames[td.classId] || '',
-                semester: td.semester || 'sem1',
-                testIndex: typeof td.testIndex === 'number' ? td.testIndex : 0,
-                testTitle: tcfg.title || ('Test ' + ((td.testIndex || 0) + 1)),
+                classId: cid,
+                className: td.className || sbGradeClassNames[cid] || '',
+                semester: sem,
+                testIndex: tidx,
+                testTitle: testTitle,
                 deadline: tcfg.correctionDeadline,
                 time: tcfg.correctionDeadlineTime || '18:00',
                 total: total,
@@ -503,6 +572,65 @@
         } catch (e) {}
       })()
     ]);
+
+    // Merge active subscribed calendar feed events (if cached)
+    if (cfg && Array.isArray(cfg.subscriptions) && subCache && typeof subCache === 'object') {
+      var todaySubStr = sbTodayStr();
+      var globalFutureOnly = cfg.subFutureOnly !== false;
+      cfg.subscriptions.forEach(function (sub) {
+        if (!sub || sub.enabled === false) return;
+        var cache = subCache[sub.id];
+        if (!cache || !Array.isArray(cache.events)) return;
+        var isSubFutureOnly = sub.futureOnly !== undefined ? (sub.futureOnly !== false) : globalFutureOnly;
+        cache.events.forEach(function (ev) {
+          if (!ev || !ev.date) return;
+          if (isSubFutureOnly && ev.date < todaySubStr) return;
+          var cid = sub.assignMode === 'fixed' ? (sub.classId || '') : (ev.classId || '');
+          entries.push(Object.assign({}, ev, {
+            classId: cid,
+            subName: sub.name || cache.calName || '',
+            type: ev.type || sub.defaultType || 'lesson',
+            _isSubscribed: true
+          }));
+        });
+      });
+    }
+
+    // Merge Grade Sheet tests that have a testDate not already represented in Planner entries
+    if (gradeTests.length) {
+      gradeTests.forEach(function (gt) {
+        var alreadyInPlanner = entries.some(function (ent) {
+          if (!ent) return false;
+          if (ent.gsLink && ent.gsLink.classId === gt.classId && ent.gsLink.semester === gt.semester && Number(ent.gsLink.testIndex) === gt.testIndex) {
+            return true;
+          }
+          if (ent.type === 'test' && ent.date === gt.testDate && (ent.classId === gt.classId || (Array.isArray(ent.classIds) && ent.classIds.indexOf(gt.classId) !== -1))) {
+            return true;
+          }
+          return false;
+        });
+        if (!alreadyInPlanner) {
+          entries.push({
+            id: 'gs-test-' + gt.classId + '-' + gt.semester + '-' + gt.testIndex,
+            date: gt.testDate,
+            time: gt.testTime || '',
+            classId: gt.classId,
+            type: 'test',
+            topic: gt.testTitle,
+            gsLink: {
+              classId: gt.classId,
+              semester: gt.semester,
+              testIndex: gt.testIndex
+            },
+            _gradeRef: {
+              classId: gt.classId,
+              semester: gt.semester,
+              testIndex: gt.testIndex
+            }
+          });
+        }
+      });
+    }
 
     if (global.LauncherCalendar && typeof global.LauncherCalendar.setData === 'function') {
       global.LauncherCalendar.setData({

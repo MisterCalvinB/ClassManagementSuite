@@ -577,5 +577,19 @@
   "mdbWizSummaryFormat": "Format :",
   "mdbWizSummaryRecords": "Fiches :",
   "mdbWizSummaryCols": "Colonnes :",
-  "mdbHintChipItemsAbbr": "Une par ligne. Ajoutez une abréviation optionnelle entre crochets : Active contributor [AC]"
+  "mdbHintChipItemsAbbr": "Une par ligne. Ajoutez une abréviation optionnelle entre crochets : Active contributor [AC]",
+  "mdbTabWordLines": "Liste de mots",
+  "mdbWordLinesLabel": "Mots (un par ligne ou séparés par des virgules)",
+  "mdbWordLinesPlaceholder": "pomme\nbanane\ncerise\n\nou : pomme, banane, cerise",
+  "mdbHintWordLines": "Saisissez un mot par ligne ou séparez-les par des virgules (détection automatique). Les entrées vides sont ignorées et les espaces superflus supprimés.",
+  "mdbWordLinesSkipDup": "Ignorer les mots qui existent déjà dans le fichier cible",
+  "mdbWordLinesCount": "{count} mots",
+  "mdbWordLinesCountSingular": "{count} mot",
+  "mdbWordLinesModeLine": "par ligne",
+  "mdbWordLinesModeComma": "séparés par des virgules",
+  "mdbWordLinesModeMixed": "lignes et virgules",
+  "mdbErrWordLinesEmpty": "Saisissez au moins un mot (par ligne ou séparé par des virgules).",
+  "mdbErrWordLinesAllDup": "Tous les mots saisis existent déjà dans le fichier cible.",
+  "mdbToastWordLinesAdded": "{count} mot(s) ajouté(s).",
+  "mdbToastWordLinesAddedSkipped": "{count} mot(s) ajouté(s) ({skipped} doublon(s) ignoré(s))."
 });

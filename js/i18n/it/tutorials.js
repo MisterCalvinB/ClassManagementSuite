@@ -378,5 +378,13 @@
   "tutGcAiTitle": "Modelli IA offline",
   "tutGcAiText": "Scarica e gestisci i modelli locali Whisper (dettatura) e LLM offline senza dipendenze cloud.",
   "tutGcRemoteTitle": "Controllo remoto e diagnostica",
-  "tutGcRemoteText": "Configura l'accesso remoto mobile, ispeziona i report di errore o apri la Console di audit."
+  "tutGcRemoteText": "Configura l'accesso remoto mobile, ispeziona i report di errore o apri la Console di audit.",
+  "tutLt1Title": "Filtri parole e contenuti",
+  "tutLt1Text": "Filtra la banca parole attiva per livello, tema, tipo, lettera iniziale, lunghezza, parole chiave, fonte o preferiti. Fai clic su Parole attive per vedere l'elenco o su Ripristina per azzerare i filtri.",
+  "tutLt2Title": "Modalità Squadre",
+  "tutLt2Text": "Aggiungi squadre per tenere traccia dei punteggi tra i round. Usa Azzera punteggi tra le partite o Cancella squadre per tornare alla modalità singola.",
+  "tutLt3Title": "Giochi e strumenti",
+  "tutLt3Text": "Scegli qui sotto un gioco di lessico, un'attività di grammatica, un quiz o uno strumento per avviarlo con i filtri attivi.",
+  "tutLt4Title": "Come funziona tutto?",
+  "tutLt4Text": "Apri la guida in qualsiasi momento per consultare le regole dei giochi, le scorciatoie da tastiera e il funzionamento dei filtri."
 });

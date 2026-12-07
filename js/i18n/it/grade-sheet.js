@@ -1223,5 +1223,13 @@
   "gsFsAlreadyFrozenPt": "Partecipazione già bloccata: {list}",
   "gsFsAlreadyCompleted": "Completato il {date}",
   "gsFsToastCompleted": "Semestre completato! {n} voto/i di partecipazione bloccato/i.",
-  "gsFsToastReopened": "Semestre riaperto."
+  "gsFsToastReopened": "Semestre riaperto.",
+  "gsReportBtnCopyPicture": "Copia come immagine",
+  "gsOptionCopyPicture": "Copia come immagine (WebP)",
+  "gsOptionCopySemesterPictureDesc": "Copia il prospetto semestrale come immagine WebP negli appunti",
+  "gsOptionCopyTestPictureDesc": "Copia i risultati della verifica come immagine WebP negli appunti",
+  "gsOptionCopyComparePictureDesc": "Copia il rapporto comparativo come immagine WebP negli appunti",
+  "gsCopyingPicture": "Creazione immagine WebP...",
+  "gsCopyPictureSuccess": "Immagine WebP del prospetto copiata negli appunti",
+  "gsCopyPictureFailed": "Impossibile copiare l'immagine negli appunti"
 });

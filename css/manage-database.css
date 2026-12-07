@@ -1108,6 +1108,43 @@
     .form-hint { font-size: 0.69rem; color: #888; margin-top: 3px; }
     .form-source { font-size: 0.81rem; color: #666; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 2px solid #111; }
     .form-err { font-size: 0.78rem; color: #c0392b; margin-top: 4px; }
+    .mdb-word-lines-hd {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .mdb-word-lines-hd .form-lbl { margin-bottom: 0; }
+    .mdb-word-lines-count {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #222222;
+      background: #e2c96e;
+      border: 1.5px solid #333333;
+      border-radius: 4px;
+      box-shadow: 2px 2px 0 #888888;
+    }
+    .mdb-word-lines-dedup {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #333333;
+      cursor: pointer;
+      user-select: none;
+    }
+    .mdb-word-lines-dedup input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      accent-color: #333333;
+      cursor: pointer;
+    }
     .hidden { display: none !important; }
     .chip-check { display: flex; align-items: center; padding: 4px 0 4px 8px; cursor: pointer; }
     .chip-check input { cursor: pointer; margin: 0; }

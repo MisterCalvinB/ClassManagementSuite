@@ -582,6 +582,12 @@ const exposedApi = {
   clipboardWriteText(text) {
     return invoke('app:clipboard-write-text', text);
   },
+  clipboardWriteImage(dataUrl) {
+    return invoke('app:clipboard-write-image', dataUrl);
+  },
+  captureHtmlImage(request) {
+    return invoke('app:capture-html-image', request);
+  },
 
   // ── Media Converter Engine ──────────────────────────────────────────────────
   mediaCheckEngine() {

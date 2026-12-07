@@ -230,6 +230,93 @@ function registerPrintIpc(ctx) {
     }
   });
 
+  ipcMain.handle('app:capture-html-image', async (_event, request = {}) => {
+    const html = String(request.html || '');
+    const reqWidth = Math.max(400, Math.min(2400, Number(request.width) || 1100));
+    const tmpFile = path.join(os.tmpdir(), `cmt-capture-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.html`);
+    let win = null;
+    try {
+      win = new BrowserWindow({
+        show: false,
+        width: reqWidth,
+        height: 900,
+        useContentSize: true,
+        enableLargerThanScreen: true,
+        backgroundColor: '#ffffff',
+        webPreferences: {
+          preload: path.join(ROOT_DIR, 'electron-preload.js'),
+          contextIsolation: true,
+          nodeIntegration: false,
+          sandbox: false
+        }
+      });
+
+      await fs.writeFile(tmpFile, html, 'utf8');
+      await win.loadFile(tmpFile);
+
+      const dims = await win.webContents.executeJavaScript(`
+      (async () => {
+        try {
+          if (document.fonts && document.fonts.ready) {
+            await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]);
+          }
+        } catch (_) {}
+        const htmlImgs = Array.from(document.images || []);
+        const pending = htmlImgs
+          .filter(img => !(img && img.complete))
+          .map(img => new Promise(resolve => {
+            const done = () => resolve();
+            img.addEventListener('load', done, { once: true });
+            img.addEventListener('error', done, { once: true });
+            setTimeout(done, 1500);
+          }));
+        if (pending.length) await Promise.all(pending);
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const body = document.body;
+        const docEl = document.documentElement;
+        const w = Math.max(
+          ${reqWidth},
+          body ? body.scrollWidth : 0,
+          docEl ? docEl.scrollWidth : 0
+        );
+        const h = Math.max(
+          200,
+          body ? body.scrollHeight : 0,
+          docEl ? docEl.scrollHeight : 0
+        );
+        return {
+          width: Math.min(2400, Math.ceil(w)),
+          height: Math.min(12000, Math.ceil(h))
+        };
+      })();`);
+
+      const targetW = Math.max(400, Number(dims && dims.width) || reqWidth);
+      const targetH = Math.max(200, Number(dims && dims.height) || 900);
+      win.setContentSize(targetW, targetH);
+
+      await win.webContents.executeJavaScript(
+        'new Promise(r => requestAnimationFrame(() => setTimeout(() => requestAnimationFrame(r), 60)))'
+      );
+
+      const image = await win.webContents.capturePage({ x: 0, y: 0, width: targetW, height: targetH });
+      const pngBuffer = image.toPNG();
+      return {
+        ok: true,
+        dataUrl: 'data:image/png;base64,' + pngBuffer.toString('base64'),
+        width: targetW,
+        height: targetH
+      };
+    } catch (err) {
+      console.error('capture-html-image failed', err);
+      return { ok: false, error: String(err && err.message ? err.message : err) };
+    } finally {
+      if (win && !win.isDestroyed()) {
+        try { win.destroy(); } catch { }
+      }
+      fs.unlink(tmpFile).catch(() => { });
+    }
+  });
+
 }
 
 module.exports = { registerPrintIpc };

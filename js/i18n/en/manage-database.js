@@ -577,5 +577,19 @@
   "mdbWizSummaryFormat": "Format:",
   "mdbWizSummaryRecords": "Records:",
   "mdbWizSummaryCols": "Columns:",
-  "mdbHintChipItemsAbbr": "One per line. Add an optional abbreviation in square brackets: Active contributor [AC]"
+  "mdbHintChipItemsAbbr": "One per line. Add an optional abbreviation in square brackets: Active contributor [AC]",
+  "mdbTabWordLines": "Word List",
+  "mdbWordLinesLabel": "Words (one per line or comma-separated)",
+  "mdbWordLinesPlaceholder": "apple\nbanana\ncherry\n\nor: apple, banana, cherry",
+  "mdbHintWordLines": "Enter one word per line or separate words with commas (auto-detected). Empty entries are ignored and whitespace is trimmed.",
+  "mdbWordLinesSkipDup": "Skip words that already exist in the target file",
+  "mdbWordLinesCount": "{count} words",
+  "mdbWordLinesCountSingular": "{count} word",
+  "mdbWordLinesModeLine": "per line",
+  "mdbWordLinesModeComma": "comma-separated",
+  "mdbWordLinesModeMixed": "lines & commas",
+  "mdbErrWordLinesEmpty": "Enter at least one word (per line or comma-separated).",
+  "mdbErrWordLinesAllDup": "All entered words already exist in the target file.",
+  "mdbToastWordLinesAdded": "Added {count} word(s).",
+  "mdbToastWordLinesAddedSkipped": "Added {count} word(s) ({skipped} duplicate(s) skipped)."
 });

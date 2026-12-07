@@ -577,5 +577,19 @@
   "mdbWizSummaryFormat": "Formato:",
   "mdbWizSummaryRecords": "Voci:",
   "mdbWizSummaryCols": "Colonne:",
-  "mdbHintChipItemsAbbr": "Una per riga. Aggiungi un'abbreviazione facoltativa tra parentesi quadre: Active contributor [AC]"
+  "mdbHintChipItemsAbbr": "Una per riga. Aggiungi un'abbreviazione facoltativa tra parentesi quadre: Active contributor [AC]",
+  "mdbTabWordLines": "Lista parole",
+  "mdbWordLinesLabel": "Parole (una per riga o separate da virgole)",
+  "mdbWordLinesPlaceholder": "mela\nbanana\nciliegia\n\noppure: mela, banana, ciliegia",
+  "mdbHintWordLines": "Inserisci una parola per riga o separale con virgole (rilevamento automatico). Le voci vuote vengono ignorate e gli spazi superflui rimossi.",
+  "mdbWordLinesSkipDup": "Salta le parole già presenti nel file di destinazione",
+  "mdbWordLinesCount": "{count} parole",
+  "mdbWordLinesCountSingular": "{count} parola",
+  "mdbWordLinesModeLine": "per riga",
+  "mdbWordLinesModeComma": "separate da virgole",
+  "mdbWordLinesModeMixed": "righe e virgole",
+  "mdbErrWordLinesEmpty": "Inserisci almeno una parola (per riga o separata da virgole).",
+  "mdbErrWordLinesAllDup": "Tutte le parole inserite sono già presenti nel file di destinazione.",
+  "mdbToastWordLinesAdded": "Aggiunta/e {count} parola/e.",
+  "mdbToastWordLinesAddedSkipped": "Aggiunta/e {count} parola/e ({skipped} duplicato/i saltato/i)."
 });
