@@ -1,11 +1,15 @@
-/* ── Migrated Learning Tools Styles (from stylesheet.css) ── */
+﻿/* â”€â”€ Migrated Learning Tools Styles (from stylesheet.css) â”€â”€ */
 /* Learning Tools presentation button should always stay in a fixed spot. */
 #ww-present-btn,
 .lt-present-btn {
   position: fixed !important;
   right: 22px;
-  bottom: 22px;
-  z-index: 10001;
+  bottom: 20px;
+  z-index: 850;
+}
+
+.game button.action-btn.btn-grey {
+  padding: 8px 16px !important;
 }
 
 
@@ -151,7 +155,7 @@
   padding: 4px;
   border-radius: 4px;
   cursor: pointer;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
   font-weight: 600;
   color: #111;
   font-size: 0.95rem;
@@ -257,7 +261,7 @@
   font-size: 0.85rem;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
 }
 
 .wsh-toggle-btn:hover {
@@ -751,7 +755,7 @@ textarea.det-edit-input {
   border-radius: 6px;
   background: #fff;
   cursor: pointer;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
   color: #111;
   text-align: center;
 }
@@ -855,7 +859,7 @@ textarea.det-edit-input {
   font-weight: 700;
   font-family: inherit;
   font-size: 0.9rem;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
 }
 
 .ipa-tab.active {
@@ -939,7 +943,7 @@ textarea.det-edit-input {
   background: #f5f5f5;
   color: #555;
   cursor: pointer;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
   font-family: inherit;
 }
 
@@ -997,7 +1001,7 @@ textarea.det-edit-input {
   border-radius: 5px;
   cursor: pointer;
   font-weight: 800;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
 }
 
 .key:hover {
@@ -1039,7 +1043,7 @@ textarea.det-edit-input {
   cursor: pointer;
   user-select: none;
   color: #111;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
   text-transform: lowercase;
 }
 
@@ -1077,7 +1081,7 @@ textarea.det-edit-input {
   padding: 14px 18px;
   margin: 8px 0;
   min-height: 44px;
-  transition: all 0.25s;
+  transition: transform 0.25s, background-color 0.25s, border-color 0.25s, color 0.25s, opacity 0.25s, box-shadow 0.25s;
   color: #bbb;
   font-size: 2rem;
   border-radius: 0 5px 5px 0;
@@ -1249,7 +1253,7 @@ textarea.det-edit-input {
   min-width: 80px;
   display: inline-block;
   text-align: center;
-  transition: all 0.2s;
+  transition: transform 0.2s, background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, box-shadow 0.2s;
   font-weight: 700;
 }
 
@@ -1398,7 +1402,7 @@ textarea.det-edit-input {
   align-items: center;
   justify-content: center;
   padding: 0;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
   flex-shrink: 0;
 }
 
@@ -1519,7 +1523,7 @@ textarea.det-edit-input {
   background: #fff;
   cursor: pointer;
   margin: 6px 0;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
   font-family: inherit;
   display: block;
   color: #111;
@@ -1608,7 +1612,7 @@ textarea.det-edit-input {
   font-weight: 700;
   font-family: inherit;
   font-size: 0.9rem;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
 }
 
 .error-mode-tab.active {
@@ -1643,7 +1647,7 @@ textarea.det-edit-input {
   font-weight: 700;
   font-family: inherit;
   font-size: 0.9rem;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
 }
 
 .aw-tab:hover {
@@ -1788,7 +1792,7 @@ textarea.det-edit-input {
   cursor: pointer;
   font-weight: 700;
   font-family: inherit;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
   white-space: nowrap;
 }
 
@@ -1807,7 +1811,7 @@ textarea.det-edit-input {
   cursor: pointer;
   font-weight: 700;
   font-family: inherit;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
   white-space: nowrap;
 }
 
@@ -1846,7 +1850,7 @@ textarea.det-edit-input {
   font-weight: 700;
   font-family: inherit;
   font-size: 0.82rem;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
 }
 
 .aw-manage-tab:hover {
@@ -1888,7 +1892,7 @@ textarea.det-edit-input {
   font-weight: 700;
   font-family: inherit;
   font-size: 0.95rem;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
 }
 
 .gp-tab:hover {
@@ -2080,7 +2084,7 @@ textarea.det-edit-input {
   font-size: 0.8rem;
   font-family: inherit;
   font-weight: 600;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
   margin-top: 8px;
 }
 
@@ -2124,12 +2128,96 @@ textarea.det-edit-input {
 
 .gp-quiz-card {
   background: #fff;
-  border: 2px solid #111;
-  border-top: 5px solid #111;
-  border-radius: 6px;
+  border: 2px solid var(--neo-border-color, #333333);
+  border-top: 5px solid var(--neo-border-color, #333333);
+  border-radius: var(--neo-radius-md, 6px);
   padding: 26px;
   max-width: 740px;
   margin: 0 auto;
+  box-sizing: border-box;
+}
+
+#quiz-section .gp-quiz-card,
+#quiz-section .ipa-score-bar {
+  max-width: 960px;
+  width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+  box-sizing: border-box;
+}
+
+#quiz-section .quiz-setup-card {
+  padding: 16px 20px;
+  margin-bottom: 16px;
+}
+
+#quiz-section .quiz-stage-card {
+  padding: 24px 26px;
+}
+
+#quiz-section .quiz-top-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+#quiz-section .quiz-controls-grid {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed #cbd5e1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+#quiz-section .quiz-ctrl-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+#quiz-section .quiz-ctrl-field select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+#quiz-section .quiz-ctrl-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--neo-gray-dark, #475569);
+}
+
+#quiz-section #quiz-question {
+  text-align: center;
+  min-height: 60px;
+  margin-bottom: 14px;
+}
+
+#quiz-section .quiz-meta-line {
+  text-align: center;
+  color: var(--neo-gray-dark, #475569);
+  font-size: 0.9rem;
+  margin: -4px 0 14px;
+}
+
+#quiz-section #quiz-choice-grid {
+  max-width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0 6px;
+}
+
+@media (max-width: 640px) {
+  #quiz-section #quiz-choice-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .gp-quiz-topic-badge {
@@ -2244,7 +2332,7 @@ textarea.det-edit-input {
   font-size: 0.76rem;
   cursor: pointer;
   font-weight: 700;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
   border: 2px solid #111;
 }
 
@@ -2761,22 +2849,23 @@ html.con-exporting #con-board-title {
 /* Scroll to top button */
 #scroll-top-btn {
   position: fixed;
-  bottom: 22px;
-  right: 22px;
-  z-index: 9998;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: #111;
+  bottom: 20px;
+  left: 22px;
+  right: auto;
+  z-index: 840;
+  width: 42px;
+  height: 42px;
+  border-radius: var(--neo-radius-md, 6px);
+  background: var(--neo-dark, #222222);
   color: #fff;
-  border: none;
-  font-size: 1.3rem;
+  border: 2px solid var(--neo-border-color, #333333);
+  font-size: 1.2rem;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--neo-shadow-md, 3px 3px 0 #555555);
   display: none;
   align-items: center;
   justify-content: center;
-  transition: background 0.12s, transform 0.12s;
+  transition: background-color 0.12s ease, transform 0.12s ease, box-shadow 0.12s ease;
 }
 
 #scroll-top-btn.visible {
@@ -3227,7 +3316,7 @@ html.con-exporting #con-board-title {
   font-weight: 900;
   font-family: inherit;
   cursor: pointer;
-  transition: all 0.1s;
+  transition: transform 0.1s, background-color 0.1s, border-color 0.1s, color 0.1s, opacity 0.1s, box-shadow 0.1s;
   flex-shrink: 0;
 }
 
@@ -3254,7 +3343,7 @@ html.con-exporting #con-board-title {
   font-weight: 700;
   font-family: inherit;
   cursor: pointer;
-  transition: all 0.1s;
+  transition: transform 0.1s, background-color 0.1s, border-color 0.1s, color 0.1s, opacity 0.1s, box-shadow 0.1s;
   white-space: nowrap;
   padding: 0 6px;
   display: flex;
@@ -3378,7 +3467,7 @@ html.con-exporting #con-board-title {
   display: flex;
   flex-direction: column;
   box-shadow: 6px 6px 0 #111;
-  animation: popIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  animation: detCardIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
 
 #con-import-modal h3 {
@@ -3473,7 +3562,7 @@ html.con-exporting #con-board-title {
   font-weight: 600;
   color: #111;
   user-select: none;
-  transition: all 0.1s;
+  transition: transform 0.1s, background-color 0.1s, border-color 0.1s, color 0.1s, opacity 0.1s, box-shadow 0.1s;
 }
 
 .con-import-chip:hover {
@@ -3656,7 +3745,7 @@ html.con-exporting #con-board-title {
   padding: 14px 16px;
   background: #fff;
   cursor: pointer;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -3737,7 +3826,7 @@ html.con-exporting #con-board-title {
   background: #fff;
   color: #555;
   cursor: pointer;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
   text-transform: uppercase;
   letter-spacing: 1px;
 }
@@ -4020,7 +4109,7 @@ html.con-exporting #con-board-title {
 /* ================================================================
        TIMER FEATURE
        ================================================================ */
-/* Timer button � shown inside each game section */
+/* Timer button ï¿½ shown inside each game section */
 .timer-btn {
   position: absolute;
   top: 16px;
@@ -4037,7 +4126,7 @@ html.con-exporting #con-board-title {
   display: flex;
   align-items: center;
   gap: 6px;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
   z-index: 10;
   white-space: nowrap;
 }
@@ -4133,7 +4222,7 @@ html.con-exporting #con-board-title {
   display: flex;
   flex-direction: column;
   box-shadow: 6px 6px 0 #111;
-  animation: popIn 0.22s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  animation: detCardIn 0.22s cubic-bezier(0.175, 0.885, 0.32, 1.275);
   overflow: hidden;
 }
 
@@ -4246,7 +4335,7 @@ html.con-exporting #con-board-title {
   display: flex;
   flex-direction: column;
   box-shadow: 6px 6px 0 #111;
-  animation: popIn 0.22s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  animation: detCardIn 0.22s cubic-bezier(0.175, 0.885, 0.32, 1.275);
   overflow: hidden;
   max-height: 82vh;
 }
@@ -4368,7 +4457,7 @@ html.con-exporting #con-board-title {
   display: flex;
   flex-direction: column;
   box-shadow: 6px 6px 0 #111;
-  animation: popIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  animation: detCardIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
   overflow: hidden;
 }
 
@@ -4491,19 +4580,25 @@ html.con-exporting #con-board-title {
 #timer-display {
   display: none;
   position: fixed;
-  bottom: 16px;
-  right: 16px;
-  z-index: 501;
-  background: #111;
+  bottom: 70px;
+  right: 22px;
+  z-index: 850;
+  background: var(--neo-dark, #222222);
   color: #fff;
   padding: 8px 16px;
-  border-radius: 8px;
+  border: 2px solid var(--neo-border-color, #333333);
+  border-radius: var(--neo-radius-md, 6px);
   font-size: 1.1rem;
   font-weight: 900;
   font-family: 'Courier New', monospace;
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--neo-shadow-md, 3px 3px 0 #555555);
   min-width: 64px;
   text-align: center;
+}
+
+body.lt-project-mode #timer-display {
+  bottom: 20px;
+  right: 22px;
 }
 
 #timer-display.visible {
@@ -4632,13 +4727,18 @@ html.con-exporting #con-board-title {
 }
 
 #endgame-modal {
-  background: #fff;
-  border-radius: 12px;
+  background: var(--neo-card-bg, #ffffff);
+  border: 2px solid var(--neo-border-color, #333333);
+  border-radius: var(--neo-radius-lg, 10px);
   padding: 32px 28px;
   max-width: 420px;
   width: 92%;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28);
+  box-shadow: var(--neo-shadow-lg, 4px 4px 0 #555555);
   text-align: center;
+}
+
+body.lt-project-mode #endgame-overlay {
+  z-index: 100000;
 }
 
 #endgame-modal h3 {
@@ -4683,7 +4783,7 @@ html.con-exporting #con-board-title {
   font-weight: 700;
   font-family: inherit;
   font-size: 0.9rem;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
 }
 
 .syn-tab:hover {
@@ -4771,7 +4871,7 @@ html.con-exporting #con-board-title {
   border-radius: 6px;
   background: #fff;
   cursor: pointer;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
   color: #111;
   text-align: center;
 }
@@ -4914,7 +5014,7 @@ html.con-exporting #con-board-title {
   font-weight: 700;
   font-family: inherit;
   font-size: 0.82rem;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
 }
 
 .syn-toggle-btn:hover {
@@ -4950,7 +5050,7 @@ html.con-exporting #con-board-title {
 /* Clickable team chips in game UI */
 .team-score-chip.clickable {
   cursor: pointer;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
 }
 
 .team-score-chip.clickable:not(.active-team):hover {
@@ -4998,7 +5098,7 @@ html.con-exporting #con-board-title {
   width: min(900px, 98vw);
   position: relative;
   box-shadow: 6px 6px 0 #111;
-  animation: popIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  animation: detCardIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
   display: flex;
   flex-direction: column;
   max-height: calc(100vh - 48px);
@@ -5059,7 +5159,7 @@ html.con-exporting #con-board-title {
   border-right: 2px solid #111;
   cursor: pointer;
   color: #888;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
   text-transform: uppercase;
   letter-spacing: 0.8px;
   font-size: 0.78rem;
@@ -5095,7 +5195,7 @@ html.con-exporting #con-board-title {
   border-radius: 5px;
   cursor: pointer;
   color: #666;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -5187,7 +5287,7 @@ html.con-exporting #con-board-title {
   font-size: 0.82rem;
   font-weight: 800;
   cursor: pointer;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
 }
 
 .mdb-btn-delete {
@@ -5305,7 +5405,7 @@ html.con-exporting #con-board-title {
   font-size: 0.8rem;
   font-weight: 700;
   font-family: inherit;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
   white-space: nowrap;
 }
 
@@ -5325,7 +5425,7 @@ html.con-exporting #con-board-title {
   font-size: 0.8rem;
   font-weight: 700;
   font-family: inherit;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
   white-space: nowrap;
 }
 
@@ -5461,7 +5561,7 @@ html.con-exporting #con-board-title {
   cursor: pointer;
   font-size: 0.85rem;
   font-weight: 600;
-  transition: all 0.1s;
+  transition: transform 0.1s, background-color 0.1s, border-color 0.1s, color 0.1s, opacity 0.1s, box-shadow 0.1s;
   user-select: none;
 }
 
@@ -5504,7 +5604,7 @@ html.con-exporting #con-board-title {
   max-height: calc(100vh - 48px);
   overflow-y: auto;
   box-shadow: 6px 6px 0 #111;
-  animation: popIn 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  animation: detCardIn 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
 
 #mdb-edit-modal-header {
@@ -5658,7 +5758,7 @@ html.con-exporting #con-board-title {
   font-weight: 800;
   font-size: 0.82rem;
   cursor: pointer;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
 }
 
 .mdb-dup-merge-btn:hover {
@@ -5702,7 +5802,7 @@ html.con-exporting #con-board-title {
   font-weight: 700;
   font-size: 0.8rem;
   cursor: pointer;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
   white-space: nowrap;
 }
 
@@ -5833,7 +5933,7 @@ html.con-exporting #con-board-title {
   background: #fff;
   color: #555;
   cursor: pointer;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
 }
 
 #wordsearch-game-section .ws-opt-btn:hover {
@@ -5857,6 +5957,7 @@ html.con-exporting #con-board-title {
 
 .ws-grid-wrap {
   flex: 0 0 auto;
+  max-width: 100%;
   overflow-x: auto;
 }
 
@@ -5970,7 +6071,7 @@ html.con-exporting #con-board-title {
   border-radius: 4px;
   border: 1px solid #e8e8e8;
   background: #fafafa;
-  transition: all 0.2s;
+  transition: transform 0.2s, background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, box-shadow 0.2s;
   font-size: 0.88rem;
 }
 
@@ -6040,14 +6141,14 @@ html.con-exporting #con-board-title {
 
 .ws-complete-banner.show {
   display: block;
-  animation: popIn 0.3s ease;
+  animation: detCardIn 0.3s ease;
 }
 
 /* ================================================================
        CHOOSE YOUR STORY
        ================================================================ */
 
-/* Story library � card grid */
+/* Story library ï¿½ card grid */
 .story-library {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
@@ -6061,7 +6162,7 @@ html.con-exporting #con-board-title {
   background: #fff;
   padding: 22px 20px;
   cursor: pointer;
-  transition: all 0.14s;
+  transition: transform 0.14s, background-color 0.14s, border-color 0.14s, color 0.14s, opacity 0.14s, box-shadow 0.14s;
   box-shadow: 3px 3px 0 #111;
   position: relative;
   overflow: hidden;
@@ -6227,7 +6328,7 @@ html.con-exporting #con-board-title {
   font-weight: 600;
   color: #111;
   cursor: pointer;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
   line-height: 1.5;
   display: flex;
   align-items: center;
@@ -6246,7 +6347,7 @@ html.con-exporting #con-board-title {
   transform: none;
 }
 
-/* ── Shared style-popup overlay (used by mask, shape, drawing, table, node, img, pdf, sound) ── */
+/* â”€â”€ Shared style-popup overlay (used by mask, shape, drawing, table, node, img, pdf, sound) â”€â”€ */
 .con-sp-overlay {
   display: none;
   position: fixed;
@@ -6304,7 +6405,7 @@ html.con-exporting #con-board-title {
   color: #111;
 }
 
-/* ── Image style popup ── */
+/* â”€â”€ Image style popup â”€â”€ */
 #con-img-style-overlay {
   z-index: 7920;
 }
@@ -6313,7 +6414,7 @@ html.con-exporting #con-board-title {
   min-width: 240px;
 }
 
-/* ── PDF style popup ── */
+/* â”€â”€ PDF style popup â”€â”€ */
 #con-pdf-style-overlay {
   z-index: 7920;
 }
@@ -6322,7 +6423,7 @@ html.con-exporting #con-board-title {
   min-width: 240px;
 }
 
-/* ── Sound style popup ── */
+/* â”€â”€ Sound style popup â”€â”€ */
 #con-sound-style-overlay {
   z-index: 7920;
 }
@@ -6331,7 +6432,7 @@ html.con-exporting #con-board-title {
   min-width: 200px;
 }
 
-/* ── Mask style popup ── */
+/* â”€â”€ Mask style popup â”€â”€ */
 #con-mask-style-overlay {
   z-index: 7910;
 }
@@ -6340,7 +6441,7 @@ html.con-exporting #con-board-title {
   min-width: 220px;
 }
 
-/* ── Shape / stroke style popup ── */
+/* â”€â”€ Shape / stroke style popup â”€â”€ */
 #con-shape-style-overlay {
   z-index: 7910;
 }
@@ -6349,7 +6450,7 @@ html.con-exporting #con-board-title {
   min-width: 240px;
 }
 
-/* ── Drawing style popup ── */
+/* â”€â”€ Drawing style popup â”€â”€ */
 #con-drawing-style-overlay {
   z-index: 7910;
 }
@@ -6358,7 +6459,7 @@ html.con-exporting #con-board-title {
   min-width: 220px;
 }
 
-/* ── Table style popup ── */
+/* â”€â”€ Table style popup â”€â”€ */
 #con-table-style-overlay {
   z-index: 7910;
 }
@@ -6367,10 +6468,10 @@ html.con-exporting #con-board-title {
   min-width: 240px;
 }
 
-/* ── Node style popup (replaces con-ctx-menu, which stays as-is) ── */
+/* â”€â”€ Node style popup (replaces con-ctx-menu, which stays as-is) â”€â”€ */
 /* Note: con-ctx-menu is kept as a positioned menu; the wn-sp-* classes restyle its inner sections */
 
-/* ── Media item blink animation ── */
+/* â”€â”€ Media item blink animation â”€â”€ */
 @keyframes con-media-blink-anim {
 
   0%,
@@ -6387,7 +6488,7 @@ html.con-exporting #con-board-title {
   animation: con-media-blink-anim 3.6s ease-in-out infinite;
 }
 
-/* ── Media item fullscreen ── */
+/* â”€â”€ Media item fullscreen â”€â”€ */
 .con-media-item.con-media-fullscreen {
   position: fixed !important;
   inset: 0 !important;
@@ -6453,7 +6554,7 @@ html.con-exporting #con-board-title {
   background: rgba(0, 0, 0, 0.9);
 }
 
-/* ── Media hover mini-actions (like wn-note-mini-actions for notes) ── */
+/* â”€â”€ Media hover mini-actions (like wn-note-mini-actions for notes) â”€â”€ */
 .con-media-mini-actions {
   position: absolute;
   top: 5px;
@@ -6574,7 +6675,7 @@ html.con-exporting #con-board-title {
 
 .story-feedback-box.show {
   display: block;
-  animation: popIn 0.2s ease;
+  animation: detCardIn 0.2s ease;
 }
 
 .story-continue-btn {
@@ -6921,8 +7022,9 @@ html.con-exporting #con-board-title {
       position: fixed;
       inset: 0;
       overflow: auto;
-      padding: 0;
-      background: transparent;
+      padding: 24px 28px 52px;
+      box-sizing: border-box;
+      background: var(--neo-bg, #f5f5f0);
       color: inherit;
       z-index: 99998;
     }
@@ -6930,11 +7032,56 @@ html.con-exporting #con-board-title {
     .lt-proj-content {
       pointer-events: none;
       user-select: none;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    body.lt-project-mode .lt-proj-content > .game {
+      padding: 20px 24px 24px;
+      border-radius: var(--neo-radius-lg, 10px);
+      box-sizing: border-box;
+    }
+
+    body.lt-project-mode .lt-proj-content > .game > h2:first-child,
+    body.lt-project-mode .lt-proj-content > .game > [id$="-team-ui"]:first-child + h2 {
+      margin-top: 4px;
+    }
+
+    #lt-proj-toast-stack {
+      position: fixed;
+      top: 24px;
+      right: 28px;
+      z-index: 100001;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: flex-end;
+      pointer-events: none;
+    }
+
+    .lt-proj-points-toast {
+      padding: 12px 22px;
+      border-radius: var(--neo-radius-lg, 10px);
+      border: 2px solid var(--neo-border-color, #333333);
+      box-shadow: var(--neo-shadow-lg, 4px 4px 0 #555555);
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: #ffffff;
+      font-family: inherit;
+      animation: fadeIn 0.2s ease-out;
     }
 
     @media (max-width: 900px) {
       body.ww-project-mode #ww-projector-root {
         padding: 14px;
+      }
+
+      body.lt-project-mode #lt-projector-root {
+        padding: 14px 14px 48px;
+      }
+
+      body.lt-project-mode .lt-proj-content > .game {
+        padding: 14px 16px 18px;
       }
 
       .ww-proj-columns {
@@ -7972,14 +8119,14 @@ html.con-exporting #con-board-title {
       }
     }
 
-/* ── Phase 1: Icon contrast on dark active chips ── */
+/* â”€â”€ Phase 1: Icon contrast on dark active chips â”€â”€ */
 .ww-role-chip.active img.btn-icon,
 .ww-step.active img.btn-icon {
   filter: brightness(0) invert(1);
 }
 
 
-/* ── Restored Learning Tools Overlays & Controls (from stylesheet.css) ── */
+/* â”€â”€ Restored Learning Tools Overlays & Controls (from stylesheet.css) â”€â”€ */
 
 #group-selector-wrap {
   display: flex;
@@ -8044,7 +8191,7 @@ html.con-exporting #con-board-title {
   padding: 32px 36px 36px;
   position: relative;
   box-shadow: 4px 4px 0 #111;
-  animation: popIn 0.25s ease;
+  animation: detCardIn 0.25s ease;
 }
 
 #help-panel h2 {
@@ -8150,7 +8297,7 @@ html.con-exporting #con-board-title {
   font-family: inherit;
   color: #555;
   cursor: pointer;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
   margin-top: 4px;
 }
 
@@ -8169,14 +8316,18 @@ html.con-exporting #con-board-title {
   left: 50%;
   transform: translate(-50%, -50%);
   width: min(55%, 90vw);
-  min-height: 480px;
+  min-height: 360px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-sizing: border-box;
   min-width: min(520px, 94vw);
   display: none;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   z-index: 1000;
-  border-radius: 8px;
+  border-radius: var(--neo-radius-lg, 10px);
+  box-shadow: var(--neo-shadow-lg, 4px 4px 0 #555555);
   text-align: center;
   padding: 30px;
 }
@@ -8184,19 +8335,19 @@ html.con-exporting #con-board-title {
 #success-overlay.active,
 #failure-overlay.active {
   display: flex;
-  animation: popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  animation: detCardIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
 
 #success-overlay {
-  background: rgb(104, 255, 104);
-  border: 4px solid #111;
-  color: #111;
+  background: var(--neo-green, #6abf8e);
+  border: 2px solid var(--neo-border-color, #333333);
+  color: var(--neo-dark, #222222);
 }
 
 #failure-overlay {
-  background: rgb(255, 106, 106);
-  border: 4px solid #555;
-  color: #111;
+  background: var(--neo-red, #c96b6b);
+  border: 2px solid var(--neo-border-color, #333333);
+  color: #ffffff;
 }
 
 #success-overlay p,
@@ -8266,7 +8417,7 @@ h1#site-title {
   border-radius: 4px;
   font-weight: 700;
   font-size: 0.85rem;
-  transition: all 0.12s;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s, box-shadow 0.12s;
   border: 2px solid transparent;
   user-select: none;
   -webkit-user-select: none;
@@ -8298,7 +8449,7 @@ h1#site-title {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: popIn 0.18s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  animation: detCardIn 0.18s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
 
 #custom-db-picker-header {
@@ -8541,6 +8692,13 @@ h1#site-title {
   min-width: 320px;
 }
 
+@media (max-width: 600px) {
+  .theme-dropdown-cols {
+    columns: 1;
+    min-width: 0;
+  }
+}
+
 .theme-dropdown-cols .theme-picker-option.all-option {
   column-span: all;
 }
@@ -8590,7 +8748,7 @@ h1#site-title {
 
 
 /* =============================================
-   ROLE-PLAYING GAME (RPG) — LIBRARIES, TAGS & GPU ANIMATIONS
+   ROLE-PLAYING GAME (RPG) â€” LIBRARIES, TAGS & GPU ANIMATIONS
    ============================================= */
 
 .rpg-library-grid {

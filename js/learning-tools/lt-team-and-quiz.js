@@ -57,7 +57,11 @@
 
     function addTeam() {
       if (teams.length >= 4) return;
-      const idx = teams.length;
+      const usedNames = new Set(teams.map(t => t.name));
+      const usedColors = new Set(teams.map(t => t.color));
+      let idx = TEAM_NAMES_DEFAULT.findIndex((n, i) => !usedNames.has(n) && !usedColors.has(TEAM_COLORS[i]));
+      if (idx === -1) idx = TEAM_COLORS.findIndex(c => !usedColors.has(c));
+      if (idx === -1) idx = teams.length;
       teams.push({ name: TEAM_NAMES_DEFAULT[idx], color: TEAM_COLORS[idx], score: 0 });
       renderTeamSetup();
       renderMainScoreboard();
@@ -66,14 +70,30 @@
     function clearAllTeams() {
       teams = [];
       currentTeamIdx = 0;
+      teamTurnsUsed = {};
+      teamPickedStudent = '';
+      _teamCalledStudents.clear();
       renderTeamSetup();
       renderMainScoreboard();
     }
 
     function resetTeams() {
       teams.forEach(t => t.score = 0);
+      currentTeamIdx = 0;
+      teamTurnsUsed = {};
+      teamPickedStudent = '';
+      _teamCalledStudents.clear();
       renderMainScoreboard();
       renderGameTeamUI();
+    }
+
+    function _ltEscHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
     function renderTeamSetup() {
@@ -84,7 +104,7 @@
         row.className = 'team-input-row';
         row.innerHTML = `
           <span class="team-color-dot" style="background:${t.color}"></span>
-          <input type="text" value="${t.name}" oninput="teams[${i}].name=this.value; renderMainScoreboard(); renderGameTeamUI();" />
+          <input type="text" value="${_ltEscHtml(t.name)}" oninput="teams[${i}].name=this.value; renderMainScoreboard(); renderGameTeamUI();" />
           <button class="action-btn btn-grey" style="padding:5px 10px; font-size:0.8rem;" onclick="removeTeam(${i})">✕</button>
         `;
         container.appendChild(row);
@@ -93,6 +113,14 @@
 
     function removeTeam(idx) {
       teams.splice(idx, 1);
+      const nextTurnsUsed = {};
+      Object.keys(teamTurnsUsed).forEach(k => {
+        const ki = Number(k);
+        if (ki < idx) nextTurnsUsed[ki] = teamTurnsUsed[k];
+        else if (ki > idx) nextTurnsUsed[ki - 1] = teamTurnsUsed[k];
+      });
+      teamTurnsUsed = nextTurnsUsed;
+      teamPickedStudent = '';
       if (currentTeamIdx >= teams.length) currentTeamIdx = 0;
       renderTeamSetup();
       renderMainScoreboard();
@@ -105,7 +133,7 @@
       teams.forEach((t, i) => {
         const chip = document.createElement('div');
         chip.className = 'team-score-chip' + (i === currentTeamIdx ? ' active-team' : '');
-        chip.innerHTML = `<span class="team-color-dot" style="background:${t.color}"></span><span>${t.name}</span><strong>${t.score} pts</strong>`;
+        chip.innerHTML = `<span class="team-color-dot" style="background:${t.color}"></span><span>${_ltEscHtml(t.name)}</span><strong>${t.score} pts</strong>`;
         sb.appendChild(chip);
       });
     }
@@ -144,14 +172,15 @@
       const t = teams[currentTeamIdx];
       let scoreHtml = teams.map((tm, i) => {
         const isActive = i === currentTeamIdx;
+        const safeName = _ltEscHtml(tm.name);
         return `<span class="team-score-chip clickable${isActive ? ' active-team' : ''}"
           style="display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:16px;background:white;border:2px solid ${tm.color};margin:4px;opacity:${isActive ? '1' : '0.6'};"
-          title="${isActive ? 'Current turn' : 'Switch to ' + tm.name}"
+          title="${isActive ? 'Current turn' : 'Switch to ' + safeName}"
           onclick="switchToTeam(${i})">
           <span class="team-color-dot" style="background:${tm.color}"></span>
-          <span style="margin:0 2px;">${tm.name}: <strong>${tm.score}</strong></span>
-          <button class="team-manual-btn team-manual-minus" onclick="event.stopPropagation();manualAwardPoints(${i},-1)" title="-1 pt to ${tm.name}">−</button>
-          <button class="team-manual-btn team-manual-plus"  onclick="event.stopPropagation();manualAwardPoints(${i},+1)" title="+1 pt to ${tm.name}">+</button>
+          <span style="margin:0 2px;">${safeName}: <strong>${tm.score}</strong></span>
+          <button class="team-manual-btn team-manual-minus" onclick="event.stopPropagation();manualAwardPoints(${i},-1)" title="-1 pt to ${safeName}">−</button>
+          <button class="team-manual-btn team-manual-plus"  onclick="event.stopPropagation();manualAwardPoints(${i},+1)" title="+1 pt to ${safeName}">+</button>
         </span>`;
       }).join('');
       const turnsLeft = turnsPerTeam - (teamTurnsUsed[currentTeamIdx] || 0);
@@ -162,11 +191,11 @@
       const studentPickerHtml = classStudents.length > 0
         ? `<span style="margin-left:10px;display:inline-flex;align-items:center;gap:6px;vertical-align:middle;">
              <button type="button" onclick="event.stopPropagation(); teamPickRandomStudent();" style="padding:3px 9px;font-size:0.65rem;font-weight:800;border:2px solid #222;border-radius:6px;background:#f5f5f0;color:#222;cursor:pointer;box-shadow:2px 2px 0 #222;">${window.t ? window.t('teamPickStudentBtn') : 'Pick Student'}</button>
-             ${teamPickedStudent ? `<span style="padding:2px 8px;font-size:0.7rem;font-weight:800;background:#ffffff;color:#222;border:2px solid #222;border-radius:6px;">${teamPickedStudent}</span>` : ''}
+             ${teamPickedStudent ? `<span style="padding:2px 8px;font-size:0.7rem;font-weight:800;background:#ffffff;color:#222;border:2px solid #222;border-radius:6px;">${_ltEscHtml(teamPickedStudent)}</span>` : ''}
            </span>`
         : '';
       el.innerHTML = `
-        <div id="turn-banner" style="background:${t.color}">${t.name}'s Turn!${turnsTag}${studentPickerHtml}</div>
+        <div id="turn-banner" style="background:${t.color}">${_ltEscHtml(t.name)}'s Turn!${turnsTag}${studentPickerHtml}</div>
         <div style="text-align:center;margin-bottom:4px;">${scoreHtml}</div>
         ${teams.length > 1 ? '<div class="team-switch-hint">Click a team to switch turns · Use +/− to adjust points manually</div>' : ''}
       `;
@@ -277,6 +306,14 @@
       if (activeSection !== 'main-menu') {
         refreshCurrentGame();
         renderGameTeamUI();
+      }
+    }
+
+    function ltAdvanceTurnOrNext(fallbackInit) {
+      if (teams.length > 0) {
+        nextTeamTurn();
+      } else if (typeof fallbackInit === 'function') {
+        fallbackInit();
       }
     }
 
@@ -777,7 +814,7 @@
           const savedUrl = String(cfg.quizServerUrl || cfg.serverUrl || '').trim();
           if (typedUrl && typedUrl !== savedUrl) {
             const msg = 'Do you want to save this new server URL for future connections?';
-            const shouldSave = (typeof showConfirm === 'function') ? await showConfirm(msg) : confirm(msg);
+            const shouldSave = (typeof showConfirm === 'function') ? await showConfirm(msg) : false;
             if (shouldSave) {
               cfg.quizMode = 'external';
               cfg.quizServerUrl = typedUrl;
@@ -902,6 +939,55 @@
       quizRenderChoices();
     }
 
+    function quizGetSelectedDb() {
+      const el = document.getElementById('quiz-db-select');
+      return el ? String(el.value || 'all').trim() : 'all';
+    }
+
+    function quizRefreshDbOptions(preserveValue) {
+      const dbEl = document.getElementById('quiz-db-select');
+      if (!dbEl) return;
+      const previous = preserveValue ? quizGetSelectedDb() : 'all';
+      const bank = Array.isArray(window.quizBank) ? window.quizBank : [];
+      const sources = new Map();
+
+      if (Array.isArray(window.quizDatabaseSources)) {
+        window.quizDatabaseSources.forEach(s => {
+          if (s && s.id) sources.set(s.id, s.label || s.id);
+        });
+      }
+      bank.forEach(item => {
+        const src = String((item && item._source) || '').trim();
+        if (src && !sources.has(src)) {
+          sources.set(src, src.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()));
+        }
+      });
+
+      dbEl.innerHTML = '';
+      const allOpt = document.createElement('option');
+      allOpt.value = 'all';
+      allOpt.textContent = (typeof t === 'function' && t('quizAllDatabases') !== 'quizAllDatabases') ? t('quizAllDatabases') : 'All Databases';
+      dbEl.appendChild(allOpt);
+
+      Array.from(sources.entries())
+        .sort((a, b) => a[1].localeCompare(b[1], undefined, { sensitivity: 'base' }))
+        .forEach(([id, label]) => {
+          const opt = document.createElement('option');
+          opt.value = id;
+          opt.textContent = label;
+          dbEl.appendChild(opt);
+        });
+
+      dbEl.value = (previous && sources.has(previous)) ? previous : 'all';
+      dbEl.disabled = sources.size === 0;
+    }
+
+    function quizDbChanged() {
+      quizUsed = new Set();
+      quizRefreshFilterOptions(true);
+      quizNextQuestion();
+    }
+
     function quizGetSortMode() {
       const el = document.getElementById('quiz-sort-mode');
       return el ? String(el.value || 'random') : 'random';
@@ -909,6 +995,7 @@
 
     function quizSortModeChanged() {
       quizUsed = new Set();
+      quizNextQuestion();
     }
 
     function quizGetFilterField() {
@@ -927,8 +1014,12 @@
       if (!fieldEl || !valueEl) return;
 
       const field = quizGetFilterField();
+      const selectedDb = quizGetSelectedDb();
       const previous = preserveValue ? quizGetFilterValue().toLowerCase() : '';
-      const bank = Array.isArray(window.quizBank) ? window.quizBank : [];
+      const bank = (Array.isArray(window.quizBank) ? window.quizBank : []).filter(item => {
+        if (!selectedDb || selectedDb === 'all') return true;
+        return String((item && item._source) || '').trim() === selectedDb;
+      });
 
       valueEl.innerHTML = '';
 
@@ -984,9 +1075,15 @@
 
     function quizFilterChanged() {
       quizUsed = new Set();
+      quizNextQuestion();
     }
 
     function quizItemMatchesFilter(item) {
+      const selectedDb = quizGetSelectedDb();
+      if (selectedDb && selectedDb !== 'all') {
+        const src = String((item && item._source) || '').trim();
+        if (src !== selectedDb) return false;
+      }
       const field = quizGetFilterField();
       const value = quizGetFilterValue();
       if (field === 'none' || !value) return true;
@@ -1054,11 +1151,12 @@
         const btn = document.createElement('button');
         btn.className = 'action-btn';
         btn.style.width = '100%';
-        btn.style.minHeight = '56px';
-        btn.style.fontSize = '2rem';
+        btn.style.minHeight = '58px';
+        btn.style.padding = '14px 18px';
+        btn.style.fontSize = 'clamp(1.05rem, 1.8vw, 1.35rem)';
         btn.style.fontWeight = '700';
         btn.style.whiteSpace = 'normal';
-        btn.style.lineHeight = '1.25';
+        btn.style.lineHeight = '1.3';
         btn.textContent = opt.text;
         quizApplyAnswerPalette(btn, idx);
         if (hostLocked) {
@@ -1282,14 +1380,22 @@
     async function quizInit() {
       await ensureCustomQuizLoaded();
       quizApplyDevFeatureVisibility();
+      quizRefreshDbOptions(true);
       quizRefreshFilterOptions(false);
+      const dbSelect = document.getElementById('quiz-db-select');
+      if (dbSelect && !dbSelect.dataset.quizBound) {
+        dbSelect.dataset.quizBound = '1';
+        dbSelect.addEventListener('change', quizDbChanged);
+      }
       const serverInput = document.getElementById('quiz-mp-server');
       const classSelect = document.getElementById('quiz-mp-class-select');
-      if (serverInput) {
+      if (serverInput && !serverInput.dataset.quizBound) {
+        serverInput.dataset.quizBound = '1';
         serverInput.addEventListener('input', quizMpUpdateQrCode);
         serverInput.addEventListener('change', quizMpUpdateQrCode);
       }
-      if (classSelect) {
+      if (classSelect && !classSelect.dataset.quizBound) {
+        classSelect.dataset.quizBound = '1';
         classSelect.addEventListener('change', function () {
           quizMpSelectClass(this.value);
         });
@@ -1532,16 +1638,22 @@
         });
       }
 
-      clone.querySelectorAll('[onclick*="navTo(\'main-menu\')"]').forEach(el => {
-        if (el && el.parentNode) el.parentNode.removeChild(el);
-      });
-
-      clone.querySelectorAll('.team-manual-btn, .team-switch-hint').forEach(el => {
-        if (el && el.parentNode) el.parentNode.removeChild(el);
-      });
-
       // Student-safe projection: do not expose teacher clues/answers on presenter screen.
-      clone.querySelectorAll('[onclick*="reveal"], [onclick*="Reveal"], [onclick*="clue"], [onclick*="Clue"], [onclick*="hint"], [onclick*="Hint"], [onclick*="unlockClue"], [onclick*="wsRevealAll"]').forEach(el => {
+      const teacherControlSelectors = [
+        '.team-manual-btn', '.team-switch-hint',
+        '[onclick*="reveal"]', '[onclick*="Reveal"]', '[onclick*="clue"]', '[onclick*="Clue"]',
+        '[onclick*="hint"]', '[onclick*="Hint"]', '[onclick*="unlockClue"]', '[onclick*="wsRevealAll"]',
+        '[onclick*="navTo(\'main-menu\')"]',
+        '#hangman-clue-btn', '#scramble-clue-btn', '#clue-unlock-btn', '#clue-reveal-btn',
+        '#get-sentence-hint', '#quote-clue-btn', '#gap-clue-btn', '#error-hint-btn',
+        '#ipa-hint-btn', '#syn-hint-btn', '#gp-hint-btn', '#syn-def-clue-btn',
+        '[data-i18n="btnRevealAnswer"]', '[data-i18n="btnReveal"]', '[data-i18n="btnFullReveal"]',
+        '[data-i18n="btnHint"]', '[data-i18n="btnGpReveal"]', '[data-i18n="btnRevealAll"]',
+        '[data-i18n="btnClue"]', '[data-i18n="btnBack"]',
+        '[data-ltev-158]', '[data-ltev-218]', '[data-ltev-233]', '[data-ltev-234]',
+        '[data-ltev-270]', '[data-ltev-285]'
+      ];
+      clone.querySelectorAll(teacherControlSelectors.join(', ')).forEach(el => {
         if (el && el.parentNode) el.parentNode.removeChild(el);
       });
 
@@ -1588,11 +1700,12 @@
 
         if (sectionId === 'scramble-game-section' && id === 'scramble-definition') {
           if (scrambleProjectionRevealCount > 0) {
+            const defText = (typeof scrambleSelectedDef === 'string' && scrambleSelectedDef) ? scrambleSelectedDef : _firstVal(sWordObj.definition);
             if (scrambleProjectionRevealCount >= 2 && sWordObj && sWordObj.ipa) {
-              const ipaLine = `<br><span style="font-family:'Courier New',monospace;font-size:0.92rem;color:#888;">🔉 Pronunciation: / ${sWordObj.ipa} /</span>`;
-              el.innerHTML = `${t('defLabel')} ${_firstVal(sWordObj.definition)}${ipaLine}`;
+              const ipaLine = `<br><span style="font-family:'Courier New',monospace;font-size:0.92rem;color:#888;">Pronunciation: / ${sWordObj.ipa} /</span>`;
+              el.innerHTML = `${t('defLabel')} ${defText}${ipaLine}`;
             } else if (sWordObj) {
-              el.innerHTML = `${t('defLabel')} ${_firstVal(sWordObj.definition)}`;
+              el.innerHTML = `${t('defLabel')} ${defText}`;
             }
             el.classList.remove('hidden');
             el.classList.remove('lt-presenter-grey');
@@ -1688,7 +1801,8 @@
         'word-detail-overlay',
         'timer-bar-container',
         'timer-display',
-        'countdown-overlay'
+        'countdown-overlay',
+        'endgame-overlay'
       ];
 
       const chunks = [];
@@ -1704,6 +1818,12 @@
 
           clone.querySelectorAll('.action-btn').forEach(btn => {
             if (btn && btn.parentNode) btn.parentNode.removeChild(btn);
+          });
+        }
+
+        if (id === 'endgame-overlay') {
+          clone.querySelectorAll('.timer-settings-footer, .action-btn, button').forEach(el => {
+            if (el && el.parentNode) el.parentNode.removeChild(el);
           });
         }
 
@@ -1773,6 +1893,10 @@
         if (!d) return;
         if (d.type === 'lt-state') {
           ltRenderProjectionState(d.state || {});
+          return;
+        }
+        if (d.type === 'lt-points-toast') {
+          ltShowProjectedPointsToast(d);
           return;
         }
         if (d.type === 'lt-timer-tick') {
@@ -1858,7 +1982,7 @@
       const section = document.getElementById(sectionId);
       if (section) roots.push(section);
 
-      ['success-overlay', 'failure-overlay', 'countdown-overlay', 'word-detail-overlay'].forEach(id => {
+      ['success-overlay', 'failure-overlay', 'countdown-overlay', 'word-detail-overlay', 'endgame-overlay'].forEach(id => {
         const el = document.getElementById(id);
         if (el) roots.push(el);
       });
@@ -2105,6 +2229,9 @@
         ltRefreshPresenterPreviews();
         return true;
       }
+      if (presentationState.active) {
+        await presentationExit();
+      }
 
       const isWerewolf = sectionId === 'werewolf-section';
       const channelName = (isWerewolf ? 'lt-werewolf-projection-' : 'lt-generic-projection-')
@@ -2344,22 +2471,61 @@
       }
     }
 
-    function showPointsToast(pts, msg) {
+    function ltShowProjectedPointsToast(d) {
+      const root = document.getElementById('lt-projector-root');
+      if (!root || !d) return;
+      let stack = document.getElementById('lt-proj-toast-stack');
+      if (!stack) {
+        stack = document.createElement('div');
+        stack.id = 'lt-proj-toast-stack';
+        root.appendChild(stack);
+      }
       const toast = document.createElement('div');
-      toast.style.cssText = `position:fixed;top:20px;right:20px;z-index:9999;padding:14px 24px;border-radius:12px;font-size:1.5rem;font-weight:bold;color:white;background:${pts >= 0 ? '#2ecc71' : '#e74c3c'};box-shadow:0 4px 15px rgba(0,0,0,0.3);animation:fadeIn 0.3s;`;
-      toast.textContent = (pts >= 0 ? '+ ' : '') + msg;
+      toast.className = 'lt-proj-points-toast';
+      toast.style.background = d.bg || (Number(d.pts) >= 0 ? '#2ecc71' : '#e74c3c');
+      toast.textContent = String(d.text || '');
+      stack.appendChild(toast);
+      setTimeout(() => {
+        if (toast.parentNode) toast.parentNode.removeChild(toast);
+      }, 2500);
+    }
+
+    function showPointsToast(pts, msg) {
+      const rawMsg = String(msg || '');
+      const displayText = (pts >= 0 && !rawMsg.startsWith('+')) ? ('+ ' + rawMsg) : rawMsg;
+      const bg = pts >= 0 ? '#2ecc71' : '#e74c3c';
+      const toast = document.createElement('div');
+      toast.style.cssText = `position:fixed;top:20px;right:20px;z-index:9999;padding:14px 24px;border-radius:12px;font-size:1.5rem;font-weight:bold;color:white;background:${bg};box-shadow:0 4px 15px rgba(0,0,0,0.3);animation:fadeIn 0.3s;`;
+      toast.textContent = displayText;
       document.body.appendChild(toast);
       setTimeout(() => toast.remove(), 2500);
+      if (presentationState.active && presentationState.mode === 'generic' && presentationState.channel && !presentationState.frozen) {
+        try {
+          presentationState.channel.postMessage({
+            type: 'lt-points-toast',
+            pts,
+            text: displayText,
+            bg
+          });
+        } catch (e) { }
+      }
       renderMainScoreboard();
       renderGameTeamUI();
     }
 
+    let _pregameSectionId = '';
+
     function pregameShow(sectionId) {
+      _pregameSectionId = sectionId || activeSection || '';
       document.getElementById('pregame-turns').value = turnsPerTeam;
       document.getElementById('pregame-grace').value = timerCfg.grace;
       document.getElementById('pregame-timer-pts').value = timerCfg.points;
       document.getElementById('pregame-timer-int').value = timerCfg.interval;
       document.getElementById('pregame-timer-enable').checked = false;
+      const presCb = document.getElementById('pregame-presentation-enable');
+      if (presCb) {
+        presCb.checked = !!(presentationState.active && presentationState.sectionId === _pregameSectionId);
+      }
       pregameToggleTimer();
       const color = teams.length > 0 ? teams[0].color : '#111';
       document.getElementById('pregame-modal').style.borderTopColor = color;
@@ -2379,17 +2545,26 @@
     }
 
     function pregameStart() {
-      turnsPerTeam = Math.max(1, parseInt(document.getElementById('pregame-turns').value) || 5);
-      timerCfg.grace = Math.max(0, parseInt(document.getElementById('pregame-grace').value) || 1);
-      timerCfg.points = Math.max(1, parseInt(document.getElementById('pregame-timer-pts').value) || 5);
-      timerCfg.interval = Math.max(1, parseInt(document.getElementById('pregame-timer-int').value) || 10);
+      turnsPerTeam = Math.max(1, parseInt(document.getElementById('pregame-turns').value, 10) || 5);
+      const rawGrace = parseInt(document.getElementById('pregame-grace').value, 10);
+      timerCfg.grace = isNaN(rawGrace) ? 1 : Math.max(0, rawGrace);
+      timerCfg.points = Math.max(1, parseInt(document.getElementById('pregame-timer-pts').value, 10) || 5);
+      timerCfg.interval = Math.max(1, parseInt(document.getElementById('pregame-timer-int').value, 10) || 10);
       document.getElementById('timer-grace').value = timerCfg.grace;
       document.getElementById('timer-points').value = timerCfg.points;
       document.getElementById('timer-interval').value = timerCfg.interval;
       const autoTimer = document.getElementById('pregame-timer-enable').checked;
+      const presCb = document.getElementById('pregame-presentation-enable');
+      const autoPresentation = !!(presCb && presCb.checked);
       teamTurnsUsed = {};
       teams.forEach((_, i) => { teamTurnsUsed[i] = 0; });
       document.getElementById('pregame-overlay').classList.remove('active');
+      const targetSection = _pregameSectionId || activeSection;
+      if (autoPresentation && targetSection && typeof presentationEnter === 'function') {
+        if (!(presentationState.active && presentationState.sectionId === targetSection)) {
+          presentationEnter(targetSection);
+        }
+      }
       startCountdown(() => {
         refreshCurrentGame();
         renderGameTeamUI();
@@ -2397,13 +2572,31 @@
       });
     }
 
+    let _countdownTimerId = null;
+    let _countdownRunId = 0;
+
+    function cancelCountdown() {
+      _countdownRunId++;
+      if (_countdownTimerId) {
+        clearTimeout(_countdownTimerId);
+        _countdownTimerId = null;
+      }
+      const overlay = document.getElementById('countdown-overlay');
+      const numEl = document.getElementById('countdown-display');
+      if (overlay) overlay.classList.remove('active');
+      if (numEl) numEl.classList.remove('count-pop', 'go');
+    }
+
     function startCountdown(onFinish) {
+      cancelCountdown();
+      const runId = _countdownRunId;
       const overlay = document.getElementById('countdown-overlay');
       const numEl = document.getElementById('countdown-display');
       overlay.classList.add('active');
       const steps = [5, 4, 3, 2, 1, 'GO!'];
       let i = 0;
       function tick() {
+        if (runId !== _countdownRunId) return;
         numEl.classList.remove('count-pop');
         void numEl.offsetWidth;
         numEl.textContent = steps[i];
@@ -2412,9 +2605,11 @@
         if (steps[i] !== 'GO!') { playCountdownBeep(); } else { playCountdownGo(); }
         if (i < steps.length - 1) {
           i++;
-          setTimeout(tick, 1000);
+          _countdownTimerId = setTimeout(tick, 1000);
         } else {
-          setTimeout(() => {
+          _countdownTimerId = setTimeout(() => {
+            _countdownTimerId = null;
+            if (runId !== _countdownRunId) return;
             overlay.classList.remove('active');
             numEl.classList.remove('count-pop', 'go');
             if (typeof onFinish === 'function') onFinish();
@@ -2466,7 +2661,7 @@
         html += `<div class="endgame-score-row${rank === 0 ? ' endgame-winner' : ''}" style="border-left:5px solid ${tm.color};">
           <span style="font-size:1.2rem;font-weight:800;">${medal}</span>
           <span class="team-color-dot" style="background:${tm.color};width:14px;height:14px;border-radius:50%;display:inline-block;flex-shrink:0;"></span>
-          <span style="flex:1;text-align:left;">${tm.name}</span>
+          <span style="flex:1;text-align:left;">${_ltEscHtml(tm.name)}</span>
           <strong>${tm.score} pts</strong>
         </div>`;
       });

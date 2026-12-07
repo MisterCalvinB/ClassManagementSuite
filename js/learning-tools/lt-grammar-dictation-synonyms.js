@@ -643,7 +643,7 @@
         if (tok === '' || tok === undefined) return;
 
         if (wordTokenIndices.includes(i) && hiddenTokenIndices.has(i)) {
-          const cleanWord = tok.replace(/[^a-zA-Z''\u2019]/g, '').toLowerCase();
+          const cleanWord = tok.replace(/[\u2018\u2019]/g, "'").replace(/[^a-zA-Z']/g, '').toLowerCase();
           const slotIdx = hiddenCounter++;
 
           dictHiddenWords.push({ slotIdx, word: tok, clean: cleanWord });
@@ -703,7 +703,7 @@
 
       document.querySelectorAll('.dict-input').forEach(input => {
         if (input.classList.contains('dict-revealed')) return;
-        const userVal = input.value.trim().toLowerCase().replace(/[^a-z'\u2019]/g, '');
+        const userVal = input.value.trim().toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z']/g, '');
         const answer = input.dataset.answer;
         input.classList.remove('dict-correct', 'dict-wrong');
         if (userVal === answer) {
@@ -743,6 +743,7 @@
 
     // ---- Reveal all answers ----
     function dictRevealAll() {
+      const wasChecked = dictChecked;
       document.querySelectorAll('.dict-input').forEach(input => {
         if (input.classList.contains('dict-correct')) return;
         input.value = dictHiddenWords.find(w => w.slotIdx == input.dataset.slot)?.word || input.dataset.answer;
@@ -750,7 +751,10 @@
         input.classList.add('dict-revealed');
         input.disabled = true;
       });
-      if (!dictChecked) dictCheckAll();
+      if (!wasChecked) {
+        dictChecked = true;
+        dictCheckAll();
+      }
     }
 
     // ---- Re-hide all — clear inputs and remove reveal/check styling ----
@@ -992,13 +996,15 @@
       initSynGame();
     }
 
+    let synSelectedDef = '';
+
     function synToggleDefClue() {
       if (!synWordObj) return;
       const defEl = document.getElementById('syn-def-clue');
       if (!defEl) return;
       const isHidden = defEl.classList.contains('hidden');
       if (isHidden) {
-        defEl.textContent = `${t('defLabel')} ${_firstVal(synWordObj.definition)}`;
+        defEl.textContent = `${t('defLabel')} ${synSelectedDef || _firstVal(synWordObj.definition)}`;
         defEl.classList.remove('hidden');
       } else {
         defEl.classList.add('hidden');
@@ -1029,6 +1035,7 @@
       synAnswered = false;
       synHintUsed = false;
       synWordObj = pickUnused(pool);
+      synSelectedDef = _firstVal(synWordObj.definition);
       setCurrentGameWord(synWordObj);
       synSeen++;
 
@@ -1167,7 +1174,7 @@
       const result = document.getElementById('syn-result');
       result.innerHTML = `${synCurrentRel === 'synonym' ? t('synonymLabel') : t('antonymLabel')}(s): <strong>${synCorrectAnswers.join(', ')}</strong>`;
       result.className = 'syn-result-box show syn-res-wrong';
-      showFailure(`${t('answerLabel')} ${synCorrectAnswers.join(' / ')}`, () => { nextTeamTurn(); });
+      showFailure(`${t('answerLabel')} ${synCorrectAnswers.join(' / ')}`, () => ltAdvanceTurnOrNext(initSynGame));
     }
 
     function synShowResult(correct) {
@@ -1180,14 +1187,14 @@
         result.className = 'syn-result-box show syn-res-correct';
         document.getElementById('syn-score').textContent = synScore;
         document.getElementById('syn-streak').textContent = synStreak;
-        showSuccess(() => { nextTeamTurn(); initSynGame(); });
+        showSuccess(() => ltAdvanceTurnOrNext(initSynGame));
       } else {
         synStreak = 0;
         awardPoints(POINTS_WRONG_PENALTY);
         result.innerHTML = `${t('answerLabel')} <strong>${synCorrectAnswers.join(', ')}</strong>`;
         result.className = 'syn-result-box show syn-res-wrong';
         document.getElementById('syn-streak').textContent = synStreak;
-        showFailure(`${synCurrentRel === 'synonym' ? t('synonymLabel') : t('antonymLabel')}: ${synCorrectAnswers.join(' / ')}`, () => { nextTeamTurn(); });
+        showFailure(`${synCurrentRel === 'synonym' ? t('synonymLabel') : t('antonymLabel')}: ${synCorrectAnswers.join(' / ')}`, () => ltAdvanceTurnOrNext(initSynGame));
       }
     }
 
@@ -1221,9 +1228,10 @@
     }
 
     function timerSaveAndStart() {
-      const grace = parseInt(document.getElementById('timer-grace').value) || 1;
-      const points = parseInt(document.getElementById('timer-points').value) || 5;
-      const interval = parseInt(document.getElementById('timer-interval').value) || 10;
+      const rawGrace = parseInt(document.getElementById('timer-grace').value, 10);
+      const grace = isNaN(rawGrace) ? 1 : rawGrace;
+      const points = parseInt(document.getElementById('timer-points').value, 10) || 5;
+      const interval = parseInt(document.getElementById('timer-interval').value, 10) || 10;
       timerCfg.grace = Math.max(0, grace);
       timerCfg.points = Math.max(1, points);
       timerCfg.interval = Math.max(5, interval);
@@ -1233,6 +1241,7 @@
     }
 
     function timerStart() {
+      timerStop();
       timerState.running = true;
       timerState.paused = false;
       timerState.elapsed = 0;
@@ -1275,11 +1284,23 @@
     }
 
     function timerShowPenaltyToast() {
+      const text = `-${timerCfg.points} pts (time!)`;
+      const bg = '#c85a00';
       const toast = document.createElement('div');
-      toast.style.cssText = `position:fixed;top:20px;right:20px;z-index:9999;padding:12px 22px;border-radius:10px;font-size:1.2rem;font-weight:bold;color:white;background:#c85a00;box-shadow:0 4px 15px rgba(0,0,0,0.3);animation:fadeIn 0.3s;`;
-      toast.textContent = `⏱ -${timerCfg.points} pts (time!)`;
+      toast.style.cssText = `position:fixed;top:20px;right:20px;z-index:9999;padding:12px 22px;border-radius:10px;font-size:1.2rem;font-weight:bold;color:white;background:${bg};box-shadow:0 4px 15px rgba(0,0,0,0.3);animation:fadeIn 0.3s;`;
+      toast.textContent = text;
       document.body.appendChild(toast);
       setTimeout(() => toast.remove(), 2000);
+      if (typeof presentationState !== 'undefined' && presentationState.active && presentationState.mode === 'generic' && presentationState.channel && !presentationState.frozen) {
+        try {
+          presentationState.channel.postMessage({
+            type: 'lt-points-toast',
+            pts: -timerCfg.points,
+            text,
+            bg
+          });
+        } catch (e) { }
+      }
     }
 
     function timerStop() {
@@ -1431,11 +1452,14 @@
       });
     }
 
-    // Stop timer when navigating back to main menu
+    // Stop timer, speech, countdowns, and werewolf vote timer when navigating away
     const _navToOrig = navTo;
     navTo = function (sectionId) {
-      if (sectionId === 'main-menu' && timerState.running) {
-        timerStop();
+      if (sectionId !== activeSection) {
+        if (timerState.running) timerStop();
+        if (typeof cancelCountdown === 'function') cancelCountdown();
+        if (activeSection === 'dictation-section' && typeof dictStopSpeech === 'function') dictStopSpeech();
+        if (activeSection === 'werewolf-section' && typeof wwStopVoteTimer === 'function') wwStopVoteTimer();
       }
       _navToOrig(sectionId);
     };

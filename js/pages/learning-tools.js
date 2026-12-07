@@ -103,7 +103,11 @@
       wsFoundCount = 0;
       document.getElementById('ws-found-count').textContent = 0;
       document.getElementById('ws-total-count').textContent = wsPlaced.length;
-      document.getElementById('ws-complete-banner').classList.remove('show');
+      const banner = document.getElementById('ws-complete-banner');
+      if (banner) {
+        banner.classList.remove('show');
+        banner.textContent = (typeof t === 'function' && t('wsComplete') !== 'wsComplete') ? t('wsComplete') : 'All words found! Well done!';
+      }
 
       wsRenderGrid();
       wsRenderClues();
@@ -161,6 +165,8 @@
           cellEls.push(el);
         }
       }
+      grid.removeEventListener('mouseup', wsOnUp);
+      grid.removeEventListener('touchend', wsTouchEnd);
       grid.addEventListener('mouseup', wsOnUp);
       grid.addEventListener('touchend', wsTouchEnd);
       document.removeEventListener('mouseup', wsOnUp);

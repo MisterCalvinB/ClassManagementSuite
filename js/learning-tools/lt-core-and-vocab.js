@@ -210,27 +210,108 @@
       return { question, answers, correctIndex, theme, keyword };
     }
 
-    async function ensureCustomQuizLoaded() {
-      if (_customQuizLoadPromise) return _customQuizLoadPromise;
+    function _quizSourceLabel(sourceId) {
+      const clean = String(sourceId || '').trim();
+      if (!clean) return 'Quiz';
+      return clean.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    }
+
+    function _quizParseSourceItems(source, sourceId) {
+      const raw = String(source || '').trim();
+      if (!raw) return [];
+      let loaded = null;
+      if (raw.startsWith('[') || raw.startsWith('{')) {
+        try {
+          const parsed = JSON.parse(raw);
+          loaded = Array.isArray(parsed) ? parsed : (Array.isArray(parsed && parsed.questions) ? parsed.questions : null);
+        } catch (_) { }
+      }
+      if (!Array.isArray(loaded)) {
+        const prevQuizBank = window.quizBank;
+        const prevQuizzes = window.quizzes;
+        const prevCustomQuizBank = window.customQuizBank;
+        const prevCustomQuizzes = window.customQuizzes;
+        try {
+          window.quizBank = undefined;
+          window.quizzes = undefined;
+          window.customQuizBank = undefined;
+          window.customQuizzes = undefined;
+          const localWin = {};
+          const fn = new Function(
+            'window',
+            raw +
+            '\n; return (typeof quizBank !== "undefined" && Array.isArray(quizBank) ? quizBank : (typeof quizzes !== "undefined" && Array.isArray(quizzes) ? quizzes : (typeof customQuizBank !== "undefined" && Array.isArray(customQuizBank) ? customQuizBank : (typeof customQuizzes !== "undefined" && Array.isArray(customQuizzes) ? customQuizzes : (Array.isArray(window.quizBank) ? window.quizBank : (Array.isArray(window.quizzes) ? window.quizzes : (Array.isArray(window.customQuizBank) ? window.customQuizBank : (Array.isArray(window.customQuizzes) ? window.customQuizzes : []))))))));'
+          );
+          loaded = fn(localWin);
+        } finally {
+          window.quizBank = prevQuizBank;
+          if (prevQuizzes === undefined) delete window.quizzes; else window.quizzes = prevQuizzes;
+          if (prevCustomQuizBank === undefined) delete window.customQuizBank; else window.customQuizBank = prevCustomQuizBank;
+          if (prevCustomQuizzes === undefined) delete window.customQuizzes; else window.customQuizzes = prevCustomQuizzes;
+        }
+      }
+      if (!Array.isArray(loaded)) return [];
+      return loaded
+        .map(normalizeQuizItem)
+        .filter(Boolean)
+        .map(item => Object.assign({}, item, { _source: sourceId || item._source || 'quiz' }));
+    }
+
+    async function ensureCustomQuizLoaded(forceReload) {
+      if (_customQuizLoadPromise && !forceReload) return _customQuizLoadPromise;
 
       _customQuizLoadPromise = (async () => {
         try {
-          let source = '';
+          const allItems = [];
+          const sourcesMap = new Map();
+
           if (window.Desktop && Desktop.isElectron()) {
-            let r = null;
-            if (typeof Desktop.readByPath === 'function') {
-              r = await Desktop.readByPath('customData', 'quizzes/quiz.js');
+            let fileNames = [];
+            if (typeof Desktop.listFiles === 'function') {
+              try {
+                const listRes = await Desktop.listFiles('customQuizzes', { extensions: ['.js'] });
+                if (listRes && listRes.ok && Array.isArray(listRes.files)) {
+                  fileNames = listRes.files
+                    .map(f => String((f && (f.filename || f.name || f)) || '').trim())
+                    .filter(Boolean);
+                }
+              } catch (_) { }
             }
-            if ((!r || !r.ok) && typeof Desktop.readText === 'function') {
-              r = await Desktop.readText('customQuizzes', 'quiz.js');
+
+            if (fileNames.length > 0 && typeof Desktop.readText === 'function') {
+              for (const fn of fileNames) {
+                try {
+                  const r = await Desktop.readText('customQuizzes', fn);
+                  if (!r || !r.ok || !r.content) continue;
+                  const sourceId = fn.replace(/\.js$/i, '');
+                  const items = _quizParseSourceItems(String(r.content), sourceId);
+                  if (items.length) {
+                    allItems.push(...items);
+                    sourcesMap.set(sourceId, { id: sourceId, label: _quizSourceLabel(sourceId), count: items.length });
+                  }
+                } catch (fileErr) {
+                  console.warn('Failed to parse quiz file:', fn, fileErr);
+                }
+              }
             }
-            if ((!r || !r.ok) && typeof Desktop.readByPath === 'function') {
-              r = await Desktop.readByPath('data', 'quiz.js');
+
+            if (!sourcesMap.has('quiz')) {
+              let r = null;
+              if (typeof Desktop.readByPath === 'function') {
+                r = await Desktop.readByPath('customData', 'quizzes/quiz.js');
+              }
+              if ((!r || !r.ok) && typeof Desktop.readText === 'function') {
+                r = await Desktop.readText('customQuizzes', 'quiz.js');
+              }
+              if ((!r || !r.ok) && typeof Desktop.readByPath === 'function') {
+                r = await Desktop.readByPath('data', 'quiz.js');
+              }
+              if (r && r.ok && r.content) {
+                const items = _quizParseSourceItems(String(r.content), 'quiz');
+                allItems.push(...items);
+                if (items.length) sourcesMap.set('quiz', { id: 'quiz', label: _quizSourceLabel('quiz'), count: items.length });
+              }
             }
-            if (!r || !r.ok) {
-              throw new Error((r && r.error) || 'Failed to read quiz bank source');
-            }
-            source = String(r.content || '');
           } else {
             const browserCandidates = [
               'user/custom-data/quizzes/quiz.js',
@@ -239,21 +320,29 @@
             for (const url of browserCandidates) {
               const res = await fetch(url, { cache: 'no-store' });
               if (res.ok) {
-                source = await res.text();
+                const source = await res.text();
+                const items = _quizParseSourceItems(source, 'quiz');
+                allItems.push(...items);
+                if (items.length) sourcesMap.set('quiz', { id: 'quiz', label: _quizSourceLabel('quiz'), count: items.length });
                 break;
               }
             }
           }
 
-          const loaded = (new Function(source + '\n; return (typeof quizBank !== "undefined" ? quizBank : (typeof quizzes !== "undefined" ? quizzes : []));'))();
-          const normalized = Array.isArray(loaded)
-            ? loaded.map(normalizeQuizItem).filter(Boolean)
-            : [];
-          window.quizBank = normalized;
+          window.quizDatabaseSources = Array.from(sourcesMap.values()).sort((a, b) => a.label.localeCompare(b.label));
+          if (allItems.length > 0) {
+            window.quizBank = allItems;
+          } else {
+            const fallback = Array.isArray(window.quizBank)
+              ? window.quizBank.map(normalizeQuizItem).filter(Boolean).map(item => Object.assign({}, item, { _source: item._source || 'quiz' }))
+              : [];
+            window.quizBank = fallback;
+          }
         } catch (err) {
           console.warn('Failed to load custom quiz bank:', err);
           const fallback = Array.isArray(window.quizBank) ? window.quizBank.map(normalizeQuizItem).filter(Boolean) : [];
           window.quizBank = fallback;
+          if (!Array.isArray(window.quizDatabaseSources)) window.quizDatabaseSources = [];
         }
         return window.quizBank;
       })();
@@ -1789,7 +1878,7 @@
       if (activeSection === 'clue-game-section') initClueGame();
       if (activeSection === 'sentence-game-section') selectRandomSentence();
       if (activeSection === 'quote-game-section') initQuoteGame();
-      if (activeSection === 'gap-game-section') { clearGapUsed(); initGapGame(); }
+      if (activeSection === 'gap-game-section') initGapGame();
       if (activeSection === 'error-game-section') initErrorGame();
       if (activeSection === 'ipa-game-section') initIpaGame();
       if (activeSection === 'synonym-game-section') initSynGame();

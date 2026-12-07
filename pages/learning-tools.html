@@ -123,13 +123,16 @@
       filter: none;
     }
 
-    /* Light menu buttons & light action buttons hover: white icon */
+    /* Light menu buttons hover: white icon; light action buttons (.btn-grey) hover: dark icon */
     .menu-btn.btn-grey:hover img,
     .menu-btn.btn-grey:hover .btn-icon,
-    .menu-btn.btn-grey:hover .main-btn-icon,
+    .menu-btn.btn-grey:hover .main-btn-icon {
+      filter: brightness(0) invert(1);
+    }
+
     .action-btn.btn-grey:hover img,
     .action-btn.btn-grey:hover .btn-icon {
-      filter: brightness(0) invert(1);
+      filter: none;
     }
 
     .help-btn {
@@ -2003,17 +2006,17 @@
     <p style="text-align:center;color:#666;margin-top:-12px;margin-bottom:18px;font-size:0.9rem;">Kahoot-style multiple
       choice quiz from your custom bank.</p>
 
-    <div class="gp-quiz-card" style="max-width:960px;padding:12px 14px;margin-bottom:14px;">
-      <div style="display:flex;gap:10px;align-items:end;justify-content:center;flex-wrap:wrap;">
-        <label style="display:flex;flex-direction:column;gap:4px;min-width:210px;">
-          <span style="font-size:0.82rem;color:#666;">Mode</span>
-          <select id="quiz-play-mode" class="search-input" style="min-width:210px;" data-ltev-274="1">
+    <div class="gp-quiz-card quiz-setup-card">
+      <div class="quiz-top-row">
+        <label class="quiz-ctrl-field">
+          <span class="quiz-ctrl-label">Mode</span>
+          <select id="quiz-play-mode" class="search-input" data-ltev-274="1">
             <option value="single">Single Player</option>
             <option id="quiz-mode-mp-host-option" value="multiplayer-host" hidden>Multiplayer Host (WebSocket)</option>
           </select>
         </label>
         <div id="quiz-mp-dev-controls" style="display:none;flex-direction:column;gap:4px;">
-          <span style="font-size:0.82rem;color:#666;">Server</span>
+          <span class="quiz-ctrl-label">Server</span>
           <div style="display:flex;">
             <button id="quiz-mp-mode-local-btn" data-ltev-275="1"
               style="padding:5px 12px;border:1.5px solid #2563eb;border-radius:4px 0 0 4px;background:#2563eb;color:#fff;font-size:0.8rem;font-weight:700;cursor:pointer;white-space:nowrap;">Local</button>
@@ -2028,16 +2031,21 @@
         <button class="action-btn btn-grey" id="quiz-mp-disconnect-btn" data-ltev-278="1"
           style="display:none;">Disconnect</button>
         <button class="action-btn btn-orange" id="quiz-mp-end-btn" data-ltev-279="1" style="display:none;">End
-          Game & Results</button>
+          Game &amp; Results</button>
       </div>
       <div id="quiz-mp-status" style="margin-top:10px;font-size:0.9rem;text-align:center;color:#666;">Single player is
         active.</div>
 
-      <div id="quiz-controls-row"
-        style="margin-top:12px;padding-top:10px;border-top:1px dashed #e2e8f0;display:flex;gap:10px;align-items:end;justify-content:center;flex-wrap:wrap;">
-        <label style="display:flex;flex-direction:column;gap:4px;min-width:210px;">
-          <span style="font-size:0.82rem;color:#666;">Sort Questions</span>
-          <select id="quiz-sort-mode" class="search-input" style="min-width:210px;" data-ltev-280="1">
+      <div id="quiz-controls-row" class="quiz-controls-grid">
+        <label class="quiz-ctrl-field">
+          <span class="quiz-ctrl-label" data-i18n="quizDbLabel">Database</span>
+          <select id="quiz-db-select" class="search-input">
+            <option value="all" data-i18n="quizAllDatabases">All Databases</option>
+          </select>
+        </label>
+        <label class="quiz-ctrl-field">
+          <span class="quiz-ctrl-label">Sort Questions</span>
+          <select id="quiz-sort-mode" class="search-input" data-ltev-280="1">
             <option value="random">Random</option>
             <option value="theme-az">Theme (A-Z)</option>
             <option value="theme-za">Theme (Z-A)</option>
@@ -2045,18 +2053,17 @@
             <option value="keyword-za">Keyword (Z-A)</option>
           </select>
         </label>
-        <label style="display:flex;flex-direction:column;gap:4px;min-width:180px;">
-          <span style="font-size:0.82rem;color:#666;">Filter By</span>
-          <select id="quiz-filter-field" class="search-input" style="min-width:180px;"
-            data-ltev-281="1">
+        <label class="quiz-ctrl-field">
+          <span class="quiz-ctrl-label">Filter By</span>
+          <select id="quiz-filter-field" class="search-input" data-ltev-281="1">
             <option value="none">No filter</option>
             <option value="theme">Theme</option>
             <option value="keyword">Keyword</option>
           </select>
         </label>
-        <label style="display:flex;flex-direction:column;gap:4px;min-width:220px;">
-          <span style="font-size:0.82rem;color:#666;">Filter Value</span>
-          <select id="quiz-filter-value" class="search-input" style="min-width:220px;" data-ltev-282="1">
+        <label class="quiz-ctrl-field">
+          <span class="quiz-ctrl-label">Filter Value</span>
+          <select id="quiz-filter-value" class="search-input" data-ltev-282="1">
             <option value="">All</option>
           </select>
         </label>
@@ -2112,15 +2119,14 @@
       </div>
     </div>
 
-    <div class="gp-quiz-card" style="max-width:960px;">
-      <div class="gp-quiz-question" id="quiz-question" style="min-height:72px;"></div>
-      <div id="quiz-meta"
-        style="text-align:center;color:#64748b;font-size:0.9rem;margin-top:-8px;margin-bottom:10px;display:none;"></div>
+    <div class="gp-quiz-card quiz-stage-card">
+      <div class="gp-quiz-question" id="quiz-question"></div>
+      <div id="quiz-meta" class="quiz-meta-line" style="display:none;"></div>
       <div id="quiz-choice-grid" class="ipa-choice-grid"></div>
       <div class="gp-quiz-explanation" id="quiz-explanation" style="margin-top:14px;"></div>
-      <div class="gp-actions" style="margin-top:14px;">
-        <button class="action-btn btn-orange" data-ltev-285="1"> Reveal</button>
-        <button class="action-btn btn-grey" data-ltev-286="1">Next Question →</button>
+      <div class="gp-actions" style="margin-top:14px;justify-content:center;">
+        <button class="action-btn btn-orange" data-ltev-285="1">Reveal</button>
+        <button class="action-btn btn-grey" data-ltev-286="1">Next Question</button>
       </div>
     </div>
   </div>
@@ -2419,6 +2425,13 @@
           <input type="number" id="pregame-timer-int" min="1" max="300" value="10"> <span
             style="font-size:0.8rem;color:#999;">seconds</span>
         </div>
+      </div>
+      <div class="pregame-section-label" data-i18n="pregamePresentationLabel">Presentation</div>
+      <div style="margin-bottom:12px;">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;font-size:0.95rem;">
+          <input type="checkbox" id="pregame-presentation-enable">
+          <span data-i18n="pregameAutoPresentation">Automatically start presentation mode</span>
+        </label>
       </div>
       <div class="timer-settings-footer" style="margin-top:24px;">
         <button class="action-btn btn-grey neo-back-btn" data-ltev-311="1"><img src="../assets/icons/arrow-left.svg" class="btn-icon" alt="" /> <span>Back</span></button>

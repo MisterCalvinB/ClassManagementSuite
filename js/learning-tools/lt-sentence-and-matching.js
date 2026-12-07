@@ -305,7 +305,7 @@
         fb.textContent = 'Perfect! All sentences are in the correct order.';
         fb.classList.remove('hidden');
         awardPoints(POINTS_WIN);
-        showSuccess(() => { nextTeamTurn(); osInit(); });
+        showSuccess(() => ltAdvanceTurnOrNext(osInit));
       } else {
         const correct = osShuffled.filter((item, i) => item.correctIndex === i).length;
         fb.className = 'feedback status-wrong';
@@ -419,7 +419,7 @@
             }
             if (container.querySelectorAll('.card.matched').length === items.length) {
               awardPoints(teams.length >= 2 ? 10 : POINTS_WIN);
-              showSuccess(() => { nextTeamTurn(); initMatchGame(); });
+              showSuccess(() => ltAdvanceTurnOrNext(initMatchGame));
             }
           } else {
             c.classList.add('wrong-match');
@@ -484,6 +484,7 @@
     let hangmanClueStep = 0;
     let hangmanClueRevealed = false;
     let hangmanProjectionRevealAll = false;
+    let hangmanSelectedDef = '';
 
     function hangmanBuildClueHtml(stepOverride) {
       if (!hWordObj) return '';
@@ -495,7 +496,7 @@
         `<strong>Letters:</strong> ${hWordObj.word.length}`
       ].filter(Boolean).join(' · ');
       if (step >= 1 && posTheme) parts.push(posTheme);
-      if (step >= 2) parts.push(`<strong>${t('defLabel')}</strong> ${_firstVal(hWordObj.definition)}`);
+      if (step >= 2) parts.push(`<strong>${t('defLabel')}</strong> ${hangmanSelectedDef || _firstVal(hWordObj.definition)}`);
       if (step >= 3) {
         const extra = [];
         if (hWordObj.ipa) extra.push(`<span style="font-family:'Courier New',monospace;font-size:0.95rem;color:#555;">/ ${hWordObj.ipa} /</span>`);
@@ -553,6 +554,7 @@
       hangmanClueStep = 0;
       hangmanClueRevealed = false;
       hangmanProjectionRevealAll = false;
+      hangmanSelectedDef = _firstVal(hWordObj.definition);
       setCurrentGameWord(hWordObj);
       trackSeenWord(hWordObj, 'hangman');
       document.getElementById('hangman-feedback').classList.add('hidden');
@@ -588,7 +590,7 @@
         const inp = document.getElementById('hangman-type-input');
         if (inp) inp.disabled = true;
         awardPoints(POINTS_WIN);
-        showSuccess(() => { nextTeamTurn(); selectRandomWord(); });
+        showSuccess(() => ltAdvanceTurnOrNext(selectRandomWord));
       }
     }
 
@@ -611,7 +613,7 @@
         fb.className = 'feedback status-wrong';
         fb.classList.remove('hidden');
         awardPoints(POINTS_LOSE);
-        showFailure(`${t('theWordWas')} ${word}`, () => { nextTeamTurn(); });
+        showFailure(`${t('theWordWas')} ${word}`, () => ltAdvanceTurnOrNext(selectRandomWord));
         showExplanationBtn(hWordObj, 'hangman-feedback');
       }
       "abcdefghijklmnopqrstuvwxyz-".split('').forEach(l => {
@@ -639,7 +641,7 @@
         inp.disabled = true;
         renderH();
         awardPoints(POINTS_WIN);
-        showSuccess(() => { nextTeamTurn(); selectRandomWord(); });
+        showSuccess(() => ltAdvanceTurnOrNext(selectRandomWord));
         return;
       }
 
@@ -664,7 +666,7 @@
         inp.disabled = true;
         renderH();
         awardPoints(POINTS_WIN);
-        showSuccess(() => { nextTeamTurn(); selectRandomWord(); });
+        showSuccess(() => ltAdvanceTurnOrNext(selectRandomWord));
       } else if (raw.length === 1) {
         _hangmanGuessLetter(raw);
       } else {
@@ -714,18 +716,19 @@
       fb.className = 'feedback status-wrong';
       fb.classList.remove('hidden');
       showExplanationBtn(hWordObj, 'hangman-feedback');
-      showFailure(`${t('theWordWas')} ${word}`, () => { nextTeamTurn(); selectRandomWord(); });
+      showFailure(`${t('theWordWas')} ${word}`, () => ltAdvanceTurnOrNext(selectRandomWord));
     }
 
     // --- GAME: SCRAMBLED WORD ---
     let sWordObj, scrambleClueStep;
     let scrambleClueRevealed = false;
     let scrambleProjectionRevealCount = 0;
+    let scrambleSelectedDef = '';
 
     function scrambleBuildFullClueHtml() {
       if (!sWordObj) return '';
       const ipaLine = sWordObj.ipa ? `<br><span style="font-family:'Courier New',monospace;font-size:2rem;color:black;">Pronunciation: / ${sWordObj.ipa} /</span>` : '';
-      return `${t('defLabel')} ${_firstVal(sWordObj.definition)}${ipaLine}`;
+      return `${t('defLabel')} ${scrambleSelectedDef || _firstVal(sWordObj.definition)}${ipaLine}`;
     }
 
     function scrambleRenderPresenterPreview() {
@@ -778,9 +781,10 @@
       scrambleClueStep = 0;
       scrambleClueRevealed = false;
       scrambleProjectionRevealCount = 0;
+      scrambleSelectedDef = _firstVal(sWordObj.definition);
       setCurrentGameWord(sWordObj);
       trackSeenWord(sWordObj, 'scrambled');
-      document.getElementById('scramble-definition').textContent = t("defLabel") + " " + _firstVal(sWordObj.definition);
+      document.getElementById('scramble-definition').textContent = t("defLabel") + " " + scrambleSelectedDef;
       document.getElementById('scramble-definition').classList.add('hidden');
       const clueBtn = document.getElementById('scramble-clue-btn');
       if (clueBtn) { clueBtn.disabled = false; clueBtn.textContent = t('btnHintShort'); }
@@ -905,8 +909,9 @@
       scrambleClueRevealed = true;
       const defEl = document.getElementById('scramble-definition');
       const btn = document.getElementById('scramble-clue-btn');
+      const defText = scrambleSelectedDef || _firstVal(sWordObj.definition);
       if (scrambleClueStep === 1) {
-        defEl.innerHTML = `${t('defLabel')} ${_firstVal(sWordObj.definition)}`;
+        defEl.innerHTML = `${t('defLabel')} ${defText}`;
         defEl.classList.remove('hidden');
         if (sWordObj.ipa) {
           btn.textContent = t('clue2Btn');
@@ -915,7 +920,7 @@
         }
       } else {
         const ipaLine = sWordObj.ipa ? `<br><span style="font-family:'Courier New',monospace;font-size:0.92rem;color:#888;">Pronunciation: / ${sWordObj.ipa} /</span>` : '';
-        defEl.innerHTML = `${t('defLabel')} ${_firstVal(sWordObj.definition)}${ipaLine}`;
+        defEl.innerHTML = `${t('defLabel')} ${defText}${ipaLine}`;
         defEl.classList.remove('hidden');
         if (btn) { btn.disabled = true; btn.textContent = t('clueShown'); }
       }
@@ -932,7 +937,7 @@
           tile.style.background = '#e8f5ee';
         });
         awardPoints(POINTS_WIN);
-        showSuccess(() => { nextTeamTurn(); initScrambleGame(); });
+        showSuccess(() => ltAdvanceTurnOrNext(initScrambleGame));
       } else {
         tiles.forEach((tile, idx) => {
           const ok = tile.textContent.toLowerCase() === target[idx];
@@ -945,7 +950,7 @@
     }
     function revealScrambleAnswer() {
       awardPoints(POINTS_LOSE);
-      showFailure(`The answer is: ${sWordObj.word.toLowerCase()}`, () => { nextTeamTurn(); initScrambleGame(); });
+      showFailure(`The answer is: ${sWordObj.word.toLowerCase()}`, () => ltAdvanceTurnOrNext(initScrambleGame));
       const fb = document.getElementById('scramble-feedback');
       fb.innerHTML = `The answer is: <strong>${sWordObj.word.toLowerCase()}</strong>`;
       fb.className = "feedback status-wrong";
@@ -956,6 +961,7 @@
     // --- GAME: CLUE QUEST ---
     let clueObj, clueIdx;
     let clueProjectionRevealCount = 0;
+    let clueSelectedDef = '';
 
     function _clueGetCurrentReward() {
       return Math.max(5, POINTS_WIN + (clueIdx || 0) * POINTS_CLUE_PENALTY);
@@ -971,15 +977,16 @@
       const word = String(clueObj.word || '').toLowerCase();
       if (!word) return [];
       const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const wordTestRegex = new RegExp(`\\b${escaped}\\b`, 'i');
       const wordRegex = new RegExp(`\\b${escaped}\\b`, 'gi');
 
       if (!Array.isArray(clueObj._hints)) {
         clueObj._hints = [];
         clueObj._hints.push(`First letter: ${word[0].toUpperCase()} (${word.length} letters)`);
         const rawExample = Array.isArray(clueObj.exampleSentence)
-          ? clueObj.exampleSentence.find(s => wordRegex.test(s)) || clueObj.exampleSentence[0]
+          ? clueObj.exampleSentence.find(s => wordTestRegex.test(s)) || clueObj.exampleSentence[0]
           : clueObj.exampleSentence;
-        if (rawExample && wordRegex.test(rawExample)) {
+        if (rawExample && wordTestRegex.test(rawExample)) {
           clueObj._hints.push(`Example: ${rawExample.replace(wordRegex, '_____')}`);
         }
         const syn = _firstVal(clueObj.synonyms);
@@ -1054,6 +1061,8 @@
       clueObj = pickUnused(filtered);
       clueIdx = 0;
       clueProjectionRevealCount = 0;
+      clueSelectedDef = _firstVal(clueObj.definition);
+      if (clueObj && clueObj._hints) delete clueObj._hints;
       setCurrentGameWord(clueObj);
       trackSeenWord(clueObj, 'wordquest');
       document.getElementById('clue-feedback').classList.add('hidden');
@@ -1062,6 +1071,8 @@
       document.getElementById('clue-unlock-btn').disabled = false;
       clueBuildHints();
       clueRenderPresenterPreview();
+      const defContainer = document.getElementById('clue-definition');
+      if (defContainer) defContainer.innerHTML = '';
       renderClueWithLiveWord("");
       input.oninput = (e) => {
         renderClueWithLiveWord(e.target.value);
@@ -1071,14 +1082,23 @@
     }
     function renderClueWithLiveWord(userInput) {
       const defContainer = document.getElementById('clue-definition');
+      if (!defContainer) return;
       const placeholder = userInput.length > 0 ? userInput : "_________";
-      defContainer.innerHTML = `<div class="clue-header-badge">Definition Analysis</div><div style="margin-bottom:15px;">${_firstVal(clueObj.definition)}</div><div style="text-align:center;"><span class="clue-word-live">${placeholder}</span></div>`;
+      const liveEl = defContainer.querySelector('.clue-word-live');
+      if (liveEl) {
+        liveEl.textContent = placeholder;
+        return;
+      }
+      const defText = clueSelectedDef || _firstVal(clueObj.definition);
+      defContainer.innerHTML = `<div class="clue-header-badge">Definition Analysis</div><div style="margin-bottom:15px;">${defText}</div><div style="text-align:center;"><span class="clue-word-live"></span></div>`;
+      const createdLive = defContainer.querySelector('.clue-word-live');
+      if (createdLive) createdLive.textContent = placeholder;
     }
     function checkClueGuess() {
       const input = document.getElementById('clue-guess-input');
       if (input.value.trim().toLowerCase() === clueObj.word.toLowerCase()) {
         awardPoints(_clueGetCurrentReward());
-        showSuccess(() => { nextTeamTurn(); initClueGame(); });
+        showSuccess(() => ltAdvanceTurnOrNext(initClueGame));
       } else {
         awardPoints(POINTS_WRONG_PENALTY);
         showFailure(t('notQuiteGuess'));
@@ -1091,7 +1111,7 @@
       input.value = clueObj.word; renderClueWithLiveWord(clueObj.word);
       fb.innerHTML = `${t('theWordWas')} <strong>${clueObj.word}</strong>`; fb.className = "feedback status-wrong"; fb.classList.remove('hidden'); input.disabled = true;
       showExplanationBtn(clueObj, 'clue-feedback');
-      showFailure(`${t('theWordWas')} ${clueObj.word}`, () => { nextTeamTurn(); initClueGame(); });
+      showFailure(`${t('theWordWas')} ${clueObj.word}`, () => ltAdvanceTurnOrNext(initClueGame));
     }
     function unlockClue() {
       if (ltIsPresenterPreviewActive('clue-game-section')) {
@@ -1212,7 +1232,7 @@
         });
         fb.textContent = t("perfectSyntax"); fb.className = "feedback status-correct";
         awardPoints(POINTS_WIN);
-        showSuccess(() => { nextTeamTurn(); selectRandomSentence(); });
+        showSuccess(() => ltAdvanceTurnOrNext(selectRandomSentence));
       } else {
         areaCards.forEach((c, idx) => {
           const ok = targetWords[idx] && c.textContent.toLowerCase() === targetWords[idx].toLowerCase();
@@ -1237,7 +1257,7 @@
       const fb = document.getElementById('sentence-feedback');
       fb.innerHTML = `${t("answerLabel")} <strong>${targetWords.join(' ')}</strong>`; fb.className = "feedback status-wrong"; fb.classList.remove('hidden');
       showExplanationBtn(sentenceWordObj, 'sentence-feedback');
-      showFailure(t('answerRevealed'), () => { nextTeamTurn(); });
+      showFailure(t('answerRevealed'), () => ltAdvanceTurnOrNext(selectRandomSentence));
     }
 
     // --- GAME: QUOTE ANALYSER ---
@@ -1295,6 +1315,12 @@
       clueBtn.disabled = false;
       clueBtn.textContent = t('btnClue');
 
+      if (!Array.isArray(quoteBank) || quoteBank.length === 0) {
+        currentQuoteObj = null;
+        const disp = document.getElementById('display-quote');
+        if (disp) disp.textContent = '';
+        return;
+      }
       currentQuoteObj = quoteBank[Math.floor(Math.random() * quoteBank.length)];
       document.getElementById('display-quote').innerHTML = `<em>"${currentQuoteObj.quote}"</em>${currentQuoteObj.author ? `<div style="font-size:1rem;font-style:normal;color:#7f8c8d;margin-top:10px;">— ${currentQuoteObj.author}</div>` : ''}`;
       quoteRenderPresenterPreview();
@@ -1331,7 +1357,7 @@
       document.getElementById('quote-explanation-box').style.display = 'block';
       document.getElementById('quote-clue-btn').disabled = true;
       quoteRenderPresenterPreview();
-      showFailure(t('themeLabel') + ' ' + currentQuoteObj.theme, () => { nextTeamTurn(); });
+      showFailure(t('themeLabel') + ' ' + currentQuoteObj.theme, () => ltAdvanceTurnOrNext(initQuoteGame));
     }
 
     function checkQuoteAnalysis() {
@@ -1350,7 +1376,7 @@
         fb.className = 'feedback status-correct';
         fb.classList.remove('hidden');
         awardPoints(POINTS_WIN);
-        showSuccess(() => { nextTeamTurn(); initQuoteGame(); });
+        showSuccess(() => ltAdvanceTurnOrNext(initQuoteGame));
       } else {
         fb.textContent = 'Not quite — try again or use a clue.';
         fb.className = 'feedback status-wrong';
@@ -1503,6 +1529,8 @@
       document.getElementById('grammar-tag').innerHTML = gapBuildGrammarTagHtml(false);
       gapRenderPresenterPreview();
 
+      const gapDisplay = document.getElementById('gap-sentence-display');
+      if (gapDisplay) gapDisplay.innerHTML = '';
       renderSentenceWithGap("");
 
       gapInput.oninput = (e) => updateLiveGap(e.target.value);
@@ -1512,7 +1540,15 @@
     const originalOnLoad = window.onload;
     function renderSentenceWithGap(userInput) {
       const display = document.getElementById('gap-sentence-display');
+      if (!display) return;
       const placeholder = userInput.length > 0 ? userInput : "";
+      const existingBlanks = display.querySelectorAll('.gap-word');
+      if (existingBlanks.length > 0) {
+        existingBlanks.forEach(blank => {
+          blank.textContent = placeholder;
+        });
+        return;
+      }
 
       const escapedRemoved = String(currentGapObj.removedWord || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const regex = new RegExp(`\\b${escapedRemoved}\\b`, 'gi');
@@ -1525,10 +1561,13 @@
       const activeRegex = regex.test(currentGapObj.sentence) ? new RegExp(`\\b${escapedRemoved}\\b`, 'gi') : fallbackRegex;
       let processedSentence = currentGapObj.sentence.replace(
         activeRegex,
-        `<span class="gap-word">${placeholder}</span>`
+        `<span class="gap-word"></span>`
       );
 
       display.innerHTML = processedSentence + infinitiveHint;
+      display.querySelectorAll('.gap-word').forEach(blank => {
+        blank.textContent = placeholder;
+      });
     }
     function updateLiveGap(text) {
       renderSentenceWithGap(text);
@@ -1555,13 +1594,14 @@
       const guess = document.getElementById('gap-input').value.trim();
       if (_gapMatchesAnswer(guess, currentGapObj.removedWord)) {
         awardPoints(POINTS_WIN);
-        showSuccess(() => { nextTeamTurn(); initGapGame(); });
+        showSuccess(() => ltAdvanceTurnOrNext(initGapGame));
       } else {
         awardPoints(POINTS_WRONG_PENALTY);
         showFailure();
       }
     }
     function revealGap() {
+      if (!currentGapObj) return;
       awardPoints(POINTS_LOSE);
       const input = document.getElementById('gap-input');
       input.value = currentGapObj.removedWord; renderSentenceWithGap(currentGapObj.removedWord);
@@ -1569,7 +1609,7 @@
       fb.innerHTML = `${t("answerLabel")} <strong>${currentGapObj.removedWord}</strong>`; fb.className = "feedback status-wrong"; fb.classList.remove('hidden');
       const gapWordObj = vocabBank.find(w => w.word.toLowerCase() === currentGapObj.removedWord.toLowerCase());
       if (gapWordObj) showExplanationBtn(gapWordObj, 'gap-feedback');
-      showFailure(`${t('answerLabel')} ${currentGapObj.removedWord}`, () => { nextTeamTurn(); initGapGame(); });
+      showFailure(`${t('answerLabel')} ${currentGapObj.removedWord}`, () => ltAdvanceTurnOrNext(initGapGame));
     }
 
     // --- GAME: FIND THE ERROR ---
@@ -1781,14 +1821,14 @@
 
       // Apply error category filter
       if (selectedErrorCategories.length > 0) {
-        available = available.filter(e => selectedErrorCategories.includes(e.category) || e.category === undefined);
+        available = available.filter(e => selectedErrorCategories.includes(e.category));
       }
 
       if (available.length === 0) {
         sourceBank.forEach(e => usedWords.delete('err:' + e.correct));
         available = sourceBank;
         if (selectedErrorCategories.length > 0) {
-          available = available.filter(e => selectedErrorCategories.includes(e.category) || e.category === undefined);
+          available = available.filter(e => selectedErrorCategories.includes(e.category));
         }
       }
       const pool = available.length ? available : sourceBank;
@@ -1797,7 +1837,7 @@
       errorAnswered = false;
 
       // Progress
-      const total = selectedErrorCategories.length > 0 ? sourceBank.filter(e => selectedErrorCategories.includes(e.category) || e.category === undefined).length : sourceBank.length;
+      const total = selectedErrorCategories.length > 0 ? sourceBank.filter(e => selectedErrorCategories.includes(e.category)).length : sourceBank.length;
       const used = sourceBank.filter(e => usedWords.has('err:' + e.correct)).length;
       document.getElementById('error-progress').textContent = `${used} / ${total} sentences seen this session`;
 
@@ -1851,7 +1891,7 @@
           ❌ <em>"${currentErrorObj.erroneous}"</em><br>
           ✅ <em>"${currentErrorObj.correct}"</em><br><br>
           📖 <strong>Why?</strong> ${currentErrorObj.explanation}`;
-        showSuccess(() => { nextTeamTurn(); initErrorGame(); });
+        showSuccess(() => ltAdvanceTurnOrNext(initErrorGame));
       } else {
         awardPoints(POINTS_LOSE);
         expBox.innerHTML = `❌ <strong>Not quite.</strong> That sentence contained an error!<br><br>
@@ -1924,7 +1964,7 @@
         expBox.className = 'error-explanation-box visible';
         expBox.innerHTML = `<strong>Perfect!</strong><br><br><strong>Why?</strong> ${currentErrorObj.explanation}`;
         awardPoints(POINTS_WIN);
-        showSuccess(() => { nextTeamTurn(); initErrorGame(); });
+        showSuccess(() => ltAdvanceTurnOrNext(initErrorGame));
       } else {
         input.className = 'error-rewrite-input input-wrong';
         expBox.className = 'error-explanation-box visible';
@@ -1944,7 +1984,7 @@
       const expBox = document.getElementById('error-rewrite-explanation');
       expBox.className = 'error-explanation-box visible';
       expBox.innerHTML = `<strong>${t('answerLabel')}</strong> <em>${currentErrorObj.correct}</em><br><br>${currentErrorObj.explanation}`;
-      showFailure(`${t('answerLabel')} ${currentErrorObj.correct}`, () => { nextTeamTurn(); });
+      showFailure(`${t('answerLabel')} ${currentErrorObj.correct}`, () => ltAdvanceTurnOrNext(initErrorGame));
     }
 
     // --- GAME: IPA PHONETIC GUESS ---
@@ -2091,13 +2131,13 @@
         awardPoints(ipaHintUsed ? 5 : POINTS_WIN);
         result.innerHTML = `<strong>Correct!</strong> That's <em>${ipaWordObj.word}</em><br><span style="font-size:0.88rem;color:#555;">/ ${ipaWordObj.ipa} / — ${_firstVal(ipaWordObj.definition)}</span>`;
         result.className = 'ipa-result-box show ipa-res-correct';
-        showSuccess(() => { nextTeamTurn(); initIpaGame(); });
+        showSuccess(() => ltAdvanceTurnOrNext(initIpaGame));
       } else {
         ipaStreak = 0;
         awardPoints(POINTS_WRONG_PENALTY);
         result.innerHTML = `<strong>Not quite.</strong> The answer was <em>${ipaWordObj.word}</em><br><span style="font-size:0.88rem;color:#555;">/ ${ipaWordObj.ipa} / — ${_firstVal(ipaWordObj.definition)}</span>`;
         result.className = 'ipa-result-box show ipa-res-wrong';
-        showFailure(`${t('theWordWas')} ${ipaWordObj.word}`, () => { nextTeamTurn(); });
+        showFailure(`${t('theWordWas')} ${ipaWordObj.word}`, () => ltAdvanceTurnOrNext(initIpaGame));
       }
       document.getElementById('ipa-score').textContent = ipaScore;
       document.getElementById('ipa-streak').textContent = ipaStreak;
@@ -2109,9 +2149,9 @@
       if (btn) btn.classList.toggle('visible', window.scrollY > 300);
     });
 
-    // --- AUDIO PREWARM on first mousemove ---
+    // --- AUDIO PREWARM on first user gesture ---
     let audioPrewarmed = false;
-    document.addEventListener('mousemove', function prewarmAudio() {
+    function prewarmAudio() {
       if (audioPrewarmed) return;
       audioPrewarmed = true;
       try {
@@ -2123,6 +2163,9 @@
         src.start(0);
         ctx.resume().catch(() => { });
       } catch (e) { }
-      document.removeEventListener('mousemove', prewarmAudio);
-    }, { passive: true });
+      document.removeEventListener('pointerdown', prewarmAudio);
+      document.removeEventListener('keydown', prewarmAudio);
+    }
+    document.addEventListener('pointerdown', prewarmAudio, { passive: true });
+    document.addEventListener('keydown', prewarmAudio, { passive: true });
 
