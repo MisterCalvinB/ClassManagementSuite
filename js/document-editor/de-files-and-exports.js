@@ -4327,10 +4327,245 @@ function deFindMatchingCssRules(targetElement, cssText) {
   return matched;
 }
 
-function deLocateHtmlElementInCode(element, model) {
+const DE_VOID_HTML_TAGS = new Set([
+  'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input',
+  'link', 'meta', 'param', 'source', 'track', 'wbr'
+]);
+
+function deParseHtmlElementSpans(htmlText) {
+  const spans = [];
+  const stack = [];
+  const len = htmlText.length;
+  let i = 0;
+
+  while (i < len) {
+    const lt = htmlText.indexOf('<', i);
+    if (lt === -1) break;
+
+    if (htmlText.startsWith('<!--', lt)) {
+      const endComment = htmlText.indexOf('-->', lt + 4);
+      i = endComment === -1 ? len : endComment + 3;
+      continue;
+    }
+    if (htmlText[lt + 1] === '!' || htmlText[lt + 1] === '?') {
+      const gt = htmlText.indexOf('>', lt + 2);
+      i = gt === -1 ? len : gt + 1;
+      continue;
+    }
+
+    // Find tag end '>' respecting quoted attribute values
+    let j = lt + 1;
+    let quote = '';
+    while (j < len) {
+      const ch = htmlText[j];
+      if (quote) {
+        if (ch === quote) quote = '';
+      } else if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === '>') {
+        break;
+      }
+      j++;
+    }
+    if (j >= len) break;
+
+    const rawTag = htmlText.slice(lt + 1, j).trim();
+    const tagEndOffset = j + 1;
+
+    if (rawTag.startsWith('/')) {
+      const closeName = rawTag.slice(1).trim().split(/\s+/)[0].toLowerCase();
+      for (let s = stack.length - 1; s >= 0; s--) {
+        if (stack[s].tag === closeName) {
+          const popped = stack.splice(s);
+          popped[0].endOffset = tagEndOffset;
+          for (let k = 1; k < popped.length; k++) {
+            popped[k].endOffset = lt;
+          }
+          break;
+        }
+      }
+      i = tagEndOffset;
+      continue;
+    }
+
+    const nameMatch = rawTag.match(/^([a-zA-Z][a-zA-Z0-9:-]*)/);
+    if (!nameMatch) {
+      i = tagEndOffset;
+      continue;
+    }
+    const tagName = nameMatch[1].toLowerCase();
+    const selfClosing = rawTag.endsWith('/') || DE_VOID_HTML_TAGS.has(tagName);
+    const attrsStr = rawTag.slice(nameMatch[0].length, rawTag.endsWith('/') ? -1 : undefined);
+
+    const node = {
+      tag: tagName,
+      attrsStr,
+      startOffset: lt,
+      endOffset: tagEndOffset,
+      parent: stack.length > 0 ? stack[stack.length - 1] : null
+    };
+    spans.push(node);
+
+    if (tagName === 'script' || tagName === 'style') {
+      if (!selfClosing) {
+        const closeRe = new RegExp(`</${tagName}\\s*>`, 'i');
+        const rest = htmlText.slice(tagEndOffset);
+        const m = closeRe.exec(rest);
+        if (m) {
+          node.endOffset = tagEndOffset + m.index + m[0].length;
+          i = node.endOffset;
+          continue;
+        }
+      }
+      i = tagEndOffset;
+      continue;
+    }
+
+    if (!selfClosing) {
+      stack.push(node);
+    }
+    i = tagEndOffset;
+  }
+
+  for (let s = 0; s < stack.length; s++) {
+    stack[s].endOffset = len;
+  }
+
+  return spans;
+}
+
+function deExtractHtmlAttr(attrsStr, attrName) {
+  if (!attrsStr) return '';
+  const re = new RegExp(`(?:^|\\s)${attrName}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, 'i');
+  const m = attrsStr.match(re);
+  return m ? (m[1] ?? m[2] ?? m[3] ?? '') : '';
+}
+
+function deNormalizeHtmlInnerText(htmlSlice) {
+  return htmlSlice
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function deLocateHtmlElementInCode(element, model, minLine = 1, maxLine = null) {
   if (!element || !model) return null;
 
-  // 1. By ID
+  const targetTag = element.tagName.toLowerCase();
+  const fullText = model.getValue();
+  const spans = deParseHtmlElementSpans(fullText);
+
+  const clampedMin = Math.max(1, minLine || 1);
+  const clampedMax = Math.min(model.getLineCount(), maxLine || model.getLineCount());
+  const minOffset = model.getOffsetAt({ lineNumber: clampedMin, column: 1 });
+  const maxOffset = model.getOffsetAt({ lineNumber: clampedMax, column: model.getLineMaxColumn(clampedMax) });
+
+  const candidates = spans.filter(
+    s => s.tag === targetTag && s.startOffset >= minOffset && s.endOffset <= maxOffset
+  );
+
+  if (candidates.length > 0) {
+    const targetId = element.id || '';
+    const targetSrc = targetTag === 'img' ? (element.getAttribute('src') || '') : '';
+    const targetClasses = (typeof element.className === 'string' ? element.className : '')
+      .split(/\s+/)
+      .filter(c => c && !c.startsWith('cmt-'));
+    const targetText = element.textContent.replace(/\s+/g, ' ').trim();
+    const parentTag = element.parentElement ? element.parentElement.tagName.toLowerCase() : '';
+
+    const previewRoot = element.closest('#preview-content, #full-preview-content') ||
+      document.getElementById('preview-content');
+    let domIdx = 0;
+    let totalDom = 1;
+    if (previewRoot) {
+      const sameTagEls = Array.from(previewRoot.querySelectorAll(targetTag))
+        .filter(el => !el.closest('.doc-page-footer'));
+      const foundIdx = sameTagEls.indexOf(element);
+      if (foundIdx !== -1) {
+        domIdx = foundIdx;
+        totalDom = Math.max(1, sameTagEls.length);
+      }
+    }
+
+    let bestCand = null;
+    let bestScore = -Infinity;
+
+    for (let idx = 0; idx < candidates.length; idx++) {
+      const cand = candidates[idx];
+      let score = 0;
+
+      const candId = deExtractHtmlAttr(cand.attrsStr, 'id');
+      if (targetId && candId === targetId) {
+        score += 1000;
+      } else if (targetId && candId && candId !== targetId) {
+        score -= 500;
+      }
+
+      if (targetSrc) {
+        const candSrc = deExtractHtmlAttr(cand.attrsStr, 'src');
+        if (candSrc === targetSrc) score += 800;
+        else if (candSrc && (candSrc.endsWith(targetSrc) || targetSrc.endsWith(candSrc))) score += 400;
+      }
+
+      if (targetClasses.length > 0) {
+        const candClasses = deExtractHtmlAttr(cand.attrsStr, 'class').split(/\s+/).filter(Boolean);
+        let matches = 0;
+        for (const c of targetClasses) {
+          if (candClasses.includes(c)) matches++;
+        }
+        score += matches * 50;
+        if (matches === targetClasses.length && candClasses.length === targetClasses.length) {
+          score += 60;
+        }
+      }
+
+      if (targetText.length > 0) {
+        const candText = deNormalizeHtmlInnerText(fullText.slice(cand.startOffset, cand.endOffset));
+        if (candText === targetText) {
+          score += 400;
+        } else if (candText.length > 0) {
+          const snippet = targetText.slice(0, 35);
+          if (candText.startsWith(snippet) || candText.includes(snippet)) {
+            score += 150;
+          }
+        }
+      }
+
+      if (parentTag && cand.parent && cand.parent.tag === parentTag) {
+        score += 25;
+      }
+
+      // Tie-breaker based on relative occurrence order
+      const expectedRatio = domIdx / totalDom;
+      const candRatio = idx / candidates.length;
+      score -= Math.abs(expectedRatio - candRatio) * 10;
+      if (idx === domIdx) score += 15;
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestCand = cand;
+      }
+    }
+
+    if (bestCand) {
+      const startPos = model.getPositionAt(bestCand.startOffset);
+      const endPos = model.getPositionAt(bestCand.endOffset);
+      return new monaco.Range(
+        startPos.lineNumber,
+        startPos.column,
+        endPos.lineNumber,
+        endPos.column
+      );
+    }
+  }
+
+  // Fallback if HTML could not be parsed cleanly
   if (element.id) {
     const idMatches = model.findMatches(`id="${element.id}"`, false, false, false, null, true);
     if (idMatches && idMatches.length > 0) return idMatches[0].range;
@@ -4338,8 +4573,7 @@ function deLocateHtmlElementInCode(element, model) {
     if (idMatchesSingle && idMatchesSingle.length > 0) return idMatchesSingle[0].range;
   }
 
-  // 2. By image src
-  if (element.tagName === 'IMG') {
+  if (targetTag === 'img') {
     const src = element.getAttribute('src');
     if (src) {
       const srcMatches = model.findMatches(src, false, false, false, null, true);
@@ -4347,33 +4581,18 @@ function deLocateHtmlElementInCode(element, model) {
     }
   }
 
-  // 3. By text content snippet
   const text = element.textContent.trim();
   if (text.length > 0) {
     const snippet = text.slice(0, Math.min(35, text.length)).replace(/\s+/g, ' ');
     const textMatches = model.findMatches(snippet, false, false, false, null, true);
     if (textMatches && textMatches.length > 0) {
       const preview = document.getElementById('preview-content');
-      const allMatching = Array.from((preview || document).querySelectorAll(element.tagName.toLowerCase()))
+      const allMatching = Array.from((preview || document).querySelectorAll(targetTag))
         .filter(el => el.textContent.includes(snippet));
       const idx = Math.max(0, allMatching.indexOf(element));
       return textMatches[Math.min(idx, textMatches.length - 1)].range;
     }
   }
-
-  // 4. By tag and class
-  if (element.className && typeof element.className === 'string') {
-    const firstClass = element.className.trim().split(/\s+/).find(c => c && !c.startsWith('cmt-'));
-    if (firstClass) {
-      const classMatches = model.findMatches(`class="${firstClass}"`, false, false, false, null, true);
-      if (classMatches && classMatches.length > 0) return classMatches[0].range;
-    }
-  }
-
-  // 5. By tag name
-  const tagQuery = `<${element.tagName.toLowerCase()}`;
-  const tagMatches = model.findMatches(tagQuery, false, false, false, null, true);
-  if (tagMatches && tagMatches.length > 0) return tagMatches[0].range;
 
   return null;
 }
@@ -4411,7 +4630,8 @@ function deHandlePreviewElementClick(e) {
 
   let target = e.target;
   const previewContainer = document.getElementById('preview-content');
-  if (!target || target === previewContainer) return;
+  const fullPreviewContainer = document.getElementById('full-preview-content');
+  if (!target || target === previewContainer || target === fullPreviewContainer) return;
   if (target.closest && target.closest('.full-preview-pdf-pages')) return;
 
   // Ignore page sheet container margins/footers
@@ -4424,7 +4644,7 @@ function deHandlePreviewElementClick(e) {
   }
 
   if (target.nodeType === Node.TEXT_NODE) target = target.parentElement;
-  if (!target || target === previewContainer) return;
+  if (!target || target === previewContainer || target === fullPreviewContainer) return;
 
   // Prevent link navigation in preview when inspecting
   if (target.closest('a')) e.preventDefault();
@@ -4466,8 +4686,12 @@ function deHandlePreviewElementClick(e) {
         const clampedStart = Math.max(1, Math.min(sLine, maxLine));
         const clampedEnd = Math.max(clampedStart, Math.min(eLine, maxLine));
 
+        if (el !== sourceBlock) {
+          codeRange = deLocateHtmlElementInCode(el, model, clampedStart, clampedEnd);
+        }
+
         const clickedText = el.textContent.trim();
-        if (el !== sourceBlock && clickedText.length > 0) {
+        if (!codeRange && el !== sourceBlock && clickedText.length > 0) {
           for (let l = clampedStart; l <= clampedEnd; l++) {
             const lineStr = model.getLineContent(l);
             const idx = lineStr.indexOf(clickedText);
@@ -4589,8 +4813,22 @@ const deInspectorState = {
   candidates: [],
   commitTimer: null,
   liveCssText: null,
-  important: false
+  important: false,
+  remoteCss: '',
+  tagDesc: '<elem>',
+  codeLineText: 'Line —',
+  matchingRules: [],
+  computedColors: null
 };
+
+function deIsDetachedInspector() {
+  return !!(window.DeDetach && window.DeDetach.isDetached() && window.DeDetach.getPanel() === 'inspector');
+}
+
+function deGetInspectorCssText() {
+  if (deIsDetachedInspector()) return deInspectorState.remoteCss || '';
+  return (typeof cssEditor !== 'undefined' && cssEditor) ? cssEditor.getValue() : '';
+}
 
 function deStripImportant(val) {
   if (!val || typeof val !== 'string') return { value: '', isImportant: false };
@@ -4748,7 +4986,7 @@ function deRefreshInspectorCssBadge(matchingRules) {
 function dePopulateInspectorDrawerFromRule(selector, cssText) {
   const rule = deFindExactCssRule(selector, cssText);
   const decls = rule ? deParseCssDeclarations(rule.body) : new Map();
-  const computed = lastInspectedPreviewEl ? window.getComputedStyle(lastInspectedPreviewEl) : null;
+  const computed = lastInspectedPreviewEl ? window.getComputedStyle(lastInspectedPreviewEl) : deInspectorState.computedColors;
 
   let anyImportant = false;
   decls.forEach((v) => {
@@ -4829,11 +5067,16 @@ function deSetInspectorSelector(newSelector) {
     ruleSelInput.value = deInspectorState.selector;
   }
   deRenderSelectorChips();
-  const cssText = cssEditor ? cssEditor.getValue() : '';
+  const cssText = deGetInspectorCssText();
   dePopulateInspectorDrawerFromRule(deInspectorState.selector, cssText);
 }
 
 function deCommitCssTextToEditor(nextCss) {
+  if (deIsDetachedInspector()) {
+    deInspectorState.remoteCss = String(nextCss || '');
+    if (window.DeDetach) window.DeDetach.notifyCssChanged(deInspectorState.remoteCss);
+    return;
+  }
   if (!cssEditor) return;
   const model = cssEditor.getModel();
   if (!model) return;
@@ -4867,15 +5110,20 @@ function deApplyInspectorStyle(prop, value, commitNow) {
 
   const baseCss = deInspectorState.liveCssText !== null
     ? deInspectorState.liveCssText
-    : (cssEditor ? cssEditor.getValue() : '');
+    : deGetInspectorCssText();
   const nextCss = deUpdateCssRuleInText(baseCss, sel, prop, value, deInspectorState.important);
   deInspectorState.liveCssText = nextCss;
 
-  // Immediate 60fps preview CSS update without DOM teardown
-  const customStyleEl = document.getElementById('custom-css-style');
-  if (customStyleEl) customStyleEl.textContent = deBuildScopedPreviewCss(nextCss, '#preview-content');
-  const fpCss = document.getElementById('full-preview-custom-css');
-  if (fpCss) fpCss.textContent = deBuildScopedPreviewCss(nextCss, '#full-preview-content');
+  if (deIsDetachedInspector()) {
+    deInspectorState.remoteCss = nextCss;
+    if (window.DeDetach) window.DeDetach.notifyCssChanged(nextCss);
+  } else {
+    // Immediate 60fps preview CSS update without DOM teardown
+    const customStyleEl = document.getElementById('custom-css-style');
+    if (customStyleEl) customStyleEl.textContent = deBuildScopedPreviewCss(nextCss, '#preview-content');
+    const fpCss = document.getElementById('full-preview-custom-css');
+    if (fpCss) fpCss.textContent = deBuildScopedPreviewCss(nextCss, '#full-preview-content');
+  }
 
   if (deInspectorState.commitTimer) {
     clearTimeout(deInspectorState.commitTimer);
@@ -4914,6 +5162,20 @@ function deUpdateInspectorPillUI(el, codeRange, matchingRules, customCss) {
   deInspectorState.liveCssText = null;
   deInspectorState.candidates = deBuildSelectorCandidates(el, matchingRules);
   deInspectorState.selector = deInspectorState.candidates[0] || el.tagName.toLowerCase();
+  deInspectorState.tagDesc = tagDesc;
+  deInspectorState.codeLineText = codeTextEl ? codeTextEl.textContent : 'Line —';
+  deInspectorState.matchingRules = Array.isArray(matchingRules) ? matchingRules.map(r => ({
+    selector: r.selector,
+    startLine: r.startLine,
+    endLine: r.endLine,
+    isDirect: !!r.isDirect
+  })) : [];
+  try {
+    const cs = window.getComputedStyle(el);
+    deInspectorState.computedColors = { color: cs.color, backgroundColor: cs.backgroundColor };
+  } catch (_) {
+    deInspectorState.computedColors = null;
+  }
 
   const selInput = document.getElementById('de-insp-selector');
   if (selInput) selInput.value = deInspectorState.selector;
@@ -4921,7 +5183,69 @@ function deUpdateInspectorPillUI(el, codeRange, matchingRules, customCss) {
   dePopulateInspectorDrawerFromRule(deInspectorState.selector, customCss);
 
   pill.style.display = 'flex';
+  if (window.DeDetach && !window.DeDetach.isDetached()) {
+    window.DeDetach.notifyInspectorSelect(deGetInspectorSnapshot(), customCss);
+  }
 }
+
+function deGetInspectorSnapshot() {
+  if (!deInspectorState.selector && !deInspectorState.candidates.length) return null;
+  return {
+    tagDesc: deInspectorState.tagDesc,
+    codeLineText: deInspectorState.codeLineText,
+    selector: deInspectorState.selector,
+    candidates: deInspectorState.candidates.slice(),
+    matchingRules: deInspectorState.matchingRules.slice(),
+    computedColors: deInspectorState.computedColors
+  };
+}
+
+function deApplyRemoteInspectorSnapshot(snapshot, cssText) {
+  if (typeof cssText === 'string') {
+    deInspectorState.remoteCss = cssText;
+  }
+  const pill = document.getElementById('de-inspector-pill');
+  const drawer = document.getElementById('de-inspector-drawer');
+  const tagEl = document.getElementById('de-pill-tag');
+  const codeTextEl = document.getElementById('de-pill-code-text');
+  if (!snapshot) {
+    deInspectorState.selector = '';
+    deInspectorState.candidates = [];
+    deInspectorState.matchingRules = [];
+    if (tagEl) tagEl.textContent = '<elem>';
+    if (codeTextEl) codeTextEl.textContent = 'Line —';
+    deRefreshInspectorCssBadge([]);
+    deRenderSelectorChips();
+    dePopulateInspectorDrawerFromRule('', deInspectorState.remoteCss);
+  } else {
+    deInspectorState.tagDesc = snapshot.tagDesc || '<elem>';
+    deInspectorState.codeLineText = snapshot.codeLineText || 'Line —';
+    deInspectorState.candidates = Array.isArray(snapshot.candidates) ? snapshot.candidates : [];
+    deInspectorState.matchingRules = Array.isArray(snapshot.matchingRules) ? snapshot.matchingRules : [];
+    deInspectorState.computedColors = snapshot.computedColors || null;
+    deInspectorState.selector = snapshot.selector || deInspectorState.candidates[0] || '';
+    if (tagEl) tagEl.textContent = deInspectorState.tagDesc;
+    if (codeTextEl) codeTextEl.textContent = deInspectorState.codeLineText;
+    deRefreshInspectorCssBadge(deInspectorState.matchingRules);
+    const selInput = document.getElementById('de-insp-selector');
+    if (selInput) selInput.value = deInspectorState.selector;
+    deRenderSelectorChips();
+    dePopulateInspectorDrawerFromRule(deInspectorState.selector, deInspectorState.remoteCss);
+  }
+  if (pill) pill.style.display = 'flex';
+  if (drawer) drawer.hidden = false;
+}
+
+function deApplyRemoteInspectorCss(cssText) {
+  deInspectorState.remoteCss = String(cssText || '');
+  if (deInspectorState.selector) {
+    dePopulateInspectorDrawerFromRule(deInspectorState.selector, deInspectorState.remoteCss);
+  }
+}
+
+window.deGetInspectorSnapshot = deGetInspectorSnapshot;
+window.deApplyRemoteInspectorSnapshot = deApplyRemoteInspectorSnapshot;
+window.deApplyRemoteInspectorCss = deApplyRemoteInspectorCss;
 
 function initDocumentInspector() {
   const pc = document.getElementById('preview-content');
@@ -4950,6 +5274,10 @@ function initDocumentInspector() {
   if (pillCode) {
     pillCode.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (deIsDetachedInspector() && window.DeDetach) {
+        window.DeDetach.sendInspectorAction('jump-to-code');
+        return;
+      }
       if (lastInspectedCodeRange && mdEditor) {
         mdEditor.revealRangeInCenter(lastInspectedCodeRange, monaco.editor.ScrollType.Smooth);
         mdEditor.setSelection(lastInspectedCodeRange);
@@ -4962,6 +5290,10 @@ function initDocumentInspector() {
   if (pillCss) {
     pillCss.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (deIsDetachedInspector() && window.DeDetach) {
+        window.DeDetach.sendInspectorAction('jump-to-css');
+        return;
+      }
       if (!cssEditorVisible) toggleCssEditor();
       if (lastInspectedCssRange && cssEditor) {
         cssEditor.revealRangeInCenter(lastInspectedCssRange, monaco.editor.ScrollType.Smooth);
@@ -5009,8 +5341,8 @@ function initDocumentInspector() {
       importantBtn.setAttribute('aria-pressed', String(nextImportant));
 
       const sel = (document.getElementById('de-insp-selector')?.value || deInspectorState.selector || '').trim();
-      if (sel && cssEditor) {
-        const currentCss = cssEditor.getValue();
+      const currentCss = deGetInspectorCssText();
+      if (sel && (cssEditor || deIsDetachedInspector())) {
         const updatedCss = deToggleRuleImportantInText(currentCss, sel, nextImportant);
         if (updatedCss !== currentCss) {
           deInspectorState.liveCssText = null;
@@ -5183,8 +5515,12 @@ function initDocumentInspector() {
   if (cssHelperBtn) {
     cssHelperBtn.addEventListener('click', (e) => {
       e.stopPropagation();
+      const typedProp = (customProp?.value || '').trim();
+      if (deIsDetachedInspector() && window.DeDetach) {
+        window.DeDetach.sendInspectorAction('open-css-helper', { query: typedProp });
+        return;
+      }
       if (window.DeCssHelper && typeof window.DeCssHelper.open === 'function') {
-        const typedProp = (customProp?.value || '').trim();
         window.DeCssHelper.open('properties', typedProp);
       }
     });
@@ -5197,7 +5533,7 @@ function initDocumentInspector() {
     deApplyInspectorStyle(p, v, true);
     if (customProp) customProp.value = '';
     if (customVal) customVal.value = '';
-    dePopulateInspectorDrawerFromRule(deInspectorState.selector, cssEditor ? cssEditor.getValue() : '');
+    dePopulateInspectorDrawerFromRule(deInspectorState.selector, deGetInspectorCssText());
   };
   if (customAdd) customAdd.addEventListener('click', applyCustom);
   if (customVal) {

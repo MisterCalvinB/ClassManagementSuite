@@ -9,6 +9,7 @@
   var _monacoReady = false;
   var _suppressChange = false;
   var _onChangeCb = null;
+  var _decorations = [];
 
   var SNIPPETS = {
     card: '\n.report-card, .card {\n  background: var(--exp-bg-surface);\n  border: var(--exp-border-width) solid var(--exp-border-color);\n  border-radius: var(--exp-border-radius);\n  box-shadow: var(--exp-shadow);\n  padding: 14px 18px;\n}\n',
@@ -78,6 +79,34 @@
     }
   }
 
+  function highlightRules(rules) {
+    if (!_editor || !global.monaco) return;
+    var list = Array.isArray(rules) ? rules : [];
+    var decs = list.map(function (r) {
+      return {
+        range: new global.monaco.Range(r.startLine || 1, 1, r.endLine || r.startLine || 1, 999),
+        options: {
+          isWholeLine: true,
+          className: 'cmt-css-highlight-line',
+          inlineClassName: 'cmt-css-highlight-inline'
+        }
+      };
+    });
+    _decorations = _editor.deltaDecorations(_decorations, decs);
+    if (list.length > 0) {
+      var target = list.find(function (r) { return r.isDirect; }) || list[0];
+      _editor.revealLineInCenter(target.startLine || 1);
+    }
+  }
+
+  function revealLine(line) {
+    if (!_editor) return;
+    var ln = Math.max(1, parseInt(line, 10) || 1);
+    _editor.revealLineInCenter(ln);
+    _editor.setPosition({ lineNumber: ln, column: 1 });
+    _editor.focus();
+  }
+
   function init(onChange) {
     _onChangeCb = onChange;
     var ta = document.getElementById('csCodeFallback');
@@ -128,6 +157,8 @@
     setValue: setValue,
     setReadOnly: setReadOnly,
     insertSnippet: insertSnippet,
-    layout: layout
+    layout: layout,
+    highlightRules: highlightRules,
+    revealLine: revealLine
   };
 })(window);

@@ -19,6 +19,9 @@
   <script src="../js/css-studio/css-studio-samples.js"></script>
   <script src="../js/css-studio/css-studio-visual.js"></script>
   <script src="../js/css-studio/css-studio-editor.js"></script>
+  <script src="../js/css-studio/css-studio-inspector.js"></script>
+  <script src="../js/css-studio/css-studio-detach.js"></script>
+  <script src="../js/document-editor/de-css-helper.js"></script>
   <script src="../js/pages/css-studio.js"></script>
   <script src="../js/pages/css-studio-events.js"></script>
 </head>
@@ -42,6 +45,11 @@
         <button type="button" class="cs-btn cs-btn-primary" id="csSaveBtn">
           <img src="../assets/icons/save.svg" alt="" />
           <span data-i18n="cssStudioSave">Save</span>
+        </button>
+        <button type="button" class="cs-btn" id="csUndoBtn" disabled title="Undo (Ctrl+Z)">
+          <img src="../assets/icons/undo.svg" alt="" />
+          <span data-i18n="cssStudioUndo">Undo</span>
+          <span class="cs-undo-count" id="csUndoCount" hidden>0</span>
         </button>
         <button type="button" class="cs-btn" id="csImportBtn">
           <img src="../assets/icons/upload.svg" alt="" />
@@ -80,9 +88,15 @@
       <section class="cs-panel" id="csEditorPanel">
         <div class="cs-panel-hd">
           <span data-i18n="cssStudioEditorTitle">Theme Designer</span>
-          <div class="cs-mode-tabs" id="csEditorModeTabs">
-            <button type="button" class="cs-tab-btn active" id="csTabVisual" data-i18n="cssStudioTabVisual">Visual</button>
-            <button type="button" class="cs-tab-btn" id="csTabCode" data-i18n="cssStudioTabCode">CSS Code</button>
+          <div class="cs-panel-hd-right">
+            <button type="button" class="cs-btn cs-btn-sm" id="btn-css-helper" data-i18n-help="deCssHelperTitle">
+              <img src="../assets/icons/lightbulb.svg" alt="" />
+              <span data-i18n="deCssHelperBtn">CSS Helper</span>
+            </button>
+            <div class="cs-mode-tabs" id="csEditorModeTabs">
+              <button type="button" class="cs-tab-btn active" id="csTabVisual" data-i18n="cssStudioTabVisual">Visual</button>
+              <button type="button" class="cs-tab-btn" id="csTabCode" data-i18n="cssStudioTabCode">CSS Code</button>
+            </div>
           </div>
         </div>
 
@@ -260,6 +274,48 @@
         </div>
 
         <div class="cs-code-pane" id="csCodePane" hidden>
+          <div class="cs-quick-rule-bar" id="csQuickRuleBar">
+            <span class="cs-qr-label" data-i18n="cssStudioQuickRule">Quick Rule</span>
+            <input id="rule-selector" type="text" class="cs-input cs-qr-sel" list="csSelectorDatalist" placeholder=".selector" autocomplete="off" spellcheck="false" />
+            <datalist id="csSelectorDatalist">
+              <option value="body"></option>
+              <option value="h1"></option>
+              <option value="h2"></option>
+              <option value=".meta-box"></option>
+              <option value=".report-card"></option>
+              <option value=".kpi-card"></option>
+              <option value=".report-table"></option>
+              <option value=".report-table th"></option>
+              <option value=".badge"></option>
+              <option value=".exam-header"></option>
+              <option value=".exercise-card"></option>
+              <option value=".tc-points-badge"></option>
+              <option value=".plan-hero"></option>
+              <option value=".phase-export-card"></option>
+              <option value=".stat-box"></option>
+              <option value=".sm-sen-badge"></option>
+              <option value=".cp-print-seat"></option>
+              <option value=".exp-week"></option>
+              <option value=".rb-module"></option>
+              <option value=".ag-kpi-card"></option>
+              <option value=".exp-footer"></option>
+            </datalist>
+            <select id="rule-property" class="cs-select cs-qr-prop">
+              <option value="color">color</option>
+              <option value="background-color">background-color</option>
+              <option value="font-size">font-size</option>
+              <option value="font-weight">font-weight</option>
+              <option value="border">border</option>
+              <option value="border-radius">border-radius</option>
+              <option value="padding">padding</option>
+              <option value="margin">margin</option>
+              <option value="box-shadow">box-shadow</option>
+            </select>
+            <span class="cs-qr-colon">:</span>
+            <input id="rule-value" type="text" class="cs-input cs-qr-val" list="csValueDatalist" placeholder="value" autocomplete="off" spellcheck="false" />
+            <datalist id="csValueDatalist"></datalist>
+            <button type="button" class="cs-btn cs-btn-sm cs-btn-dark" id="btn-add-rule" data-i18n="cssStudioAddRule">+ Add</button>
+          </div>
           <div class="cs-snippet-bar" id="csSnippetBar">
             <span class="cs-snippet-label" data-i18n="cssStudioSnippets">Insert Snippet:</span>
             <button type="button" class="cs-btn cs-btn-sm" data-snippet="card">.report-card</button>
@@ -289,6 +345,81 @@
         <div class="cs-preview-frame-wrap" id="csPreviewFrameWrap">
           <iframe id="csPreviewIframe" class="cs-preview-iframe" title="Export Preview"></iframe>
         </div>
+        <div class="cs-inspector-pill" id="csInspectorPill" hidden>
+          <div class="cs-insp-drawer" id="csInspectorDrawer">
+            <div class="cs-insp-row">
+              <label class="cs-insp-lbl" for="csInspSelector" data-i18n="deInspSelector">Selector</label>
+              <input id="csInspSelector" class="cs-input cs-insp-sel-inp" type="text" spellcheck="false" />
+              <button type="button" class="cs-btn cs-btn-sm cs-insp-imp-btn" id="csInspImpBtn" aria-pressed="false" title="Toggle !important">!important</button>
+              <button type="button" class="cs-btn cs-btn-sm" id="csInspToggleBtn" title="Toggle drawer">
+                <img src="../assets/icons/sliders.svg" alt="" />
+              </button>
+            </div>
+            <div class="cs-insp-chips" id="csInspChips"></div>
+            <div class="cs-insp-grid">
+              <div class="cs-insp-field">
+                <label class="cs-insp-lbl" for="csInspColor" data-i18n="deInspColor">Text Color</label>
+                <div class="cs-insp-color-wrap">
+                  <input id="csInspColorPicker" type="color" class="cs-insp-color-pick" value="#222222" />
+                  <input id="csInspColor" type="text" class="cs-input cs-insp-inp" placeholder="#222222" spellcheck="false" />
+                </div>
+              </div>
+              <div class="cs-insp-field">
+                <label class="cs-insp-lbl" for="csInspBg" data-i18n="deInspBg">Background</label>
+                <div class="cs-insp-color-wrap">
+                  <input id="csInspBgPicker" type="color" class="cs-insp-color-pick" value="#ffffff" />
+                  <input id="csInspBg" type="text" class="cs-input cs-insp-inp" placeholder="#ffffff" spellcheck="false" />
+                </div>
+              </div>
+              <div class="cs-insp-field">
+                <label class="cs-insp-lbl" for="csInspFontSize" data-i18n="deInspSize">Size</label>
+                <input id="csInspFontSize" type="text" class="cs-input cs-insp-inp" placeholder="14px" spellcheck="false" />
+              </div>
+              <div class="cs-insp-field">
+                <label class="cs-insp-lbl" for="csInspFontWeight" data-i18n="deInspWeight">Weight</label>
+                <select id="csInspFontWeight" class="cs-select cs-insp-inp">
+                  <option value="">—</option>
+                  <option value="400">400</option>
+                  <option value="600">600</option>
+                  <option value="700">700</option>
+                  <option value="800">800</option>
+                </select>
+              </div>
+              <div class="cs-insp-field">
+                <label class="cs-insp-lbl" for="csInspPadding" data-i18n="deInspPadding">Padding</label>
+                <input id="csInspPadding" type="text" class="cs-input cs-insp-inp" placeholder="8px 12px" spellcheck="false" />
+              </div>
+              <div class="cs-insp-field">
+                <label class="cs-insp-lbl" for="csInspBorder" data-i18n="deInspBorder">Border</label>
+                <input id="csInspBorder" type="text" class="cs-input cs-insp-inp" placeholder="2px solid #333" spellcheck="false" />
+              </div>
+              <div class="cs-insp-field">
+                <label class="cs-insp-lbl" for="csInspRadius" data-i18n="deInspRadius">Radius</label>
+                <input id="csInspRadius" type="text" class="cs-input cs-insp-inp" placeholder="6px" spellcheck="false" />
+              </div>
+              <div class="cs-insp-field">
+                <span class="cs-insp-lbl" data-i18n="deInspAlign">Align</span>
+                <div class="cs-insp-seg" id="csInspAlignGroup">
+                  <button type="button" class="cs-insp-seg-btn" data-align="left" title="Left"><img src="../assets/icons/align-left.svg" alt="" /></button>
+                  <button type="button" class="cs-insp-seg-btn" data-align="center" title="Center"><img src="../assets/icons/align-center.svg" alt="" /></button>
+                  <button type="button" class="cs-insp-seg-btn" data-align="right" title="Right"><img src="../assets/icons/align-right.svg" alt="" /></button>
+                  <button type="button" class="cs-insp-seg-btn" data-align="justify" title="Justify"><img src="../assets/icons/align-justify.svg" alt="" /></button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="cs-insp-pill-bar">
+            <span class="cs-insp-tag-badge" id="csInspTagBadge">&lt;elem&gt;</span>
+            <button type="button" class="cs-btn cs-btn-sm" id="csInspJumpBtn">CSS</button>
+            <button type="button" class="cs-btn cs-btn-sm" id="csInspDetachBtn" data-i18n-title="cssStudioDetachInspector" title="Pop out inspector">
+              <img src="../assets/icons/external-link.svg" alt="" />
+            </button>
+            <button type="button" class="cs-btn cs-btn-sm cs-insp-redock-btn" id="csInspRedockBtn" data-i18n="cssStudioRedock">Re-dock</button>
+            <button type="button" class="cs-btn cs-btn-sm" id="csInspCloseBtn" aria-label="Close">
+              <img src="../assets/icons/close.svg" alt="" />
+            </button>
+          </div>
+        </div>
         <div class="cs-preview-footer">
           <button type="button" class="cs-btn" id="csSetDefaultBtn">
             <img src="../assets/icons/check.svg" alt="" />
@@ -301,6 +432,29 @@
         </div>
       </section>
     </main>
+  </div>
+  <!-- CSS Helper & Tutorial Modal -->
+  <div id="css-helper-modal" class="modal-overlay" hidden>
+    <div class="modal-box modal-box-css-helper">
+      <div class="modal-header cssh-modal-header">
+        <span class="modal-title cssh-modal-title">
+          <img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" />
+          <span data-i18n="deCssHelperTitle">CSS Helper &amp; Tutorial</span>
+        </span>
+        <button type="button" class="neo-icon-btn neo-close-btn" id="css-helper-close" aria-label="Close">
+          <img src="../assets/icons/close.svg" class="neo-icon" alt="" />
+        </button>
+      </div>
+      <div class="cssh-tabs" id="css-helper-tabs"></div>
+      <div class="cssh-toolbar" id="css-helper-toolbar">
+        <div class="cssh-search-wrap">
+          <img src="../assets/icons/search.svg" class="cssh-search-icon" alt="" />
+          <input type="text" id="css-helper-search" class="cssh-search-input" placeholder="Search styles, properties, tags, or options..." data-i18n-placeholder="deCssHelperSearchPh" autocomplete="off" spellcheck="false" />
+        </div>
+        <div class="cssh-cat-chips" id="css-helper-cat-chips"></div>
+      </div>
+      <div class="cssh-body" id="css-helper-body"></div>
+    </div>
   </div>
 </body>
 </html>

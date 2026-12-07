@@ -71,8 +71,10 @@ function setupMarked() {
           const tok = tokens[i];
           tok.sourceStartLine = curLine;
           const nlCount = (tok.raw.match(/\n/g) || []).length;
-          tok.sourceEndLine = curLine + nlCount;
-          curLine = tok.sourceEndLine;
+          const trimmedRaw = tok.raw.replace(/(?:\r?\n)+$/, '');
+          const contentNlCount = (trimmedRaw.match(/\n/g) || []).length;
+          tok.sourceEndLine = curLine + contentNlCount;
+          curLine = curLine + nlCount;
 
           if (tok.type === 'list' && Array.isArray(tok.items)) {
             let itemLine = tok.sourceStartLine;
@@ -80,8 +82,10 @@ function setupMarked() {
               const it = tok.items[j];
               it.sourceStartLine = itemLine;
               const itNl = (it.raw.match(/\n/g) || []).length;
-              it.sourceEndLine = itemLine + itNl;
-              itemLine = it.sourceEndLine;
+              const itTrimmed = it.raw.replace(/(?:\r?\n)+$/, '');
+              const itContentNl = (itTrimmed.match(/\n/g) || []).length;
+              it.sourceEndLine = itemLine + itContentNl;
+              itemLine = itemLine + itNl;
             }
           }
         }

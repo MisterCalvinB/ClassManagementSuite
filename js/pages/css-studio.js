@@ -14,6 +14,10 @@
   var _currentSampleId = 'gradeSheet';
   var _editorMode = 'visual'; // 'visual' | 'code'
   var _previewRaf = 0;
+  var MAX_UNDO = 5;
+  var _undoStack = [];
+  var _lastUndoSource = '';
+  var _lastUndoTime = 0;
 
   function tr(key, fallback) {
     if (typeof global.t === 'function') {
@@ -41,6 +45,53 @@
     if (badge) badge.hidden = !_dirty;
     var saveBtn = document.getElementById('csSaveBtn');
     if (saveBtn) saveBtn.disabled = !_isCustom;
+    updateUndoBtn();
+  }
+
+  function updateUndoBtn() {
+    var undoBtn = document.getElementById('csUndoBtn');
+    var countEl = document.getElementById('csUndoCount');
+    var count = _undoStack.length;
+    if (undoBtn) undoBtn.disabled = !_isCustom || count === 0;
+    if (countEl) {
+      countEl.textContent = String(count);
+      countEl.hidden = count === 0;
+    }
+  }
+
+  function resetUndoHistory() {
+    _undoStack = [];
+    _lastUndoSource = '';
+    _lastUndoTime = 0;
+    updateUndoBtn();
+  }
+
+  function pushUndoSnapshot(prevCss, source) {
+    var now = Date.now();
+    var coalescedSources = source === 'visual' || source === 'inspector' || source === 'detach-inspector' || source === 'code';
+    if (coalescedSources && source === _lastUndoSource && (now - _lastUndoTime) < 600 && _undoStack.length > 0) {
+      _lastUndoTime = now;
+      return;
+    }
+    _undoStack.push(prevCss);
+    if (_undoStack.length > MAX_UNDO) {
+      _undoStack.shift();
+    }
+    _lastUndoSource = source || '';
+    _lastUndoTime = now;
+    updateUndoBtn();
+  }
+
+  function undo() {
+    if (!_isCustom || _undoStack.length === 0) return;
+    var prevCss = _undoStack.pop();
+    _lastUndoSource = '';
+    _lastUndoTime = 0;
+    updateUndoBtn();
+    applyCssChange(prevCss, 'undo');
+    if (global.showToast) {
+      global.showToast(tr('csToastUndone', 'Undid last change'));
+    }
   }
 
   function updateToolbarState() {
@@ -50,6 +101,53 @@
     if (delBtn) delBtn.disabled = !_isCustom;
     var saveBtn = document.getElementById('csSaveBtn');
     if (saveBtn) saveBtn.disabled = !_isCustom;
+    updateUndoBtn();
+  }
+
+  function updateUndoBtn() {
+    var undoBtn = document.getElementById('csUndoBtn');
+    var countEl = document.getElementById('csUndoCount');
+    var count = _undoStack.length;
+    if (undoBtn) undoBtn.disabled = !_isCustom || count === 0;
+    if (countEl) {
+      countEl.textContent = String(count);
+      countEl.hidden = count === 0;
+    }
+  }
+
+  function resetUndoHistory() {
+    _undoStack = [];
+    _lastUndoSource = '';
+    _lastUndoTime = 0;
+    updateUndoBtn();
+  }
+
+  function pushUndoSnapshot(prevCss, source) {
+    var now = Date.now();
+    var coalescedSources = source === 'visual' || source === 'inspector' || source === 'detach-inspector' || source === 'code';
+    if (coalescedSources && source === _lastUndoSource && (now - _lastUndoTime) < 600 && _undoStack.length > 0) {
+      _lastUndoTime = now;
+      return;
+    }
+    _undoStack.push(prevCss);
+    if (_undoStack.length > MAX_UNDO) {
+      _undoStack.shift();
+    }
+    _lastUndoSource = source || '';
+    _lastUndoTime = now;
+    updateUndoBtn();
+  }
+
+  function undo() {
+    if (!_isCustom || _undoStack.length === 0) return;
+    var prevCss = _undoStack.pop();
+    _lastUndoSource = '';
+    _lastUndoTime = 0;
+    updateUndoBtn();
+    applyCssChange(prevCss, 'undo');
+    if (global.showToast) {
+      global.showToast(tr('csToastUndone', 'Undid last change'));
+    }
   }
 
   function applyPreviewLive() {
@@ -72,18 +170,31 @@
       if (global.ExportStylesService) {
         global.ExportStylesService.applyCssTextToIframe(ifr, _currentCss);
       }
+      if (global.CssStudioInspector) {
+        global.CssStudioInspector.attachToIframe(ifr);
+      }
     };
     ifr.srcdoc = html;
   }
 
   function applyCssChange(nextCss, source) {
-    _currentCss = String(nextCss || '');
+    var nextStr = String(nextCss || '');
+    if (source !== 'undo' && nextStr !== _currentCss) {
+      pushUndoSnapshot(_currentCss, source);
+    }
+    _currentCss = nextStr;
     setDirty(true);
     if (source !== 'code' && global.CssStudioEditor) {
       global.CssStudioEditor.setValue(_currentCss);
     }
     if (source !== 'visual' && global.CssStudioVisual) {
       global.CssStudioVisual.syncFromCss(_currentCss, !_isCustom);
+    }
+    if (source !== 'inspector' && source !== 'detach-inspector' && global.CssStudioInspector) {
+      global.CssStudioInspector.refreshFromCss();
+    }
+    if (source !== 'detach-inspector' && global.CssStudioDetach) {
+      global.CssStudioDetach.notifyCssChanged(_currentCss, _isCustom);
     }
     applyPreviewLive();
   }
@@ -139,6 +250,7 @@
 
     var css = await global.ExportStylesService.getStyleContent(st.id, st.target, true);
     _currentCss = css || '';
+    resetUndoHistory();
 
     updateToolbarState();
     setDirty(false);
@@ -154,6 +266,10 @@
     var searchEl = document.getElementById('csLibrarySearch');
     renderThemeLibrary(searchEl ? searchEl.value : '');
     applyPreviewLive();
+    if (global.CssStudioDetach) {
+      global.CssStudioDetach.notifyThemeMeta(_isCustom);
+      global.CssStudioDetach.notifyCssChanged(_currentCss, _isCustom);
+    }
   }
 
   async function refreshLibrary(selectId) {
@@ -301,6 +417,61 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
 
+  function applyCssRuleToDoc(cssCode) {
+    if (!cssCode) return;
+    if (!_isCustom) {
+      if (global.showToast) {
+        global.showToast(tr('cssStudioReadOnlyEdit', 'Built-in themes are read-only. Duplicate first to apply custom rules.'), true);
+      }
+      return;
+    }
+    var cur = _currentCss || '';
+    var sep = cur && !cur.endsWith('\n') ? '\n\n' : (cur ? '\n' : '');
+    var nextCss = cur + sep + String(cssCode).trim() + '\n';
+    applyCssChange(nextCss, 'helper');
+    if (_editorMode !== 'code') {
+      switchEditorMode('code');
+    }
+    if (global.showToast) {
+      global.showToast(tr('deAppliedCssToast', 'CSS rule applied to stylesheet'));
+    }
+  }
+
+  function addQuickCssRule() {
+    var selEl = document.getElementById('rule-selector');
+    var propEl = document.getElementById('rule-property');
+    var valEl = document.getElementById('rule-value');
+    var selector = selEl ? selEl.value.trim() : '';
+    var property = propEl ? propEl.value.trim() : '';
+    var value = valEl ? valEl.value.trim() : '';
+
+    if (!_isCustom) {
+      if (global.showToast) {
+        global.showToast(tr('cssStudioReadOnlyEdit', 'Built-in themes are read-only. Duplicate first to apply custom rules.'), true);
+      }
+      return;
+    }
+    if (!selector || !property || !value) {
+      if (global.showToast) {
+        global.showToast(tr('cssStudioRuleMissing', 'Selector and value are required.'), true);
+      }
+      return;
+    }
+
+    var rule = selector + ' {\n  ' + property + ': ' + value + ';\n}';
+    var cur = _currentCss || '';
+    var sep = cur && !cur.endsWith('\n') ? '\n\n' : (cur ? '\n' : '');
+    applyCssChange(cur + sep + rule + '\n', 'helper');
+    if (_editorMode !== 'code') {
+      switchEditorMode('code');
+    }
+    if (valEl) valEl.value = '';
+    if (selEl) selEl.focus();
+    if (global.showToast) {
+      global.showToast(tr('cssStudioRuleAdded', 'CSS rule added'));
+    }
+  }
+
   function switchEditorMode(mode) {
     _editorMode = mode === 'code' ? 'code' : 'visual';
     var vPane = document.getElementById('csVisualPane');
@@ -377,6 +548,28 @@
       global._cmtApplyNavBrand();
     }
 
+    if (global.CssStudioDetach && global.CssStudioDetach.isDetached()) {
+      if (global.CssStudioInspector) {
+        global.CssStudioInspector.init({
+          getCss: function () { return global.CssStudioDetach.getRemoteCss(); },
+          isCustom: function () { return global.CssStudioDetach.isRemoteCustom(); },
+          onApplyCss: function (nextCss) {
+            global.CssStudioDetach.setRemoteCss(nextCss);
+            global.CssStudioDetach.notifyCssChanged(nextCss);
+            global.CssStudioInspector.refreshFromCss();
+          },
+          onJumpToCss: function (line, rules) {
+            global.CssStudioDetach.notifyJumpToCss(line, rules);
+          },
+          onToast: function (msg, isErr) {
+            if (global.showToast) global.showToast(msg, isErr);
+          }
+        });
+      }
+      global.CssStudioDetach.initDetachedWindow();
+      return;
+    }
+
     populateSampleSelector();
     loadPreviewSample(_currentSampleId);
 
@@ -384,6 +577,26 @@
       global.CssStudioEditor.init(function (nextCss) {
         if (!_isCustom) return;
         applyCssChange(nextCss, 'code');
+      });
+    }
+
+    if (global.CssStudioInspector) {
+      global.CssStudioInspector.init({
+        getCss: function () { return _currentCss; },
+        isCustom: function () { return _isCustom; },
+        onApplyCss: function (nextCss, source) { applyCssChange(nextCss, source); },
+        onJumpToCss: function (line, rules) {
+          switchEditorMode('code');
+          setTimeout(function () {
+            if (global.CssStudioEditor) {
+              if (rules && rules.length) global.CssStudioEditor.highlightRules(rules);
+              global.CssStudioEditor.revealLine(line || 1);
+            }
+          }, 50);
+        },
+        onToast: function (msg, isErr) {
+          if (global.showToast) global.showToast(msg, isErr);
+        }
       });
     }
 
@@ -396,6 +609,8 @@
     await refreshLibrary(requestedStyle || (global.ExportStylesService && global.ExportStylesService.getSelectedStyle()));
     registerTour();
   }
+
+  global.applyCssRuleToDoc = applyCssRuleToDoc;
 
   global.CssStudioApp = {
     init: init,
@@ -412,6 +627,9 @@
     setPreviewFrameMode: setPreviewFrameMode,
     loadPreviewSample: loadPreviewSample,
     renderThemeLibrary: renderThemeLibrary,
+    addQuickCssRule: addQuickCssRule,
+    applyCssRuleToDoc: applyCssRuleToDoc,
+    undo: undo,
     getCurrentCss: function () { return _currentCss; },
     isCustom: function () { return _isCustom; },
     applyCssChange: applyCssChange

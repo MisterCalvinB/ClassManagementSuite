@@ -26,11 +26,12 @@
 
     var visualPane = document.getElementById('csVisualPane');
     if (visualPane) {
-      var onVisualInput = function () {
+      var onVisualInput = function (e) {
         if (!app().isCustom() || !global.CssStudioVisual) return;
+        var targetId = e && e.target && e.target.id ? e.target.id : '';
         global.CssStudioVisual.scheduleUpdate(app().getCurrentCss, function (nextCss) {
           app().applyCssChange(nextCss, 'visual');
-        });
+        }, targetId);
       };
       visualPane.addEventListener('input', onVisualInput);
       visualPane.addEventListener('change', onVisualInput);
@@ -41,12 +42,30 @@
       csDuplicateBtn: function () { app().duplicateCurrentTheme(); },
       csRoForkBtn: function () { app().duplicateCurrentTheme(); },
       csSaveBtn: function () { app().saveCurrentTheme(); },
+      csUndoBtn: function () { app().undo(); },
       csDeleteBtn: function () { app().deleteCurrentTheme(); },
       csDownloadBtn: function () { app().downloadCurrentCss(); },
       csSetDefaultBtn: function () { app().setAsSuiteDefault(); },
       csTestExportBtn: function () { app().testExportHtml(); },
       csTabVisual: function () { app().switchEditorMode('visual'); },
       csTabCode: function () { app().switchEditorMode('code'); },
+      csInspDetachBtn: function () {
+        if (global.CssStudioDetach) global.CssStudioDetach.openDetachedInspector();
+      },
+      csInspRedockBtn: function () {
+        if (global.CssStudioDetach) global.CssStudioDetach.redockAndClose();
+      },
+      'btn-add-rule': function () { app().addQuickCssRule(); },
+      'btn-css-helper': function () {
+        if (global.DeCssHelper && typeof global.DeCssHelper.open === 'function') {
+          global.DeCssHelper.open('properties');
+        }
+      },
+      'css-helper-close': function () {
+        if (global.DeCssHelper && typeof global.DeCssHelper.close === 'function') {
+          global.DeCssHelper.close();
+        }
+      },
       csPreviewScreenBtn: function () { app().setPreviewFrameMode('screen'); },
       csPreviewPaperBtn: function () { app().setPreviewFrameMode('paper'); },
       csImportBtn: function () {
@@ -98,10 +117,73 @@
       });
     }
 
+    var propSel = document.getElementById('rule-property');
+    var valList = document.getElementById('csValueDatalist');
+    var valInput = document.getElementById('rule-value');
+    function syncValueDatalist() {
+      if (!propSel || !valList || !global.DeCssHelper) return;
+      var opts = global.DeCssHelper.getPropertyOptions(propSel.value) || [];
+      valList.innerHTML = '';
+      opts.forEach(function (v) {
+        var opt = document.createElement('option');
+        opt.value = v;
+        valList.appendChild(opt);
+      });
+    }
+    if (propSel && global.DeCssHelper && typeof global.DeCssHelper.getPropertyNames === 'function') {
+      var names = global.DeCssHelper.getPropertyNames();
+      var existing = new Set(Array.from(propSel.options).map(function (o) { return o.value; }));
+      names.forEach(function (name) {
+        if (!existing.has(name)) {
+          var opt = document.createElement('option');
+          opt.value = name;
+          opt.textContent = name;
+          propSel.appendChild(opt);
+        }
+      });
+      syncValueDatalist();
+      propSel.addEventListener('change', syncValueDatalist);
+    }
+    if (valInput) {
+      valInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          app().addQuickCssRule();
+        }
+      });
+    }
+
+    var cssHelperModal = document.getElementById('css-helper-modal');
+    if (cssHelperModal) {
+      cssHelperModal.addEventListener('click', function (e) {
+        if (e.target === cssHelperModal && global.DeCssHelper) {
+          global.DeCssHelper.close();
+        }
+      });
+    }
+    var cssHelperBody = document.getElementById('css-helper-body');
+    if (cssHelperBody) {
+      cssHelperBody.addEventListener('click', function (e) {
+        var useBtn = e.target.closest('[data-cssh-action="use-option"]');
+        if (useBtn) {
+          app().switchEditorMode('code');
+          setTimeout(syncValueDatalist, 0);
+        }
+      });
+    }
+
     document.addEventListener('keydown', function (e) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
         app().saveCurrentTheme();
+      } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+        var active = document.activeElement;
+        var inInput = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable);
+        var inMonaco = active && active.closest && active.closest('#csMonacoContainer');
+        if (!inInput && !inMonaco) {
+          e.preventDefault();
+          app().undo();
+        }
       }
     });
   }

@@ -953,6 +953,7 @@
   "exportLivePreviewModalSub": "Aperçu en direct avec le modèle CSS choisi avant l'exportation.",
   "exportSaveFileTitle": "Enregistrer le fichier",
   "exportPreviewPageEnd": "Fin de la page {n}",
+  "exportPreviewPageGuidesToggle": "Sauts de page",
   "lmPromote": "Promouvoir",
   "lmPromoteTitle": "Transformer en lien direct permanent",
   "lmBadgeDirect": "DIRECT",

@@ -52,6 +52,8 @@
   "deInspToggleStyleTitle": "CSS-Stile für dieses Element bearbeiten",
   "deInspStyleBtn": "Stil",
   "deInspCloseTitle": "Inspektor schließen",
+  "deInspDetachTitle": "Inspektor lösen",
+  "deInspTitle": "Inspektor",
   "deViewCode": "Code",
   "deViewSplit": "Geteilt",
   "deViewWysiwyg": "WYSIWYG",

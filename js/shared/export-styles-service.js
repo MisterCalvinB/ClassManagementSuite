@@ -190,7 +190,10 @@
       '.exp-style-empty { font-size: 11px; color: #888888; font-style: italic; padding: 8px; text-align: center; }',
       '.exp-style-footer { border-top: 1.5px solid #e5e5e0; padding-top: 6px; margin-top: 2px; display: flex; justify-content: flex-end; }',
       '.exp-style-studio-btn { display: inline-flex; align-items: center; gap: 5px; width: 100%; justify-content: center; padding: 5px 8px; background: #faf5e4; border: 1.5px solid #333333; border-radius: 5px; font-family: inherit; font-size: 11px; font-weight: 700; color: #222222; cursor: pointer; box-shadow: 2px 2px 0 #555555; transition: transform 0.1s ease; }',
-      '.exp-style-studio-btn:hover { background: #e2c96e; transform: translate(-1px, -1px); }'
+      '.exp-style-studio-btn:hover { background: #e2c96e; transform: translate(-1px, -1px); }',
+      '.exp-page-guides-toggle { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; padding: 4px 9px; background: #ffffff; border: 2px solid #333333; border-radius: 6px; box-shadow: 2px 2px 0 #555555; font-family: "Lexend", system-ui, sans-serif; font-size: 11px; font-weight: 700; color: #222222; cursor: pointer; user-select: none; white-space: nowrap; transition: background 0.1s ease; }',
+      '.exp-page-guides-toggle:hover { background: #fafaf7; }',
+      '.exp-page-guides-toggle input[type="checkbox"] { accent-color: #222222; width: 13px; height: 13px; cursor: pointer; margin: 0; }'
     ].join('\n');
     document.head.appendChild(s);
   }
@@ -545,7 +548,7 @@
       return val;
     },
 
-    _resolvePreviewPageHeightPx(doc) {
+    _resolvePreviewPageDimensionsPx(doc) {
       var paperSizesMm = {
         a4: [210, 297],
         letter: [215.9, 279.4],
@@ -609,7 +612,36 @@
       var dims = paperSizesMm[pageSizeKey] || paperSizesMm.a4;
       var heightMm = isLandscape ? dims[0] : dims[1];
       var totalPagePx = heightMm * (96 / 25.4);
-      return Math.max(240, totalPagePx - marginTopPx - marginBottomPx);
+      return {
+        fullH: totalPagePx,
+        contentH: Math.max(240, totalPagePx - marginTopPx - marginBottomPx)
+      };
+    },
+
+    isPageGuidesEnabled() {
+      try {
+        var val = localStorage.getItem('cmt_export_preview_page_guides');
+        if (val === '0' || val === 'false') return false;
+      } catch (_) {}
+      return true;
+    },
+
+    setPageGuidesEnabled(enabled) {
+      var on = !!enabled;
+      try {
+        localStorage.setItem('cmt_export_preview_page_guides', on ? '1' : '0');
+      } catch (_) {}
+      var chks = document.querySelectorAll('.exp-page-guides-chk');
+      for (var i = 0; i < chks.length; i++) {
+        chks[i].checked = on;
+      }
+      var iframes = document.querySelectorAll('iframe');
+      for (var j = 0; j < iframes.length; j++) {
+        var ifr = iframes[j];
+        if (ifr && ifr.contentDocument && ifr.contentDocument.getElementById('cmt-export-theme')) {
+          this.renderPreviewPageGuides(ifr);
+        }
+      }
     },
 
     /**
@@ -626,6 +658,8 @@
       var existingWrap = doc.getElementById('cmt-preview-page-guides');
       if (existingWrap) existingWrap.remove();
 
+      if (!this.isPageGuidesEnabled()) return;
+
       var guideCssId = 'cmt-preview-page-guides-css';
       if (!doc.getElementById(guideCssId)) {
         var gs = doc.createElement('style');
@@ -639,25 +673,36 @@
         head.appendChild(gs);
       }
 
-      var pageH = this._resolvePreviewPageHeightPx(doc);
-      var bodyStyle = (doc.defaultView && doc.defaultView.getComputedStyle) ? doc.defaultView.getComputedStyle(body) : null;
+      var pageDims = this._resolvePreviewPageDimensionsPx(doc);
+      var pageH = pageDims.contentH;
+      var fullPageH = pageDims.fullH;
+      var win = doc.defaultView;
+      var bodyStyle = (win && win.getComputedStyle) ? win.getComputedStyle(body) : null;
       var bodyPadTop = bodyStyle ? (parseFloat(bodyStyle.paddingTop) || 0) : 0;
+      var bodyPadBottom = bodyStyle ? (parseFloat(bodyStyle.paddingBottom) || 0) : 0;
       var bodyRect = body.getBoundingClientRect();
       var totalH = Math.max(body.scrollHeight || 0, doc.documentElement ? doc.documentElement.scrollHeight : 0);
 
       var guidePositions = [];
       var explicitPages = body.querySelectorAll('.report-page, .student-page, .sm-session-page');
-      if (explicitPages.length > 1) {
+      var sheetEl = !explicitPages.length ? body.querySelector('.exam-sheet, .rb-doc') : null;
+
+      if (explicitPages.length >= 1) {
         for (var p = 0; p < explicitPages.length; p++) {
           var pEl = explicitPages[p];
           var pRect = pEl.getBoundingClientRect();
+          var pStyle = (win && win.getComputedStyle) ? win.getComputedStyle(pEl) : null;
+          var pMinH = pStyle ? (parseFloat(pStyle.minHeight) || 0) : 0;
+          // Containers with min-height >= full paper (e.g. .report-page, .student-page) already include their own margins
+          var effectivePageH = pMinH >= fullPageH * 0.85 ? fullPageH : pageH;
           var pTop = pRect.top - bodyRect.top;
           var pHeight = pRect.height;
-          if (!pEl.classList.contains('fit-one-page') && pHeight > pageH * 1.04) {
-            var subY = pTop + pageH;
-            while (subY < pTop + pHeight - 24 && guidePositions.length < 100) {
+
+          if (!pEl.classList.contains('fit-one-page') && pHeight > effectivePageH * 1.04) {
+            var subY = pTop + effectivePageH;
+            while (subY < pTop + pHeight - 36 && guidePositions.length < 100) {
               guidePositions.push(subY);
-              subY += pageH;
+              subY += effectivePageH;
             }
           }
           if (p < explicitPages.length - 1) {
@@ -665,33 +710,67 @@
           }
         }
       } else {
+        var containerTop = bodyPadTop;
+        var effectiveTotalH = totalH - bodyPadBottom;
+        var stepH = pageH;
+
+        if (sheetEl) {
+          var sRect = sheetEl.getBoundingClientRect();
+          var sStyle = (win && win.getComputedStyle) ? win.getComputedStyle(sheetEl) : null;
+          var sPadBottom = sStyle ? (parseFloat(sStyle.paddingBottom) || 0) : 0;
+          containerTop = sRect.top - bodyRect.top;
+          stepH = fullPageH;
+          // Measure actual content bottom inside the sheet so min-height: 297mm doesn't trigger a false page 2
+          var contentBottom = containerTop;
+          var children = sheetEl.children;
+          for (var c = 0; c < children.length; c++) {
+            var cRect = children[c].getBoundingClientRect();
+            if (cRect.bottom - bodyRect.top > contentBottom) {
+              contentBottom = cRect.bottom - bodyRect.top;
+            }
+          }
+          effectiveTotalH = contentBottom + sPadBottom;
+        }
+
         var forcedEls = body.querySelectorAll('.page-break-before, .class-page-break, .unit-page-break');
         var forcedYs = [];
         for (var f = 0; f < forcedEls.length; f++) {
           var fy = forcedEls[f].getBoundingClientRect().top - bodyRect.top;
-          if (fy > 20) forcedYs.push(fy);
+          if (fy > containerTop + 20) forcedYs.push(fy);
         }
         forcedYs.sort(function (a, b) { return a - b; });
 
-        var cursorY = bodyPadTop;
+        var cursorY = containerTop;
         var fIdx = 0;
         var safety = 0;
-        while (cursorY + pageH * 1.02 < totalH && safety < 100) {
+        while ((cursorY + stepH * 1.02 < effectiveTotalH || fIdx < forcedYs.length) && safety < 100) {
           safety++;
           while (fIdx < forcedYs.length && forcedYs[fIdx] <= cursorY + 20) {
             fIdx++;
           }
-          var nextAutoY = cursorY + pageH;
+          var nextAutoY = cursorY + stepH;
           if (fIdx < forcedYs.length && forcedYs[fIdx] <= nextAutoY + 8) {
             guidePositions.push(forcedYs[fIdx]);
             cursorY = forcedYs[fIdx];
             fIdx++;
-          } else {
+          } else if (nextAutoY < effectiveTotalH - 20) {
             guidePositions.push(nextAutoY);
             cursorY = nextAutoY;
+          } else {
+            break;
           }
         }
       }
+
+      // Sort and deduplicate positions that are within 36px of each other
+      guidePositions.sort(function (a, b) { return a - b; });
+      var deduped = [];
+      for (var d = 0; d < guidePositions.length; d++) {
+        if (!deduped.length || guidePositions[d] - deduped[deduped.length - 1] >= 36) {
+          deduped.push(guidePositions[d]);
+        }
+      }
+      guidePositions = deduped;
 
       if (!guidePositions.length) return;
 
@@ -897,6 +976,28 @@
 
       wrap.appendChild(triggerBtn);
       wrap.appendChild(popover);
+
+      var modalRoot = containerEl.closest ? containerEl.closest('[id*="preview" i], [id*="report" i], .modal, .modal-card, .modal-box') : null;
+      var isPreviewContext = options.showPageGuidesToggle === true ||
+        /preview|report/i.test(containerEl.id || '') ||
+        !!(modalRoot && modalRoot.querySelector('iframe'));
+      if (options.showPageGuidesToggle !== false && isPreviewContext) {
+        var guideLabel = document.createElement('label');
+        guideLabel.className = 'exp-page-guides-toggle';
+        var guideChk = document.createElement('input');
+        guideChk.type = 'checkbox';
+        guideChk.className = 'exp-page-guides-chk';
+        guideChk.checked = this.isPageGuidesEnabled();
+        var guideSpan = document.createElement('span');
+        guideSpan.textContent = t('exportPreviewPageGuidesToggle', 'Page breaks');
+        guideLabel.appendChild(guideChk);
+        guideLabel.appendChild(guideSpan);
+        guideChk.addEventListener('change', function () {
+          ExportStylesService.setPageGuidesEnabled(guideChk.checked);
+        });
+        wrap.appendChild(guideLabel);
+      }
+
       containerEl.innerHTML = '';
       containerEl.appendChild(wrap);
 

@@ -6,8 +6,8 @@
   'use strict';
 
   const params = new URLSearchParams(global.location.search || '');
-  const detachPanel = params.get('detach'); // 'css' | 'script' | 'minidb' | null
-  const isDetached = detachPanel === 'css' || detachPanel === 'script' || detachPanel === 'minidb';
+  const detachPanel = params.get('detach'); // 'css' | 'script' | 'minidb' | 'inspector' | null
+  const isDetached = detachPanel === 'css' || detachPanel === 'script' || detachPanel === 'minidb' || detachPanel === 'inspector';
 
   const sessionId = isDetached
     ? (params.get('sessionId') || 'default')
@@ -34,6 +34,7 @@
     if (panel === 'css') return _tr('deCssEditorBtn', 'CSS Editor');
     if (panel === 'script') return _tr('deScriptEditor', 'Script Editor');
     if (panel === 'minidb') return _tr('deMiniDbTitle', 'Mini DB');
+    if (panel === 'inspector') return _tr('deInspTitle', 'Inspector');
     return 'Document Editor';
   }
 
@@ -64,6 +65,10 @@
         global.DeMiniDb.togglePanel(false);
       }
       const btn = document.getElementById('btn-toggle-db-panel');
+      if (btn) btn.classList.toggle('is-detached', isOut);
+    } else if (panel === 'inspector') {
+      document.body.classList.toggle('de-inspector-detached', !!isOut);
+      const btn = document.getElementById('btn-detach-inspector');
       if (btn) btn.classList.toggle('is-detached', isOut);
     }
   }
@@ -136,7 +141,8 @@
       docType: docTypeVal,
       css: cssEd ? cssEd.getValue() : '',
       script: scriptEd ? scriptEd.getValue() : ((typeof deScriptTextCache !== 'undefined' ? deScriptTextCache : global.deScriptTextCache) || ''),
-      miniDb: (global.DeMiniDb && typeof global.DeMiniDb.getState === 'function') ? global.DeMiniDb.getState() : null
+      miniDb: (global.DeMiniDb && typeof global.DeMiniDb.getState === 'function') ? global.DeMiniDb.getState() : null,
+      inspector: (typeof global.deGetInspectorSnapshot === 'function') ? global.deGetInspectorSnapshot() : null
     });
   }
 
@@ -195,6 +201,16 @@
           if (typeof global.mpOpenConnectModal === 'function') {
             global.mpOpenConnectModal();
           }
+        } else if (msg.type === 'jump-to-code') {
+          const pillCode = document.getElementById('de-pill-code');
+          if (pillCode) pillCode.click();
+        } else if (msg.type === 'jump-to-css') {
+          const pillCss = document.getElementById('de-pill-css');
+          if (pillCss) pillCss.click();
+        } else if (msg.type === 'open-css-helper') {
+          if (global.DeCssHelper && typeof global.DeCssHelper.open === 'function') {
+            global.DeCssHelper.open('properties', msg.query || '');
+          }
         } else if (msg.type === 'request-save') {
           if (typeof global.saveDoc === 'function') {
             Promise.resolve(global.saveDoc()).then(() => {
@@ -215,6 +231,10 @@
             _applyRemoteScript(msg.script);
           } else if (detachPanel === 'minidb' && msg.miniDb) {
             _applyRemoteMiniDb(msg.miniDb);
+          } else if (detachPanel === 'inspector') {
+            if (typeof global.deApplyRemoteInspectorSnapshot === 'function') {
+              global.deApplyRemoteInspectorSnapshot(msg.inspector || null, msg.css || '');
+            }
           }
           _layoutDetachedEditor();
         } else if (msg.type === 'save-ack') {
@@ -225,6 +245,14 @@
           }
         } else if (msg.type === 'css-update' && detachPanel === 'css') {
           _applyRemoteCss(msg.css);
+        } else if (msg.type === 'css-update' && detachPanel === 'inspector') {
+          if (typeof global.deApplyRemoteInspectorCss === 'function') {
+            global.deApplyRemoteInspectorCss(msg.css || '');
+          }
+        } else if (msg.type === 'inspector-select' && detachPanel === 'inspector') {
+          if (typeof global.deApplyRemoteInspectorSnapshot === 'function') {
+            global.deApplyRemoteInspectorSnapshot(msg.snapshot || null, msg.css);
+          }
         } else if (msg.type === 'script-update' && detachPanel === 'script') {
           _applyRemoteScript(msg.script);
         } else if (msg.type === 'minidb-update' && detachPanel === 'minidb') {
@@ -236,20 +264,24 @@
 
   function detach(panel) {
     if (isDetached) return;
-    if (panel !== 'css' && panel !== 'script' && panel !== 'minidb') return;
+    if (panel !== 'css' && panel !== 'script' && panel !== 'minidb' && panel !== 'inspector') return;
 
+    const isInsp = panel === 'inspector';
+    const w = isInsp ? 380 : 920;
+    const h = isInsp ? 480 : 640;
     const reuseId = 'de-detach-' + panel + '-' + sessionId;
     if (global.electronApi && typeof global.electronApi.openHtml === 'function') {
       global.electronApi.openHtml({
         file: 'document-editor.html',
         query: { detach: panel, sessionId },
-        width: 920,
-        height: 640,
+        width: w,
+        height: h,
+        alwaysOnTop: isInsp ? true : undefined,
         reuseId
       });
     } else {
       const url = 'document-editor.html?detach=' + encodeURIComponent(panel) + '&sessionId=' + encodeURIComponent(sessionId);
-      global.open(url, reuseId, 'width=920,height=640');
+      global.open(url, reuseId, 'width=' + w + ',height=' + h);
     }
     detachedPanels.add(panel);
     _dockHideMainPanel(panel, true);
@@ -257,8 +289,19 @@
 
   function notifyCssChanged(cssText) {
     if (_applyingRemote || !channel) return;
-    if (!isDetached && !detachedPanels.has('css')) return;
+    if (!isDetached && !detachedPanels.has('css') && !detachedPanels.has('inspector')) return;
     channel.postMessage({ type: 'css-update', css: cssText });
+  }
+
+  function notifyInspectorSelect(snapshot, cssText) {
+    if (_applyingRemote || !channel || isDetached || !detachedPanels.has('inspector')) return;
+    channel.postMessage({ type: 'inspector-select', snapshot: snapshot || null, css: cssText });
+  }
+
+  function sendInspectorAction(type, payload) {
+    if (!isDetached || detachPanel !== 'inspector' || !channel) return false;
+    channel.postMessage(Object.assign({ type }, payload || {}));
+    return true;
   }
 
   function notifyScriptChanged(scriptText) {
@@ -315,7 +358,7 @@
       global.addEventListener('beforeunload', () => {
         if (channel) channel.postMessage({ type: 'bye', panel: detachPanel });
       });
-      if (detachPanel === 'minidb') {
+      if (detachPanel === 'minidb' || detachPanel === 'inspector') {
         setTimeout(announceReady, 80);
       }
     } else {
@@ -331,6 +374,7 @@
       bindDetach('btn-detach-css', 'css');
       bindDetach('btn-detach-script', 'script');
       bindDetach('btn-detach-minidb', 'minidb');
+      bindDetach('btn-detach-inspector', 'inspector');
       wirePanelResizers();
     }
   }
@@ -412,6 +456,8 @@
     notifyCssChanged,
     notifyScriptChanged,
     notifyMiniDbChanged,
+    notifyInspectorSelect,
+    sendInspectorAction,
     sendInsertTag,
     sendOpenBatchExport,
     sendOpenConnectClasses,

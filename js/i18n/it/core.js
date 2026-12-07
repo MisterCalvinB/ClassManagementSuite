@@ -1033,6 +1033,7 @@
   "exportLivePreviewModalSub": "Vista renderizzata in tempo reale con il modello CSS scelto prima dell'esportazione.",
   "exportSaveFileTitle": "Salva file",
   "exportPreviewPageEnd": "Fine pagina {n}",
+  "exportPreviewPageGuidesToggle": "Interruzioni di pagina",
   "agPageTitle": "Gruppi Amministrativi",
   "app_administrativeGroups_title": "Gruppi Amministrativi",
   "app_pdfViewer_title": "Visualizzatore",

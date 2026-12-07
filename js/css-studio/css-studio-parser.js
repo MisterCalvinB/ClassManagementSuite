@@ -67,13 +67,13 @@
     return lines + '\n\n' + (cssText || '');
   }
 
-  function parseRootVars(cssText) {
-    var vars = Object.assign({}, DEFAULT_VARS);
+  function parseExistingRootVars(cssText) {
+    var vars = {};
     if (!cssText) return vars;
     var rootMatch = cssText.match(/:root\s*\{([\s\S]*?)\}/);
     if (!rootMatch || !rootMatch[1]) return vars;
     var body = rootMatch[1];
-    var re = /(--exp-[a-zA-Z0-9-]+)\s*:\s*([^;]+);/g;
+    var re = /(--[a-zA-Z0-9-]+)\s*:\s*([^;]+);/g;
     var m;
     while ((m = re.exec(body)) !== null) {
       vars[m[1].trim()] = m[2].trim();
@@ -81,9 +81,13 @@
     return vars;
   }
 
+  function parseRootVars(cssText) {
+    return Object.assign({}, DEFAULT_VARS, parseExistingRootVars(cssText));
+  }
+
   function updateRootVars(cssText, nextVars) {
     var src = cssText || '';
-    var merged = Object.assign({}, parseRootVars(src), nextVars || {});
+    var merged = Object.assign({}, parseExistingRootVars(src), nextVars || {});
     var entries = Object.keys(merged).map(function (k) {
       return '  ' + k + ': ' + merged[k] + ';';
     }).join('\n');

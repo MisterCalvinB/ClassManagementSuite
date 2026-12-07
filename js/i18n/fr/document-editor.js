@@ -112,6 +112,8 @@
   "deInspToggleStyleTitle": "Modifier les styles CSS de cet élément",
   "deInspStyleBtn": "Style",
   "deInspCloseTitle": "Fermer l'inspecteur",
+  "deInspDetachTitle": "Détacher l'inspecteur",
+  "deInspTitle": "Inspecteur",
   "deFileBrowserUp": "Monter",
   "deFileBrowserRoot": "Racine",
   "deFileBrowserDocumentsRoot": "Documents",

@@ -14,8 +14,18 @@
     'neo-lg': '4px 4px 0 #333333'
   };
 
+  var SHADOW_SM_MAP = {
+    'none': 'none',
+    'soft': '0 1px 3px rgba(0,0,0,0.06)',
+    'neo-sm': '1px 1px 0 #555555',
+    'neo-md': '2px 2px 0 #555555',
+    'neo-lg': '3px 3px 0 #333333'
+  };
+
   var _syncing = false;
   var _rafId = 0;
+  var _pendingIds = Object.create(null);
+  var _hasSpecificIds = false;
 
   function setVal(id, val) {
     var el = document.getElementById(id);
@@ -53,6 +63,12 @@
 
   function syncFromCss(cssText, isReadOnly) {
     if (!global.CssStudioParser) return;
+    if (_rafId) {
+      cancelAnimationFrame(_rafId);
+      _rafId = 0;
+    }
+    _pendingIds = Object.create(null);
+    _hasSpecificIds = false;
     _syncing = true;
     try {
       var meta = global.CssStudioParser.parseHeader(cssText);
@@ -144,81 +160,121 @@
     }
   }
 
-  function readControlsIntoCss(currentCss) {
+  function readControlsIntoCss(currentCss, changedIds) {
     if (!global.CssStudioParser) return currentCss;
     var val = function (id, fb) {
       var el = document.getElementById(id);
       return el ? el.value : fb;
     };
 
-    var fs = val('csFontSize', '13');
-    var lh = val('csLineHeight', '1.5');
-    var ls = parseFloat(val('csLetterSpacing', '0'));
-    var bw = val('csBorderWidth', '2');
-    var br = val('csBorderRadius', '6');
-    var shadowKey = val('csShadowPreset', 'neo-md');
-    var shadow = SHADOW_MAP[shadowKey] || SHADOW_MAP['neo-md'];
+    var hasFilter = Array.isArray(changedIds) && changedIds.length > 0;
+    var changed = Object.create(null);
+    if (hasFilter) {
+      for (var i = 0; i < changedIds.length; i++) {
+        changed[changedIds[i]] = true;
+      }
+    }
+    var shouldUpdate = function (id) {
+      return !hasFilter || !!changed[id];
+    };
 
-    var nextCss = global.CssStudioParser.updateHeader(currentCss, {
-      name: val('csMetaName', 'Custom Theme'),
-      description: val('csMetaDesc', ''),
-      category: 'Custom',
-      tags: val('csMetaTags', 'custom')
-    });
+    var nextCss = currentCss || '';
 
-    nextCss = global.CssStudioParser.updateRootVars(nextCss, {
-      '--exp-font-family': val('csFontFamily', "'Lexend', system-ui, sans-serif"),
-      '--exp-font-size': fs + 'px',
-      '--exp-line-height': lh,
-      '--exp-letter-spacing': ls > 0 ? (ls + 'em') : 'normal',
-      '--exp-bg-page': val('csBgPage', '#ffffff'),
-      '--exp-bg-surface': val('csBgSurface', '#ffffff'),
-      '--exp-bg-alt': val('csBgAlt', '#f8fafc'),
-      '--exp-text-color': val('csTextColor', '#1e293b'),
-      '--exp-text-muted': val('csTextMuted', '#64748b'),
-      '--exp-border-color': val('csBorderColor', '#333333'),
-      '--exp-border-width': bw + 'px',
-      '--exp-border-radius': br + 'px',
-      '--exp-border-radius-sm': Math.max(0, Math.round(parseFloat(br) / 2)) + 'px',
-      '--exp-shadow': shadow,
-      '--exp-shadow-sm': shadow === 'none' ? 'none' : '2px 2px 0 #555555',
-      '--exp-accent-yellow': val('csAccentYellow', '#e2c96e'),
-      '--exp-accent-green': val('csAccentGreen', '#6abf8e'),
-      '--exp-accent-blue': val('csAccentBlue', '#5b8fcc'),
-      '--exp-accent-coral': val('csAccentCoral', '#c96b6b'),
-      '--exp-accent-purple': val('csAccentPurple', '#8b7cc2'),
-      '--exp-table-th-bg': val('csTableThBg', '#f1f5f9'),
-      '--exp-table-row-even': val('csTableRowEven', '#f8fafc'),
-      '--exp-table-border-collapse': val('csTableCollapse', 'collapse')
-    });
+    if (shouldUpdate('csMetaName') || shouldUpdate('csMetaDesc') || shouldUpdate('csMetaTags')) {
+      var existingMeta = global.CssStudioParser.parseHeader(nextCss);
+      nextCss = global.CssStudioParser.updateHeader(nextCss, {
+        name: val('csMetaName', 'Custom Theme'),
+        description: val('csMetaDesc', ''),
+        category: existingMeta.category || 'Custom',
+        tags: val('csMetaTags', 'custom')
+      });
+    }
 
-    nextCss = global.CssStudioParser.updatePageRule(nextCss, {
-      size: val('csPageSize', 'A4'),
-      orientation: val('csPageOrientation', 'portrait'),
-      margin: val('csPageMargin', '14mm')
-    });
+    var nextVars = {};
+    if (shouldUpdate('csFontFamily')) {
+      nextVars['--exp-font-family'] = val('csFontFamily', "'Lexend', system-ui, sans-serif");
+    }
+    if (shouldUpdate('csFontSize')) {
+      var fs = val('csFontSize', '13');
+      nextVars['--exp-font-size'] = fs + 'px';
+      var fsOut = document.getElementById('csFontSizeVal');
+      if (fsOut) fsOut.textContent = fs + 'px';
+    }
+    if (shouldUpdate('csLineHeight')) {
+      var lh = val('csLineHeight', '1.5');
+      nextVars['--exp-line-height'] = lh;
+      var lhOut = document.getElementById('csLineHeightVal');
+      if (lhOut) lhOut.textContent = lh;
+    }
+    if (shouldUpdate('csLetterSpacing')) {
+      var ls = parseFloat(val('csLetterSpacing', '0'));
+      nextVars['--exp-letter-spacing'] = ls > 0 ? (ls + 'em') : 'normal';
+      var lsOut = document.getElementById('csLetterSpacingVal');
+      if (lsOut) lsOut.textContent = ls > 0 ? (ls + 'em') : 'normal';
+    }
+    if (shouldUpdate('csBgPage')) nextVars['--exp-bg-page'] = val('csBgPage', '#ffffff');
+    if (shouldUpdate('csBgSurface')) nextVars['--exp-bg-surface'] = val('csBgSurface', '#ffffff');
+    if (shouldUpdate('csBgAlt')) nextVars['--exp-bg-alt'] = val('csBgAlt', '#f8fafc');
+    if (shouldUpdate('csTextColor')) nextVars['--exp-text-color'] = val('csTextColor', '#1e293b');
+    if (shouldUpdate('csTextMuted')) nextVars['--exp-text-muted'] = val('csTextMuted', '#64748b');
+    if (shouldUpdate('csBorderColor')) nextVars['--exp-border-color'] = val('csBorderColor', '#333333');
+    if (shouldUpdate('csBorderWidth')) {
+      var bw = val('csBorderWidth', '2');
+      nextVars['--exp-border-width'] = bw + 'px';
+      var bwOut = document.getElementById('csBorderWidthVal');
+      if (bwOut) bwOut.textContent = bw + 'px';
+    }
+    if (shouldUpdate('csBorderRadius')) {
+      var br = val('csBorderRadius', '6');
+      nextVars['--exp-border-radius'] = br + 'px';
+      nextVars['--exp-border-radius-sm'] = Math.max(0, Math.round(parseFloat(br) / 2)) + 'px';
+      var brOut = document.getElementById('csBorderRadiusVal');
+      if (brOut) brOut.textContent = br + 'px';
+    }
+    if (shouldUpdate('csShadowPreset')) {
+      var shadowKey = val('csShadowPreset', 'neo-md');
+      nextVars['--exp-shadow'] = SHADOW_MAP[shadowKey] || SHADOW_MAP['neo-md'];
+      nextVars['--exp-shadow-sm'] = SHADOW_SM_MAP[shadowKey] || SHADOW_SM_MAP['neo-md'];
+    }
+    if (shouldUpdate('csAccentYellow')) nextVars['--exp-accent-yellow'] = val('csAccentYellow', '#e2c96e');
+    if (shouldUpdate('csAccentGreen')) nextVars['--exp-accent-green'] = val('csAccentGreen', '#6abf8e');
+    if (shouldUpdate('csAccentBlue')) nextVars['--exp-accent-blue'] = val('csAccentBlue', '#5b8fcc');
+    if (shouldUpdate('csAccentCoral')) nextVars['--exp-accent-coral'] = val('csAccentCoral', '#c96b6b');
+    if (shouldUpdate('csAccentPurple')) nextVars['--exp-accent-purple'] = val('csAccentPurple', '#8b7cc2');
+    if (shouldUpdate('csTableThBg')) nextVars['--exp-table-th-bg'] = val('csTableThBg', '#f1f5f9');
+    if (shouldUpdate('csTableRowEven')) nextVars['--exp-table-row-even'] = val('csTableRowEven', '#f8fafc');
+    if (shouldUpdate('csTableCollapse')) nextVars['--exp-table-border-collapse'] = val('csTableCollapse', 'collapse');
 
-    // Update live range value badges
-    var fsOut = document.getElementById('csFontSizeVal');
-    if (fsOut) fsOut.textContent = fs + 'px';
-    var lhOut = document.getElementById('csLineHeightVal');
-    if (lhOut) lhOut.textContent = lh;
-    var lsOut = document.getElementById('csLetterSpacingVal');
-    if (lsOut) lsOut.textContent = ls > 0 ? (ls + 'em') : 'normal';
-    var bwOut = document.getElementById('csBorderWidthVal');
-    if (bwOut) bwOut.textContent = bw + 'px';
-    var brOut = document.getElementById('csBorderRadiusVal');
-    if (brOut) brOut.textContent = br + 'px';
+    if (Object.keys(nextVars).length > 0) {
+      nextCss = global.CssStudioParser.updateRootVars(nextCss, nextVars);
+    }
+
+    if (shouldUpdate('csPageSize') || shouldUpdate('csPageOrientation') || shouldUpdate('csPageMargin')) {
+      nextCss = global.CssStudioParser.updatePageRule(nextCss, {
+        size: val('csPageSize', 'A4'),
+        orientation: val('csPageOrientation', 'portrait'),
+        margin: val('csPageMargin', '14mm')
+      });
+    }
 
     return nextCss;
   }
 
-  function scheduleUpdate(getCssFn, applyCssFn) {
+  function scheduleUpdate(getCssFn, applyCssFn, controlId) {
     if (_syncing) return;
+    if (controlId) {
+      _pendingIds[controlId] = true;
+      _hasSpecificIds = true;
+    } else {
+      _hasSpecificIds = false;
+    }
     if (_rafId) cancelAnimationFrame(_rafId);
     _rafId = requestAnimationFrame(function () {
       _rafId = 0;
-      var updated = readControlsIntoCss(getCssFn());
+      var ids = _hasSpecificIds ? Object.keys(_pendingIds) : null;
+      _pendingIds = Object.create(null);
+      _hasSpecificIds = false;
+      var updated = readControlsIntoCss(getCssFn(), ids);
       applyCssFn(updated, 'visual');
     });
   }

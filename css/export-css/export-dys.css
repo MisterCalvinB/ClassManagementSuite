@@ -497,6 +497,8 @@ tr.sm-gap-tr td {
   border-bottom: var(--exp-border-width) solid var(--exp-border-color);
   background: var(--exp-bg-alt);
   padding: 12px 16px;
+  border-top-left-radius: max(0px, calc(var(--exp-border-radius) - var(--exp-border-width, 2px)));
+  border-top-right-radius: max(0px, calc(var(--exp-border-radius) - var(--exp-border-width, 2px)));
 }
 
 .lc-phase-title, .tc-exercise-title, .phase-title, .exercise-title {
@@ -625,6 +627,8 @@ tr.sm-gap-tr td {
 .crit-card-header {
   background: var(--exp-table-th-bg);
   border-bottom: var(--exp-border-width) solid var(--exp-border-color);
+  border-top-left-radius: max(0px, calc(var(--exp-border-radius) - var(--exp-border-width, 2px)));
+  border-top-right-radius: max(0px, calc(var(--exp-border-radius) - var(--exp-border-width, 2px)));
 }
 
 .header-badge {

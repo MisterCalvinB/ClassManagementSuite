@@ -74,7 +74,7 @@
     'audit-console': ['audit-console'],
     'board': ['board'],
     'class-plan': ['class-plan'],
-    'css-studio': ['css-studio'],
+    'css-studio': ['css-studio', 'document-editor'],
     'document-editor': ['document-editor'],
     'file-manager': ['file-manager'],
     'general-config': ['general-config'],
