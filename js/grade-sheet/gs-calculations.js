@@ -160,6 +160,24 @@
       if (!classObj.testConfigs) {
         classObj.testConfigs = createDefaultTestConfigs();
       }
+      if (!classObj.semesterStatus || typeof classObj.semesterStatus !== "object") {
+        classObj.semesterStatus = {
+          sem1: { completed: false, completedAt: null },
+          sem2: { completed: false, completedAt: null }
+        };
+      } else {
+        ["sem1", "sem2"].forEach(sem => {
+          const st = classObj.semesterStatus[sem];
+          if (!st || typeof st !== "object") {
+            classObj.semesterStatus[sem] = { completed: false, completedAt: null };
+          } else {
+            classObj.semesterStatus[sem] = {
+              completed: !!st.completed,
+              completedAt: st.completedAt || null
+            };
+          }
+        });
+      }
 
       if (!Array.isArray(classObj.criteriaBanks) || !classObj.criteriaBanks.length) {
         classObj.criteriaBanks = classObj.criteriaBank ? [classObj.criteriaBank] : ['correction-criteria.js'];
@@ -1240,6 +1258,10 @@
         criteriaBank: cls.criteriaBank || (Array.isArray(cls.criteriaBanks) && cls.criteriaBanks.length ? cls.criteriaBanks[0] : 'correction-criteria.js'),
         criteriaBanks: Array.isArray(cls.criteriaBanks) && cls.criteriaBanks.length ? cls.criteriaBanks : (cls.criteriaBank ? [cls.criteriaBank] : ['correction-criteria.js']),
         testCounts: cls.testCounts || { sem1: 0, sem2: 0 },
+        semesterStatus: cls.semesterStatus || {
+          sem1: { completed: false, completedAt: null },
+          sem2: { completed: false, completedAt: null }
+        },
         students: (cls.students || []).map(s => ({
           id: s.id,
           index: s.index,
@@ -1407,6 +1429,10 @@
             criteriaBank: meta.criteriaBank || (Array.isArray(meta.criteriaBanks) && meta.criteriaBanks.length ? meta.criteriaBanks[0] : 'correction-criteria.js'),
             criteriaBanks: Array.isArray(meta.criteriaBanks) && meta.criteriaBanks.length ? meta.criteriaBanks : (meta.criteriaBank ? [meta.criteriaBank] : ['correction-criteria.js']),
             testCounts: { sem1: 0, sem2: 0 },
+            semesterStatus: meta.semesterStatus || {
+              sem1: { completed: false, completedAt: null },
+              sem2: { completed: false, completedAt: null }
+            },
             students: (meta.students || []).map((s, idx) => ({
               id: s.id || uid(),
               index: s.index || idx + 1,

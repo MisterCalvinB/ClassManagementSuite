@@ -1501,3 +1501,248 @@ button.action-btn:not(.btn-grey):not(.btn-yellow):not(.btn-orange):not(.btn-blue
   padding: 0 2px;
 }
 
+
+/* ── Shared CSS Cascade & Computed Inspector (.cmt-insp-*) ───────────────── */
+.cmt-insp-bc-sep {
+  color: #64748b;
+  font-size: 0.65rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.cmt-insp-bc-item {
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 1px 5px;
+  background: #ffffff;
+  color: #333333;
+  border: 1.5px solid #333333;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: transform 0.12s ease;
+}
+
+.cmt-insp-bc-item:hover {
+  background: #f5efd4;
+  transform: translateY(-1px);
+}
+
+.cmt-insp-bc-item.active {
+  background: #e2c96e;
+  color: #111111;
+  box-shadow: 1px 1px 0 #555555;
+  cursor: default;
+  transform: none;
+}
+
+.cmt-insp-rule-card {
+  background: #ffffff;
+  border: 1.5px solid #333333;
+  border-radius: 6px;
+  padding: 5px 7px;
+  box-shadow: 2px 2px 0 #555555;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cmt-insp-rule-card.origin-inline {
+  border-left: 4px solid #8b7cc2;
+}
+
+.cmt-insp-rule-card.origin-custom {
+  border-left: 4px solid #5b8fcc;
+}
+
+.cmt-insp-rule-card.origin-base {
+  border-left: 4px solid #6abf8e;
+}
+
+.cmt-insp-rule-card.origin-vars {
+  border-left: 4px solid #e2c96e;
+}
+
+.cmt-insp-rule-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 3px;
+}
+
+.cmt-insp-rule-sel {
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 0.69rem;
+  font-weight: 800;
+  color: #1e293b;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.cmt-insp-rule-sel:hover {
+  color: #3a6fa8;
+  text-decoration: underline;
+}
+
+.cmt-insp-rule-badge {
+  font-size: 0.6rem;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid #333333;
+  background: #f5f5f0;
+  color: #333333;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.cmt-insp-rule-badge.origin-inline {
+  background: #ede9fe;
+}
+
+.cmt-insp-rule-badge.origin-custom {
+  background: #dbeafe;
+}
+
+.cmt-insp-rule-badge.origin-base {
+  background: #dcfce7;
+}
+
+.cmt-insp-rule-badge.clickable {
+  cursor: pointer;
+}
+
+.cmt-insp-rule-badge.clickable:hover {
+  background: #e2c96e;
+}
+
+.cmt-insp-rule-decls {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cmt-insp-decl-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 0.68rem;
+  line-height: 1.35;
+}
+
+.cmt-insp-decl-row.overridden {
+  text-decoration: line-through;
+  opacity: 0.58;
+}
+
+.cmt-insp-decl-prop {
+  color: #7c3aed;
+  font-weight: 700;
+}
+
+.cmt-insp-decl-colon {
+  color: #64748b;
+}
+
+.cmt-insp-decl-val {
+  color: #1e293b;
+  word-break: break-word;
+}
+
+.cmt-insp-color-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1px solid #333333;
+  flex-shrink: 0;
+}
+
+.cmt-insp-inh-header {
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 0.64rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #475569;
+  padding: 4px 2px 1px;
+  border-bottom: 1.5px dashed #cbd5e1;
+}
+
+.cmt-insp-inh-header.clickable {
+  cursor: pointer;
+}
+
+.cmt-insp-inh-header.clickable:hover {
+  color: #1e293b;
+}
+
+.cmt-insp-empty {
+  padding: 12px 8px;
+  text-align: center;
+  font-size: 0.72rem;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.cmt-insp-comp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 6px;
+  border-bottom: 1px solid #e2e8f0;
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 0.67rem;
+}
+
+.cmt-insp-comp-row.priority {
+  background: #ffffff;
+  font-weight: 600;
+}
+
+.cmt-insp-comp-prop {
+  color: #475569;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.cmt-insp-comp-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #111111;
+  text-align: right;
+  word-break: break-all;
+}
+
+.cs-insp-chip.has-rule,
+.de-insp-chip.has-rule {
+  border-left: 4px solid #5b8fcc;
+}
+
+.cs-insp-chip.from-base,
+.de-insp-chip.from-base {
+  border-left: 4px solid #6abf8e;
+}
+
+.cs-insp-chip.from-inherited,
+.de-insp-chip.from-inherited {
+  border-left: 4px solid #8b7cc2;
+  border-style: dashed;
+}

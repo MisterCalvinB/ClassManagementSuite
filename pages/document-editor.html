@@ -100,7 +100,7 @@
       <button class="nav-btn"><span data-i18n="menuTools">Tools</span> <span class="neo-caret" aria-hidden="true"></span></button>
       <div class="nav-group-popup">
         <button class="nav-pop-item" id="btn-de-ai-studio"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deAiStudioMenu">AI Studio…</span> <span class="nav-pop-hint">Ctrl+⇧A</span></button>
-        <button class="nav-pop-item" id="btn-de-clean-code" data-i18n-help="deCleanCodeHelp"><img src="../assets/icons/wand.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deCleanCodeBtn">Clean Code</span> <span class="nav-pop-hint">Ctrl+⇧F</span></button>
+        <button class="nav-pop-item" id="btn-de-clean-code" data-i18n-help="deCleanCodeHelp"><img src="../assets/icons/clear-format.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deCleanCodeBtn">Clean Code</span> <span class="nav-pop-hint">Ctrl+⇧F</span></button>
         <button class="nav-pop-item" id="btn-de-lookup-dict" data-deev-9="1"><img src="../assets/icons/dictionary.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deLookupInDict">Look up in Dictionary</span> <span class="nav-pop-hint">Ctrl+⇧D</span></button>
         <hr class="nav-pop-sep">
         <button class="nav-pop-item" id="btn-syntax-help"><img src="../assets/icons/info.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deSnippetsLibrary">Snippets &amp; Style Library…</span></button>
@@ -342,7 +342,7 @@
         </span>
       </label>
       <button type="button" id="btn-clean-code-run" class="cc-run-btn">
-        <img src="../assets/icons/wand.svg" class="btn-icon" alt="" />
+        <img src="../assets/icons/clear-format.svg" class="btn-icon" alt="" />
         <span data-i18n="deCleanCodeApply">Clean Selected</span>
       </button>
     </div>
@@ -436,7 +436,7 @@
       <div id="css-editor-bar">
         <span class="cp-label">CSS Editor</span>
         <div class="de-css-bar-actions">
-          <button type="button" id="btn-clean-css" class="de-detach-btn" data-i18n-help="deCleanCodeHelp" data-hover-help="Format HTML and CSS indentation &amp; spacing"><img src="../assets/icons/wand.svg" class="btn-icon" alt="" /> <span data-i18n="deCleanCodeBtn">Clean Code</span></button>
+          <button type="button" id="btn-clean-css" class="de-detach-btn" data-i18n-help="deCleanCodeHelp" data-hover-help="Format HTML and CSS indentation &amp; spacing"><img src="../assets/icons/clear-format.svg" class="btn-icon" alt="" /> <span data-i18n="deCleanCodeBtn">Clean Code</span></button>
           <button type="button" id="btn-detach-css" class="de-detach-btn" data-i18n-help="deDetachCssHelp" data-hover-help="Detach CSS Editor into a separate window"><img src="../assets/icons/external-link.svg" class="btn-icon" alt="" /> <span data-i18n="deDetachBtn">Detach</span></button>
         </div>
       </div>
@@ -564,6 +564,16 @@
       </div>
       <div id="de-inspector-pill" style="display:none;">
         <div id="de-inspector-drawer" hidden>
+          <div class="de-insp-breadcrumb" id="de-insp-breadcrumb"></div>
+          <div class="de-insp-tabs" id="de-insp-tabs" role="tablist">
+            <button type="button" class="de-insp-tab active" data-insp-tab="edit" role="tab" aria-selected="true" data-i18n="inspTabEdit">Edit</button>
+            <button type="button" class="de-insp-tab" data-insp-tab="cascade" role="tab" aria-selected="false">
+              <span data-i18n="inspTabAllStyles">All Styles</span>
+              <span class="de-insp-tab-count" id="de-insp-cascade-count">0</span>
+            </button>
+            <button type="button" class="de-insp-tab" data-insp-tab="computed" role="tab" aria-selected="false" data-i18n="inspTabComputed">Computed</button>
+          </div>
+          <div class="de-insp-tab-panel" id="de-insp-tab-edit">
           <div class="de-insp-row de-insp-selector-row">
             <label class="de-insp-label" for="de-insp-selector" data-i18n="deInspSelector">Selector</label>
             <input id="de-insp-selector" class="de-insp-input de-insp-selector-input" type="text" spellcheck="false" autocomplete="off" placeholder=".selector" />
@@ -660,6 +670,8 @@
             </div>
           </div>
 
+          <div class="de-insp-grid de-insp-dynamic-props" id="de-insp-dynamic-props"></div>
+
           <div class="de-insp-row de-insp-custom-row">
             <input id="de-insp-custom-prop" class="de-insp-input" type="text" list="de-insp-css-props-list" spellcheck="false" data-i18n-placeholder="deInspCustomPropPlaceholder" placeholder="property" />
             <datalist id="de-insp-css-props-list"></datalist>
@@ -676,6 +688,14 @@
               <span data-i18n="deCssHelperBtn">CSS Helper</span>
             </button>
           </div>
+          </div>
+          <div class="de-insp-tab-panel" id="de-insp-tab-cascade" hidden>
+            <div class="de-insp-cascade-list" id="de-insp-cascade-list"></div>
+          </div>
+          <div class="de-insp-tab-panel" id="de-insp-tab-computed" hidden>
+            <input id="de-insp-computed-filter" class="de-insp-input de-insp-comp-filter" type="text" data-i18n-placeholder="inspComputedFilterPh" placeholder="Filter properties..." spellcheck="false" />
+            <div class="de-insp-computed-list" id="de-insp-computed-list"></div>
+          </div>
         </div>
 
         <div class="de-pill-bar">
@@ -687,6 +707,8 @@
           <span class="de-pill-item de-pill-css" id="de-pill-css" data-i18n-help="deInspJumpCssTitle" data-hover-help="Open CSS editor at matching rule">
             <img src="../assets/icons/palette.svg" class="btn-icon" alt="" />
             <span id="de-pill-css-text">CSS</span>
+            <button type="button" class="de-pill-css-nav" id="de-pill-css-prev" aria-label="Previous rule" title="Previous CSS rule" hidden><span class="de-tri-left"></span></button>
+            <button type="button" class="de-pill-css-nav" id="de-pill-css-next" aria-label="Next rule" title="Next CSS rule" hidden><span class="de-tri-right"></span></button>
           </span>
           <button type="button" class="de-pill-item de-pill-style-toggle" id="de-pill-style-toggle" aria-expanded="false" data-i18n-help="deInspToggleStyleTitle" data-hover-help="Edit CSS styles for this element">
             <img src="../assets/icons/edit.svg" class="btn-icon" alt="" />
@@ -1290,6 +1312,7 @@
   <script src="../js/pages/document-editor-ai.js"></script>
   <script src="../js/document-editor/de-core-and-layout.js"></script>
   <script src="../js/document-editor/de-books-and-media.js"></script>
+  <script src="../js/shared/css-cascade-inspector.js"></script>
   <script src="../js/document-editor/de-files-and-exports.js"></script>
   <script src="../js/document-editor/de-preview-and-links.js"></script>
   <script src="../js/document-editor/de-outline-and-prefs.js"></script>

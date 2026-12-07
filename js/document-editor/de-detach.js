@@ -205,8 +205,22 @@
           const pillCode = document.getElementById('de-pill-code');
           if (pillCode) pillCode.click();
         } else if (msg.type === 'jump-to-css') {
-          const pillCss = document.getElementById('de-pill-css');
-          if (pillCss) pillCss.click();
+          if (msg.line && typeof cssEditor !== 'undefined' && cssEditor) {
+            if (typeof cssEditorVisible !== 'undefined' && !cssEditorVisible && typeof toggleCssEditor === 'function') {
+              toggleCssEditor();
+            }
+            const r = new monaco.Range(msg.line, 1, msg.line, 1);
+            cssEditor.revealRangeInCenter(r, monaco.editor.ScrollType.Smooth);
+            cssEditor.setSelection(r);
+            cssEditor.focus();
+          } else {
+            const pillCss = document.getElementById('de-pill-css');
+            if (pillCss) pillCss.click();
+          }
+        } else if (msg.type === 'select-ancestor') {
+          if (typeof global.deSelectInspectorAncestor === 'function') {
+            global.deSelectInspectorAncestor(msg.distance);
+          }
         } else if (msg.type === 'open-css-helper') {
           if (global.DeCssHelper && typeof global.DeCssHelper.open === 'function') {
             global.DeCssHelper.open('properties', msg.query || '');

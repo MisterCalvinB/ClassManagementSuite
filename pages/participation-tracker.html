@@ -104,6 +104,7 @@
                 <button class="btn-primary btn-icon" id="exportBtn" data-ptev-4="1" data-i18n="ptBtnExport" data-i18n-help="hhPtExport" data-hover-help="Export participation records to Excel, CSV, PDF, or HTML."><img src="../assets/icons/export.svg" class="btn-icon" alt="" /> Export <span class="neo-caret" aria-hidden="true"></span></button>
                 <button class="btn-secondary btn-icon" id="printBtn" data-i18n="ptBtnPrint" data-i18n-help="hhPtPrint" data-hover-help="Print a formatted participation summary for the selected group."><img src="../assets/icons/printer.svg" class="btn-icon" alt="" /> Print</button>
                 <button class="btn-primary btn-icon" id="importBtn" data-i18n="ptBtnImport" data-i18n-help="hhPtImport" data-hover-help="Import and merge participation logs from another file or backup."><img src="../assets/icons/import.svg" class="btn-icon" alt="" /> Import & Merge</button>
+                <button class="btn-secondary btn-icon" id="ptFinishPhaseBtn" type="button" style="background:#e2c96e; color:#111; margin-left:auto;" data-i18n="ptBtnFinishPhase" data-i18n-help="hhPtFinishPhase" data-hover-help="Freeze linked participation grades in Grade Sheet and archive/clear sessions for a new phase."><img src="../assets/icons/archive.svg" class="btn-icon" alt="" /> Finish Phase / New Term</button>
             </div>
 
             <div class="control-group">
@@ -1405,7 +1406,73 @@
     <script src="../js/participation-tracker/pt-analytics-charts.js"></script>
     <script src="../js/participation-tracker/pt-student-nav.js"></script>
     <script src="../js/participation-tracker/pt-compare.js"></script>
+    <script src="../js/participation-tracker/pt-phase-rollover.js"></script>
     <script src="../js/pages/participation-tracker.js"></script>
+    <!-- Finish Phase / New Term Rollover Modal -->
+    <div id="ptPhaseRolloverModal" class="modal">
+        <div class="modal-content" style="max-width: 620px;">
+            <div class="modal-header">
+                <h3 style="display:flex;align-items:center;gap:8px;"><img src="../assets/icons/archive.svg" class="btn-icon" alt="" /><span data-i18n="ptRolloverModalTitle">Finish Phase / Start New Term</span></h3>
+                <button class="modal-close neo-icon-btn neo-close-btn" id="ptRolloverCloseBtn" type="button" aria-label="Close"><img src="../assets/icons/close.svg" class="neo-icon" alt="" /></button>
+            </div>
+            <p style="font-size:0.86rem;color:#444;margin:0 0 12px 0;" data-i18n="ptRolloverModalDesc">
+                Select one, several, or all classes to finalize their participation grades in Grade Sheet and prepare Participation Tracker for a new tracking phase.
+            </p>
+            <div class="pt-rollover-section">
+                <div class="pt-rollover-section-head">
+                    <span style="font-weight:800;font-size:0.85rem;" data-i18n="ptRolloverSelectClasses">Classes to Finish</span>
+                    <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.8rem;font-weight:700;cursor:pointer;">
+                        <span data-i18n="ptRolloverSelectAll">Select All</span>
+                        <span class="pt-neo-toggle">
+                            <input type="checkbox" id="ptRolloverSelectAll" />
+                            <span class="pt-neo-toggle-track"></span>
+                        </span>
+                    </label>
+                </div>
+                <div id="ptRolloverGroupList" class="pt-rollover-group-list"></div>
+            </div>
+            <div class="pt-rollover-section" style="margin-top:12px;">
+                <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+                    <label style="display:flex;align-items:center;gap:8px;font-size:0.84rem;font-weight:700;cursor:pointer;">
+                        <input type="checkbox" id="ptRolloverFreezeGsCb" checked style="width:16px;height:16px;cursor:pointer;" />
+                        <span data-i18n="ptRolloverFreezeGsLabel">Sync final grade &amp; freeze linked Grade Sheet tests</span>
+                    </label>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                        <label for="ptRolloverPhaseLabel" style="font-size:0.78rem;font-weight:700;color:#555;" data-i18n="ptRolloverPhaseLabel">Phase Label:</label>
+                        <input type="text" id="ptRolloverPhaseLabel" style="padding:4px 8px;border:2px solid #333;border-radius:6px;font-size:0.82rem;width:150px;" placeholder="S1" />
+                    </div>
+                </div>
+            </div>
+            <div class="pt-rollover-section" style="margin-top:12px;">
+                <div style="font-weight:800;font-size:0.84rem;margin-bottom:8px;" data-i18n="ptRolloverSessionActionTitle">Participation Sessions Action</div>
+                <label class="pt-rollover-radio-row">
+                    <input type="radio" name="ptRolloverSessionMode" value="archive_clear" checked />
+                    <div>
+                        <div style="font-weight:700;font-size:0.84rem;" data-i18n="ptRolloverModeArchiveClear">Archive &amp; Clear Active Sessions (Recommended)</div>
+                        <div style="font-size:0.77rem;color:#555;" data-i18n="ptRolloverModeArchiveClearDesc">Saves sessions to archived/ and clears active tracking for a fresh start.</div>
+                    </div>
+                </label>
+                <label class="pt-rollover-radio-row">
+                    <input type="radio" name="ptRolloverSessionMode" value="clear_only" />
+                    <div>
+                        <div style="font-weight:700;font-size:0.84rem;" data-i18n="ptRolloverModeClearOnly">Clear Active Sessions Without Archiving</div>
+                        <div style="font-size:0.77rem;color:#555;" data-i18n="ptRolloverModeClearOnlyDesc">Deletes active sessions for selected classes after freezing Grade Sheet.</div>
+                    </div>
+                </label>
+                <label class="pt-rollover-radio-row">
+                    <input type="radio" name="ptRolloverSessionMode" value="keep" />
+                    <div>
+                        <div style="font-weight:700;font-size:0.84rem;" data-i18n="ptRolloverModeKeep">Keep Sessions (Freeze Grade Sheet Only)</div>
+                        <div style="font-size:0.77rem;color:#555;" data-i18n="ptRolloverModeKeepDesc">Freezes Grade Sheet tests without removing Participation Tracker sessions.</div>
+                    </div>
+                </label>
+            </div>
+            <div class="button-group" style="margin-top:16px;">
+                <button type="button" class="btn-secondary" id="ptRolloverCancelBtn" data-i18n="ptBtnCancel">Cancel</button>
+                <button type="button" class="btn-primary" id="ptRolloverExecuteBtn" style="background:#e2c96e;color:#111;" data-i18n="ptRolloverBtnExecute">Finish Phase &amp; Apply</button>
+            </div>
+        </div>
+    </div>
 <!-- Credits Modal -->
 <div id="credits-overlay" data-ptev-134="1" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:99999;align-items:center;justify-content:center;">
   <div style="background:#fff;border-radius:8px;max-width:520px;width:90%;overflow:hidden;position:relative;box-shadow:0 8px 32px rgba(0,0,0,0.3);">

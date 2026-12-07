@@ -1310,6 +1310,9 @@
                 if (inlineControlsEl) inlineControlsEl.style.display = anyOverlayControlsActive ? 'none' : 'inline-flex';
                 if (overlayControlsEl) overlayControlsEl.style.display = overlayControlsActive ? 'inline-flex' : 'none';
                 if (modeOverlayControlsEl) modeOverlayControlsEl.style.display = modeOverlayActive ? 'inline-flex' : 'none';
+                if (!modeOverlayActive && typeof closeModeOverlayAudioPopovers === 'function') {
+                    closeModeOverlayAudioPopovers();
+                }
                 if (timerRunning && !anyOverlayControlsActive) {
                     const iconEl = document.getElementById('ucm-dock-timer-icon');
                     const textEl = document.getElementById('ucm-dock-timer-text');

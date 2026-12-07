@@ -19,6 +19,7 @@
   <script src="../js/css-studio/css-studio-samples.js"></script>
   <script src="../js/css-studio/css-studio-visual.js"></script>
   <script src="../js/css-studio/css-studio-editor.js"></script>
+  <script src="../js/shared/css-cascade-inspector.js"></script>
   <script src="../js/css-studio/css-studio-inspector.js"></script>
   <script src="../js/css-studio/css-studio-detach.js"></script>
   <script src="../js/document-editor/de-css-helper.js"></script>
@@ -347,16 +348,26 @@
         </div>
         <div class="cs-inspector-pill" id="csInspectorPill" hidden>
           <div class="cs-insp-drawer" id="csInspectorDrawer">
-            <div class="cs-insp-row">
-              <label class="cs-insp-lbl" for="csInspSelector" data-i18n="deInspSelector">Selector</label>
-              <input id="csInspSelector" class="cs-input cs-insp-sel-inp" type="text" spellcheck="false" />
-              <button type="button" class="cs-btn cs-btn-sm cs-insp-imp-btn" id="csInspImpBtn" aria-pressed="false" title="Toggle !important">!important</button>
-              <button type="button" class="cs-btn cs-btn-sm" id="csInspToggleBtn" title="Toggle drawer">
+            <div class="cs-insp-breadcrumb" id="csInspBreadcrumb"></div>
+            <div class="cs-insp-tabs" id="csInspTabs" role="tablist">
+              <button type="button" class="cs-insp-tab active" data-insp-tab="edit" role="tab" aria-selected="true" data-i18n="inspTabEdit">Edit</button>
+              <button type="button" class="cs-insp-tab" data-insp-tab="cascade" role="tab" aria-selected="false">
+                <span data-i18n="inspTabAllStyles">All Styles</span>
+                <span class="cs-insp-tab-count" id="csInspCascadeCount">0</span>
+              </button>
+              <button type="button" class="cs-insp-tab" data-insp-tab="computed" role="tab" aria-selected="false" data-i18n="inspTabComputed">Computed</button>
+              <button type="button" class="cs-btn cs-btn-sm cs-insp-toggle-inline" id="csInspToggleBtn" title="Toggle drawer">
                 <img src="../assets/icons/sliders.svg" alt="" />
               </button>
             </div>
-            <div class="cs-insp-chips" id="csInspChips"></div>
-            <div class="cs-insp-grid">
+            <div class="cs-insp-tab-panel" id="csInspTabEdit">
+              <div class="cs-insp-row">
+                <label class="cs-insp-lbl" for="csInspSelector" data-i18n="deInspSelector">Selector</label>
+                <input id="csInspSelector" class="cs-input cs-insp-sel-inp" type="text" spellcheck="false" />
+                <button type="button" class="cs-btn cs-btn-sm cs-insp-imp-btn" id="csInspImpBtn" aria-pressed="false" title="Toggle !important">!important</button>
+              </div>
+              <div class="cs-insp-chips" id="csInspChips"></div>
+              <div class="cs-insp-grid">
               <div class="cs-insp-field">
                 <label class="cs-insp-lbl" for="csInspColor" data-i18n="deInspColor">Text Color</label>
                 <div class="cs-insp-color-wrap">
@@ -406,6 +417,15 @@
                   <button type="button" class="cs-insp-seg-btn" data-align="justify" title="Justify"><img src="../assets/icons/align-justify.svg" alt="" /></button>
                 </div>
               </div>
+            </div>
+            <div class="cs-insp-grid cs-insp-dynamic-props" id="csInspDynamicProps"></div>
+            </div>
+            <div class="cs-insp-tab-panel" id="csInspTabCascade" hidden>
+              <div class="cs-insp-cascade-list" id="csInspCascadeList"></div>
+            </div>
+            <div class="cs-insp-tab-panel" id="csInspTabComputed" hidden>
+              <input id="csInspComputedFilter" class="cs-input cs-insp-comp-filter" type="text" data-i18n-placeholder="inspComputedFilterPh" placeholder="Filter properties..." spellcheck="false" />
+              <div class="cs-insp-computed-list" id="csInspComputedList"></div>
             </div>
           </div>
           <div class="cs-insp-pill-bar">

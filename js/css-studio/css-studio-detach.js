@@ -92,6 +92,10 @@
           if (global.CssStudioInspector && typeof global.CssStudioInspector.clearSelection === 'function') {
             global.CssStudioInspector.clearSelection();
           }
+        } else if (msg.type === 'select-ancestor') {
+          if (global.CssStudioInspector && typeof global.CssStudioInspector.selectAncestorByDistance === 'function') {
+            global.CssStudioInspector.selectAncestorByDistance(msg.distance);
+          }
         }
       } else {
         if (msg.type === 'init-state') {
@@ -195,6 +199,13 @@
     } catch (_) {}
   }
 
+  function sendSelectAncestor(distance) {
+    if (!channel || !isDetached) return;
+    try {
+      channel.postMessage({ type: 'select-ancestor', distance: distance });
+    } catch (_) {}
+  }
+
   function initDetachedWindow() {
     if (!isDetached) return;
     applyDetachedBodyClasses();
@@ -221,6 +232,7 @@
     notifyThemeMeta: notifyThemeMeta,
     notifyInspectorSelect: notifyInspectorSelect,
     notifyJumpToCss: notifyJumpToCss,
-    notifyClearSelection: notifyClearSelection
+    notifyClearSelection: notifyClearSelection,
+    sendSelectAncestor: sendSelectAncestor
   };
 })(window);

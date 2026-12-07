@@ -2061,6 +2061,7 @@
   "overlay_pink_title": "Rumore rosa",
   "overlay_brown_title": "Rumore marrone",
   "overlay_file_title": "File audio del timer",
+  "mode_overlay_sfx_help": "Effetti sonori",
   "overlay_file_mode_title": "Rumore bianco (W)",
   "mp3_picker_title": "Scegli un file audio",
   "tut1_title": "Gruppi classe",
@@ -3937,5 +3938,19 @@
   "ptTagLab": "Laboratorio",
   "ptTagReview": "Ripasso",
   "ptTagOral": "Orale",
-  "ptTagProject": "Progetto"
+  "ptTagProject": "Progetto",
+  "inspTabEdit": "Modifica",
+  "inspTabAllStyles": "Tutti gli stili",
+  "inspTabComputed": "Calcolati",
+  "inspComputedFilterPh": "Filtra proprietà...",
+  "inspOriginInline": "Stile in linea",
+  "inspOriginCustom": "CSS personalizzato",
+  "inspBaseCss": "CSS di base",
+  "inspSampleBase": "Base esempio",
+  "inspPageLayout": "Layout pagina",
+  "inspStylesheet": "Foglio di stile",
+  "inspNoMatchingRules": "Nessuna regola corrispondente trovata.",
+  "inspInheritedFrom": "Ereditato da",
+  "inspCssVars": "Variabili CSS",
+  "inspNoComputedMatch": "Nessuna proprietà calcolata corrispondente."
 });

@@ -73,6 +73,12 @@
       if (btnManageSummary) {
         btnManageSummary.addEventListener("click", () => openReferenceDataEditor('summary-settings'));
       }
+      const btnFinishSemester = document.getElementById("btn-finish-semester");
+      if (btnFinishSemester) {
+        btnFinishSemester.addEventListener("click", () => {
+          if (typeof openFinishSemesterModal === 'function') openFinishSemesterModal();
+        });
+      }
       document.getElementById("edit-class-save").addEventListener("click", saveEditClass);
       document.getElementById("edit-class-cancel").addEventListener("click", () => document.getElementById("edit-class-overlay").classList.add("hidden"));
       document.getElementById("edit-class-overlay").addEventListener("click", e => { if (e.target === document.getElementById("edit-class-overlay")) document.getElementById("edit-class-overlay").classList.add("hidden"); });
@@ -1486,11 +1492,38 @@
           };
 
           const ptCh = new BroadcastChannel('cmt-participation');
-          ptCh.onmessage = function (ev) {
+          ptCh.onmessage = async function (ev) {
             if (!ev || !ev.data || typeof ev.data !== 'object') return;
             const msg = ev.data;
             if (msg.action === 'participation-updated' || msg.action === 'participation-rules-updated') {
               syncLinkedParticipationGrades({ groupId: msg.groupId || null });
+            } else if (msg.action === 'freeze-participation-test') {
+              const targetGroups = Array.isArray(msg.groupIds) ? msg.groupIds : (msg.groupId ? [msg.groupId] : []);
+              if (targetGroups.length === 0) return;
+              const groupSet = new Set(targetGroups);
+              let touched = 0;
+              for (const cls of (appState.classes || [])) {
+                const matches = groupSet.has(cls.groupId) || groupSet.has(cls.id) || groupSet.has(cls.name);
+                if (!matches) continue;
+                for (const sem of ['sem1', 'sem2']) {
+                  const count = (cls.testCounts && cls.testCounts[sem]) || 0;
+                  const cfgs = (cls.testConfigs && cls.testConfigs[sem]) || [];
+                  for (let ti = 0; ti < count; ti++) {
+                    const cfg = cfgs[ti];
+                    if (cfg && cfg.participationLink && cfg.participationLink.enabled && !cfg.participationLink.frozen) {
+                      if (typeof freezeParticipationTest === 'function') {
+                        await freezeParticipationTest(cls, sem, ti, { syncFirst: msg.syncFirst !== false, phaseLabel: msg.phaseLabel || '' });
+                        touched++;
+                      }
+                    }
+                  }
+                }
+              }
+              if (touched > 0) {
+                renderClasses();
+                if (appState.activeClassId) renderSummary();
+                if (appState.currentScreen === 'test' && appState.activeTest) renderTestSheet();
+              }
             }
           };
         } catch (_) {}

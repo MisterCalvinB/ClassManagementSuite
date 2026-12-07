@@ -3111,6 +3111,7 @@
   "overlay_pink_title": "Pink noise",
   "overlay_brown_title": "Brown noise",
   "overlay_file_title": "Timer audio file",
+  "mode_overlay_sfx_help": "Sound effects",
   "overlay_file_mode_title": "White noise (W)",
   "mp3_picker_title": "Pick a sound file",
   "tut1_title": "Class Groups",
@@ -3936,5 +3937,19 @@
   "ptTagLab": "Lab",
   "ptTagReview": "Review",
   "ptTagOral": "Oral",
-  "ptTagProject": "Project"
+  "ptTagProject": "Project",
+  "inspTabEdit": "Edit",
+  "inspTabAllStyles": "All Styles",
+  "inspTabComputed": "Computed",
+  "inspComputedFilterPh": "Filter properties...",
+  "inspOriginInline": "Inline style",
+  "inspOriginCustom": "Custom CSS",
+  "inspBaseCss": "Base CSS",
+  "inspSampleBase": "Sample Base",
+  "inspPageLayout": "Page Layout",
+  "inspStylesheet": "Stylesheet",
+  "inspNoMatchingRules": "No matching rules found.",
+  "inspInheritedFrom": "Inherited from",
+  "inspCssVars": "CSS Variables",
+  "inspNoComputedMatch": "No matching computed properties."
 });

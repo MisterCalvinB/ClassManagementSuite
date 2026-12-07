@@ -767,5 +767,79 @@ test('SessionTags and PtTagRules: normalization, single-match multipliers, and e
   assert.equal(PtTagRules.isSessionIncludedInStats(examSession, 'g1', rules), true);
 });
 
+test('CssCascadeInspector pure helpers: recursive @media parsing, specificity, and cascade override resolution', () => {
+  const CssCascadeInspector = require(path.join(ROOT, 'js', 'shared', 'css-cascade-inspector.js'));
+
+  const css = [
+    '.card { color: #333; padding: 8px; }',
+    '@media (min-width: 600px) {',
+    '  .card > p.lead { color: #111 !important; font-size: 16px; }',
+    '}'
+  ].join('\n');
+
+  const parsed = CssCascadeInspector.parseCssRulesRecursive(css);
+  assert.equal(parsed.length, 2);
+  assert.equal(parsed[0].selector, '.card');
+  assert.equal(parsed[0].atRule, '');
+  assert.equal(parsed[0].startLine, 1);
+  assert.equal(parsed[1].selector, '.card > p.lead');
+  assert.equal(parsed[1].atRule, '@media (min-width: 600px)');
+  assert.equal(parsed[1].startLine, 3);
+
+  assert.deepEqual(CssCascadeInspector.computeSpecificity('#main .card:hover'), [1, 2, 0]);
+  assert.deepEqual(CssCascadeInspector.computeSpecificity('p::before'), [0, 0, 2]);
+  assert.deepEqual(CssCascadeInspector.computeSpecificity(':where(.ignored) p'), [0, 0, 1]);
+
+  const direct = [
+    {
+      origin: 'base',
+      specificity: [0, 1, 0],
+      order: 1,
+      declarations: [
+        { prop: 'color', value: 'red', important: false, overridden: false },
+        { prop: 'margin', value: '4px', important: true, overridden: false }
+      ]
+    },
+    {
+      origin: 'custom',
+      specificity: [0, 1, 0],
+      order: 2,
+      declarations: [
+        { prop: 'color', value: 'blue', important: false, overridden: false },
+        { prop: 'margin', value: '10px', important: false, overridden: false }
+      ]
+    }
+  ];
+  const inherited = [
+    {
+      origin: 'custom',
+      ancestorDistance: 1,
+      specificity: [0, 1, 0],
+      order: 3,
+      declarations: [
+        { prop: 'color', value: 'green', important: false, overridden: false },
+        { prop: 'font-size', value: '14px', important: false, overridden: false }
+      ]
+    },
+    {
+      origin: 'custom',
+      ancestorDistance: 2,
+      specificity: [0, 0, 1],
+      order: 4,
+      declarations: [
+        { prop: 'font-size', value: '18px', important: false, overridden: false }
+      ]
+    }
+  ];
+  CssCascadeInspector.markOverriddenDeclarations(direct, inherited);
+  assert.equal(direct[0].declarations[0].overridden, true);
+  assert.equal(direct[0].declarations[1].overridden, false);
+  assert.equal(direct[1].declarations[0].overridden, false);
+  assert.equal(direct[1].declarations[1].overridden, true);
+  assert.equal(inherited[0].declarations[0].overridden, true);
+  assert.equal(inherited[0].declarations[1].overridden, false);
+  assert.equal(inherited[1].declarations[0].overridden, true);
+});
+
 require('./test-data-integrity.js');
 require('./test-ipc-server.js');

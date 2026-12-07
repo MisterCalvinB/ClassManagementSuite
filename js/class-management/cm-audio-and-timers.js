@@ -1182,6 +1182,8 @@
 
             // Sync overlay noise panels
             const isOn = whiteNoisePlaying && !whiteNoiseMuted;
+            const modeNoiseToggleBtn = document.getElementById('mode-overlay-noise-toggle-btn');
+            if (modeNoiseToggleBtn) modeNoiseToggleBtn.classList.toggle('active', isOn);
             ['white', 'pink', 'brown', 'file'].forEach(t => {
                 ['mode-noise-btn-', 'timer-noise-btn-', 'datetime-noise-btn-'].forEach(prefix => {
                     const btn = document.getElementById(prefix + t);

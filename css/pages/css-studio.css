@@ -1282,3 +1282,142 @@ body.cs-detached-inspector #csInspectorDrawer {
 body.cs-detached-inspector .cs-insp-grid {
   grid-template-columns: repeat(2, 1fr);
 }
+
+/* ── CSS Studio Inspector Breadcrumb & Tabs ───────────────────────────────── */
+.cs-insp-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 2px 1px 4px;
+  border-bottom: 1.5px solid #e2e8f0;
+  scrollbar-width: thin;
+}
+
+.cs-insp-breadcrumb:empty {
+  display: none;
+}
+
+.cs-insp-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1.5px solid #333333;
+  padding-bottom: 4px;
+}
+
+.cs-insp-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  background: #ffffff;
+  color: #333333;
+  border: 1.5px solid #333333;
+  border-radius: 5px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.cs-insp-tab:hover {
+  background: #f5efd4;
+  transform: translateY(-1px);
+}
+
+.cs-insp-tab.active {
+  background: #e2c96e;
+  color: #111111;
+  box-shadow: 2px 2px 0 #555555;
+}
+
+.cs-insp-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: #222222;
+  color: #ffffff;
+  font-size: 0.6rem;
+  font-weight: 800;
+}
+
+.cs-insp-toggle-inline {
+  margin-left: auto;
+}
+
+.cs-insp-tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cs-insp-tab-panel[hidden] {
+  display: none !important;
+}
+
+.cs-insp-cascade-list,
+.cs-insp-computed-list {
+  max-height: 210px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 2px 4px;
+}
+
+body.cs-detached-inspector .cs-insp-cascade-list,
+body.cs-detached-inspector .cs-insp-computed-list {
+  max-height: calc(100vh - 155px);
+}
+
+.cs-insp-comp-filter {
+  height: 24px;
+  font-size: 0.72rem;
+  padding: 2px 7px;
+}
+
+.cs-insp-dynamic-props:empty {
+  display: none;
+}
+
+.cs-insp-dynamic-props {
+  grid-template-columns: repeat(2, 1fr);
+  max-height: 130px;
+  overflow-y: auto;
+  padding-top: 2px;
+}
+
+.cs-insp-dyn-wrap {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.cs-insp-dyn-wrap .cs-insp-inp {
+  flex: 1;
+}
+
+.cs-insp-dyn-clear {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1.5px solid #333333;
+  border-radius: 4px;
+  background: #ffffff;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.cs-insp-dyn-clear img {
+  width: 10px;
+  height: 10px;
+}

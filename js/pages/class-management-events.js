@@ -2751,6 +2751,69 @@
       var resetSeqBtn = document.getElementById('interval-sequence-reset-btn');
       if (resetSeqBtn) resetSeqBtn.addEventListener('click', function () { if (typeof resetIntervalSequence === 'function') resetIntervalSequence(); });
     })();
+    (function () {
+      var modesBtn = document.getElementById('mode-overlay-modes-btn');
+      if (modesBtn) {
+        modesBtn.addEventListener('click', function (event) {
+          event.stopPropagation();
+          if (typeof toggleModeOverlayModesPopover === 'function') toggleModeOverlayModesPopover();
+        });
+      }
+      var modesPopover = document.getElementById('mode-overlay-modes-popover');
+      if (modesPopover) {
+        modesPopover.addEventListener('click', function (event) {
+          var itemBtn = event.target.closest('.mode-overlay-shortcut-btn[data-mode-id]');
+          if (!itemBtn) return;
+          event.stopPropagation();
+          var modeId = itemBtn.getAttribute('data-mode-id');
+          if (modeId && typeof activateMode === 'function') {
+            activateMode(modeId);
+          }
+          if (typeof closeModeOverlayModesPopover === 'function') closeModeOverlayModesPopover();
+        });
+      }
+      var noiseToggleBtn = document.getElementById('mode-overlay-noise-toggle-btn');
+      if (noiseToggleBtn) {
+        noiseToggleBtn.addEventListener('click', function (event) {
+          event.stopPropagation();
+          if (typeof toggleModeOverlayNoisePopover === 'function') toggleModeOverlayNoisePopover();
+        });
+      }
+      var sfxBtn = document.getElementById('mode-overlay-sfx-btn');
+      if (sfxBtn) {
+        sfxBtn.addEventListener('click', function (event) {
+          event.stopPropagation();
+          if (typeof toggleModeOverlaySfxPopover === 'function') toggleModeOverlaySfxPopover();
+        });
+      }
+      var sfxPopover = document.getElementById('mode-overlay-sfx-popover');
+      if (sfxPopover) {
+        sfxPopover.addEventListener('click', function (event) {
+          var itemBtn = event.target.closest('.mode-overlay-sfx-item[data-sfx-id]');
+          if (!itemBtn) return;
+          event.stopPropagation();
+          var sfxId = itemBtn.getAttribute('data-sfx-id');
+          if (sfxId && typeof triggerActionButton === 'function') {
+            triggerActionButton('custom', sfxId);
+          }
+          itemBtn.classList.add('is-playing');
+          if (itemBtn._sfxPlayTimer) clearTimeout(itemBtn._sfxPlayTimer);
+          itemBtn._sfxPlayTimer = setTimeout(function () {
+            itemBtn.classList.remove('is-playing');
+          }, 300);
+        });
+      }
+      document.addEventListener('click', function (event) {
+        if (!event.target.closest('.mode-overlay-popover-wrap')) {
+          if (typeof closeModeOverlayAudioPopovers === 'function') closeModeOverlayAudioPopovers();
+        }
+      });
+      document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && typeof closeModeOverlayAudioPopovers === 'function') {
+          closeModeOverlayAudioPopovers();
+        }
+      });
+    })();
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', bindEvents);

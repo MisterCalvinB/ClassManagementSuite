@@ -2208,6 +2208,7 @@
   "overlay_pink_title": "Rosa Rauschen",
   "overlay_brown_title": "Braunes Rauschen",
   "overlay_file_title": "Timer-Audiodatei",
+  "mode_overlay_sfx_help": "Soundeffekte",
   "overlay_file_mode_title": "Weißes Rauschen (W)",
   "mp3_picker_title": "Audiodatei auswählen",
   "tut1_title": "Klassengruppen",
@@ -3937,5 +3938,19 @@
   "ptTagLab": "Labor / Übung",
   "ptTagReview": "Wiederholung",
   "ptTagOral": "Mündlich",
-  "ptTagProject": "Projekt"
+  "ptTagProject": "Projekt",
+  "inspTabEdit": "Bearbeiten",
+  "inspTabAllStyles": "Alle Stile",
+  "inspTabComputed": "Berechnet",
+  "inspComputedFilterPh": "Eigenschaften filtern...",
+  "inspOriginInline": "Inline-Stil",
+  "inspOriginCustom": "Eigenes CSS",
+  "inspBaseCss": "Basis-CSS",
+  "inspSampleBase": "Beispiel-Basis",
+  "inspPageLayout": "Seitenlayout",
+  "inspStylesheet": "Stylesheet",
+  "inspNoMatchingRules": "Keine passenden Regeln gefunden.",
+  "inspInheritedFrom": "Geerbt von",
+  "inspCssVars": "CSS-Variablen",
+  "inspNoComputedMatch": "Keine passenden berechneten Eigenschaften."
 });

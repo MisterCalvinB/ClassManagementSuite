@@ -159,7 +159,9 @@
 
 .roster-plan-teacher-desk {
   grid-column: -2 / -1;
+  min-width: 0;
   min-height: 64px;
+  padding: 4px;
   border: 2px solid #111;
   border-radius: 6px;
   background: #2a2a2a;
@@ -175,10 +177,30 @@
   user-select: none;
   pointer-events: none;
   box-sizing: border-box;
+  overflow: hidden;
+  container-type: inline-size;
 }
 
 .roster-plan-teacher-desk .rptd-label {
-  line-height: 1;
+  display: block;
+  max-width: 100%;
+  font-size: clamp(0.45rem, 12cqi, 0.8rem);
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+@container (max-width: 85px) {
+  .roster-plan-teacher-desk .rptd-label {
+    letter-spacing: 0.03em;
+  }
+}
+
+@container (max-width: 60px) {
+  .roster-plan-teacher-desk .rptd-label {
+    letter-spacing: 0;
+  }
 }
 
 .roster-plan-cell {
@@ -568,8 +590,8 @@ body.presentation-mode {
   line-height: 1.12;
 }
 
-.presentation-mode .roster-plan-teacher-desk {
-  font-size: clamp(0.55rem, 1vw + 0.15rem, 0.8rem);
+.presentation-mode .roster-plan-teacher-desk .rptd-label {
+  font-size: clamp(0.45rem, 12cqi, 0.8rem);
 }
 
 /* ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ hamburger nav ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ */
@@ -2541,6 +2563,31 @@ body.presentation-mode {
             border-left: 1.5px solid #dcdcd6;
             padding-left: 10px;
             gap: 6px;
+            align-items: center;
+        }
+        #cms-unified-dock .mode-overlay-shortcut-btn {
+            height: 30px;
+            box-sizing: border-box;
+        }
+        @media (max-width: 900px) {
+            #cms-unified-dock #ucm-dock-mode-overlay-controls {
+                justify-content: center;
+                gap: 6px;
+            }
+            #cms-unified-dock #mode-overlay-timer-settings {
+                justify-content: center;
+                flex-wrap: wrap;
+                gap: 6px;
+            }
+            #cms-unified-dock #mode-overlay-shortcuts {
+                border-left: none;
+                padding-left: 0;
+                justify-content: center;
+            }
+            .ucm-dock-beeps-setting {
+                border-left: none;
+                padding-left: 0;
+            }
         }
         .ucm-dock-beeps-setting {
             border-left: 1.5px solid #dcdcd6;

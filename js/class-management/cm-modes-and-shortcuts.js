@@ -932,24 +932,44 @@
                 }).join('');
             }
 
-            // Render 3: Fullscreen Mode Overlay shortcuts (#mode-overlay-shortcuts)
-            const overlayContainer = document.getElementById('mode-overlay-shortcuts');
-            if (overlayContainer) {
-                const noisePanel = document.getElementById('mode-overlay-noise-panel');
-                let btnsHtml = classModes.map(mode => {
+            // Render 3: Fullscreen Mode Overlay shortcuts (#mode-overlay-modes-popover)
+            const modesPopover = document.getElementById('mode-overlay-modes-popover');
+            if (modesPopover) {
+                const frag = document.createDocumentFragment();
+                classModes.forEach(mode => {
                     const svgSrc = getModeSvgIcon(mode);
-                    const kbd = mode.shortcutKey ? `<kbd>${mode.shortcutKey}</kbd>` : '';
-                    return `<button class="mode-overlay-shortcut-btn" onclick="activateMode('${mode.id}')"><img src="${svgSrc}" class="btn-icon" alt="" />${kbd}</button>`;
-                }).join('');
-                if (noisePanel && noisePanel.parentNode === overlayContainer) {
-                    // Preserve #mode-overlay-noise-panel DOM node so its delegated/bound event listeners remain attached
-                    overlayContainer.querySelectorAll('.mode-overlay-shortcut-btn').forEach(btn => btn.remove());
-                    if (btnsHtml) {
-                        noisePanel.insertAdjacentHTML('beforebegin', btnsHtml);
+                    const name = mode.name || (mode.text && mode.text.title) || 'Mode';
+                    const isActive = (typeof activeWorkingModeId !== 'undefined' && activeWorkingModeId === mode.id);
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'mode-overlay-shortcut-btn' + (isActive ? ' active-mode' : '');
+                    btn.setAttribute('data-mode-id', mode.id);
+                    btn.setAttribute('role', 'menuitem');
+                    const icon = document.createElement('img');
+                    icon.src = svgSrc;
+                    icon.className = 'btn-icon';
+                    icon.alt = '';
+                    const labelSpan = document.createElement('span');
+                    labelSpan.className = 'mode-overlay-shortcut-name';
+                    labelSpan.textContent = name;
+                    btn.appendChild(icon);
+                    btn.appendChild(labelSpan);
+                    if (mode.shortcutKey) {
+                        const kbd = document.createElement('kbd');
+                        kbd.textContent = mode.shortcutKey;
+                        btn.appendChild(kbd);
                     }
-                } else {
-                    overlayContainer.innerHTML = btnsHtml;
-                }
+                    frag.appendChild(btn);
+                });
+                modesPopover.textContent = '';
+                modesPopover.appendChild(frag);
+            }
+            const modesTriggerIcon = document.getElementById('mode-overlay-modes-btn-icon');
+            if (modesTriggerIcon) {
+                const activeMode = (typeof activeWorkingModeId !== 'undefined')
+                    ? classModes.find(m => m.id === activeWorkingModeId)
+                    : null;
+                modesTriggerIcon.src = activeMode ? getModeSvgIcon(activeMode) : '../assets/icons/theater.svg';
             }
 
             // Render 4: Fullscreen Timer overlay mode buttons (#timer-overlay-mode-btns)

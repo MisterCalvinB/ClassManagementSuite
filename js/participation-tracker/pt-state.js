@@ -906,7 +906,11 @@ async function initializeApp() {
         let loaded = false;
         try {
             const listResult = await window.Desktop.listByPath('groupParticipation', '.', { extensions: ['.js'] });
-            const subFiles = (listResult?.files || []).filter(f => f.relativePath && f.relativePath.includes('/'));
+            const subFiles = (listResult?.files || []).filter(f =>
+                f.relativePath &&
+                f.relativePath.includes('/') &&
+                !f.relativePath.toLowerCase().startsWith('archived/')
+            );
             if (subFiles.length > 0) {
                 const allSessions = [];
                 const seenIds = new Set();

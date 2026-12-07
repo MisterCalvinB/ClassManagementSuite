@@ -768,9 +768,15 @@
           card.className = "class-card";
           const isAllSem = c.semester === 'all' || c.semester === 'both';
           const semText = isAllSem ? '' : (c.semester ? ` · S${escapeHtml(String(c.semester))}` : '');
+          const s1Done = !!(c.semesterStatus && c.semesterStatus.sem1 && c.semesterStatus.sem1.completed);
+          const s2Done = !!(c.semesterStatus && c.semesterStatus.sem2 && c.semesterStatus.sem2.completed);
+          const completedBadgesHtml = (s1Done || s2Done)
+            ? `<div class="gs-card-completed-badges" style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">${s1Done ? `<span style="background:#e2c96e;color:#111;border:1.5px solid #333;border-radius:4px;padding:1px 6px;font-size:0.68rem;font-weight:800;display:inline-flex;align-items:center;gap:3px;"><img src="../assets/icons/lock.svg" style="width:10px;height:10px;" alt="" />${escapeHtml(t('gsS1CompletedBadge') || 'S1 Completed')}</span>` : ''}${s2Done ? `<span style="background:#e2c96e;color:#111;border:1.5px solid #333;border-radius:4px;padding:1px 6px;font-size:0.68rem;font-weight:800;display:inline-flex;align-items:center;gap:3px;"><img src="../assets/icons/lock.svg" style="width:10px;height:10px;" alt="" />${escapeHtml(t('gsS2CompletedBadge') || 'S2 Completed')}</span>` : ''}</div>`
+            : '';
           card.innerHTML = `
             <div class="class-name">${escapeHtml(c.name)}</div>
             <div class="class-meta">${c.students.length} students${c.year ? ` · ${escapeHtml(c.year)}` : ''}${semText}${c.level ? ` · Lvl ${escapeHtml(String(c.level))}` : ''}</div>
+            ${completedBadgesHtml}
             <div class="class-card-footer">
               ${editBtnHtml}
               <button type="button" class="btn-add-test-card" data-id="${c.id}" data-i18n="gsBtnAddTest">${t('gsBtnAddTest')}</button>
@@ -826,6 +832,24 @@
 
       document.getElementById("summary-title").textContent = classObj.name + " - " + t('gsClassSummaryLabel');
       ensureClassStructures(classObj);
+      const semBadgesWrap = document.getElementById("summary-semester-badges");
+      if (semBadgesWrap) {
+        const s1Done = !!(classObj.semesterStatus && classObj.semesterStatus.sem1 && classObj.semesterStatus.sem1.completed);
+        const s2Done = !!(classObj.semesterStatus && classObj.semesterStatus.sem2 && classObj.semesterStatus.sem2.completed);
+        let bHtml = '';
+        if (s1Done) {
+          bHtml += `<button type="button" class="gs-sem-done-pill" data-sem="sem1" style="background:#e2c96e;color:#111;border:2px solid #333;border-radius:6px;box-shadow:2px 2px 0 #555;padding:2px 8px;font-size:0.74rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:4px;"><img src="../assets/icons/lock.svg" style="width:11px;height:11px;" alt="" />${escapeHtml(t('gsS1CompletedBadge') || 'S1 Completed')}</button>`;
+        }
+        if (s2Done) {
+          bHtml += `<button type="button" class="gs-sem-done-pill" data-sem="sem2" style="background:#e2c96e;color:#111;border:2px solid #333;border-radius:6px;box-shadow:2px 2px 0 #555;padding:2px 8px;font-size:0.74rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:4px;"><img src="../assets/icons/lock.svg" style="width:11px;height:11px;" alt="" />${escapeHtml(t('gsS2CompletedBadge') || 'S2 Completed')}</button>`;
+        }
+        semBadgesWrap.innerHTML = bHtml;
+        semBadgesWrap.querySelectorAll('.gs-sem-done-pill').forEach(btn => {
+          btn.addEventListener('click', () => {
+            if (typeof openFinishSemesterModal === 'function') openFinishSemesterModal();
+          });
+        });
+      }
       updateGsLinksBadges();
       applySummaryDisplaySettingsToDOM();
 
@@ -912,13 +936,23 @@
           const cfg1 = classObj.testConfigs.sem1[testIdx];
           const badge1 = typeof cfg1.fixedWeight === "number" ? `fixed ${fmtN(cfg1.fixedWeight)}%` : `${fmtN(cfg1.coefficient)}`;
           const dispName1 = cfg1.testName ? escapeHtml(cfg1.testName) : h;
-          label.innerHTML = `<span class="test-link" data-sem="sem1" data-test="${testIdx}">${dispName1}</span><span class="score-badge">${badge1}</span>`;
+          const ptLock1 = (cfg1.participationLink && cfg1.participationLink.enabled && cfg1.participationLink.frozen)
+            ? `<img src="../assets/icons/lock.svg" style="width:10px;height:10px;margin-left:3px;vertical-align:-1px;" title="${escapeHtml(t('gsParticipationFrozenBadge') || 'Frozen: Participation')}" alt="" />`
+            : '';
+          label.innerHTML = `<span class="test-link" data-sem="sem1" data-test="${testIdx}">${dispName1}${ptLock1}</span><span class="score-badge">${badge1}</span>`;
         } else if (h.startsWith("Sem2 T")) {
           const testIdx = Number(h.replace("Sem2 T", "")) - 1;
           const cfg2 = classObj.testConfigs.sem2[testIdx];
           const badge2 = typeof cfg2.fixedWeight === "number" ? `fixed ${fmtN(cfg2.fixedWeight)}%` : `${fmtN(cfg2.coefficient)}`;
           const dispName2 = cfg2.testName ? escapeHtml(cfg2.testName) : h;
-          label.innerHTML = `<span class="test-link" data-sem="sem2" data-test="${testIdx}">${dispName2}</span><span class="score-badge">${badge2}</span>`;
+          const ptLock2 = (cfg2.participationLink && cfg2.participationLink.enabled && cfg2.participationLink.frozen)
+            ? `<img src="../assets/icons/lock.svg" style="width:10px;height:10px;margin-left:3px;vertical-align:-1px;" title="${escapeHtml(t('gsParticipationFrozenBadge') || 'Frozen: Participation')}" alt="" />`
+            : '';
+          label.innerHTML = `<span class="test-link" data-sem="sem2" data-test="${testIdx}">${dispName2}${ptLock2}</span><span class="score-badge">${badge2}</span>`;
+        } else if (h === t('gsColSem1Avg') && classObj.semesterStatus && classObj.semesterStatus.sem1 && classObj.semesterStatus.sem1.completed) {
+          label.innerHTML = `<span>${escapeHtml(h)}</span><span class="score-badge" style="background:#e2c96e;color:#111;border:1px solid #333;">${escapeHtml(t('gsSemesterCompletedShort') || 'Final')}</span>`;
+        } else if (h === t('gsColSem2Avg') && classObj.semesterStatus && classObj.semesterStatus.sem2 && classObj.semesterStatus.sem2.completed) {
+          label.innerHTML = `<span>${escapeHtml(h)}</span><span class="score-badge" style="background:#e2c96e;color:#111;border:1px solid #333;">${escapeHtml(t('gsSemesterCompletedShort') || 'Final')}</span>`;
         } else {
           label.textContent = h;
         }
@@ -1250,6 +1284,11 @@
       document.getElementById("test-meta").textContent = t('gsTestMetaDesc');
       if (typeof updateParticipationLinkBadge === 'function') {
         updateParticipationLinkBadge(classObj, sem, testIndex);
+      }
+      const semCompletedBadge = document.getElementById("test-semester-completed-badge");
+      if (semCompletedBadge) {
+        const isSemDone = !!(classObj.semesterStatus && classObj.semesterStatus[sem] && classObj.semesterStatus[sem].completed);
+        semCompletedBadge.classList.toggle("hidden", !isSemDone);
       }
       updateGsLinksBadges();
       syncTestAutoLinks(classObj, sem, testIndex);

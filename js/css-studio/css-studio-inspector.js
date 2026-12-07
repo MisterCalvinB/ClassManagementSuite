@@ -15,6 +15,9 @@
     selector: '',
     candidates: [],
     matchingRules: [],
+    influences: null,
+    activeTab: 'edit',
+    computedFilter: '',
     important: false,
     drawerOpen: true,
     getCss: null,
@@ -153,16 +156,20 @@
 
   function findMatchingRules(el, cssText) {
     if (!el || !cssText) return [];
-    var rules = parseCssRules(cssText);
+    var rules = (global.CssCascadeInspector && typeof global.CssCascadeInspector.parseCssRulesRecursive === 'function')
+      ? global.CssCascadeInspector.parseCssRulesRecursive(cssText)
+      : parseCssRules(cssText);
     var matched = [];
     for (var i = 0; i < rules.length; i++) {
       var r = rules[i];
       var sels = r.selector.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
       for (var j = 0; j < sels.length; j++) {
+        var clean = sels[j].replace(/::?[a-zA-Z-]+(?:\([^)]*\))?/g, '').trim() || '*';
         try {
-          if (el.matches(sels[j])) {
+          if (el.matches(sels[j]) || el.matches(clean)) {
             matched.push({
               selector: r.selector,
+              matchedSelector: sels[j],
               body: r.body,
               startLine: r.startLine,
               endLine: r.endLine,
@@ -227,7 +234,7 @@
     return lines.join('\n');
   }
 
-  function buildSelectorCandidates(el) {
+  function buildSelectorCandidates(el, matchingRules) {
     var candidates = [];
     var seen = new Set();
     function add(s) {
@@ -237,6 +244,12 @@
       }
     }
     if (!el || !el.tagName) return candidates;
+    if (Array.isArray(matchingRules)) {
+      matchingRules.forEach(function (r) {
+        if (r.matchedSelector) add(r.matchedSelector);
+      });
+    }
+    if (el.id) add('#' + el.id);
     var tag = el.tagName.toLowerCase();
     var classes = Array.from(el.classList || []).filter(function (c) {
       return c && c.indexOf('cs-') !== 0 && c.indexOf('cmt-') !== 0;
@@ -291,8 +304,10 @@
     _state.selector = '';
     _state.candidates = [];
     _state.matchingRules = [];
+    _state.influences = null;
     _state.tagLabel = '<elem>';
     _state.computedColors = null;
+    renderInfluencesUI();
     var pill = document.getElementById('csInspectorPill');
     if (pill) pill.hidden = true;
     if (global.CssStudioEditor && typeof global.CssStudioEditor.highlightRules === 'function') {
@@ -368,6 +383,64 @@
     document.querySelectorAll('#csInspAlignGroup .cs-insp-seg-btn').forEach(function (btn) {
       btn.classList.toggle('active', btn.getAttribute('data-align') === alignVal);
     });
+
+    var dynWrap = document.getElementById('csInspDynamicProps');
+    if (dynWrap) {
+      var fixed = new Set([
+        'color', 'background-color', 'font-size', 'font-weight',
+        'padding', 'border', 'border-radius', 'text-align'
+      ]);
+      var activeProp = (document.activeElement && dynWrap.contains(document.activeElement))
+        ? document.activeElement.getAttribute('data-dyn-prop')
+        : null;
+      if (!activeProp) {
+        dynWrap.innerHTML = '';
+        var frag = document.createDocumentFragment();
+        decls.forEach(function (rawVal, prop) {
+          if (fixed.has(prop)) return;
+          var field = document.createElement('div');
+          field.className = 'cs-insp-field';
+
+          var lbl = document.createElement('label');
+          lbl.className = 'cs-insp-lbl';
+          lbl.textContent = prop;
+
+          var row = document.createElement('div');
+          row.className = 'cs-insp-dyn-wrap';
+
+          var inp = document.createElement('input');
+          inp.type = 'text';
+          inp.className = 'cs-input cs-insp-inp';
+          inp.spellcheck = false;
+          inp.value = stripImportant(rawVal).value;
+          inp.setAttribute('data-dyn-prop', prop);
+          inp.addEventListener('change', function () {
+            applyStyleProp(prop, inp.value.trim());
+          });
+
+          var clr = document.createElement('button');
+          clr.type = 'button';
+          clr.className = 'cs-insp-dyn-clear';
+          clr.title = 'Clear';
+          var img = document.createElement('img');
+          img.src = '../assets/icons/close.svg';
+          img.alt = '';
+          clr.appendChild(img);
+          clr.addEventListener('click', function (e) {
+            e.stopPropagation();
+            applyStyleProp(prop, '');
+            populateDrawerFromRule();
+          });
+
+          row.appendChild(inp);
+          row.appendChild(clr);
+          field.appendChild(lbl);
+          field.appendChild(row);
+          frag.appendChild(field);
+        });
+        dynWrap.appendChild(frag);
+      }
+    }
   }
 
   function setSelector(newSel) {
@@ -380,6 +453,87 @@
     populateDrawerFromRule();
   }
 
+  function switchTab(tab) {
+    _state.activeTab = (tab === 'cascade' || tab === 'computed') ? tab : 'edit';
+    document.querySelectorAll('#csInspTabs .cs-insp-tab').forEach(function (btn) {
+      var active = btn.getAttribute('data-insp-tab') === _state.activeTab;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+    var pEdit = document.getElementById('csInspTabEdit');
+    var pCas = document.getElementById('csInspTabCascade');
+    var pComp = document.getElementById('csInspTabComputed');
+    if (pEdit) pEdit.hidden = _state.activeTab !== 'edit';
+    if (pCas) pCas.hidden = _state.activeTab !== 'cascade';
+    if (pComp) pComp.hidden = _state.activeTab !== 'computed';
+  }
+
+  function selectAncestorByDistance(dist) {
+    var d = parseInt(dist, 10);
+    if (!d || d <= 0) return;
+    if (global.CssStudioDetach && global.CssStudioDetach.isDetached()) {
+      if (typeof global.CssStudioDetach.sendSelectAncestor === 'function') {
+        global.CssStudioDetach.sendSelectAncestor(d);
+      }
+      return;
+    }
+    var cur = _state.selectedEl;
+    for (var i = 0; i < d && cur; i++) {
+      cur = cur.parentElement;
+    }
+    if (cur && cur.tagName && cur.tagName.toLowerCase() !== 'html') {
+      selectElement(cur);
+    }
+  }
+
+  function renderInfluencesUI() {
+    var inf = _state.influences;
+    var countEl = document.getElementById('csInspCascadeCount');
+    if (countEl) {
+      countEl.textContent = inf ? String(inf.totalRuleCount || 0) : '0';
+    }
+    if (!global.CssCascadeInspector) return;
+    global.CssCascadeInspector.renderBreadcrumbInto(
+      document.getElementById('csInspBreadcrumb'),
+      inf ? inf.ancestors : [],
+      selectAncestorByDistance
+    );
+    global.CssCascadeInspector.renderCascadeInto(
+      document.getElementById('csInspCascadeList'),
+      inf,
+      {
+        onSelectRule: function (sel) {
+          setSelector(sel);
+          switchTab('edit');
+        },
+        onJumpToLine: function (line) {
+          if (typeof _state.onJumpToCss === 'function') {
+            _state.onJumpToCss(line, _state.matchingRules);
+          }
+        },
+        onSelectAncestor: selectAncestorByDistance
+      }
+    );
+    global.CssCascadeInspector.renderComputedInto(
+      document.getElementById('csInspComputedList'),
+      inf ? inf.computed : [],
+      _state.computedFilter
+    );
+  }
+
+  function collectCurrentInfluences(el, cssText) {
+    if (!el || !global.CssCascadeInspector) return null;
+    var doc = (_state.iframe && _state.iframe.contentDocument) ? _state.iframe.contentDocument : el.ownerDocument;
+    var win = (_state.iframe && _state.iframe.contentWindow) ? _state.iframe.contentWindow : (doc ? doc.defaultView : window);
+    return global.CssCascadeInspector.collectElementInfluences(el, {
+      doc: doc,
+      win: win,
+      rootEl: doc ? doc.body : null,
+      customCssText: cssText,
+      customStyleId: 'cmt-export-theme'
+    });
+  }
+
   function selectElement(el) {
     if (!el || !el.tagName) return;
     if (_state.selectedEl && _state.selectedEl !== el) {
@@ -389,10 +543,11 @@
     _state.selectedEl = el;
     el.setAttribute('data-cs-selected', '1');
 
-    _state.candidates = buildSelectorCandidates(el);
-    var defaultSel = _state.candidates[0] || el.tagName.toLowerCase();
     var cssText = typeof _state.getCss === 'function' ? _state.getCss() : '';
     _state.matchingRules = findMatchingRules(el, cssText);
+    _state.influences = collectCurrentInfluences(el, cssText);
+    _state.candidates = buildSelectorCandidates(el, _state.matchingRules);
+    var defaultSel = _state.candidates[0] || el.tagName.toLowerCase();
 
     var tagBadge = document.getElementById('csInspTagBadge');
     var clsPreview = el.classList && el.classList.length ? ('.' + el.classList[0]) : '';
@@ -417,6 +572,7 @@
     }
 
     setSelector(defaultSel);
+    renderInfluencesUI();
 
     if (global.CssStudioEditor && typeof global.CssStudioEditor.highlightRules === 'function') {
       global.CssStudioEditor.highlightRules(_state.matchingRules);
@@ -443,7 +599,8 @@
       selector: _state.selector,
       candidates: _state.candidates.slice(),
       matchingRules: _state.matchingRules.slice(),
-      computedColors: _state.computedColors
+      computedColors: _state.computedColors,
+      influences: _state.influences || null
     };
   }
 
@@ -455,11 +612,13 @@
       _state.selector = '';
       _state.candidates = [];
       _state.matchingRules = [];
+      _state.influences = null;
       _state.computedColors = null;
       var tagEl = document.getElementById('csInspTagBadge');
       if (tagEl) tagEl.textContent = tr('csInspSelectHint', 'Click an element in preview');
       renderSelectorChips();
       populateDrawerFromRule();
+      renderInfluencesUI();
       if (pill) pill.hidden = false;
       if (drawer) drawer.hidden = false;
       return;
@@ -467,6 +626,7 @@
     _state.tagLabel = snapshot.tagLabel || '<elem>';
     _state.candidates = Array.isArray(snapshot.candidates) ? snapshot.candidates : [];
     _state.matchingRules = Array.isArray(snapshot.matchingRules) ? snapshot.matchingRules : [];
+    _state.influences = snapshot.influences || null;
     _state.computedColors = snapshot.computedColors || null;
 
     var tagBadge = document.getElementById('csInspTagBadge');
@@ -478,6 +638,7 @@
         : tr('csInspJumpCss', 'CSS');
     }
     setSelector(snapshot.selector || _state.candidates[0] || '');
+    renderInfluencesUI();
     if (pill) pill.hidden = false;
     if (drawer) drawer.hidden = false;
   }
@@ -498,6 +659,11 @@
     var nextCss = updateCssRuleInText(curCss, sel, prop, value, _state.important);
     if (typeof _state.onApplyCss === 'function') {
       _state.onApplyCss(nextCss, 'inspector');
+    }
+    if (_state.selectedEl) {
+      _state.matchingRules = findMatchingRules(_state.selectedEl, nextCss);
+      _state.influences = collectCurrentInfluences(_state.selectedEl, nextCss);
+      renderInfluencesUI();
     }
   }
 
@@ -554,6 +720,28 @@
       chipsWrap.addEventListener('click', function (e) {
         var btn = e.target.closest('[data-insp-sel]');
         if (btn) setSelector(btn.getAttribute('data-insp-sel'));
+      });
+    }
+
+    var tabsWrap = document.getElementById('csInspTabs');
+    if (tabsWrap) {
+      tabsWrap.addEventListener('click', function (e) {
+        var tabBtn = e.target.closest('[data-insp-tab]');
+        if (tabBtn) switchTab(tabBtn.getAttribute('data-insp-tab'));
+      });
+    }
+
+    var compFilter = document.getElementById('csInspComputedFilter');
+    if (compFilter) {
+      compFilter.addEventListener('input', function () {
+        _state.computedFilter = compFilter.value || '';
+        if (global.CssCascadeInspector) {
+          global.CssCascadeInspector.renderComputedInto(
+            document.getElementById('csInspComputedList'),
+            _state.influences ? _state.influences.computed : [],
+            _state.computedFilter
+          );
+        }
       });
     }
 
@@ -671,9 +859,23 @@
     init: init,
     attachToIframe: attachToIframe,
     clearSelection: clearSelection,
+    selectAncestorByDistance: selectAncestorByDistance,
     getSnapshot: getSnapshot,
     applyRemoteState: applyRemoteState,
     refreshFromCss: function () {
+      if (_state.selectedEl) {
+        var cssText = typeof _state.getCss === 'function' ? _state.getCss() : '';
+        _state.matchingRules = findMatchingRules(_state.selectedEl, cssText);
+        _state.influences = collectCurrentInfluences(_state.selectedEl, cssText);
+        renderInfluencesUI();
+        if (global.CssStudioDetach && !global.CssStudioDetach.isDetached()) {
+          global.CssStudioDetach.notifyInspectorSelect(
+            getSnapshot(),
+            cssText,
+            typeof _state.isCustom === 'function' ? _state.isCustom() : false
+          );
+        }
+      }
       if (_state.selector) {
         populateDrawerFromRule();
       }

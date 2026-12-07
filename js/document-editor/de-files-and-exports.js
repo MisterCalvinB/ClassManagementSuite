@@ -4267,7 +4267,9 @@ function deParseCssRules(cssText) {
 
 function deFindMatchingCssRules(targetElement, cssText) {
   if (!targetElement || !cssText) return [];
-  const allRules = deParseCssRules(cssText);
+  const allRules = (window.CssCascadeInspector && typeof window.CssCascadeInspector.parseCssRulesRecursive === 'function')
+    ? window.CssCascadeInspector.parseCssRulesRecursive(cssText)
+    : deParseCssRules(cssText);
   const matched = [];
 
   for (let i = 0; i < allRules.length; i++) {
@@ -4792,7 +4794,12 @@ function deHandlePreviewElementClick(e) {
     if (cssEditor) {
       cssHighlightDecorations = cssEditor.deltaDecorations(cssHighlightDecorations, decs);
       const bestRule = matchingRules.find(r => r.isDirect) || matchingRules[0];
-      cssRange = new monaco.Range(bestRule.startLine, bestRule.startCol, bestRule.endLine, bestRule.endCol);
+      cssRange = new monaco.Range(
+        bestRule.startLine || 1,
+        bestRule.startCol || 1,
+        bestRule.endLine || bestRule.startLine || 1,
+        bestRule.endCol || 1
+      );
       lastInspectedCssRange = cssRange;
       cssEditor.revealRangeInCenter(cssRange, monaco.editor.ScrollType.Smooth);
       cssEditor.setSelection(cssRange);
@@ -4818,7 +4825,11 @@ const deInspectorState = {
   tagDesc: '<elem>',
   codeLineText: 'Line —',
   matchingRules: [],
-  computedColors: null
+  activeRuleIndex: 0,
+  computedColors: null,
+  influences: null,
+  activeTab: 'edit',
+  computedFilter: ''
 };
 
 function deIsDetachedInspector() {
@@ -4956,6 +4967,9 @@ function deBuildSelectorCandidates(el, matchingRules) {
   if (matchingRules && matchingRules.length > 0) {
     const direct = matchingRules.find(r => r.isDirect);
     if (direct) addCandidate(direct.matchedSelector || direct.selector);
+    matchingRules.forEach(r => {
+      if (r.isDirect && r.matchedSelector) addCandidate(r.matchedSelector);
+    });
   }
   if (el.id) addCandidate('#' + el.id);
   if (el.className && typeof el.className === 'string') {
@@ -4968,18 +4982,65 @@ function deBuildSelectorCandidates(el, matchingRules) {
   return candidates;
 }
 
-function deRefreshInspectorCssBadge(matchingRules) {
+function deRefreshInspectorCssBadge(matchingRules, activeIdx) {
   const cssItem = document.getElementById('de-pill-css');
   const cssTextEl = document.getElementById('de-pill-css-text');
+  const prevBtn = document.getElementById('de-pill-css-prev');
+  const nextBtn = document.getElementById('de-pill-css-next');
   if (!cssItem || !cssTextEl) return;
   if (matchingRules && matchingRules.length > 0) {
+    const idx = Math.max(0, Math.min(typeof activeIdx === 'number' ? activeIdx : 0, matchingRules.length - 1));
+    const curRule = matchingRules[idx];
+    const cssLabel = typeof t === 'function' ? t('deInspectorCssRules') : 'CSS';
     cssItem.classList.remove('de-pill-no-css');
     cssItem.classList.add('de-pill-css');
-    cssTextEl.textContent = matchingRules.length + ' ' + (typeof t === 'function' ? t('deInspectorCssRules') : 'CSS') + ' (L' + matchingRules[0].startLine + ')';
+    if (matchingRules.length > 1) {
+      cssTextEl.textContent = (idx + 1) + '/' + matchingRules.length + ' ' + cssLabel + ' (L' + curRule.startLine + ')';
+      if (prevBtn) prevBtn.hidden = false;
+      if (nextBtn) nextBtn.hidden = false;
+    } else {
+      cssTextEl.textContent = '1 ' + cssLabel + ' (L' + curRule.startLine + ')';
+      if (prevBtn) prevBtn.hidden = true;
+      if (nextBtn) nextBtn.hidden = true;
+    }
   } else {
     cssItem.classList.remove('de-pill-css');
     cssItem.classList.add('de-pill-no-css');
     cssTextEl.textContent = typeof t === 'function' ? t('deInspectorNoCss') : 'No custom CSS';
+    if (prevBtn) prevBtn.hidden = true;
+    if (nextBtn) nextBtn.hidden = true;
+  }
+}
+
+function deCycleInspectorCssRule(delta) {
+  const rules = deInspectorState.matchingRules;
+  if (!Array.isArray(rules) || rules.length === 0) return;
+  const len = rules.length;
+  const nextIdx = ((deInspectorState.activeRuleIndex || 0) + delta + len) % len;
+  deInspectorState.activeRuleIndex = nextIdx;
+  const rule = rules[nextIdx];
+  deRefreshInspectorCssBadge(rules, nextIdx);
+  if (rule.matchedSelector || rule.selector) {
+    deSetInspectorSelector(rule.matchedSelector || rule.selector);
+  }
+  if (deIsDetachedInspector() && window.DeDetach) {
+    window.DeDetach.sendInspectorAction('jump-to-css', { line: rule.startLine || 1 });
+    return;
+  }
+  if (typeof monaco !== 'undefined') {
+    lastInspectedCssRange = new monaco.Range(
+      rule.startLine || 1,
+      rule.startCol || 1,
+      rule.endLine || rule.startLine || 1,
+      rule.endCol || 1
+    );
+  }
+  if (cssEditor) {
+    if (!cssEditorVisible && typeof toggleCssEditor === 'function') toggleCssEditor();
+    if (lastInspectedCssRange) {
+      cssEditor.revealRangeInCenter(lastInspectedCssRange, monaco.editor.ScrollType.Smooth);
+      cssEditor.setSelection(lastInspectedCssRange);
+    }
   }
 }
 
@@ -5036,6 +5097,68 @@ function dePopulateInspectorDrawerFromRule(selector, cssText) {
   const italicBtn = document.getElementById('de-insp-italic-btn');
   if (italicBtn) {
     italicBtn.classList.toggle('active', getClean('font-style').toLowerCase() === 'italic');
+  }
+
+  const dynContainer = document.getElementById('de-insp-dynamic-props');
+  if (dynContainer) {
+    const fixedProps = new Set([
+      'color', 'background-color', 'font-size', 'font-weight', 'line-height',
+      'padding', 'margin', 'border', 'border-radius', 'text-align', 'font-style'
+    ]);
+    const activeProp = (document.activeElement && dynContainer.contains(document.activeElement))
+      ? document.activeElement.getAttribute('data-dyn-prop')
+      : null;
+    if (!activeProp) {
+      dynContainer.innerHTML = '';
+      const frag = document.createDocumentFragment();
+      decls.forEach((rawVal, prop) => {
+        if (fixedProps.has(prop)) return;
+        const field = document.createElement('div');
+        field.className = 'de-insp-field';
+
+        const lbl = document.createElement('label');
+        lbl.className = 'de-insp-label';
+        lbl.textContent = prop;
+
+        const wrap = document.createElement('div');
+        wrap.className = 'de-insp-dyn-wrap';
+
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.className = 'de-insp-input';
+        inp.spellcheck = false;
+        inp.value = deStripImportant(rawVal).value;
+        inp.setAttribute('data-dyn-prop', prop);
+        inp.addEventListener('input', () => {
+          deApplyInspectorStyle(prop, inp.value.trim(), false);
+        });
+        inp.addEventListener('change', () => {
+          deApplyInspectorStyle(prop, inp.value.trim(), true);
+        });
+
+        const clr = document.createElement('button');
+        clr.type = 'button';
+        clr.className = 'de-insp-mini-clear';
+        clr.title = 'Clear';
+        const img = document.createElement('img');
+        img.src = '../assets/icons/close.svg';
+        img.className = 'btn-icon';
+        img.alt = '';
+        clr.appendChild(img);
+        clr.addEventListener('click', (e) => {
+          e.stopPropagation();
+          deApplyInspectorStyle(prop, '', true);
+          dePopulateInspectorDrawerFromRule(deInspectorState.selector, deGetInspectorCssText());
+        });
+
+        wrap.appendChild(inp);
+        wrap.appendChild(clr);
+        field.appendChild(lbl);
+        field.appendChild(wrap);
+        frag.appendChild(field);
+      });
+      dynContainer.appendChild(frag);
+    }
   }
 }
 
@@ -5094,11 +5217,21 @@ function deCommitCssTextToEditor(nextCss) {
   if (lastInspectedPreviewEl) {
     const matchingRules = deFindMatchingCssRules(lastInspectedPreviewEl, nextCss);
     deRefreshInspectorCssBadge(matchingRules);
+    deInspectorState.influences = deCollectDocumentInfluences(lastInspectedPreviewEl, nextCss);
+    deRenderInspectorInfluences();
     if (matchingRules.length > 0) {
       const bestRule = matchingRules.find(r => r.isDirect) || matchingRules[0];
-      lastInspectedCssRange = new monaco.Range(bestRule.startLine, bestRule.startCol, bestRule.endLine, bestRule.endCol);
+      lastInspectedCssRange = new monaco.Range(
+        bestRule.startLine || 1,
+        bestRule.startCol || 1,
+        bestRule.endLine || bestRule.startLine || 1,
+        bestRule.endCol || 1
+      );
     } else {
       lastInspectedCssRange = null;
+    }
+    if (window.DeDetach && !window.DeDetach.isDetached()) {
+      window.DeDetach.notifyInspectorSelect(deGetInspectorSnapshot(), nextCss);
     }
   }
 }
@@ -5123,6 +5256,10 @@ function deApplyInspectorStyle(prop, value, commitNow) {
     if (customStyleEl) customStyleEl.textContent = deBuildScopedPreviewCss(nextCss, '#preview-content');
     const fpCss = document.getElementById('full-preview-custom-css');
     if (fpCss) fpCss.textContent = deBuildScopedPreviewCss(nextCss, '#full-preview-content');
+    if (lastInspectedPreviewEl) {
+      deInspectorState.influences = deCollectDocumentInfluences(lastInspectedPreviewEl, nextCss);
+      deRenderInspectorInfluences();
+    }
   }
 
   if (deInspectorState.commitTimer) {
@@ -5143,6 +5280,99 @@ function deApplyInspectorStyle(prop, value, commitNow) {
   }
 }
 
+function deSwitchInspectorTab(tab) {
+  deInspectorState.activeTab = (tab === 'cascade' || tab === 'computed') ? tab : 'edit';
+  document.querySelectorAll('#de-insp-tabs .de-insp-tab').forEach(btn => {
+    const active = btn.dataset.inspTab === deInspectorState.activeTab;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+  const pEdit = document.getElementById('de-insp-tab-edit');
+  const pCas = document.getElementById('de-insp-tab-cascade');
+  const pComp = document.getElementById('de-insp-tab-computed');
+  if (pEdit) pEdit.hidden = deInspectorState.activeTab !== 'edit';
+  if (pCas) pCas.hidden = deInspectorState.activeTab !== 'cascade';
+  if (pComp) pComp.hidden = deInspectorState.activeTab !== 'computed';
+}
+
+function deSelectInspectorAncestor(dist) {
+  const d = parseInt(dist, 10);
+  if (!d || d <= 0) return;
+  if (deIsDetachedInspector() && window.DeDetach) {
+    window.DeDetach.sendInspectorAction('select-ancestor', { distance: d });
+    return;
+  }
+  let cur = lastInspectedPreviewEl;
+  for (let i = 0; i < d && cur; i++) {
+    cur = cur.parentElement;
+  }
+  const pc = document.getElementById('preview-content');
+  const fullPc = document.getElementById('full-preview-content');
+  if (cur && cur.tagName && cur !== pc && cur !== fullPc && cur.tagName.toLowerCase() !== 'html' && cur.tagName.toLowerCase() !== 'body') {
+    deHandlePreviewElementClick({ target: cur, preventDefault: function () {} });
+  }
+}
+window.deSelectInspectorAncestor = deSelectInspectorAncestor;
+
+function deCollectDocumentInfluences(el, customCss) {
+  if (!el || !window.CssCascadeInspector) return null;
+  const inFull = !!(el.closest && el.closest('#full-preview-content'));
+  const rootEl = document.getElementById(inFull ? 'full-preview-content' : 'preview-content') || document.body;
+  return window.CssCascadeInspector.collectElementInfluences(el, {
+    doc: document,
+    win: window,
+    rootEl,
+    customCssText: customCss || '',
+    customStyleId: 'custom-css-style',
+    ignoreStyleIds: ['full-preview-custom-css'],
+    scopePrefix: inFull ? '#full-preview-content' : '#preview-content'
+  });
+}
+
+function deRenderInspectorInfluences() {
+  const inf = deInspectorState.influences;
+  const countEl = document.getElementById('de-insp-cascade-count');
+  if (countEl) countEl.textContent = inf ? String(inf.totalRuleCount || 0) : '0';
+  if (!window.CssCascadeInspector) return;
+
+  window.CssCascadeInspector.renderBreadcrumbInto(
+    document.getElementById('de-insp-breadcrumb'),
+    inf ? inf.ancestors : [],
+    deSelectInspectorAncestor
+  );
+
+  window.CssCascadeInspector.renderCascadeInto(
+    document.getElementById('de-insp-cascade-list'),
+    inf,
+    {
+      onSelectRule: (sel) => {
+        deSetInspectorSelector(sel);
+        deSwitchInspectorTab('edit');
+      },
+      onJumpToLine: (line) => {
+        if (deIsDetachedInspector() && window.DeDetach) {
+          window.DeDetach.sendInspectorAction('jump-to-css', { line });
+          return;
+        }
+        if (!cssEditorVisible) toggleCssEditor();
+        if (cssEditor && line) {
+          const r = new monaco.Range(line, 1, line, 1);
+          cssEditor.revealRangeInCenter(r, monaco.editor.ScrollType.Smooth);
+          cssEditor.setSelection(r);
+          cssEditor.focus();
+        }
+      },
+      onSelectAncestor: deSelectInspectorAncestor
+    }
+  );
+
+  window.CssCascadeInspector.renderComputedInto(
+    document.getElementById('de-insp-computed-list'),
+    inf ? inf.computed : [],
+    deInspectorState.computedFilter
+  );
+}
+
 function deUpdateInspectorPillUI(el, codeRange, matchingRules, customCss) {
   const pill = document.getElementById('de-inspector-pill');
   if (!pill) return;
@@ -5160,16 +5390,23 @@ function deUpdateInspectorPillUI(el, codeRange, matchingRules, customCss) {
   deRefreshInspectorCssBadge(matchingRules);
 
   deInspectorState.liveCssText = null;
+  deInspectorState.influences = deCollectDocumentInfluences(el, customCss);
   deInspectorState.candidates = deBuildSelectorCandidates(el, matchingRules);
   deInspectorState.selector = deInspectorState.candidates[0] || el.tagName.toLowerCase();
   deInspectorState.tagDesc = tagDesc;
   deInspectorState.codeLineText = codeTextEl ? codeTextEl.textContent : 'Line —';
   deInspectorState.matchingRules = Array.isArray(matchingRules) ? matchingRules.map(r => ({
     selector: r.selector,
+    matchedSelector: r.matchedSelector || '',
     startLine: r.startLine,
+    startCol: r.startCol || 1,
     endLine: r.endLine,
+    endCol: r.endCol || 1,
     isDirect: !!r.isDirect
   })) : [];
+  const bestIdx = deInspectorState.matchingRules.findIndex(r => r.isDirect);
+  deInspectorState.activeRuleIndex = bestIdx >= 0 ? bestIdx : 0;
+  deRefreshInspectorCssBadge(deInspectorState.matchingRules, deInspectorState.activeRuleIndex);
   try {
     const cs = window.getComputedStyle(el);
     deInspectorState.computedColors = { color: cs.color, backgroundColor: cs.backgroundColor };
@@ -5181,6 +5418,7 @@ function deUpdateInspectorPillUI(el, codeRange, matchingRules, customCss) {
   if (selInput) selInput.value = deInspectorState.selector;
   deRenderSelectorChips();
   dePopulateInspectorDrawerFromRule(deInspectorState.selector, customCss);
+  deRenderInspectorInfluences();
 
   pill.style.display = 'flex';
   if (window.DeDetach && !window.DeDetach.isDetached()) {
@@ -5196,7 +5434,8 @@ function deGetInspectorSnapshot() {
     selector: deInspectorState.selector,
     candidates: deInspectorState.candidates.slice(),
     matchingRules: deInspectorState.matchingRules.slice(),
-    computedColors: deInspectorState.computedColors
+    computedColors: deInspectorState.computedColors,
+    influences: deInspectorState.influences || null
   };
 }
 
@@ -5212,17 +5451,20 @@ function deApplyRemoteInspectorSnapshot(snapshot, cssText) {
     deInspectorState.selector = '';
     deInspectorState.candidates = [];
     deInspectorState.matchingRules = [];
+    deInspectorState.influences = null;
     if (tagEl) tagEl.textContent = '<elem>';
     if (codeTextEl) codeTextEl.textContent = 'Line —';
     deRefreshInspectorCssBadge([]);
     deRenderSelectorChips();
     dePopulateInspectorDrawerFromRule('', deInspectorState.remoteCss);
+    deRenderInspectorInfluences();
   } else {
     deInspectorState.tagDesc = snapshot.tagDesc || '<elem>';
     deInspectorState.codeLineText = snapshot.codeLineText || 'Line —';
     deInspectorState.candidates = Array.isArray(snapshot.candidates) ? snapshot.candidates : [];
     deInspectorState.matchingRules = Array.isArray(snapshot.matchingRules) ? snapshot.matchingRules : [];
     deInspectorState.computedColors = snapshot.computedColors || null;
+    deInspectorState.influences = snapshot.influences || null;
     deInspectorState.selector = snapshot.selector || deInspectorState.candidates[0] || '';
     if (tagEl) tagEl.textContent = deInspectorState.tagDesc;
     if (codeTextEl) codeTextEl.textContent = deInspectorState.codeLineText;
@@ -5231,6 +5473,7 @@ function deApplyRemoteInspectorSnapshot(snapshot, cssText) {
     if (selInput) selInput.value = deInspectorState.selector;
     deRenderSelectorChips();
     dePopulateInspectorDrawerFromRule(deInspectorState.selector, deInspectorState.remoteCss);
+    deRenderInspectorInfluences();
   }
   if (pill) pill.style.display = 'flex';
   if (drawer) drawer.hidden = false;
@@ -5303,6 +5546,22 @@ function initDocumentInspector() {
     });
   }
 
+  const pillCssPrev = document.getElementById('de-pill-css-prev');
+  if (pillCssPrev) {
+    pillCssPrev.addEventListener('click', (e) => {
+      e.stopPropagation();
+      deCycleInspectorCssRule(-1);
+    });
+  }
+
+  const pillCssNext = document.getElementById('de-pill-css-next');
+  if (pillCssNext) {
+    pillCssNext.addEventListener('click', (e) => {
+      e.stopPropagation();
+      deCycleInspectorCssRule(1);
+    });
+  }
+
   const styleToggle = document.getElementById('de-pill-style-toggle');
   const drawer = document.getElementById('de-inspector-drawer');
   if (styleToggle && drawer) {
@@ -5319,6 +5578,31 @@ function initDocumentInspector() {
   if (selInput) {
     selInput.addEventListener('input', () => {
       deSetInspectorSelector(selInput.value);
+    });
+  }
+
+  const tabsWrap = document.getElementById('de-insp-tabs');
+  if (tabsWrap) {
+    tabsWrap.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-insp-tab]');
+      if (btn) {
+        e.stopPropagation();
+        deSwitchInspectorTab(btn.dataset.inspTab);
+      }
+    });
+  }
+
+  const compFilter = document.getElementById('de-insp-computed-filter');
+  if (compFilter) {
+    compFilter.addEventListener('input', () => {
+      deInspectorState.computedFilter = compFilter.value || '';
+      if (window.CssCascadeInspector) {
+        window.CssCascadeInspector.renderComputedInto(
+          document.getElementById('de-insp-computed-list'),
+          deInspectorState.influences ? deInspectorState.influences.computed : [],
+          deInspectorState.computedFilter
+        );
+      }
     });
   }
 

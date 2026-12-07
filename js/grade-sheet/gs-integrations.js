@@ -2117,6 +2117,7 @@
 
       const linkBox = document.getElementById("ig-participation-link-box");
       const linkCb = document.getElementById("ig-link-participation");
+      const freezeCb = document.getElementById("ig-freeze-participation");
       const linkScopeRow = document.getElementById("ig-link-scope-row");
       const linkDateMode = document.getElementById("ig-link-date-mode");
       const linkCustomDates = document.getElementById("ig-link-custom-dates");
@@ -2126,15 +2127,21 @@
       const isPtSource = !!(parsed && (parsed.source === 'participation-tracker' || (parsed.testConfig && parsed.testConfig.source === 'participation-tracker') || parsed.linkParticipation != null));
       if (linkBox && linkCb) {
         linkBox.classList.toggle("hidden", !isPtSource);
-        linkCb.checked = !!(parsed && parsed.linkParticipation);
+        linkCb.checked = !!(parsed && (parsed.linkParticipation || parsed.freezeOnApply));
+        if (freezeCb) freezeCb.checked = !!(parsed && parsed.freezeOnApply);
         if (linkDateMode) linkDateMode.value = (parsed && parsed.dateMode) ? parsed.dateMode : 'semester';
         if (linkDateFrom) linkDateFrom.value = (parsed && parsed.dateFrom) ? parsed.dateFrom : '';
         if (linkDateTo) linkDateTo.value = (parsed && parsed.dateTo) ? parsed.dateTo : '';
         const updateLinkScopeUi = () => {
+          if (freezeCb && freezeCb.checked && !linkCb.checked) linkCb.checked = true;
           if (linkScopeRow) linkScopeRow.classList.toggle("hidden", !linkCb.checked);
           if (linkCustomDates && linkDateMode) linkCustomDates.classList.toggle("hidden", linkDateMode.value !== 'custom');
         };
-        linkCb.onchange = updateLinkScopeUi;
+        linkCb.onchange = () => {
+          if (!linkCb.checked && freezeCb) freezeCb.checked = false;
+          updateLinkScopeUi();
+        };
+        if (freezeCb) freezeCb.onchange = updateLinkScopeUi;
         if (linkDateMode) linkDateMode.onchange = updateLinkScopeUi;
         updateLinkScopeUi();
       }
@@ -2425,19 +2432,26 @@
           }
         });
 
-        if (isPtSource && linkCb && linkCb.checked) {
+        if (isPtSource && ((linkCb && linkCb.checked) || (freezeCb && freezeCb.checked))) {
           const cfg = classObj.testConfigs[sem][ti] || createDefaultTestConfig();
+          const shouldFreeze = !!(freezeCb && freezeCb.checked);
+          const nowIso = new Date().toISOString();
           cfg.source = 'participation-tracker';
           cfg.type = cfg.type || 'participation';
           cfg.participationLink = {
             enabled: true,
+            frozen: shouldFreeze,
+            frozenAt: shouldFreeze ? nowIso : null,
+            frozenSessionCount: (parsed && parsed.matchedSessionCount) ? parsed.matchedSessionCount : 0,
+            frozenDateFrom: (linkDateMode && linkDateMode.value === 'custom' && linkDateFrom) ? linkDateFrom.value : ((parsed && parsed.dateFrom) || ''),
+            frozenDateTo: (linkDateMode && linkDateMode.value === 'custom' && linkDateTo) ? linkDateTo.value : ((parsed && parsed.dateTo) || ''),
             groupId: classObj.groupId || (parsed && (parsed.groupId || parsed.classGroupId || parsed.classId)) || classObj.id,
             dateMode: linkDateMode ? linkDateMode.value : 'semester',
             dateFrom: (linkDateMode && linkDateMode.value === 'custom' && linkDateFrom) ? linkDateFrom.value : '',
             dateTo: (linkDateMode && linkDateMode.value === 'custom' && linkDateTo) ? linkDateTo.value : '',
             useGroupRules: true,
             rulesSnapshot: (parsed && parsed.rulesConfig) ? parsed.rulesConfig : null,
-            lastSyncedAt: new Date().toISOString(),
+            lastSyncedAt: nowIso,
             lastDigest: ''
           };
           classObj.testConfigs[sem][ti] = cfg;
@@ -2468,7 +2482,16 @@
           ? `${link.dateFrom || "..."} -> ${link.dateTo || "..."}`
           : (link.dateMode === "all" ? (t('gsPlScopeAll') || 'All Sessions') : (t('gsPlScopeSemester') || 'Current Term'));
         const syncedStr = link.lastSyncedAt ? new Date(link.lastSyncedAt).toLocaleString() : '—';
-        badge.title = `${scopeLabel} | Last synced: ${syncedStr}`;
+        if (link.frozen) {
+          const frozenStr = link.frozenAt ? new Date(link.frozenAt).toLocaleDateString() : '';
+          badge.style.background = '#e2c96e';
+          badge.innerHTML = `<img src="../assets/icons/lock.svg" style="width:12px;height:12px;" alt="" /><span>${escapeHtml(t('gsParticipationFrozenBadge') || 'Frozen: Participation')}</span>`;
+          badge.title = `${scopeLabel} | ${t('gsPlFrozenAtLabel') || 'Frozen'}: ${frozenStr || syncedStr}`;
+        } else {
+          badge.style.background = '#6abf8e';
+          badge.textContent = t('gsParticipationLinkedBadge') || 'Linked: Participation';
+          badge.title = `${scopeLabel} | Last synced: ${syncedStr}`;
+        }
       } else {
         badge.classList.add("hidden");
       }
@@ -2631,7 +2654,7 @@
           const cfgs = cls.testConfigs[sem] || [];
           for (let ti = 0; ti < count; ti++) {
             const cfg = cfgs[ti];
-            if (cfg && cfg.participationLink && cfg.participationLink.enabled) {
+            if (cfg && cfg.participationLink && cfg.participationLink.enabled && !cfg.participationLink.frozen) {
               linkedSlots.push({ cls, sem, ti, cfg });
             }
           }
@@ -2690,6 +2713,201 @@
       return updatedCount;
     }
 
+    async function freezeParticipationTest(classObj, sem, ti, options = {}) {
+      if (!classObj) return false;
+      ensureClassStructures(classObj);
+      const cfg = classObj.testConfigs[sem][ti] || createDefaultTestConfig();
+      const link = cfg.participationLink || {
+        enabled: true,
+        groupId: classObj.groupId || classObj.id,
+        dateMode: 'semester',
+        dateFrom: '',
+        dateTo: '',
+        useGroupRules: true,
+        rulesSnapshot: null
+      };
+      if (options.syncFirst !== false && window.ParticipationGrading && typeof ParticipationGrading.computeLinkedTestPayload === 'function') {
+        try {
+          const payload = await ParticipationGrading.computeLinkedTestPayload({
+            groupId: link.groupId || classObj.groupId || classObj.id,
+            className: classObj.name,
+            dateMode: link.dateMode || 'semester',
+            dateFrom: link.dateFrom || '',
+            dateTo: link.dateTo || '',
+            semester: sem,
+            useGroupRules: link.useGroupRules !== false,
+            rulesSnapshot: link.rulesSnapshot || null,
+            interval: (cfg.grading && cfg.grading.interval) || 0.5,
+            cachedSessions: options.cachedSessions || null,
+            cachedRules: options.cachedRules || null
+          });
+          if (payload) {
+            applyParticipationPayloadToTest(classObj, sem, ti, payload);
+            link.frozenSessionCount = payload.matchedSessionCount || 0;
+            link.frozenDateFrom = payload.effectiveDateFrom || '';
+            link.frozenDateTo = payload.effectiveDateTo || '';
+          }
+        } catch (e) {
+          console.warn('freezeParticipationTest sync error:', e);
+        }
+      }
+      link.enabled = true;
+      link.frozen = true;
+      link.frozenAt = new Date().toISOString();
+      if (options.phaseLabel) link.frozenLabel = options.phaseLabel;
+      cfg.participationLink = link;
+      classObj.testConfigs[sem][ti] = cfg;
+      saveState(classObj.id, sem, ti);
+      return true;
+    }
+
+    async function unfreezeParticipationTest(classObj, sem, ti) {
+      if (!classObj) return false;
+      ensureClassStructures(classObj);
+      const cfg = classObj.testConfigs[sem][ti];
+      if (!cfg || !cfg.participationLink) return false;
+      cfg.participationLink.frozen = false;
+      cfg.participationLink.frozenAt = null;
+      cfg.participationLink.lastDigest = '';
+      classObj.testConfigs[sem][ti] = cfg;
+      saveState(classObj.id, sem, ti);
+      return true;
+    }
+
+    async function finishSemesterForClass(classObj, sem) {
+      if (!classObj || (sem !== 'sem1' && sem !== 'sem2')) return 0;
+      ensureClassStructures(classObj);
+      const count = (classObj.testCounts && classObj.testCounts[sem]) || 0;
+      const cfgs = (classObj.testConfigs && classObj.testConfigs[sem]) || [];
+      let frozenCount = 0;
+
+      let cachedSessions = null;
+      let cachedRules = null;
+      if (window.ParticipationGrading) {
+        try {
+          cachedSessions = await ParticipationGrading.loadAllParticipationSessions();
+          cachedRules = await ParticipationGrading.loadRulesFromDisk();
+        } catch (_) {}
+      }
+
+      for (let ti = 0; ti < count; ti++) {
+        const cfg = cfgs[ti];
+        if (cfg && cfg.participationLink && cfg.participationLink.enabled && !cfg.participationLink.frozen) {
+          await freezeParticipationTest(classObj, sem, ti, { syncFirst: true, cachedSessions, cachedRules });
+          frozenCount++;
+        }
+      }
+
+      classObj.semesterStatus[sem] = {
+        completed: true,
+        completedAt: new Date().toISOString()
+      };
+      saveState(classObj.id, sem, null);
+      return frozenCount;
+    }
+
+    function reopenSemesterForClass(classObj, sem) {
+      if (!classObj || (sem !== 'sem1' && sem !== 'sem2')) return;
+      ensureClassStructures(classObj);
+      classObj.semesterStatus[sem] = {
+        completed: false,
+        completedAt: null
+      };
+      saveState(classObj.id, sem, null);
+    }
+
+    function openFinishSemesterModal() {
+      const classObj = getActiveClass();
+      if (!classObj) return;
+      ensureClassStructures(classObj);
+
+      const overlay = document.getElementById("finish-semester-overlay");
+      const semSelect = document.getElementById("fs-sem-select");
+      const summaryBox = document.getElementById("fs-summary-box");
+      const reopenBtn = document.getElementById("fs-reopen-btn");
+      const confirmBtn = document.getElementById("fs-confirm-btn");
+      const cancelBtn = document.getElementById("fs-cancel-btn");
+      if (!overlay || !semSelect) return;
+
+      if (appState.activeTest && appState.activeTest.semester) {
+        semSelect.value = appState.activeTest.semester;
+      } else {
+        const _cgd = (typeof CLASS_GROUPS_DATA !== 'undefined' && CLASS_GROUPS_DATA) ? CLASS_GROUPS_DATA : {};
+        semSelect.value = (String(_cgd.activeSemester || '') === '2') ? 'sem2' : 'sem1';
+      }
+
+      const refreshFsSummary = () => {
+        const sem = semSelect.value;
+        const st = classObj.semesterStatus && classObj.semesterStatus[sem];
+        const isCompleted = !!(st && st.completed);
+        const count = (classObj.testCounts && classObj.testCounts[sem]) || 0;
+        const cfgs = (classObj.testConfigs && classObj.testConfigs[sem]) || [];
+        const livePtTests = [];
+        const frozenPtTests = [];
+        for (let i = 0; i < count; i++) {
+          const cfg = cfgs[i];
+          if (cfg && cfg.participationLink && cfg.participationLink.enabled) {
+            const label = cfg.testName ? `T${i + 1}: ${cfg.testName}` : `T${i + 1}`;
+            if (cfg.participationLink.frozen) frozenPtTests.push(label);
+            else livePtTests.push(label);
+          }
+        }
+        const lines = [];
+        lines.push(`<div><strong>${escapeHtml(classObj.name)}</strong> — ${sem === 'sem1' ? (t('gsSem1') || 'Term 1') : (t('gsSem2') || 'Term 2')}</div>`);
+        lines.push(`<div>${escapeHtml(tFmt('gsFsTestsCount', { n: count }) || `${count} test(s) configured`)}</div>`);
+        if (livePtTests.length > 0) {
+          lines.push(`<div style="color:#166534;font-weight:700;margin-top:4px;">${escapeHtml(tFmt('gsFsLivePtWillFreeze', { list: livePtTests.join(', ') }) || `Will sync & freeze Participation: ${livePtTests.join(', ')}`)}</div>`);
+        }
+        if (frozenPtTests.length > 0) {
+          lines.push(`<div style="color:#555;margin-top:2px;">${escapeHtml(tFmt('gsFsAlreadyFrozenPt', { list: frozenPtTests.join(', ') }) || `Already frozen Participation: ${frozenPtTests.join(', ')}`)}</div>`);
+        }
+        if (isCompleted && st.completedAt) {
+          lines.push(`<div style="color:#854d0e;font-weight:700;margin-top:6px;">${escapeHtml(tFmt('gsFsAlreadyCompleted', { date: new Date(st.completedAt).toLocaleString() }) || `Completed on ${new Date(st.completedAt).toLocaleString()}`)}</div>`);
+        }
+        summaryBox.innerHTML = lines.join('');
+        if (reopenBtn) reopenBtn.classList.toggle("hidden", !isCompleted);
+        if (confirmBtn) confirmBtn.classList.toggle("hidden", isCompleted);
+      };
+
+      semSelect.onchange = refreshFsSummary;
+      refreshFsSummary();
+
+      if (reopenBtn) {
+        reopenBtn.onclick = () => {
+          const sem = semSelect.value;
+          reopenSemesterForClass(classObj, sem);
+          overlay.classList.add("hidden");
+          renderClasses();
+          renderSummary();
+          if (appState.currentScreen === 'test' && appState.activeTest) renderTestSheet();
+          if (typeof showToast === 'function') showToast(t('gsFsToastReopened') || 'Semester reopened.');
+        };
+      }
+
+      if (confirmBtn) {
+        confirmBtn.onclick = async () => {
+          const sem = semSelect.value;
+          confirmBtn.disabled = true;
+          try {
+            const frozenCount = await finishSemesterForClass(classObj, sem);
+            overlay.classList.add("hidden");
+            renderClasses();
+            renderSummary();
+            if (appState.currentScreen === 'test' && appState.activeTest) renderTestSheet();
+            if (typeof showToast === 'function') {
+              showToast(tFmt('gsFsToastCompleted', { n: frozenCount }) || `Semester marked completed! ${frozenCount} participation test(s) frozen.`);
+            }
+          } finally {
+            confirmBtn.disabled = false;
+          }
+        };
+      }
+
+      if (cancelBtn) cancelBtn.onclick = () => overlay.classList.add("hidden");
+      overlay.onclick = (e) => { if (e.target === overlay) overlay.classList.add("hidden"); };
+      overlay.classList.remove("hidden");
+    }
+
     function openParticipationLinkModal() {
       const classObj = getActiveClass();
       if (!classObj || !appState.activeTest) return;
@@ -2701,26 +2919,48 @@
       const overlay = document.getElementById("participation-link-overlay");
       const statusText = document.getElementById("pl-status-text");
       const lastSynced = document.getElementById("pl-last-synced");
+      const frozenMeta = document.getElementById("pl-frozen-meta");
       const dateModeEl = document.getElementById("pl-date-mode");
       const customDatesEl = document.getElementById("pl-custom-dates");
       const dateFromEl = document.getElementById("pl-date-from");
       const dateToEl = document.getElementById("pl-date-to");
       const unlinkBtn = document.getElementById("pl-unlink-btn");
+      const freezeBtn = document.getElementById("pl-freeze-btn");
       const cancelBtn = document.getElementById("pl-cancel-btn");
       const saveBtn = document.getElementById("pl-save-btn");
       if (!overlay) return;
 
       const isLinked = !!(link && link.enabled);
-      statusText.textContent = isLinked
-        ? (t('gsPlStatusLinked') || 'Status: Linked (auto-updates enabled)')
-        : (t('gsPlStatusUnlinked') || 'Status: Not linked');
+      const isFrozen = !!(isLinked && link.frozen);
+      if (isFrozen) {
+        statusText.textContent = t('gsPlStatusFrozen') || 'Status: Frozen (auto-updates stopped; manual edits allowed)';
+      } else if (isLinked) {
+        statusText.textContent = t('gsPlStatusLinked') || 'Status: Linked (auto-updates enabled)';
+      } else {
+        statusText.textContent = t('gsPlStatusUnlinked') || 'Status: Not linked';
+      }
       lastSynced.textContent = (isLinked && link.lastSyncedAt)
         ? ((t('gsPlLastSynced') || 'Last synced: ') + new Date(link.lastSyncedAt).toLocaleString())
         : '';
 
+      if (frozenMeta) {
+        if (isFrozen) {
+          const fAt = link.frozenAt ? new Date(link.frozenAt).toLocaleString() : '—';
+          const sessTxt = link.frozenSessionCount ? ` · ${link.frozenSessionCount} sessions` : '';
+          frozenMeta.textContent = `${t('gsPlFrozenAtLabel') || 'Frozen'}: ${fAt}${sessTxt}`;
+          frozenMeta.classList.remove("hidden");
+        } else {
+          frozenMeta.textContent = '';
+          frozenMeta.classList.add("hidden");
+        }
+      }
+
       dateModeEl.value = link.dateMode || 'semester';
       dateFromEl.value = link.dateFrom || '';
       dateToEl.value = link.dateTo || '';
+      dateModeEl.disabled = isFrozen;
+      dateFromEl.disabled = isFrozen;
+      dateToEl.disabled = isFrozen;
       const toggleCustom = () => customDatesEl.classList.toggle("hidden", dateModeEl.value !== 'custom');
       dateModeEl.onchange = toggleCustom;
       toggleCustom();
@@ -2729,19 +2969,65 @@
       unlinkBtn.onclick = () => {
         if (cfg.participationLink) {
           cfg.participationLink.enabled = false;
+          cfg.participationLink.frozen = false;
         }
         saveState(classObj.id, sem, ti);
         updateParticipationLinkBadge(classObj, sem, ti);
+        renderSummary();
         overlay.classList.add("hidden");
         if (typeof showToast === 'function') showToast(t('gsPlToastUnlinked') || 'Participation link removed.');
       };
 
+      if (freezeBtn) {
+        freezeBtn.classList.toggle("hidden", !isLinked);
+        if (isFrozen) {
+          freezeBtn.innerHTML = `<img src="../assets/icons/unlock.svg" class="btn-icon" alt="" /><span>${escapeHtml(t('gsPlBtnUnfreeze') || 'Unfreeze & Resume Sync')}</span>`;
+          freezeBtn.onclick = async () => {
+            const ok = await showConfirm(t('gsPlConfirmUnfreeze') || 'Unfreeze this participation grade and resume automatic syncing from Participation Tracker?');
+            if (!ok) return;
+            await unfreezeParticipationTest(classObj, sem, ti);
+            overlay.classList.add("hidden");
+            await syncLinkedParticipationGrades({ force: true, groupId: classObj.groupId || classObj.id });
+            updateParticipationLinkBadge(classObj, sem, ti);
+            renderSummary();
+            if (typeof showToast === 'function') showToast(t('gsPlToastUnfrozen') || 'Participation grade unfrozen.');
+          };
+        } else {
+          freezeBtn.innerHTML = `<img src="../assets/icons/lock.svg" class="btn-icon" alt="" /><span>${escapeHtml(t('gsPlBtnFreeze') || 'Sync Final & Freeze')}</span>`;
+          freezeBtn.onclick = async () => {
+            freezeBtn.disabled = true;
+            try {
+              cfg.participationLink = Object.assign({}, link, {
+                enabled: true,
+                groupId: classObj.groupId || classObj.id,
+                dateMode: dateModeEl.value,
+                dateFrom: dateModeEl.value === 'custom' ? dateFromEl.value : '',
+                dateTo: dateModeEl.value === 'custom' ? dateToEl.value : '',
+                useGroupRules: true
+              });
+              classObj.testConfigs[sem][ti] = cfg;
+              await freezeParticipationTest(classObj, sem, ti, { syncFirst: true });
+              updateParticipationLinkBadge(classObj, sem, ti);
+              renderSummary();
+              if (appState.currentScreen === 'test' && appState.activeTest) renderTestSheet();
+              overlay.classList.add("hidden");
+              if (typeof showToast === 'function') showToast(t('gsPlToastFrozen') || 'Participation grade synced and frozen.');
+            } finally {
+              freezeBtn.disabled = false;
+            }
+          };
+        }
+      }
+
+      if (saveBtn) saveBtn.classList.toggle("hidden", isFrozen);
       cancelBtn.onclick = () => overlay.classList.add("hidden");
       overlay.onclick = (e) => { if (e.target === overlay) overlay.classList.add("hidden"); };
 
       saveBtn.onclick = async () => {
         cfg.participationLink = {
           enabled: true,
+          frozen: false,
+          frozenAt: null,
           groupId: classObj.groupId || classObj.id,
           dateMode: dateModeEl.value,
           dateFrom: dateModeEl.value === 'custom' ? dateFromEl.value : '',

@@ -3049,6 +3049,7 @@
   "overlay_pink_title": "Bruit rose",
   "overlay_brown_title": "Bruit brun",
   "overlay_file_title": "Fichier audio du minuteur",
+  "mode_overlay_sfx_help": "Effets sonores",
   "overlay_file_mode_title": "Bruit blanc (W)",
   "mp3_picker_title": "Choisir un fichier audio",
   "tut1_title": "Groupes de classe",
@@ -3937,5 +3938,19 @@
   "ptTagLab": "TP / Labo",
   "ptTagReview": "Révision",
   "ptTagOral": "Oral",
-  "ptTagProject": "Projet"
+  "ptTagProject": "Projet",
+  "inspTabEdit": "Éditer",
+  "inspTabAllStyles": "Tous les styles",
+  "inspTabComputed": "Calculés",
+  "inspComputedFilterPh": "Filtrer les propriétés...",
+  "inspOriginInline": "Style en ligne",
+  "inspOriginCustom": "CSS personnalisé",
+  "inspBaseCss": "CSS de base",
+  "inspSampleBase": "Base d'exemple",
+  "inspPageLayout": "Mise en page",
+  "inspStylesheet": "Feuille de style",
+  "inspNoMatchingRules": "Aucune règle correspondante.",
+  "inspInheritedFrom": "Hérité de",
+  "inspCssVars": "Variables CSS",
+  "inspNoComputedMatch": "Aucune propriété calculée correspondante."
 });

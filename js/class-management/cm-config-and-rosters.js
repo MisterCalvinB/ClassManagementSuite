@@ -202,13 +202,113 @@
 
         function renderCustomActionButtons() {
             const host = document.getElementById('custom-action-buttons');
-            if (!host) return;
+            if (host) {
+                host.querySelectorAll('[data-dynamic-btn]').forEach(b => b.remove());
+                const entries = (actionButtonSettings.custom || []).filter(item => item.label && item.file);
+                host.insertAdjacentHTML('beforeend', entries.map(item => (
+                    `<button class="custom-action-btn" data-dynamic-btn onclick="triggerActionButton('custom', '${escapeSettingsHtml(item.id)}')">${escapeSettingsHtml(item.label)}</button>`
+                )).join(''));
+            }
+            renderModeOverlaySfxButtons();
+        }
 
-            host.querySelectorAll('[data-dynamic-btn]').forEach(b => b.remove());
+        function _setModeOverlayPopoverOpen(popoverId, btnId, open) {
+            const popover = document.getElementById(popoverId);
+            const btn = document.getElementById(btnId);
+            if (popover) popover.style.display = open ? 'flex' : 'none';
+            if (btn) {
+                btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+                btn.classList.toggle('popover-open', !!open);
+            }
+        }
+
+        function closeModeOverlayModesPopover() {
+            _setModeOverlayPopoverOpen('mode-overlay-modes-popover', 'mode-overlay-modes-btn', false);
+        }
+
+        function closeModeOverlaySfxPopover() {
+            _setModeOverlayPopoverOpen('mode-overlay-sfx-popover', 'mode-overlay-sfx-btn', false);
+        }
+
+        function closeModeOverlayNoisePopover() {
+            _setModeOverlayPopoverOpen('mode-overlay-noise-panel', 'mode-overlay-noise-toggle-btn', false);
+        }
+
+        function closeModeOverlayAudioPopovers() {
+            closeModeOverlayModesPopover();
+            closeModeOverlaySfxPopover();
+            closeModeOverlayNoisePopover();
+        }
+
+        function toggleModeOverlayModesPopover(forceOpen) {
+            const popover = document.getElementById('mode-overlay-modes-popover');
+            if (!popover) return;
+            const currentlyOpen = popover.style.display !== 'none' && popover.style.display !== '';
+            const nextOpen = typeof forceOpen === 'boolean' ? forceOpen : !currentlyOpen;
+            if (nextOpen) {
+                closeModeOverlaySfxPopover();
+                closeModeOverlayNoisePopover();
+            }
+            _setModeOverlayPopoverOpen('mode-overlay-modes-popover', 'mode-overlay-modes-btn', nextOpen);
+        }
+
+        function toggleModeOverlaySfxPopover(forceOpen) {
+            const popover = document.getElementById('mode-overlay-sfx-popover');
+            if (!popover) return;
+            const currentlyOpen = popover.style.display !== 'none' && popover.style.display !== '';
+            const nextOpen = typeof forceOpen === 'boolean' ? forceOpen : !currentlyOpen;
+            if (nextOpen) {
+                closeModeOverlayModesPopover();
+                closeModeOverlayNoisePopover();
+            }
+            _setModeOverlayPopoverOpen('mode-overlay-sfx-popover', 'mode-overlay-sfx-btn', nextOpen);
+        }
+
+        function toggleModeOverlayNoisePopover(forceOpen) {
+            const popover = document.getElementById('mode-overlay-noise-panel');
+            if (!popover) return;
+            const currentlyOpen = popover.style.display !== 'none' && popover.style.display !== '';
+            const nextOpen = typeof forceOpen === 'boolean' ? forceOpen : !currentlyOpen;
+            if (nextOpen) {
+                closeModeOverlayModesPopover();
+                closeModeOverlaySfxPopover();
+            }
+            _setModeOverlayPopoverOpen('mode-overlay-noise-panel', 'mode-overlay-noise-toggle-btn', nextOpen);
+        }
+
+        function renderModeOverlaySfxButtons() {
+            const wrap = document.getElementById('mode-overlay-sfx-wrap');
+            const popover = document.getElementById('mode-overlay-sfx-popover');
+            if (!wrap || !popover) return;
+
             const entries = (actionButtonSettings.custom || []).filter(item => item.label && item.file);
-            host.insertAdjacentHTML('beforeend', entries.map(item => (
-                `<button class="custom-action-btn" data-dynamic-btn onclick="triggerActionButton('custom', '${escapeSettingsHtml(item.id)}')">${escapeSettingsHtml(item.label)}</button>`
-            )).join(''));
+            if (!entries.length) {
+                wrap.style.display = 'none';
+                closeModeOverlaySfxPopover();
+                popover.textContent = '';
+                return;
+            }
+
+            wrap.style.display = 'inline-flex';
+            const frag = document.createDocumentFragment();
+            entries.forEach(item => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'mode-overlay-sfx-item';
+                btn.setAttribute('data-sfx-id', item.id);
+                btn.setAttribute('role', 'menuitem');
+                const icon = document.createElement('img');
+                icon.src = '../assets/icons/play.svg';
+                icon.className = 'btn-icon';
+                icon.alt = '';
+                const labelSpan = document.createElement('span');
+                labelSpan.textContent = item.label;
+                btn.appendChild(icon);
+                btn.appendChild(labelSpan);
+                frag.appendChild(btn);
+            });
+            popover.textContent = '';
+            popover.appendChild(frag);
         }
 
         function _buildCustomButtonEditorRowsHtml() {

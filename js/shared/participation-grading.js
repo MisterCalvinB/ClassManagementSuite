@@ -680,15 +680,20 @@
     return global.CMS_PARTICIPATION_RULES || {};
   }
 
-  async function loadAllParticipationSessions() {
+  async function loadAllParticipationSessions(options = {}) {
     if (!global.Desktop || !global.Desktop.isElectron()) {
       return Array.isArray(global.DB_EXPORT) ? global.DB_EXPORT : [];
     }
     let sessions = [];
     const seenIds = new Set();
+    const includeArchived = !!options.includeArchived;
     try {
       const listResult = await global.Desktop.listByPath('groupParticipation', '.', { extensions: ['.js'] });
-      const subFiles = ((listResult && listResult.files) || []).filter(f => f.relativePath && f.relativePath.includes('/'));
+      const subFiles = ((listResult && listResult.files) || []).filter(f =>
+        f.relativePath &&
+        f.relativePath.includes('/') &&
+        (includeArchived || !f.relativePath.toLowerCase().startsWith('archived/'))
+      );
       for (const fileInfo of subFiles) {
         try {
           const res = await global.Desktop.readByPath('groupParticipation', fileInfo.relativePath);
@@ -924,6 +929,337 @@
     };
   }
 
+  function _parseGradeJsObject(content, varName) {
+    const text = String(content || '');
+    const re = new RegExp(`window\\.${varName}\\s*=\\s*(\\{[\\s\\S]*\\});?\\s*$`);
+    const m = text.match(re);
+    if (!m) return null;
+    try {
+      return JSON.parse(m[1]);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function _matchesClassOrGroup(clsMeta, groupIdsSet, groupNamesMap) {
+    if (!clsMeta) return null;
+    const candidates = [clsMeta.groupId, clsMeta.id, clsMeta.name].filter(Boolean);
+    for (const c of candidates) {
+      if (groupIdsSet.has(c)) return c;
+      const lower = String(c).toLowerCase();
+      if (groupNamesMap[lower]) return groupNamesMap[lower];
+    }
+    return null;
+  }
+
+  async function inspectGradeSheetParticipationLinks(groupIds = []) {
+    const statusMap = {};
+    const groupIdsSet = new Set(groupIds.filter(Boolean));
+    const groupNamesMap = {};
+    const meta = (typeof global.CLASS_GROUPS_META !== 'undefined' && global.CLASS_GROUPS_META) ? global.CLASS_GROUPS_META : {};
+    groupIds.forEach(gid => {
+      statusMap[gid] = { linkedCount: 0, liveCount: 0, frozenCount: 0, slots: [] };
+      const m = meta[gid];
+      if (m && m.name) groupNamesMap[String(m.name).toLowerCase()] = gid;
+      groupNamesMap[String(gid).toLowerCase()] = gid;
+    });
+
+    if (global.Desktop && global.Desktop.isElectron()) {
+      try {
+        const listRes = await global.Desktop.listByPath('grades', '.', { extensions: ['.js'], recursive: true });
+        const files = (listRes && Array.isArray(listRes.files)) ? listRes.files : [];
+        const classMetaByDir = {};
+
+        for (const f of files) {
+          const rel = f.relativePath || '';
+          if (!rel.endsWith('/_class.js')) continue;
+          const dir = rel.slice(0, -'/_class.js'.length);
+          const res = await global.Desktop.readByPath('grades', rel);
+          if (res && res.ok && res.content) {
+            const parsed = _parseGradeJsObject(res.content, 'GRADE_CLASS');
+            if (parsed) classMetaByDir[dir] = parsed;
+          }
+        }
+
+        for (const f of files) {
+          const rel = f.relativePath || '';
+          const m = rel.match(/^([^/]+)\/(sem[12])-test-(\d+)\.js$/);
+          if (!m) continue;
+          const dir = m[1];
+          const sem = m[2];
+          const testIndex = parseInt(m[3], 10) - 1;
+          const clsMeta = classMetaByDir[dir] || { id: dir };
+          const matchedGid = _matchesClassOrGroup(clsMeta, groupIdsSet, groupNamesMap);
+          if (!matchedGid) continue;
+
+          const res = await global.Desktop.readByPath('grades', rel);
+          if (!res || !res.ok || !res.content) continue;
+          const testData = _parseGradeJsObject(res.content, 'GRADE_TEST_DATA');
+          const cfg = testData && testData.testConfig;
+          const link = cfg && cfg.participationLink;
+          if (!link || !link.enabled) continue;
+
+          statusMap[matchedGid].linkedCount++;
+          if (link.frozen) statusMap[matchedGid].frozenCount++;
+          else statusMap[matchedGid].liveCount++;
+          statusMap[matchedGid].slots.push({
+            relPath: rel,
+            classDir: dir,
+            classId: clsMeta.id || dir,
+            sem,
+            testIndex,
+            testName: cfg.testName || `T${testIndex + 1}`,
+            frozen: !!link.frozen,
+            frozenAt: link.frozenAt || null,
+            dateMode: link.dateMode || 'semester',
+            dateFrom: link.dateFrom || '',
+            dateTo: link.dateTo || ''
+          });
+        }
+        return statusMap;
+      } catch (_) {}
+    }
+
+    try {
+      const raw = global.localStorage && global.localStorage.getItem('gradeSheetHtmlState.v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const classes = Array.isArray(parsed && parsed.classes) ? parsed.classes : [];
+        classes.forEach(cls => {
+          const matchedGid = _matchesClassOrGroup(cls, groupIdsSet, groupNamesMap);
+          if (!matchedGid) return;
+          ['sem1', 'sem2'].forEach(sem => {
+            const count = (cls.testCounts && cls.testCounts[sem]) || 0;
+            const cfgs = (cls.testConfigs && cls.testConfigs[sem]) || [];
+            for (let ti = 0; ti < count; ti++) {
+              const cfg = cfgs[ti];
+              const link = cfg && cfg.participationLink;
+              if (!link || !link.enabled) continue;
+              statusMap[matchedGid].linkedCount++;
+              if (link.frozen) statusMap[matchedGid].frozenCount++;
+              else statusMap[matchedGid].liveCount++;
+              statusMap[matchedGid].slots.push({
+                classId: cls.id,
+                sem,
+                testIndex: ti,
+                testName: cfg.testName || `T${ti + 1}`,
+                frozen: !!link.frozen,
+                frozenAt: link.frozenAt || null,
+                dateMode: link.dateMode || 'semester',
+                dateFrom: link.dateFrom || '',
+                dateTo: link.dateTo || ''
+              });
+            }
+          });
+        });
+      }
+    } catch (_) {}
+
+    return statusMap;
+  }
+
+  async function freezeLinkedGradeSheetTestsDirect(groupIds = [], options = {}) {
+    if (!Array.isArray(groupIds) || groupIds.length === 0) return { frozenCount: 0, touchedClasses: [] };
+    const phaseLabel = options.phaseLabel || '';
+    const nowIso = new Date().toISOString();
+    const nowMs = Date.now();
+    const cachedSessions = options.cachedSessions || await loadAllParticipationSessions();
+    const cachedRules = options.cachedRules || await loadRulesFromDisk();
+    const linksByGroup = await inspectGradeSheetParticipationLinks(groupIds);
+    const meta = (typeof global.CLASS_GROUPS_META !== 'undefined' && global.CLASS_GROUPS_META) ? global.CLASS_GROUPS_META : {};
+
+    let frozenCount = 0;
+    const touchedClasses = new Set();
+
+    const applyPayloadToTestData = (testData, payload, link, studentsById) => {
+      const cfg = testData.testConfig || {};
+      cfg.source = 'participation-tracker';
+      cfg.type = cfg.type || 'participation';
+      if (payload) {
+        cfg.criteria = payload.criteria.map(c => ({
+          id: c.id,
+          name: c.name,
+          _ptBaseName: c.name,
+          minPoints: c.minPoints,
+          _ptBaseMinPoints: c.minPoints,
+          maxPoints: c.maxPoints,
+          _ptBaseMaxPoints: c.maxPoints,
+          pointCoefficient: c.pointCoefficient != null ? c.pointCoefficient : 1,
+          interval: c.interval != null ? c.interval : 0.5,
+          isBonus: !!c.isBonus,
+          showComment: true,
+          competenceIds: []
+        }));
+        if (Array.isArray(testData.results)) {
+          testData.results.forEach(r => {
+            const stMeta = studentsById[r.studentId];
+            let newGrade = payload.gradesByUuid && payload.gradesByUuid[r.studentId];
+            let critScores = payload.studentCriteriaScoresByUuid && payload.studentCriteriaScoresByUuid[r.studentId];
+            if (newGrade == null && stMeta) {
+              const full = `${stMeta.firstName || ''} ${stMeta.lastName || ''}`.trim();
+              const rev = `${stMeta.lastName || ''} ${stMeta.firstName || ''}`.trim();
+              for (const cand of [stMeta.customName, full, rev, stMeta.firstName].filter(Boolean)) {
+                if (payload.grades && payload.grades[cand] != null) {
+                  newGrade = payload.grades[cand];
+                  critScores = payload.studentCriteriaScores && payload.studentCriteriaScores[cand];
+                  break;
+                }
+              }
+            }
+            if (critScores && typeof critScores === 'object') {
+              r.criteriaResults = Object.assign({}, critScores);
+            }
+            if (!r.gradeOverride && newGrade != null && !isNaN(newGrade)) {
+              r.score = Math.round(newGrade * 2) / 2;
+            }
+          });
+        }
+        link.lastDigest = payload.digest;
+        link.lastSyncedAt = nowIso;
+        if (payload.rulesConfig) link.rulesSnapshot = payload.rulesConfig;
+        link.frozenSessionCount = payload.matchedSessionCount || 0;
+        link.frozenDateFrom = payload.effectiveDateFrom || '';
+        link.frozenDateTo = payload.effectiveDateTo || '';
+      }
+      link.frozen = true;
+      link.frozenAt = nowIso;
+      if (phaseLabel) link.frozenLabel = phaseLabel;
+      cfg.participationLink = link;
+      testData.testConfig = cfg;
+      testData._savedAt = nowMs;
+    };
+
+    const studentsById = {};
+    if (Array.isArray(global.STUDENTS_ROSTER)) {
+      global.STUDENTS_ROSTER.forEach(s => { if (s && s.uuid) studentsById[s.uuid] = s; });
+    }
+
+    if (global.Desktop && global.Desktop.isElectron()) {
+      for (const gid of groupIds) {
+        const info = linksByGroup[gid];
+        if (!info || !Array.isArray(info.slots)) continue;
+        const gName = (meta[gid] && meta[gid].name) ? meta[gid].name : gid;
+        for (const slot of info.slots) {
+          if (!slot.relPath || slot.frozen) continue;
+          try {
+            const res = await global.Desktop.readByPath('grades', slot.relPath);
+            if (!res || !res.ok || !res.content) continue;
+            const testData = _parseGradeJsObject(res.content, 'GRADE_TEST_DATA');
+            if (!testData || !testData.testConfig || !testData.testConfig.participationLink) continue;
+            const link = testData.testConfig.participationLink;
+            const payload = await computeLinkedTestPayload({
+              groupId: link.groupId || gid,
+              className: gName,
+              dateMode: link.dateMode || 'semester',
+              dateFrom: link.dateFrom || '',
+              dateTo: link.dateTo || '',
+              semester: slot.sem,
+              useGroupRules: link.useGroupRules !== false,
+              rulesSnapshot: link.rulesSnapshot || null,
+              interval: (testData.testConfig.grading && testData.testConfig.grading.interval) || 0.5,
+              cachedSessions,
+              cachedRules
+            });
+            applyPayloadToTestData(testData, payload, link, studentsById);
+            const filename = slot.relPath.split('/').pop();
+            await global.Desktop.saveText(
+              'grades',
+              filename,
+              `// _savedAt: ${nowMs}\nwindow.GRADE_TEST_DATA = ${JSON.stringify(testData, null, 2)};`,
+              slot.classDir
+            );
+            frozenCount++;
+            touchedClasses.add(slot.classId);
+          } catch (_) {}
+        }
+      }
+    }
+
+    try {
+      const raw = global.localStorage && global.localStorage.getItem('gradeSheetHtmlState.v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        let lsChanged = false;
+        const groupIdsSet = new Set(groupIds);
+        const groupNamesMap = {};
+        groupIds.forEach(gid => {
+          const m = meta[gid];
+          if (m && m.name) groupNamesMap[String(m.name).toLowerCase()] = gid;
+          groupNamesMap[String(gid).toLowerCase()] = gid;
+        });
+        for (const cls of (parsed.classes || [])) {
+          const matchedGid = _matchesClassOrGroup(cls, groupIdsSet, groupNamesMap);
+          if (!matchedGid) continue;
+          for (const sem of ['sem1', 'sem2']) {
+            const count = (cls.testCounts && cls.testCounts[sem]) || 0;
+            const cfgs = (cls.testConfigs && cls.testConfigs[sem]) || [];
+            for (let ti = 0; ti < count; ti++) {
+              const cfg = cfgs[ti];
+              const link = cfg && cfg.participationLink;
+              if (!link || !link.enabled || link.frozen) continue;
+              const payload = await computeLinkedTestPayload({
+                groupId: link.groupId || matchedGid,
+                className: cls.name,
+                dateMode: link.dateMode || 'semester',
+                dateFrom: link.dateFrom || '',
+                dateTo: link.dateTo || '',
+                semester: sem,
+                useGroupRules: link.useGroupRules !== false,
+                rulesSnapshot: link.rulesSnapshot || null,
+                interval: (cfg.grading && cfg.grading.interval) || 0.5,
+                cachedSessions,
+                cachedRules
+              });
+              if (payload) {
+                (cls.students || []).forEach(st => {
+                  const sid = st.id || st.uuid;
+                  let newGrade = sid && payload.gradesByUuid ? payload.gradesByUuid[sid] : null;
+                  let critScores = sid && payload.studentCriteriaScoresByUuid ? payload.studentCriteriaScoresByUuid[sid] : null;
+                  if (newGrade == null) {
+                    const full = `${st.firstName || ''} ${st.lastName || ''}`.trim();
+                    const rev = `${st.lastName || ''} ${st.firstName || ''}`.trim();
+                    for (const cand of [st.customName, full, rev, st.firstName].filter(Boolean)) {
+                      if (payload.grades && payload.grades[cand] != null) {
+                        newGrade = payload.grades[cand];
+                        critScores = payload.studentCriteriaScores && payload.studentCriteriaScores[cand];
+                        break;
+                      }
+                    }
+                  }
+                  if (critScores && st.criteriaResults && st.criteriaResults[sem]) {
+                    st.criteriaResults[sem][ti] = Object.assign({}, critScores);
+                  }
+                  const isOverridden = st.gradeOverrides && st.gradeOverrides[sem] && st.gradeOverrides[sem][ti];
+                  if (!isOverridden && newGrade != null && !isNaN(newGrade)) {
+                    const arr = sem === 'sem1' ? st.sem1Tests : st.sem2Tests;
+                    if (Array.isArray(arr)) arr[ti] = Math.round(newGrade * 2) / 2;
+                  }
+                });
+                link.lastDigest = payload.digest;
+                link.lastSyncedAt = nowIso;
+                if (payload.rulesConfig) link.rulesSnapshot = payload.rulesConfig;
+                link.frozenSessionCount = payload.matchedSessionCount || 0;
+                link.frozenDateFrom = payload.effectiveDateFrom || '';
+                link.frozenDateTo = payload.effectiveDateTo || '';
+              }
+              link.frozen = true;
+              link.frozenAt = nowIso;
+              if (phaseLabel) link.frozenLabel = phaseLabel;
+              lsChanged = true;
+              if (!(global.Desktop && global.Desktop.isElectron())) frozenCount++;
+              touchedClasses.add(cls.id);
+            }
+          }
+        }
+        if (lsChanged) {
+          global.localStorage.setItem('gradeSheetHtmlState.v1', JSON.stringify(parsed));
+        }
+      }
+    } catch (_) {}
+
+    return { frozenCount, touchedClasses: Array.from(touchedClasses) };
+  }
+
   global.ParticipationGrading = {
     getConfiguredBadgeDefinitions,
     resolveBadgeData,
@@ -939,6 +1275,8 @@
     resolveSemesterDateBounds,
     loadRulesFromDisk,
     loadAllParticipationSessions,
-    computeLinkedTestPayload
+    computeLinkedTestPayload,
+    inspectGradeSheetParticipationLinks,
+    freezeLinkedGradeSheetTestsDirect
   };
 })(window);
