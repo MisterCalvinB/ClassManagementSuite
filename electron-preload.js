@@ -701,6 +701,15 @@ const exposedApi = {
   slmDownloadModel(request) {
     return invoke('slm:download-model', request);
   },
+  slmOpenModelsDir() {
+    return invoke('slm:open-models-dir');
+  },
+  slmInspectHfRepo(request) {
+    return invoke('slm:inspect-hf-repo', request);
+  },
+  slmImportHfModel(request) {
+    return invoke('slm:import-hf-model', request);
+  },
   onSlmDownloadProgress(callback) {
     if (!ipcRenderer || typeof ipcRenderer.on !== 'function') return () => {};
     const listener = (_event, data) => {

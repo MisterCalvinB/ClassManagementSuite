@@ -4701,7 +4701,7 @@ const { resolveRequestWebContents, dictionaryService: _dictionaryService, pendin
 
 const { registerMediaAiIpc } = require('./js/main/ipc-media-ai');
 registerMediaAiIpc({
-  app, BrowserWindow, dialog, ipcMain, fs, fsSync, path, http, https, spawn,
+  app, BrowserWindow, dialog, ipcMain, shell, fs, fsSync, path, http, https, spawn,
   ROOT_DIR, PAGE_FILES, getWritableRootDir
 });
 

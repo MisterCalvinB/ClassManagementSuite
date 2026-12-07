@@ -10,6 +10,16 @@
 
   var _slmModalActiveOptions = null;
   var _activeDownloadModelId = null;
+  var _inspectedHfRepo = null;
+  var _cachedModelsMap = {};
+
+  function _escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
 
   function _t(key, fallback) {
     if (global.i18n && typeof global.i18n.t === 'function') {
@@ -189,6 +199,16 @@
       '  background: #e2c96e;',
       '  color: #222222;',
       '}',
+      '.slm-badge.badge-custom {',
+      '  background: #8b7cc2;',
+      '  color: #ffffff;',
+      '}',
+      '.slm-footer-actions {',
+      '  display: flex;',
+      '  align-items: center;',
+      '  gap: 8px;',
+      '  flex-wrap: wrap;',
+      '}',
       '.slm-card-desc {',
       '  font-size: 0.8rem;',
       '  color: #555555;',
@@ -344,6 +364,90 @@
       '  width: 14px;',
       '  height: 14px;',
       '  flex-shrink: 0;',
+      '}',
+      '.slm-hf-section {',
+      '  padding: 10px 18px;',
+      '  background: #fafaf6;',
+      '  border-bottom: 2px solid #333333;',
+      '  display: flex;',
+      '  flex-direction: column;',
+      '  gap: 10px;',
+      '  flex-shrink: 0;',
+      '}',
+      '.slm-hf-toggle-row {',
+      '  display: flex;',
+      '  align-items: center;',
+      '  justify-content: space-between;',
+      '  gap: 10px;',
+      '  flex-wrap: wrap;',
+      '}',
+      '.slm-hf-hint {',
+      '  font-size: 0.74rem;',
+      '  color: #666666;',
+      '  font-weight: 600;',
+      '}',
+      '.slm-hf-form {',
+      '  display: none;',
+      '  flex-direction: column;',
+      '  gap: 8px;',
+      '  background: #ffffff;',
+      '  border: 2px solid #333333;',
+      '  border-radius: 8px;',
+      '  box-shadow: 2px 2px 0 #555555;',
+      '  padding: 10px 12px;',
+      '}',
+      '.slm-hf-form.is-open {',
+      '  display: flex;',
+      '}',
+      '.slm-hf-row {',
+      '  display: flex;',
+      '  align-items: center;',
+      '  gap: 8px;',
+      '  flex-wrap: wrap;',
+      '}',
+      '.slm-hf-input, .slm-hf-select {',
+      '  flex: 1;',
+      '  min-width: 180px;',
+      '  padding: 7px 10px;',
+      '  font-size: 0.8rem;',
+      '  font-weight: 600;',
+      '  font-family: inherit;',
+      '  color: #222222;',
+      '  background: #f5f5f0;',
+      '  border: 2px solid #333333;',
+      '  border-radius: 6px;',
+      '  box-sizing: border-box;',
+      '}',
+      '.slm-hf-input:focus, .slm-hf-select:focus {',
+      '  outline: none;',
+      '  background: #ffffff;',
+      '  border-color: #5b8fcc;',
+      '}',
+      '.slm-hf-status {',
+      '  font-size: 0.76rem;',
+      '  font-weight: 600;',
+      '  color: #555555;',
+      '  display: none;',
+      '}',
+      '.slm-hf-status.is-error {',
+      '  color: #b03a3a;',
+      '}',
+      '.slm-hf-variant-box {',
+      '  display: none;',
+      '  flex-direction: column;',
+      '  gap: 8px;',
+      '  padding-top: 6px;',
+      '  border-top: 1.5px dashed #cccccc;',
+      '}',
+      '.slm-hf-variant-box.is-visible {',
+      '  display: flex;',
+      '}',
+      '.slm-hf-field-label {',
+      '  font-size: 0.72rem;',
+      '  font-weight: 700;',
+      '  color: #444444;',
+      '  text-transform: uppercase;',
+      '  letter-spacing: 0.03em;',
       '}'
     ].join('\n');
     document.head.appendChild(styleEl);
@@ -367,15 +471,69 @@
       '      <img src="' + _resolveIconPath('clear.svg') + '" alt="" />',
       '    </button>',
       '  </div>',
+      '  <div class="slm-hf-section">',
+      '    <div class="slm-hf-toggle-row">',
+      '      <button type="button" class="slm-btn" data-slm-action="hf-toggle">',
+      '        <img src="' + _resolveIconPath('import.svg') + '" alt="" />',
+      '        <span data-i18n="slmImportHfBtn">' + _t('slmImportHfBtn', 'Import from Hugging Face') + '</span>',
+      '      </button>',
+      '      <span class="slm-hf-hint" data-i18n="slmImportHfHint">' + _t('slmImportHfHint', 'Supports Transformers.js ONNX repos (e.g. onnx-community/*, Xenova/*)') + '</span>',
+      '    </div>',
+      '    <div class="slm-hf-form" id="slm-hf-form">',
+      '      <div class="slm-hf-row">',
+      '        <input type="text" class="slm-hf-input" id="slm-hf-repo-input" placeholder="' + _escapeHtml(_t('slmImportHfPlaceholder', 'owner/model-name or https://huggingface.co/...')) + '" />',
+      '        <button type="button" class="slm-btn slm-btn-primary" id="slm-hf-inspect-btn" data-slm-action="hf-inspect">',
+      '          <span data-i18n="slmInspectRepoBtn">' + _t('slmInspectRepoBtn', 'Check Repo') + '</span>',
+      '        </button>',
+      '      </div>',
+      '      <div class="slm-hf-status" id="slm-hf-status"></div>',
+      '      <div class="slm-hf-variant-box" id="slm-hf-variant-box">',
+      '        <div class="slm-hf-row">',
+      '          <div style="flex:1;min-width:180px;display:flex;flex-direction:column;gap:4px;">',
+      '            <label class="slm-hf-field-label" for="slm-hf-variant-select" data-i18n="slmSelectVariantLabel">' + _t('slmSelectVariantLabel', 'ONNX Variant') + '</label>',
+      '            <select class="slm-hf-select" id="slm-hf-variant-select"></select>',
+      '          </div>',
+      '          <div style="flex:1;min-width:160px;display:flex;flex-direction:column;gap:4px;">',
+      '            <label class="slm-hf-field-label" for="slm-hf-name-input" data-i18n="slmDisplayNameLabel">' + _t('slmDisplayNameLabel', 'Display Name') + '</label>',
+      '            <input type="text" class="slm-hf-input" id="slm-hf-name-input" />',
+      '          </div>',
+      '        </div>',
+      '        <div class="slm-hf-row" style="justify-content:flex-end;">',
+      '          <button type="button" class="slm-btn slm-btn-download" id="slm-hf-import-btn" data-slm-action="hf-import">',
+      '            <img src="' + _resolveIconPath('download.svg') + '" alt="" />',
+      '            <span data-i18n="slmDownloadImportBtn">' + _t('slmDownloadImportBtn', 'Download & Import') + '</span>',
+      '          </button>',
+      '        </div>',
+      '      </div>',
+      '      <div class="slm-progress-wrap" id="slm-hf-progress">',
+      '        <div class="slm-progress-track">',
+      '          <div class="slm-progress-fill" id="slm-hf-fill"></div>',
+      '        </div>',
+      '        <div class="slm-progress-labels">',
+      '          <span id="slm-hf-prog-status">' + _t('slmDownloading', 'Downloading Language Model...') + '</span>',
+      '          <span id="slm-hf-pct">0%</span>',
+      '        </div>',
+      '      </div>',
+      '    </div>',
+      '  </div>',
       '  <div class="slm-modal-body" id="slm-models-list"></div>',
       '  <div class="slm-modal-footer">',
       '    <p class="slm-footer-note">',
       '      <img src="' + _resolveIconPath('lock.svg') + '" alt="" />',
       '      <span data-i18n="slmOfflinePrivacyNote">' + _t('slmOfflinePrivacyNote', '100% Offline AI. All text generation and database autofill run locally on your computer.') + '</span>',
       '    </p>',
-      '    <button type="button" class="slm-btn" data-slm-action="close">',
-      '      <span data-i18n="btnClose">' + _t('btnClose', 'Close') + '</span>',
-      '    </button>',
+      '    <div class="slm-footer-actions">',
+      '      <button type="button" class="slm-btn" data-slm-action="open-folder" title="' + _t('slmOpenModelsFolder', 'Open Models Folder') + '">',
+      '        <img src="' + _resolveIconPath('folder-open.svg') + '" alt="" />',
+      '        <span data-i18n="slmOpenModelsFolder">' + _t('slmOpenModelsFolder', 'Models Folder') + '</span>',
+      '      </button>',
+      '      <button type="button" class="slm-btn" data-slm-action="refresh" title="' + _t('slmRefreshModels', 'Refresh List') + '">',
+      '        <img src="' + _resolveIconPath('refresh.svg') + '" alt="" />',
+      '      </button>',
+      '      <button type="button" class="slm-btn" data-slm-action="close">',
+      '        <span data-i18n="btnClose">' + _t('btnClose', 'Close') + '</span>',
+      '      </button>',
+      '    </div>',
       '  </div>',
       '</div>'
     ].join('\n');
@@ -391,6 +549,18 @@
       var modelId = actionBtn.getAttribute('data-model-id') || '';
       if (act === 'close') {
         closeSlmModelManager();
+      } else if (act === 'open-folder') {
+        if (global.Desktop && typeof global.Desktop.slmOpenModelsDir === 'function') {
+          global.Desktop.slmOpenModelsDir();
+        }
+      } else if (act === 'refresh') {
+        _renderModelsList();
+      } else if (act === 'hf-toggle') {
+        _toggleHfImportPanel();
+      } else if (act === 'hf-inspect') {
+        _inspectHfRepoFromModal();
+      } else if (act === 'hf-import') {
+        _importHfModelFromModal();
       } else if (act === 'select' && modelId) {
         slmManagerSelectModel(modelId);
       } else if (act === 'download' && modelId) {
@@ -419,6 +589,11 @@
     var models = (result && result.models) || [];
     var activeModelId = (result && result.activeModel) || (global.SlmService && global.SlmService.getActiveModel()) || '';
 
+    _cachedModelsMap = {};
+    models.forEach(function (item) {
+      if (item && item.id) _cachedModelsMap[item.id] = item;
+    });
+
     container.innerHTML = '';
 
     models.forEach(function (m) {
@@ -436,20 +611,28 @@
       if (isActive) {
         badgeClass = 'badge-active';
         badgeText = _t('slmActive', 'Active');
+      } else if (m.isCustom) {
+        badgeClass = 'badge-custom';
+        badgeText = _t('slmCustomBadge', 'Custom');
       } else if (m.isInstalled) {
         badgeClass = 'badge-installed';
         badgeText = _t('slmInstalled', 'Installed');
       }
 
-      var descKey = m.descriptionKey || (m.id === 'slm-ultra' ? 'slmUltraFastDesc' : (m.id === 'slm-fast' ? 'slmFastDesc' : (m.id === 'slm-balanced' ? 'slmBalancedDesc' : 'slmDeepDesc')));
-      var defaultDesc = m.id === 'slm-ultra'
-        ? 'Ultra-compact model (~370 MB, ~450 MB RAM). Highest token generation speed (~15–20 tok/s). Perfect for quick brainstorming, word definitions, and fast autofill.'
-        : (m.id === 'slm-fast'
-          ? 'Ultra-fast multilingual model (EN, FR, DE, IT). Ideal for instant node expansion, lexical fields, and quick autofill on any laptop.'
-          : (m.id === 'slm-balanced'
-            ? 'Recommended balance of speed and reasoning. Great for multi-field JSON database autofill, cohesive paragraphs, and gap-fills.'
-            : 'Deep instruction model for nuanced literary analysis, thematic bridging, and rich pedagogical explanations.'));
-      var descText = _t(descKey, defaultDesc);
+      var descText = '';
+      if (m.isCustom) {
+        descText = m.description || _t('slmCustomModelDesc', 'Manually installed local ONNX model.');
+      } else {
+        var descKey = m.descriptionKey || (m.id === 'slm-ultra' ? 'slmUltraFastDesc' : (m.id === 'slm-fast' ? 'slmFastDesc' : (m.id === 'slm-balanced' ? 'slmBalancedDesc' : 'slmDeepDesc')));
+        var defaultDesc = m.id === 'slm-ultra'
+          ? 'Ultra-compact model (~370 MB, ~450 MB RAM). Highest token generation speed (~15–20 tok/s). Perfect for quick brainstorming, word definitions, and fast autofill.'
+          : (m.id === 'slm-fast'
+            ? 'Ultra-fast multilingual model (EN, FR, DE, IT). Ideal for instant node expansion, lexical fields, and quick autofill on any laptop.'
+            : (m.id === 'slm-balanced'
+              ? 'Recommended balance of speed and reasoning. Great for multi-field JSON database autofill, cohesive paragraphs, and gap-fills.'
+              : 'Deep instruction model for nuanced literary analysis, thematic bridging, and rich pedagogical explanations.'));
+        descText = _t(descKey, defaultDesc);
+      }
 
       var actionsHtml = '';
       if (isActive) {
@@ -484,14 +667,21 @@
         }
       }
 
+      var safeId = _escapeHtml(m.id);
+      var safeName = _escapeHtml(m.name);
+      var safeDesc = _escapeHtml(descText);
+      var customInlineBadge = (m.isCustom && isActive)
+        ? ' <span class="slm-badge badge-custom">' + _escapeHtml(_t('slmCustomBadge', 'Custom')) + '</span>'
+        : '';
+
       card.innerHTML = [
         '<div class="slm-card-top">',
         '  <div class="slm-card-name">',
-        '    <span>' + m.name + '</span>',
+        '    <span>' + safeName + '</span>' + customInlineBadge,
         '  </div>',
-        '  <span class="slm-badge ' + badgeClass + '">' + badgeText + '</span>',
+        '  <span class="slm-badge ' + badgeClass + '">' + _escapeHtml(badgeText) + '</span>',
         '</div>',
-        '<p class="slm-card-desc">' + descText + '</p>',
+        '<p class="slm-card-desc">' + safeDesc + '</p>',
         '<div class="slm-specs-row">',
         '  <div class="slm-spec-chip">',
         '    <img src="' + _resolveIconPath('zap.svg') + '" alt="" />',
@@ -524,6 +714,176 @@
 
       container.appendChild(card);
     });
+  }
+
+  function _setHfStatus(msg, isError) {
+    var statusEl = document.getElementById('slm-hf-status');
+    if (!statusEl) return;
+    if (!msg) {
+      statusEl.style.display = 'none';
+      statusEl.textContent = '';
+      statusEl.classList.remove('is-error');
+      return;
+    }
+    statusEl.textContent = msg;
+    statusEl.style.display = 'block';
+    statusEl.classList.toggle('is-error', Boolean(isError));
+  }
+
+  function _toggleHfImportPanel(forceOpen) {
+    var form = document.getElementById('slm-hf-form');
+    if (!form) return;
+    var shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : !form.classList.contains('is-open');
+    form.classList.toggle('is-open', shouldOpen);
+    if (shouldOpen) {
+      var input = document.getElementById('slm-hf-repo-input');
+      if (input) input.focus();
+    }
+  }
+
+  async function _inspectHfRepoFromModal() {
+    if (!global.Desktop || typeof global.Desktop.slmInspectHfRepo !== 'function') {
+      _setHfStatus(_t('slmDesktopOnly', 'Offline Language Models require the desktop app.'), true);
+      return;
+    }
+    var input = document.getElementById('slm-hf-repo-input');
+    var inspectBtn = document.getElementById('slm-hf-inspect-btn');
+    var variantBox = document.getElementById('slm-hf-variant-box');
+    var variantSelect = document.getElementById('slm-hf-variant-select');
+    var nameInput = document.getElementById('slm-hf-name-input');
+    var raw = input ? input.value.trim() : '';
+
+    if (!raw) {
+      _setHfStatus(_t('slmImportHfPlaceholder', 'owner/model-name or https://huggingface.co/...'), true);
+      return;
+    }
+
+    _inspectedHfRepo = null;
+    if (variantBox) variantBox.classList.remove('is-visible');
+    if (inspectBtn) inspectBtn.disabled = true;
+    _setHfStatus(_t('slmInspectingRepo', 'Checking Hugging Face repository...'), false);
+
+    try {
+      var res = await global.Desktop.slmInspectHfRepo(raw);
+      if (!res || !res.ok || !Array.isArray(res.variants) || res.variants.length === 0) {
+        _setHfStatus((res && res.error) || _t('slmNoOnnxFoundError', 'No compatible ONNX files found in this repository.'), true);
+        return;
+      }
+
+      _inspectedHfRepo = res;
+      if (variantSelect) {
+        variantSelect.innerHTML = '';
+        res.variants.forEach(function (v, idx) {
+          var opt = document.createElement('option');
+          opt.value = String(idx);
+          opt.textContent = v.label;
+          variantSelect.appendChild(opt);
+        });
+      }
+      if (nameInput) {
+        nameInput.value = res.displayName || res.repo;
+      }
+      if (variantBox) variantBox.classList.add('is-visible');
+      _setHfStatus('', false);
+    } catch (err) {
+      _setHfStatus((err && err.message) || String(err), true);
+    } finally {
+      if (inspectBtn) inspectBtn.disabled = false;
+    }
+  }
+
+  async function _importHfModelFromModal() {
+    if (_activeDownloadModelId || !_inspectedHfRepo) return;
+    if (!global.Desktop || typeof global.Desktop.slmImportHfModel !== 'function') return;
+
+    var variantSelect = document.getElementById('slm-hf-variant-select');
+    var nameInput = document.getElementById('slm-hf-name-input');
+    var importBtn = document.getElementById('slm-hf-import-btn');
+    var inspectBtn = document.getElementById('slm-hf-inspect-btn');
+    var progWrap = document.getElementById('slm-hf-progress');
+    var progFill = document.getElementById('slm-hf-fill');
+    var progStatus = document.getElementById('slm-hf-prog-status');
+    var progPct = document.getElementById('slm-hf-pct');
+
+    var idx = Number(variantSelect ? variantSelect.value : 0) || 0;
+    var variant = (_inspectedHfRepo.variants && _inspectedHfRepo.variants[idx]) || null;
+    if (!variant) return;
+
+    var targetModelId = _inspectedHfRepo.suggestedId || ('hf-' + Date.now());
+    var displayName = (nameInput && nameInput.value.trim()) ? nameInput.value.trim() : (_inspectedHfRepo.displayName || targetModelId);
+
+    _activeDownloadModelId = targetModelId;
+    if (importBtn) importBtn.disabled = true;
+    if (inspectBtn) inspectBtn.disabled = true;
+    if (progWrap) progWrap.style.display = 'flex';
+    if (progFill) progFill.style.width = '0%';
+    if (progPct) progPct.textContent = '0%';
+    _setHfStatus('', false);
+
+    var unsub = null;
+    if (typeof global.Desktop.onSlmDownloadProgress === 'function') {
+      unsub = global.Desktop.onSlmDownloadProgress(function (prog) {
+        if (!prog || prog.modelId !== targetModelId) return;
+        var pct = Math.max(0, Math.min(100, Number(prog.percent) || 0));
+        if (progFill) progFill.style.width = pct + '%';
+        if (progPct) progPct.textContent = Math.round(pct) + '%';
+        if (progStatus) {
+          if (prog.phase === 'extracting') {
+            progStatus.textContent = _t('slmExtracting', 'Verifying model files...');
+          } else if (prog.currentFile) {
+            progStatus.textContent = prog.currentFile;
+          }
+        }
+      });
+    }
+
+    try {
+      var res = await global.Desktop.slmImportHfModel({
+        repo: _inspectedHfRepo.repo,
+        modelId: targetModelId,
+        displayName: displayName,
+        onnxFile: variant.onnxFile,
+        extraFiles: variant.extraFiles,
+        dtype: variant.dtype,
+        modelFileName: variant.modelFileName,
+        useExternalData: variant.useExternalData,
+        totalBytes: variant.totalBytes
+      });
+
+      if (!res || !res.ok) {
+        throw new Error((res && res.error) || _t('slmDownloadFailed', 'Model import failed'));
+      }
+
+      if (global.SlmService && typeof global.SlmService.setActiveModel === 'function') {
+        await global.SlmService.setActiveModel(targetModelId);
+      }
+      await _renderModelsList();
+      _syncActiveSlmEverywhere(targetModelId);
+
+      if (progWrap) progWrap.style.display = 'none';
+      _toggleHfImportPanel(false);
+      _inspectedHfRepo = null;
+
+      if (typeof global.showToast === 'function') {
+        global.showToast(_t('slmImportSuccessToast', 'Hugging Face model imported and activated!'));
+      }
+      if (_slmModalActiveOptions) {
+        if (typeof _slmModalActiveOptions.onModelChanged === 'function') {
+          _slmModalActiveOptions.onModelChanged(targetModelId);
+        }
+        if (typeof _slmModalActiveOptions.onSelectModel === 'function') {
+          _slmModalActiveOptions.onSelectModel(targetModelId);
+        }
+      }
+    } catch (err) {
+      if (progWrap) progWrap.style.display = 'none';
+      _setHfStatus((err && err.message) || String(err), true);
+    } finally {
+      if (typeof unsub === 'function') unsub();
+      _activeDownloadModelId = null;
+      if (importBtn) importBtn.disabled = false;
+      if (inspectBtn) inspectBtn.disabled = false;
+    }
   }
 
   async function slmManagerSelectModel(modelId) {
@@ -643,6 +1003,11 @@
     else if (modelId === 'slm-fast') shortLabel = _t('slmFastTitle', 'Qwen 0.5B (Fast)');
     else if (modelId === 'slm-balanced') shortLabel = _t('slmBalancedTitle', 'Qwen 1.5B (Balanced)');
     else if (modelId === 'slm-deep') shortLabel = _t('slmDeepTitle', 'Qwen 1.8B (Deep)');
+    else if (modelId && _cachedModelsMap[modelId] && _cachedModelsMap[modelId].name) {
+      shortLabel = _cachedModelsMap[modelId].name;
+    } else if (modelId) {
+      shortLabel = modelId;
+    }
 
     for (var i = 0; i < badges.length; i++) {
       badges[i].textContent = shortLabel;

@@ -1995,6 +1995,21 @@
       var api = getDesktopApi();
       return (api && typeof api.slmDownloadModel === 'function') ? api.slmDownloadModel({ modelId: modelId }) : { ok: false, error: 'unavailable' };
     },
+    async slmOpenModelsDir() {
+      if (!isElectron()) return { ok: false, error: 'web-fallback' };
+      var api = getDesktopApi();
+      return (api && typeof api.slmOpenModelsDir === 'function') ? api.slmOpenModelsDir() : { ok: false, error: 'unavailable' };
+    },
+    async slmInspectHfRepo(repoOrUrl) {
+      if (!isElectron()) return { ok: false, error: 'web-fallback' };
+      var api = getDesktopApi();
+      return (api && typeof api.slmInspectHfRepo === 'function') ? api.slmInspectHfRepo({ repoOrUrl: repoOrUrl }) : { ok: false, error: 'unavailable' };
+    },
+    async slmImportHfModel(request) {
+      if (!isElectron()) return { ok: false, error: 'web-fallback' };
+      var api = getDesktopApi();
+      return (api && typeof api.slmImportHfModel === 'function') ? api.slmImportHfModel(request) : { ok: false, error: 'unavailable' };
+    },
     onSlmDownloadProgress(callback) {
       if (!isElectron()) return () => {};
       var api = getDesktopApi();

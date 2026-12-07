@@ -1298,13 +1298,17 @@
 
     async function gcRefreshSlmModel(modelId) {
       try {
+        var listedModels = [];
+        if (window.SlmService && typeof window.SlmService.listAvailableModels === 'function') {
+          try {
+            var sRes = await window.SlmService.listAvailableModels();
+            if (sRes && Array.isArray(sRes.models)) listedModels = sRes.models;
+            if ((modelId === undefined || modelId === null) && sRes && typeof sRes.activeModel !== 'undefined') {
+              modelId = sRes.activeModel;
+            }
+          } catch (_) { }
+        }
         if (modelId === undefined || modelId === null) {
-          if (window.SlmService && typeof window.SlmService.listAvailableModels === 'function') {
-            try {
-              var sRes = await window.SlmService.listAvailableModels();
-              if (sRes && typeof sRes.activeModel !== 'undefined') modelId = sRes.activeModel;
-            } catch (_) { }
-          }
           if (!modelId && window.SlmService && typeof window.SlmService.getActiveModel === 'function') {
             modelId = window.SlmService.getActiveModel();
           }
@@ -1320,7 +1324,8 @@
             el.textContent = noModelText;
             el.style.color = '#888888';
           } else {
-            var label = 'Qwen 0.5B (Fast)';
+            var matchedModel = listedModels.find(function (m) { return m && m.id === modelId; });
+            var label = (matchedModel && matchedModel.name) ? matchedModel.name : modelId;
             if (modelId === 'slm-ultra') {
               label = (window.i18n && typeof window.i18n.t === 'function' && window.i18n.t('slmUltraFastTitle')) || 'SmolLM2 360M (Ultra Fast)';
             } else if (modelId === 'slm-fast') {

@@ -8,6 +8,7 @@ function registerMediaAiIpc(ctx) {
     BrowserWindow,
     dialog,
     ipcMain,
+    shell,
     fs,
     fsSync,
     path,
@@ -127,6 +128,76 @@ function _downloadBufferWithRedirect(url, onProgress, maxRedirects = 5) {
       reject(err);
     });
   });
+}
+
+function _fetchJsonWithRedirect(url, maxRedirects = 5) {
+  return new Promise((resolve, reject) => {
+    if (maxRedirects <= 0) return reject(new Error('Too many redirects'));
+    const client = url.startsWith('https:') ? https : http;
+    const req = client.get(url, { headers: { 'User-Agent': 'ClassManagementTools/1.0', 'Accept': 'application/json' } }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        let nextUrl = res.headers.location;
+        if (!nextUrl.startsWith('http://') && !nextUrl.startsWith('https://')) {
+          const parsed = new URL(url);
+          nextUrl = new URL(nextUrl, parsed.origin).href;
+        }
+        res.resume();
+        return resolve(_fetchJsonWithRedirect(nextUrl, maxRedirects - 1));
+      }
+      if (res.statusCode !== 200) {
+        res.resume();
+        const err = new Error(`HTTP ${res.statusCode}`);
+        err.statusCode = res.statusCode;
+        return reject(err);
+      }
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => {
+        try {
+          resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+        } catch (parseErr) {
+          reject(new Error('Invalid JSON response from Hugging Face'));
+        }
+      });
+      res.on('error', reject);
+    });
+    req.setTimeout(12000, () => {
+      req.destroy(new Error('Request timed out'));
+    });
+    req.on('error', reject);
+  });
+}
+
+function _parseHfRepoInput(raw) {
+  const input = String(raw || '').trim();
+  if (!input) return '';
+  let cleaned = input.replace(/^https?:\/\/(www\.)?(huggingface\.co|hf-mirror\.com)\//i, '');
+  cleaned = cleaned.split(/[?#]/)[0].replace(/^\/+|\/+$/g, '');
+  const parts = cleaned.split('/').filter(Boolean);
+  if (parts.length < 2) return '';
+  const owner = parts[0];
+  const repo = parts[1];
+  if (!/^[a-zA-Z0-9._-]+$/.test(owner) || !/^[a-zA-Z0-9._-]+$/.test(repo)) return '';
+  if (owner === '..' || repo === '..') return '';
+  return `${owner}/${repo}`;
+}
+
+function _parseOnnxVariantFromName(fname) {
+  const base = fname.slice(0, -5);
+  const suffixes = [
+    ['_q4f16', 'q4f16'],
+    ['_q4', 'q4'],
+    ['_int8', 'int8'],
+    ['_uint8', 'uint8'],
+    ['_quantized', 'q8'],
+    ['_fp16', 'fp16']
+  ];
+  for (const [suf, dt] of suffixes) {
+    if (base.endsWith(suf)) {
+      return { dtype: dt, modelFileName: base.slice(0, -suf.length) || 'model' };
+    }
+  }
+  return { dtype: 'fp32', modelFileName: base || 'model' };
 }
 
 function _downloadFileWithRedirect(url, destPath, onChunk, maxRedirects = 5) {
@@ -1429,9 +1500,192 @@ function patchTokenizerCompatibilitySync(filePath) {
   return false;
 }
 
+function _isValidSlmFolderId(modelId) {
+  if (!modelId || typeof modelId !== 'string') return false;
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(modelId)) return false;
+  if (modelId.indexOf('..') !== -1) return false;
+  return true;
+}
+
+function _formatSlmSizeLabel(bytes) {
+  const num = Number(bytes) || 0;
+  if (num <= 0) return '~? MB';
+  if (num >= 1024 * 1024 * 1024) {
+    return `~${(num / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  }
+  return `~${Math.max(1, Math.round(num / (1024 * 1024)))} MB`;
+}
+
+function _inferCustomOnnxSpec(userModelDir) {
+  const onnxDir = path.join(userModelDir, 'onnx');
+  if (!fsSync.existsSync(onnxDir)) return null;
+
+  const preferred = [
+    { rel: 'onnx/model_q4f16.onnx', dtype: 'q4f16', modelFileName: 'model' },
+    { rel: 'onnx/model_q4.onnx', dtype: 'q4', modelFileName: 'model' },
+    { rel: 'onnx/model_int8.onnx', dtype: 'int8', modelFileName: 'model' },
+    { rel: 'onnx/model_uint8.onnx', dtype: 'uint8', modelFileName: 'model' },
+    { rel: 'onnx/model_quantized.onnx', dtype: 'q8', modelFileName: 'model' },
+    { rel: 'onnx/model_fp16.onnx', dtype: 'fp16', modelFileName: 'model' },
+    { rel: 'onnx/model.onnx', dtype: 'fp32', modelFileName: 'model' },
+    { rel: 'onnx/decoder_model_merged_q4.onnx', dtype: 'q4', modelFileName: 'decoder_model_merged' },
+    { rel: 'onnx/decoder_model_merged_quantized.onnx', dtype: 'q8', modelFileName: 'decoder_model_merged' },
+    { rel: 'onnx/decoder_model_merged.onnx', dtype: 'fp32', modelFileName: 'decoder_model_merged' }
+  ];
+
+  let matched = null;
+  for (const cand of preferred) {
+    if (fsSync.existsSync(path.join(userModelDir, cand.rel))) {
+      matched = { ...cand };
+      break;
+    }
+  }
+
+  if (!matched) {
+    try {
+      const entries = fsSync.readdirSync(onnxDir, { withFileTypes: true });
+      const onnxFile = entries.find(e => e.isFile() && e.name.toLowerCase().endsWith('.onnx'));
+      if (onnxFile) {
+        const fname = onnxFile.name;
+        const base = fname.slice(0, -5);
+        let dtype = 'fp32';
+        let modelFileName = base;
+        const suffixes = [
+          ['_q4f16', 'q4f16'],
+          ['_q4', 'q4'],
+          ['_int8', 'int8'],
+          ['_uint8', 'uint8'],
+          ['_quantized', 'q8'],
+          ['_fp16', 'fp16']
+        ];
+        for (const [suf, dt] of suffixes) {
+          if (base.endsWith(suf)) {
+            dtype = dt;
+            modelFileName = base.slice(0, -suf.length) || 'model';
+            break;
+          }
+        }
+        matched = { rel: `onnx/${fname}`, dtype, modelFileName };
+      }
+    } catch (_) {}
+  }
+
+  if (!matched) return null;
+
+  const fullOnnxPath = path.join(userModelDir, matched.rel);
+  const useExternalData = fsSync.existsSync(`${fullOnnxPath}_data`);
+  return {
+    onnxPath: fullOnnxPath,
+    onnxLocalFile: matched.rel,
+    dtype: matched.dtype,
+    modelFileName: matched.modelFileName,
+    useExternalData
+  };
+}
+
+function _readCustomSlmMetaSync(userModelDir) {
+  try {
+    const metaPath = path.join(userModelDir, 'slm-meta.json');
+    if (!fsSync.existsSync(metaPath)) return {};
+    const parsed = JSON.parse(fsSync.readFileSync(metaPath, 'utf8'));
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function inspectCustomSlmDir(modelId) {
+  if (!_isValidSlmFolderId(modelId) || SLM_MODEL_SPECS[modelId]) {
+    return { installed: false, dir: '', basePath: '' };
+  }
+  const userModelsDir = getUserSlmModelsDir();
+  const resolvedRoot = path.resolve(userModelsDir);
+  const userModelDir = path.resolve(userModelsDir, modelId);
+  if (path.dirname(userModelDir) !== resolvedRoot || !fsSync.existsSync(userModelDir)) {
+    return { installed: false, dir: '', basePath: '' };
+  }
+
+  const cfgPath = path.join(userModelDir, 'config.json');
+  const tokPath = path.join(userModelDir, 'tokenizer.json');
+  if (!fsSync.existsSync(cfgPath) || !fsSync.existsSync(tokPath)) {
+    return { installed: false, dir: '', basePath: '' };
+  }
+
+  const onnxSpec = _inferCustomOnnxSpec(userModelDir);
+  if (!onnxSpec) {
+    return { installed: false, dir: '', basePath: '' };
+  }
+
+  const meta = _readCustomSlmMetaSync(userModelDir);
+  patchOnnxIrVersionSync(onnxSpec.onnxPath);
+  patchTokenizerCompatibilitySync(tokPath);
+
+  return {
+    installed: true,
+    isCustom: true,
+    dir: userModelDir,
+    basePath: userModelsDir,
+    dtype: meta.dtype || onnxSpec.dtype,
+    modelFileName: meta.modelFileName || onnxSpec.modelFileName,
+    useExternalData: meta.useExternalData !== undefined ? Boolean(meta.useExternalData) : onnxSpec.useExternalData,
+    meta
+  };
+}
+
+async function discoverCustomSlmModels() {
+  const userModelsDir = getUserSlmModelsDir();
+  const customModels = [];
+  if (!fsSync.existsSync(userModelsDir)) return customModels;
+
+  try {
+    const entries = await fs.readdir(userModelsDir, { withFileTypes: true });
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const modelId = entry.name;
+      if (SLM_MODEL_SPECS[modelId] || !_isValidSlmFolderId(modelId)) continue;
+
+      const status = inspectCustomSlmDir(modelId);
+      if (!status.installed) continue;
+
+      const sizeBytes = await _getDirSizeBytes(status.dir);
+      const diskLabel = _formatSlmSizeLabel(sizeBytes);
+      const meta = status.meta || {};
+      customModels.push({
+        id: modelId,
+        name: (typeof meta.name === 'string' && meta.name.trim()) ? meta.name.trim() : modelId,
+        tier: 'custom',
+        isCustom: true,
+        isBundled: false,
+        isInstalled: true,
+        isActive: false,
+        speedRating: meta.speedRating || 'Custom',
+        relativeSpeed: meta.relativeSpeed || 'Local',
+        ramEstimate: meta.ramEstimate || diskLabel,
+        diskSize: diskLabel,
+        downloadSizeBytes: sizeBytes,
+        sizeBytes,
+        modelDir: status.dir,
+        basePath: status.basePath,
+        dtype: status.dtype || 'q8',
+        modelFileName: status.modelFileName || 'model',
+        useExternalData: Boolean(status.useExternalData),
+        descriptionKey: 'slmCustomModelDesc',
+        description: (typeof meta.description === 'string' && meta.description.trim()) ? meta.description.trim() : ''
+      });
+    }
+  } catch (err) {
+    console.warn('[SlmModel] Failed to scan custom SLM models:', err?.message || err);
+  }
+
+  customModels.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  return customModels;
+}
+
 async function isSlmModelInstalled(modelId) {
   const spec = SLM_MODEL_SPECS[modelId];
-  if (!spec) return { installed: false, dir: '', basePath: '' };
+  if (!spec) {
+    return inspectCustomSlmDir(modelId);
+  }
   const userModelsDir = getUserSlmModelsDir();
   const userModelDir = path.join(userModelsDir, modelId);
   const cfgPath = path.join(userModelDir, 'config.json');
@@ -1486,6 +1740,7 @@ ipcMain.handle('slm:list-models', async () => {
         id: spec.id,
         name: spec.name,
         tier: spec.tier,
+        isCustom: false,
         isBundled: false,
         isInstalled: status.installed,
         isActive: activeModel === spec.id && status.installed,
@@ -1502,6 +1757,12 @@ ipcMain.handle('slm:list-models', async () => {
         useExternalData: Boolean(spec.useExternalData),
         descriptionKey: spec.descriptionKey
       });
+    }
+
+    const customModels = await discoverCustomSlmModels();
+    for (const customMod of customModels) {
+      customMod.isActive = activeModel === customMod.id;
+      modelsList.push(customMod);
     }
 
     const activeModelObj = modelsList.find(m => m.id === activeModel && m.isInstalled);
@@ -1538,7 +1799,7 @@ ipcMain.handle('slm:get-config', async () => {
 ipcMain.handle('slm:set-active-model', async (_event, request = {}) => {
   try {
     const modelId = request.modelId;
-    if (!modelId || !SLM_MODEL_SPECS[modelId]) {
+    if (!modelId || (!SLM_MODEL_SPECS[modelId] && !_isValidSlmFolderId(modelId))) {
       return { ok: false, error: 'Invalid SLM model ID' };
     }
     const status = await isSlmModelInstalled(modelId);
@@ -1561,11 +1822,16 @@ ipcMain.handle('slm:set-active-model', async (_event, request = {}) => {
 ipcMain.handle('slm:delete-model', async (_event, request = {}) => {
   try {
     const modelId = request.modelId;
-    if (!modelId || !SLM_MODEL_SPECS[modelId]) {
+    if (!modelId || (!SLM_MODEL_SPECS[modelId] && !_isValidSlmFolderId(modelId))) {
       return { ok: false, error: 'Invalid SLM model ID' };
     }
 
-    const modelDir = path.join(getUserSlmModelsDir(), modelId);
+    const userModelsDir = getUserSlmModelsDir();
+    const resolvedRoot = path.resolve(userModelsDir);
+    const modelDir = path.resolve(userModelsDir, modelId);
+    if (path.dirname(modelDir) !== resolvedRoot) {
+      return { ok: false, error: 'Invalid SLM model path' };
+    }
     if (fsSync.existsSync(modelDir)) {
       await fs.rm(modelDir, { recursive: true, force: true });
     }
@@ -1581,6 +1847,12 @@ ipcMain.handle('slm:delete-model', async (_event, request = {}) => {
           break;
         }
       }
+      if (!nextActive) {
+        const remainingCustom = await discoverCustomSlmModels();
+        if (remainingCustom.length > 0) {
+          nextActive = remainingCustom[0].id;
+        }
+      }
       await saveSlmConfig({ ...config, activeModel: nextActive });
       return { ok: true, modelId, activeModel: nextActive };
     }
@@ -1591,12 +1863,31 @@ ipcMain.handle('slm:delete-model', async (_event, request = {}) => {
   }
 });
 
-ipcMain.handle('slm:download-model', async (event, request = {}) => {
-  const modelId = request.modelId;
-  if (!modelId || !SLM_MODEL_SPECS[modelId]) {
-    return { ok: false, error: 'Invalid SLM model specified' };
+ipcMain.handle('slm:open-models-dir', async () => {
+  try {
+    const dir = getUserSlmModelsDir();
+    await fs.mkdir(dir, { recursive: true });
+    if (shell && typeof shell.openPath === 'function') {
+      const openErr = await shell.openPath(dir);
+      if (openErr) {
+        return { ok: false, error: openErr, dir };
+      }
+    }
+    return { ok: true, dir };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
   }
-  const spec = SLM_MODEL_SPECS[modelId];
+});
+
+async function _downloadSlmFilesFromRepo(event, opts) {
+  const {
+    modelId,
+    repo,
+    filesToDownload,
+    totalExpectedBytes,
+    primaryOnnxRel,
+    metaOverride
+  } = opts;
   const userModelsDir = getUserSlmModelsDir();
   const destDir = path.join(userModelsDir, modelId);
   const stageDir = path.join(userModelsDir, `.tmp-${modelId}-${Date.now()}`);
@@ -1616,20 +1907,10 @@ ipcMain.handle('slm:download-model', async (event, request = {}) => {
     await fs.mkdir(userModelsDir, { recursive: true });
     await fs.mkdir(stageDir, { recursive: true });
 
-    const repo = spec.huggingFaceRepo;
-    const totalExpectedBytes = spec.downloadSizeBytes || 523585050;
+    const expectedBytes = Math.max(1, Number(totalExpectedBytes) || 523585050);
     let overallLoaded = 0;
 
-    notifyProgress({ phase: 'downloading', loadedBytes: 0, totalBytes: totalExpectedBytes, percent: 0 });
-
-    const onnxEntries = Array.isArray(spec.onnxRemoteFiles) && spec.onnxRemoteFiles.length
-      ? spec.onnxRemoteFiles.map(f => ({ remote: f, local: f, required: true }))
-      : [{ remote: spec.onnxRemoteFile, local: spec.onnxLocalFile, required: true }];
-
-    const filesToDownload = [
-      ...SLM_TEXT_FILES.map(f => ({ remote: f.name, local: f.name, required: f.required })),
-      ...onnxEntries
-    ];
+    notifyProgress({ phase: 'downloading', loadedBytes: 0, totalBytes: expectedBytes, percent: 0 });
 
     for (const fileSpec of filesToDownload) {
       if (event.sender && event.sender.isDestroyed()) {
@@ -1642,42 +1923,25 @@ ipcMain.handle('slm:download-model', async (event, request = {}) => {
 
       let downloaded = false;
       let lastErr = null;
-      let bytesBeforeFile = overallLoaded;
+      const bytesBeforeFile = overallLoaded;
 
-      try {
-        await _downloadFileWithRedirect(primaryUrl, targetFilePath, (chunkBytes) => {
-          overallLoaded += chunkBytes;
-          const pct = Math.min(99.9, Math.round((overallLoaded / totalExpectedBytes) * 1000) / 10);
-          notifyProgress({
-            phase: 'downloading',
-            loadedBytes: overallLoaded,
-            totalBytes: totalExpectedBytes,
-            percent: pct,
-            currentFile: fileSpec.remote
-          });
-        });
-        downloaded = true;
-      } catch (pErr) {
-        lastErr = pErr;
-        overallLoaded = bytesBeforeFile;
-      }
-
-      if (!downloaded) {
+      for (const candidateUrl of [primaryUrl, fallbackUrl]) {
         try {
-          await _downloadFileWithRedirect(fallbackUrl, targetFilePath, (chunkBytes) => {
+          await _downloadFileWithRedirect(candidateUrl, targetFilePath, (chunkBytes) => {
             overallLoaded += chunkBytes;
-            const pct = Math.min(99.9, Math.round((overallLoaded / totalExpectedBytes) * 1000) / 10);
+            const pct = Math.min(99.9, Math.round((overallLoaded / expectedBytes) * 1000) / 10);
             notifyProgress({
               phase: 'downloading',
               loadedBytes: overallLoaded,
-              totalBytes: totalExpectedBytes,
+              totalBytes: expectedBytes,
               percent: pct,
               currentFile: fileSpec.remote
             });
           });
           downloaded = true;
-        } catch (fErr) {
-          lastErr = fErr;
+          break;
+        } catch (dlErr) {
+          lastErr = dlErr;
           overallLoaded = bytesBeforeFile;
         }
       }
@@ -1691,12 +1955,13 @@ ipcMain.handle('slm:download-model', async (event, request = {}) => {
       }
     }
 
-    notifyProgress({ phase: 'extracting', loadedBytes: overallLoaded, totalBytes: totalExpectedBytes, percent: 100 });
+    notifyProgress({ phase: 'extracting', loadedBytes: overallLoaded, totalBytes: expectedBytes, percent: 100 });
 
     const checkCfg = path.join(stageDir, 'config.json');
     const checkTok = path.join(stageDir, 'tokenizer.json');
-    const checkOnnx = path.join(stageDir, spec.onnxLocalFile);
-    const allOnnxPresent = onnxEntries.every(entry => fsSync.existsSync(path.join(stageDir, entry.local)));
+    const checkOnnx = path.join(stageDir, primaryOnnxRel);
+    const requiredOnnxEntries = filesToDownload.filter(f => f.isOnnx && f.required);
+    const allOnnxPresent = requiredOnnxEntries.every(entry => fsSync.existsSync(path.join(stageDir, entry.local)));
 
     if (!fsSync.existsSync(checkCfg) || !fsSync.existsSync(checkTok) || !allOnnxPresent) {
       throw new Error('Downloaded SLM model is incomplete: missing required config, tokenizer, or ONNX files');
@@ -1704,6 +1969,10 @@ ipcMain.handle('slm:download-model', async (event, request = {}) => {
 
     patchOnnxIrVersionSync(checkOnnx);
     patchTokenizerCompatibilitySync(checkTok);
+
+    if (metaOverride && typeof metaOverride === 'object') {
+      await fs.writeFile(path.join(stageDir, 'slm-meta.json'), JSON.stringify(metaOverride, null, 2), 'utf8');
+    }
 
     if (fsSync.existsSync(destDir)) {
       await fs.rm(destDir, { recursive: true, force: true });
@@ -1723,6 +1992,176 @@ ipcMain.handle('slm:download-model', async (event, request = {}) => {
     } catch (_) {}
     return { ok: false, error: err?.message || String(err) };
   }
+}
+
+ipcMain.handle('slm:download-model', async (event, request = {}) => {
+  const modelId = request.modelId;
+  if (!modelId || !SLM_MODEL_SPECS[modelId]) {
+    return { ok: false, error: 'Invalid SLM model specified' };
+  }
+  const spec = SLM_MODEL_SPECS[modelId];
+  const onnxEntries = Array.isArray(spec.onnxRemoteFiles) && spec.onnxRemoteFiles.length
+    ? spec.onnxRemoteFiles.map(f => ({ remote: f, local: f, required: true, isOnnx: true }))
+    : [{ remote: spec.onnxRemoteFile, local: spec.onnxLocalFile, required: true, isOnnx: true }];
+
+  const filesToDownload = [
+    ...SLM_TEXT_FILES.map(f => ({ remote: f.name, local: f.name, required: f.required, isOnnx: false })),
+    ...onnxEntries
+  ];
+
+  return _downloadSlmFilesFromRepo(event, {
+    modelId,
+    repo: spec.huggingFaceRepo,
+    filesToDownload,
+    totalExpectedBytes: spec.downloadSizeBytes || 523585050,
+    primaryOnnxRel: spec.onnxLocalFile
+  });
+});
+
+ipcMain.handle('slm:inspect-hf-repo', async (_event, request = {}) => {
+  try {
+    const repo = _parseHfRepoInput(request.repoOrUrl);
+    if (!repo) {
+      return { ok: false, error: 'Invalid Hugging Face repository ID or URL. Expected format: owner/model-name' };
+    }
+
+    let tree = null;
+    let lastErr = null;
+    for (const host of ['huggingface.co', 'hf-mirror.com']) {
+      try {
+        tree = await _fetchJsonWithRedirect(`https://${host}/api/models/${repo}/tree/main?recursive=true`);
+        if (Array.isArray(tree)) break;
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+
+    if (!Array.isArray(tree)) {
+      const msg = (lastErr && lastErr.statusCode === 404)
+        ? `Repository "${repo}" was not found on Hugging Face (or is private).`
+        : `Could not inspect "${repo}": ${lastErr?.message || 'Network error'}`;
+      return { ok: false, error: msg };
+    }
+
+    const fileMap = new Map();
+    for (const item of tree) {
+      if (item && item.type === 'file' && item.path) {
+        fileMap.set(item.path, Number(item.size) || 0);
+      }
+    }
+
+    if (!fileMap.has('config.json') || !fileMap.has('tokenizer.json')) {
+      return {
+        ok: false,
+        error: `Repository "${repo}" is missing config.json or tokenizer.json (required for Transformers.js).`
+      };
+    }
+
+    const onnxPaths = Array.from(fileMap.keys()).filter(p => /^onnx\/[^/]+\.onnx$/i.test(p));
+    if (onnxPaths.length === 0) {
+      return {
+        ok: false,
+        error: `No ONNX model files found under onnx/ in "${repo}". Only Transformers.js-compatible ONNX repositories (such as onnx-community/* or Xenova/*) are supported.`
+      };
+    }
+
+    const DTYPE_PRIORITY = { q4: 1, q4f16: 2, q8: 3, int8: 4, uint8: 5, fp16: 6, fp32: 7 };
+    const variants = onnxPaths.map((onnxPath) => {
+      const fname = path.posix.basename(onnxPath);
+      const parsed = _parseOnnxVariantFromName(fname);
+      const extraFiles = [];
+      let totalBytes = fileMap.get(onnxPath) || 0;
+      const dataCandidate = `${onnxPath}_data`;
+      if (fileMap.has(dataCandidate)) {
+        extraFiles.push(dataCandidate);
+        totalBytes += fileMap.get(dataCandidate) || 0;
+      }
+      for (const f of SLM_TEXT_FILES) {
+        if (fileMap.has(f.name)) {
+          totalBytes += fileMap.get(f.name) || 0;
+        }
+      }
+      const sizeLabel = _formatSlmSizeLabel(totalBytes);
+      return {
+        id: onnxPath,
+        label: `${parsed.dtype.toUpperCase()} — ${fname} (${sizeLabel})`,
+        onnxFile: onnxPath,
+        extraFiles,
+        dtype: parsed.dtype,
+        modelFileName: parsed.modelFileName,
+        useExternalData: extraFiles.length > 0,
+        totalBytes,
+        sizeLabel
+      };
+    });
+
+    variants.sort((a, b) => {
+      const pa = DTYPE_PRIORITY[a.dtype] || 99;
+      const pb = DTYPE_PRIORITY[b.dtype] || 99;
+      if (pa !== pb) return pa - pb;
+      return a.totalBytes - b.totalBytes;
+    });
+
+    const repoShort = repo.split('/')[1] || repo;
+    let suggestedId = `hf-${repo.replace(/[^a-zA-Z0-9._-]+/g, '-').toLowerCase()}`;
+    if (suggestedId.length > 80) suggestedId = suggestedId.slice(0, 80);
+
+    return {
+      ok: true,
+      repo,
+      displayName: repoShort,
+      suggestedId,
+      variants
+    };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  }
+});
+
+ipcMain.handle('slm:import-hf-model', async (event, request = {}) => {
+  const repo = _parseHfRepoInput(request.repo);
+  const onnxFile = String(request.onnxFile || '').trim();
+  if (!repo || !/^onnx\/[^/]+\.onnx$/i.test(onnxFile) || onnxFile.indexOf('..') !== -1) {
+    return { ok: false, error: 'Invalid Hugging Face repository or ONNX file selection.' };
+  }
+
+  let modelId = String(request.modelId || `hf-${repo.replace(/[^a-zA-Z0-9._-]+/g, '-').toLowerCase()}`).trim();
+  modelId = modelId.replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^[-.]+/, '').slice(0, 100);
+  if (!_isValidSlmFolderId(modelId) || SLM_MODEL_SPECS[modelId]) {
+    modelId = `hf-${Date.now()}`;
+  }
+
+  const extraFiles = Array.isArray(request.extraFiles)
+    ? request.extraFiles.filter(f => typeof f === 'string' && /^onnx\/[^/]+$/i.test(f) && f.indexOf('..') === -1)
+    : [];
+
+  const filesToDownload = [
+    ...SLM_TEXT_FILES.map(f => ({ remote: f.name, local: f.name, required: f.required, isOnnx: false })),
+    { remote: onnxFile, local: onnxFile, required: true, isOnnx: true },
+    ...extraFiles.map(f => ({ remote: f, local: f, required: true, isOnnx: true }))
+  ];
+
+  const displayName = String(request.displayName || repo.split('/')[1] || modelId).trim() || modelId;
+  const parsed = _parseOnnxVariantFromName(path.posix.basename(onnxFile));
+  const dtype = String(request.dtype || parsed.dtype || 'q8');
+  const modelFileName = String(request.modelFileName || parsed.modelFileName || 'model');
+  const useExternalData = Boolean(request.useExternalData || extraFiles.length > 0);
+
+  return _downloadSlmFilesFromRepo(event, {
+    modelId,
+    repo,
+    filesToDownload,
+    totalExpectedBytes: Number(request.totalBytes) || 523585050,
+    primaryOnnxRel: onnxFile,
+    metaOverride: {
+      name: displayName,
+      huggingFaceRepo: repo,
+      dtype,
+      modelFileName,
+      useExternalData,
+      description: `Imported from Hugging Face (${repo}, ${dtype.toUpperCase()}).`
+    }
+  });
 });
 
 }
