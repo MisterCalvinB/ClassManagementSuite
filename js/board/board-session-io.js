@@ -3269,8 +3269,176 @@
 
     let _historyDuplicateEntry = null;
 
+    async function historyDuplicateConstellationEntry(entry) {
+      if (!(window.Desktop && Desktop.isElectron())) {
+        mdbToast(' Duplicating files requires the Electron desktop app.');
+        return;
+      }
+      const isArchive = String(entry.filename || '').endsWith('.cstz') || String(entry.filename || '').endsWith('.zip');
+      if (isArchive && (typeof Desktop.readBoardArchive !== 'function' || typeof Desktop.saveBoardArchive !== 'function')) {
+        mdbToast(' Duplicate is not available in this app version.');
+        return;
+      }
+      if (!isArchive && typeof Desktop.saveFiles !== 'function' && typeof Desktop.saveText !== 'function') {
+        mdbToast(' Duplicate is not available in this app version.');
+        return;
+      }
+
+      try {
+        const rel = historyEntryRelativePath(entry) || entry.filename;
+        let readArch = null;
+        let readResult = null;
+        let parsedData = null;
+
+        if (isArchive) {
+          readArch = await Desktop.readBoardArchive(entry.target, rel);
+          if (!readArch || !readArch.ok || !readArch.boardData) {
+            throw new Error(readArch && readArch.error ? readArch.error : 'Could not read archive.');
+          }
+          parsedData = readArch.boardData;
+        } else {
+          readResult = await historyReadEntryText(entry);
+          if (!readResult || !readResult.ok) {
+            throw new Error(readResult && readResult.error ? readResult.error : 'Could not read file.');
+          }
+          try {
+            parsedData = boardParseSessionText(String(readResult.content || ''));
+          } catch (_) {
+            parsedData = null;
+          }
+        }
+
+        const linkedId = String(
+          (parsedData && (parsedData._plannerEntryId || parsedData.plannerEntryId))
+          || entry.plannerEntryId
+          || ''
+        ).trim();
+        let linkedLabel = '';
+        if (linkedId && typeof bpGetAllEntries === 'function' && typeof bpBuildLabel === 'function') {
+          const linkedEntry = bpGetAllEntries().find(e => e.id === linkedId);
+          if (linkedEntry) linkedLabel = bpBuildLabel(linkedEntry);
+        }
+
+        const dupChoice = typeof window.conPromptDuplicateChoice === 'function'
+          ? await window.conPromptDuplicateChoice(linkedLabel)
+          : 'unlinked';
+        if (!dupChoice) return;
+        const relinkAfterDuplicate = dupChoice === 'relink';
+
+        const relParentDir = rel.includes('/') ? rel.split('/').slice(0, -1).join('/') : '';
+        const effectiveClassGroup = (parsedData && (parsedData._classGroup || parsedData.classGroup)) || entry.classGroup || '';
+        const groupSubdir = (effectiveClassGroup && typeof boardGetClassSubdirForGroup === 'function')
+          ? boardGetClassSubdirForGroup(effectiveClassGroup)
+          : '';
+        const dupSubdir = isArchive ? (groupSubdir || relParentDir || '') : '';
+
+        const duplicateFilename = typeof window.conSuggestDuplicateFilename === 'function'
+          ? await window.conSuggestDuplicateFilename(entry.filename, dupSubdir)
+          : historyDuplicateFilename(entry);
+
+        if (parsedData && typeof parsedData === 'object') {
+          delete parsedData._plannerEntryIds;
+          delete parsedData.plannerEntryIds;
+          delete parsedData._plannerEntryId;
+          delete parsedData.plannerEntryId;
+        }
+
+        if (isArchive) {
+          const baseName = boardStripJsonExt(duplicateFilename);
+          const manifest = Object.assign({}, readArch.manifest || {}, {
+            title: baseName,
+            classGroup: effectiveClassGroup || '',
+            plannerEntryIds: [],
+            plannerEntryId: '',
+            updatedAt: Date.now(),
+            savedAt: Date.now()
+          });
+
+          const entriesToSave = [
+            { name: 'manifest.json', data: JSON.stringify(manifest, null, 2), encoding: 'utf8', store: true },
+            { name: 'board.json', data: JSON.stringify(parsedData, null, 2), encoding: 'utf8', store: true }
+          ];
+
+          if (readArch.thumbnails && typeof readArch.thumbnails === 'object') {
+            for (const [tName, tDataUrl] of Object.entries(readArch.thumbnails)) {
+              if (tDataUrl && typeof tDataUrl === 'string') {
+                const cIdx = tDataUrl.indexOf(',');
+                const b64 = cIdx >= 0 ? tDataUrl.slice(cIdx + 1) : tDataUrl;
+                entriesToSave.push({ name: tName, data: b64, encoding: 'base64', store: true });
+              }
+            }
+          }
+
+          if (readArch.media && typeof readArch.media === 'object') {
+            const seenMedia = new Set();
+            for (const mEntry of Object.values(readArch.media)) {
+              if (mEntry && mEntry.subPath && mEntry.base64 && !seenMedia.has(mEntry.subPath)) {
+                seenMedia.add(mEntry.subPath);
+                const zipPath = mEntry.subPath.startsWith('media/') ? mEntry.subPath : ('media/' + mEntry.subPath);
+                entriesToSave.push({ name: zipPath, data: mEntry.base64, encoding: 'base64', store: true });
+              }
+            }
+          }
+
+          const saveArchResult = await Desktop.saveBoardArchive(entry.target, duplicateFilename, entriesToSave, dupSubdir || undefined);
+          if (!saveArchResult || !saveArchResult.ok) {
+            throw new Error(saveArchResult && saveArchResult.error ? saveArchResult.error : 'Duplicate archive failed.');
+          }
+        } else {
+          const duplicateContent = (parsedData && typeof parsedData === 'object')
+            ? boardBuildSessionFileContent(parsedData, 'CONSTELLATION_SESSION_EXPORT')
+            : String(readResult.content || '');
+          let saveResult;
+          if (entry.target === 'mindmaps' && historyEntryIsNestedPath(entry) && typeof Desktop.saveFiles === 'function') {
+            saveResult = await Desktop.saveFiles(entry.target, [{
+              filename: duplicateFilename,
+              subdir: boardStripJsonExt(duplicateFilename),
+              content: duplicateContent,
+              encoding: 'utf8'
+            }]);
+          } else {
+            saveResult = await Desktop.saveText(entry.target, duplicateFilename, duplicateContent);
+          }
+          if (!saveResult || !saveResult.ok) {
+            throw new Error(saveResult && saveResult.error ? saveResult.error : 'Duplicate failed.');
+          }
+        }
+
+        const dupRelPath = isArchive
+          ? (dupSubdir ? (dupSubdir + '/' + duplicateFilename) : duplicateFilename)
+          : ((entry.target === 'mindmaps' && historyEntryIsNestedPath(entry))
+            ? (boardStripJsonExt(duplicateFilename) + '/' + duplicateFilename)
+            : duplicateFilename);
+        historyUpsertEntry(entry.target, duplicateFilename, dupRelPath, parsedData || {});
+        if (typeof historyRenderList === 'function') historyRenderList();
+
+        const toastMsg = (typeof i18n !== 'undefined' && typeof i18n.t === 'function' ? i18n.t('boardDuplicatedNewWindow') : 'Duplicated and opened in new window: ') + duplicateFilename;
+        mdbToast(' ' + toastMsg);
+
+        if (typeof boardOpenSessionInNewWindow === 'function') {
+          const dupEntry = {
+            target: entry.target,
+            filename: duplicateFilename,
+            relativePath: dupRelPath,
+            section: 'constellation'
+          };
+          await boardOpenSessionInNewWindow({
+            type: 'file',
+            entry: dupEntry,
+            openPlannerRelink: relinkAfterDuplicate
+          });
+        }
+      } catch (error) {
+        mdbToast(' Could not duplicate file: ' + (error && error.message ? error.message : String(error)));
+      }
+    }
+
     async function historyDuplicateEntry(entry) {
       if (!entry || !entry.target || !entry.filename) return;
+      if (entry.section === 'constellation' || entry.target === 'mindmaps') {
+        await historyDuplicateConstellationEntry(entry);
+        return;
+      }
       _historyDuplicateEntry = entry;
 
       // Show just the bare session title (no class prefix) in the name input

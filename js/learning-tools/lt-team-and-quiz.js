@@ -143,6 +143,7 @@
         chip.innerHTML = `<span class="team-color-dot" style="background:${t.color}"></span><span>${safeName}</span><strong>${t.score} pts</strong><button type="button" class="team-manual-btn team-manual-minus" onclick="event.stopPropagation();manualAwardPoints(${i},-1)" title="-1 pt (${safeName})">-</button><button type="button" class="team-manual-btn team-manual-plus" onclick="event.stopPropagation();manualAwardPoints(${i},+1)" title="+1 pt (${safeName})">+</button><button type="button" class="team-manual-btn team-manual-custom" onclick="event.stopPropagation();manualPromptPoints(${i})" title="${_ltEscHtml(customLbl)}">+/-</button>`;
         sb.appendChild(chip);
       });
+      if (typeof ltUpdateControlDock === 'function') ltUpdateControlDock();
     }
 
     function applyTeamBackground() {
@@ -211,6 +212,7 @@
         ${teams.length > 1 ? '<div class="team-switch-hint">Click a team to switch turns · Use +/− to adjust points manually</div>' : ''}
       `;
       applyTeamBackground();
+      if (typeof ltUpdateControlDock === 'function') ltUpdateControlDock();
     }
 
     /* ── Sound Engine ─────────────────────────────────────────── */
@@ -230,6 +232,7 @@
         const iconSrc = soundMuted ? '../assets/icons/mute.svg' : '../assets/icons/volume.svg';
         btn.innerHTML = `<img src="${iconSrc}" class="btn-icon" style="filter:invert(1);" alt="" />`;
       }
+      if (typeof ltUpdateControlDock === 'function') ltUpdateControlDock();
     }
 
     function playJingle() {
@@ -1500,6 +1503,7 @@
     function presentationSetFrozen(on) {
       presentationState.frozen = !!on;
       ltSetProjectionMenuFrozen(presentationState.frozen);
+      if (typeof ltUpdateControlDock === 'function') ltUpdateControlDock();
       if (presentationState.channel) {
         try {
           presentationState.channel.postMessage({ type: 'presentation-frozen-state', on: presentationState.frozen });
@@ -1568,6 +1572,7 @@
     }
 
     function ltInstallProjectionControlMenu(channel, rootId, opts) {
+      if (!rootId && document.getElementById('lt-control-dock')) return;
       const options = opts || {};
       const root = rootId ? document.getElementById(rootId) : document.body;
       if (!root || ltProjectionControlMenuEl) return;
@@ -1866,7 +1871,7 @@
         const clone = src.cloneNode(true);
 
         if (id === 'success-overlay' || id === 'failure-overlay') {
-          clone.querySelectorAll('#success-explain-btn, #failure-explain-btn').forEach(btn => {
+          clone.querySelectorAll('#success-explain-btn, #failure-explain-btn, .overlay-team-switcher').forEach(btn => {
             if (btn && btn.parentNode) btn.parentNode.removeChild(btn);
           });
 
@@ -2075,6 +2080,10 @@
     }
 
     function installPresentationButtons() {
+      if (document.getElementById('lt-control-dock')) {
+        presentationSyncButtons();
+        return;
+      }
       document.querySelectorAll('.game[id]').forEach(section => {
         const sectionId = String(section.id || '');
         const isGameSection = sectionId.endsWith('-game-section')
@@ -2358,6 +2367,7 @@
       });
       presentationSyncButtons();
       ltRefreshPresenterPreviews();
+      if (typeof ltUpdateControlDock === 'function') ltUpdateControlDock();
 
       if (isWerewolf) {
         wwBroadcastPresentation();
@@ -2406,6 +2416,7 @@
       ltRemoveProjectionControlMenu();
       presentationSyncButtons();
       ltRefreshPresenterPreviews();
+      if (typeof ltUpdateControlDock === 'function') ltUpdateControlDock();
       return true;
     }
 
@@ -2518,6 +2529,15 @@
       currentTeamIdx = idx;
       renderMainScoreboard();
       renderGameTeamUI();
+      if (typeof _renderOverlayTeamSwitcher === 'function') {
+        _renderOverlayTeamSwitcher('success-team-switcher');
+        _renderOverlayTeamSwitcher('failure-team-switcher');
+      }
+      const nextBtn = document.getElementById('success-next-btn');
+      if (nextBtn && teams.length > 1) {
+        const nextIdx = (currentTeamIdx + 1) % teams.length;
+        nextBtn.textContent = t('passTo') + ' ' + teams[nextIdx].name;
+      }
       const banner = document.getElementById('turn-banner');
       if (banner) {
         banner.style.transform = 'scale(1.06)';

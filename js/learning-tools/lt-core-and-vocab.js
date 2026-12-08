@@ -1303,6 +1303,55 @@
       container.appendChild(btn);
     }
 
+    function _renderOverlayTeamSwitcher(containerId) {
+      const box = document.getElementById(containerId);
+      if (!box) return;
+      if (!Array.isArray(teams) || teams.length < 2) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      box.classList.remove('hidden');
+      box.innerHTML = '';
+
+      const lbl = document.createElement('span');
+      lbl.className = 'overlay-team-label';
+      lbl.textContent = (typeof t === 'function' && t('overlayActiveTeamLabel') !== 'overlayActiveTeamLabel')
+        ? t('overlayActiveTeamLabel')
+        : 'Active Team:';
+      box.appendChild(lbl);
+
+      teams.forEach((tm, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'overlay-team-btn' + (idx === currentTeamIdx ? ' active' : '');
+        btn.style.borderColor = tm.color || '#333333';
+        if (idx === currentTeamIdx) {
+          btn.style.background = tm.color || '#333333';
+          btn.style.color = '#ffffff';
+        }
+        const dot = document.createElement('span');
+        dot.className = 'team-color-dot';
+        dot.style.background = idx === currentTeamIdx ? '#ffffff' : (tm.color || '#333333');
+        const txt = document.createElement('span');
+        txt.textContent = `${tm.name} (${tm.score})`;
+        btn.appendChild(dot);
+        btn.appendChild(txt);
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (typeof switchToTeam === 'function') switchToTeam(idx);
+          _renderOverlayTeamSwitcher('success-team-switcher');
+          _renderOverlayTeamSwitcher('failure-team-switcher');
+          const nextBtn = document.getElementById('success-next-btn');
+          if (nextBtn && teams.length > 1) {
+            const nextIdx = (currentTeamIdx + 1) % teams.length;
+            nextBtn.textContent = t('passTo') + ' ' + teams[nextIdx].name;
+          }
+        });
+        box.appendChild(btn);
+      });
+    }
+
     // --- Updated Overlay Logic ---
     let successNextCallback = null;
     function showSuccess(nextFn) {
@@ -1316,6 +1365,7 @@
       } else {
         btn.textContent = t('btnNextWord');
       }
+      _renderOverlayTeamSwitcher('success-team-switcher');
       overlay.classList.add('active');
     }
 
@@ -1369,6 +1419,7 @@
       if (failureAutoHideId) { clearTimeout(failureAutoHideId); failureAutoHideId = null; }
       const overlay = document.getElementById('failure-overlay');
       renderFailureMessage(customMsg);
+      _renderOverlayTeamSwitcher('failure-team-switcher');
       overlay.classList.add('active');
     }
 
@@ -1713,6 +1764,7 @@
       _syncAllStarredBtns();
       if (activeSection !== 'main-menu') refreshCurrentGame();
       updateAllFilterCounts();
+      if (typeof ltUpdateControlDock === 'function') ltUpdateControlDock();
     }
 
     function getFilteredBank() {
@@ -1762,6 +1814,7 @@
 
       if (activeSection !== 'main-menu') refreshCurrentGame();
       updateAllFilterCounts();
+      if (typeof ltUpdateControlDock === 'function') ltUpdateControlDock();
     }
 
     function navTo(sectionId) {
@@ -1859,6 +1912,7 @@
       _syncAllStarredBtns();
       if (activeSection !== 'main-menu') refreshCurrentGame();
       updateAllFilterCounts();
+      if (typeof ltUpdateControlDock === 'function') ltUpdateControlDock();
     }
 
     function showActiveWordsPopup() {

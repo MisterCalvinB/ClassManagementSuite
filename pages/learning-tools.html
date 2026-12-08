@@ -271,6 +271,7 @@
       </div>
       <div class="timer-settings-footer">
         <button class="action-btn btn-grey" data-ltev-8="1">Cancel</button>
+        <button class="action-btn btn-yellow" id="timer-pause-btn" style="display:none;" data-i18n="btnPauseTimer">Pause Timer</button>
         <button class="action-btn" data-ltev-9="1"><img src="../assets/icons/play.svg" class="btn-icon" alt="" /> Start Timer</button>
         <button class="action-btn btn-orange" data-ltev-10="1"><img src="../assets/icons/stop.svg" class="btn-icon" alt="" /> Stop Timer</button>
       </div>
@@ -282,12 +283,13 @@
     <div id="timer-bar"></div>
   </div>
   <!-- Floating timer display -->
-  <div id="timer-display">0:00</div>
+  <div id="timer-display" title="Click to pause or resume timer">0:00</div>
 
   <div id="success-overlay">
     <div class="overlay-icon"><img src="../assets/icons/check-circle.svg" style="width:54px;height:54px;filter:invert(1);" alt="" /></div>
     <h1 data-i18n="excellent">Excellent!</h1>
     <p data-i18n="pointsAwarded">Points Awarded</p>
+    <div id="success-team-switcher" class="overlay-team-switcher hidden"></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:8px;">
       <button class="action-btn" id="success-next-btn" data-ltev-11="1" data-i18n="btnNextWord">Next Word</button>
       <button class="action-btn btn-grey" id="success-explain-btn" data-ltev-12="1"
@@ -299,6 +301,7 @@
     <div class="overlay-icon"><img src="../assets/icons/close.svg" style="width:54px;height:54px;filter:invert(1);" alt="" /></div>
     <h1 data-i18n="notQuite">Not Quite!</h1>
     <p id="failure-msg" data-i18n="betterLuck">Better luck next time</p>
+    <div id="failure-team-switcher" class="overlay-team-switcher hidden"></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:8px;">
       <button class="action-btn btn-grey" data-ltev-13="1" data-i18n="btnTryAgain">Try Again</button>
       <button class="action-btn btn-grey" id="failure-explain-btn" data-ltev-14="1"
@@ -2407,6 +2410,114 @@
   <!-- ============================================================ -->
 
 
+  <div id="lt-control-dock" role="region" aria-label="Teacher Control Dock" style="display:none;">
+    <div class="lt-dock-seg" id="lt-dock-timer-seg">
+      <span class="lt-dock-seg-label" data-i18n="ltDockSecTimer">Timer</span>
+      <div class="lt-dock-readout" id="lt-dock-timer-readout" title="Timer">
+        <img src="../assets/icons/clock.svg" class="btn-icon" alt="" />
+        <span id="lt-dock-timer-text">0:00</span>
+      </div>
+      <button type="button" class="lt-dock-btn lt-dock-btn-text" id="lt-dock-timer-play-btn" title="Start Timer" aria-label="Start or Pause Timer">
+        <img src="../assets/icons/play.svg" class="btn-icon" id="lt-dock-timer-play-icon" alt="" />
+        <span id="lt-dock-timer-play-label" data-i18n="ltDockStartShort">Start</span>
+      </button>
+      <button type="button" class="lt-dock-btn" id="lt-dock-timer-reset-btn" title="Reset Timer" aria-label="Reset Timer" style="display:none;">
+        <img src="../assets/icons/refresh.svg" class="btn-icon" alt="" />
+      </button>
+      <button type="button" class="lt-dock-btn lt-dock-btn-danger" id="lt-dock-timer-stop-btn" title="Stop Timer" aria-label="Stop Timer" style="display:none;">
+        <img src="../assets/icons/stop.svg" class="btn-icon" alt="" />
+      </button>
+      <button type="button" class="lt-dock-btn" id="lt-dock-timer-settings-btn" title="Timer Settings" aria-label="Timer Settings" data-i18n-help="ltDockTimerSettings">
+        <img src="../assets/icons/settings.svg" class="btn-icon" alt="" />
+      </button>
+    </div>
+
+    <div class="lt-dock-seg" id="lt-dock-team-seg" style="display:none;">
+      <span class="lt-dock-seg-label" data-i18n="ltDockSecTeam">Team</span>
+      <div class="lt-dock-pop-anchor">
+        <button type="button" class="lt-dock-team-pill" id="lt-dock-team-btn" title="Switch Team" data-i18n-help="ltDockSwitchTeam">
+          <span class="team-color-dot" id="lt-dock-team-dot"></span>
+          <span id="lt-dock-team-name">Team</span>
+          <strong id="lt-dock-team-score">0</strong>
+        </button>
+        <div class="lt-dock-popover" id="lt-dock-team-popover"></div>
+      </div>
+
+      <button type="button" class="lt-dock-btn lt-dock-pts-minus" id="lt-dock-pts-minus1" title="-1 pt" aria-label="Deduct 1 point">-1</button>
+      <button type="button" class="lt-dock-btn lt-dock-pts-plus" id="lt-dock-pts-plus1" title="+1 pt" aria-label="Add 1 point">+1</button>
+
+      <div class="lt-dock-pop-anchor">
+        <button type="button" class="lt-dock-btn" id="lt-dock-pts-more-btn" title="Add or deduct points" aria-label="Points menu">+/-</button>
+        <div class="lt-dock-popover lt-dock-pts-popover" id="lt-dock-pts-popover">
+          <div class="lt-dock-pts-grid">
+            <button type="button" class="lt-dock-pts-opt minus" data-dock-pts="-20">-20</button>
+            <button type="button" class="lt-dock-pts-opt minus" data-dock-pts="-10">-10</button>
+            <button type="button" class="lt-dock-pts-opt minus" data-dock-pts="-5">-5</button>
+            <button type="button" class="lt-dock-pts-opt minus" data-dock-pts="-2">-2</button>
+            <button type="button" class="lt-dock-pts-opt minus" data-dock-pts="-1">-1</button>
+            <button type="button" class="lt-dock-pts-opt plus" data-dock-pts="1">+1</button>
+            <button type="button" class="lt-dock-pts-opt plus" data-dock-pts="2">+2</button>
+            <button type="button" class="lt-dock-pts-opt plus" data-dock-pts="5">+5</button>
+            <button type="button" class="lt-dock-pts-opt plus" data-dock-pts="10">+10</button>
+            <button type="button" class="lt-dock-pts-opt plus" data-dock-pts="20">+20</button>
+          </div>
+          <button type="button" class="lt-dock-pts-custom" data-dock-pts="custom" data-i18n="ltDockCustomPts">Custom...</button>
+        </div>
+      </div>
+
+      <button type="button" class="lt-dock-btn lt-dock-btn-text" id="lt-dock-next-turn-btn" title="Next Turn" aria-label="Next Turn" data-i18n-help="ltDockNextTurn" style="display:none;">
+        <img src="../assets/icons/arrow-right.svg" class="btn-icon" alt="" />
+        <span data-i18n="ltDockNextShort">Next</span>
+      </button>
+      <button type="button" class="lt-dock-btn lt-dock-btn-text" id="lt-dock-pick-student-btn" title="Pick Student" aria-label="Pick Student" style="display:none;">
+        <img src="../assets/icons/user-check.svg" class="btn-icon" alt="" />
+        <span data-i18n="ltDockPickShort">Pick</span>
+      </button>
+      <span class="lt-dock-picked-student" id="lt-dock-picked-student" style="display:none;"></span>
+    </div>
+
+    <div class="lt-dock-seg" id="lt-dock-audio-seg">
+      <button type="button" class="lt-dock-btn lt-dock-btn-text" id="lt-dock-mute-btn" title="Toggle Sound / Mute" aria-label="Toggle Sound">
+        <img src="../assets/icons/volume.svg" class="btn-icon" id="lt-dock-mute-icon" alt="" />
+        <span id="lt-dock-mute-label" data-i18n="ltDockMuteShort">Sound</span>
+      </button>
+    </div>
+
+    <div class="lt-dock-seg" id="lt-dock-screen-seg" style="display:none;">
+      <span class="lt-dock-seg-label" data-i18n="ltDockSecScreen">Screen</span>
+      <button type="button" class="lt-dock-btn lt-dock-btn-text lt-dock-pres-start" id="lt-dock-pres-btn" title="Presentation" aria-label="Start Presentation" data-i18n-help="ltDockPresent" style="display:none;">
+        <img src="../assets/icons/presentation.svg" class="btn-icon" alt="" />
+        <span data-i18n="ltDockPresent">Present</span>
+      </button>
+      <div class="lt-dock-pres-controls" id="lt-dock-pres-controls" style="display:none;">
+        <button type="button" class="lt-dock-btn lt-dock-btn-text pres-btn" data-pres-action="freeze" title="Freeze / Unfreeze Screen" aria-label="Freeze Presentation">
+          <img src="../assets/icons/snowflake.svg" class="btn-icon" alt="" />
+          <span id="lt-dock-pres-freeze-label" data-i18n="ltDockFreezeShort">Freeze</span>
+        </button>
+        <button type="button" class="lt-dock-btn pres-btn" data-pres-action="resize" title="Resize" aria-label="Resize Presentation"><img src="../assets/icons/compact.svg" class="btn-icon" alt="" /></button>
+        <button type="button" class="lt-dock-btn pres-btn" data-pres-action="left" title="Dock Left" aria-label="Dock Left"><img src="../assets/icons/triangle-left.svg" class="btn-icon" alt="" /></button>
+        <button type="button" class="lt-dock-btn pres-btn" data-pres-action="right" title="Dock Right" aria-label="Dock Right"><img src="../assets/icons/triangle-right.svg" class="btn-icon" alt="" /></button>
+        <button type="button" class="lt-dock-btn lt-dock-btn-text lt-dock-btn-danger pres-btn" data-pres-action="close" title="Stop Presentation" aria-label="Stop Presentation">
+          <img src="../assets/icons/stop.svg" class="btn-icon" alt="" />
+          <span data-i18n="ltDockStopShort">Stop</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="lt-dock-readout lt-dock-collapsed-badge" id="lt-dock-collapsed-badge" style="display:none;" title="Expand control bar">
+      <img src="../assets/icons/clock.svg" class="btn-icon" alt="" />
+      <span id="lt-dock-collapsed-timer">0:00</span>
+      <span id="lt-dock-collapsed-team" style="display:none;align-items:center;gap:4px;margin-left:4px;">
+        <span class="team-color-dot" id="lt-dock-collapsed-dot"></span>
+        <strong id="lt-dock-collapsed-score">0</strong>
+      </span>
+    </div>
+
+    <button type="button" class="lt-dock-collapse-btn" id="lt-dock-collapse-btn" title="Collapse control bar" aria-label="Collapse or expand control bar">
+      <img src="../assets/icons/minimize.svg" class="btn-icon" id="lt-dock-collapse-icon" alt="" />
+    </button>
+  </div>
+
   <script src="../js/shared/dom-sync.js"></script>
   <script src="../js/learning-tools/lt-core-and-vocab.js"></script>
   <script src="../js/learning-tools/lt-sentence-and-matching.js"></script>
@@ -2418,6 +2529,7 @@
   <script src="../js/learning-tools/lt-rpg-play.js"></script>
   <script src="../js/learning-tools/lt-grammar-dictation-synonyms.js"></script>
   <script src="../js/learning-tools/lt-database-tools.js"></script>
+  <script src="../js/learning-tools/lt-control-dock.js"></script>
   <script src="../js/pages/learning-tools.js"></script>
 
   <!-- ===================== PRE-GAME POPUP ===================== -->

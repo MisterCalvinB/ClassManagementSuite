@@ -1363,6 +1363,7 @@
         bar.style.transition = 'none';
         bar.style.width = frozenPct + '%';
       }
+      timerUpdateUI();
     }
 
     function timerResume() {
@@ -1385,6 +1386,13 @@
       } else {
         timerStartDeductions();
       }
+      timerUpdateUI();
+    }
+
+    function timerTogglePause() {
+      if (!timerState.running) return;
+      if (timerState.paused) timerResume();
+      else timerPause();
     }
 
     function timerUpdateUI() {
@@ -1417,17 +1425,28 @@
       const disp = document.getElementById('timer-display');
       const mins = Math.floor(elapsed / 60);
       const secs = elapsed % 60;
-      disp.textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
-      disp.classList.toggle('warning', isWarning && !isDanger);
-      disp.classList.toggle('danger', isDanger);
+      const pausedSuffix = timerState.paused
+        ? (' (' + ((typeof t === 'function' && t('timerPausedTag') !== 'timerPausedTag') ? t('timerPausedTag') : 'Paused') + ')')
+        : '';
+      disp.textContent = `${mins}:${secs.toString().padStart(2, '0')}${pausedSuffix}`;
+      disp.classList.toggle('warning', isWarning && !isDanger && !timerState.paused);
+      disp.classList.toggle('danger', isDanger && !timerState.paused);
+      disp.classList.toggle('paused', !!timerState.paused);
 
       // Update all visible timer buttons
       timerUpdateButtons();
     }
 
     function timerUpdateButtons() {
+      const pauseBtn = document.getElementById('timer-pause-btn');
+      if (pauseBtn) {
+        pauseBtn.style.display = timerState.running ? '' : 'none';
+        const key = timerState.paused ? 'btnResumeTimer' : 'btnPauseTimer';
+        const fallback = timerState.paused ? 'Resume Timer' : 'Pause Timer';
+        pauseBtn.textContent = (typeof t === 'function' && t(key) !== key) ? t(key) : fallback;
+      }
       document.querySelectorAll('.timer-btn').forEach(btn => {
-        btn.classList.remove('timer-running', 'timer-warning');
+        btn.classList.remove('timer-running', 'timer-warning', 'timer-paused');
         const labelEl = btn.querySelector('.timer-btn-label');
         if (timerState.running) {
           const elapsed = timerState.elapsed;
@@ -1441,8 +1460,8 @@
             const afterGrace = elapsed - grace;
             pct = 100 - ((afterGrace % interval) / interval) * 100;
           } else { pct = 100; }
-          btn.classList.add(pct < 30 ? 'timer-warning' : 'timer-running');
-          const timeText = `${Math.floor(timerState.elapsed / 60)}:${(timerState.elapsed % 60).toString().padStart(2, '0')}`;
+          btn.classList.add(timerState.paused ? 'timer-paused' : (pct < 30 ? 'timer-warning' : 'timer-running'));
+          const timeText = `${Math.floor(timerState.elapsed / 60)}:${(timerState.elapsed % 60).toString().padStart(2, '0')}` + (timerState.paused ? ' (II)' : '');
           if (labelEl) labelEl.textContent = timeText;
           else btn.textContent = timeText;
         } else {
@@ -1450,6 +1469,7 @@
           else btn.textContent = 'Timer';
         }
       });
+      if (typeof ltUpdateControlDock === 'function') ltUpdateControlDock();
     }
 
     // Stop timer, speech, countdowns, and werewolf vote timer when navigating away
@@ -1463,6 +1483,26 @@
       }
       _navToOrig(sectionId);
     };
+
+    (function bindManualTimerPause() {
+      function wire() {
+        const disp = document.getElementById('timer-display');
+        if (disp && !disp.dataset.pauseBound) {
+          disp.dataset.pauseBound = '1';
+          disp.addEventListener('click', timerTogglePause);
+        }
+        const pauseBtn = document.getElementById('timer-pause-btn');
+        if (pauseBtn && !pauseBtn.dataset.pauseBound) {
+          pauseBtn.dataset.pauseBound = '1';
+          pauseBtn.addEventListener('click', () => {
+            timerTogglePause();
+            timerCloseSettings();
+          });
+        }
+      }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire);
+      else wire();
+    })();
 
     // ================================================================
     // END TIMER SYSTEM

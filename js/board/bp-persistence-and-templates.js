@@ -446,7 +446,11 @@
 
     async function conSuggestDuplicateFilename(baseName, targetSubdir = '') {
       const sourceBase = boardStripJsonExt(String(baseName || '').trim()) || 'constellation';
-      const ext = (baseName && baseName.endsWith('.js')) ? '.js' : '.cstz';
+      const lowerBase = String(baseName || '').trim().toLowerCase();
+      const ext = lowerBase.endsWith('.js') ? '.js'
+        : lowerBase.endsWith('.json') ? '.json'
+        : lowerBase.endsWith('.zip') ? '.zip'
+        : '.cstz';
       const normalizedSubdir = String(targetSubdir || '').trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').toLowerCase();
       const takenBases = new Set();
 
@@ -565,6 +569,8 @@
           if (ev.target === overlay) finish(null);
         };
 
+        if (overlay.parentNode !== document.body) document.body.appendChild(overlay);
+        overlay.style.zIndex = '100100';
         overlay.style.display = 'flex';
       });
     }
@@ -1431,6 +1437,7 @@
   window.conSaveSessionFolderBundle = global.conSaveSessionFolderBundle = conSaveSessionFolderBundle;
   window.conTrySilentInitialSave = global.conTrySilentInitialSave = conTrySilentInitialSave;
   window.conSaveSession = global.conSaveSession = conSaveSession;
+  window.conSuggestDuplicateFilename = global.conSuggestDuplicateFilename = conSuggestDuplicateFilename;
   window.conDuplicateCurrentFile = global.conDuplicateCurrentFile = conDuplicateCurrentFile;
   window.conShowVersionHistory = global.conShowVersionHistory = conShowVersionHistory;
   window.conOpenCurrentFileVersions = global.conOpenCurrentFileVersions = conOpenCurrentFileVersions;
