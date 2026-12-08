@@ -1719,7 +1719,9 @@
             selectedErrorCategories = selectedErrorCategories.filter(t => t !== type);
           }
           updateErrorTypeFilter();
-          usedWords.clear();
+          if (!Array.isArray(teams) || teams.length === 0) {
+            for (const key of [...usedWords]) { if (String(key).startsWith('err:')) usedWords.delete(key); }
+          }
           initErrorGame();
         };
         option.appendChild(checkbox);
@@ -1747,7 +1749,9 @@
         awSetSourceSelection('errors', sourceSelect.value);
         selectedErrorCategories = [];
         buildErrorTypeFilter();
-        usedWords.clear();
+        if (!Array.isArray(teams) || teams.length === 0) {
+          for (const key of [...usedWords]) { if (String(key).startsWith('err:')) usedWords.delete(key); }
+        }
         initErrorGame();
       };
       sourceCol.appendChild(sourceLabel);
@@ -1761,7 +1765,9 @@
       resetBtn.onclick = () => {
         selectedErrorCategories = [];
         updateErrorTypeFilter();
-        usedWords.clear();
+        if (!Array.isArray(teams) || teams.length === 0) {
+          for (const key of [...usedWords]) { if (String(key).startsWith('err:')) usedWords.delete(key); }
+        }
         initErrorGame();
       };
       resetCol.appendChild(resetBtn);
@@ -1785,7 +1791,9 @@
     function errorTypeSetSelected(types) {
       selectedErrorCategories = types.length === 0 ? [] : types;
       updateErrorTypeFilter();
-      usedWords.clear();
+      if (!Array.isArray(teams) || teams.length === 0) {
+        for (const key of [...usedWords]) { if (String(key).startsWith('err:')) usedWords.delete(key); }
+      }
       initErrorGame();
     }
 

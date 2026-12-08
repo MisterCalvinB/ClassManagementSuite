@@ -1740,7 +1740,9 @@
     }
 
     function syncAndRefresh() {
-      usedWords.clear();
+      if (!Array.isArray(teams) || teams.length === 0) {
+        usedWords.clear();
+      }
       const current = document.getElementById(activeSection);
       const lvls = current.querySelector('.level-picker-wrap') ? themePickerGetSelected(current.querySelector('.level-picker-wrap')) : ['all'];
       const thms = current.querySelector('.theme-picker-wrap:not(.level-picker-wrap):not(.pos-picker-wrap):not(.letter-picker-wrap):not(.length-picker-wrap):not(.keyword-picker-wrap):not(.source-picker-wrap)') ? themePickerGetSelected(current.querySelector('.theme-picker-wrap:not(.level-picker-wrap):not(.pos-picker-wrap):not(.letter-picker-wrap):not(.length-picker-wrap):not(.keyword-picker-wrap):not(.source-picker-wrap)')) : ['all'];
@@ -1849,7 +1851,9 @@
     }
 
     function resetAllFilters() {
-      usedWords.clear();
+      if (!Array.isArray(teams) || teams.length === 0) {
+        usedWords.clear();
+      }
       document.querySelectorAll('.theme-picker-wrap').forEach(wrap => themePickerSetSelected(wrap, ['all']));
       ltStarredOnly = false;
       _syncAllStarredBtns();
@@ -1897,23 +1901,37 @@
       if (activeSection === 'werewolf-section') wwInit();
     }
 
+    function _ltWordKey(item) {
+      return String((item && item.word) || '').trim().toLowerCase();
+    }
+
     function getRandomSet(count, extraFilter) {
       const filtered = getFilteredBank();
       const basePool = extraFilter ? filtered.filter(extraFilter) : filtered;
       if (!basePool.length || count <= 0) return [];
       const targetCount = Math.min(count, basePool.length);
-      const unused = basePool.filter(item => item && !usedWords.has(item.word));
+      const unused = basePool.filter(item => {
+        const k = _ltWordKey(item);
+        return k && !usedWords.has(k) && !usedWords.has(item.word);
+      });
       let picked = [...unused].sort(() => Math.random() - 0.5).slice(0, targetCount);
       if (picked.length < targetCount) {
-        const pickedWords = new Set(picked.map(item => item.word));
-        basePool.forEach(item => { if (item && item.word) usedWords.delete(item.word); });
+        const pickedKeys = new Set(picked.map(_ltWordKey));
+        basePool.forEach(item => {
+          const k = _ltWordKey(item);
+          if (k) usedWords.delete(k);
+          if (item && item.word) usedWords.delete(item.word);
+        });
         const refill = basePool
-          .filter(item => item && !pickedWords.has(item.word))
+          .filter(item => item && !pickedKeys.has(_ltWordKey(item)))
           .sort(() => Math.random() - 0.5)
           .slice(0, targetCount - picked.length);
         picked = picked.concat(refill);
       }
-      picked.forEach(item => { if (item && item.word) usedWords.add(item.word); });
+      picked.forEach(item => {
+        const k = _ltWordKey(item);
+        if (k) usedWords.add(k);
+      });
       return picked;
     }
 
@@ -1922,16 +1940,22 @@
     function pickUnused(pool) {
       if (!Array.isArray(pool) || pool.length === 0) return null;
       // Filter out already-used words
-      let available = pool.filter(item => item && !usedWords.has(item.word));
+      let available = pool.filter(item => {
+        const k = _ltWordKey(item);
+        return k && !usedWords.has(k) && !usedWords.has(item.word);
+      });
       // If all used, reset only this pool's words and start fresh
       if (available.length === 0) {
         pool.forEach(item => {
+          const k = _ltWordKey(item);
+          if (k) usedWords.delete(k);
           if (item && item.word) usedWords.delete(item.word);
         });
         available = pool;
       }
       const item = available[Math.floor(Math.random() * available.length)];
-      if (item && item.word) usedWords.add(item.word);
+      const k = _ltWordKey(item);
+      if (k) usedWords.add(k);
       return item || null;
     }
 

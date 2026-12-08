@@ -78,8 +78,18 @@
         return;
       }
 
-      const shuffled = [...pool].sort(() => Math.random() - 0.5);
-      const candidates = shuffled.slice(0, Math.min(wsWordCount * 3, shuffled.length));
+      const unusedPool = pool.filter(w => {
+        const k = String((w && w.word) || '').trim().toLowerCase();
+        return k && !usedWords.has(k) && !usedWords.has(w.word);
+      });
+      const shuffledUnused = [...unusedPool].sort(() => Math.random() - 0.5);
+      const usedPool = pool.filter(w => {
+        const k = String((w && w.word) || '').trim().toLowerCase();
+        return k && (usedWords.has(k) || usedWords.has(w.word));
+      });
+      const shuffledUsed = [...usedPool].sort(() => Math.random() - 0.5);
+      const orderedPool = shuffledUnused.concat(shuffledUsed);
+      const candidates = orderedPool.slice(0, Math.min(wsWordCount * 3, orderedPool.length));
       const words = candidates
         .map(w => ({ item: w, clean: w.word.replace(/[^a-zA-Z]/g, '').toUpperCase() }))
         .sort((a, b) => b.clean.length - a.clean.length);
@@ -93,6 +103,10 @@
         if (placed >= wsWordCount) break;
         if (wsTryPlace(clean, item, placed)) placed++;
       }
+      wsPlaced.forEach(entry => {
+        const k = String((entry && entry.item && entry.item.word) || '').trim().toLowerCase();
+        if (k) usedWords.add(k);
+      });
       trackSeenWords(wsPlaced.map(entry => entry.item), 'wordsearch');
 
       const alpha = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
