@@ -30,6 +30,7 @@
       'ipa-game-section': 'ipa-team-ui',
       'synonym-game-section': 'synonym-team-ui',
       'wordsearch-game-section': 'wordsearch-team-ui',
+      'describe-game-section': 'describe-team-ui',
       'dictation-section': 'dictation-team-ui',
       'order-sentences-section': 'order-team-ui',
       'quiz-section': 'quiz-team-ui',
@@ -73,6 +74,7 @@
       teamTurnsUsed = {};
       teamPickedStudent = '';
       _teamCalledStudents.clear();
+      if (typeof usedWords !== 'undefined' && usedWords && typeof usedWords.clear === 'function') usedWords.clear();
       renderTeamSetup();
       renderMainScoreboard();
     }
@@ -83,6 +85,7 @@
       teamTurnsUsed = {};
       teamPickedStudent = '';
       _teamCalledStudents.clear();
+      if (typeof usedWords !== 'undefined' && usedWords && typeof usedWords.clear === 'function') usedWords.clear();
       renderMainScoreboard();
       renderGameTeamUI();
     }
@@ -130,10 +133,14 @@
       const sb = document.getElementById('team-scoreboard');
       if (!sb) return;
       sb.innerHTML = '';
+      const customLbl = (typeof window.t === 'function' && window.t('teamManualCustomTitle') !== 'teamManualCustomTitle')
+        ? window.t('teamManualCustomTitle')
+        : 'Add/subtract custom points';
       teams.forEach((t, i) => {
+        const safeName = _ltEscHtml(t.name);
         const chip = document.createElement('div');
         chip.className = 'team-score-chip' + (i === currentTeamIdx ? ' active-team' : '');
-        chip.innerHTML = `<span class="team-color-dot" style="background:${t.color}"></span><span>${_ltEscHtml(t.name)}</span><strong>${t.score} pts</strong>`;
+        chip.innerHTML = `<span class="team-color-dot" style="background:${t.color}"></span><span>${safeName}</span><strong>${t.score} pts</strong><button type="button" class="team-manual-btn team-manual-minus" onclick="event.stopPropagation();manualAwardPoints(${i},-1)" title="-1 pt (${safeName})">-</button><button type="button" class="team-manual-btn team-manual-plus" onclick="event.stopPropagation();manualAwardPoints(${i},+1)" title="+1 pt (${safeName})">+</button><button type="button" class="team-manual-btn team-manual-custom" onclick="event.stopPropagation();manualPromptPoints(${i})" title="${_ltEscHtml(customLbl)}">+/-</button>`;
         sb.appendChild(chip);
       });
     }
@@ -170,6 +177,9 @@
       if (teams.length === 0) { el.classList.add('hidden'); el.innerHTML = ''; return; }
       el.classList.remove('hidden');
       const t = teams[currentTeamIdx];
+      const customLbl = (typeof window.t === 'function' && window.t('teamManualCustomTitle') !== 'teamManualCustomTitle')
+        ? window.t('teamManualCustomTitle')
+        : 'Add/subtract custom points';
       let scoreHtml = teams.map((tm, i) => {
         const isActive = i === currentTeamIdx;
         const safeName = _ltEscHtml(tm.name);
@@ -179,8 +189,9 @@
           onclick="switchToTeam(${i})">
           <span class="team-color-dot" style="background:${tm.color}"></span>
           <span style="margin:0 2px;">${safeName}: <strong>${tm.score}</strong></span>
-          <button class="team-manual-btn team-manual-minus" onclick="event.stopPropagation();manualAwardPoints(${i},-1)" title="-1 pt to ${safeName}">−</button>
-          <button class="team-manual-btn team-manual-plus"  onclick="event.stopPropagation();manualAwardPoints(${i},+1)" title="+1 pt to ${safeName}">+</button>
+          <button type="button" class="team-manual-btn team-manual-minus" onclick="event.stopPropagation();manualAwardPoints(${i},-1)" title="-1 pt to ${safeName}">-</button>
+          <button type="button" class="team-manual-btn team-manual-plus"  onclick="event.stopPropagation();manualAwardPoints(${i},+1)" title="+1 pt to ${safeName}">+</button>
+          <button type="button" class="team-manual-btn team-manual-custom" onclick="event.stopPropagation();manualPromptPoints(${i})" title="${_ltEscHtml(customLbl)}">+/-</button>
         </span>`;
       }).join('');
       const turnsLeft = turnsPerTeam - (teamTurnsUsed[currentTeamIdx] || 0);
@@ -277,8 +288,22 @@
     function manualAwardPoints(teamIdx, pts) {
       if (teamIdx < 0 || teamIdx >= teams.length) return;
       teams[teamIdx].score += pts;
-      const msg = (pts >= 0 ? `+${pts}` : `${pts}`) + ' → ' + teams[teamIdx].name;
+      const msg = (pts >= 0 ? `+${pts}` : `${pts}`) + ' pts (' + teams[teamIdx].name + ')';
       showPointsToast(pts, msg);
+    }
+
+    async function manualPromptPoints(teamIdx) {
+      if (teamIdx < 0 || teamIdx >= teams.length) return;
+      const teamName = teams[teamIdx].name;
+      const promptMsg = (typeof window.tFmt === 'function' && window.t('teamManualCustomPrompt') !== 'teamManualCustomPrompt')
+        ? window.tFmt('teamManualCustomPrompt', { team: teamName })
+        : `Add or subtract points for ${teamName} (e.g. 5, 10, -5):`;
+      if (typeof showPrompt !== 'function') return;
+      const raw = await showPrompt(promptMsg, '5');
+      if (raw === null) return;
+      const pts = parseInt(String(raw).trim(), 10);
+      if (isNaN(pts) || pts === 0) return;
+      manualAwardPoints(teamIdx, pts);
     }
 
     function nextTeamTurn() {
@@ -1614,6 +1639,34 @@
         if (el && el.parentNode) el.parentNode.removeChild(el);
       });
 
+      if (sectionId === 'describe-game-section') {
+        const card = clone.querySelector('#describe-card');
+        if (card && !(typeof describeRevealed !== 'undefined' && describeRevealed)) {
+          const wordEl = card.querySelector('#describe-target-word');
+          const defEl = card.querySelector('#describe-definition');
+          const tabooWrap = card.querySelector('#describe-taboo-wrap');
+          const metaEl = card.querySelector('#describe-meta');
+          if (wordEl) wordEl.textContent = '? ? ? ? ?';
+          if (defEl) {
+            const isMime = typeof describeMode !== 'undefined' && describeMode === 'mime';
+            if (isMime) {
+              defEl.textContent = (typeof t === 'function' && t('describeMimeProjectorPrompt') !== 'describeMimeProjectorPrompt')
+                ? t('describeMimeProjectorPrompt')
+                : 'Watch the mime and guess the secret word!';
+            } else {
+              defEl.textContent = (typeof t === 'function' && t('describeProjectorPrompt') !== 'describeProjectorPrompt')
+                ? t('describeProjectorPrompt')
+                : 'Listen carefully and guess the secret word!';
+            }
+          }
+          if (tabooWrap) tabooWrap.classList.add('hidden');
+          if (metaEl && typeof describeObj !== 'undefined' && describeObj && describeObj.word) {
+            const pos = describeObj.partOfSpeech ? (describeObj.partOfSpeech + ' · ') : '';
+            metaEl.textContent = pos + describeObj.word.length + ' letters';
+          }
+        }
+      }
+
       if (sectionId === 'gap-game-section') {
         const grammarFilterBar = clone.querySelector('#gap-grammar-filter-bar');
         if (grammarFilterBar && grammarFilterBar.parentNode) grammarFilterBar.parentNode.removeChild(grammarFilterBar);
@@ -1641,6 +1694,7 @@
       // Student-safe projection: do not expose teacher clues/answers on presenter screen.
       const teacherControlSelectors = [
         '.team-manual-btn', '.team-switch-hint',
+        '#describe-mode-row', '#describe-hide-btn', '#describe-guessed-btn', '#describe-skip-btn', '#describe-giveup-btn',
         '[onclick*="reveal"]', '[onclick*="Reveal"]', '[onclick*="clue"]', '[onclick*="Clue"]',
         '[onclick*="hint"]', '[onclick*="Hint"]', '[onclick*="unlockClue"]', '[onclick*="wsRevealAll"]',
         '[onclick*="navTo(\'main-menu\')"]',

@@ -203,6 +203,18 @@ function _parseOnnxVariantFromName(fname) {
 function _downloadFileWithRedirect(url, destPath, onChunk, maxRedirects = 5) {
   return new Promise((resolve, reject) => {
     if (maxRedirects <= 0) return reject(new Error('Too many redirects'));
+    let settled = false;
+    const finishOk = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+    const finishErr = (err) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    };
+
     const client = url.startsWith('https:') ? https : http;
     const req = client.get(url, { headers: { 'User-Agent': 'ClassManagementTools/1.0' } }, (res) => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
@@ -211,14 +223,23 @@ function _downloadFileWithRedirect(url, destPath, onChunk, maxRedirects = 5) {
           const parsed = new URL(url);
           nextUrl = new URL(nextUrl, parsed.origin).href;
         }
-        return resolve(_downloadFileWithRedirect(nextUrl, destPath, onChunk, maxRedirects - 1));
+        res.resume();
+        _downloadFileWithRedirect(nextUrl, destPath, onChunk, maxRedirects - 1).then(finishOk, finishErr);
+        return;
       }
       if (res.statusCode !== 200) {
-        return reject(new Error(`Download failed with HTTP ${res.statusCode}`));
+        res.resume();
+        return finishErr(new Error(`Download failed with HTTP ${res.statusCode}`));
       }
 
       fsSync.mkdirSync(path.dirname(destPath), { recursive: true });
       const fileStream = fsSync.createWriteStream(destPath);
+      const cleanupAndFail = (err) => {
+        try { fileStream.destroy(); } catch (_) {}
+        try { fsSync.unlinkSync(destPath); } catch (_) {}
+        finishErr(err);
+      };
+
       res.on('data', (chunk) => {
         if (typeof onChunk === 'function') {
           onChunk(chunk.length);
@@ -226,18 +247,19 @@ function _downloadFileWithRedirect(url, destPath, onChunk, maxRedirects = 5) {
       });
       res.pipe(fileStream);
       fileStream.on('finish', () => {
-        fileStream.close(() => resolve());
+        fileStream.close((closeErr) => {
+          if (closeErr) return cleanupAndFail(closeErr);
+          finishOk();
+        });
       });
-      fileStream.on('error', (err) => {
-        try { fsSync.unlinkSync(destPath); } catch (_) {}
-        reject(err);
-      });
-      res.on('error', (err) => {
-        try { fsSync.unlinkSync(destPath); } catch (_) {}
-        reject(err);
-      });
+      fileStream.on('error', cleanupAndFail);
+      res.on('error', cleanupAndFail);
+      res.on('aborted', () => cleanupAndFail(new Error('Download aborted by remote server')));
     });
-    req.on('error', reject);
+    req.setTimeout(30000, () => {
+      req.destroy(new Error('Download request timed out'));
+    });
+    req.on('error', finishErr);
   });
 }
 
@@ -1049,7 +1071,7 @@ ipcMain.handle('whisper:delete-model', async (_event, request = {}) => {
 
     const modelDir = path.join(getUserWhisperModelsDir(), modelId);
     if (fsSync.existsSync(modelDir)) {
-      await fs.rm(modelDir, { recursive: true, force: true });
+      await fs.rm(modelDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 150 });
     }
 
     const config = await loadWhisperConfig();
@@ -1215,10 +1237,7 @@ ipcMain.handle('whisper:download-model', async (event, request = {}) => {
       throw new Error('Downloaded model is incomplete: missing required config or ONNX files');
     }
 
-    if (fsSync.existsSync(destDir)) {
-      await fs.rm(destDir, { recursive: true, force: true });
-    }
-    await fs.rename(stageDir, destDir);
+    await _replaceDirFromStage(stageDir, destDir);
 
     notifyProgress({ phase: 'complete', percent: 100 });
     return { ok: true, modelId, destDir };
@@ -1450,9 +1469,10 @@ function getUserSlmModelsDir() {
  * by clamping the protobuf ir_version to <= 8 if it was exported with IR version 9 or 10.
  */
 function patchOnnxIrVersionSync(filePath) {
+  let fd = null;
   try {
     if (!fsSync.existsSync(filePath)) return false;
-    const fd = fsSync.openSync(filePath, 'r+');
+    fd = fsSync.openSync(filePath, 'r+');
     const buf = Buffer.alloc(4);
     fsSync.readSync(fd, buf, 0, 4, 0);
     // Protobuf field 1 is ir_version (varint, tag 0x08).
@@ -1461,12 +1481,14 @@ function patchOnnxIrVersionSync(filePath) {
       console.log(`[SlmModel] Clamping ONNX IR version from ${buf[1]} to 8 in ${path.basename(filePath)}`);
       buf[1] = 0x08;
       fsSync.writeSync(fd, buf, 0, 2, 0);
-      fsSync.closeSync(fd);
       return true;
     }
-    fsSync.closeSync(fd);
   } catch (err) {
     console.warn('[SlmModel] Could not inspect/patch ONNX IR version:', err?.message || err);
+  } finally {
+    if (fd !== null) {
+      try { fsSync.closeSync(fd); } catch (_) {}
+    }
   }
   return false;
 }
@@ -1833,7 +1855,7 @@ ipcMain.handle('slm:delete-model', async (_event, request = {}) => {
       return { ok: false, error: 'Invalid SLM model path' };
     }
     if (fsSync.existsSync(modelDir)) {
-      await fs.rm(modelDir, { recursive: true, force: true });
+      await fs.rm(modelDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 150 });
     }
 
     const config = await loadSlmConfig();
@@ -1879,119 +1901,176 @@ ipcMain.handle('slm:open-models-dir', async () => {
   }
 });
 
-async function _downloadSlmFilesFromRepo(event, opts) {
-  const {
-    modelId,
-    repo,
-    filesToDownload,
-    totalExpectedBytes,
-    primaryOnnxRel,
-    metaOverride
-  } = opts;
-  const userModelsDir = getUserSlmModelsDir();
-  const destDir = path.join(userModelsDir, modelId);
-  const stageDir = path.join(userModelsDir, `.tmp-${modelId}-${Date.now()}`);
+const _activeSlmDownloads = new Map();
 
-  const notifyProgress = (data) => {
-    if (event.sender && !event.sender.isDestroyed()) {
+async function _replaceDirFromStage(stageDir, destDir) {
+  if (fsSync.existsSync(destDir)) {
+    try {
+      await fs.rm(destDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 150 });
+    } catch (rmErr) {
+      if (fsSync.existsSync(destDir)) {
+        const staleDir = `${destDir}.old-${Date.now()}`;
+        try {
+          await fs.rename(destDir, staleDir);
+          fs.rm(staleDir, { recursive: true, force: true, maxRetries: 4, retryDelay: 150 }).catch(() => {});
+        } catch (_) {
+          throw rmErr;
+        }
+      }
+    }
+  }
+
+  const retryableCodes = new Set(['ENOTEMPTY', 'EPERM', 'EBUSY', 'EACCES']);
+  let lastRenameErr = null;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      if (fsSync.existsSync(destDir)) {
+        await fs.rm(destDir, { recursive: true, force: true, maxRetries: 4, retryDelay: 120 });
+      }
+      await fs.rename(stageDir, destDir);
+      return;
+    } catch (err) {
+      lastRenameErr = err;
+      if (!retryableCodes.has(err && err.code) || attempt === 4) {
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 150 * (attempt + 1)));
+    }
+  }
+
+  if (lastRenameErr && (retryableCodes.has(lastRenameErr.code) || lastRenameErr.code === 'EXDEV')) {
+    if (fsSync.existsSync(destDir)) {
+      await fs.rm(destDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 150 });
+    }
+    await fs.cp(stageDir, destDir, { recursive: true, force: true });
+    await fs.rm(stageDir, { recursive: true, force: true, maxRetries: 4, retryDelay: 120 }).catch(() => {});
+    return;
+  }
+
+  throw lastRenameErr;
+}
+
+async function _downloadSlmFilesFromRepo(event, opts) {
+  const modelId = opts && opts.modelId;
+  if (_activeSlmDownloads.has(modelId)) {
+    return { ok: false, error: 'A download for this model is already in progress.' };
+  }
+  const runDownload = async () => {
+    const {
+      repo,
+      filesToDownload,
+      totalExpectedBytes,
+      primaryOnnxRel,
+      metaOverride
+    } = opts;
+    const userModelsDir = getUserSlmModelsDir();
+    const destDir = path.join(userModelsDir, modelId);
+    const stageDir = path.join(userModelsDir, `.tmp-${modelId}-${Date.now()}`);
+
+    const notifyProgress = (data) => {
+      if (event.sender && !event.sender.isDestroyed()) {
+        try {
+          event.sender.send('slm:download-progress', {
+            modelId,
+            ...data
+          });
+        } catch (_) {}
+      }
+    };
+
+    try {
+      await fs.mkdir(userModelsDir, { recursive: true });
+      await fs.mkdir(stageDir, { recursive: true });
+
+      const expectedBytes = Math.max(1, Number(totalExpectedBytes) || 523585050);
+      let overallLoaded = 0;
+
+      notifyProgress({ phase: 'downloading', loadedBytes: 0, totalBytes: expectedBytes, percent: 0 });
+
+      for (const fileSpec of filesToDownload) {
+        if (event.sender && event.sender.isDestroyed()) {
+          throw new Error('Download aborted: window closed');
+        }
+
+        const targetFilePath = path.join(stageDir, fileSpec.local);
+        const primaryUrl = `https://huggingface.co/${repo}/resolve/main/${fileSpec.remote}`;
+        const fallbackUrl = `https://hf-mirror.com/${repo}/resolve/main/${fileSpec.remote}`;
+
+        let downloaded = false;
+        let lastErr = null;
+        const bytesBeforeFile = overallLoaded;
+
+        for (const candidateUrl of [primaryUrl, fallbackUrl]) {
+          try {
+            await _downloadFileWithRedirect(candidateUrl, targetFilePath, (chunkBytes) => {
+              overallLoaded += chunkBytes;
+              const pct = Math.min(99.9, Math.round((overallLoaded / expectedBytes) * 1000) / 10);
+              notifyProgress({
+                phase: 'downloading',
+                loadedBytes: overallLoaded,
+                totalBytes: expectedBytes,
+                percent: pct,
+                currentFile: fileSpec.remote
+              });
+            });
+            downloaded = true;
+            break;
+          } catch (dlErr) {
+            lastErr = dlErr;
+            overallLoaded = bytesBeforeFile;
+          }
+        }
+
+        if (!downloaded) {
+          if (!fileSpec.required) {
+            console.warn(`[SlmModel] Optional file ${fileSpec.remote} skipped:`, lastErr?.message);
+          } else {
+            throw new Error(`Failed to download ${fileSpec.remote}: ${lastErr?.message || 'Network error'}`);
+          }
+        }
+      }
+
+      notifyProgress({ phase: 'extracting', loadedBytes: overallLoaded, totalBytes: expectedBytes, percent: 100 });
+
+      const checkCfg = path.join(stageDir, 'config.json');
+      const checkTok = path.join(stageDir, 'tokenizer.json');
+      const checkOnnx = path.join(stageDir, primaryOnnxRel);
+      const requiredOnnxEntries = filesToDownload.filter(f => f.isOnnx && f.required);
+      const allOnnxPresent = requiredOnnxEntries.every(entry => fsSync.existsSync(path.join(stageDir, entry.local)));
+
+      if (!fsSync.existsSync(checkCfg) || !fsSync.existsSync(checkTok) || !allOnnxPresent) {
+        throw new Error('Downloaded SLM model is incomplete: missing required config, tokenizer, or ONNX files');
+      }
+
+      patchOnnxIrVersionSync(checkOnnx);
+      patchTokenizerCompatibilitySync(checkTok);
+
+      if (metaOverride && typeof metaOverride === 'object') {
+        await fs.writeFile(path.join(stageDir, 'slm-meta.json'), JSON.stringify(metaOverride, null, 2), 'utf8');
+      }
+
+      await _replaceDirFromStage(stageDir, destDir);
+
+      const existingCfg = await loadSlmConfig();
+      await saveSlmConfig({ ...existingCfg, activeModel: modelId });
+
+      notifyProgress({ phase: 'complete', percent: 100 });
+      return { ok: true, modelId, destDir, basePath: userModelsDir };
+    } catch (err) {
       try {
-        event.sender.send('slm:download-progress', {
-          modelId,
-          ...data
-        });
+        if (fsSync.existsSync(stageDir)) {
+          await fs.rm(stageDir, { recursive: true, force: true, maxRetries: 4, retryDelay: 120 });
+        }
       } catch (_) {}
+      return { ok: false, error: err?.message || String(err) };
     }
   };
 
-  try {
-    await fs.mkdir(userModelsDir, { recursive: true });
-    await fs.mkdir(stageDir, { recursive: true });
-
-    const expectedBytes = Math.max(1, Number(totalExpectedBytes) || 523585050);
-    let overallLoaded = 0;
-
-    notifyProgress({ phase: 'downloading', loadedBytes: 0, totalBytes: expectedBytes, percent: 0 });
-
-    for (const fileSpec of filesToDownload) {
-      if (event.sender && event.sender.isDestroyed()) {
-        throw new Error('Download aborted: window closed');
-      }
-
-      const targetFilePath = path.join(stageDir, fileSpec.local);
-      const primaryUrl = `https://huggingface.co/${repo}/resolve/main/${fileSpec.remote}`;
-      const fallbackUrl = `https://hf-mirror.com/${repo}/resolve/main/${fileSpec.remote}`;
-
-      let downloaded = false;
-      let lastErr = null;
-      const bytesBeforeFile = overallLoaded;
-
-      for (const candidateUrl of [primaryUrl, fallbackUrl]) {
-        try {
-          await _downloadFileWithRedirect(candidateUrl, targetFilePath, (chunkBytes) => {
-            overallLoaded += chunkBytes;
-            const pct = Math.min(99.9, Math.round((overallLoaded / expectedBytes) * 1000) / 10);
-            notifyProgress({
-              phase: 'downloading',
-              loadedBytes: overallLoaded,
-              totalBytes: expectedBytes,
-              percent: pct,
-              currentFile: fileSpec.remote
-            });
-          });
-          downloaded = true;
-          break;
-        } catch (dlErr) {
-          lastErr = dlErr;
-          overallLoaded = bytesBeforeFile;
-        }
-      }
-
-      if (!downloaded) {
-        if (!fileSpec.required) {
-          console.warn(`[SlmModel] Optional file ${fileSpec.remote} skipped:`, lastErr?.message);
-        } else {
-          throw new Error(`Failed to download ${fileSpec.remote}: ${lastErr?.message || 'Network error'}`);
-        }
-      }
-    }
-
-    notifyProgress({ phase: 'extracting', loadedBytes: overallLoaded, totalBytes: expectedBytes, percent: 100 });
-
-    const checkCfg = path.join(stageDir, 'config.json');
-    const checkTok = path.join(stageDir, 'tokenizer.json');
-    const checkOnnx = path.join(stageDir, primaryOnnxRel);
-    const requiredOnnxEntries = filesToDownload.filter(f => f.isOnnx && f.required);
-    const allOnnxPresent = requiredOnnxEntries.every(entry => fsSync.existsSync(path.join(stageDir, entry.local)));
-
-    if (!fsSync.existsSync(checkCfg) || !fsSync.existsSync(checkTok) || !allOnnxPresent) {
-      throw new Error('Downloaded SLM model is incomplete: missing required config, tokenizer, or ONNX files');
-    }
-
-    patchOnnxIrVersionSync(checkOnnx);
-    patchTokenizerCompatibilitySync(checkTok);
-
-    if (metaOverride && typeof metaOverride === 'object') {
-      await fs.writeFile(path.join(stageDir, 'slm-meta.json'), JSON.stringify(metaOverride, null, 2), 'utf8');
-    }
-
-    if (fsSync.existsSync(destDir)) {
-      await fs.rm(destDir, { recursive: true, force: true });
-    }
-    await fs.rename(stageDir, destDir);
-
-    const existingCfg = await loadSlmConfig();
-    await saveSlmConfig({ ...existingCfg, activeModel: modelId });
-
-    notifyProgress({ phase: 'complete', percent: 100 });
-    return { ok: true, modelId, destDir, basePath: userModelsDir };
-  } catch (err) {
-    try {
-      if (fsSync.existsSync(stageDir)) {
-        await fs.rm(stageDir, { recursive: true, force: true });
-      }
-    } catch (_) {}
-    return { ok: false, error: err?.message || String(err) };
-  }
+  const promise = runDownload().finally(() => {
+    _activeSlmDownloads.delete(modelId);
+  });
+  _activeSlmDownloads.set(modelId, promise);
+  return promise;
 }
 
 ipcMain.handle('slm:download-model', async (event, request = {}) => {

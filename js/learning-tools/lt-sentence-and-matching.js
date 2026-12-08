@@ -1321,7 +1321,15 @@
         if (disp) disp.textContent = '';
         return;
       }
-      currentQuoteObj = quoteBank[Math.floor(Math.random() * quoteBank.length)];
+      let availableQuotes = quoteBank.filter(q => q && !usedWords.has('quote:' + (q.quote || '')));
+      if (availableQuotes.length === 0) {
+        quoteBank.forEach(q => {
+          if (q) usedWords.delete('quote:' + (q.quote || ''));
+        });
+        availableQuotes = quoteBank;
+      }
+      currentQuoteObj = availableQuotes[Math.floor(Math.random() * availableQuotes.length)];
+      if (currentQuoteObj) usedWords.add('quote:' + (currentQuoteObj.quote || ''));
       document.getElementById('display-quote').innerHTML = `<em>"${currentQuoteObj.quote}"</em>${currentQuoteObj.author ? `<div style="font-size:1rem;font-style:normal;color:#7f8c8d;margin-top:10px;">— ${currentQuoteObj.author}</div>` : ''}`;
       quoteRenderPresenterPreview();
     }

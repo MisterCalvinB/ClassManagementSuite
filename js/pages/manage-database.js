@@ -8268,14 +8268,18 @@ Rules:
     function openLegacyExportMenu(event) {
       if (event) event.stopPropagation();
       const menu = document.getElementById('export-menu');
-      if (menu) menu.classList.toggle('hidden');
+      if (menu) {
+        const willOpen = !menu.classList.contains('is-open');
+        menu.classList.remove('hidden');
+        menu.classList.toggle('is-open', willOpen);
+      }
     }
 
     function toggleExportMenu(event) {
       if (event) event.stopPropagation();
       if (window.CmtWizard && !(event && event.shiftKey)) {
         const menu = document.getElementById('export-menu');
-        if (menu) menu.classList.add('hidden');
+        if (menu) menu.classList.remove('is-open');
         openMdbExportWizard(event);
         return;
       }
@@ -8323,7 +8327,10 @@ Rules:
           onClick: function (wiz) {
             wiz.close();
             const menu = document.getElementById('export-menu');
-            if (menu) menu.classList.remove('hidden');
+            if (menu) {
+              menu.classList.remove('hidden');
+              menu.classList.add('is-open');
+            }
           }
         },
         steps: [
@@ -8566,15 +8573,15 @@ Rules:
 
     function handleExportClick(mode) {
       const menu = document.getElementById('export-menu');
-      if (menu) menu.classList.add('hidden');
+      if (menu) menu.classList.remove('is-open');
       openColPicker(mode);
     }
 
     document.addEventListener('click', function (e) {
       const menu = document.getElementById('export-menu');
       const btn = document.getElementById('export-btn');
-      if (menu && !menu.classList.contains('hidden') && e.target !== btn && !btn.contains(e.target)) {
-        menu.classList.add('hidden');
+      if (menu && menu.classList.contains('is-open') && (!btn || (e.target !== btn && !btn.contains(e.target))) && !menu.contains(e.target)) {
+        menu.classList.remove('is-open');
       }
     });
 
@@ -12518,3 +12525,20 @@ Rules:
         }
       }
     });
+
+    window.MdbGameExportBridge = {
+      S,
+      TYPE_DEFS,
+      getTypeDef,
+      readRecords,
+      getTargetExportRows: function () {
+        if (S.selected && S.selected.size > 0) {
+          const disp = getDisplayRecords();
+          const picked = disp.filter(r => S.selected.has(r._fi + ':' + r._ri));
+          if (picked.length > 0) return picked;
+        }
+        return getDisplayRecords();
+      },
+      exportTimestamp,
+      downloadExportFile
+    };

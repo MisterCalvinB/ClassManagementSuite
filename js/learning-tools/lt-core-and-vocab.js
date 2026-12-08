@@ -1785,7 +1785,9 @@
       }
 
       activeSection = sectionId;
-      usedWords.clear();
+      if (!Array.isArray(teams) || teams.length === 0) {
+        usedWords.clear();
+      }
       document.querySelectorAll('.game').forEach(s => s.classList.add('hidden'));
 
       const target = document.getElementById(sectionId);
@@ -1883,6 +1885,7 @@
       if (activeSection === 'ipa-game-section') initIpaGame();
       if (activeSection === 'synonym-game-section') initSynGame();
       if (activeSection === 'wordsearch-game-section') initWordSearch();
+      if (activeSection === 'describe-game-section' && typeof initDescribeGame === 'function') initDescribeGame();
       if (activeSection === 'words-seen-today-section') renderWordsSeenToday();
       if (activeSection === 'list-section') renderFullList();
       if (activeSection === 'grammar-practice-section') gpInit();
@@ -1896,14 +1899,21 @@
 
     function getRandomSet(count, extraFilter) {
       const filtered = getFilteredBank();
-      let available = filtered.filter(item => !usedWords.has(item.word));
-      if (extraFilter) available = available.filter(extraFilter);
-      if (available.length < count) {
-        usedWords.clear();
-        available = extraFilter ? filtered.filter(extraFilter) : filtered;
+      const basePool = extraFilter ? filtered.filter(extraFilter) : filtered;
+      if (!basePool.length || count <= 0) return [];
+      const targetCount = Math.min(count, basePool.length);
+      const unused = basePool.filter(item => item && !usedWords.has(item.word));
+      let picked = [...unused].sort(() => Math.random() - 0.5).slice(0, targetCount);
+      if (picked.length < targetCount) {
+        const pickedWords = new Set(picked.map(item => item.word));
+        basePool.forEach(item => { if (item && item.word) usedWords.delete(item.word); });
+        const refill = basePool
+          .filter(item => item && !pickedWords.has(item.word))
+          .sort(() => Math.random() - 0.5)
+          .slice(0, targetCount - picked.length);
+        picked = picked.concat(refill);
       }
-      const picked = [...available].sort(() => Math.random() - 0.5).slice(0, Math.min(count, available.length));
-      picked.forEach(item => usedWords.add(item.word));
+      picked.forEach(item => { if (item && item.word) usedWords.add(item.word); });
       return picked;
     }
 
@@ -1913,9 +1923,11 @@
       if (!Array.isArray(pool) || pool.length === 0) return null;
       // Filter out already-used words
       let available = pool.filter(item => item && !usedWords.has(item.word));
-      // If all used, reset and start fresh
+      // If all used, reset only this pool's words and start fresh
       if (available.length === 0) {
-        usedWords.clear();
+        pool.forEach(item => {
+          if (item && item.word) usedWords.delete(item.word);
+        });
         available = pool;
       }
       const item = available[Math.floor(Math.random() * available.length)];

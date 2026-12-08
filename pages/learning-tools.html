@@ -1128,6 +1128,7 @@
       <button class="menu-btn" data-ltev-97="1" data-i18n="btnPhonetic"><img src="../assets/icons/ipa.svg" class="main-btn-icon" alt="" /> Phonetic Guess</button>
       <button class="menu-btn" data-ltev-98="1" data-i18n="btnSynAnt"><img src="../assets/icons/syn.svg" class="main-btn-icon" alt="" /> Synonyms &amp; Antonyms</button>
       <button class="menu-btn" data-ltev-99="1"><img src="../assets/icons/wordsearch.svg" class="main-btn-icon" alt="" /> Word Search</button>
+      <button class="menu-btn" id="menu-describe-btn" data-i18n="btnDescribeGuess"><img src="../assets/icons/speech-bubbles.svg" class="main-btn-icon" alt="" /> Describe &amp; Guess</button>
     </div>
     <h3 class="section-label" data-i18n="secGrammar"><img src="../assets/icons/grammar.svg" class="main-hdr-icon" alt="" /> Grammar Games</h3>
     <div class="menu-grid">
@@ -1694,6 +1695,36 @@
         <div id="ws-clues-list"></div>
       </div>
     </div>
+  </div>
+
+  <div id="describe-game-section" class="game hidden">
+    <button class="action-btn btn-back neo-back-btn" id="describe-back-btn" data-i18n="btnBack"><img src="../assets/icons/arrow-left.svg" class="btn-icon" alt="" /> <span>Back</span></button>
+    <div id="describe-team-ui" class="hidden"></div>
+    <div class="filter-mount"></div>
+    <h2 data-i18n="titleDescribeGuess">Describe &amp; Guess</h2>
+    <p class="describe-subtitle" data-i18n="describeSubtitle">Describe the secret word to your team without saying the word or any forbidden words!</p>
+    <div id="describe-mode-row" class="hangman-tries-row" style="margin-bottom:16px;flex-wrap:wrap;gap:8px;">
+      <button type="button" class="hangman-tries-btn active" id="describe-mode-taboo" data-i18n="describeModeTaboo">Taboo Mode</button>
+      <button type="button" class="hangman-tries-btn" id="describe-mode-standard" data-i18n="describeModeStandard">Standard Mode</button>
+      <button type="button" class="hangman-tries-btn" id="describe-mode-mime" data-i18n="describeModeMime">Mime Mode</button>
+      <button type="button" class="action-btn btn-grey" id="describe-hide-btn" data-i18n="describeHideCard" style="margin-left:8px;">Hide Card</button>
+    </div>
+    <div id="describe-card" class="describe-card">
+      <div id="describe-mime-badge" class="describe-mime-badge hidden" data-i18n="describeMimeBadge">Mime — Act it out silently!</div>
+      <div id="describe-target-word" class="describe-word">---</div>
+      <div id="describe-meta" class="describe-meta"></div>
+      <div id="describe-definition" class="describe-definition"></div>
+      <div id="describe-taboo-wrap" class="describe-taboo-wrap hidden">
+        <div class="describe-taboo-label" data-i18n="describeTabooLabel">Do not say:</div>
+        <div id="describe-taboo-list" class="describe-taboo-list"></div>
+      </div>
+    </div>
+    <div class="center-container describe-actions">
+      <button type="button" class="action-btn btn-green" id="describe-guessed-btn" data-i18n="describeGuessedBtn"><img src="../assets/icons/check-white.svg" class="btn-icon" alt="" /> Guessed! (+20 pts)</button>
+      <button type="button" class="action-btn btn-orange" id="describe-skip-btn" data-i18n="describeSkipBtn">Skip / Foul (-2 pts)</button>
+      <button type="button" class="action-btn btn-grey" id="describe-giveup-btn" data-i18n="describeGiveUpBtn">Give Up</button>
+    </div>
+    <div id="describe-feedback" class="feedback hidden"></div>
   </div>
 
   <div id="story-section" class="game hidden">
@@ -2379,6 +2410,7 @@
   <script src="../js/shared/dom-sync.js"></script>
   <script src="../js/learning-tools/lt-core-and-vocab.js"></script>
   <script src="../js/learning-tools/lt-sentence-and-matching.js"></script>
+  <script src="../js/learning-tools/lt-describe-game.js"></script>
   <script src="../js/learning-tools/lt-team-and-quiz.js"></script>
   <script src="../js/learning-tools/lt-rpg-data.js"></script>
   <script src="../js/learning-tools/lt-rpg-effects.js"></script>

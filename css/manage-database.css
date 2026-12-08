@@ -286,7 +286,8 @@
       background: transparent;
     }
     #app-nav .nav-group:hover .nav-group-popup,
-    #app-nav .nav-group:focus-within .nav-group-popup {
+    #app-nav .nav-group:focus-within .nav-group-popup,
+    #app-nav .nav-group-popup.is-open {
       display: flex;
       flex-direction: column;
     }

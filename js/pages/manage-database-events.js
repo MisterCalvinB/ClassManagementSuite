@@ -144,6 +144,16 @@
       el.addEventListener('click', handler);
     })();
     (function () {
+      var el = document.querySelector('[data-mdbev-32]');
+      if (!el) return;
+      var handler = function (event) {
+        var menu = document.getElementById('export-menu');
+        if (menu) menu.classList.remove('is-open');
+        if (typeof openStandaloneGameExportModal === 'function') openStandaloneGameExportModal();
+      };
+      el.addEventListener('click', handler);
+    })();
+    (function () {
       var el = document.querySelector('[data-mdbev-23]');
       if (!el) return;
       var handler = function (event) { batchSelectAll() };

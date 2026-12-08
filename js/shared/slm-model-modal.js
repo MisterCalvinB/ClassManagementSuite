@@ -686,28 +686,28 @@
         '  <div class="slm-spec-chip">',
         '    <img src="' + _resolveIconPath('zap.svg') + '" alt="" />',
         '    <span class="label">' + _t('slmRelativeSpeed', 'Speed') + ':</span>',
-        '    <span>' + (m.speedRating || '2/3') + ' (' + (m.relativeSpeed || '1.0×') + ')</span>',
+        '    <span>' + _escapeHtml(m.speedRating || '2/3') + ' (' + _escapeHtml(m.relativeSpeed || '1.0×') + ')</span>',
         '  </div>',
         '  <div class="slm-spec-chip">',
         '    <span class="label">' + _t('slmRamEstimate', 'RAM') + ':</span>',
-        '    <span>' + (m.ramEstimate || '~800 MB') + '</span>',
+        '    <span>' + _escapeHtml(m.ramEstimate || '~800 MB') + '</span>',
         '  </div>',
         '  <div class="slm-spec-chip">',
         '    <img src="' + _resolveIconPath('storage.svg') + '" alt="" />',
         '    <span class="label">' + _t('slmDiskSize', 'Size') + ':</span>',
-        '    <span>' + (m.diskSize || '~495 MB') + '</span>',
+        '    <span>' + _escapeHtml(m.diskSize || '~495 MB') + '</span>',
         '  </div>',
         '</div>',
-        '<div class="slm-progress-wrap" id="slm-progress-' + m.id + '">',
+        '<div class="slm-progress-wrap" id="slm-progress-' + safeId + '">',
         '  <div class="slm-progress-track">',
-        '    <div class="slm-progress-fill" id="slm-fill-' + m.id + '"></div>',
+        '    <div class="slm-progress-fill" id="slm-fill-' + safeId + '"></div>',
         '  </div>',
         '  <div class="slm-progress-labels">',
-        '    <span id="slm-status-' + m.id + '">' + _t('slmDownloading', 'Downloading AI Model...') + '</span>',
-        '    <span id="slm-pct-' + m.id + '">0%</span>',
+        '    <span id="slm-status-' + safeId + '">' + _t('slmDownloading', 'Downloading AI Model...') + '</span>',
+        '    <span id="slm-pct-' + safeId + '">0%</span>',
         '  </div>',
         '</div>',
-        '<div class="slm-card-actions" id="slm-actions-' + m.id + '">',
+        '<div class="slm-card-actions" id="slm-actions-' + safeId + '">',
         actionsHtml,
         '</div>'
       ].join('\n');
@@ -854,11 +854,15 @@
         throw new Error((res && res.error) || _t('slmDownloadFailed', 'Model import failed'));
       }
 
+      var importedModelId = res.modelId || targetModelId;
+      if (global.SlmService && typeof global.SlmService.listAvailableModels === 'function') {
+        await global.SlmService.listAvailableModels();
+      }
       if (global.SlmService && typeof global.SlmService.setActiveModel === 'function') {
-        await global.SlmService.setActiveModel(targetModelId);
+        await global.SlmService.setActiveModel(importedModelId);
       }
       await _renderModelsList();
-      _syncActiveSlmEverywhere(targetModelId);
+      _syncActiveSlmEverywhere(importedModelId);
 
       if (progWrap) progWrap.style.display = 'none';
       _toggleHfImportPanel(false);
@@ -869,10 +873,10 @@
       }
       if (_slmModalActiveOptions) {
         if (typeof _slmModalActiveOptions.onModelChanged === 'function') {
-          _slmModalActiveOptions.onModelChanged(targetModelId);
+          _slmModalActiveOptions.onModelChanged(importedModelId);
         }
         if (typeof _slmModalActiveOptions.onSelectModel === 'function') {
-          _slmModalActiveOptions.onSelectModel(targetModelId);
+          _slmModalActiveOptions.onSelectModel(importedModelId);
         }
       }
     } catch (err) {
@@ -949,6 +953,9 @@
       }
 
       _activeDownloadModelId = null;
+      if (global.SlmService && typeof global.SlmService.listAvailableModels === 'function') {
+        await global.SlmService.listAvailableModels();
+      }
       await slmManagerSelectModel(modelId);
     } catch (err) {
       console.error('[SlmModelModal] Download error:', err);

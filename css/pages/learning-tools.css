@@ -1426,6 +1426,126 @@ textarea.det-edit-input {
   border-color: #1a7a3a;
 }
 
+.team-manual-custom {
+  width: auto;
+  padding: 0 6px;
+  border-radius: 10px;
+  font-size: 0.72rem;
+  color: #333333;
+}
+
+.team-manual-custom:hover {
+  background: #333333;
+  color: #ffffff;
+  border-color: #333333;
+}
+
+/* --- Describe & Guess Game --- */
+.describe-subtitle {
+  text-align: center;
+  color: var(--neo-gray-dark, #475569);
+  margin: -10px auto 18px;
+  max-width: 640px;
+  font-size: 0.94rem;
+}
+
+.describe-card {
+  max-width: 640px;
+  margin: 0 auto 20px;
+  background: var(--neo-card-bg, #ffffff);
+  border: 2px solid var(--neo-border-color, #333333);
+  border-radius: var(--neo-radius-lg, 10px);
+  box-shadow: var(--neo-shadow-lg, 4px 4px 0 #555555);
+  padding: 26px 24px;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.describe-card.is-masked {
+  background: var(--neo-card-bg-subtle, #fafaf7);
+}
+
+.describe-word {
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+  font-weight: 900;
+  letter-spacing: 2px;
+  color: var(--neo-dark, #222222);
+  margin-bottom: 6px;
+  overflow-wrap: anywhere;
+}
+
+.describe-meta {
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--neo-gray-dark, #475569);
+  margin-bottom: 14px;
+}
+
+.describe-definition {
+  font-size: 1.05rem;
+  line-height: 1.5;
+  color: var(--neo-dark, #222222);
+  background: var(--neo-bg, #f5f5f0);
+  border: 1.5px solid var(--neo-border-color, #333333);
+  border-radius: var(--neo-radius-md, 6px);
+  padding: 12px 16px;
+}
+
+.describe-taboo-wrap {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 2px dashed #cbd5e1;
+}
+
+.describe-taboo-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--neo-red, #c96b6b);
+  margin-bottom: 10px;
+}
+
+.describe-taboo-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.describe-taboo-chip {
+  padding: 5px 12px;
+  background: #fdeaea;
+  color: #8b2626;
+  border: 2px solid var(--neo-red, #c96b6b);
+  border-radius: var(--neo-radius-md, 6px);
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+
+.describe-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
+
+.describe-mime-badge {
+  display: inline-block;
+  margin-bottom: 12px;
+  padding: 5px 14px;
+  background: var(--neo-yellow, #e2c96e);
+  color: var(--neo-dark, #222222);
+  border: 2px solid var(--neo-border-color, #333333);
+  border-radius: var(--neo-radius-md, 6px);
+  font-size: 0.85rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+
 #turn-banner {
   text-align: center;
   font-size: 1.3rem;
@@ -7022,29 +7142,427 @@ body.lt-project-mode #endgame-overlay {
       position: fixed;
       inset: 0;
       overflow: auto;
-      padding: 24px 28px 52px;
+      padding: clamp(18px, 2.2vw, 34px) clamp(20px, 2.8vw, 44px) clamp(70px, 8vh, 96px);
       box-sizing: border-box;
       background: var(--neo-bg, #f5f5f0);
-      color: inherit;
+      color: var(--neo-dark, #222222);
+      font-family: 'Lexend', system-ui, -apple-system, sans-serif;
       z-index: 99998;
     }
 
     .lt-proj-content {
       pointer-events: none;
       user-select: none;
-      max-width: 1200px;
+      max-width: min(1720px, 96vw);
       margin: 0 auto;
     }
 
     body.lt-project-mode .lt-proj-content > .game {
-      padding: 20px 24px 24px;
+      background: var(--neo-card-bg, #ffffff);
+      border: 2.5px solid var(--neo-border-color, #333333);
       border-radius: var(--neo-radius-lg, 10px);
+      box-shadow: var(--neo-shadow-lg, 4px 4px 0 #555555);
+      padding: clamp(24px, 2.5vw, 40px) clamp(26px, 3vw, 46px);
       box-sizing: border-box;
+      font-size: clamp(1.18rem, 1.45vw, 1.55rem);
+      line-height: 1.5;
     }
 
     body.lt-project-mode .lt-proj-content > .game > h2:first-child,
     body.lt-project-mode .lt-proj-content > .game > [id$="-team-ui"]:first-child + h2 {
       margin-top: 4px;
+    }
+
+    body.lt-project-mode .lt-proj-content > .game h2 {
+      font-size: clamp(2rem, 3.2vw, 3.1rem);
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      margin: 0 0 18px;
+      line-height: 1.15;
+    }
+
+    body.lt-project-mode .lt-proj-content > .game h2 .main-hdr-icon {
+      width: clamp(32px, 2.8vw, 44px);
+      height: clamp(32px, 2.8vw, 44px);
+    }
+
+    body.lt-project-mode .lt-proj-content > .game h3 {
+      font-size: clamp(1.45rem, 2.1vw, 2.1rem);
+      font-weight: 800;
+    }
+
+    /* Beamer scaling for shared team scoreboard, controls, badges, and inputs */
+    body.lt-project-mode .lt-proj-content #team-scoreboard {
+      gap: 14px;
+      margin: 14px 0 22px;
+    }
+
+    body.lt-project-mode .lt-proj-content .team-score-chip {
+      font-size: clamp(1.2rem, 1.55vw, 1.65rem);
+      padding: 10px 22px;
+      gap: 12px;
+      border: 2px solid var(--neo-border-color, #333333);
+      border-radius: var(--neo-radius-md, 6px);
+      box-shadow: var(--neo-shadow-sm, 2px 2px 0 #888888);
+    }
+
+    body.lt-project-mode .lt-proj-content .team-color-dot {
+      width: 20px;
+      height: 20px;
+    }
+
+    body.lt-project-mode .lt-proj-content .action-btn {
+      font-size: clamp(1.08rem, 1.35vw, 1.4rem);
+      padding: 12px 22px;
+      border-width: 2px;
+    }
+
+    body.lt-project-mode .lt-proj-content .guess-input,
+    body.lt-project-mode .lt-proj-content input[type="text"] {
+      font-size: clamp(1.25rem, 1.6vw, 1.7rem) !important;
+      padding: 12px 18px;
+      border: 2px solid var(--neo-border-color, #333333);
+    }
+
+    body.lt-project-mode .lt-proj-content .grammar-badge,
+    body.lt-project-mode .lt-proj-content .clue-header-badge,
+    body.lt-project-mode .lt-proj-content .gp-quiz-topic-badge,
+    body.lt-project-mode .lt-proj-content .gp-quiz-type-badge,
+    body.lt-project-mode .lt-proj-content .dict-diff-badge {
+      font-size: clamp(0.95rem, 1.2vw, 1.25rem);
+      padding: 7px 18px;
+      letter-spacing: 1px;
+    }
+
+    body.lt-project-mode .lt-proj-content .feedback {
+      font-size: clamp(1.3rem, 1.8vw, 1.9rem);
+      padding: 14px 20px;
+    }
+
+    /* Match & Flash Cards */
+    body.lt-project-mode .lt-proj-content .grid {
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 16px;
+      margin: 22px 0;
+    }
+
+    body.lt-project-mode .lt-proj-content .card,
+    body.lt-project-mode .lt-proj-content #match-game .card {
+      font-size: clamp(1.2rem, 1.55vw, 1.65rem);
+      padding: 18px 16px;
+      min-height: 88px;
+      border-width: 2px;
+      box-shadow: var(--neo-shadow-sm, 2px 2px 0 #888888);
+    }
+
+    body.lt-project-mode .lt-proj-content #flip-game.grid {
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    }
+
+    body.lt-project-mode .lt-proj-content .flip-card {
+      height: 290px;
+    }
+
+    body.lt-project-mode .lt-proj-content .flip-card-front {
+      font-size: clamp(1.5rem, 2vw, 2.1rem);
+      padding: 20px;
+    }
+
+    body.lt-project-mode .lt-proj-content .flip-card-back {
+      font-size: clamp(1.15rem, 1.45vw, 1.55rem);
+      padding: 20px;
+    }
+
+    /* Hangman & Scramble */
+    body.lt-project-mode .lt-proj-content .attempts-counter {
+      font-size: clamp(4.5rem, 7vw, 7rem);
+    }
+
+    body.lt-project-mode .lt-proj-content .hangman-tries-label,
+    body.lt-project-mode .lt-proj-content .hangman-tries-btn {
+      font-size: clamp(0.95rem, 1.2vw, 1.25rem);
+      padding: 6px 14px;
+    }
+
+    body.lt-project-mode .lt-proj-content .word-display {
+      font-size: clamp(2.8rem, 4.8vw, 5rem);
+      letter-spacing: clamp(8px, 1vw, 16px);
+      margin: 28px 0;
+    }
+
+    body.lt-project-mode .lt-proj-content .keyboard {
+      gap: 10px;
+      max-width: min(1160px, 100%);
+      margin: 0 auto;
+    }
+
+    body.lt-project-mode .lt-proj-content .key {
+      width: clamp(56px, 4.6vw, 78px);
+      height: clamp(56px, 4.6vw, 78px);
+      font-size: clamp(1.55rem, 2vw, 2.15rem);
+      border-width: 2px;
+    }
+
+    body.lt-project-mode .lt-proj-content .letter-bag {
+      gap: 12px;
+      padding: 18px;
+      min-height: 92px;
+    }
+
+    body.lt-project-mode .lt-proj-content .letter-slot {
+      width: clamp(60px, 5vw, 84px);
+      height: clamp(60px, 5vw, 84px);
+      font-size: clamp(2rem, 2.6vw, 2.8rem);
+      border-width: 2.5px;
+    }
+
+    body.lt-project-mode .lt-proj-content .scramble-def {
+      font-size: clamp(1.7rem, 2.4vw, 2.55rem);
+      padding: 22px 28px;
+    }
+
+    /* Clue Quest, Sentence Builder, Quote Analyser, Gap Fill */
+    body.lt-project-mode .lt-proj-content .clue-def,
+    body.lt-project-mode .lt-proj-content .clue-box {
+      font-size: clamp(1.65rem, 2.3vw, 2.45rem);
+      padding: 18px 24px;
+      min-height: 54px;
+    }
+
+    body.lt-project-mode .lt-proj-content .clue-word-live {
+      font-size: clamp(2rem, 3vw, 3.1rem);
+      min-width: 140px;
+    }
+
+    body.lt-project-mode .lt-proj-content .sentence-example-box {
+      font-size: clamp(1.6rem, 2.2vw, 2.35rem);
+      padding: 22px 26px;
+    }
+
+    body.lt-project-mode .lt-proj-content .sentence-area {
+      min-height: 108px;
+      padding: 18px;
+      gap: 12px;
+    }
+
+    body.lt-project-mode .lt-proj-content #display-quote {
+      font-size: clamp(1.85rem, 2.6vw, 2.75rem);
+      padding: 28px 32px;
+      line-height: 1.5;
+    }
+
+    body.lt-project-mode .lt-proj-content .analysis-box {
+      font-size: clamp(1.3rem, 1.75vw, 1.85rem);
+      padding: 16px 22px;
+    }
+
+    body.lt-project-mode .lt-proj-content #gap-sentence-display {
+      font-size: clamp(1.8rem, 2.5vw, 2.65rem);
+      line-height: 2.1;
+      padding: 26px 32px;
+    }
+
+    body.lt-project-mode .lt-proj-content .gap-word {
+      min-width: 110px;
+      padding: 0 10px;
+      border-bottom-width: 3px;
+    }
+
+    /* Find the Error */
+    body.lt-project-mode .lt-proj-content .error-mode-tab {
+      font-size: clamp(1.05rem, 1.35vw, 1.4rem);
+      padding: 10px 22px;
+    }
+
+    body.lt-project-mode .lt-proj-content .error-progress {
+      font-size: clamp(1.05rem, 1.3vw, 1.35rem);
+    }
+
+    body.lt-project-mode .lt-proj-content .error-choice-btn {
+      font-size: clamp(1.75rem, 2.4vw, 2.55rem);
+      padding: 20px 26px;
+      margin: 10px 0;
+      border-width: 2px;
+    }
+
+    body.lt-project-mode .lt-proj-content .error-sentence-card {
+      font-size: clamp(1.6rem, 2.2vw, 2.35rem);
+      padding: 22px 28px;
+    }
+
+    body.lt-project-mode .lt-proj-content .error-rewrite-input {
+      font-size: clamp(1.45rem, 1.9vw, 2rem);
+      padding: 16px 20px;
+    }
+
+    body.lt-project-mode .lt-proj-content .error-explanation-box {
+      font-size: clamp(1.25rem, 1.6vw, 1.7rem);
+      padding: 18px 24px;
+    }
+
+    /* IPA, Synonyms/Antonyms, Grammar Practice, Quiz */
+    body.lt-project-mode .lt-proj-content .ipa-score-bar,
+    body.lt-project-mode .lt-proj-content .syn-score-bar,
+    body.lt-project-mode .lt-proj-content .gp-stat-bar,
+    body.lt-project-mode .lt-proj-content .dict-score-bar {
+      max-width: min(1100px, 100%);
+    }
+
+    body.lt-project-mode .lt-proj-content .ipa-stat-num,
+    body.lt-project-mode .lt-proj-content .syn-stat-num,
+    body.lt-project-mode .lt-proj-content .gp-stat-num,
+    body.lt-project-mode .lt-proj-content .dict-stat-num {
+      font-size: clamp(2rem, 2.8vw, 2.9rem);
+    }
+
+    body.lt-project-mode .lt-proj-content .ipa-stat-lbl,
+    body.lt-project-mode .lt-proj-content .syn-stat-lbl,
+    body.lt-project-mode .lt-proj-content .gp-stat-lbl,
+    body.lt-project-mode .lt-proj-content .dict-stat-lbl {
+      font-size: clamp(0.85rem, 1.05vw, 1.1rem);
+    }
+
+    body.lt-project-mode .lt-proj-content #ipa-game-section .ipa-display {
+      font-size: clamp(3.2rem, 5vw, 5.2rem);
+      padding: 34px 28px;
+    }
+
+    body.lt-project-mode .lt-proj-content .ipa-choice-grid,
+    body.lt-project-mode .lt-proj-content .syn-choice-grid {
+      max-width: min(1000px, 100%);
+      gap: 16px;
+    }
+
+    body.lt-project-mode .lt-proj-content .ipa-choice-btn,
+    body.lt-project-mode .lt-proj-content .syn-choice-btn {
+      font-size: clamp(1.8rem, 2.5vw, 2.6rem);
+      padding: 22px 18px;
+      border-width: 2px;
+    }
+
+    body.lt-project-mode .lt-proj-content .syn-word-card .syn-word {
+      font-size: clamp(2.8rem, 4.4vw, 4.5rem);
+    }
+
+    body.lt-project-mode .lt-proj-content .syn-word-card .syn-def {
+      font-size: clamp(1.25rem, 1.6vw, 1.7rem);
+    }
+
+    body.lt-project-mode .lt-proj-content #quiz-section .gp-quiz-card,
+    body.lt-project-mode .lt-proj-content #quiz-section .ipa-score-bar {
+      max-width: min(1360px, 100%);
+    }
+
+    body.lt-project-mode .lt-proj-content .gp-quiz-question,
+    body.lt-project-mode .lt-proj-content #quiz-section #quiz-question {
+      font-size: clamp(1.7rem, 2.4vw, 2.5rem);
+      line-height: 1.45;
+    }
+
+    body.lt-project-mode .lt-proj-content #quiz-section .quiz-meta-line {
+      font-size: clamp(1.05rem, 1.35vw, 1.4rem);
+    }
+
+    body.lt-project-mode .lt-proj-content #quiz-section #quiz-choice-grid {
+      gap: 16px;
+    }
+
+    /* Wordsearch, Story, Dictation, Order Sentences */
+    body.lt-project-mode .lt-proj-content .ws-cell {
+      width: clamp(40px, 3.2vw, 56px);
+      height: clamp(40px, 3.2vw, 56px);
+      font-size: clamp(1.15rem, 1.45vw, 1.6rem);
+    }
+
+    body.lt-project-mode .lt-proj-content .ws-clues-title {
+      font-size: clamp(1.05rem, 1.3vw, 1.35rem);
+    }
+
+    body.lt-project-mode .lt-proj-content .ws-clue-item {
+      font-size: clamp(1.15rem, 1.45vw, 1.55rem);
+      padding: 8px 12px;
+    }
+
+    body.lt-project-mode .lt-proj-content #story-reader {
+      max-width: min(1320px, 100%);
+    }
+
+    body.lt-project-mode .lt-proj-content .story-reader-title {
+      font-size: clamp(1.6rem, 2.2vw, 2.3rem);
+    }
+
+    body.lt-project-mode .lt-proj-content .story-passage {
+      font-size: clamp(1.4rem, 1.9vw, 2rem);
+      line-height: 1.7;
+      padding: 32px 38px;
+    }
+
+    body.lt-project-mode .lt-proj-content .story-choice-btn {
+      font-size: clamp(1.25rem, 1.65vw, 1.75rem);
+      padding: 18px 24px;
+    }
+
+    body.lt-project-mode .lt-proj-content .dict-game-title {
+      font-size: clamp(1.5rem, 2vw, 2.1rem);
+    }
+
+    body.lt-project-mode .lt-proj-content #dict-text-display {
+      font-size: clamp(1.55rem, 2.1vw, 2.2rem);
+      line-height: 2.3;
+      padding: 28px 34px;
+    }
+
+    body.lt-project-mode .lt-proj-content #os-sentence-list {
+      max-width: min(1280px, 100%);
+    }
+
+    body.lt-project-mode .lt-proj-content .os-item {
+      font-size: clamp(1.35rem, 1.8vw, 1.9rem);
+      padding: 18px 24px;
+      gap: 16px;
+    }
+
+    body.lt-project-mode .lt-proj-content .os-num {
+      min-width: 40px;
+      height: 40px;
+      font-size: clamp(1.05rem, 1.3vw, 1.35rem);
+    }
+
+    /* Projected Timer & Overlays */
+    body.lt-project-mode #timer-bar-container {
+      height: 16px;
+      z-index: 100000;
+    }
+
+    body.lt-project-mode #timer-display {
+      bottom: 24px;
+      right: 28px;
+      z-index: 100000;
+      font-size: clamp(1.75rem, 2.6vw, 2.7rem);
+      padding: 12px 24px;
+      min-width: 112px;
+      border-width: 2.5px;
+      box-shadow: var(--neo-shadow-lg, 4px 4px 0 #555555);
+    }
+
+    body.lt-project-mode #success-overlay,
+    body.lt-project-mode #failure-overlay,
+    body.lt-project-mode #word-detail-overlay {
+      z-index: 100000;
+    }
+
+    body.lt-project-mode #endgame-modal {
+      max-width: min(680px, 90vw);
+      padding: 38px 36px;
+    }
+
+    body.lt-project-mode #endgame-modal h3 {
+      font-size: clamp(2rem, 2.8vw, 2.8rem);
+    }
+
+    body.lt-project-mode .endgame-score-row {
+      font-size: clamp(1.3rem, 1.75vw, 1.8rem);
+      padding: 14px 20px;
     }
 
     #lt-proj-toast-stack {
@@ -7060,11 +7578,11 @@ body.lt-project-mode #endgame-overlay {
     }
 
     .lt-proj-points-toast {
-      padding: 12px 22px;
+      padding: 14px 26px;
       border-radius: var(--neo-radius-lg, 10px);
       border: 2px solid var(--neo-border-color, #333333);
       box-shadow: var(--neo-shadow-lg, 4px 4px 0 #555555);
-      font-size: 1.45rem;
+      font-size: clamp(1.6rem, 2.2vw, 2.3rem);
       font-weight: 800;
       color: #ffffff;
       font-family: inherit;
