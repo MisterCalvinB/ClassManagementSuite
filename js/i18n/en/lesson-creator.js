@@ -588,5 +588,6 @@
   "lcExpWizConfirmHeading": "Ready to export lesson",
   "lcExpWizConfirmSub": "Click Export to choose where to save your file.",
   "lcExpSummaryPreset": "Style:",
-  "lcExpSummaryFmt": "Format:"
+  "lcExpSummaryFmt": "Format:",
+  "lcExportFmtOdsDesc": "Workbook Sheets (.ods)"
 });

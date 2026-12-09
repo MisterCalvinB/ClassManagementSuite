@@ -520,14 +520,17 @@
       var relPath = String(rawPath).replace(/\\/g, '/');
       if (/(^|\/)(history|trash|backups|node_modules)(\/|$)/i.test(relPath)) return;
       var fileName = relPath.split('/').pop();
+      var isViewerFile = /\.(pdf|epub|png|jpe?g|webp|gif|bmp|svg|avif)$/i.test(fileName);
       nextDynamic.push({
         id: 'doc:' + relPath,
         cat: 'doc',
         catLabel: _t('qsCatDoc', 'Document'),
         title: fileName,
         sub: 'user/document-editor/docs/' + relPath,
-        icon: 'document-editor.svg',
-        url: _pageHref('document-editor.html') + '?editTarget=docEditorDocs&editRelPath=' + encodeURIComponent(relPath)
+        icon: isViewerFile ? 'viewer.svg' : 'document-editor.svg',
+        url: isViewerFile
+          ? (_pageHref('viewer.html') + '?openTarget=docEditorDocs&openRelPath=' + encodeURIComponent(relPath))
+          : (_pageHref('document-editor.html') + '?editTarget=docEditorDocs&editRelPath=' + encodeURIComponent(relPath))
       });
     });
 

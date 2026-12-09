@@ -645,12 +645,6 @@
       el.addEventListener('click', handler);
     })();
     (function () {
-      var el = document.querySelector('[data-ltev-107]');
-      if (!el) return;
-      var handler = function (event) { navTo('grammar-practice-section') };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
       var el = document.querySelector('[data-ltev-108]');
       if (!el) return;
       var handler = function (event) { navTo('words-seen-today-section') };
@@ -660,18 +654,6 @@
       var el = document.querySelector('[data-ltev-109]');
       if (!el) return;
       var handler = function (event) { navTo('flip-game-section') };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-ltev-110]');
-      if (!el) return;
-      var handler = function (event) { navTo('quote-game-section') };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-ltev-111]');
-      if (!el) return;
-      var handler = function (event) { navTo('story-section') };
       el.addEventListener('click', handler);
     })();
     (function () {
@@ -1002,36 +984,6 @@
       var el = document.querySelector('[data-ltev-173]');
       if (!el) return;
       var handler = function (event) { selectRandomSentence() };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-ltev-174]');
-      if (!el) return;
-      var handler = function (event) { navTo('main-menu') };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-ltev-175]');
-      if (!el) return;
-      var handler = function (event) { checkQuoteAnalysis() };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-ltev-176]');
-      if (!el) return;
-      var handler = function (event) { handleQuoteClue() };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-ltev-177]');
-      if (!el) return;
-      var handler = function (event) { revealFullAnalysis() };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-ltev-178]');
-      if (!el) return;
-      var handler = function (event) { nextTeamTurn(); initQuoteGame(); };
       el.addEventListener('click', handler);
     })();
     (function () {
@@ -1368,102 +1320,6 @@
       var el = document.querySelector('[data-ltev-234]');
       if (!el) return;
       var handler = function (event) { wsRevealAll() };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-ltev-235]');
-      if (!el) return;
-      var handler = function (event) { navTo('main-menu') };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-ltev-236]');
-      if (!el) return;
-      var handler = function (event) { onStorySourceChanged() };
-      el.addEventListener('change', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-ltev-237]');
-      if (!el) return;
-      var handler = function (event) { storyGoBackStep() };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-ltev-238]');
-      if (!el) return;
-      var handler = function (event) { storyBackToLibrary() };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-ltev-239]');
-      if (!el) return;
-      var handler = function (event) { navTo('main-menu') };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-ltev-240]');
-      if (!el) return;
-      var handler = function (event) { gpSetMode('reference') };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-ltev-241]');
-      if (!el) return;
-      var handler = function (event) { gpSetMode('quiz') };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-ltev-242]');
-      if (!el) return;
-      var handler = function (event) { gpSetMode('browse') };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-ltev-243]');
-      if (!el) return;
-      var handler = function (event) { gpApplyFilters() };
-      el.addEventListener('change', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-ltev-244]');
-      if (!el) return;
-      var handler = function (event) { gpApplyFilters() };
-      el.addEventListener('change', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-ltev-245]');
-      if (!el) return;
-      var handler = function (event) { gpApplyFilters() };
-      el.addEventListener('input', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-ltev-246]');
-      if (!el) return;
-      var handler = function (event) { gpCheckAnswer() };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-ltev-247]');
-      if (!el) return;
-      var handler = function (event) { gpShowHint() };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-ltev-248]');
-      if (!el) return;
-      var handler = function (event) { gpRevealAnswer() };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-ltev-249]');
-      if (!el) return;
-      var handler = function (event) { gpNextQuiz() };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-ltev-250]');
-      if (!el) return;
-      var handler = function (event) { document.getElementById('gp-topic-detail').classList.add('hidden'); document.getElementById('gp-browse-list').style.display='grid'; };
       el.addEventListener('click', handler);
     })();
     (function () {

@@ -588,5 +588,6 @@
   "lcExpWizConfirmHeading": "Prêt à exporter le cours",
   "lcExpWizConfirmSub": "Cliquez sur Exporter pour choisir où enregistrer votre fichier.",
   "lcExpSummaryPreset": "Style :",
-  "lcExpSummaryFmt": "Format :"
+  "lcExpSummaryFmt": "Format :",
+  "lcExportFmtOdsDesc": "Feuilles de calcul (.ods)"
 });

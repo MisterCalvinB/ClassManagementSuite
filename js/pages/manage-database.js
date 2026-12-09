@@ -1369,6 +1369,7 @@
 
       if (typeKey === 'wordbanks') {
         addStr('word');
+        addStr('root');
         addStr('ipa');
         addStr('partOfSpeech');
         addStr('level');
@@ -2285,6 +2286,8 @@
       const anyLoaded = S.files.some(f => f.status === 'loaded');
       const loadedCount = S.files.filter(f => f.status === 'loaded').length;
       $('dedup-btn').style.display = anyLoaded ? '' : 'none';
+      const rootFamBtn = $('root-families-btn');
+      if (rootFamBtn) rootFamBtn.style.display = (anyLoaded && S.typeKey === 'wordbanks') ? '' : 'none';
       $('merge-btn').style.display = loadedCount > 1 ? '' : 'none';
       const expDropdown = $('export-dropdown');
       if (expDropdown) expDropdown.style.display = anyLoaded ? 'inline-block' : 'none';
@@ -3713,6 +3716,8 @@
       }
       const copyBtn = $('edit-copy-to-btn');
       if (copyBtn) copyBtn.style.display = '';
+      const rootMergeBtn = $('edit-root-merge-btn');
+      if (rootMergeBtn) rootMergeBtn.style.display = (S.typeKey === 'wordbanks') ? '' : 'none';
       const linksBtn = $('edit-links-btn');
       if (linksBtn) {
         linksBtn.style.display = '';
@@ -3749,6 +3754,8 @@
       }
       const copyBtn = $('edit-copy-to-btn');
       if (copyBtn) copyBtn.style.display = 'none';
+      const rootMergeBtn = $('edit-root-merge-btn');
+      if (rootMergeBtn) rootMergeBtn.style.display = 'none';
       const linksBtn = $('edit-links-btn');
       if (linksBtn) linksBtn.style.display = 'none';
       $('edit-bg').classList.remove('hidden');
@@ -11670,10 +11677,16 @@ Rules:
       });
       const editBtn = $('batch-edit-btn');
       const autofillBtn = $('batch-autofill-btn');
+      const rootMergeBtn = $('batch-root-merge-btn');
       const copyBtn = $('batch-copy-btn');
       const delBtn = $('batch-del-btn');
       if (editBtn) { editBtn.style.display = show ? '' : 'none'; editBtn.disabled = count === 0; }
       if (autofillBtn) { autofillBtn.style.display = show ? '' : 'none'; autofillBtn.disabled = (count === 0 && allRows.length === 0); }
+      if (rootMergeBtn) {
+        const showRm = show && S.typeKey === 'wordbanks';
+        rootMergeBtn.style.display = showRm ? '' : 'none';
+        rootMergeBtn.disabled = count < 2;
+      }
       if (copyBtn) { copyBtn.style.display = show ? '' : 'none'; copyBtn.disabled = count === 0; }
       if (delBtn) { delBtn.style.display = show ? '' : 'none'; delBtn.disabled = count === 0; }
       const countEl = $('batch-count');
@@ -12608,4 +12621,16 @@ Rules:
       },
       exportTimestamp,
       downloadExportFile
+    };
+
+    window.MdbRootMergeBridge = {
+      S,
+      saveFile,
+      buildSchema,
+      getAllRecords,
+      getDisplayRecords,
+      renderAll,
+      batchKey,
+      closeBatchPanel,
+      getCustomColumns
     };

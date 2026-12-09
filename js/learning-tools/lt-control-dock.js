@@ -25,7 +25,6 @@ function _ltIsDockAllowed() {
 function _ltIsSectionPresentable(sectionId) {
   if (!sectionId) return false;
   return sectionId.endsWith('-game-section')
-    || sectionId === 'story-section'
     || sectionId === 'dictation-section'
     || sectionId === 'order-sentences-section'
     || sectionId === 'quiz-section'

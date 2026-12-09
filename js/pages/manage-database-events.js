@@ -898,6 +898,30 @@
         if (typeof rebuildAiPromptText === 'function') rebuildAiPromptText();
       });
     });
+    var rootFamiliesBtn = document.getElementById('root-families-btn');
+    if (rootFamiliesBtn) {
+      rootFamiliesBtn.addEventListener('click', function () {
+        if (window.MdbRootMerge && typeof window.MdbRootMerge.openRootFamilyScanner === 'function') {
+          window.MdbRootMerge.openRootFamilyScanner();
+        }
+      });
+    }
+    var batchRootMergeBtn = document.getElementById('batch-root-merge-btn');
+    if (batchRootMergeBtn) {
+      batchRootMergeBtn.addEventListener('click', function () {
+        if (window.MdbRootMerge && typeof window.MdbRootMerge.openFromBatchSelection === 'function') {
+          window.MdbRootMerge.openFromBatchSelection();
+        }
+      });
+    }
+    var editRootMergeBtn = document.getElementById('edit-root-merge-btn');
+    if (editRootMergeBtn) {
+      editRootMergeBtn.addEventListener('click', function () {
+        if (window.MdbRootMerge && typeof window.MdbRootMerge.openFromEditModal === 'function') {
+          window.MdbRootMerge.openFromEditModal();
+        }
+      });
+    }
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', bindEvents);

@@ -1258,7 +1258,7 @@
       || document.getElementById('ff-question')
       || document.querySelector('#edit-body input[type="text"]');
 
-    var primaryVal = (primaryEl ? primaryEl.value : '').trim();
+    var primaryVal = String((primaryEl && primaryEl.value != null) ? primaryEl.value : '').trim();
     if (!primaryVal && fieldKey !== primaryKey) {
       if (typeof window.showToast === 'function') {
         window.showToast(_t('mdbAiSeedRequired', 'Please enter a word or title first.'), true);
@@ -1274,7 +1274,11 @@
       if (!f || !f.key) return;
       var inputEl = document.getElementById('ff-' + f.key);
       if (inputEl) {
-        formRec[f.key] = inputEl.type === 'checkbox' ? !!inputEl.checked : inputEl.value.trim();
+        if (inputEl.type === 'checkbox') {
+          formRec[f.key] = !!inputEl.checked;
+        } else if (inputEl.value !== undefined && inputEl.value !== null) {
+          formRec[f.key] = String(inputEl.value).trim();
+        }
       }
     });
 
@@ -1380,7 +1384,7 @@
       || document.getElementById('ff-question')
       || document.querySelector('#edit-body input[type="text"]');
 
-    var primaryVal = (primaryEl ? primaryEl.value : '').trim();
+    var primaryVal = String((primaryEl && primaryEl.value != null) ? primaryEl.value : '').trim();
     if (!primaryVal) {
       if (typeof window.showToast === 'function') {
         window.showToast(_t('mdbAiSeedRequired', 'Please enter a word, title, or seed term first.'), true);
@@ -1399,10 +1403,12 @@
       if (el) {
         if (el.type === 'checkbox') {
           formRec[f.key] = !!el.checked;
-        } else {
-          var val = el.value.trim();
+        } else if (el.value !== undefined && el.value !== null) {
+          var val = String(el.value).trim();
           formRec[f.key] = val;
           if (!val) missingKeys.push(f.key);
+        } else {
+          missingKeys.push(f.key);
         }
       } else {
         missingKeys.push(f.key);

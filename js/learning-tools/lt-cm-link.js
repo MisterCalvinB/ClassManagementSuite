@@ -53,7 +53,6 @@
       'scramble-game-section': 'Scrambled Word',
       'clue-game-section': 'Word Quest',
       'sentence-game-section': 'Sentence Builder',
-      'quote-game-section': 'Quote Analyser',
       'gap-game-section': 'Gap Fill',
       'error-game-section': 'Find the Error',
       'ipa-game-section': 'Phonetic Guess',
@@ -62,8 +61,7 @@
       'describe-game-section': 'Describe & Guess',
       'dictation-section': 'Dictation',
       'order-sentences-section': 'Order Sentences',
-      'quiz-section': 'Quiz',
-      'grammar-practice-section': 'Grammar Practice'
+      'quiz-section': 'Quiz'
     };
     return map[sec] || 'Learning Tools';
   }

@@ -588,5 +588,6 @@
   "lcExpWizConfirmHeading": "Bereit zum Exportieren",
   "lcExpWizConfirmSub": "Klicken Sie auf Exportieren, um den Speicherort zu wählen.",
   "lcExpSummaryPreset": "Stil:",
-  "lcExpSummaryFmt": "Format:"
+  "lcExpSummaryFmt": "Format:",
+  "lcExportFmtOdsDesc": "Tabellenblätter (.ods)"
 });

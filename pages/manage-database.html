@@ -71,6 +71,7 @@
           <button type="button" class="nav-pop-item" id="view-toggle-btn" data-mdbev-10="1" style="display:none" data-i18n-help="hhMdbViewToggle" data-hover-help="Switch between table view and card view."></button>
           <hr class="nav-pop-sep">
           <button type="button" class="nav-pop-item" id="dedup-btn" data-mdbev-11="1" style="display:none" data-i18n-help="hhMdbDedup" data-hover-help="Find and remove duplicate entries in the active database."><img src="../assets/icons/clear.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnRemoveDupes">Remove Dupes</span></button>
+          <button type="button" class="nav-pop-item" id="root-families-btn" style="display:none" data-i18n-help="hhMdbRootFamilies" data-hover-help="Find and merge or connect words sharing the same root."><img src="../assets/icons/merge.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnRootFamilies">Find Root Families</span></button>
           <button type="button" class="nav-pop-item mdb-pop-ai" id="ai-studio-btn" data-mdbev-8="1" style="display:none" data-hover-help="Open AI Generation Studio"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnAiStudio">AI Studio</span></button>
           <button type="button" class="nav-pop-item" id="ai-prompt-btn" data-mdbev-9="1" style="display:none" data-i18n-help="hhMdbAiPrompt" data-hover-help="Copy a ready-to-paste AI prompt formatted for this database's columns."><img src="../assets/icons/copy.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnAiPrompt">AI Prompt</span></button>
         </div>
@@ -85,6 +86,7 @@
           <hr class="nav-pop-sep">
           <button type="button" class="nav-pop-item" id="batch-edit-btn" data-mdbev-25="1" style="display:none" disabled><img src="../assets/icons/gear.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnBatchEdit">Batch Edit</span></button>
           <button type="button" class="nav-pop-item" id="batch-autofill-btn" data-mdbev-26="1" style="display:none" disabled><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnBatchAutofill">Batch Autofill</span></button>
+          <button type="button" class="nav-pop-item" id="batch-root-merge-btn" style="display:none" disabled><img src="../assets/icons/merge.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnBatchRootMerge">Merge / Connect by Root…</span></button>
           <button type="button" class="nav-pop-item" id="batch-copy-btn" data-mdbev-27="1" style="display:none" disabled><img src="../assets/icons/copy.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnCopyToFile">Copy to file…</span></button>
           <hr class="nav-pop-sep">
           <button type="button" class="nav-pop-item mdb-pop-danger" id="batch-del-btn" data-mdbev-28="1" style="display:none" disabled><img src="../assets/icons/delete.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnDelSelected">Del Selected</span></button>
@@ -199,6 +201,7 @@
       <div class="modal-ft">
         <button class="btn btn-secondary" id="edit-links-btn" style="margin-right:8px;display:none;" data-mdbev-34="1"><img src="../assets/icons/links.svg" class="btn-icon btn-icon-xs" alt="" /> <span id="edit-links-btn-text">[LINKS &amp; TAGS]</span></button>
         <button class="btn btn-secondary" id="edit-copy-to-btn" style="margin-right:auto;display:none;" data-mdbev-35="1"><img src="../assets/icons/copy.svg" class="btn-icon btn-icon-xs" alt="" /> <span data-i18n="mdbBtnCopyToFile">Copy to file…</span></button>
+        <button type="button" class="btn btn-secondary" id="edit-root-merge-btn" style="display:none;"><img src="../assets/icons/merge.svg" class="btn-icon btn-icon-xs" alt="" /> <span data-i18n="mdbBtnEditRootMerge">Merge / Connect…</span></button>
         <button class="btn btn-secondary" data-mdbev-36="1" data-i18n="mdbBtnCancel">Cancel</button>
         <button class="btn btn-primary" data-mdbev-37="1" data-i18n="mdbBtnSave"><img src="../assets/icons/save.svg" class="btn-icon" alt="" /> Save</button>
       </div>
@@ -926,6 +929,18 @@
     </div>
   </div>
 
+  <!-- Word Root Merge / Connect Modal -->
+  <div id="root-merge-bg" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="root-merge-title">
+    <div class="modal mdb-rm-modal">
+      <div class="modal-hd">
+        <span id="root-merge-title" data-i18n="mdbRmModalTitle">Merge / Connect Words by Root</span>
+        <button type="button" class="modal-x" data-rm-action="close" aria-label="Close"><img src="../assets/icons/close.svg" class="btn-icon btn-icon-xs" alt="Close" /></button>
+      </div>
+      <div class="modal-bd" id="root-merge-body"></div>
+      <div class="modal-ft" id="root-merge-footer"></div>
+    </div>
+  </div>
+
   <script src="../js/pages/manage-database.js"></script>
   <script src="../js/manage-database/standalone-game-catalog.js"></script>
   <script src="../js/manage-database/standalone-game-css.js"></script>
@@ -934,6 +949,7 @@
   <script src="../js/manage-database/standalone-game-builder.js"></script>
   <script src="../js/manage-database/standalone-game-modal.js"></script>
   <script src="../js/pages/manage-database-ai-prompt.js"></script>
+  <script src="../js/manage-database/word-root-merge.js"></script>
   <script src="../js/pages/manage-database-events.js"></script>
   <script src="../js/pages/manage-database-import-modal.js"></script>
 </body>

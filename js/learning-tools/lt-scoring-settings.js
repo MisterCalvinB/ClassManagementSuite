@@ -90,10 +90,6 @@
       clue: () => typeof getWordHint === 'function' && getWordHint(),
       reveal: () => typeof revealSentenceAnswer === 'function' && revealSentenceAnswer()
     },
-    'quote-game-section': {
-      clue: () => typeof handleQuoteClue === 'function' && handleQuoteClue(),
-      reveal: () => typeof revealFullAnalysis === 'function' && revealFullAnalysis()
-    },
     'gap-game-section': {
       clue: () => typeof revealGapClue === 'function' && revealGapClue(),
       reveal: () => typeof revealGap === 'function' && revealGap()
@@ -113,10 +109,6 @@
     'wordsearch-game-section': {
       clue: () => typeof wsHintFirstLetter === 'function' && wsHintFirstLetter(),
       reveal: () => typeof wsRevealAll === 'function' && wsRevealAll()
-    },
-    'grammar-practice-section': {
-      clue: () => typeof gpShowHint === 'function' && gpShowHint(),
-      reveal: () => typeof gpRevealAnswer === 'function' && gpRevealAnswer()
     },
     'dictation-section': {
       clue: null,

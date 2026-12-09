@@ -588,5 +588,6 @@
   "lcExpWizConfirmHeading": "Pronto per esportare la lezione",
   "lcExpWizConfirmSub": "Fai clic su Esporta per scegliere dove salvare il file.",
   "lcExpSummaryPreset": "Stile:",
-  "lcExpSummaryFmt": "Formato:"
+  "lcExpSummaryFmt": "Formato:",
+  "lcExportFmtOdsDesc": "Fogli di lavoro (.ods)"
 });

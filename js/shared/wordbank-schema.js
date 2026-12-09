@@ -15,6 +15,7 @@
   // Canonical field -> compact abbreviated key
   const CANONICAL_TO_SHORT = Object.freeze({
     word: 'w',
+    root: 'rt',
     sourceLanguage: 'lang',
     english: 'en',
     french: 'fr',
@@ -45,6 +46,8 @@
     w: 'word',
     term: 'word',
     lemma: 'word',
+    rt: 'root',
+    wordFamily: 'root',
     lang: 'sourceLanguage',
     src: 'sourceLanguage',
     en: 'english',

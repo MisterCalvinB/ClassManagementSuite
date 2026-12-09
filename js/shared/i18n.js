@@ -82,7 +82,7 @@
     'group-editor': ['group-editor'],
     'how-to': ['how-to'],
     'launcher': ['planner'],
-    'lesson-creator': ['lesson-creator'],
+    'lesson-creator': ['lesson-creator', 'test-creator'],
     'manage-database': ['manage-database'],
     'oral-marking': ['oral-marking'],
     'participation-tracker': ['participation-tracker'],

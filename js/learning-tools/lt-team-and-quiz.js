@@ -24,7 +24,6 @@
       'scramble-game-section': 'scramble-team-ui',
       'clue-game-section': 'clue-team-ui',
       'sentence-game-section': 'sentence-team-ui',
-      'quote-game-section': 'quote-team-ui',
       'gap-game-section': 'gap-team-ui',
       'error-game-section': 'error-team-ui',
       'ipa-game-section': 'ipa-team-ui',
@@ -241,7 +240,6 @@
       'scramble-game-section',
       'clue-game-section',
       'sentence-game-section',
-      'quote-game-section',
       'gap-game-section',
       'error-game-section',
       'ipa-game-section',
@@ -263,9 +261,6 @@
       }
       if (sectionId === 'sentence-game-section') {
         return typeof targetWords !== 'undefined' && Array.isArray(targetWords) && targetWords.length > 0;
-      }
-      if (sectionId === 'quote-game-section') {
-        return typeof currentQuoteObj !== 'undefined' && currentQuoteObj && !!currentQuoteObj.theme;
       }
       if (sectionId === 'gap-game-section') {
         return typeof currentGapObj !== 'undefined' && currentGapObj && !!currentGapObj.removedWord;
@@ -377,18 +372,6 @@
         }
         awardPoints(POINTS_WIN);
         if (typeof showSuccess === 'function') showSuccess(() => ltAdvanceTurnOrNext(selectRandomSentence));
-        return;
-      }
-
-      if (activeSection === 'quote-game-section') {
-        const fb = document.getElementById('quote-feedback');
-        if (fb) {
-          fb.textContent = t('correctTheme') + ' ' + currentQuoteObj.theme;
-          fb.className = 'feedback status-correct';
-          fb.classList.remove('hidden');
-        }
-        awardPoints(POINTS_WIN);
-        if (typeof showSuccess === 'function') showSuccess(() => ltAdvanceTurnOrNext(initQuoteGame));
         return;
       }
 
@@ -1745,7 +1728,6 @@
       hangmanRenderPresenterPreview();
       scrambleRenderPresenterPreview();
       clueRenderPresenterPreview();
-      quoteRenderPresenterPreview();
       gapRenderPresenterPreview();
       dictRenderPresenterPreview();
       errorRewriteRenderPresenterPreview();
@@ -1996,9 +1978,6 @@
         'clue-feedback',
         'sentence-hint-display',
         'sentence-feedback',
-        'quote-theme-box',
-        'quote-keywords-box',
-        'quote-explanation-box',
         'gap-feedback',
         'grammar-tag',
         'error-explanation',
@@ -2062,24 +2041,6 @@
           return;
         }
 
-        if (sectionId === 'quote-game-section' && (id === 'quote-theme-box' || id === 'quote-keywords-box')) {
-          const canShow = (id === 'quote-theme-box' && quoteProjectionRevealCount >= 1)
-            || (id === 'quote-keywords-box' && quoteProjectionRevealCount >= 2);
-          if (canShow) {
-            el.classList.remove('hidden');
-            el.classList.remove('lt-presenter-grey');
-            el.style.display = '';
-          } else {
-            if (id === 'quote-theme-box') el.textContent = 'Theme: ????';
-            else el.textContent = 'Keywords: ????';
-            el.classList.remove('clue-active');
-            el.classList.remove('lt-presenter-grey');
-            el.classList.remove('hidden');
-            el.style.display = '';
-          }
-          return;
-        }
-
         if (sectionId === 'gap-game-section' && id === 'grammar-tag') {
           el.querySelectorAll('.gap-presenter-answer').forEach(node => {
             if (node && node.parentNode) node.parentNode.removeChild(node);
@@ -2111,8 +2072,6 @@
         else if (id === 'clue-2') el.textContent = 'Clue 2: ?????';
         else if (id === 'clue-3') el.textContent = 'Clue 3: ?????';
         else if (id === 'clue-4') el.textContent = 'Clue 4: ?????';
-        else if (id === 'quote-theme-box') el.textContent = 'Theme: ????';
-        else if (id === 'quote-keywords-box') el.textContent = 'Keywords: ????';
         else el.textContent = '';
 
         el.classList.add('hidden');
@@ -2424,7 +2383,6 @@
       document.querySelectorAll('.game[id]').forEach(section => {
         const sectionId = String(section.id || '');
         const isGameSection = sectionId.endsWith('-game-section')
-          || sectionId === 'story-section'
           || sectionId === 'dictation-section'
           || sectionId === 'order-sentences-section'
           || sectionId === 'quiz-section';
@@ -2883,7 +2841,6 @@
           'match-game-section',
           'flip-game-section',
           'sentence-game-section',
-          'quote-game-section',
           'gap-game-section',
           'dictation-section',
           'error-game-section',
@@ -2891,7 +2848,6 @@
           'synonym-game-section',
           'wordsearch-game-section',
           'order-sentences-section',
-          'story-section',
           'quiz-section'
         ];
         for (let i = 0; i < sections.length; i++) {

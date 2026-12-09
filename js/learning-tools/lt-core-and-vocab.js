@@ -1374,14 +1374,8 @@
         if (sec === 'gap-game-section' && typeof currentGapObj !== 'undefined' && currentGapObj && currentGapObj.removedWord) {
           return currentGapObj.removedWord;
         }
-        if (sec === 'quote-game-section' && typeof currentQuoteObj !== 'undefined' && currentQuoteObj && currentQuoteObj.theme) {
-          return currentQuoteObj.theme;
-        }
         if (sec === 'error-game-section' && typeof currentErrorObj !== 'undefined' && currentErrorObj && currentErrorObj.correct) {
           return currentErrorObj.correct;
-        }
-        if (sec === 'grammar-practice-section' && typeof gpCurrentQuizItem !== 'undefined' && gpCurrentQuizItem && gpCurrentQuizItem.quiz && gpCurrentQuizItem.quiz.answer) {
-          return gpCurrentQuizItem.quiz.answer;
         }
         if (typeof currentGameWord !== 'undefined' && currentGameWord && currentGameWord.word) {
           return currentGameWord.word;
@@ -2008,9 +2002,6 @@
         if (teams.length >= 2 && sectionId in GAME_TEAM_UI_MAP) {
           pregameShow(sectionId);
         } else {
-          if (sectionId === 'story-section') {
-            awPopulateSourceSelect('story-source-select', 'stories');
-          }
           refreshCurrentGame();
           renderGameTeamUI();
         }
@@ -2023,7 +2014,7 @@
       if (presentationState.active) {
         const isPresentable = typeof _ltIsSectionPresentable === 'function'
           ? _ltIsSectionPresentable(sectionId)
-          : (sectionId && (sectionId.endsWith('-game-section') || sectionId === 'story-section' || sectionId === 'dictation-section' || sectionId === 'order-sentences-section' || sectionId === 'quiz-section' || sectionId === 'werewolf-section'));
+          : (sectionId && (sectionId.endsWith('-game-section') || sectionId === 'dictation-section' || sectionId === 'order-sentences-section' || sectionId === 'quiz-section' || sectionId === 'werewolf-section'));
         if (isPresentable) {
           const hasPregameModal = Array.isArray(teams) && teams.length >= 2 && sectionId in GAME_TEAM_UI_MAP;
           if (hasPregameModal) {
@@ -2081,7 +2072,6 @@
       if (activeSection === 'scramble-game-section') initScrambleGame();
       if (activeSection === 'clue-game-section') initClueGame();
       if (activeSection === 'sentence-game-section') selectRandomSentence();
-      if (activeSection === 'quote-game-section') initQuoteGame();
       if (activeSection === 'gap-game-section') initGapGame();
       if (activeSection === 'error-game-section') initErrorGame();
       if (activeSection === 'ipa-game-section') initIpaGame();
@@ -2090,10 +2080,8 @@
       if (activeSection === 'describe-game-section' && typeof initDescribeGame === 'function') initDescribeGame();
       if (activeSection === 'words-seen-today-section') renderWordsSeenToday();
       if (activeSection === 'list-section') renderFullList();
-      if (activeSection === 'grammar-practice-section') gpInit();
       if (activeSection === 'dictation-section') dictInit();
       if (activeSection === 'add-word-section') { mdbOpen(); mdbShowTab('add'); return; }
-      if (activeSection === 'story-section') initStorySection();
       if (activeSection === 'order-sentences-section') osInit();
       if (activeSection === 'quiz-section') quizInit();
       if (activeSection === 'werewolf-section') wwInit();

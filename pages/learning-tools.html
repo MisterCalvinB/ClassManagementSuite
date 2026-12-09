@@ -563,19 +563,9 @@
         <div class="help-section-title" data-i18n="helpSecTools"><img src="../assets/icons/learning-tools.svg" class="btn-icon" alt="" /> Tools</div>
         <div class="help-cards">
           <div class="help-card">
-            <div class="help-card-title" data-i18n="helpCardGrammarPracticeTitle"><img src="../assets/icons/grammar.svg" class="btn-icon" alt="" /> Grammar Practice</div>
-            <div class="help-card-desc" data-i18n="helpCardGrammarPracticeDesc">A reference library of grammar rules —
-              formulas, signals words, common mistakes, and tips. Filter by category or level.</div>
-          </div>
-          <div class="help-card">
             <div class="help-card-title" data-i18n="helpCardFlashCardsTitle"><img src="../assets/icons/word-card.svg" class="btn-icon" alt="" /> Flash Cards</div>
             <div class="help-card-desc" data-i18n="helpCardFlashCardsDesc">Hover over a card to flip it and reveal the
               French translation and definition. Great for passive review.</div>
-          </div>
-          <div class="help-card">
-            <div class="help-card-title" data-i18n="helpCardQuoteTitle"><img src="../assets/icons/quote.svg" class="btn-icon" alt="" /> Quote Analyser</div>
-            <div class="help-card-desc" data-i18n="helpCardQuoteDesc">A literary quote is displayed. Guess its theme and
-              keywords; unlock clues one by one or request a full analysis.</div>
           </div>
           <div class="help-card">
             <div class="help-card-title" data-i18n="helpCardViewWordsTitle"><img src="../assets/icons/file-text.svg" class="btn-icon" alt="" /> View All Words</div>
@@ -1198,11 +1188,8 @@
     </div>
     <h3 class="section-label" data-i18n="secTools"><img src="../assets/icons/learning-tools.svg" class="main-hdr-icon" alt="" /> Tools</h3>
     <div class="menu-grid">
-      <button class="menu-btn btn-grey" data-ltev-107="1" data-i18n="btnGrammarPractice"><img src="../assets/icons/grammar.svg" class="main-btn-icon" alt="" /> Grammar Practice</button>
       <button class="menu-btn btn-grey" data-ltev-108="1" data-i18n="btnWordsSeenToday"><img src="../assets/icons/clock.svg" class="main-btn-icon" alt="" /> Words Seen Today</button>
       <button class="menu-btn btn-grey" data-ltev-109="1" data-i18n="btnFlashCards"><img src="../assets/icons/word-card.svg" class="main-btn-icon" alt="" /> Flash Cards</button>
-      <button class="menu-btn btn-grey" data-ltev-110="1" data-i18n="btnQuoteAnalyser"><img src="../assets/icons/quote.svg" class="main-btn-icon" alt="" /> Quote Analyser</button>
-      <button class="menu-btn btn-grey" data-ltev-111="1"><img src="../assets/icons/book.svg" class="main-btn-icon" alt="" /> Choose Your Story</button>
     </div>
     <div style="text-align:center; margin-top:24px;">
       <button class="action-btn btn-grey help-btn" data-ltev-112="1" data-i18n="btnHelp" data-icon="../assets/icons/how-to.svg"><img src="../assets/icons/how-to.svg" class="main-btn-icon" alt="" /> How does everything work?</button>
@@ -1420,32 +1407,6 @@
         Sentence</button>
     </div>
     <div id="sentence-feedback" class="feedback hidden"></div>
-  </div>
-
-  <div id="quote-game-section" class="game hidden">
-    <button class="action-btn btn-back" data-ltev-174="1" data-i18n="btnBack">Back</button>
-    <div id="quote-team-ui" class="hidden"></div>
-    <div class="filter-mount"></div>
-    <h2 data-i18n="titleQuote">Quote Analyser</h2>
-    <div id="display-quote"></div>
-    <div id="quote-theme-box" class="analysis-box" data-i18n-prefix="themeLabel">Theme: ????</div>
-    <div id="quote-keywords-box" class="analysis-box" data-i18n-prefix="keywordsLabel">Keywords: ????</div>
-    <div id="quote-explanation-box" class="analysis-box" style="display:none;">
-      <strong>Analysis:</strong> <span id="explanation-text"></span>
-    </div>
-    <div class="center-container">
-      <input type="text" id="quote-guess-input" class="guess-input"
-        style="width: 60%; font-size: 1.2rem; margin-bottom: 20px;" placeholder="Guess theme or keyword...">
-      <div class="clue-actions">
-        <button class="action-btn" data-ltev-175="1" data-i18n="btnSubmitGuess">Submit Guess</button>
-        <button class="action-btn btn-blue" id="quote-clue-btn" data-ltev-176="1">Clue</button>
-        <button class="action-btn btn-orange" data-ltev-177="1" data-i18n="btnFullReveal">Full
-          Reveal</button>
-        <button class="action-btn btn-grey" data-ltev-178="1" data-i18n="btnNewQuote">New
-          Quote</button>
-      </div>
-    </div>
-    <div id="quote-feedback" class="feedback hidden"></div>
   </div>
 
   <div id="gap-game-section" class="game hidden">
@@ -1780,144 +1741,9 @@
     <div id="describe-feedback" class="feedback hidden"></div>
   </div>
 
-  <div id="story-section" class="game hidden">
-    <button class="action-btn btn-back" data-ltev-235="1" data-i18n="btnBack">Back</button>
-    <h2><img src="../assets/icons/book.svg" class="main-hdr-icon" alt="" /> Choose Your Story</h2>
-    <p style="text-align:center;color:#666;margin-top:-14px;margin-bottom:20px;font-size:0.9rem;">
-      B2-level interactive narratives. Read carefully — your choices shape the story.
-    </p>
-
-    <div class="center-container" style="margin-bottom:16px;gap:10px;">
-      <label class="filter-label">Database:</label>
-      <select id="story-source-select" data-ltev-236="1" style="padding: 5px; border-radius: 5px;">
-        <option value="all">All Databases</option>
-      </select>
-    </div>
-
-    <!-- Library view -->
-    <div id="story-library-view">
-      <div class="story-library" id="story-library-grid"></div>
-    </div>
-
-    <!-- Reader view -->
-    <div id="story-reader">
-      <!-- Header bar -->
-      <div class="story-reader-header">
-        <span class="story-reader-emoji" id="story-reader-emoji"><img src="../assets/icons/book.svg" class="btn-icon" alt="" /></span>
-        <span class="story-reader-title" id="story-reader-title">Story</span>
-        <button class="action-btn btn-grey" id="story-step-back-btn" style="padding:5px 12px;font-size:0.8rem;display:none;" data-ltev-237="1" data-i18n="btnStoryBackStep"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /> Previous Step</button>
-        <button class="action-btn btn-grey" style="padding:5px 12px;font-size:0.8rem;" data-ltev-238="1">All
-          Stories</button>
-      </div>
-
-      <!-- Progress -->
-      <div class="story-progress-row">
-        <span class="story-progress-label" id="story-stage-label">Stage 1</span>
-        <div class="story-progress-bar-outer">
-          <div class="story-progress-bar-inner" id="story-progress-bar" style="width:10%;"></div>
-        </div>
-        <span class="story-progress-label" id="story-choices-made">0 choices</span>
-      </div>
-
-      <!-- Active stage content -->
-      <div id="story-stage-content"></div>
-    </div>
-  </div>
   <!-- add-word-section is now integrated into Manage Database overlay (mdb-panel-add) -->
   <!-- This stub keeps navTo('add-word-section') working by redirecting to the overlay -->
   <div id="add-word-section" class="game hidden">
-  </div>
-
-  <div id="grammar-practice-section" class="game hidden">
-    <button class="action-btn btn-back neo-back-btn" data-ltev-239="1"><img src="../assets/icons/arrow-left.svg" class="btn-icon" alt="" /> <span>Back</span></button>
-    <h2 data-i18n="titleGrammarPractice">Grammar Practice</h2>
-
-    <!-- Mode Tabs -->
-    <div class="gp-mode-tabs">
-      <button class="gp-tab active" id="gp-tab-reference" data-ltev-240="1" data-i18n="btnReference" data-icon="../assets/icons/book.svg"><img src="../assets/icons/book.svg" class="btn-icon" alt="" /> Reference</button>
-      <button class="gp-tab" id="gp-tab-quiz" data-ltev-241="1" data-i18n="btnQuiz" data-icon="../assets/icons/edit.svg"><img src="../assets/icons/edit.svg" class="btn-icon" alt="" /> Quiz</button>
-      <button class="gp-tab" id="gp-tab-browse" data-ltev-242="1" data-i18n="btnBrowse" data-icon="../assets/icons/folder.svg"><img src="../assets/icons/folder.svg" class="btn-icon" alt="" /> Browse by Topic</button>
-    </div>
-
-    <!-- Shared filters -->
-    <div class="gp-filter-bar">
-      <div>
-        <label class="filter-label">Level:</label>
-        <select class="gp-select" id="gp-level-filter" data-ltev-243="1">
-          <option value="all">All Levels</option>
-          <option value="A1">A1</option>
-          <option value="A2">A2</option>
-          <option value="B1">B1</option>
-          <option value="B2">B2</option>
-          <option value="C1">C1</option>
-        </select>
-      </div>
-      <div>
-        <label class="filter-label">Category:</label>
-        <select class="gp-select" id="gp-cat-filter" data-ltev-244="1">
-          <option value="all">All Categories</option>
-        </select>
-      </div>
-      <div>
-        <label class="filter-label">Search:</label>
-        <input type="text" class="gp-select" id="gp-search" placeholder="e.g. passive, conditional…"
-          style="width:180px;" data-ltev-245="1">
-      </div>
-    </div>
-
-    <!-- === REFERENCE MODE === -->
-    <div id="gp-mode-reference">
-      <div class="gp-progress" id="gp-ref-count"></div>
-      <div id="gp-reference-list"></div>
-    </div>
-
-    <!-- === QUIZ MODE === -->
-    <div id="gp-mode-quiz" class="hidden">
-      <div class="gp-stat-bar">
-        <div class="gp-stat">
-          <div class="gp-stat-num" id="gp-quiz-score">0</div>
-          <div class="gp-stat-lbl" data-i18n="statScore">Score</div>
-        </div>
-        <div class="gp-stat">
-          <div class="gp-stat-num" id="gp-quiz-streak">0</div>
-          <div class="gp-stat-lbl" data-i18n="statStreak">Streak</div>
-        </div>
-        <div class="gp-stat">
-          <div class="gp-stat-num" id="gp-quiz-seen">0</div>
-          <div class="gp-stat-lbl" data-i18n="statSeen">Seen</div>
-        </div>
-      </div>
-      <div class="gp-quiz-card">
-        <span class="gp-quiz-topic-badge" id="gp-quiz-topic-badge">Topic</span>
-        <span class="gp-quiz-type-badge" id="gp-quiz-type-badge">Type</span>
-        <div class="gp-quiz-question" id="gp-quiz-question"></div>
-        <textarea class="gp-quiz-input" id="gp-quiz-input" rows="2" placeholder="Type your answer here…"></textarea>
-        <div id="gp-hints-container" style="margin-bottom:12px;"></div>
-        <div class="gp-actions">
-          <button class="action-btn btn-purple" data-ltev-246="1" data-icon="../assets/icons/check.svg"><img src="../assets/icons/check.svg" class="btn-icon" alt="" /> Check</button>
-          <button class="action-btn btn-blue" id="gp-hint-btn" data-ltev-247="1" data-icon="../assets/icons/lightbulb.svg"><img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" /> Hint</button>
-          <button class="action-btn btn-orange" data-ltev-248="1" data-i18n="btnGpReveal" data-icon="../assets/icons/eye.svg"><img src="../assets/icons/eye.svg" class="btn-icon" alt="" /> Reveal</button>
-          <button class="action-btn btn-grey" data-ltev-249="1" data-i18n="btnNext">Next →</button>
-        </div>
-        <div class="gp-quiz-explanation" id="gp-quiz-explanation"></div>
-        <div class="gp-related-tags" id="gp-related-tags" style="margin-top:14px;"></div>
-      </div>
-    </div>
-
-    <!-- === BROWSE MODE === -->
-    <div id="gp-mode-browse" class="hidden">
-      <div class="gp-progress" id="gp-browse-count"></div>
-      <div id="gp-browse-list"
-        style="display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:14px; margin-top:10px;">
-      </div>
-      <!-- Topic detail panel -->
-      <div id="gp-topic-detail" class="hidden" style="margin-top:20px;">
-        <button class="action-btn btn-grey" style="margin-bottom:14px;"
-          data-ltev-250="1">←
-          Back to Topics</button>
-        <div id="gp-topic-detail-content"></div>
-      </div>
-    </div>
   </div>
 
   <div id="words-seen-today-section" class="game hidden">
