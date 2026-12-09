@@ -201,7 +201,7 @@
   "ht_db_q2": "Where do I edit grading scales, criteria, and observation chips?",
   "ht_db_a2": "<p>Open the <strong>Evaluation Criteria</strong>, <strong>Grading Scales</strong>, or <strong>Observation Chips</strong> tabs in Manage Database to customize presets used across Grade Sheet and Oral Marking.</p>",
   "ht_db_q3": "How do I find or export items across all banks?",
-  "ht_db_a3": "<p>Use the <strong>Global Search</strong> bar to locate any entry, or click <strong>Export</strong> to save lists as CSV, PDF, Markdown, XLSX, ODS, DOCX, or <strong>Export Playable Games (HTML)</strong> to generate a single offline, mobile-friendly HTML file with interactive games and a Study Bank viewer for students.</p>",
+  "ht_db_a3": "<p>Use the <strong>Global Search</strong> bar to locate any entry, or click <strong>Export</strong> to save lists as CSV, PDF, Markdown, XLSX, ODS, DOCX, or <strong>Export Playable Games (HTML)</strong> to generate a single offline, mobile-friendly HTML file with interactive games and a Study Bank viewer for students. Use the <strong>Compact / Comfortable / Full</strong> row density toggle in the header (or the per-row expand button) to keep long-text tables scannable and expand individual records in-place.</p>",
   "ht_sec_fm_title": "File Manager",
   "ht_sec_fm_desc": "Browse all your app files, student dossiers, tags, archives, and sync.",
   "ht_fm_q1": "How do I quickly find a recent mind map or document?",

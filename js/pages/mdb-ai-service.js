@@ -30,6 +30,171 @@
   var _warmupEstimateSec = 0.8;
 
   // ═════════════════════════════════════════════════════════════════════════
+  // PERSISTENT AI AUTOFILL PROGRESS POPOVER CONTROLLER
+  // ═════════════════════════════════════════════════════════════════════════
+  var _aiPopState = {
+    timerId: null,
+    autoHideId: null,
+    rafId: 0,
+    pendingStreamText: null,
+    startTime: 0,
+    onCancel: null,
+    tokCount: 0
+  };
+
+  function _aiPopEls() {
+    var root = document.getElementById('mdb-ai-progress-popover');
+    if (!root) return null;
+    return {
+      root: root,
+      title: document.getElementById('mdb-ai-pop-title'),
+      timer: document.getElementById('mdb-ai-pop-timer'),
+      status: document.getElementById('mdb-ai-pop-status'),
+      meta: document.getElementById('mdb-ai-pop-meta'),
+      bar: document.getElementById('mdb-ai-pop-bar'),
+      stream: document.getElementById('mdb-ai-pop-stream'),
+      tok: document.getElementById('mdb-ai-pop-tok'),
+      cancelBtn: document.getElementById('mdb-ai-pop-cancel-btn'),
+      closeBtn: document.getElementById('mdb-ai-pop-close-btn')
+    };
+  }
+
+  function _aiPopStopTimers() {
+    if (_aiPopState.timerId) {
+      clearInterval(_aiPopState.timerId);
+      _aiPopState.timerId = null;
+    }
+    if (_aiPopState.autoHideId) {
+      clearTimeout(_aiPopState.autoHideId);
+      _aiPopState.autoHideId = null;
+    }
+    if (_aiPopState.rafId && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(_aiPopState.rafId);
+      _aiPopState.rafId = 0;
+    }
+  }
+
+  function mdbOpenAiProgressPopover(opts) {
+    var els = _aiPopEls();
+    if (!els) return;
+    opts = opts || {};
+    _aiPopStopTimers();
+    _aiPopState.startTime = Date.now();
+    _aiPopState.onCancel = typeof opts.onCancel === 'function' ? opts.onCancel : null;
+    _aiPopState.tokCount = 0;
+    _aiPopState.pendingStreamText = null;
+
+    els.root.classList.remove('hidden', 'is-done', 'is-error');
+    els.root.classList.toggle('is-indeterminate', opts.indeterminate !== false);
+    if (els.title) els.title.textContent = opts.title || _t('mdbAiPopTitle', 'AI Autofill');
+    if (els.status) els.status.textContent = opts.status || _t('mdbAiGenerating', 'Generating...');
+    if (els.meta) els.meta.textContent = opts.meta || '';
+    if (els.bar) els.bar.style.width = opts.indeterminate === false ? (Number(opts.percent || 0) + '%') : '';
+    if (els.stream) els.stream.textContent = '';
+    if (els.tok) els.tok.textContent = '';
+    if (els.timer) els.timer.textContent = '0.0s';
+    if (els.cancelBtn) {
+      els.cancelBtn.style.display = _aiPopState.onCancel ? '' : 'none';
+      els.cancelBtn.disabled = false;
+      els.cancelBtn.textContent = _t('mdbBtnCancel', 'Cancel');
+    }
+
+    _aiPopState.timerId = setInterval(function () {
+      var timerEl = document.getElementById('mdb-ai-pop-timer');
+      if (!timerEl) return;
+      var sec = (Date.now() - _aiPopState.startTime) / 1000;
+      timerEl.textContent = sec.toFixed(1) + 's';
+    }, 100);
+  }
+
+  function mdbUpdateAiProgressPopover(opts) {
+    var els = _aiPopEls();
+    if (!els) return;
+    opts = opts || {};
+    if (opts.status !== undefined && els.status) els.status.textContent = opts.status;
+    if (opts.meta !== undefined && els.meta) els.meta.textContent = opts.meta;
+    if (opts.indeterminate !== undefined) {
+      els.root.classList.toggle('is-indeterminate', Boolean(opts.indeterminate));
+    }
+    if (opts.percent !== undefined && els.bar) {
+      els.root.classList.remove('is-indeterminate');
+      els.bar.style.width = Math.max(0, Math.min(100, Number(opts.percent) || 0)) + '%';
+    }
+    if (opts.incrementToken) {
+      _aiPopState.tokCount++;
+      if (els.tok) {
+        var sec = Math.max(0.1, (Date.now() - _aiPopState.startTime) / 1000);
+        var rate = (_aiPopState.tokCount / sec).toFixed(1);
+        els.tok.textContent = _aiPopState.tokCount + ' tok (' + rate + ' tok/s)';
+      }
+    }
+    if (opts.partialText !== undefined && els.stream) {
+      _aiPopState.pendingStreamText = String(opts.partialText || '');
+      if (!_aiPopState.rafId && typeof requestAnimationFrame === 'function') {
+        _aiPopState.rafId = requestAnimationFrame(function () {
+          _aiPopState.rafId = 0;
+          var streamEl = document.getElementById('mdb-ai-pop-stream');
+          if (streamEl && _aiPopState.pendingStreamText !== null) {
+            streamEl.textContent = _aiPopState.pendingStreamText.slice(-400);
+            streamEl.scrollTop = streamEl.scrollHeight;
+          }
+        });
+      }
+    }
+  }
+
+  function mdbFinishAiProgressPopover(opts) {
+    var els = _aiPopEls();
+    if (!els) return;
+    opts = opts || {};
+    if (_aiPopState.timerId) {
+      clearInterval(_aiPopState.timerId);
+      _aiPopState.timerId = null;
+    }
+    if (_aiPopState.rafId && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(_aiPopState.rafId);
+      _aiPopState.rafId = 0;
+    }
+    _aiPopState.onCancel = null;
+    var elapsed = ((Date.now() - _aiPopState.startTime) / 1000).toFixed(1);
+    if (els.timer) els.timer.textContent = elapsed + 's';
+    els.root.classList.remove('is-indeterminate');
+    els.root.classList.toggle('is-error', Boolean(opts.isError));
+    els.root.classList.toggle('is-done', !opts.isError);
+    if (els.bar) els.bar.style.width = '100%';
+    if (opts.status !== undefined && els.status) els.status.textContent = opts.status;
+    if (opts.meta !== undefined && els.meta) els.meta.textContent = opts.meta;
+    if (els.cancelBtn) {
+      els.cancelBtn.style.display = 'none';
+    }
+    var hideMs = opts.autoHideMs !== undefined ? opts.autoHideMs : (opts.isError ? 0 : 2400);
+    if (hideMs > 0) {
+      _aiPopState.autoHideId = setTimeout(function () {
+        mdbCloseAiProgressPopover();
+      }, hideMs);
+    }
+  }
+
+  function mdbCloseAiProgressPopover() {
+    _aiPopStopTimers();
+    _aiPopState.onCancel = null;
+    var root = document.getElementById('mdb-ai-progress-popover');
+    if (root) root.classList.add('hidden');
+  }
+
+  function mdbCancelAiProgressPopover() {
+    var cb = _aiPopState.onCancel;
+    var els = _aiPopEls();
+    if (els && els.status) els.status.textContent = _t('mdbAiPopCancelling', 'Cancelling...');
+    if (els && els.cancelBtn) els.cancelBtn.disabled = true;
+    if (typeof cb === 'function') {
+      try { cb(); } catch (_) {}
+    } else if (window.SlmService && typeof window.SlmService.abort === 'function') {
+      try { window.SlmService.abort(); } catch (_) {}
+    }
+  }
+
+  // ═════════════════════════════════════════════════════════════════════════
   // TYPE-SPECIFIC TAILORED AI CONFIGURATIONS & PRESETS (17 DATABASE TYPES)
   // ═════════════════════════════════════════════════════════════════════════
   var MDB_AI_TYPE_CONFIGS = {
@@ -642,7 +807,10 @@
       || unslashed === 'ipa'
       || /^<[^>]+>$/.test(s)
       || /^natural\s+(?:french|german|italian)\s+translation\b/.test(s)
-      || /^standard\s+ipa\b/.test(s);
+      || /^standard\s+ipa\b/.test(s)
+      || /^(?:the\s+)?(?:definition|etymology|meaning|origin|example(?:\s+sentence)?)\s+(?:of|for)\s+['"]?[^'"]+['"]?\s+is(?:\s+as\s+follows)?[:.,]?$/.test(s)
+      || /^this\s+is\s+an?\s+example(?:\s+of\s+(?:how\s+to\s+use|using)\b.*)?[:.,]?$/.test(s)
+      || /^(?:here\s+(?:is|are)|below\s+(?:is|are)|as\s+follows)\b[^.!?]*[:.,]?$/.test(s);
   }
 
   function _parseBooleanField(val) {
@@ -663,9 +831,10 @@
     }
 
     if (type === 'array') {
+      var isLongArr = Boolean(fieldDef && fieldDef.longArray);
       var arr = Array.isArray(val)
         ? val.map(function (x) { return String(x == null ? '' : x).trim(); })
-        : String(val).split(/,\s*|\r?\n/).map(function (s) { return s.trim(); });
+        : String(val).split(isLongArr ? /\r?\n/ : /,\s*|\r?\n/).map(function (s) { return s.trim(); });
       arr = arr.filter(function (item) { return item && !_isPlaceholderEcho(item); });
       return arr.length > 0 ? arr : undefined;
     }
@@ -787,6 +956,10 @@
     };
   }
 
+  var CATEGORICAL_CHOICE_KEYS = new Set([
+    'level', 'cefr', 'partofspeech', 'pos', 'theme', 'category', 'type', 'difficulty', 'section', 'sourcelanguage'
+  ]);
+
   function _buildSingleFieldPlainPrompt(rec, typeKey, fieldKey, fieldDef) {
     var primaryKey = mdbGetPrimaryFieldKey(typeKey);
     var primaryVal = rec[primaryKey] || rec.word || rec.title || rec.english || rec.name || rec.sentence || rec.quote || rec.rule || rec.question || rec.code || rec.label || '';
@@ -800,9 +973,9 @@
       if (Array.isArray(v) && v.length === 0) return;
       filledEntries.push(k + ': ' + (typeof v === 'object' ? JSON.stringify(v) : String(v)));
     });
-    var contextBlock = filledEntries.length > 0 ? ('Context:\n' + filledEntries.join('\n') + '\n\n') : '';
+    var contextBlock = filledEntries.length > 0 ? ('Context:\n' + filledEntries.slice(0, 6).join('\n') + '\n\n') : '';
 
-    var systemPrompt = 'You are a concise educational linguistics assistant. Reply with ONLY the requested value on a single line. Do not include quotes, JSON, labels, or explanations.';
+    var systemPrompt = 'You are a concise educational linguistics assistant. Reply with ONLY the requested value on a single line. Do not include quotes, JSON, labels, preambles, or explanations.';
     var userPrompt = '';
     var assistantPrefix = '';
 
@@ -814,12 +987,24 @@
       var langTitle = fieldKey.charAt(0).toUpperCase() + fieldKey.slice(1);
       systemPrompt = 'You are a precise bilingual dictionary assistant. Reply with ONLY the ' + langTitle + ' translation, nothing else.';
       userPrompt = contextBlock + 'Translate ' + itemLabel + ' into ' + langTitle + '.';
+    } else if (fieldKey === 'synonyms') {
+      systemPrompt = 'You are a precise thesaurus assistant. Reply with ONLY 2 to 4 English synonyms separated by commas. Do NOT output themes, categories, or explanations.';
+      userPrompt = 'Give 2 to 4 English synonyms of ' + itemLabel + '.';
+    } else if (fieldKey === 'antonyms') {
+      systemPrompt = 'You are a precise thesaurus assistant. Reply with ONLY 2 to 4 English antonyms separated by commas. Do NOT output themes, categories, or explanations.';
+      userPrompt = 'Give 2 to 4 English antonyms of ' + itemLabel + '.';
+    } else if (fieldKey === 'otherForms') {
+      systemPrompt = 'You are a precise linguistics assistant. Reply with ONLY related morphological word forms (noun, verb, adjective, adverb) separated by commas. Do NOT output CEFR levels.';
+      userPrompt = 'Give related morphological word forms of ' + itemLabel + '.';
+    } else if (fieldKey === 'sourceLanguage') {
+      systemPrompt = 'Reply with ONLY the 2-letter ISO 639-1 language code (e.g. en, fr, de, it).';
+      userPrompt = 'What is the language code of ' + itemLabel + '?';
     } else if (fieldKey === 'definition') {
-      userPrompt = contextBlock + 'Write a concise 1-sentence pedagogical definition of ' + itemLabel + '.';
+      userPrompt = contextBlock + 'Write 1 concise sentence defining ' + itemLabel + '. Start directly with the definition; do NOT write "The definition of...".';
     } else if (fieldKey === 'exampleSentence') {
-      userPrompt = contextBlock + 'Write one natural illustrative sentence using ' + itemLabel + '.';
+      userPrompt = contextBlock + 'Write 1 natural sentence using ' + itemLabel + '. Output ONLY the sentence itself; do NOT write "This is an example...".';
     } else if (fieldKey === 'etymology') {
-      userPrompt = contextBlock + 'Write a concise 1-sentence etymology (word origin) of ' + itemLabel + '.';
+      userPrompt = contextBlock + 'Explain the linguistic origin (Latin, Old French, Greek, etc.) of ' + itemLabel + ' in 1 concise sentence. Start directly with the origin; do NOT write "The etymology of...".';
     } else if (fieldKey === 'level' || fieldKey === 'cefr') {
       systemPrompt = 'Reply with ONLY one CEFR level code: A1, A2, B1, B2, C1, or C2.';
       userPrompt = contextBlock + 'What is the CEFR level of ' + itemLabel + '?';
@@ -827,7 +1012,8 @@
       systemPrompt = 'Reply with ONLY one lowercase part of speech: noun, verb, adjective, adverb, preposition, conjunction, or phrase.';
       userPrompt = contextBlock + 'What is the part of speech of ' + itemLabel + '?';
     } else {
-      var extra = (fieldDef && Array.isArray(fieldDef.uniqueVals) && fieldDef.uniqueVals.length > 0)
+      var allowChoices = CATEGORICAL_CHOICE_KEYS.has(fieldKey.toLowerCase()) && fieldDef && Array.isArray(fieldDef.uniqueVals) && fieldDef.uniqueVals.length > 0;
+      var extra = allowChoices
         ? (' (Allowed choices: ' + fieldDef.uniqueVals.slice(0, 8).join(', ') + ')')
         : '';
       userPrompt = contextBlock + 'Provide the "' + fieldKey + '" for ' + itemLabel + extra + '.';
@@ -843,15 +1029,21 @@
   function _cleanPlainFieldOutput(rawText, fieldKey) {
     if (!rawText) return '';
     var escapedKey = fieldKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    var labelOnlyRe = new RegExp('^(?:' + escapedKey + '|ipa|french|german|italian|definition|sentence|etymology|level|cefr|part\\s*of\\s*speech)\\s*:?$', 'i');
-    var labelPrefixRe = new RegExp('^(?:' + escapedKey + '|ipa|french|german|italian|definition|sentence|etymology|level|cefr|part\\s*of\\s*speech)\\s*:\\s*', 'i');
+    var labelOnlyRe = new RegExp('^(?:' + escapedKey + '|ipa|french|german|italian|definition|sentence|etymology|level|cefr|synonyms?|antonyms?|other\\s*forms?|part\\s*of\\s*speech)\\s*:?$', 'i');
+    var labelPrefixRe = new RegExp('^(?:' + escapedKey + '|ipa|french|german|italian|definition|sentence|etymology|level|cefr|synonyms?|antonyms?|other\\s*forms?|part\\s*of\\s*speech)\\s*:\\s*', 'i');
+    var preamblePrefixRe = /^(?:(?:the\s+)?(?:definition|etymology|meaning|origin|example(?:\s+sentence)?)\s+(?:of|for)\s+['"]?[^'":]+['"]?\s+is(?:\s+as\s+follows)?\s*[:.,-]?\s*|this\s+is\s+an?\s+example(?:\s+of\s+(?:how\s+to\s+use|using)\b[^:]*)?\s*:\s*)/i;
 
     var lines = String(rawText).split(/\r?\n/).map(function (l) { return l.trim(); }).filter(function (l) {
-      return l && !labelOnlyRe.test(l);
+      return l && !labelOnlyRe.test(l) && !_isPlaceholderEcho(l);
     });
     var val = lines[0] || '';
-    val = val.replace(labelPrefixRe, '');
-    val = val.replace(/^["'`]+|["'`]+$/g, '').trim();
+    val = val.replace(labelPrefixRe, '').replace(preamblePrefixRe, '');
+    val = val.replace(/^["'`]+|["'`,:]+$/g, '').trim();
+    if (_isPlaceholderEcho(val)) return '';
+    if (fieldKey === 'sourceLanguage' && val) {
+      var langM = val.toLowerCase().match(/\b(en|fr|de|it|es|pt)\b/);
+      if (langM) val = langM[1];
+    }
     if (fieldKey === 'ipa' && val) {
       var ipaMatch = val.match(/\/([^\/\r\n]+)\//);
       if (ipaMatch && ipaMatch[1]) {
@@ -905,43 +1097,79 @@
     options = options || {};
     schema = schema || [];
 
-    // Single-field scalar fast path: avoids JSON-formatting failures and prompt echoes on small SLMs
-    if (requestedFieldKeys && requestedFieldKeys.length === 1 && typeof window.SlmService.generateText === 'function') {
-      var singleKey = requestedFieldKeys[0];
-      var singleDef = schema.find(function (f) { return f && f.key === singleKey; }) || { key: singleKey, type: 'string' };
-      if (singleDef.type !== 'array' && singleDef.type !== 'object') {
-        var plainPrompt = _buildSingleFieldPlainPrompt(rec, typeKey, singleKey, singleDef);
-        var plainRes = await window.SlmService.generateText({
-          systemPrompt: plainPrompt.systemPrompt,
-          userPrompt: plainPrompt.userPrompt,
-          assistantPrefix: plainPrompt.assistantPrefix || '',
-          temperature: 0.2,
-          doSample: false,
-          maxNewTokens: options.maxNewTokens || 96,
-          stopOnJsonComplete: false,
-          signal: options.signal || null,
-          promptDownloadIfMissing: options.promptDownloadIfMissing !== false
-        });
-        if (plainRes && plainRes.aborted) {
-          return { ok: false, aborted: true };
-        }
-        if (plainRes && plainRes.ok) {
-          var cleanedPlain = _cleanPlainFieldOutput(plainRes.text, singleKey);
-          var coercedPlain = _coerceFieldValue(cleanedPlain, singleKey, singleDef);
-          var outData = {};
-          if (coercedPlain !== undefined) {
-            outData[singleKey] = coercedPlain;
+    // Single-field plain-text path: run per-field for all scalar & array fields to prevent cross-field bleed and JSON truncation
+    if (requestedFieldKeys && requestedFieldKeys.length >= 1 && typeof window.SlmService.generateText === 'function') {
+      var scalarAndArrayKeys = [];
+      var objectKeys = [];
+      requestedFieldKeys.forEach(function (k) {
+        var fDef = schema.find(function (f) { return f && f.key === k; }) || { key: k, type: 'string' };
+        if (fDef.type === 'object') objectKeys.push(k);
+        else scalarAndArrayKeys.push(k);
+      });
+
+      if (objectKeys.length === 0) {
+        var perFieldOut = {};
+        var lastRaw = '';
+        var lastErr = null;
+        for (var fi = 0; fi < scalarAndArrayKeys.length; fi++) {
+          if (options.signal && options.signal.aborted) {
+            return { ok: false, aborted: true };
           }
+          var fKey = scalarAndArrayKeys[fi];
+          var fDef = schema.find(function (f) { return f && f.key === fKey; }) || { key: fKey, type: 'string' };
+          if (typeof options.onFieldProgress === 'function') {
+            try {
+              options.onFieldProgress({
+                index: fi + 1,
+                total: scalarAndArrayKeys.length,
+                fieldKey: fKey
+              });
+            } catch (_) {}
+          }
+          var plainPrompt = _buildSingleFieldPlainPrompt(rec, typeKey, fKey, fDef);
+          var maxTok = (fKey === 'level' || fKey === 'cefr' || fKey === 'partOfSpeech' || fKey === 'pos' || fKey === 'sourceLanguage')
+            ? 16
+            : ((fKey === 'definition' || fKey === 'exampleSentence' || fKey === 'etymology') ? 80 : 56);
+          var plainRes = await window.SlmService.generateText({
+            systemPrompt: plainPrompt.systemPrompt,
+            userPrompt: plainPrompt.userPrompt,
+            assistantPrefix: plainPrompt.assistantPrefix || '',
+            temperature: 0.2,
+            doSample: false,
+            maxNewTokens: options.maxNewTokens || maxTok,
+            stopOnJsonComplete: false,
+            onToken: options.onToken || null,
+            signal: options.signal || null,
+            promptDownloadIfMissing: options.promptDownloadIfMissing !== false && fi === 0
+          });
+          if (plainRes && plainRes.aborted) {
+            return { ok: false, aborted: true };
+          }
+          if (plainRes && plainRes.ok) {
+            lastRaw = plainRes.text;
+            var cleanedPlain = _cleanPlainFieldOutput(plainRes.text, fKey);
+            var coercedPlain = _coerceFieldValue(cleanedPlain, fKey, fDef);
+            if (coercedPlain !== undefined) {
+              perFieldOut[fKey] = coercedPlain;
+            }
+          } else {
+            lastErr = (plainRes && plainRes.error) || 'Could not generate AI response';
+            if (lastErr === 'no-model-installed') {
+              return { ok: false, aborted: false, error: lastErr };
+            }
+          }
+        }
+        if (Object.keys(perFieldOut).length > 0 || !lastErr) {
           return {
             ok: true,
-            data: outData,
-            rawText: plainRes.text
+            data: perFieldOut,
+            rawText: lastRaw
           };
         }
         return {
           ok: false,
           aborted: false,
-          error: (plainRes && plainRes.error) || 'Could not generate AI response'
+          error: lastErr || 'Could not generate AI response'
         };
       }
     }
@@ -956,6 +1184,7 @@
       expectObject: true,
       temperature: 0.2,
       maxNewTokens: options.maxNewTokens || scaledTokens,
+      onToken: options.onToken || null,
       signal: options.signal || null,
       promptDownloadIfMissing: options.promptDownloadIfMissing !== false
     });
@@ -1053,10 +1282,27 @@
     var origPlaceholder = el.placeholder;
     el.placeholder = _t('mdbAiGenerating', 'Generating...');
     el.disabled = true;
+    var fieldAbortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    mdbOpenAiProgressPopover({
+      title: _t('mdbAiPopTitle', 'AI Autofill'),
+      status: _t('mdbAiPopFieldStatus', 'Generating "{field}"…').replace('{field}', fieldKey),
+      meta: primaryVal ? (_t('mdbAiPopRecordMeta', 'Record: {term}').replace('{term}', primaryVal)) : '',
+      indeterminate: true,
+      onCancel: function () {
+        if (fieldAbortCtrl) try { fieldAbortCtrl.abort(); } catch (_) {}
+        if (window.SlmService && typeof window.SlmService.abort === 'function') window.SlmService.abort();
+      }
+    });
 
     try {
-      var res = await mdbGenerateAiFields(formRec, typeKey, [fieldKey], activeSchema);
+      var res = await mdbGenerateAiFields(formRec, typeKey, [fieldKey], activeSchema, {
+        signal: fieldAbortCtrl ? fieldAbortCtrl.signal : null,
+        onToken: function (_tok, partial) {
+          mdbUpdateAiProgressPopover({ incrementToken: true, partialText: partial });
+        }
+      });
       if (res && res.aborted) {
+        mdbFinishAiProgressPopover({ status: _t('mdbAiPopCancelled', 'Autofill cancelled.'), isError: false, autoHideMs: 1800 });
         return;
       }
       if (!res || !res.ok) {
@@ -1067,6 +1313,18 @@
         var fieldDef = activeSchema.find(function (f) { return f && f.key === fieldKey; });
         if (el.type === 'checkbox') {
           el.checked = Boolean(genVal);
+        } else if (el.tagName === 'SELECT') {
+          var selStr = Array.isArray(genVal) ? genVal.join(', ') : String(genVal);
+          var matchedOpt = Array.from(el.options).find(function (o) { return o.value.toLowerCase() === selStr.toLowerCase(); });
+          if (matchedOpt) {
+            el.value = matchedOpt.value;
+          } else if (selStr) {
+            var newOpt = document.createElement('option');
+            newOpt.value = selStr;
+            newOpt.textContent = selStr;
+            el.appendChild(newOpt);
+            el.value = selStr;
+          }
         } else if (Array.isArray(genVal)) {
           var sep = (fieldDef && fieldDef.longArray) ? '\n' : ', ';
           el.value = genVal.join(sep);
@@ -1080,18 +1338,22 @@
         el.classList.add('ai-pulsing-input');
         setTimeout(function () { el.classList.remove('ai-pulsing-input'); }, 1400);
 
+        mdbFinishAiProgressPopover({ status: _t('mdbAutofillApplied', 'Field completed by AI.'), isError: false });
         if (typeof window.showToast === 'function') {
           window.showToast(_t('mdbAutofillApplied', 'Field completed by AI.'));
         }
       } else {
+        mdbFinishAiProgressPopover({ status: 'AI could not determine a value for ' + fieldKey, isError: true });
         if (typeof window.showToast === 'function') {
           window.showToast('AI could not determine a value for ' + fieldKey, true);
         }
       }
     } catch (err) {
       console.warn('[MdbAiService] Single field autofill error:', err);
+      var errMsg = (err && err.message ? err.message : String(err));
+      mdbFinishAiProgressPopover({ status: 'AI Autofill: ' + errMsg, isError: true });
       if (typeof window.showToast === 'function') {
-        window.showToast('AI Autofill: ' + (err && err.message ? err.message : String(err)), true);
+        window.showToast('AI Autofill: ' + errMsg, true);
       }
     } finally {
       _isFieldGenerating = false;
@@ -1163,7 +1425,15 @@
     }
 
     try {
-      var localHits = (typeof window.findAutofillHits === 'function') ? window.findAutofillHits(primaryVal) : [];
+      var localHits = (typeof window.findAutofillHits === 'function') ? window.findAutofillHits(primaryVal, typeKey) : [];
+      if (window.S && window.S.editMode === 'edit' && window.S.editFI !== null && window.S.editRI !== null) {
+        var curFile = window.S.files && window.S.files[window.S.editFI];
+        var curRec = curFile && curFile.records && curFile.records[window.S.editRI];
+        if (curFile && curRec) {
+          localHits = localHits.filter(function (h) { return !(h.filename === curFile.name && h.rec === curRec); });
+        }
+      }
+      var missingSet = new Set(missingKeys);
       var fieldSuggestions = {};
       var sources = new Set();
 
@@ -1171,7 +1441,7 @@
         sources.add(hit.filename);
         var r = hit.rec;
         Object.keys(r || {}).forEach(function (k) {
-          if (k.startsWith('_') || k === primaryKey) return;
+          if (k.startsWith('_') || k === primaryKey || !missingSet.has(k)) return;
           var v = r[k];
           if (v === undefined || v === null || v === '') return;
           if (Array.isArray(v) && v.length === 0) return;
@@ -1187,9 +1457,33 @@
       var aiAborted = false;
 
       if (stillNeeded.length > 0) {
-        var aiRes = await mdbGenerateAiFields(formRec, typeKey, stillNeeded, activeSchema);
+        var formAbortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        mdbOpenAiProgressPopover({
+          title: _t('mdbAiPopTitle', 'AI Autofill'),
+          status: _t('mdbAiPopFieldsStatus', 'Generating {count} field(s) with AI…').replace('{count}', stillNeeded.length),
+          meta: stillNeeded.join(', '),
+          indeterminate: true,
+          onCancel: function () {
+            if (formAbortCtrl) try { formAbortCtrl.abort(); } catch (_) {}
+            if (window.SlmService && typeof window.SlmService.abort === 'function') window.SlmService.abort();
+          }
+        });
+        var aiRes = await mdbGenerateAiFields(formRec, typeKey, stillNeeded, activeSchema, {
+          signal: formAbortCtrl ? formAbortCtrl.signal : null,
+          onFieldProgress: function (fp) {
+            var pct = Math.round(((fp.index - 1) / Math.max(1, fp.total)) * 100);
+            mdbUpdateAiProgressPopover({
+              status: '[' + fp.index + ' / ' + fp.total + '] ' + _t('mdbAiPopFieldStatus', 'Generating "{field}"…').replace('{field}', fp.fieldKey),
+              percent: pct
+            });
+          },
+          onToken: function (_tok, partial) {
+            mdbUpdateAiProgressPopover({ incrementToken: true, partialText: partial });
+          }
+        });
         if (aiRes && aiRes.aborted) {
           aiAborted = true;
+          mdbFinishAiProgressPopover({ status: _t('mdbAiPopCancelled', 'Autofill cancelled.'), isError: false, autoHideMs: 1800 });
         } else if (aiRes && aiRes.ok && aiRes.data) {
           sources.add('Offline AI (SLM)');
           Object.keys(aiRes.data).forEach(function (k) {
@@ -1199,8 +1493,11 @@
               fieldSuggestions[k].push({ val: v, filename: 'AI Model', isAi: true });
             }
           });
+          mdbFinishAiProgressPopover({ status: _t('mdbAiPopDone', 'AI suggestions ready.'), isError: false });
         } else if (aiRes && !aiRes.ok && Object.keys(fieldSuggestions).length === 0) {
           throw new Error(aiRes.error || 'Could not parse AI response');
+        } else {
+          mdbCloseAiProgressPopover();
         }
       }
 
@@ -1216,8 +1513,10 @@
       mdbRenderAutofillModalUi(localHits, sources, fieldSuggestions, null);
     } catch (err) {
       console.warn('[MdbAiService] Autofill error:', err);
+      var formErrMsg = (err && err.message ? err.message : String(err));
+      mdbFinishAiProgressPopover({ status: 'AI Autofill: ' + formErrMsg, isError: true });
       if (typeof window.showToast === 'function') {
-        window.showToast('AI Autofill: ' + (err && err.message ? err.message : String(err)), true);
+        window.showToast('AI Autofill: ' + formErrMsg, true);
       }
     } finally {
       _isRecordAutofillRunning = false;
@@ -1324,9 +1623,10 @@
     _isRecordAutofillRunning = true;
     try {
       var localHits = (typeof window.findAutofillHits === 'function')
-        ? window.findAutofillHits(targetWord).filter(function (h) { return !(h.filename === file.name && h.rec === rec); })
+        ? window.findAutofillHits(targetWord, typeKey).filter(function (h) { return !(h.filename === file.name && h.rec === rec); })
         : [];
 
+      var missingSet = new Set(missingKeys);
       var fieldSuggestions = {};
       var sources = new Set();
 
@@ -1334,7 +1634,7 @@
         sources.add(hit.filename);
         var r = hit.rec;
         Object.keys(r || {}).forEach(function (k) {
-          if (k.startsWith('_') || k === primaryKey) return;
+          if (k.startsWith('_') || k === primaryKey || !missingSet.has(k)) return;
           var v = r[k];
           if (v === undefined || v === null || v === '') return;
           if (Array.isArray(v) && v.length === 0) return;
@@ -1350,12 +1650,33 @@
       var aiAborted = false;
 
       if (stillNeeded.length > 0) {
-        if (typeof window.showToast === 'function') {
-          window.showToast(_t('mdbAiGenerating', 'Generating AI suggestions...'));
-        }
-        var aiRes = await mdbGenerateAiFields(rec, typeKey, stillNeeded, activeSchema);
+        var recAbortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        mdbOpenAiProgressPopover({
+          title: _t('mdbAiPopTitle', 'AI Autofill'),
+          status: _t('mdbAiPopFieldsStatus', 'Generating {count} field(s) with AI…').replace('{count}', stillNeeded.length),
+          meta: (_t('mdbAiPopRecordMeta', 'Record: {term}').replace('{term}', targetWord)) + ' • ' + stillNeeded.join(', '),
+          indeterminate: true,
+          onCancel: function () {
+            if (recAbortCtrl) try { recAbortCtrl.abort(); } catch (_) {}
+            if (window.SlmService && typeof window.SlmService.abort === 'function') window.SlmService.abort();
+          }
+        });
+        var aiRes = await mdbGenerateAiFields(rec, typeKey, stillNeeded, activeSchema, {
+          signal: recAbortCtrl ? recAbortCtrl.signal : null,
+          onFieldProgress: function (fp) {
+            var pct = Math.round(((fp.index - 1) / Math.max(1, fp.total)) * 100);
+            mdbUpdateAiProgressPopover({
+              status: '[' + fp.index + ' / ' + fp.total + '] ' + _t('mdbAiPopFieldStatus', 'Generating "{field}"…').replace('{field}', fp.fieldKey),
+              percent: pct
+            });
+          },
+          onToken: function (_tok, partial) {
+            mdbUpdateAiProgressPopover({ incrementToken: true, partialText: partial });
+          }
+        });
         if (aiRes && aiRes.aborted) {
           aiAborted = true;
+          mdbFinishAiProgressPopover({ status: _t('mdbAiPopCancelled', 'Autofill cancelled.'), isError: false, autoHideMs: 1800 });
         } else if (aiRes && aiRes.ok && aiRes.data) {
           sources.add('Offline AI (SLM)');
           Object.keys(aiRes.data).forEach(function (k) {
@@ -1365,8 +1686,11 @@
               fieldSuggestions[k].push({ val: v, filename: 'AI Model', isAi: true });
             }
           });
+          mdbFinishAiProgressPopover({ status: _t('mdbAiPopDone', 'AI suggestions ready.'), isError: false });
         } else if (aiRes && !aiRes.ok && Object.keys(fieldSuggestions).length === 0) {
           throw new Error(aiRes.error || 'Could not parse AI response');
+        } else {
+          mdbCloseAiProgressPopover();
         }
       }
 
@@ -1382,8 +1706,10 @@
       mdbRenderAutofillModalUi(localHits, sources, fieldSuggestions, rec);
     } catch (err) {
       console.warn('[MdbAiService] Record autofill error:', err);
+      var recErrMsg = (err && err.message ? err.message : String(err));
+      mdbFinishAiProgressPopover({ status: 'Autofill error: ' + recErrMsg, isError: true });
       if (typeof window.showToast === 'function') {
-        window.showToast('Autofill error: ' + (err && err.message ? err.message : String(err)), true);
+        window.showToast('Autofill error: ' + recErrMsg, true);
       }
     } finally {
       _isRecordAutofillRunning = false;
@@ -1438,6 +1764,18 @@
     var skippedCount = 0;
     var failedCount = 0;
     var filesToSave = new Set();
+    var usesAi = (engineMode === 'hybrid' || engineMode === 'ai_only');
+
+    if (usesAi) {
+      mdbOpenAiProgressPopover({
+        title: _t('mdbAiPopBatchTitle', 'Batch AI Autofill'),
+        status: _t('mdbAiPopBatchInit', 'Starting batch autofill…'),
+        meta: total + ' ' + _t('mdbAiPopRecordsUnit', 'record(s)'),
+        indeterminate: false,
+        percent: 0,
+        onCancel: mdbCancelBatchAutofill
+      });
+    }
 
     try {
       for (var i = 0; i < total; i++) {
@@ -1452,12 +1790,22 @@
           continue;
         }
 
+        var pct = Math.round(((i + 1) / Math.max(1, total)) * 100);
+        var stepStatus = 'Processing record ' + (i + 1) + ' of ' + total + '...';
         onProgress({
           current: i + 1,
           total: total,
-          percent: Math.round(((i + 1) / Math.max(1, total)) * 100),
-          status: 'Processing record ' + (i + 1) + ' of ' + total + '...'
+          percent: pct,
+          status: stepStatus
         });
+        if (usesAi) {
+          var recLabel = rec[primaryKey] || rec.word || rec.title || rec.name || ('#' + (i + 1));
+          mdbUpdateAiProgressPopover({
+            status: '[' + (i + 1) + ' / ' + total + '] ' + pct + '% — ' + recLabel,
+            meta: requestedFields.join(', '),
+            percent: pct
+          });
+        }
 
         var targetFieldsForRec = requestedFields.filter(function (fKey) {
           var v = rec[fKey];
@@ -1481,7 +1829,7 @@
 
         if (engineMode === 'local' || engineMode === 'hybrid') {
           if (primaryVal && typeof window.findAutofillHits === 'function') {
-            var hits = window.findAutofillHits(primaryVal).filter(function (h) {
+            var hits = window.findAutofillHits(primaryVal, typeKey).filter(function (h) {
               return !(h.filename === file.name && h.rec === rec);
             });
             if (hits.length > 0) {
@@ -1528,7 +1876,10 @@
             try {
               var aiRes = await mdbGenerateAiFields(rec, typeKey, remainingForAi, schema, {
                 signal: _batchAbortController ? _batchAbortController.signal : null,
-                promptDownloadIfMissing: i === 0
+                promptDownloadIfMissing: i === 0,
+                onToken: function (_tok, partial) {
+                  mdbUpdateAiProgressPopover({ incrementToken: true, partialText: partial });
+                }
               });
               if (aiRes && aiRes.aborted) {
                 _batchCancelRequested = true;
@@ -1598,6 +1949,22 @@
         }
       }
 
+      if (usesAi) {
+        if (_batchCancelRequested) {
+          mdbFinishAiProgressPopover({
+            status: _t('mdbAiPopCancelled', 'Autofill cancelled.') + ' (' + updatedRecordCount + ' saved)',
+            isError: false,
+            autoHideMs: 2600
+          });
+        } else {
+          mdbFinishAiProgressPopover({
+            status: _t('mdbAiPopBatchDone', 'Batch complete: {n} record(s) updated.').replace('{n}', updatedRecordCount),
+            isError: false,
+            autoHideMs: 2800
+          });
+        }
+      }
+
       return {
         ok: true,
         updatedCount: updatedRecordCount,
@@ -1605,6 +1972,14 @@
         failedCount: failedCount,
         cancelled: _batchCancelRequested
       };
+    } catch (batchErr) {
+      if (usesAi) {
+        mdbFinishAiProgressPopover({
+          status: 'Batch autofill: ' + (batchErr && batchErr.message ? batchErr.message : String(batchErr)),
+          isError: true
+        });
+      }
+      throw batchErr;
     } finally {
       _isBatchRunning = false;
       _batchAbortController = null;
@@ -2645,7 +3020,12 @@
     renderAddAiTabContent: mdbRenderAddAiTabContent,
     runAddModalAiGeneration: mdbRunAddModalAiGeneration,
     insertAddModalAiRecords: mdbInsertAddModalAiRecords,
-    resetAddModalState: mdbResetAddModalState
+    resetAddModalState: mdbResetAddModalState,
+    openProgressPopover: mdbOpenAiProgressPopover,
+    updateProgressPopover: mdbUpdateAiProgressPopover,
+    finishProgressPopover: mdbFinishAiProgressPopover,
+    closeProgressPopover: mdbCloseAiProgressPopover,
+    cancelProgressPopover: mdbCancelAiProgressPopover
   };
 
   global.mdbTriggerFormAiAutofill = mdbTriggerFormAiAutofill;

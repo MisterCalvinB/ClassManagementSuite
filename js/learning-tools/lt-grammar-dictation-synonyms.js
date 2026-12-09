@@ -1093,16 +1093,26 @@
       const targetPos = synWordObj.partOfSpeech || '';
       const targetWordLower = synWordObj.word.toLowerCase();
 
-      // Prioritize distractors with the same part of speech
-      const candidates = vocabBank.filter(w => {
-        const lw = (w.word || '').toLowerCase();
-        return lw && lw !== targetWordLower && !synCorrectAnswers.includes(lw);
-      });
-      const samePos = candidates.filter(w => targetPos && w.partOfSpeech === targetPos).map(w => w.word.toLowerCase());
-      const otherPos = candidates.filter(w => !targetPos || w.partOfSpeech !== targetPos).map(w => w.word.toLowerCase());
-      const shuffledSame = [...new Set(samePos)].sort(() => Math.random() - 0.5);
-      const shuffledOther = [...new Set(otherPos)].sort(() => Math.random() - 0.5);
-      const distractors = [...shuffledSame, ...shuffledOther].slice(0, 3);
+      // Prioritize distractors from the active filtered bank (and never leak words from unselected sources)
+      const pickDistractorsFromPool = (pool, excludeSet) => {
+        const candidates = (Array.isArray(pool) ? pool : []).filter(w => {
+          const lw = (w && w.word ? String(w.word) : '').trim().toLowerCase();
+          return lw && lw !== targetWordLower && !synCorrectAnswers.includes(lw) && !excludeSet.has(lw);
+        });
+        const samePos = candidates.filter(w => targetPos && w.partOfSpeech === targetPos).map(w => w.word.trim().toLowerCase());
+        const otherPos = candidates.filter(w => !targetPos || w.partOfSpeech !== targetPos).map(w => w.word.trim().toLowerCase());
+        const shuffledSame = [...new Set(samePos)].sort(() => Math.random() - 0.5);
+        const shuffledOther = [...new Set(otherPos)].sort(() => Math.random() - 0.5);
+        return [...shuffledSame, ...shuffledOther];
+      };
+
+      const filteredPool = typeof getFilteredBank === 'function' ? getFilteredBank() : vocabBank;
+      const distractors = pickDistractorsFromPool(filteredPool, new Set()).slice(0, 3);
+      if (distractors.length < 3 && typeof getSourceFilteredBank === 'function') {
+        const used = new Set(distractors);
+        const more = pickDistractorsFromPool(getSourceFilteredBank(), used).slice(0, 3 - distractors.length);
+        distractors.push(...more);
+      }
 
       const choices = [...distractors, correctWord].sort(() => Math.random() - 0.5);
 
@@ -1205,11 +1215,12 @@
     // ================================================================
     // TIMER SYSTEM
     // ================================================================
-    const timerCfg = { grace: 1, points: 5, interval: 10 };
+    const timerCfg = { grace: 1, points: 5, interval: 10, autoCluePenalties: 0, autoDisclosurePenalties: 0 };
     let timerState = {
       running: false,
       paused: false,
       elapsed: 0,       // seconds since timer started
+      penaltyCount: 0,  // number of time penalties fired in current round
       tickId: null,     // setInterval id for the 1s tick
       deductId: null,   // setInterval id for point deductions
       graceId: null,    // setTimeout id for the grace period
@@ -1220,6 +1231,18 @@
       document.getElementById('timer-grace').value = timerCfg.grace;
       document.getElementById('timer-points').value = timerCfg.points;
       document.getElementById('timer-interval').value = timerCfg.interval;
+      const goodEl = document.getElementById('timer-good-pts');
+      const badEl = document.getElementById('timer-bad-pts');
+      const clueEl = document.getElementById('timer-clue-pts');
+      const autoClueEl = document.getElementById('timer-auto-clue');
+      const autoDiscEl = document.getElementById('timer-auto-disclosure');
+      const saveDefEl = document.getElementById('timer-save-default');
+      if (goodEl) goodEl.value = (typeof POINTS_WIN !== 'undefined') ? POINTS_WIN : 20;
+      if (badEl) badEl.value = (typeof POINTS_WRONG_PENALTY !== 'undefined') ? Math.abs(POINTS_WRONG_PENALTY) : 2;
+      if (clueEl) clueEl.value = (typeof POINTS_CLUE_PENALTY !== 'undefined') ? Math.abs(POINTS_CLUE_PENALTY) : 5;
+      if (autoClueEl) autoClueEl.value = timerCfg.autoCluePenalties || 0;
+      if (autoDiscEl) autoDiscEl.value = timerCfg.autoDisclosurePenalties || 0;
+      if (saveDefEl) saveDefEl.checked = false;
       document.getElementById('timer-settings-overlay').classList.add('active');
     }
 
@@ -1235,6 +1258,24 @@
       timerCfg.grace = Math.max(0, grace);
       timerCfg.points = Math.max(1, points);
       timerCfg.interval = Math.max(5, interval);
+
+      const goodEl = document.getElementById('timer-good-pts');
+      const badEl = document.getElementById('timer-bad-pts');
+      const clueEl = document.getElementById('timer-clue-pts');
+      const autoClueEl = document.getElementById('timer-auto-clue');
+      const autoDiscEl = document.getElementById('timer-auto-disclosure');
+      const saveDefEl = document.getElementById('timer-save-default');
+      const persist = !!(saveDefEl && saveDefEl.checked);
+      if (window.ltScoringSettings) {
+        window.ltScoringSettings.save({
+          goodPoints: goodEl ? goodEl.value : (typeof POINTS_WIN !== 'undefined' ? POINTS_WIN : 20),
+          badPenalty: badEl ? badEl.value : (typeof POINTS_WRONG_PENALTY !== 'undefined' ? Math.abs(POINTS_WRONG_PENALTY) : 2),
+          cluePenalty: clueEl ? clueEl.value : (typeof POINTS_CLUE_PENALTY !== 'undefined' ? Math.abs(POINTS_CLUE_PENALTY) : 5),
+          autoCluePenalties: autoClueEl ? autoClueEl.value : timerCfg.autoCluePenalties,
+          autoDisclosurePenalties: autoDiscEl ? autoDiscEl.value : timerCfg.autoDisclosurePenalties
+        }, persist);
+      }
+
       timerCloseSettings();
       timerStop();   // stop any existing timer
       timerStart();
@@ -1245,6 +1286,7 @@
       timerState.running = true;
       timerState.paused = false;
       timerState.elapsed = 0;
+      timerState.penaltyCount = 0;
       timerUpdateUI();
 
       // Show UI elements
@@ -1274,11 +1316,33 @@
     function timerStartDeductions() {
       timerState.deductId = setInterval(() => {
         if (!timerState.running) return;
+        timerState.penaltyCount = (timerState.penaltyCount || 0) + 1;
+        if (window.ltTeamStats && typeof currentTeamIdx !== 'undefined') {
+          window.ltTeamStats.recordTimePenalty(currentTeamIdx);
+        }
+        if (window.ltAudioFx) window.ltAudioFx.play('penalty');
         if (teams.length > 0) {
           awardPoints(-timerCfg.points);
         } else {
           // No teams — just show a toast-like notification
           timerShowPenaltyToast();
+        }
+        const autoDisc = parseInt(timerCfg.autoDisclosurePenalties, 10) || 0;
+        const autoClue = parseInt(timerCfg.autoCluePenalties, 10) || 0;
+        if (autoDisc > 0 && timerState.penaltyCount >= autoDisc) {
+          if (window.ltScoringSettings && window.ltScoringSettings.triggerAutoDisclosure()) {
+            if (window.ltTeamStats && typeof currentTeamIdx !== 'undefined') {
+              window.ltTeamStats.recordAutoDisclosure(currentTeamIdx);
+            }
+            clearInterval(timerState.deductId);
+            timerState.deductId = null;
+            return;
+          }
+        }
+        if (autoClue > 0 && (timerState.penaltyCount % autoClue === 0)) {
+          if (window.ltScoringSettings) {
+            window.ltScoringSettings.triggerAutoClue();
+          }
         }
       }, timerCfg.interval * 1000);
     }
@@ -1312,6 +1376,7 @@
       timerState.deductId = null;
       timerState.graceId = null;
       timerState.paused = false;
+      timerState.penaltyCount = 0;
       document.getElementById('timer-bar-container').classList.remove('visible');
       const disp = document.getElementById('timer-display');
       disp.classList.remove('visible', 'warning', 'danger');
@@ -1328,6 +1393,7 @@
       timerState.graceId = null;
       // Restart elapsed and ticking
       timerState.elapsed = 0;
+      timerState.penaltyCount = 0;
       timerUpdateUI();
       timerState.tickId = setInterval(() => {
         timerState.elapsed++;

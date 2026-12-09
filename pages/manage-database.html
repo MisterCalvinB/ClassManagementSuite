@@ -145,6 +145,11 @@
             <h1 id="type-title"></h1>
             <span id="batch-count" class="rec-count" style="display:none"></span>
             <span id="rec-count" class="rec-count"></span>
+            <div id="mdb-density-toggle" class="mdb-density-toggle hidden" role="group" data-i18n-aria-label="mdbDensityLabel" aria-label="Row density">
+              <button type="button" class="mdb-density-btn active" data-mdb-action="set-density" data-mdb-density="compact" data-i18n="mdbDensityCompact">Compact</button>
+              <button type="button" class="mdb-density-btn" data-mdb-action="set-density" data-mdb-density="comfortable" data-i18n="mdbDensityComfortable">Comfortable</button>
+              <button type="button" class="mdb-density-btn" data-mdb-action="set-density" data-mdb-density="full" data-i18n="mdbDensityFull">Full</button>
+            </div>
           </div>
           <div id="pills-row"></div>
         </div>
@@ -444,6 +449,34 @@
           </button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Persistent AI Autofill Progress Popover -->
+  <div id="mdb-ai-progress-popover" class="mdb-ai-pop hidden" role="status" aria-live="polite">
+    <div class="mdb-ai-pop-hd">
+      <div class="mdb-ai-pop-title-wrap">
+        <img src="../assets/icons/sparkles.svg" class="btn-icon btn-icon-xs" alt="" />
+        <span id="mdb-ai-pop-title" data-i18n="mdbAiPopTitle">AI Autofill</span>
+      </div>
+      <div class="mdb-ai-pop-hd-right">
+        <span id="mdb-ai-pop-timer" class="mdb-ai-pop-timer">0.0s</span>
+        <button type="button" class="modal-x" id="mdb-ai-pop-close-btn" data-mdb-action="close-ai-pop" title="Close" aria-label="Close">
+          <img src="../assets/icons/close.svg" class="btn-icon btn-icon-xs" alt="Close" />
+        </button>
+      </div>
+    </div>
+    <div class="mdb-ai-pop-bd">
+      <div id="mdb-ai-pop-status" class="mdb-ai-pop-status"></div>
+      <div id="mdb-ai-pop-meta" class="mdb-ai-pop-meta"></div>
+      <div class="mdb-ai-pop-bar-wrap">
+        <div id="mdb-ai-pop-bar" class="mdb-ai-pop-bar"></div>
+      </div>
+      <div id="mdb-ai-pop-stream" class="mdb-ai-pop-stream"></div>
+    </div>
+    <div class="mdb-ai-pop-ft">
+      <span id="mdb-ai-pop-tok" class="mdb-ai-pop-tok"></span>
+      <button type="button" class="btn btn-secondary btn-sm" id="mdb-ai-pop-cancel-btn" data-mdb-action="cancel-ai-pop" data-i18n="mdbBtnCancel">Cancel</button>
     </div>
   </div>
 

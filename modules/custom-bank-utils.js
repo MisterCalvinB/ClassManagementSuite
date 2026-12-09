@@ -211,6 +211,16 @@
       indexByKey.set(getRecordKey(type, item, index), index);
     });
 
+    function cloneSourceSnapshot(item, sourceId) {
+      const snap = {};
+      Object.keys(item || {}).forEach((k) => {
+        if (k === '_bySource' || k === '_sources') return;
+        snap[k] = item[k];
+      });
+      if (sourceId) snap._source = sourceId;
+      return snap;
+    }
+
     (Array.isArray(items) ? items : []).forEach((rawItem, itemIndex) => {
       if (!rawItem || typeof rawItem !== 'object') return;
       const normalizedItem = (type === 'words' && global.WordbankSchema && typeof global.WordbankSchema.normalizeWordbankRecord === 'function')
@@ -225,14 +235,26 @@
       const existingIndex = indexByKey.has(key) ? indexByKey.get(key) : -1;
       if (existingIndex !== -1) {
         const existing = liveBank[existingIndex];
+        const bySource = Object.assign({}, existing._bySource && typeof existing._bySource === 'object' ? existing._bySource : {});
+        const existingSource = normalizeString(existing._source) || (Array.isArray(existing._sources) && normalizeString(existing._sources[0])) || '';
+        if (existingSource && !bySource[existingSource]) {
+          bySource[existingSource] = cloneSourceSnapshot(existing, existingSource);
+        }
+        if (sourceId) {
+          bySource[sourceId] = cloneSourceSnapshot(entry, sourceId);
+        }
         const merged = Object.assign({}, existing, entry);
         const prevSources = Array.isArray(existing._sources) ? existing._sources
           : (existing._source ? [existing._source] : []);
         merged._sources = (sourceId && !prevSources.includes(sourceId))
           ? [...prevSources, sourceId] : prevSources.slice();
+        merged._bySource = bySource;
         liveBank[existingIndex] = merged;
       } else {
         entry._sources = sourceId ? [sourceId] : [];
+        if (sourceId) {
+          entry._bySource = { [sourceId]: cloneSourceSnapshot(entry, sourceId) };
+        }
         liveBank.push(entry);
         indexByKey.set(key, liveBank.length - 1);
       }

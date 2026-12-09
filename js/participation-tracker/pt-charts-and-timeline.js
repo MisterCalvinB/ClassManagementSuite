@@ -568,6 +568,13 @@ function normalizeTimelineEvents(rawHistory, session) {
             iconKey = 'timer';
             badgeIcon = '⏱️';
             badgeColor = '#e2c96e';
+        } else if (type === 'learning-tools') {
+            category = 'points';
+            iconKey = 'team';
+            badgeIcon = 'LT';
+            badgeLabel = item.meta?.gameTitle || 'Learning Tools';
+            badgeTone = 'positive';
+            badgeColor = '#8b7cc2';
         } else if (type.startsWith('mode-')) {
             category = 'timers';
             iconKey = 'timer';

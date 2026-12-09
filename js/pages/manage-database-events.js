@@ -731,6 +731,8 @@
         case 'ms-clear': mdbMsClear(key, e); break;
         case 'reset-filters': resetFilters(); break;
         case 'set-sort': setSort(key); break;
+        case 'set-density': setRowDensity(el.getAttribute('data-mdb-density') || 'compact'); break;
+        case 'toggle-row-expand': e.stopPropagation(); toggleRowExpand(el); break;
         case 'open-col-menu': openColMenu(e, key, el.getAttribute('data-mdb-custom') === 'true'); break;
         case 'open-add-col': openAddColumnModal(); break;
         case 'open-edit': openEdit(fi, ri); break;
@@ -767,6 +769,8 @@
         case 'close-batch': closeBatchPanel(); break;
         case 'apply-batch': applyBatchEdit(); break;
         case 'batch-autofill': openBatchAutofillModal(); break;
+        case 'close-ai-pop': if (window.MdbAi && typeof window.MdbAi.closeProgressPopover === 'function') window.MdbAi.closeProgressPopover(); break;
+        case 'cancel-ai-pop': if (window.MdbAi && typeof window.MdbAi.cancelProgressPopover === 'function') window.MdbAi.cancelProgressPopover(); break;
         case 'global-result': openGlobalResult(el.dataset.typeKey, el.dataset.filename, +el.dataset.recordIndex); break;
       }
     });

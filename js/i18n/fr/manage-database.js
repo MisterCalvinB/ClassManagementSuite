@@ -644,5 +644,22 @@
   "mdbGameStory": "Histoire interactive",
   "mdbGameStoryDesc": "Lisez des histoires à embranchements et faites vos choix.",
   "mdbGameDictation": "Dictée",
-  "mdbGameDictationDesc": "Écoutez via la synthèse vocale et écrivez ce que vous entendez."
+  "mdbGameDictationDesc": "Écoutez via la synthèse vocale et écrivez ce que vous entendez.",
+  "mdbDensityLabel": "Densité des lignes",
+  "mdbDensityCompact": "Compact",
+  "mdbDensityComfortable": "Confortable",
+  "mdbDensityFull": "Complet",
+  "mdbBtnExpandRow": "Développer la ligne",
+  "mdbBtnCollapseRow": "Réduire la ligne",
+  "mdbAiPopTitle": "Remplissage IA",
+  "mdbAiPopFieldStatus": "Génération de « {field} »…",
+  "mdbAiPopFieldsStatus": "Génération de {count} champ(s) par l'IA…",
+  "mdbAiPopRecordMeta": "Fiche : {term}",
+  "mdbAiPopCancelled": "Remplissage annulé.",
+  "mdbAiPopCancelling": "Annulation…",
+  "mdbAiPopDone": "Suggestions IA prêtes.",
+  "mdbAiPopBatchTitle": "Remplissage IA par lot",
+  "mdbAiPopBatchInit": "Démarrage du remplissage par lot…",
+  "mdbAiPopRecordsUnit": "fiche(s)",
+  "mdbAiPopBatchDone": "Lot terminé : {n} fiche(s) mise(s) à jour."
 });

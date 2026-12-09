@@ -82,6 +82,13 @@
       })(),
       batchSel: new Set(),
       _lastTheadSignature: null,
+      rowDensity: (function () {
+        try {
+          const saved = localStorage.getItem('mdb_row_density');
+          if (saved === 'compact' || saved === 'comfortable' || saved === 'full') return saved;
+        } catch (_) {}
+        return 'compact';
+      })(),
     };
     window.S = S;
 
@@ -2289,6 +2296,7 @@
         emptyRows.classList.add('hidden');
         pg.classList.add('hidden');
         updateViewToggleBtn();
+        applyRowDensityClass();
         if (noSel) noSel.classList.remove('hidden');
         return;
       }
@@ -2300,6 +2308,7 @@
         emptyRows.classList.remove('hidden');
         pg.classList.add('hidden');
         updateViewToggleBtn();
+        applyRowDensityClass();
         return;
       }
       table.classList.add('hidden');
@@ -2327,11 +2336,13 @@
 
       if (S.viewMode === 'chips') {
         $('chips-container').classList.remove('hidden');
+        applyRowDensityClass();
         renderChips(rows);
         return;
       }
 
       table.classList.remove('hidden');
+      applyRowDensityClass();
       const tableCols = S.schema.filter(f => f.type !== 'object' || isStructuredObjectField(S.typeKey, f.key));
       const multiFile = S.files.length > 1;
       const isBatchMode = isBatchSupported();
@@ -2378,6 +2389,7 @@
       tbody.innerHTML = rows.map(row => {
         const bk = batchKey(row._fi, row._ri);
         const isSel = S.batchSel.has(bk);
+        const expandable = hasExpandableContent(row, tableCols);
         return `<tr${isSel ? ' class="row-selected"' : ''} data-batch-row="${esc(bk)}" data-fi="${row._fi}" data-ri="${row._ri}">
       ${isBatchMode ? `<td style="width:32px;padding:7px 4px 7px 11px;"><input type="checkbox" class="batch-cb" ${isSel ? 'checked' : ''} data-mdb-change="batch-select" data-mdb-fi="${row._fi}" data-mdb-ri="${row._ri}"></td>` : ''}
       ${tableCols.map(f => {
@@ -2392,6 +2404,7 @@
       <td class="th-add-col-cell" style="width:44px;min-width:44px;"></td>
       ${multiFile ? `<td class="src-cell" title="${esc(row._src)}">${esc(row._src)}</td>` : ''}
       <td class="act-cell">
+        ${expandable ? `<button type="button" class="btn btn-sm btn-secondary mdb-row-expand-btn" data-mdb-action="toggle-row-expand" aria-expanded="false" title="${t('mdbBtnExpandRow')}"><img src="../assets/icons/chevron-down.svg" class="btn-icon btn-icon-xs" alt="" /></button>` : ''}
         <button class="btn btn-sm btn-secondary" data-mdb-action="open-edit" data-mdb-fi="${row._fi}" data-mdb-ri="${row._ri}"><img src="../assets/icons/edit-word.svg" class="btn-icon btn-icon-xs" alt="" /> ${t('mdbBtnEdit')}</button>
         <button class="btn btn-sm btn-secondary" data-mdb-action="open-tag-link" data-mdb-fi="${row._fi}" data-mdb-ri="${row._ri}" title="Links &amp; Tags"><img src="../assets/icons/links.svg" class="btn-icon btn-icon-xs" alt="" /></button>
         ${(S.typeKey === 'wordbanks') ? `<button class="btn btn-sm btn-secondary" data-mdb-action="word-usage" data-mdb-fi="${row._fi}" data-mdb-ri="${row._ri}" title="Cross-Suite Usage &amp; Reverse-Lookup"><img src="../assets/icons/links.svg" class="btn-icon btn-icon-xs" alt="" /> [USAGE]</button>` : ''}
@@ -2404,6 +2417,51 @@
 
       initColResizers();
       initCellEditListeners();
+    }
+
+    function applyRowDensityClass() {
+      const table = $('data-table');
+      const toggle = $('mdb-density-toggle');
+      const mode = (S.rowDensity === 'compact' || S.rowDensity === 'comfortable' || S.rowDensity === 'full') ? S.rowDensity : 'compact';
+      if (table) {
+        table.classList.remove('mdb-density-compact', 'mdb-density-comfortable', 'mdb-density-full');
+        table.classList.add(`mdb-density-${mode}`);
+      }
+      if (toggle) {
+        const showToggle = Boolean(table && !table.classList.contains('hidden') && S.viewMode !== 'chips');
+        toggle.classList.toggle('hidden', !showToggle);
+        toggle.querySelectorAll('.mdb-density-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.mdbDensity === mode);
+        });
+      }
+    }
+
+    function setRowDensity(mode) {
+      if (mode !== 'compact' && mode !== 'comfortable' && mode !== 'full') return;
+      S.rowDensity = mode;
+      try { localStorage.setItem('mdb_row_density', mode); } catch (_) {}
+      applyRowDensityClass();
+    }
+
+    function toggleRowExpand(btnEl) {
+      const tr = btnEl?.closest('tr');
+      if (!tr) return;
+      const expanded = tr.classList.toggle('row-expanded');
+      btnEl.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      btnEl.title = expanded ? t('mdbBtnCollapseRow') : t('mdbBtnExpandRow');
+    }
+
+    function hasExpandableContent(row, tableCols) {
+      for (let i = 0; i < tableCols.length; i++) {
+        const f = tableCols[i];
+        const v = row[f.key];
+        if (v === undefined || v === null || v === '') continue;
+        if (Array.isArray(v) && v.length > 0) return true;
+        if (typeof v === 'object' && Object.keys(v).length > 0) return true;
+        const s = String(v);
+        if (f.isLong || s.length > 40 || s.includes('\n')) return true;
+      }
+      return false;
     }
 
     function renderCell(val, field) {
@@ -2452,7 +2510,7 @@
           if (!lines.length) return '<span class="cell-empty">—</span>';
           return '<ul class="desc-bullet-list">' + lines.map(l => '<li>' + esc(l.replace(/^[-*•]\s*/, '')) + '</li>').join('') + '</ul>';
         }
-        const items = arr.slice(0, 4).map(t => `<span class="tag">${esc(String(t))}</span>`).join('');
+        const items = arr.slice(0, 4).map(t => `<span class="tag" title="${esc(String(t))}">${esc(String(t))}</span>`).join('');
         const more = arr.length > 4 ? `<span class="tag-more">+${arr.length - 4}</span>` : '';
         return `<span class="tags">${items}${more}</span>`;
       }
@@ -2494,16 +2552,12 @@
       }
       const str = String(val);
       if (str === '[object Object]' || str.toLowerCase() === 'object object' || str.toLowerCase().includes('object object')) return '<span class="cell-empty">—</span>';
-      if (field.isLong) {
-        // Strip markdown tokens for compact table preview; full text on hover
-        const stripped = str.replace(/[*_#`~>\[\]!]/g, '').replace(/\s+/g, ' ').trim();
-        const display = stripped.length > 85 ? stripped.slice(0, 85) + '\u2026' : stripped;
-        return `<span class="cell-trunc" title="${esc(str)}">${esc(display)}</span>`;
-      }
-      if (str.length > 85) return `<span class="cell-trunc" title="${esc(str)}">${esc(str.slice(0, 85))}\u2026</span>`;
       if (isColorField(field, val) || isValidHexColor(str)) {
         const hex = isValidHexColor(str) ? str.trim() : '#16a34a';
         return `<span class="color-badge"><span class="color-dot" style="background:${esc(hex)};"></span>${esc(str)}</span>`;
+      }
+      if (field.isLong || str.length > 40 || str.includes('\n')) {
+        return `<span class="mdb-cell-clamp" title="${esc(str)}">${esc(str)}</span>`;
       }
       return esc(str);
     }
@@ -5992,18 +6046,15 @@
       for (const v of matchFields) {
         if (typeof v === 'string' && v.trim().toLowerCase() === targetWordLower) return true;
       }
-      for (const [k, v] of Object.entries(candidateRec)) {
-        if (k.startsWith('_')) continue;
-        if (typeof v === 'string' && v.trim().toLowerCase() === targetWordLower) return true;
-      }
       return false;
     }
 
-    function findAutofillHits(targetWord) {
+    function findAutofillHits(targetWord, restrictTypeKey = S.typeKey) {
       const targetWordLower = targetWord.toLowerCase();
       const hits = [];
 
       for (const [typeKey, typeFiles] of Object.entries(_gsc)) {
+        if (restrictTypeKey && typeKey !== restrictTypeKey) continue;
         if (!typeFiles) continue;
         for (const [filename, fileData] of Object.entries(typeFiles)) {
           if (!fileData || !Array.isArray(fileData.records)) continue;
@@ -6015,12 +6066,14 @@
         }
       }
 
-      for (const f of S.files) {
-        if (f.status === 'loaded' && Array.isArray(f.records)) {
-          for (const rec of f.records) {
-            if (isRecordMatch(rec, targetWordLower)) {
-              if (!hits.some(h => h.filename === f.name && h.rec === rec)) {
-                hits.push({ typeKey: S.typeKey, filename: f.name, rec });
+      if (!restrictTypeKey || restrictTypeKey === S.typeKey) {
+        for (const f of S.files) {
+          if (f.status === 'loaded' && Array.isArray(f.records)) {
+            for (const rec of f.records) {
+              if (isRecordMatch(rec, targetWordLower)) {
+                if (!hits.some(h => h.filename === f.name && h.rec === rec)) {
+                  hits.push({ typeKey: S.typeKey, filename: f.name, rec });
+                }
               }
             }
           }
@@ -6265,7 +6318,7 @@
 
         if (!el) return;
 
-        const schema = _activeFormSchema || S.schema.length ? S.schema : getDefaultSchema(S.typeKey);
+        const schema = _activeFormSchema || (S.schema.length ? S.schema : getDefaultSchema(S.typeKey));
         const fieldDef = schema.find(f => f.key === fieldKey);
 
         if (fieldDef && fieldDef.type === 'array') {
@@ -6275,9 +6328,23 @@
           el.checked = Boolean(val);
         } else if (fieldDef && fieldDef.type === 'object') {
           el.value = typeof val === 'object' ? JSON.stringify(val, null, 2) : String(val);
+        } else if (el.tagName === 'SELECT') {
+          const selStr = Array.isArray(val) ? val.join(', ') : String(val);
+          const matchedOpt = Array.from(el.options).find(o => o.value.toLowerCase() === selStr.toLowerCase());
+          if (matchedOpt) {
+            el.value = matchedOpt.value;
+          } else if (selStr) {
+            const newOpt = document.createElement('option');
+            newOpt.value = selStr;
+            newOpt.textContent = selStr;
+            el.appendChild(newOpt);
+            el.value = selStr;
+          }
         } else {
           el.value = Array.isArray(val) ? val.join(', ') : String(val);
         }
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
       });
 
       closeAutofill();

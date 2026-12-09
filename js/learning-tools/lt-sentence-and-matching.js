@@ -383,7 +383,9 @@
       let matchSelection = null;
       items.forEach(item => {
         const c = document.createElement('div');
-        c.className = 'card match-card';
+        const txtLen = String(item.txt || '').length;
+        const lenCls = txtLen > 120 ? ' match-card-xlong' : (txtLen > 65 ? ' match-card-long' : '');
+        c.className = 'card match-card' + lenCls;
         c.textContent = item.txt;
         c.onclick = () => {
           if (c.classList.contains('matched') || c.classList.contains('wrong-match')) return;

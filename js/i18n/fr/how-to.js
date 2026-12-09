@@ -201,7 +201,7 @@
   "ht_db_q2": "Où modifier les barèmes, critères et pastilles d'observation ?",
   "ht_db_a2": "<p>Ouvrez les onglets <strong>Critères d'évaluation</strong>, <strong>Barèmes</strong> ou <strong>Pastilles d'observation</strong> pour personnaliser les modèles utilisés dans le Carnet de notes.</p>",
   "ht_db_q3": "Comment rechercher ou imprimer une liste de vocabulaire ?",
-  "ht_db_a3": "<p>Utilisez la <strong>Recherche globale</strong> en haut ou cliquez sur <strong>Exporter</strong> pour enregistrer vos listes ou générer un fichier HTML autonome avec <strong>Exporter des jeux jouables (HTML)</strong> (jeux hors ligne et banque de révision utilisables sur téléphone ou ordinateur).</p>",
+  "ht_db_a3": "<p>Utilisez la <strong>Recherche globale</strong> en haut ou cliquez sur <strong>Exporter</strong> pour enregistrer vos listes ou générer un fichier HTML autonome avec <strong>Exporter des jeux jouables (HTML)</strong> (jeux hors ligne et banque de révision utilisables sur téléphone ou ordinateur). Utilisez le sélecteur de densité <strong>Compact / Confortable / Complet</strong> (ou le bouton d'expansion de ligne) pour garder les tableaux lisibles et développer une ligne sur place.</p>",
   "ht_sec_fm_title": "Gestionnaire de fichiers",
   "ht_sec_fm_desc": "Parcourir vos fichiers, dossiers d'élèves, tags, archives et synchronisation.",
   "ht_fm_q1": "Comment retrouver rapidement un document ou tableau récent ?",

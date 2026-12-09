@@ -199,7 +199,7 @@
   "ht_db_q2": "Wo bearbeite ich Notenschlüssel, Kriterien und Chips?",
   "ht_db_a2": "<p>In den Tabs <strong>Bewertungskriterien</strong>, <strong>Notenschlüssel</strong> und <strong>Beobachtungs-Chips</strong>.</p>",
   "ht_db_q3": "Wie suche oder drucke ich Vokabellisten?",
-  "ht_db_a3": "<p>Über die <strong>Globale Suche</strong> oder <strong>Exportieren</strong> können Sie Listen speichern oder über <strong>Spielbare Spiele exportieren (HTML)</strong> eine eigenständige Offline-HTML-Datei mit Lernspielen und Lernbank für Smartphone und PC erstellen.</p>",
+  "ht_db_a3": "<p>Über die <strong>Globale Suche</strong> oder <strong>Exportieren</strong> können Sie Listen speichern oder über <strong>Spielbare Spiele exportieren (HTML)</strong> eine eigenständige Offline-HTML-Datei mit Lernspielen und Lernbank für Smartphone und PC erstellen. Mit dem Umschalter für die Zeilendichte (<strong>Kompakt / Komfortabel / Voll</strong>) oder dem Erweiterungssymbol je Zeile bleiben lange Texte übersichtlich und lassen sich direkt aufklappen.</p>",
   "ht_sec_fm_title": "Dateimanager",
   "ht_sec_fm_desc": "Dateien, Schülerdossiers, Tags, Archive und Sync verwalten.",
   "ht_fm_q1": "Wie finde ich aktuelle Dokumente oder Tafeln?",

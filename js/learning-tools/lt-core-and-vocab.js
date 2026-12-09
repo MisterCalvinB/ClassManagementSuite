@@ -1048,7 +1048,10 @@
     }
 
     function showWordDetail(wordKey, onClose) {
-      const item = vocabBank.find(i => i.word === wordKey);
+      const filteredMatch = (typeof getFilteredBank === 'function' && activeSection && activeSection !== 'main-menu')
+        ? getFilteredBank().find(i => i.word === wordKey)
+        : null;
+      const item = filteredMatch || vocabBank.find(i => i.word === wordKey);
       if (!item) return;
       _wordDetailOnClose = onClose || null;
       _detCurrentWordKey = wordKey;
@@ -1353,11 +1356,59 @@
     }
 
     // --- Updated Overlay Logic ---
+    function _ltResolveSuccessAnswer(answerOverride) {
+      if (typeof answerOverride === 'string' && answerOverride.trim()) return answerOverride.trim();
+      const sec = (typeof activeSection !== 'undefined') ? activeSection : '';
+      try {
+        if (sec === 'hangman-game-section' && typeof hWordObj !== 'undefined' && hWordObj && hWordObj.word) return hWordObj.word;
+        if (sec === 'scramble-game-section' && typeof sWordObj !== 'undefined' && sWordObj && sWordObj.word) return sWordObj.word;
+        if (sec === 'clue-game-section' && typeof clueObj !== 'undefined' && clueObj && clueObj.word) return clueObj.word;
+        if (sec === 'ipa-game-section' && typeof ipaWordObj !== 'undefined' && ipaWordObj && ipaWordObj.word) return ipaWordObj.word;
+        if (sec === 'describe-game-section' && typeof describeObj !== 'undefined' && describeObj && describeObj.word) return describeObj.word;
+        if (sec === 'synonym-game-section' && typeof synCorrectAnswers !== 'undefined' && Array.isArray(synCorrectAnswers) && synCorrectAnswers.length) {
+          return synCorrectAnswers.join(' / ');
+        }
+        if (sec === 'sentence-game-section' && typeof targetWords !== 'undefined' && Array.isArray(targetWords) && targetWords.length) {
+          return targetWords.join(' ');
+        }
+        if (sec === 'gap-game-section' && typeof currentGapObj !== 'undefined' && currentGapObj && currentGapObj.removedWord) {
+          return currentGapObj.removedWord;
+        }
+        if (sec === 'quote-game-section' && typeof currentQuoteObj !== 'undefined' && currentQuoteObj && currentQuoteObj.theme) {
+          return currentQuoteObj.theme;
+        }
+        if (sec === 'error-game-section' && typeof currentErrorObj !== 'undefined' && currentErrorObj && currentErrorObj.correct) {
+          return currentErrorObj.correct;
+        }
+        if (sec === 'grammar-practice-section' && typeof gpCurrentQuizItem !== 'undefined' && gpCurrentQuizItem && gpCurrentQuizItem.quiz && gpCurrentQuizItem.quiz.answer) {
+          return gpCurrentQuizItem.quiz.answer;
+        }
+        if (typeof currentGameWord !== 'undefined' && currentGameWord && currentGameWord.word) {
+          return currentGameWord.word;
+        }
+      } catch (_) {}
+      return '';
+    }
+
     let successNextCallback = null;
-    function showSuccess(nextFn) {
+    let _successAutoAdvanceId = null;
+    function showSuccess(nextFn, answerOverride) {
       timerPause();
+      if (_successAutoAdvanceId) { clearTimeout(_successAutoAdvanceId); _successAutoAdvanceId = null; }
       successNextCallback = nextFn || null;
       const overlay = document.getElementById('success-overlay');
+      const ansBox = document.getElementById('success-answer-box');
+      if (ansBox) {
+        const ans = _ltResolveSuccessAnswer(answerOverride);
+        if (ans) {
+          const lbl = (typeof t === 'function' && t('answerLabel') !== 'answerLabel') ? t('answerLabel') : 'Answer:';
+          ansBox.innerHTML = `<span class="lt-success-ans-lbl">${escapeHtml(lbl)}</span> <strong class="lt-success-ans-val">${escapeHtml(ans)}</strong>`;
+          ansBox.classList.remove('hidden');
+        } else {
+          ansBox.textContent = '';
+          ansBox.classList.add('hidden');
+        }
+      }
       const btn = document.getElementById('success-next-btn');
       if (teams && teams.length > 1) {
         const nextIdx = (currentTeamIdx + 1) % teams.length;
@@ -1367,9 +1418,17 @@
       }
       _renderOverlayTeamSwitcher('success-team-switcher');
       overlay.classList.add('active');
+      const advMs = window.ltGameRules ? Number(window.ltGameRules.get().autoAdvanceMs || 0) : 0;
+      if (advMs > 0) {
+        _successAutoAdvanceId = setTimeout(() => {
+          _successAutoAdvanceId = null;
+          if (overlay.classList.contains('active')) hideSuccess();
+        }, advMs);
+      }
     }
 
     function hideSuccess() {
+      if (_successAutoAdvanceId) { clearTimeout(_successAutoAdvanceId); _successAutoAdvanceId = null; }
       timerResume();
       document.getElementById('success-overlay').classList.remove('active');
       const cb = successNextCallback;
@@ -1420,6 +1479,21 @@
       const overlay = document.getElementById('failure-overlay');
       renderFailureMessage(customMsg);
       _renderOverlayTeamSwitcher('failure-team-switcher');
+      const stealBtn = document.getElementById('failure-steal-btn');
+      if (stealBtn) {
+        const canSteal = Array.isArray(teams) && teams.length >= 2 && (!window.ltGameRules || window.ltGameRules.get().allowSteal);
+        stealBtn.classList.toggle('hidden', !canSteal);
+        if (canSteal && !stealBtn.__ltStealWired) {
+          stealBtn.__ltStealWired = true;
+          stealBtn.addEventListener('click', () => {
+            if (Array.isArray(teams) && teams.length >= 2 && typeof switchToTeam === 'function') {
+              switchToTeam((currentTeamIdx + 1) % teams.length);
+            }
+            failureNextCallback = null;
+            hideFailure();
+          });
+        }
+      }
       overlay.classList.add('active');
     }
 
@@ -1687,22 +1761,28 @@
 
       function matchItem(item, skip) {
         if (!item || typeof item.word !== 'string' || !item.word.trim()) return false;
-        const lvlM = skip === 'level' || lvls.includes('all') || (item.level && lvls.includes(item.level.toLowerCase()));
-        const thmM = skip === 'theme' || thms.includes('all') || getItemThemes(item).some(t => thms.includes(t));
-        const posM = skip === 'pos' || poss.includes('all') || (item.partOfSpeech && (Array.isArray(item.partOfSpeech) ? item.partOfSpeech : [item.partOfSpeech]).some(p => poss.includes(p.toLowerCase())));
-        const letM = skip === 'letter' || letts.includes('all') || (item.word && letts.includes(item.word[0].toUpperCase()));
-        const lenM = skip === 'length' || lens.includes('all') || (item.word && lens.includes(String(item.word.length)));
-        const kwrdM = skip === 'keyword' || kwrds.includes('all') || (item.keywords || []).some(k => kwrds.includes(k));
-        const srcM = skip === 'source' || srcs.includes('all') || (Array.isArray(item._sources) ? item._sources : item._source ? [item._source] : []).some(s => srcs.includes(s));
-        return lvlM && thmM && posM && letM && lenM && kwrdM && srcM && (!simple || isSimpleWord(item));
+        const itemSources = Array.isArray(item._sources) ? item._sources : (item._source ? [item._source] : []);
+        const srcM = skip === 'source' || srcs.includes('all') || itemSources.some(s => srcs.includes(s));
+        if (!srcM) return false;
+        const scoped = (skip === 'source' || srcs.includes('all')) ? item : getSourceScopedItem(item, srcs);
+        if (!scoped || typeof scoped.word !== 'string' || !scoped.word.trim()) return false;
+        const lvlM = skip === 'level' || lvls.includes('all') || (scoped.level && lvls.includes(scoped.level.toLowerCase()));
+        const thmM = skip === 'theme' || thms.includes('all') || getItemThemes(scoped).some(t => thms.includes(t));
+        const posM = skip === 'pos' || poss.includes('all') || (scoped.partOfSpeech && (Array.isArray(scoped.partOfSpeech) ? scoped.partOfSpeech : [scoped.partOfSpeech]).some(p => poss.includes(p.toLowerCase())));
+        const letM = skip === 'letter' || letts.includes('all') || (scoped.word && letts.includes(scoped.word[0].toUpperCase()));
+        const lenM = skip === 'length' || lens.includes('all') || (scoped.word && lens.includes(String(scoped.word.length)));
+        const kwrdM = skip === 'keyword' || kwrds.includes('all') || (scoped.keywords || []).some(k => kwrds.includes(k));
+        return lvlM && thmM && posM && letM && lenM && kwrdM && (!simple || isSimpleWord(scoped));
       }
 
       function buildCounts(skip, getVals) {
         const counts = {}; let total = 0;
         vocabBank.forEach(item => {
           if (!matchItem(item, skip)) return;
+          const scoped = (skip === 'source' || srcs.includes('all')) ? item : getSourceScopedItem(item, srcs);
+          if (!scoped) return;
           total++;
-          getVals(item).forEach(v => { counts[v] = (counts[v] || 0) + 1; });
+          getVals(scoped).forEach(v => { counts[v] = (counts[v] || 0) + 1; });
         });
         return { counts, total };
       }
@@ -1767,6 +1847,46 @@
       if (typeof ltUpdateControlDock === 'function') ltUpdateControlDock();
     }
 
+    /**
+     * Return a view of a vocab item containing only fields from the selected source(s).
+     */
+    function getSourceScopedItem(item, srcs) {
+      if (!item || !Array.isArray(srcs) || srcs.includes('all')) return item;
+      const itemSources = Array.isArray(item._sources) ? item._sources : (item._source ? [item._source] : []);
+      const matchedSources = srcs.filter(s => itemSources.includes(s));
+      if (!matchedSources.length) return null;
+      if (!item._bySource || typeof item._bySource !== 'object') return item;
+
+      const records = matchedSources.map(s => item._bySource[s]).filter(Boolean);
+      if (!records.length) return item;
+      const base = records.length === 1
+        ? Object.assign({}, records[0])
+        : Object.assign({}, ...records);
+      base._sources = matchedSources;
+      base._source = records[records.length - 1]._source || matchedSources[matchedSources.length - 1];
+      if (item.starred) base.starred = true;
+      return base;
+    }
+
+    function getActiveSelectedSources() {
+      const current = activeSection ? document.getElementById(activeSection) : null;
+      return (current && current.querySelector('.source-picker-wrap'))
+        ? themePickerGetSelected(current.querySelector('.source-picker-wrap'))
+        : ['all'];
+    }
+
+    function getSourceFilteredBank() {
+      const srcs = getActiveSelectedSources();
+      if (srcs.includes('all')) return vocabBank;
+      const out = [];
+      vocabBank.forEach(item => {
+        if (!item || typeof item.word !== 'string' || !item.word.trim()) return;
+        const scoped = getSourceScopedItem(item, srcs);
+        if (scoped) out.push(scoped);
+      });
+      return out;
+    }
+
     function getFilteredBank() {
       const current = document.getElementById(activeSection);
       const lvls = current.querySelector('.level-picker-wrap') ? themePickerGetSelected(current.querySelector('.level-picker-wrap')) : ['all'];
@@ -1777,18 +1897,23 @@
       const kwrds = current.querySelector('.keyword-picker-wrap') ? themePickerGetSelected(current.querySelector('.keyword-picker-wrap')) : ['all'];
       const srcs = current.querySelector('.source-picker-wrap') ? themePickerGetSelected(current.querySelector('.source-picker-wrap')) : ['all'];
       const simple = SIMPLE_WORD_SECTIONS.has(activeSection);
-      return vocabBank.filter(item => {
-        if (!item || typeof item.word !== 'string' || !item.word.trim()) return false;
+      const out = [];
+      vocabBank.forEach(rawItem => {
+        if (!rawItem || typeof rawItem.word !== 'string' || !rawItem.word.trim()) return;
+        const item = srcs.includes('all') ? rawItem : getSourceScopedItem(rawItem, srcs);
+        if (!item || typeof item.word !== 'string' || !item.word.trim()) return;
         const lvlM = (lvls.includes('all') || (item.level && lvls.includes(item.level.toLowerCase())));
         const thmM = (thms.includes('all') || getItemThemes(item).some(t => thms.includes(t)));
         const posM = (poss.includes('all') || (item.partOfSpeech && (Array.isArray(item.partOfSpeech) ? item.partOfSpeech : [item.partOfSpeech]).some(p => poss.includes(p.toLowerCase()))));
         const letM = (letts.includes('all') || (item.word && letts.includes(item.word[0].toUpperCase())));
         const lenM = (lens.includes('all') || (item.word && lens.includes(String(item.word.length))));
         const kwrdM = (kwrds.includes('all') || ((item.keywords || []).some(k => kwrds.includes(k))));
-        const srcM = (srcs.includes('all') || (Array.isArray(item._sources) ? item._sources : item._source ? [item._source] : []).some(s => srcs.includes(s)));
         const starM = !ltStarredOnly || !!item.starred;
-        return lvlM && thmM && posM && letM && lenM && kwrdM && srcM && starM && (!simple || isSimpleWord(item));
+        if (lvlM && thmM && posM && letM && lenM && kwrdM && starM && (!simple || isSimpleWord(item))) {
+          out.push(item);
+        }
       });
+      return out;
     }
 
     function syncAndRefresh() {
@@ -1835,8 +1960,10 @@
       if (activeSection === 'werewolf-section' && sectionId !== 'werewolf-section') {
         wwStopAutoAdvance();
       }
-      if (presentationState.active && presentationState.sectionId !== sectionId) {
-        presentationExit();
+      if (presentationState.active && (presentationState.sectionId !== sectionId || presentationState.screensaver)) {
+        if (typeof presentationShowScreensaver === 'function') {
+          presentationShowScreensaver();
+        }
       }
 
       activeSection = sectionId;
@@ -1891,6 +2018,23 @@
       } else {
         populateAllThemeMenus();
         updateAllFilterCounts();
+      }
+
+      if (presentationState.active) {
+        const isPresentable = typeof _ltIsSectionPresentable === 'function'
+          ? _ltIsSectionPresentable(sectionId)
+          : (sectionId && (sectionId.endsWith('-game-section') || sectionId === 'story-section' || sectionId === 'dictation-section' || sectionId === 'order-sentences-section' || sectionId === 'quiz-section' || sectionId === 'werewolf-section'));
+        if (isPresentable) {
+          const hasPregameModal = Array.isArray(teams) && teams.length >= 2 && sectionId in GAME_TEAM_UI_MAP;
+          if (hasPregameModal) {
+            presentationState.sectionId = sectionId;
+            presentationState.screensaver = true;
+            if (typeof presentationSyncButtons === 'function') presentationSyncButtons();
+            if (typeof ltUpdateControlDock === 'function') ltUpdateControlDock();
+          } else if (typeof presentationSwitchSection === 'function') {
+            presentationSwitchSection(sectionId);
+          }
+        }
       }
     }
 

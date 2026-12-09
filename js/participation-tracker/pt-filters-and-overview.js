@@ -1115,9 +1115,8 @@ function sortStudentTable(col) {
         studentTableSortCol = col;
         studentTableSortDir = (col === 'date' || col === 'time') ? -1 : 1;
     }
-    if (currentStudentName) {
-        const filteredSessions = getFilteredSessions();
-        renderStudentDetails(filteredSessions, currentStudentName);
+    if (currentStudentName && typeof updateStudentDetails === 'function') {
+        updateStudentDetails();
     }
 }
 

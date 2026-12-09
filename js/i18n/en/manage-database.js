@@ -644,5 +644,22 @@
   "mdbGameStory": "Choose Your Story",
   "mdbGameStoryDesc": "Read interactive branching stories and make choices.",
   "mdbGameDictation": "Dictation",
-  "mdbGameDictationDesc": "Listen using device speech synthesis and type what you hear."
+  "mdbGameDictationDesc": "Listen using device speech synthesis and type what you hear.",
+  "mdbDensityLabel": "Row density",
+  "mdbDensityCompact": "Compact",
+  "mdbDensityComfortable": "Comfortable",
+  "mdbDensityFull": "Full",
+  "mdbBtnExpandRow": "Expand row",
+  "mdbBtnCollapseRow": "Collapse row",
+  "mdbAiPopTitle": "AI Autofill",
+  "mdbAiPopFieldStatus": "Generating \"{field}\"…",
+  "mdbAiPopFieldsStatus": "Generating {count} field(s) with AI…",
+  "mdbAiPopRecordMeta": "Record: {term}",
+  "mdbAiPopCancelled": "Autofill cancelled.",
+  "mdbAiPopCancelling": "Cancelling…",
+  "mdbAiPopDone": "AI suggestions ready.",
+  "mdbAiPopBatchTitle": "Batch AI Autofill",
+  "mdbAiPopBatchInit": "Starting batch autofill…",
+  "mdbAiPopRecordsUnit": "record(s)",
+  "mdbAiPopBatchDone": "Batch complete: {n} record(s) updated."
 });

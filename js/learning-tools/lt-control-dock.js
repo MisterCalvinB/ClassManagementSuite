@@ -174,6 +174,12 @@ function ltUpdateControlDock() {
     if (teamName) teamName.textContent = activeTm.name || '';
     if (teamScore) teamScore.textContent = String(activeTm.score);
 
+    const markCorrectBtn = document.getElementById('lt-dock-mark-correct-btn');
+    if (markCorrectBtn) {
+      const canMark = typeof activeSection !== 'undefined' && typeof _ltCanMarkCurrentWordCorrect === 'function' && _ltCanMarkCurrentWordCorrect(activeSection);
+      markCorrectBtn.style.display = canMark ? 'inline-flex' : 'none';
+    }
+
     const nextTurnBtn = document.getElementById('lt-dock-next-turn-btn');
     if (nextTurnBtn) {
       const inGame = typeof activeSection !== 'undefined' && activeSection !== 'main-menu';
@@ -423,6 +429,9 @@ function ltInitControlDock() {
     });
   }
 
+  bind('lt-dock-mark-correct-btn', () => {
+    if (typeof markCurrentWordCorrect === 'function') markCurrentWordCorrect();
+  });
   bind('lt-dock-next-turn-btn', () => {
     if (typeof activeSection !== 'undefined' && (activeSection === 'wordsearch-game-section' || activeSection === 'match-game-section')) {
       if (typeof wsNextTeamTurn === 'function') wsNextTeamTurn();

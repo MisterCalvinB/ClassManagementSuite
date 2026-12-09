@@ -841,5 +841,68 @@ test('CssCascadeInspector pure helpers: recursive @media parsing, specificity, a
   assert.equal(inherited[1].declarations[0].overridden, true);
 });
 
+test('CustomBankUtils preserves per-source snapshots without cross-list leakage', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'modules', 'custom-bank-utils.js'), 'utf8');
+  const sandbox = {
+    window: {},
+    console,
+    Array,
+    Object,
+    String,
+    Set,
+    Map,
+    JSON
+  };
+  sandbox.window = sandbox;
+  sandbox.window.vocabBank = [
+    {
+      word: 'happy',
+      synonyms: ['joyful', 'ecstatic'],
+      antonyms: ['sad', 'miserable'],
+      definition: 'worddb def',
+      _source: 'worddb'
+    }
+  ];
+  vm.runInNewContext(src, sandbox, { filename: 'modules/custom-bank-utils.js' });
+
+  sandbox.CustomBankUtils.mergeItemsIntoLiveBank('words', [
+    {
+      word: 'happy',
+      synonyms: ['glad'],
+      definition: 'unit3 def'
+    },
+    {
+      word: 'brisk',
+      synonyms: ['quick'],
+      definition: 'unit3 brisk'
+    }
+  ], { sourceId: 'unit-3', customFile: 'unit-3.js' });
+
+  sandbox.CustomBankUtils.mergeItemsIntoLiveBank('words', [
+    {
+      word: 'happy',
+      synonyms: ['cheerful'],
+      antonyms: ['gloomy'],
+      definition: 'unit5 def'
+    }
+  ], { sourceId: 'unit-5', customFile: 'unit-5.js' });
+
+  const happy = JSON.parse(JSON.stringify(sandbox.window.vocabBank.find(w => w.word === 'happy')));
+  assert.ok(happy);
+  assert.deepEqual(happy._sources, ['worddb', 'unit-3', 'unit-5']);
+  assert.ok(happy._bySource);
+  assert.deepEqual(happy._bySource['worddb'].synonyms, ['joyful', 'ecstatic']);
+  assert.deepEqual(happy._bySource['worddb'].antonyms, ['sad', 'miserable']);
+  assert.deepEqual(happy._bySource['unit-3'].synonyms, ['glad']);
+  assert.equal(happy._bySource['unit-3'].antonyms, undefined);
+  assert.equal(happy._bySource['unit-3'].definition, 'unit3 def');
+  assert.deepEqual(happy._bySource['unit-5'].synonyms, ['cheerful']);
+  assert.deepEqual(happy._bySource['unit-5'].antonyms, ['gloomy']);
+
+  const stripped = sandbox.CustomBankUtils.stripMeta(happy);
+  assert.equal(stripped._bySource, undefined);
+  assert.equal(stripped._sources, undefined);
+});
+
 require('./test-data-integrity.js');
 require('./test-ipc-server.js');

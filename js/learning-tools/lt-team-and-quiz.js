@@ -10,11 +10,11 @@
     let teamPickedStudent = '';
     let _teamCalledStudents = new Set();
 
-    const POINTS_WIN = 20;
-    const POINTS_LOSE = -10;
-    const POINTS_CLUE_PENALTY = -5;  // Penalty for using a hint
-    const POINTS_WRONG_PENALTY = -2; // Penalty for a wrong guess
-    const POINTS_WS_WORD = 5;        // Points per word found in Word Search
+    let POINTS_WIN = 20;
+    let POINTS_LOSE = -10;
+    let POINTS_CLUE_PENALTY = -5;  // Penalty for using a hint
+    let POINTS_WRONG_PENALTY = -2; // Penalty for a wrong guess
+    let POINTS_WS_WORD = 5;        // Points per word found in Word Search
 
     // Game section -> team UI element id mapping
     const GAME_TEAM_UI_MAP = {
@@ -37,6 +37,13 @@
     };
 
     function _getActiveClassStudentList() {
+      const curTeam = Array.isArray(teams) ? teams[currentTeamIdx] : null;
+      if (curTeam && Array.isArray(curTeam.students) && curTeam.students.length > 0) {
+        const present = curTeam.students
+          .filter(s => s && !s.isAbsent && s.name)
+          .map(s => s.name);
+        if (present.length > 0) return present;
+      }
       if (!activeClassGroup || typeof CLASS_GROUPS === 'undefined' || !CLASS_GROUPS) return [];
       const raw = CLASS_GROUPS[activeClassGroup];
       if (!Array.isArray(raw) || !raw.length) return [];
@@ -63,7 +70,9 @@
       let idx = TEAM_NAMES_DEFAULT.findIndex((n, i) => !usedNames.has(n) && !usedColors.has(TEAM_COLORS[i]));
       if (idx === -1) idx = TEAM_COLORS.findIndex(c => !usedColors.has(c));
       if (idx === -1) idx = teams.length;
-      teams.push({ name: TEAM_NAMES_DEFAULT[idx], color: TEAM_COLORS[idx], score: 0 });
+      const tm = { name: TEAM_NAMES_DEFAULT[idx], color: TEAM_COLORS[idx], score: 0 };
+      if (window.ltTeamStats) window.ltTeamStats.ensureTeamStats(tm);
+      teams.push(tm);
       renderTeamSetup();
       renderMainScoreboard();
     }
@@ -81,6 +90,11 @@
 
     function resetTeams() {
       teams.forEach(t => t.score = 0);
+      if (window.ltTeamStats) window.ltTeamStats.resetAllStats();
+      if (window.ltGameRules) {
+        window.ltGameRules.resetMatchState();
+        window.ltGameRules.stopTimeAttackClock();
+      }
       currentTeamIdx = 0;
       teamTurnsUsed = {};
       teamPickedStudent = '';
@@ -140,7 +154,8 @@
         const safeName = _ltEscHtml(t.name);
         const chip = document.createElement('div');
         chip.className = 'team-score-chip' + (i === currentTeamIdx ? ' active-team' : '');
-        chip.innerHTML = `<span class="team-color-dot" style="background:${t.color}"></span><span>${safeName}</span><strong>${t.score} pts</strong><button type="button" class="team-manual-btn team-manual-minus" onclick="event.stopPropagation();manualAwardPoints(${i},-1)" title="-1 pt (${safeName})">-</button><button type="button" class="team-manual-btn team-manual-plus" onclick="event.stopPropagation();manualAwardPoints(${i},+1)" title="+1 pt (${safeName})">+</button><button type="button" class="team-manual-btn team-manual-custom" onclick="event.stopPropagation();manualPromptPoints(${i})" title="${_ltEscHtml(customLbl)}">+/-</button>`;
+        const statPill = (window.ltTeamStats) ? `<span class="lt-team-stat-inline">${_ltEscHtml(window.ltTeamStats.formatInlineBadge(t))}</span>` : '';
+        chip.innerHTML = `<span class="team-color-dot" style="background:${t.color}"></span><span>${safeName}</span><strong>${t.score} pts</strong>${statPill}<button type="button" class="team-manual-btn team-manual-minus" onclick="event.stopPropagation();manualAwardPoints(${i},-1)" title="-1 pt (${safeName})">-</button><button type="button" class="team-manual-btn team-manual-plus" onclick="event.stopPropagation();manualAwardPoints(${i},+1)" title="+1 pt (${safeName})">+</button><button type="button" class="team-manual-btn team-manual-custom" onclick="event.stopPropagation();manualPromptPoints(${i})" title="${_ltEscHtml(customLbl)}">+/-</button>`;
         sb.appendChild(chip);
       });
       if (typeof ltUpdateControlDock === 'function') ltUpdateControlDock();
@@ -206,13 +221,205 @@
              ${teamPickedStudent ? `<span style="padding:2px 8px;font-size:0.7rem;font-weight:800;background:#ffffff;color:#222;border:2px solid #222;border-radius:6px;">${_ltEscHtml(teamPickedStudent)}</span>` : ''}
            </span>`
         : '';
+      const markCorrectLbl = (typeof window.t === 'function' && window.t('teamMarkCorrectBtn') !== 'teamMarkCorrectBtn')
+        ? window.t('teamMarkCorrectBtn')
+        : 'Mark Correct';
+      const markCorrectHtml = _ltCanMarkCurrentWordCorrect(activeSection)
+        ? `<button type="button" class="team-mark-correct-btn" onclick="event.stopPropagation(); markCurrentWordCorrect();" title="${_ltEscHtml(markCorrectLbl)}"><img src="../assets/icons/check-circle.svg" alt="" />${_ltEscHtml(markCorrectLbl)}</button>`
+        : '';
       el.innerHTML = `
-        <div id="turn-banner" style="background:${t.color}">${_ltEscHtml(t.name)}'s Turn!${turnsTag}${studentPickerHtml}</div>
+        <div id="turn-banner" style="background:${t.color}">${_ltEscHtml(t.name)}'s Turn!${turnsTag}${markCorrectHtml}${studentPickerHtml}</div>
         <div style="text-align:center;margin-bottom:4px;">${scoreHtml}</div>
         ${teams.length > 1 ? '<div class="team-switch-hint">Click a team to switch turns · Use +/− to adjust points manually</div>' : ''}
       `;
       applyTeamBackground();
       if (typeof ltUpdateControlDock === 'function') ltUpdateControlDock();
+    }
+
+    const LT_MARK_CORRECT_SECTIONS = new Set([
+      'hangman-game-section',
+      'scramble-game-section',
+      'clue-game-section',
+      'sentence-game-section',
+      'quote-game-section',
+      'gap-game-section',
+      'error-game-section',
+      'ipa-game-section',
+      'synonym-game-section',
+      'describe-game-section'
+    ]);
+
+    function _ltCanMarkCurrentWordCorrect(sectionId) {
+      if (!Array.isArray(teams) || teams.length === 0) return false;
+      if (!sectionId || !LT_MARK_CORRECT_SECTIONS.has(sectionId)) return false;
+      if (sectionId === 'hangman-game-section') {
+        return typeof hWordObj !== 'undefined' && hWordObj && typeof hWordObj.word === 'string' && hWordObj.word.trim().length > 0 && hMistakes < hMaxMistakes;
+      }
+      if (sectionId === 'scramble-game-section') {
+        return typeof sWordObj !== 'undefined' && sWordObj && typeof sWordObj.word === 'string' && sWordObj.word.trim().length > 0;
+      }
+      if (sectionId === 'clue-game-section') {
+        return typeof clueObj !== 'undefined' && clueObj && typeof clueObj.word === 'string' && clueObj.word.trim().length > 0;
+      }
+      if (sectionId === 'sentence-game-section') {
+        return typeof targetWords !== 'undefined' && Array.isArray(targetWords) && targetWords.length > 0;
+      }
+      if (sectionId === 'quote-game-section') {
+        return typeof currentQuoteObj !== 'undefined' && currentQuoteObj && !!currentQuoteObj.theme;
+      }
+      if (sectionId === 'gap-game-section') {
+        return typeof currentGapObj !== 'undefined' && currentGapObj && !!currentGapObj.removedWord;
+      }
+      if (sectionId === 'error-game-section') {
+        return typeof currentErrorObj !== 'undefined' && !!currentErrorObj;
+      }
+      if (sectionId === 'ipa-game-section') {
+        return typeof ipaWordObj !== 'undefined' && ipaWordObj && !!ipaWordObj.word;
+      }
+      if (sectionId === 'synonym-game-section') {
+        return typeof synCorrectAnswers !== 'undefined' && Array.isArray(synCorrectAnswers) && synCorrectAnswers.length > 0;
+      }
+      if (sectionId === 'describe-game-section') {
+        return typeof describeMarkGuessed === 'function';
+      }
+      return false;
+    }
+
+    function markCurrentWordCorrect() {
+      if (!_ltCanMarkCurrentWordCorrect(activeSection)) return;
+      const successOv = document.getElementById('success-overlay');
+      const failureOv = document.getElementById('failure-overlay');
+      if ((successOv && successOv.classList.contains('active')) || (failureOv && failureOv.classList.contains('active'))) {
+        return;
+      }
+
+      if (activeSection === 'hangman-game-section') {
+        const word = hWordObj.word.toLowerCase();
+        word.split('').forEach(l => { if (!hGuessed.includes(l)) hGuessed.push(l); });
+        const inp = document.getElementById('hangman-type-input');
+        if (inp) { inp.value = ''; inp.disabled = true; }
+        if (typeof renderH === 'function') renderH();
+        awardPoints(POINTS_WIN);
+        if (typeof showSuccess === 'function') showSuccess(() => ltAdvanceTurnOrNext(selectRandomWord));
+        return;
+      }
+
+      if (activeSection === 'scramble-game-section') {
+        const bag = document.getElementById('scramble-letter-bag');
+        const answerEl = document.getElementById('scramble-answer-area');
+        if (bag && answerEl) {
+          const allTiles = [...answerEl.children, ...bag.children];
+          const used = new Set();
+          answerEl.innerHTML = '';
+          bag.innerHTML = '';
+          sWordObj.word.split('').forEach(ch => {
+            const matchIdx = allTiles.findIndex((t, idx) => !used.has(idx) && t.textContent.toLowerCase() === ch.toLowerCase());
+            let tile;
+            if (matchIdx !== -1) {
+              used.add(matchIdx);
+              tile = allTiles[matchIdx];
+            } else {
+              tile = document.createElement('div');
+              tile.className = 'letter-slot';
+              tile.textContent = ch;
+            }
+            tile.style.borderColor = '#6abf8e';
+            tile.style.background = '#e8f5ee';
+            answerEl.appendChild(tile);
+          });
+        }
+        const inp = document.getElementById('scramble-type-input');
+        if (inp) inp.value = sWordObj.word;
+        awardPoints(POINTS_WIN);
+        if (typeof showSuccess === 'function') showSuccess(() => ltAdvanceTurnOrNext(initScrambleGame));
+        return;
+      }
+
+      if (activeSection === 'clue-game-section') {
+        const inp = document.getElementById('clue-guess-input');
+        if (inp) inp.value = clueObj.word;
+        if (typeof renderClueWithLiveWord === 'function') renderClueWithLiveWord(clueObj.word);
+        const pts = typeof _clueGetCurrentReward === 'function' ? _clueGetCurrentReward() : POINTS_WIN;
+        awardPoints(pts);
+        if (typeof showSuccess === 'function') showSuccess(() => ltAdvanceTurnOrNext(initClueGame));
+        return;
+      }
+
+      if (activeSection === 'sentence-game-section') {
+        const area = document.getElementById('sentence-area');
+        const bag = document.getElementById('word-bag');
+        if (area && bag) {
+          const allCards = [...area.children, ...bag.children];
+          const used = new Set();
+          area.innerHTML = '';
+          bag.innerHTML = '';
+          targetWords.forEach(w => {
+            const matchIdx = allCards.findIndex((c, idx) => !used.has(idx) && c.textContent.toLowerCase() === w.toLowerCase());
+            let card;
+            if (matchIdx !== -1) {
+              used.add(matchIdx);
+              card = allCards[matchIdx];
+            } else {
+              card = document.createElement('div');
+              card.className = 'word-card';
+              card.textContent = w;
+            }
+            card.style.borderColor = '#6abf8e';
+            card.style.background = '#e8f5ee';
+            area.appendChild(card);
+          });
+        }
+        const fb = document.getElementById('sentence-feedback');
+        if (fb) {
+          fb.textContent = t('perfectSyntax');
+          fb.className = 'feedback status-correct';
+          fb.classList.remove('hidden');
+        }
+        awardPoints(POINTS_WIN);
+        if (typeof showSuccess === 'function') showSuccess(() => ltAdvanceTurnOrNext(selectRandomSentence));
+        return;
+      }
+
+      if (activeSection === 'quote-game-section') {
+        const fb = document.getElementById('quote-feedback');
+        if (fb) {
+          fb.textContent = t('correctTheme') + ' ' + currentQuoteObj.theme;
+          fb.className = 'feedback status-correct';
+          fb.classList.remove('hidden');
+        }
+        awardPoints(POINTS_WIN);
+        if (typeof showSuccess === 'function') showSuccess(() => ltAdvanceTurnOrNext(initQuoteGame));
+        return;
+      }
+
+      if (activeSection === 'gap-game-section') {
+        const inp = document.getElementById('gap-input');
+        if (inp) inp.value = currentGapObj.removedWord;
+        if (typeof renderSentenceWithGap === 'function') renderSentenceWithGap(currentGapObj.removedWord);
+        awardPoints(POINTS_WIN);
+        if (typeof showSuccess === 'function') showSuccess(() => ltAdvanceTurnOrNext(initGapGame));
+        return;
+      }
+
+      if (activeSection === 'error-game-section') {
+        awardPoints(POINTS_WIN);
+        if (typeof showSuccess === 'function') showSuccess(() => ltAdvanceTurnOrNext(initErrorGame));
+        return;
+      }
+
+      if (activeSection === 'ipa-game-section' && typeof ipaShowResult === 'function') {
+        ipaShowResult(true);
+        return;
+      }
+
+      if (activeSection === 'synonym-game-section' && typeof synShowResult === 'function') {
+        synShowResult(true);
+        return;
+      }
+
+      if (activeSection === 'describe-game-section' && typeof describeMarkGuessed === 'function') {
+        describeMarkGuessed();
+      }
     }
 
     /* ── Sound Engine ─────────────────────────────────────────── */
@@ -236,6 +443,7 @@
     }
 
     function playJingle() {
+      if (window.ltAudioFx) { window.ltAudioFx.play('good'); return; }
       if (soundMuted) return;
       try {
         const ctx = getAudioCtx();
@@ -258,6 +466,7 @@
     }
 
     function playBuzzer() {
+      if (window.ltAudioFx) { window.ltAudioFx.play('bad'); return; }
       if (soundMuted) return;
       try {
         const ctx = getAudioCtx();
@@ -281,11 +490,60 @@
     /* ─────────────────────────────────────────────────────────── */
 
     function awardPoints(pts) {
-      if (teams.length === 0) return;
-      teams[currentTeamIdx].score += pts;
-      const msg = (pts >= 0 ? `+${pts}` : `${pts}`) + ' pts';
-      if (pts > 0) playJingle(); else if (pts < 0) playBuzzer();
-      showPointsToast(pts, msg);
+      if (window._ltAutoRevealSuppressCluePenalty && pts === POINTS_CLUE_PENALTY) return;
+      if (teams.length === 0 || !pts) return;
+      const tm = teams[currentTeamIdx];
+      const rules = window.ltGameRules ? window.ltGameRules.get() : null;
+      let totalPts = pts;
+      const bonusTags = [];
+
+      if (pts > 0) {
+        let streak = 0;
+        let roundCtx = { elapsedMs: 999999, cluesUsed: 0, wrongAnswers: 0 };
+        if (window.ltTeamStats) {
+          roundCtx = window.ltTeamStats.getCurrentRoundContext();
+          const res = window.ltTeamStats.recordGoodAnswer(currentTeamIdx);
+          if (res) streak = res.streak;
+        }
+        if (rules && rules.streakBonusEnabled && streak >= (rules.streakThreshold || 3)) {
+          totalPts += (rules.streakBonusPts || 5);
+          bonusTags.push(`+${rules.streakBonusPts || 5} streak`);
+          if (window.ltAnimations) window.ltAnimations.showStreakBadge(tm.name, streak, tm.color);
+          if (window.ltAudioFx) window.ltAudioFx.play('streak');
+        }
+        if (rules && rules.speedBonusEnabled && roundCtx.elapsedMs <= (rules.speedBonusSec || 5) * 1000) {
+          totalPts += (rules.speedBonusPts || 5);
+          bonusTags.push(`+${rules.speedBonusPts || 5} speed`);
+        }
+        if (rules && rules.cleanSweepBonusEnabled && roundCtx.cluesUsed === 0 && roundCtx.wrongAnswers === 0) {
+          totalPts += (rules.cleanSweepBonusPts || 5);
+          bonusTags.push(`+${rules.cleanSweepBonusPts || 5} clean`);
+        }
+        if (window.ltAnimations) {
+          window.ltAnimations.burstConfetti(streak >= 3 ? 'streak' : 'normal', tm.color);
+        }
+      } else if (pts === POINTS_CLUE_PENALTY) {
+        if (window.ltTeamStats) window.ltTeamStats.recordClueUsed(currentTeamIdx);
+        if (window.ltAudioFx) window.ltAudioFx.play('clue');
+      } else if (pts < 0) {
+        if (window.ltTeamStats) window.ltTeamStats.recordWrongAnswer(currentTeamIdx);
+        if (window.ltAnimations) window.ltAnimations.shakeActiveGame();
+      }
+
+      tm.score += totalPts;
+      if (rules && rules.mercyFloorZero && tm.score < 0) {
+        tm.score = 0;
+      }
+
+      const suffix = bonusTags.length ? ` (${bonusTags.join(', ')})` : '';
+      const msg = (totalPts >= 0 ? `+${totalPts}` : `${totalPts}`) + ' pts' + suffix;
+      if (pts > 0) playJingle(); else if (pts < 0 && pts !== POINTS_CLUE_PENALTY) playBuzzer();
+      showPointsToast(totalPts, msg);
+
+      if (rules && rules.winCondition === 'targetScore' && window.ltGameRules.checkShouldEndGame(teams, teamTurnsUsed, turnsPerTeam)) {
+        if (typeof timerStop === 'function') timerStop();
+        setTimeout(() => { if (typeof endgameShow === 'function') endgameShow(); }, 450);
+      }
     }
 
     function manualAwardPoints(teamIdx, pts) {
@@ -314,26 +572,31 @@
       teamPickedStudent = '';
       if (teams.length >= 2) {
         teamTurnsUsed[currentTeamIdx] = (teamTurnsUsed[currentTeamIdx] || 0) + 1;
-        if (teams.every((_, i) => (teamTurnsUsed[i] || 0) >= turnsPerTeam)) {
+        const shouldEnd = window.ltGameRules
+          ? window.ltGameRules.checkShouldEndGame(teams, teamTurnsUsed, turnsPerTeam)
+          : teams.every((_, i) => (teamTurnsUsed[i] || 0) >= turnsPerTeam);
+        if (shouldEnd) {
           timerStop();
           endgameShow();
           return;
         }
-        let next = (currentTeamIdx + 1) % teams.length;
-        let tries = 0;
-        while ((teamTurnsUsed[next] || 0) >= turnsPerTeam && tries < teams.length) {
-          next = (next + 1) % teams.length;
-          tries++;
-        }
-        currentTeamIdx = next;
+        currentTeamIdx = window.ltGameRules
+          ? window.ltGameRules.computeNextTeamIndex(currentTeamIdx, teams, teamTurnsUsed, turnsPerTeam)
+          : (currentTeamIdx + 1) % teams.length;
       } else {
         currentTeamIdx = (currentTeamIdx + 1) % teams.length;
       }
+      if (window.ltTeamStats) window.ltTeamStats.markRoundStart();
+      if (window.ltGameRules && window.ltGameRules.get().autoPickStudent) {
+        teamPickRandomStudent();
+      }
+      if (window.ltAudioFx) window.ltAudioFx.play('turn');
       timerReset();
       renderMainScoreboard();
       if (activeSection !== 'main-menu') {
         refreshCurrentGame();
         renderGameTeamUI();
+        if (window.ltAnimations) window.ltAnimations.animateTurnBanner();
       }
     }
 
@@ -351,24 +614,29 @@
       teamPickedStudent = '';
       if (teams.length >= 2) {
         teamTurnsUsed[currentTeamIdx] = (teamTurnsUsed[currentTeamIdx] || 0) + 1;
-        if (teams.every((_, i) => (teamTurnsUsed[i] || 0) >= turnsPerTeam)) {
+        const shouldEnd = window.ltGameRules
+          ? window.ltGameRules.checkShouldEndGame(teams, teamTurnsUsed, turnsPerTeam)
+          : teams.every((_, i) => (teamTurnsUsed[i] || 0) >= turnsPerTeam);
+        if (shouldEnd) {
           timerStop();
           endgameShow();
           return;
         }
-        let next = (currentTeamIdx + 1) % teams.length;
-        let tries = 0;
-        while ((teamTurnsUsed[next] || 0) >= turnsPerTeam && tries < teams.length) {
-          next = (next + 1) % teams.length;
-          tries++;
-        }
-        currentTeamIdx = next;
+        currentTeamIdx = window.ltGameRules
+          ? window.ltGameRules.computeNextTeamIndex(currentTeamIdx, teams, teamTurnsUsed, turnsPerTeam)
+          : (currentTeamIdx + 1) % teams.length;
       } else {
         currentTeamIdx = (currentTeamIdx + 1) % teams.length;
       }
+      if (window.ltTeamStats) window.ltTeamStats.markRoundStart();
+      if (window.ltGameRules && window.ltGameRules.get().autoPickStudent) {
+        teamPickRandomStudent();
+      }
+      if (window.ltAudioFx) window.ltAudioFx.play('turn');
       timerReset();
       renderMainScoreboard();
       renderGameTeamUI();
+      if (window.ltAnimations) window.ltAnimations.animateTurnBanner();
     }
 
     // =============================================
@@ -1462,6 +1730,7 @@
       popupRef: null,
       peerOnline: false,
       frozen: false,
+      screensaver: false,
       observer: null,
       pendingBroadcastTimer: 0
     };
@@ -1909,6 +2178,60 @@
       };
     }
 
+    function ltRenderProjectionScreensaver(opts) {
+      document.body.classList.remove('ww-project-mode');
+      document.body.classList.add('lt-project-mode');
+      let root = document.getElementById('lt-projector-root');
+      if (!root) {
+        root = document.createElement('div');
+        root.id = 'lt-projector-root';
+        root.innerHTML = '<div class="lt-proj-content" id="lt-proj-content"></div>';
+        document.body.appendChild(root);
+      }
+
+      const contentEl = document.getElementById('lt-proj-content');
+      if (!contentEl) return;
+
+      const data = opts || {};
+      const titleText = data.title
+        || (typeof window.t === 'function' && window.t('ltScreensaverTitle') !== 'ltScreensaverTitle'
+          ? window.t('ltScreensaverTitle')
+          : 'Choosing new game...');
+      const subText = data.subtitle
+        || (typeof window.t === 'function' && window.t('ltScreensaverSubtitle') !== 'ltScreensaverSubtitle'
+          ? window.t('ltScreensaverSubtitle')
+          : 'Please wait while the teacher selects the next activity.');
+
+      contentEl.innerHTML = ''
+        + '<div class="lt-proj-screensaver">'
+        + '  <div class="lt-proj-screensaver-card">'
+        + '    <div class="lt-proj-screensaver-badge"><img src="../assets/icons/presentation.svg" alt="" /></div>'
+        + '    <h2 class="lt-proj-screensaver-title"></h2>'
+        + '    <p class="lt-proj-screensaver-sub"></p>'
+        + '  </div>'
+        + '</div>';
+      const titleEl = contentEl.querySelector('.lt-proj-screensaver-title');
+      const subEl = contentEl.querySelector('.lt-proj-screensaver-sub');
+      if (titleEl) titleEl.textContent = String(titleText);
+      if (subEl) subEl.textContent = String(subText);
+    }
+
+    function ltFitProjectionToViewport() {
+      if (!document.body.classList.contains('lt-project-mode')) return;
+      const contentEl = document.getElementById('lt-proj-content');
+      if (!contentEl) return;
+      contentEl.style.transform = '';
+      contentEl.style.transformOrigin = 'top center';
+      const availH = Math.max(240, window.innerHeight - 28);
+      const availW = Math.max(320, window.innerWidth - 28);
+      const h = contentEl.scrollHeight || contentEl.offsetHeight;
+      const w = contentEl.scrollWidth || contentEl.offsetWidth;
+      if (h > availH || w > availW) {
+        const scale = Math.max(0.42, Math.min(availH / h, availW / w));
+        contentEl.style.transform = `scale(${scale.toFixed(4)})`;
+      }
+    }
+
     function ltRenderProjectionState(state) {
       let root = document.getElementById('lt-projector-root');
       if (!root) {
@@ -1923,12 +2246,14 @@
 
       if (contentEl) {
         contentEl.innerHTML = String(safeState.html || '<p style="opacity:.8;">Waiting for content...</p>');
+        requestAnimationFrame(ltFitProjectionToViewport);
       }
     }
 
     function ltBootProjectionReceiverIfNeeded() {
       if (!LT_PRESENTATION_QUERY) return;
       document.body.classList.add('lt-project-mode');
+      window.addEventListener('resize', () => requestAnimationFrame(ltFitProjectionToViewport));
 
       const channelName = LT_PRESENTATION_CHANNEL_QUERY || 'lt-generic-projection';
       const channel = new BroadcastChannel(channelName);
@@ -1950,8 +2275,20 @@
       channel.onmessage = function (event) {
         const d = event && event.data;
         if (!d) return;
+        if (d.type === 'lt-screensaver' || d.type === 'ww-screensaver') {
+          ltRenderProjectionScreensaver(d);
+          return;
+        }
         if (d.type === 'lt-state') {
+          document.body.classList.remove('ww-project-mode');
+          document.body.classList.add('lt-project-mode');
           ltRenderProjectionState(d.state || {});
+          return;
+        }
+        if (d.type === 'ww-state') {
+          document.body.classList.remove('lt-project-mode');
+          document.body.classList.add('ww-project-mode');
+          wwRenderProjectionState(d.state || {});
           return;
         }
         if (d.type === 'lt-points-toast') {
@@ -1975,7 +2312,7 @@
           ltSetProjectionMenuFrozen(!!d.on);
           return;
         }
-        if (d.type === 'lt-close') {
+        if (d.type === 'lt-close' || d.type === 'ww-close') {
           window.close();
         }
       };
@@ -2211,15 +2548,27 @@
       channel.onmessage = function (event) {
         const d = event && event.data;
         if (!d) return;
+        if (d.type === 'lt-screensaver' || d.type === 'ww-screensaver') {
+          ltRenderProjectionScreensaver(d);
+          return;
+        }
         if (d.type === 'ww-state') {
+          document.body.classList.remove('lt-project-mode');
+          document.body.classList.add('ww-project-mode');
           wwRenderProjectionState(d.state || {});
+          return;
+        }
+        if (d.type === 'lt-state') {
+          document.body.classList.remove('ww-project-mode');
+          document.body.classList.add('lt-project-mode');
+          ltRenderProjectionState(d.state || {});
           return;
         }
         if (d.type === 'presentation-frozen-state') {
           ltSetProjectionMenuFrozen(!!d.on);
           return;
         }
-        if (d.type === 'ww-close') {
+        if (d.type === 'ww-close' || d.type === 'lt-close') {
           window.close();
         }
       };
@@ -2285,12 +2634,72 @@
       } catch (e) { }
     }
 
+    function ltBroadcastScreensaver() {
+      if (!presentationState.active || !presentationState.channel) return;
+      const title = (typeof window.t === 'function' && window.t('ltScreensaverTitle') !== 'ltScreensaverTitle')
+        ? window.t('ltScreensaverTitle')
+        : 'Choosing new game...';
+      const subtitle = (typeof window.t === 'function' && window.t('ltScreensaverSubtitle') !== 'ltScreensaverSubtitle')
+        ? window.t('ltScreensaverSubtitle')
+        : 'Please wait while the teacher selects the next activity.';
+      try {
+        presentationState.channel.postMessage({
+          type: 'lt-screensaver',
+          title,
+          subtitle,
+          updatedAt: Date.now()
+        });
+      } catch (e) { }
+    }
+
+    function presentationShowScreensaver() {
+      if (!presentationState.active) return false;
+      ltStopPresentationObserver();
+      presentationState.screensaver = true;
+      presentationState.sectionId = '';
+      presentationState.frozen = false;
+      ltSetProjectionMenuFrozen(false);
+      ltBroadcastScreensaver();
+      presentationSyncButtons();
+      ltRefreshPresenterPreviews();
+      if (typeof ltUpdateControlDock === 'function') ltUpdateControlDock();
+      return true;
+    }
+
+    function presentationSwitchSection(sectionId) {
+      if (!presentationState.active || !presentationState.channel || !sectionId) return false;
+      const isWerewolf = sectionId === 'werewolf-section';
+      presentationState.mode = isWerewolf ? 'werewolf' : 'generic';
+      presentationState.sectionId = sectionId;
+      presentationState.screensaver = false;
+      presentationState.frozen = false;
+      ltSetProjectionMenuFrozen(false);
+
+      if (isWerewolf) {
+        ltStopPresentationObserver();
+        wwBroadcastPresentation();
+        setTimeout(wwBroadcastPresentation, 400);
+      } else {
+        ltStartPresentationObserver(sectionId);
+        ltBroadcastPresentation();
+        setTimeout(ltBroadcastPresentation, 400);
+      }
+
+      presentationSyncButtons();
+      ltRefreshPresenterPreviews();
+      if (typeof ltUpdateControlDock === 'function') ltUpdateControlDock();
+      return true;
+    }
+
     async function presentationEnter(sectionId) {
-      if (presentationState.active && presentationState.sectionId === sectionId) {
-        if (sectionId === 'werewolf-section') wwBroadcastPresentation();
-        else ltBroadcastPresentation();
-        ltRefreshPresenterPreviews();
-        return true;
+      if (presentationState.active && presentationState.channel) {
+        if (presentationState.sectionId === sectionId && !presentationState.screensaver) {
+          if (sectionId === 'werewolf-section') wwBroadcastPresentation();
+          else ltBroadcastPresentation();
+          ltRefreshPresenterPreviews();
+          return true;
+        }
+        return presentationSwitchSection(sectionId);
       }
       if (presentationState.active) {
         await presentationExit();
@@ -2305,12 +2714,14 @@
       channel.onmessage = function (event) {
         const d = event && event.data;
         if (!d) return;
-        if (d.type === 'ww-request-state' && isWerewolf) {
-          wwBroadcastPresentation();
-          return;
-        }
-        if (d.type === 'lt-request-state' && !isWerewolf) {
-          ltBroadcastPresentation();
+        if (d.type === 'ww-request-state' || d.type === 'lt-request-state') {
+          if (presentationState.screensaver || !presentationState.sectionId) {
+            ltBroadcastScreensaver();
+          } else if (presentationState.mode === 'werewolf') {
+            wwBroadcastPresentation();
+          } else {
+            ltBroadcastPresentation();
+          }
           return;
         }
         if (d.type === 'presentation-control') {
@@ -2353,6 +2764,7 @@
         popupRef,
         peerOnline: false,
         frozen: false,
+        screensaver: false,
         observer: null,
         pendingBroadcastTimer: 0
       };
@@ -2410,6 +2822,7 @@
         popupRef: null,
         peerOnline: false,
         frozen: false,
+        screensaver: false,
         observer: null,
         pendingBroadcastTimer: 0
       };
@@ -2589,12 +3002,144 @@
 
     let _pregameSectionId = '';
 
+    function _pgSyncWinCondFields() {
+      const sel = document.getElementById('pregame-win-cond');
+      const v = sel ? sel.value : 'turns';
+      const turnsW = document.getElementById('pregame-turns-wrap');
+      const targetW = document.getElementById('pregame-target-wrap');
+      const taW = document.getElementById('pregame-timeattack-wrap');
+      if (turnsW) turnsW.classList.toggle('hidden', v !== 'turns');
+      if (targetW) targetW.classList.toggle('hidden', v !== 'targetScore');
+      if (taW) taW.classList.toggle('hidden', v !== 'timeAttack');
+    }
+
+    function _pgPopulatePresets() {
+      const sel = document.getElementById('pregame-preset-select');
+      if (!sel || !window.ltGameRules) return;
+      sel.innerHTML = '';
+      const defOpt = document.createElement('option');
+      defOpt.value = '';
+      defOpt.textContent = '-- Select a preset --';
+      sel.appendChild(defOpt);
+      [...window.ltGameRules.getBuiltInPresets(), ...window.ltGameRules.getCustomPresets()].forEach(p => {
+        const o = document.createElement('option');
+        o.value = p.id;
+        o.textContent = p.name;
+        sel.appendChild(o);
+      });
+    }
+
+    function _pgApplyRulesToInputs(r) {
+      const setV = (id, val) => { const el = document.getElementById(id); if (el) el.value = String(val); };
+      const setC = (id, val) => { const el = document.getElementById(id); if (el) el.checked = !!val; };
+      if (r.turnsPerTeam != null) setV('pregame-turns', r.turnsPerTeam);
+      setV('pregame-win-cond', r.winCondition || 'turns');
+      setV('pregame-target-score', r.targetScore || 100);
+      setV('pregame-timeattack-min', r.timeAttackMinutes || 5);
+      setC('pregame-sudden-death', r.suddenDeathTiebreaker);
+      setV('pregame-turn-order', r.turnOrder || 'sequential');
+      setV('pregame-pass-cost', r.passCost != null ? r.passCost : 0);
+      setC('pregame-auto-pick', r.autoPickStudent);
+      setC('pregame-allow-steal', r.allowSteal !== false);
+      setC('pregame-streak-enable', r.streakBonusEnabled !== false);
+      setC('pregame-speed-enable', r.speedBonusEnabled);
+      setC('pregame-cleansweep-enable', r.cleanSweepBonusEnabled);
+      setC('pregame-mercy-floor', r.mercyFloorZero);
+      setV('pregame-countdown-sec', r.countdownSeconds != null ? r.countdownSeconds : 5);
+      setV('pregame-auto-advance', r.autoAdvanceMs != null ? r.autoAdvanceMs : 0);
+      setV('pregame-max-wrong', r.maxWrongAttempts != null ? r.maxWrongAttempts : 0);
+      setC('pregame-countdown-silent', r.countdownSilent);
+      setC('pregame-deck-lock', r.deckLock !== false);
+      _pgSyncWinCondFields();
+    }
+
+    (function _wirePregameTabsAndPresets() {
+      document.addEventListener('DOMContentLoaded', () => {
+        const tabs = document.getElementById('lt-pregame-tabs');
+        if (tabs) {
+          tabs.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-pg-tab]');
+            if (!btn) return;
+            const tab = btn.getAttribute('data-pg-tab');
+            tabs.querySelectorAll('[data-pg-tab]').forEach(b => b.classList.toggle('active', b === btn));
+            document.querySelectorAll('#pregame-modal [data-pg-panel]').forEach(p => {
+              p.classList.toggle('active', p.getAttribute('data-pg-panel') === tab);
+            });
+          });
+        }
+        const winSel = document.getElementById('pregame-win-cond');
+        if (winSel) winSel.addEventListener('change', _pgSyncWinCondFields);
+
+        const presetSel = document.getElementById('pregame-preset-select');
+        if (presetSel) {
+          presetSel.addEventListener('change', () => {
+            if (!window.ltGameRules || !presetSel.value) return;
+            const all = [...window.ltGameRules.getBuiltInPresets(), ...window.ltGameRules.getCustomPresets()];
+            const found = all.find(p => p.id === presetSel.value);
+            if (found && found.rules) {
+              _pgApplyRulesToInputs({ ...window.ltGameRules.get(), ...found.rules });
+            }
+          });
+        }
+
+        const savePresetBtn = document.getElementById('pregame-save-preset-btn');
+        if (savePresetBtn) {
+          savePresetBtn.addEventListener('click', async () => {
+            if (!window.ltGameRules || typeof showPrompt !== 'function') return;
+            const name = await showPrompt('Preset name:', 'My Game Preset');
+            if (!name) return;
+            const rules = _pgReadRulesFromInputs();
+            window.ltGameRules.saveCustomPreset(name, rules);
+            _pgPopulatePresets();
+          });
+        }
+      });
+    })();
+
+    function _pgReadRulesFromInputs() {
+      const getV = (id, fb) => { const el = document.getElementById(id); return el ? el.value : fb; };
+      const getC = (id, fb) => { const el = document.getElementById(id); return el ? !!el.checked : fb; };
+      const cur = window.ltGameRules ? window.ltGameRules.get() : {};
+      return {
+        ...cur,
+        winCondition: getV('pregame-win-cond', 'turns'),
+        targetScore: getV('pregame-target-score', 100),
+        timeAttackMinutes: getV('pregame-timeattack-min', 5),
+        suddenDeathTiebreaker: getC('pregame-sudden-death', false),
+        turnOrder: getV('pregame-turn-order', 'sequential'),
+        passCost: getV('pregame-pass-cost', 0),
+        autoPickStudent: getC('pregame-auto-pick', false),
+        allowSteal: getC('pregame-allow-steal', true),
+        streakBonusEnabled: getC('pregame-streak-enable', true),
+        speedBonusEnabled: getC('pregame-speed-enable', false),
+        cleanSweepBonusEnabled: getC('pregame-cleansweep-enable', false),
+        mercyFloorZero: getC('pregame-mercy-floor', false),
+        countdownSeconds: getV('pregame-countdown-sec', 5),
+        autoAdvanceMs: getV('pregame-auto-advance', 0),
+        maxWrongAttempts: getV('pregame-max-wrong', 0),
+        countdownSilent: getC('pregame-countdown-silent', false),
+        deckLock: getC('pregame-deck-lock', true)
+      };
+    }
+
     function pregameShow(sectionId) {
       _pregameSectionId = sectionId || activeSection || '';
       document.getElementById('pregame-turns').value = turnsPerTeam;
       document.getElementById('pregame-grace').value = timerCfg.grace;
       document.getElementById('pregame-timer-pts').value = timerCfg.points;
       document.getElementById('pregame-timer-int').value = timerCfg.interval;
+      const pgGood = document.getElementById('pregame-good-pts');
+      const pgBad = document.getElementById('pregame-bad-pts');
+      const pgClue = document.getElementById('pregame-clue-pts');
+      const pgAutoClue = document.getElementById('pregame-auto-clue');
+      const pgAutoDisc = document.getElementById('pregame-auto-disclosure');
+      if (pgGood) pgGood.value = POINTS_WIN;
+      if (pgBad) pgBad.value = Math.abs(POINTS_WRONG_PENALTY);
+      if (pgClue) pgClue.value = Math.abs(POINTS_CLUE_PENALTY);
+      if (pgAutoClue) pgAutoClue.value = timerCfg.autoCluePenalties || 0;
+      if (pgAutoDisc) pgAutoDisc.value = timerCfg.autoDisclosurePenalties || 0;
+      _pgPopulatePresets();
+      if (window.ltGameRules) _pgApplyRulesToInputs(window.ltGameRules.get());
       document.getElementById('pregame-timer-enable').checked = false;
       const presCb = document.getElementById('pregame-presentation-enable');
       if (presCb) {
@@ -2627,19 +3172,47 @@
       document.getElementById('timer-grace').value = timerCfg.grace;
       document.getElementById('timer-points').value = timerCfg.points;
       document.getElementById('timer-interval').value = timerCfg.interval;
+      const pgGood = document.getElementById('pregame-good-pts');
+      const pgBad = document.getElementById('pregame-bad-pts');
+      const pgClue = document.getElementById('pregame-clue-pts');
+      const pgAutoClue = document.getElementById('pregame-auto-clue');
+      const pgAutoDisc = document.getElementById('pregame-auto-disclosure');
+      if (pgGood && pgBad && pgClue && window.ltScoringSettings) {
+        window.ltScoringSettings.save({
+          goodPoints: pgGood.value,
+          badPenalty: pgBad.value,
+          cluePenalty: pgClue.value,
+          autoCluePenalties: pgAutoClue ? pgAutoClue.value : (timerCfg.autoCluePenalties || 0),
+          autoDisclosurePenalties: pgAutoDisc ? pgAutoDisc.value : (timerCfg.autoDisclosurePenalties || 0)
+        }, false);
+      }
       const autoTimer = document.getElementById('pregame-timer-enable').checked;
       const presCb = document.getElementById('pregame-presentation-enable');
       const autoPresentation = !!(presCb && presCb.checked);
+      if (window.ltGameRules) {
+        window.ltGameRules.save(_pgReadRulesFromInputs(), true);
+        window.ltGameRules.resetMatchState();
+      }
+      if (window.ltTeamStats) window.ltTeamStats.resetAllStats();
       teamTurnsUsed = {};
       teams.forEach((_, i) => { teamTurnsUsed[i] = 0; });
       document.getElementById('pregame-overlay').classList.remove('active');
       const targetSection = _pregameSectionId || activeSection;
-      if (autoPresentation && targetSection && typeof presentationEnter === 'function') {
-        if (!(presentationState.active && presentationState.sectionId === targetSection)) {
+      if (autoPresentation && targetSection) {
+        if (presentationState.active && presentationState.channel && typeof presentationSwitchSection === 'function') {
+          presentationSwitchSection(targetSection);
+        } else if (typeof presentationEnter === 'function') {
           presentationEnter(targetSection);
         }
+      } else if (!autoPresentation && presentationState.active && typeof presentationExit === 'function') {
+        presentationExit();
       }
       startCountdown(() => {
+        if (window.ltTeamStats) window.ltTeamStats.markRoundStart();
+        if (window.ltGameRules) {
+          if (window.ltGameRules.get().autoPickStudent) teamPickRandomStudent();
+          window.ltGameRules.startTimeAttackClock();
+        }
         refreshCurrentGame();
         renderGameTeamUI();
         if (autoTimer) { timerStop(); timerStart(); }
@@ -2663,11 +3236,17 @@
 
     function startCountdown(onFinish) {
       cancelCountdown();
+      const rules = window.ltGameRules ? window.ltGameRules.get() : { countdownSeconds: 5, countdownSilent: false };
+      const cdSec = Number(rules.countdownSeconds);
+      if (cdSec === 0) {
+        if (typeof onFinish === 'function') onFinish();
+        return;
+      }
       const runId = _countdownRunId;
       const overlay = document.getElementById('countdown-overlay');
       const numEl = document.getElementById('countdown-display');
       overlay.classList.add('active');
-      const steps = [5, 4, 3, 2, 1, 'GO!'];
+      const steps = cdSec === 3 ? [3, 2, 1, 'GO!'] : [5, 4, 3, 2, 1, 'GO!'];
       let i = 0;
       function tick() {
         if (runId !== _countdownRunId) return;
@@ -2676,7 +3255,9 @@
         numEl.textContent = steps[i];
         numEl.classList.toggle('go', steps[i] === 'GO!');
         numEl.classList.add('count-pop');
-        if (steps[i] !== 'GO!') { playCountdownBeep(); } else { playCountdownGo(); }
+        if (!rules.countdownSilent) {
+          if (steps[i] !== 'GO!') { playCountdownBeep(); } else { playCountdownGo(); }
+        }
         if (i < steps.length - 1) {
           i++;
           _countdownTimerId = setTimeout(tick, 1000);
@@ -2694,6 +3275,7 @@
     }
 
     function playCountdownBeep() {
+      if (window.ltAudioFx) { window.ltAudioFx.play('countdown'); return; }
       if (soundMuted) return;
       try {
         const ctx = getAudioCtx();
@@ -2709,6 +3291,7 @@
     }
 
     function playCountdownGo() {
+      if (window.ltAudioFx) { window.ltAudioFx.play('countdownGo'); return; }
       if (soundMuted) return;
       try {
         const ctx = getAudioCtx();
@@ -2726,20 +3309,30 @@
     }
 
     function endgameShow() {
+      if (window.ltGameRules) window.ltGameRules.stopTimeAttackClock();
       const sorted = [...teams]
         .map((tm, i) => ({ ...tm, origIdx: i }))
         .sort((a, b) => b.score - a.score);
-      let html = '';
-      sorted.forEach((tm, rank) => {
-        const medal = `${rank + 1}.`;
-        html += `<div class="endgame-score-row${rank === 0 ? ' endgame-winner' : ''}" style="border-left:5px solid ${tm.color};">
-          <span style="font-size:1.2rem;font-weight:800;">${medal}</span>
-          <span class="team-color-dot" style="background:${tm.color};width:14px;height:14px;border-radius:50%;display:inline-block;flex-shrink:0;"></span>
-          <span style="flex:1;text-align:left;">${_ltEscHtml(tm.name)}</span>
-          <strong>${tm.score} pts</strong>
-        </div>`;
-      });
-      document.getElementById('endgame-scores').innerHTML = html;
+      if (window.ltTeamStats) {
+        window.ltTeamStats.renderEndgameStats('endgame-scores');
+      } else {
+        let html = '';
+        sorted.forEach((tm, rank) => {
+          const medal = `${rank + 1}.`;
+          html += `<div class="endgame-score-row${rank === 0 ? ' endgame-winner' : ''}" style="border-left:5px solid ${tm.color};">
+            <span style="font-size:1.2rem;font-weight:800;">${medal}</span>
+            <span class="team-color-dot" style="background:${tm.color};width:14px;height:14px;border-radius:50%;display:inline-block;flex-shrink:0;"></span>
+            <span style="flex:1;text-align:left;">${_ltEscHtml(tm.name)}</span>
+            <strong>${tm.score} pts</strong>
+          </div>`;
+        });
+        document.getElementById('endgame-scores').innerHTML = html;
+      }
+      if (window.ltAudioFx) window.ltAudioFx.play('victory');
+      if (window.ltAnimations) window.ltAnimations.burstConfetti('victory', sorted[0]?.color || '');
+      if (window.ltCmLink && typeof window.ltCmLink.onEndgameShow === 'function') {
+        window.ltCmLink.onEndgameShow(sorted);
+      }
       document.getElementById('endgame-overlay').classList.add('active');
     }
 

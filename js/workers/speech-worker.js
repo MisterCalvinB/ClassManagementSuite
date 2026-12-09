@@ -44,6 +44,29 @@
     return '../../modules/stt/';
   }
 
+  /**
+   * Resolve ONNX Runtime WASM/MJS paths.
+   * Packaged builds exclude `.asyncify.*` to save space, so fall back to the
+   * standard `ort-wasm-simd-threaded.{mjs,wasm}` pair when `.asyncify.mjs` is absent.
+   */
+  async function resolveWasmPaths(wasmBasePath) {
+    var asyncifyMjs = wasmBasePath + 'ort-wasm-simd-threaded.asyncify.mjs';
+    var asyncifyWasm = wasmBasePath + 'ort-wasm-simd-threaded.asyncify.wasm';
+    try {
+      var resp = await fetch(asyncifyMjs, { method: 'HEAD' });
+      if (resp && resp.ok) {
+        return {
+          mjs: asyncifyMjs,
+          wasm: asyncifyWasm
+        };
+      }
+    } catch (_) {}
+    return {
+      mjs: wasmBasePath + 'ort-wasm-simd-threaded.mjs',
+      wasm: wasmBasePath + 'ort-wasm-simd-threaded.wasm'
+    };
+  }
+
   var pipelinePromise = null;
   var currentModelId = 'whisper-tiny';
   var currentBasePath = '';
@@ -128,7 +151,7 @@
           env.useBrowserCache = false;
           env.localModelPath = modelBasePath;
           if (env.backends && env.backends.onnx && env.backends.onnx.wasm) {
-            env.backends.onnx.wasm.wasmPaths = wasmBasePath;
+            env.backends.onnx.wasm.wasmPaths = await resolveWasmPaths(wasmBasePath);
             env.backends.onnx.wasm.numThreads = 1;
           }
 

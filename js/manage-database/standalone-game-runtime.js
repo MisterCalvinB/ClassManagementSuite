@@ -642,6 +642,32 @@
         });
         shell.body.appendChild(kb);
 
+        var hRow = el('div', 'sg-input-row');
+        var hInp = el('input', 'sg-input');
+        hInp.placeholder = t('typeAnswer');
+        var hChk = el('button', 'sg-btn sg-btn-sage', t('check'));
+        hChk.type = 'button';
+        function submitHangmanInput() {
+          var val = hInp.value.trim().toUpperCase();
+          if (!val) return;
+          if (val.length === 1) {
+            if (!guessed.has(val)) {
+              guessed.add(val);
+              if (target.indexOf(val) === -1) tries--;
+            }
+          } else if (normText(val) === normText(target)) {
+            for (var j = 0; j < target.length; j++) guessed.add(target[j]);
+          } else {
+            tries--;
+          }
+          render();
+        }
+        hChk.addEventListener('click', submitHangmanInput);
+        hInp.addEventListener('keydown', function (e) { if (e.key === 'Enter') submitHangmanInput(); });
+        hRow.appendChild(hInp);
+        hRow.appendChild(hChk);
+        shell.body.appendChild(hRow);
+
         var row = el('div', 'sg-header-actions');
         row.style.marginTop = '12px';
         var hBtn = el('button', 'sg-btn sg-btn-sm sg-btn-amber', t('hint'));
@@ -699,14 +725,22 @@
         });
         shell.body.appendChild(pool);
 
+        var sRow = el('div', 'sg-input-row');
+        var sInp = el('input', 'sg-input');
+        sInp.placeholder = t('typeAnswer');
+        sRow.appendChild(sInp);
+        shell.body.appendChild(sRow);
+
         var row = el('div', 'sg-header-actions');
+        row.style.marginTop = '10px';
         var clr = el('button', 'sg-btn sg-btn-sm', t('clear'));
         clr.type = 'button';
-        clr.addEventListener('click', function () { picked = []; render(); });
+        clr.addEventListener('click', function () { picked = []; sInp.value = ''; render(); });
         var chk = el('button', 'sg-btn sg-btn-sage', t('check'));
         chk.type = 'button';
-        chk.addEventListener('click', function () {
-          var guess = picked.map(function (p) { return p.c; }).join('');
+        function checkScramble() {
+          var typed = sInp.value.trim();
+          var guess = typed || picked.map(function (p) { return p.c; }).join('');
           if (normText(guess) === normText(target)) {
             score++;
             showRewardToast();
@@ -716,7 +750,9 @@
           } else {
             shell.body.appendChild(el('div', 'sg-feedback sg-feedback-err', t('wrong') + ' ' + target));
           }
-        });
+        }
+        chk.addEventListener('click', checkScramble);
+        sInp.addEventListener('keydown', function (e) { if (e.key === 'Enter') checkScramble(); });
         var skipBtn = el('button', 'sg-btn sg-btn-sm', t('skip'));
         skipBtn.type = 'button';
         skipBtn.addEventListener('click', function () { shell.markUsed(target, false); idx++; drawRound(); });
@@ -777,7 +813,8 @@
         hBtn.type = 'button';
         hBtn.disabled = revealed >= clues.length;
         hBtn.addEventListener('click', function () { revealed++; render(); });
-        iRow.appendChild(inp);
+        inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') chk.click(); });
+      iRow.appendChild(inp);
         iRow.appendChild(chk);
         iRow.appendChild(hBtn);
         shell.body.appendChild(iRow);
@@ -1018,17 +1055,27 @@
         });
         shell.body.appendChild(poolTray);
 
+        var sbRow = el('div', 'sg-input-row');
+        var sbInp = el('input', 'sg-input');
+        sbInp.placeholder = t('typeAnswer');
+        sbRow.appendChild(sbInp);
+        shell.body.appendChild(sbRow);
+
         var row = el('div', 'sg-header-actions');
+        row.style.marginTop = '10px';
         var clr = el('button', 'sg-btn sg-btn-sm', t('clear'));
         clr.type = 'button';
-        clr.addEventListener('click', function () { picked = []; render(); });
+        clr.addEventListener('click', function () { picked = []; sbInp.value = ''; render(); });
         var chk = el('button', 'sg-btn sg-btn-sage', t('check'));
         chk.type = 'button';
-        chk.addEventListener('click', function () {
-          var guess = picked.map(function (p) { return p.w; }).join(' ');
+        function checkSentenceBuilder() {
+          var typed = sbInp.value.trim();
+          var guess = typed || picked.map(function (p) { return p.w; }).join(' ');
           if (normText(guess) === normText(target)) { score++; showRewardToast(); shell.markUsed(item.word, true); idx++; drawRound(); }
           else shell.body.appendChild(el('div', 'sg-feedback sg-feedback-err', t('wrong') + ' ' + target));
-        });
+        }
+        chk.addEventListener('click', checkSentenceBuilder);
+        sbInp.addEventListener('keydown', function (e) { if (e.key === 'Enter') checkSentenceBuilder(); });
         var skipBtn = el('button', 'sg-btn sg-btn-sm', t('skip'));
         skipBtn.type = 'button';
         skipBtn.addEventListener('click', function () { shell.markUsed(item.word, false); idx++; drawRound(); });
@@ -1113,6 +1160,7 @@
           setTimeout(function () { idx++; draw(); }, 1000);
         }
       });
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') chk.click(); });
       iRow.appendChild(inp);
       iRow.appendChild(chk);
       shell.body.appendChild(iRow);
@@ -1155,6 +1203,7 @@
         nextBtn.addEventListener('click', function () { shell.markUsed(item.topic || item.category || 'Grammar', true); idx++; draw(); });
         shell.body.appendChild(nextBtn);
       });
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') chk.click(); });
       iRow.appendChild(inp);
       iRow.appendChild(chk);
       shell.body.appendChild(iRow);
@@ -1384,6 +1433,7 @@
         nextBtn.addEventListener('click', function () { shell.markUsed(item.topic || item.category || 'Grammar', true); idx++; draw(); });
         shell.body.appendChild(nextBtn);
       });
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') chk.click(); });
       iRow.appendChild(inp);
       iRow.appendChild(chk);
       shell.body.appendChild(iRow);

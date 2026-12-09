@@ -487,26 +487,43 @@
           if (typeof global.Desktop.listByPath !== 'function') return;
           var gr = await global.Desktop.listByPath('grades', '', { extensions: ['.js'], recursive: true });
           if (gr && gr.ok && Array.isArray(gr.files)) {
+            var gradeFolderMeta = Object.create(null);
             var classFiles = gr.files.filter(function (f) { return (f.filename || f.relativePath || '').endsWith('_class.js'); });
             var classDatas = await Promise.all(classFiles.map(async function (f) {
               try {
-                var res = await global.Desktop.readByPath('grades', f.relativePath || f.filename);
+                var rel = f.relativePath || f.filename || '';
+                var folderSlug = rel.indexOf('/') !== -1 ? rel.split('/')[0] : (rel.indexOf('\\') !== -1 ? rel.split('\\')[0] : '');
+                var res = await global.Desktop.readByPath('grades', rel);
                 if (!res || !res.content) return null;
                 var sandbox = {};
                 (new Function('window', res.content))(sandbox);
-                return sandbox.GRADE_CLASS || null;
+                if (!sandbox.GRADE_CLASS) return null;
+                return { gc: sandbox.GRADE_CLASS, folderSlug: folderSlug };
               } catch (e) { return null; }
             }));
-            classDatas.forEach(function (gc) {
-              if (!gc) return;
+            classDatas.forEach(function (item) {
+              if (!item || !item.gc) return;
+              var gc = item.gc;
+              var folderSlug = item.folderSlug || '';
               if (gc.classId && gc.className) sbGradeClassNames[gc.classId] = gc.className;
               if (gc.groupId && gc.className) sbGradeClassNames[gc.groupId] = gc.className;
+              var metaEntry = {
+                classId: gc.classId || '',
+                groupId: gc.groupId || '',
+                classSlug: folderSlug,
+                className: gc.className || ''
+              };
+              if (folderSlug) gradeFolderMeta[folderSlug] = metaEntry;
+              if (gc.classId) gradeFolderMeta[gc.classId] = metaEntry;
+              if (gc.groupId) gradeFolderMeta[gc.groupId] = metaEntry;
             });
 
             var testFiles = gr.files.filter(function (f) { return /-test-\d+\.js$/i.test(f.filename || f.relativePath || ''); });
             var testDatas = await Promise.all(testFiles.map(async function (f) {
               try {
-                var res = await global.Desktop.readByPath('grades', f.relativePath || f.filename);
+                var rel = f.relativePath || f.filename || '';
+                var folderSlug = rel.indexOf('/') !== -1 ? rel.split('/')[0] : (rel.indexOf('\\') !== -1 ? rel.split('\\')[0] : '');
+                var res = await global.Desktop.readByPath('grades', rel);
                 if (!res || !res.content) return null;
                 var sandbox = {};
                 (new Function('window', res.content))(sandbox);
@@ -515,14 +532,19 @@
                 var hasDate = !!(td.testConfig.testDate && /^\d{4}-\d{2}-\d{2}$/.test(td.testConfig.testDate));
                 var hasDeadline = !!(td.testConfig.correctionDeadline && td.testConfig.deadlineReminders !== false);
                 if (!hasDate && !hasDeadline) return null;
-                return td;
+                return { td: td, folderSlug: folderSlug };
               } catch (err) { return null; }
             }));
 
-            testDatas.forEach(function (td) {
-              if (!td) return;
+            testDatas.forEach(function (item) {
+              if (!item || !item.td) return;
+              var td = item.td;
+              var folderSlug = item.folderSlug || '';
               var tcfg = td.testConfig || {};
               var cid = td.classId || td.groupId || '';
+              var fMeta = gradeFolderMeta[folderSlug] || gradeFolderMeta[cid] || null;
+              var gid = td.groupId || (fMeta && fMeta.groupId) || '';
+              var cSlug = folderSlug || (fMeta && fMeta.classSlug) || '';
               var sem = td.semester || 'sem1';
               var tidx = typeof td.testIndex === 'number' ? td.testIndex : 0;
               var testTitle = tcfg.testName || tcfg.title || ('Test ' + (tidx + 1));
@@ -530,7 +552,9 @@
               if (tcfg.testDate && /^\d{4}-\d{2}-\d{2}$/.test(tcfg.testDate)) {
                 gradeTests.push({
                   classId: cid,
-                  className: td.className || sbGradeClassNames[cid] || '',
+                  groupId: gid,
+                  classSlug: cSlug,
+                  className: td.className || sbGradeClassNames[cid] || (fMeta && fMeta.className) || '',
                   semester: sem,
                   testIndex: tidx,
                   testTitle: testTitle,
@@ -596,39 +620,150 @@
       });
     }
 
-    // Merge Grade Sheet tests that have a testDate not already represented in Planner entries
+    function normCalendarText(s) {
+      return String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
+    }
+
+    function topicsMatch(a, b) {
+      var na = normCalendarText(a);
+      var nb = normCalendarText(b);
+      if (!na || !nb) return false;
+      return na === nb || na.indexOf(nb) !== -1 || nb.indexOf(na) !== -1;
+    }
+
+    function entryHasTime(ent) {
+      return !!(ent && String(ent.time || '').trim());
+    }
+
+    function sameEntryGsLink(a, b) {
+      if (!a || !b) return false;
+      if ((a.semester || 'sem1') !== (b.semester || 'sem1')) return false;
+      if (Number(a.testIndex) !== Number(b.testIndex)) return false;
+      var aCid = a.classId || a.classSlug || '';
+      var bCid = b.classId || b.classSlug || '';
+      return !!(aCid && bCid && (aCid === bCid || a.classSlug === b.classSlug || a.classId === b.classSlug || a.classSlug === b.classId));
+    }
+
+    // Deduplicate redundant test/schedule entries on the same date, always keeping the one with times
+    if (entries.length > 1) {
+      var dropIdx = Object.create(null);
+      for (var eiA = 0; eiA < entries.length; eiA++) {
+        if (dropIdx[eiA]) continue;
+        var entA = entries[eiA];
+        if (!entA || !entA.date) continue;
+        var aIsTestLike = entA.type === 'test' || !!entA.scheduleLink || entA.testSubType === 'oral' || !!entA.gsLink;
+        if (!aIsTestLike) continue;
+        for (var eiB = eiA + 1; eiB < entries.length; eiB++) {
+          if (dropIdx[eiB]) continue;
+          var entB = entries[eiB];
+          if (!entB || entB.date !== entA.date) continue;
+          var bIsTestLike = entB.type === 'test' || !!entB.scheduleLink || entB.testSubType === 'oral' || !!entB.gsLink;
+          if (!bIsTestLike) continue;
+          var aTimed = entryHasTime(entA);
+          var bTimed = entryHasTime(entB);
+          if (aTimed === bTimed) continue; // Keep distinct timed slots (e.g., two sessions on the same day)
+          var sameTest = (entA.gsLink && entB.gsLink && sameEntryGsLink(entA.gsLink, entB.gsLink)) ||
+            ((!entA.classId || !entB.classId || entA.classId === entB.classId) && topicsMatch(entA.topic, entB.topic));
+          if (sameTest) {
+            if (aTimed && !bTimed) {
+              if (!entA.gsLink && entB.gsLink) entA.gsLink = entB.gsLink;
+              dropIdx[eiB] = true;
+            } else if (bTimed && !aTimed) {
+              if (!entB.gsLink && entA.gsLink) entB.gsLink = entA.gsLink;
+              dropIdx[eiA] = true;
+              break;
+            }
+          }
+        }
+      }
+      if (Object.keys(dropIdx).length) {
+        entries = entries.filter(function (_, idx) { return !dropIdx[idx]; });
+      }
+    }
+
+    // Merge Grade Sheet tests that have a testDate not already represented in Planner entries,
+    // preferring any existing Planner/Schedule-Maker entry (especially those with times)
     if (gradeTests.length) {
+      var classMetaKeys = Object.keys(classMeta || {});
       gradeTests.forEach(function (gt) {
-        var alreadyInPlanner = entries.some(function (ent) {
-          if (!ent) return false;
-          if (ent.gsLink && ent.gsLink.classId === gt.classId && ent.gsLink.semester === gt.semester && Number(ent.gsLink.testIndex) === gt.testIndex) {
+        var aliases = Object.create(null);
+        if (gt.classId) aliases[gt.classId] = true;
+        if (gt.groupId) aliases[gt.groupId] = true;
+        if (gt.classSlug) aliases[gt.classSlug] = true;
+        var normGtClass = normCalendarText(gt.className);
+        if (normGtClass) {
+          classMetaKeys.forEach(function (mk) {
+            var m = classMeta[mk];
+            if (m && normCalendarText(m.name) === normGtClass) aliases[mk] = true;
+          });
+        }
+
+        function entMatchesClass(ent) {
+          if (ent.classId && aliases[ent.classId]) return true;
+          if (Array.isArray(ent.classIds)) {
+            for (var ci = 0; ci < ent.classIds.length; ci++) {
+              if (aliases[ent.classIds[ci]]) return true;
+            }
+          }
+          if (ent.gsLink && ((ent.gsLink.classId && aliases[ent.gsLink.classId]) || (ent.gsLink.classSlug && aliases[ent.gsLink.classSlug]))) {
             return true;
           }
-          if (ent.type === 'test' && ent.date === gt.testDate && (ent.classId === gt.classId || (Array.isArray(ent.classIds) && ent.classIds.indexOf(gt.classId) !== -1))) {
+          if (normGtClass && ent.classId && classMeta[ent.classId] && normCalendarText(classMeta[ent.classId].name) === normGtClass) {
             return true;
           }
           return false;
+        }
+
+        var matchedEntries = entries.filter(function (ent) {
+          if (!ent) return false;
+          if (ent.gsLink) {
+            var sameSemAndIdx = (!ent.gsLink.semester || ent.gsLink.semester === gt.semester) && Number(ent.gsLink.testIndex) === gt.testIndex;
+            if (sameSemAndIdx && entMatchesClass(ent)) return true;
+            // Explicitly linked to a different Grade Sheet test
+            if (ent.gsLink.semester !== gt.semester || Number(ent.gsLink.testIndex) !== gt.testIndex) return false;
+          }
+          if (ent.date === gt.testDate && (ent.type === 'test' || !!ent.scheduleLink || ent.testSubType === 'oral')) {
+            if (entMatchesClass(ent)) return true;
+            var hasNoClass = !ent.classId && (!Array.isArray(ent.classIds) || !ent.classIds.length);
+            if (hasNoClass && topicsMatch(ent.topic, gt.testTitle)) return true;
+          }
+          return false;
         });
-        if (!alreadyInPlanner) {
-          entries.push({
-            id: 'gs-test-' + gt.classId + '-' + gt.semester + '-' + gt.testIndex,
-            date: gt.testDate,
-            time: gt.testTime || '',
-            classId: gt.classId,
-            type: 'test',
-            topic: gt.testTitle,
-            gsLink: {
-              classId: gt.classId,
-              semester: gt.semester,
-              testIndex: gt.testIndex
-            },
-            _gradeRef: {
-              classId: gt.classId,
-              semester: gt.semester,
-              testIndex: gt.testIndex
+
+        if (matchedEntries.length) {
+          matchedEntries.forEach(function (ent) {
+            if (!entryHasTime(ent) && gt.testTime) ent.time = gt.testTime;
+            if (!ent.gsLink && !ent._gradeRef) {
+              ent._gradeRef = {
+                classId: gt.classId,
+                semester: gt.semester,
+                testIndex: gt.testIndex
+              };
             }
           });
+          return;
         }
+
+        var preferredClassId = (gt.groupId && classMeta[gt.groupId]) ? gt.groupId
+          : ((gt.classId && classMeta[gt.classId]) ? gt.classId : (gt.classId || gt.groupId || ''));
+        entries.push({
+          id: 'gs-test-' + gt.classId + '-' + gt.semester + '-' + gt.testIndex,
+          date: gt.testDate,
+          time: gt.testTime || '',
+          classId: preferredClassId,
+          type: 'test',
+          topic: gt.testTitle,
+          gsLink: {
+            classId: gt.classId,
+            semester: gt.semester,
+            testIndex: gt.testIndex
+          },
+          _gradeRef: {
+            classId: gt.classId,
+            semester: gt.semester,
+            testIndex: gt.testIndex
+          }
+        });
       });
     }
 

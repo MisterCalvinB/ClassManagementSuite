@@ -216,7 +216,9 @@
   <nav id="app-nav">
     <span class="nav-brand"></span>
     <div id="app-hamburger" class="hm-wrap">
+      <span id="lt-match-clock-badge" class="lt-match-clock-badge hidden" data-i18n-help="ltHelpMatchClock" data-hover-help-accent="amber">5:00</span>
       <button id="nav-timer-btn" class="tut-trigger-btn timer-btn" data-ltev-nav-timer="1" data-hover-help="Timer"><img src="../assets/icons/stopwatch.svg" class="btn-icon" alt="" /> <span class="timer-btn-label">Timer</span></button>
+      <button id="nav-scoring-settings-btn" class="tut-trigger-btn" data-i18n-help="ltScoringSettingsBtnTitle" data-hover-help="Game &amp; Scoring Settings"><img src="../assets/icons/settings.svg" class="btn-icon" style="filter:invert(1);" alt="" /></button>
       <button id="mute-btn" class="tut-trigger-btn" data-ltev-1="1" data-i18n-help="btnMuteToggle" data-hover-help="Mute / Unmute Sound"><img src="../assets/icons/volume.svg" class="btn-icon" style="filter:invert(1);" alt="" /></button>
       <button id="lt-skm-trigger" class="tut-trigger-btn"
         data-ltev-2="1"
@@ -250,24 +252,51 @@
         <button data-ltev-7="1">x</button>
       </h3>
       <div class="timer-settings-body">
-        <div class="timer-field">
-          <label>Grace period before deducting points</label>
-          <span class="timer-desc">Points won't be deducted during this initial period.</span>
-          <input type="number" id="timer-grace" min="0" max="300" value="1"> <span
-            style="font-size:0.8rem;color:#999;">seconds</span>
+        <div class="lt-timer-scoring-grid">
+          <div class="timer-field" data-i18n-help="ltHelpPgGrace">
+            <label>Grace period (s)</label>
+            <input type="number" id="timer-grace" min="0" max="300" value="1">
+          </div>
+          <div class="timer-field" data-i18n-help="ltHelpPgDeduct">
+            <label>Points deducted</label>
+            <input type="number" id="timer-points" min="1" max="50" value="5">
+          </div>
+          <div class="timer-field" data-i18n-help="ltHelpPgInterval">
+            <label>Interval (s)</label>
+            <input type="number" id="timer-interval" min="1" max="300" value="10">
+          </div>
         </div>
-        <div class="timer-field">
-          <label>Points deducted per interval</label>
-          <span class="timer-desc">How many points are lost each time the interval elapses.</span>
-          <input type="number" id="timer-points" min="1" max="50" value="5"> <span
-            style="font-size:0.8rem;color:#999;">points</span>
+        <div class="lt-timer-divider" data-i18n="ltTimerScoringHeading">Scoring &amp; Auto-Reveal (This Session)</div>
+        <div class="lt-timer-scoring-grid">
+          <div class="timer-field" data-i18n-help="ltHelpGoodPts" data-hover-help-accent="green">
+            <label for="timer-good-pts" data-i18n="ltGoodAnswerLabel">Good answer points</label>
+            <input type="number" id="timer-good-pts" min="0" max="500" value="20">
+          </div>
+          <div class="timer-field" data-i18n-help="ltHelpBadPts" data-hover-help-accent="red">
+            <label for="timer-bad-pts" data-i18n="ltBadAnswerLabel">Bad answer penalty</label>
+            <input type="number" id="timer-bad-pts" min="0" max="500" value="2">
+          </div>
+          <div class="timer-field" data-i18n-help="ltHelpCluePts" data-hover-help-accent="amber">
+            <label for="timer-clue-pts" data-i18n="ltCluePenaltyLabel">Clue penalty</label>
+            <input type="number" id="timer-clue-pts" min="0" max="500" value="5">
+          </div>
         </div>
-        <div class="timer-field">
-          <label>Deduction interval</label>
-          <span class="timer-desc">After the grace period, points are deducted every X seconds.</span>
-          <input type="number" id="timer-interval" min="1" max="300" value="10"> <span
-            style="font-size:0.8rem;color:#999;">seconds</span>
+        <div class="lt-timer-scoring-grid">
+          <div class="timer-field" data-i18n-help="ltHelpAutoClue" data-hover-help-accent="blue">
+            <label for="timer-auto-clue" data-i18n="ltAutoCluePenaltiesLabel">Auto-show clue after N penalties</label>
+            <span class="timer-desc" data-i18n="ltAutoCluePenaltiesDesc">0 = disabled. Triggers a clue every N time penalties.</span>
+            <input type="number" id="timer-auto-clue" min="0" max="50" value="0">
+          </div>
+          <div class="timer-field" data-i18n-help="ltHelpAutoDisclosure" data-hover-help-accent="purple">
+            <label for="timer-auto-disclosure" data-i18n="ltAutoDisclosurePenaltiesLabel">Auto-reveal answer after N penalties</label>
+            <span class="timer-desc" data-i18n="ltAutoDisclosurePenaltiesDesc">0 = disabled. Reveals the answer after N time penalties.</span>
+            <input type="number" id="timer-auto-disclosure" min="0" max="50" value="0">
+          </div>
         </div>
+        <label class="lt-timer-save-default-row" data-i18n-help="ltHelpSaveAsDefault">
+          <input type="checkbox" id="timer-save-default">
+          <span data-i18n="ltSaveAsGeneralDefault">Save scoring &amp; auto-reveal as general default</span>
+        </label>
       </div>
       <div class="timer-settings-footer">
         <button class="action-btn btn-grey" data-ltev-8="1">Cancel</button>
@@ -289,6 +318,7 @@
     <div class="overlay-icon"><img src="../assets/icons/check-circle.svg" style="width:54px;height:54px;filter:invert(1);" alt="" /></div>
     <h1 data-i18n="excellent">Excellent!</h1>
     <p data-i18n="pointsAwarded">Points Awarded</p>
+    <div id="success-answer-box" class="lt-success-answer-box hidden"></div>
     <div id="success-team-switcher" class="overlay-team-switcher hidden"></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:8px;">
       <button class="action-btn" id="success-next-btn" data-ltev-11="1" data-i18n="btnNextWord">Next Word</button>
@@ -304,6 +334,7 @@
     <div id="failure-team-switcher" class="overlay-team-switcher hidden"></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:8px;">
       <button class="action-btn btn-grey" data-ltev-13="1" data-i18n="btnTryAgain">Try Again</button>
+      <button class="action-btn btn-blue hidden" id="failure-steal-btn" data-i18n="ltStealTurnBtn" data-i18n-help="ltHelpStealTurn" data-hover-help-accent="blue">Steal Turn!</button>
       <button class="action-btn btn-grey" id="failure-explain-btn" data-ltev-14="1"
         style="display:none;"><img src="../assets/icons/word-card.svg" class="btn-icon" alt="" /> Word Card</button>
     </div>
@@ -1112,13 +1143,32 @@
           style="padding:4px 10px;font-size:0.82rem;" data-i18n="btnWordsActive">Words Active</button><button
           class="action-btn btn-grey" data-ltev-89="1" data-i18n="btnReset">Reset</button></div>
     </div>
+    <div id="lt-cm-link-banner" class="lt-cm-link-banner hidden" role="status">
+      <div class="lt-cm-link-banner-text">
+        <img src="../assets/icons/groups.svg" class="btn-icon" alt="" />
+        <span id="lt-cm-link-banner-msg"></span>
+      </div>
+      <div class="lt-cm-link-banner-actions">
+        <button type="button" class="action-btn btn-blue" id="lt-cm-banner-accept-btn" data-i18n="ltCmLinkAcceptBtn">Link &amp; Import Teams</button>
+        <button type="button" class="action-btn btn-grey" id="lt-cm-banner-dismiss-btn" data-i18n="ltCmLinkDismissBtn">Dismiss</button>
+      </div>
+    </div>
     <div id="team-setup">
       <h3 data-i18n="teamModeTitle"><img src="../assets/icons/group.svg" class="main-hdr-icon" alt="" /> Team Mode</h3>
+      <div id="lt-cm-link-bar" class="lt-cm-link-bar">
+        <span id="lt-cm-link-status" class="lt-cm-link-status" data-i18n="ltCmNotLinked">Not linked to Class Management</span>
+        <div class="lt-cm-link-bar-actions">
+          <button type="button" class="action-btn btn-blue" id="lt-cm-link-btn" data-i18n="ltCmLinkBtn" data-i18n-help="ltHelpCmLink" data-hover-help-accent="blue">Link Class Management</button>
+          <button type="button" class="action-btn btn-grey hidden" id="lt-cm-sync-btn" data-i18n="ltCmSyncTeamsBtn" data-i18n-help="ltHelpCmSync" data-hover-help-accent="green">Sync Teams</button>
+          <button type="button" class="action-btn btn-grey hidden" id="lt-cm-unlink-btn" data-i18n="ltCmUnlinkBtn" data-i18n-help="ltHelpCmUnlink" data-hover-help-accent="red">Unlink</button>
+        </div>
+      </div>
       <div class="team-inputs" id="team-inputs-container"></div>
       <div id="team-mode-controls">
         <button class="action-btn btn-blue" data-ltev-90="1" data-i18n="btnAddTeam">+ Add Team</button>
         <button class="action-btn btn-orange" data-ltev-91="1" data-i18n="btnResetScores">Reset Scores</button>
         <button class="action-btn btn-grey" data-ltev-92="1" data-i18n="btnClearTeams">Clear Teams</button>
+        <button type="button" class="action-btn btn-grey" id="lt-team-stats-btn" data-i18n="ltSessionStatsBtn" data-i18n-help="ltHelpSessionStats" data-hover-help-accent="purple">Session Stats</button>
       </div>
       <div id="team-scoreboard" style="margin-top:15px;"></div>
     </div>
@@ -2465,6 +2515,10 @@
         </div>
       </div>
 
+      <button type="button" class="lt-dock-btn lt-dock-btn-text lt-dock-btn-correct" id="lt-dock-mark-correct-btn" title="Mark Correct" aria-label="Mark Correct" data-i18n-help="teamMarkCorrectBtn" style="display:none;">
+        <img src="../assets/icons/check-circle.svg" class="btn-icon" alt="" />
+        <span data-i18n="ltDockCorrectShort">Correct</span>
+      </button>
       <button type="button" class="lt-dock-btn lt-dock-btn-text" id="lt-dock-next-turn-btn" title="Next Turn" aria-label="Next Turn" data-i18n-help="ltDockNextTurn" style="display:none;">
         <img src="../assets/icons/arrow-right.svg" class="btn-icon" alt="" />
         <span data-i18n="ltDockNextShort">Next</span>
@@ -2530,54 +2584,427 @@
   <script src="../js/learning-tools/lt-grammar-dictation-synonyms.js"></script>
   <script src="../js/learning-tools/lt-database-tools.js"></script>
   <script src="../js/learning-tools/lt-control-dock.js"></script>
+  <script src="../js/learning-tools/lt-audio-fx.js"></script>
+  <script src="../js/learning-tools/lt-animations.js"></script>
+  <script src="../js/learning-tools/lt-team-stats.js"></script>
+  <script src="../js/learning-tools/lt-game-rules.js"></script>
+  <script src="../js/learning-tools/lt-scoring-settings.js"></script>
+  <script src="../js/learning-tools/lt-cm-link.js"></script>
   <script src="../js/pages/learning-tools.js"></script>
+
+  <!-- ===================== GENERAL SCORING & CUSTOMIZATION SETTINGS MODAL ===================== -->
+  <div id="lt-scoring-settings-overlay">
+    <div id="lt-scoring-settings-modal" role="dialog" aria-modal="true" aria-labelledby="lt-scoring-modal-title">
+      <h3>
+        <span><img src="../assets/icons/settings.svg" class="btn-icon" alt="" /> <span id="lt-scoring-modal-title" data-i18n="ltScoringModalTitle">Game &amp; Scoring Settings</span></span>
+        <button type="button" id="lt-scoring-close-btn" aria-label="Close">x</button>
+      </h3>
+      <div class="lt-modal-tabs" id="lt-settings-tabs" role="tablist">
+        <button type="button" class="lt-modal-tab active" data-tab="scoring" data-i18n="ltTabScoring" data-i18n-help="ltHelpTabScoring">Scoring</button>
+        <button type="button" class="lt-modal-tab" data-tab="games" data-i18n="ltTabGames" data-i18n-help="ltHelpTabGames">Games</button>
+        <button type="button" class="lt-modal-tab" data-tab="animations" data-i18n="ltTabAnimations" data-i18n-help="ltHelpTabAnimations">Animations</button>
+        <button type="button" class="lt-modal-tab" data-tab="sounds" data-i18n="ltTabSounds" data-i18n-help="ltHelpTabSounds">Sounds</button>
+      </div>
+      <div class="timer-settings-body">
+        <!-- TAB 1: SCORING & AUTO-REVEAL -->
+        <div class="lt-tab-panel active" data-tab-panel="scoring">
+          <div class="pregame-section-label" data-i18n="ltScoringValuesSection">Point Values</div>
+          <div class="timer-field" data-i18n-help="ltHelpGoodPts" data-hover-help-accent="green">
+            <label for="lt-cfg-good-pts" data-i18n="ltGoodAnswerLabel">Good answer points</label>
+            <span class="timer-desc" data-i18n="ltGoodAnswerDesc">Points awarded for a correct answer.</span>
+            <input type="number" id="lt-cfg-good-pts" min="0" max="500" value="20"> <span class="lt-unit-lbl">pts</span>
+          </div>
+          <div class="timer-field" data-i18n-help="ltHelpBadPts" data-hover-help-accent="red">
+            <label for="lt-cfg-bad-pts" data-i18n="ltBadAnswerLabel">Bad answer penalty</label>
+            <span class="timer-desc" data-i18n="ltBadAnswerDesc">Points deducted for an incorrect guess.</span>
+            <input type="number" id="lt-cfg-bad-pts" min="0" max="500" value="2"> <span class="lt-unit-lbl">pts</span>
+          </div>
+          <div class="timer-field" data-i18n-help="ltHelpCluePts" data-hover-help-accent="amber">
+            <label for="lt-cfg-clue-pts" data-i18n="ltCluePenaltyLabel">Clue penalty</label>
+            <span class="timer-desc" data-i18n="ltCluePenaltyDesc">Points deducted when revealing a manual clue.</span>
+            <input type="number" id="lt-cfg-clue-pts" min="0" max="500" value="5"> <span class="lt-unit-lbl">pts</span>
+          </div>
+          <div class="pregame-section-label" data-i18n="ltAutoRevealSection">Auto-Reveal on Time Penalties</div>
+          <div class="timer-field" data-i18n-help="ltHelpAutoClue" data-hover-help-accent="blue">
+            <label for="lt-cfg-auto-clue" data-i18n="ltAutoCluePenaltiesLabel">Auto-show clue after N penalties</label>
+            <span class="timer-desc" data-i18n="ltAutoCluePenaltiesDesc">0 = disabled. Triggers a clue every N time penalties.</span>
+            <input type="number" id="lt-cfg-auto-clue" min="0" max="50" value="0">
+          </div>
+          <div class="timer-field" data-i18n-help="ltHelpAutoDisclosure" data-hover-help-accent="purple">
+            <label for="lt-cfg-auto-disclosure" data-i18n="ltAutoDisclosurePenaltiesLabel">Auto-reveal answer after N penalties</label>
+            <span class="timer-desc" data-i18n="ltAutoDisclosurePenaltiesDesc">0 = disabled. Reveals the answer after N time penalties.</span>
+            <input type="number" id="lt-cfg-auto-disclosure" min="0" max="50" value="0">
+          </div>
+        </div>
+
+        <!-- TAB 2: UNIVERSAL & PER-GAME SETTINGS -->
+        <div class="lt-tab-panel" data-tab-panel="games">
+          <div class="pregame-section-label" data-i18n="ltUniversalModsSection">Universal Modifiers</div>
+          <div class="lt-timer-scoring-grid">
+            <div class="timer-field" data-i18n-help="ltHelpMaxWrong" data-hover-help-accent="red">
+              <label for="lt-cfg-max-wrong" data-i18n="ltMaxWrongLabel">Max wrong attempts</label>
+              <select id="lt-cfg-max-wrong">
+                <option value="0">Unlimited</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+              </select>
+            </div>
+            <div class="timer-field" data-i18n-help="ltHelpInputMode" data-hover-help-accent="blue">
+              <label for="lt-cfg-input-mode" data-i18n="ltInputModeOverrideLabel">Input mode</label>
+              <select id="lt-cfg-input-mode">
+                <option value="default">Default</option>
+                <option value="typing">Typing</option>
+                <option value="mc">Multiple Choice</option>
+                <option value="oral">Oral / Mark Correct</option>
+              </select>
+            </div>
+          </div>
+          <label class="lt-timer-save-default-row" data-i18n-help="ltHelpDeckLock" data-hover-help-accent="amber">
+            <input type="checkbox" id="lt-cfg-deck-lock" checked>
+            <span data-i18n="ltDeckLockLabel">Prevent repeating words across teams (Deck Lock)</span>
+          </label>
+          <div class="pregame-section-label" data-i18n="ltPerGameSection">Per-Game Defaults</div>
+          <div class="lt-timer-scoring-grid">
+            <div class="timer-field" data-i18n-help="ltHelpHangmanLives">
+              <label for="lt-cfg-hangman-lives" data-i18n="ltHangmanLivesLabel">Hangman lives (4–12)</label>
+              <input type="number" id="lt-cfg-hangman-lives" min="4" max="12" value="8">
+            </div>
+            <div class="timer-field" data-i18n-help="ltHelpMatchPairs">
+              <label for="lt-cfg-match-pairs" data-i18n="ltMatchPairsLabel">Match pairs (4–10)</label>
+              <input type="number" id="lt-cfg-match-pairs" min="4" max="10" value="6">
+            </div>
+            <div class="timer-field" data-i18n-help="ltHelpMatchMode">
+              <label for="lt-cfg-match-mode" data-i18n="ltMatchModeLabel">Match mode</label>
+              <select id="lt-cfg-match-mode">
+                <option value="def">Definition</option>
+                <option value="trans">Translation</option>
+                <option value="syn">Synonym / IPA</option>
+              </select>
+            </div>
+            <div class="timer-field" data-i18n-help="ltHelpClueStart">
+              <label for="lt-cfg-clue-start" data-i18n="ltClueStartLabel">Word Quest starting clues</label>
+              <input type="number" id="lt-cfg-clue-start" min="0" max="3" value="0">
+            </div>
+            <div class="timer-field" data-i18n-help="ltHelpWsSize">
+              <label for="lt-cfg-ws-size" data-i18n="ltWsGridSizeLabel">Word Search size</label>
+              <select id="lt-cfg-ws-size">
+                <option value="10">10x10</option>
+                <option value="12">12x12</option>
+                <option value="15">15x15</option>
+              </select>
+            </div>
+            <div class="timer-field" data-i18n-help="ltHelpWsDir">
+              <label for="lt-cfg-ws-dir" data-i18n="ltWsDirLabel">Word Search directions</label>
+              <select id="lt-cfg-ws-dir">
+                <option value="easy">Easy</option>
+                <option value="all">All 8</option>
+              </select>
+            </div>
+            <div class="timer-field" data-i18n-help="ltHelpDescribeSec">
+              <label for="lt-cfg-describe-sec" data-i18n="ltDescribeSecLabel">Describe round (sec)</label>
+              <input type="number" id="lt-cfg-describe-sec" min="15" max="180" value="60">
+            </div>
+            <div class="timer-field" data-i18n-help="ltHelpDescribeMode">
+              <label for="lt-cfg-describe-mode" data-i18n="ltDescribeModeLabel">Describe mode</label>
+              <select id="lt-cfg-describe-mode">
+                <option value="taboo">Taboo</option>
+                <option value="standard">Standard</option>
+                <option value="mime">Mime</option>
+              </select>
+            </div>
+          </div>
+          <label class="lt-timer-save-default-row" data-i18n-help="ltHelpHangmanFl">
+            <input type="checkbox" id="lt-cfg-hangman-fl">
+            <span data-i18n="ltHangmanFirstLastLabel">Hangman: reveal first &amp; last letters</span>
+          </label>
+          <label class="lt-timer-save-default-row" data-i18n-help="ltHelpScrambleLock">
+            <input type="checkbox" id="lt-cfg-scramble-lock">
+            <span data-i18n="ltScrambleLockFirstLabel">Scramble: lock first letter</span>
+          </label>
+          <label class="lt-timer-save-default-row" data-i18n-help="ltHelpQuizShuffle">
+            <input type="checkbox" id="lt-cfg-quiz-shuffle" checked>
+            <span data-i18n="ltQuizShuffleLabel">Quiz: shuffle answer options</span>
+          </label>
+          <label class="lt-timer-save-default-row" data-i18n-help="ltHelpQuizExplain">
+            <input type="checkbox" id="lt-cfg-quiz-explain" checked>
+            <span data-i18n="ltQuizExplainLabel">Quiz: show explanation after answer</span>
+          </label>
+        </div>
+
+        <!-- TAB 3: ANIMATIONS -->
+        <div class="lt-tab-panel" data-tab-panel="animations">
+          <div class="pregame-section-label" data-i18n="ltAnimSectionTitle">Visual Animations (60fps)</div>
+          <label class="lt-timer-save-default-row" data-i18n-help="ltHelpAnimEnabled" data-hover-help-accent="green">
+            <input type="checkbox" id="lt-cfg-anim-enabled" checked>
+            <span data-i18n="ltAnimEnabledLabel">Enable animations</span>
+          </label>
+          <div class="lt-timer-scoring-grid" style="margin-top:10px;">
+            <div class="timer-field" data-i18n-help="ltHelpAnimOverlay">
+              <label for="lt-cfg-anim-overlay" data-i18n="ltAnimOverlayStyleLabel">Success / Failure overlay</label>
+              <select id="lt-cfg-anim-overlay">
+                <option value="pop">Pop Bounce</option>
+                <option value="slide">Slide Up</option>
+                <option value="zoom">Zoom Burst</option>
+                <option value="fade">Minimal Fade</option>
+              </select>
+            </div>
+            <div class="timer-field" data-i18n-help="ltHelpAnimCountdown">
+              <label for="lt-cfg-anim-countdown" data-i18n="ltAnimCountdownStyleLabel">Countdown style</label>
+              <select id="lt-cfg-anim-countdown">
+                <option value="pop">Classic Pop</option>
+                <option value="pulse">Pulse Ring</option>
+                <option value="minimal">Minimal Corner</option>
+              </select>
+            </div>
+          </div>
+          <label class="lt-timer-save-default-row" data-i18n-help="ltHelpAnimConfetti">
+            <input type="checkbox" id="lt-cfg-anim-confetti" checked>
+            <span data-i18n="ltAnimConfettiLabel">Confetti burst on good answers, streaks &amp; victory</span>
+          </label>
+          <label class="lt-timer-save-default-row" data-i18n-help="ltHelpAnimShake">
+            <input type="checkbox" id="lt-cfg-anim-shake" checked>
+            <span data-i18n="ltAnimShakeLabel">Shake card on wrong answer</span>
+          </label>
+          <label class="lt-timer-save-default-row" data-i18n-help="ltHelpAnimTurn">
+            <input type="checkbox" id="lt-cfg-anim-turn" checked>
+            <span data-i18n="ltAnimTurnLabel">Animate team turn banner transitions</span>
+          </label>
+        </div>
+
+        <!-- TAB 4: SOUNDS -->
+        <div class="lt-tab-panel" data-tab-panel="sounds">
+          <div class="pregame-section-label" data-i18n="ltSoundPackSectionTitle">Sound Pack &amp; Volume</div>
+          <div class="lt-timer-scoring-grid">
+            <div class="timer-field" data-i18n-help="ltHelpSoundPack" data-hover-help-accent="purple">
+              <label for="lt-cfg-sound-pack" data-i18n="ltSoundPackLabel">Sound Theme</label>
+              <select id="lt-cfg-sound-pack">
+                <option value="chime">Classroom Chime</option>
+                <option value="arcade">Classic Arcade</option>
+                <option value="quizshow">Quiz Show</option>
+                <option value="minimal">Minimal / Subtle</option>
+                <option value="off">Off</option>
+              </select>
+            </div>
+            <div class="timer-field" data-i18n-help="ltHelpSoundVolume">
+              <label for="lt-cfg-sound-volume" data-i18n="ltSoundVolumeLabel">Master Volume (<span id="lt-cfg-sound-volume-val">75</span>%)</label>
+              <input type="range" id="lt-cfg-sound-volume" min="0" max="100" value="75">
+            </div>
+          </div>
+          <label class="lt-timer-save-default-row" data-i18n-help="ltHelpSoundTick">
+            <input type="checkbox" id="lt-cfg-sound-tick" checked>
+            <span data-i18n="ltSoundWarningTickLabel">Play subtle warning tick before time penalty</span>
+          </label>
+          <div class="pregame-section-label" data-i18n="ltSoundEventsSectionTitle">Per-Event Sounds</div>
+          <div id="lt-sound-events-list" class="lt-sound-events-list"></div>
+        </div>
+      </div>
+      <div class="timer-settings-footer">
+        <button type="button" class="action-btn btn-grey" id="lt-scoring-reset-btn" data-i18n="ltResetDefaultsBtn">Reset Defaults</button>
+        <button type="button" class="action-btn btn-grey" id="lt-scoring-cancel-btn" data-i18n="btnCancel">Cancel</button>
+        <button type="button" class="action-btn btn-blue" id="lt-scoring-save-btn" data-i18n="btnSave">Save</button>
+      </div>
+    </div>
+  </div>
 
   <!-- ===================== PRE-GAME POPUP ===================== -->
   <div id="pregame-overlay">
     <div id="pregame-modal">
       <h3><img src="../assets/icons/groups.svg" class="btn-icon" alt="" /> Team Game Settings</h3>
-      <div class="pregame-section-label">Turns</div>
-      <div class="timer-field">
-        <label>Turns per team</label>
-        <span class="timer-desc">How many rounds each team will play.</span>
-        <input type="number" id="pregame-turns" min="1" max="99" value="5"> <span
-          style="font-size:0.8rem;color:#999;">turns</span>
+
+      <div class="lt-pregame-preset-bar">
+        <select id="pregame-preset-select" aria-label="Pre-game preset" data-i18n-help="ltHelpPresetSelect" data-hover-help-accent="amber"></select>
+        <button type="button" class="action-btn btn-grey" id="pregame-save-preset-btn" data-i18n="ltSavePresetBtn" data-i18n-help="ltHelpSavePreset">Save Preset</button>
       </div>
-      <div class="pregame-section-label">Timer</div>
-      <div style="margin-bottom:12px;">
-        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;font-size:0.95rem;">
-          <input type="checkbox" id="pregame-timer-enable" data-ltev-310="1">
-          Enable automatic timer
+
+      <div class="lt-modal-tabs" id="lt-pregame-tabs" role="tablist">
+        <button type="button" class="lt-modal-tab active" data-pg-tab="format" data-i18n="ltPgTabFormat" data-i18n-help="ltHelpPgTabFormat">Format &amp; Turns</button>
+        <button type="button" class="lt-modal-tab" data-pg-tab="bonuses" data-i18n="ltPgTabBonuses" data-i18n-help="ltHelpPgTabBonuses">Teams &amp; Bonuses</button>
+        <button type="button" class="lt-modal-tab" data-pg-tab="timer" data-i18n="ltPgTabTimer" data-i18n-help="ltHelpPgTabTimer">Timer &amp; Scoring</button>
+        <button type="button" class="lt-modal-tab" data-pg-tab="pacing" data-i18n="ltPgTabPacing" data-i18n-help="ltHelpPgTabPacing">Pacing &amp; Rules</button>
+      </div>
+
+      <!-- TAB: FORMAT & TURNS -->
+      <div class="lt-pg-panel active" data-pg-panel="format">
+        <div class="pregame-section-label" data-i18n="ltWinConditionSection">Win Condition</div>
+        <div class="lt-timer-scoring-grid">
+          <div class="timer-field" data-i18n-help="ltHelpWinCond" data-hover-help-accent="blue">
+            <label for="pregame-win-cond" data-i18n="ltWinConditionLabel">Match format</label>
+            <select id="pregame-win-cond">
+              <option value="turns" data-i18n="ltWinCondTurns">Fixed turns per team</option>
+              <option value="targetScore" data-i18n="ltWinCondTarget">Target score race</option>
+              <option value="timeAttack" data-i18n="ltWinCondTimeAttack">Time-attack match</option>
+            </select>
+          </div>
+          <div class="timer-field" id="pregame-turns-wrap" data-i18n-help="ltHelpPgTurns">
+            <label for="pregame-turns">Turns per team</label>
+            <input type="number" id="pregame-turns" min="1" max="99" value="5">
+          </div>
+          <div class="timer-field hidden" id="pregame-target-wrap" data-i18n-help="ltHelpPgTargetScore">
+            <label for="pregame-target-score" data-i18n="ltTargetScoreLabel">Target score (pts)</label>
+            <input type="number" id="pregame-target-score" min="20" max="2000" value="100">
+          </div>
+          <div class="timer-field hidden" id="pregame-timeattack-wrap" data-i18n-help="ltHelpPgTimeAttack">
+            <label for="pregame-timeattack-min" data-i18n="ltTimeAttackMinLabel">Match duration (min)</label>
+            <input type="number" id="pregame-timeattack-min" min="1" max="60" value="5">
+          </div>
+        </div>
+        <label class="lt-timer-save-default-row" data-i18n-help="ltHelpSuddenDeath" data-hover-help-accent="amber">
+          <input type="checkbox" id="pregame-sudden-death">
+          <span data-i18n="ltSuddenDeathLabel">Sudden-death tiebreaker round if tied</span>
         </label>
       </div>
-      <div id="pregame-timer-fields" style="opacity:0.4;pointer-events:none;">
-        <div class="timer-field">
-          <label>Grace period before deducting points</label>
-          <span class="timer-desc">Points won't be deducted during this initial period.</span>
-          <input type="number" id="pregame-grace" min="0" max="300" value="1"> <span
-            style="font-size:0.8rem;color:#999;">seconds</span>
+
+      <!-- TAB: TEAMS & BONUSES -->
+      <div class="lt-pg-panel" data-pg-panel="bonuses">
+        <div class="pregame-section-label" data-i18n="ltTurnOrderSection">Turn &amp; Roster Rules</div>
+        <div class="lt-timer-scoring-grid">
+          <div class="timer-field" data-i18n-help="ltHelpTurnOrder" data-hover-help-accent="blue">
+            <label for="pregame-turn-order" data-i18n="ltTurnOrderLabel">Turn order</label>
+            <select id="pregame-turn-order">
+              <option value="sequential" data-i18n="ltTurnSeq">Sequential (1-2-3)</option>
+              <option value="snake" data-i18n="ltTurnSnake">Snake (1-2-3-3-2-1)</option>
+              <option value="lowest" data-i18n="ltTurnLowest">Lowest Score First</option>
+              <option value="random" data-i18n="ltTurnRandom">Random</option>
+            </select>
+          </div>
+          <div class="timer-field" data-i18n-help="ltHelpPassCost">
+            <label for="pregame-pass-cost" data-i18n="ltPassCostLabel">Pass / Skip turn cost</label>
+            <select id="pregame-pass-cost">
+              <option value="0">0 pts (Free)</option>
+              <option value="-2">-2 pts</option>
+              <option value="-5">-5 pts</option>
+            </select>
+          </div>
         </div>
-        <div class="timer-field">
-          <label>Points deducted per interval</label>
-          <span class="timer-desc">How many points are lost each time the interval elapses.</span>
-          <input type="number" id="pregame-timer-pts" min="1" max="50" value="5"> <span
-            style="font-size:0.8rem;color:#999;">points</span>
-        </div>
-        <div class="timer-field">
-          <label>Deduction interval</label>
-          <span class="timer-desc">After the grace period, points are deducted every X seconds.</span>
-          <input type="number" id="pregame-timer-int" min="1" max="300" value="10"> <span
-            style="font-size:0.8rem;color:#999;">seconds</span>
+        <label class="lt-timer-save-default-row" data-i18n-help="ltHelpAutoPick">
+          <input type="checkbox" id="pregame-auto-pick">
+          <span data-i18n="ltAutoPickStudentLabel">Automatically pick a student on turn start</span>
+        </label>
+        <label class="lt-timer-save-default-row" data-i18n-help="ltHelpAllowSteal">
+          <input type="checkbox" id="pregame-allow-steal" checked>
+          <span data-i18n="ltAllowStealLabel">Allow next team to steal on wrong answer</span>
+        </label>
+
+        <div class="pregame-section-label" data-i18n="ltBonusesSection">Streaks, Speed &amp; Mercy</div>
+        <div class="lt-timer-scoring-grid">
+          <label class="lt-timer-save-default-row" data-i18n-help="ltHelpStreakBonus" data-hover-help-accent="green">
+            <input type="checkbox" id="pregame-streak-enable" checked>
+            <span data-i18n="ltStreakBonusLabel">Streak bonus (3+ good: +5 pts)</span>
+          </label>
+          <label class="lt-timer-save-default-row" data-i18n-help="ltHelpSpeedBonus" data-hover-help-accent="amber">
+            <input type="checkbox" id="pregame-speed-enable">
+            <span data-i18n="ltSpeedBonusLabel">Speed bonus (&lt;=5s: +5 pts)</span>
+          </label>
+          <label class="lt-timer-save-default-row" data-i18n-help="ltHelpCleanSweep" data-hover-help-accent="blue">
+            <input type="checkbox" id="pregame-cleansweep-enable">
+            <span data-i18n="ltCleanSweepLabel">No-clue clean sweep (+5 pts)</span>
+          </label>
+          <label class="lt-timer-save-default-row" data-i18n-help="ltHelpMercyFloor" data-hover-help-accent="purple">
+            <input type="checkbox" id="pregame-mercy-floor">
+            <span data-i18n="ltMercyFloorLabel">Mercy floor (min score 0)</span>
+          </label>
         </div>
       </div>
-      <div class="pregame-section-label" data-i18n="pregamePresentationLabel">Presentation</div>
-      <div style="margin-bottom:12px;">
-        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;font-size:0.95rem;">
+
+      <!-- TAB: TIMER & SCORING -->
+      <div class="lt-pg-panel" data-pg-panel="timer">
+        <div class="pregame-section-label">Timer</div>
+        <div style="margin-bottom:12px;">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;font-size:0.95rem;" data-i18n-help="ltHelpPgTimerEnable">
+            <input type="checkbox" id="pregame-timer-enable" data-ltev-310="1">
+            Enable automatic timer
+          </label>
+        </div>
+        <div id="pregame-timer-fields" style="opacity:0.4;pointer-events:none;">
+          <div class="lt-timer-scoring-grid">
+            <div class="timer-field" data-i18n-help="ltHelpPgGrace">
+              <label>Grace (s)</label>
+              <input type="number" id="pregame-grace" min="0" max="300" value="1">
+            </div>
+            <div class="timer-field" data-i18n-help="ltHelpPgDeduct">
+              <label>Deduct (pts)</label>
+              <input type="number" id="pregame-timer-pts" min="1" max="50" value="5">
+            </div>
+            <div class="timer-field" data-i18n-help="ltHelpPgInterval">
+              <label>Interval (s)</label>
+              <input type="number" id="pregame-timer-int" min="1" max="300" value="10">
+            </div>
+          </div>
+          <div class="lt-timer-scoring-grid">
+            <div class="timer-field" data-i18n-help="ltHelpAutoClue" data-hover-help-accent="blue">
+              <label for="pregame-auto-clue" data-i18n="ltAutoCluePenaltiesLabel">Auto-show clue after N penalties</label>
+              <input type="number" id="pregame-auto-clue" min="0" max="50" value="0">
+            </div>
+            <div class="timer-field" data-i18n-help="ltHelpAutoDisclosure" data-hover-help-accent="purple">
+              <label for="pregame-auto-disclosure" data-i18n="ltAutoDisclosurePenaltiesLabel">Auto-reveal answer after N penalties</label>
+              <input type="number" id="pregame-auto-disclosure" min="0" max="50" value="0">
+            </div>
+          </div>
+        </div>
+        <div class="pregame-section-label" data-i18n="ltScoringValuesSection">Point Values</div>
+        <div class="lt-timer-scoring-grid">
+          <div class="timer-field" data-i18n-help="ltHelpGoodPts" data-hover-help-accent="green">
+            <label for="pregame-good-pts" data-i18n="ltGoodAnswerLabel">Good answer points</label>
+            <input type="number" id="pregame-good-pts" min="0" max="500" value="20">
+          </div>
+          <div class="timer-field" data-i18n-help="ltHelpBadPts" data-hover-help-accent="red">
+            <label for="pregame-bad-pts" data-i18n="ltBadAnswerLabel">Bad answer penalty</label>
+            <input type="number" id="pregame-bad-pts" min="0" max="500" value="2">
+          </div>
+          <div class="timer-field" data-i18n-help="ltHelpCluePts" data-hover-help-accent="amber">
+            <label for="pregame-clue-pts" data-i18n="ltCluePenaltyLabel">Clue penalty</label>
+            <input type="number" id="pregame-clue-pts" min="0" max="500" value="5">
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: PACING & RULES -->
+      <div class="lt-pg-panel" data-pg-panel="pacing">
+        <div class="pregame-section-label" data-i18n="ltPacingSection">Countdown &amp; Pacing</div>
+        <div class="lt-timer-scoring-grid">
+          <div class="timer-field" data-i18n-help="ltHelpCountdownSec">
+            <label for="pregame-countdown-sec" data-i18n="ltCountdownSecLabel">Countdown</label>
+            <select id="pregame-countdown-sec">
+              <option value="5">5 seconds</option>
+              <option value="3">3 seconds</option>
+              <option value="0">Instant (0s)</option>
+            </select>
+          </div>
+          <div class="timer-field" data-i18n-help="ltHelpAutoAdvance">
+            <label for="pregame-auto-advance" data-i18n="ltAutoAdvanceLabel">Overlay auto-advance</label>
+            <select id="pregame-auto-advance">
+              <option value="0">Manual click</option>
+              <option value="1500">1.5 seconds</option>
+              <option value="2500">2.5 seconds</option>
+            </select>
+          </div>
+          <div class="timer-field" data-i18n-help="ltHelpMaxWrong">
+            <label for="pregame-max-wrong" data-i18n="ltMaxWrongLabel">Max wrong attempts</label>
+            <select id="pregame-max-wrong">
+              <option value="0">Unlimited</option>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+            </select>
+          </div>
+        </div>
+        <label class="lt-timer-save-default-row" data-i18n-help="ltHelpCountdownSilent">
+          <input type="checkbox" id="pregame-countdown-silent">
+          <span data-i18n="ltCountdownSilentLabel">Silent countdown (no beeps)</span>
+        </label>
+        <label class="lt-timer-save-default-row" data-i18n-help="ltHelpDeckLock">
+          <input type="checkbox" id="pregame-deck-lock" checked>
+          <span data-i18n="ltDeckLockLabel">Prevent repeating words across teams (Deck Lock)</span>
+        </label>
+        <div class="pregame-section-label" data-i18n="pregamePresentationLabel">Presentation</div>
+        <label class="lt-timer-save-default-row" data-i18n-help="ltHelpAutoPres">
           <input type="checkbox" id="pregame-presentation-enable">
           <span data-i18n="pregameAutoPresentation">Automatically start presentation mode</span>
         </label>
       </div>
-      <div class="timer-settings-footer" style="margin-top:24px;">
+
+      <div class="timer-settings-footer" style="margin-top:20px;">
         <button class="action-btn btn-grey neo-back-btn" data-ltev-311="1"><img src="../assets/icons/arrow-left.svg" class="btn-icon" alt="" /> <span>Back</span></button>
         <button class="action-btn" data-ltev-312="1"><img src="../assets/icons/play.svg" class="btn-icon" alt="" /> Start the game!</button>
       </div>
@@ -2594,9 +3021,37 @@
     <div id="endgame-modal">
       <h3><img src="../assets/icons/award.svg" class="btn-icon" alt="" /> Game Over!</h3>
       <div id="endgame-scores"></div>
-      <div class="timer-settings-footer" style="margin-top:20px;">
+      <div id="endgame-cm-sync" class="lt-endgame-cm-sync hidden">
+        <label class="lt-endgame-cm-check" data-i18n-help="ltHelpCmAwardWinner">
+          <input type="checkbox" id="endgame-cm-award-winner" checked>
+          <span data-i18n="ltCmAwardWinnerCheck">Award +1 team point (T+1) to winning team in Class Management</span>
+        </label>
+        <button type="button" class="action-btn btn-blue" id="endgame-cm-sync-btn" data-i18n="ltCmSendResultsBtn" data-i18n-help="ltHelpCmSendResults" data-hover-help-accent="blue">Send Results to Class Management &amp; Participation Tracker</button>
+        <div id="endgame-cm-sync-status" class="lt-endgame-cm-status"></div>
+      </div>
+      <div class="lt-endgame-export-row">
+        <button type="button" class="action-btn btn-grey" id="endgame-export-csv-btn" data-i18n="ltExportCsvBtn" data-i18n-help="ltHelpExportCsv">Export CSV</button>
+        <button type="button" class="action-btn btn-grey" id="endgame-export-html-btn" data-i18n="ltExportHtmlBtn" data-i18n-help="ltHelpExportHtml">Export HTML</button>
+      </div>
+      <div class="timer-settings-footer" style="margin-top:14px;">
         <button class="action-btn btn-grey" data-ltev-313="1">← Main Menu</button>
         <button class="action-btn" data-ltev-314="1">Continue Playing</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== SESSION STATS MODAL ===================== -->
+  <div id="lt-stats-modal-overlay">
+    <div id="lt-stats-modal" role="dialog" aria-modal="true" aria-labelledby="lt-stats-modal-title">
+      <h3>
+        <span><img src="../assets/icons/award.svg" class="btn-icon" alt="" /> <span id="lt-stats-modal-title" data-i18n="ltSessionStatsTitle">Team Session Statistics</span></span>
+        <button type="button" id="lt-stats-close-btn" aria-label="Close">x</button>
+      </h3>
+      <div id="lt-stats-modal-body" class="lt-stats-modal-body"></div>
+      <div class="timer-settings-footer" style="margin-top:16px;">
+        <button type="button" class="action-btn btn-grey" id="lt-stats-export-csv-btn" data-i18n="ltExportCsvBtn">Export CSV</button>
+        <button type="button" class="action-btn btn-grey" id="lt-stats-export-html-btn" data-i18n="ltExportHtmlBtn">Export HTML</button>
+        <button type="button" class="action-btn btn-blue" id="lt-stats-close-footer-btn" data-i18n="btnClose">Close</button>
       </div>
     </div>
   </div>

@@ -1,4 +1,36 @@
-﻿/* â”€â”€ Migrated Learning Tools Styles (from stylesheet.css) â”€â”€ */
+﻿/* ── Migrated Learning Tools Styles (from stylesheet.css) ── */
+/* Page layout & Light Neobrutalist container padding */
+body {
+  margin: 0;
+  padding: 16px 28px 32px;
+  background: var(--neo-bg, #f5f5f0);
+  box-sizing: border-box;
+}
+
+.game {
+  margin: 0 auto 24px;
+  padding: 28px 34px;
+  background: var(--neo-card-bg, #ffffff);
+  border-radius: var(--neo-radius-lg, 10px);
+  border: var(--neo-border-width, 2px) solid var(--neo-border-color, #333333);
+  max-width: 1120px;
+  min-height: 400px;
+  position: relative;
+  box-sizing: border-box;
+  box-shadow: var(--neo-shadow-lg, 4px 4px 0 #555555);
+  transition: background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+@media (max-width: 720px) {
+  body {
+    padding: 10px 12px 24px;
+  }
+
+  .game {
+    padding: 18px 16px;
+  }
+}
+
 /* Learning Tools presentation button should always stay in a fixed spot. */
 #ww-present-btn,
 .lt-present-btn {
@@ -1554,6 +1586,42 @@ textarea.det-edit-input {
   border-radius: 5px;
   margin-bottom: 12px;
   color: #fff;
+}
+
+.team-mark-correct-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  vertical-align: middle;
+  margin-left: 10px;
+  padding: 4px 10px;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: var(--neo-green, #6abf8e);
+  color: var(--neo-dark, #222222);
+  border: 2px solid var(--neo-border-color, #333333);
+  border-radius: var(--neo-radius-md, 6px);
+  box-shadow: 2px 2px 0 #333333;
+  cursor: pointer;
+  transition: transform 0.1s ease, background-color 0.1s ease, box-shadow 0.1s ease;
+}
+
+.team-mark-correct-btn img {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.team-mark-correct-btn:hover {
+  background: #58b17e;
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 #333333;
+}
+
+.team-mark-correct-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 #333333;
 }
 
 #team-mode-controls {
@@ -4570,28 +4638,30 @@ html.con-exporting #con-board-title {
 }
 
 #timer-settings-modal {
-  background: #fff;
-  border: 3px solid #111;
-  border-radius: 8px;
-  width: min(420px, 94vw);
+  background: #ffffff;
+  border: 2px solid #333333;
+  border-radius: 10px;
+  width: min(620px, 94vw);
+  max-height: 90vh;
   display: flex;
   flex-direction: column;
-  box-shadow: 6px 6px 0 #111;
+  box-shadow: 4px 4px 0 #555555;
   animation: detCardIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
   overflow: hidden;
 }
 
 #timer-settings-modal h3 {
   margin: 0;
-  padding: 16px 22px;
-  background: #111;
-  color: #fff;
-  font-size: 1.15rem;
-  font-weight: 900;
-  letter-spacing: 0.5px;
+  padding: 12px 20px;
+  background: #222222;
+  color: #ffffff;
+  font-size: 1.08rem;
+  font-weight: 800;
+  letter-spacing: 0.4px;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-shrink: 0;
 }
 
 #timer-settings-modal h3 button {
@@ -4612,57 +4682,63 @@ html.con-exporting #con-board-title {
 }
 
 .timer-settings-body {
-  padding: 22px;
+  padding: 16px 20px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 12px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .timer-field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
 .timer-field label {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 800;
-  color: #555;
+  color: #444444;
   text-transform: uppercase;
-  letter-spacing: 0.8px;
+  letter-spacing: 0.6px;
 }
 
 .timer-field .timer-desc {
-  font-size: 0.78rem;
-  color: #999;
-  margin-top: -4px;
+  font-size: 0.74rem;
+  color: #666666;
+  margin-top: -2px;
+  line-height: 1.25;
 }
 
 .timer-field input[type="number"] {
-  padding: 9px 12px;
-  border: 2px solid #aaa;
-  border-radius: 5px;
+  padding: 6px 10px;
+  border: 2px solid #888888;
+  border-radius: 6px;
   font-family: inherit;
-  font-size: 1.05rem;
+  font-size: 0.96rem;
   font-weight: 700;
-  color: #111;
-  background: #fff;
+  color: #222222;
+  background: #ffffff;
   width: 100%;
+  box-sizing: border-box;
   transition: border-color 0.15s;
 }
 
 .timer-field input[type="number"]:focus {
   outline: none;
-  border-color: #111;
+  border-color: #333333;
 }
 
 .timer-settings-footer {
-  padding: 14px 22px;
-  border-top: 2px solid #111;
+  padding: 12px 20px;
+  border-top: 2px solid #333333;
   display: flex;
   gap: 10px;
   justify-content: flex-end;
-  background: #fafafa;
+  background: #f5f5f0;
+  flex-shrink: 0;
 }
 
 /* In-game live timer bar */
@@ -7149,8 +7225,8 @@ body.lt-project-mode #endgame-overlay {
       display: block !important;
       position: fixed;
       inset: 0;
-      overflow: auto;
-      padding: clamp(18px, 2.2vw, 34px) clamp(20px, 2.8vw, 44px) clamp(70px, 8vh, 96px);
+      overflow: hidden;
+      padding: clamp(10px, 1.4vh, 22px) clamp(16px, 2.2vw, 34px);
       box-sizing: border-box;
       background: var(--neo-bg, #f5f5f0);
       color: var(--neo-dark, #222222);
@@ -7166,6 +7242,7 @@ body.lt-project-mode #endgame-overlay {
     }
 
     body.lt-project-mode .lt-proj-content > .game {
+      max-width: 100%;
       background: var(--neo-card-bg, #ffffff);
       border: 2.5px solid var(--neo-border-color, #333333);
       border-radius: var(--neo-radius-lg, 10px);
@@ -7174,6 +7251,66 @@ body.lt-project-mode #endgame-overlay {
       box-sizing: border-box;
       font-size: clamp(1.18rem, 1.45vw, 1.55rem);
       line-height: 1.5;
+    }
+
+    .lt-proj-screensaver {
+      min-height: calc(100vh - 120px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      box-sizing: border-box;
+    }
+
+    .lt-proj-screensaver-card {
+      max-width: min(760px, 92vw);
+      width: 100%;
+      background: var(--neo-card-bg, #ffffff);
+      border: 2.5px solid var(--neo-border-color, #333333);
+      border-radius: var(--neo-radius-lg, 10px);
+      box-shadow: var(--neo-shadow-lg, 4px 4px 0 #555555);
+      padding: clamp(32px, 4vw, 56px) clamp(28px, 4vw, 48px);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .lt-proj-screensaver-badge {
+      width: 68px;
+      height: 68px;
+      border-radius: var(--neo-radius-lg, 10px);
+      background: var(--neo-yellow, #e2c96e);
+      border: 2px solid var(--neo-border-color, #333333);
+      box-shadow: var(--neo-shadow-md, 3px 3px 0 #555555);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .lt-proj-screensaver-badge img {
+      width: 34px;
+      height: 34px;
+      display: block;
+    }
+
+    .lt-proj-screensaver-title {
+      margin: 0;
+      font-size: clamp(1.9rem, 3vw, 2.9rem);
+      font-weight: 900;
+      color: var(--neo-dark, #222222);
+      letter-spacing: 0.4px;
+      line-height: 1.2;
+    }
+
+    .lt-proj-screensaver-sub {
+      margin: 0;
+      font-size: clamp(1.05rem, 1.5vw, 1.35rem);
+      font-weight: 500;
+      color: var(--neo-gray-dark, #475569);
+      line-height: 1.5;
+      max-width: 560px;
     }
 
     body.lt-project-mode .lt-proj-content > .game > h2:first-child,
@@ -7249,18 +7386,45 @@ body.lt-project-mode #endgame-overlay {
 
     /* Match & Flash Cards */
     body.lt-project-mode .lt-proj-content .grid {
-      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-      gap: 16px;
-      margin: 22px 0;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: clamp(8px, 1vw, 14px);
+      margin: 10px 0;
     }
 
     body.lt-project-mode .lt-proj-content .card,
     body.lt-project-mode .lt-proj-content #match-game .card {
-      font-size: clamp(1.2rem, 1.55vw, 1.65rem);
-      padding: 18px 16px;
-      min-height: 88px;
+      font-size: clamp(0.95rem, 1.25vw, 1.35rem);
+      padding: clamp(8px, 1vh, 14px) 12px;
+      min-height: 62px;
+      max-height: clamp(88px, 14vh, 142px);
+      overflow-y: auto;
+      overflow-wrap: anywhere;
+      line-height: 1.24;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
       border-width: 2px;
       box-shadow: var(--neo-shadow-sm, 2px 2px 0 #888888);
+    }
+
+    body.lt-project-mode .lt-proj-content #match-game .card.match-card-long,
+    .card.match-card.match-card-long {
+      font-size: clamp(0.84rem, 1.02vw, 1.08rem);
+      line-height: 1.2;
+    }
+
+    body.lt-project-mode .lt-proj-content #match-game .card.match-card-xlong,
+    .card.match-card.match-card-xlong {
+      font-size: clamp(0.74rem, 0.9vw, 0.94rem);
+      line-height: 1.16;
+    }
+
+    .card.match-card {
+      max-height: 132px;
+      overflow-y: auto;
+      overflow-wrap: anywhere;
+      line-height: 1.28;
     }
 
     body.lt-project-mode .lt-proj-content #flip-game.grid {
@@ -9136,6 +9300,17 @@ body.ww-project-mode #lt-control-dock {
   border-color: var(--neo-red, #c96b6b);
 }
 
+.lt-dock-btn.lt-dock-btn-correct {
+  background: #e8f5ee;
+  border-color: var(--neo-green, #6abf8e);
+  color: #166534;
+}
+
+.lt-dock-btn.lt-dock-btn-correct:hover {
+  background: var(--neo-green, #6abf8e);
+  color: var(--neo-dark, #222222);
+}
+
 .lt-dock-btn.lt-dock-pres-start {
   background: var(--neo-purple, #8b7cc2);
   color: #ffffff;
@@ -9841,3 +10016,500 @@ h1#site-title {
 .rpg-anim-night-fade { animation: rpgNightFade 0.65s ease; }
 .rpg-anim-reveal-flip { animation: rpgRevealFlip 0.5s ease; }
 .rpg-anim-slash { animation: rpgSlash 0.38s ease; }
+
+/* ============================================================
+   Scoring Settings, Auto-Reveal & Class Management Link
+   ============================================================ */
+#lt-scoring-settings-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(34, 34, 34, 0.45);
+  z-index: 9100;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+#lt-scoring-settings-overlay.active {
+  display: flex;
+}
+#lt-scoring-settings-modal {
+  background: #ffffff;
+  border: 2px solid #333333;
+  border-radius: 10px;
+  box-shadow: 4px 4px 0 #555555;
+  max-width: 520px;
+  width: 100%;
+  max-height: 88vh;
+  overflow-y: auto;
+  padding: 20px 24px;
+}
+#lt-scoring-settings-modal h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 14px 0;
+  font-size: 1.15rem;
+  color: #222222;
+}
+#lt-scoring-close-btn {
+  background: #f5f5f0;
+  border: 2px solid #333333;
+  border-radius: 6px;
+  width: 30px;
+  height: 30px;
+  font-weight: 800;
+  cursor: pointer;
+  color: #222222;
+  box-shadow: 2px 2px 0 #555555;
+}
+.lt-unit-lbl {
+  font-size: 0.8rem;
+  color: #666666;
+  font-weight: 600;
+}
+.lt-timer-divider {
+  margin: 14px 0 10px 0;
+  padding-top: 12px;
+  border-top: 2px dashed #cccccc;
+  font-weight: 800;
+  font-size: 0.9rem;
+  color: #222222;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.lt-timer-scoring-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.lt-timer-scoring-grid .timer-field {
+  margin-bottom: 0;
+}
+.lt-timer-scoring-grid .timer-field input[type="number"] {
+  width: 100%;
+  box-sizing: border-box;
+}
+.lt-timer-save-default-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #333333;
+  cursor: pointer;
+}
+
+/* Class Management Link Banner & Bar */
+.lt-cm-link-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 12px 16px;
+  background: #e2c96e;
+  border: 2px solid #333333;
+  border-radius: 10px;
+  box-shadow: 3px 3px 0 #555555;
+  color: #222222;
+}
+.lt-cm-link-banner.hidden {
+  display: none;
+}
+.lt-cm-link-banner-text {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 0.92rem;
+  flex: 1 1 240px;
+}
+.lt-cm-link-banner-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lt-cm-link-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  background: #f5f5f0;
+  border: 2px solid #333333;
+  border-radius: 8px;
+  box-shadow: 2px 2px 0 #888888;
+}
+.lt-cm-link-status {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #555555;
+}
+.lt-cm-link-status.is-linked {
+  color: #1f5c3a;
+}
+.lt-cm-link-bar-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lt-cm-link-bar-actions .hidden {
+  display: none;
+}
+
+.lt-endgame-cm-sync {
+  margin-top: 16px;
+  padding: 12px 14px;
+  background: #f5f5f0;
+  border: 2px solid #333333;
+  border-radius: 8px;
+  box-shadow: 2px 2px 0 #555555;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+}
+.lt-endgame-cm-sync.hidden {
+  display: none;
+}
+.lt-endgame-cm-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #222222;
+  cursor: pointer;
+}
+.lt-endgame-cm-status {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #1f5c3a;
+  min-height: 1.1em;
+}
+
+/* ============================================================
+   Modal Tabs, Pre-Game Presets, Stats Table & 60fps Animations
+   ============================================================ */
+.lt-modal-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+  border-bottom: 2px solid #333333;
+  padding-bottom: 10px;
+}
+.lt-modal-tab {
+  padding: 6px 12px;
+  border: 2px solid #333333;
+  border-radius: 6px;
+  background: #f5f5f0;
+  color: #222222;
+  font-weight: 700;
+  font-size: 0.84rem;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 #555555;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+.lt-modal-tab:hover {
+  transform: translate(-1px, -1px);
+}
+.lt-modal-tab.active {
+  background: #e2c96e;
+}
+.lt-tab-panel,
+.lt-pg-panel {
+  display: none;
+}
+.lt-tab-panel.active,
+.lt-pg-panel.active {
+  display: block;
+}
+
+.lt-pregame-preset-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.lt-pregame-preset-bar select {
+  flex: 1;
+  padding: 6px 10px;
+  border: 2px solid #333333;
+  border-radius: 6px;
+  background: #ffffff;
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.lt-match-clock-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border: 2px solid #333333;
+  border-radius: 6px;
+  background: #e2c96e;
+  color: #222222;
+  font-weight: 800;
+  font-size: 0.88rem;
+  box-shadow: 2px 2px 0 #555555;
+}
+.lt-match-clock-badge.hidden {
+  display: none;
+}
+
+/* Sound Events List */
+.lt-sound-events-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin-top: 6px;
+}
+.lt-sound-event-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: #f5f5f0;
+  border: 1.5px solid #333333;
+  border-radius: 6px;
+}
+.lt-sound-event-row label {
+  font-weight: 700;
+  font-size: 0.84rem;
+  flex: 1;
+}
+.lt-sound-event-row select {
+  padding: 4px 8px;
+  border: 1.5px solid #333333;
+  border-radius: 4px;
+  background: #ffffff;
+  font-size: 0.82rem;
+}
+.lt-sound-preview-btn {
+  padding: 4px 8px;
+  border: 1.5px solid #333333;
+  border-radius: 4px;
+  background: #ffffff;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.78rem;
+}
+
+/* Session Stats Modal & Endgame Table */
+#lt-stats-modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(34, 34, 34, 0.45);
+  z-index: 9150;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+#lt-stats-modal-overlay.active {
+  display: flex;
+}
+#lt-stats-modal {
+  background: #ffffff;
+  border: 2px solid #333333;
+  border-radius: 10px;
+  box-shadow: 4px 4px 0 #555555;
+  max-width: 780px;
+  width: 100%;
+  max-height: 88vh;
+  overflow-y: auto;
+  padding: 20px 24px;
+}
+#lt-stats-modal h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 14px 0;
+}
+#lt-stats-close-btn {
+  background: #f5f5f0;
+  border: 2px solid #333333;
+  border-radius: 6px;
+  width: 30px;
+  height: 30px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.lt-stats-modal-body {
+  overflow-x: auto;
+}
+.lt-stats-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+.lt-stats-table th,
+.lt-stats-table td {
+  border: 1.5px solid #333333;
+  padding: 7px 8px;
+  text-align: left;
+}
+.lt-stats-table th {
+  background: #e2c96e;
+  font-weight: 800;
+  color: #222222;
+}
+.lt-stats-row-top {
+  background: #f0f7f2;
+}
+.lt-stats-team-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+.lt-stat-good {
+  color: #1f5c3a;
+  font-weight: 700;
+}
+.lt-stat-bad {
+  color: #a63a3a;
+  font-weight: 700;
+}
+.lt-stats-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.lt-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border: 1.5px solid #333333;
+  border-radius: 4px;
+  background: #f5f5f0;
+}
+.lt-stat-pill-win {
+  background: #e2c96e;
+}
+.lt-stat-pill-acc {
+  background: #6abf8e;
+}
+.lt-stat-pill-str {
+  background: #5b8fcc;
+  color: #ffffff;
+}
+.lt-stat-ico {
+  width: 11px;
+  height: 11px;
+}
+.lt-team-stat-inline {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border: 1.5px solid #333333;
+  border-radius: 4px;
+  background: #f5f5f0;
+  color: #222222;
+}
+.lt-endgame-export-row {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+/* 60fps GPU-Composited Animations (transform & opacity only) */
+@keyframes ltShakeX {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+@keyframes ltTurnPop {
+  0% { opacity: 0.5; transform: scale(0.96) translateY(-4px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes ltStreakBadgePop {
+  0% { opacity: 0; transform: translate(-50%, -14px) scale(0.85); }
+  18% { opacity: 1; transform: translate(-50%, 0) scale(1.05); }
+  85% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -10px) scale(0.95); }
+}
+.lt-shake-anim {
+  animation: ltShakeX 0.36s ease;
+}
+.lt-turn-pop {
+  animation: ltTurnPop 0.22s ease-out;
+}
+.lt-streak-pop-badge {
+  position: fixed;
+  top: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9960;
+  padding: 8px 18px;
+  background: #e2c96e;
+  color: #222222;
+  border: 2px solid #333333;
+  border-radius: 8px;
+  box-shadow: 3px 3px 0 #555555;
+  font-weight: 800;
+  font-size: 1rem;
+  pointer-events: none;
+  animation: ltStreakBadgePop 1.75s ease forwards;
+}
+
+/* Overlay Entrance Variants */
+body.lt-ov-style-slide #success-overlay.active,
+body.lt-ov-style-slide #failure-overlay.active {
+  animation: ltTurnPop 0.2s ease-out;
+}
+body.lt-ov-style-zoom #success-overlay.active,
+body.lt-ov-style-zoom #failure-overlay.active {
+  animation: popIn 0.22s ease-out;
+}
+body.lt-anim-off *,
+body.lt-anim-off *::before,
+body.lt-anim-off *::after {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
+}
+
+.lt-success-answer-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: min(640px, 90vw);
+  margin: 6px 0 10px 0;
+  padding: 8px 18px;
+  background: #ffffff;
+  color: #222222;
+  border: 2px solid #333333;
+  border-radius: 8px;
+  box-shadow: 3px 3px 0 #333333;
+  font-size: 1.15rem;
+}
+.lt-success-answer-box.hidden {
+  display: none;
+}
+.lt-success-ans-lbl {
+  font-weight: 600;
+  color: #555555;
+  font-size: 0.95rem;
+}
+.lt-success-ans-val {
+  font-weight: 800;
+  color: #1f5c3a;
+}

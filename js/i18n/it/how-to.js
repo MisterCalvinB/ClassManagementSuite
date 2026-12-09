@@ -199,7 +199,7 @@
   "ht_db_q2": "Dove modifico scale di voto, criteri e chip?",
   "ht_db_a2": "<p>Nelle schede <strong>Criteri</strong>, <strong>Scale di voto</strong> e <strong>Chip di osservazione</strong>.</p>",
   "ht_db_q3": "Come cerco o stampo una lista di vocaboli?",
-  "ht_db_a3": "<p>Usa la <strong>Ricerca globale</strong> o clicca su <strong>Esporta</strong> per salvare gli elenchi o generare con <strong>Esporta giochi giocabili (HTML)</strong> un file HTML autonomo offline con giochi interattivi e banca dati per telefono e computer.</p>",
+  "ht_db_a3": "<p>Usa la <strong>Ricerca globale</strong> o clicca su <strong>Esporta</strong> per salvare gli elenchi o generare con <strong>Esporta giochi giocabili (HTML)</strong> un file HTML autonomo offline con giochi interattivi e banca dati per telefono e computer. Usa il selettore di densità (<strong>Compatto / Comodo / Completo</strong>) o il pulsante di espansione della riga per mantenere le tabelle leggibili ed espandere i testi lunghi sul posto.</p>",
   "ht_sec_fm_title": "Gestore File",
   "ht_sec_fm_desc": "Esplora file, dossier studenti, tag, archivi e sincronizzazione.",
   "ht_fm_q1": "Come trovo subito un file o una lavagna recente?",

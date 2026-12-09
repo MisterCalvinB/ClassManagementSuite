@@ -644,5 +644,22 @@
   "mdbGameStory": "Interaktive Geschichte",
   "mdbGameStoryDesc": "Verzweigte Geschichten lesen und Entscheidungen treffen.",
   "mdbGameDictation": "Diktat",
-  "mdbGameDictationDesc": "Per Sprachausgabe anhören und das Gehörte eintippen."
+  "mdbGameDictationDesc": "Per Sprachausgabe anhören und das Gehörte eintippen.",
+  "mdbDensityLabel": "Zeilendichte",
+  "mdbDensityCompact": "Kompakt",
+  "mdbDensityComfortable": "Komfortabel",
+  "mdbDensityFull": "Voll",
+  "mdbBtnExpandRow": "Zeile erweitern",
+  "mdbBtnCollapseRow": "Zeile einklappen",
+  "mdbAiPopTitle": "KI-Autofill",
+  "mdbAiPopFieldStatus": "Generiere „{field}“…",
+  "mdbAiPopFieldsStatus": "Generiere {count} Feld(er) mit KI…",
+  "mdbAiPopRecordMeta": "Eintrag: {term}",
+  "mdbAiPopCancelled": "Autofill abgebrochen.",
+  "mdbAiPopCancelling": "Wird abgebrochen…",
+  "mdbAiPopDone": "KI-Vorschläge bereit.",
+  "mdbAiPopBatchTitle": "Stapel-KI-Autofill",
+  "mdbAiPopBatchInit": "Stapel-Autofill wird gestartet…",
+  "mdbAiPopRecordsUnit": "Eintrag/Einträge",
+  "mdbAiPopBatchDone": "Stapel abgeschlossen: {n} Eintrag/Einträge aktualisiert."
 });
