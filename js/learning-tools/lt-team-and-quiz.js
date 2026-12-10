@@ -757,7 +757,7 @@
       const isElectron = !!(window.Desktop && typeof Desktop.isElectron === 'function' && Desktop.isElectron());
       let base = '';
       if (_quizMpCurrentMode === 'local') {
-        base = isElectron ? String((inputEl && inputEl.value) || '').trim() : location.origin;
+        base = isElectron ? (_quizMpLocalBaseUrl || 'http://127.0.0.1:8787') : location.origin;
       } else {
         base = String((inputEl && inputEl.value) || '').trim();
       }
@@ -825,7 +825,7 @@
       const isElectron = !!(window.Desktop && typeof Desktop.isElectron === 'function' && Desktop.isElectron());
       let base = '';
       if (_quizMpCurrentMode === 'local') {
-        base = isElectron ? String((inputEl && inputEl.value) || '').trim() : location.origin;
+        base = isElectron ? (_quizMpLocalBaseUrl || 'http://localhost:8787') : location.origin;
       } else {
         base = String((inputEl && inputEl.value) || '').trim();
       }
@@ -1035,9 +1035,15 @@
       }
     }
 
-    function quizMpDisconnect() {
+    function quizMpDisconnect(opts) {
+      const stopServer = !(opts && opts.stopServer === false);
       if (quizMp.ws) {
-        try { quizMp.ws.close(); } catch (_) { }
+        const oldWs = quizMp.ws;
+        oldWs.onopen = null;
+        oldWs.onmessage = null;
+        oldWs.onerror = null;
+        oldWs.onclose = null;
+        try { oldWs.close(); } catch (_) { }
       }
       quizMp.ws = null;
       quizMp.connected = false;
@@ -1048,7 +1054,7 @@
       quizMpRenderPresence();
       quizMpRenderLeaderboard();
       quizRenderChoices();
-      if (window.Desktop && typeof Desktop.quizServerStop === 'function') {
+      if (stopServer && window.Desktop && typeof Desktop.quizServerStop === 'function') {
         Desktop.quizServerStop().catch(function () { });
       }
     }
@@ -1067,11 +1073,11 @@
           quizMpSetStatus('Could not start local server in Electron.', true);
           return;
         }
-        if (serverInput && serverInfo.playerUrl) {
+        if (serverInfo.playerUrl) {
           const base = String(serverInfo.playerUrl).replace(/\/quiz-player\.html$/i, '');
-          serverInput.value = base;
+          _quizMpLocalBaseUrl = base;
         }
-        quizMpUpdateQrCode();
+        quizMpUpdateJoinDisplay();
       } else if (_quizMpCurrentMode === 'external') {
         if (!serverInput || !String(serverInput.value || '').trim()) {
           quizMpSetStatus('Enter the external server URL first.', true);
@@ -1102,7 +1108,7 @@
           }
         } catch (_) {}
       }
-      quizMpDisconnect();
+      quizMpDisconnect({ stopServer: false });
       let ws;
       try {
         ws = new WebSocket(wsUrl);
@@ -1156,7 +1162,7 @@
         icon: 'play.svg',
         width: '680px',
         initialState: {
-          server: (srvSel && srvSel.value) || 'local',
+          server: _quizMpCurrentMode || 'local',
           sort: (sortSel && sortSel.value) || 'random'
         },
         steps: [
@@ -1190,8 +1196,11 @@
         finishLabel: tr('ltHostWizStartBtn', 'Start Lobby & Connect'),
         finishIcon: 'play.svg',
         onFinish: function (st) {
-          if (srvSel) { srvSel.value = st.server; srvSel.dispatchEvent(new Event('change')); }
-          if (sortSel) { sortSel.value = st.sort; sortSel.dispatchEvent(new Event('change')); }
+          _quizMpSetMode(st.server);
+          if (sortSel && st.sort) {
+            const hasOpt = Array.from(sortSel.options || []).some(o => o.value === st.sort);
+            if (hasOpt) { sortSel.value = st.sort; sortSel.dispatchEvent(new Event('change')); }
+          }
           var connBtn = document.getElementById('quiz-mp-connect-btn');
           if (connBtn) connBtn.click();
         }
@@ -1617,6 +1626,7 @@
     }
 
     let _quizMpCurrentMode = 'local';
+    let _quizMpLocalBaseUrl = '';
 
     function _quizMpSetMode(mode, prefillUrl) {
       _quizMpCurrentMode = (mode === 'external') ? 'external' : 'local';
@@ -1638,16 +1648,17 @@
           const nextCfg = Object.assign({}, existing, { quizMode: _quizMpCurrentMode });
           if (!isLocal && serverInput) {
             const val = String(serverInput.value || '').trim();
-            const isLocalAddress = !val || /127\.0\.0\.1|localhost/i.test(val);
+            const isLocalAddress = !val || /^(https?:\/\/)?(127\.0\.0\.1|localhost|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(val);
             if (isLocalAddress && (existing.quizServerUrl || existing.serverUrl)) {
               serverInput.value = existing.quizServerUrl || existing.serverUrl;
               if (typeof quizMpUpdateQrCode === 'function') quizMpUpdateQrCode();
             }
-            nextCfg.quizServerUrl = String(serverInput.value || '').trim();
-          } else {
-            if (existing.quizServerUrl) {
-              nextCfg.quizServerUrl = existing.quizServerUrl;
+            const finalVal = String(serverInput.value || '').trim();
+            if (finalVal) {
+              nextCfg.quizServerUrl = finalVal;
             }
+          } else if (existing.quizServerUrl) {
+            nextCfg.quizServerUrl = existing.quizServerUrl;
           }
           Desktop.remoteConfigSave(nextCfg).catch(function () { });
         }).catch(function () {
@@ -1960,12 +1971,46 @@
         '[data-i18n="btnRevealAnswer"]', '[data-i18n="btnReveal"]', '[data-i18n="btnFullReveal"]',
         '[data-i18n="btnHint"]', '[data-i18n="btnGpReveal"]', '[data-i18n="btnRevealAll"]',
         '[data-i18n="btnClue"]', '[data-i18n="btnBack"]',
-        '[data-ltev-158]', '[data-ltev-218]', '[data-ltev-233]', '[data-ltev-234]',
-        '[data-ltev-270]', '[data-ltev-285]'
+        '[data-ltev-158]', '[data-ltev-204]', '[data-ltev-216]', '[data-ltev-217]',
+        '[data-ltev-218]', '[data-ltev-233]', '[data-ltev-234]', '[data-ltev-270]', '[data-ltev-285]',
+        '.hangman-tries-row',
+        '.clue-actions',
+        '.error-mode-tabs',
+        '.ipa-mode-tabs',
+        '.syn-mode-tabs',
+        '.syn-mode-toggle',
+        '.ws-controls',
+        '.game-nav-row',
+        '.describe-actions',
+        '.dict-teacher-note',
+        '#dict-tts-bar',
+        '.dict-actions',
+        '.quiz-top-row',
+        '#quiz-mp-status',
+        '#quiz-controls-row',
+        '#quiz-mp-wizard-btn',
+        '.gp-actions',
+        '#match-game-section > .center-container',
+        '#flip-game-section > .center-container',
+        '#hangman-game-section > .center-container',
+        '#scramble-game-section > .center-container',
+        '#sentence-game-section > .center-container',
+        '#error-game-section > .center-container',
+        '#ipa-game-section > .center-container',
+        '#synonym-game-section > .center-container',
+        '#order-sentences-section > .center-container'
       ];
       clone.querySelectorAll(teacherControlSelectors.join(', ')).forEach(el => {
         if (el && el.parentNode) el.parentNode.removeChild(el);
       });
+
+      if (sectionId === 'quiz-section') {
+        const setupCard = clone.querySelector('.quiz-setup-card');
+        const hostPanel = clone.querySelector('#quiz-mp-host-panel');
+        if (setupCard && (!hostPanel || hostPanel.classList.contains('hidden'))) {
+          if (setupCard.parentNode) setupCard.parentNode.removeChild(setupCard);
+        }
+      }
 
       const sensitiveIds = [
         'hangman-feedback',

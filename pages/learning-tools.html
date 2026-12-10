@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' file: data: blob:; style-src 'self' 'unsafe-inline' file: data:; connect-src 'self' ws://127.0.0.1:* http://127.0.0.1:* file: data: blob:; font-src 'self' file: data:; img-src 'self' file: data: blob:; media-src 'self' file: data: blob:; worker-src 'self' file: blob:;">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' file: data: blob:; style-src 'self' 'unsafe-inline' file: data:; connect-src 'self' ws: wss: http: https: file: data: blob:; font-src 'self' file: data:; img-src 'self' file: data: blob:; media-src 'self' file: data: blob:; worker-src 'self' file: blob:;">
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Games</title>
   <link rel="stylesheet" href="../modules/lexend/lexend.css">
@@ -1264,7 +1264,7 @@
       <button class="hangman-tries-btn match-mode-btn" data-mode="trans" data-ltev-131="1" data-i18n="matchModeTrans">Translation</button>
       <button class="hangman-tries-btn match-mode-btn" data-mode="syn" data-ltev-132="1" data-i18n="matchModeSyn">Synonym / IPA</button>
     </div>
-    <div id="match-game" class="grid"></div>
+    <div id="match-game" class="match-columns"></div>
     <div class="center-container"><button class="action-btn" data-ltev-133="1" data-i18n="btnShuffle">Shuffle
         New Words</button></div>
   </div>

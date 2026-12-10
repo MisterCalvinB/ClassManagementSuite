@@ -2656,6 +2656,8 @@
   "matchModeDef": "Definition",
   "matchModeTrans": "Übersetzung",
   "matchModeSyn": "Synonym / IPA",
+  "matchColWords": "Wörter",
+  "matchColAnswers": "Antworten",
   "flipCountLabel": "Karten:",
   "btnFlipAll": "Alle umdrehen",
   "btnClear": "Löschen",

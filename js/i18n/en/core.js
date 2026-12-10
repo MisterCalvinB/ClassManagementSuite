@@ -3498,6 +3498,8 @@
   "matchModeDef": "Definition",
   "matchModeTrans": "Translation",
   "matchModeSyn": "Synonym / IPA",
+  "matchColWords": "Words",
+  "matchColAnswers": "Answers",
   "flipCountLabel": "Cards:",
   "btnFlipAll": "Flip All",
   "btnClear": "Clear",

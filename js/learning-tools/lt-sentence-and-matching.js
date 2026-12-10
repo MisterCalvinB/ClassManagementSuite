@@ -375,17 +375,37 @@
       };
       const set = getRandomSet(matchNumPairs, filterFn);
       trackSeenWords(set, 'definition');
-      const items = [
-        ...set.map(i => ({ txt: i.word.toLowerCase(), type: 'w', id: i.word.toLowerCase(), wordObj: i })),
-        ...set.map(i => ({ txt: _matchGetPairText(i), type: 'd', id: i.word.toLowerCase(), wordObj: i }))
-      ].sort(() => Math.random() - 0.5);
+      const wordItems = set
+        .map(i => ({ txt: i.word.toLowerCase(), type: 'w', id: i.word.toLowerCase(), wordObj: i }))
+        .sort(() => Math.random() - 0.5);
+      const answerItems = set
+        .map(i => ({ txt: _matchGetPairText(i), type: 'd', id: i.word.toLowerCase(), wordObj: i }))
+        .sort(() => Math.random() - 0.5);
+      const totalCards = wordItems.length + answerItems.length;
+
+      const wordsCol = document.createElement('div');
+      wordsCol.className = 'match-col match-col-words';
+      const wordsHeader = document.createElement('div');
+      wordsHeader.className = 'match-col-header';
+      wordsHeader.setAttribute('data-i18n', 'matchColWords');
+      wordsHeader.textContent = t('matchColWords');
+      wordsCol.appendChild(wordsHeader);
+
+      const answersCol = document.createElement('div');
+      answersCol.className = 'match-col match-col-answers';
+      const answersHeader = document.createElement('div');
+      answersHeader.className = 'match-col-header';
+      answersHeader.setAttribute('data-i18n', 'matchColAnswers');
+      answersHeader.textContent = t('matchColAnswers');
+      answersCol.appendChild(answersHeader);
 
       let matchSelection = null;
-      items.forEach(item => {
+      const createMatchCard = (item) => {
         const c = document.createElement('div');
         const txtLen = String(item.txt || '').length;
         const lenCls = txtLen > 120 ? ' match-card-xlong' : (txtLen > 65 ? ' match-card-long' : '');
-        c.className = 'card match-card' + lenCls;
+        const sideCls = item.type === 'w' ? ' match-card-word' : ' match-card-answer';
+        c.className = 'card match-card' + sideCls + lenCls;
         c.textContent = item.txt;
         c.onclick = () => {
           if (c.classList.contains('matched') || c.classList.contains('wrong-match')) return;
@@ -419,7 +439,7 @@
             } else {
               playSuccessSound();
             }
-            if (container.querySelectorAll('.card.matched').length === items.length) {
+            if (container.querySelectorAll('.card.matched').length === totalCards) {
               awardPoints(teams.length >= 2 ? 10 : POINTS_WIN);
               showSuccess(() => ltAdvanceTurnOrNext(initMatchGame));
             }
@@ -436,8 +456,13 @@
             }
           }
         };
-        container.appendChild(c);
-      });
+        return c;
+      };
+
+      wordItems.forEach(item => wordsCol.appendChild(createMatchCard(item)));
+      answerItems.forEach(item => answersCol.appendChild(createMatchCard(item)));
+      container.appendChild(wordsCol);
+      container.appendChild(answersCol);
     }
 
     // --- GAME: FLIP CARDS ---

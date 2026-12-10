@@ -21,6 +21,7 @@
       font-family: 'Lexend', system-ui, -apple-system, sans-serif;
     }
     .card {
+      display: block;
       max-width: 780px;
       margin: 0 auto;
       background: var(--panel);
@@ -28,6 +29,15 @@
       border: 2px solid var(--ink);
       box-shadow: 4px 4px 0 var(--ink);
       padding: 14px;
+      text-align: left;
+      font-weight: 400;
+      cursor: default;
+      user-select: auto;
+      -webkit-user-select: auto;
+    }
+    .card:hover {
+      background: var(--panel);
+      border-color: var(--ink);
     }
     h1 {
       margin: 4px 0 6px;
@@ -173,6 +183,8 @@
       padding: 3px 0;
     }
     @media (max-width: 700px) {
+      body { padding: 10px; }
+      .field, input { min-width: 0; max-width: 100%; }
       .answers { grid-template-columns: 1fr; }
       input, select, button, .neo-btn, .neo-input, .neo-select { min-height: 44px; font-size: 1rem; }
       .neo-modal { max-width: calc(100vw - 16px); }

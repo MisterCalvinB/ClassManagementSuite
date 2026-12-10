@@ -389,34 +389,44 @@ function registerRemoteQuizIpc(ctx) {
     return { ok: true, token: _remoteToken, mode: _cmsRelayMode, port: _localServerPort, ip };
   });
 
-  ipcMain.handle('app:remote-config-read', async (event) => {
-    const pageFile = getRequestingPage(event);
+  async function _readRemoteConfigObject(pageFile) {
     try {
       const { fullPath: jsonPath } = resolveAllowedTargetPath(pageFile, 'user', 'remote-config.json');
       try {
         const rawJson = await fs.readFile(jsonPath, 'utf8');
         const parsed = JSON.parse(rawJson);
-        if (parsed && typeof parsed === 'object') return { ok: true, config: parsed };
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
       } catch (_) {}
       const { fullPath: legacyPath } = resolveAllowedTargetPath(pageFile, 'user', 'remote-config.js');
       const raw = await fs.readFile(legacyPath, 'utf8');
       const match = raw.match(/globalThis\.__REMOTE_CONFIG\s*=\s*(\{[\s\S]*?\});/);
       if (match) {
-        try { return { ok: true, config: JSON.parse(match[1]) }; } catch (_) { }
+        try {
+          const parsedLegacy = JSON.parse(match[1]);
+          if (parsedLegacy && typeof parsedLegacy === 'object' && !Array.isArray(parsedLegacy)) return parsedLegacy;
+        } catch (_) {}
       }
-      return { ok: true, config: {} };
+      return {};
     } catch (_) {
-      return { ok: true, config: {} };
+      return {};
     }
+  }
+
+  ipcMain.handle('app:remote-config-read', async (event) => {
+    const pageFile = getRequestingPage(event);
+    const config = await _readRemoteConfigObject(pageFile);
+    return { ok: true, config };
   });
 
   ipcMain.handle('app:remote-config-save', async (event, config) => {
     const pageFile = getRequestingPage(event);
-    const safe = config && typeof config === 'object' ? config : {};
+    const safe = config && typeof config === 'object' && !Array.isArray(config) ? config : {};
     try {
+      const existing = await _readRemoteConfigObject(pageFile);
+      const merged = Object.assign({}, existing, safe);
       const { fullPath } = resolveAllowedTargetPath(pageFile, 'user', 'remote-config.json');
       await fs.mkdir(path.dirname(fullPath), { recursive: true });
-      await fs.writeFile(fullPath, JSON.stringify(safe, null, 2) + '\n', 'utf8');
+      await fs.writeFile(fullPath, JSON.stringify(merged, null, 2) + '\n', 'utf8');
       return { ok: true };
     } catch (err) {
       return { ok: false, error: err && err.message ? err.message : 'Write failed' };

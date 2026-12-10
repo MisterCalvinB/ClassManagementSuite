@@ -7430,12 +7430,13 @@
           cfg.noteMode = _noteStudentHub.mode;
           if (!isLocal && serverInput) {
             const val = String(serverInput.value || '').trim();
-            const isLocalAddress = !val || /127\.0\.0\.1|localhost/i.test(val);
+            const isLocalAddress = !val || /^(https?:\/\/)?(127\.0\.0\.1|localhost|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(val);
             if (isLocalAddress && (cfg.noteServerUrl || cfg.serverUrl)) {
               serverInput.value = cfg.noteServerUrl || cfg.serverUrl;
               noteStudentUpdateJoinDisplay();
             }
-            cfg.noteServerUrl = String(serverInput.value || '').trim();
+            const finalVal = String(serverInput.value || '').trim();
+            if (finalVal) cfg.noteServerUrl = finalVal;
           }
           Desktop.remoteConfigSave(cfg).catch(function () { });
         }).catch(function () { Desktop.remoteConfigSave({ noteMode: _noteStudentHub.mode }).catch(function () { }); });
@@ -7516,9 +7517,16 @@
       if (!_noteStudentHub.joinUrl) {
         qrEl.style.display = 'none'; qrEl.removeAttribute('src'); qrEl.onclick = null; qrEl.style.cursor = ''; qrEl.title = 'Student note QR'; return;
       }
-      qrEl.style.display = 'inline-block';
-      qrEl.src = 'https://api.qrserver.com/v1/create-qr-code/?size=128x128&margin=6&data=' + encodeURIComponent(_noteStudentHub.joinUrl);
-      qrEl.onclick = noteStudentCopyQrToBoard; qrEl.style.cursor = 'copy'; qrEl.title = 'Click to copy and paste this QR next to the note';
+      const qrData = (window.CmtQrCode && typeof window.CmtQrCode.toDataUrl === 'function')
+        ? window.CmtQrCode.toDataUrl(_noteStudentHub.joinUrl, 128)
+        : '';
+      if (qrData) {
+        qrEl.style.display = 'inline-block';
+        qrEl.src = qrData;
+        qrEl.onclick = noteStudentCopyQrToBoard; qrEl.style.cursor = 'copy'; qrEl.title = 'Click to copy and paste this QR next to the note';
+      } else {
+        qrEl.style.display = 'none'; qrEl.removeAttribute('src'); qrEl.onclick = null; qrEl.style.cursor = '';
+      }
     }
 
     window.noteStudentRefreshAddressPreview = function () { noteStudentUpdateJoinDisplay(); };
@@ -7695,7 +7703,7 @@
       if (!noteData || !noteData.id) return;
       noteStudentSetInputClass(noteData, true);
       if (String(_noteStudentHub.constellationNoteId || '') === String(noteData.id)) {
-        noteStudentDisconnect({ quiet: true });
+        noteStudentDisconnect({ quiet: true, stopServer: false });
         _noteStudentHub.joinUrl = '';
         noteStudentUpdateJoinDisplay();
         noteStudentSetStatus('Student input stopped for this note.', false);
@@ -7758,11 +7766,19 @@
 
     function noteStudentDisconnect(options) {
       const quiet = !!(options && options.quiet);
-      if (_noteStudentHub.ws) { try { _noteStudentHub.ws.close(); } catch (_) { } }
+      const stopServer = !(options && options.stopServer === false);
+      if (_noteStudentHub.ws) {
+        const oldWs = _noteStudentHub.ws;
+        oldWs.onopen = null;
+        oldWs.onmessage = null;
+        oldWs.onerror = null;
+        oldWs.onclose = null;
+        try { oldWs.close(); } catch (_) { }
+      }
       _noteStudentHub.ws = null; _noteStudentHub.connected = false;
       noteStudentApplyUiState();
       if (!quiet) noteStudentSetStatus('Disconnected.', true);
-      if (window.Desktop && typeof Desktop.quizServerStop === 'function') {
+      if (stopServer && window.Desktop && typeof Desktop.quizServerStop === 'function') {
         Desktop.quizServerStop().catch(() => { });
       }
     }
@@ -7815,7 +7831,7 @@
       _noteStudentHub.joinUrl = noteStudentBuildJoinUrl(joinBase, _noteStudentHub.noteId, classGroup);
       roomInput.value = _noteStudentHub.noteId;
       noteStudentUpdateJoinDisplay();
-      noteStudentDisconnect({ quiet: true });
+      noteStudentDisconnect({ quiet: true, stopServer: false });
       let ws;
       try { ws = new WebSocket(wsUrl); } catch (_) { noteStudentSetStatus('Could not open websocket.', true); return; }
       _noteStudentHub.ws = ws;

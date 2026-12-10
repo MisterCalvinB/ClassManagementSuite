@@ -2682,6 +2682,8 @@
   "matchModeDef": "Definizione",
   "matchModeTrans": "Traduzione",
   "matchModeSyn": "Sinonimo / IPA",
+  "matchColWords": "Parole",
+  "matchColAnswers": "Risposte",
   "flipCountLabel": "Carte:",
   "btnFlipAll": "Gira tutte",
   "btnClear": "Cancella",

@@ -3415,6 +3415,8 @@
   "matchModeDef": "Définition",
   "matchModeTrans": "Traduction",
   "matchModeSyn": "Synonyme / API",
+  "matchColWords": "Mots",
+  "matchColAnswers": "Réponses",
   "flipCountLabel": "Cartes :",
   "btnFlipAll": "Tout retourner",
   "btnClear": "Effacer",
