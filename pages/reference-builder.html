@@ -117,6 +117,7 @@
               <option value="boxed">Title: Boxed</option>
             </select>
             <label class="rb-inline-check"><input type="checkbox" id="rb-chapter-show-num" checked /> <span data-i18n="rbShowNumLbl">#</span></label>
+            <label class="rb-inline-check"><input type="checkbox" id="rb-chapter-show-badges" checked /> <span data-i18n="rbShowBadgesLbl">Badges</span></label>
             <input type="text" id="rb-chapter-level" class="rb-input rb-filter-xs" data-i18n-placeholder="rbLevelPh" placeholder="Level" />
             <input type="text" id="rb-chapter-year" class="rb-input rb-filter-xs" data-i18n-placeholder="rbYearPh" placeholder="Year" />
             <input type="text" id="rb-chapter-subdisc" class="rb-input rb-filter-sm" data-i18n-placeholder="rbSubDiscPh" placeholder="Sub-discipline" />
@@ -131,6 +132,9 @@
         <div class="rb-module-palette" id="rb-module-palette"></div>
 
         <div id="rb-modules-list" class="rb-modules-list"></div>
+
+        <!-- Add Module Bottom Bar -->
+        <div class="rb-add-module-bar" id="rb-add-module-bar"></div>
       </section>
 
       <!-- Right: Live Reader Preview -->
@@ -345,8 +349,24 @@
     </div>
   </div>
 
+  <!-- ── MODAL: SAVED TOPICS DATABASE ─────────────────────────────────────── -->
+  <div id="rb-saved-topics-modal" class="rb-modal-backdrop is-hidden">
+    <div class="rb-modal rb-modal-lg">
+      <div class="rb-modal-head">
+        <h3 data-i18n="rbSavedTopicsModalTitle">Saved Topics Database</h3>
+        <button type="button" class="rb-btn rb-btn-sm" data-rb-action="close-modals">×</button>
+      </div>
+      <div class="rb-modal-body">
+        <div id="rb-saved-topics-list"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- ── POPOVER: SAVED PHRASES ─────────────────────────────────────────── -->
   <div id="rb-phrase-popover" class="rb-phrase-popover is-hidden"></div>
+
+  <!-- ── CONTEXT MENU: TOPIC OUTLINE ────────────────────────────────────── -->
+  <div id="rb-topic-context-menu" class="rb-context-menu is-hidden"></div>
 
   <script src="../js/reference-builder/rb-store.js"></script>
   <script src="../js/reference-builder/rb-module-types.js"></script>

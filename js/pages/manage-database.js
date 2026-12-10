@@ -2400,7 +2400,7 @@
         const w = colWidths[f.key];
         const wStyle = w ? `style="width:${w}px;min-width:${w}px;max-width:${w}px;"` : '';
         if (isEditable) {
-          return `<td class="cell-editable" data-fi="${row._fi}" data-ri="${row._ri}" data-key="${esc(f.key)}" data-type="${f.type}" data-long="${f.isLong || f.longArray ? '1' : '0'}" ${wStyle} title="${t('mdbCellEditHint')}">${renderCell(row[f.key], f)}</td>`;
+          return `<td class="cell-editable" tabindex="0" data-fi="${row._fi}" data-ri="${row._ri}" data-key="${esc(f.key)}" data-type="${f.type}" data-long="${f.isLong || f.longArray ? '1' : '0'}" ${wStyle} title="${t('mdbCellEditHint')}">${renderCell(row[f.key], f)}</td>`;
         }
         return `<td ${wStyle}>${renderCell(row[f.key], f)}</td>`;
       }).join('')}
@@ -2727,11 +2727,101 @@
 
       tbody.addEventListener('click', handleCellClick);
       tbody.addEventListener('dblclick', handleCellDblClick);
+      tbody.addEventListener('keydown', handleCellKeyDown);
+    }
+
+    function findAdjacentEditableCell(td, direction) {
+      if (!td) return null;
+      const tbody = td.closest('tbody') || $('t-body');
+      if (!tbody) return null;
+
+      if (direction === 'right' || direction === 'left') {
+        const allCells = Array.from(tbody.querySelectorAll('td.cell-editable')).filter(c => {
+          const row = c.closest('tr');
+          return !row || row.style.display !== 'none';
+        });
+        const idx = allCells.indexOf(td);
+        if (idx === -1) return null;
+        const nextIdx = direction === 'left' ? idx - 1 : idx + 1;
+        return (nextIdx >= 0 && nextIdx < allCells.length) ? allCells[nextIdx] : null;
+      }
+
+      if (direction === 'down' || direction === 'up') {
+        const tr = td.closest('tr');
+        if (!tr) return null;
+        const rows = Array.from(tbody.querySelectorAll('tr')).filter(r =>
+          r.style.display !== 'none' && r.querySelector('td.cell-editable')
+        );
+        const rowIdx = rows.indexOf(tr);
+        if (rowIdx === -1) return null;
+        const nextRowIdx = direction === 'up' ? rowIdx - 1 : rowIdx + 1;
+        if (nextRowIdx < 0 || nextRowIdx >= rows.length) return null;
+        const targetRow = rows[nextRowIdx];
+        const key = td.dataset.key;
+        if (key) {
+          const byKey = targetRow.querySelector(`td.cell-editable[data-key="${CSS.escape(key)}"]`);
+          if (byKey) return byKey;
+        }
+        const byCol = targetRow.cells[td.cellIndex];
+        return (byCol && byCol.classList.contains('cell-editable')) ? byCol : targetRow.querySelector('td.cell-editable');
+      }
+      return null;
+    }
+
+    function focusEditableCell(td) {
+      if (!td) return;
+      td.focus();
+      if (typeof td.scrollIntoView === 'function') {
+        td.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+    }
+
+    function handleCellKeyDown(e) {
+      const td = e.target && e.target.closest ? e.target.closest('td.cell-editable') : null;
+      if (!td || td.classList.contains('cell-editing')) return;
+      if (e.target && e.target.closest && e.target.closest('input, textarea, select, button')) return;
+
+      let dir = null;
+      if (e.key === 'Enter') {
+        dir = e.shiftKey ? 'up' : 'down';
+      } else if (e.key === 'Tab') {
+        dir = e.shiftKey ? 'left' : 'right';
+      } else if (e.key === 'ArrowDown') {
+        dir = 'down';
+      } else if (e.key === 'ArrowUp') {
+        dir = 'up';
+      } else if (e.key === 'ArrowRight') {
+        dir = 'right';
+      } else if (e.key === 'ArrowLeft') {
+        dir = 'left';
+      } else if (e.key === 'F2') {
+        if (td.dataset.type !== 'boolean') {
+          e.preventDefault();
+          e.stopPropagation();
+          startCellEdit(td);
+        }
+        return;
+      }
+
+      if (dir) {
+        const nextTd = findAdjacentEditableCell(td, dir);
+        if (nextTd) {
+          e.preventDefault();
+          e.stopPropagation();
+          focusEditableCell(nextTd);
+        }
+      }
     }
 
     async function handleCellClick(e) {
       const td = e.target.closest('td.cell-editable');
       if (!td || td.classList.contains('cell-editing')) return;
+      if (td.dataset.type !== 'boolean') {
+        if (!e.target.closest('button, a, input, select, textarea') && typeof td.focus === 'function') {
+          td.focus();
+        }
+        return;
+      }
       if (td.dataset.type === 'boolean') {
         e.stopPropagation();
         const fi = Number(td.dataset.fi);
@@ -2917,12 +3007,11 @@
           if (isLong && e.shiftKey) return;
           e.stopPropagation();
           e.preventDefault();
-          commitCellEdit(td);
+          commitCellEdit(td, e.shiftKey ? 'up' : 'down');
         } else if (e.key === 'Tab') {
           e.stopPropagation();
           e.preventDefault();
-          const shift = e.shiftKey;
-          commitCellEdit(td, true, shift);
+          commitCellEdit(td, e.shiftKey ? 'left' : 'right');
         }
       });
 
@@ -3066,13 +3155,10 @@
       td.innerHTML = renderCell(newVal, field);
 
       if (advance) {
-        const allCells = Array.from(document.querySelectorAll('tbody td.cell-editable'));
-        const currentIndex = allCells.indexOf(td);
-        if (currentIndex !== -1) {
-          const nextIndex = shift ? currentIndex - 1 : currentIndex + 1;
-          if (nextIndex >= 0 && nextIndex < allCells.length) {
-            startCellEdit(allCells[nextIndex]);
-          }
+        const dir = typeof advance === 'string' ? advance : (shift ? 'left' : 'right');
+        const nextTd = findAdjacentEditableCell(td, dir);
+        if (nextTd) {
+          startCellEdit(nextTd);
         }
       }
     }
@@ -11696,209 +11782,152 @@ Rules:
       if (!show) closeBatchPanel();
     }
 
+    function getBatchFieldLabel(f) {
+      return f.customLabel
+        || (f.key === 'scoringDecisions' ? t('mdbColScoringDecisions')
+        : (f.key === 'detailedDescription' ? t('mdbColDetailedDescription', 'Detailed Description')
+        : ((S.typeKey === 'wordbanks' && f.key === 'picture') ? t('mdbColPicture', 'Picture')
+        : cap(f.key))));
+    }
+
     function renderBatchPanel() {
       const panel = $('batch-panel');
       if (!panel) return;
       const count = S.batchSel.size;
       const typeKey = S.typeKey;
+      const schema = S.schema || [];
 
-      // Determine available prefix/suffix targets for this type
-      let targets = [];
-      if (typeKey === 'chips') {
-        targets = [
-          { val: 'items', label: t('mdbBatchTargetChipsItems') || 'Observation Chips (Elements)' },
-          { val: 'type', label: t('mdbBatchTargetChipCategory') || 'Category Name' }
-        ];
-      } else if (typeKey === 'competences' || typeKey === 'descriptors') {
-        targets = [
-          { val: 'id', label: t('mdbBatchTargetCompId') || 'Competence ID' },
-          { val: 'title', label: t('mdbBatchTargetCompTitle') || 'Competence Title' },
-          { val: 'code', label: t('mdbBatchTargetCompCode') || 'Competence Code' },
-          { val: 'category', label: t('mdbBatchCompCategory') || 'Category / Domain' },
-          { val: 'tags', label: t('mdbBatchTargetCompTags') || 'Tags' }
-        ];
-      } else if (typeKey === 'criteria') {
-        targets = [
-          { val: 'id', label: t('mdbBatchTargetCompId') || 'ID' },
-          { val: 'name', label: t('mdbBatchTargetCritName') || 'Criterion Name' },
-          { val: 'competenceIds', label: t('mdbBatchAddLinkedComp') || 'Linked Competence IDs' }
-        ];
-      } else if (typeKey === 'scales') {
-        targets = [
-          { val: 'label', label: t('mdbBatchTargetScaleLabel') || 'Scale Display Name' },
-          { val: 'key', label: t('mdbBatchTargetScaleKey') || 'Scale Identifier (Key)' }
-        ];
-      } else if (typeKey === 'wordbanks') {
-        targets = [
-          { val: 'word', label: t('mdbBatchTargetWord') || 'Word / Expression' },
-          { val: 'translation', label: t('mdbBatchTargetTranslation') || 'Translation' }
-        ];
-      } else {
-        const strCols = (S.schema || []).filter(f => f.type === 'string');
-        targets = strCols.map(f => ({ val: f.key, label: cap(f.key) }));
-        if (!targets.some(t => t.val === 'id') && (S.schema || []).some(f => f.key === 'id')) {
-          targets.unshift({ val: 'id', label: 'ID' });
-        }
-        if (!targets.length) targets = [{ val: 'title', label: 'Title / Content' }];
+      // Determine available prefix/suffix targets from all string & array fields in schema
+      let targets = schema
+        .filter(f => f.type === 'string' || f.type === 'array' || f.type === 'color')
+        .map(f => ({ val: f.key, label: getBatchFieldLabel(f) }));
+      if (!targets.length) {
+        targets = [{ val: 'title', label: 'Title / Content' }];
       }
 
-      let fieldsHtml = '';
-      let hintText = '';
+      const hintText = typeKey === 'chips'
+        ? (t('mdbBatchHintChips') || 'Add prefix/suffix to all chips in selected categories, or add/remove chips in batch.')
+        : (t('mdbBatchHintGeneral') || 'Values entered below will be applied to selected records. Leave blank to keep existing values.');
 
-      if (typeKey === 'chips') {
-        hintText = t('mdbBatchHintChips') || 'Add prefix/suffix to all chips in selected categories, or add/remove chips in batch.';
-        fieldsHtml = `
-          <div class="batch-form-field" style="flex:2;min-width:220px;">
-            <label for="be-chip-add">${t('mdbBatchAddChips') || 'Add Chips to Categories'}</label>
-            <input type="text" id="be-chip-add" placeholder="${t('mdbBatchAddChipsPlaceholder') || 'e.g. Active listener, Needs encouragement'}">
-            <div class="form-hint">${t('mdbHintCommaSep') || 'Comma-separated or newline-separated values'}</div>
-          </div>
-          <div class="batch-form-field" style="flex:2;min-width:220px;">
-            <label for="be-chip-remove">${t('mdbBatchRemoveChips') || 'Remove Chips from Categories'}</label>
-            <input type="text" id="be-chip-remove" placeholder="${t('mdbBatchRemoveChipsPlaceholder') || 'e.g. Outdated chip 1, Outdated chip 2'}">
-            <div class="form-hint">${t('mdbHintCommaSep') || 'Comma-separated values'}</div>
-          </div>
-          <div class="batch-form-field" style="flex:1;min-width:160px;">
-            <label for="be-chip-cat">${t('mdbBatchRenameCategory') || 'Replace Category Name'}</label>
-            <input type="text" id="be-chip-cat" placeholder="${t('mdbBatchRenameCategoryPlaceholder') || 'Leave blank to keep existing'}">
-          </div>
-        `;
-      } else if (typeKey === 'competences' || typeKey === 'descriptors') {
-        hintText = t('mdbBatchHintCompetences') || 'Tags and linked competences are added; other fields replace existing values (leave blank to keep).';
-        fieldsHtml = `
-          <div class="batch-form-field" style="flex:1;min-width:150px;">
-            <label for="be-comp-id">${t('mdbBatchCompId') || 'ID / Pattern'}</label>
-            <input type="text" id="be-comp-id" placeholder="${t('mdbBatchCompIdPlaceholder') || 'e.g. C-{n} or static ID'}">
-            <div class="form-hint">${t('mdbBatchHintIdPattern') || 'Use {n} for 1,2,3 or {0n} for 01,02'}</div>
-          </div>
-          <div class="batch-form-field" style="flex:1;min-width:140px;">
-            <label for="be-comp-cat">${t('mdbBatchCompCategory') || 'Category / Domain'}</label>
-            <input type="text" id="be-comp-cat" placeholder="e.g. Oral Production">
-          </div>
-          <div class="batch-form-field" style="flex:1;min-width:140px;">
-            <label for="be-comp-subcat">${t('mdbBatchCompSubCategory') || 'Sub-Category'}</label>
-            <input type="text" id="be-comp-subcat" placeholder="e.g. Fluency">
-          </div>
-          <div class="batch-form-field" style="flex:0 1 100px;">
-            <label for="be-comp-level">${t('mdbBatchCompLevel') || 'CEFR Level'}</label>
-            <input type="text" id="be-comp-level" placeholder="e.g. B2">
-          </div>
-          <div class="batch-form-field" style="flex:0 1 100px;">
-            <label for="be-comp-year">${t('mdbBatchCompYearLevel') || 'Year Level'}</label>
-            <input type="text" id="be-comp-year" placeholder="e.g. Year 10">
-          </div>
-          <div class="batch-form-field" style="flex:0 1 90px;">
-            <label for="be-comp-semester">${t('mdbBatchCompSemester') || 'Semester'}</label>
-            <input type="text" id="be-comp-semester" placeholder="e.g. S1">
-          </div>
-          <div class="batch-form-field" style="flex:0 1 100px;">
-            <label for="be-comp-subject">${t('mdbBatchCompSubject') || 'Subject ID'}</label>
-            <input type="text" id="be-comp-subject" placeholder="e.g. ENG">
-          </div>
-          <div class="batch-form-field" style="flex:2;min-width:180px;">
-            <label for="be-comp-tags">${t('mdbBatchAddTags') || 'Add Tags'}</label>
-            <input type="text" id="be-comp-tags" placeholder="${t('mdbBatchAddTagsPlaceholder') || 'e.g. oral, exam, unit1'}">
-          </div>
-          <div class="batch-form-field" style="flex:2;min-width:200px;">
-            <label for="be-comp-linked">${t('mdbBatchAddLinkedComp') || 'Add Linked Competences'}</label>
-            <input type="text" id="be-comp-linked" placeholder="${t('mdbBatchAddLinkedCompPlaceholder') || 'e.g. C1, COM-02'}">
-          </div>
-        `;
-      } else if (typeKey === 'criteria') {
-        hintText = t('mdbBatchHintCriteria') || 'Linked competences are added; numeric points and weights replace existing values (leave blank to keep).';
-        fieldsHtml = `
-          <div class="batch-form-field" style="flex:1;min-width:150px;">
-            <label for="be-crit-id">${t('mdbBatchCompId') || 'ID / Pattern'}</label>
-            <input type="text" id="be-crit-id" placeholder="${t('mdbBatchCompIdPlaceholder') || 'e.g. CRIT-{n} or static ID'}">
-            <div class="form-hint">${t('mdbBatchHintIdPattern') || 'Use {n} for 1,2,3 or {0n} for 01,02'}</div>
-          </div>
-          <div class="batch-form-field" style="flex:0 1 100px;">
-            <label for="be-crit-min">${t('mdbBatchCritMinPoints') || 'Min Points'}</label>
-            <input type="number" step="any" id="be-crit-min" placeholder="e.g. 0">
-          </div>
-          <div class="batch-form-field" style="flex:0 1 100px;">
-            <label for="be-crit-max">${t('mdbBatchCritMaxPoints') || 'Max Points'}</label>
-            <input type="number" step="any" id="be-crit-max" placeholder="e.g. 10">
-          </div>
-          <div class="batch-form-field" style="flex:0 1 100px;">
-            <label for="be-crit-interval">${t('mdbBatchCritInterval') || 'Step / Interval'}</label>
-            <input type="number" step="any" id="be-crit-interval" placeholder="e.g. 1">
-          </div>
-          <div class="batch-form-field" style="flex:0 1 100px;">
-            <label for="be-crit-coeff">${t('mdbBatchCritWeight') || 'Weight / Coeff'}</label>
-            <input type="number" step="any" id="be-crit-coeff" placeholder="e.g. 1">
-          </div>
-          <div class="batch-form-field" style="flex:2;min-width:220px;">
-            <label for="be-crit-comp">${t('mdbBatchAddLinkedComp') || 'Add Linked Competences'}</label>
-            <input type="text" id="be-crit-comp" placeholder="${t('mdbBatchAddLinkedCompPlaceholder') || 'e.g. C1, COM-02'}">
-          </div>
-        `;
-      } else if (typeKey === 'scales') {
-        hintText = t('mdbBatchHintScales') || 'Numeric grades and interval replace existing values (leave blank to keep).';
-        fieldsHtml = `
-          <div class="batch-form-field" style="flex:1;min-width:150px;">
-            <label for="be-scale-key">${t('mdbBatchTargetScaleKey') || 'Scale Key / Pattern'}</label>
-            <input type="text" id="be-scale-key" placeholder="e.g. scale-{n}">
-            <div class="form-hint">${t('mdbBatchHintIdPattern') || 'Use {n} for 1,2,3 or {0n} for 01,02'}</div>
-          </div>
-          <div class="batch-form-field" style="flex:1;min-width:120px;">
-            <label for="be-scale-min">${t('mdbBatchScaleMinGrade') || 'Min Grade'}</label>
-            <input type="number" step="any" id="be-scale-min" placeholder="e.g. 1">
-          </div>
-          <div class="batch-form-field" style="flex:1;min-width:120px;">
-            <label for="be-scale-max">${t('mdbBatchScaleMaxGrade') || 'Max Grade'}</label>
-            <input type="number" step="any" id="be-scale-max" placeholder="e.g. 6">
-          </div>
-          <div class="batch-form-field" style="flex:1;min-width:120px;">
-            <label for="be-scale-interval">${t('mdbBatchScaleInterval') || 'Interval'}</label>
-            <input type="number" step="any" id="be-scale-interval" placeholder="e.g. 0.5">
-          </div>
-        `;
-      } else if (typeKey === 'wordbanks') {
-        hintText = t('mdbBatchHint') || 'Themes & keywords are added; part of speech & level are replaced (leave blank to keep existing).';
-        fieldsHtml = `
-          <div class="batch-form-field" style="flex:1;min-width:150px;">
-            <label for="be-theme">${t('mdbBatchTheme') || 'Theme(s)'}</label>
-            <input type="text" id="be-theme" placeholder="${t('mdbBatchThemePlaceholder') || 'e.g. Character, Emotions'}">
-          </div>
-          <div class="batch-form-field" style="flex:1;min-width:150px;">
-            <label for="be-keywords">${t('mdbBatchKeywords') || 'Keyword(s)'}</label>
-            <input type="text" id="be-keywords" placeholder="${t('mdbBatchKeywordsPlaceholder') || 'e.g. lesson1, revision'}">
-          </div>
-          <div class="batch-form-field" style="flex:0 1 120px;">
-            <label for="be-pos">${t('mdbBatchPos') || 'Part of Speech'}</label>
-            <input type="text" id="be-pos" placeholder="${t('mdbBatchPosPlaceholder') || 'e.g. noun'}">
-          </div>
-          <div class="batch-form-field" style="flex:0 1 80px;">
-            <label for="be-level">${t('mdbBatchLevel') || 'Level'}</label>
-            <input type="text" id="be-level" placeholder="${t('mdbBatchLevelPlaceholder') || 'e.g. B2'}">
-          </div>
-        `;
-      } else {
-        hintText = t('mdbBatchHintGeneral') || 'Values entered below will be applied to selected records. Leave blank to keep existing values.';
-        const hasIdInGeneral = (S.schema || []).some(f => f.key === 'id') || (getAllRecords() || []).some(r => 'id' in r);
-        if (hasIdInGeneral) {
-          fieldsHtml = `
-            <div class="batch-form-field" style="flex:1;min-width:160px;">
-              <label for="be-gen-id">${t('mdbBatchCompId') || 'ID / Pattern'}</label>
-              <input type="text" id="be-gen-id" placeholder="${t('mdbBatchCompIdPlaceholder') || 'e.g. ID-{n} or static ID'}">
-              <div class="form-hint">${t('mdbBatchHintIdPattern') || 'Use {n} for 1,2,3 or {0n} for 01,02'}</div>
+      const keepPh = t('mdbBatchPlaceholderKeep') || 'Leave blank to keep existing';
+      const fieldBlocks = [];
+
+      for (const f of schema) {
+        const label = getBatchFieldLabel(f);
+        const inputId = `be-fld-${f.key}`;
+
+        if (typeKey === 'chips' && f.key === 'items') {
+          fieldBlocks.push(`
+            <div class="batch-form-field" style="flex:1 1 260px;min-width:220px;">
+              <label for="be-chip-add">${t('mdbBatchAddChips') || 'Add Chips to Categories'}</label>
+              <input type="text" id="be-chip-add" placeholder="${t('mdbBatchAddChipsPlaceholder') || 'e.g. Active listener, Needs encouragement'}">
+              <div class="form-hint">${t('mdbHintCommaSep') || 'Comma-separated or newline-separated values'}</div>
             </div>
-          `;
+            <div class="batch-form-field" style="flex:1 1 260px;min-width:220px;">
+              <label for="be-chip-remove">${t('mdbBatchRemoveChips') || 'Remove Chips from Categories'}</label>
+              <input type="text" id="be-chip-remove" placeholder="${t('mdbBatchRemoveChipsPlaceholder') || 'e.g. Outdated chip 1, Outdated chip 2'}">
+              <div class="form-hint">${t('mdbHintCommaSep') || 'Comma-separated values'}</div>
+            </div>
+          `);
+          continue;
+        }
+
+        const isIdPatternField = f.key === 'id' || (typeKey === 'scales' && f.key === 'key');
+        const isArrayLike = f.type === 'array' || (typeKey === 'wordbanks' && f.key === 'theme');
+
+        if (f.type === 'boolean') {
+          fieldBlocks.push(`
+            <div class="batch-form-field" style="flex:1 1 150px;min-width:140px;">
+              <label for="${esc(inputId)}">${esc(label)}</label>
+              <select id="${esc(inputId)}" data-batch-field-key="${esc(f.key)}" data-batch-field-type="boolean">
+                <option value="">${esc(t('mdbBatchKeepExisting') || '— Keep existing —')}</option>
+                <option value="true">${esc(t('mdbBatchBoolTrue') || 'True')}</option>
+                <option value="false">${esc(t('mdbBatchBoolFalse') || 'False')}</option>
+              </select>
+            </div>
+          `);
+        } else if (f.type === 'number') {
+          fieldBlocks.push(`
+            <div class="batch-form-field" style="flex:1 1 140px;min-width:120px;">
+              <label for="${esc(inputId)}">${esc(label)}</label>
+              <input type="number" step="any" id="${esc(inputId)}" data-batch-field-key="${esc(f.key)}" data-batch-field-type="number" placeholder="${esc(keepPh)}">
+            </div>
+          `);
+        } else if (isArrayLike) {
+          const modeId = `${inputId}-mode`;
+          const ph = f.longArray ? (t('mdbHintNewlineSep') || 'One item per line') : (t('mdbHintCommaSep') || 'Comma-separated values');
+          const inputEl = f.longArray
+            ? `<textarea id="${esc(inputId)}" rows="2" data-batch-field-key="${esc(f.key)}" data-batch-field-type="array" data-batch-long-array="1" placeholder="${esc(ph)}"></textarea>`
+            : `<input type="text" id="${esc(inputId)}" data-batch-field-key="${esc(f.key)}" data-batch-field-type="array" placeholder="${esc(ph)}">`;
+          fieldBlocks.push(`
+            <div class="batch-form-field" style="flex:1 1 260px;min-width:220px;">
+              <label for="${esc(inputId)}">${esc(label)}</label>
+              <div class="batch-arr-row">
+                ${inputEl}
+                <select id="${esc(modeId)}" class="batch-arr-mode" data-batch-arr-mode-for="${esc(f.key)}">
+                  <option value="add">${esc(t('mdbBatchArrAdd') || 'Add')}</option>
+                  <option value="replace">${esc(t('mdbBatchArrReplace') || 'Replace')}</option>
+                  <option value="remove">${esc(t('mdbBatchArrRemove') || 'Remove')}</option>
+                </select>
+              </div>
+            </div>
+          `);
+        } else if (f.type === 'object') {
+          fieldBlocks.push(`
+            <div class="batch-form-field" style="flex:1 1 260px;min-width:220px;">
+              <label for="${esc(inputId)}">${esc(label)}</label>
+              <textarea id="${esc(inputId)}" rows="2" data-batch-field-key="${esc(f.key)}" data-batch-field-type="object" placeholder="${esc(keepPh)}"></textarea>
+            </div>
+          `);
+        } else if (f.isLong) {
+          fieldBlocks.push(`
+            <div class="batch-form-field" style="flex:1 1 260px;min-width:220px;">
+              <label for="${esc(inputId)}">${esc(label)}</label>
+              <textarea id="${esc(inputId)}" rows="2" data-batch-field-key="${esc(f.key)}" data-batch-field-type="string" placeholder="${esc(keepPh)}"></textarea>
+            </div>
+          `);
+        } else {
+          const ph = isIdPatternField ? (t('mdbBatchCompIdPlaceholder') || 'e.g. C-{n} or static ID') : keepPh;
+          fieldBlocks.push(`
+            <div class="batch-form-field" style="flex:1 1 180px;min-width:150px;">
+              <label for="${esc(inputId)}">${esc(label)}</label>
+              <input type="text" id="${esc(inputId)}" data-batch-field-key="${esc(f.key)}" data-batch-field-type="${esc(f.type || 'string')}" placeholder="${esc(ph)}">
+              ${isIdPatternField ? `<div class="form-hint">${t('mdbBatchHintIdPattern') || 'Use {n} for 1,2,3 or {0n} for 01,02'}</div>` : ''}
+            </div>
+          `);
         }
       }
+
+      const fieldsHtml = fieldBlocks.join('');
+
+      const clearFieldsList = schema.map(f => ({ key: f.key, label: getBatchFieldLabel(f) }));
+      const clearFieldsHtml = clearFieldsList.length ? `
+        <div class="batch-section-box">
+          <div class="batch-section-hd-row">
+            <div class="batch-section-title" style="margin-bottom:0;">
+              <img src="../assets/icons/eraser.svg" class="btn-icon btn-icon-xs" alt="" />
+              <span>${t('mdbBatchSectionClearFields') || 'Clear Fields'}</span>
+            </div>
+            <div class="batch-clear-toggles">
+              <button type="button" class="btn btn-secondary btn-sm" data-mdb-action="clear-fields-all" style="padding:2px 8px;font-size:0.72rem;">${t('mdbBtnAll') || 'All'}</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-mdb-action="clear-fields-none" style="padding:2px 8px;font-size:0.72rem;">${t('mdbBtnNone') || 'None'}</button>
+            </div>
+          </div>
+          <div class="batch-clear-hint">${t('mdbBatchClearFieldsHint') || 'Checked fields will be emptied on all selected records when you click Apply.'}</div>
+          <div class="batch-clear-grid">
+            ${clearFieldsList.map(cf => `
+              <label class="batch-clear-chip">
+                <input type="checkbox" data-batch-clear-field="${esc(cf.key)}">
+                <span>${esc(cf.label)}</span>
+              </label>
+            `).join('')}
+          </div>
+        </div>` : '';
+
+      const panelBadge = $('batch-panel-count-badge');
+      if (panelBadge) panelBadge.textContent = tFmt('mdbNSelected', { n: count });
 
       panel.innerHTML = `
-        <div class="batch-panel-hd">
-          <div class="batch-panel-title">
-            <img src="../assets/icons/gear.svg" class="btn-icon" alt="" />
-            <span>${t('mdbBtnBatchEdit')}</span>
-            <span id="batch-panel-count-badge" class="tag" style="background:#e0f2fe;color:#0369a1;border:1.5px solid #0284c7;font-size:0.75rem;padding:2px 8px;font-weight:800;border-radius:12px;">${tFmt('mdbNSelected', { n: count })}</span>
-          </div>
-          <button class="btn btn-secondary btn-sm" data-mdb-action="close-batch" title="${t('mdbBatchClose') || 'Close'}">
-            <img src="../assets/icons/close.svg" class="btn-icon btn-icon-xs" alt="" />
-          </button>
-        </div>
         <div class="batch-panel-hint">${esc(hintText)}</div>
 
         <!-- PREFIX & SUFFIX SECTION -->
@@ -11937,39 +11966,30 @@ Rules:
           </div>
         </div>` : ''}
 
-        <!-- ACTIONS ROW -->
-        <div class="batch-actions-row">
-          <button class="btn btn-primary" data-mdb-action="apply-batch">
-            <img src="../assets/icons/check.svg" class="btn-icon" alt="" /> ${t('mdbBtnApply')}
-          </button>
-          <button class="btn btn-secondary" data-mdb-action="batch-autofill" title="${t('mdbBtnBatchAutofill') || 'Batch Autofill'}">
-            <img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> ${t('mdbBtnBatchAutofill') || 'Batch Autofill'}
-          </button>
-          <button class="btn btn-secondary" data-mdb-action="close-batch">
-            ${t('mdbBtnCancel')}
-          </button>
-          <div id="batch-feedback" style="font-size:0.85rem;font-weight:700;color:#1d4ed8;margin-left:8px;"></div>
-        </div>
+        <!-- CLEAR FIELDS SECTION -->
+        ${clearFieldsHtml}
       `;
     }
 
     function toggleBatchPanel() {
-      const panel = $('batch-panel');
-      if (!panel) return;
-      const wasHidden = panel.classList.contains('hidden');
+      const bg = $('batch-edit-bg');
+      if (!bg) return;
+      const wasHidden = bg.classList.contains('hidden');
       if (wasHidden) {
         renderBatchPanel();
-        panel.classList.remove('hidden');
+        bg.classList.remove('hidden');
         const fb = $('batch-feedback');
         if (fb) fb.textContent = '';
+        const firstInput = bg.querySelector('#batch-panel input:not([type="checkbox"]), #batch-panel select');
+        if (firstInput) setTimeout(() => firstInput.focus(), 20);
       } else {
-        panel.classList.add('hidden');
+        closeBatchPanel();
       }
     }
 
     function closeBatchPanel() {
-      const panel = $('batch-panel');
-      if (panel) panel.classList.add('hidden');
+      const bg = $('batch-edit-bg');
+      if (bg) bg.classList.add('hidden');
     }
 
     function formatIdPattern(pattern, num, total) {
@@ -12008,71 +12028,91 @@ Rules:
       const suffix = $('be-suffix')?.value || '';
       const hasPrefixSuffix = (prefix.length > 0 || suffix.length > 0) && targetElement.length > 0;
 
-      // 2. Type-specific inputs
+      // 2. Collect field edits
       let hasChanges = hasPrefixSuffix;
 
-      // Chips
+      // Chips special add/remove inputs
       const addChips = parseCsvOrNewlineList($('be-chip-add')?.value || '');
       const removeChips = parseCsvList($('be-chip-remove')?.value || '');
-      const newCatName = ($('be-chip-cat')?.value || '').trim();
-      if (S.typeKey === 'chips') {
-        if (addChips.length || removeChips.length || newCatName) hasChanges = true;
+      if (S.typeKey === 'chips' && (addChips.length || removeChips.length)) {
+        hasChanges = true;
       }
 
-      // Competences
-      const newCompIdPattern = ($('be-comp-id')?.value || '').trim();
-      const newCompCat = ($('be-comp-cat')?.value || '').trim();
-      const newCompSubCat = ($('be-comp-subcat')?.value || '').trim();
-      const newCompLevel = ($('be-comp-level')?.value || '').trim().toUpperCase();
-      const newCompYear = ($('be-comp-year')?.value || '').trim();
-      const newCompSemester = ($('be-comp-semester')?.value || '').trim();
-      const newCompSubject = ($('be-comp-subject')?.value || '').trim();
-      const newCompTags = parseCsvList($('be-comp-tags')?.value || '');
-      const newCompLinked = parseCsvList($('be-comp-linked')?.value || '');
-      if (S.typeKey === 'competences' || S.typeKey === 'descriptors') {
-        if (newCompIdPattern || newCompCat || newCompSubCat || newCompLevel || newCompYear || newCompSemester || newCompSubject || newCompTags.length || newCompLinked.length) {
-          hasChanges = true;
-        }
+      // Generic schema-driven field inputs
+      const panel = $('batch-panel');
+      const fieldEdits = [];
+      if (panel) {
+        panel.querySelectorAll('[data-batch-field-key]').forEach(el => {
+          const fk = el.getAttribute('data-batch-field-key');
+          const fType = el.getAttribute('data-batch-field-type') || 'string';
+          const raw = el.value;
+          if (!fk) return;
+          if (fType === 'boolean') {
+            if (raw === 'true' || raw === 'false') {
+              fieldEdits.push({ key: fk, type: 'boolean', value: raw === 'true' });
+              hasChanges = true;
+            }
+          } else if (fType === 'number') {
+            const trimmed = String(raw ?? '').trim();
+            if (trimmed !== '' && !isNaN(Number(trimmed))) {
+              fieldEdits.push({ key: fk, type: 'number', value: Number(trimmed) });
+              hasChanges = true;
+            }
+          } else if (fType === 'array') {
+            const isLongArr = el.getAttribute('data-batch-long-array') === '1';
+            const items = isLongArr
+              ? String(raw || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+              : parseCsvOrNewlineList(raw || '');
+            if (items.length > 0) {
+              const modeSel = panel.querySelector(`[data-batch-arr-mode-for="${CSS.escape(fk)}"]`);
+              const mode = modeSel ? modeSel.value : 'add';
+              fieldEdits.push({ key: fk, type: 'array', items, mode });
+              hasChanges = true;
+            }
+          } else if (fType === 'object') {
+            const trimmed = String(raw || '').trim();
+            if (trimmed) {
+              let parsedObj = null;
+              if (trimmed.startsWith('{')) {
+                try {
+                  const p = JSON.parse(trimmed);
+                  if (p && typeof p === 'object' && !Array.isArray(p)) parsedObj = p;
+                } catch (_) {}
+              } else {
+                const obj = {};
+                for (const line of trimmed.split(/\r?\n/)) {
+                  const idx = line.indexOf(':');
+                  if (idx > 0) {
+                    const k = line.slice(0, idx).trim();
+                    const v = line.slice(idx + 1).trim();
+                    if (k) obj[k] = isNaN(Number(v)) ? v : Number(v);
+                  }
+                }
+                if (Object.keys(obj).length) parsedObj = obj;
+              }
+              if (parsedObj) {
+                fieldEdits.push({ key: fk, type: 'object', value: parsedObj });
+                hasChanges = true;
+              }
+            }
+          } else {
+            const trimmed = String(raw || '').trim();
+            if (trimmed) {
+              const finalVal = (fk === 'level' && (S.typeKey === 'wordbanks' || S.typeKey === 'competences' || S.typeKey === 'descriptors'))
+                ? trimmed.toUpperCase()
+                : trimmed;
+              fieldEdits.push({ key: fk, type: fType, value: finalVal });
+              hasChanges = true;
+            }
+          }
+        });
       }
 
-      // Criteria
-      const newCritIdPattern = ($('be-crit-id')?.value || '').trim();
-      const rawCritMin = ($('be-crit-min')?.value ?? '').trim();
-      const rawCritMax = ($('be-crit-max')?.value ?? '').trim();
-      const rawCritInterval = ($('be-crit-interval')?.value ?? '').trim();
-      const rawCritCoeff = ($('be-crit-coeff')?.value ?? '').trim();
-      const newCritLinked = parseCsvList($('be-crit-comp')?.value || '');
-      if (S.typeKey === 'criteria') {
-        if (newCritIdPattern || rawCritMin !== '' || rawCritMax !== '' || rawCritInterval !== '' || rawCritCoeff !== '' || newCritLinked.length) {
-          hasChanges = true;
-        }
-      }
-
-      // Scales
-      const newScaleKeyPattern = ($('be-scale-key')?.value || '').trim();
-      const rawScaleMin = ($('be-scale-min')?.value ?? '').trim();
-      const rawScaleMax = ($('be-scale-max')?.value ?? '').trim();
-      const rawScaleInterval = ($('be-scale-interval')?.value ?? '').trim();
-      if (S.typeKey === 'scales') {
-        if (newScaleKeyPattern || rawScaleMin !== '' || rawScaleMax !== '' || rawScaleInterval !== '') {
-          hasChanges = true;
-        }
-      }
-
-      // Wordbanks
-      const newThemes = parseCsvList($('be-theme')?.value || '');
-      const newKeywords = parseCsvList($('be-keywords')?.value || '');
-      const newPos = ($('be-pos')?.value || '').trim();
-      const newLevel = ($('be-level')?.value || '').trim().toUpperCase();
-      if (S.typeKey === 'wordbanks') {
-        if (newThemes.length || newKeywords.length || newPos || newLevel) {
-          hasChanges = true;
-        }
-      }
-
-      // General / other schemas
-      const newGenIdPattern = ($('be-gen-id')?.value || '').trim();
-      if (newGenIdPattern) {
+      // Clear Fields
+      const clearFieldKeys = panel
+        ? [...panel.querySelectorAll('input[data-batch-clear-field]:checked')].map(el => el.getAttribute('data-batch-clear-field')).filter(Boolean)
+        : [];
+      if (clearFieldKeys.length > 0) {
         hasChanges = true;
       }
 
@@ -12090,68 +12130,39 @@ Rules:
         const rec = S.files[fi]?.records[ri];
         if (!rec) continue;
 
-        // Apply Prefix & Suffix
-        if (hasPrefixSuffix) {
-          if (S.typeKey === 'chips') {
-            if (targetElement === 'items') {
-              if (Array.isArray(rec.items)) {
-                rec.items = rec.items.map(item => `${prefix}${item}${suffix}`);
-              }
-            } else if (targetElement === 'type') {
-              rec.type = `${prefix}${rec.type || ''}${suffix}`;
-            }
-          } else if (S.typeKey === 'competences' || S.typeKey === 'descriptors') {
-            if (targetElement === 'id') {
-              rec.id = `${prefix}${rec.id ?? ''}${suffix}`;
-            } else if (targetElement === 'title') {
-              rec.title = `${prefix}${rec.title || ''}${suffix}`;
-            } else if (targetElement === 'code') {
-              rec.code = `${prefix}${rec.code || ''}${suffix}`;
-            } else if (targetElement === 'category') {
-              rec.category = `${prefix}${rec.category || ''}${suffix}`;
-            } else if (targetElement === 'tags') {
-              if (Array.isArray(rec.tags)) {
-                rec.tags = rec.tags.map(t => `${prefix}${t}${suffix}`);
-              }
-            }
-          } else if (S.typeKey === 'criteria') {
-            if (targetElement === 'id') {
-              rec.id = `${prefix}${rec.id ?? ''}${suffix}`;
-            } else if (targetElement === 'name') {
-              rec.name = `${prefix}${rec.name || ''}${suffix}`;
-            } else if (targetElement === 'competenceIds') {
-              if (Array.isArray(rec.competenceIds)) {
-                rec.competenceIds = rec.competenceIds.map(cid => `${prefix}${cid}${suffix}`);
-              }
-            }
-          } else if (S.typeKey === 'scales') {
-            if (targetElement === 'label') {
-              rec.label = `${prefix}${rec.label || ''}${suffix}`;
-            } else if (targetElement === 'key') {
-              rec.key = `${prefix}${rec.key || ''}${suffix}`;
-            }
-          } else if (S.typeKey === 'wordbanks') {
-            if (targetElement === 'word') {
-              const k = ('word' in rec) ? 'word' : (('english' in rec) ? 'english' : 'word');
-              rec[k] = `${prefix}${rec[k] || ''}${suffix}`;
-            } else if (targetElement === 'translation') {
-              const k = ('translation' in rec) ? 'translation' : (('french' in rec) ? 'french' : (('meaning' in rec) ? 'meaning' : 'translation'));
-              rec[k] = `${prefix}${rec[k] || ''}${suffix}`;
-            }
+        // Clear selected fields first so any newly entered values can still populate them
+        for (const fk of clearFieldKeys) {
+          const schemaField = (S.schema || []).find(f => f.key === fk);
+          const fType = schemaField?.type || '';
+          if (fType === 'array' || Array.isArray(rec[fk])) {
+            rec[fk] = [];
+          } else if (fType === 'number') {
+            rec[fk] = null;
+          } else if (fType === 'boolean') {
+            rec[fk] = false;
+          } else if (fType === 'object' || (rec[fk] && typeof rec[fk] === 'object')) {
+            rec[fk] = {};
           } else {
-            if (targetElement in rec) {
-              if (Array.isArray(rec[targetElement])) {
-                rec[targetElement] = rec[targetElement].map(v => `${prefix}${v}${suffix}`);
-              } else {
-                rec[targetElement] = `${prefix}${rec[targetElement] || ''}${suffix}`;
-              }
-            }
+            rec[fk] = '';
           }
         }
 
-        // Apply type-specific updates
+        // Apply Prefix & Suffix
+        if (hasPrefixSuffix) {
+          let resolvedKey = targetElement;
+          if (S.typeKey === 'wordbanks') {
+            if (targetElement === 'word') resolvedKey = ('word' in rec) ? 'word' : (('english' in rec) ? 'english' : 'word');
+            else if (targetElement === 'translation') resolvedKey = ('translation' in rec) ? 'translation' : (('french' in rec) ? 'french' : (('meaning' in rec) ? 'meaning' : 'translation'));
+          }
+          if (Array.isArray(rec[resolvedKey])) {
+            rec[resolvedKey] = rec[resolvedKey].map(v => `${prefix}${v}${suffix}`);
+          } else {
+            rec[resolvedKey] = `${prefix}${rec[resolvedKey] ?? ''}${suffix}`;
+          }
+        }
+
+        // Apply Chips add/remove
         if (S.typeKey === 'chips') {
-          if (newCatName) rec.type = newCatName;
           if (addChips.length) {
             if (!Array.isArray(rec.items)) rec.items = [];
             const seen = new Set(rec.items.map(s => String(s).toLowerCase().trim()));
@@ -12163,59 +12174,40 @@ Rules:
               }
             }
           }
-          if (removeChips.length) {
-            if (Array.isArray(rec.items)) {
-              const remSet = new Set(removeChips.map(s => String(s).toLowerCase().trim()));
-              rec.items = rec.items.filter(it => !remSet.has(String(it).toLowerCase().trim()));
+          if (removeChips.length && Array.isArray(rec.items)) {
+            const remSet = new Set(removeChips.map(s => String(s).toLowerCase().trim()));
+            rec.items = rec.items.filter(it => !remSet.has(String(it).toLowerCase().trim()));
+          }
+        }
+
+        // Apply schema-driven field edits
+        for (const ed of fieldEdits) {
+          if (ed.type === 'boolean' || ed.type === 'number') {
+            rec[ed.key] = ed.value;
+          } else if (ed.type === 'object') {
+            rec[ed.key] = { ...ed.value };
+          } else if (ed.type === 'array') {
+            const existingArr = (S.typeKey === 'wordbanks' && ed.key === 'theme')
+              ? getRecordThemes(rec)
+              : (Array.isArray(rec[ed.key]) ? rec[ed.key] : (rec[ed.key] ? [rec[ed.key]] : []));
+            let nextArr;
+            if (ed.mode === 'replace') {
+              nextArr = [...ed.items];
+            } else if (ed.mode === 'remove') {
+              const remSet = new Set(ed.items.map(v => String(v).toLowerCase().trim()));
+              nextArr = existingArr.filter(v => !remSet.has(String(v).toLowerCase().trim()));
+            } else {
+              nextArr = mergeTagList(existingArr, ed.items);
             }
-          }
-        } else if (S.typeKey === 'competences' || S.typeKey === 'descriptors') {
-          if (newCompIdPattern) {
-            rec.id = formatIdPattern(newCompIdPattern, recIdx + 1, selected.length);
-          }
-          if (newCompCat) rec.category = newCompCat;
-          if (newCompSubCat) rec.subCategory = newCompSubCat;
-          if (newCompLevel) rec.level = newCompLevel;
-          if (newCompYear) rec.yearLevel = newCompYear;
-          if (newCompSemester) rec.semester = newCompSemester;
-          if (newCompSubject) rec.subjectId = newCompSubject;
-          if (newCompTags.length) {
-            rec.tags = mergeTagList(rec.tags || [], newCompTags);
-          }
-          if (newCompLinked.length) {
-            rec.linkedCompetenceIds = mergeTagList(rec.linkedCompetenceIds || [], newCompLinked);
-          }
-        } else if (S.typeKey === 'criteria') {
-          if (newCritIdPattern) {
-            rec.id = formatIdPattern(newCritIdPattern, recIdx + 1, selected.length);
-          }
-          if (rawCritMin !== '') rec.minPoints = Number(rawCritMin) || 0;
-          if (rawCritMax !== '') rec.maxPoints = Number(rawCritMax) || 0;
-          if (rawCritInterval !== '') rec.interval = Number(rawCritInterval) || 1;
-          if (rawCritCoeff !== '') rec.pointCoefficient = Number(rawCritCoeff) || 1;
-          if (newCritLinked.length) {
-            rec.competenceIds = mergeTagList(rec.competenceIds || [], newCritLinked);
-          }
-        } else if (S.typeKey === 'scales') {
-          if (newScaleKeyPattern) {
-            rec.key = formatIdPattern(newScaleKeyPattern, recIdx + 1, selected.length);
-          }
-          if (rawScaleMin !== '') rec.minGrade = Number(rawScaleMin) || 0;
-          if (rawScaleMax !== '') rec.maxGrade = Number(rawScaleMax) || 0;
-          if (rawScaleInterval !== '') rec.interval = Number(rawScaleInterval) || 1;
-        } else if (S.typeKey === 'wordbanks') {
-          if (newThemes.length) {
-            const merged = mergeTagList(getRecordThemes(rec), newThemes);
-            rec.theme = merged.length === 1 ? merged[0] : merged;
-          }
-          if (newKeywords.length) {
-            rec.keywords = mergeTagList(Array.isArray(rec.keywords) ? rec.keywords : (rec.keywords ? [rec.keywords] : []), newKeywords);
-          }
-          if (newPos) rec.partOfSpeech = newPos;
-          if (newLevel) rec.level = newLevel;
-        } else {
-          if (newGenIdPattern) {
-            rec.id = formatIdPattern(newGenIdPattern, recIdx + 1, selected.length);
+            if (S.typeKey === 'wordbanks' && ed.key === 'theme') {
+              rec.theme = nextArr.length === 0 ? '' : (nextArr.length === 1 ? nextArr[0] : nextArr);
+            } else {
+              rec[ed.key] = nextArr;
+            }
+          } else if (ed.key === 'id' || (S.typeKey === 'scales' && ed.key === 'key')) {
+            rec[ed.key] = formatIdPattern(ed.value, recIdx + 1, selected.length);
+          } else {
+            rec[ed.key] = ed.value;
           }
         }
 
@@ -12227,10 +12219,14 @@ Rules:
         if (!await saveFile(fi)) return;
       }
 
+      if (panel) {
+        panel.querySelectorAll('input[data-batch-clear-field]:checked').forEach(cb => { cb.checked = false; });
+      }
+
       S.schema = buildSchema(getAllRecords());
       renderAll();
+      closeBatchPanel();
       const successMsg = tFmt('mdbBatchUpdated', { n: updated });
-      if (fb) fb.textContent = successMsg;
       if (typeof showToast === 'function') showToast(successMsg);
     }
 
@@ -12446,6 +12442,26 @@ Rules:
     // START
     // ─────────────────────────────────────────────────────────────────────
     document.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && String(e.key || '').toLowerCase() === 'a') {
+        const tgt = e.target;
+        const tag = tgt && tgt.tagName ? tgt.tagName.toUpperCase() : '';
+        const inputType = tag === 'INPUT' ? String(tgt.type || 'text').toLowerCase() : '';
+        const isTextInput = (tag === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'reset'].includes(inputType))
+          || tag === 'TEXTAREA'
+          || tag === 'SELECT'
+          || (tgt && tgt.isContentEditable);
+        const hasOpenModal = Boolean(
+          document.querySelector('.modal-bg:not(.hidden), .dlg-overlay, #skm-overlay, #tut-overlay')
+        );
+        const typeContent = $('type-content');
+        const inDatabase = Boolean(S.typeKey && typeContent && !typeContent.classList.contains('hidden') && isBatchSupported());
+        if (!isTextInput && !hasOpenModal && inDatabase && getDisplayRecords().length > 0) {
+          e.preventDefault();
+          batchSelectAll();
+          return;
+        }
+      }
+
       if (e.key === 'Escape') {
         // 1. Row context menu
         const rcm = $('row-context-menu');
@@ -12492,6 +12508,13 @@ Rules:
         }
         if ($('batch-autofill-bg') && !$('batch-autofill-bg').classList.contains('hidden')) {
           closeBatchAutofillModal();
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+          return;
+        }
+        if ($('batch-edit-bg') && !$('batch-edit-bg').classList.contains('hidden')) {
+          closeBatchPanel();
           e.preventDefault();
           e.stopPropagation();
           if (e.stopImmediatePropagation) e.stopImmediatePropagation();

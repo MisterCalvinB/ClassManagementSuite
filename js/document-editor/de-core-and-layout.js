@@ -8,6 +8,15 @@
       if (label === 'css' || label === 'less' || label === 'scss') {
         return ASSETS_PATH + 'css.worker-HnVq6Ewq.js';
       }
+      if (label === 'html' || label === 'handlebars' || label === 'razor') {
+        return ASSETS_PATH + 'html.worker-B51mlPHg.js';
+      }
+      if (label === 'typescript' || label === 'javascript') {
+        return ASSETS_PATH + 'ts.worker-CMbG-7ft.js';
+      }
+      if (label === 'json') {
+        return ASSETS_PATH + 'json.worker-DKiEKt88.js';
+      }
       return ASSETS_PATH + 'editor.worker-Be8ye1pW.js';
     }
   };
@@ -176,7 +185,7 @@ function setupMarked() {
           const lineAttr = token.sourceStartLine ? ` data-source-line="${token.sourceStartLine}" data-source-end-line="${token.sourceEndLine}"` : '';
           try {
             return '<div class="math-display"' + lineAttr + ' data-math="' + escHtml(token.math || '') + '">' +
-              katex.renderToString(token.math, { displayMode: true, throwOnError: false }) +
+              katex.renderToString(token.math, { displayMode: true, throwOnError: false, strict: 'ignore' }) +
               '</div>\n';
           } catch (e) {
             return '<div class="math-error"' + lineAttr + '>' + escHtml(String(e.message)) + '</div>\n';
@@ -194,7 +203,7 @@ function setupMarked() {
         },
         renderer(token) {
           try {
-            return katex.renderToString(token.math, { displayMode: false, throwOnError: false });
+            return katex.renderToString(token.math, { displayMode: false, throwOnError: false, strict: 'ignore' });
           } catch (e) {
             return '<code>' + escHtml(token.math) + '</code>';
           }
@@ -299,7 +308,30 @@ async function renderPreview() {
       return;
     }
 
-    const html = currentDocType === 'html' ? raw : marked.parse(raw);
+    let html = '';
+    let masterCss = '';
+    if (window.DeMasterDoc && typeof DeMasterDoc.hasIncludes === 'function' && DeMasterDoc.hasIncludes(raw)) {
+      const resolvedMaster = await DeMasterDoc.resolveDocument(raw, { docType: currentDocType });
+      html = resolvedMaster.html;
+      masterCss = resolvedMaster.combinedCss || '';
+    } else {
+      html = currentDocType === 'html' ? raw : marked.parse(raw);
+    }
+    let masterStyleEl = document.getElementById('master-css-style');
+    if (!masterStyleEl && masterCss) {
+      masterStyleEl = document.createElement('style');
+      masterStyleEl.id = 'master-css-style';
+      document.head.appendChild(masterStyleEl);
+    }
+    if (masterStyleEl) {
+      masterStyleEl.textContent = masterCss ? deBuildScopedPreviewCss(masterCss, '#preview-content') : '';
+    }
+    if (window.DeMasterDoc && typeof DeMasterDoc.updateMasterBadge === 'function') {
+      DeMasterDoc.updateMasterBadge();
+    }
+    if (window.DeExternalAssets && typeof DeExternalAssets.applyPreviewCss === 'function') {
+      await DeExternalAssets.applyPreviewCss(raw);
+    }
     const container = document.getElementById('preview-content');
     if (currentViewMode !== 'wysiwyg' || !container.isContentEditable || !container.contains(document.activeElement)) {
       if (currentViewMode === 'wysiwyg') {

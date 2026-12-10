@@ -472,6 +472,71 @@ test('DomSync helpers: setText, setClass, setAttr, and patchListByKey preserve D
   assert.equal(midWin.bottomHeight, (200 - 65) * 40);
 });
 
+test('StateStore: createStore, batch, computed, bindElements, readForm, and writeForm', () => {
+  const StateStore = require(path.join(ROOT, 'js', 'shared', 'state-store.js'));
+
+  const store = StateStore.createStore({ score: 10, weight: 2, label: 'Quiz' });
+  let hits = 0;
+  let lastKeys = [];
+  const unsub = store.subscribe('score', (_s, keys) => {
+    hits++;
+    lastKeys = keys;
+  });
+
+  let computeRuns = 0;
+  const weighted = store.computed(['score', 'weight'], (s) => {
+    computeRuns++;
+    return s.score * s.weight;
+  });
+
+  assert.equal(weighted.get(), 20);
+  assert.equal(weighted.get(), 20);
+  assert.equal(computeRuns, 1);
+
+  assert.equal(store.set('score', 10), false);
+  assert.equal(hits, 0);
+
+  assert.equal(store.set('score', 15), true);
+  assert.equal(hits, 1);
+  assert.deepEqual(lastKeys, ['score']);
+  assert.equal(weighted.get(), 30);
+  assert.equal(computeRuns, 2);
+
+  store.batch(() => {
+    store.set('score', 20);
+    store.set('weight', 3);
+  });
+  assert.equal(hits, 2);
+  assert.equal(weighted.get(), 60);
+
+  unsub();
+  store.set('score', 25);
+  assert.equal(hits, 2);
+
+  // bindElements
+  const bindNodes = [
+    { getAttribute: (n) => (n === 'data-bind' ? 'avg' : null), textContent: '' },
+    { getAttribute: (n) => (n === 'data-bind' ? 'count' : null), textContent: '3' }
+  ];
+  const mockRoot = { querySelectorAll: () => bindNodes };
+  const changedCount = StateStore.bindElements(mockRoot, { avg: 5.5, count: 3 }, {
+    formatters: { avg: (v) => v.toFixed(1) }
+  });
+  assert.equal(changedCount, 1);
+  assert.equal(bindNodes[0].textContent, '5.5');
+
+  // readForm & writeForm
+  const controls = [
+    { getAttribute: (n) => (n === 'name' ? 'title' : n === 'type' ? 'text' : null), value: '' },
+    { getAttribute: (n) => (n === 'name' ? 'duration' : n === 'type' ? 'number' : null), value: '' },
+    { getAttribute: (n) => (n === 'name' ? 'sen' : n === 'type' ? 'checkbox' : null), checked: false }
+  ];
+  const mockForm = { querySelectorAll: () => controls };
+  const written = StateStore.writeForm(mockForm, { title: 'Oral 1', duration: 15, sen: true });
+  assert.equal(written, 3);
+  assert.deepEqual(StateStore.readForm(mockForm), { title: 'Oral 1', duration: 15, sen: true });
+});
+
 test('WordbankSchema: abbreviation expansion, compaction, round-trip, and safeguards', () => {
   const WS = require(path.join(ROOT, 'js', 'shared', 'wordbank-schema.js'));
 

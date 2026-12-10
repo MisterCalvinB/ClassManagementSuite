@@ -390,8 +390,8 @@
   "conSearchFilterGroups": "Groupes",
   "conSearchNoResults": "Aucun résultat trouvé sur ce tableau.",
   "conSearchJumpToBoard": "Aller sur le tableau",
-  "conSearchBtn": "Recherche",
-  "conSearchBtnTitle": "Rechercher des éléments du tableau (Ctrl+F)",
+  "conSearchBtn": "Chercher sur le tableau",
+  "conSearchBtnTitle": "Rechercher sur le tableau actif (Ctrl+F)",
   "conSearchItemPage": "Page {page}",
   "conSearchMatchCount": "{count} résultat{plural}",
   "conSearchSectionPreview": "Aperçu enseignant (lecture seule)",
@@ -1160,5 +1160,9 @@
   "conToastLinesCopiedFromPage": "Lignage copié depuis la page {n}.",
   "conToastLinesAppliedAll": "Lignage appliqué à toutes les pages.",
   "conTbLinesBtn": "Lignes",
-  "conTbLinesTitle": "Lignes du tableau (ligné / quadrillé), couleur, espacement et styles"
+  "conTbLinesTitle": "Lignes du tableau (ligné / quadrillé), couleur, espacement et styles",
+  "conSearchTabLabel": "Recherche vocab",
+  "conEmptyTitle": "Tableau vierge",
+  "conEmptyHint": "Double-cliquez pour ajouter une note, glissez des fichiers/PDF ou ouvrez les modèles.",
+  "conEmptyTemplatesBtn": "Modèles"
 });

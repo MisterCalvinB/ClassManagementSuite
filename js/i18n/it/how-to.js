@@ -353,7 +353,7 @@
   "ht_db_q8": "Come collego gli elementi tra gli strumenti con i tag universali?",
   "ht_db_a8": "<p>Aggiungi <code>#tag</code> o unità a qualsiasi voce per filtrarla subito in Giochi, Creatore Lezioni e Creatore Verifiche.</p>",
   "ht_db_q9": "Come modifico più righe insieme o lancio prompt IA in blocco?",
-  "ht_db_a9": "<p>Seleziona più righe e apri <strong>Strumenti in blocco</strong> per aggiungere tag, formattare o eseguire un prompt IA offline su tutta la selezione.</p>",
+  "ht_db_a9": "<p>Seleziona più righe e apri <strong>Strumenti in blocco</strong> per aggiungere tag, formattare, svuotare campi specifici su tutta la selezione o eseguire un prompt IA offline.</p>",
   "ht_db_q10": "Come stampo liste di vocaboli o esporto una banca?",
   "ht_db_a10": "<p>Clicca <strong>Esporta / Stampa</strong> per creare schede per studenti, flashcard o file JSON/CSV/Excel.</p>",
   "ht_de_q4": "Posso scrivere documenti Typst (.typ) per impaginazione avanzata?",

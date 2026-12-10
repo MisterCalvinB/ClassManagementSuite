@@ -1231,5 +1231,9 @@
   "gsOptionCopyComparePictureDesc": "Copia il rapporto comparativo come immagine WebP negli appunti",
   "gsCopyingPicture": "Creazione immagine WebP...",
   "gsCopyPictureSuccess": "Immagine WebP del prospetto copiata negli appunti",
-  "gsCopyPictureFailed": "Impossibile copiare l'immagine negli appunti"
+  "gsCopyPictureFailed": "Impossibile copiare l'immagine negli appunti",
+  "gsSearchStudentPlaceholder": "Filtra studenti...",
+  "gsFilterMissingOnly": "Solo mancanti",
+  "gsFilterMissingOnlyHelp": "Mostra solo gli studenti senza voto",
+  "gsGradedCountLabel": "Valutati: {graded}/{total}"
 });

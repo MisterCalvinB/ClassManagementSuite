@@ -3,18 +3,18 @@
    ================================================================ */
 
 :root {
-  --bg-1: #ffffff;
+  --bg-1: #f5f5f0;
   --bg-2: #ffffff;
-  --ink: #111;
-  --muted: #111;
-  --accent: #111;
-  --accent-2: #333;
-  --card: #fff;
-  --line: #111;
-  --warn: #b91c1c;
-  --ok: #1f7a38;
-  --shadow: 3px 3px 0 #111;
-  --radius: 6px;
+  --ink: #222222;
+  --muted: #555555;
+  --accent: #333333;
+  --accent-2: #555555;
+  --card: #ffffff;
+  --line: #333333;
+  --warn: #c96b6b;
+  --ok: #6abf8e;
+  --shadow: 3px 3px 0 #555555;
+  --radius: 8px;
 }
 
 * {
@@ -37,7 +37,7 @@ body {
 
 .panel {
   background: var(--card);
-  border: 2px solid #111;
+  border: 2px solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   padding: 20px;
@@ -7100,4 +7100,107 @@ select.nav-btn option {
 .topt-tab-btn.active img.btn-icon,
 .md-toggle-btn.active img.btn-icon {
   filter: brightness(0) invert(1);
+}
+
+/* ── Quick Filter Bar, Sticky Table Columns & Keyboard Nav ── */
+.gs-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.gs-filter-input-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: #ffffff;
+  border: 2px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 #555555;
+  min-width: 210px;
+}
+
+.gs-filter-input {
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink);
+  width: 100%;
+}
+
+.gs-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink);
+  background: #ffffff;
+  border: 2px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 #555555;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.gs-filter-pill:hover {
+  background: #f5f5f0;
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 #555555;
+}
+
+.gs-filter-pill.active {
+  background: #e2c96e;
+  color: #222222;
+}
+
+.gs-graded-pill {
+  margin-left: auto;
+  padding: 4px 10px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #222222;
+  background: #f5f5f0;
+  border: 2px solid var(--line);
+  border-radius: 6px;
+}
+
+.gs-graded-pill:empty {
+  display: none;
+}
+
+#summary-table thead th,
+#test-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+
+#summary-table th:nth-child(2),
+#summary-table td:nth-child(2),
+#test-table th:nth-child(2),
+#test-table td:nth-child(2) {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: inherit;
+}
+
+#summary-table thead th:nth-child(2),
+#test-table thead th:nth-child(2) {
+  z-index: 4;
+}
+
+#test-table tbody tr:focus-visible {
+  outline: 2px solid #5b8fcc;
+  outline-offset: -2px;
+  background-color: #eff6ff !important;
 }

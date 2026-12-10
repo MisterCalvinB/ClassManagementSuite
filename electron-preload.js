@@ -4,7 +4,7 @@ let webFrame = null;
 let webUtils = null;
 
 try {
-  const electronApi = require('electron') || {};
+  const electronApi = /** @type {any} */ (require('electron') || {});
   contextBridge = electronApi.contextBridge || null;
   ipcRenderer = electronApi.ipcRenderer || null;
   webFrame = electronApi.webFrame || null;

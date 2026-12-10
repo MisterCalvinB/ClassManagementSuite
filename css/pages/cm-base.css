@@ -382,9 +382,9 @@ h3 {
   top: 44px;
   right: 12px;
   background: #fff;
-  border: 2px solid #111;
-  border-radius: 8px;
-  box-shadow: 4px 4px 0 #111;
+  border: 2px solid #333333;
+  border-radius: 10px;
+  box-shadow: 4px 4px 0 #555555;
   padding: 14px 14px 10px 14px;
   z-index: 3000;
   min-width: 240px;

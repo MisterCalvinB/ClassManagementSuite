@@ -1,0 +1,29 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "node",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": false,
+    "noImplicitAny": false,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "allowSyntheticDefaultImports": true
+  },
+  "include": [
+    "types/**/*.d.ts",
+    "electron-bridge.js",
+    "electron-preload.js",
+    "js/shared/state-store.js"
+  ],
+  "exclude": [
+    "node_modules",
+    "modules",
+    "dist",
+    "build",
+    "user"
+  ]
+}

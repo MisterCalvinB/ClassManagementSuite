@@ -1894,6 +1894,15 @@ async function deBuildPrintDocumentHtml(overrideTitle = null, overrideBodyHtml =
   } catch (e) { }
 
   const customCss = deStripManagedLayoutCss(cssEditor ? cssEditor.getValue() : '');
+  const rawEditorText = mdEditor ? mdEditor.getValue() : '';
+  const externalCss = (window.DeExternalAssets && typeof DeExternalAssets.resolveAllExternalCss === 'function')
+    ? await DeExternalAssets.resolveAllExternalCss(rawEditorText)
+    : '';
+  let masterCss = '';
+  if (window.DeMasterDoc && typeof DeMasterDoc.hasIncludes === 'function' && DeMasterDoc.hasIncludes(rawEditorText)) {
+    const resolvedMaster = await DeMasterDoc.resolveDocument(rawEditorText, { docType: currentDocType });
+    masterCss = resolvedMaster.combinedCss || '';
+  }
 
   let previewContent = '';
   const previewEl = document.getElementById('preview-content');
@@ -1990,7 +1999,10 @@ async function deBuildPrintDocumentHtml(overrideTitle = null, overrideBodyHtml =
       : '.doc-preview img { max-width: 100%; height: auto; border-radius: 4px; }\n');
 
   const pdfTitle = overrideTitle || getPdfExportBaseName() || 'Document';
-  const scopedCustomCss = deScopeCssForContainer(customCss, '.doc-preview');
+  const scopedCustomCss = deScopeCssForContainer(
+    [externalCss, masterCss, customCss].filter(Boolean).join('\n\n'),
+    '.doc-preview'
+  );
   const printRootResetCss =
     'html, body, body > .doc-preview { border: none !important; box-shadow: none !important; border-radius: 0 !important; margin: 0 !important; padding: 0 !important; max-width: none !important; }';
 
@@ -4069,15 +4081,24 @@ function toggleScriptEditor() {
   if (scriptEditorVisible && scriptEditor) setTimeout(() => scriptEditor.layout(), 30);
 }
 
-function deRunScriptInSandbox() {
+async function deRunScriptInSandbox() {
   const frame = document.getElementById('script-run-frame');
   if (!frame || !mdEditor) return;
-  const extracted = deExtractStyleBlocks(mdEditor.getValue());
+  const raw = mdEditor.getValue();
+  const extracted = deExtractStyleBlocks(raw);
   dePendingScriptText = '';
   const css = deStripManagedLayoutCss(cssEditor ? cssEditor.getValue() : '');
+  const extCss = (window.DeExternalAssets && typeof DeExternalAssets.resolveAllExternalCss === 'function')
+    ? await DeExternalAssets.resolveAllExternalCss(raw)
+    : '';
+  const combinedCss = [extCss, css].filter(s => String(s).trim()).join('\n\n');
   let html = extracted.content;
-  if (css.trim()) html = '<style>\n' + css + '\n</style>\n' + html;
-  html = deInjectInlineScript(html, scriptEditor ? scriptEditor.getValue() : '');
+  if (combinedCss.trim()) html = '<style>\n' + combinedCss + '\n</style>\n' + html;
+  const extJs = (window.DeExternalAssets && typeof DeExternalAssets.resolveAllExternalJs === 'function')
+    ? await DeExternalAssets.resolveAllExternalJs(raw)
+    : '';
+  const combinedJs = [extJs, scriptEditor ? scriptEditor.getValue() : ''].filter(s => String(s).trim()).join('\n\n');
+  html = deInjectInlineScript(html, combinedJs);
   frame.classList.add('visible');
   frame.srcdoc = html;
 }

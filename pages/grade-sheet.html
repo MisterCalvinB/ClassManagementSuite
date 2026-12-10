@@ -228,7 +228,6 @@
         </div>
       </div>
       <button id="btn-add-test-overview" class="btn nav-btn" data-i18n="gsBtnAddTest" data-i18n-help="hhGsAddTestOverview" data-hover-help-accent="green" data-hover-help="Create a {green:**new test**} in any class directly from Overview."><img src="../assets/icons/plus.svg" class="btn-icon" alt="" /> Add Test</button>
-      <button id="btn-compare-classes" class="btn nav-btn" data-i18n="gsBtnCompareClasses" data-i18n-help="hhGsCompareClasses" data-hover-help-accent="blue" data-hover-help="Compare {blue:**performance**} and **distributions** across multiple classes."><img src="../assets/icons/groups.svg" class="btn-icon" alt="" /> Compare Classes</button>
       <button id="btn-add-class" class="btn nav-btn primary" data-i18n="gsBtnNewGradeSheet" data-i18n-help="hhGsNewGradeSheet" data-hover-help-accent="green" data-hover-help="Create a {green:**new class grade sheet**} linked to a *Group Editor* roster."><img src="../assets/icons/plus.svg" class="btn-icon" alt="" /> New Grade Sheet</button>
     </div>
   </div>
@@ -439,7 +438,14 @@
         </div>
       </div>
 
-      <div class="table-wrap" style="margin-top: 10px;">
+      <div id="gs-summary-filter-bar" class="gs-filter-bar">
+        <div class="gs-filter-input-wrap">
+          <img src="../assets/icons/search.svg" class="btn-icon" alt="" />
+          <input id="gs-summary-search" class="gs-filter-input" type="search" data-i18n-placeholder="gsSearchStudentPlaceholder" placeholder="Filter students..." />
+        </div>
+      </div>
+
+      <div class="table-wrap" style="margin-top: 8px;">
         <table id="summary-table">
           <thead></thead>
           <tbody></tbody>
@@ -587,6 +593,17 @@
         <div id="test-top-chips-body" class="gs-top-chips-body">
           <div id="test-top-chips-list" class="gs-top-chips-grid"></div>
         </div>
+      </div>
+
+      <div id="gs-test-filter-bar" class="gs-filter-bar">
+        <div class="gs-filter-input-wrap">
+          <img src="../assets/icons/search.svg" class="btn-icon" alt="" />
+          <input id="gs-test-search" class="gs-filter-input" type="search" data-i18n-placeholder="gsSearchStudentPlaceholder" placeholder="Filter students..." />
+        </div>
+        <button id="gs-test-missing-btn" class="gs-filter-pill" type="button" data-i18n-help="gsFilterMissingOnlyHelp" data-hover-help="Show only students without a grade yet">
+          <span data-i18n="gsFilterMissingOnly">Missing Only</span>
+        </button>
+        <span id="gs-test-graded-pill" class="gs-graded-pill"></span>
       </div>
 
       <div class="table-wrap editable-table">

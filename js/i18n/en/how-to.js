@@ -355,7 +355,7 @@
   "ht_db_q8": "How do I link database items across tools with universal tags?",
   "ht_db_a8": "<p>Add <code>#tags</code> or unit labels to any database record so you can filter and pull matching items in Games, Lesson Creator, and Test Creator.</p>",
   "ht_db_q9": "How do I run batch edits or AI prompts on multiple entries at once?",
-  "ht_db_a9": "<p>Select multiple rows using the checkboxes and open <strong>Batch Tools</strong> to tag, move, format, or run an offline AI prompt across all selected items together.</p>",
+  "ht_db_a9": "<p>Select multiple rows using the checkboxes and open <strong>Batch Tools</strong> to tag, move, format, clear specific fields across all selected records, or run an offline AI prompt together.</p>",
   "ht_db_q10": "How do I print vocabulary sheets or export a bank?",
   "ht_db_a10": "<p>Click <strong>Export / Print</strong> to generate clean student vocabulary sheets, flashcards, or shareable JSON/CSV/Excel files.</p>",
   "ht_de_q4": "Can I write Typst (.typ) documents for academic typesetting?",

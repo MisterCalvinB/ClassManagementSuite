@@ -353,7 +353,7 @@
   "ht_db_q8": "Wie verknüpfe ich Einträge toolübergreifend mit Tags?",
   "ht_db_a8": "<p>Fügen Sie <code>#tags</code> oder Einheiten hinzu, um passende Einträge in Spielen, Stunden- und Test-Editor sofort zu filtern.</p>",
   "ht_db_q9": "Wie führe ich Stapelbearbeitungen oder KI-Prompts auf mehrere Zeilen aus?",
-  "ht_db_a9": "<p>Markieren Sie mehrere Zeilen und öffnen Sie <strong>Stapel-Tools</strong>, um gemeinsam zu taggen, zu formatieren oder KI-Prompts auszuführen.</p>",
+  "ht_db_a9": "<p>Markieren Sie mehrere Zeilen und öffnen Sie <strong>Stapel-Tools</strong>, um gemeinsam zu taggen, zu formatieren, bestimmte Felder zu leeren oder KI-Prompts auszuführen.</p>",
   "ht_db_q10": "Wie drucke ich Vokabellisten oder exportiere eine Bank?",
   "ht_db_a10": "<p>Über <strong>Export / Drucken</strong> erzeugen Sie saubere Schülerlisten, Lernkarten oder JSON/CSV/Excel-Dateien.</p>",
   "ht_de_q4": "Kann ich Typst-Dokumente (.typ) für professionellen Satz schreiben?",

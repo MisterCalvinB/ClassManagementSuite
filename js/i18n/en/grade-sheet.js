@@ -1231,5 +1231,9 @@
   "gsOptionCopyComparePictureDesc": "Copy class comparison report as a WebP image to clipboard",
   "gsCopyingPicture": "Rendering WebP picture...",
   "gsCopyPictureSuccess": "Copied grade sheet picture (WebP) to clipboard",
-  "gsCopyPictureFailed": "Could not copy picture to clipboard"
+  "gsCopyPictureFailed": "Could not copy picture to clipboard",
+  "gsSearchStudentPlaceholder": "Filter students...",
+  "gsFilterMissingOnly": "Missing Only",
+  "gsFilterMissingOnlyHelp": "Show only students without a grade yet",
+  "gsGradedCountLabel": "Graded: {graded}/{total}"
 });

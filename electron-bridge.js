@@ -547,10 +547,15 @@
     return getDesktopApi().pickAndReadFile({ filters: filters || [] });
   }
 
+  /**
+   * @param {string} absolutePath
+   * @param {string | Record<string, any>} [encoding="utf8"]
+   * @param {Record<string, any>} [options={}]
+   */
   async function readDiskFile(absolutePath, encoding = "utf8", options = {}) {
     if (!isElectron()) return null;
     const req = (typeof encoding === 'object' && encoding !== null)
-      ? { absolutePath, ...encoding }
+      ? { absolutePath, .../** @type {Record<string, any>} */ (encoding) }
       : { absolutePath, encoding, ...(options || {}) };
     return getDesktopApi().readDiskFile(req);
   }
@@ -1656,7 +1661,6 @@
     exportOdt,
     readOdtFile,
     resetFolders,
-    resolvePath,
     restoreZip,
     saveBlob,
     saveFile,
@@ -2033,8 +2037,9 @@
   // instead of navigating the current tool window away and losing active state.
   function wireExternalLinks() {
     document.addEventListener('click', function (event) {
-      const anchor = event.target && typeof event.target.closest === 'function'
-        ? event.target.closest('a[href]')
+      const target = /** @type {Element | null} */ (event.target);
+      const anchor = target && typeof target.closest === 'function'
+        ? target.closest('a[href]')
         : null;
       if (!anchor) return;
 
@@ -2070,7 +2075,8 @@
     const nav = document.getElementById('app-nav') || document.getElementById('menu');
     if (!nav) return;
     nav.addEventListener('click', function (event) {
-      const link = event.target.closest('a.nav-link[href], a.hm-item[href]');
+      const target = /** @type {Element | null} */ (event.target);
+      const link = target ? target.closest('a.nav-link[href], a.hm-item[href]') : null;
       if (!link) return;
       event.preventDefault();
       const rawHref = link.getAttribute('href') || '';
@@ -2085,7 +2091,7 @@
     const hm = document.getElementById('app-hamburger');
     if (!hm) return;
     document.addEventListener('click', function (e) {
-      if (!hm.contains(e.target)) hm.classList.remove('open');
+      if (!hm.contains(/** @type {Node | null} */ (e.target))) hm.classList.remove('open');
     });
   }
 
@@ -2267,7 +2273,7 @@
 
       if (typeof window.BroadcastChannel === 'function') {
         const OrigBC = window.BroadcastChannel;
-        window.BroadcastChannel = function (name) {
+        window.BroadcastChannel = /** @type {typeof BroadcastChannel} */ (/** @type {unknown} */ (function (name) {
           const ch = new OrigBC(name);
           const origPost = ch.postMessage.bind(ch);
           ch.postMessage = function (msg) {
@@ -2282,7 +2288,7 @@
             }
           });
           return ch;
-        };
+        }));
         window.BroadcastChannel.prototype = OrigBC.prototype;
       }
 

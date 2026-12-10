@@ -6,6 +6,7 @@
   "main": "electron-main.js",
   "scripts": {
     "start": "electron .",
+    "typecheck": "tsc --noEmit",
     "test": "node --test scripts/test-app.js",
     "test:e2e": "node --test scripts/test-e2e.js",
     "test:pw": "playwright test",

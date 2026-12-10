@@ -1600,6 +1600,27 @@ window.addEventListener('DOMContentLoaded', function () {
   document.getElementById('btn-close-preview').addEventListener('click', hideFullPreview);
   document.getElementById('btn-toggle-css-editor').addEventListener('click', toggleCssEditor);
   document.getElementById('btn-toggle-script-editor').addEventListener('click', toggleScriptEditor);
+  document.getElementById('btn-de-external-assets')?.addEventListener('click', () => {
+    if (window.DeExternalAssets) DeExternalAssets.openModal();
+  });
+  document.getElementById('btn-de-master-docs')?.addEventListener('click', () => {
+    closeAllNavGroups(null);
+    if (window.DeMasterDoc) DeMasterDoc.openModal();
+  });
+  document.getElementById('btn-de-master-badge')?.addEventListener('click', () => {
+    if (window.DeMasterDoc) DeMasterDoc.openModal();
+  });
+  document.getElementById('btn-de-merge-docs')?.addEventListener('click', () => {
+    closeAllNavGroups(null);
+    if (window.DeMergeSplit) DeMergeSplit.openMergeModal();
+  });
+  document.getElementById('btn-de-split-doc')?.addEventListener('click', () => {
+    closeAllNavGroups(null);
+    if (window.DeMergeSplit) DeMergeSplit.openSplitModal();
+  });
+  if (window.DeExternalAssets && typeof DeExternalAssets.wireEvents === 'function') DeExternalAssets.wireEvents();
+  if (window.DeMasterDoc && typeof DeMasterDoc.wireEvents === 'function') DeMasterDoc.wireEvents();
+  if (window.DeMergeSplit && typeof DeMergeSplit.wireEvents === 'function') DeMergeSplit.wireEvents();
   if (window.DeMiniDb && typeof DeMiniDb.wireEvents === 'function') DeMiniDb.wireEvents();
   document.getElementById('btn-script-run').addEventListener('click', deRunScriptInSandbox);
   document.getElementById('btn-script-insert').addEventListener('click', deInsertScriptHelperSnippet);

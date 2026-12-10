@@ -390,8 +390,8 @@
   "conSearchFilterGroups": "Groups",
   "conSearchNoResults": "No matches found on this board.",
   "conSearchJumpToBoard": "Jump to on Board",
-  "conSearchBtn": "Search",
-  "conSearchBtnTitle": "Search board items (Ctrl+F)",
+  "conSearchBtn": "Find on Board",
+  "conSearchBtnTitle": "Find items on current board (Ctrl+F)",
   "conSearchItemPage": "Page {page}",
   "conSearchMatchCount": "{count} match{plural}",
   "conSearchSectionPreview": "Teacher View Preview",
@@ -1159,5 +1159,9 @@
   "conToastLinesCopiedFromPage": "Copied ruling from page {n}.",
   "conToastLinesAppliedAll": "Ruling applied to all pages.",
   "conTbLinesBtn": "Lines",
-  "conTbLinesTitle": "Board lines (lined / squared), colour, spacing & styles"
+  "conTbLinesTitle": "Board lines (lined / squared), colour, spacing & styles",
+  "conSearchTabLabel": "Vocab Search",
+  "conEmptyTitle": "Blank Board",
+  "conEmptyHint": "Double-click anywhere to add a note, drop files/PDFs, or open Templates.",
+  "conEmptyTemplatesBtn": "Templates"
 });

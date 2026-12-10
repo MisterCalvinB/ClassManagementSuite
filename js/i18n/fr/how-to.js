@@ -355,7 +355,7 @@
   "ht_db_q8": "Comment relier les éléments entre les outils avec des tags universels ?",
   "ht_db_a8": "<p>Ajoutez des <code>#tags</code> ou noms d'unité à vos fiches pour filtrer et retrouver les mêmes éléments dans Jeux, le Créateur de cours et le Créateur de tests.</p>",
   "ht_db_q9": "Comment modifier plusieurs fiches en lot ou lancer des requêtes IA groupées ?",
-  "ht_db_a9": "<p>Cochez plusieurs lignes et ouvrez <strong>Outils par lot</strong> pour taguer, formater ou appliquer une requête IA hors ligne à toute la sélection.</p>",
+  "ht_db_a9": "<p>Cochez plusieurs lignes et ouvrez <strong>Outils par lot</strong> pour taguer, formater, vider certains champs sur toute la sélection ou appliquer une requête IA hors ligne.</p>",
   "ht_db_q10": "Comment imprimer des fiches de vocabulaire ou exporter une banque ?",
   "ht_db_a10": "<p>Cliquez sur <strong>Exporter / Imprimer</strong> pour générer des listes imprimables, des cartes mémoire ou des fichiers JSON/CSV/Excel.</p>",
   "ht_de_q4": "Puis-je rédiger des documents Typst (.typ) pour une mise en page académique ?",

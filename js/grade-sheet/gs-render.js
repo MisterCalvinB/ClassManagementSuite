@@ -1256,6 +1256,7 @@
       }
 
       updateNavTabs();
+      if (typeof applySummaryTableFilter === 'function') applySummaryTableFilter();
     }
 
     function calcStats(values) {
@@ -1444,6 +1445,7 @@
       classObj.students.forEach(student => {
         const tr = document.createElement("tr");
         tr.dataset.studentId = student.id;
+        tr.tabIndex = 0;
         const isAbsent = isStudentAbsentForTest(student.id, config);
         if (isAbsent) {
           tr.classList.add("student-row-absent");
@@ -1533,6 +1535,7 @@
         const tdGrade = document.createElement("td");
         tdGrade.className = "td-grade-display";
         const displayGrade = getTestDisplayGrade(student, classObj, sem, testIndex);
+        tr.dataset.hasGrade = (displayGrade != null && !Number.isNaN(Number(displayGrade))) ? "1" : "0";
         tdGrade.textContent = displayGrade == null ? "—" : String(displayGrade);
         tdGrade.style.cursor = "pointer";
         tdGrade.title = t('gsClickEditGrade');
@@ -1608,7 +1611,112 @@
       // — Statistics rows —
       renderTestSheetStats(tbody, classObj, sem, testIndex, config, perCritStats);
 
+      const gradedPill = document.getElementById("gs-test-graded-pill");
+      if (gradedPill) {
+        const totalCount = classObj.students.length;
+        const gradedCount = classObj.students.filter(st => {
+          const g = getTestDisplayGrade(st, classObj, sem, testIndex);
+          return g != null && !Number.isNaN(Number(g));
+        }).length;
+        gradedPill.textContent = typeof tFmt === 'function'
+          ? tFmt('gsGradedCountLabel', { graded: gradedCount, total: totalCount })
+          : `Graded: ${gradedCount}/${totalCount}`;
+      }
+      if (typeof applyTestTableFilter === 'function') applyTestTableFilter();
+
     }
+
+    function applySummaryTableFilter() {
+      const input = document.getElementById("gs-summary-search");
+      const tbody = document.querySelector("#summary-table tbody");
+      if (!tbody) return;
+      const q = input ? String(input.value || '').trim().toLowerCase() : '';
+      const rows = tbody.querySelectorAll("tr");
+      rows.forEach(tr => {
+        if (tr.dataset.statsRow || tr.classList.contains("summary-stat-row")) return;
+        if (!q) {
+          tr.style.display = "";
+          return;
+        }
+        const txt = (tr.textContent || "").toLowerCase();
+        tr.style.display = txt.includes(q) ? "" : "none";
+      });
+    }
+
+    function applyTestTableFilter() {
+      const input = document.getElementById("gs-test-search");
+      const missingBtn = document.getElementById("gs-test-missing-btn");
+      const tbody = document.querySelector("#test-table tbody");
+      if (!tbody) return;
+      const q = input ? String(input.value || '').trim().toLowerCase() : '';
+      const missingOnly = !!(missingBtn && missingBtn.classList.contains("active"));
+      const rows = tbody.querySelectorAll("tr[data-student-id]");
+      rows.forEach(tr => {
+        const matchesQuery = !q || (tr.textContent || "").toLowerCase().includes(q);
+        const matchesMissing = !missingOnly || tr.dataset.hasGrade !== "1";
+        tr.style.display = (matchesQuery && matchesMissing) ? "" : "none";
+      });
+    }
+
+    (function initGsTableUxEnhancements() {
+      function wire() {
+        const sumSearch = document.getElementById("gs-summary-search");
+        if (sumSearch && !sumSearch.dataset.gsUxWired) {
+          sumSearch.dataset.gsUxWired = "1";
+          sumSearch.addEventListener("input", applySummaryTableFilter);
+        }
+
+        const testSearch = document.getElementById("gs-test-search");
+        if (testSearch && !testSearch.dataset.gsUxWired) {
+          testSearch.dataset.gsUxWired = "1";
+          testSearch.addEventListener("input", applyTestTableFilter);
+        }
+
+        const missingBtn = document.getElementById("gs-test-missing-btn");
+        if (missingBtn && !missingBtn.dataset.gsUxWired) {
+          missingBtn.dataset.gsUxWired = "1";
+          missingBtn.addEventListener("click", () => {
+            missingBtn.classList.toggle("active");
+            applyTestTableFilter();
+          });
+        }
+
+        const testTable = document.getElementById("test-table");
+        if (testTable && !testTable.dataset.gsKeyNavWired) {
+          testTable.dataset.gsKeyNavWired = "1";
+          testTable.addEventListener("keydown", ev => {
+            const tr = ev.target && ev.target.closest ? ev.target.closest("tbody tr[data-student-id]") : null;
+            if (!tr) return;
+            if (ev.target.closest("input, textarea, select")) return;
+
+            if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+              ev.preventDefault();
+              const visibleRows = Array.from(testTable.querySelectorAll("tbody tr[data-student-id]"))
+                .filter(r => r.style.display !== "none");
+              const idx = visibleRows.indexOf(tr);
+              if (idx === -1) return;
+              const nextIdx = ev.key === "ArrowDown"
+                ? Math.min(visibleRows.length - 1, idx + 1)
+                : Math.max(0, idx - 1);
+              const nextRow = visibleRows[nextIdx];
+              if (nextRow) {
+                nextRow.focus();
+                nextRow.scrollIntoView({ block: "nearest" });
+              }
+            } else if (ev.key === "Enter") {
+              ev.preventDefault();
+              tr.click();
+            }
+          });
+        }
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", wire);
+      } else {
+        wire();
+      }
+    })();
 
     function renderTestSheetStats(tbody, classObj, sem, testIndex, config, perCritStats) {
       // Remove any existing stats rows
@@ -1737,6 +1845,7 @@
         tbody.appendChild(totTr);
       }
       updateNavTabs();
+      if (typeof applySummaryTableFilter === 'function') applySummaryTableFilter();
     }
 
     // ── Config popups ─────────────────────────────────────────────

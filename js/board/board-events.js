@@ -6790,6 +6790,40 @@
         window.conApplyBoardLines();
       }
     })();
+
+    // Blank-Canvas Empty Hint
+    (function wireEmptyHint() {
+      var tplBtn = document.getElementById('con-empty-templates-btn');
+      if (tplBtn && !tplBtn.dataset.hudWired) {
+        tplBtn.dataset.hudWired = '1';
+        tplBtn.addEventListener('click', function () {
+          var libBtn = document.getElementById('con-tb-btn-library');
+          if (libBtn) libBtn.click();
+        });
+      }
+
+      var board = document.getElementById('constellation-board');
+      var hint = document.getElementById('con-empty-hint');
+      if (board && hint) {
+        var hintRaf = 0;
+        var syncEmptyHint = function () {
+          hintRaf = 0;
+          var hasItems = !!(
+            board.querySelector('.con-node, .con-note-card, .con-shape-el, .con-table-wrap, .con-group-box') ||
+            (Array.isArray(window.conDrawings) && window.conDrawings.length > 0)
+          );
+          var nextDisplay = hasItems ? 'none' : 'flex';
+          if (hint.style.display !== nextDisplay) {
+            hint.style.display = nextDisplay;
+          }
+        };
+        syncEmptyHint();
+        var obs = new MutationObserver(function () {
+          if (!hintRaf) hintRaf = requestAnimationFrame(syncEmptyHint);
+        });
+        obs.observe(board, { childList: true });
+      }
+    })();
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', bindBoardEvents);

@@ -1231,5 +1231,9 @@
   "gsOptionCopyComparePictureDesc": "Copier le rapport comparatif en image WebP dans le presse-papiers",
   "gsCopyingPicture": "Génération de l'image WebP...",
   "gsCopyPictureSuccess": "Image WebP du relevé copiée dans le presse-papiers",
-  "gsCopyPictureFailed": "Impossible de copier l'image dans le presse-papiers"
+  "gsCopyPictureFailed": "Impossible de copier l'image dans le presse-papiers",
+  "gsSearchStudentPlaceholder": "Filtrer les élèves...",
+  "gsFilterMissingOnly": "Manquants",
+  "gsFilterMissingOnlyHelp": "Afficher uniquement les élèves sans note",
+  "gsGradedCountLabel": "Notés : {graded}/{total}"
 });

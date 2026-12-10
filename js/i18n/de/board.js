@@ -390,8 +390,8 @@
   "conSearchFilterGroups": "Gruppen",
   "conSearchNoResults": "Keine Treffer auf dieser Tafel gefunden.",
   "conSearchJumpToBoard": "Auf der Tafel anzeigen",
-  "conSearchBtn": "Suche",
-  "conSearchBtnTitle": "Tafel-Elemente durchsuchen (Ctrl+F)",
+  "conSearchBtn": "Auf Board suchen",
+  "conSearchBtnTitle": "Elemente auf dem Board suchen (Ctrl+F)",
   "conSearchItemPage": "Seite {page}",
   "conSearchMatchCount": "{count} Treffer",
   "conSearchSectionPreview": "Lehreransicht-Vorschau (schreibgeschützt)",
@@ -1159,5 +1159,9 @@
   "conToastLinesCopiedFromPage": "Linien von Seite {n} kopiert.",
   "conToastLinesAppliedAll": "Linien auf alle Seiten angewendet.",
   "conTbLinesBtn": "Linien",
-  "conTbLinesTitle": "Tafellinien (liniert / kariert), Farbe, Abstand & Stile"
+  "conTbLinesTitle": "Tafellinien (liniert / kariert), Farbe, Abstand & Stile",
+  "conSearchTabLabel": "Wortschatzsuche",
+  "conEmptyTitle": "Leeres Board",
+  "conEmptyHint": "Doppelklicken für eine Notiz, Dateien/PDFs ablegen oder Vorlagen öffnen.",
+  "conEmptyTemplatesBtn": "Vorlagen"
 });

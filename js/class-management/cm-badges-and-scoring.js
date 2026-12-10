@@ -64,6 +64,35 @@
             writeClipboard(text, function () { showToast(t('alert_data_copied')); });
         }
 
+        function toggleStudentAbsent(student) {
+            if (!student) return;
+            student.isAbsent = !student.isAbsent;
+            if (student.isAbsent) {
+                delete student.teamId;
+                delete student.role;
+                student.isPicked = false;
+            } else {
+                student.isPicked = false;
+            }
+            logHistory('attendance', student.name, student.isAbsent ? 'Marked absent' : 'Marked present', { studentId: student.id, isAbsent: student.isAbsent });
+            renderRoster();
+            renderRanking();
+            if (typeof cmsSyncStudentAbsenceToGradeSheet === 'function') {
+                cmsSyncStudentAbsenceToGradeSheet(student, student.isAbsent);
+            }
+            if (typeof autosaveToDb === 'function') {
+                autosaveToDb('attendance');
+            }
+        }
+
+        window.cmToggleStudentAbsentById = function (studentId) {
+            if (!selectedGroupName || !studentGroups[selectedGroupName]) return false;
+            const student = studentGroups[selectedGroupName].find(s => String(s.id) === String(studentId));
+            if (!student) return false;
+            toggleStudentAbsent(student);
+            return true;
+        };
+
         function handleRosterContextAction(action) {
             if (!selectedGroupName || rosterContextStudentId == null) return;
 
@@ -109,20 +138,7 @@
             }
 
             if (action === 'absent') {
-                student.isAbsent = !student.isAbsent;
-                if (student.isAbsent) {
-                    delete student.teamId;
-                    delete student.role;
-                    student.isPicked = false;
-                } else {
-                    student.isPicked = false;
-                }
-                logHistory('attendance', student.name, student.isAbsent ? 'Marked absent' : 'Marked present', { studentId: student.id, isAbsent: student.isAbsent });
-                renderRoster();
-                renderRanking();
-                if (typeof cmsSyncStudentAbsenceToGradeSheet === 'function') {
-                    cmsSyncStudentAbsenceToGradeSheet(student, student.isAbsent);
-                }
+                toggleStudentAbsent(student);
             }
 
             if (action === 'flag') {

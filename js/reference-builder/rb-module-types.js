@@ -37,7 +37,7 @@
     {
       id: 'definition',
       nameKey: 'rbTypeDefinition',
-      defaultName: 'Definition / Concept',
+      defaultName: 'Definition',
       icon: 'dictionary.svg',
       color: '#5b8fcc',
       styleVariant: 'callout',
@@ -49,7 +49,7 @@
     {
       id: 'rule',
       nameKey: 'rbTypeRule',
-      defaultName: 'Rule / Grammar Point',
+      defaultName: 'Rule',
       icon: 'document-editor.svg',
       color: '#8b7cc2',
       styleVariant: 'callout',
@@ -61,7 +61,7 @@
     {
       id: 'example',
       nameKey: 'rbTypeExample',
-      defaultName: 'Example / Case Study',
+      defaultName: 'Example',
       icon: 'lesson-creator.svg',
       color: '#6abf8e',
       styleVariant: 'card',
@@ -73,7 +73,7 @@
     {
       id: 'tip',
       nameKey: 'rbTypeTip',
-      defaultName: 'Tip / Mnemonic',
+      defaultName: 'Tip',
       icon: 'lightbulb.svg',
       color: '#e2c96e',
       styleVariant: 'callout',
@@ -84,7 +84,7 @@
     {
       id: 'warning',
       nameKey: 'rbTypeWarning',
-      defaultName: 'Warning / Common Pitfall',
+      defaultName: 'Warning',
       icon: 'warning.svg',
       color: '#c96b6b',
       styleVariant: 'callout',
@@ -95,7 +95,7 @@
     {
       id: 'procedure',
       nameKey: 'rbTypeProcedure',
-      defaultName: 'Procedure / Lab Protocol',
+      defaultName: 'Procedure',
       icon: 'check.svg',
       color: '#5b8fcc',
       styleVariant: 'card',
@@ -107,7 +107,7 @@
     {
       id: 'table',
       nameKey: 'rbTypeTable',
-      defaultName: 'Comparison / Data Table',
+      defaultName: 'Table',
       icon: 'table.svg',
       color: '#6abf8e',
       styleVariant: 'table',
@@ -119,7 +119,7 @@
     {
       id: 'picture',
       nameKey: 'rbTypePicture',
-      defaultName: 'Picture / Diagram',
+      defaultName: 'Picture',
       icon: 'board.svg',
       color: '#e2c96e',
       styleVariant: 'media',
@@ -132,7 +132,7 @@
     {
       id: 'video',
       nameKey: 'rbTypeVideo',
-      defaultName: 'Video Embed',
+      defaultName: 'Video',
       icon: 'media-converter.svg',
       color: '#8b7cc2',
       styleVariant: 'media',
@@ -144,7 +144,7 @@
     {
       id: 'quiz',
       nameKey: 'rbTypeQuiz',
-      defaultName: 'Interactive Quiz',
+      defaultName: 'Quiz',
       icon: 'learning-tools.svg',
       color: '#6abf8e',
       styleVariant: 'quiz',
@@ -155,7 +155,7 @@
     {
       id: 'tool_link',
       nameKey: 'rbTypeToolLink',
-      defaultName: 'CMT Tool Link',
+      defaultName: 'Tool Link',
       icon: 'zap.svg',
       color: '#5b8fcc',
       styleVariant: 'links',
@@ -167,13 +167,26 @@
     {
       id: 'summary',
       nameKey: 'rbTypeSummary',
-      defaultName: 'Summary / Key Takeaways',
+      defaultName: 'Summary',
       icon: 'reference-builder.svg',
       color: '#e2c96e',
       styleVariant: 'card',
       fields: [
         { key: 'bullets', labelKey: 'rbFieldKeyPoints', defaultLabel: 'Key Takeaways', kind: 'list' },
         { key: 'body', labelKey: 'rbFieldSummary', defaultLabel: 'Closing Synthesis', kind: 'richtext' }
+      ]
+    },
+    {
+      id: 'custom_block',
+      nameKey: 'rbTypeCustomBlock',
+      defaultName: 'Custom Block',
+      icon: 'document-editor.svg',
+      color: '#333333',
+      styleVariant: 'minimal',
+      fields: [
+        { key: 'mode', labelKey: 'rbFieldCustomMode', defaultLabel: 'Format', kind: 'select', options: ['markdown', 'html'] },
+        { key: 'body', labelKey: 'rbFieldCustomCode', defaultLabel: 'HTML / Markdown Content', kind: 'code_richtext' },
+        { key: 'css', labelKey: 'rbFieldCustomCss', defaultLabel: 'Custom CSS (optional)', kind: 'code_css' }
       ]
     }
   ];
@@ -219,6 +232,9 @@
         case 'tool_link':
           data[f.key] = [];
           break;
+        case 'select':
+          data[f.key] = (Array.isArray(f.options) && f.options[0]) || '';
+          break;
         default:
           data[f.key] = '';
           break;
@@ -252,6 +268,55 @@
     };
   }
 
+  function convertModuleType(mod, targetTypeId, customTypes) {
+    if (!mod) return mod;
+    var oldType = getTypeById(mod.typeId, customTypes);
+    var newType = getTypeById(targetTypeId, customTypes);
+    var oldData = (mod.data && typeof mod.data === 'object') ? JSON.parse(JSON.stringify(mod.data)) : {};
+    var nextData = createDefaultDataForType(newType);
+
+    Object.keys(nextData).forEach(function (k) {
+      if (oldData[k] !== undefined) nextData[k] = oldData[k];
+    });
+
+    // Preserve primary rich text / text / list content across differing field keys
+    var oldFields = Array.isArray(oldType.fields) ? oldType.fields : [];
+    var newFields = Array.isArray(newType.fields) ? newType.fields : [];
+
+    var firstOldRich = oldFields.find(function (f) { return (f.kind === 'richtext' || f.kind === 'code_richtext' || f.kind === 'text') && String(oldData[f.key] || '').trim(); });
+    var firstNewRich = newFields.find(function (f) { return f.kind === 'richtext' || f.kind === 'code_richtext'; });
+    if (firstNewRich && !String(nextData[firstNewRich.key] || '').trim() && firstOldRich) {
+      nextData[firstNewRich.key] = String(oldData[firstOldRich.key]);
+    }
+
+    var firstOldList = oldFields.find(function (f) { return f.kind === 'list' && Array.isArray(oldData[f.key]) && oldData[f.key].some(function (x) { return typeof x === 'object' ? String(x.text || '').trim() : String(x || '').trim(); }); });
+    var firstNewList = newFields.find(function (f) { return f.kind === 'list'; });
+    if (firstNewList && firstOldList && firstNewList.key !== firstOldList.key) {
+      var curList = nextData[firstNewList.key];
+      var isDefaultEmpty = !Array.isArray(curList) || (curList.length === 1 && !String(curList[0] || '').trim());
+      if (isDefaultEmpty) nextData[firstNewList.key] = oldData[firstOldList.key];
+    }
+
+    var firstOldText = oldFields.find(function (f) { return f.kind === 'text' && String(oldData[f.key] || '').trim(); });
+    var firstNewText = newFields.find(function (f) { return f.kind === 'text'; });
+    if (firstNewText && !String(nextData[firstNewText.key] || '').trim() && firstOldText) {
+      nextData[firstNewText.key] = String(oldData[firstOldText.key]);
+    }
+
+    mod.typeId = newType.id;
+    mod.data = nextData;
+    if (!mod.title || mod.title === oldType.defaultName) {
+      mod.title = newType.defaultName;
+    }
+    if (mod.accentColor === oldType.color) {
+      mod.accentColor = newType.color;
+    }
+    if (mod.layoutStyle === oldType.styleVariant) {
+      mod.layoutStyle = newType.styleVariant;
+    }
+    return mod;
+  }
+
   root.RbModuleTypes = {
     AVAILABLE_ICONS: AVAILABLE_ICONS,
     ACCENT_PALETTE: ACCENT_PALETTE,
@@ -259,6 +324,7 @@
     getAllTypes: getAllTypes,
     getTypeById: getTypeById,
     createDefaultDataForType: createDefaultDataForType,
-    createCustomTypeObj: createCustomTypeObj
+    createCustomTypeObj: createCustomTypeObj,
+    convertModuleType: convertModuleType
   };
 })(typeof window !== 'undefined' ? window : globalThis);

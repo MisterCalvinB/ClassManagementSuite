@@ -1446,15 +1446,15 @@
             </div>
 
             <!-- Lesson Plan Choice Modal for Multiple Plans -->
-            <div class="modal-overlay" id="clr-plan-detected-modal" style="display:none; z-index:99999;">
-                <div class="modal-content" style="max-width:520px; width:90%; border:3px solid #111; box-shadow:5px 5px 0 #111; border-radius:8px; padding:20px; background:#fff;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                        <h3 style="margin:0; font-weight:900; font-size:1.1rem;"><span data-i18n="cm_selectLessonPlanTitle">Select Lesson Plan</span></h3>
+            <div class="modal-overlay cm-plan-detected-overlay" id="clr-plan-detected-modal" style="display:none;">
+                <div class="modal-content cm-plan-detected-card">
+                    <div class="cm-plan-detected-hdr">
+                        <h3 class="cm-plan-detected-title"><span data-i18n="cm_selectLessonPlanTitle">Select Lesson Plan</span></h3>
                         <button type="button" class="icon-btn neo-icon-btn neo-close-btn" data-cmev-203="1" aria-label="Close"><img src="../assets/icons/close.svg" class="neo-icon" alt="" /></button>
                     </div>
-                    <p id="clr-plan-detected-desc" style="font-size:0.88rem; margin-bottom:14px; line-height:1.4; color:#333;" data-i18n="cm_selectLessonPlanPrompt">Multiple lesson plans were found for this class today. Choose one to load:</p>
-                    <div id="clr-multiple-plans-list" style="display:flex; flex-direction:column; gap:8px; max-height:280px; overflow-y:auto; margin-bottom:16px;"></div>
-                    <div style="display:flex; justify-content:flex-end; gap:10px;">
+                    <p id="clr-plan-detected-desc" class="cm-plan-detected-desc" data-i18n="cm_selectLessonPlanPrompt">Multiple lesson plans were found for this class today. Choose one to load:</p>
+                    <div id="clr-multiple-plans-list" class="cm-plan-detected-list"></div>
+                    <div class="cm-plan-detected-actions">
                         <button class="action-btn" data-cmev-204="1" data-i18n="btnCancel">Cancel</button>
                     </div>
                 </div>
@@ -1466,18 +1466,29 @@
                     <h2 data-i18n-prefix="students_label">Students <span id="students-present-count"
                             style="font-weight:normal; font-size:0.85em; color:#666;"></span>: <span
                             id="display-name">--</span><span id="cms-badge-set-chip" class="badge-set-chip" style="display:none;" data-cmev-207="1" data-hover-help="Badge set"><img src="../assets/icons/award.svg" class="btn-icon" alt="" /><span id="cms-badge-set-chip-label">Default</span></span></h2>
-                    <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                        <div id="cm-session-tags-pills" style="display:inline-flex; gap:4px; align-items:center; flex-wrap:wrap;"></div>
+                    <div class="cm-roster-header-actions">
+                        <div id="cm-session-tags-pills" class="cm-session-tags-pills"></div>
+                        <button type="button" id="cm-attendance-mode-btn" class="cm-header-toggle-btn"
+                            data-hover-help="Click any student card to toggle Present / Absent"
+                            data-i18n-help="cm_attendance_mode_help">
+                            <img src="../assets/icons/user-check.svg" class="btn-icon" alt="" />
+                            <span data-i18n="cm_attendance_mode">Attendance</span>
+                        </button>
+                        <button type="button" id="cm-density-toggle-btn" class="cm-header-toggle-btn"
+                            data-hover-help="Toggle compact or comfortable roster density"
+                            data-i18n-help="cm_density_help">
+                            <img src="../assets/icons/compact.svg" class="btn-icon" alt="" />
+                            <span id="cm-density-toggle-label" data-i18n="cm_density_compact">Compact</span>
+                        </button>
                     </div>
                 </div>
-                <div id="cms-plan-chip"
-                    style="display:none; font-size:0.76rem; padding:3px 8px; color:#0f766e; background:#f0fdf4; border:1px solid #ccfbf1; border-radius:6px; align-items:center; gap:4px; cursor:pointer; width:fit-content; max-width:max-content; align-self:flex-start; margin:2px 0 6px;"
+                <div id="cms-plan-chip" class="cm-plan-chip" style="display:none;"
                     data-cmev-208="1" data-hover-help="Open seating plan in Class Plan">
                     <img src="../assets/icons/copy.svg" class="btn-icon" alt="" /> <button id="cms-plan-chip-btn"
-                        style="background:none;border:none;color:#0f766e;cursor:pointer;font-size:0.76rem;font-weight:700;padding:0;text-decoration:underline;"
+                        class="cm-plan-chip-btn"
                         data-cmev-209="1"></button>
                 </div>
-                <div id="roster-plan-toolbar" style="display:none; padding:2px 4px 4px; flex-wrap:wrap; gap:2px;">
+                <div id="roster-plan-toolbar" class="cm-roster-plan-toolbar" style="display:none;">
                     <button class="rsp-item rsp-item-black" data-cmev-210="1"
                         data-hover-help="Automatically fill seats grouping present students by team" data-i18n="rp_group_teams"
                         data-i18n-help="rp_group_teams_title"><img src="../assets/icons/dice.svg" class="btn-icon"
@@ -1500,6 +1511,10 @@
                     </button>
                     <button type="button" class="cm-exam-exit-btn" data-cmev-214="1"
                         data-hover-help="Exit Exam Session" data-i18n-help="ctx_exit_exam_session"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:13px;height:13px;" /></button>
+                </div>
+                <div id="cm-attendance-banner" class="cm-attendance-banner" style="display:none;">
+                    <img src="../assets/icons/user-check.svg" class="btn-icon" alt="" />
+                    <span data-i18n="cm_attendance_mode_help">Click any student card to toggle Present / Absent</span>
                 </div>
                 <ul id="roster-list" class="roster-list">
                     <li style="color:#999; padding: 20px; text-align: center;" data-i18n="roster_select_group">Select a

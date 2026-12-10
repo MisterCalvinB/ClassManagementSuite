@@ -45,6 +45,9 @@
         <button class="nav-pop-item" id="btn-save-all-doc"><span data-i18n="btnSaveAll">Save All</span> <span class="nav-pop-hint">Ctrl+⇧S</span></button>
         <button class="nav-pop-item" id="btn-rename-doc" disabled><span data-i18n="deRenameDoc">Rename…</span></button>
         <hr class="nav-pop-sep">
+        <button class="nav-pop-item" id="btn-de-merge-docs"><img src="../assets/icons/merge.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deMergeDocsMenu">Merge Documents…</span></button>
+        <button class="nav-pop-item" id="btn-de-split-doc"><img src="../assets/icons/split.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deSplitDocMenu">Split Document…</span></button>
+        <hr class="nav-pop-sep">
         <div class="nav-pop-section" data-i18n="menuExport">Export</div>
         <button class="nav-pop-item" id="btn-export-pdf"><img src="../assets/icons/export.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deExportPdf">Export PDF Document…</span></button>
         <button class="nav-pop-item" id="btn-export-docx"><img src="../assets/icons/file-text.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deExportDocx">Export Word (.docx)…</span></button>
@@ -78,6 +81,7 @@
           <option value="" data-i18n="deBooksOption"> Books…</option>
         </select>
         <button class="nav-pop-item" id="btn-universal-import" data-deev-5="1"><img src="../assets/icons/import.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deMenuUniversalImport">Universal Import…</span></button>
+        <button class="nav-pop-item" id="btn-de-master-docs"><img src="../assets/icons/links.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deMasterDocsMenu">Linked Documents (Master)…</span></button>
         <button class="nav-pop-item" id="btn-de-file-gen-handout" data-deev-7="1"><img src="../assets/icons/links.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deGenHandoutFromLesson">Generate Student Handout…</span></button>
       </div><!-- /Insert popup -->
     </div><!-- /Insert group -->
@@ -291,6 +295,9 @@
     <button class="de-context-badge de-badge-links" id="btn-de-doc-links" style="display:none;" data-deev-15="1" data-hover-help="Document Links & Tags" data-i18n-help="deDocLinksTagsTitle">
       <img src="../assets/icons/links.svg" class="btn-icon" alt="" style="width:11px;height:11px;vertical-align:-1px;margin-right:3px;" /><span id="btn-de-doc-links-text">[LINKS: 0]</span>
     </button>
+    <button class="de-context-badge de-badge-master" id="btn-de-master-badge" style="display:none;" data-hover-help="Manage Master Document Links" data-i18n-help="deMasterBadgeHelp">
+      <img src="../assets/icons/file-text.svg" class="btn-icon" alt="" style="width:11px;height:11px;vertical-align:-1px;margin-right:3px;" /><span id="de-master-badge-label">Master: 0</span>
+    </button>
 
     <div class="hm-wrap" id="main-hm-wrap">
       <button class="nav-btn tut-trigger-btn" style="border:1px solid #555;padding:3px 7px;" data-deev-16="1"
@@ -426,6 +433,7 @@
       <button id="btn-css-helper" type="button" data-hover-help="Open interactive CSS Helper &amp; Tutorial" data-i18n-help="deCssHelperTitle"><img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" /> <span data-i18n="deCssHelperBtn">CSS Helper</span></button>
       <div id="de-export-style-selector-wrap" class="de-export-style-wrap"></div>
       <button id="btn-toggle-script-editor" type="button"><img src="../assets/icons/zap.svg" class="btn-icon" alt="" /> <span data-i18n="deScriptEditor">Script Editor</span></button>
+      <button id="btn-de-external-assets" type="button" data-hover-help="Link external .css or .js files" data-i18n-help="deExtAssetsHelp"><img src="../assets/icons/links.svg" class="btn-icon" alt="" /> <span data-i18n="deExtAssetsBtn">External CSS / JS</span></button>
       <button id="btn-toggle-db-panel" type="button" data-hover-help="Toggle Mini Database Panel" data-i18n-help="deMiniDbToggleHelp">
         <img src="../assets/icons/add-db.svg" class="btn-icon" alt="" />
         <span data-i18n="deMiniDbBtn">Mini DB</span>
@@ -1280,6 +1288,141 @@
     </div>
   </div>
 
+  <!-- ── External CSS / JS Modal ──────────────────────────── -->
+  <div class="modal-overlay" id="de-external-assets-modal" hidden>
+    <div class="modal-box de-neo-modal">
+      <div class="modal-header">
+        <span class="modal-title" data-i18n="deExtAssetsTitle">External CSS &amp; JS Files</span>
+        <button class="modal-close-btn" id="de-ext-assets-close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+      </div>
+      <div class="modal-body">
+        <p class="de-modal-desc" data-i18n="deExtAssetsDesc">Link external .css stylesheets or .js scripts to this document. Relative paths resolve from the document's folder.</p>
+        <div class="de-ext-picker-bar">
+          <button type="button" class="de-neo-btn" id="btn-de-ext-pick-css-docs"><img src="../assets/icons/folder-open.svg" class="btn-icon" alt="" /> <span data-i18n="deExtPickCssDocsBtn">+ CSS (Documents)…</span></button>
+          <button type="button" class="de-neo-btn" id="btn-de-ext-pick-css-lib"><img src="../assets/icons/palette.svg" class="btn-icon" alt="" /> <span data-i18n="deExtPickCssLibBtn">+ CSS (Stylesheets)…</span></button>
+          <button type="button" class="de-neo-btn" id="btn-de-ext-pick-css-disk"><img src="../assets/icons/folder.svg" class="btn-icon" alt="" /> <span data-i18n="deExtPickCssDiskBtn">+ CSS (Disk)…</span></button>
+          <button type="button" class="de-neo-btn" id="btn-de-ext-pick-js-docs"><img src="../assets/icons/zap.svg" class="btn-icon" alt="" /> <span data-i18n="deExtPickJsDocsBtn">+ JS (Documents)…</span></button>
+          <button type="button" class="de-neo-btn" id="btn-de-ext-pick-js-disk"><img src="../assets/icons/folder.svg" class="btn-icon" alt="" /> <span data-i18n="deExtPickJsDiskBtn">+ JS (Disk)…</span></button>
+        </div>
+        <div class="de-ext-manual-row">
+          <select id="de-ext-manual-type" class="de-neo-select">
+            <option value="css">CSS</option>
+            <option value="js">JS</option>
+          </select>
+          <input type="text" id="de-ext-manual-href" class="de-neo-input" placeholder="styles/theme.css or @stylesheets/custom.css" data-i18n-placeholder="deExtManualPh">
+          <button type="button" class="de-neo-btn primary" id="btn-de-ext-add-manual" data-i18n="deExtLinkBtn">Link</button>
+        </div>
+        <div id="de-ext-assets-list" class="de-neo-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Master Document Modal ─────────────────────────────── -->
+  <div class="modal-overlay" id="de-master-doc-modal" hidden>
+    <div class="modal-box de-neo-modal">
+      <div class="modal-header">
+        <span class="modal-title" data-i18n="deMasterModalTitle">Master Document — Linked Documents</span>
+        <button class="modal-close-btn" id="de-master-doc-close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+      </div>
+      <div class="modal-body">
+        <p class="de-modal-desc" data-i18n="deMasterModalDesc">Compose a master document from multiple child documents using &lt;!-- cmt:include --&gt; directives. Preview and PDF exports assemble them in order.</p>
+        <div class="de-ext-picker-bar">
+          <button type="button" class="de-neo-btn primary" id="btn-de-master-add"><img src="../assets/icons/plus.svg" class="btn-icon" alt="" /> <span data-i18n="deMasterAddDocBtn">Add Document…</span></button>
+          <button type="button" class="de-neo-btn" id="btn-de-master-refresh"><img src="../assets/icons/refresh.svg" class="btn-icon" alt="" /> <span data-i18n="deMasterRefreshBtn">Refresh Preview</span></button>
+        </div>
+        <div id="de-master-doc-list" class="de-neo-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Merge Documents Modal ─────────────────────────────── -->
+  <div class="modal-overlay" id="de-merge-modal" hidden>
+    <div class="modal-box de-neo-modal">
+      <div class="modal-header">
+        <span class="modal-title" data-i18n="deMergeModalTitle">Merge Documents</span>
+        <button class="modal-close-btn" id="de-merge-close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+      </div>
+      <div class="modal-body">
+        <p class="de-modal-desc" data-i18n="deMergeModalDesc">Combine multiple documents into one, merging their content, CSS stylesheets, JS scripts, and external links.</p>
+        <div class="de-ext-picker-bar">
+          <button type="button" class="de-neo-btn primary" id="btn-de-merge-add-doc"><img src="../assets/icons/folder-open.svg" class="btn-icon" alt="" /> <span data-i18n="deMergeAddDocBtn">Add from Documents…</span></button>
+          <button type="button" class="de-neo-btn" id="btn-de-merge-add-current"><img src="../assets/icons/plus.svg" class="btn-icon" alt="" /> <span data-i18n="deMergeAddCurrentBtn">Add Open Document</span></button>
+          <button type="button" class="de-neo-btn" id="btn-de-merge-clear"><img src="../assets/icons/trash.svg" class="btn-icon" alt="" /> <span data-i18n="deMergeClearBtn">Clear List</span></button>
+        </div>
+        <div id="de-merge-list" class="de-neo-list"></div>
+        <div class="de-options-grid">
+          <label class="de-opt-row">
+            <span data-i18n="deMergeFormatLabel">Output format:</span>
+            <select id="de-merge-format" class="de-neo-select">
+              <option value="auto" data-i18n="deMergeFormatAuto">Auto (HTML if any HTML/JS)</option>
+              <option value="html">HTML (.html)</option>
+              <option value="md">Markdown (.md)</option>
+            </select>
+          </label>
+          <label class="de-opt-check">
+            <input type="checkbox" id="de-merge-pagebreak" checked>
+            <span data-i18n="deMergePageBreakOpt">Insert page break between documents</span>
+          </label>
+          <label class="de-opt-check">
+            <input type="checkbox" id="de-merge-isolate-js" checked>
+            <span data-i18n="deMergeIsolateJsOpt">Wrap each document's JS in an isolated scope</span>
+          </label>
+        </div>
+        <div class="modal-actions" style="margin-top:14px;">
+          <button type="button" class="modal-btn" id="btn-de-merge-open" data-i18n="deMergeOpenEditorBtn">Open in Editor</button>
+          <button type="button" class="modal-btn" id="btn-de-merge-save" data-i18n="deMergeSaveAsBtn">Merge &amp; Save As…</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Split Document Modal ──────────────────────────────── -->
+  <div class="modal-overlay" id="de-split-modal" hidden>
+    <div class="modal-box de-neo-modal">
+      <div class="modal-header">
+        <span class="modal-title" data-i18n="deSplitModalTitle">Split Document</span>
+        <button class="modal-close-btn" id="de-split-close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+      </div>
+      <div class="modal-body">
+        <p class="de-modal-desc" data-i18n="deSplitModalDesc">Split the current document into separate files, optionally extracting CSS and JS into shared external files and generating a Master Document.</p>
+        <div class="de-options-grid">
+          <label class="de-opt-row">
+            <span data-i18n="deSplitStrategyLabel">Split by:</span>
+            <select id="de-split-strategy" class="de-neo-select">
+              <option value="markers" data-i18n="deSplitByMarkers">Manual Split Markers (&lt;!-- cmt:split --&gt;)</option>
+              <option value="h1" data-i18n="deSplitByH1">Headings (H1 / #)</option>
+              <option value="h2" data-i18n="deSplitByH2">Headings (H2 / ##)</option>
+              <option value="h1-h2" data-i18n="deSplitByH1H2">Headings (H1 &amp; H2)</option>
+              <option value="pagebreak" data-i18n="deSplitByPageBreak">Page Breaks</option>
+              <option value="sections" data-i18n="deSplitBySections">HTML &lt;section&gt; / &lt;article&gt;</option>
+            </select>
+          </label>
+          <label class="de-opt-row">
+            <span data-i18n="deSplitFolderLabel">Target folder (Documents):</span>
+            <input type="text" id="de-split-folder" class="de-neo-input" placeholder="my-doc-split">
+          </label>
+          <label class="de-opt-check">
+            <input type="checkbox" id="de-split-extract-css" checked>
+            <span data-i18n="deSplitExtractCssOpt">Separate CSS into external .css file and link in each part</span>
+          </label>
+          <label class="de-opt-check">
+            <input type="checkbox" id="de-split-extract-js" checked>
+            <span data-i18n="deSplitExtractJsOpt">Separate JS into external .js file and link in each part</span>
+          </label>
+          <label class="de-opt-check">
+            <input type="checkbox" id="de-split-create-master" checked>
+            <span data-i18n="deSplitCreateMasterOpt">Generate a Master Document linking all split parts</span>
+          </label>
+        </div>
+        <div id="de-split-preview-list" class="de-neo-list" style="margin-top:10px;"></div>
+        <div class="modal-actions" style="margin-top:14px;">
+          <button type="button" class="modal-btn" id="btn-de-split-confirm" data-i18n="deSplitConfirmBtn">Split &amp; Save Files</button>
+          <button type="button" class="modal-btn modal-btn-cancel" id="btn-de-split-cancel" data-i18n="btnCancel">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ── Scripts ──────────────────────────────────────────── -->
   <!-- KaTeX and marked must load BEFORE Monaco's loader.js, which creates a
      global define() (AMD). If they load after, their UMD wrappers detect AMD
@@ -1319,6 +1462,9 @@
   <script src="../js/document-editor/de-settings-and-syntax.js"></script>
   <script src="../js/document-editor/de-css-helper.js"></script>
   <script src="../js/document-editor/de-code-formatter.js"></script>
+  <script src="../js/document-editor/de-external-assets.js"></script>
+  <script src="../js/document-editor/de-master-doc.js"></script>
+  <script src="../js/document-editor/de-merge-split.js"></script>
   <script src="../js/document-editor/de-detach.js"></script>
   <script src="../js/pages/document-editor.js"></script>
   <script src="../js/pages/document-editor-events.js"></script>

@@ -17,7 +17,7 @@
     (function () {
       var el = document.querySelector('[data-mdbev-2]');
       if (!el) return;
-      var handler = function (event) { ShortcutsModal.open({title:t('skmTitle'),rows:[],noShortcutsText:t('skmNone')}) };
+      var handler = function (event) { ShortcutsModal.open({title:t('skmTitle'),rows:[{keys:['Ctrl','A'],alt:['Cmd','A'],desc:t('mdbBtnSelectAll')}],noShortcutsText:t('skmNone')}) };
       el.addEventListener('click', handler);
     })();
     (function () {
@@ -767,8 +767,18 @@
         case 'jump-test': jumpToTestExercise(el.getAttribute('data-mdb-file') || '', el.getAttribute('data-mdb-ex') || ''); break;
         case 'jump-lesson': jumpToLessonPlan(el.getAttribute('data-mdb-file') || ''); break;
         case 'close-batch': closeBatchPanel(); break;
+        case 'close-batch-backdrop': if (e.target === el) closeBatchPanel(); break;
         case 'apply-batch': applyBatchEdit(); break;
-        case 'batch-autofill': openBatchAutofillModal(); break;
+        case 'clear-fields-all':
+          document.querySelectorAll('#batch-panel input[data-batch-clear-field]').forEach(function (cb) { cb.checked = true; });
+          break;
+        case 'clear-fields-none':
+          document.querySelectorAll('#batch-panel input[data-batch-clear-field]').forEach(function (cb) { cb.checked = false; });
+          break;
+        case 'batch-autofill':
+          closeBatchPanel();
+          openBatchAutofillModal();
+          break;
         case 'close-ai-pop': if (window.MdbAi && typeof window.MdbAi.closeProgressPopover === 'function') window.MdbAi.closeProgressPopover(); break;
         case 'cancel-ai-pop': if (window.MdbAi && typeof window.MdbAi.cancelProgressPopover === 'function') window.MdbAi.cancelProgressPopover(); break;
         case 'global-result': openGlobalResult(el.dataset.typeKey, el.dataset.filename, +el.dataset.recordIndex); break;

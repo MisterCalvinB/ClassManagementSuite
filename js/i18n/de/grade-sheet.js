@@ -1231,5 +1231,9 @@
   "gsOptionCopyComparePictureDesc": "Klassenvergleichsbericht als WebP-Bild in die Zwischenablage kopieren",
   "gsCopyingPicture": "WebP-Bild wird erstellt...",
   "gsCopyPictureSuccess": "Notenblatt-Bild (WebP) in die Zwischenablage kopiert",
-  "gsCopyPictureFailed": "Bild konnte nicht in die Zwischenablage kopiert werden"
+  "gsCopyPictureFailed": "Bild konnte nicht in die Zwischenablage kopiert werden",
+  "gsSearchStudentPlaceholder": "Schüler filtern...",
+  "gsFilterMissingOnly": "Nur fehlende",
+  "gsFilterMissingOnlyHelp": "Nur Schüler ohne Note anzeigen",
+  "gsGradedCountLabel": "Benotet: {graded}/{total}"
 });

@@ -14,12 +14,12 @@
   padding: 28px;
   background: #fff;
   border-radius: 6px;
-  border: 2px solid #111;
+  border: 2px solid #333333;
   max-width: 1000px;
   min-height: 400px;
   position: relative;
-  box-shadow: 3px 3px 0 #111;
-  transition: background 0.5s ease, border-color 0.5s ease, box-shadow 0.5s ease;
+  box-shadow: 3px 3px 0 #555555;
+  transition: background-color 0.5s ease, border-color 0.5s ease, box-shadow 0.5s ease;
 }
 
 .hidden {
@@ -45,7 +45,7 @@
   padding: 14px 18px;
   background: #ffffff;
   border-radius: 6px;
-  border: 2px solid #111;
+  border: 2px solid #333333;
   align-items: start;
 }
 
@@ -434,7 +434,7 @@
   font-weight: 800;
   color: #374151;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -443,8 +443,8 @@
 
 #board-customise-modal .bc-sidebar-item:hover {
   background-color: #f3f4f6;
-  color: #111;
-  border-color: #111;
+  color: #222222;
+  border-color: #333333;
 }
 
 #board-customise-modal .bc-sidebar-item.active {
@@ -20308,4 +20308,136 @@ body.wfa-open #search-results {
 .con-lines-copy-page-select:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+/* ── Extracted Modal Styles (UI 3) ── */
+.con-rec-dialog {
+  max-width: 480px;
+}
+
+.con-rec-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.con-rec-title-icon {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+
+.con-rec-close-btn {
+  padding: 4px 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.con-rec-close-icon {
+  margin: 0;
+  width: 12px;
+  height: 12px;
+}
+
+.con-rec-body {
+  padding: 16px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.con-rec-desc {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #475569;
+}
+
+.con-rec-label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #334155;
+  margin-bottom: 6px;
+}
+
+.con-rec-select {
+  width: 100%;
+  padding: 6px 10px;
+  font-size: 0.85rem;
+}
+
+/* ── Blank Canvas Empty Hint (UX 4) ── */
+.con-empty-hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.con-empty-hint-card {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 380px;
+  padding: 20px 22px;
+  text-align: center;
+  background: #ffffff;
+  border: 2px solid #333333;
+  border-radius: 10px;
+  box-shadow: 4px 4px 0 #555555;
+}
+
+.con-empty-hint-icon {
+  width: 30px;
+  height: 30px;
+  opacity: 0.85;
+}
+
+.con-empty-hint-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #222222;
+}
+
+.con-empty-hint-sub {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: #555555;
+}
+
+.con-empty-hint-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.con-empty-hint-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #222222;
+  background: #e2c96e;
+  border: 2px solid #333333;
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 #555555;
+  cursor: pointer;
+}
+
+.con-empty-hint-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 #555555;
 }

@@ -158,8 +158,6 @@
 
         <div id="filter-bar"></div>
 
-        <div id="batch-panel" class="hidden"></div>
-
         <div id="table-wrap">
           <div id="empty-rows" class="center-msg hidden" data-i18n="mdbEmptyRows">No records match the current filters.
           </div>
@@ -219,6 +217,35 @@
       <div class="modal-ft">
         <button class="btn btn-secondary" data-mdbev-40="1" data-i18n="mdbBtnCancel">Cancel</button>
         <button class="btn btn-primary" data-mdbev-41="1" data-i18n="mdbAutofillApply"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> Apply Selected Suggestions</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Batch Edit Modal -->
+  <div id="batch-edit-bg" class="modal-bg hidden" style="z-index:1090;" data-mdb-action="close-batch-backdrop">
+    <div class="modal batch-edit-modal">
+      <div class="modal-hd">
+        <div class="batch-panel-title">
+          <img src="../assets/icons/gear.svg" class="btn-icon" alt="" />
+          <span data-i18n="mdbBtnBatchEdit">Batch Edit</span>
+          <span id="batch-panel-count-badge" class="batch-count-badge"></span>
+        </div>
+        <button type="button" class="modal-x" data-mdb-action="close-batch" data-i18n-title="mdbBatchClose" title="Close">
+          <img src="../assets/icons/close.svg" class="btn-icon btn-icon-xs" alt="Close" />
+        </button>
+      </div>
+      <div class="modal-bd" id="batch-panel"></div>
+      <div class="modal-ft batch-modal-ft">
+        <div id="batch-feedback" class="batch-feedback"></div>
+        <div class="batch-modal-ft-btns">
+          <button type="button" class="btn btn-secondary" data-mdb-action="batch-autofill">
+            <img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnBatchAutofill">Batch Autofill</span>
+          </button>
+          <button type="button" class="btn btn-secondary" data-mdb-action="close-batch" data-i18n="mdbBtnCancel">Cancel</button>
+          <button type="button" class="btn btn-primary" data-mdb-action="apply-batch">
+            <img src="../assets/icons/check.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnApply">Apply</span>
+          </button>
+        </div>
       </div>
     </div>
   </div>

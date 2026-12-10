@@ -745,6 +745,69 @@ if (new URLSearchParams(window.location.search).get('presentation') !== '1') {
     colors: {}
   });
 
+  if (typeof monaco.languages.registerFoldingRangeProvider === 'function' && !window._deHtmlFoldingRegistered) {
+    window._deHtmlFoldingRegistered = true;
+    const VOID_HTML_TAGS = new Set([
+      'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input',
+      'link', 'meta', 'param', 'source', 'track', 'wbr'
+    ]);
+    monaco.languages.registerFoldingRangeProvider('html', {
+      provideFoldingRanges(model) {
+        const ranges = [];
+        const stack = [];
+        const lineCount = model.getLineCount();
+        let commentStart = -1;
+        for (let lineNum = 1; lineNum <= lineCount; lineNum++) {
+          const line = model.getLineContent(lineNum);
+          if (commentStart === -1) {
+            const cOpen = line.indexOf('<!--');
+            if (cOpen !== -1 && line.indexOf('-->', cOpen + 4) === -1) {
+              commentStart = lineNum;
+            }
+          } else {
+            if (line.indexOf('-->') !== -1) {
+              if (lineNum > commentStart) {
+                ranges.push({
+                  start: commentStart,
+                  end: lineNum,
+                  kind: monaco.languages.FoldingRangeKind.Comment
+                });
+              }
+              commentStart = -1;
+            }
+            continue;
+          }
+
+          const tagRegex = /<\/?([a-zA-Z][a-zA-Z0-9:-]*)(?:\s[^>]*)?>/g;
+          let m;
+          while ((m = tagRegex.exec(line)) !== null) {
+            const full = m[0];
+            const tag = m[1].toLowerCase();
+            if (VOID_HTML_TAGS.has(tag) || full.endsWith('/>')) continue;
+            if (full.startsWith('</')) {
+              for (let s = stack.length - 1; s >= 0; s--) {
+                if (stack[s].tag === tag) {
+                  const openEntry = stack.splice(s, 1)[0];
+                  if (lineNum > openEntry.line) {
+                    ranges.push({
+                      start: openEntry.line,
+                      end: lineNum,
+                      kind: monaco.languages.FoldingRangeKind.Region
+                    });
+                  }
+                  break;
+                }
+              }
+            } else {
+              stack.push({ tag, line: lineNum });
+            }
+          }
+        }
+        return ranges;
+      }
+    });
+  }
+
   mdEditor = monaco.editor.create(
     document.getElementById('md-editor-container'),
     {
@@ -759,6 +822,9 @@ if (new URLSearchParams(window.location.search).get('presentation') !== '1') {
       automaticLayout: true,
       tabSize: 2,
       renderWhitespace: 'none',
+      folding: true,
+      showFoldingControls: 'always',
+      foldingHighlight: true,
     }
   );
 
@@ -773,6 +839,8 @@ if (new URLSearchParams(window.location.search).get('presentation') !== '1') {
       lineNumbers: 'off',
       scrollBeyondLastLine: false,
       automaticLayout: true,
+      folding: true,
+      showFoldingControls: 'always',
     }
   );
   cssEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
@@ -795,6 +863,8 @@ if (new URLSearchParams(window.location.search).get('presentation') !== '1') {
       scrollBeyondLastLine: false,
       automaticLayout: true,
       tabSize: 2,
+      folding: true,
+      showFoldingControls: 'always',
     }
   );
   window.mdEditor = mdEditor;
@@ -874,6 +944,52 @@ if (new URLSearchParams(window.location.search).get('presentation') !== '1') {
     }
   });
 
+  mdEditor.addAction({
+    id: 'cmt-insert-split-marker',
+    label: window.t ? t('deCtxInsertSplitMarker') : 'Insert Split Marker (Split Here)',
+    keybindings: [],
+    contextMenuGroupId: '1_snippets',
+    contextMenuOrder: 1.4,
+    run: function (ed) {
+      const pos = ed.getPosition();
+      const model = ed.getModel();
+      if (!pos || !model) return;
+      const lineContent = model.getLineContent(pos.lineNumber);
+      const marker = '<!-- cmt:split -->';
+      const textToInsert = lineContent.trim()
+        ? '\n' + marker + '\n'
+        : marker + '\n';
+      const insertPos = lineContent.trim()
+        ? { startLineNumber: pos.lineNumber, startColumn: lineContent.length + 1, endLineNumber: pos.lineNumber, endColumn: lineContent.length + 1 }
+        : { startLineNumber: pos.lineNumber, startColumn: 1, endLineNumber: pos.lineNumber, endColumn: lineContent.length + 1 };
+      ed.executeEdits('cmt-split-marker', [{ range: insertPos, text: textToInsert, forceMoveMarkers: true }]);
+      ed.focus();
+      if (typeof deRefreshSplitMarkerDecorations === 'function') deRefreshSplitMarkerDecorations();
+    }
+  });
+
+  mdEditor.addAction({
+    id: 'cmt-fold-all-elements',
+    label: window.t ? t('deCtxFoldAll') : 'Collapse All Elements',
+    keybindings: [],
+    contextMenuGroupId: '9_cutcopypaste',
+    contextMenuOrder: 9.1,
+    run: function (ed) {
+      ed.trigger('cmt', 'editor.foldAll', null);
+    }
+  });
+
+  mdEditor.addAction({
+    id: 'cmt-unfold-all-elements',
+    label: window.t ? t('deCtxUnfoldAll') : 'Expand All Elements',
+    keybindings: [],
+    contextMenuGroupId: '9_cutcopypaste',
+    contextMenuOrder: 9.2,
+    run: function (ed) {
+      ed.trigger('cmt', 'editor.unfoldAll', null);
+    }
+  });
+
   cssEditor.addAction({
     id: 'cmt-css-add-to-custom-css-rules',
     label: window.t ? t('deCtxSaveToCssRules') : 'Save Selection to Custom CSS Rules Library…',
@@ -892,6 +1008,23 @@ if (new URLSearchParams(window.location.search).get('presentation') !== '1') {
     }
   });
 
+  let _splitDecorations = [];
+  window.deRefreshSplitMarkerDecorations = function () {
+    if (!mdEditor) return;
+    const model = mdEditor.getModel();
+    if (!model) return;
+    const matches = model.findMatches('<!--\\s*cmt:split\\b[^>]*-->', false, true, false, null, false);
+    const next = matches.map(m => ({
+      range: new monaco.Range(m.range.startLineNumber, 1, m.range.startLineNumber, 1),
+      options: {
+        isWholeLine: true,
+        className: 'de-monaco-split-line',
+        glyphMarginClassName: 'de-monaco-split-glyph'
+      }
+    }));
+    _splitDecorations = mdEditor.deltaDecorations(_splitDecorations, next);
+  };
+
   mdEditor.onDidChangeModelContent(function () {
     if (wysiwygIsUpdatingFromEditor) return;
     if (mdHighlightDecorations.length > 0) {
@@ -901,6 +1034,9 @@ if (new URLSearchParams(window.location.search).get('presentation') !== '1') {
     updateDocIndicator();
     scheduleRender();
     checkTypingTriggers();
+    if (typeof window.deRefreshSplitMarkerDecorations === 'function') {
+      window.deRefreshSplitMarkerDecorations();
+    }
   });
 
   cssEditor.onDidChangeModelContent(function () {

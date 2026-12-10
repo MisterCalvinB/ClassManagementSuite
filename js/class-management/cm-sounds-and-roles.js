@@ -2966,7 +2966,25 @@
             listEl.classList.toggle('teams-active', !!currentTeamsActive);
 
             if (!selectedGroupName || !studentGroups[selectedGroupName]) {
-                listEl.innerHTML = '<li style="color:#999; padding: 20px; text-align: center;" data-i18n="roster_select_group">Select a group...</li>';
+                const titleTxt = (typeof t === 'function') ? t('roster_select_group') : 'Select a group...';
+                const subTxt = (typeof t === 'function') ? t('roster_empty_sub') : 'Choose a class from the selector to load students, timers, and session tools.';
+                const btnTxt = (typeof t === 'function') ? t('roster_empty_btn') : 'Select Class';
+                listEl.innerHTML = `<li class="cm-roster-empty-card">
+                    <img src="../assets/icons/class-management.svg" class="cm-roster-empty-icon" alt="" />
+                    <h3 class="cm-roster-empty-title" data-i18n="roster_select_group">${titleTxt}</h3>
+                    <p class="cm-roster-empty-sub" data-i18n="roster_empty_sub">${subTxt}</p>
+                    <button type="button" id="cm-empty-select-class-btn" class="cm-roster-empty-btn">
+                        <img src="../assets/icons/class-management.svg" class="btn-icon" alt="" />
+                        <span data-i18n="roster_empty_btn">${btnTxt}</span>
+                    </button>
+                </li>`;
+                const emptyBtn = document.getElementById('cm-empty-select-class-btn');
+                if (emptyBtn) {
+                    emptyBtn.addEventListener('click', function () {
+                        const selBtn = document.getElementById('class-selection-btn');
+                        if (selBtn) selBtn.click();
+                    });
+                }
                 updatePresentCount();
                 return;
             }
@@ -3371,4 +3389,77 @@
             menu.style.top = finalTop + 'px';
             menu.style.visibility = 'visible';
         }
+
+        (function initRosterUxEnhancements() {
+            let attendanceMode = false;
+            const DENSITY_KEY = 'cm_roster_compact';
+
+            function applyDensity(isCompact) {
+                const listEl = document.getElementById('roster-list');
+                const btn = document.getElementById('cm-density-toggle-btn');
+                const lbl = document.getElementById('cm-density-toggle-label');
+                if (listEl) listEl.classList.toggle('cm-roster-compact', !!isCompact);
+                if (btn) btn.classList.toggle('active', !!isCompact);
+                if (lbl) {
+                    const key = isCompact ? 'cm_density_comfort' : 'cm_density_compact';
+                    lbl.setAttribute('data-i18n', key);
+                    if (typeof t === 'function') lbl.textContent = t(key);
+                }
+            }
+
+            function applyAttendanceMode(enabled) {
+                attendanceMode = !!enabled;
+                const listEl = document.getElementById('roster-list');
+                const btn = document.getElementById('cm-attendance-mode-btn');
+                const banner = document.getElementById('cm-attendance-banner');
+                if (listEl) listEl.classList.toggle('cm-attendance-mode', attendanceMode);
+                if (btn) btn.classList.toggle('active', attendanceMode);
+                if (banner) banner.style.display = attendanceMode ? 'flex' : 'none';
+            }
+
+            function wireControls() {
+                const attBtn = document.getElementById('cm-attendance-mode-btn');
+                const denBtn = document.getElementById('cm-density-toggle-btn');
+                const listEl = document.getElementById('roster-list');
+
+                if (attBtn && !attBtn.dataset.cmUxWired) {
+                    attBtn.dataset.cmUxWired = '1';
+                    attBtn.addEventListener('click', function () {
+                        applyAttendanceMode(!attendanceMode);
+                    });
+                }
+
+                if (denBtn && !denBtn.dataset.cmUxWired) {
+                    denBtn.dataset.cmUxWired = '1';
+                    let savedCompact = false;
+                    try { savedCompact = localStorage.getItem(DENSITY_KEY) === '1'; } catch (_) {}
+                    applyDensity(savedCompact);
+                    denBtn.addEventListener('click', function () {
+                        const next = !(listEl && listEl.classList.contains('cm-roster-compact'));
+                        try { localStorage.setItem(DENSITY_KEY, next ? '1' : '0'); } catch (_) {}
+                        applyDensity(next);
+                    });
+                }
+
+                if (listEl && !listEl.dataset.cmAttendanceWired) {
+                    listEl.dataset.cmAttendanceWired = '1';
+                    listEl.addEventListener('click', function (e) {
+                        if (!attendanceMode) return;
+                        const item = e.target && e.target.closest ? e.target.closest('.roster-item[data-student-id], .roster-plan-cell[data-student-id]') : null;
+                        if (!item) return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (typeof window.cmToggleStudentAbsentById === 'function') {
+                            window.cmToggleStudentAbsentById(item.getAttribute('data-student-id'));
+                        }
+                    }, true);
+                }
+            }
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', wireControls);
+            } else {
+                wireControls();
+            }
+        })();
 

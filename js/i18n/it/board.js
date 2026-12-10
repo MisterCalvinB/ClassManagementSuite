@@ -390,8 +390,8 @@
   "conSearchFilterGroups": "Gruppi",
   "conSearchNoResults": "Nessun risultato trovato sulla lavagna.",
   "conSearchJumpToBoard": "Vai sulla lavagna",
-  "conSearchBtn": "Cerca",
-  "conSearchBtnTitle": "Cerca elementi della lavagna (Ctrl+F)",
+  "conSearchBtn": "Cerca sulla lavagna",
+  "conSearchBtnTitle": "Cerca elementi sulla lavagna (Ctrl+F)",
   "conSearchItemPage": "Pagina {page}",
   "conSearchMatchCount": "{count} risultat{plural}",
   "conSearchSectionPreview": "Anteprima vista docente (sola lettura)",
@@ -1159,5 +1159,9 @@
   "conToastLinesCopiedFromPage": "Rigatura copiata dalla pagina {n}.",
   "conToastLinesAppliedAll": "Rigatura applicata a tutte le pagine.",
   "conTbLinesBtn": "Righe",
-  "conTbLinesTitle": "Righe della lavagna (a righe / a quadretti), colore, spaziatura e stili"
+  "conTbLinesTitle": "Righe della lavagna (a righe / a quadretti), colore, spaziatura e stili",
+  "conSearchTabLabel": "Ricerca vocaboli",
+  "conEmptyTitle": "Lavagna vuota",
+  "conEmptyHint": "Fai doppio clic per aggiungere una nota, trascina file/PDF o apri i modelli.",
+  "conEmptyTemplatesBtn": "Modelli"
 });

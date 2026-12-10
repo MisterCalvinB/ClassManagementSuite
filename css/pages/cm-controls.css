@@ -4562,3 +4562,277 @@ html:has(#mode-animation-overlay.active) .main-wrapper {
   overflow: hidden;
   text-overflow: ellipsis;
   position: relative;
+}
+
+/* ============================================================
+   ROSTER UX POLISH: ATTENDANCE MODE, DENSITY, EMPTY STATE & EXTRACTED CLASSES
+   ============================================================ */
+
+.cm-roster-header-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.cm-session-tags-pills {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.cm-header-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  font-family: 'Lexend', system-ui, -apple-system, sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #333333;
+  background: #ffffff;
+  border: 2px solid #333333;
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 #555555;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+  white-space: nowrap;
+}
+
+.cm-header-toggle-btn:hover {
+  background: #f5f5f0;
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 #555555;
+}
+
+.cm-header-toggle-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 #555555;
+}
+
+.cm-header-toggle-btn.active {
+  background: #e2c96e;
+  color: #222222;
+  border-color: #333333;
+  box-shadow: 2px 2px 0 #333333;
+}
+
+.cm-attendance-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 8px;
+  padding: 7px 12px;
+  background: #fef9c3;
+  border: 2px solid #333333;
+  border-radius: 8px;
+  box-shadow: 2px 2px 0 #555555;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #222222;
+}
+
+#roster-list.cm-attendance-mode .roster-item[data-student-id],
+#roster-list.cm-attendance-mode .roster-plan-cell[data-student-id] {
+  cursor: pointer !important;
+  transition: transform 0.12s ease, opacity 0.12s ease, border-color 0.12s ease;
+}
+
+#roster-list.cm-attendance-mode .roster-item[data-student-id]:hover,
+#roster-list.cm-attendance-mode .roster-plan-cell[data-student-id]:hover {
+  border-style: dashed;
+  border-color: #5b8fcc;
+  transform: translateY(-1px);
+}
+
+#roster-list.cm-attendance-mode .roster-item[data-student-id] *,
+#roster-list.cm-attendance-mode .roster-plan-cell[data-student-id] * {
+  pointer-events: none;
+}
+
+#roster-list .roster-item {
+  contain: layout style;
+}
+
+#roster-list.cm-roster-compact:not(.roster-plan-view) {
+  columns: 2;
+  column-gap: 14px;
+}
+
+#roster-list.cm-roster-compact .roster-item {
+  padding: 1px 4px;
+  min-height: 0;
+  break-inside: avoid;
+}
+
+#roster-list.cm-roster-compact .roster-item .student-info {
+  gap: 6px;
+}
+
+#roster-list.cm-roster-compact .roster-item .student-name {
+  font-size: calc(var(--student-name-size, 0.90rem) * 0.88);
+}
+
+#roster-list.cm-roster-compact .roster-item .btn-mini {
+  padding: 1px 5px;
+  font-size: 0.72rem;
+}
+
+#roster-list.roster-plan-view.cm-roster-compact .roster-plan-cell {
+  min-height: 44px;
+  padding: 2px 2px;
+  gap: 1px;
+}
+
+#roster-list.roster-plan-view.cm-roster-compact .roster-plan-cell .rpc-name {
+  font-size: 0.82em;
+}
+
+.cm-roster-empty-card {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 18px auto;
+  padding: 26px 24px;
+  max-width: 420px;
+  text-align: center;
+  background: #ffffff;
+  border: 2px solid #333333;
+  border-radius: 10px;
+  box-shadow: 4px 4px 0 #555555;
+  list-style: none;
+}
+
+.cm-roster-empty-icon {
+  width: 34px;
+  height: 34px;
+  opacity: 0.85;
+}
+
+.cm-roster-empty-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #222222;
+}
+
+.cm-roster-empty-sub {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: #555555;
+}
+
+.cm-roster-empty-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 8px 16px;
+  font-family: 'Lexend', system-ui, -apple-system, sans-serif;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #222222;
+  background: #e2c96e;
+  border: 2px solid #333333;
+  border-radius: 6px;
+  box-shadow: 3px 3px 0 #555555;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.cm-roster-empty-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 #555555;
+}
+
+.cm-roster-empty-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 #555555;
+}
+
+.cm-plan-chip {
+  font-size: 0.76rem;
+  padding: 3px 8px;
+  color: #0f766e;
+  background: #f0fdf4;
+  border: 1.5px solid #333333;
+  border-radius: 6px;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  width: fit-content;
+  max-width: max-content;
+  align-self: flex-start;
+  margin: 2px 0 6px;
+}
+
+.cm-plan-chip-btn {
+  background: none;
+  border: none;
+  color: #0f766e;
+  cursor: pointer;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.cm-roster-plan-toolbar {
+  padding: 2px 4px 4px;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.cm-plan-detected-overlay {
+  z-index: 99999;
+}
+
+.cm-plan-detected-card {
+  max-width: 520px;
+  width: 90%;
+  border: 2px solid #333333;
+  box-shadow: 4px 4px 0 #555555;
+  border-radius: 10px;
+  padding: 20px;
+  background: #ffffff;
+}
+
+.cm-plan-detected-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.cm-plan-detected-title {
+  margin: 0;
+  font-weight: 900;
+  font-size: 1.1rem;
+}
+
+.cm-plan-detected-desc {
+  font-size: 0.88rem;
+  margin-bottom: 14px;
+  line-height: 1.4;
+  color: #333333;
+}
+
+.cm-plan-detected-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+  margin-bottom: 16px;
+}
+
+.cm-plan-detected-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}

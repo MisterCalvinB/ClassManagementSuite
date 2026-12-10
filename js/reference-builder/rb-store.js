@@ -65,7 +65,8 @@
       manualSummaries: [],
       manualIds: [],
       customModuleTypes: [],
-      savedPhrases: []
+      savedPhrases: [],
+      savedTopics: []
     };
   }
 
@@ -83,6 +84,7 @@
     idx.manualIds = Array.isArray(idx.manualIds) ? idx.manualIds : [];
     idx.customModuleTypes = Array.isArray(idx.customModuleTypes) ? idx.customModuleTypes : [];
     idx.savedPhrases = Array.isArray(idx.savedPhrases) ? idx.savedPhrases : [];
+    idx.savedTopics = Array.isArray(idx.savedTopics) ? idx.savedTopics : [];
     return idx;
   }
 
@@ -258,6 +260,56 @@
     });
   }
 
+  async function _syncSavedTopicsBankFile(savedTopics) {
+    var payload = {
+      id: 'saved-topics-bank',
+      title: 'Saved Topics Database',
+      chapters: Array.isArray(savedTopics) ? savedTopics : []
+    };
+    await _saveTargetJson('references', 'manuals/saved-topics-bank.json', payload);
+  }
+
+  async function saveTopicToDatabase(chapter, manual, indexObj) {
+    if (!chapter) return indexObj;
+    var idx = indexObj || await loadIndex();
+    idx.savedTopics = Array.isArray(idx.savedTopics) ? idx.savedTopics : [];
+    var clone = JSON.parse(JSON.stringify(chapter));
+    clone.id = uuid();
+    clone.sourceManualTitle = (manual && manual.title) ? String(manual.title) : '';
+    clone.savedAt = new Date().toISOString();
+    if (Array.isArray(clone.modules)) {
+      clone.modules = clone.modules.map(function (m) {
+        var mc = JSON.parse(JSON.stringify(m));
+        mc.id = uuid();
+        return mc;
+      });
+    } else {
+      clone.modules = [];
+    }
+    var existingIdx = idx.savedTopics.findIndex(function (t) {
+      return t && t.title === clone.title && t.sourceManualTitle === clone.sourceManualTitle;
+    });
+    if (existingIdx >= 0) {
+      clone.id = idx.savedTopics[existingIdx].id || clone.id;
+      idx.savedTopics[existingIdx] = clone;
+    } else {
+      idx.savedTopics.unshift(clone);
+    }
+    var savedIdx = await saveIndex(idx);
+    await _syncSavedTopicsBankFile(savedIdx.savedTopics);
+    return savedIdx;
+  }
+
+  async function deleteSavedTopic(topicId, indexObj) {
+    var idx = indexObj || await loadIndex();
+    idx.savedTopics = (Array.isArray(idx.savedTopics) ? idx.savedTopics : []).filter(function (t) {
+      return t && t.id !== topicId;
+    });
+    var savedIdx = await saveIndex(idx);
+    await _syncSavedTopicsBankFile(savedIdx.savedTopics);
+    return savedIdx;
+  }
+
   root.RbStore = {
     uuid: uuid,
     loadIndex: loadIndex,
@@ -269,6 +321,8 @@
     saveManual: saveManual,
     deleteManual: deleteManual,
     saveMediaBlob: saveMediaBlob,
-    filterSummaries: filterSummaries
+    filterSummaries: filterSummaries,
+    saveTopicToDatabase: saveTopicToDatabase,
+    deleteSavedTopic: deleteSavedTopic
   };
 })(typeof window !== 'undefined' ? window : globalThis);

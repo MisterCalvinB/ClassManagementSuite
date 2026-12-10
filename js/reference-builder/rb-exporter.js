@@ -56,7 +56,7 @@
     var chapters = Array.isArray(manual.chapters) ? manual.chapters : [];
     chapters.forEach(function (ch, cIdx) {
       lines.push('## ' + (cIdx + 1) + '. ' + (ch.title || 'Topic'));
-      var chMeta = [ch.level, ch.year, ch.subDiscipline].filter(Boolean);
+      var chMeta = (ch.showBadges === false) ? [] : [ch.level, ch.year, ch.subDiscipline].filter(Boolean);
       if (chMeta.length) lines.push('', '_' + chMeta.join(' · ') + '_');
       if (ch.summary) lines.push('', ch.summary);
       lines.push('');
@@ -73,7 +73,7 @@
           if (val == null) return;
           if (f.kind === 'text' && String(val).trim()) {
             lines.push('**' + (f.defaultLabel || f.key) + ':** ' + String(val).trim(), '');
-          } else if (f.kind === 'richtext' && String(val).trim()) {
+          } else if ((f.kind === 'richtext' || f.kind === 'code_richtext') && String(val).trim()) {
             lines.push(String(val).trim(), '');
           } else if (f.kind === 'list' && Array.isArray(val)) {
             val.forEach(function (rawItem, i) {
@@ -222,6 +222,7 @@
       '.rb-module-definition { background: #f0f6fc; border-left: 6px solid var(--exp-accent-blue, #5b8fcc); }',
       '.rb-module-rule { background: #f5f3ff; border-left: 6px solid var(--exp-accent-purple, #8b7cc2); }',
       '.rb-module-example { background: #f0fdf4; border-left: 6px solid var(--exp-accent-green, #6abf8e); }',
+      '.rb-module.rb-module-layout-plain { border: 0; border-left: 0; border-radius: 0; padding: 0; margin: 0 0 1rem 0; background: transparent; box-shadow: none; }',
       '.rb-module-header { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.6rem; }',
       '.rb-module-type { font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--exp-text-muted, #444444); }',
       '.rb-module-title { margin: 0; font-size: 1.1rem; font-weight: 700; color: var(--exp-text-color, #222222); }',
@@ -289,18 +290,20 @@
         }
       }
 
-      var chMeta = [ch.level, ch.year, ch.subDiscipline].filter(Boolean).map(function (x) {
+      var chMeta = (ch.showBadges === false) ? '' : [ch.level, ch.year, ch.subDiscipline].filter(Boolean).map(function (x) {
         return '<span class="rb-badge">' + _escHtml(x) + '</span>';
       }).join('');
 
       var modsHtml = (ch.modules || []).map(function (mod) {
         var tDef = _getTypeDef(mod.typeId, customTypes);
         var modDomId = 'mod-' + _escHtml(mod.id);
+        var effectiveLayout = mod.layoutStyle || tDef.styleVariant || 'callout';
+        var isPlainLayout = effectiveLayout === 'plain';
         var variantClass = 'rb-module-' + _escHtml(tDef.id || 'card');
-        var layoutClass = 'rb-module-layout-' + _escHtml(mod.layoutStyle || tDef.styleVariant || 'callout');
+        var layoutClass = 'rb-module-layout-' + _escHtml(effectiveLayout);
         var customCls = mod.customClass ? (' ' + _escHtml(mod.customClass)) : '';
         var effectiveColor = mod.accentColor || tDef.color || '';
-        if (effectiveColor) {
+        if (effectiveColor && !isPlainLayout) {
           dynamicCssRules.push('#' + modDomId + ' { border-left-color: ' + effectiveColor + '; }');
         }
 
@@ -327,6 +330,15 @@
           } else if (f.kind === 'richtext' && String(val).trim()) {
             var richHead = (fov.showLabel === true || (fov.label && fov.showLabel !== false)) ? '<div class="rb-field-subhead">' + _escHtml(fieldLabel) + '</div>' : '';
             bodyParts.push('<div class="rb-field-rich' + fExtraCls + '">' + richHead + _renderMarkdownSnippet(val) + '</div>');
+          } else if (f.kind === 'code_richtext' && String(val).trim()) {
+            var cHead = (fov.showLabel === true || (fov.label && fov.showLabel !== false)) ? '<div class="rb-field-subhead">' + _escHtml(fieldLabel) + '</div>' : '';
+            if (data.mode === 'html') {
+              bodyParts.push('<div class="rb-field-custom-html' + fExtraCls + '">' + cHead + String(val) + '</div>');
+            } else {
+              bodyParts.push('<div class="rb-field-rich' + fExtraCls + '">' + cHead + _renderMarkdownSnippet(val) + '</div>');
+            }
+          } else if (f.kind === 'code_css' && String(val).trim()) {
+            dynamicCssRules.push(String(val));
           } else if (f.kind === 'list' && Array.isArray(val)) {
             var items = val.map(function (rawItem) {
               var txt = typeof rawItem === 'object' && rawItem !== null ? String(rawItem.text || '') : String(rawItem || '');
