@@ -127,6 +127,7 @@ function updateHistoryTable(sessions) {
 
         const session = sessions.find(s => s.id === metric.date);
         const isExam = isExamSession(session, currentGroupId);
+        const isExcluded = !!(session && session.excludedFromStats);
         const sessionTags = (typeof getSessionTags === 'function') ? getSessionTags(session, currentGroupId) : [];
         const effects = (typeof resolveSessionTagEffects === 'function') ? resolveSessionTagEffects(session, currentGroupId) : null;
         const multKey = (window.PtTagRules && typeof PtTagRules.formatMultiplierBadgeText === 'function') ? PtTagRules.formatMultiplierBadgeText(effects) : '';
@@ -135,7 +136,7 @@ function updateHistoryTable(sessions) {
         const sessionEvents = getSessionTeamRoleEvents(session, currentGroupId);
         const slot = resolveSessionPlannerSlot(session, currentGroupId);
 
-        const sig = `${orderKey}|${hiddenKey}|${metric.time || ''}|${metric.picks}|${metric.pluses}|${metric.minuses}|${metric.teamPluses || 0}|${metric.teamMinuses || 0}|${metric.badgePositive || 0}|${metric.badgeNegative || 0}|${sessionEvents.length}|${metric.students}|${metric.badges || ''}|${isExam ? 1 : 0}|${sessionTags.join(',')}|${multKey}|${notes || ''}|${objectives || ''}|${slot ? slot.time + '-' + slot.timeEnd : ''}`;
+        const sig = `${orderKey}|${hiddenKey}|${metric.time || ''}|${metric.picks}|${metric.pluses}|${metric.minuses}|${metric.teamPluses || 0}|${metric.teamMinuses || 0}|${metric.badgePositive || 0}|${metric.badgeNegative || 0}|${sessionEvents.length}|${metric.students}|${metric.badges || ''}|${isExam ? 1 : 0}|${isExcluded ? 1 : 0}|${sessionTags.join(',')}|${multKey}|${notes || ''}|${objectives || ''}|${slot ? slot.time + '-' + slot.timeEnd : ''}`;
         if (row.dataset.syncSig === sig) return;
         row.dataset.syncSig = sig;
 
@@ -206,17 +207,6 @@ function updateHistoryTable(sessions) {
                 openSessionTimeline(session || metric.date, { openModal: true });
             });
             actionsWrap.appendChild(timelineBtn);
-
-            const examBtn = document.createElement('button');
-            examBtn.type = 'button';
-            examBtn.className = isExam ? 'btn-exam-row active' : 'btn-exam-row';
-            examBtn.title = isExam ? t('ptActionExitExamTitle') : t('ptActionMakeExamTitle');
-            examBtn.innerHTML = `<img src="../assets/icons/test-creator.svg" class="btn-icon" alt="" /> <span>${isExam ? t('ptActionExitExam') : t('ptActionMakeExam')}</span>`;
-            examBtn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                toggleSessionExam(session ? session.id : metric.date);
-            });
-            actionsWrap.appendChild(examBtn);
 
             const tagsBtn = document.createElement('button');
             tagsBtn.type = 'button';

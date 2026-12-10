@@ -97,60 +97,64 @@
         <!-- Message Container -->
         <div id="messageContainer"></div>
 
-        <!-- Controls Section -->
-        <div class="controls-section">
-            <div class="control-group" style="width: 100%; flex: 1 1 100%; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px;">
-                <button class="btn-success btn-icon" id="openRulesBtn" data-ptev-3="1" data-i18n="ptBtnObjectives" data-i18n-help="hhPtObjectives" data-hover-help="Configure participation grading thresholds, points, and rules."><img src="../assets/icons/grade-sheet.svg" class="btn-icon" alt="" /> Objectives & Grading</button>
-                <button class="btn-primary btn-icon" id="exportBtn" data-ptev-4="1" data-i18n="ptBtnExport" data-i18n-help="hhPtExport" data-hover-help="Export participation records to Excel, CSV, PDF, or HTML."><img src="../assets/icons/export.svg" class="btn-icon" alt="" /> Export <span class="neo-caret" aria-hidden="true"></span></button>
-                <button class="btn-secondary btn-icon" id="printBtn" data-i18n="ptBtnPrint" data-i18n-help="hhPtPrint" data-hover-help="Print a formatted participation summary for the selected group."><img src="../assets/icons/printer.svg" class="btn-icon" alt="" /> Print</button>
-                <button class="btn-primary btn-icon" id="importBtn" data-i18n="ptBtnImport" data-i18n-help="hhPtImport" data-hover-help="Import and merge participation logs from another file or backup."><img src="../assets/icons/import.svg" class="btn-icon" alt="" /> Import & Merge</button>
-                <button class="btn-secondary btn-icon" id="ptFinishPhaseBtn" type="button" style="background:#e2c96e; color:#111; margin-left:auto;" data-i18n="ptBtnFinishPhase" data-i18n-help="hhPtFinishPhase" data-hover-help="Freeze linked participation grades in Grade Sheet and archive/clear sessions for a new phase."><img src="../assets/icons/archive.svg" class="btn-icon" alt="" /> Finish Phase / New Term</button>
-            </div>
-
-            <div class="control-group">
-                <label data-i18n="ptSelectGroup">Select Group</label>
-                <div class="group-buttons" id="groupButtons"></div>
-                <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
-                    <button id="toggleArchivedBtn" class="btn-secondary" data-ptev-5="1" style="font-size:11px; padding:3px 10px;" data-i18n="ptShowArchived" data-i18n-help="hhPtShowArchived" data-hover-help="Include archived class groups in the group selector.">Show archived</button>
-                    <button id="openCompareGroupsBtn" class="btn-secondary" type="button" style="font-size:11px; padding:3px 10px; background:#ddeef7; color:#2a6a92;" data-i18n="ptCompareGroups" data-i18n-help="hhPtCompareGroups" data-hover-help="Compare participation metrics side-by-side across multiple classes.">Compare groups</button>
+        <!-- Compact Controls Toolbar -->
+        <div class="controls-section pt-compact-controls">
+            <div class="pt-toolbar-row">
+                <div class="pt-toolbar-left">
+                    <div class="pt-toolbar-group-wrap">
+                        <span class="pt-toolbar-label" data-i18n="ptSelectGroup">Group</span>
+                        <div class="group-buttons" id="groupButtons"></div>
+                        <div class="group-meta-info" id="groupMetaInfo"></div>
+                    </div>
                 </div>
-                <div class="group-meta-info" id="groupMetaInfo"></div>
-            </div>
-
-            <div class="control-group">
-                <label data-i18n="ptDateRange">Date Range</label>
-                <div class="date-controls" data-i18n-help="hhPtDatePresets" data-hover-help="Quickly filter participation logs by date range or active term.">
-                    <button class="date-preset-btn active" data-preset="all" data-i18n="ptDateAll">All Data</button>
-                    <button class="date-preset-btn" data-preset="30days" data-i18n="ptDate30Days">Last 30 Days</button>
-                    <button class="date-preset-btn" data-preset="7days" data-i18n="ptDate7Days">Last 7 Days</button>
-                    <button class="date-preset-btn" id="ptSemesterBtn" data-preset="semester" data-i18n="ptDateSemester" style="display:none;">This Term</button>
+                <div class="pt-toolbar-right">
+                    <button type="button" class="btn-secondary btn-icon pt-toolbar-btn" id="ptDateFilterBtn" data-i18n-help="hhPtDatePresets" data-hover-help="Filter participation logs by date range or active term.">
+                        <img src="../assets/icons/calendar.svg" class="btn-icon" alt="" />
+                        <span id="ptDateFilterBadge" data-i18n="ptDateAll">All Data</span>
+                        <span class="neo-caret" aria-hidden="true"></span>
+                    </button>
+                    <button class="btn-success btn-icon pt-toolbar-btn" id="openRulesBtn" data-ptev-3="1" data-i18n="ptBtnObjectives" data-i18n-help="hhPtObjectives" data-hover-help="Configure participation grading thresholds, points, and rules."><img src="../assets/icons/grade-sheet.svg" class="btn-icon" alt="" /> Objectives &amp; Grading</button>
+                    <button class="btn-primary btn-icon pt-toolbar-btn" id="exportBtn" data-ptev-4="1" data-i18n="ptBtnExport" data-i18n-help="hhPtExport" data-hover-help="Export participation records to Excel, CSV, PDF, or HTML."><img src="../assets/icons/export.svg" class="btn-icon" alt="" /> Export <span class="neo-caret" aria-hidden="true"></span></button>
+                    <div class="pt-more-menu-wrap" id="ptMoreMenuWrap">
+                        <button type="button" class="btn-secondary btn-icon pt-toolbar-btn" id="ptMoreMenuBtn" aria-haspopup="true" aria-expanded="false">
+                            <img src="../assets/icons/menu.svg" class="btn-icon" alt="" />
+                            <span data-i18n="ptMoreActions">More</span>
+                            <span class="neo-caret" aria-hidden="true"></span>
+                        </button>
+                        <div class="pt-more-dropdown hidden" id="ptMoreDropdown" role="menu">
+                            <button type="button" class="pt-more-item" id="openCompareGroupsBtn" role="menuitem" data-i18n-help="hhPtCompareGroups" data-hover-help="Compare participation metrics side-by-side across multiple classes.">
+                                <img src="../assets/icons/groups.svg" class="btn-icon" alt="" />
+                                <span data-i18n="ptCompareGroups">Compare groups</span>
+                            </button>
+                            <button type="button" class="pt-more-item" id="importBtn" role="menuitem" data-i18n-help="hhPtImport" data-hover-help="Import and merge participation logs from another file or backup.">
+                                <img src="../assets/icons/import.svg" class="btn-icon" alt="" />
+                                <span data-i18n="ptBtnImport">Import &amp; Merge</span>
+                            </button>
+                            <button type="button" class="pt-more-item" id="printBtn" role="menuitem" data-i18n-help="hhPtPrint" data-hover-help="Print a formatted participation summary for the selected group.">
+                                <img src="../assets/icons/printer.svg" class="btn-icon" alt="" />
+                                <span data-i18n="ptBtnPrint">Print</span>
+                            </button>
+                            <button type="button" class="pt-more-item pt-more-item--accent" id="ptFinishPhaseBtn" role="menuitem" data-i18n-help="hhPtFinishPhase" data-hover-help="Freeze linked participation grades in Grade Sheet and archive/clear sessions for a new phase.">
+                                <img src="../assets/icons/archive.svg" class="btn-icon" alt="" />
+                                <span data-i18n="ptBtnFinishPhase">Finish Phase / New Term</span>
+                            </button>
+                            <div class="pt-more-divider"></div>
+                            <button type="button" class="pt-more-item" id="ptOpenSettingsBtn" role="menuitem">
+                                <img src="../assets/icons/settings.svg" class="btn-icon" alt="" />
+                                <span data-i18n="ptSettingsAndReset">Display &amp; Data Settings</span>
+                            </button>
+                        </div>
+                    </div>
                 </div>
-                <div class="date-inputs">
-                    <input type="date" id="dateFrom" data-i18n-placeholder="ptDateFrom" placeholder="From">
-                    <span data-i18n="ptDateTo">to</span>
-                    <input type="date" id="dateTo">
-                </div>
-            </div>
-
-            <div class="control-group" style="min-width: 140px;">
-                <label data-i18n="ptNameDisplay">Name Display</label>
-                <select id="ptNameDisplaySelect" style="width:100%;">
-                    <option value="full">Full Name</option>
-                    <option value="first">First Name</option>
-                    <option value="last">Last Name</option>
-                    <option value="custom">Custom / Nickname</option>
-                </select>
             </div>
         </div>
 
-        <!-- Sticky Quick-Jump & Student Navigation Bar -->
+        <!-- Sticky Quick-Jump & Workspace Navigation Bar -->
         <div id="ptQuickNavBar" class="pt-quick-nav-bar">
             <div class="pt-view-tabs" role="tablist" aria-label="View sections">
                 <button type="button" class="pt-view-tab active" data-pt-view="all" data-i18n="ptViewAll">All</button>
-                <button type="button" class="pt-view-tab" data-pt-view="sessions" data-i18n="ptViewSessions">Sessions &amp; Chart</button>
                 <button type="button" class="pt-view-tab" data-pt-view="students" data-i18n="ptViewStudents">Class Overview</button>
-                <button type="button" class="pt-view-tab" data-pt-view="profile" data-i18n="ptViewProfile">Student Profile</button>
-                <button type="button" class="pt-view-tab" data-pt-view="compare" data-i18n="ptViewCompare">Compare</button>
+                <button type="button" class="pt-view-tab" data-pt-view="sessions" data-i18n="ptViewSessions">Sessions &amp; Chart</button>
             </div>
             <div class="pt-quick-nav-student">
                 <select id="ptQuickStudentSelect" class="pt-quick-student-select" aria-label="Jump to student">
@@ -163,85 +167,6 @@
                     <div id="ptSearchResultsDropdown" class="pt-search-results-dropdown hidden"></div>
                 </div>
             </div>
-        </div>
-
-        <!-- Compare Groups Summary -->
-        <div id="compareSummarySection" class="compare-summary-section hidden">
-            <div class="section-header-actions" style="margin-bottom: 8px;">
-                <h2 style="margin:0; border:none;" data-i18n="ptGroupComparisonTitle">Group Comparison Summary</h2>
-                <div class="pt-compare-header-actions">
-                    <button id="ptCompareEditBtn" class="btn-secondary btn-icon" type="button"><img src="../assets/icons/groups.svg" class="btn-icon" alt="" /> <span data-i18n="ptCompareSelectClasses">Select Classes</span></button>
-                    <button id="ptCompareSelectActiveBtn" class="btn-secondary btn-icon" type="button"><img src="../assets/icons/check-circle.svg" class="btn-icon" alt="" /> <span data-i18n="ptCompareAllActive">All Active</span></button>
-                    <button id="clearCompareBtn" class="btn-secondary btn-icon" type="button" data-i18n="ptClearComparison" data-i18n-help="hhPtClearCompare" data-hover-help="Close the multi-group comparison panel.">Clear Comparison</button>
-                </div>
-            </div>
-            <div id="compareSummaryMeta" class="compare-meta"></div>
-            <div id="ptCompareEmptyState" class="pt-compare-empty-state hidden">
-                <img src="../assets/icons/groups.svg" class="pt-empty-icon" alt="" />
-                <p data-i18n="ptCompareEmptyPrompt">Select two or more classes to compare participation, attendance, and grades side-by-side.</p>
-                <div class="pt-compare-empty-actions">
-                    <button type="button" id="ptCompareEmptyPickBtn" class="btn-primary btn-icon"><img src="../assets/icons/groups.svg" class="btn-icon" alt="" /> <span data-i18n="ptCompareSelectClasses">Select Classes</span></button>
-                    <button type="button" id="ptCompareEmptyAllActiveBtn" class="btn-secondary btn-icon"><img src="../assets/icons/check-circle.svg" class="btn-icon" alt="" /> <span data-i18n="ptCompareAllActive">All Active</span></button>
-                </div>
-            </div>
-            <div id="ptCompareContentWrap">
-                <div id="ptCompareHighlights" class="pt-compare-highlights"></div>
-                <div class="pt-compare-chart-card">
-                    <div class="pt-chart-header">
-                        <h3 class="pt-compare-chart-title" data-i18n="ptCompareChartTitle">Side-by-Side Comparison</h3>
-                        <div class="pt-chart-mode-group" id="ptCompareMetricGroup" role="group" aria-label="Comparison metric">
-                            <button type="button" class="pt-chart-mode-btn active" data-cmp-metric="netPerSt" data-i18n="ptCmpNetSStudent">Net/s/student</button>
-                            <button type="button" class="pt-chart-mode-btn" data-cmp-metric="posNegPerSt" data-i18n="ptCmpPosNegMetric">Pos vs Neg</button>
-                            <button type="button" class="pt-chart-mode-btn" data-cmp-metric="picksPerSess" data-i18n="ptCmpPickS">Pick/s</button>
-                            <button type="button" class="pt-chart-mode-btn" data-cmp-metric="attendanceRate" data-i18n="ptAttendanceRateLabel">Attendance</button>
-                            <button type="button" class="pt-chart-mode-btn" data-cmp-metric="avgGrade" data-i18n="ptChartModeGrade">Avg Grade</button>
-                        </div>
-                    </div>
-                    <div class="pt-compare-canvas-wrap" id="ptCompareCanvasWrap">
-                        <canvas id="ptCompareChart"></canvas>
-                        <div id="ptCompareTooltip" class="pt-chart-tooltip hidden"></div>
-                    </div>
-                </div>
-                <div class="table-container pt-compare-table-container" style="margin-bottom: 0;">
-                    <table id="compareSummaryTable" class="compare-table">
-                        <thead>
-                            <tr>
-                                <th class="sortable" data-cmp-sort="groupName" data-i18n="ptCmpGroup">Group</th>
-                                <th class="sortable" data-cmp-sort="sessions" data-i18n="ptCmpSessions">Sessions</th>
-                                <th class="sortable" data-cmp-sort="students" data-i18n="ptCmpStudents">Students</th>
-                                <th class="sortable" data-cmp-sort="attendanceRate" data-i18n="ptAttendanceRateLabel">Attendance</th>
-                                <th class="sortable" data-cmp-sort="picks" data-i18n="ptColPicks">Picks</th>
-                                <th class="sortable" data-cmp-sort="picksPerSession" data-i18n="ptCmpPickS">Pick/s</th>
-                                <th class="sortable" data-cmp-sort="positive" data-i18n="ptCmpPositive">Positive</th>
-                                <th class="sortable" data-cmp-sort="posPerSession" data-i18n="ptCmpPosS">Pos/s</th>
-                                <th class="sortable" data-cmp-sort="posPerSessionPerStudent" data-i18n="ptCmpPosSStudent">Pos/s/student</th>
-                                <th class="sortable" data-cmp-sort="negative" data-i18n="ptCmpNegative">Negative</th>
-                                <th class="sortable" data-cmp-sort="negPerSession" data-i18n="ptCmpNegS">Neg/s</th>
-                                <th class="sortable" data-cmp-sort="negPerSessionPerStudent" data-i18n="ptCmpNegSStudent">Neg/s/student</th>
-                                <th class="sortable" data-cmp-sort="badgePositive" data-i18n="ptColBadgePlus">Badge +</th>
-                                <th class="sortable" data-cmp-sort="badgeNegative" data-i18n="ptColBadgeMinus">Badge -</th>
-                                <th class="sortable" data-cmp-sort="badges" data-i18n="ptColBadges">Badges</th>
-                                <th class="sortable" data-cmp-sort="badgesPerSessionPerStudent" data-i18n="ptCmpBadgesSSt">Badges/s/student</th>
-                                <th class="sortable" data-cmp-sort="net" data-i18n="ptColNet">Net</th>
-                                <th class="sortable" data-cmp-sort="netPerSession" data-i18n="ptCmpNetS">Net/s</th>
-                                <th class="sortable" data-cmp-sort="netPerSessionPerStudent" data-i18n="ptCmpNetSStudent">Net/s/student</th>
-                                <th class="sortable" data-cmp-sort="avgGrade" data-i18n="ptChartModeGrade">Avg Grade</th>
-                            </tr>
-                        </thead>
-                        <tbody id="compareSummaryBody"></tbody>
-                        <tfoot id="compareSummaryFoot"></tfoot>
-                    </table>
-                </div>
-            </div>
-        </div>
-
-        <!-- Drag & Drop Zone for File Import -->
-        <div id="dragDropZone" class="drag-drop-zone hidden">
-            <div class="drag-drop-content">
-                <p data-i18n="ptDragDrop"><img src="../assets/icons/import.svg" class="btn-icon" alt="" style="width:18px; height:18px; vertical-align:-3px; margin-right:6px;" /> Drop .json, .js, or legacy .txt files here to import and merge</p>
-                <p style="font-size: 12px; color: #999;">or <button type="button" class="link-button" data-i18n="ptDragDropClick">click to select files</button></p>
-            </div>
-            <input type="file" id="fileInput" multiple accept=".json,.js,.txt" style="display: none;">
         </div>
 
         <!-- Dashboard Section -->
@@ -349,136 +274,7 @@
             </table>
         </div>
 
-        <!-- Session Interaction & Participation Timeline Panel -->
-        <div id="sessionTimelineSection" class="pt-timeline-panel hidden">
-            <div class="pt-timeline-header">
-                <div class="pt-timeline-title-wrap">
-                    <img src="../assets/icons/clock.svg" class="btn-icon" alt="" />
-                    <h3 id="sessionTimelineTitle" data-i18n="ptTimelineTitle">Session Timeline & Interaction Flow</h3>
-                    <span id="sessionTimelineSubtitle" class="pt-timeline-subtitle"></span>
-                </div>
-                <div class="pt-timeline-header-actions">
-                    <button type="button" class="btn-secondary btn-icon" id="ptTimelineExpandBtn" data-ptev-7="1" data-hover-help="Full-screen timeline inspector">
-                        <img src="../assets/icons/fullscreen.svg" class="btn-icon" alt="" />
-                    </button>
-                    <button type="button" class="btn-secondary btn-icon" id="ptTimelineClosePanelBtn" data-ptev-8="1" data-hover-help="Close timeline panel">
-                        <img src="../assets/icons/close.svg" class="btn-icon" alt="" />
-                    </button>
-                </div>
-            </div>
-
-            <!-- Toolbar & Filter Controls -->
-            <div class="pt-timeline-toolbar">
-                <div class="pt-timeline-controls-left">
-                    <div class="pt-timeline-control-group" id="ptPlannerSlotGroup">
-                        <label for="ptPlannerSlotSelect" data-i18n="ptTimelinePlannerSlot">
-                            <img src="../assets/icons/planner.svg" class="btn-icon" style="width:12px;height:12px;vertical-align:-1px;" alt="" />
-                            <span data-i18n="ptTimelinePlannerSlot">Planner Slot</span>
-                        </label>
-                        <select id="ptPlannerSlotSelect" class="pt-timeline-select" data-ptev-9="1">
-                            <option value="none" data-i18n="ptTimelineNoSlot">No Planner Slot</option>
-                        </select>
-                    </div>
-
-                    <div class="pt-timeline-control-group">
-                        <label for="ptSlotDurationSelect" data-i18n="ptTimelineSlotDuration">Slot Duration</label>
-                        <select id="ptSlotDurationSelect" class="pt-timeline-select" data-ptev-10="1">
-                            <option value="slot" id="ptSlotOptionDuration" data-i18n="ptTimelineSlotOption" selected>Planner Slot</option>
-                            <option value="auto" data-i18n="ptTimelineSlotAuto">Auto (Span of events)</option>
-                            <option value="45">45 min</option>
-                            <option value="50">50 min</option>
-                            <option value="55">55 min</option>
-                            <option value="60">60 min</option>
-                            <option value="90">90 min</option>
-                            <option value="custom">Custom...</option>
-                        </select>
-                    </div>
-
-                    <div class="pt-timeline-control-group">
-                        <label for="ptTimeDisplaySelect">Display</label>
-                        <select id="ptTimeDisplaySelect" class="pt-timeline-select" data-ptev-11="1">
-                            <option value="elapsed" selected data-i18n="ptTimelineDisplayElapsed">Elapsed Time (+00:00)</option>
-                            <option value="clock" data-i18n="ptTimelineDisplayClock">Clock Time (HH:MM)</option>
-                        </select>
-                    </div>
-
-                    <div class="pt-timeline-control-group">
-                        <label for="ptStudentFilterSelect" data-i18n="ptColStudent">Student</label>
-                        <select id="ptStudentFilterSelect" class="pt-timeline-select" data-ptev-12="1">
-                            <option value="" data-i18n="ptTimelineAllStudents">All Students</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="pt-timeline-controls-right">
-                    <button type="button" class="btn-secondary btn-icon" data-ptev-13="1" data-i18n-help="ptTimelineExportPng" data-hover-help="Export Timeline (PNG)">
-                        <img src="../assets/icons/download.svg" class="btn-icon" alt="" /> <span>PNG</span>
-                    </button>
-                    <button type="button" class="btn-secondary btn-icon" data-ptev-14="1" data-i18n-help="ptTimelineExportSvg" data-hover-help="Export Timeline (SVG)">
-                        <img src="../assets/icons/export.svg" class="btn-icon" alt="" /> <span>SVG</span>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Filter Chips -->
-            <div class="pt-timeline-filter-chips">
-                <button type="button" class="pt-filter-chip active" data-filter="points" data-ptev-15="1">
-                    <span class="pt-chip-dot" style="background:#6abf8e;"></span> <span data-i18n="ptTimelineFilterPoints">Points (+/-)</span>
-                </button>
-                <button type="button" class="pt-filter-chip active" data-filter="picks" data-ptev-16="1">
-                    <span class="pt-chip-dot" style="background:#8b7cc2;"></span> <span data-i18n="ptTimelineFilterPicks">Picks & Calls</span>
-                </button>
-                <button type="button" class="pt-filter-chip active" data-filter="timers" data-ptev-17="1">
-                    <span class="pt-chip-dot" style="background:#e2c96e;"></span> <span data-i18n="ptTimelineFilterTimers">Timers & Modes</span>
-                </button>
-                <button type="button" class="pt-filter-chip active" data-filter="teams" data-ptev-18="1">
-                    <span class="pt-chip-dot" style="background:#5b8fcc;"></span> <span data-i18n="ptTimelineFilterTeams">Teams & Roles</span>
-                </button>
-                <button type="button" class="pt-filter-chip active" data-filter="badges" data-ptev-19="1">
-                    <span class="pt-chip-dot" style="background:#e59a5a;"></span> <span data-i18n="ptTimelineFilterBadges">Badges & Notes</span>
-                </button>
-                <button type="button" class="pt-filter-chip active" data-filter="attendance" data-ptev-20="1">
-                    <span class="pt-chip-dot" style="background:#94a3b8;"></span> <span data-i18n="ptTimelineFilterAttendance">Attendance</span>
-                </button>
-            </div>
-
-            <!-- Canvas Container -->
-            <div class="pt-timeline-canvas-wrap" id="ptTimelineCanvasWrap">
-                <canvas id="ptTimelineCanvas" class="pt-timeline-canvas" height="420"></canvas>
-                <div id="ptTimelineTooltip" class="pt-timeline-tooltip"></div>
-                <div id="ptTimelineEmptyState" class="pt-timeline-empty-state hidden">
-                    <img src="../assets/icons/clock.svg" class="pt-empty-icon" alt="" />
-                    <h4 data-i18n="ptTimelineNoHistory">No detailed timeline events recorded for this session.</h4>
-                    <p id="ptTimelineEmptyStats" class="pt-empty-text"></p>
-                </div>
-            </div>
-
-            <!-- Session KPIs Summary Bar -->
-            <div class="pt-timeline-kpi-bar" id="ptTimelineKpiBar">
-                <div class="pt-kpi-pill">
-                    <span class="pt-kpi-label" data-i18n="ptTimelineKpiTotal">Total Events</span>
-                    <span class="pt-kpi-value" id="ptKpiTotalEvents">0</span>
-                </div>
-                <div class="pt-kpi-pill">
-                    <span class="pt-kpi-label" data-i18n="ptTimelineKpiPace">Interactive Pace</span>
-                    <span class="pt-kpi-value" id="ptKpiPace">0/min</span>
-                </div>
-                <div class="pt-kpi-pill">
-                    <span class="pt-kpi-label" data-i18n="ptTimelineKpiTimers">Active Timers</span>
-                    <span class="pt-kpi-value" id="ptKpiActiveTimers">0m (0%)</span>
-                </div>
-                <div class="pt-kpi-pill">
-                    <span class="pt-kpi-label" data-i18n="ptTimelineKpiTeams">Group Work</span>
-                    <span class="pt-kpi-value" id="ptKpiGroupWork">0m</span>
-                </div>
-                <div class="pt-kpi-pill">
-                    <span class="pt-kpi-label" data-i18n="ptTimelineKpiUncalled">Uncalled Students</span>
-                    <span class="pt-kpi-value" id="ptKpiUncalled">0</span>
-                </div>
-            </div>
-        </div>
-
-        <!-- Student Drill-Down Section -->
+        <!-- Student Drill-Down Section (Class Overview) -->
         <div class="student-section">
             <div class="class-overview-header">
                 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -528,17 +324,25 @@
                 </table>
             </div>
 
-            <div id="ptStudentProfileEmpty" class="pt-student-profile-empty hidden">
-                <img src="../assets/icons/users.svg" class="pt-empty-icon" alt="" />
-                <p data-i18n="ptSelectStudentPrompt">Select a student from the dropdown, search bar, or Class Overview to inspect their profile.</p>
             </div>
-            <h2 id="studentDetailTitle" class="hidden" style="margin-top: 30px;" data-i18n="ptStudentDetailTitle">Individual Student Analysis</h2>
-            <div id="studentDetailsArea" class="hidden">
-                <div class="student-details-overhauled" id="studentDetailStats">
+        </div>
+    </div>
+
+    <!-- ════ STUDENT PROFILE MODAL ════ -->
+    <div id="ptStudentProfileModal" class="modal">
+        <div class="modal-content pt-wide-modal-content">
+            <div class="modal-header pt-modal-header-bar">
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <img src="../assets/icons/users.svg" class="btn-icon" alt="" />
+                    <h3 id="studentDetailTitle" style="margin:0;" data-i18n="ptStudentDetailTitle">Individual Student Analysis</h3>
                 </div>
+                <button type="button" class="modal-close neo-icon-btn neo-close-btn" id="ptStudentProfileCloseBtn" aria-label="Close"><img src="../assets/icons/close.svg" class="neo-icon" alt="" /></button>
+            </div>
+            <div id="studentDetailsArea">
+                <div class="student-details-overhauled" id="studentDetailStats"></div>
 
                 <!-- Individual Student Chart -->
-                <div class="chart-container pt-chart-card" style="margin-top: 18px; margin-bottom: 20px;">
+                <div class="chart-container pt-chart-card" style="margin-top: 16px; margin-bottom: 18px;">
                     <div class="pt-chart-header">
                         <h3 style="margin:0; font-size:15px; font-weight:800; color:#222;" data-i18n="ptStudentTrendTitle">Student Performance Trend</h3>
                         <div class="pt-chart-controls">
@@ -562,8 +366,8 @@
                     <div id="studentExamImpactBar" class="pt-exam-impact-bar hidden"></div>
                 </div>
 
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:20px;margin-bottom:15px;">
-                    <h3 data-i18n="ptStudentSessionHistory">Session History</h3>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;margin-bottom:12px;">
+                    <h3 style="margin:0;" data-i18n="ptStudentSessionHistory">Session History</h3>
                     <button class="btn-secondary btn-icon" id="studentColsBtn" type="button" data-ptev-25="1"><img src="../assets/icons/table.svg" class="btn-icon" alt="" /> <span data-i18n="ptColumns">Columns <span class="neo-caret" aria-hidden="true"></span></span></button>
                 </div>
                 <div class="table-container">
@@ -584,23 +388,185 @@
                                 <th class="sortable" data-col="notes" data-sort="notes" data-i18n="ptColNotes">Notes</th>
                             </tr>
                         </thead>
-                        <tbody id="studentTableBody">
-                        </tbody>
+                        <tbody id="studentTableBody"></tbody>
                     </table>
                 </div>
             </div>
         </div>
+    </div>
 
-        <!-- Danger Zone (separated from daily actions to prevent accidental resets) -->
-        <div class="pt-danger-zone">
-            <div class="pt-danger-zone-info">
-                <div class="pt-danger-zone-title">
-                    <img src="../assets/icons/error.svg" class="btn-icon" alt="" />
-                    <span data-i18n="ptDangerZoneTitle">Danger Zone</span>
+    <!-- ════ COMPARE GROUPS MODAL ════ -->
+    <div id="ptCompareModal" class="modal">
+        <div class="modal-content pt-wide-modal-content">
+            <div class="modal-header pt-modal-header-bar">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <img src="../assets/icons/groups.svg" class="btn-icon" alt="" />
+                    <h3 style="margin:0;" data-i18n="ptGroupComparisonTitle">Group Comparison Summary</h3>
                 </div>
-                <p class="pt-danger-zone-desc" data-i18n="ptDangerZoneDesc">Permanently delete all recorded participation sessions for the currently selected group.</p>
+                <button type="button" class="modal-close neo-icon-btn neo-close-btn" id="ptCompareModalCloseBtn" aria-label="Close"><img src="../assets/icons/close.svg" class="neo-icon" alt="" /></button>
             </div>
-            <button class="btn-danger btn-icon" id="resetGroupBtn" type="button" data-i18n="ptBtnResetGroup"><img src="../assets/icons/delete.svg" class="btn-icon" alt="" /> Reset Group</button>
+            <div id="compareSummarySection" class="compare-summary-section">
+                <div class="section-header-actions" style="margin-bottom: 8px;">
+                    <div id="compareSummaryMeta" class="compare-meta"></div>
+                    <div class="pt-compare-header-actions">
+                        <button id="ptCompareEditBtn" class="btn-secondary btn-icon" type="button"><img src="../assets/icons/groups.svg" class="btn-icon" alt="" /> <span data-i18n="ptCompareSelectClasses">Select Classes</span></button>
+                        <button id="ptCompareSelectActiveBtn" class="btn-secondary btn-icon" type="button"><img src="../assets/icons/check-circle.svg" class="btn-icon" alt="" /> <span data-i18n="ptCompareAllActive">All Active</span></button>
+                        <button id="clearCompareBtn" class="btn-secondary btn-icon" type="button" data-i18n="ptClearComparison" data-i18n-help="hhPtClearCompare" data-hover-help="Close the multi-group comparison panel.">Clear Comparison</button>
+                    </div>
+                </div>
+                <div id="ptCompareEmptyState" class="pt-compare-empty-state hidden">
+                    <img src="../assets/icons/groups.svg" class="pt-empty-icon" alt="" />
+                    <p data-i18n="ptCompareEmptyPrompt">Select two or more classes to compare participation, attendance, and grades side-by-side.</p>
+                    <div class="pt-compare-empty-actions">
+                        <button type="button" id="ptCompareEmptyPickBtn" class="btn-primary btn-icon"><img src="../assets/icons/groups.svg" class="btn-icon" alt="" /> <span data-i18n="ptCompareSelectClasses">Select Classes</span></button>
+                        <button type="button" id="ptCompareEmptyAllActiveBtn" class="btn-secondary btn-icon"><img src="../assets/icons/check-circle.svg" class="btn-icon" alt="" /> <span data-i18n="ptCompareAllActive">All Active</span></button>
+                    </div>
+                </div>
+                <div id="ptCompareContentWrap">
+                    <div id="ptCompareHighlights" class="pt-compare-highlights"></div>
+                    <div class="pt-compare-chart-card">
+                        <div class="pt-chart-header">
+                            <h3 class="pt-compare-chart-title" data-i18n="ptCompareChartTitle">Side-by-Side Comparison</h3>
+                            <div class="pt-chart-mode-group" id="ptCompareMetricGroup" role="group" aria-label="Comparison metric">
+                                <button type="button" class="pt-chart-mode-btn active" data-cmp-metric="netPerSt" data-i18n="ptCmpNetSStudent">Net/s/student</button>
+                                <button type="button" class="pt-chart-mode-btn" data-cmp-metric="posNegPerSt" data-i18n="ptCmpPosNegMetric">Pos vs Neg</button>
+                                <button type="button" class="pt-chart-mode-btn" data-cmp-metric="picksPerSess" data-i18n="ptCmpPickS">Pick/s</button>
+                                <button type="button" class="pt-chart-mode-btn" data-cmp-metric="attendanceRate" data-i18n="ptAttendanceRateLabel">Attendance</button>
+                                <button type="button" class="pt-chart-mode-btn" data-cmp-metric="avgGrade" data-i18n="ptChartModeGrade">Avg Grade</button>
+                            </div>
+                        </div>
+                        <div class="pt-compare-canvas-wrap" id="ptCompareCanvasWrap">
+                            <canvas id="ptCompareChart"></canvas>
+                            <div id="ptCompareTooltip" class="pt-chart-tooltip hidden"></div>
+                        </div>
+                    </div>
+                    <div class="table-container pt-compare-table-container" style="margin-bottom: 0;">
+                        <table id="compareSummaryTable" class="compare-table">
+                            <thead>
+                                <tr>
+                                    <th class="sortable" data-cmp-sort="groupName" data-i18n="ptCmpGroup">Group</th>
+                                    <th class="sortable" data-cmp-sort="sessions" data-i18n="ptCmpSessions">Sessions</th>
+                                    <th class="sortable" data-cmp-sort="students" data-i18n="ptCmpStudents">Students</th>
+                                    <th class="sortable" data-cmp-sort="attendanceRate" data-i18n="ptAttendanceRateLabel">Attendance</th>
+                                    <th class="sortable" data-cmp-sort="picks" data-i18n="ptColPicks">Picks</th>
+                                    <th class="sortable" data-cmp-sort="picksPerSession" data-i18n="ptCmpPickS">Pick/s</th>
+                                    <th class="sortable" data-cmp-sort="positive" data-i18n="ptCmpPositive">Positive</th>
+                                    <th class="sortable" data-cmp-sort="posPerSession" data-i18n="ptCmpPosS">Pos/s</th>
+                                    <th class="sortable" data-cmp-sort="posPerSessionPerStudent" data-i18n="ptCmpPosSStudent">Pos/s/student</th>
+                                    <th class="sortable" data-cmp-sort="negative" data-i18n="ptCmpNegative">Negative</th>
+                                    <th class="sortable" data-cmp-sort="negPerSession" data-i18n="ptCmpNegS">Neg/s</th>
+                                    <th class="sortable" data-cmp-sort="negPerSessionPerStudent" data-i18n="ptCmpNegSStudent">Neg/s/student</th>
+                                    <th class="sortable" data-cmp-sort="badgePositive" data-i18n="ptColBadgePlus">Badge +</th>
+                                    <th class="sortable" data-cmp-sort="badgeNegative" data-i18n="ptColBadgeMinus">Badge -</th>
+                                    <th class="sortable" data-cmp-sort="badges" data-i18n="ptColBadges">Badges</th>
+                                    <th class="sortable" data-cmp-sort="badgesPerSessionPerStudent" data-i18n="ptCmpBadgesSSt">Badges/s/student</th>
+                                    <th class="sortable" data-cmp-sort="net" data-i18n="ptColNet">Net</th>
+                                    <th class="sortable" data-cmp-sort="netPerSession" data-i18n="ptCmpNetS">Net/s</th>
+                                    <th class="sortable" data-cmp-sort="netPerSessionPerStudent" data-i18n="ptCmpNetSStudent">Net/s/student</th>
+                                    <th class="sortable" data-cmp-sort="avgGrade" data-i18n="ptChartModeGrade">Avg Grade</th>
+                                </tr>
+                            </thead>
+                            <tbody id="compareSummaryBody"></tbody>
+                            <tfoot id="compareSummaryFoot"></tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ════ DATE RANGE FILTER MODAL ════ -->
+    <div id="ptDateFilterModal" class="modal">
+        <div class="modal-content" style="max-width: 480px;">
+            <div class="modal-header pt-modal-header-bar">
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <img src="../assets/icons/calendar.svg" class="btn-icon" alt="" />
+                    <h3 style="margin:0;" data-i18n="ptDateRange">Date Range</h3>
+                </div>
+                <button type="button" class="modal-close neo-icon-btn neo-close-btn" id="ptDateFilterCloseBtn" aria-label="Close"><img src="../assets/icons/close.svg" class="neo-icon" alt="" /></button>
+            </div>
+            <div class="pt-date-modal-body">
+                <label class="pt-modal-section-label" data-i18n="ptDatePresetsLabel">Quick Presets</label>
+                <div class="date-controls" data-i18n-help="hhPtDatePresets" data-hover-help="Quickly filter participation logs by date range or active term.">
+                    <button class="date-preset-btn active" data-preset="all" data-i18n="ptDateAll">All Data</button>
+                    <button class="date-preset-btn" data-preset="30days" data-i18n="ptDate30Days">Last 30 Days</button>
+                    <button class="date-preset-btn" data-preset="7days" data-i18n="ptDate7Days">Last 7 Days</button>
+                    <button class="date-preset-btn" id="ptSemesterBtn" data-preset="semester" data-i18n="ptDateSemester" style="display:none;">This Term</button>
+                </div>
+                <label class="pt-modal-section-label" style="margin-top:14px;" data-i18n="ptDateCustomRangeLabel">Custom Range</label>
+                <div class="date-inputs">
+                    <input type="date" id="dateFrom" data-i18n-placeholder="ptDateFrom" placeholder="From">
+                    <span data-i18n="ptDateTo">to</span>
+                    <input type="date" id="dateTo">
+                </div>
+            </div>
+            <div class="button-group" style="margin-top:18px; justify-content:flex-end;">
+                <button type="button" class="btn-primary" id="ptDateFilterDoneBtn" data-i18n="ptBtnDone">Done</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ════ DISPLAY & DATA SETTINGS MODAL ════ -->
+    <div id="ptSettingsModal" class="modal">
+        <div class="modal-content" style="max-width: 520px;">
+            <div class="modal-header pt-modal-header-bar">
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <img src="../assets/icons/settings.svg" class="btn-icon" alt="" />
+                    <h3 style="margin:0;" data-i18n="ptSettingsAndReset">Display &amp; Data Settings</h3>
+                </div>
+                <button type="button" class="modal-close neo-icon-btn neo-close-btn" id="ptSettingsCloseBtn" aria-label="Close"><img src="../assets/icons/close.svg" class="neo-icon" alt="" /></button>
+            </div>
+            <div class="pt-settings-stack">
+                <div class="pt-settings-card">
+                    <label for="ptNameDisplaySelect" class="pt-modal-section-label" data-i18n="ptNameDisplay">Name Display</label>
+                    <select id="ptNameDisplaySelect" class="pt-neo-input" style="width:100%;">
+                        <option value="full">Full Name</option>
+                        <option value="first">First Name</option>
+                        <option value="last">Last Name</option>
+                        <option value="custom">Custom / Nickname</option>
+                    </select>
+                </div>
+                <div class="pt-settings-card pt-settings-card--row">
+                    <div>
+                        <div class="pt-modal-section-label" style="margin-bottom:2px;" data-i18n="ptArchivedGroupsTitle">Archived Groups</div>
+                        <div class="pt-settings-sub" data-i18n="ptArchivedGroupsDesc">Include archived class groups in the group selector.</div>
+                    </div>
+                    <button id="toggleArchivedBtn" class="btn-secondary" data-ptev-5="1" type="button" data-i18n="ptShowArchived">Show archived</button>
+                </div>
+                <div class="pt-danger-zone" style="margin:0;">
+                    <div class="pt-danger-zone-info">
+                        <div class="pt-danger-zone-title">
+                            <img src="../assets/icons/error.svg" class="btn-icon" alt="" />
+                            <span data-i18n="ptDangerZoneTitle">Danger Zone</span>
+                        </div>
+                        <p class="pt-danger-zone-desc" data-i18n="ptDangerZoneDesc">Permanently delete all recorded participation sessions for the currently selected group.</p>
+                    </div>
+                    <button class="btn-danger btn-icon" id="resetGroupBtn" type="button" data-i18n="ptBtnResetGroup"><img src="../assets/icons/delete.svg" class="btn-icon" alt="" /> Reset Group</button>
+                </div>
+            </div>
+            <div class="button-group" style="margin-top:16px; justify-content:flex-end;">
+                <button type="button" class="btn-primary" id="ptSettingsDoneBtn" data-i18n="ptBtnClose">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ════ IMPORT UPLOAD MODAL ════ -->
+    <div id="ptImportUploadModal" class="modal">
+        <div class="modal-content" style="max-width: 520px;">
+            <div class="modal-header pt-modal-header-bar">
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <img src="../assets/icons/import.svg" class="btn-icon" alt="" />
+                    <h3 style="margin:0;" data-i18n="ptBtnImport">Import &amp; Merge</h3>
+                </div>
+                <button type="button" class="modal-close neo-icon-btn neo-close-btn" id="ptImportUploadCloseBtn" aria-label="Close"><img src="../assets/icons/close.svg" class="neo-icon" alt="" /></button>
+            </div>
+            <div id="dragDropZone" class="drag-drop-zone" style="margin: 12px 0 0;">
+                <div class="drag-drop-content">
+                    <p data-i18n="ptDragDrop"><img src="../assets/icons/import.svg" class="btn-icon" alt="" style="width:18px; height:18px; vertical-align:-3px; margin-right:6px;" /> Drop .json, .js, or legacy .txt files here to import and merge</p>
+                    <p style="font-size: 12px; color: #666;">or <button type="button" class="link-button" data-i18n="ptDragDropClick">click to select files</button></p>
+                </div>
+                <input type="file" id="fileInput" multiple accept=".json,.js,.txt" style="display: none;">
+            </div>
         </div>
     </div>
 
@@ -621,9 +587,18 @@
                 </div>
             </div>
             
-            <div style="margin-bottom: 15px; font-size: 13px; color: #666; line-height: 1.5; margin-top: 6px;">
+            <div style="margin-bottom: 12px; font-size: 13px; color: #666; line-height: 1.5; margin-top: 6px;">
                 Configure participation objectives. Students who meet the criteria will receive the points defined.
             </div>
+
+            <!-- Rules Modal Tabs -->
+            <div class="pt-modal-tabs" id="ptRulesTabs" role="tablist" aria-label="Grading configuration sections">
+                <button type="button" class="pt-modal-tab active" data-rules-tab="grading" role="tab" aria-selected="true" data-i18n="ptRulesTabGrading">Grading Rules</button>
+                <button type="button" class="pt-modal-tab" data-rules-tab="tags" role="tab" aria-selected="false" data-i18n="ptRulesTabTags">Session Tag Rules</button>
+                <button type="button" class="pt-modal-tab" data-rules-tab="preview" role="tab" aria-selected="false" data-i18n="ptRulesTabPreview">Provisional Grades</button>
+            </div>
+
+            <div class="pt-rules-tab-panel active" data-rules-panel="grading">
 
             <!-- Date range selector inside modal -->
             <div style="background:#f9f9f9; border:2px solid #ddd; padding:12px; border-radius:5px; margin-bottom:15px; display:flex; flex-wrap:wrap; gap:15px; align-items:center; font-size:13px; justify-content:space-between; box-sizing:border-box;">
@@ -679,8 +654,10 @@
                     <label for="rulesScaleToMax" style="font-weight:600; cursor:pointer;" data-i18n="ptScaleToMax">Scale score to fit Max Grade</label>
                 </div>
             </div>
+            </div><!-- /grading panel -->
 
             <!-- Session Tag Rules (Multipliers & Inclusion) -->
+            <div class="pt-rules-tab-panel hidden" data-rules-panel="tags">
             <div style="background:#f5f5f0; padding:14px; border:2px solid #333333; border-radius:8px; margin-bottom:20px; box-shadow: 3px 3px 0 #555555;">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:10px; flex-wrap:wrap;">
                     <div>
@@ -710,9 +687,11 @@
                     <tbody id="rulesTagRulesBody"></tbody>
                 </table>
             </div>
+            </div><!-- /tags panel -->
 
             <!-- Copy list area / results preview -->
-            <div id="provisionalGradesPreviewSection" class="hidden" style="margin-bottom:20px;">
+            <div class="pt-rules-tab-panel hidden" data-rules-panel="preview">
+            <div id="provisionalGradesPreviewSection" style="margin-bottom:20px;">
                 <h4 style="font-size:13px; font-weight:600; margin-bottom:8px; color:#333; text-transform:uppercase; letter-spacing:1px;" data-i18n="ptBtnCalcGrades">Provisional Grades Breakdown</h4>
                 <div id="provisionalGradesTableWrapper" style="max-height: 220px; overflow: auto; border: 2px solid #ddd; border-radius: 5px; background: #fff; margin-bottom: 10px;">
                     <table id="provisionalGradesTable" style="width: 100%; border-collapse: collapse; font-size: 0.82rem; text-align: left;">
@@ -734,6 +713,7 @@
                     <button data-ptev-45="1" style="background:#fff; color:#555; border:2px solid #ddd; border-radius:5px; padding:6px 12px; font-weight:700; font-size:0.75rem; cursor:pointer; text-transform:uppercase; letter-spacing:0.5px; transition:all 0.12s;" data-ptev-46="1" data-ptev-47="1" data-i18n="ptLinkToGradeSheet">Open Grade Sheet tool</button>
                 </div>
             </div>
+            </div><!-- /preview panel -->
 
             <div class="button-group" style="border-top:2px solid #111; padding-top:15px; margin-top:15px;">
                 <button data-ptev-48="1" style="background:#fff; color:#888; border:2px solid #ccc; border-radius:5px; padding:8px 16px; font-weight:700; font-size:0.85rem; cursor:pointer; text-transform:uppercase; letter-spacing:0.5px; transition:all 0.12s;" data-ptev-49="1" data-ptev-50="1" data-i18n="ptBtnCancel">Cancel</button>
@@ -1254,6 +1234,16 @@
                     <label for="ptAddSessionObjectivesInput" data-i18n="ptColObjectives">Objectives</label>
                     <textarea id="ptAddSessionObjectivesInput" class="pt-neo-input pt-add-session-textarea" rows="2" data-i18n-placeholder="ptAddSessionObjectivesPlaceholder" placeholder="Optional session objectives or notes..."></textarea>
                 </div>
+                <div class="pt-add-session-field pt-add-session-flags-row">
+                    <label class="pt-add-session-checkbox-label">
+                        <input type="checkbox" id="ptAddSessionIsExamCb" />
+                        <span data-i18n="ptMarkAsExamLabel">Mark as Exam (excluded from participation)</span>
+                    </label>
+                    <label class="pt-add-session-checkbox-label">
+                        <input type="checkbox" id="ptAddSessionExcludeStatsCb" />
+                        <span data-i18n="ptExcludeFromStatsLabel">Exclude from statistics &amp; participation grade</span>
+                    </label>
+                </div>
                 <div id="ptAddSessionRosterRow" class="pt-add-session-roster-row">
                     <label class="pt-add-session-checkbox-label">
                         <input type="checkbox" id="ptAddSessionIncludeRosterCb" />
@@ -1516,11 +1506,11 @@ function showPtMainWindowTour() {
   _startPtTour([
     { selector: '#ptStudentSearchInput', title: t('tutPtM1Title'), text: t('tutPtM1Text') },
     { selector: '#groupButtons', title: t('tutPtM2Title'), text: t('tutPtM2Text') },
-    { selector: '.date-controls', title: t('tutPtM3Title'), text: t('tutPtM3Text') },
+    { selector: '#ptDateFilterBtn', title: t('tutPtM3Title'), text: t('tutPtM3Text') },
     { selector: '#openRulesBtn', title: t('tutPtM4Title'), text: t('tutPtM4Text') },
     { selector: '.dashboard', title: t('tutPtM5Title'), text: t('tutPtM5Text') },
     { selector: '#historyTable', title: t('tutPtM6Title'), text: t('tutPtM6Text') },
-    { selector: '#sessionTimelineSection, #historyTable', title: t('tutPtTimelineTitle'), text: t('tutPtTimelineText') },
+    { selector: '#historyTable', title: t('tutPtTimelineTitle'), text: t('tutPtTimelineText') },
     { selector: '#classOverviewTable', title: t('tutPtM7Title'), text: t('tutPtM7Text') }
   ]);
 }
@@ -1542,8 +1532,8 @@ function showPtRulesTour() {
       title: t('tutPtR6Title'),
       text: t('tutPtR6Text'),
       onShow: function () {
-        var s = document.getElementById('provisionalGradesPreviewSection');
-        if (s) s.classList.remove('hidden');
+        var previewTab = document.querySelector('#ptRulesTabs .pt-modal-tab[data-rules-tab="preview"]');
+        if (previewTab) previewTab.click();
       }
     },
     { selector: '#rulesModal .button-group', title: t('tutPtR7Title'), text: t('tutPtR7Text') }

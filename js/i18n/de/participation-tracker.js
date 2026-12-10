@@ -448,5 +448,18 @@
   "ptRolloverBtnExecute": "Phase abschliessen & anwenden",
   "ptRolloverConfirmClearOnly": "Aktive Beteiligungssitzungen für {n} gewählte Klasse(n) dauerhaft ohne Archivierung löschen?",
   "ptRolloverToastDone": "Phase für {classes} Klasse(n) abgeschlossen. Eingefrorene Tests: {frozen}. Archiviert: {archived}.",
-  "ptRolloverError": "Phasenabschluss fehlgeschlagen: "
+  "ptRolloverError": "Phasenabschluss fehlgeschlagen: ",
+  "ptMoreActions": "Mehr",
+  "ptSettingsAndReset": "Anzeige & Dateneinstellungen",
+  "ptDatePresetsLabel": "Schnellauswahl",
+  "ptDateCustomRangeLabel": "Benutzerdefinierter Zeitraum",
+  "ptBtnDone": "Fertig",
+  "ptArchivedGroupsTitle": "Archivierte Gruppen",
+  "ptArchivedGroupsDesc": "Archivierte Klassengruppen in der Gruppenauswahl anzeigen.",
+  "ptRulesTabGrading": "Bewertungsregeln",
+  "ptRulesTabTags": "Tag-Regeln",
+  "ptRulesTabPreview": "Vorläufige Noten",
+  "ptMarkAsExamLabel": "Als Prüfung markieren (von Beteiligung ausgeschlossen)",
+  "ptExcludeFromStatsLabel": "Von Statistiken & Beteiligungsnote ausschliessen",
+  "ptBadgeExcluded": "Ausgeschlossen"
 });

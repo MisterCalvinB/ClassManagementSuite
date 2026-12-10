@@ -909,7 +909,7 @@
 /* --- Search Results Context Menu --- */
 #search-ctx-menu {
   position: fixed;
-  z-index: 1000;
+  z-index: 100090;
   background: #fff;
   border: 2px solid #111;
   border-radius: 6px;
@@ -7362,9 +7362,12 @@ body.is-dragging-mini-thumb .con-page-mini-thumb img,
   line-height: 1.45;
 }
 
-.search-result-context mark {
+.search-result-context mark,
+.search-result-context mark.search-match-mark {
   background: #ffeb3b;
-  padding: 2px 0px;
+  color: #111111;
+  font-weight: 700;
+  padding: 1px 2px;
   border-radius: 2px;
 }
 
@@ -11044,7 +11047,7 @@ body.wn-merging-cursor .con-word-note {
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, .55);
-  z-index: 99998;
+  z-index: 100080;
   align-items: center;
   justify-content: center;
 }
@@ -15599,7 +15602,7 @@ body.con-anim-paused .con-media-item[class*="con-anim-"]::before {
       display: none;
       position: fixed;
       inset: 0;
-      z-index: 99995;
+      z-index: 100080;
       background: rgba(0, 0, 0, 0.45);
       backdrop-filter: blur(2px);
       align-items: center;
@@ -15609,7 +15612,7 @@ body.con-anim-paused .con-media-item[class*="con-anim-"]::before {
       display: none;
       position: fixed;
       inset: 0;
-      z-index: 99998;
+      z-index: 100085;
       background: rgba(0, 0, 0, 0.45);
       backdrop-filter: blur(2px);
       align-items: center;
@@ -17775,6 +17778,55 @@ body.con-anim-paused .con-media-item[class*="con-anim-"]::before {
       color: #eeeeee;
     }
 
+    /* ── Vocab Search Modal ── */
+    .search-modal-dialog {
+      max-width: min(1080px, 95vw);
+      width: 95vw;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      padding: 0;
+      overflow: hidden;
+      border: 2px solid #333333;
+      border-radius: 10px;
+      box-shadow: 4px 4px 0 #555555;
+      background: #ffffff;
+    }
+
+    .search-modal-header {
+      background: #f5f5f0;
+      border-bottom: 2px solid #333333;
+      padding: 12px 18px;
+      flex-shrink: 0;
+    }
+
+    #search-section.search-modal-body {
+      padding: 14px 18px 18px;
+      overflow-y: auto;
+      flex: 1 1 auto;
+      min-height: 0;
+      max-width: 100%;
+    }
+
+    .search-modal-body #search-toolbar {
+      margin-bottom: 12px;
+      padding-bottom: 12px;
+    }
+
+    body.dark-mode .search-modal-dialog,
+    html.dark .search-modal-dialog {
+      background: #1e1e1e;
+      border-color: #555555;
+      box-shadow: 4px 4px 0 #111111;
+    }
+
+    body.dark-mode .search-modal-header,
+    html.dark .search-modal-header {
+      background: #262626;
+      border-bottom-color: #555555;
+      color: #eeeeee;
+    }
+
     /* ── Board Customise Modal Layout & Readability ── */
     #board-customise-modal {
       width: 1020px;
@@ -19382,7 +19434,7 @@ body.con-anim-paused .con-media-item[class*="con-anim-"]::before {
   height: calc(100vh - 44px);
   background: #1a1a1a;
   border-left: 2px solid #2e2e2e;
-  z-index: 3000;
+  z-index: 100085;
   flex-direction: column;
   overflow: hidden;
   font-family: inherit;
@@ -20440,4 +20492,8 @@ body.wfa-open #search-results {
 .con-empty-hint-btn:hover {
   transform: translate(-1px, -1px);
   box-shadow: 3px 3px 0 #555555;
+}
+
+.con-empty-hint-btn-secondary {
+  background: #eeeee8;
 }

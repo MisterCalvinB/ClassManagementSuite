@@ -61,6 +61,14 @@
     }
 
     function resolveSessionTagEffects(session, groupId, rulesOverride) {
+        if (session && session.excludedFromStats === true) {
+            return {
+                matchedRule: null,
+                posMultiplier: 1,
+                negMultiplier: 1,
+                includeInStats: false
+            };
+        }
         const isExam = typeof global.isExamSession === 'function'
             ? global.isExamSession(session, groupId)
             : !!(session && (session.isExam || session.examSession));

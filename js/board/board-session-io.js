@@ -843,6 +843,7 @@
     var _historyModalKeyHandler = null;
 
     function openHistoryModal() {
+      if (typeof closeVocabSearchModal === 'function') closeVocabSearchModal();
       const overlay = document.getElementById('history-modal-overlay');
       if (!overlay) return;
       overlay.style.display = 'flex';
@@ -887,6 +888,56 @@
       if (_historyModalKeyHandler) {
         document.removeEventListener('keydown', _historyModalKeyHandler);
         _historyModalKeyHandler = null;
+      }
+    }
+
+    var _vocabSearchModalKeyHandler = null;
+
+    function openVocabSearchModal() {
+      if (typeof closeHistoryModal === 'function') closeHistoryModal();
+      const overlay = document.getElementById('search-modal-overlay');
+      if (!overlay) return;
+      overlay.style.display = 'flex';
+      overlay.classList.add('active');
+      overlay.setAttribute('aria-hidden', 'false');
+      const tabSearch = document.getElementById('bst-tab-search');
+      if (tabSearch) tabSearch.classList.add('bst-active');
+
+      if (!_vocabSearchModalKeyHandler) {
+        _vocabSearchModalKeyHandler = function (e) {
+          if (e.key === 'Escape') {
+            const taImp = document.getElementById('ta-import-overlay');
+            if (taImp && taImp.classList.contains('active')) return;
+            const charNet = document.getElementById('character-network-overlay');
+            if (charNet && charNet.style.display !== 'none' && charNet.classList.contains('active')) return;
+            closeVocabSearchModal();
+          }
+        };
+        document.addEventListener('keydown', _vocabSearchModalKeyHandler);
+      }
+
+      const wordInput = document.getElementById('search-word');
+      if (wordInput) {
+        setTimeout(() => {
+          try { wordInput.focus(); } catch (_) {}
+        }, 40);
+      }
+    }
+
+    function closeVocabSearchModal() {
+      const overlay = document.getElementById('search-modal-overlay');
+      if (overlay) {
+        overlay.classList.remove('active');
+        overlay.style.display = 'none';
+        overlay.setAttribute('aria-hidden', 'true');
+      }
+      const tabSearch = document.getElementById('bst-tab-search');
+      if (tabSearch) tabSearch.classList.remove('bst-active');
+      if (typeof searchCtxClose === 'function') searchCtxClose();
+      if (typeof wfaClose === 'function') wfaClose();
+      if (_vocabSearchModalKeyHandler) {
+        document.removeEventListener('keydown', _vocabSearchModalKeyHandler);
+        _vocabSearchModalKeyHandler = null;
       }
     }
 
@@ -3991,20 +4042,61 @@
     }
 
     function searchRenderContextHtml(text, searchWord) {
-      // Tokenise into words and non-words, wrap words in spans for WFA hover
-      const lowerSearch = searchWord ? searchWord.toLowerCase() : '';
-      const chunks = text.match(/[\w\u2018\u2019'''\-]+|[^\w]+/g) || [];
-      return chunks.map(chunk => {
-        if (!/[\w]/.test(chunk)) return searchEscapeHtml(chunk);
-        const esc = searchEscapeHtml(chunk);
-        const lower = chunk.toLowerCase().replace(/['''\u2018\u2019]/g, '');
-        let spanAttr = '';
-        if (typeof wfaStem === 'function' && typeof WFA_STOPWORDS !== 'undefined' && !WFA_STOPWORDS.has(lower) && lower.length > 1) {
-          spanAttr = ` data-stem="${searchEscapeHtml(wfaStem(lower))}"`;
+      if (!text) return '';
+      const lowerSearch = searchWord ? searchWord.trim().toLowerCase() : '';
+      const matches = [];
+      if (lowerSearch) {
+        const lowerText = text.toLowerCase();
+        let idx = lowerText.indexOf(lowerSearch);
+        while (idx !== -1) {
+          matches.push([idx, idx + lowerSearch.length]);
+          idx = lowerText.indexOf(lowerSearch, idx + lowerSearch.length);
         }
-        const inner = spanAttr ? `<span class="wfa-tok"${spanAttr}>${esc}</span>` : esc;
-        if (lowerSearch && chunk.toLowerCase().includes(lowerSearch)) return `<mark>${inner}</mark>`;
-        return inner;
+      }
+
+      // Tokenise into words and non-words, wrap words in spans for WFA hover
+      const chunks = text.match(/[\p{L}\p{N}_\u2018\u2019'''\-]+|[^\p{L}\p{N}_]+/gu) || [];
+      let offset = 0;
+      let matchIdx = 0;
+
+      return chunks.map(chunk => {
+        const chunkStart = offset;
+        const chunkEnd = offset + chunk.length;
+        offset = chunkEnd;
+
+        while (matchIdx < matches.length && matches[matchIdx][1] <= chunkStart) {
+          matchIdx++;
+        }
+
+        let innerHtml = '';
+        let pos = chunkStart;
+        let mi = matchIdx;
+        while (mi < matches.length && matches[mi][0] < chunkEnd) {
+          const mStart = Math.max(pos, matches[mi][0]);
+          const mEnd = Math.min(chunkEnd, matches[mi][1]);
+          if (mStart > pos) {
+            innerHtml += searchEscapeHtml(text.slice(pos, mStart));
+          }
+          if (mEnd > mStart) {
+            innerHtml += `<mark class="search-match-mark">${searchEscapeHtml(text.slice(mStart, mEnd))}</mark>`;
+          }
+          pos = mEnd;
+          if (matches[mi][1] <= chunkEnd) {
+            mi++;
+          } else {
+            break;
+          }
+        }
+        if (pos < chunkEnd) {
+          innerHtml += searchEscapeHtml(text.slice(pos, chunkEnd));
+        }
+
+        if (!/[\p{L}\p{N}_]/u.test(chunk)) return innerHtml;
+        const lower = chunk.toLowerCase().replace(/['''\u2018\u2019]/g, '');
+        if (typeof wfaStem === 'function' && typeof WFA_STOPWORDS !== 'undefined' && !WFA_STOPWORDS.has(lower) && lower.length > 1) {
+          return `<span class="wfa-tok" data-stem="${searchEscapeHtml(wfaStem(lower))}">${innerHtml}</span>`;
+        }
+        return innerHtml;
       }).join('');
     }
 
@@ -6706,6 +6798,8 @@
   window.historyRefreshList = global.historyRefreshList = historyRefreshList;
   window.openHistoryModal = global.openHistoryModal = openHistoryModal;
   window.closeHistoryModal = global.closeHistoryModal = closeHistoryModal;
+  window.openVocabSearchModal = global.openVocabSearchModal = openVocabSearchModal;
+  window.closeVocabSearchModal = global.closeVocabSearchModal = closeVocabSearchModal;
   window.historyExportSelected = global.historyExportSelected = historyExportSelected;
   window.historyDeleteSelected = global.historyDeleteSelected = historyDeleteSelected;
   window.historyDeleteAll = global.historyDeleteAll = historyDeleteAll;
@@ -6780,6 +6874,8 @@
   window.historyRefreshList = global.historyRefreshList = historyRefreshList;
   window.openHistoryModal = global.openHistoryModal = openHistoryModal;
   window.closeHistoryModal = global.closeHistoryModal = closeHistoryModal;
+  window.openVocabSearchModal = global.openVocabSearchModal = openVocabSearchModal;
+  window.closeVocabSearchModal = global.closeVocabSearchModal = closeVocabSearchModal;
   window.historyEntryRelativePath = global.historyEntryRelativePath = historyEntryRelativePath;
   window.historyFormatSize = global.historyFormatSize = historyFormatSize;
   window.historyHasLoaded = global.historyHasLoaded = historyHasLoaded;

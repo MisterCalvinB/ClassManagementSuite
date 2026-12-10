@@ -3614,7 +3614,17 @@ function initPageLayoutPopup() {
     e.stopPropagation();
     const isOpen = popup.classList.toggle('open');
     plBtn.classList.toggle('active', isOpen);
-    document.querySelectorAll('#app-nav .nav-group.open').forEach(g => g.classList.remove('open'));
+    document.querySelectorAll('#app-nav .nav-group.open').forEach(g => {
+      g.classList.remove('open');
+      const trig = g.querySelector(':scope > .nav-btn');
+      if (trig) trig.setAttribute('aria-expanded', 'false');
+    });
+    const docTypePop = document.getElementById('doc-type-popover');
+    if (docTypePop) docTypePop.classList.remove('open');
+    const docTypeBtn = document.getElementById('btn-doc-type');
+    if (docTypeBtn) docTypeBtn.setAttribute('aria-expanded', 'false');
+    const ccPop = document.getElementById('clean-code-popover');
+    if (ccPop) ccPop.classList.remove('open');
     if (isOpen) {
       const rect = this.getBoundingClientRect();
       popup.style.left = Math.min(rect.left, window.innerWidth - 300) + 'px';
@@ -3624,6 +3634,7 @@ function initPageLayoutPopup() {
   document.getElementById('pl-close-btn').addEventListener('click', function (e) {
     e.stopPropagation();
     closePageLayoutPopup();
+    plBtn.focus();
   });
   document.addEventListener('click', function (e) {
     if (popup && popup.classList.contains('open') && !e.target.closest('#page-layout-wrap')) {
@@ -3633,6 +3644,7 @@ function initPageLayoutPopup() {
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && popup && popup.classList.contains('open')) {
       closePageLayoutPopup();
+      plBtn.focus();
     }
   });
 

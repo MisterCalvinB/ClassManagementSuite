@@ -448,5 +448,18 @@
   "ptRolloverBtnExecute": "Clôturer la phase & appliquer",
   "ptRolloverConfirmClearOnly": "Supprimer définitivement les séances actives de {n} classe(s) sélectionnée(s) sans archiver ?",
   "ptRolloverToastDone": "Phase clôturée pour {classes} classe(s). Évaluations figées : {frozen}. Archivées : {archived}.",
-  "ptRolloverError": "Échec de clôture de phase : "
+  "ptRolloverError": "Échec de clôture de phase : ",
+  "ptMoreActions": "Plus",
+  "ptSettingsAndReset": "Affichage et paramètres",
+  "ptDatePresetsLabel": "Raccourcis de dates",
+  "ptDateCustomRangeLabel": "Plage personnalisée",
+  "ptBtnDone": "Terminé",
+  "ptArchivedGroupsTitle": "Groupes archivés",
+  "ptArchivedGroupsDesc": "Inclure les groupes archivés dans le sélecteur de classe.",
+  "ptRulesTabGrading": "Règles de notation",
+  "ptRulesTabTags": "Règles des tags",
+  "ptRulesTabPreview": "Notes provisoires",
+  "ptMarkAsExamLabel": "Marquer comme examen (exclu de la participation)",
+  "ptExcludeFromStatsLabel": "Exclure des statistiques et de la note de participation",
+  "ptBadgeExcluded": "Exclu"
 });

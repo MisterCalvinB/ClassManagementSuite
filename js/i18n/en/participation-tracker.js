@@ -448,5 +448,18 @@
   "ptRolloverBtnExecute": "Finish Phase & Apply",
   "ptRolloverConfirmClearOnly": "Permanently delete active participation sessions for {n} selected class(es) without archiving?",
   "ptRolloverToastDone": "Phase finished for {classes} class(es). Frozen tests: {frozen}. Archived: {archived}.",
-  "ptRolloverError": "Phase rollover failed: "
+  "ptRolloverError": "Phase rollover failed: ",
+  "ptMoreActions": "More",
+  "ptSettingsAndReset": "Display & Data Settings",
+  "ptDatePresetsLabel": "Quick Presets",
+  "ptDateCustomRangeLabel": "Custom Range",
+  "ptBtnDone": "Done",
+  "ptArchivedGroupsTitle": "Archived Groups",
+  "ptArchivedGroupsDesc": "Include archived class groups in the group selector.",
+  "ptRulesTabGrading": "Grading Rules",
+  "ptRulesTabTags": "Session Tag Rules",
+  "ptRulesTabPreview": "Provisional Grades",
+  "ptMarkAsExamLabel": "Mark as Exam (excluded from participation)",
+  "ptExcludeFromStatsLabel": "Exclude from statistics & participation grade",
+  "ptBadgeExcluded": "Excluded"
 });

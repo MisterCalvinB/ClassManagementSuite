@@ -620,10 +620,138 @@ function initImagePaste() {
   }, true);
 }
 
-function deCloseImageContextMenu() {
+let _deCtxDismissCleanup = null;
+let _deCtxReturnFocus = null;
+
+function deCloseContextMenu() {
   const existing = document.getElementById('de-img-ctx-menu');
   if (existing) existing.remove();
+  if (typeof _deCtxDismissCleanup === 'function') {
+    _deCtxDismissCleanup();
+    _deCtxDismissCleanup = null;
+  }
+  if (_deCtxReturnFocus && typeof _deCtxReturnFocus.focus === 'function') {
+    try { _deCtxReturnFocus.focus(); } catch (_) {}
+  }
+  _deCtxReturnFocus = null;
 }
+
+function deCloseImageContextMenu() {
+  deCloseContextMenu();
+}
+
+function deOpenContextMenu(items, clientX, clientY, returnFocusEl) {
+  deCloseContextMenu();
+  if (!Array.isArray(items) || items.length === 0) return null;
+
+  _deCtxReturnFocus = returnFocusEl || document.activeElement || null;
+
+  const menu = document.createElement('div');
+  menu.id = 'de-img-ctx-menu';
+  menu.className = 'de-img-ctx-menu';
+  menu.setAttribute('role', 'menu');
+
+  const itemBtns = [];
+  items.forEach((item) => {
+    if (!item) return;
+    if (item.sep) {
+      const sep = document.createElement('hr');
+      sep.className = 'de-ctx-sep';
+      menu.appendChild(sep);
+      return;
+    }
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'de-img-ctx-item' + (item.danger ? ' danger' : '');
+    btn.setAttribute('role', 'menuitem');
+    if (item.disabled) btn.disabled = true;
+    if (item.icon) {
+      const icon = document.createElement('img');
+      icon.src = '../assets/icons/' + item.icon;
+      icon.alt = '';
+      btn.appendChild(icon);
+    }
+    const span = document.createElement('span');
+    span.textContent = item.label || '';
+    btn.appendChild(span);
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const targetReturn = _deCtxReturnFocus;
+      _deCtxReturnFocus = null;
+      deCloseContextMenu();
+      if (typeof item.handler === 'function') item.handler();
+      if (targetReturn && document.contains(targetReturn) && typeof targetReturn.focus === 'function') {
+        // Keep focus if handler didn't already move it elsewhere
+        if (!document.activeElement || document.activeElement === document.body) {
+          try { targetReturn.focus(); } catch (_) {}
+        }
+      }
+    });
+    menu.appendChild(btn);
+    if (!item.disabled) itemBtns.push(btn);
+  });
+
+  if (itemBtns.length === 0) return null;
+
+  document.body.appendChild(menu);
+  const mw = menu.offsetWidth || 200;
+  const mh = menu.offsetHeight || 120;
+  menu.style.left = Math.max(8, Math.min(clientX, window.innerWidth - mw - 8)) + 'px';
+  menu.style.top = Math.max(8, Math.min(clientY, window.innerHeight - mh - 8)) + 'px';
+
+  setTimeout(() => itemBtns[0].focus(), 0);
+
+  const onKeyDown = (ev) => {
+    const activeIdx = itemBtns.indexOf(document.activeElement);
+    if (ev.key === 'ArrowDown') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      itemBtns[(activeIdx + 1) % itemBtns.length].focus();
+    } else if (ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      itemBtns[(activeIdx - 1 + itemBtns.length) % itemBtns.length].focus();
+    } else if (ev.key === 'Home') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      itemBtns[0].focus();
+    } else if (ev.key === 'End') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      itemBtns[itemBtns.length - 1].focus();
+    } else if (ev.key === 'Escape' || ev.key === 'Tab') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      deCloseContextMenu();
+    }
+  };
+
+  const onDocDismiss = (ev) => {
+    if (!menu.contains(ev.target)) {
+      _deCtxReturnFocus = null;
+      deCloseContextMenu();
+    }
+  };
+
+  menu.addEventListener('keydown', onKeyDown);
+  const timerId = setTimeout(() => {
+    document.addEventListener('click', onDocDismiss);
+    document.addEventListener('contextmenu', onDocDismiss);
+    document.addEventListener('keydown', onKeyDown, true);
+  }, 0);
+
+  _deCtxDismissCleanup = () => {
+    clearTimeout(timerId);
+    document.removeEventListener('click', onDocDismiss);
+    document.removeEventListener('contextmenu', onDocDismiss);
+    document.removeEventListener('keydown', onKeyDown, true);
+  };
+
+  return menu;
+}
+
+window.deOpenContextMenu = deOpenContextMenu;
+window.deCloseContextMenu = deCloseContextMenu;
 
 function initImageContextMenu() {
   const containers = ['preview-pane', 'wysiwyg-editor', 'full-preview-pane', 'hist-preview-pane'];
@@ -633,10 +761,58 @@ function initImageContextMenu() {
     el.dataset.deImgCtxBound = '1';
     el.addEventListener('contextmenu', function (e) {
       const img = e.target && e.target.closest ? e.target.closest('img') : null;
-      if (!img) return;
+      if (!img) {
+        if (id === 'preview-pane') {
+          const selText = (window.getSelection() || '').toString().trim();
+          const sourceEl = e.target && e.target.closest ? e.target.closest('[data-source-line]') : null;
+          const previewTarget = e.target && e.target.closest ? e.target.closest('#preview-content *') : null;
+          const items = [];
+          if (selText && typeof deLookupWordInDictionary === 'function') {
+            items.push({
+              icon: 'dictionary.svg',
+              label: (typeof t === 'function' ? t('deLookupInDict') : '') || 'Look up in Dictionary',
+              handler: () => deLookupWordInDictionary(selText)
+            });
+          }
+          if (sourceEl && typeof mdEditor !== 'undefined' && mdEditor) {
+            const lineNum = parseInt(sourceEl.getAttribute('data-source-line'), 10);
+            if (Number.isFinite(lineNum) && lineNum > 0) {
+              items.push({
+                icon: 'file-text.svg',
+                label: (typeof t === 'function' ? t('deCtxJumpToCode') : '') || 'Jump to Code Line',
+                handler: () => {
+                  mdEditor.revealLineInCenter(lineNum, monaco.editor.ScrollType.Smooth);
+                  mdEditor.setPosition({ lineNumber: lineNum, column: 1 });
+                  mdEditor.focus();
+                }
+              });
+            }
+          }
+          if (previewTarget && typeof deHandlePreviewElementClick === 'function') {
+            items.push({
+              icon: 'palette.svg',
+              label: (typeof t === 'function' ? t('deCtxInspectStyle') : '') || 'Inspect Element Style',
+              handler: () => {
+                deHandlePreviewElementClick({ target: previewTarget, stopPropagation: () => {} });
+                const drawer = document.getElementById('de-inspector-drawer');
+                if (drawer && drawer.hidden) {
+                  const styleBtn = document.getElementById('de-pill-style-btn');
+                  if (styleBtn) styleBtn.click();
+                }
+              }
+            });
+          }
+          if (items.length > 0) {
+            e.preventDefault();
+            e.stopPropagation();
+            deOpenContextMenu(items, e.clientX, e.clientY, e.target);
+          }
+        }
+        return;
+      }
+
       e.preventDefault();
       e.stopPropagation();
-      deCloseImageContextMenu();
 
       const relPathAttr = img.dataset.deRelPath || '';
       const rawSrc = img.getAttribute('src') || '';
@@ -648,75 +824,46 @@ function initImageContextMenu() {
           : clean;
       }
 
-      const menu = document.createElement('div');
-      menu.id = 'de-img-ctx-menu';
-      menu.className = 'de-img-ctx-menu';
-
-      const addItem = (iconFile, label, handler) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'de-img-ctx-item';
-        const icon = document.createElement('img');
-        icon.src = '../assets/icons/' + iconFile;
-        icon.alt = '';
-        btn.appendChild(icon);
-        const span = document.createElement('span');
-        span.textContent = label;
-        btn.appendChild(span);
-        btn.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          deCloseImageContextMenu();
-          handler();
-        });
-        menu.appendChild(btn);
-      };
-
       const openPdfLabel = (typeof t === 'function' ? t('fmOpenInPdfStudio') : '') || 'Open in Viewer';
-      addItem('viewer.svg', openPdfLabel, () => {
-        if (relPath && window.Desktop && Desktop.isElectron()) {
-          Desktop.openTool('viewer.html', { query: { openTarget: 'docEditorDocs', openRelPath: relPath } });
-          return;
+      const items = [
+        {
+          icon: 'viewer.svg',
+          label: openPdfLabel,
+          handler: () => {
+            if (relPath && window.Desktop && Desktop.isElectron()) {
+              Desktop.openTool('viewer.html', { query: { openTarget: 'docEditorDocs', openRelPath: relPath } });
+              return;
+            }
+            const src = img.src || rawSrc;
+            if (!src) return;
+            const filename = (relPath ? relPath.split('/').pop() : (img.alt || 'image.png')) || 'image.png';
+            const key = 'cmt_pdf_open_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+            try {
+              localStorage.setItem(key, JSON.stringify({ dataUrl: src, filename }));
+            } catch (_) { return; }
+            if (window.Desktop && Desktop.isElectron()) {
+              Desktop.openTool('viewer.html', { query: { openStorageKey: key } });
+            } else {
+              window.open('viewer.html?openStorageKey=' + encodeURIComponent(key), '_blank');
+            }
+          }
         }
-        const src = img.src || rawSrc;
-        if (!src) return;
-        const filename = (relPath ? relPath.split('/').pop() : (img.alt || 'image.png')) || 'image.png';
-        const key = 'cmt_pdf_open_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
-        try {
-          localStorage.setItem(key, JSON.stringify({ dataUrl: src, filename }));
-        } catch (_) { return; }
-        if (window.Desktop && Desktop.isElectron()) {
-          Desktop.openTool('viewer.html', { query: { openStorageKey: key } });
-        } else {
-          window.open('viewer.html?openStorageKey=' + encodeURIComponent(key), '_blank');
-        }
-      });
+      ];
 
       if (relPath && window.Desktop && Desktop.isElectron()) {
-        addItem('saved-files.svg', (typeof t === 'function' ? t('fmOpenInSystem') : '') || 'Open file in system', () => {
-          Desktop.openNative('docEditorDocs', relPath);
+        items.push({
+          icon: 'saved-files.svg',
+          label: (typeof t === 'function' ? t('fmOpenInSystem') : '') || 'Open file in system',
+          handler: () => Desktop.openNative('docEditorDocs', relPath)
         });
-        addItem('file-manager.svg', (typeof t === 'function' ? t('fmOpenLocation') : '') || 'Open location', () => {
-          Desktop.showInFolder('docEditorDocs', relPath);
+        items.push({
+          icon: 'file-manager.svg',
+          label: (typeof t === 'function' ? t('fmOpenLocation') : '') || 'Open location',
+          handler: () => Desktop.showInFolder('docEditorDocs', relPath)
         });
       }
 
-      document.body.appendChild(menu);
-      const mw = menu.offsetWidth || 200;
-      const mh = menu.offsetHeight || 120;
-      menu.style.left = Math.min(e.clientX, window.innerWidth - mw - 8) + 'px';
-      menu.style.top = Math.min(e.clientY, window.innerHeight - mh - 8) + 'px';
-
-      setTimeout(() => {
-        const dismiss = (ev) => {
-          if (!menu.contains(ev.target)) {
-            deCloseImageContextMenu();
-            document.removeEventListener('click', dismiss);
-            document.removeEventListener('contextmenu', dismiss);
-          }
-        };
-        document.addEventListener('click', dismiss);
-        document.addEventListener('contextmenu', dismiss);
-      }, 0);
+      deOpenContextMenu(items, e.clientX, e.clientY, e.target);
     });
   });
 }
@@ -850,6 +997,9 @@ if (new URLSearchParams(window.location.search).get('presentation') !== '1') {
   cssEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyF, () => {
     if (window.DeCodeFormatter) DeCodeFormatter.cleanCssEditor();
   });
+  cssEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyO, openDocModal);
+  cssEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyN, newDoc);
+  cssEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyL, () => openSyntaxHelpModal());
 
   scriptEditor = monaco.editor.create(
     document.getElementById('script-editor-container'),
@@ -880,6 +1030,9 @@ if (new URLSearchParams(window.location.search).get('presentation') !== '1') {
       if (typeof showToast === 'function') showToast(window.t ? t('deCleanCodeDone') : 'Code formatted');
     }
   });
+  scriptEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyO, openDocModal);
+  scriptEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyN, newDoc);
+  scriptEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyL, () => openSyntaxHelpModal());
   scriptEditor.onDidChangeModelContent(function () {
     if (deScriptSetting) return;
     scriptModified = true;

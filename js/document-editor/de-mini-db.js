@@ -211,9 +211,9 @@
         ? _tr('deMiniDbSortDesc', 'Sort descending')
         : _tr('deMiniDbSortAsc', 'Sort ascending');
       html +=
-        '<th class="db-th-field" data-field-id="' + _esc(f.id) + '">' +
+        '<th class="db-th-field" data-field-id="' + _esc(f.id) + '" data-field-key="' + _esc(f.key) + '">' +
         '<div class="db-th-top">' +
-        '<span class="db-field-label" title="' + _esc(_tr('deMiniDbRenameHint', 'Click to rename field')) + '" data-db-action="rename-field" data-field-id="' + _esc(f.id) + '">' + _esc(f.label) + '</span>' +
+        '<span class="db-field-label" tabindex="0" role="button" title="' + _esc(_tr('deMiniDbRenameHint', 'Click or press Enter to rename field')) + '" data-db-action="rename-field" data-field-id="' + _esc(f.id) + '">' + _esc(f.label) + '</span>' +
         '<div class="db-th-btns">' +
         '<button type="button" class="db-icon-btn db-sort-field-btn' + (isSorted ? ' active' : '') + '" data-db-action="sort-field" data-field-id="' + _esc(f.id) + '" title="' + _esc(sortTitle) + '">' +
         '<img src="../assets/icons/' + sortIcon + '" class="btn-icon" alt="" />' +
@@ -379,7 +379,25 @@
     renderPanel();
   }
 
-  function addRecord(silent) {
+  function _focusCell(rowIndex, fieldKeyOrIdx) {
+    const body = document.getElementById('db-panel-body');
+    if (!body || _state.records.length === 0 || _state.fields.length === 0) return;
+    const rIdx = Math.max(0, Math.min(_state.records.length - 1, rowIndex));
+    let key = typeof fieldKeyOrIdx === 'number'
+      ? (_state.fields[Math.max(0, Math.min(_state.fields.length - 1, fieldKeyOrIdx))] || {}).key
+      : fieldKeyOrIdx;
+    if (!key && _state.fields[0]) key = _state.fields[0].key;
+    if (!key) return;
+    const inp = body.querySelector('td.db-td-cell[data-record-index="' + rIdx + '"][data-field-key="' + CSS.escape(key) + '"] input.db-cell-input');
+    if (inp) {
+      inp.focus();
+      if (typeof inp.select === 'function') {
+        try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (_) {}
+      }
+    }
+  }
+
+  function addRecord(silent, focusFieldKey) {
     if (_state.fields.length === 0) {
       if (!silent && typeof global.showToast === 'function') {
         global.showToast(_tr('deMiniDbAddFieldFirst', 'Add at least one field first.'), true);
@@ -395,11 +413,42 @@
       _markModified();
       renderPanel();
       _schedulePreview();
+      _focusCell(_state.records.length - 1, focusFieldKey || 0);
     }
     return rec;
   }
 
-  function deleteRecord(recordId) {
+  function insertRecordAt(index, focusFieldKey) {
+    if (_state.fields.length === 0) return null;
+    const values = {};
+    _state.fields.forEach(f => { values[f.key] = ''; });
+    const rec = { id: _uid('dbr'), values };
+    const insertIdx = Math.max(0, Math.min(_state.records.length, index));
+    _state.records.splice(insertIdx, 0, rec);
+    _state.activeRecordIndex = insertIdx;
+    _markModified();
+    renderPanel();
+    _schedulePreview();
+    _focusCell(insertIdx, focusFieldKey || 0);
+    return rec;
+  }
+
+  function duplicateRecord(index) {
+    const src = _state.records[index];
+    if (!src) return null;
+    const values = Object.assign({}, src.values || {});
+    const rec = { id: _uid('dbr'), values };
+    const insertIdx = index + 1;
+    _state.records.splice(insertIdx, 0, rec);
+    _state.activeRecordIndex = insertIdx;
+    _markModified();
+    renderPanel();
+    _schedulePreview();
+    _focusCell(insertIdx, 0);
+    return rec;
+  }
+
+  function deleteRecord(recordId, focusAfter) {
     const idx = _state.records.findIndex(r => r.id === recordId);
     if (idx === -1) return;
     _state.records.splice(idx, 1);
@@ -409,6 +458,9 @@
     _markModified();
     renderPanel();
     _schedulePreview();
+    if (focusAfter && _state.records.length > 0) {
+      _focusCell(Math.min(idx, _state.records.length - 1), 0);
+    }
     if (global.DeDetach && typeof global.DeDetach.notifyMiniDbChanged === 'function') {
       global.DeDetach.notifyMiniDbChanged(getState());
     }
@@ -782,6 +834,135 @@
         document.body.classList.add('db-filling');
         document.addEventListener('mousemove', onMouseMove);
         document.addEventListener('mouseup', onMouseUp);
+      });
+
+      body.addEventListener('keydown', (e) => {
+        const labelEl = e.target.closest('.db-field-label');
+        if (labelEl) {
+          if (e.key === 'Enter' || e.key === ' ' || e.key === 'F2') {
+            e.preventDefault();
+            renameField(labelEl.getAttribute('data-field-id'));
+          }
+          return;
+        }
+
+        const inp = e.target.closest('input.db-cell-input');
+        if (!inp) {
+          if (e.target === body && (e.key === 'Enter' || e.key === 'ArrowDown') && _state.records.length > 0 && _state.fields.length > 0) {
+            e.preventDefault();
+            _focusCell(_state.activeRecordIndex || 0, 0);
+          }
+          return;
+        }
+
+        const td = inp.closest('td.db-td-cell');
+        if (!td) return;
+        const rIdx = parseInt(td.getAttribute('data-record-index'), 10);
+        const fieldKey = td.getAttribute('data-field-key');
+        const fIdx = _state.fields.findIndex(f => f.key === fieldKey);
+        if (!Number.isFinite(rIdx) || fIdx === -1) return;
+
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+          e.preventDefault();
+          if (rIdx > 0) {
+            const prevRec = _state.records[rIdx - 1];
+            const srcVal = prevRec && prevRec.values ? prevRec.values[fieldKey] : '';
+            applyFillRange(rIdx - 1, rIdx, fieldKey, srcVal, Boolean(e.shiftKey));
+          }
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Home') {
+          e.preventDefault();
+          _focusCell(0, 0);
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key === 'End') {
+          e.preventDefault();
+          _focusCell(_state.records.length - 1, _state.fields.length - 1);
+          return;
+        }
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          _focusCell(Math.min(_state.records.length - 1, rIdx + 1), fieldKey);
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          _focusCell(Math.max(0, rIdx - 1), fieldKey);
+          return;
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (e.shiftKey) {
+            _focusCell(Math.max(0, rIdx - 1), fieldKey);
+          } else if (rIdx < _state.records.length - 1) {
+            _focusCell(rIdx + 1, fieldKey);
+          } else {
+            addRecord(false, fieldKey);
+          }
+          return;
+        }
+        if (e.key === 'ArrowLeft') {
+          const atStart = inp.selectionStart === 0 && inp.selectionEnd === 0;
+          if ((e.altKey || atStart) && fIdx > 0) {
+            e.preventDefault();
+            _focusCell(rIdx, fIdx - 1);
+          }
+          return;
+        }
+        if (e.key === 'ArrowRight') {
+          const len = inp.value.length;
+          const atEnd = inp.selectionStart === len && inp.selectionEnd === len;
+          if ((e.altKey || atEnd) && fIdx < _state.fields.length - 1) {
+            e.preventDefault();
+            _focusCell(rIdx, fIdx + 1);
+          }
+          return;
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          body.focus();
+        }
+      });
+
+      body.addEventListener('contextmenu', (e) => {
+        if (typeof global.deOpenContextMenu !== 'function') return;
+        const th = e.target.closest('th.db-th-field');
+        if (th) {
+          const fieldId = th.getAttribute('data-field-id');
+          const field = _state.fields.find(f => f.id === fieldId);
+          if (!field) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const tag = '{{db.' + field.key + '}}';
+          global.deOpenContextMenu([
+            { icon: 'plus.svg', label: _tr('deMiniDbCtxInsertTag', 'Insert') + ' ' + tag, handler: () => insertTag(tag) },
+            { icon: 'arrow-up.svg', label: _tr('deMiniDbSortAsc', 'Sort ascending / descending'), handler: () => sortByField(field.id) },
+            { icon: 'edit.svg', label: _tr('deMiniDbCtxRenameField', 'Rename field…'), handler: () => renameField(field.id) },
+            { sep: true },
+            { icon: 'trash.svg', label: _tr('deMiniDbDeleteField', 'Delete field'), danger: true, handler: () => deleteField(field.id) }
+          ], e.clientX, e.clientY, e.target);
+          return;
+        }
+
+        const tr = e.target.closest('tr.db-row');
+        if (tr) {
+          const rIdx = parseInt(tr.getAttribute('data-record-index'), 10);
+          const rec = _state.records[rIdx];
+          if (!rec) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const activeCell = e.target.closest('td.db-td-cell');
+          const activeKey = activeCell ? activeCell.getAttribute('data-field-key') : null;
+          global.deOpenContextMenu([
+            { icon: 'eye.svg', label: _tr('deMiniDbPreviewRow', 'Preview this record'), handler: () => setActiveRecord(rIdx) },
+            { icon: 'duplicate.svg', label: _tr('deMiniDbCtxDuplicateRow', 'Duplicate row'), handler: () => duplicateRecord(rIdx) },
+            { icon: 'plus.svg', label: _tr('deMiniDbCtxInsertRowBelow', 'Insert row below'), handler: () => insertRecordAt(rIdx + 1, activeKey) },
+            { sep: true },
+            { icon: 'trash.svg', label: _tr('deMiniDbDeleteRecord', 'Delete record'), danger: true, handler: () => deleteRecord(rec.id, true) }
+          ], e.clientX, e.clientY, e.target);
+        }
       });
     }
   }

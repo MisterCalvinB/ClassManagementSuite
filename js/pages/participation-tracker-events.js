@@ -81,6 +81,12 @@
       }
       var dateInput = document.getElementById('ptAddSessionDateInput');
       if (dateInput) dateInput.addEventListener('change', function () { if (typeof updateAddSessionDateNotice === 'function') updateAddSessionDateNotice(); });
+      var isExamCb = document.getElementById('ptAddSessionIsExamCb');
+      if (isExamCb) {
+        isExamCb.addEventListener('change', function () {
+          if (typeof setAddSessionModalExamState === 'function') setAddSessionModalExamState(!!isExamCb.checked);
+        });
+      }
       var modal = document.getElementById('ptAddSessionModal');
       if (modal) {
         modal.addEventListener('click', function (e) {
@@ -861,6 +867,76 @@
       if (!el) return;
       var handler = function (event) { closeCreditsModal() };
       el.addEventListener('click', handler);
+    })();
+    (function () {
+      var moreBtn = document.getElementById('ptMoreMenuBtn');
+      var moreDropdown = document.getElementById('ptMoreDropdown');
+      if (moreBtn && moreDropdown) {
+        moreBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var isHidden = moreDropdown.classList.toggle('hidden');
+          moreBtn.setAttribute('aria-expanded', String(!isHidden));
+        });
+        moreDropdown.addEventListener('click', function () {
+          moreDropdown.classList.add('hidden');
+          moreBtn.setAttribute('aria-expanded', 'false');
+        });
+        document.addEventListener('click', function (e) {
+          if (!moreDropdown.classList.contains('hidden') && !e.target.closest('#ptMoreMenuWrap')) {
+            moreDropdown.classList.add('hidden');
+            moreBtn.setAttribute('aria-expanded', 'false');
+          }
+        });
+      }
+
+      function bindSimpleModal(openId, modalId, closeIds) {
+        var modal = document.getElementById(modalId);
+        if (!modal) return;
+        if (openId) {
+          var openBtn = document.getElementById(openId);
+          if (openBtn) {
+            openBtn.addEventListener('click', function () {
+              modal.classList.add('active');
+            });
+          }
+        }
+        (closeIds || []).forEach(function (cid) {
+          var cbtn = document.getElementById(cid);
+          if (cbtn) {
+            cbtn.addEventListener('click', function () {
+              modal.classList.remove('active');
+            });
+          }
+        });
+        modal.addEventListener('click', function (e) {
+          if (e.target === modal) modal.classList.remove('active');
+        });
+      }
+
+      bindSimpleModal('ptDateFilterBtn', 'ptDateFilterModal', ['ptDateFilterCloseBtn', 'ptDateFilterDoneBtn']);
+      bindSimpleModal('ptOpenSettingsBtn', 'ptSettingsModal', ['ptSettingsCloseBtn', 'ptSettingsDoneBtn']);
+      bindSimpleModal(null, 'ptImportUploadModal', ['ptImportUploadCloseBtn']);
+      bindSimpleModal(null, 'ptCompareModal', ['ptCompareModalCloseBtn']);
+
+      var rulesTabs = document.getElementById('ptRulesTabs');
+      if (rulesTabs) {
+        rulesTabs.addEventListener('click', function (e) {
+          var tab = e.target.closest('.pt-modal-tab[data-rules-tab]');
+          if (!tab) return;
+          var target = tab.dataset.rulesTab;
+          rulesTabs.querySelectorAll('.pt-modal-tab').forEach(function (btn) {
+            var active = btn.dataset.rulesTab === target;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-selected', String(active));
+          });
+          document.querySelectorAll('#rulesModal .pt-rules-tab-panel[data-rules-panel]').forEach(function (panel) {
+            panel.classList.toggle('hidden', panel.dataset.rulesPanel !== target);
+          });
+          if (target === 'preview' && typeof updateProvisionalGradesPreview === 'function') {
+            try { updateProvisionalGradesPreview(); } catch (_) {}
+          }
+        });
+      }
     })();
   }
   if (document.readyState === 'loading') {

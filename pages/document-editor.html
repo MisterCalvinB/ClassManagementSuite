@@ -28,7 +28,7 @@
   </div>
 
   <!-- ── Nav ──────────────────────────────────────────────── -->
-  <nav id="app-nav">
+  <nav id="app-nav" role="menubar">
     <span class="nav-brand"></span>
     <div class="nav-sep"></div>
 
@@ -45,18 +45,18 @@
         <button class="nav-pop-item" id="btn-save-all-doc"><span data-i18n="btnSaveAll">Save All</span> <span class="nav-pop-hint">Ctrl+⇧S</span></button>
         <button class="nav-pop-item" id="btn-rename-doc" disabled><span data-i18n="deRenameDoc">Rename…</span></button>
         <hr class="nav-pop-sep">
-        <button class="nav-pop-item" id="btn-de-merge-docs"><img src="../assets/icons/merge.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deMergeDocsMenu">Merge Documents…</span></button>
-        <button class="nav-pop-item" id="btn-de-split-doc"><img src="../assets/icons/split.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deSplitDocMenu">Split Document…</span></button>
+        <button class="nav-pop-item" id="btn-de-merge-docs"><img src="../assets/icons/merge.svg" class="btn-icon" alt="" /><span data-i18n="deMergeDocsMenu">Merge Documents…</span></button>
+        <button class="nav-pop-item" id="btn-de-split-doc"><img src="../assets/icons/split.svg" class="btn-icon" alt="" /><span data-i18n="deSplitDocMenu">Split Document…</span></button>
         <hr class="nav-pop-sep">
         <div class="nav-pop-section" data-i18n="menuExport">Export</div>
-        <button class="nav-pop-item" id="btn-export-pdf"><img src="../assets/icons/export.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deExportPdf">Export PDF Document…</span></button>
-        <button class="nav-pop-item" id="btn-export-docx"><img src="../assets/icons/file-text.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deExportDocx">Export Word (.docx)…</span></button>
-        <button class="nav-pop-item" id="btn-export-odt"><img src="../assets/icons/file-text.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deExportOdt">Export LibreOffice Writer (.odt)…</span></button>
-        <button class="nav-pop-item" id="btn-de-export-mindmap" data-deev-10="1"><img src="../assets/icons/board.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deSendToMindmap">Send Outline to Board Mindmap…</span></button>
+        <button class="nav-pop-item" id="btn-export-pdf"><img src="../assets/icons/export.svg" class="btn-icon" alt="" /><span data-i18n="deExportPdf">Export PDF Document…</span></button>
+        <button class="nav-pop-item" id="btn-export-docx"><img src="../assets/icons/file-text.svg" class="btn-icon" alt="" /><span data-i18n="deExportDocx">Export Word (.docx)…</span></button>
+        <button class="nav-pop-item" id="btn-export-odt"><img src="../assets/icons/file-text.svg" class="btn-icon" alt="" /><span data-i18n="deExportOdt">Export LibreOffice Writer (.odt)…</span></button>
+        <button class="nav-pop-item" id="btn-de-export-mindmap" data-deev-10="1"><img src="../assets/icons/board.svg" class="btn-icon" alt="" /><span data-i18n="deSendToMindmap">Send Outline to Board Mindmap…</span></button>
         <hr class="nav-pop-sep">
         <button class="nav-pop-item" id="btn-doc-history"><span data-i18n="deHistory">Version History…</span></button>
         <hr class="nav-pop-sep" id="doc-pin-sep" style="display:none">
-        <button class="nav-pop-item" id="btn-pin-doc" style="display:none"><img src="../assets/icons/pin.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="dePinDoc">Pin Document</span></button>
+        <button class="nav-pop-item" id="btn-pin-doc" style="display:none"><img src="../assets/icons/pin.svg" class="btn-icon" alt="" /><span data-i18n="dePinDoc">Pin Document</span></button>
       </div>
     </div>
 
@@ -65,24 +65,24 @@
       <button class="nav-btn"><span data-i18n="menuInsert">Insert</span> <span class="neo-caret" aria-hidden="true"></span></button>
       <div class="nav-group-popup">
         <div id="table-insert-wrap">
-          <button class="nav-pop-item" id="btn-insert-table"><img src="../assets/icons/table.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deInsertTable">Table…</span></button>
+          <button class="nav-pop-item" id="btn-insert-table"><img src="../assets/icons/table.svg" class="btn-icon" alt="" /><span data-i18n="deInsertTable">Table…</span></button>
           <div id="table-grid-popup">
             <div class="tg-grid" id="tg-grid"></div>
             <div class="tg-label" id="tg-label">—</div>
           </div>
         </div>
-        <button class="nav-pop-item" id="btn-insert-spreadsheet" data-deev-2="1"><img src="../assets/icons/table.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deInsertSpreadsheet">Insert Spreadsheet (.ods, .xlsx)…</span></button>
+        <button class="nav-pop-item" id="btn-insert-spreadsheet" data-deev-2="1"><img src="../assets/icons/table.svg" class="btn-icon" alt="" /><span data-i18n="deInsertSpreadsheet">Insert Spreadsheet (.ods, .xlsx)…</span></button>
         <input type="file" id="de-spreadsheet-input" accept=".ods,.xlsx,.xls,.csv" style="display:none" data-deev-3="1">
-        <button class="nav-pop-item" id="btn-insert-image"><img src="../assets/icons/media.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deInsertImage">Image…</span></button>
+        <button class="nav-pop-item" id="btn-insert-image"><img src="../assets/icons/media.svg" class="btn-icon" alt="" /><span data-i18n="deInsertImage">Image…</span></button>
         <input type="file" id="image-file-input" accept="image/*" style="display:none">
         <hr class="nav-pop-sep">
         <select id="de-book-select" data-hover-help="Insert text from Books folder at cursor" data-i18n-help="deBookSelectTitle" data-deev-4="1"
           style="display:none">
           <option value="" data-i18n="deBooksOption"> Books…</option>
         </select>
-        <button class="nav-pop-item" id="btn-universal-import" data-deev-5="1"><img src="../assets/icons/import.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deMenuUniversalImport">Universal Import…</span></button>
-        <button class="nav-pop-item" id="btn-de-master-docs"><img src="../assets/icons/links.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deMasterDocsMenu">Linked Documents (Master)…</span></button>
-        <button class="nav-pop-item" id="btn-de-file-gen-handout" data-deev-7="1"><img src="../assets/icons/links.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deGenHandoutFromLesson">Generate Student Handout…</span></button>
+        <button class="nav-pop-item" id="btn-universal-import" data-deev-5="1"><img src="../assets/icons/import.svg" class="btn-icon" alt="" /><span data-i18n="deMenuUniversalImport">Universal Import…</span></button>
+        <button class="nav-pop-item" id="btn-de-master-docs"><img src="../assets/icons/links.svg" class="btn-icon" alt="" /><span data-i18n="deMasterDocsMenu">Linked Documents (Master)…</span></button>
+        <button class="nav-pop-item" id="btn-de-file-gen-handout" data-deev-7="1"><img src="../assets/icons/links.svg" class="btn-icon" alt="" /><span data-i18n="deGenHandoutFromLesson">Generate Student Handout…</span></button>
       </div><!-- /Insert popup -->
     </div><!-- /Insert group -->
 
@@ -90,12 +90,12 @@
     <div class="nav-group">
       <button class="nav-btn"><span data-i18n="menuClassroom">Classroom</span> <span class="neo-caret" aria-hidden="true"></span></button>
       <div class="nav-group-popup">
-        <button class="nav-pop-item" id="btn-mp-connect"><img src="../assets/icons/groups.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deMpConnect">Connect Class Roster…</span></button>
-        <button class="nav-pop-item" id="btn-mp-insert-field"><img src="../assets/icons/groups.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deInsertStudentField">Insert Student Field…</span></button>
-        <button class="nav-pop-item" id="btn-mp-toggle-preview"><img src="../assets/icons/user-check.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deMpTogglePreview">Toggle Student Preview</span></button>
+        <button class="nav-pop-item" id="btn-mp-connect"><img src="../assets/icons/groups.svg" class="btn-icon" alt="" /><span data-i18n="deMpConnect">Connect Class Roster…</span></button>
+        <button class="nav-pop-item" id="btn-mp-insert-field"><img src="../assets/icons/groups.svg" class="btn-icon" alt="" /><span data-i18n="deInsertStudentField">Insert Student Field…</span></button>
+        <button class="nav-pop-item" id="btn-mp-toggle-preview"><img src="../assets/icons/user-check.svg" class="btn-icon" alt="" /><span data-i18n="deMpTogglePreview">Toggle Student Preview</span></button>
         <hr class="nav-pop-sep">
-        <button class="nav-pop-item" id="btn-export-batch-mp"><img src="../assets/icons/groups.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deExportBatchMp">Batch Export (Mailposting)…</span></button>
-        <button class="nav-pop-item" id="btn-de-file-attach-ref" data-deev-8="1"><img src="../assets/icons/file-text.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deAttachReferenceFile">Attach Reference PDF / File…</span></button>
+        <button class="nav-pop-item" id="btn-export-batch-mp"><img src="../assets/icons/groups.svg" class="btn-icon" alt="" /><span data-i18n="deExportBatchMp">Batch Export (Mailposting)…</span></button>
+        <button class="nav-pop-item" id="btn-de-file-attach-ref" data-deev-8="1"><img src="../assets/icons/file-text.svg" class="btn-icon" alt="" /><span data-i18n="deAttachReferenceFile">Attach Reference PDF / File…</span></button>
       </div>
     </div>
 
@@ -103,13 +103,13 @@
     <div class="nav-group">
       <button class="nav-btn"><span data-i18n="menuTools">Tools</span> <span class="neo-caret" aria-hidden="true"></span></button>
       <div class="nav-group-popup">
-        <button class="nav-pop-item" id="btn-de-ai-studio"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deAiStudioMenu">AI Studio…</span> <span class="nav-pop-hint">Ctrl+⇧A</span></button>
-        <button class="nav-pop-item" id="btn-de-clean-code" data-i18n-help="deCleanCodeHelp"><img src="../assets/icons/clear-format.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deCleanCodeBtn">Clean Code</span> <span class="nav-pop-hint">Ctrl+⇧F</span></button>
-        <button class="nav-pop-item" id="btn-de-lookup-dict" data-deev-9="1"><img src="../assets/icons/dictionary.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deLookupInDict">Look up in Dictionary</span> <span class="nav-pop-hint">Ctrl+⇧D</span></button>
+        <button class="nav-pop-item" id="btn-de-ai-studio"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /><span data-i18n="deAiStudioMenu">AI Studio…</span> <span class="nav-pop-hint">Ctrl+⇧A</span></button>
+        <button class="nav-pop-item" id="btn-de-clean-code" data-i18n-help="deCleanCodeHelp"><img src="../assets/icons/clear-format.svg" class="btn-icon" alt="" /><span data-i18n="deCleanCodeBtn">Clean Code</span> <span class="nav-pop-hint">Ctrl+⇧F</span></button>
+        <button class="nav-pop-item" id="btn-de-lookup-dict" data-deev-9="1"><img src="../assets/icons/dictionary.svg" class="btn-icon" alt="" /><span data-i18n="deLookupInDict">Look up in Dictionary</span> <span class="nav-pop-hint">Ctrl+⇧D</span></button>
         <hr class="nav-pop-sep">
-        <button class="nav-pop-item" id="btn-syntax-help"><img src="../assets/icons/info.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deSnippetsLibrary">Snippets &amp; Style Library…</span></button>
-        <button class="nav-pop-item" id="btn-menu-css-helper"><img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deCssHelperMenu">CSS Helper &amp; Tutorial…</span></button>
-        <button class="nav-pop-item" id="btn-editor-settings"><img src="../assets/icons/settings.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="deEditorSettings">Editor Settings…</span></button>
+        <button class="nav-pop-item" id="btn-syntax-help"><img src="../assets/icons/info.svg" class="btn-icon" alt="" /><span data-i18n="deSnippetsLibrary">Snippets &amp; Style Library…</span></button>
+        <button class="nav-pop-item" id="btn-menu-css-helper"><img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" /><span data-i18n="deCssHelperMenu">CSS Helper &amp; Tutorial…</span></button>
+        <button class="nav-pop-item" id="btn-editor-settings"><img src="../assets/icons/settings.svg" class="btn-icon" alt="" /><span data-i18n="deEditorSettings">Editor Settings…</span></button>
       </div>
     </div>
 
@@ -122,7 +122,7 @@
     </div>
 
     <div id="page-layout-wrap">
-      <button class="nav-btn" id="btn-page-layout"><img src="../assets/icons/layout.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="dePageLayoutNav">Page Layout</span></button>
+      <button class="nav-btn" id="btn-page-layout"><img src="../assets/icons/layout.svg" class="btn-icon" alt="" /><span data-i18n="dePageLayoutNav">Page Layout</span></button>
       <div id="page-layout-popup">
             <div class="pl-header">
               <span class="pl-header-title" data-i18n="dePageLayoutTitle">Page Layout</span>
@@ -133,8 +133,8 @@
               <div>
                 <div class="pl-section-label" data-i18n="dePlOrientation">Orientation</div>
                 <div class="pl-row">
-                  <button class="pl-orient-btn active" id="pl-portrait" data-orient="portrait" data-i18n="dePlPortrait">▯ Portrait</button>
-                  <button class="pl-orient-btn" id="pl-landscape" data-orient="landscape" data-i18n="dePlLandscape">▭ Landscape</button>
+                  <button class="pl-orient-btn active" id="pl-portrait" data-orient="portrait"><img src="../assets/icons/page-number.svg" class="btn-icon" alt="" /> <span data-i18n="dePlPortrait">Portrait</span></button>
+                  <button class="pl-orient-btn" id="pl-landscape" data-orient="landscape"><img src="../assets/icons/layout.svg" class="btn-icon" alt="" /> <span data-i18n="dePlLandscape">Landscape</span></button>
                 </div>
               </div>
 
@@ -279,24 +279,24 @@
     <span id="doc-name-indicator">Untitled</span>
 
     <!-- Mailposting active badges (compact) -->
-    <span id="mp-active-class-badge" class="mp-nav-badge" style="display:none"><img src="../assets/icons/groups.svg" class="btn-icon" alt="" style="width:11px;height:11px;vertical-align:-1px;margin-right:3px;" /><span id="mp-class-badge-label">Class</span><select id="mp-nav-class-select" class="mp-select-sm" style="display:none"></select></span>
-    <span id="mp-active-preview-badge" class="mp-preview-active-badge" style="display:none"><img src="../assets/icons/user-check.svg" class="btn-icon" alt="" style="width:11px;height:11px;vertical-align:-1px;margin-right:3px;" /><select id="mp-nav-student-select" class="mp-select-sm"></select></span>
+    <span id="mp-active-class-badge" class="mp-nav-badge" style="display:none"><img src="../assets/icons/groups.svg" class="btn-icon" alt="" /><span id="mp-class-badge-label">Class</span><select id="mp-nav-class-select" class="mp-select-sm" style="display:none"></select></span>
+    <span id="mp-active-preview-badge" class="mp-preview-active-badge" style="display:none"><img src="../assets/icons/user-check.svg" class="btn-icon" alt="" /><select id="mp-nav-student-select" class="mp-select-sm"></select></span>
 
     <!-- Context link badges (compact) -->
     <button class="de-context-badge de-badge-class" id="btn-de-class-tag" style="display:none;" data-deev-12="1" data-hover-help="Linked Class Group" data-i18n-help="deLinkedClassGroupTitle">
-      <img src="../assets/icons/groups.svg" class="btn-icon" alt="" style="width:11px;height:11px;vertical-align:-1px;margin-right:3px;" /><span id="de-class-tag-label">[CLASS]</span>
+      <img src="../assets/icons/groups.svg" class="btn-icon" alt="" /><span id="de-class-tag-label">[CLASS]</span>
     </button>
     <button class="de-context-badge de-badge-grade" id="btn-de-linked-grade" style="display:none;" data-deev-13="1" data-hover-help="Open Linked Grade Sheet Test" data-i18n-help="deOpenLinkedGradeTestTitle">
-      <img src="../assets/icons/grade-sheet.svg" class="btn-icon" alt="" style="width:11px;height:11px;vertical-align:-1px;margin-right:3px;" /><span id="de-linked-grade-label">[GRADE]</span>
+      <img src="../assets/icons/grade-sheet.svg" class="btn-icon" alt="" /><span id="de-linked-grade-label">[GRADE]</span>
     </button>
     <button class="de-context-badge de-badge-file" id="btn-de-linked-file" style="display:none;" data-deev-14="1" data-hover-help="Open Attached Reference File" data-i18n-help="deOpenAttachedRefFileTitle">
-      <img src="../assets/icons/file-text.svg" class="btn-icon" alt="" style="width:11px;height:11px;vertical-align:-1px;margin-right:3px;" /><span id="de-linked-file-label">[FILE]</span>
+      <img src="../assets/icons/file-text.svg" class="btn-icon" alt="" /><span id="de-linked-file-label">[FILE]</span>
     </button>
     <button class="de-context-badge de-badge-links" id="btn-de-doc-links" style="display:none;" data-deev-15="1" data-hover-help="Document Links & Tags" data-i18n-help="deDocLinksTagsTitle">
-      <img src="../assets/icons/links.svg" class="btn-icon" alt="" style="width:11px;height:11px;vertical-align:-1px;margin-right:3px;" /><span id="btn-de-doc-links-text">[LINKS: 0]</span>
+      <img src="../assets/icons/links.svg" class="btn-icon" alt="" /><span id="btn-de-doc-links-text">[LINKS: 0]</span>
     </button>
     <button class="de-context-badge de-badge-master" id="btn-de-master-badge" style="display:none;" data-hover-help="Manage Master Document Links" data-i18n-help="deMasterBadgeHelp">
-      <img src="../assets/icons/file-text.svg" class="btn-icon" alt="" style="width:11px;height:11px;vertical-align:-1px;margin-right:3px;" /><span id="de-master-badge-label">Master: 0</span>
+      <img src="../assets/icons/file-text.svg" class="btn-icon" alt="" /><span id="de-master-badge-label">Master: 0</span>
     </button>
 
     <div class="hm-wrap" id="main-hm-wrap">
@@ -382,8 +382,8 @@
       <div id="de-book-modal-search-row">
         <input id="de-book-search-input" type="text" placeholder="Search in book…" data-deev-21="1"
           data-deev-22="1">
-        <button class="de-book-search-nav" id="de-book-search-prev" data-deev-23="1" disabled>▲</button>
-        <button class="de-book-search-nav" id="de-book-search-next" data-deev-24="1" disabled>▼</button>
+        <button class="de-book-search-nav" id="de-book-search-prev" data-deev-23="1" disabled aria-label="Previous match"><img src="../assets/icons/arrow-up.svg" class="btn-icon" alt="" /></button>
+        <button class="de-book-search-nav" id="de-book-search-next" data-deev-24="1" disabled aria-label="Next match"><img src="../assets/icons/arrow-down.svg" class="btn-icon" alt="" /></button>
         <span id="de-book-search-count"></span>
       </div>
       <textarea id="de-book-modal-text" readonly spellcheck="false"></textarea>
@@ -525,12 +525,12 @@
     <button class="tb-btn" id="tb-align-right" data-i18n-help="deFormatAlignRight" data-hover-help="Right">Right</button>
     <button class="tb-btn" id="tb-align-justify" data-i18n-help="deFormatAlignJustify" data-hover-help="Justify">Justify</button>
     <div class="tb-sep"></div>
-    <button class="tb-btn" id="tb-list-ul" data-i18n-help="deFormatBulletList" data-hover-help="Bullet List">• List</button>
+    <button class="tb-btn" id="tb-list-ul" data-i18n-help="deFormatBulletList" data-hover-help="Bullet List"><img src="../assets/icons/menu.svg" class="btn-icon" alt="" /> List</button>
     <button class="tb-btn" id="tb-list-ol" data-i18n-help="deFormatNumList" data-hover-help="Numbered List">1. List</button>
     <div class="tb-sep"></div>
     <button class="tb-btn" id="tb-insert-table" data-i18n-help="deFormatTable" data-hover-help="Insert Table"><img src="../assets/icons/table.svg" class="btn-icon" alt="" /> Table</button>
     <button class="tb-btn" id="tb-insert-img" data-i18n-help="deFormatInsertImage" data-hover-help="Insert Image"><img src="../assets/icons/media.svg" class="btn-icon" alt="" /> Image</button>
-    <button class="tb-btn" id="tb-insert-pagebreak" data-i18n-help="deFormatPageBreak" data-hover-help="Page Break">✂ Page Break</button>
+    <button class="tb-btn" id="tb-insert-pagebreak" data-i18n-help="deFormatPageBreak" data-hover-help="Page Break"><img src="../assets/icons/scissors.svg" class="btn-icon" alt="" /> Page Break</button>
     <div class="tb-sep"></div>
     <button class="tb-btn" id="tb-insert-field" data-i18n-help="deFormatMergeField" data-hover-help="Insert Student Field"><img src="../assets/icons/groups.svg" class="btn-icon" alt="" /> Field <span class="neo-caret" aria-hidden="true"></span></button>
     <div class="tb-sep"></div>

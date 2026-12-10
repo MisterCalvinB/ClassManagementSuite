@@ -539,5 +539,11 @@
   "deSplitSuccess": "Document scindé en {count} fichier(s).",
   "deSplitOpenMasterPrompt": "Ouvrir le document maître généré maintenant ?",
   "deUntitled": "Sans titre",
-  "deLoadFailed": "Impossible de lire le fichier"
+  "deLoadFailed": "Impossible de lire le fichier",
+  "deMiniDbCtxInsertTag": "Insérer",
+  "deMiniDbCtxRenameField": "Renommer le champ…",
+  "deMiniDbCtxDuplicateRow": "Dupliquer la ligne",
+  "deMiniDbCtxInsertRowBelow": "Insérer une ligne en dessous",
+  "deCtxJumpToCode": "Aller à la ligne de code",
+  "deCtxInspectStyle": "Inspecter le style de l'élément"
 });

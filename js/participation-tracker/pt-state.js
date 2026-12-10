@@ -1170,41 +1170,61 @@ function setupImportHandlers() {
     const importBtn = document.getElementById('importBtn');
     const dragDropZone = document.getElementById('dragDropZone');
     const fileInput = document.getElementById('fileInput');
+    const uploadModal = document.getElementById('ptImportUploadModal');
 
-    // Import button
-    importBtn.addEventListener('click', () => {
-        fileInput.click();
-    });
+    function closeUploadModal() {
+        if (uploadModal) uploadModal.classList.remove('active');
+    }
+
+    // Import button opens unified upload modal
+    if (importBtn) {
+        importBtn.addEventListener('click', () => {
+            if (uploadModal) {
+                uploadModal.classList.add('active');
+            } else if (fileInput) {
+                fileInput.click();
+            }
+        });
+    }
 
     // File input change
-    fileInput.addEventListener('change', (e) => {
-        if (e.target.files.length > 0) {
-            processImportedFiles(e.target.files);
-            fileInput.value = ''; // Reset input
-        }
-    });
+    if (fileInput) {
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                closeUploadModal();
+                processImportedFiles(e.target.files);
+                fileInput.value = ''; // Reset input
+            }
+        });
+    }
 
     // Drag & drop
-    dragDropZone.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        dragDropZone.classList.add('active');
-    });
+    if (dragDropZone) {
+        dragDropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dragDropZone.classList.add('active');
+        });
 
-    dragDropZone.addEventListener('dragleave', () => {
-        dragDropZone.classList.remove('active');
-    });
+        dragDropZone.addEventListener('dragleave', () => {
+            dragDropZone.classList.remove('active');
+        });
 
-    dragDropZone.addEventListener('drop', (e) => {
-        e.preventDefault();
-        dragDropZone.classList.remove('active');
-        processImportedFiles(e.dataTransfer.files);
-    });
+        dragDropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dragDropZone.classList.remove('active');
+            closeUploadModal();
+            processImportedFiles(e.dataTransfer.files);
+        });
 
-    // Click on drag zone to select files
-    dragDropZone.querySelector('.link-button').addEventListener('click', (e) => {
-        e.preventDefault();
-        fileInput.click();
-    });
+        // Click on drag zone to select files
+        const linkBtn = dragDropZone.querySelector('.link-button');
+        if (linkBtn && fileInput) {
+            linkBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                fileInput.click();
+            });
+        }
+    }
 }
 
 async function processImportedFiles(files) {
@@ -1642,6 +1662,27 @@ async function confirmImportAndMerge() {
     selectFirstGroup();
 }
 
+function updatePtDateFilterBadge() {
+    const badge = document.getElementById('ptDateFilterBadge');
+    if (!badge) return;
+    const activePreset = document.querySelector('#ptDateFilterModal .date-preset-btn.active');
+    if (activePreset) {
+        badge.textContent = activePreset.textContent.trim();
+        return;
+    }
+    const fromVal = (document.getElementById('dateFrom') && document.getElementById('dateFrom').value) || '';
+    const toVal = (document.getElementById('dateTo') && document.getElementById('dateTo').value) || '';
+    if (fromVal && toVal) {
+        badge.textContent = `${fromVal} → ${toVal}`;
+    } else if (fromVal) {
+        badge.textContent = `≥ ${fromVal}`;
+    } else if (toVal) {
+        badge.textContent = `≤ ${toVal}`;
+    } else {
+        badge.textContent = (typeof t === 'function' ? t('ptDateAll') : 'All Data') || 'All Data';
+    }
+}
+
 function setupEventListeners() {
     // Date preset buttons
     document.querySelectorAll('.date-preset-btn').forEach(btn => {
@@ -1650,6 +1691,7 @@ function setupEventListeners() {
             this.classList.add('active');
             const preset = this.dataset.preset;
             applyDatePreset(preset);
+            updatePtDateFilterBadge();
             updateDashboard();
         });
     });
@@ -1657,11 +1699,13 @@ function setupEventListeners() {
     // Custom date inputs
     document.getElementById('dateFrom').addEventListener('change', () => {
         document.querySelectorAll('.date-preset-btn').forEach(b => b.classList.remove('active'));
+        updatePtDateFilterBadge();
         updateDashboard();
     });
 
     document.getElementById('dateTo').addEventListener('change', () => {
         document.querySelectorAll('.date-preset-btn').forEach(b => b.classList.remove('active'));
+        updatePtDateFilterBadge();
         updateDashboard();
     });
 
@@ -1706,7 +1750,15 @@ function setupEventListeners() {
     // Export and Print
     document.getElementById('printBtn').addEventListener('click', () => window.print());
     const compareBtn = document.getElementById('openCompareGroupsBtn');
-    if (compareBtn) compareBtn.addEventListener('click', openCompareGroupsModal);
+    if (compareBtn) {
+        compareBtn.addEventListener('click', () => {
+            if (window.PtCompare && typeof PtCompare.openModal === 'function') {
+                PtCompare.openModal();
+            } else {
+                openCompareGroupsModal();
+            }
+        });
+    }
 
     const nameDisplaySel = document.getElementById('ptNameDisplaySelect');
     if (nameDisplaySel) {

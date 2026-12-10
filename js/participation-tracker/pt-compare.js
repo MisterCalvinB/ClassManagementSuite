@@ -488,19 +488,14 @@
             compareGroupIds = compareGroupIds.filter(gid => available.has(gid));
         }
 
-        const inCompareTab = window.PtStudentNav && PtStudentNav.getViewMode() === 'compare';
         const ids = (typeof compareGroupIds !== 'undefined' && Array.isArray(compareGroupIds)) ? compareGroupIds : [];
 
         if (!ids.length) {
             _lastRows = [];
-            if (inCompareTab) {
-                section.classList.remove('hidden');
-                if (emptyEl) emptyEl.classList.remove('hidden');
-                if (contentWrap) contentWrap.classList.add('hidden');
-                metaEl.textContent = '';
-            } else {
-                section.classList.add('hidden');
-            }
+            section.classList.remove('hidden');
+            if (emptyEl) emptyEl.classList.remove('hidden');
+            if (contentWrap) contentWrap.classList.add('hidden');
+            metaEl.textContent = '';
             return;
         }
 
@@ -635,11 +630,32 @@
         });
     }
 
+    function openCompareModal() {
+        const modal = document.getElementById('ptCompareModal');
+        if (!modal) return;
+        modal.classList.add('active');
+        if (typeof compareGroupIds !== 'undefined' && Array.isArray(compareGroupIds) && compareGroupIds.length === 0) {
+            selectAllActiveForCompare();
+        } else {
+            renderOverhauledCompare();
+        }
+        requestAnimationFrame(() => {
+            if (_lastRows.length) renderCompareChart(_lastRows);
+        });
+    }
+
+    function closeCompareModal() {
+        const modal = document.getElementById('ptCompareModal');
+        if (modal) modal.classList.remove('active');
+    }
+
     document.addEventListener('DOMContentLoaded', bindCompareEvents);
 
     window.PtCompare = {
         render: renderOverhauledCompare,
         selectAllActive: selectAllActiveForCompare,
+        openModal: openCompareModal,
+        closeModal: closeCompareModal,
         redrawChart: () => { if (_lastRows.length) renderCompareChart(_lastRows); }
     };
 })();

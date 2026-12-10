@@ -3119,13 +3119,25 @@
     </div>
   </div>
 
-  <!-- ============================================================ -->
-  <!-- SEARCH SECTION -->
-  <!-- ============================================================ -->
-  <div id="search-section" class="game hidden">
-    <h2>Search</h2>
+  <!-- Vocab Search Modal -->
+  <div id="search-modal-overlay" class="con-modal-overlay" style="display:none;" aria-hidden="true">
+    <div id="search-modal-dialog" class="con-modal-dialog search-modal-dialog" role="dialog" aria-modal="true"
+      aria-labelledby="search-modal-title">
+      <div class="con-modal-header search-modal-header">
+        <h2 id="search-modal-title"
+          style="display:flex;align-items:center;gap:8px;margin:0;font-size:1.05rem;font-weight:900;">
+          <img src="../assets/icons/search.svg" class="main-hdr-icon" alt="" style="margin:0;" />
+          <span data-i18n="conSearchTabLabel">Vocab Search</span>
+        </h2>
+        <button type="button" id="search-modal-close-btn" class="action-btn btn-grey"
+          style="padding:4px 8px;display:inline-flex;align-items:center;justify-content:center;"
+          aria-label="Close" data-hover-help="Close" data-i18n-help="btnClose" data-i18n-aria="btnClose">
+          <img src="../assets/icons/close.svg" class="btn-icon" alt="" style="margin:0;width:12px;height:12px;" />
+        </button>
+      </div>
 
-    <div id="search-toolbar">
+      <div id="search-section" class="search-modal-body">
+        <div id="search-toolbar">
       <input type="text" id="search-word" placeholder="Enter word to search"
         data-bev-472="1">
       <button class="action-btn" data-bev-473="1">Search</button>
@@ -3147,7 +3159,9 @@
         data-hover-help="Open Distant Reading Studio (Character Network, Stylistics, Themes, Collocations)"><img src="../assets/icons/network.svg" class="btn-icon" alt="" /> <span data-i18n="btnCharacterNetwork">Distant Reading Studio</span></button>
     </div>
 
-    <div id="search-results"></div>
+        <div id="search-results"></div>
+      </div>
+    </div>
   </div>
 
   <div id="constellation-section" class="game" style="max-width:100%;padding:0;border:none;background:transparent;box-shadow:none;margin:0;">
@@ -3773,6 +3787,10 @@
               <button type="button" id="con-empty-templates-btn" class="con-empty-hint-btn">
                 <img src="../assets/icons/library.svg" class="btn-icon" alt="" />
                 <span data-i18n="conEmptyTemplatesBtn">Templates</span>
+              </button>
+              <button type="button" id="con-empty-dismiss-btn" class="con-empty-hint-btn con-empty-hint-btn-secondary">
+                <img src="../assets/icons/close.svg" class="btn-icon" alt="" />
+                <span data-i18n="dataSyncDismiss">Dismiss</span>
               </button>
             </div>
           </div>

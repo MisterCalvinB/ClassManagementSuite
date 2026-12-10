@@ -56,9 +56,18 @@
             : '';
     }
 
+    function openStudentProfileModal() {
+        const modal = document.getElementById('ptStudentProfileModal');
+        if (modal) modal.classList.add('active');
+    }
+
+    function closeStudentProfileModal() {
+        const modal = document.getElementById('ptStudentProfileModal');
+        if (modal) modal.classList.remove('active');
+    }
+
     function selectPtStudent(studentName, opts) {
         if (!studentName) return;
-        const options = opts || {};
 
         if (typeof currentStudentName !== 'undefined') {
             currentStudentName = studentName;
@@ -70,24 +79,17 @@
             r.classList.toggle('selected-student', r.dataset.studentName === studentName);
         });
 
-        const emptyEl = document.getElementById('ptStudentProfileEmpty');
-        if (emptyEl) emptyEl.classList.add('hidden');
-
-        const titleEl = document.getElementById('studentDetailTitle');
-        const areaEl = document.getElementById('studentDetailsArea');
-        if (titleEl) titleEl.classList.remove('hidden');
-        if (areaEl) areaEl.classList.remove('hidden');
-
         if (typeof updateStudentDetails === 'function') {
             updateStudentDetails();
         }
         syncQuickStudentSelect();
+        openStudentProfileModal();
 
-        if (currentViewMode === 'students') {
-            setPtViewMode('profile');
-        } else if (options.scroll !== false && areaEl) {
-            areaEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
+        requestAnimationFrame(() => {
+            if (typeof renderStudentChartCanvas === 'function') {
+                try { renderStudentChartCanvas(); } catch (_) {}
+            }
+        });
     }
 
     function stepStudent(delta) {
@@ -106,7 +108,7 @@
     }
 
     function setPtViewMode(mode) {
-        const valid = ['all', 'sessions', 'students', 'profile', 'compare'];
+        const valid = ['all', 'sessions', 'students'];
         const nextMode = valid.includes(mode) ? mode : 'all';
         currentViewMode = nextMode;
 
@@ -119,48 +121,9 @@
             btn.classList.toggle('active', btn.dataset.ptView === nextMode);
         });
 
-        const emptyEl = document.getElementById('ptStudentProfileEmpty');
-        const areaEl = document.getElementById('studentDetailsArea');
-        const titleEl = document.getElementById('studentDetailTitle');
-
-        if (nextMode === 'profile') {
-            if (typeof currentStudentName === 'undefined' || !currentStudentName) {
-                const students = getOrderedGroupStudents();
-                if (students.length > 0) {
-                    selectPtStudent(students[0], { scroll: false });
-                } else {
-                    if (emptyEl) emptyEl.classList.remove('hidden');
-                    if (areaEl) areaEl.classList.add('hidden');
-                    if (titleEl) titleEl.classList.add('hidden');
-                }
-            } else {
-                if (emptyEl) emptyEl.classList.add('hidden');
-                if (titleEl) titleEl.classList.remove('hidden');
-                if (areaEl) areaEl.classList.remove('hidden');
-            }
-        } else {
-            if (emptyEl) emptyEl.classList.add('hidden');
-        }
-
-        if (nextMode === 'compare' && window.PtCompare) {
-            if (typeof compareGroupIds !== 'undefined' && Array.isArray(compareGroupIds) && compareGroupIds.length === 0) {
-                PtCompare.selectAllActive();
-            } else {
-                PtCompare.render();
-            }
-        } else if (nextMode === 'all' && window.PtCompare) {
-            PtCompare.render();
-        }
-
         requestAnimationFrame(() => {
             if ((nextMode === 'all' || nextMode === 'sessions') && typeof renderClassChartCanvas === 'function') {
                 try { renderClassChartCanvas(); } catch (_) {}
-            }
-            if ((nextMode === 'all' || nextMode === 'profile') && typeof renderStudentChartCanvas === 'function' && typeof currentStudentName !== 'undefined' && currentStudentName) {
-                try { renderStudentChartCanvas(); } catch (_) {}
-            }
-            if ((nextMode === 'all' || nextMode === 'compare') && window.PtCompare) {
-                try { PtCompare.redrawChart(); } catch (_) {}
             }
         });
     }
@@ -254,13 +217,20 @@
                         openStudentEditModal(currentStudentName);
                     }
                 } else if (e.target.closest('#ptProfileBackBtn')) {
-                    if (currentViewMode === 'profile') {
-                        setPtViewMode('students');
-                    } else {
-                        const hdr = document.getElementById('classOverviewTitle');
-                        if (hdr) hdr.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    }
+                    closeStudentProfileModal();
                 }
+            });
+        }
+
+        // Student Profile Modal close button & backdrop
+        const profileModal = document.getElementById('ptStudentProfileModal');
+        const profileCloseBtn = document.getElementById('ptStudentProfileCloseBtn');
+        if (profileCloseBtn) {
+            profileCloseBtn.addEventListener('click', closeStudentProfileModal);
+        }
+        if (profileModal) {
+            profileModal.addEventListener('click', (e) => {
+                if (e.target === profileModal) closeStudentProfileModal();
             });
         }
 
@@ -300,6 +270,8 @@
         getOrderedGroupStudents,
         syncQuickStudentSelect,
         selectPtStudent,
+        openStudentProfileModal,
+        closeStudentProfileModal,
         stepStudent,
         setPtViewMode,
         applyPtOverviewFilter,

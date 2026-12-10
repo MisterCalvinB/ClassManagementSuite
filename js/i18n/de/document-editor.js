@@ -539,5 +539,11 @@
   "deSplitSuccess": "In {count} Dokument(e) aufgeteilt.",
   "deSplitOpenMasterPrompt": "Generiertes Master-Dokument jetzt öffnen?",
   "deUntitled": "Unbenannt",
-  "deLoadFailed": "Datei konnte nicht gelesen werden"
+  "deLoadFailed": "Datei konnte nicht gelesen werden",
+  "deMiniDbCtxInsertTag": "Einfügen",
+  "deMiniDbCtxRenameField": "Feld umbenennen…",
+  "deMiniDbCtxDuplicateRow": "Zeile duplizieren",
+  "deMiniDbCtxInsertRowBelow": "Zeile darunter einfügen",
+  "deCtxJumpToCode": "Zur Codezeile springen",
+  "deCtxInspectStyle": "Elementstil untersuchen"
 });

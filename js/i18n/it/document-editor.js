@@ -539,5 +539,11 @@
   "deSplitSuccess": "Diviso in {count} documento/i.",
   "deSplitOpenMasterPrompt": "Aprire ora il documento Master generato?",
   "deUntitled": "Senza titolo",
-  "deLoadFailed": "Impossibile leggere il file"
+  "deLoadFailed": "Impossibile leggere il file",
+  "deMiniDbCtxInsertTag": "Inserisci",
+  "deMiniDbCtxRenameField": "Rinomina campo…",
+  "deMiniDbCtxDuplicateRow": "Duplica riga",
+  "deMiniDbCtxInsertRowBelow": "Inserisci riga sotto",
+  "deCtxJumpToCode": "Vai alla riga di codice",
+  "deCtxInspectStyle": "Ispeziona stile elemento"
 });

@@ -92,6 +92,10 @@
         const presetContainer = document.getElementById('ptAddSessionPresetTags');
         const activeContainer = document.getElementById('ptAddSessionActiveTags');
         const activeLower = new Set(_activeTags.map(tag => tag.toLowerCase()));
+        const isExamCb = document.getElementById('ptAddSessionIsExamCb');
+        if (isExamCb) {
+            isExamCb.checked = activeLower.has('exam');
+        }
 
         if (presetContainer) {
             presetContainer.innerHTML = '';
@@ -267,6 +271,7 @@
         const customTagEl = document.getElementById('ptAddSessionCustomTagInput');
         const rosterRow = document.getElementById('ptAddSessionRosterRow');
         const rosterCb = document.getElementById('ptAddSessionIncludeRosterCb');
+        const excludeCb = document.getElementById('ptAddSessionExcludeStatsCb');
 
         const now = new Date();
         const pad = n => String(n).padStart(2, '0');
@@ -283,6 +288,7 @@
             if (timeEl) timeEl.value = existing.time || nowTimeStr;
             if (objEl) objEl.value = String(existing.lessonObjectives || existing.objectives || '');
             _activeTags = getSessionTags(existing, currentGroupId);
+            if (excludeCb) excludeCb.checked = !!existing.excludedFromStats;
             if (rosterRow) rosterRow.classList.add('hidden');
         } else {
             if (titleEl) titleEl.textContent = _t('ptAddSessionModalTitle', 'Add Session to History');
@@ -293,6 +299,7 @@
             if (timeEl) timeEl.value = nowTimeStr;
             if (objEl) objEl.value = '';
             _activeTags = [];
+            if (excludeCb) excludeCb.checked = false;
             if (rosterRow) rosterRow.classList.remove('hidden');
             if (rosterCb) rosterCb.checked = false;
         }
@@ -317,6 +324,7 @@
         const timeEl = document.getElementById('ptAddSessionTimeInput');
         const objEl = document.getElementById('ptAddSessionObjectivesInput');
         const rosterCb = document.getElementById('ptAddSessionIncludeRosterCb');
+        const excludeCb = document.getElementById('ptAddSessionExcludeStatsCb');
         const customTagEl = document.getElementById('ptAddSessionCustomTagInput');
 
         // Include any unsubmitted text in custom tag input
@@ -334,6 +342,7 @@
         const timeVal = (timeEl && timeEl.value.trim()) ? timeEl.value.trim() : '08:00';
         const objectivesVal = objEl ? objEl.value.trim() : '';
         const hasExam = _activeTags.some(tag => tag.toLowerCase() === 'exam');
+        const isExcluded = !!(excludeCb && excludeCb.checked);
 
         let targetSession = null;
         if (_editingSessionId) {
@@ -356,6 +365,7 @@
                 const mergedTags = [...getSessionTags(targetSession, currentGroupId), ..._activeTags];
                 applyTagsToSession(targetSession, mergedTags, currentGroupId);
             }
+            targetSession.excludedFromStats = isExcluded;
         } else {
             const sessionId = `${dateVal}T${timeVal}:00`;
             const includeRoster = !!(rosterCb && rosterCb.checked);
@@ -369,6 +379,7 @@
                 tags: [..._activeTags],
                 isExam: hasExam,
                 examSession: hasExam,
+                excludedFromStats: isExcluded,
                 groups: {
                     [currentGroupId]: students
                 }
@@ -414,7 +425,8 @@
         const multText = (window.PtTagRules && typeof PtTagRules.formatMultiplierBadgeText === 'function')
             ? PtTagRules.formatMultiplierBadgeText(effects)
             : '';
-        if (!tags.length && !multText) return '';
+        const isExcluded = !!(session && session.excludedFromStats);
+        if (!tags.length && !multText && !isExcluded) return '';
         const sid = session ? session.id : '';
         const esc = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || ''));
         let html = tags.map(tag => {
@@ -424,11 +436,26 @@
             }
             return ` <span class="pt-session-tag-pill" title="${esc(_t('ptEditSessionTagsTitle', 'Edit Session Details & Tags'))}" onclick="event.stopPropagation(); openAddSessionModal('${esc(sid)}')">${esc(getTagDisplayLabel(tag))}</span>`;
         }).join('');
+        if (isExcluded) {
+            html += ` <span class="pt-excluded-pill" title="${esc(_t('ptExcludeFromStatsLabel', 'Excluded from statistics & participation grade'))}" onclick="event.stopPropagation(); openAddSessionModal('${esc(sid)}')">${esc(_t('ptBadgeExcluded', 'Excluded'))}</span>`;
+        }
         if (multText) {
             html += ` <span class="pt-tag-mult-badge" title="${esc(_t('ptTagMultBadgeTitle', 'Active tag multiplier for this session'))}">${esc(multText)}</span>`;
         }
         return html;
     }
+
+    function setModalExamState(isExam) {
+        const has = _activeTags.some(t => t.toLowerCase() === 'exam');
+        if (isExam && !has) {
+            _activeTags.unshift('exam');
+        } else if (!isExam && has) {
+            _activeTags = _activeTags.filter(t => t.toLowerCase() !== 'exam');
+        }
+        _renderTagChipsInModal();
+    }
+
+    window.setAddSessionModalExamState = setModalExamState;
 
     window.getSessionTags = getSessionTags;
     window.applyTagsToSession = applyTagsToSession;

@@ -448,5 +448,18 @@
   "ptRolloverBtnExecute": "Chiudi fase e applica",
   "ptRolloverConfirmClearOnly": "Eliminare definitivamente le sessioni attive per {n} classe/i selezionata/e senza archiviare?",
   "ptRolloverToastDone": "Fase chiusa per {classes} classe/i. Verifiche bloccate: {frozen}. Archiviate: {archived}.",
-  "ptRolloverError": "Errore nella chiusura della fase: "
+  "ptRolloverError": "Errore nella chiusura della fase: ",
+  "ptMoreActions": "Altro",
+  "ptSettingsAndReset": "Visualizzazione e impostazioni",
+  "ptDatePresetsLabel": "Intervalli rapidi",
+  "ptDateCustomRangeLabel": "Intervallo personalizzato",
+  "ptBtnDone": "Fatto",
+  "ptArchivedGroupsTitle": "Gruppi archiviati",
+  "ptArchivedGroupsDesc": "Includi i gruppi archiviati nel selettore delle classi.",
+  "ptRulesTabGrading": "Regole di valutazione",
+  "ptRulesTabTags": "Regole dei tag",
+  "ptRulesTabPreview": "Voti provvisori",
+  "ptMarkAsExamLabel": "Segna come esame (escluso dalla partecipazione)",
+  "ptExcludeFromStatsLabel": "Escludi da statistiche e voto di partecipazione",
+  "ptBadgeExcluded": "Escluso"
 });

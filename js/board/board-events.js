@@ -17,7 +17,7 @@
     (function () {
       var el = document.querySelector('[data-bev-3]');
       if (!el) return;
-      var handler = function (event) { navTo('search-section') };
+      var handler = function (event) { openVocabSearchModal() };
       el.addEventListener('click', handler);
     })();
     (function () {
@@ -2859,6 +2859,22 @@
       if (!el) return;
       var handler = function (event) { if(event.key==='Enter') searchPerform() };
       el.addEventListener('keydown', handler);
+    })();
+    (function () {
+      var el = document.getElementById('search-modal-overlay');
+      if (!el) return;
+      el.addEventListener('click', function (event) {
+        if (event.target === el && typeof closeVocabSearchModal === 'function') {
+          closeVocabSearchModal();
+        }
+      });
+    })();
+    (function () {
+      var el = document.getElementById('search-modal-close-btn');
+      if (!el) return;
+      el.addEventListener('click', function () {
+        if (typeof closeVocabSearchModal === 'function') closeVocabSearchModal();
+      });
     })();
     (function () {
       var el = document.querySelector('[data-bev-473]');
@@ -6822,6 +6838,18 @@
           if (!hintRaf) hintRaf = requestAnimationFrame(syncEmptyHint);
         });
         obs.observe(board, { childList: true });
+
+        var dismissBtn = document.getElementById('con-empty-dismiss-btn');
+        if (dismissBtn) {
+          dismissBtn.addEventListener('click', function () {
+            obs.disconnect();
+            if (hintRaf) {
+              cancelAnimationFrame(hintRaf);
+              hintRaf = 0;
+            }
+            hint.remove();
+          });
+        }
       }
     })();
   }

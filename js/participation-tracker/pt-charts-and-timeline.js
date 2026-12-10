@@ -2005,21 +2005,8 @@ function renderSessionTimeline(sessionOrId, options = {}) {
         if (modalStatsEl) modalStatsEl.textContent = statsSummary;
     }
 
-    // Show panel
-    const panel = document.getElementById('sessionTimelineSection');
-    if (panel) {
-        panel.classList.remove('hidden');
-        initTimelineCanvasEvents('ptTimelineCanvas', false);
-    }
-
-    if (options.openModal) {
-        openSessionTimelineModal();
-    } else {
-        requestAnimationFrame(() => {
-            const canvas = document.getElementById('ptTimelineCanvas');
-            if (canvas) drawSessionTimeline(canvas, false);
-        });
-    }
+    // Open directly in full-screen timeline modal
+    openSessionTimelineModal();
 }
 
 function openSessionTimeline(sessionOrId, options = {}) {

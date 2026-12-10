@@ -4241,10 +4241,10 @@ col.col-hidden {
     margin-right: 3px;
 }
 
-/* Capped Session History height so Class Overview is never buried */
+/* Show full Session History without internal vertical scroll */
 .pt-history-table-container {
-    max-height: 360px;
-    overflow-y: auto;
+    max-height: none;
+    overflow-y: visible;
 }
 
 .pt-history-table-container thead th,
@@ -4307,8 +4307,9 @@ col.col-hidden {
 }
 
 .pt-overview-table-container {
-    max-height: 520px;
-    overflow: auto;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: visible;
 }
 
 #classOverviewTable th[data-col="name"],
@@ -4913,4 +4914,266 @@ body.pt-view-compare .container > .pt-danger-zone {
 
 .pt-neo-toggle input:checked + .pt-neo-toggle-track::after {
     transform: translateX(16px);
+}
+
+/* ── Compact Controls Toolbar & More Menu ─────────────────── */
+.controls-section.pt-compact-controls {
+    padding: 12px 16px;
+    margin-bottom: 14px;
+    display: block;
+}
+
+.pt-toolbar-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.pt-toolbar-left {
+    flex: 1 1 420px;
+    min-width: 0;
+}
+
+.pt-toolbar-group-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.pt-toolbar-label {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: #555555;
+    white-space: nowrap;
+}
+
+.pt-toolbar-group-wrap .group-buttons {
+    margin: 0;
+}
+
+.pt-toolbar-group-wrap .group-meta-info {
+    margin: 0;
+}
+
+.pt-toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.pt-toolbar-btn {
+    white-space: nowrap;
+}
+
+.pt-more-menu-wrap {
+    position: relative;
+}
+
+.pt-more-dropdown {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    min-width: 220px;
+    background: #ffffff;
+    border: 2px solid #333333;
+    border-radius: 8px;
+    box-shadow: 4px 4px 0 #555555;
+    padding: 6px;
+    z-index: 1200;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.pt-more-dropdown.hidden {
+    display: none;
+}
+
+.pt-more-item {
+    appearance: none;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    color: #222222;
+    border: 1.5px solid transparent;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.12s ease, transform 0.12s ease;
+}
+
+.pt-more-item:hover {
+    background: #f5f5f0;
+    border-color: #333333;
+}
+
+.pt-more-item--accent {
+    background: #fbf5dc;
+}
+
+.pt-more-item--accent:hover {
+    background: #e2c96e;
+}
+
+.pt-more-item img.btn-icon {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+}
+
+.pt-more-divider {
+    height: 1.5px;
+    background: #e2e2d8;
+    margin: 4px 2px;
+}
+
+/* ── Wide Modals & Modal Headers ──────────────────────────── */
+.modal-content.pt-wide-modal-content {
+    max-width: 1120px;
+    width: 94vw;
+    max-height: 90vh;
+    overflow-y: auto;
+}
+
+.pt-modal-header-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+    border-bottom: 2px solid #333333;
+}
+
+.pt-modal-section-label {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #444444;
+    margin-bottom: 8px;
+}
+
+#ptCompareModal .compare-summary-section {
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+}
+
+/* ── Settings & Date Modals ───────────────────────────────── */
+.pt-settings-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.pt-settings-card {
+    background: #f5f5f0;
+    border: 2px solid #333333;
+    border-radius: 8px;
+    padding: 12px 14px;
+    box-shadow: 2px 2px 0 #888888;
+}
+
+.pt-settings-card--row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.pt-settings-sub {
+    font-size: 12px;
+    color: #555555;
+}
+
+.pt-date-modal-body .date-controls {
+    margin-bottom: 4px;
+}
+
+/* ── Rules Modal Tabs ─────────────────────────────────────── */
+.pt-modal-tabs {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid #333333;
+}
+
+.pt-modal-tab {
+    appearance: none;
+    background: #f5f5f0;
+    color: #333333;
+    border: 2px solid #333333;
+    border-radius: 6px;
+    padding: 6px 14px;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 2px 2px 0 #888888;
+    transition: transform 0.12s ease, background-color 0.12s ease;
+}
+
+.pt-modal-tab:hover {
+    background: #eaeae2;
+    transform: translate(-1px, -1px);
+}
+
+.pt-modal-tab.active {
+    background: #e2c96e;
+    color: #111111;
+    box-shadow: 2px 2px 0 #333333;
+}
+
+.pt-rules-tab-panel.hidden {
+    display: none;
+}
+
+/* ── Session Tag Modal Flags & Excluded Pill ──────────────── */
+.pt-add-session-flags-row {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: #f5f5f0;
+    border: 2px solid #333333;
+    border-radius: 8px;
+    padding: 10px 12px;
+    box-shadow: 2px 2px 0 #888888;
+}
+
+.pt-excluded-pill {
+    display: inline-block;
+    padding: 2px 7px;
+    font-size: 10.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    background: #f8dede;
+    color: #9e2a2b;
+    border: 1.5px solid #333333;
+    border-radius: 5px;
+    cursor: pointer;
+    vertical-align: middle;
+}
+
+.pt-excluded-pill:hover {
+    background: #f3c4c4;
 }

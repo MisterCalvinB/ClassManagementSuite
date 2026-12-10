@@ -1152,6 +1152,12 @@
         if (typeof window.openHistoryModal === 'function') window.openHistoryModal();
         return;
       }
+      if (sectionId === 'search-section') {
+        if (typeof window.openVocabSearchModal === 'function') window.openVocabSearchModal();
+        return;
+      }
+      if (typeof window.closeHistoryModal === 'function') window.closeHistoryModal();
+      if (typeof window.closeVocabSearchModal === 'function') window.closeVocabSearchModal();
       if (sectionId === 'main-menu') {
         sectionId = 'constellation-section';
       }
@@ -1197,9 +1203,13 @@
       const tabBoard = document.getElementById('bst-tab-board');
       const tabSearch = document.getElementById('bst-tab-search');
       const tabHistory = document.getElementById('bst-tab-history');
-      if (tabBoard && tabSearch) {
+      if (tabBoard) {
         tabBoard.classList.toggle('bst-active', sectionId === 'constellation-section');
-        tabSearch.classList.toggle('bst-active', sectionId === 'search-section');
+      }
+      if (tabSearch) {
+        const searchOverlay = document.getElementById('search-modal-overlay');
+        const searchOpen = !!(searchOverlay && searchOverlay.style.display !== 'none' && searchOverlay.classList.contains('active'));
+        tabSearch.classList.toggle('bst-active', searchOpen);
       }
       if (tabHistory) {
         const histOverlay = document.getElementById('history-modal-overlay');
