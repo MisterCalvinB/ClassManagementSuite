@@ -73,6 +73,7 @@
     { href: 'database-converter.html', icon: 'table.svg',          label: 'Data Studio'      },
     { href: 'media-converter.html',  icon: 'media-converter.svg',  label: 'Media Studio'     },
     { href: 'css-studio.html',       icon: 'palette.svg',          label: 'CSS Studio'       },
+    { href: 'ai-studio.html',        icon: 'sparkles.svg',         label: 'AI Studio'        },
     null,
     { href: 'general-config.html',   icon: 'general-config.svg',   label: 'General Config'  },
     { href: 'launcher.html',         icon: 'launcher.svg',         label: 'Launcher'         },

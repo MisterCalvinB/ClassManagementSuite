@@ -71,6 +71,7 @@
   ];
 
   var PAGE_NAMESPACES = {
+    'ai-studio': ['board', 'document-editor'],
     'audit-console': ['audit-console'],
     'board': ['board'],
     'class-plan': ['class-plan'],

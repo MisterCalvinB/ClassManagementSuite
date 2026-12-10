@@ -720,6 +720,49 @@ const exposedApi = {
       try { ipcRenderer.removeListener('slm:download-progress', listener); } catch (_) {}
     };
   },
+  slmHostWarmUp(request) {
+    return invoke('slm:host-warm-up', request);
+  },
+  slmHostRequest(request) {
+    return invoke('slm:host-request', request);
+  },
+  slmHostAbort(requestId) {
+    return invoke('slm:host-abort', { requestId });
+  },
+  slmHostGetState() {
+    return invoke('slm:host-get-state');
+  },
+  slmHostEmit(payload) {
+    if (ipcRenderer && typeof ipcRenderer.send === 'function') {
+      ipcRenderer.send('slm:host-emit', payload);
+    }
+  },
+  onSlmHostCommand(callback) {
+    if (!ipcRenderer || typeof ipcRenderer.on !== 'function') return () => {};
+    const listener = (_event, data) => {
+      try { callback(data); } catch (e) { console.error('SLM host command listener error:', e); }
+    };
+    ipcRenderer.on('slm:host-command', listener);
+    return () => {
+      try { ipcRenderer.removeListener('slm:host-command', listener); } catch (_) {}
+    };
+  },
+  onSlmHostEvent(callback) {
+    if (!ipcRenderer || typeof ipcRenderer.on !== 'function') return () => {};
+    const listener = (_event, data) => {
+      try { callback(data); } catch (e) { console.error('SLM host event listener error:', e); }
+    };
+    ipcRenderer.on('slm:host-event', listener);
+    return () => {
+      try { ipcRenderer.removeListener('slm:host-event', listener); } catch (_) {}
+    };
+  },
+  slmGetStudioConfig() {
+    return invoke('slm:get-studio-config');
+  },
+  slmSaveStudioConfig(config) {
+    return invoke('slm:save-studio-config', config);
+  },
   getPathForFile(file) {
     if (webUtils && typeof webUtils.getPathForFile === 'function' && file) {
       try {

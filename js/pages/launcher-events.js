@@ -422,6 +422,40 @@
     initDataSyncListeners();
 
     var on = function (id, fn) { var el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
+    on('launcherAiStatusBtn', function () { global.openApp('ai-studio.html'); });
+    (function _bindLauncherAiStatus() {
+      var btn = document.getElementById('launcherAiStatusBtn');
+      if (!btn || !global.SlmService) return;
+      function paint(state, progress) {
+        btn.classList.remove('is-idle', 'is-loading', 'is-ready');
+        var help = '';
+        if (state === 'loading') {
+          btn.classList.add('is-loading');
+          var pct = typeof progress === 'number' ? (' ' + Math.round(progress) + '%') : '';
+          help = tr('slmStatusWarmingUp', 'Warming up AI model…') + pct;
+        } else if (state === 'ready' || state === 'generating') {
+          btn.classList.add('is-ready');
+          help = tr('slmStatusReady', 'AI Ready');
+        } else {
+          btn.classList.add('is-idle');
+          help = tr('aisStatusIdle', 'AI Not Loaded');
+        }
+        btn.setAttribute('data-hover-help', help);
+        btn.setAttribute('aria-label', help);
+      }
+      if (global.SlmService.isReady && global.SlmService.isReady()) paint('ready');
+      else if (global.SlmService.isLoading && global.SlmService.isLoading()) paint('loading');
+      else paint('idle');
+      if (typeof global.SlmService.onStatusChange === 'function') {
+        global.SlmService.onStatusChange(function (evt) {
+          if (!evt) return;
+          var st = evt.state || evt.status;
+          if (st === 'loading') paint('loading', evt.progress);
+          else if (st === 'ready' || st === 'generating') paint('ready');
+          else if (st === 'idle' || st === 'error') paint('idle');
+        });
+      }
+    })();
     on('headerSyncBtn', function () { global.openModalAndSync(); });
     on('headerWindowHelperBtn', function () { if (global.WindowHelper) global.WindowHelper.open(); });
     on('headerUnitExplorerBtn', function () { if (typeof global.openUnitExplorerModal === 'function') global.openUnitExplorerModal(); });

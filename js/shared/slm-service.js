@@ -9,12 +9,16 @@
   'use strict';
 
   var worker = null;
+  var electronHostBound = false;
   var activeModelId = '';
   var activeModelBasePath = '';
   var isModelReady = false;
+  var isModelLoading = false;
   var pendingRequests = {};
   var modelSwitchResolvers = [];
   var statusListeners = [];
+  var studioConfigListeners = [];
+  var studioConfigCache = null;
   var modelMetaMap = {};
 
   try {
@@ -49,100 +53,148 @@
     return workerUrl;
   }
 
+  function _useElectronHost() {
+    return Boolean(
+      global.Desktop &&
+      typeof global.Desktop.isElectron === 'function' &&
+      global.Desktop.isElectron() &&
+      typeof global.Desktop.slmHostRequest === 'function'
+    );
+  }
+
+  function _handleWorkerEvent(data) {
+    if (!data || !data.type) return;
+
+    if (data.type === 'worker-log') {
+      console.log('[SlmWorker]', data.message);
+    } else if (data.type === 'studio-config-updated') {
+      studioConfigCache = data.config || null;
+      for (var sci = 0; sci < studioConfigListeners.length; sci++) {
+        try { studioConfigListeners[sci](studioConfigCache); } catch (_) {}
+      }
+    } else if (data.type === 'model-loading') {
+      isModelReady = false;
+      isModelLoading = true;
+      _notifyStatus({ state: 'loading', modelId: data.modelId, message: data.message });
+    } else if (data.type === 'model-load-progress') {
+      _notifyStatus({
+        state: 'loading',
+        modelId: data.modelId,
+        file: data.file,
+        progress: data.progress
+      });
+    } else if (data.type === 'model-ready') {
+      activeModelId = data.modelId || activeModelId;
+      isModelReady = true;
+      isModelLoading = false;
+      _notifyStatus({ state: 'ready', modelId: activeModelId });
+      var resolvers = modelSwitchResolvers.slice(0);
+      modelSwitchResolvers = [];
+      for (var r = 0; r < resolvers.length; r++) {
+        resolvers[r].resolve({ ok: true, modelId: activeModelId });
+      }
+    } else if (data.type === 'model-error') {
+      isModelReady = false;
+      isModelLoading = false;
+      _notifyStatus({ state: 'error', modelId: data.modelId, error: data.error, oom: data.oom });
+      if (data.oom && typeof global.showToast === 'function') {
+        global.showToast(_t('slmOomError', 'SLM ran out of memory. Try switching to the Fast (0.5B) model tier.'), true);
+      }
+      var errResolvers = modelSwitchResolvers.slice(0);
+      modelSwitchResolvers = [];
+      for (var er = 0; er < errResolvers.length; er++) {
+        errResolvers[er].reject(new Error(data.error || 'Failed to load SLM model'));
+      }
+    } else if (data.type === 'generate-token') {
+      var req = pendingRequests[data.requestId];
+      if (req && typeof req.onToken === 'function') {
+        try {
+          req.onToken(data.token, data.partialText, {
+            tokenCount: data.tokenCount || 0,
+            tokensPerSec: data.tokensPerSec || 0
+          });
+        } catch (_) {}
+      }
+      _notifyStatus({
+        state: 'generating',
+        modelId: activeModelId,
+        requestId: data.requestId,
+        tokenCount: data.tokenCount,
+        tokensPerSec: data.tokensPerSec
+      });
+    } else if (data.type === 'generate-result') {
+      var doneReq = pendingRequests[data.requestId];
+      if (doneReq) {
+        delete pendingRequests[data.requestId];
+        doneReq.resolve({
+          ok: true,
+          text: data.text || '',
+          modelId: data.modelId || activeModelId,
+          aborted: false,
+          tokenCount: data.tokenCount || 0,
+          tokensPerSec: data.tokensPerSec || 0,
+          durationMs: data.durationMs || 0
+        });
+      }
+      _notifyStatus({ state: 'ready', modelId: activeModelId });
+    } else if (data.type === 'generate-aborted') {
+      var abortReq = pendingRequests[data.requestId];
+      if (abortReq) {
+        delete pendingRequests[data.requestId];
+        abortReq.resolve({
+          ok: false,
+          text: data.partialText || '',
+          aborted: true
+        });
+      }
+      _notifyStatus({ state: 'ready', modelId: activeModelId });
+    } else if (data.type === 'generate-error') {
+      var failReq = pendingRequests[data.requestId];
+      if (failReq) {
+        delete pendingRequests[data.requestId];
+        failReq.reject(new Error(data.error || 'SLM generation error'));
+      }
+      _notifyStatus({ state: 'error', error: data.error, oom: data.oom });
+    } else if (data.type === 'disposed') {
+      isModelReady = false;
+      isModelLoading = false;
+      _notifyStatus({ state: 'idle', modelId: activeModelId });
+    }
+  }
+
+  function _ensureElectronHostSync() {
+    if (!_useElectronHost() || electronHostBound) return;
+    electronHostBound = true;
+    global.Desktop.onSlmHostEvent(_handleWorkerEvent);
+    if (typeof global.Desktop.slmHostGetState === 'function') {
+      global.Desktop.slmHostGetState().then(function (st) {
+        if (!st || !st.ok) return;
+        if (st.activeModelId) activeModelId = st.activeModelId;
+        isModelReady = Boolean(st.isReady);
+        isModelLoading = Boolean(st.isLoading);
+        if (isModelReady) {
+          _notifyStatus({ state: 'ready', modelId: activeModelId });
+        } else if (isModelLoading) {
+          _notifyStatus({ state: 'loading', modelId: activeModelId, progress: st.progress || 0 });
+        }
+      }).catch(function () {});
+    }
+  }
+
   function initWorker() {
+    if (_useElectronHost()) {
+      _ensureElectronHostSync();
+      return {
+        postMessage: function (msg) {
+          global.Desktop.slmHostRequest(msg);
+        }
+      };
+    }
     if (worker) return worker;
     try {
       worker = new Worker(_resolveWorkerUrl());
       worker.onmessage = function (e) {
-        var data = e.data;
-        if (!data || !data.type) return;
-
-        if (data.type === 'worker-log') {
-          console.log('[SlmWorker]', data.message);
-        } else if (data.type === 'model-loading') {
-          isModelReady = false;
-          _notifyStatus({ state: 'loading', modelId: data.modelId, message: data.message });
-        } else if (data.type === 'model-load-progress') {
-          _notifyStatus({
-            state: 'loading',
-            modelId: data.modelId,
-            file: data.file,
-            progress: data.progress
-          });
-        } else if (data.type === 'model-ready') {
-          activeModelId = data.modelId || activeModelId;
-          isModelReady = true;
-          _notifyStatus({ state: 'ready', modelId: activeModelId });
-          var resolvers = modelSwitchResolvers.slice(0);
-          modelSwitchResolvers = [];
-          for (var r = 0; r < resolvers.length; r++) {
-            resolvers[r].resolve({ ok: true, modelId: activeModelId });
-          }
-        } else if (data.type === 'model-error') {
-          isModelReady = false;
-          _notifyStatus({ state: 'error', modelId: data.modelId, error: data.error, oom: data.oom });
-          if (data.oom && typeof global.showToast === 'function') {
-            global.showToast(_t('slmOomError', 'SLM ran out of memory. Try switching to the Fast (0.5B) model tier.'), true);
-          }
-          var errResolvers = modelSwitchResolvers.slice(0);
-          modelSwitchResolvers = [];
-          for (var er = 0; er < errResolvers.length; er++) {
-            errResolvers[er].reject(new Error(data.error || 'Failed to load SLM model'));
-          }
-        } else if (data.type === 'generate-token') {
-          var req = pendingRequests[data.requestId];
-          if (req && typeof req.onToken === 'function') {
-            try {
-              req.onToken(data.token, data.partialText, {
-                tokenCount: data.tokenCount || 0,
-                tokensPerSec: data.tokensPerSec || 0
-              });
-            } catch (_) {}
-          }
-          _notifyStatus({
-            state: 'generating',
-            modelId: activeModelId,
-            requestId: data.requestId,
-            tokenCount: data.tokenCount,
-            tokensPerSec: data.tokensPerSec
-          });
-        } else if (data.type === 'generate-result') {
-          var doneReq = pendingRequests[data.requestId];
-          if (doneReq) {
-            delete pendingRequests[data.requestId];
-            doneReq.resolve({
-              ok: true,
-              text: data.text || '',
-              modelId: data.modelId || activeModelId,
-              aborted: false,
-              tokenCount: data.tokenCount || 0,
-              tokensPerSec: data.tokensPerSec || 0,
-              durationMs: data.durationMs || 0
-            });
-          }
-          _notifyStatus({ state: 'ready', modelId: activeModelId });
-        } else if (data.type === 'generate-aborted') {
-          var abortReq = pendingRequests[data.requestId];
-          if (abortReq) {
-            delete pendingRequests[data.requestId];
-            abortReq.resolve({
-              ok: false,
-              text: data.partialText || '',
-              aborted: true
-            });
-          }
-          _notifyStatus({ state: 'ready', modelId: activeModelId });
-        } else if (data.type === 'generate-error') {
-          var failReq = pendingRequests[data.requestId];
-          if (failReq) {
-            delete pendingRequests[data.requestId];
-            failReq.reject(new Error(data.error || 'SLM generation error'));
-          }
-          _notifyStatus({ state: 'error', error: data.error, oom: data.oom });
-        } else if (data.type === 'disposed') {
-          isModelReady = false;
-          _notifyStatus({ state: 'idle', modelId: activeModelId });
-        }
+        _handleWorkerEvent(e.data);
       };
 
       worker.onerror = function (err) {
@@ -152,6 +204,12 @@
       console.error('[SlmService] Failed to create SLM Web Worker:', err);
     }
     return worker;
+  }
+
+  if (typeof global !== 'undefined') {
+    if (typeof global.addEventListener === 'function') {
+      global.addEventListener('DOMContentLoaded', _ensureElectronHostSync, { once: true });
+    }
   }
 
   async function listAvailableModels() {
@@ -209,10 +267,11 @@
       localStorage.setItem('cmt-active-slm-model', modelId);
     } catch (_) {}
 
-    if (worker) {
+    if (_useElectronHost() || worker) {
+      var target = initWorker();
       return new Promise(function (resolve, reject) {
         modelSwitchResolvers.push({ resolve: resolve, reject: reject });
-        worker.postMessage({
+        target.postMessage({
           type: 'switch-model',
           modelId: modelId,
           basePath: activeModelBasePath,
@@ -717,6 +776,16 @@
   }
 
   function abort(requestId) {
+    if (_useElectronHost() && typeof global.Desktop.slmHostAbort === 'function') {
+      if (requestId) {
+        global.Desktop.slmHostAbort(requestId);
+      } else {
+        Object.keys(pendingRequests).forEach(function (id) {
+          global.Desktop.slmHostAbort(id);
+        });
+      }
+      return;
+    }
     if (!worker) return;
     if (requestId) {
       worker.postMessage({ type: 'abort', requestId: requestId });
@@ -728,6 +797,10 @@
   }
 
   function dispose() {
+    if (_useElectronHost()) {
+      initWorker().postMessage({ type: 'dispose' });
+      return;
+    }
     if (worker) {
       worker.postMessage({ type: 'dispose' });
     }
@@ -845,15 +918,132 @@
     return onStatusChange(paint);
   }
 
+  async function warmUp(modelId) {
+    if ((isModelReady || isModelLoading) && (!modelId || modelId === activeModelId)) {
+      return { ok: true, modelId: activeModelId };
+    }
+    try {
+      var ready = await ensureReady({ promptDownloadIfMissing: false });
+      if (!ready || !ready.ok) return { ok: false };
+      var targetId = modelId || activeModelId;
+      if (_useElectronHost() && typeof global.Desktop.slmHostWarmUp === 'function') {
+        _ensureElectronHostSync();
+        return await global.Desktop.slmHostWarmUp({
+          modelId: targetId,
+          basePath: activeModelBasePath,
+          modelMeta: modelMetaMap[targetId] || null
+        });
+      }
+      var w = initWorker();
+      if (!w) return { ok: false };
+      w.postMessage({
+        type: 'init',
+        modelId: targetId,
+        basePath: activeModelBasePath,
+        modelMeta: modelMetaMap[targetId] || null
+      });
+      return { ok: true, modelId: targetId };
+    } catch (_) {
+      return { ok: false };
+    }
+  }
+
+  function _normalizeStudioConfig(raw) {
+    var cfg = (raw && typeof raw === 'object') ? raw : {};
+    return {
+      systemPrompt: typeof cfg.systemPrompt === 'string' ? cfg.systemPrompt : '',
+      systemPrompts: Array.isArray(cfg.systemPrompts) ? cfg.systemPrompts : [],
+      activeSystemPromptId: typeof cfg.activeSystemPromptId === 'string' ? cfg.activeSystemPromptId : '',
+      toolActiveSystemPromptIds: (cfg.toolActiveSystemPromptIds && typeof cfg.toolActiveSystemPromptIds === 'object') ? cfg.toolActiveSystemPromptIds : {},
+      variationMode: (cfg.variationMode === 'focused' || cfg.variationMode === 'balanced' || cfg.variationMode === 'creative') ? cfg.variationMode : 'balanced',
+      customPresets: Array.isArray(cfg.customPresets) ? cfg.customPresets : [],
+      toolOverrides: (cfg.toolOverrides && typeof cfg.toolOverrides === 'object') ? cfg.toolOverrides : {},
+      history: Array.isArray(cfg.history) ? cfg.history : []
+    };
+  }
+
+  async function getStudioConfig(forceRefresh) {
+    if (studioConfigCache && !forceRefresh) {
+      return studioConfigCache;
+    }
+    if (global.Desktop && typeof global.Desktop.slmGetStudioConfig === 'function') {
+      try {
+        var res = await global.Desktop.slmGetStudioConfig();
+        if (res && res.ok) {
+          studioConfigCache = _normalizeStudioConfig(res.config);
+          return studioConfigCache;
+        }
+      } catch (_) {}
+    }
+    try {
+      var localRaw = localStorage.getItem('cmt-ai-studio-config');
+      studioConfigCache = _normalizeStudioConfig(localRaw ? JSON.parse(localRaw) : {});
+    } catch (_) {
+      studioConfigCache = _normalizeStudioConfig({});
+    }
+    return studioConfigCache;
+  }
+
+  async function saveStudioConfig(nextConfig) {
+    var normalized = _normalizeStudioConfig(nextConfig);
+    studioConfigCache = normalized;
+    try { localStorage.setItem('cmt-ai-studio-config', JSON.stringify(normalized)); } catch (_) {}
+    if (global.Desktop && typeof global.Desktop.slmSaveStudioConfig === 'function') {
+      try {
+        var res = await global.Desktop.slmSaveStudioConfig(normalized);
+        if (res && res.ok && res.config) {
+          studioConfigCache = _normalizeStudioConfig(res.config);
+        }
+      } catch (_) {}
+    } else {
+      for (var i = 0; i < studioConfigListeners.length; i++) {
+        try { studioConfigListeners[i](studioConfigCache); } catch (_) {}
+      }
+    }
+    return studioConfigCache;
+  }
+
+  function onStudioConfigChange(listener) {
+    if (typeof listener !== 'function') return function () {};
+    studioConfigListeners.push(listener);
+    return function () {
+      var idx = studioConfigListeners.indexOf(listener);
+      if (idx !== -1) studioConfigListeners.splice(idx, 1);
+    };
+  }
+
+  function resolveSystemPrompt(toolId, configOverride) {
+    var cfg = _normalizeStudioConfig(configOverride || studioConfigCache || {});
+    var findById = function (id) {
+      if (!id) return null;
+      return cfg.systemPrompts.find(function (sp) { return sp && sp.id === id; }) || null;
+    };
+    if (toolId && cfg.toolActiveSystemPromptIds && cfg.toolActiveSystemPromptIds[toolId]) {
+      var toolProfile = findById(cfg.toolActiveSystemPromptIds[toolId]);
+      if (toolProfile && typeof toolProfile.prompt === 'string') return toolProfile.prompt.trim();
+    }
+    if (toolId && cfg.toolOverrides && cfg.toolOverrides[toolId] && typeof cfg.toolOverrides[toolId].systemPrompt === 'string') {
+      var toolSys = cfg.toolOverrides[toolId].systemPrompt.trim();
+      if (toolSys) return toolSys;
+    }
+    if (cfg.activeSystemPromptId) {
+      var globalProfile = findById(cfg.activeSystemPromptId);
+      if (globalProfile && typeof globalProfile.prompt === 'string') return globalProfile.prompt.trim();
+    }
+    return String(cfg.systemPrompt || '').trim();
+  }
+
   global.SlmService = {
     listAvailableModels: listAvailableModels,
     getStatus: getStatus,
     getActiveModel: function () { return activeModelId; },
     isReady: function () { return isModelReady; },
+    isLoading: function () { return isModelLoading; },
     setActiveModel: setActiveModel,
     downloadModel: downloadModel,
     deleteModel: deleteModel,
     ensureReady: ensureReady,
+    warmUp: warmUp,
     generateText: generateText,
     generateStream: generateText,
     generateJson: generateJson,
@@ -863,7 +1053,11 @@
     onStatusChange: onStatusChange,
     onProgress: onStatusChange,
     getTeacherPresets: getTeacherPresets,
-    mountStatusBanner: mountStatusBanner
+    mountStatusBanner: mountStatusBanner,
+    getStudioConfig: getStudioConfig,
+    saveStudioConfig: saveStudioConfig,
+    onStudioConfigChange: onStudioConfigChange,
+    resolveSystemPrompt: resolveSystemPrompt
   };
 
 })(typeof window !== 'undefined' ? window : this);

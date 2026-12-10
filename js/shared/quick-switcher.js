@@ -78,6 +78,9 @@
       '.cmt-qs-head img{width:18px;height:18px;flex-shrink:0}',
       '.cmt-qs-input{flex:1;border:none;outline:none;background:transparent;font-family:inherit;font-size:0.98rem;font-weight:600;color:#222222;min-width:0}',
       '.cmt-qs-kbd{font-size:0.72rem;font-weight:700;padding:2px 6px;border:1.5px solid #333333;border-radius:4px;background:#f5f5f0;color:#333333}',
+      '.cmt-qs-ai-btn{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:1.5px solid #333333;border-radius:5px;box-shadow:1.5px 1.5px 0 #555555;background:#e2c96e;color:#1e1e1e;font-family:inherit;font-size:0.74rem;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0}',
+      '.cmt-qs-ai-btn:hover{transform:translate(-1px,-1px);box-shadow:2.5px 2.5px 0 #555555}',
+      '.cmt-qs-ai-btn img{width:13px;height:13px}',
       '.cmt-qs-list{max-height:52vh;overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:4px}',
       '.cmt-qs-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border:2px solid transparent;border-radius:6px;background:transparent;cursor:pointer;text-align:left;font-family:inherit;color:#222222;width:100%;box-sizing:border-box;transition:background-color 0.1s ease,border-color 0.1s ease}',
       '.cmt-qs-item:hover,.cmt-qs-item.active{background:#ffffff;border-color:#333333;box-shadow:2px 2px 0 #555555}',
@@ -936,11 +939,36 @@
     _input.className = 'cmt-qs-input';
     _input.placeholder = _t('qsPlaceholder', 'Jump to a tool, class, student, file, or word...');
     _input.setAttribute('aria-label', _t('qsTitle', 'Quick Switcher'));
+    var aiBtn = document.createElement('button');
+    aiBtn.type = 'button';
+    aiBtn.className = 'cmt-qs-ai-btn';
+    aiBtn.title = _t('boardAiAskTitle', 'Ask AI');
+    var aiImg = document.createElement('img');
+    aiImg.src = _assetPrefix() + 'sparkles.svg';
+    aiImg.alt = '';
+    var aiLbl = document.createElement('span');
+    aiLbl.textContent = _t('boardAiAskTitle', 'Ask AI');
+    aiBtn.appendChild(aiImg);
+    aiBtn.appendChild(aiLbl);
+    aiBtn.addEventListener('click', function () {
+      var q = _input ? _input.value.trim() : '';
+      try {
+        if (typeof BroadcastChannel !== 'undefined' && q) {
+          var ch = new BroadcastChannel('cmt-ai-studio');
+          ch.postMessage({ type: 'open-with-context', prompt: q, autorun: true });
+          ch.close();
+        }
+      } catch (_) {}
+      _close();
+      _openTarget(_pageHref('ai-studio.html'), q ? { prompt: q, autorun: '1' } : null);
+    });
+
     var kbd = document.createElement('span');
     kbd.className = 'cmt-qs-kbd';
     kbd.textContent = 'Ctrl+K';
     head.appendChild(searchImg);
     head.appendChild(_input);
+    head.appendChild(aiBtn);
     head.appendChild(kbd);
 
     _listEl = document.createElement('div');

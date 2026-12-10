@@ -2098,6 +2098,14 @@
 
       set('bc-laser-color', bc.laserColor || '#ff2200');
       set('bc-media-pdf-width', bc.pdfInsertWidth !== undefined ? bc.pdfInsertWidth : 0);
+      const aiSysEl = document.getElementById('bc-ai-system-prompt');
+      if (aiSysEl) {
+        let savedSys = typeof bc.aiSystemPrompt === 'string' ? bc.aiSystemPrompt : '';
+        if (!savedSys) {
+          try { savedSys = localStorage.getItem('cmt-board-ai-custom-system-prompt') || ''; } catch (_) {}
+        }
+        aiSysEl.value = savedSys;
+      }
 
       const linkThickUnit = bc.linkDefaultStrokeThicknessUnit || 'px';
       set('bc-link-stroke-thickness-unit', linkThickUnit);
@@ -3425,6 +3433,8 @@
         })(),
         penDefaultThicknessUnit: document.getElementById('bc-pen-thickness-unit')?.value || 'px',
         laserColor: getVal('bc-laser-color', '#ff2200'),
+        aiSystemPrompt: String(document.getElementById('bc-ai-system-prompt')?.value || '').trim(),
+        aiWarmUpOnLaunch: !!(document.getElementById('bc-ai-warmup-on-launch')?.checked),
         linkDefaultStrokeThickness: (() => {
           const unit = document.getElementById('bc-link-stroke-thickness-unit')?.value || 'px';
           const el = document.getElementById('bc-link-stroke-thickness');
@@ -3515,6 +3525,9 @@
       };
 
       window.BOARD_CONFIG = bc;
+      if (window.Board && window.Board.ai && typeof window.Board.ai.setSystemPrompt === 'function') {
+        window.Board.ai.setSystemPrompt(bc.aiSystemPrompt || '');
+      }
       _boardCustomiseApply(bc);
       if (typeof BoardAudioService !== 'undefined') BoardAudioService.init(bc.soundEffects);
 

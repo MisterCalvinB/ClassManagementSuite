@@ -971,3 +971,27 @@ test('CustomBankUtils preserves per-source snapshots without cross-list leakage'
 
 require('./test-data-integrity.js');
 require('./test-ipc-server.js');
+
+test('SlmService.resolveSystemPrompt: per-tool override falls back to global default', () => {
+  const slmCode = fs.readFileSync(path.join(ROOT, 'js', 'shared', 'slm-service.js'), 'utf8');
+  const sandbox = {
+    window: {},
+    console,
+    setTimeout,
+    clearTimeout,
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} }
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(slmCode, sandbox);
+
+  const cfg = {
+    systemPrompt: 'Global default prompt.',
+    toolOverrides: {
+      board: { systemPrompt: 'Board override prompt.' },
+      'document-editor': { systemPrompt: '' }
+    }
+  };
+  assert.equal(sandbox.SlmService.resolveSystemPrompt('board', cfg), 'Board override prompt.');
+  assert.equal(sandbox.SlmService.resolveSystemPrompt('document-editor', cfg), 'Global default prompt.');
+  assert.equal(sandbox.SlmService.resolveSystemPrompt('ai-studio', cfg), 'Global default prompt.');
+});

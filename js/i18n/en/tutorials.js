@@ -392,5 +392,13 @@
   "tutLt3Title": "Games & Tools",
   "tutLt3Text": "Pick any vocabulary game, grammar activity, quiz, or classroom tool below to launch it using your active filters.",
   "tutLt4Title": "How It Works",
-  "tutLt4Text": "Open the guide at any time for an overview of game rules, keyboard shortcuts, and how wordbanks and filters work."
+  "tutLt4Text": "Open the guide at any time for an overview of game rules, keyboard shortcuts, and how wordbanks and filters work.",
+  "tutAisModelTitle": "Local AI Model",
+  "tutAisModelText": "Switch, download, or import offline Hugging Face models shared across all tools.",
+  "tutAisPresetsTitle": "Prompt Presets",
+  "tutAisPresetsText": "Use built-in teacher presets or create and manage your own custom preset prompts.",
+  "tutAisPromptTitle": "Compose & System Prompt",
+  "tutAisPromptText": "Write your prompt, adjust length or variation, and customize global or per-tool system instructions.",
+  "tutAisAnswerTitle": "Cross-Tool Actions",
+  "tutAisAnswerText": "Copy the answer, send it directly to Board as a sticky note, insert into Document Editor, or export."
 });

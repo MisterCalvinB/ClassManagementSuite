@@ -14,10 +14,19 @@
   var isModelLoading = false;
   var currentModelId = '';
   var currentBasePath = '';
+  var loadingModelKey = '';
+  var webGpuDisabled = false;
   var abortedRequests = new Set();
   var activeStoppers = {};
   var idleTimer = null;
   var IDLE_DISPOSE_MS = 10 * 60 * 1000; // 10 minutes
+  var activeGenerations = 0;
+  var opQueue = Promise.resolve();
+
+  function enqueueOp(fn) {
+    opQueue = opQueue.then(fn, fn);
+    return opQueue;
+  }
 
   function getSttBasePath() {
     try {
@@ -59,6 +68,10 @@
       idleTimer = null;
     }
     idleTimer = setTimeout(function () {
+      if (activeGenerations > 0) {
+        resetIdleTimer();
+        return;
+      }
       disposeCurrentGenerator().then(function () {
         postMessage({ type: 'worker-log', message: 'SLM session disposed after idle timeout to free RAM.' });
       });
@@ -98,29 +111,44 @@
     };
   }
 
+  function _normalizeBasePath(rawPath, wasmBasePath) {
+    var p = rawPath || (wasmBasePath + '../../user/models/slm/');
+    if (/^[a-zA-Z]:[\\\/]/.test(p)) {
+      p = 'file:///' + p.replace(/\\/g, '/');
+    } else {
+      p = p.replace(/\\/g, '/');
+    }
+    if (!p.endsWith('/')) {
+      p += '/';
+    }
+    return p;
+  }
+
   async function loadModel(modelId, customBasePath, modelMeta) {
     modelId = modelId || currentModelId || 'slm-fast';
-    if (generator && currentModelId === modelId && (!customBasePath || customBasePath === currentBasePath)) {
+    var wasmBasePath = getSttBasePath();
+    var normalizedBasePath = _normalizeBasePath(customBasePath || currentBasePath, wasmBasePath);
+    if (generator && generator.tokenizer && currentModelId === modelId && normalizedBasePath === currentBasePath) {
       resetIdleTimer();
       return generator;
     }
 
+    var targetKey = modelId + '|' + normalizedBasePath;
     if (pipelinePromise) {
+      if (loadingModelKey === targetKey) {
+        return pipelinePromise;
+      }
       try { await pipelinePromise; } catch (_) {}
+      if (generator && generator.tokenizer && currentModelId === modelId && normalizedBasePath === currentBasePath) {
+        resetIdleTimer();
+        return generator;
+      }
     }
 
+    loadingModelKey = targetKey;
     pipelinePromise = (async function () {
       isModelLoading = true;
-      var wasmBasePath = getSttBasePath();
-      var modelBasePath = customBasePath || (wasmBasePath + '../../user/models/slm/');
-
-      if (/^[a-zA-Z]:[\\\/]/.test(modelBasePath)) {
-        modelBasePath = 'file:///' + modelBasePath.replace(/\\/g, '/');
-      }
-
-      if (!modelBasePath.endsWith('/') && !modelBasePath.endsWith('\\')) {
-        modelBasePath += '/';
-      }
+      var modelBasePath = normalizedBasePath;
 
       postMessage({
         type: 'model-loading',
@@ -188,13 +216,15 @@
         };
 
         var useWebGpu = false;
-        try {
-          if (typeof self.navigator !== 'undefined' && self.navigator.gpu && typeof self.navigator.gpu.requestAdapter === 'function') {
-            var adapter = await self.navigator.gpu.requestAdapter();
-            if (adapter) useWebGpu = true;
+        if (!webGpuDisabled) {
+          try {
+            if (typeof self.navigator !== 'undefined' && self.navigator.gpu && typeof self.navigator.gpu.requestAdapter === 'function') {
+              var adapter = await self.navigator.gpu.requestAdapter();
+              if (adapter) useWebGpu = true;
+            }
+          } catch (_) {
+            useWebGpu = false;
           }
-        } catch (_) {
-          useWebGpu = false;
         }
 
         var specOpts = _resolveModelSpecOptions(modelId, modelMeta);
@@ -215,6 +245,7 @@
             generator = await tf.pipeline('text-generation', modelId, gpuOpts);
             postMessage({ type: 'worker-log', message: 'SLM model [' + modelId + '] initialized with WebGPU acceleration.' });
           } catch (gpuErr) {
+            webGpuDisabled = true;
             postMessage({ type: 'worker-log', message: 'WebGPU init failed (' + (gpuErr && gpuErr.message ? gpuErr.message : gpuErr) + '), falling back to CPU WASM.' });
             generator = null;
           }
@@ -233,6 +264,33 @@
           }
           generator = await tf.pipeline('text-generation', modelId, cpuOpts);
           postMessage({ type: 'worker-log', message: 'SLM model [' + modelId + '] initialized with CPU WASM.' });
+        }
+
+        if (generator && !generator.tokenizer && tf.PreTrainedTokenizer) {
+          try {
+            var modelDirUrl = modelBasePath + modelId + '/';
+            var tokResp = await fetch(modelDirUrl + 'tokenizer.json');
+            if (tokResp && tokResp.ok) {
+              var tokJson = await tokResp.json();
+              var tokCfg = {};
+              try {
+                var tokCfgResp = await fetch(modelDirUrl + 'tokenizer_config.json');
+                if (tokCfgResp && tokCfgResp.ok) {
+                  tokCfg = await tokCfgResp.json();
+                }
+              } catch (_) {}
+              var tokClsName = (tokCfg && typeof tokCfg.tokenizer_class === 'string')
+                ? tokCfg.tokenizer_class.replace(/Fast$/, '')
+                : 'PreTrainedTokenizer';
+              var TokCtor = (tf[tokClsName] && typeof tf[tokClsName] === 'function')
+                ? tf[tokClsName]
+                : tf.PreTrainedTokenizer;
+              generator.tokenizer = new TokCtor(tokJson, tokCfg);
+              postMessage({ type: 'worker-log', message: 'SLM tokenizer attached via fallback for [' + modelId + '].' });
+            }
+          } catch (tokErr) {
+            console.warn('[SlmWorker] Fallback tokenizer load failed:', tokErr);
+          }
         }
 
         currentModelId = modelId;
@@ -282,11 +340,16 @@
     var modelId = data.modelId || currentModelId || 'slm-fast';
     var basePath = data.basePath || currentBasePath;
     var modelMeta = data.modelMeta || null;
+    activeGenerations++;
 
     try {
       var pipe = await loadModel(modelId, basePath, modelMeta);
-      if (!pipe) {
-        throw new Error('SLM pipeline could not be initialized.');
+      if (!pipe || !pipe.tokenizer) {
+        await disposeCurrentGenerator();
+        pipe = await loadModel(modelId, basePath, modelMeta);
+      }
+      if (!pipe || !pipe.tokenizer) {
+        throw new Error('SLM tokenizer failed to initialize for [' + modelId + ']. Try switching or re-downloading the model.');
       }
 
       if (abortedRequests.has(requestId)) {
@@ -317,7 +380,31 @@
             enable_thinking: false
           });
         } catch (_) {
-          templated = buildFallbackChatPrompt(inputForPipe);
+          // Some models (e.g. Gemma) reject the 'system' role in apply_chat_template.
+          // Fold any system message into the first user message and retry before ChatML fallback.
+          var sysMsgs = [];
+          var foldedMsgs = [];
+          for (var mi = 0; mi < inputForPipe.length; mi++) {
+            var msg = inputForPipe[mi];
+            if (!msg) continue;
+            if (msg.role === 'system') {
+              if (msg.content) sysMsgs.push(String(msg.content).trim());
+            } else {
+              foldedMsgs.push({ role: msg.role, content: msg.content });
+            }
+          }
+          if (sysMsgs.length > 0 && foldedMsgs.length > 0 && foldedMsgs[0].role === 'user') {
+            foldedMsgs[0].content = sysMsgs.join('\n') + '\n\n' + String(foldedMsgs[0].content || '');
+          }
+          try {
+            templated = pipe.tokenizer.apply_chat_template(foldedMsgs, {
+              tokenize: false,
+              add_generation_prompt: true,
+              enable_thinking: false
+            });
+          } catch (_2) {
+            templated = buildFallbackChatPrompt(inputForPipe);
+          }
         }
         inputForPipe = templated + assistantPrefix;
         usedChatTemplate = true;
@@ -477,7 +564,28 @@
         genOptions.stopping_criteria = stoppingCriteria;
       }
 
-      var result = await pipe(inputForPipe, genOptions);
+      var result;
+      try {
+        result = await pipe(inputForPipe, genOptions);
+      } catch (runErr) {
+        var runErrMsg = String(runErr && (runErr.message || runErr));
+        if (/invalid session id|session.*disposed/i.test(runErrMsg)) {
+          postMessage({ type: 'worker-log', message: 'Recovering invalidated ONNX session for [' + modelId + ']...' });
+          await disposeCurrentGenerator();
+          pipe = await loadModel(modelId, basePath, modelMeta);
+          if (!pipe || !pipe.tokenizer) {
+            throw runErr;
+          }
+          generatedIds = [];
+          lastPartialText = '';
+          isFirstPut = true;
+          firstTokenTime = 0;
+          totalTokensGenerated = 0;
+          result = await pipe(inputForPipe, genOptions);
+        } else {
+          throw runErr;
+        }
+      }
       resetIdleTimer();
 
       if (abortedRequests.has(requestId)) {
@@ -533,6 +641,7 @@
         oom: isOomErr
       });
     } finally {
+      activeGenerations = Math.max(0, activeGenerations - 1);
       delete activeStoppers[requestId];
       abortedRequests.delete(requestId);
     }
@@ -545,11 +654,15 @@
     switch (data.type) {
       case 'init':
       case 'switch-model':
-        loadModel(data.modelId, data.basePath, data.modelMeta).catch(function () {});
+        enqueueOp(function () {
+          return loadModel(data.modelId, data.basePath, data.modelMeta).catch(function () {});
+        });
         break;
 
       case 'generate':
-        handleGenerate(data);
+        enqueueOp(function () {
+          return handleGenerate(data);
+        });
         break;
 
       case 'abort':
@@ -562,8 +675,10 @@
         break;
 
       case 'dispose':
-        disposeCurrentGenerator().then(function () {
-          postMessage({ type: 'disposed' });
+        enqueueOp(function () {
+          return disposeCurrentGenerator().then(function () {
+            postMessage({ type: 'disposed' });
+          });
         });
         break;
     }

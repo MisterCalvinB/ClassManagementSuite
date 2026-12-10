@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' file: data: blob:; style-src 'self' 'unsafe-inline' file: data:; connect-src 'self' ws: wss: http: https: file: data: blob:; font-src 'self' file: data:; img-src 'self' file: data: blob:; media-src 'self' file: data: blob:; worker-src 'self' file: blob:;">
+  <title>AI Studio — Class Management Tools</title>
+  <link rel="stylesheet" href="../modules/lexend/lexend.css" />
+  <link rel="stylesheet" href="../css/neo-ui.css" />
+  <link rel="stylesheet" href="../css/menus.css" />
+  <link rel="stylesheet" href="../css/pages/ai-studio.css" />
+</head>
+<body class="ais-body">
+  <nav id="app-nav">
+    <div class="nav-left">
+      <button type="button" id="ais-back-btn" class="nav-back-btn" data-i18n-help="navBackHome" data-hover-help="Back to Launcher">
+        <img src="../assets/icons/home.svg" class="btn-icon" alt="" />
+        <span data-i18n="navHome">Home</span>
+      </button>
+      <span class="nav-brand"></span>
+      <span style="display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:0.95rem;color:#ffffff;">
+        <img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" style="filter:brightness(0) invert(1);" />
+        <span data-i18n="aisTitle">AI Studio</span>
+      </span>
+    </div>
+    <div id="app-hamburger" class="hm-wrap ais-nav-right-group">
+      <div id="ais-status-pill" class="ais-status-pill is-idle" data-hover-help="AI model status">
+        <span class="ais-status-dot" aria-hidden="true"></span>
+        <span id="ais-status-pill-text" data-i18n="aisStatusIdle">AI Not Loaded</span>
+      </div>
+      <button type="button" id="ais-model-chip-btn" class="ais-model-chip" data-i18n-help="slmManageModelsTitle" data-hover-help="Local AI Language Models">
+        <img src="../assets/icons/brain.svg" style="width:14px;height:14px;" alt="" />
+        <span id="ais-model-chip-label">AI Model</span>
+      </button>
+      <button type="button" id="ais-tour-btn" class="tut-trigger-btn" data-i18n-help="tourBtnLabel" data-i18n="tourBtnLabel" data-icon="../assets/icons/play.svg">
+        <img src="../assets/icons/play.svg" class="btn-icon" alt="" /> Tour
+      </button>
+      <button type="button" class="hm-btn" aria-label="Open menu" data-i18n-aria="navOpenMenu" data-i18n-help="links_btn_title" data-hover-help="Open another tool">
+        <img src="../assets/icons/menu.svg" class="btn-icon" alt="" />
+      </button>
+      <div class="hm-menu"></div>
+    </div>
+  </nav>
+
+  <main class="ais-shell">
+    <!-- Left Sidebar: Presets & History -->
+    <aside class="ais-sidebar">
+      <section class="ais-card" id="ais-presets-card">
+        <div class="ais-card-head">
+          <span data-i18n="aisPresetsHeading">Prompt Presets</span>
+          <button type="button" id="ais-new-preset-btn" class="ais-btn ais-btn-sm ais-btn-primary">
+            <img src="../assets/icons/plus.svg" style="width:12px;height:12px;" alt="" />
+            <span data-i18n="aisNewPresetBtn">New</span>
+          </button>
+        </div>
+        <div class="ais-preset-form" id="ais-preset-form">
+          <input type="text" id="ais-preset-name-input" class="ais-input" data-i18n-placeholder="aisPresetNamePlaceholder" placeholder="Preset name (e.g. B1 Rewrite)…" />
+          <textarea id="ais-preset-prompt-input" class="ais-textarea" rows="3" data-i18n-placeholder="aisPresetPromptPlaceholder" placeholder="Prompt template (optional {word} placeholder)…"></textarea>
+          <div class="ais-row">
+            <select id="ais-preset-scope-select" class="ais-select">
+              <option value="all" data-i18n="aisScopeAllTools">All tools</option>
+              <option value="ai-studio" data-i18n="aisTitle">AI Studio</option>
+              <option value="board" data-i18n="aisScopeBoard">Board</option>
+              <option value="document-editor" data-i18n="aisScopeDocEditor">Document Editor</option>
+            </select>
+            <div style="display:flex;gap:6px;">
+              <button type="button" id="ais-cancel-preset-btn" class="ais-btn ais-btn-sm" data-i18n="aisCancelBtn">Cancel</button>
+              <button type="button" id="ais-save-preset-btn" class="ais-btn ais-btn-sm ais-btn-green" data-i18n="aisSaveBtn">Save</button>
+            </div>
+          </div>
+        </div>
+        <div class="ais-sidebar-body" id="ais-presets-list"></div>
+      </section>
+
+      <section class="ais-card" id="ais-history-card">
+        <div class="ais-card-head">
+          <span data-i18n="aisHistoryHeading">Recent Prompts</span>
+          <button type="button" id="ais-clear-history-btn" class="ais-mini-btn danger" data-i18n="boardAiClearBtn">Clear</button>
+        </div>
+        <div class="ais-sidebar-body" id="ais-history-list"></div>
+      </section>
+    </aside>
+
+    <!-- Main Workspace -->
+    <section class="ais-workspace">
+      <div class="ais-card" id="ais-prompt-card">
+        <div class="ais-card-head">
+          <span data-i18n="aisPromptHeading">Compose Prompt</span>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button type="button" id="ais-toggle-sys-btn" class="ais-btn ais-btn-sm" aria-expanded="false">
+              <img src="../assets/icons/edit.svg" style="width:12px;height:12px;" alt="" />
+              <span data-i18n="aisSystemPromptBtn">System Prompt</span>
+            </button>
+          </div>
+        </div>
+        <div class="ais-workspace-body">
+          <div class="ais-sys-panel" id="ais-sys-panel">
+            <div class="ais-row">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span class="ais-label" data-i18n="aisSysScopeLabel">Target</span>
+                <select id="ais-sys-scope-select" class="ais-select">
+                  <option value="global" data-i18n="aisScopeGlobal">Global Default (All Tools)</option>
+                  <option value="board" data-i18n="aisScopeBoardOverride">Board Override</option>
+                  <option value="document-editor" data-i18n="aisScopeDocEditorOverride">Document Editor Override</option>
+                </select>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <button type="button" id="ais-manage-sys-btn" class="ais-btn ais-btn-sm ais-btn-primary">
+                  <img src="../assets/icons/edit.svg" style="width:11px;height:11px;" alt="" />
+                  <span data-i18n="aisSysMgrManageBtn">Manage…</span>
+                </button>
+                <button type="button" id="ais-reset-sys-btn" class="ais-btn ais-btn-sm">
+                  <img src="../assets/icons/refresh.svg" style="width:11px;height:11px;" alt="" />
+                  <span data-i18n="boardAiResetPromptBtn">Reset</span>
+                </button>
+              </div>
+            </div>
+            <textarea id="ais-sys-prompt-input" class="ais-textarea" rows="3" data-i18n-placeholder="bcAiCustomiseSysPromptPlaceholder" placeholder="Optional instructions sent as the system prompt…"></textarea>
+          </div>
+
+          <div class="ais-context-box" id="ais-context-box">
+            <div class="ais-row">
+              <span class="ais-label" data-i18n="aisContextLabel">Context</span>
+              <button type="button" id="ais-clear-ctx-btn" class="ais-mini-btn danger" data-i18n="boardAiClearBtn">Clear</button>
+            </div>
+            <textarea id="ais-context-input" class="ais-textarea" rows="2" data-i18n-placeholder="aisContextPlaceholder" placeholder="Optional reference text, word(s), or excerpt…"></textarea>
+          </div>
+
+          <textarea id="ais-question-input" class="ais-textarea" rows="4" data-i18n-placeholder="aisPromptPlaceholder" placeholder="Type your prompt or pick a preset on the left…"></textarea>
+
+          <div class="ais-row">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div class="ais-toggle-group" id="ais-length-toggle">
+                <button type="button" class="ais-toggle-btn active" data-length="brief" data-i18n="boardAiLengthBrief">Brief</button>
+                <button type="button" class="ais-toggle-btn" data-length="long" data-i18n="boardAiLengthLong">Long</button>
+              </div>
+              <select id="ais-variation-select" class="ais-select" title="Variation">
+                <option value="focused" data-i18n="boardAiVarFocused">Focused</option>
+                <option value="balanced" selected data-i18n="boardAiVarBalanced">Balanced</option>
+                <option value="creative" data-i18n="boardAiVarCreative">Creative</option>
+              </select>
+              <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.76rem;font-weight:700;cursor:pointer;">
+                <input type="checkbox" id="ais-word-limit-chk" style="accent-color:#6abf8e;" />
+                <span data-i18n="boardAiWordLimitPrefix">Max</span>
+                <input type="number" id="ais-word-limit-num" min="5" max="500" step="5" value="60" style="width:52px;padding:2px 4px;border:1.5px solid #333;border-radius:4px;font:inherit;font-size:0.74rem;font-weight:700;text-align:center;" />
+                <span data-i18n="boardAiWordLimitSuffix">words</span>
+              </label>
+              <button type="button" id="ais-add-ctx-btn" class="ais-mini-btn" data-i18n="aisAddContextBtn">+ Context</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span id="ais-gen-status" style="font-size:0.76rem;font-weight:600;color:#555;"></span>
+              <button type="button" id="ais-stop-btn" class="ais-btn ais-btn-danger" style="display:none;">
+                <img src="../assets/icons/stop.svg" style="width:12px;height:12px;filter:brightness(0) invert(1);" alt="" />
+                <span data-i18n="boardAiStopBtn">Stop</span>
+              </button>
+              <button type="button" id="ais-run-btn" class="ais-btn ais-btn-primary">
+                <img src="../assets/icons/sparkles.svg" style="width:14px;height:14px;" alt="" />
+                <span data-i18n="boardAiGenerateBtn">Generate</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ais-card" id="ais-answer-card">
+        <div class="ais-card-head">
+          <span data-i18n="boardAiAnswerLabel">Answer</span>
+          <span id="ais-answer-time" style="font-size:0.76rem;color:#555;"></span>
+        </div>
+        <div class="ais-answer-content" id="ais-answer-content">
+          <span class="ais-answer-placeholder" data-i18n="aisAnswerPlaceholder">Generated output will appear here once ready.</span>
+        </div>
+        <div class="ais-answer-footer">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button type="button" id="ais-continue-btn" class="ais-btn ais-btn-sm" disabled>
+              <img src="../assets/icons/arrow-right.svg" style="width:12px;height:12px;" alt="" />
+              <span data-i18n="boardAiGoOnBtn">Go on</span>
+            </button>
+            <button type="button" id="ais-use-as-ctx-btn" class="ais-btn ais-btn-sm" disabled>
+              <img src="../assets/icons/refresh.svg" style="width:12px;height:12px;" alt="" />
+              <span data-i18n="aisUseAsInputBtn">Use as Input</span>
+            </button>
+            <button type="button" id="ais-copy-btn" class="ais-btn ais-btn-sm" disabled>
+              <img src="../assets/icons/copy.svg" style="width:12px;height:12px;" alt="" />
+              <span data-i18n="boardAiCopyAnswer">Copy</span>
+            </button>
+          </div>
+          <div class="ais-dest-actions">
+            <button type="button" id="ais-send-board-btn" class="ais-btn ais-btn-sm ais-btn-primary" disabled>
+              <img src="../assets/icons/board.svg" style="width:12px;height:12px;" alt="" />
+              <span data-i18n="aisSendToBoardBtn">Send to Board</span>
+            </button>
+            <button type="button" id="ais-send-doc-btn" class="ais-btn ais-btn-sm ais-btn-green" disabled>
+              <img src="../assets/icons/document-editor.svg" style="width:12px;height:12px;" alt="" />
+              <span data-i18n="aisInsertDocBtn">Insert in Doc Editor</span>
+            </button>
+            <button type="button" id="ais-export-btn" class="ais-btn ais-btn-sm ais-btn-blue" disabled>
+              <img src="../assets/icons/export.svg" style="width:12px;height:12px;filter:brightness(0) invert(1);" alt="" />
+              <span data-i18n="aisExportBtn">Export</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="../electron-bridge.js"></script>
+  <script src="../js/shared/i18n.js"></script>
+  <script src="../js/shared/dialogs.js"></script>
+  <script src="../js/shared/slm-service.js"></script>
+  <script src="../js/shared/slm-model-modal.js"></script>
+  <script src="../js/shared/ai-system-prompt-modal.js"></script>
+  <script src="../js/shared/menus.js"></script>
+  <script src="../js/shared/tutorial.js"></script>
+  <script src="../js/pages/ai-studio.js"></script>
+  <script src="../js/pages/ai-studio-events.js"></script>
+</body>
+</html>

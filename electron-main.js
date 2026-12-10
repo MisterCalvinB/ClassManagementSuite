@@ -82,6 +82,7 @@ const PAGE_FILES = {
   mediaConverter: 'media-converter.html',
   dictionary: 'dictionary.html',
   cssStudio: 'css-studio.html',
+  aiStudio: 'ai-studio.html',
   setupWizard: 'setup-wizard.html',
   auditConsole: 'audit-console.html'
 };
@@ -162,7 +163,9 @@ const PAGE_ARG_MAP = {
   dict: PAGE_FILES.dictionary,
   quickdictionary: PAGE_FILES.dictionary,
   cssstudio: PAGE_FILES.cssStudio,
-  css: PAGE_FILES.cssStudio
+  css: PAGE_FILES.cssStudio,
+  aistudio: PAGE_FILES.aiStudio,
+  ai: PAGE_FILES.aiStudio
 };
 
 const PAGE_LABELS = {
@@ -193,6 +196,7 @@ const PAGE_LABELS = {
   [PAGE_FILES.mediaConverter]: 'Media Studio',
   [PAGE_FILES.dictionary]: 'Dictionary',
   [PAGE_FILES.cssStudio]: 'CSS Studio',
+  [PAGE_FILES.aiStudio]: 'AI Studio',
   [PAGE_FILES.setupWizard]: 'Setup Wizard',
   [PAGE_FILES.auditConsole]: 'Audit Console'
 };
@@ -626,6 +630,7 @@ const PAGE_PERMISSIONS = {
   [PAGE_FILES.databaseConverter]: new Set(['user', 'data', 'customData', 'toPrint', 'docEditorDocs', 'groupParticipation', 'customWordbanks', 'customQuotes', 'customGapfillbanks', 'customErrorbanks', 'customDictations', 'customGrammarbanks', 'customSentences', 'customStorybanks', 'customQuizzes', 'customCompetences', 'customDescriptors', 'customPhases', 'customActivities', 'customCriteria', 'customScales', 'customChips', 'customExercises']),
   [PAGE_FILES.mediaConverter]: new Set(['user', 'mindmaps', 'constellations', 'lessons', 'docEditorDocs', 'toPrint']),
   [PAGE_FILES.cssStudio]: new Set(['exportCss', 'userExportCss', 'user', 'toPrint', 'docEditorDocs']),
+  [PAGE_FILES.aiStudio]: new Set(['user', 'docEditorDocs', 'toPrint', 'mindmaps', 'constellations', 'exportCss', 'userExportCss']),
   [PAGE_FILES.setupWizard]: new Set(['user', 'classPlans', 'seatingPlans', 'grades', 'gradeSheet'])
 };
 
@@ -804,8 +809,8 @@ function getActiveSessionSnapshot(cleanQuit = false) {
     for (const win of allWins) {
       if (!win || win.isDestroyed()) continue;
 
-      // Filter out internal presentation, mirror, or detached secondary display windows
-      if (isPresentationWindow(win)) {
+      // Filter out internal presentation, mirror, AI host, or detached secondary display windows
+      if (win._isAiHostWindow || isPresentationWindow(win)) {
         continue;
       }
 
@@ -4705,10 +4710,24 @@ registerMediaAiIpc({
   ROOT_DIR, PAGE_FILES, getWritableRootDir
 });
 
+const { registerAiHostIpc } = require('./js/main/ipc-ai-host');
+const aiHostIpc = registerAiHostIpc({
+  app, BrowserWindow, ipcMain, fs, fsSync, path,
+  ROOT_DIR, getWritableRootDir
+});
+
 app.whenReady().then(async () => {
   startMemoryHeartbeat();
   startLauncherBackgroundCleanup();
   let initialPageFile = getInitialPageFile();
+  try {
+    const startupCfg = readAppSettingsSync();
+    if (startupCfg && startupCfg.aiWarmUpOnLaunch) {
+      setTimeout(() => {
+        aiHostIpc.warmUpHost().catch(() => {});
+      }, 1200);
+    }
+  } catch (_) {}
 
   try {
     session.defaultSession.setSpellCheckerLanguages(['en-GB', 'fr-FR']);

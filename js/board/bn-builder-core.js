@@ -1759,7 +1759,7 @@
         global.conEdges = conEdges;
 
         conGroups.forEach(g => { if (g && g.el) g.el.remove(); });
-        document.querySelectorAll('#constellation-board .con-group-box').forEach(el => el.remove());
+        document.querySelectorAll('#constellation-board .con-group, #constellation-board .con-group-box').forEach(el => el.remove());
         conGroups.length = 0;
         window.conGroups = conGroups;
         global.conGroups = conGroups;

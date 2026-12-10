@@ -392,5 +392,13 @@
   "tutLt3Title": "Jeux et outils",
   "tutLt3Text": "Choisissez ci-dessous un jeu de vocabulaire, une activité de grammaire, un quiz ou un outil pour le lancer avec vos filtres actifs.",
   "tutLt4Title": "Comment ça fonctionne ?",
-  "tutLt4Text": "Ouvrez le guide à tout moment pour consulter les règles des jeux, les raccourcis clavier et le fonctionnement des banques de mots."
+  "tutLt4Text": "Ouvrez le guide à tout moment pour consulter les règles des jeux, les raccourcis clavier et le fonctionnement des banques de mots.",
+  "tutAisModelTitle": "Modèle d'IA local",
+  "tutAisModelText": "Changez, téléchargez ou importez des modèles Hugging Face hors ligne partagés entre tous les outils.",
+  "tutAisPresetsTitle": "Modèles de prompt",
+  "tutAisPresetsText": "Utilisez les modèles enseignants intégrés ou créez et gérez vos propres modèles personnalisés.",
+  "tutAisPromptTitle": "Rédaction et prompt système",
+  "tutAisPromptText": "Rédigez votre prompt, ajustez la longueur ou la variation et personnalisez les instructions globales ou par outil.",
+  "tutAisAnswerTitle": "Actions inter-outils",
+  "tutAisAnswerText": "Copiez la réponse, envoyez-la au Tableau en note adhésive, insérez-la dans l'Éditeur de documents ou exportez-la."
 });

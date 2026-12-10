@@ -7825,6 +7825,43 @@ body.is-dragging-mini-thumb .con-page-mini-thumb img,
   filter: brightness(0) !important;
 }
 
+#app-nav .board-section-tabs .board-ai-nav-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.2;
+  border-radius: var(--neo-radius-md, 6px);
+  border: 2px solid #333333;
+  background: #242424;
+  color: #ffffff;
+  cursor: pointer;
+}
+#app-nav .board-section-tabs .board-ai-nav-marker:hover {
+  background: #333333;
+  border-color: #888888;
+}
+#app-nav .board-section-tabs .board-ai-nav-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid #111111;
+  background: #c96b6b;
+  flex-shrink: 0;
+}
+#app-nav .board-section-tabs .board-ai-nav-marker.is-idle .board-ai-nav-dot {
+  background: #c96b6b;
+}
+#app-nav .board-section-tabs .board-ai-nav-marker.is-loading .board-ai-nav-dot {
+  background: #e6953a;
+}
+#app-nav .board-section-tabs .board-ai-nav-marker.is-ready .board-ai-nav-dot {
+  background: #6abf8e;
+}
+
 /* --- History rename modal --- */
 #history-rename-overlay {
   display: none;

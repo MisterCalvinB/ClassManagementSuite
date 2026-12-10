@@ -6825,7 +6825,7 @@
         var syncEmptyHint = function () {
           hintRaf = 0;
           var hasItems = !!(
-            board.querySelector('.con-node, .con-note-card, .con-shape-el, .con-table-wrap, .con-group-box') ||
+            board.querySelector('.con-node, .con-word-note, .con-shape, .con-table-el, .con-group, .con-drawing, .con-media-item, .con-mask-rect') ||
             (Array.isArray(window.conDrawings) && window.conDrawings.length > 0)
           );
           var nextDisplay = hasItems ? 'none' : 'flex';

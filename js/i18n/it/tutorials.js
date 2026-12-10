@@ -392,5 +392,13 @@
   "tutLt3Title": "Giochi e strumenti",
   "tutLt3Text": "Scegli qui sotto un gioco di lessico, un'attività di grammatica, un quiz o uno strumento per avviarlo con i filtri attivi.",
   "tutLt4Title": "Come funziona tutto?",
-  "tutLt4Text": "Apri la guida in qualsiasi momento per consultare le regole dei giochi, le scorciatoie da tastiera e il funzionamento dei filtri."
+  "tutLt4Text": "Apri la guida in qualsiasi momento per consultare le regole dei giochi, le scorciatoie da tastiera e il funzionamento dei filtri.",
+  "tutAisModelTitle": "Modello IA locale",
+  "tutAisModelText": "Cambia, scarica o importa modelli Hugging Face offline condivisi tra tutti gli strumenti.",
+  "tutAisPresetsTitle": "Modelli di prompt",
+  "tutAisPresetsText": "Usa i modelli integrati o crea e gestisci i tuoi modelli di prompt personalizzati.",
+  "tutAisPromptTitle": "Composizione e prompt di sistema",
+  "tutAisPromptText": "Scrivi il prompt, regola lunghezza o variazione e personalizza le istruzioni globali o per singolo strumento.",
+  "tutAisAnswerTitle": "Azioni tra strumenti",
+  "tutAisAnswerText": "Copia la risposta, inviala alla Lavagna come nota adesiva, inseriscila nell'Editor di documenti o esportala."
 });

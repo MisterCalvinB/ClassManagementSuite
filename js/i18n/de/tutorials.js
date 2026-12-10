@@ -392,5 +392,13 @@
   "tutLt3Title": "Spiele & Werkzeuge",
   "tutLt3Text": "Wählen Sie unten ein Wortschatzspiel, eine Grammatikübung, ein Quiz oder ein Werkzeug, um es mit Ihren aktiven Filtern zu starten.",
   "tutLt4Title": "Wie funktioniert alles?",
-  "tutLt4Text": "Öffnen Sie jederzeit die Anleitung für eine Übersicht der Spielregeln, Tastenkürzel sowie der Wortbanken und Filter."
+  "tutLt4Text": "Öffnen Sie jederzeit die Anleitung für eine Übersicht der Spielregeln, Tastenkürzel sowie der Wortbanken und Filter.",
+  "tutAisModelTitle": "Lokales KI-Modell",
+  "tutAisModelText": "Wechseln, laden oder importieren Sie Offline-Hugging-Face-Modelle, die von allen Werkzeugen geteilt werden.",
+  "tutAisPresetsTitle": "Prompt-Vorlagen",
+  "tutAisPresetsText": "Nutzen Sie integrierte Lehrervorlagen oder erstellen und verwalten Sie eigene Prompt-Vorlagen.",
+  "tutAisPromptTitle": "Prompt & System-Prompt",
+  "tutAisPromptText": "Schreiben Sie Ihren Prompt, wählen Sie Länge oder Variation und passen Sie globale oder werkzeugspezifische Anweisungen an.",
+  "tutAisAnswerTitle": "Werkzeugübergreifende Aktionen",
+  "tutAisAnswerText": "Antwort kopieren, als Haftnotiz an das Board senden, in den Dokument-Editor einfügen oder exportieren."
 });

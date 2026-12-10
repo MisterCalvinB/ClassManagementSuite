@@ -175,13 +175,20 @@
       icon: 'assets/icons/palette.svg',
       title: 'CSS Studio',
       desc: 'Design custom export CSS themes visually or in code and preview them across all printable tools.'
+    },
+    {
+      id: 'aiStudio',
+      pageFile: 'ai-studio.html',
+      icon: 'assets/icons/sparkles.svg',
+      title: 'AI Studio',
+      desc: 'Offline local AI workspace for prompts, teacher presets, custom system instructions, and cross-tool generation.'
     }
   ];
 
   var DEFAULT_GROUPS = [
     { id: 'grp-classroom', labelKey: 'sectionClassroom', cardIds: ['board', 'classManagement', 'learningTools'], collapsed: false },
     { id: 'grp-students', labelKey: 'sectionStudents', cardIds: ['administrativeGroups', 'competencePortfolio', 'testCreator', 'lessonCreator', 'participationTracker', 'gradeSheet', 'oralMarking', 'groupEditor', 'classPlan', 'planner', 'scheduleMaker'], collapsed: false },
-    { id: 'grp-content', labelKey: 'sectionContent', cardIds: ['manageDatabase', 'dictionary', 'mediaConverter', 'importTool', 'databaseConverter', 'documentEditor', 'referenceBuilder', 'cssStudio', 'fileManager'], collapsed: true },
+    { id: 'grp-content', labelKey: 'sectionContent', cardIds: ['manageDatabase', 'dictionary', 'mediaConverter', 'importTool', 'databaseConverter', 'documentEditor', 'referenceBuilder', 'cssStudio', 'aiStudio', 'fileManager'], collapsed: true },
     { id: 'grp-system', labelKey: 'sectionSystem', cardIds: ['generalConfig'], collapsed: true }
   ];
 

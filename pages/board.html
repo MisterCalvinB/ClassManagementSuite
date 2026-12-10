@@ -84,6 +84,8 @@
   <script src="../js/board/board-search-wfa.js"></script>
   <script src="../js/board/board-learning-tabs.js"></script>
   <script src="../js/board/board-db-tools.js"></script>
+  <script src="../js/shared/ai-system-prompt-modal.js"></script>
+  <script src="../js/shared/ai-studio-popover.js"></script>
   <script src="../js/board/board-ai.js"></script>
   <script src="../js/board/board-wizards.js"></script>
 </head>
@@ -103,6 +105,10 @@
         </button>
         <button id="bst-tab-history" class="bst-tab" data-bev-4="1" data-hover-help="Save History" data-i18n-help="historySectionTitle">
           <img src="../assets/icons/history.svg" class="btn-icon" alt="" /> <span data-i18n="historySectionTitle">History</span>
+        </button>
+        <button type="button" id="board-ai-nav-marker" class="board-ai-nav-marker is-idle" data-hover-help="AI model not loaded (click to open AI Studio)" data-i18n-help="boardAiMarkerIdle" aria-label="AI model status">
+          <span class="board-ai-nav-dot" aria-hidden="true"></span>
+          <span>AI</span>
         </button>
       </div>
       <button id="con-linked-lesson-btn" class="con-hdr-linked-btn" data-bev-5="1" style="display:none;" data-i18n-help="hhBoardLinkedLesson" data-hover-help-accent="blue" data-hover-help="Open the linked {blue:**Planner lesson**} for this board."></button>
@@ -5169,6 +5175,17 @@
               <div class="bc-section-hint">Quick-apply pen presets shown in the draw toolbar. Each preset configures
                 colour, opacity, thickness, and shape tool.</div>
               <div id="bc-pen-preset-list"></div>
+            </div>
+
+            <!-- 13. AI Studio -->
+            <div class="bc-section">
+              <div class="bc-section-title" data-i18n="bcAiSectionTitle">AI Studio</div>
+              <div class="bc-fields-grid">
+                <label for="bc-ai-system-prompt" data-i18n="bcAiCustomiseSysPrompt">Customise system prompt</label>
+                <div class="bc-field-row">
+                  <textarea id="bc-ai-system-prompt" rows="3" class="bc-input" style="width:100%;resize:vertical;font-family:inherit;font-size:0.8rem;padding:6px 8px;" data-i18n-placeholder="bcAiCustomiseSysPromptPlaceholder" placeholder="Optional instructions sent as the system prompt for all AI Studio queries…"></textarea>
+                </div>
+              </div>
             </div>
           </div>
 

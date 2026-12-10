@@ -846,6 +846,13 @@
                 <span data-i18n="slmManageModels">Manage AI Models...</span>
               </button>
             </div>
+            <div style="margin-top: 12px;">
+              <label style="display:inline-flex;align-items:center;gap:8px;font-weight:700;cursor:pointer;">
+                <input type="checkbox" id="gcAiWarmUpOnLaunch" style="width:16px;height:16px;cursor:pointer;accent-color:#111;">
+                <span data-i18n="bcAiWarmUpOnLaunch">Warm up AI model immediately on app launch</span>
+              </label>
+              <p class="field-hint" data-i18n="bcAiWarmUpOnLaunchHint">Loads your active local AI model in the background when the app starts so every tool responds faster.</p>
+            </div>
           </section>
         </div>
 
@@ -2537,6 +2544,10 @@
       if (restoreSessionToggle) {
         restoreSessionToggle.checked = cfg.restoreSessionOnLaunch !== false;
       }
+      var gcAiWarmupEl = document.getElementById('gcAiWarmUpOnLaunch');
+      if (gcAiWarmupEl) {
+        gcAiWarmupEl.checked = cfg.aiWarmUpOnLaunch === true;
+      }
       refreshStartupPresets(cfg.startupPresetId || '');
 
       showDevFeaturesToggle.checked = cfg.showDevFeatures === true;
@@ -3042,6 +3053,16 @@
       on('gcCollapseAllBtn', function () { if (typeof gcCollapseAll === 'function') gcCollapseAll(); });
       on('gcManageWhisperBtn', function () { if (typeof openWhisperModelManager === 'function') openWhisperModelManager({ onModelChanged: gcRefreshWhisperModel }); });
       on('gcManageSlmBtn', function () { if (typeof openSlmModelManager === 'function') openSlmModelManager({ onModelChanged: gcRefreshSlmModel }); });
+      var gcAiWarmupChk = document.getElementById('gcAiWarmUpOnLaunch');
+      if (gcAiWarmupChk) {
+        gcAiWarmupChk.addEventListener('change', function () {
+          var enabled = !!gcAiWarmupChk.checked;
+          patchLauncherSettings({ aiWarmUpOnLaunch: enabled });
+          if (enabled && window.SlmService && typeof window.SlmService.warmUp === 'function' && !window.SlmService.isReady()) {
+            window.SlmService.warmUp();
+          }
+        });
+      }
       on('openCrashDumpsBtn', function () { if (typeof gcOpenCrashDumps === 'function') gcOpenCrashDumps(); });
       on('openAuditConsoleBtn', function () {
         if (window.Desktop && typeof window.Desktop.auditOpenConsole === 'function') {

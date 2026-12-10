@@ -2019,6 +2019,51 @@
       var api = getDesktopApi();
       return (api && typeof api.onSlmDownloadProgress === 'function') ? api.onSlmDownloadProgress(callback) : () => {};
     },
+    async slmHostWarmUp(request) {
+      if (!isElectron()) return { ok: false, error: 'web-fallback' };
+      var api = getDesktopApi();
+      return (api && typeof api.slmHostWarmUp === 'function') ? api.slmHostWarmUp(request) : { ok: false, error: 'unavailable' };
+    },
+    async slmHostRequest(request) {
+      if (!isElectron()) return { ok: false, error: 'web-fallback' };
+      var api = getDesktopApi();
+      return (api && typeof api.slmHostRequest === 'function') ? api.slmHostRequest(request) : { ok: false, error: 'unavailable' };
+    },
+    async slmHostAbort(requestId) {
+      if (!isElectron()) return { ok: false, error: 'web-fallback' };
+      var api = getDesktopApi();
+      return (api && typeof api.slmHostAbort === 'function') ? api.slmHostAbort(requestId) : { ok: false, error: 'unavailable' };
+    },
+    async slmHostGetState() {
+      if (!isElectron()) return { ok: false, error: 'web-fallback' };
+      var api = getDesktopApi();
+      return (api && typeof api.slmHostGetState === 'function') ? api.slmHostGetState() : { ok: false, error: 'unavailable' };
+    },
+    onSlmHostEvent(callback) {
+      if (!isElectron()) return () => {};
+      var api = getDesktopApi();
+      return (api && typeof api.onSlmHostEvent === 'function') ? api.onSlmHostEvent(callback) : () => {};
+    },
+    async slmGetStudioConfig() {
+      if (!isElectron()) {
+        try {
+          var raw = localStorage.getItem('cmt-ai-studio-config');
+          return { ok: true, config: raw ? JSON.parse(raw) : {} };
+        } catch (_) {
+          return { ok: true, config: {} };
+        }
+      }
+      var api = getDesktopApi();
+      return (api && typeof api.slmGetStudioConfig === 'function') ? api.slmGetStudioConfig() : { ok: false, error: 'unavailable' };
+    },
+    async slmSaveStudioConfig(config) {
+      if (!isElectron()) {
+        try { localStorage.setItem('cmt-ai-studio-config', JSON.stringify(config || {})); } catch (_) {}
+        return { ok: true, config: config || {} };
+      }
+      var api = getDesktopApi();
+      return (api && typeof api.slmSaveStudioConfig === 'function') ? api.slmSaveStudioConfig(config) : { ok: false, error: 'unavailable' };
+    },
     getPathForFile(file) {
       var api = getDesktopApi();
       if (api && typeof api.getPathForFile === 'function' && file) {

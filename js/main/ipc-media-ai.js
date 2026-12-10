@@ -1629,8 +1629,12 @@ function inspectCustomSlmDir(modelId) {
 
   const cfgPath = path.join(userModelDir, 'config.json');
   const tokPath = path.join(userModelDir, 'tokenizer.json');
+  const tokCfgPath = path.join(userModelDir, 'tokenizer_config.json');
   if (!fsSync.existsSync(cfgPath) || !fsSync.existsSync(tokPath)) {
     return { installed: false, dir: '', basePath: '' };
+  }
+  if (!fsSync.existsSync(tokCfgPath)) {
+    try { fsSync.writeFileSync(tokCfgPath, '{}', 'utf8'); } catch (_) {}
   }
 
   const onnxSpec = _inferCustomOnnxSpec(userModelDir);
@@ -1712,8 +1716,12 @@ async function isSlmModelInstalled(modelId) {
   const userModelDir = path.join(userModelsDir, modelId);
   const cfgPath = path.join(userModelDir, 'config.json');
   const tokPath = path.join(userModelDir, 'tokenizer.json');
+  const tokCfgPath = path.join(userModelDir, 'tokenizer_config.json');
   if (!fsSync.existsSync(cfgPath) || !fsSync.existsSync(tokPath)) {
     return { installed: false, dir: '', basePath: '' };
+  }
+  if (!fsSync.existsSync(tokCfgPath)) {
+    try { fsSync.writeFileSync(tokCfgPath, '{}', 'utf8'); } catch (_) {}
   }
 
   const requiredOnnxFiles = Array.isArray(spec.onnxRemoteFiles) && spec.onnxRemoteFiles.length
@@ -1737,6 +1745,10 @@ async function isSlmModelInstalled(modelId) {
     const primaryOnnxPath = path.join(userModelDir, spec.onnxLocalFile);
     if (fsSync.existsSync(primaryOnnxPath)) {
       patchOnnxIrVersionSync(primaryOnnxPath);
+    }
+    const tokCfgPath = path.join(userModelDir, 'tokenizer_config.json');
+    if (!fsSync.existsSync(tokCfgPath)) {
+      try { fsSync.writeFileSync(tokCfgPath, '{}', 'utf8'); } catch (_) {}
     }
     patchTokenizerCompatibilitySync(tokPath);
     return { installed: true, dir: userModelDir, basePath: userModelsDir, modelFileName: resolvedModelFileName };
