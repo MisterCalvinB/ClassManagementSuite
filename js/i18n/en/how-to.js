@@ -189,7 +189,7 @@
   "ht_lt_q1": "How do I choose which words or questions appear in games?",
   "ht_lt_a1": "<p>Use the <strong>Filters</strong> bar at the top to pick your word bank, unit, or difficulty level before starting any game.</p>",
   "ht_lt_q2": "What games are included?",
-  "ht_lt_a2": "<p>You get Flash Cards, Hangman, Word Search, Scramble, Matching, Gap Fill, Grammar &amp; Story activities, Audio Dictation, and Quiz mode.</p>",
+  "ht_lt_a2": "<p>You get Flash Cards, Hangman, Word Search, Scramble, Matching, Gap Fill, Grammar &amp; Story activities, Audio Dictation, and Quiz mode. You can also open <strong>AI Studio</strong> from the top bar or inside games to generate simple sentences, definition matches, missing wordbank fields, and game bank items.</p>",
   "ht_lt_q3": "How do students join a Multiplayer Quiz?",
   "ht_lt_a3": "<p>Start <strong>Multiplayer Quiz</strong> on your screen and share the QR code or local link. Students join from their phones or tablets on the same Wi-Fi—no accounts needed.</p>",
   "ht_lt_q4": "Can I project games on the classroom screen?",

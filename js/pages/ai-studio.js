@@ -56,21 +56,6 @@
     return escaped.replace(/\r?\n/g, '<br>');
   }
 
-  function _getBuiltInPresets() {
-    var teacher = (global.SlmService && typeof global.SlmService.getTeacherPresets === 'function')
-      ? global.SlmService.getTeacherPresets()
-      : [];
-    var quick = [
-      { id: 'meaning', label: _t('boardAiQuickMeaning', 'Meaning'), prompt: _t('boardAiQuickMeaningPrompt', 'Give a clear, simple definition of this word:') },
-      { id: 'explain', label: _t('boardAiQuickExplain', 'Explain'), prompt: _t('boardAiQuickExplainPrompt', 'Explain this concept clearly in simple terms:') },
-      { id: 'translate', label: _t('boardAiQuickTranslate', 'Translate'), prompt: _t('boardAiQuickTranslatePrompt', 'Translate this into French (or English if already French) and note its part of speech:') },
-      { id: 'example', label: _t('boardAiQuickExample', 'Example'), prompt: _t('boardAiQuickExamplePrompt', 'Write 2 short, natural example sentences that each include the target word:') },
-      { id: 'synonyms', label: _t('boardAiQuickSynonyms', 'Synonyms'), prompt: _t('boardAiQuickSynonymsPrompt', 'List 4-5 common synonyms for this word:') },
-      { id: 'antonyms', label: _t('boardAiQuickAntonyms', 'Antonyms'), prompt: _t('boardAiQuickAntonymsPrompt', 'List 4-5 common antonyms for this word:') }
-    ];
-    return teacher.concat(quick);
-  }
-
   var _statusLoadTimer = null;
   var _statusLoadStartedAt = 0;
   var _statusPillState = '';
@@ -156,7 +141,12 @@
     var listEl = document.getElementById('ais-presets-list');
     if (!listEl) return;
     var custom = Array.isArray(_studioConfig.customPresets) ? _studioConfig.customPresets : [];
-    var builtIn = _getBuiltInPresets();
+    if (custom.length === 0) {
+      listEl.innerHTML = '<div style="font-size:0.76rem;color:#777;padding:4px 2px;">' +
+        _escapeHtml(_t('aisNoPresets', 'No saved prompt presets yet. Click New to create one.')) +
+        '</div>';
+      return;
+    }
 
     var html = [];
     custom.forEach(function (p) {
@@ -170,13 +160,6 @@
             '<button type="button" class="ais-mini-btn danger" data-del-preset="' + _escapeHtml(p.id) + '" title="' + _escapeHtml(_t('aisDeleteBtn', 'Delete')) + '"><img src="../assets/icons/close.svg" style="width:11px;height:11px;" alt="" /></button>' +
           '</span>' +
         '</div>'
-      );
-    });
-    builtIn.forEach(function (p) {
-      html.push(
-        '<button type="button" class="ais-preset-item' + (_activePresetId === p.id ? ' active' : '') + '" data-preset-id="' + _escapeHtml(p.id) + '">' +
-          '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + _escapeHtml(p.label) + '</span>' +
-        '</button>'
       );
     });
     listEl.innerHTML = html.join('');
@@ -288,7 +271,7 @@
   }
 
   function _applyPreset(presetId) {
-    var all = (_studioConfig.customPresets || []).concat(_getBuiltInPresets());
+    var all = Array.isArray(_studioConfig.customPresets) ? _studioConfig.customPresets : [];
     var found = all.find(function (p) { return p.id === presetId; });
     if (!found) return;
     _activePresetId = found.id;
@@ -345,7 +328,7 @@
     if (runBtn) runBtn.disabled = _isGenerating;
     if (stopBtn) stopBtn.style.display = _isGenerating ? 'inline-flex' : 'none';
     if (statusEl && statusMsg !== undefined) statusEl.textContent = statusMsg;
-    ['ais-continue-btn', 'ais-use-as-ctx-btn', 'ais-copy-btn', 'ais-send-board-btn', 'ais-send-doc-btn', 'ais-export-btn'].forEach(function (id) {
+    ['ais-continue-btn', 'ais-use-as-ctx-btn', 'ais-copy-btn', 'ais-send-board-btn', 'ais-send-board-nodes-btn', 'ais-send-doc-btn', 'ais-export-btn'].forEach(function (id) {
       var b = document.getElementById(id);
       if (b) b.disabled = _isGenerating || !hasAns;
     });
@@ -702,6 +685,21 @@
     }
   }
 
+  function sendToBoardNodes() {
+    if (!_lastAnswerText) return;
+    var payload = {
+      type: 'send-to-board-nodes',
+      text: _lastAnswerText,
+      html: _formatAnswerHtml(_lastAnswerText),
+      ts: Date.now()
+    };
+    if (_channel) _channel.postMessage(payload);
+    try { localStorage.setItem('cmt-ai-pending-board-note', JSON.stringify(payload)); } catch (_) {}
+    if (typeof global.showToast === 'function') {
+      global.showToast(_t('aisSentToBoardNodesToast', 'Sent to Board as node(s)'));
+    }
+  }
+
   function sendToDocEditor() {
     if (!_lastAnswerText) return;
     var payload = {
@@ -837,6 +835,7 @@
     },
     copyAnswer: copyAnswer,
     sendToBoard: sendToBoard,
+    sendToBoardNodes: sendToBoardNodes,
     sendToDocEditor: sendToDocEditor,
     exportAnswer: exportAnswer,
     openPresetForm: _openPresetForm,

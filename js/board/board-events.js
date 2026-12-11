@@ -1691,6 +1691,14 @@
       el.addEventListener('click', handler);
     })();
     (function () {
+      var el = document.getElementById('con-ncp-ai-btn');
+      if (!el) return;
+      el.addEventListener('click', function () {
+        var activeId = typeof window.conGetActiveWordCardNodeId === 'function' ? window.conGetActiveWordCardNodeId() : null;
+        if (typeof boardAiOpenPopover === 'function') boardAiOpenPopover({ nodeId: activeId }, this);
+      });
+    })();
+    (function () {
       var el = document.querySelector('[data-bev-278]');
       if (!el) return;
       var handler = function (event) { conCloseNodeWordCard() };
@@ -1733,6 +1741,19 @@
       el.addEventListener('click', handler);
     })();
     (function () {
+      var el = document.getElementById('con-board-ctx-word-ai-btn');
+      if (!el) return;
+      el.addEventListener('click', function () {
+        var inp = document.getElementById('con-board-ctx-input');
+        var val = inp ? inp.value.trim() : '';
+        var bx = typeof window._boardCtxX === 'number' ? window._boardCtxX : null;
+        var by = typeof window._boardCtxY === 'number' ? window._boardCtxY : null;
+        if (typeof boardAiOpenPopover === 'function') {
+          boardAiOpenPopover({ boardX: bx, boardY: by, initialPrompt: val }, this);
+        }
+      });
+    })();
+    (function () {
       var el = document.querySelector('[data-bev-285]');
       if (!el) return;
       var handler = function (event) { conSetBoardCtxLayout('horizontal') };
@@ -1767,6 +1788,19 @@
       if (!el) return;
       var handler = function (event) { conBoardCtxConfirmNote() };
       el.addEventListener('click', handler);
+    })();
+    (function () {
+      var el = document.getElementById('con-board-ctx-note-ai-btn');
+      if (!el) return;
+      el.addEventListener('click', function () {
+        var inp = document.getElementById('con-board-ctx-note-input');
+        var val = inp ? inp.value.trim() : '';
+        var bx = typeof window._boardCtxX === 'number' ? window._boardCtxX : null;
+        var by = typeof window._boardCtxY === 'number' ? window._boardCtxY : null;
+        if (typeof boardAiOpenPopover === 'function') {
+          boardAiOpenPopover({ boardX: bx, boardY: by, initialPrompt: val }, this);
+        }
+      });
     })();
     (function () {
       var el = document.querySelector('[data-bev-291]');
@@ -1807,7 +1841,11 @@
     (function () {
       var el = document.querySelector('[data-bev-297]');
       if (!el) return;
-      var handler = function (event) { boardAiOpenPopover({ tab: 'expand', preset: 'related' }, this) };
+      var handler = function (event) {
+        var bx = typeof window._boardCtxX === 'number' ? window._boardCtxX : null;
+        var by = typeof window._boardCtxY === 'number' ? window._boardCtxY : null;
+        boardAiOpenPopover({ boardX: bx, boardY: by }, this);
+      };
       el.addEventListener('click', handler);
     })();
     (function () {

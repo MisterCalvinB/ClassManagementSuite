@@ -5097,6 +5097,7 @@
       window.conApplyNodeRotation = global.conApplyNodeRotation = conApplyNodeRotation;
       window.conEdgeCtxClose = global.conEdgeCtxClose = conEdgeCtxClose;
       window.conPlaceBoardCtxMenu = global.conPlaceBoardCtxMenu = conPlaceBoardCtxMenu;
+      window.conApplyNodeTextEdit = global.conApplyNodeTextEdit = conApplyNodeTextEdit;
 
     })();
 

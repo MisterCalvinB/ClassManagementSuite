@@ -236,11 +236,23 @@
       if (varSel) varSel.value = _variationMode;
     }
 
+    var _dynamicActions = [];
+
+    function _getQuickList() {
+      if (typeof adapter.getQuickPrompts === 'function') {
+        var customList = adapter.getQuickPrompts(_activeCtx, _hasCtx());
+        if (Array.isArray(customList) && customList.length > 0) return customList;
+      }
+      return DEFAULT_QUICK;
+    }
+
     function _renderQuickPills() {
       var wrap = _el('quick-prompts');
       if (!wrap) return;
-      var html = DEFAULT_QUICK.map(function (q) {
-        return '<button type="button" class="cai-quick-pill" data-prompt-key="' + q.key + '">' + _escapeHtml(q.label()) + '</button>';
+      var list = _getQuickList();
+      var html = list.map(function (q) {
+        var lbl = typeof q.label === 'function' ? q.label() : (q.label || q.key);
+        return '<button type="button" class="cai-quick-pill" data-prompt-key="' + _escapeHtml(q.key) + '">' + _escapeHtml(lbl) + '</button>';
       });
       var custom = Array.isArray(_studioConfig.customPresets) ? _studioConfig.customPresets : [];
       custom.forEach(function (p) {
@@ -248,6 +260,23 @@
         html.push('<button type="button" class="cai-quick-pill is-custom" data-custom-id="' + _escapeHtml(p.id) + '">' + _escapeHtml(p.label) + '</button>');
       });
       wrap.innerHTML = html.join('');
+    }
+
+    function _renderDynamicActions() {
+      var wrap = _el('dynamic-actions');
+      if (!wrap) return;
+      if (typeof adapter.getAnswerActions !== 'function') {
+        _dynamicActions = [];
+        wrap.innerHTML = '';
+        return;
+      }
+      _dynamicActions = adapter.getAnswerActions(_activeCtx, _hasCtx()) || [];
+      wrap.innerHTML = _dynamicActions.map(function (act, idx) {
+        var cls = 'cai-btn cai-btn-sm' + (act.className ? (' ' + act.className) : '');
+        var iconHtml = act.icon ? '<img src="' + _escapeHtml(act.icon) + '" style="width:11px;height:11px;" alt="" />' : '';
+        var titleAttr = act.title ? ' title="' + _escapeHtml(act.title) + '"' : '';
+        return '<button type="button" class="' + cls + '" data-dyn-idx="' + idx + '"' + titleAttr + '>' + iconHtml + '<span>' + _escapeHtml(act.label || '') + '</span></button>';
+      }).join('');
     }
 
     function _renderContextBar() {
@@ -402,6 +431,7 @@
         '    <button type="button" class="cai-btn cai-btn-sm" data-cai="continue-btn"><img src="../assets/icons/arrow-right.svg" style="width:11px;height:11px;" alt="" /><span>' + _escapeHtml(_t('boardAiGoOnBtn', 'Go on')) + '</span></button>',
         '    <button type="button" class="cai-btn cai-btn-sm" data-cai="use-as-ctx-btn"><img src="../assets/icons/refresh.svg" style="width:11px;height:11px;" alt="" /><span>' + _escapeHtml(_t('aisUseAsInputBtn', 'Use as Input')) + '</span></button>',
         '    <button type="button" class="cai-btn cai-btn-sm" data-cai="copy-btn"><img src="../assets/icons/copy.svg" style="width:11px;height:11px;" alt="" /><span>' + _escapeHtml(_t('boardAiCopyAnswer', 'Copy')) + '</span></button>',
+        '    <span data-cai="dynamic-actions" style="display:contents;"></span>',
         secBtnHtml,
         priBtnHtml,
         '  </div>',
@@ -432,6 +462,8 @@
       _el('clear-ctx-btn').addEventListener('click', function () {
         _contextDismissed = true;
         _renderContextBar();
+        _renderQuickPills();
+        _renderDynamicActions();
       });
       _el('edit-prompt-btn').addEventListener('click', function () {
         _promptEditorOpen = !_promptEditorOpen;
@@ -490,8 +522,9 @@
           promptText = found ? found.prompt : '';
           _questionLinkedKey = customId;
         } else if (key) {
-          var def = DEFAULT_QUICK.find(function (q) { return q.key === key; });
-          promptText = def ? def.prompt() : '';
+          var qList = _getQuickList();
+          var def = qList.find(function (q) { return q.key === key; });
+          promptText = def ? (typeof def.prompt === 'function' ? def.prompt() : def.prompt) : '';
           _questionLinkedKey = key;
         }
         if (!promptText) return;
@@ -566,6 +599,17 @@
           if (st) st.textContent = msg;
         });
       });
+      if (_el('dynamic-actions')) {
+        _el('dynamic-actions').addEventListener('click', function (e) {
+          var btn = e.target.closest('button[data-dyn-idx]');
+          if (!btn || !_lastAnswerText) return;
+          var idx = parseInt(btn.getAttribute('data-dyn-idx'), 10);
+          var act = _dynamicActions[idx];
+          if (act && typeof act.onClick === 'function') {
+            act.onClick(_lastAnswerText, _formatAnswerHtml(_lastAnswerText), _activeCtx, closePopover);
+          }
+        });
+      }
       if (adapter.primaryAction && _el('primary-btn')) {
         _el('primary-btn').addEventListener('click', function () {
           if (_lastAnswerText) adapter.primaryAction.onClick(_lastAnswerText, _formatAnswerHtml(_lastAnswerText), _activeCtx, closePopover);
@@ -637,6 +681,8 @@
       _contextDismissed = false;
       _activeCtx = typeof adapter.resolveContext === 'function' ? adapter.resolveContext(options) : { pills: [], textContext: '', hasContext: false };
       _renderContextBar();
+      _renderQuickPills();
+      _renderDynamicActions();
       _refreshModelChip();
       if (_promptEditorOpen) _syncEditorFields();
 
@@ -657,7 +703,16 @@
       pop.style.top = Math.round(top) + 'px';
       _clamp();
       var qIn = _el('question-input');
-      if (qIn) setTimeout(function () { qIn.focus(); }, 30);
+      if (qIn) {
+        if (options && typeof options.initialPrompt === 'string' && options.initialPrompt.trim()) {
+          qIn.value = options.initialPrompt.trim();
+        }
+        if (options && options.autoAsk && qIn.value.trim()) {
+          setTimeout(function () { askQuestion(); }, 40);
+        } else {
+          setTimeout(function () { qIn.focus(); }, 30);
+        }
+      }
     }
 
     function closePopover() {

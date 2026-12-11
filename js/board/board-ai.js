@@ -190,6 +190,184 @@
     if (typeof closeCb === 'function') closeCb();
   }
 
+  function _parseNodeItemsFromAnswer(rawText) {
+    var raw = String(rawText || '').trim();
+    if (!raw) return [];
+    var body = raw;
+    var colonNl = raw.match(/^[^\n]{1,120}:\s*\n+([\s\S]*)$/);
+    if (colonNl) body = colonNl[1].trim();
+
+    var lines = body.split(/\r?\n/).map(function (l) {
+      return l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim();
+    }).filter(Boolean);
+
+    if (lines.length >= 2 && lines.length <= 16 && lines.every(function (l) { return l.length <= 70; })) {
+      return lines;
+    }
+
+    if (body.indexOf('\n') === -1 && body.indexOf(',') !== -1) {
+      var parts = body.split(',').map(function (s) { return s.trim().replace(/^[•*-]\s*/, '').replace(/\.$/, ''); }).filter(Boolean);
+      if (parts.length >= 2 && parts.length <= 16 && parts.every(function (p) { return p.length <= 50; })) {
+        return parts;
+      }
+    }
+
+    return [raw];
+  }
+
+  function _addNodesToBoard(answerText, _answerHtml, ctx, closeCb) {
+    if (!answerText || typeof window.conAddWordAt !== 'function') return;
+    var items = _parseNodeItemsFromAnswer(answerText);
+    if (!items.length) return;
+    if (typeof window.conPushUndo === 'function') window.conPushUndo();
+
+    var resolved = ctx || boardAiResolveSelection();
+    var srcNode = (resolved.hasContext && resolved.nodes && resolved.nodes.length === 1) ? resolved.nodes[0] : null;
+    var originX = resolved.anchorX || 240;
+    var originY = resolved.anchorY || 200;
+    var chosenLayout = (typeof window.conGetBoardCtxLayout === 'function') ? window.conGetBoardCtxLayout() : 'horizontal';
+    var widths = items.map(function (it) {
+      return (typeof window.conDetermineNodeWidth === 'function') ? window.conDetermineNodeWidth(it) : Math.max(80, Math.min(260, it.length * 8 + 24));
+    });
+
+    var positions = [];
+    if (typeof window.conComputeNodeLayout === 'function') {
+      positions = window.conComputeNodeLayout({
+        origin: { x: originX, y: originY },
+        count: items.length,
+        layout: chosenLayout,
+        isConnected: Boolean(srcNode),
+        srcNode: srcNode,
+        maxRadius: 160,
+        nodeWidths: widths,
+        nodeTexts: items
+      });
+    } else {
+      items.forEach(function (_, idx) {
+        positions.push({ x: Math.max(20, originX + 90), y: Math.max(20, originY + idx * 42) });
+      });
+    }
+
+    var anchorIds = [];
+    if (resolved.hasContext) {
+      (resolved.nodes || []).forEach(function (n) { anchorIds.push(n.id); });
+      (resolved.notes || []).forEach(function (nt) { anchorIds.push(nt.id); });
+    }
+
+    var createdIds = [];
+    items.forEach(function (itemText, idx) {
+      var pos = positions[idx] || { x: Math.max(20, originX + 90), y: Math.max(20, originY + idx * 42) };
+      var newId = window.conAddWordAt(itemText, Math.round(pos.x), Math.round(pos.y), null);
+      if (newId) {
+        createdIds.push(newId);
+        if (anchorIds.length > 0 && typeof window.conAddEdge === 'function') {
+          anchorIds.forEach(function (aId) {
+            if (String(aId) !== String(newId)) {
+              window.conAddEdge(aId, newId, 'forward', '#e2c96e');
+            }
+          });
+        }
+      }
+    });
+
+    if (typeof window.conRedrawEdges === 'function') window.conRedrawEdges();
+    if (typeof window.conMarkBoardDirty === 'function') window.conMarkBoardDirty();
+    if (!window._conMirrorFrozen && typeof window._conMirrorBroadcast === 'function') {
+      window._conMirrorBroadcast({ bumpRevision: true, forceRender: true });
+    }
+    if (typeof closeCb === 'function') closeCb();
+  }
+
+  function _updateSelectedNote(answerText, answerHtml, ctx, mode, closeCb) {
+    var resolved = ctx || boardAiResolveSelection();
+    var targetNote = (resolved.notes && resolved.notes.length > 0) ? resolved.notes[0] : null;
+    if (!targetNote || typeof window.wnApplyAiContentToNote !== 'function') return;
+    window.wnApplyAiContentToNote(targetNote, answerText, answerHtml, mode);
+    if (typeof closeCb === 'function') closeCb();
+  }
+
+  async function _updateSelectedNode(answerText, _answerHtml, ctx, closeCb) {
+    var resolved = ctx || boardAiResolveSelection();
+    var targetNode = (resolved.nodes && resolved.nodes.length > 0) ? resolved.nodes[0] : null;
+    if (!targetNode) return;
+    var cleanText = String(answerText || '').replace(/\s+/g, ' ').trim();
+    if (!cleanText) return;
+    if (typeof window.conPushUndo === 'function') window.conPushUndo();
+    if (typeof window.conApplyNodeTextEdit === 'function') {
+      await window.conApplyNodeTextEdit(targetNode, cleanText, { forceRenderOnNoChange: true });
+    } else {
+      targetNode.baseWord = cleanText;
+      if (typeof window.conRenderNodeLabel === 'function') window.conRenderNodeLabel(targetNode);
+      if (typeof window.conRedrawEdges === 'function') window.conRedrawEdges();
+    }
+    if (typeof window.conMarkBoardDirty === 'function') window.conMarkBoardDirty();
+    if (!window._conMirrorFrozen && typeof window._conMirrorBroadcast === 'function') {
+      window._conMirrorBroadcast({ bumpRevision: true, forceRender: true });
+    }
+    if (typeof closeCb === 'function') closeCb();
+  }
+
+  function _getBoardQuickPrompts(ctx, hasCtx) {
+    if (hasCtx && ctx && ctx.notes && ctx.notes.length > 0 && (!ctx.nodes || ctx.nodes.length === 0)) {
+      return [
+        { key: 'summarize', label: _t('boardAiQuickSummarize', 'Summarize'), prompt: _t('boardAiQuickSummarizePrompt', 'Summarize this note concisely in 2-3 key points:') },
+        { key: 'rewrite', label: _t('boardAiQuickRewrite', 'Rewrite'), prompt: _t('boardAiQuickRewritePrompt', 'Rewrite this text so it is clearer and more natural:') },
+        { key: 'grammar', label: _t('boardAiQuickGrammar', 'Fix Grammar'), prompt: _t('boardAiQuickGrammarPrompt', 'Correct any grammar, spelling, or punctuation mistakes in this text:') },
+        { key: 'translate', label: _t('boardAiQuickTranslate', 'Translate'), prompt: _t('boardAiQuickTranslatePrompt', 'Translate this text into French (or English if already French):') },
+        { key: 'bullets', label: _t('boardAiQuickBullets', 'Bullet Points'), prompt: _t('boardAiQuickBulletsPrompt', 'Turn this text into a concise bulleted list:') },
+        { key: 'expand', label: _t('boardAiQuickExpand', 'Expand'), prompt: _t('boardAiQuickExpandPrompt', 'Expand on this note with a helpful explanation and example:') }
+      ];
+    }
+    if (!hasCtx) {
+      return [
+        { key: 'brainstorm', label: _t('boardAiQuickBrainstorm', 'Brainstorm'), prompt: _t('boardAiQuickBrainstormPrompt', 'List 6 key vocabulary words or concepts (comma-separated) for:') },
+        { key: 'vocab_list', label: _t('boardAiQuickVocabList', 'Vocab List'), prompt: _t('boardAiQuickVocabListPrompt', 'Give 5 useful words (comma-separated) for the topic:') },
+        { key: 'meaning', label: _t('boardAiQuickMeaning', 'Meaning'), prompt: _t('boardAiQuickDefineEmptyPrompt', 'Give a clear, student-friendly definition of') },
+        { key: 'grammar_rule', label: _t('boardAiQuickGrammarRule', 'Grammar Rule'), prompt: _t('boardAiQuickGrammarRulePrompt', 'Explain this grammar rule simply with 2 examples:') },
+        { key: 'example', label: _t('boardAiQuickExample', 'Example'), prompt: _t('boardAiQuickExampleEmptyPrompt', 'Write 3 natural example sentences using') }
+      ];
+    }
+    return null;
+  }
+
+  function _getBoardAnswerActions(ctx, hasCtx) {
+    var actions = [
+      {
+        id: 'add-nodes',
+        label: _t('boardAiAddAsNodes', 'Add as Node(s)'),
+        icon: '../assets/icons/plus.svg',
+        title: _t('boardAiAddAsNodesHelp', 'Create connected node(s) respecting board layout'),
+        className: 'cai-btn-primary',
+        onClick: _addNodesToBoard
+      }
+    ];
+    if (hasCtx && ctx && ctx.notes && ctx.notes.length === 1) {
+      actions.push({
+        id: 'replace-note',
+        label: _t('boardAiReplaceNote', 'Replace Note'),
+        icon: '../assets/icons/edit-word.svg',
+        title: _t('boardAiReplaceNoteHelp', 'Replace the selected note with this answer'),
+        onClick: function (txt, html, c, closeCb) { _updateSelectedNote(txt, html, c, 'replace', closeCb); }
+      });
+      actions.push({
+        id: 'append-note',
+        label: _t('boardAiAppendNote', 'Append Note'),
+        icon: '../assets/icons/note.svg',
+        title: _t('boardAiAppendNoteHelp', 'Append this answer to the selected note'),
+        onClick: function (txt, html, c, closeCb) { _updateSelectedNote(txt, html, c, 'append', closeCb); }
+      });
+    } else if (hasCtx && ctx && ctx.nodes && ctx.nodes.length === 1 && (!ctx.notes || ctx.notes.length === 0)) {
+      actions.push({
+        id: 'update-node',
+        label: _t('boardAiUpdateNode', 'Update Node'),
+        icon: '../assets/icons/edit-word.svg',
+        title: _t('boardAiUpdateNodeHelp', 'Replace the selected node text with this answer'),
+        onClick: _updateSelectedNode
+      });
+    }
+    return actions;
+  }
+
   function _ensurePopover() {
     if (_popoverInstance) return _popoverInstance;
     if (global.AiStudioPopover && typeof global.AiStudioPopover.create === 'function') {
@@ -212,6 +390,8 @@
           if (!ov.noteId && window._wnActiveNote && window._wnActiveNote.id) ov.noteId = window._wnActiveNote.id;
           return boardAiResolveSelection(ov);
         },
+        getQuickPrompts: _getBoardQuickPrompts,
+        getAnswerActions: _getBoardAnswerActions,
         primaryAction: {
           label: _t('boardAiAddAsNote', 'Add as Note'),
           icon: '../assets/icons/note.svg',
@@ -337,6 +517,9 @@
           if (msg && msg.type === 'send-to-board-note' && msg.text) {
             try { localStorage.removeItem('cmt-ai-pending-board-note'); } catch (_) {}
             _addNoteToBoard(msg.text, msg.html || msg.text, null, null);
+          } else if (msg && msg.type === 'send-to-board-nodes' && msg.text) {
+            try { localStorage.removeItem('cmt-ai-pending-board-note'); } catch (_) {}
+            _addNodesToBoard(msg.text, msg.html || msg.text, null, null);
           }
         });
       }
@@ -346,7 +529,11 @@
         var pending = JSON.parse(pendingRaw);
         if (pending && pending.text && (!pending.ts || (Date.now() - pending.ts) < 5 * 60 * 1000)) {
           setTimeout(function () {
-            _addNoteToBoard(pending.text, pending.html || pending.text, null, null);
+            if (pending.type === 'send-to-board-nodes') {
+              _addNodesToBoard(pending.text, pending.html || pending.text, null, null);
+            } else {
+              _addNoteToBoard(pending.text, pending.html || pending.text, null, null);
+            }
           }, 800);
         }
       }

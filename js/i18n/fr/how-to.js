@@ -189,7 +189,7 @@
   "ht_lt_q1": "Comment choisir les mots ou questions utilisés dans les jeux ?",
   "ht_lt_a1": "<p>Utilisez les <strong>Filtres</strong> en haut pour sélectionner votre banque, unité ou niveau avant de lancer un jeu.</p>",
   "ht_lt_q2": "Quels jeux sont disponibles ?",
-  "ht_lt_a2": "<p>Cartes mémoire, Pendu, Mots mêlés, Lettres mélangées, Associations, Texte à trous, Grammaire &amp; Histoires, Dictée audio et Quiz.</p>",
+  "ht_lt_a2": "<p>Cartes mémoire, Pendu, Mots mêlés, Lettres mélangées, Associations, Texte à trous, Grammaire &amp; Histoires, Dictée audio et Quiz. Vous pouvez aussi ouvrir <strong>AI Studio</strong> depuis la barre supérieure ou dans les jeux pour générer des phrases simples, des paires de définitions, les champs manquants et du contenu de jeu.</p>",
   "ht_lt_q3": "Comment les élèves rejoignent-ils un Quiz multijoueur ?",
   "ht_lt_a3": "<p>Lancez le <strong>Quiz multijoueur</strong> et affichez le QR code. Les élèves rejoignent depuis leur téléphone ou tablette sur le même Wi-Fi, sans compte.</p>",
   "ht_lt_q4": "Puis-je projeter les jeux au tableau ?",

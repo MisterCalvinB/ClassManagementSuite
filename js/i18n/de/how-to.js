@@ -187,7 +187,7 @@
   "ht_lt_q1": "Wie wähle ich die Inhalte für die Spiele aus?",
   "ht_lt_a1": "<p>Über die <strong>Filterleiste</strong> oben wählen Sie Wortbank, Einheit oder Schwierigkeit.</p>",
   "ht_lt_q2": "Welche Spiele sind enthalten?",
-  "ht_lt_a2": "<p>Lernkarten, Galgenmännchen, Suchsel, Buchstabensalat, Zuordnung, Lückentext, Grammatik &amp; Geschichten, Diktat und Quiz.</p>",
+  "ht_lt_a2": "<p>Lernkarten, Galgenmännchen, Suchsel, Buchstabensalat, Zuordnung, Lückentext, Grammatik &amp; Geschichten, Diktat und Quiz. Außerdem können Sie <strong>AI Studio</strong> über die obere Leiste oder direkt in Spielen öffnen, um einfache Sätze, Definitionspaare, fehlende Felder und Spielinhalte zu generieren.</p>",
   "ht_lt_q3": "Wie nehmen Schüler am Multiplayer-Quiz teil?",
   "ht_lt_a3": "<p>Starten Sie das <strong>Multiplayer-Quiz</strong> und zeigen Sie den QR-Code – Schüler spielen im selben WLAN ohne Konto mit.</p>",
   "ht_lt_q4": "Kann ich Spiele am Beamer präsentieren?",

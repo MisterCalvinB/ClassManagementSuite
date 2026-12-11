@@ -5785,6 +5785,9 @@
       window.conSyncFmtButtons = global.conSyncFmtButtons = conSyncFmtButtons;
       window.conAddNodeStarBtn = global.conAddNodeStarBtn = conAddNodeStarBtn;
       window.conSyncNodeStarState = global.conSyncNodeStarState = conSyncNodeStarState;
+      window.conComputeNodeLayout = global.conComputeNodeLayout = conComputeNodeLayout;
+      window.conGetBoardCtxLayout = global.conGetBoardCtxLayout = conGetBoardCtxLayout;
+      window.conDetermineNodeWidth = global.conDetermineNodeWidth = conDetermineNodeWidth;
 
     })();
 

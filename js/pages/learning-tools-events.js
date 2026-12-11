@@ -1718,6 +1718,143 @@
       var handler = function (event) { closeCreditsModal() };
       el.addEventListener('click', handler);
     })();
+
+    // AI Studio for Games bindings
+    (function () {
+      var navBtn = document.getElementById('nav-ai-studio-btn');
+      if (navBtn) {
+        navBtn.addEventListener('click', function () {
+          if (window.LtAiStudio) window.LtAiStudio.open({ tab: 'sentences' });
+        });
+      }
+
+      var overlay = document.getElementById('lt-ai-studio-overlay');
+      if (overlay) {
+        overlay.addEventListener('click', function (e) {
+          if (e.target === overlay && window.LtAiStudio) window.LtAiStudio.close();
+        });
+      }
+
+      var closeBtn = document.getElementById('lt-ai-close-btn');
+      if (closeBtn) {
+        closeBtn.addEventListener('click', function () {
+          if (window.LtAiStudio) window.LtAiStudio.close();
+        });
+      }
+
+      var modelChip = document.getElementById('lt-ai-model-chip');
+      if (modelChip) {
+        modelChip.addEventListener('click', function () {
+          if (typeof window.openSlmModelManager === 'function') {
+            window.openSlmModelManager({
+              onModelChanged: function () {
+                if (window.LtAiStudio) window.LtAiStudio.refreshModelChip();
+              }
+            });
+          }
+        });
+      }
+
+      var tabs = document.getElementById('lt-ai-tabs');
+      if (tabs) {
+        tabs.addEventListener('click', function (e) {
+          var btn = e.target.closest('[data-ai-tab]');
+          if (!btn || !window.LtAiStudio) return;
+          window.LtAiStudio.setTab(btn.getAttribute('data-ai-tab'));
+        });
+      }
+
+      var checksWrap = document.getElementById('lt-ai-missing-checks');
+      if (checksWrap) {
+        checksWrap.addEventListener('change', function () {
+          if (window.LtAiStudio) window.LtAiStudio.updateMissingScanSummary();
+        });
+      }
+
+      var genBtn = document.getElementById('lt-ai-generate-btn');
+      if (genBtn) {
+        genBtn.addEventListener('click', function () {
+          if (window.LtAiStudio) window.LtAiStudio.generate();
+        });
+      }
+
+      var stopBtn = document.getElementById('lt-ai-stop-btn');
+      if (stopBtn) {
+        stopBtn.addEventListener('click', function () {
+          if (window.LtAiStudio) window.LtAiStudio.stop();
+        });
+      }
+
+      var selAllBtn = document.getElementById('lt-ai-sel-all-btn');
+      if (selAllBtn) {
+        selAllBtn.addEventListener('click', function () {
+          if (window.LtAiStudio) window.LtAiStudio.selectAll(true);
+        });
+      }
+
+      var selNoneBtn = document.getElementById('lt-ai-sel-none-btn');
+      if (selNoneBtn) {
+        selNoneBtn.addEventListener('click', function () {
+          if (window.LtAiStudio) window.LtAiStudio.selectAll(false);
+        });
+      }
+
+      var previewList = document.getElementById('lt-ai-preview-list');
+      if (previewList) {
+        previewList.addEventListener('change', function (e) {
+          var cb = e.target.closest('input[data-ai-idx]');
+          if (!cb || !window.LtAiStudio) return;
+          window.LtAiStudio.toggleItemSelection(parseInt(cb.getAttribute('data-ai-idx'), 10), cb.checked);
+        });
+      }
+
+      var playBtn = document.getElementById('lt-ai-play-btn');
+      if (playBtn) {
+        playBtn.addEventListener('click', function () {
+          if (!window.LtAiStudio || !window.LtAiGames) return;
+          var items = window.LtAiStudio.getSelectedItems();
+          var ctx = window.LtAiStudio.getActiveContext();
+          window.LtAiGames.applyGeneratedItems(ctx, items);
+          window.LtAiStudio.close();
+        });
+      }
+
+      var saveBtn = document.getElementById('lt-ai-save-db-btn');
+      if (saveBtn) {
+        saveBtn.addEventListener('click', async function () {
+          if (!window.LtAiStudio || !window.LtAiGames) return;
+          saveBtn.disabled = true;
+          var items = window.LtAiStudio.getSelectedItems();
+          var ctx = window.LtAiStudio.getActiveContext();
+          await window.LtAiGames.saveGeneratedItems(ctx, items);
+          saveBtn.disabled = false;
+        });
+      }
+
+      // In-game quick-open buttons
+      var inGameMap = [
+        ['sentence-ai-gen-btn', function () { return { tab: 'sentences' }; }],
+        ['match-ai-gen-btn', function () {
+          var activeModeBtn = document.querySelector('#match-game-section .match-mode-btn.active');
+          return { tab: 'match', matchMode: activeModeBtn ? activeModeBtn.getAttribute('data-mode') : 'def' };
+        }],
+        ['gap-ai-gen-btn', function () { return { tab: 'banks', bankType: 'gaps' }; }],
+        ['error-ai-gen-btn', function () { return { tab: 'banks', bankType: 'errors' }; }],
+        ['os-ai-gen-btn', function () { return { tab: 'banks', bankType: 'sentences' }; }],
+        ['dict-ai-gen-btn', function () { return { tab: 'banks', bankType: 'dictations' }; }],
+        ['clue-ai-fill-btn', function () { return { tab: 'missing' }; }],
+        ['ipa-ai-fill-btn', function () { return { tab: 'missing' }; }],
+        ['syn-ai-fill-btn', function () { return { tab: 'missing' }; }]
+      ];
+      inGameMap.forEach(function (pair) {
+        var btn = document.getElementById(pair[0]);
+        if (btn) {
+          btn.addEventListener('click', function () {
+            if (window.LtAiStudio) window.LtAiStudio.open(pair[1]());
+          });
+        }
+      });
+    })();
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', bindEvents);

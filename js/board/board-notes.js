@@ -7999,6 +7999,29 @@
   window.wnOpenDictionaryForSelectedWord = global.wnOpenDictionaryForSelectedWord = wnOpenDictionaryForSelectedWord;
   window.wnOpenDictionaryForNote = global.wnOpenDictionaryForNote = wnOpenDictionaryForNote;
   window.wnCreateNote = global.wnCreateNote = function(text, x, y) { if (typeof conCtxAddNote === 'function') return conCtxAddNote(text, x, y); };
+  window.wnApplyAiContentToNote = global.wnApplyAiContentToNote = function(noteData, text, html, mode) {
+    if (!noteData) return false;
+    const noteEl = typeof wnGetNoteElementById === 'function' ? wnGetNoteElementById(noteData.id) : null;
+    const editor = noteEl ? noteEl.querySelector('.wn-note-editor, textarea') : null;
+    if (!editor) return false;
+    if (typeof window.conPushUndo === 'function') window.conPushUndo();
+    const isAppend = mode === 'append';
+    if (editor.tagName === 'TEXTAREA') {
+      const prev = wnNormalizeNoteText(editor.value || '');
+      const next = wnNormalizeNoteText(text || '');
+      editor.value = isAppend && prev.trim() ? (prev.replace(/\s+$/, '') + '\n\n' + next) : next;
+    } else {
+      const nextHtml = String(html || text || '');
+      const prevHtml = String(editor.innerHTML || '');
+      const hasPrevText = Boolean((editor.textContent || '').trim());
+      editor.innerHTML = (isAppend && hasPrevText) ? (prevHtml + '<br><br>' + nextHtml) : nextHtml;
+    }
+    wnSyncNoteDataFromEditor(noteData, editor);
+    if (typeof conNoteAutosize === 'function') conNoteAutosize(noteEl, editor, noteData);
+    conScheduleNoteMirrorUpdate(noteData, editor);
+    if (typeof window.conMarkBoardDirty === 'function') window.conMarkBoardDirty();
+    return true;
+  };
   window.noteCtxSetColor = global.noteCtxSetColor = function(c) {
     if (typeof wnApplySelectionCommand === 'function' && wnApplySelectionCommand('foreColor', c)) {
       if (typeof wnStyleRefresh === 'function') wnStyleRefresh();

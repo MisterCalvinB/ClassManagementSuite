@@ -187,7 +187,7 @@
   "ht_lt_q1": "Come scelgo le parole o domande per i giochi?",
   "ht_lt_a1": "<p>Usa i <strong>Filtri</strong> in alto per scegliere banca, unità o livello.</p>",
   "ht_lt_q2": "Quali giochi sono inclusi?",
-  "ht_lt_a2": "<p>Flashcard, Impiccato, Cruciverba, Anagrammi, Abbinamenti, Testo bucato, Grammatica, Dettato audio e Quiz.</p>",
+  "ht_lt_a2": "<p>Flashcard, Impiccato, Cruciverba, Anagrammi, Abbinamenti, Testo bucato, Grammatica, Dettato audio e Quiz. Puoi anche aprire <strong>AI Studio</strong> dalla barra superiore o nei giochi per generare frasi semplici, abbinamenti di definizioni, campi mancanti e contenuti di gioco.</p>",
   "ht_lt_q3": "Come partecipano gli studenti al Quiz multigiocatore?",
   "ht_lt_a3": "<p>Avvia il <strong>Quiz multigiocatore</strong> e mostra il QR code: gli studenti entrano dal telefono sullo stesso Wi-Fi senza account.</p>",
   "ht_lt_q4": "Posso proiettare i giochi alla lavagna?",

@@ -3473,6 +3473,7 @@
 
       window.conCloseNodeWordCard = conCloseNodeWordCard;
       window.conOpenNodeWordCard = conOpenNodeWordCard;
+      window.conGetActiveWordCardNodeId = global.conGetActiveWordCardNodeId = function () { return _conActiveWordCardNodeId; };
 
       window.conNodeCardCopyAll = function() {
         const matches = _conActiveWordCardMatches && _conActiveWordCardMatches.length

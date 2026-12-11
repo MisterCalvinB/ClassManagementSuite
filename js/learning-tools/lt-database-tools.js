@@ -1205,6 +1205,7 @@
         { selector: '.filter-bar', title: t('tutLt1Title'), text: t('tutLt1Text') },
         { selector: '#team-setup', title: t('tutLt2Title'), text: t('tutLt2Text') },
         { selector: '.menu-grid', title: t('tutLt3Title'), text: t('tutLt3Text') },
+        { selector: '#nav-ai-studio-btn', title: t('tutLtAiTitle'), text: t('tutLtAiText') },
         { selector: 'button.help-btn', title: t('tutLt4Title'), text: t('tutLt4Text') }
       ].filter(function (s) {
         if (!s || !s.selector) return false;

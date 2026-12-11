@@ -21,6 +21,8 @@
   <script src="../js/shared/qr-code.js"></script>
   <script src="../js/shared/color-picker.js"></script>
   <script src="../js/shared/menus.js"></script>
+  <script src="../js/shared/slm-service.js"></script>
+  <script src="../js/shared/slm-model-modal.js"></script>
   <script>
     (function () {
       function injectClassicScript(source, name) {
@@ -219,6 +221,7 @@
       <span id="lt-match-clock-badge" class="lt-match-clock-badge hidden" data-i18n-help="ltHelpMatchClock" data-hover-help-accent="amber">5:00</span>
       <button id="nav-timer-btn" class="tut-trigger-btn timer-btn" data-ltev-nav-timer="1" data-hover-help="Timer"><img src="../assets/icons/stopwatch.svg" class="btn-icon" alt="" /> <span class="timer-btn-label">Timer</span></button>
       <button id="nav-scoring-settings-btn" class="tut-trigger-btn" data-i18n-help="ltScoringSettingsBtnTitle" data-hover-help="Game &amp; Scoring Settings"><img src="../assets/icons/settings.svg" class="btn-icon" style="filter:invert(1);" alt="" /></button>
+      <button id="nav-ai-studio-btn" class="tut-trigger-btn lt-nav-ai-btn" data-i18n-help="ltHelpAiStudio" data-hover-help="AI Studio for Games"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiStudioBtn">AI Studio</span></button>
       <button id="mute-btn" class="tut-trigger-btn" data-ltev-1="1" data-i18n-help="btnMuteToggle" data-hover-help="Mute / Unmute Sound"><img src="../assets/icons/volume.svg" class="btn-icon" style="filter:invert(1);" alt="" /></button>
       <button id="lt-skm-trigger" class="tut-trigger-btn"
         data-ltev-2="1"
@@ -1266,7 +1269,9 @@
     </div>
     <div id="match-game" class="match-columns"></div>
     <div class="center-container"><button class="action-btn" data-ltev-133="1" data-i18n="btnShuffle">Shuffle
-        New Words</button></div>
+        New Words</button>
+      <button type="button" class="action-btn lt-ai-inline-btn" id="match-ai-gen-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenPairs">AI Generate Pairs</span></button>
+    </div>
   </div>
 
   <div id="flip-game-section" class="game hidden">
@@ -1384,6 +1389,7 @@
         <button class="action-btn btn-blue" id="clue-unlock-btn" data-ltev-165="1" data-icon="../assets/icons/lightbulb.svg"><img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" /> Clue</button>
         <button class="action-btn btn-orange" id="clue-reveal-btn" data-ltev-166="1" data-i18n="btnRevealAnswer">Reveal Answer</button>
         <button class="action-btn btn-grey" data-ltev-167="1" data-i18n="btnNewWord">New Word</button>
+        <button type="button" class="action-btn lt-ai-inline-btn" id="clue-ai-fill-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiFillMissing">AI Fill Missing</span></button>
       </div>
     </div>
     <div id="clue-feedback" class="feedback hidden"></div>
@@ -1405,6 +1411,7 @@
       <button class="action-btn btn-grey" data-ltev-172="1" data-i18n="btnRevealAnswer">Reveal Answer</button>
       <button class="action-btn btn-blue" data-ltev-173="1" data-i18n="btnNewSentence">New
         Sentence</button>
+      <button type="button" class="action-btn lt-ai-inline-btn" id="sentence-ai-gen-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenSentence">AI Simple Sentence</span></button>
     </div>
     <div id="sentence-feedback" class="feedback hidden"></div>
   </div>
@@ -1454,6 +1461,7 @@
         <button class="action-btn btn-blue" id="gap-clue-btn" data-ltev-186="1" data-icon="../assets/icons/lightbulb.svg"><img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" /> Clue</button>
         <button class="action-btn btn-orange" data-ltev-187="1" data-i18n="btnRevealAnswer">Reveal Answer</button>
         <button class="action-btn btn-grey" data-ltev-188="1" data-i18n="btnNewSentence">New Sentence</button>
+        <button type="button" class="action-btn lt-ai-inline-btn" id="gap-ai-gen-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenGap">AI Generate Gap</span></button>
       </div>
     </div>
     <div id="gap-feedback" class="feedback hidden"></div>
@@ -1503,6 +1511,7 @@
     <div class="center-container" style="margin-top:20px;">
       <button class="action-btn btn-grey" id="error-next-btn" data-ltev-199="1"
         data-i18n="btnNextSentence">Next Sentence</button>
+      <button type="button" class="action-btn lt-ai-inline-btn" id="error-ai-gen-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenError">AI Generate Error</span></button>
     </div>
   </div>
 
@@ -1562,6 +1571,7 @@
 
     <div class="center-container" style="margin-top:16px;">
       <button class="action-btn btn-grey" data-ltev-208="1" data-i18n="btnNextWord">Next Word</button>
+      <button type="button" class="action-btn lt-ai-inline-btn" id="ipa-ai-fill-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiFillMissing">AI Fill Missing</span></button>
     </div>
   </div>
 
@@ -1644,6 +1654,7 @@
 
     <div class="center-container" style="margin-top:16px;">
       <button class="action-btn btn-grey" data-ltev-221="1" data-i18n="btnNextWord">Next Word</button>
+      <button type="button" class="action-btn lt-ai-inline-btn" id="syn-ai-fill-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiFillMissing">AI Fill Missing</span></button>
     </div>
   </div>
 
@@ -1810,6 +1821,7 @@
 
       <div class="center-container" style="margin-top:20px;">
         <button class="action-btn" data-ltev-259="1" data-i18n="btnStartDictation" data-icon="../assets/icons/play.svg"><img src="../assets/icons/play.svg" class="btn-icon" alt="" /> Start Dictation</button>
+        <button type="button" class="action-btn lt-ai-inline-btn" id="dict-ai-gen-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenDictation">AI Generate Dictation</span></button>
       </div>
     </div>
 
@@ -1905,6 +1917,7 @@
       <button class="action-btn" data-ltev-269="1" data-icon="../assets/icons/check.svg"><img src="../assets/icons/check.svg" class="btn-icon" alt="" /> Check Order</button>
       <button class="action-btn btn-blue" data-ltev-270="1" data-icon="../assets/icons/eye.svg"><img src="../assets/icons/eye.svg" class="btn-icon" alt="" /> Reveal Answer</button>
       <button class="action-btn btn-grey" data-ltev-271="1">↺ New Set</button>
+      <button type="button" class="action-btn lt-ai-inline-btn" id="os-ai-gen-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenStory">AI Generate Story</span></button>
     </div>
     <div id="os-feedback" class="feedback hidden"></div>
   </div>
@@ -2409,6 +2422,8 @@
   <script src="../js/learning-tools/lt-rpg-play.js"></script>
   <script src="../js/learning-tools/lt-grammar-dictation-synonyms.js"></script>
   <script src="../js/learning-tools/lt-database-tools.js"></script>
+  <script src="../js/learning-tools/lt-ai-studio.js"></script>
+  <script src="../js/learning-tools/lt-ai-games.js"></script>
   <script src="../js/learning-tools/lt-control-dock.js"></script>
   <script src="../js/learning-tools/lt-audio-fx.js"></script>
   <script src="../js/learning-tools/lt-animations.js"></script>
@@ -2878,6 +2893,132 @@
         <button type="button" class="action-btn btn-grey" id="lt-stats-export-csv-btn" data-i18n="ltExportCsvBtn">Export CSV</button>
         <button type="button" class="action-btn btn-grey" id="lt-stats-export-html-btn" data-i18n="ltExportHtmlBtn">Export HTML</button>
         <button type="button" class="action-btn btn-blue" id="lt-stats-close-footer-btn" data-i18n="btnClose">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== LEARNING TOOLS AI STUDIO MODAL ===================== -->
+  <div id="lt-ai-studio-overlay" role="dialog" aria-modal="true" aria-labelledby="lt-ai-modal-title">
+    <div id="lt-ai-studio-modal">
+      <div class="lt-ai-header">
+        <div class="lt-ai-title-wrap">
+          <span class="lt-ai-title-icon"><img src="../assets/icons/sparkles.svg" alt="" /></span>
+          <span id="lt-ai-modal-title" data-i18n="ltAiStudioTitle">AI Studio for Games</span>
+        </div>
+        <div class="lt-ai-header-actions">
+          <button type="button" id="lt-ai-model-chip" class="lt-ai-model-chip" data-hover-help="Manage local AI models">
+            <img src="../assets/icons/brain.svg" alt="" />
+            <span id="lt-ai-model-label" data-i18n="ltAiModelChip">AI Model</span>
+          </button>
+          <button type="button" id="lt-ai-close-btn" class="lt-ai-close-btn" aria-label="Close">
+            <img src="../assets/icons/close.svg" alt="" />
+          </button>
+        </div>
+      </div>
+
+      <div class="lt-ai-tabs" id="lt-ai-tabs" role="tablist">
+        <button type="button" class="lt-ai-tab active" data-ai-tab="sentences" data-i18n="ltAiTabSentences">Simple Sentences</button>
+        <button type="button" class="lt-ai-tab" data-ai-tab="match" data-i18n="ltAiTabMatch">Definition Match</button>
+        <button type="button" class="lt-ai-tab" data-ai-tab="missing" data-i18n="ltAiTabMissing">Missing Elements</button>
+        <button type="button" class="lt-ai-tab" data-ai-tab="banks" data-i18n="ltAiTabBanks">Game Banks</button>
+      </div>
+
+      <div class="lt-ai-body">
+        <div class="lt-ai-controls-grid">
+          <div class="lt-ai-field" id="lt-ai-topic-wrap">
+            <label for="lt-ai-topic-input" data-i18n="ltAiTopicLabel">Topic or Target Words (comma-separated)</label>
+            <input type="text" id="lt-ai-topic-input" data-i18n-placeholder="ltAiTopicPlaceholder" placeholder="Leave blank to use active filtered words, or type topic/words..." autocomplete="off" />
+          </div>
+
+          <div class="lt-ai-field lt-ai-field-sm" id="lt-ai-level-wrap">
+            <label for="lt-ai-level-select" data-i18n="ltAiLevelLabel">CEFR Level</label>
+            <select id="lt-ai-level-select">
+              <option value="A1">A1</option>
+              <option value="A2" selected>A2</option>
+              <option value="B1">B1</option>
+              <option value="B2">B2</option>
+              <option value="C1">C1</option>
+            </select>
+          </div>
+
+          <div class="lt-ai-field lt-ai-field-sm" id="lt-ai-count-wrap">
+            <label for="lt-ai-count-select" data-i18n="ltAiCountLabel">Count</label>
+            <select id="lt-ai-count-select">
+              <option value="3">3</option>
+              <option value="5" selected>5</option>
+              <option value="6">6</option>
+              <option value="8">8</option>
+              <option value="10">10</option>
+            </select>
+          </div>
+
+          <div class="lt-ai-field lt-ai-field-sm" id="lt-ai-match-mode-wrap" style="display:none;">
+            <label for="lt-ai-match-mode-select" data-i18n="ltAiMatchModeLabel">Match Mode</label>
+            <select id="lt-ai-match-mode-select">
+              <option value="def" data-i18n="matchModeDef">Definition</option>
+              <option value="trans" data-i18n="matchModeTrans">Translation</option>
+              <option value="syn" data-i18n="matchModeSyn">Synonym / IPA</option>
+            </select>
+          </div>
+
+          <div class="lt-ai-field lt-ai-field-sm" id="lt-ai-bank-type-wrap" style="display:none;">
+            <label for="lt-ai-bank-type-select" data-i18n="ltAiBankTypeLabel">Game Bank</label>
+            <select id="lt-ai-bank-type-select">
+              <option value="gaps" data-i18n="titleGapFill">Gap Fill Challenge</option>
+              <option value="errors" data-i18n="titleFindError">Find the Error</option>
+              <option value="sentences" data-i18n="titleOrderSentences">Order Sentences</option>
+              <option value="dictations" data-i18n="titleDictation">Dictation</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="lt-ai-missing-scan-bar" class="lt-ai-scan-bar" style="display:none;">
+          <div class="lt-ai-scan-summary" id="lt-ai-missing-summary"></div>
+          <div class="lt-ai-missing-checks" id="lt-ai-missing-checks">
+            <label class="lt-ai-check-pill"><input type="checkbox" value="definition" checked /> <span data-i18n="ltAiFieldDef">Definition</span></label>
+            <label class="lt-ai-check-pill"><input type="checkbox" value="example" checked /> <span data-i18n="ltAiFieldExample">Example</span></label>
+            <label class="lt-ai-check-pill"><input type="checkbox" value="translation" /> <span data-i18n="ltAiFieldTrans">Translation</span></label>
+            <label class="lt-ai-check-pill"><input type="checkbox" value="synonyms" checked /> <span data-i18n="ltAiFieldSyn">Synonyms</span></label>
+            <label class="lt-ai-check-pill"><input type="checkbox" value="antonyms" /> <span data-i18n="ltAiFieldAnt">Antonyms</span></label>
+            <label class="lt-ai-check-pill"><input type="checkbox" value="ipa" /> <span data-i18n="ltAiFieldIpa">IPA</span></label>
+            <label class="lt-ai-check-pill"><input type="checkbox" value="clues" /> <span data-i18n="ltAiFieldClues">Clues</span></label>
+          </div>
+        </div>
+
+        <div class="lt-ai-gen-row">
+          <div class="lt-ai-status-wrap">
+            <span id="lt-ai-status-text" class="lt-ai-status-text" data-i18n="ltAiStatusReady">Ready to generate</span>
+            <span id="lt-ai-timer-text" class="lt-ai-timer-text"></span>
+          </div>
+          <div class="lt-ai-gen-btns">
+            <button type="button" id="lt-ai-stop-btn" class="action-btn btn-orange" style="display:none;">
+              <img src="../assets/icons/stop.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiStopBtn">Stop</span>
+            </button>
+            <button type="button" id="lt-ai-generate-btn" class="action-btn">
+              <img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenerateBtn">Generate</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="lt-ai-preview-wrap" class="lt-ai-preview-wrap" style="display:none;">
+          <div class="lt-ai-preview-head">
+            <span id="lt-ai-preview-count" class="lt-ai-preview-count">0 items</span>
+            <div class="lt-ai-preview-sel-btns">
+              <button type="button" id="lt-ai-sel-all-btn" class="lt-ai-mini-btn" data-i18n="ltAiSelectAll">Select All</button>
+              <button type="button" id="lt-ai-sel-none-btn" class="lt-ai-mini-btn" data-i18n="ltAiSelectNone">Clear</button>
+            </div>
+          </div>
+          <div id="lt-ai-preview-list" class="lt-ai-preview-list"></div>
+        </div>
+      </div>
+
+      <div class="lt-ai-footer">
+        <button type="button" id="lt-ai-save-db-btn" class="action-btn btn-grey" disabled>
+          <img src="../assets/icons/save.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiSaveDbBtn">Save to Custom DB</span>
+        </button>
+        <button type="button" id="lt-ai-play-btn" class="action-btn btn-blue" disabled>
+          <img src="../assets/icons/play.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiPlayNowBtn">Play Now</span>
+        </button>
       </div>
     </div>
   </div>

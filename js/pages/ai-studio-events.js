@@ -41,7 +41,7 @@
           };
           var steps = [
             { selector: '#ais-model-chip-btn', title: _tt('tutAisModelTitle', 'Local AI Model'), text: _tt('tutAisModelText', 'Switch, download, or import offline Hugging Face models shared across all tools.') },
-            { selector: '#ais-presets-card', title: _tt('tutAisPresetsTitle', 'Prompt Presets'), text: _tt('tutAisPresetsText', 'Use built-in teacher presets or create and manage your own custom preset prompts.') },
+            { selector: '#ais-presets-card', title: _tt('tutAisPresetsTitle', 'Prompt Presets'), text: _tt('tutAisPresetsText', 'Create and manage your own custom preset prompts.') },
             { selector: '#ais-prompt-card', title: _tt('tutAisPromptTitle', 'Compose & System Prompt'), text: _tt('tutAisPromptText', 'Write your prompt, adjust length or variation, and customize global or per-tool system instructions.') },
             { selector: '#ais-answer-card', title: _tt('tutAisAnswerTitle', 'Cross-Tool Actions'), text: _tt('tutAisAnswerText', 'Copy the answer, send it directly to Board as a sticky note, insert into Document Editor, or export.') }
           ].filter(function (s) { return document.querySelector(s.selector); });
@@ -236,6 +236,9 @@
 
     var boardBtn = document.getElementById('ais-send-board-btn');
     if (boardBtn) boardBtn.addEventListener('click', function () { app.sendToBoard(); });
+
+    var boardNodesBtn = document.getElementById('ais-send-board-nodes-btn');
+    if (boardNodesBtn) boardNodesBtn.addEventListener('click', function () { app.sendToBoardNodes(); });
 
     var docBtn = document.getElementById('ais-send-doc-btn');
     if (docBtn) docBtn.addEventListener('click', function () { app.sendToDocEditor(); });
