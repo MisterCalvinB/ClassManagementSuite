@@ -6890,6 +6890,81 @@
         }
       }
     })();
+
+    // Split by custom character popover wiring
+    (function wireSplitCharPopover() {
+      var singleBtn = document.getElementById('con-ctx-split-char-single-btn');
+      if (singleBtn) {
+        singleBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (typeof window.conOpenSplitCharPopover === 'function') window.conOpenSplitCharPopover(false);
+        });
+      }
+      var thisBtn = document.getElementById('con-ctx-split-char-this-btn');
+      if (thisBtn) {
+        thisBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (typeof window.conOpenSplitCharPopover === 'function') window.conOpenSplitCharPopover(false);
+        });
+      }
+      var allBtn = document.getElementById('con-ctx-split-char-all-btn');
+      if (allBtn) {
+        allBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (typeof window.conOpenSplitCharPopover === 'function') window.conOpenSplitCharPopover(true);
+        });
+      }
+      var popover = document.getElementById('con-ctx-split-char-popover');
+      if (popover) {
+        popover.addEventListener('click', function (e) { e.stopPropagation(); });
+      }
+      var closeBtn = document.getElementById('con-split-char-close-btn');
+      if (closeBtn) {
+        closeBtn.addEventListener('click', function () {
+          if (typeof window.conCloseSplitCharPopover === 'function') window.conCloseSplitCharPopover();
+        });
+      }
+      var backBtn = document.getElementById('con-split-char-back-btn');
+      if (backBtn) {
+        backBtn.addEventListener('click', function (e) {
+          if (typeof window.conCloseSplitCharPopover === 'function') window.conCloseSplitCharPopover();
+          if (typeof window.conCtxToggleSplitDropdown === 'function') window.conCtxToggleSplitDropdown(e);
+        });
+      }
+      var applyBtn = document.getElementById('con-split-char-apply-btn');
+      if (applyBtn) {
+        applyBtn.addEventListener('click', function () {
+          if (typeof window.conApplySplitCharPopover === 'function') window.conApplySplitCharPopover();
+        });
+      }
+      var input = document.getElementById('con-split-char-input');
+      if (input) {
+        input.addEventListener('input', function () {
+          if (typeof window.conUpdateSplitCharPreview === 'function') window.conUpdateSplitCharPreview();
+        });
+        input.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            e.stopPropagation();
+            if (typeof window.conApplySplitCharPopover === 'function') window.conApplySplitCharPopover();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            if (typeof window.conCloseSplitCharPopover === 'function') window.conCloseSplitCharPopover();
+          }
+        });
+      }
+      var chips = document.getElementById('con-split-char-chips');
+      if (chips) {
+        chips.addEventListener('click', function (e) {
+          var chip = e.target.closest('.board-split-char-chip');
+          if (!chip || !input) return;
+          input.value = chip.dataset.delim || '';
+          if (typeof window.conUpdateSplitCharPreview === 'function') window.conUpdateSplitCharPreview();
+          input.focus();
+        });
+      }
+    })();
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', bindBoardEvents);

@@ -1750,6 +1750,10 @@
         <img src="../assets/icons/text.svg" class="btn-icon" alt="" />
         <span data-i18n="conSplitByLetter">Split by letter</span>
       </div>
+      <div class="board-split-item" id="con-ctx-split-char-single-btn">
+        <img src="../assets/icons/edit.svg" class="btn-icon" alt="" />
+        <span data-i18n="conSplitByChar">Split by character...</span>
+      </div>
     </div>
     <div id="con-ctx-split-multi-group" class="board-split-group" style="display:none;">
       <div class="board-split-header" data-i18n="conSplitThisNode">This word</div>
@@ -1761,6 +1765,10 @@
         <img src="../assets/icons/text.svg" class="btn-icon" alt="" />
         <span data-i18n="conSplitByLetter">Split by letter</span>
       </div>
+      <div class="board-split-item" id="con-ctx-split-char-this-btn">
+        <img src="../assets/icons/edit.svg" class="btn-icon" alt="" />
+        <span data-i18n="conSplitByChar">Split by character...</span>
+      </div>
       <div class="con-ctx-sep" style="margin:4px 0;"></div>
       <div class="board-split-header" id="con-ctx-split-multi-title" data-i18n="conSplitAllSelected">All selected</div>
       <div class="board-split-item" data-bev-274="1">
@@ -1771,6 +1779,41 @@
         <img src="../assets/icons/text.svg" class="btn-icon" alt="" />
         <span data-i18n="conSplitAllByLetter">Split all by letter</span>
       </div>
+      <div class="board-split-item" id="con-ctx-split-char-all-btn">
+        <img src="../assets/icons/edit.svg" class="btn-icon" alt="" />
+        <span data-i18n="conSplitAllByChar">Split all by character...</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="con-ctx-split-char-popover" class="board-split-char-popover" style="display:none;">
+    <div class="board-split-char-header">
+      <span id="con-split-char-title" class="board-split-char-title" data-i18n="conSplitCharTitle">Split by character</span>
+      <button type="button" id="con-split-char-close-btn" class="board-split-char-close" title="Close" data-i18n-title="close">
+        <img src="../assets/icons/close.svg" class="btn-icon" alt="" />
+      </button>
+    </div>
+    <div class="board-split-char-input-row">
+      <input type="text" id="con-split-char-input" class="board-split-char-input" maxlength="12" autocomplete="off" data-i18n-placeholder="conSplitCharPlaceholder" placeholder="e.g. , ; : /" />
+    </div>
+    <div class="board-split-char-chips" id="con-split-char-chips">
+      <button type="button" class="board-split-char-chip" data-delim=",">,</button>
+      <button type="button" class="board-split-char-chip" data-delim=";">;</button>
+      <button type="button" class="board-split-char-chip" data-delim=":">:</button>
+      <button type="button" class="board-split-char-chip" data-delim="/">/</button>
+      <button type="button" class="board-split-char-chip" data-delim="|">|</button>
+      <button type="button" class="board-split-char-chip" data-delim="-">-</button>
+    </div>
+    <div class="board-split-char-preview-wrap">
+      <div class="board-split-char-preview-label">
+        <span data-i18n="conSplitCharPreview">Preview</span>
+        <span id="con-split-char-preview-count" class="board-split-char-preview-count"></span>
+      </div>
+      <div id="con-split-char-preview" class="board-split-char-preview"></div>
+    </div>
+    <div class="board-split-char-actions">
+      <button type="button" id="con-split-char-back-btn" class="board-split-char-btn board-split-char-btn-sec" data-i18n="conSplitCharBack">Back</button>
+      <button type="button" id="con-split-char-apply-btn" class="board-split-char-btn board-split-char-btn-pri" data-i18n="conSplitCharApply" disabled>Split</button>
     </div>
   </div>
 

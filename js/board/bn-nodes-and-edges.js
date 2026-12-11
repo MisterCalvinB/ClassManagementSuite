@@ -4464,6 +4464,7 @@
         if (caseDd) caseDd.style.display = 'none';
         const splitDd = document.getElementById('con-ctx-split-dropdown');
         if (splitDd) splitDd.style.display = 'none';
+        if (typeof window.conCloseSplitCharPopover === 'function') window.conCloseSplitCharPopover();
         const menu = document.getElementById('con-ctx-menu');
         if (menu) {
           menu.classList.remove('visible');

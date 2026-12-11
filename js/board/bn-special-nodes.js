@@ -5628,6 +5628,7 @@
         if (wnDd) wnDd.style.display = 'none';
         const splitDd = document.getElementById('con-ctx-split-dropdown');
         if (splitDd) splitDd.style.display = 'none';
+        if (typeof window.conCloseSplitCharPopover === 'function') window.conCloseSplitCharPopover();
         if (isVisible) {
           dd.style.display = 'none';
         } else {

@@ -299,6 +299,7 @@
           if (caseDd) caseDd.style.display = 'none';
           const noteDd = document.getElementById('con-note-convert-modal');
           if (noteDd) noteDd.style.display = 'none';
+          if (typeof window.conCloseSplitCharPopover === 'function') window.conCloseSplitCharPopover();
 
           const isMulti = conMultiSelected && conMultiSelected.size > 1 && (!conCtxNodeId || conMultiSelected.has(conCtxNodeId));
           const singleGrp = document.getElementById('con-ctx-split-single-group');
@@ -322,16 +323,143 @@
         }
       };
 
-      function conSplitSingleNode(node, mode) {
-        if (!node) return false;
+      function conGetSplitParts(node, mode, customDelimiter) {
+        if (!node) return [];
         const text = node.baseWord || (node.el ? node.el.textContent.trim() : '');
-        let parts = [];
         if (mode === 'letter') {
           const noSpace = text.replace(/\s+/g, '');
-          parts = Array.from(noSpace);
-        } else {
-          parts = text.trim().split(/\s+/).filter(Boolean);
+          return Array.from(noSpace);
         }
+        if (mode === 'char') {
+          if (!customDelimiter) return [];
+          return text.split(customDelimiter).map(s => s.trim()).filter(Boolean);
+        }
+        return text.trim().split(/\s+/).filter(Boolean);
+      }
+
+      let _conSplitCharAll = false;
+
+      window.conCloseSplitCharPopover = function () {
+        const pop = document.getElementById('con-ctx-split-char-popover');
+        if (pop) pop.style.display = 'none';
+      };
+
+      window.conUpdateSplitCharPreview = function () {
+        const input = document.getElementById('con-split-char-input');
+        const previewEl = document.getElementById('con-split-char-preview');
+        const countEl = document.getElementById('con-split-char-preview-count');
+        const applyBtn = document.getElementById('con-split-char-apply-btn');
+        const chipsWrap = document.getElementById('con-split-char-chips');
+        if (!input || !previewEl) return;
+
+        const delim = input.value;
+        if (chipsWrap) {
+          chipsWrap.querySelectorAll('.board-split-char-chip').forEach(chip => {
+            chip.classList.toggle('active', chip.dataset.delim === delim);
+          });
+        }
+
+        const targets = (_conSplitCharAll && conMultiSelected && conMultiSelected.size > 1)
+          ? conNodes.filter(n => conMultiSelected.has(n.id))
+          : [conNodes.find(n => n.id === conCtxNodeId)].filter(Boolean);
+
+        previewEl.textContent = '';
+
+        if (!delim) {
+          if (countEl) countEl.textContent = '';
+          if (applyBtn) applyBtn.disabled = true;
+          const hint = document.createElement('span');
+          hint.className = 'board-split-char-preview-empty';
+          hint.textContent = (typeof i18n !== 'undefined' && i18n.t('conSplitCharEnterHint')) || 'Type a character above to preview';
+          previewEl.appendChild(hint);
+          return;
+        }
+
+        let sampleParts = [];
+        let splittableCount = 0;
+        targets.forEach(node => {
+          const parts = conGetSplitParts(node, 'char', delim);
+          if (parts.length >= 2) {
+            splittableCount++;
+            if (sampleParts.length === 0) sampleParts = parts;
+          }
+        });
+
+        if (splittableCount === 0) {
+          if (countEl) countEl.textContent = '';
+          if (applyBtn) applyBtn.disabled = true;
+          const emptyMsg = document.createElement('span');
+          emptyMsg.className = 'board-split-char-preview-empty';
+          emptyMsg.textContent = (typeof i18n !== 'undefined' && i18n.t('conSplitCharNoMatch')) || 'No split found for this character';
+          previewEl.appendChild(emptyMsg);
+          return;
+        }
+
+        if (applyBtn) applyBtn.disabled = false;
+        if (countEl) {
+          if (_conSplitCharAll && targets.length > 1) {
+            const tpl = (typeof i18n !== 'undefined' && i18n.t('conSplitCharNodesReady')) || '{0}/{1} nodes';
+            countEl.textContent = tpl.replace('{0}', splittableCount).replace('{1}', targets.length);
+          } else {
+            const tpl = (typeof i18n !== 'undefined' && i18n.t('conSplitCharPartsCount')) || '{0} parts';
+            countEl.textContent = tpl.replace('{0}', sampleParts.length);
+          }
+        }
+
+        const maxPreviewChips = 18;
+        sampleParts.slice(0, maxPreviewChips).forEach(part => {
+          const chip = document.createElement('span');
+          chip.className = 'board-split-char-preview-chip';
+          chip.textContent = part;
+          previewEl.appendChild(chip);
+        });
+        if (sampleParts.length > maxPreviewChips) {
+          const more = document.createElement('span');
+          more.className = 'board-split-char-preview-chip';
+          more.textContent = '+' + (sampleParts.length - maxPreviewChips);
+          previewEl.appendChild(more);
+        }
+      };
+
+      window.conOpenSplitCharPopover = function (splitAll) {
+        _conSplitCharAll = !!splitAll;
+        const dd = document.getElementById('con-ctx-split-dropdown');
+        if (dd) dd.style.display = 'none';
+        const pop = document.getElementById('con-ctx-split-char-popover');
+        const btn = document.getElementById('con-ctx-split-btn');
+        if (!pop) return;
+
+        const titleEl = document.getElementById('con-split-char-title');
+        if (titleEl) {
+          const key = _conSplitCharAll ? 'conSplitAllCharTitle' : 'conSplitCharTitle';
+          const fallback = _conSplitCharAll ? 'Split all by character' : 'Split by character';
+          titleEl.textContent = (typeof i18n !== 'undefined' && i18n.t(key)) || fallback;
+        }
+
+        boardPositionSplitDropdown(btn, pop);
+        pop.style.zIndex = '10006';
+        window.conUpdateSplitCharPreview();
+
+        const input = document.getElementById('con-split-char-input');
+        if (input) {
+          requestAnimationFrame(() => {
+            input.focus();
+            input.select();
+          });
+        }
+      };
+
+      window.conApplySplitCharPopover = function () {
+        const input = document.getElementById('con-split-char-input');
+        const applyBtn = document.getElementById('con-split-char-apply-btn');
+        const delim = input ? input.value : '';
+        if (!delim || (applyBtn && applyBtn.disabled)) return;
+        window.conCtxExecuteSplit('char', _conSplitCharAll, delim);
+      };
+
+      function conSplitSingleNode(node, mode, customDelimiter) {
+        if (!node) return false;
+        const parts = conGetSplitParts(node, mode, customDelimiter);
         if (parts.length < 2) return false;
 
         const ox = node.x, oy = node.y;
@@ -384,9 +512,10 @@
       }
       window.conSplitSingleNode = conSplitSingleNode;
 
-      window.conCtxExecuteSplit = function (mode, splitAll) {
+      window.conCtxExecuteSplit = function (mode, splitAll, customDelimiter) {
         const dd = document.getElementById('con-ctx-split-dropdown');
         if (dd) dd.style.display = 'none';
+        if (typeof window.conCloseSplitCharPopover === 'function') window.conCloseSplitCharPopover();
 
         const targets = (splitAll && conMultiSelected && conMultiSelected.size > 1)
           ? conNodes.filter(n => conMultiSelected.has(n.id))
@@ -402,7 +531,7 @@
 
         let splitCount = 0;
         targets.forEach(node => {
-          if (conSplitSingleNode(node, mode)) {
+          if (conSplitSingleNode(node, mode, customDelimiter)) {
             splitCount++;
           }
         });
@@ -2599,6 +2728,9 @@
         if (!e.target.closest('#con-ctx-split-btn') && !e.target.closest('#con-ctx-split-dropdown')) {
           const sdd = document.getElementById('con-ctx-split-dropdown');
           if (sdd) sdd.style.display = 'none';
+        }
+        if (!e.target.closest('#con-ctx-split-btn') && !e.target.closest('#con-ctx-split-dropdown') && !e.target.closest('#con-ctx-split-char-popover')) {
+          if (typeof window.conCloseSplitCharPopover === 'function') window.conCloseSplitCharPopover();
         }
         if (!e.target.closest('#wn-sp-case-btn') && !e.target.closest('#wn-sp-case-dropdown')) {
           const dd = document.getElementById('wn-sp-case-dropdown');
