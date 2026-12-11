@@ -464,6 +464,8 @@
   "ht_pdf_a4": "<p>Annotations are saved automatically in a lightweight sidecar file next to your PDF so your original PDF file stays untouched.</p>",
   "ht_pdf_q5": "Can I erase or clear annotations on a page?",
   "ht_pdf_a5": "<p>Yes. Pick <img src='../assets/icons/eraser.svg' class='ht-inline-icon' alt='' /> <strong>Eraser</strong> to remove individual strokes, or click <img src='../assets/icons/clear.svg' class='ht-inline-icon' alt='' /> <strong>Clear Page</strong> to reset annotations on the current page.</p>",
+  "ht_pdf_q6": "Can Viewer read documents or selected text aloud?",
+  "ht_pdf_a6": "<p>Yes. Click <img src='../assets/icons/volume.svg' class='ht-inline-icon' alt='' /> <strong>Read Aloud</strong> in the toolbar to read PDF pages, EPUB chapters, Markdown, TXT, or HTML documents (with automatic page/chapter advancement and Pause/Stop controls), or highlight any text and click <strong>Read aloud</strong> in the selection pill. Use <strong>Voices</strong> to configure offline Piper neural voices or system fallback.</p>",
   "ht_ag_q4": "How do I track discipline incidents and automated sanction rules?",
   "ht_ag_a4": "<p>Log incidents with date and points on a student's profile; <strong>Sanction Rules</strong> automatically flag when a student reaches a configured threshold.</p>",
   "ht_ag_q5": "How do I view a student's complete timeline of actions and attachments?",

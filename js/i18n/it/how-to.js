@@ -462,6 +462,8 @@
   "ht_pdf_a4": "<p>In un file associato accanto al PDF: il documento originale rimane intatto.</p>",
   "ht_pdf_q5": "Posso cancellare le annotazioni su una pagina?",
   "ht_pdf_a5": "<p>Sì, usa la <img src='../assets/icons/eraser.svg' class='ht-inline-icon' alt='' /> <strong>Gomma</strong> per i singoli tratti o <img src='../assets/icons/clear.svg' class='ht-inline-icon' alt='' /> <strong>Pulisci pagina</strong>.</p>",
+  "ht_pdf_q6": "Il Visualizzatore può leggere ad alta voce documenti o testo selezionato?",
+  "ht_pdf_a6": "<p>Sì. Fai clic su <img src='../assets/icons/volume.svg' class='ht-inline-icon' alt='' /> <strong>Leggi ad alta voce</strong> nella barra degli strumenti per leggere pagine PDF, capitoli EPUB, Markdown, TXT o HTML (con avanzamento automatico e controlli Pausa/Ferma), oppure seleziona un testo e fai clic su <strong>Leggi ad alta voce</strong>. Usa <strong>Voci</strong> per configurare le voci neurali offline Piper o il fallback di sistema.</p>",
   "ht_ag_q4": "Come registro episodi disciplinari e regole di sanzione?",
   "ht_ag_a4": "<p>Inserisci eventi datati nel profilo dello studente: le <strong>Regole di sanzione</strong> avvisano automaticamente al superamento delle soglie.</p>",
   "ht_ag_q5": "Come vedo la cronologia completa e gli allegati di uno studente?",

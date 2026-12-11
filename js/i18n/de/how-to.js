@@ -462,6 +462,8 @@
   "ht_pdf_a4": "<p>Automatisch in einer Begleitdatei neben dem PDF – Ihre Originaldatei bleibt unverändert.</p>",
   "ht_pdf_q5": "Kann ich Markierungen auf einer Seite löschen?",
   "ht_pdf_a5": "<p>Ja, mit dem <img src='../assets/icons/eraser.svg' class='ht-inline-icon' alt='' /> <strong>Radierer</strong> für einzelne Striche oder <img src='../assets/icons/clear.svg' class='ht-inline-icon' alt='' /> <strong>Seite leeren</strong>.</p>",
+  "ht_pdf_q6": "Kann der Viewer Dokumente oder markierten Text vorlesen?",
+  "ht_pdf_a6": "<p>Ja. Klicken Sie in der Symbolleiste auf <img src='../assets/icons/volume.svg' class='ht-inline-icon' alt='' /> <strong>Vorlesen</strong>, um PDF-Seiten, EPUB-Kapitel, Markdown-, TXT- oder HTML-Dokumente vorzulesen (mit automatischem Seiten-/Kapitelwechsel und Pause/Stopp), oder markieren Sie Text und klicken Sie auf <strong>Vorlesen</strong>. Über <strong>Stimmen</strong> lassen sich Offline-Piper-Stimmen oder die Systemstimme einstellen.</p>",
   "ht_ag_q4": "Wie verfolge ich Vorfälle und automatische Sanktionsregeln?",
   "ht_ag_a4": "<p>Erfassen Sie datierte Einträge im Schülerprofil; <strong>Sanktionsregeln</strong> melden automatisch erreichte Schwellenwerte.</p>",
   "ht_ag_q5": "Wie sehe ich die komplette Historie und PDF-Anhänge eines Schülers?",

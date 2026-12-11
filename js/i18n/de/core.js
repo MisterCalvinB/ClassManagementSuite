@@ -4362,5 +4362,13 @@
   "ttsModelManagerTitle": "Sprachausgabe-Stimmen (Piper KI)",
   "ttsModelManagerSubtitle": "Offline-Stimmen für Englisch, Französisch, Deutsch und Italienisch verwalten.",
   "ttsEngineTitle": "Hybride Sprachausgabe-Engine",
-  "ttsStatusFallback": "System-Fallback (Piper nicht installiert)"
+  "ttsStatusFallback": "System-Fallback (Piper nicht installiert)",
+  "viewerReadAloud": "Vorlesen",
+  "viewerPauseReading": "Pause",
+  "viewerResumeReading": "Fortsetzen",
+  "viewerStopReading": "Stopp",
+  "viewerSynthesizing": "Vorbereitung...",
+  "viewerNoTextToRead": "Kein lesbarer Text auf dieser Seite gefunden.",
+  "viewerTtsVoices": "Stimmen",
+  "viewerTtsVoicesMenu": "TTS-Stimmen…"
 });

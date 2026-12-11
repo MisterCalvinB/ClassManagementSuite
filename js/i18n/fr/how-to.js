@@ -464,6 +464,8 @@
   "ht_pdf_a4": "<p>Elles sont sauvegardées automatiquement dans un fichier compagnon à côté du PDF : le fichier PDF original reste intact.</p>",
   "ht_pdf_q5": "Comment effacer des annotations sur une page ?",
   "ht_pdf_a5": "<p>Utilisez la <img src='../assets/icons/eraser.svg' class='ht-inline-icon' alt='' /> <strong>Gomme</strong> pour supprimer un trait précis, ou <img src='../assets/icons/clear.svg' class='ht-inline-icon' alt='' /> <strong>Effacer la page</strong> pour tout réinitialiser.</p>",
+  "ht_pdf_q6": "La visionneuse peut-elle lire des documents ou du texte sélectionné à voix haute ?",
+  "ht_pdf_a6": "<p>Oui. Cliquez sur <img src='../assets/icons/volume.svg' class='ht-inline-icon' alt='' /> <strong>Lire à voix haute</strong> dans la barre d'outils pour lire des pages PDF, chapitres EPUB, documents Markdown, TXT ou HTML (avec passage automatique aux pages/chapitres suivants et contrôles Pause/Arrêter), ou sélectionnez du texte et cliquez sur <strong>Lire à voix haute</strong> dans la bulle de sélection. Utilisez <strong>Voix</strong> pour configurer les voix neuronales Piper hors ligne ou le repli système.</p>",
   "ht_ag_q4": "Comment suivre les incidents disciplinaires et règles de sanction ?",
   "ht_ag_a4": "<p>Enregistrez les incidents datés sur la fiche de l'élève : les <strong>Règles de sanction</strong> signalent automatiquement lorsqu'un seuil est atteint.</p>",
   "ht_ag_q5": "Comment voir tout l'historique et les pièces jointes d'un élève ?",

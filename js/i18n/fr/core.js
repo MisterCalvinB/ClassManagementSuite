@@ -4362,5 +4362,13 @@
   "ttsModelManagerTitle": "Voix de synthèse vocale (Piper IA)",
   "ttsModelManagerSubtitle": "Sélectionnez, téléchargez et gérez des voix neuronales hors ligne en anglais, français, allemand et italien avec repli système.",
   "ttsEngineTitle": "Moteur de synthèse vocale hybride",
-  "ttsStatusFallback": "Repli système (Piper non installé)"
+  "ttsStatusFallback": "Repli système (Piper non installé)",
+  "viewerReadAloud": "Lire à voix haute",
+  "viewerPauseReading": "Pause",
+  "viewerResumeReading": "Reprendre",
+  "viewerStopReading": "Arrêter",
+  "viewerSynthesizing": "Préparation...",
+  "viewerNoTextToRead": "Aucun texte lisible sur cette page.",
+  "viewerTtsVoices": "Voix",
+  "viewerTtsVoicesMenu": "Voix TTS…"
 });

@@ -4361,5 +4361,13 @@
   "ttsModelManagerTitle": "Text-to-Speech Voices (Piper AI)",
   "ttsModelManagerSubtitle": "Select, download, and manage offline neural voices for English, French, German, and Italian with automatic system fallback.",
   "ttsEngineTitle": "Hybrid Text-to-Speech Engine",
-  "ttsStatusFallback": "System Fallback (Piper not installed)"
+  "ttsStatusFallback": "System Fallback (Piper not installed)",
+  "viewerReadAloud": "Read Aloud",
+  "viewerPauseReading": "Pause",
+  "viewerResumeReading": "Resume",
+  "viewerStopReading": "Stop",
+  "viewerSynthesizing": "Preparing...",
+  "viewerNoTextToRead": "No readable text found on this page.",
+  "viewerTtsVoices": "Voices",
+  "viewerTtsVoicesMenu": "TTS Voices…"
 });

@@ -4362,5 +4362,13 @@
   "ttsModelManagerTitle": "Voci sintesi vocale (Piper IA)",
   "ttsModelManagerSubtitle": "Seleziona, scarica e gestisci voci neurali offline per inglese, francese, tedesco e italiano.",
   "ttsEngineTitle": "Motore di sintesi vocale ibrido",
-  "ttsStatusFallback": "Fallback di sistema (Piper non installato)"
+  "ttsStatusFallback": "Fallback di sistema (Piper non installato)",
+  "viewerReadAloud": "Leggi ad alta voce",
+  "viewerPauseReading": "Pausa",
+  "viewerResumeReading": "Riprendi",
+  "viewerStopReading": "Ferma",
+  "viewerSynthesizing": "Preparazione...",
+  "viewerNoTextToRead": "Nessun testo leggibile trovato in questa pagina.",
+  "viewerTtsVoices": "Voci",
+  "viewerTtsVoicesMenu": "Voci TTS…"
 });

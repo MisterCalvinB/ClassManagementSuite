@@ -1680,6 +1680,7 @@ Dedicated desktop **Viewer & Annotator** designed for classroom worksheets, text
   - **HTML (`.html`, `.htm`, `.xhtml`)**: Sandboxed HTML rendering preserving embedded styles with script isolation and dictionary text selection.
   - **Markdown (`.md`, `.markdown`) & Plain Text (`.txt`)**: Rendered Markdown with KaTeX math support and a Raw/Rendered toggle; clean TXT reader with line-wrap and monospace toggles.
 - **Dictionary Lookup (`Ctrl+Shift+D`)**: Select any text on a page, document, or inside text notes to display a floating Light Neobrutalist lookup pill. Also accessible via the **Files** dropdown menu and header **Dictionary** button (<kbd>Ctrl+Shift+D</kbd>) to search words in [Dictionary](#dictionaryhtml).
+- **Read Aloud (Hybrid TTS)**: Listen to PDF pages, EPUB chapters, Markdown, TXT, and HTML documents via the toolbar **Read Aloud** / **Pause** / **Stop** controls (with automatic page/chapter advancement) or read any highlighted selection directly from the floating selection pill. Supports Offline Piper Neural TTS and System Web Speech fallback via the **Voices** modal (`Files -> TTS Voices…`).
 - **Interactive Annotation Engine (PDF & Images)**:
   - **Pen**, **Highlighter**, **Text Boxes**, **Eraser & Undo** (`Ctrl+Z`, `Ctrl+Y`), and **Laser Pointer (`L`)** (available across all formats).
 - **Suite-Wide Context Menu & Modal Shortcuts**:
