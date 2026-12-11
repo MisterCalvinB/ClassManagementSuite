@@ -20,6 +20,8 @@
   <script src="../js/shared/whisper-model-modal.js"></script>
   <script src="../js/shared/slm-service.js"></script>
   <script src="../js/shared/slm-model-modal.js"></script>
+  <script src="../js/shared/tts-service.js"></script>
+  <script src="../js/shared/tts-model-modal.js"></script>
   <script src="../js/shared/window-helper.js"></script>
   <link rel="stylesheet" href="../css/general-config.css">
   <script src="../js/shared/tutorial.js"></script>
@@ -854,6 +856,27 @@
               <p class="field-hint" data-i18n="bcAiWarmUpOnLaunchHint">Loads your active local AI model in the background when the app starts so every tool responds faster.</p>
             </div>
           </section>
+
+          <!-- ── Offline Text-to-Speech (Piper TTS) ────────── -->
+          <section class="config-section">
+            <h2 data-i18n="ttsModelManagerTitle">Text-to-Speech Voices (Piper AI)</h2>
+            <p class="section-desc" data-i18n="ttsModelManagerSubtitle">Select, download, and manage offline neural voices for English, French, German, and Italian with automatic system fallback.</p>
+            <div
+              style="margin-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #ffffff; border: 2px solid #333333; border-radius: 8px; box-shadow: 2px 2px 0 #555555; padding: 12px 14px;">
+              <div>
+                <strong style="font-size: 0.92rem; color: #111;" data-i18n="ttsEngineTitle">Hybrid Text-to-Speech Engine</strong>
+                <div style="font-size: 0.8rem; color: #555; margin-top: 2px;">
+                  <span data-i18n="gcActiveModelLabel">Active Model:</span> <span id="gc-active-tts-status"
+                    style="font-weight: 700; color: #337a4e;">Loading…</span>
+                </div>
+              </div>
+              <button type="button" class="btn" id="gcManageTtsBtn"
+                style="padding: 7px 14px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
+                <img src="../assets/icons/volume.svg" style="width: 15px; height: 15px;" alt="" />
+                <span data-i18n="ttsManageVoicesBtn">Manage Voices...</span>
+              </button>
+            </div>
+          </section>
         </div>
 
         <!-- ── Backup file manager modal ─────────────────────────── -->
@@ -1302,6 +1325,26 @@
       }
     }
     window.gcRefreshWhisperModel = gcRefreshWhisperModel;
+
+    async function gcRefreshTtsStatus() {
+      try {
+        var el = document.getElementById('gc-active-tts-status');
+        if (!el || !window.TtsService) return;
+        var data = await window.TtsService.listModels(true);
+        var cfg = (data && data.config) || { engine: 'auto' };
+        var installed = (data && Array.isArray(data.models)) ? data.models.filter(function (m) { return m.installed; }) : [];
+        if (cfg.engine === 'system') {
+          el.textContent = (window.i18n && window.i18n.t('ttsEngineSystem')) || 'System Voices (Web Speech)';
+        } else if (data && data.hasEngine && installed.length) {
+          el.textContent = 'Piper (' + installed.map(function (m) { return m.lang.toUpperCase(); }).join(', ') + ')';
+        } else {
+          el.textContent = (window.i18n && window.i18n.t('ttsStatusFallback')) || 'System Fallback (Piper not installed)';
+        }
+      } catch (err) {
+        console.warn('[GeneralConfig] gcRefreshTtsStatus error:', err);
+      }
+    }
+    window.gcRefreshTtsStatus = gcRefreshTtsStatus;
 
     async function gcRefreshSlmModel(modelId) {
       try {
@@ -3055,6 +3098,8 @@
       on('gcCollapseAllBtn', function () { if (typeof gcCollapseAll === 'function') gcCollapseAll(); });
       on('gcManageWhisperBtn', function () { if (typeof openWhisperModelManager === 'function') openWhisperModelManager({ onModelChanged: gcRefreshWhisperModel }); });
       on('gcManageSlmBtn', function () { if (typeof openSlmModelManager === 'function') openSlmModelManager({ onModelChanged: gcRefreshSlmModel }); });
+      on('gcManageTtsBtn', function () { if (typeof openTtsModelModal === 'function') openTtsModelModal({ onClose: gcRefreshTtsStatus }); });
+      if (typeof gcRefreshTtsStatus === 'function') gcRefreshTtsStatus();
       var gcAiWarmupChk = document.getElementById('gcAiWarmUpOnLaunch');
       if (gcAiWarmupChk) {
         gcAiWarmupChk.addEventListener('change', function () {

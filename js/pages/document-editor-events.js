@@ -227,6 +227,37 @@
       });
     })();
     (function () {
+      var el = document.getElementById('btn-de-read-aloud');
+      if (!el) return;
+      el.addEventListener('click', function () {
+        if (typeof window.deReadAloud === 'function') window.deReadAloud();
+      });
+      if (window.TtsService && typeof window.TtsService.onStateChange === 'function') {
+        window.TtsService.onStateChange(function (st) {
+          var lbl = document.getElementById('de-read-aloud-label');
+          if (!lbl) return;
+          var tr = window.i18n && typeof window.i18n.t === 'function' ? window.i18n.t : function (k) { return k; };
+          lbl.textContent = (st === 'speaking' || st === 'synthesizing')
+            ? (tr('deStopReadingMenu') !== 'deStopReadingMenu' ? tr('deStopReadingMenu') : 'Stop Reading')
+            : (tr('deReadAloudMenu') !== 'deReadAloudMenu' ? tr('deReadAloudMenu') : 'Read Aloud');
+        });
+      }
+    })();
+    (function () {
+      var el = document.getElementById('btn-de-tts-voices');
+      if (!el) return;
+      el.addEventListener('click', function () {
+        if (typeof window.openTtsModelModal === 'function') window.openTtsModelModal();
+      });
+    })();
+    (function () {
+      var el = document.getElementById('btn-export-audio-wav');
+      if (!el) return;
+      el.addEventListener('click', function () {
+        if (typeof window.exportAudioWav === 'function') window.exportAudioWav();
+      });
+    })();
+    (function () {
       var el = document.getElementById('tb-ai-studio');
       if (!el) return;
       el.addEventListener('mousedown', function (e) { e.preventDefault(); });

@@ -766,6 +766,41 @@ const exposedApi = {
   slmSaveStudioConfig(config) {
     return invoke('slm:save-studio-config', config);
   },
+  // ── Text-to-Speech (Piper TTS) ────────────────────────────────────────────
+  ttsGetConfig() {
+    return invoke('tts:get-config');
+  },
+  ttsSetConfig(patch) {
+    return invoke('tts:set-config', patch);
+  },
+  ttsListModels() {
+    return invoke('tts:list-models');
+  },
+  ttsDownloadEngine() {
+    return invoke('tts:download-engine');
+  },
+  ttsDownloadModel(request) {
+    return invoke('tts:download-model', request);
+  },
+  ttsDeleteModel(request) {
+    return invoke('tts:delete-model', request);
+  },
+  ttsSynthesize(request) {
+    return invoke('tts:synthesize', request);
+  },
+  ttsAbort(request) {
+    return invoke('tts:abort', request);
+  },
+  onTtsDownloadProgress(callback) {
+    if (!ipcRenderer || typeof ipcRenderer.on !== 'function') return () => {};
+    const listener = (_event, data) => {
+      try { callback(data); } catch (e) { console.error('TTS download progress listener error:', e); }
+    };
+    ipcRenderer.on('tts:download-progress', listener);
+    return () => {
+      try { ipcRenderer.removeListener('tts:download-progress', listener); } catch (_) {}
+    };
+  },
   llamaGetStatus() {
     return invoke('llama:get-status');
   },

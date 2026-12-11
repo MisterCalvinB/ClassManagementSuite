@@ -4712,6 +4712,12 @@ registerMediaAiIpc({
   ROOT_DIR, PAGE_FILES, getWritableRootDir
 });
 
+const { registerTtsIpc } = require('./js/main/ipc-tts');
+registerTtsIpc({
+  app, ipcMain, fs, fsSync, path, http, https, spawn,
+  ROOT_DIR, getWritableRootDir
+});
+
 const { registerAiHostIpc } = require('./js/main/ipc-ai-host');
 const aiHostIpc = registerAiHostIpc({
   app, BrowserWindow, ipcMain, fs, fsSync, path,

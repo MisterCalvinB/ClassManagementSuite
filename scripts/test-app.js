@@ -143,6 +143,7 @@ test('package.json: node script targets exist on disk', () => {
 
 test('Main IPC modules export registration functions and contain no emojis', () => {
   const mediaAi = require(path.join(ROOT, 'js', 'main', 'ipc-media-ai.js'));
+  const ttsIpc = require(path.join(ROOT, 'js', 'main', 'ipc-tts.js'));
   const docExport = require(path.join(ROOT, 'js', 'main', 'ipc-doc-export.js'));
   const archives = require(path.join(ROOT, 'js', 'main', 'ipc-archives.js'));
   const backupBoard = require(path.join(ROOT, 'js', 'main', 'ipc-backup-board.js'));
@@ -156,6 +157,7 @@ test('Main IPC modules export registration functions and contain no emojis', () 
   const presentation = require(path.join(ROOT, 'js', 'main', 'ipc-presentation.js'));
   const backupSync = require(path.join(ROOT, 'js', 'main', 'ipc-backup-sync.js'));
   assert.equal(typeof mediaAi.registerMediaAiIpc, 'function');
+  assert.equal(typeof ttsIpc.registerTtsIpc, 'function');
   assert.equal(typeof docExport.registerDocExportIpc, 'function');
   assert.equal(typeof archives.registerArchiveIpc, 'function');
   assert.equal(typeof backupBoard.registerBackupBoardIpc, 'function');
@@ -994,4 +996,32 @@ test('SlmService.resolveSystemPrompt: per-tool override falls back to global def
   assert.equal(sandbox.SlmService.resolveSystemPrompt('board', cfg), 'Board override prompt.');
   assert.equal(sandbox.SlmService.resolveSystemPrompt('document-editor', cfg), 'Global default prompt.');
   assert.equal(sandbox.SlmService.resolveSystemPrompt('ai-studio', cfg), 'Global default prompt.');
+});
+
+test('Piper TTS host catalog & TtsService text utilities', () => {
+  const piperHost = require(path.join(ROOT, 'js', 'main', 'piper-tts-host.js'));
+  assert.ok(Array.isArray(piperHost.TTS_VOICE_CATALOG) && piperHost.TTS_VOICE_CATALOG.length >= 4);
+  const langs = new Set(piperHost.TTS_VOICE_CATALOG.map(v => v.lang));
+  assert.ok(langs.has('en') && langs.has('fr') && langs.has('de') && langs.has('it'));
+
+  const ttsCode = fs.readFileSync(path.join(ROOT, 'js', 'shared', 'tts-service.js'), 'utf8');
+  const sandbox = {
+    window: {},
+    console,
+    setTimeout,
+    clearTimeout,
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} }
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(ttsCode, sandbox);
+
+  assert.equal(
+    sandbox.TtsService.sanitizeText('# Title\n**Hello** [world](https://example.com) $x^2$!'),
+    'Title Hello world x^2!'
+  );
+  const chunks = sandbox.TtsService.splitIntoChunks('First sentence. Second sentence! Third sentence?', 25);
+  assert.ok(chunks.length >= 2);
+  assert.equal(sandbox.TtsService.detectLanguage('Bonjour, comment allez-vous ?'), 'fr');
+  assert.equal(sandbox.TtsService.detectLanguage('Das ist ein schönes Haus.'), 'de');
+  assert.equal(sandbox.TtsService.detectLanguage('Ciao, questa è una prova.'), 'it');
 });

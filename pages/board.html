@@ -57,6 +57,8 @@
   <script src="../js/shared/whisper-model-modal.js"></script>
   <script src="../js/shared/slm-service.js"></script>
   <script src="../js/shared/slm-model-modal.js"></script>
+  <script src="../js/shared/tts-service.js"></script>
+  <script src="../js/shared/tts-model-modal.js"></script>
   <script src="../js/board/board-state.js"></script>
   <script src="../js/board/board-lines.js"></script>
   <script src="../js/board/board-bootstrap.js"></script>
@@ -1408,6 +1410,8 @@
           data-hover-help="Word Network — spawn related words radially">NET</button>
         <button class="con-ctx-icon-btn" id="con-ctx-ai-studio-btn"
           data-hover-help="Open AI Studio — look up this node" data-i18n-help="boardAiStudioBtnTitle"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> AI</button>
+        <button class="con-ctx-icon-btn" id="con-ctx-speak-btn"
+          data-hover-help="Read aloud" data-i18n-help="ttsReadAloudBtn"><img src="../assets/icons/volume.svg" class="btn-icon" alt="" /></button>
         <button class="con-ctx-icon-btn" id="con-ctx-comp-btn" data-bev-171="1"
           data-hover-help="Attach competence tags to this element"><img src="../assets/icons/award.svg" class="btn-icon" alt="" /></button>
         <button class="con-ctx-icon-btn" id="con-ctx-links-btn" data-bev-172="1"
@@ -1833,6 +1837,9 @@
         <button type="button" class="action-btn btn-sm" id="con-ncp-ai-btn" data-hover-help="Open AI Studio — look up this node" data-i18n-help="boardAiStudioBtnTitle" style="padding:2px 7px; font-size:0.68rem; display:inline-flex; align-items:center; gap:4px; font-weight:700; background:#e2c96e;">
           <img src="../assets/icons/sparkles.svg" style="width:13px;height:13px;" alt="" />
           <span>AI</span>
+        </button>
+        <button type="button" class="action-btn btn-sm" id="con-ncp-speak-btn" data-hover-help="Read aloud" data-i18n-help="ttsReadAloudBtn" style="padding:2px 7px; font-size:0.68rem; display:inline-flex; align-items:center; gap:4px; font-weight:700; background:#ffffff;">
+          <img src="../assets/icons/volume.svg" style="width:13px;height:13px;" alt="" />
         </button>
         <button type="button" class="action-btn btn-sm" id="con-ncp-dict-btn" data-bev-277="1" data-hover-help="Dictionary lookup" data-i18n-help="conLookUpDictionary" style="padding:2px 7px; font-size:0.68rem; display:inline-flex; align-items:center; gap:4px; font-weight:700;">
           <img src="../assets/icons/dictionary.svg" style="width:13px;height:13px;" alt="" />
@@ -2926,6 +2933,7 @@
   <div id="word-detail-overlay" data-bev-436="1">
     <div class="det-inner">
       <div id="det-zoom-controls">
+        <button class="det-zoom-btn" id="det-speak-btn" type="button" data-hover-help="Read aloud" data-i18n-help="ttsReadAloudBtn"><img src="../assets/icons/volume.svg" style="width:14px;height:14px;" alt="" /></button>
         <button class="det-zoom-btn" data-bev-437="1" data-hover-help="Decrease size">−</button>
         <button class="det-zoom-btn" data-bev-438="1" data-hover-help="Increase size">+</button>
       </div>
@@ -3393,6 +3401,9 @@
             <button class="action-btn btn-grey" id="con-tb-ai-models-btn" data-bev-518="1"
               data-hover-help="Manage Offline AI Language Models" data-i18n-help="slmManageModelsTitle"><img src="../assets/icons/brain.svg" class="btn-icon" alt="" />
               <span data-i18n="boardAiModelsBtn">AI Models</span></button>
+            <button class="action-btn btn-grey" id="con-tb-tts-voices-btn"
+              data-hover-help="Manage Text-to-Speech Voices" data-i18n-help="ttsManageVoicesBtn"><img src="../assets/icons/volume.svg" class="btn-icon" alt="" />
+              <span data-i18n="ttsVoicesBtn">TTS Voices</span></button>
             <button class="action-btn btn-grey" id="con-dictate-btn" data-bev-528="1"
               data-i18n-help="btnDictateTitle" data-hover-help="Voice Dictation (Speech to Text) — Ctrl+Alt+V"><img
                 src="../assets/icons/mic.svg" class="btn-icon" alt="" /> <span data-i18n="btnDictate">Dictate</span></button>
@@ -4224,6 +4235,9 @@
             </button>
             <button type="button" class="con-board-ctx-action-btn" id="wn-sp-ai-studio-btn" data-hover-help="Open AI Studio — look up this note" data-i18n-help="boardAiStudioBtnTitle">
               <img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" />
+            </button>
+            <button type="button" class="con-board-ctx-action-btn" id="wn-sp-speak-btn" data-hover-help="Read aloud" data-i18n-help="ttsReadAloudBtn">
+              <img src="../assets/icons/volume.svg" class="btn-icon" alt="" />
             </button>
             <button type="button" class="con-board-ctx-action-btn" data-bev-694="1" data-hover-help="Edit note" data-i18n-help="wnEditNote">
               <img src="../assets/icons/edit-word.svg" class="btn-icon" alt="" />

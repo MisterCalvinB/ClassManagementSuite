@@ -545,5 +545,13 @@
   "deMiniDbCtxDuplicateRow": "Zeile duplizieren",
   "deMiniDbCtxInsertRowBelow": "Zeile darunter einfügen",
   "deCtxJumpToCode": "Zur Codezeile springen",
-  "deCtxInspectStyle": "Elementstil untersuchen"
+  "deCtxInspectStyle": "Elementstil untersuchen",
+  "deExportAudioWav": "Audio exportieren (.wav)…",
+  "deReadAloudMenu": "Vorlesen",
+  "deStopReadingMenu": "Vorlesen stoppen",
+  "deTtsVoicesMenu": "TTS-Stimmen…",
+  "deEmptyDocSpeech": "Kein Text zum Vorlesen vorhanden.",
+  "deAudioExporting": "Audio wird synthetisiert...",
+  "deAudioExported": "Audio erfolgreich exportiert",
+  "deAudioExportFailed": "Audio-Export fehlgeschlagen: "
 });

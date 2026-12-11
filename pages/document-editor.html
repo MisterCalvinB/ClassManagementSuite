@@ -52,6 +52,7 @@
         <button class="nav-pop-item" id="btn-export-pdf"><img src="../assets/icons/export.svg" class="btn-icon" alt="" /><span data-i18n="deExportPdf">Export PDF Document…</span></button>
         <button class="nav-pop-item" id="btn-export-docx"><img src="../assets/icons/file-text.svg" class="btn-icon" alt="" /><span data-i18n="deExportDocx">Export Word (.docx)…</span></button>
         <button class="nav-pop-item" id="btn-export-odt"><img src="../assets/icons/file-text.svg" class="btn-icon" alt="" /><span data-i18n="deExportOdt">Export LibreOffice Writer (.odt)…</span></button>
+        <button class="nav-pop-item" id="btn-export-audio-wav"><img src="../assets/icons/volume.svg" class="btn-icon" alt="" /><span data-i18n="deExportAudioWav">Export Audio (.wav)…</span></button>
         <button class="nav-pop-item" id="btn-de-export-mindmap" data-deev-10="1"><img src="../assets/icons/board.svg" class="btn-icon" alt="" /><span data-i18n="deSendToMindmap">Send Outline to Board Mindmap…</span></button>
         <hr class="nav-pop-sep">
         <button class="nav-pop-item" id="btn-doc-history"><span data-i18n="deHistory">Version History…</span></button>
@@ -104,6 +105,8 @@
       <button class="nav-btn"><span data-i18n="menuTools">Tools</span> <span class="neo-caret" aria-hidden="true"></span></button>
       <div class="nav-group-popup">
         <button class="nav-pop-item" id="btn-de-ai-studio"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /><span data-i18n="deAiStudioMenu">AI Studio…</span> <span class="nav-pop-hint">Ctrl+⇧A</span></button>
+        <button class="nav-pop-item" id="btn-de-read-aloud"><img src="../assets/icons/volume.svg" class="btn-icon" alt="" /><span id="de-read-aloud-label" data-i18n="deReadAloudMenu">Read Aloud</span></button>
+        <button class="nav-pop-item" id="btn-de-tts-voices"><img src="../assets/icons/settings.svg" class="btn-icon" alt="" /><span data-i18n="deTtsVoicesMenu">TTS Voices…</span></button>
         <button class="nav-pop-item" id="btn-de-clean-code" data-i18n-help="deCleanCodeHelp"><img src="../assets/icons/clear-format.svg" class="btn-icon" alt="" /><span data-i18n="deCleanCodeBtn">Clean Code</span> <span class="nav-pop-hint">Ctrl+⇧F</span></button>
         <button class="nav-pop-item" id="btn-de-lookup-dict" data-deev-9="1"><img src="../assets/icons/dictionary.svg" class="btn-icon" alt="" /><span data-i18n="deLookupInDict">Look up in Dictionary</span> <span class="nav-pop-hint">Ctrl+⇧D</span></button>
         <hr class="nav-pop-sep">
@@ -1452,6 +1455,8 @@
   <script src="../js/shared/universal-importer.js"></script>
   <script src="../js/shared/slm-service.js"></script>
   <script src="../js/shared/slm-model-modal.js"></script>
+  <script src="../js/shared/tts-service.js"></script>
+  <script src="../js/shared/tts-model-modal.js"></script>
   <script src="../js/shared/ai-system-prompt-modal.js"></script>
   <script src="../js/shared/ai-studio-popover.js"></script>
   <script src="../js/pages/document-editor-ai.js"></script>

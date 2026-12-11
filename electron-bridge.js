@@ -2049,6 +2049,68 @@
       var api = getDesktopApi();
       return (api && typeof api.onSlmHostEvent === 'function') ? api.onSlmHostEvent(callback) : () => {};
     },
+    async ttsGetConfig() {
+      if (!isElectron()) {
+        return {
+          ok: true,
+          config: {
+            engine: 'system',
+            rate: 1.0,
+            voicesByLang: { en: '', fr: '', de: '', it: '' }
+          }
+        };
+      }
+      var api = getDesktopApi();
+      return (api && typeof api.ttsGetConfig === 'function') ? api.ttsGetConfig() : { ok: false, error: 'unavailable' };
+    },
+    async ttsSetConfig(patch) {
+      if (!isElectron()) return { ok: true, config: patch || {} };
+      var api = getDesktopApi();
+      return (api && typeof api.ttsSetConfig === 'function') ? api.ttsSetConfig(patch) : { ok: false, error: 'unavailable' };
+    },
+    async ttsListModels() {
+      if (!isElectron()) {
+        return {
+          ok: true,
+          hasEngine: false,
+          enginePath: '',
+          config: { engine: 'system', rate: 1.0, voicesByLang: { en: '', fr: '', de: '', it: '' } },
+          models: []
+        };
+      }
+      var api = getDesktopApi();
+      return (api && typeof api.ttsListModels === 'function') ? api.ttsListModels() : { ok: false, error: 'unavailable' };
+    },
+    async ttsDownloadEngine() {
+      if (!isElectron()) return { ok: false, error: 'web-fallback' };
+      var api = getDesktopApi();
+      return (api && typeof api.ttsDownloadEngine === 'function') ? api.ttsDownloadEngine() : { ok: false, error: 'unavailable' };
+    },
+    async ttsDownloadModel(modelId) {
+      if (!isElectron()) return { ok: false, error: 'web-fallback' };
+      var api = getDesktopApi();
+      return (api && typeof api.ttsDownloadModel === 'function') ? api.ttsDownloadModel({ modelId: modelId }) : { ok: false, error: 'unavailable' };
+    },
+    async ttsDeleteModel(modelId) {
+      if (!isElectron()) return { ok: false, error: 'web-fallback' };
+      var api = getDesktopApi();
+      return (api && typeof api.ttsDeleteModel === 'function') ? api.ttsDeleteModel({ modelId: modelId }) : { ok: false, error: 'unavailable' };
+    },
+    async ttsSynthesize(request) {
+      if (!isElectron()) return { ok: false, error: 'web-fallback' };
+      var api = getDesktopApi();
+      return (api && typeof api.ttsSynthesize === 'function') ? api.ttsSynthesize(request) : { ok: false, error: 'unavailable' };
+    },
+    async ttsAbort(requestId) {
+      if (!isElectron()) return { ok: true, aborted: false };
+      var api = getDesktopApi();
+      return (api && typeof api.ttsAbort === 'function') ? api.ttsAbort({ requestId: requestId || '' }) : { ok: false, error: 'unavailable' };
+    },
+    onTtsDownloadProgress(callback) {
+      if (!isElectron()) return () => {};
+      var api = getDesktopApi();
+      return (api && typeof api.onTtsDownloadProgress === 'function') ? api.onTtsDownloadProgress(callback) : () => {};
+    },
     async slmGetStudioConfig() {
       if (!isElectron()) {
         try {

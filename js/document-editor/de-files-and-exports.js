@@ -2901,6 +2901,88 @@ async function exportOdt() {
   }
 }
 
+function _deGetSpeechSourceText() {
+  if (typeof mdEditor !== 'undefined' && mdEditor && typeof mdEditor.getModel === 'function') {
+    var model = mdEditor.getModel();
+    var sel = typeof mdEditor.getSelection === 'function' ? mdEditor.getSelection() : null;
+    if (model && sel && !sel.isEmpty()) {
+      var selectedText = model.getValueInRange(sel);
+      if (selectedText && selectedText.trim()) return selectedText.trim();
+    }
+  }
+  if (typeof window.getSelection === 'function') {
+    var winSel = window.getSelection();
+    var winText = winSel ? String(winSel.toString() || '').trim() : '';
+    if (winText) return winText;
+  }
+  if (window.deAiEditorBridge && typeof window.deAiEditorBridge.getSelectionContext === 'function') {
+    var ctx = window.deAiEditorBridge.getSelectionContext();
+    if (ctx && ctx.text && String(ctx.text).trim()) return String(ctx.text).trim();
+  }
+  if (typeof mdEditor !== 'undefined' && mdEditor && typeof mdEditor.getValue === 'function') {
+    var full = mdEditor.getValue();
+    if (full && full.trim()) return full.trim();
+  }
+  return '';
+}
+
+function deReadAloud() {
+  if (!window.TtsService) return;
+  if (window.TtsService.isSpeaking()) {
+    window.TtsService.stop();
+    return;
+  }
+  var text = _deGetSpeechSourceText();
+  if (!text || !text.trim()) {
+    showToast((t('deEmptyDocSpeech') || 'Nothing to read aloud.'), true);
+    return;
+  }
+  window.TtsService.speak(text).then(function (res) {
+    if (res && !res.ok && res.error) {
+      showToast(res.error, true);
+    }
+  });
+}
+
+async function exportAudioWav() {
+  if (!window.TtsService) return;
+  var text = _deGetSpeechSourceText();
+  if (!text || !text.trim()) {
+    showToast((t('deEmptyDocSpeech') || 'Nothing to export as audio.'), true);
+    return;
+  }
+  showToast((t('deAudioExporting') || 'Synthesizing audio...'));
+  var res = await window.TtsService.synthesizeToWav(text);
+  if (!res || !res.ok || !res.blob) {
+    showToast((t('deAudioExportFailed') || 'Audio export failed: ') + ((res && res.error) || 'unknown'), true);
+    return;
+  }
+  var base = String((typeof currentDocName !== 'undefined' && currentDocName) || 'document')
+    .replace(/\.[^.]+$/, '')
+    .replace(/[^a-zA-Z0-9._-]/g, '_');
+  var fileName = base + '.wav';
+
+  if (window.Desktop && typeof Desktop.isElectron === 'function' && Desktop.isElectron() && typeof Desktop.saveBlob === 'function') {
+    var saved = await Desktop.saveBlob('exports', fileName, res.blob);
+    var savedPath = typeof saved === 'string' ? saved : (saved && saved.path);
+    if (savedPath) {
+      showToast(t('deAudioExported') || 'Audio exported successfully');
+      if (window.showExportSuccessPopup) showExportSuccessPopup(savedPath, fileName);
+      return;
+    }
+  }
+  // Browser fallback download
+  var url = URL.createObjectURL(res.blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  showToast(t('deAudioExported') || 'Audio exported successfully');
+}
+
 // ── Page Layout ───────────────────────────────────────────
 const PAGE_SIZES = {
   A4: { w: 210, h: 297 },

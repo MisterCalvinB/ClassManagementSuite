@@ -1045,6 +1045,74 @@
       var handler = function (event) { if (typeof boardAiOpenPopover === 'function') boardAiOpenPopover({}, this); };
       el.addEventListener('click', handler);
     })();
+    function _boardSpeakText(text) {
+      if (!window.TtsService) return;
+      if (window.TtsService.isSpeaking()) {
+        window.TtsService.stop();
+        return;
+      }
+      var clean = String(text || '').trim();
+      if (!clean) {
+        if (typeof window.showToast === 'function') window.showToast('No text to read aloud.', true);
+        return;
+      }
+      window.TtsService.speak(clean).then(function (res) {
+        if (res && !res.ok && res.error && typeof window.showToast === 'function') {
+          window.showToast(res.error, true);
+        }
+      });
+    }
+
+    function _boardExtractNodeText(nodeObj) {
+      if (!nodeObj) return '';
+      return String(nodeObj.baseWord || (nodeObj.el && nodeObj.el.textContent) || '').trim();
+    }
+
+    function _boardExtractNoteText(noteObj) {
+      if (!noteObj) return '';
+      if (noteObj.text && String(noteObj.text).trim()) return String(noteObj.text).trim();
+      if (noteObj.html) {
+        var tmp = document.createElement('div');
+        tmp.innerHTML = noteObj.html;
+        return (tmp.textContent || tmp.innerText || '').trim();
+      }
+      return '';
+    }
+
+    (function () {
+      var el = document.getElementById('con-ctx-speak-btn');
+      if (!el) return;
+      el.addEventListener('click', function () {
+        if (!window.TtsService) return;
+        if (window.TtsService.isSpeaking()) {
+          window.TtsService.stop();
+          return;
+        }
+        var nid = typeof window.conGetCtxNodeId === 'function' ? window.conGetCtxNodeId() : null;
+        var parts = [];
+        if (nid && typeof window.conGetNodes === 'function') {
+          var nodeObj = (window.conGetNodes() || []).find(function (n) { return String(n.id) === String(nid); });
+          var t = _boardExtractNodeText(nodeObj);
+          if (t) parts.push(t);
+        }
+        if (!parts.length && typeof window.boardAiResolveSelection === 'function') {
+          var ctx = window.boardAiResolveSelection({ nodeId: nid });
+          if (ctx && Array.isArray(ctx.nodes)) {
+            ctx.nodes.forEach(function (n) {
+              var t = _boardExtractNodeText(n);
+              if (t) parts.push(t);
+            });
+          }
+          if (!parts.length && ctx && Array.isArray(ctx.notes)) {
+            ctx.notes.forEach(function (nt) {
+              var t = _boardExtractNoteText(nt);
+              if (t) parts.push(t);
+            });
+          }
+        }
+        if (parts.length) _boardSpeakText(parts.join('. '));
+      });
+    })();
     (function () {
       var el = document.querySelector('[data-bev-171]');
       if (!el) return;
@@ -1696,6 +1764,50 @@
       el.addEventListener('click', function () {
         var activeId = typeof window.conGetActiveWordCardNodeId === 'function' ? window.conGetActiveWordCardNodeId() : null;
         if (typeof boardAiOpenPopover === 'function') boardAiOpenPopover({ nodeId: activeId }, this);
+      });
+    })();
+    (function () {
+      var el = document.getElementById('con-ncp-speak-btn');
+      if (!el) return;
+      el.addEventListener('click', function () {
+        if (!window.TtsService) return;
+        if (window.TtsService.isSpeaking()) {
+          window.TtsService.stop();
+          return;
+        }
+        var wordEl = document.getElementById('con-ncp-word') || document.querySelector('#con-node-card-popup .con-ncp-word');
+        var exEl = document.getElementById('con-ncp-example') || document.querySelector('#con-node-card-popup .ncp-example');
+        var parts = [];
+        if (wordEl && wordEl.textContent.trim()) parts.push(wordEl.textContent.trim());
+        if (exEl && exEl.textContent.trim()) parts.push(exEl.textContent.trim());
+        if (!parts.length && typeof window.conGetActiveWordCardNodeId === 'function' && typeof window.boardAiResolveSelection === 'function') {
+          var ctx = window.boardAiResolveSelection({ nodeId: window.conGetActiveWordCardNodeId() });
+          if (ctx && Array.isArray(ctx.nodes)) {
+            ctx.nodes.forEach(function (n) {
+              var t = _boardExtractNodeText(n);
+              if (t) parts.push(t);
+            });
+          }
+        }
+        if (parts.length) _boardSpeakText(parts.join('. '));
+      });
+    })();
+    (function () {
+      var el = document.getElementById('det-speak-btn');
+      if (!el) return;
+      el.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (!window.TtsService) return;
+        if (window.TtsService.isSpeaking()) {
+          window.TtsService.stop();
+          return;
+        }
+        var wordEl = document.getElementById('det-word');
+        var exEl = document.getElementById('det-example');
+        var parts = [];
+        if (wordEl && wordEl.textContent.trim()) parts.push(wordEl.textContent.trim());
+        if (exEl && exEl.offsetParent !== null && exEl.textContent.trim()) parts.push(exEl.textContent.trim());
+        if (parts.length) _boardSpeakText(parts.join('. '));
       });
     })();
     (function () {
@@ -3213,6 +3325,13 @@
       el.addEventListener('click', handler);
     })();
     (function () {
+      var el = document.getElementById('con-tb-tts-voices-btn');
+      if (!el) return;
+      el.addEventListener('click', function () {
+        if (typeof openTtsModelModal === 'function') openTtsModelModal();
+      });
+    })();
+    (function () {
       var el = document.querySelector('[data-bev-519]');
       if (!el) return;
       var handler = function (event) { updateZoom(window.conCurrentZoom - 0.1) };
@@ -4266,6 +4385,26 @@
       if (!el) return;
       var handler = function (event) { if (typeof boardAiOpenPopover === 'function') boardAiOpenPopover({}, this); };
       el.addEventListener('click', handler);
+    })();
+    (function () {
+      var el = document.getElementById('wn-sp-speak-btn');
+      if (!el) return;
+      el.addEventListener('click', function () {
+        if (!window.TtsService) return;
+        if (window.TtsService.isSpeaking()) {
+          window.TtsService.stop();
+          return;
+        }
+        var noteObj = window._conNoteCtxData || window._wnActiveNote || null;
+        var text = _boardExtractNoteText(noteObj);
+        if (!text && typeof window.boardAiResolveSelection === 'function') {
+          var ctx = window.boardAiResolveSelection({});
+          if (ctx && Array.isArray(ctx.notes) && ctx.notes.length) {
+            text = ctx.notes.map(_boardExtractNoteText).filter(Boolean).join('. ');
+          }
+        }
+        if (text) _boardSpeakText(text);
+      });
     })();
     (function () {
       var el = document.querySelector('[data-bev-694]');

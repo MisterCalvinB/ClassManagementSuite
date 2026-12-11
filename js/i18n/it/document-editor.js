@@ -545,5 +545,13 @@
   "deMiniDbCtxDuplicateRow": "Duplica riga",
   "deMiniDbCtxInsertRowBelow": "Inserisci riga sotto",
   "deCtxJumpToCode": "Vai alla riga di codice",
-  "deCtxInspectStyle": "Ispeziona stile elemento"
+  "deCtxInspectStyle": "Ispeziona stile elemento",
+  "deExportAudioWav": "Esporta audio (.wav)…",
+  "deReadAloudMenu": "Leggi ad alta voce",
+  "deStopReadingMenu": "Interrompi lettura",
+  "deTtsVoicesMenu": "Voci TTS…",
+  "deEmptyDocSpeech": "Nessun testo da leggere.",
+  "deAudioExporting": "Sintesi audio in corso...",
+  "deAudioExported": "Audio esportato con successo",
+  "deAudioExportFailed": "Esportazione audio non riuscita: "
 });
