@@ -14,6 +14,9 @@
   var activeModelBasePath = '';
   var isModelReady = false;
   var isModelLoading = false;
+  var loadStartedAt = 0;
+  var lastLoadDurationMs = 0;
+  var lastProgressNotifyAt = 0;
   var pendingRequests = {};
   var modelSwitchResolvers = [];
   var statusListeners = [];
@@ -75,19 +78,33 @@
     } else if (data.type === 'model-loading') {
       isModelReady = false;
       isModelLoading = true;
-      _notifyStatus({ state: 'loading', modelId: data.modelId, message: data.message });
+      loadStartedAt = data.loadStartedAt || loadStartedAt || Date.now();
+      _notifyStatus({ state: 'loading', modelId: data.modelId, message: data.message, loadStartedAt: loadStartedAt });
     } else if (data.type === 'model-load-progress') {
+      loadStartedAt = data.loadStartedAt || loadStartedAt || Date.now();
+      var nowProg = Date.now();
+      if (nowProg - lastProgressNotifyAt < 250 && (data.progress || 0) < 99) {
+        return;
+      }
+      lastProgressNotifyAt = nowProg;
       _notifyStatus({
         state: 'loading',
         modelId: data.modelId,
         file: data.file,
-        progress: data.progress
+        progress: data.progress,
+        loadStartedAt: loadStartedAt
       });
     } else if (data.type === 'model-ready') {
       activeModelId = data.modelId || activeModelId;
       isModelReady = true;
       isModelLoading = false;
-      _notifyStatus({ state: 'ready', modelId: activeModelId });
+      if (typeof data.loadDurationMs === 'number' && data.loadDurationMs > 0) {
+        lastLoadDurationMs = data.loadDurationMs;
+      } else if (loadStartedAt) {
+        lastLoadDurationMs = Math.max(0, Date.now() - loadStartedAt);
+      }
+      loadStartedAt = 0;
+      _notifyStatus({ state: 'ready', modelId: activeModelId, loadDurationMs: lastLoadDurationMs });
       var resolvers = modelSwitchResolvers.slice(0);
       modelSwitchResolvers = [];
       for (var r = 0; r < resolvers.length; r++) {
@@ -96,6 +113,7 @@
     } else if (data.type === 'model-error') {
       isModelReady = false;
       isModelLoading = false;
+      loadStartedAt = 0;
       _notifyStatus({ state: 'error', modelId: data.modelId, error: data.error, oom: data.oom });
       if (data.oom && typeof global.showToast === 'function') {
         global.showToast(_t('slmOomError', 'SLM ran out of memory. Try switching to the Fast (0.5B) model tier.'), true);
@@ -172,10 +190,12 @@
         if (st.activeModelId) activeModelId = st.activeModelId;
         isModelReady = Boolean(st.isReady);
         isModelLoading = Boolean(st.isLoading);
+        loadStartedAt = st.loadStartedAt || 0;
+        lastLoadDurationMs = st.lastLoadDurationMs || 0;
         if (isModelReady) {
-          _notifyStatus({ state: 'ready', modelId: activeModelId });
+          _notifyStatus({ state: 'ready', modelId: activeModelId, loadDurationMs: lastLoadDurationMs });
         } else if (isModelLoading) {
-          _notifyStatus({ state: 'loading', modelId: activeModelId, progress: st.progress || 0 });
+          _notifyStatus({ state: 'loading', modelId: activeModelId, progress: st.progress || 0, loadStartedAt: loadStartedAt });
         }
       }).catch(function () {});
     }
@@ -229,6 +249,8 @@
               var mod = res.models[mi];
               if (mod && mod.id) {
                 modelMetaMap[mod.id] = {
+                  backend: mod.backend || 'onnx',
+                  ggufFile: mod.ggufFile || '',
                   dtype: mod.dtype || 'q8',
                   modelFileName: mod.modelFileName || 'model',
                   useExternalData: Boolean(mod.useExternalData)
@@ -326,6 +348,18 @@
         worker.postMessage({ type: 'dispose' });
       }
     }
+    return res;
+  }
+
+  async function renameModel(modelId, name) {
+    if (!global.Desktop || typeof global.Desktop.slmRenameModel !== 'function') {
+      throw new Error('Rename unavailable in web mode.');
+    }
+    var res = await global.Desktop.slmRenameModel(modelId, name);
+    if (!res || !res.ok) {
+      throw new Error((res && res.error) || 'Failed to rename model');
+    }
+    await listAvailableModels();
     return res;
   }
 
@@ -436,6 +470,7 @@
           doSample: options.doSample,
           topK: options.topK || 40,
           repetitionPenalty: options.repetitionPenalty || 1.1,
+          enableThinking: Boolean(options.enableThinking),
           assistantPrefix: options.assistantPrefix || '',
           stopOnJsonComplete: Boolean(options.stopOnJsonComplete),
           stopSequences: Array.isArray(options.stopSequences) ? options.stopSequences : null
@@ -1039,9 +1074,11 @@
     getActiveModel: function () { return activeModelId; },
     isReady: function () { return isModelReady; },
     isLoading: function () { return isModelLoading; },
+    getLoadTiming: function () { return { loadStartedAt: loadStartedAt, lastLoadDurationMs: lastLoadDurationMs }; },
     setActiveModel: setActiveModel,
     downloadModel: downloadModel,
     deleteModel: deleteModel,
+    renameModel: renameModel,
     ensureReady: ensureReady,
     warmUp: warmUp,
     generateText: generateText,

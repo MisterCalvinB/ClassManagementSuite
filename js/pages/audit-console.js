@@ -18,6 +18,19 @@
   let _spikesOpen = false;
   let _knownSources = new Set();
   let _statsTimer = null;
+  let _aiConfiguredSlm = '';
+  let _aiConfiguredWhisper = '';
+  let _aiHostState = {
+    isReady: false,
+    isLoading: false,
+    isGenerating: false,
+    activeModelId: '',
+    progress: 0,
+    lastLoadDurationMs: 0,
+    hostWindowOpen: false,
+    activeRequests: 0,
+    error: ''
+  };
 
   const els = {};
 
@@ -367,6 +380,53 @@
     els.spikesList.replaceChildren(frag);
   }
 
+  function _renderAiStatus() {
+    if (!els.statAi) return;
+    const parts = [];
+    const slmModel = _aiHostState.activeModelId || _aiConfiguredSlm;
+    if (slmModel) {
+      let stateLabel = _t('auditAiCold', 'Cold');
+      if (_aiHostState.isGenerating || (_aiHostState.activeRequests && _aiHostState.activeRequests > 0)) {
+        stateLabel = _t('auditAiGenerating', 'Generating');
+      } else if (_aiHostState.isLoading) {
+        const pct = Math.round(_aiHostState.progress || 0);
+        stateLabel = `${_t('auditAiLoading', 'Loading')} ${pct}%`;
+      } else if (_aiHostState.isReady) {
+        stateLabel = _t('auditAiReady', 'Ready');
+      } else if (_aiHostState.error) {
+        stateLabel = _t('auditAiError', 'Error');
+      }
+      parts.push(`SLM:${slmModel} (${stateLabel})`);
+    }
+    if (_aiConfiguredWhisper) {
+      parts.push(`Whisper:${_aiConfiguredWhisper}`);
+    }
+    els.statAi.textContent = parts.length ? parts.join(' | ') : _t('auditAiIdle', 'Idle');
+    const pill = els.statAi.closest('.stat-pill');
+    if (pill) {
+      const details = [];
+      if (_aiHostState.hostWindowOpen) details.push('AI Host: active');
+      if (_aiHostState.lastLoadDurationMs > 0) details.push(`Load: ${_aiHostState.lastLoadDurationMs}ms`);
+      if (_aiHostState.error) details.push(`Error: ${_aiHostState.error}`);
+      pill.title = details.join(' | ');
+    }
+  }
+
+  function _applyAiHostSnapshot(aiHost) {
+    if (!aiHost || typeof aiHost !== 'object') return;
+    _aiHostState.isReady = Boolean(aiHost.isReady);
+    _aiHostState.isLoading = Boolean(aiHost.isLoading);
+    if (aiHost.activeModelId) _aiHostState.activeModelId = aiHost.activeModelId;
+    if (typeof aiHost.progress === 'number') _aiHostState.progress = aiHost.progress;
+    if (typeof aiHost.lastLoadDurationMs === 'number') _aiHostState.lastLoadDurationMs = aiHost.lastLoadDurationMs;
+    _aiHostState.hostWindowOpen = Boolean(aiHost.hostWindowOpen);
+    _aiHostState.activeRequests = typeof aiHost.activeRequests === 'number' ? aiHost.activeRequests : 0;
+    if (_aiHostState.activeRequests === 0 && !aiHost.isLoading) {
+      _aiHostState.isGenerating = false;
+    }
+    _renderAiStatus();
+  }
+
   function _applyStats(stats) {
     if (!stats) return;
     if (els.statWindows) els.statWindows.textContent = String(stats.windowCount || 0);
@@ -374,6 +434,9 @@
       els.statServer.textContent = stats.server.running
         ? `:${stats.server.port || 8787}`
         : _t('auditServerOff', 'Off');
+    }
+    if (stats.aiHost) {
+      _applyAiHostSnapshot(stats.aiHost);
     }
     const perf = stats.perf;
     if (perf && perf.current && perf.peaks) {
@@ -681,42 +744,92 @@
       } catch (_) {}
     }
 
+    const unsubs = [];
     if (window.Desktop && typeof window.Desktop.onAuditLogBatch === 'function') {
-      window.Desktop.onAuditLogBatch((batch) => _appendBatch(batch));
+      unsubs.push(window.Desktop.onAuditLogBatch((batch) => _appendBatch(batch)));
     }
 
     if (window.Desktop && typeof window.Desktop.onAuditSpike === 'function') {
-      window.Desktop.onAuditSpike((spike) => {
+      unsubs.push(window.Desktop.onAuditSpike((spike) => {
         if (!spike) return;
         _spikes.push(spike);
         if (_spikes.length > 200) _spikes.splice(0, _spikes.length - 200);
         _renderSpikesPanel();
-      });
+      }));
+    }
+
+    if (window.Desktop && typeof window.Desktop.onSlmHostEvent === 'function') {
+      unsubs.push(window.Desktop.onSlmHostEvent((ev) => {
+        if (!ev || !ev.type) return;
+        if (ev.type === 'model-loading') {
+          _aiHostState.isReady = false;
+          _aiHostState.isLoading = true;
+          _aiHostState.error = '';
+          _aiHostState.progress = 0;
+          if (ev.modelId) _aiHostState.activeModelId = ev.modelId;
+        } else if (ev.type === 'model-load-progress') {
+          _aiHostState.isLoading = true;
+          _aiHostState.progress = ev.progress || 0;
+        } else if (ev.type === 'model-ready') {
+          _aiHostState.isReady = true;
+          _aiHostState.isLoading = false;
+          _aiHostState.error = '';
+          _aiHostState.progress = 100;
+          if (ev.modelId) _aiHostState.activeModelId = ev.modelId;
+          if (typeof ev.loadDurationMs === 'number') _aiHostState.lastLoadDurationMs = ev.loadDurationMs;
+        } else if (ev.type === 'model-error') {
+          _aiHostState.isReady = false;
+          _aiHostState.isLoading = false;
+          _aiHostState.error = ev.error || 'Error';
+        } else if (ev.type === 'disposed') {
+          _aiHostState.isReady = false;
+          _aiHostState.isLoading = false;
+          _aiHostState.isGenerating = false;
+        } else if (ev.type === 'generate-token') {
+          _aiHostState.isGenerating = true;
+        } else if (ev.type === 'generate-result' || ev.type === 'generate-aborted' || ev.type === 'generate-error') {
+          _aiHostState.isGenerating = false;
+          if (ev.type === 'generate-error' && ev.error) {
+            _aiHostState.error = ev.error;
+          }
+        }
+        _renderAiStatus();
+      }));
     }
 
     _statsTimer = setInterval(_refreshStats, 2500);
     _refreshAiStatus();
     window.addEventListener('beforeunload', () => {
       if (_statsTimer) clearInterval(_statsTimer);
+      for (let i = 0; i < unsubs.length; i++) {
+        if (typeof unsubs[i] === 'function') {
+          try { unsubs[i](); } catch (_) {}
+        }
+      }
     });
   }
 
   async function _refreshAiStatus() {
-    if (!els.statAi || !window.electronApi) return;
-    const parts = [];
+    if (!els.statAi || !window.Desktop) return;
     try {
-      if (typeof window.electronApi.slmGetConfig === 'function') {
-        const slm = await window.electronApi.slmGetConfig();
-        if (slm && slm.activeModelId) parts.push(`SLM:${slm.activeModelId}`);
+      if (typeof window.Desktop.slmGetConfig === 'function') {
+        const slm = await window.Desktop.slmGetConfig();
+        _aiConfiguredSlm = (slm && slm.config && slm.config.activeModel) || '';
       }
     } catch (_) {}
     try {
-      if (typeof window.electronApi.whisperGetConfig === 'function') {
-        const wh = await window.electronApi.whisperGetConfig();
-        if (wh && wh.activeModelId) parts.push(`Whisper:${wh.activeModelId}`);
+      if (typeof window.Desktop.whisperGetConfig === 'function') {
+        const wh = await window.Desktop.whisperGetConfig();
+        _aiConfiguredWhisper = (wh && wh.config && wh.config.activeModel) || '';
       }
     } catch (_) {}
-    els.statAi.textContent = parts.length ? parts.join(' | ') : _t('auditAiIdle', 'Idle');
+    try {
+      if (typeof window.Desktop.slmHostGetState === 'function') {
+        const host = await window.Desktop.slmHostGetState();
+        if (host && host.ok) _applyAiHostSnapshot(host);
+      }
+    } catch (_) {}
+    _renderAiStatus();
   }
 
   if (document.readyState === 'loading') {

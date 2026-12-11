@@ -218,8 +218,8 @@
         { label: 'Debate & Opinion', val: 'Persuasion, Rhetoric & Debate Vocab' }
       ],
       schemaInstructions: [
-        'Each record MUST include: "word", "ipa", "partOfSpeech", "level", "theme", "french", "english", "german", "italian", "definition", "exampleSentence", "etymology", "synonyms", "antonyms", "otherForms", "hypernym", "hyponym".',
-        '"exampleSentence" must be a natural sentence illustrating the word without using the word itself.'
+        'Each record uses compact keys: "w", "ipa", "pos", "lvl", "thm", "en", "fr", "de", "it", "def", "ex", "ety", "syn", "ant", "frm", "hyper", "hypo", "kw".',
+        '"ex" must be a natural sentence illustrating the word without using the word itself.'
       ]
     },
     quotebanks: {
@@ -2041,34 +2041,34 @@
     var schemaDescription = '';
     if (typeKey === 'wordbanks') {
       schemaDescription = [
-        'Format Example (array of vocabulary objects with concrete values):',
+        'Format Example (array of compact vocabulary objects):',
         '[',
         '  {',
-        '    "word": "affection",',
+        '    "w": "affection",',
         '    "ipa": "əˈfek.ʃən",',
-        '    "partOfSpeech": "noun",',
-        '    "level": "' + (useCefr ? cefrLevel : 'B1') + '",',
-        '    "theme": "' + (promptText || 'Topic') + '",',
-        '    "definition": "A gentle feeling of fondness or liking.",',
-        '    "exampleSentence": "They showed great tenderness and warmth toward each other.",',
-        '    "etymology": "From Latin affectio (disposition, state of mind), from afficere.",',
-        '    "french": "affection",',
-        '    "english": "affection",',
-        '    "german": "Zuneigung",',
-        '    "italian": "affetto",',
-        '    "synonyms": ["fondness", "warmth"],',
-        '    "antonyms": ["coldness", "hostility"],',
-        '    "otherForms": ["affectionate", "affectionately"],',
-        '    "hypernym": ["feeling", "emotion"],',
-        '    "hyponym": []',
+        '    "pos": "noun",',
+        '    "lvl": "' + (useCefr ? cefrLevel : 'B1') + '",',
+        '    "thm": "' + (promptText || 'Topic') + '",',
+        '    "en": "affection",',
+        '    "fr": "affection",',
+        '    "de": "Zuneigung",',
+        '    "it": "affetto",',
+        '    "def": "A gentle feeling of fondness or liking.",',
+        '    "ex": "They showed great tenderness and warmth toward each other.",',
+        '    "ety": "From Latin affectio (disposition, state of mind).",',
+        '    "syn": ["fondness", "warmth"],',
+        '    "ant": ["coldness", "hostility"],',
+        '    "frm": ["affectionate", "affectionately"],',
+        '    "hyper": ["feeling", "emotion"],',
+        '    "hypo": [],',
+        '    "kw": ["relationship", "emotion"]',
         '  }',
         ']',
         '',
-        'CRITICAL INSTRUCTIONS FOR WORDS:',
-        '- Generate ' + count + ' DIFFERENT vocabulary words related to "' + (promptText || 'the topic') + '".',
-        '- NEVER use "' + (promptText || 'the topic') + '" as a word itself.',
-        '- NEVER use field names or instruction phrases (such as "exampleSentence", "English", "German", "French", "sentence") as words.',
-        '- Each "word" MUST be an individual vocabulary term belonging to the topic (e.g. for "Romantic Relationships", use words like "affection", "commitment", "courtship", "infatuation", "passion").'
+        'Rules:',
+        '- Generate ' + count + ' DIFFERENT vocabulary words related to "' + (promptText || 'the topic') + '" (never use the topic itself as "w").',
+        '- Never use field names or language names as values.',
+        '- "ex" must not use the target word.'
       ].join('\n');
     } else if (promptTemplate) {
       // Clean up human prompt instructions if present (e.g. "Give me a JSON array of vocabulary entries for: [PASTE WORDS HERE].")
@@ -2177,6 +2177,10 @@
         } else {
           recordsArray = [rawData];
         }
+      }
+
+      if (typeKey === 'wordbanks' && typeof window.WordbankSchema !== 'undefined' && typeof window.WordbankSchema.normalizeWordbankArray === 'function') {
+        window.WordbankSchema.normalizeWordbankArray(recordsArray, { inPlace: true });
       }
 
       var schema = options.schema || (window.S ? window.S.schema : []) || [];
@@ -2422,7 +2426,9 @@
       var activeSpec = (st.models || []).find(function (m) { return m.id === activeId; });
       if (activeSpec) {
         var isInstalled = Boolean(activeSpec.isInstalled || activeSpec.installed);
-        var shortTier = activeSpec.id === 'slm-ultra' ? '360M Ultra' : (activeSpec.id === 'slm-fast' ? '0.5B Fast' : (activeSpec.id === 'slm-deep' ? '1.8B Deep' : '1.5B Balanced'));
+        var shortTier = (activeSpec.hasCustomName || activeSpec.isCustom) && activeSpec.name
+          ? activeSpec.name
+          : (activeSpec.id === 'slm-ultra' ? '360M Ultra' : (activeSpec.id === 'slm-fast' ? '0.5B Fast' : (activeSpec.id === 'slm-deep' ? '1.8B Deep' : '1.5B Balanced')));
         chip.innerHTML = '<img src="../assets/icons/brain.svg" style="width:12px;height:12px;" alt="" /> ' + shortTier + (isInstalled ? ' (Ready)' : ' (Download)');
       }
     } catch (_) {

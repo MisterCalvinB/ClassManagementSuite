@@ -1333,7 +1333,9 @@
           } else {
             var matchedModel = listedModels.find(function (m) { return m && m.id === modelId; });
             var label = (matchedModel && matchedModel.name) ? matchedModel.name : modelId;
-            if (modelId === 'slm-ultra') {
+            if (matchedModel && matchedModel.hasCustomName && matchedModel.name) {
+              label = matchedModel.name;
+            } else if (modelId === 'slm-ultra') {
               label = (window.i18n && typeof window.i18n.t === 'function' && window.i18n.t('slmUltraFastTitle')) || 'SmolLM2 360M (Ultra Fast)';
             } else if (modelId === 'slm-fast') {
               label = (window.i18n && typeof window.i18n.t === 'function' && window.i18n.t('slmFastTitle')) || 'Qwen 2.5 0.5B (Fast)';

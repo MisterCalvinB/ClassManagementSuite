@@ -1,0 +1,675 @@
+// Main-process llama.cpp (llama-server) sidecar host & OpenAI-compatible SSE adapter
+'use strict';
+
+const http = require('http');
+const net = require('net');
+const crypto = require('crypto');
+const { spawn: nodeSpawn } = require('child_process');
+
+const IDLE_DISPOSE_MS = 10 * 60 * 1000; // 10 minutes (matches slm-worker.js)
+
+function getLlamaToolsDir(getWritableRootDir, path) {
+  return path.join(getWritableRootDir(), 'user', 'tools', 'llama');
+}
+
+function findLlamaServerExecutable({ ROOT_DIR, getWritableRootDir, fsSync, path }) {
+  const isWin = process.platform === 'win32';
+  const exeName = isWin ? 'llama-server.exe' : 'llama-server';
+
+  // 1. user/tools/llama/
+  const userToolPath = path.join(getLlamaToolsDir(getWritableRootDir, path), exeName);
+  if (fsSync.existsSync(userToolPath)) {
+    return { path: userToolPath, isUserTools: true };
+  }
+
+  // 2. ROOT_DIR/tools/llama/ or ROOT_DIR/bin/
+  const appToolPath = path.join(ROOT_DIR, 'tools', 'llama', exeName);
+  if (fsSync.existsSync(appToolPath)) {
+    return { path: appToolPath, isUserTools: false };
+  }
+  const appBinPath = path.join(ROOT_DIR, 'bin', exeName);
+  if (fsSync.existsSync(appBinPath)) {
+    return { path: appBinPath, isUserTools: false };
+  }
+
+  // 3. System PATH
+  const envPath = process.env.PATH || '';
+  const pathDirs = envPath.split(path.delimiter);
+  for (const dir of pathDirs) {
+    if (!dir) continue;
+    const candidate = path.join(dir, exeName);
+    try {
+      if (fsSync.existsSync(candidate)) {
+        return { path: candidate, isUserTools: false };
+      }
+    } catch (_) {}
+  }
+
+  return null;
+}
+
+function findGgufFileInDir(dirPath, fsSync, path) {
+  if (!dirPath || !fsSync.existsSync(dirPath)) return '';
+  try {
+    const entries = fsSync.readdirSync(dirPath, { withFileTypes: true });
+    const gguf = entries.find(e => e.isFile() && e.name.toLowerCase().endsWith('.gguf'));
+    return gguf ? path.join(dirPath, gguf.name) : '';
+  } catch (_) {
+    return '';
+  }
+}
+
+function getFreePort() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.unref();
+    srv.on('error', reject);
+    srv.listen(0, '127.0.0.1', () => {
+      const addr = srv.address();
+      const port = addr && typeof addr === 'object' ? addr.port : 0;
+      srv.close(() => {
+        if (port) resolve(port);
+        else reject(new Error('Failed to allocate local port for llama-server'));
+      });
+    });
+  });
+}
+
+function checkBalancedJsonEnd(trimmed) {
+  if (trimmed.startsWith('[')) {
+    let arrDepth = 0;
+    let inStr = false;
+    let esc = false;
+    let opened = false;
+    for (let i = 0; i < trimmed.length; i++) {
+      const ch = trimmed[i];
+      if (esc) { esc = false; continue; }
+      if (ch === '\\') { esc = true; continue; }
+      if (ch === '"') { inStr = !inStr; continue; }
+      if (!inStr) {
+        if (ch === '[') { arrDepth++; opened = true; }
+        else if (ch === ']') {
+          arrDepth--;
+          if (opened && arrDepth === 0) return i + 1;
+        }
+      }
+    }
+  } else if (trimmed.startsWith('{')) {
+    let depth = 0;
+    let inStr = false;
+    let esc = false;
+    let opened = false;
+    for (let i = 0; i < trimmed.length; i++) {
+      const ch = trimmed[i];
+      if (esc) { esc = false; continue; }
+      if (ch === '\\') { esc = true; continue; }
+      if (ch === '"') { inStr = !inStr; continue; }
+      if (!inStr) {
+        if (ch === '{') { depth++; opened = true; }
+        else if (ch === '}') {
+          depth--;
+          if (opened && depth === 0) return i + 1;
+        }
+      }
+    }
+  }
+  return -1;
+}
+
+function createLlamaServerHost(ctx) {
+  const {
+    fsSync,
+    path,
+    spawn,
+    ROOT_DIR,
+    getWritableRootDir,
+    auditLog
+  } = ctx;
+  const spawnFn = typeof spawn === 'function' ? spawn : nodeSpawn;
+
+  let proc = null;
+  let port = 0;
+  let apiKey = '';
+  let activeModelId = '';
+  let activeModelPath = '';
+  let isReady = false;
+  let isLoading = false;
+  let startPromise = null;
+  let startingKey = '';
+  let idleTimer = null;
+  let activeGenerations = 0;
+  const activeControllers = new Map(); // requestId -> AbortController
+  const abortedRequests = new Set();
+
+  function _log(level, message, extra) {
+    if (typeof auditLog !== 'function') return;
+    try {
+      auditLog(Object.assign({
+        level: level || 'ai',
+        source: 'llama-server',
+        message: String(message || '')
+      }, extra || {}));
+    } catch (_) {}
+  }
+
+  function resetIdleTimer() {
+    if (idleTimer) {
+      clearTimeout(idleTimer);
+      idleTimer = null;
+    }
+    idleTimer = setTimeout(() => {
+      if (activeGenerations > 0) {
+        resetIdleTimer();
+        return;
+      }
+      stopServer(null).then(() => {
+        _log('ai', 'llama-server disposed after idle timeout to free RAM.');
+      }).catch(() => {});
+    }, IDLE_DISPOSE_MS);
+  }
+
+  async function stopServer(emit) {
+    if (idleTimer) {
+      clearTimeout(idleTimer);
+      idleTimer = null;
+    }
+    for (const [reqId, ctrl] of activeControllers.entries()) {
+      abortedRequests.add(reqId);
+      try { ctrl.abort(); } catch (_) {}
+    }
+    activeControllers.clear();
+
+    const oldProc = proc;
+    proc = null;
+    port = 0;
+    apiKey = '';
+    isReady = false;
+    isLoading = false;
+    startPromise = null;
+    startingKey = '';
+    activeModelId = '';
+    activeModelPath = '';
+
+    if (oldProc) {
+      await new Promise((resolve) => {
+        let settled = false;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          resolve();
+        };
+        const forceTimer = setTimeout(() => {
+          try { oldProc.kill('SIGKILL'); } catch (_) {}
+          done();
+        }, 1500);
+        oldProc.once('exit', () => {
+          clearTimeout(forceTimer);
+          done();
+        });
+        try {
+          oldProc.kill('SIGTERM');
+        } catch (_) {
+          clearTimeout(forceTimer);
+          done();
+        }
+      });
+    }
+
+    if (typeof emit === 'function') {
+      emit({ type: 'disposed' });
+    }
+  }
+
+  function waitForHealth(targetPort, token, childProc, stderrTail, timeoutMs = 60000) {
+    const startedAt = Date.now();
+    return new Promise((resolve, reject) => {
+      let finished = false;
+      const fail = (err) => {
+        if (finished) return;
+        finished = true;
+        reject(err);
+      };
+      const onExit = (code, signal) => {
+        const tail = stderrTail.slice(-8).join('\n').trim();
+        fail(new Error(`llama-server exited prematurely (code=${code}, signal=${signal})${tail ? ': ' + tail : ''}`));
+      };
+      childProc.once('exit', onExit);
+
+      const poll = () => {
+        if (finished) return;
+        if (Date.now() - startedAt > timeoutMs) {
+          childProc.removeListener('exit', onExit);
+          return fail(new Error('llama-server health check timed out'));
+        }
+        const req = http.get({
+          hostname: '127.0.0.1',
+          port: targetPort,
+          path: '/health',
+          headers: { Authorization: `Bearer ${token}` },
+          timeout: 2000
+        }, (res) => {
+          let body = '';
+          res.on('data', (c) => { body += c; });
+          res.on('end', () => {
+            if (finished) return;
+            if (res.statusCode === 200) {
+              childProc.removeListener('exit', onExit);
+              finished = true;
+              return resolve();
+            }
+            setTimeout(poll, 250);
+          });
+        });
+        req.on('error', () => {
+          if (!finished) setTimeout(poll, 250);
+        });
+        req.on('timeout', () => {
+          req.destroy();
+        });
+      };
+      poll();
+    });
+  }
+
+  function resolveModelGgufPath(modelId, basePath, modelMeta) {
+    if (modelMeta && modelMeta.ggufPath && fsSync.existsSync(modelMeta.ggufPath)) {
+      return modelMeta.ggufPath;
+    }
+    const rootDir = basePath || path.join(getWritableRootDir(), 'user', 'models', 'slm');
+    const modelDir = path.join(rootDir, modelId);
+    if (modelMeta && modelMeta.ggufFile) {
+      const candidate = path.join(modelDir, modelMeta.ggufFile);
+      if (fsSync.existsSync(candidate)) return candidate;
+    }
+    return findGgufFileInDir(modelDir, fsSync, path);
+  }
+
+  async function ensureServer(modelId, basePath, modelMeta, emit) {
+    const ggufPath = resolveModelGgufPath(modelId, basePath, modelMeta);
+    if (!ggufPath) {
+      const err = new Error(`No .gguf model file found for [${modelId}].`);
+      if (typeof emit === 'function') {
+        emit({ type: 'model-error', modelId, error: err.message, oom: false });
+      }
+      throw err;
+    }
+
+    if (isReady && proc && !proc.killed && activeModelId === modelId && activeModelPath === ggufPath) {
+      resetIdleTimer();
+      return { port, apiKey };
+    }
+
+    const targetKey = `${modelId}|${ggufPath}`;
+    if (startPromise && startingKey === targetKey) {
+      return startPromise;
+    }
+
+    const exe = findLlamaServerExecutable({ ROOT_DIR, getWritableRootDir, fsSync, path });
+    if (!exe) {
+      const err = new Error('LLAMA_ENGINE_MISSING: llama.cpp engine (llama-server) is not installed. Download it from the SLM Model Manager.');
+      if (typeof emit === 'function') {
+        emit({ type: 'model-error', modelId, error: err.message, oom: false });
+      }
+      throw err;
+    }
+
+    startingKey = targetKey;
+    startPromise = (async () => {
+      await stopServer(null);
+      isLoading = true;
+      isReady = false;
+      activeModelId = modelId;
+      activeModelPath = ggufPath;
+
+      if (typeof emit === 'function') {
+        emit({
+          type: 'model-loading',
+          modelId,
+          message: `Starting llama.cpp server [${modelId}]...`
+        });
+      }
+
+      const nextPort = await getFreePort();
+      const nextKey = crypto.randomBytes(24).toString('hex');
+      const ctxSize = Number(modelMeta && modelMeta.ctxSize) || 4096;
+      const gpuLayers = (modelMeta && modelMeta.gpuLayers !== undefined) ? String(modelMeta.gpuLayers) : '99';
+
+      const args = [
+        '-m', ggufPath,
+        '--host', '127.0.0.1',
+        '--port', String(nextPort),
+        '--api-key', nextKey,
+        '-c', String(ctxSize),
+        '-ngl', gpuLayers,
+        '--no-webui'
+      ];
+
+      const exeDir = path.dirname(exe.path);
+      const env = Object.assign({}, process.env);
+      if (process.platform === 'linux') {
+        env.LD_LIBRARY_PATH = env.LD_LIBRARY_PATH ? `${exeDir}:${env.LD_LIBRARY_PATH}` : exeDir;
+      } else if (process.platform === 'darwin') {
+        env.DYLD_LIBRARY_PATH = env.DYLD_LIBRARY_PATH ? `${exeDir}:${env.DYLD_LIBRARY_PATH}` : exeDir;
+      }
+
+      const stderrTail = [];
+      const child = spawnFn(exe.path, args, {
+        cwd: exeDir,
+        env,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        windowsHide: true
+      });
+
+      proc = child;
+      port = nextPort;
+      apiKey = nextKey;
+
+      child.stderr.on('data', (chunk) => {
+        const lines = String(chunk || '').split(/\r?\n/).filter(Boolean);
+        for (const line of lines) {
+          stderrTail.push(line);
+          if (stderrTail.length > 40) stderrTail.shift();
+        }
+      });
+
+      child.on('exit', (code) => {
+        if (proc === child) {
+          proc = null;
+          isReady = false;
+          isLoading = false;
+          if (code && code !== 0) {
+            _log('error', `llama-server exited unexpectedly with code ${code}`);
+          }
+        }
+      });
+
+      try {
+        await waitForHealth(nextPort, nextKey, child, stderrTail);
+        isLoading = false;
+        isReady = true;
+        startPromise = null;
+        startingKey = '';
+        resetIdleTimer();
+        _log('ai', `llama-server ready for [${modelId}] on 127.0.0.1:${nextPort}`);
+        if (typeof emit === 'function') {
+          emit({ type: 'model-ready', modelId });
+        }
+        return { port: nextPort, apiKey: nextKey };
+      } catch (err) {
+        const errStr = String(err && (err.message || err));
+        const isOom = /out of memory|failed to allocate|cuda_error_out_of_memory|vk::outofdevicememory|bad_alloc/i.test(errStr);
+        await stopServer(null);
+        if (typeof emit === 'function') {
+          emit({ type: 'model-error', modelId, error: errStr, oom: isOom });
+        }
+        throw err;
+      }
+    })();
+
+    return startPromise;
+  }
+
+  function buildChatMessages(data) {
+    if (Array.isArray(data.messages) && data.messages.length > 0) {
+      return data.messages.map(m => ({
+        role: m.role || 'user',
+        content: String(m.content || '')
+      }));
+    }
+    const msgs = [];
+    if (data.systemPrompt) {
+      msgs.push({ role: 'system', content: String(data.systemPrompt) });
+    }
+    msgs.push({ role: 'user', content: String(data.userPrompt || data.prompt || '') });
+    return msgs;
+  }
+
+  async function generate(data, emit) {
+    const requestId = data.requestId || (`req-${Date.now()}`);
+    const modelId = data.modelId || activeModelId;
+    activeGenerations++;
+
+    try {
+      const serverInfo = await ensureServer(modelId, data.basePath, data.modelMeta, emit);
+      if (abortedRequests.has(requestId)) {
+        abortedRequests.delete(requestId);
+        emit({ type: 'generate-aborted', requestId });
+        return;
+      }
+
+      const messages = buildChatMessages(data);
+      const assistantPrefix = String(data.assistantPrefix || '');
+      const maxTokens = Number(data.maxNewTokens) || 384;
+      const temperature = typeof data.temperature === 'number' ? data.temperature : 0.35;
+      const topK = Number(data.topK) || 40;
+      const repeatPenalty = Number(data.repetitionPenalty) || 1.1;
+      const stopSequences = Array.isArray(data.stopSequences) ? data.stopSequences.filter(Boolean) : [];
+      const stopOnJsonComplete = Boolean(data.stopOnJsonComplete || (assistantPrefix && (assistantPrefix.includes('[') || assistantPrefix.includes('{'))));
+      const enableThinking = Boolean(data.enableThinking);
+
+      const bodyObj = {
+        messages,
+        stream: true,
+        max_tokens: maxTokens,
+        temperature,
+        top_k: topK,
+        repeat_penalty: repeatPenalty,
+        chat_template_kwargs: {
+          enable_thinking: enableThinking
+        }
+      };
+      if (stopSequences.length > 0) {
+        bodyObj.stop = stopSequences;
+      }
+      if (data.jsonSchema && typeof data.jsonSchema === 'object') {
+        bodyObj.response_format = {
+          type: 'json_schema',
+          json_schema: { schema: data.jsonSchema }
+        };
+      } else if (assistantPrefix.trim() === '{') {
+        bodyObj.response_format = { type: 'json_object' };
+      }
+
+      const payloadStr = JSON.stringify(bodyObj);
+      const controller = new AbortController();
+      activeControllers.set(requestId, controller);
+
+      const genStartTime = Date.now();
+      let firstTokenTime = 0;
+      let tokenCount = 0;
+      let partialText = '';
+      let reasoningText = '';
+      let hasStreamedReasoning = false;
+      let hasStreamedContent = false;
+      let earlyStopped = false;
+
+      await new Promise((resolve, reject) => {
+        const req = http.request({
+          hostname: '127.0.0.1',
+          port: serverInfo.port,
+          path: '/v1/chat/completions',
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Content-Length': Buffer.byteLength(payloadStr),
+            Authorization: `Bearer ${serverInfo.apiKey}`
+          }
+        }, (res) => {
+          if (res.statusCode && res.statusCode >= 400) {
+            let errBody = '';
+            res.on('data', c => { errBody += c; });
+            res.on('end', () => reject(new Error(`llama-server HTTP ${res.statusCode}: ${errBody.slice(0, 300)}`)));
+            return;
+          }
+
+          let sseBuffer = '';
+          res.on('data', (chunk) => {
+            if (abortedRequests.has(requestId) || earlyStopped) return;
+            sseBuffer += chunk.toString('utf8');
+            const lines = sseBuffer.split(/\r?\n/);
+            sseBuffer = lines.pop() || '';
+
+            for (const line of lines) {
+              const trimmedLine = line.trim();
+              if (!trimmedLine || !trimmedLine.startsWith('data:')) continue;
+              const dataPart = trimmedLine.slice(5).trim();
+              if (dataPart === '[DONE]') continue;
+
+              let parsed;
+              try {
+                parsed = JSON.parse(dataPart);
+              } catch (_) {
+                continue;
+              }
+              const choice = parsed && parsed.choices && parsed.choices[0];
+              const deltaObj = choice && choice.delta ? choice.delta : null;
+              let delta = (deltaObj && typeof deltaObj.content === 'string')
+                ? deltaObj.content
+                : (choice && choice.message && typeof choice.message.content === 'string' ? choice.message.content : '');
+              const reasoningDelta = (deltaObj && typeof deltaObj.reasoning_content === 'string')
+                ? deltaObj.reasoning_content
+                : '';
+              if (reasoningDelta) {
+                reasoningText += reasoningDelta;
+                if (enableThinking && !delta) {
+                  delta = reasoningDelta;
+                  hasStreamedReasoning = true;
+                }
+              } else if (delta) {
+                if (enableThinking && hasStreamedReasoning && !hasStreamedContent) {
+                  delta = '\n\n' + delta;
+                }
+                hasStreamedContent = true;
+              }
+              if (!delta) continue;
+
+              tokenCount++;
+              if (!firstTokenTime) firstTokenTime = Date.now();
+              partialText += delta;
+
+              let effectiveText = partialText;
+              if (stopOnJsonComplete && effectiveText.length > 8) {
+                const jsonEnd = checkBalancedJsonEnd(effectiveText.trimStart());
+                if (jsonEnd > 0) {
+                  const leadingWs = effectiveText.length - effectiveText.trimStart().length;
+                  effectiveText = effectiveText.slice(0, leadingWs + jsonEnd);
+                  partialText = effectiveText;
+                  earlyStopped = true;
+                }
+              }
+
+              const curSpeed = firstTokenTime
+                ? (tokenCount / Math.max(0.05, (Date.now() - firstTokenTime) / 1000))
+                : 0;
+              emit({
+                type: 'generate-token',
+                requestId,
+                token: delta,
+                partialText: effectiveText,
+                tokenCount,
+                tokensPerSec: Math.round(curSpeed * 10) / 10
+              });
+
+              if (earlyStopped) {
+                req.destroy();
+                resolve();
+                return;
+              }
+            }
+          });
+
+          res.on('end', () => resolve());
+          res.on('error', (err) => {
+            if (earlyStopped || abortedRequests.has(requestId)) resolve();
+            else reject(err);
+          });
+        });
+
+        controller.signal.addEventListener('abort', () => {
+          req.destroy();
+          resolve();
+        }, { once: true });
+
+        req.on('error', (err) => {
+          if (earlyStopped || abortedRequests.has(requestId)) resolve();
+          else reject(err);
+        });
+
+        req.write(payloadStr);
+        req.end();
+      });
+
+      resetIdleTimer();
+
+      if (abortedRequests.has(requestId)) {
+        abortedRequests.delete(requestId);
+        emit({ type: 'generate-aborted', requestId, partialText });
+        return;
+      }
+
+      let finalText = String(partialText || '').trim();
+      if (!finalText && reasoningText) {
+        finalText = String(reasoningText).trim();
+        _log('ai', `llama-server produced reasoning_content without content for [${modelId}]; returning reasoning fallback.`);
+      }
+      if (!finalText) {
+        _log('error', `llama-server returned empty output for [${modelId}] (tokenCount=${tokenCount}).`);
+      }
+      const totalDurationMs = Math.max(1, Date.now() - genStartTime);
+      const genSeconds = firstTokenTime
+        ? Math.max(0.05, (Date.now() - firstTokenTime) / 1000)
+        : (totalDurationMs / 1000);
+      const finalSpeed = tokenCount > 0 ? Math.round((tokenCount / genSeconds) * 10) / 10 : 0;
+
+      emit({
+        type: 'generate-result',
+        requestId,
+        modelId,
+        text: finalText,
+        tokenCount,
+        tokensPerSec: finalSpeed,
+        durationMs: totalDurationMs
+      });
+    } catch (err) {
+      if (abortedRequests.has(requestId)) {
+        abortedRequests.delete(requestId);
+        emit({ type: 'generate-aborted', requestId });
+      } else {
+        emit({
+          type: 'generate-error',
+          requestId,
+          error: (err && err.message) ? err.message : String(err)
+        });
+      }
+    } finally {
+      activeControllers.delete(requestId);
+      activeGenerations = Math.max(0, activeGenerations - 1);
+      resetIdleTimer();
+    }
+  }
+
+  function abort(requestId) {
+    if (!requestId) return;
+    abortedRequests.add(requestId);
+    const ctrl = activeControllers.get(requestId);
+    if (ctrl) {
+      try { ctrl.abort(); } catch (_) {}
+    }
+  }
+
+  return {
+    ensureServer,
+    stopServer,
+    generate,
+    abort,
+    isRunning: () => Boolean(proc && !proc.killed),
+    getActiveModelId: () => activeModelId
+  };
+}
+
+module.exports = {
+  getLlamaToolsDir,
+  findLlamaServerExecutable,
+  findGgufFileInDir,
+  createLlamaServerHost
+};

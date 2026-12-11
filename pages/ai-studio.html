@@ -14,7 +14,7 @@
   <nav id="app-nav">
     <div class="nav-left">
       <button type="button" id="ais-back-btn" class="nav-back-btn" data-i18n-help="navBackHome" data-hover-help="Back to Launcher">
-        <img src="../assets/icons/home.svg" class="btn-icon" alt="" />
+        <img src="../assets/icons/launcher.svg" class="btn-icon" alt="" />
         <span data-i18n="navHome">Home</span>
       </button>
       <span class="nav-brand"></span>
@@ -145,6 +145,10 @@
                 <input type="number" id="ais-word-limit-num" min="5" max="500" step="5" value="60" style="width:52px;padding:2px 4px;border:1.5px solid #333;border-radius:4px;font:inherit;font-size:0.74rem;font-weight:700;text-align:center;" />
                 <span data-i18n="boardAiWordLimitSuffix">words</span>
               </label>
+              <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.76rem;font-weight:700;cursor:pointer;" title="Allow thinking/reasoning models to output step-by-step reasoning before the answer">
+                <input type="checkbox" id="ais-reasoning-chk" style="accent-color:#5b8fcc;" />
+                <span data-i18n="aisReasoningLabel">Reasoning</span>
+              </label>
               <button type="button" id="ais-add-ctx-btn" class="ais-mini-btn" data-i18n="aisAddContextBtn">+ Context</button>
             </div>
             <div style="display:flex;align-items:center;gap:8px;">
@@ -165,10 +169,23 @@
       <div class="ais-card" id="ais-answer-card">
         <div class="ais-card-head">
           <span data-i18n="boardAiAnswerLabel">Answer</span>
-          <span id="ais-answer-time" style="font-size:0.76rem;color:#555;"></span>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span id="ais-answer-time" style="font-size:0.76rem;color:#555;"></span>
+            <button class="ais-btn ais-btn-sm" id="ais-new-chat-btn" hidden style="display:none;">
+              <img src="../assets/icons/refresh.svg" alt="" width="12" height="12">
+              <span data-i18n="aisNewChatBtn">New Chat</span>
+            </button>
+          </div>
         </div>
         <div class="ais-answer-content" id="ais-answer-content">
           <span class="ais-answer-placeholder" data-i18n="aisAnswerPlaceholder">Generated output will appear here once ready.</span>
+        </div>
+        <div class="ais-followup-bar" id="ais-followup-bar" hidden>
+          <input type="text" class="ais-input ais-followup-input" id="ais-followup-input" data-i18n-placeholder="aisFollowUpPlaceholder" placeholder="Ask a follow-up question..." autocomplete="off">
+          <button class="ais-btn ais-btn-primary ais-btn-sm" id="ais-followup-btn">
+            <img src="../assets/icons/arrow-right.svg" alt="" width="13" height="13">
+            <span data-i18n="aisFollowUpSendBtn">Send</span>
+          </button>
         </div>
         <div class="ais-answer-footer">
           <div style="display:flex;align-items:center;gap:6px;">

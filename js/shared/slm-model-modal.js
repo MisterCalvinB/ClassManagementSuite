@@ -336,6 +336,14 @@
       '.slm-btn-delete:hover:not(:disabled) {',
       '  background: #fdf2f2;',
       '}',
+      '.slm-btn-rename {',
+      '  background: #ffffff;',
+      '  border-color: #333333;',
+      '  color: #222222;',
+      '}',
+      '.slm-btn-rename:hover:not(:disabled) {',
+      '  background: #f0f0ea;',
+      '}',
       '.slm-btn img {',
       '  width: 14px;',
       '  height: 14px;',
@@ -448,6 +456,41 @@
       '  color: #444444;',
       '  text-transform: uppercase;',
       '  letter-spacing: 0.03em;',
+      '}',
+      '.slm-llama-bar {',
+      '  padding: 10px 18px;',
+      '  background: #f5f5f0;',
+      '  border-bottom: 2px solid #333333;',
+      '  display: none;',
+      '  flex-direction: column;',
+      '  gap: 8px;',
+      '  flex-shrink: 0;',
+      '}',
+      '.slm-llama-bar.is-visible {',
+      '  display: flex;',
+      '}',
+      '.slm-llama-row {',
+      '  display: flex;',
+      '  align-items: center;',
+      '  justify-content: space-between;',
+      '  gap: 10px;',
+      '  flex-wrap: wrap;',
+      '}',
+      '.slm-llama-info {',
+      '  display: flex;',
+      '  align-items: center;',
+      '  gap: 8px;',
+      '  font-size: 0.78rem;',
+      '  font-weight: 700;',
+      '  color: #333333;',
+      '}',
+      '.slm-badge.badge-gguf {',
+      '  background: #5b8fcc;',
+      '  color: #ffffff;',
+      '}',
+      '.slm-badge.badge-onnx {',
+      '  background: #f0f0ea;',
+      '  color: #444444;',
       '}'
     ].join('\n');
     document.head.appendChild(styleEl);
@@ -471,13 +514,39 @@
       '      <img src="' + _resolveIconPath('clear.svg') + '" alt="" />',
       '    </button>',
       '  </div>',
+      '  <div class="slm-llama-bar" id="slm-llama-bar">',
+      '    <div class="slm-llama-row">',
+      '      <div class="slm-llama-info">',
+      '        <span class="slm-badge badge-gguf">llama.cpp</span>',
+      '        <span id="slm-llama-status-text">' + _t('slmLlamaEngineChecking', 'Checking llama.cpp engine...') + '</span>',
+      '      </div>',
+      '      <div class="slm-footer-actions" id="slm-llama-actions">',
+      '        <button type="button" class="slm-btn slm-btn-download" id="slm-llama-dl-btn" data-slm-action="llama-download" style="display:none;">',
+      '          <img src="' + _resolveIconPath('download.svg') + '" alt="" />',
+      '          <span data-i18n="slmLlamaDownloadBtn">' + _t('slmLlamaDownloadBtn', 'Download Engine') + '</span>',
+      '        </button>',
+      '        <button type="button" class="slm-btn slm-btn-delete" id="slm-llama-del-btn" data-slm-action="llama-delete" style="display:none;" title="' + _escapeHtml(_t('slmLlamaRemoveBtn', 'Remove Engine')) + '">',
+      '          <img src="' + _resolveIconPath('delete.svg') + '" alt="" />',
+      '        </button>',
+      '      </div>',
+      '    </div>',
+      '    <div class="slm-progress-wrap" id="slm-llama-progress">',
+      '      <div class="slm-progress-track">',
+      '        <div class="slm-progress-fill" id="slm-llama-fill"></div>',
+      '      </div>',
+      '      <div class="slm-progress-labels">',
+      '        <span id="slm-llama-prog-status">' + _t('slmLlamaDownloading', 'Downloading llama.cpp engine...') + '</span>',
+      '        <span id="slm-llama-pct">0%</span>',
+      '      </div>',
+      '    </div>',
+      '  </div>',
       '  <div class="slm-hf-section">',
       '    <div class="slm-hf-toggle-row">',
       '      <button type="button" class="slm-btn" data-slm-action="hf-toggle">',
       '        <img src="' + _resolveIconPath('import.svg') + '" alt="" />',
       '        <span data-i18n="slmImportHfBtn">' + _t('slmImportHfBtn', 'Import from Hugging Face') + '</span>',
       '      </button>',
-      '      <span class="slm-hf-hint" data-i18n="slmImportHfHint">' + _t('slmImportHfHint', 'Supports Transformers.js ONNX repos (e.g. onnx-community/*, Xenova/*)') + '</span>',
+      '      <span class="slm-hf-hint" data-i18n="slmImportHfHint">' + _t('slmImportHfHint', 'Supports ONNX (onnx-community/*, Xenova/*) & GGUF (*-GGUF) repos') + '</span>',
       '    </div>',
       '    <div class="slm-hf-form" id="slm-hf-form">',
       '      <div class="slm-hf-row">',
@@ -561,12 +630,18 @@
         _inspectHfRepoFromModal();
       } else if (act === 'hf-import') {
         _importHfModelFromModal();
+      } else if (act === 'llama-download') {
+        _downloadLlamaEngineFromModal();
+      } else if (act === 'llama-delete') {
+        _deleteLlamaEngineFromModal();
       } else if (act === 'select' && modelId) {
         slmManagerSelectModel(modelId);
       } else if (act === 'download' && modelId) {
         slmManagerDownloadModel(modelId);
       } else if (act === 'delete' && modelId) {
         slmManagerDeleteModel(modelId);
+      } else if (act === 'rename' && modelId) {
+        slmManagerRenameModel(modelId);
       }
     });
 
@@ -574,6 +649,7 @@
   }
 
   async function _renderModelsList() {
+    _refreshLlamaEngineBar();
     var container = document.getElementById('slm-models-list');
     if (!container) return;
 
@@ -641,6 +717,9 @@
           '  <img src="' + _resolveIconPath('check.svg') + '" alt="" />',
           '  <span>' + _t('slmActive', 'Active') + '</span>',
           '</button>',
+          '<button type="button" class="slm-btn slm-btn-rename" data-slm-action="rename" data-model-id="' + m.id + '" title="' + _escapeHtml(_t('slmRenameModelBtn', 'Rename Model')) + '">',
+          '  <img src="' + _resolveIconPath('edit.svg') + '" alt="" />',
+          '</button>',
           '<button type="button" class="slm-btn slm-btn-delete" data-slm-action="delete" data-model-id="' + m.id + '" title="' + _t('slmDeleteModelBtn', 'Delete Model') + '">',
           '  <img src="' + _resolveIconPath('delete.svg') + '" alt="" />',
           '</button>'
@@ -649,6 +728,9 @@
         actionsHtml = [
           '<button type="button" class="slm-btn slm-btn-primary" data-slm-action="select" data-model-id="' + m.id + '">',
           '  <span>' + _t('slmSelectModel', 'Select as Active') + '</span>',
+          '</button>',
+          '<button type="button" class="slm-btn slm-btn-rename" data-slm-action="rename" data-model-id="' + m.id + '" title="' + _escapeHtml(_t('slmRenameModelBtn', 'Rename Model')) + '">',
+          '  <img src="' + _resolveIconPath('edit.svg') + '" alt="" />',
           '</button>',
           '<button type="button" class="slm-btn slm-btn-delete" data-slm-action="delete" data-model-id="' + m.id + '" title="' + _t('slmDeleteModelBtn', 'Delete Model') + '">',
           '  <img src="' + _resolveIconPath('delete.svg') + '" alt="" />',
@@ -673,11 +755,14 @@
       var customInlineBadge = (m.isCustom && isActive)
         ? ' <span class="slm-badge badge-custom">' + _escapeHtml(_t('slmCustomBadge', 'Custom')) + '</span>'
         : '';
+      var backendTag = (m.backend === 'llama.cpp')
+        ? ' <span class="slm-badge badge-gguf">GGUF</span>'
+        : ' <span class="slm-badge badge-onnx">ONNX</span>';
 
       card.innerHTML = [
         '<div class="slm-card-top">',
         '  <div class="slm-card-name">',
-        '    <span>' + safeName + '</span>' + customInlineBadge,
+        '    <span>' + safeName + '</span>' + backendTag + customInlineBadge,
         '  </div>',
         '  <span class="slm-badge ' + badgeClass + '">' + _escapeHtml(badgeText) + '</span>',
         '</div>',
@@ -842,6 +927,8 @@
         repo: _inspectedHfRepo.repo,
         modelId: targetModelId,
         displayName: displayName,
+        backend: variant.backend || 'onnx',
+        ggufFile: variant.ggufFile || '',
         onnxFile: variant.onnxFile,
         extraFiles: variant.extraFiles,
         dtype: variant.dtype,
@@ -1003,10 +1090,57 @@
     }
   }
 
+  async function slmManagerRenameModel(modelId) {
+    var model = _cachedModelsMap[modelId] || null;
+    var currentName = (model && model.name) ? model.name : modelId;
+    var promptMsg = _t('slmRenamePrompt', 'Enter a custom name for this model (leave empty to reset to default):');
+    var nextName = null;
+
+    if (typeof global.showPrompt === 'function') {
+      nextName = await global.showPrompt(promptMsg, currentName);
+    } else if (typeof global.prompt === 'function') {
+      nextName = global.prompt(promptMsg, currentName);
+    }
+    if (nextName === null || nextName === undefined) return;
+
+    var trimmed = String(nextName).trim();
+    try {
+      if (global.SlmService && typeof global.SlmService.renameModel === 'function') {
+        await global.SlmService.renameModel(modelId, trimmed);
+      } else if (global.Desktop && typeof global.Desktop.slmRenameModel === 'function') {
+        var res = await global.Desktop.slmRenameModel(modelId, trimmed);
+        if (!res || !res.ok) {
+          throw new Error((res && res.error) || 'Failed to rename model');
+        }
+      } else {
+        throw new Error('Rename API unavailable');
+      }
+
+      await _renderModelsList();
+      var activeId = (global.SlmService && typeof global.SlmService.getActiveModel === 'function')
+        ? global.SlmService.getActiveModel()
+        : '';
+      _syncActiveSlmEverywhere(activeId);
+
+      if (typeof global.showToast === 'function') {
+        global.showToast(_t('slmModelRenamed', 'Model name updated.'));
+      }
+      if (_slmModalActiveOptions && typeof _slmModalActiveOptions.onModelChanged === 'function') {
+        _slmModalActiveOptions.onModelChanged(activeId || modelId);
+      }
+    } catch (err) {
+      if (typeof global.showToast === 'function') {
+        global.showToast(_t('slmRenameFailed', 'Failed to rename model') + ': ' + (err.message || err), true);
+      }
+    }
+  }
+
   function _syncActiveSlmEverywhere(modelId) {
     var badges = document.querySelectorAll('[data-slm-active-label]');
     var shortLabel = _t('slmNoModelShort', 'No Model');
-    if (modelId === 'slm-ultra') shortLabel = _t('slmUltraFastTitle', 'SmolLM2 360M (Ultra)');
+    if (modelId && _cachedModelsMap[modelId] && _cachedModelsMap[modelId].hasCustomName && _cachedModelsMap[modelId].name) {
+      shortLabel = _cachedModelsMap[modelId].name;
+    } else if (modelId === 'slm-ultra') shortLabel = _t('slmUltraFastTitle', 'SmolLM2 360M (Ultra)');
     else if (modelId === 'slm-fast') shortLabel = _t('slmFastTitle', 'Qwen 0.5B (Fast)');
     else if (modelId === 'slm-balanced') shortLabel = _t('slmBalancedTitle', 'Qwen 1.5B (Balanced)');
     else if (modelId === 'slm-deep') shortLabel = _t('slmDeepTitle', 'Qwen 1.8B (Deep)');
@@ -1024,6 +1158,101 @@
         badges[i].style.color = '#337a4e';
       }
     }
+  }
+
+  var _llamaEngineBusy = false;
+
+  async function _refreshLlamaEngineBar() {
+    var bar = document.getElementById('slm-llama-bar');
+    if (!bar) return;
+    var isElec = Boolean(global.Desktop && typeof global.Desktop.isElectron === 'function' && global.Desktop.isElectron() && typeof global.Desktop.llamaGetStatus === 'function');
+    bar.classList.toggle('is-visible', isElec);
+    if (!isElec) return;
+
+    var statusEl = document.getElementById('slm-llama-status-text');
+    var dlBtn = document.getElementById('slm-llama-dl-btn');
+    var delBtn = document.getElementById('slm-llama-del-btn');
+    try {
+      var res = await global.Desktop.llamaGetStatus();
+      var installed = Boolean(res && res.ok && res.installed);
+      if (statusEl) {
+        statusEl.textContent = installed
+          ? _t('slmLlamaEngineInstalled', 'Engine Ready (GGUF + Vulkan/CPU)')
+          : _t('slmLlamaEngineMissing', 'Optional Engine Not Installed (Required for GGUF models)');
+      }
+      if (dlBtn) dlBtn.style.display = installed ? 'none' : 'inline-flex';
+      if (delBtn) delBtn.style.display = (installed && res.isUserTools) ? 'inline-flex' : 'none';
+    } catch (_) {}
+  }
+
+  async function _downloadLlamaEngineFromModal() {
+    if (_llamaEngineBusy) return;
+    if (!global.Desktop || typeof global.Desktop.llamaDownloadEngine !== 'function') return;
+
+    var dlBtn = document.getElementById('slm-llama-dl-btn');
+    var progWrap = document.getElementById('slm-llama-progress');
+    var progFill = document.getElementById('slm-llama-fill');
+    var progStatus = document.getElementById('slm-llama-prog-status');
+    var progPct = document.getElementById('slm-llama-pct');
+
+    _llamaEngineBusy = true;
+    if (dlBtn) dlBtn.disabled = true;
+    if (progWrap) progWrap.style.display = 'flex';
+    if (progFill) progFill.style.width = '0%';
+    if (progPct) progPct.textContent = '0%';
+
+    var unsub = null;
+    if (typeof global.Desktop.onLlamaDownloadProgress === 'function') {
+      unsub = global.Desktop.onLlamaDownloadProgress(function (prog) {
+        if (!prog) return;
+        var pct = Math.max(0, Math.min(100, Number(prog.percent) || 0));
+        if (progFill) progFill.style.width = pct + '%';
+        if (progPct) progPct.textContent = Math.round(pct) + '%';
+        if (progStatus) {
+          if (prog.phase === 'resolving') {
+            progStatus.textContent = _t('slmLlamaResolving', 'Finding latest llama.cpp release...');
+          } else if (prog.phase === 'extracting') {
+            progStatus.textContent = _t('slmLlamaExtracting', 'Extracting llama-server...');
+          } else if (prog.assetName) {
+            progStatus.textContent = prog.assetName;
+          }
+        }
+      });
+    }
+
+    try {
+      var res = await global.Desktop.llamaDownloadEngine();
+      if (!res || !res.ok) {
+        throw new Error((res && res.error) || _t('slmLlamaDownloadFailed', 'Failed to download llama.cpp engine'));
+      }
+      if (typeof global.showToast === 'function') {
+        global.showToast(_t('slmLlamaDownloadSuccess', 'llama.cpp engine installed and ready!'));
+      }
+    } catch (err) {
+      if (typeof global.showToast === 'function') {
+        global.showToast((err && err.message) || String(err), true);
+      }
+    } finally {
+      if (typeof unsub === 'function') unsub();
+      _llamaEngineBusy = false;
+      if (dlBtn) dlBtn.disabled = false;
+      if (progWrap) progWrap.style.display = 'none';
+      _refreshLlamaEngineBar();
+    }
+  }
+
+  async function _deleteLlamaEngineFromModal() {
+    if (_llamaEngineBusy) return;
+    if (!global.Desktop || typeof global.Desktop.llamaDeleteEngine !== 'function') return;
+    var ok = true;
+    if (typeof global.showConfirm === 'function') {
+      ok = await global.showConfirm(_t('slmLlamaRemoveConfirm', 'Remove the downloaded llama.cpp engine from user/tools/llama?'));
+    }
+    if (!ok) return;
+    try {
+      await global.Desktop.llamaDeleteEngine();
+      await _refreshLlamaEngineBar();
+    } catch (_) {}
   }
 
   function openSlmModelManager(options) {
@@ -1067,6 +1296,7 @@
   global.slmManagerSelectModel = slmManagerSelectModel;
   global.slmManagerDownloadModel = slmManagerDownloadModel;
   global.slmManagerDeleteModel = slmManagerDeleteModel;
+  global.slmManagerRenameModel = slmManagerRenameModel;
   global.syncActiveSlmEverywhere = _syncActiveSlmEverywhere;
 
 })(typeof window !== 'undefined' ? window : this);

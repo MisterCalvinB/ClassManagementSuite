@@ -698,6 +698,9 @@ const exposedApi = {
   slmDeleteModel(request) {
     return invoke('slm:delete-model', request);
   },
+  slmRenameModel(request) {
+    return invoke('slm:rename-model', request);
+  },
   slmDownloadModel(request) {
     return invoke('slm:download-model', request);
   },
@@ -762,6 +765,25 @@ const exposedApi = {
   },
   slmSaveStudioConfig(config) {
     return invoke('slm:save-studio-config', config);
+  },
+  llamaGetStatus() {
+    return invoke('llama:get-status');
+  },
+  llamaDownloadEngine() {
+    return invoke('llama:download-engine');
+  },
+  llamaDeleteEngine() {
+    return invoke('llama:delete-engine');
+  },
+  onLlamaDownloadProgress(callback) {
+    if (!ipcRenderer || typeof ipcRenderer.on !== 'function') return () => {};
+    const listener = (_event, data) => {
+      try { callback(data); } catch (e) { console.error('Llama download progress listener error:', e); }
+    };
+    ipcRenderer.on('llama:download-progress', listener);
+    return () => {
+      try { ipcRenderer.removeListener('llama:download-progress', listener); } catch (_) {}
+    };
   },
   getPathForFile(file) {
     if (webUtils && typeof webUtils.getPathForFile === 'function' && file) {

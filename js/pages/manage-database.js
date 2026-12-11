@@ -154,8 +154,9 @@
       const pickerVal = isValidHexColor(curVal)
         ? (curVal.length === 4 ? `#${curVal[1]}${curVal[1]}${curVal[2]}${curVal[2]}${curVal[3]}${curVal[3]}` : curVal)
         : '#16a34a';
+      const hasColorCss = curVal && ((window.UnifiedColorPicker && window.UnifiedColorPicker.isValidColor(curVal)) || isValidHexColor(curVal));
       return `<div class="mdb-color-field-wrap">
-        <input type="color" id="${id}_picker" value="${esc(pickerVal)}" title="${t('mdbColorPickerTooltip', 'Pick color')}" class="mdb-color-input-picker" data-mdb-input="color-picker" data-mdb-id="${esc(id)}">
+        <input type="color" id="${id}_picker" value="${esc(pickerVal)}"${hasColorCss ? ` data-color-css="${esc(curVal)}"` : ''} title="${t('mdbColorPickerTooltip', 'Pick color')}" class="mdb-color-input-picker" data-mdb-input="color-picker" data-mdb-id="${esc(id)}">
         <input type="text" id="${id}" value="${esc(curVal)}" placeholder="#16a34a" class="mdb-color-input-text" data-mdb-input="color-text" data-mdb-id="${esc(id)}">
         <div class="mdb-color-swatches">
           ${MDB_COLOR_PRESETS.map(sw => `<button type="button" class="mdb-color-swatch-btn" data-mdb-action="apply-swatch" data-mdb-id="${esc(id)}" data-mdb-color="${esc(sw.color)}" title="${esc(sw.label)}" style="background:${sw.color};"></button>`).join('')}
@@ -2556,8 +2557,9 @@
       const str = String(val);
       if (str === '[object Object]' || str.toLowerCase() === 'object object' || str.toLowerCase().includes('object object')) return '<span class="cell-empty">—</span>';
       if (isColorField(field, val) || isValidHexColor(str)) {
-        const hex = isValidHexColor(str) ? str.trim() : '#16a34a';
-        return `<span class="color-badge"><span class="color-dot" style="background:${esc(hex)};"></span>${esc(str)}</span>`;
+        const isCssColor = str.trim() && ((window.UnifiedColorPicker && window.UnifiedColorPicker.isValidColor(str)) || isValidHexColor(str));
+        const dotColor = isCssColor ? str.trim() : '#16a34a';
+        return `<span class="color-badge"><span class="color-dot" style="background:${esc(dotColor)};"></span>${esc(str)}</span>`;
       }
       if (field.isLong || str.length > 40 || str.includes('\n')) {
         return `<span class="mdb-cell-clamp" title="${esc(str)}">${esc(str)}</span>`;
@@ -2973,8 +2975,9 @@
         inputHtml = `<input type="number" class="cell-inline-input" value="${esc(strVal)}" />`;
       } else if (isColorField({ key, type }, strVal)) {
         const pickerHex = isValidHexColor(strVal) ? (strVal.trim().length === 4 ? `#${strVal.trim()[1]}${strVal.trim()[1]}${strVal.trim()[2]}${strVal.trim()[2]}${strVal.trim()[3]}${strVal.trim()[3]}` : strVal.trim()) : '#16a34a';
+        const hasColorCss = strVal.trim() && ((window.UnifiedColorPicker && window.UnifiedColorPicker.isValidColor(strVal)) || isValidHexColor(strVal));
         inputHtml = `<div class="cell-inline-color-wrap">
-          <input type="color" class="cell-inline-color-picker" value="${esc(pickerHex)}" data-mdb-input="inline-color-picker" title="Pick color" />
+          <input type="color" class="cell-inline-color-picker" value="${esc(pickerHex)}"${hasColorCss ? ` data-color-css="${esc(strVal.trim())}"` : ''} data-mdb-input="inline-color-picker" title="Pick color" />
           <input type="text" class="cell-inline-input" value="${esc(strVal)}" data-mdb-input="inline-color-text" />
         </div>`;
       } else {
@@ -3019,6 +3022,8 @@
         setTimeout(() => {
           if (_activeEditingTd === td) {
             if (td.contains(document.activeElement)) return;
+            const cpPop = document.querySelector('.cmt-cp-popover');
+            if (cpPop && cpPop.style.display !== 'none') return;
             commitCellEdit(td);
           }
         }, 120);
@@ -3165,6 +3170,7 @@
 
     document.addEventListener('mousedown', function (e) {
       if (_activeEditingTd && !_activeEditingTd.contains(e.target)) {
+        if (e.target && e.target.closest && e.target.closest('.cmt-cp-popover')) return;
         commitCellEdit(_activeEditingTd);
       }
     });
@@ -4816,6 +4822,7 @@
             $('bulk-err').textContent = e.message;
             return;
           }
+          normalizeRecords(records, S.typeKey);
           S.files[fi].records.push(...records);
           if (!await saveFile(fi)) { S.files[fi].records.splice(-records.length, records.length); return; }
           closeEdit();
@@ -7647,45 +7654,40 @@
     // AI PROMPT
     // ─────────────────────────────────────────────────────────────────────
     const AI_PROMPTS = {
-      wordbanks: `Give me a JSON array of vocabulary entries for: [PASTE WORDS HERE].
-Return ONLY valid JSON (array of objects), no markdown.
+      wordbanks: `Generate a JSON array of vocabulary entries for: [PASTE WORDS HERE].
+Return ONLY a valid JSON array (no markdown, no extra text).
 
 Format:
 [
   {
-    "word": "resilient",
+    "w": "resilient",
     "ipa": "rɪˈzɪl.i.ənt",
-    "partOfSpeech": "adjective",
-    "level": "B2",
-    "theme": "Character",
-    "french": "résilient",
-    "english": "resilient",
-    "german": "belastbar",
-    "italian": "resiliente",
-    "definition": "Able to recover quickly from difficulties.",
-    "exampleSentence": "She is a resilient person.",
-    "etymology": "From Latin resilientem, present participle of resilire (to rebound).",
-    "synonyms": ["tough", "adaptable"],
-    "antonyms": ["fragile"],
-    "otherForms": ["resilience", "resiliently"],
-    "hypernym": ["trait", "quality"],
-    "hyponym": [],
-    "keywords": ["character", "psychology"]
+    "pos": "adjective",
+    "lvl": "B2",
+    "thm": "Character",
+    "en": "resilient",
+    "fr": "résilient",
+    "de": "belastbar",
+    "it": "resiliente",
+    "def": "Able to recover quickly from difficulties.",
+    "ex": "After every setback, she bounced back stronger than before.",
+    "ety": "From Latin resilire (to rebound).",
+    "syn": ["tough", "adaptable"],
+    "ant": ["fragile"],
+    "frm": ["resilience", "resiliently"],
+    "hyper": ["trait", "quality"],
+    "hypo": [],
+    "kw": ["character", "psychology"]
   }
 ]
 
 Rules:
-- Include all fields shown above for every object.
-- Use British spelling.
-- "level" must be one of: A1, A2, B1, B2, C1, C2.
-- "partOfSpeech" should be lowercase (noun, verb, adjective, adverb, preposition, conjunction, pronoun, interjection, determiner).
-- "english" is the English form of the word (same as "word" when the source is English).
-- "french", "german", "italian" are translation strings; use "" if unknown.
-- "synonyms", "antonyms", "otherForms", "hypernym", "hyponym", and "keywords" must be arrays.
-- "hypernym": broader/more general category terms (e.g. "resilient" -> ["trait", "quality"]).
-- "hyponym": more specific subcategory terms (e.g. "emotion" -> ["joy", "fear", "anger"]).
-- No markdown, no comments, no explanation text.
-- exampleSentence should be a single sentence illustrating the word in context, not a definition or translation, and it must not use the actual word in the sentence.`,
+- British spelling.
+- "lvl": A1, A2, B1, B2, C1, or C2.
+- "pos": lowercase (noun, verb, adjective, adverb, etc.).
+- "ex": one natural context sentence without using the target word.
+- "hyper": broader categories; "hypo": narrower examples.
+- Omit unknown/empty fields or use "" / [].`,
 
       quotebanks: `Generate JSON for literary quote entries.
 Return ONLY valid JSON (array of objects), no markdown.

@@ -426,22 +426,72 @@
     (function _bindLauncherAiStatus() {
       var btn = document.getElementById('launcherAiStatusBtn');
       if (!btn || !global.SlmService) return;
-      function paint(state, progress) {
+      var lblEl = btn.querySelector('span:last-child');
+      var loadTimer = null;
+      var curStartedAt = 0;
+      var curState = '';
+      var curPct = null;
+
+      function stopLoadTimer() {
+        if (loadTimer) { clearInterval(loadTimer); loadTimer = null; }
+      }
+
+      function setStateClass(cls) {
+        if (btn.classList.contains(cls)) return;
         btn.classList.remove('is-idle', 'is-loading', 'is-ready');
+        btn.classList.add(cls);
+      }
+
+      function paintLoadingText() {
+        var s = Math.max(0, Math.floor((Date.now() - curStartedAt) / 1000));
+        var nextLbl = 'AI ' + s + 's';
+        if (lblEl && lblEl.textContent !== nextLbl) lblEl.textContent = nextLbl;
+        var pctStr = typeof curPct === 'number' ? (' ' + Math.round(curPct) + '%') : '';
+        var help = tr('slmStatusWarmingUp', 'Warming up AI model…') + pctStr + ' (' + s + 's)';
+        if (btn.getAttribute('data-hover-help') !== help) {
+          btn.setAttribute('data-hover-help', help);
+          btn.setAttribute('aria-label', help);
+        }
+      }
+
+      function paint(state, progress, meta) {
+        if (state === 'generating' && curState === 'ready') return;
         var help = '';
         if (state === 'loading') {
-          btn.classList.add('is-loading');
-          var pct = typeof progress === 'number' ? (' ' + Math.round(progress) + '%') : '';
-          help = tr('slmStatusWarmingUp', 'Warming up AI model…') + pct;
-        } else if (state === 'ready' || state === 'generating') {
-          btn.classList.add('is-ready');
-          help = tr('slmStatusReady', 'AI Ready');
+          curState = 'loading';
+          setStateClass('is-loading');
+          if (typeof progress === 'number') curPct = progress;
+          var timing = (global.SlmService.getLoadTiming && global.SlmService.getLoadTiming()) || {};
+          curStartedAt = (meta && meta.loadStartedAt) || timing.loadStartedAt || curStartedAt || Date.now();
+          paintLoadingText();
+          if (!loadTimer) {
+            loadTimer = setInterval(function () {
+              if (curState !== 'loading') { stopLoadTimer(); return; }
+              paintLoadingText();
+            }, 500);
+          }
+          return;
+        }
+        stopLoadTimer();
+        curStartedAt = 0;
+        curPct = null;
+        if (state === 'ready' || state === 'generating') {
+          curState = 'ready';
+          setStateClass('is-ready');
+          if (lblEl && lblEl.textContent !== 'AI') lblEl.textContent = 'AI';
+          var t2 = (global.SlmService.getLoadTiming && global.SlmService.getLoadTiming()) || {};
+          var durMs = (meta && meta.loadDurationMs) || t2.lastLoadDurationMs || 0;
+          help = tr('slmStatusReady', 'AI Ready') + (durMs > 0 ? (' (' + (durMs / 1000).toFixed(1) + 's)') : '');
         } else {
-          btn.classList.add('is-idle');
+          curState = 'idle';
+          setStateClass('is-idle');
+          if (lblEl && lblEl.textContent !== 'AI') lblEl.textContent = 'AI';
           help = tr('aisStatusIdle', 'AI Not Loaded');
         }
-        btn.setAttribute('data-hover-help', help);
-        btn.setAttribute('aria-label', help);
+        if (btn.getAttribute('data-hover-help') !== help) {
+          btn.setAttribute('data-hover-help', help);
+          btn.setAttribute('aria-label', help);
+        }
       }
       if (global.SlmService.isReady && global.SlmService.isReady()) paint('ready');
       else if (global.SlmService.isLoading && global.SlmService.isLoading()) paint('loading');
@@ -450,8 +500,8 @@
         global.SlmService.onStatusChange(function (evt) {
           if (!evt) return;
           var st = evt.state || evt.status;
-          if (st === 'loading') paint('loading', evt.progress);
-          else if (st === 'ready' || st === 'generating') paint('ready');
+          if (st === 'loading') paint('loading', evt.progress, evt);
+          else if (st === 'ready' || st === 'generating') paint(st, null, evt);
           else if (st === 'idle' || st === 'error') paint('idle');
         });
       }

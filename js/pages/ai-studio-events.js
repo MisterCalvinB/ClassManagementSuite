@@ -24,7 +24,10 @@
     if (modelChip) {
       modelChip.addEventListener('click', function () {
         if (typeof global.openSlmModelManager === 'function') {
-          global.openSlmModelManager({ onSelectModel: function () { app.refreshModelChip(); } });
+          global.openSlmModelManager({
+            onModelChanged: function () { app.refreshModelChip(); },
+            onSelectModel: function () { app.refreshModelChip(); }
+          });
         }
       });
     }
@@ -197,6 +200,15 @@
       });
     }
 
+    var reasoningChk = document.getElementById('ais-reasoning-chk');
+    if (reasoningChk) {
+      reasoningChk.addEventListener('change', function () {
+        var cfg = app.getConfig();
+        cfg.enableThinking = Boolean(reasoningChk.checked);
+        app.saveConfig();
+      });
+    }
+
     var qIn = document.getElementById('ais-question-input');
     if (qIn) {
       qIn.addEventListener('keydown', function (e) {
@@ -230,6 +242,22 @@
 
     var exportBtn = document.getElementById('ais-export-btn');
     if (exportBtn) exportBtn.addEventListener('click', function () { app.exportAnswer(); });
+
+    var followBtn = document.getElementById('ais-followup-btn');
+    if (followBtn) followBtn.addEventListener('click', function () { app.sendFollowUp(); });
+
+    var followIn = document.getElementById('ais-followup-input');
+    if (followIn) {
+      followIn.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          app.sendFollowUp();
+        }
+      });
+    }
+
+    var newChatBtn = document.getElementById('ais-new-chat-btn');
+    if (newChatBtn) newChatBtn.addEventListener('click', function () { app.clearChat(); });
   }
 
   document.addEventListener('DOMContentLoaded', function () {

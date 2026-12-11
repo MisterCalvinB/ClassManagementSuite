@@ -19,6 +19,7 @@
   var _lastAnswerText = '';
   var _lastSysPrompt = '';
   var _lastUserPrompt = '';
+  var _chatMessages = [];
   var _activePresetId = null;
   var _editingPresetId = null;
   var _genStartTime = 0;
@@ -70,23 +71,64 @@
     return teacher.concat(quick);
   }
 
-  function _updateStatusPill(state, progress) {
+  var _statusLoadTimer = null;
+  var _statusLoadStartedAt = 0;
+  var _statusPillState = '';
+  var _statusPillPct = null;
+
+  function _paintStudioLoadingText(txt) {
+    var s = Math.max(0, Math.floor((Date.now() - _statusLoadStartedAt) / 1000));
+    var pct = typeof _statusPillPct === 'number' ? (' ' + Math.round(_statusPillPct) + '%') : '';
+    var nextTxt = _t('slmStatusWarmingUp', 'Warming up AI model…') + pct + ' (' + s + 's)';
+    if (txt.textContent !== nextTxt) txt.textContent = nextTxt;
+  }
+
+  function _updateStatusPill(state, progress, meta) {
     var pill = document.getElementById('ais-status-pill');
     var txt = document.getElementById('ais-status-pill-text');
     if (!pill || !txt) return;
-    pill.classList.remove('is-idle', 'is-loading', 'is-ready');
+    if (state === 'generating' && _statusPillState === 'ready') return;
+    var setCls = function (cls) {
+      if (pill.classList.contains(cls)) return;
+      pill.classList.remove('is-idle', 'is-loading', 'is-ready');
+      pill.classList.add(cls);
+    };
     if (state === 'loading') {
-      pill.classList.add('is-loading');
-      var pct = typeof progress === 'number' ? (' ' + Math.round(progress) + '%') : '';
-      txt.textContent = _t('slmStatusWarmingUp', 'Warming up AI model…') + pct;
-    } else if (state === 'ready' || state === 'generating') {
-      pill.classList.add('is-ready');
-      txt.textContent = _t('slmStatusReady', 'AI Ready');
+      _statusPillState = 'loading';
+      setCls('is-loading');
+      if (typeof progress === 'number') _statusPillPct = progress;
+      var timing = (global.SlmService && global.SlmService.getLoadTiming) ? global.SlmService.getLoadTiming() : {};
+      _statusLoadStartedAt = (meta && meta.loadStartedAt) || timing.loadStartedAt || _statusLoadStartedAt || Date.now();
+      _paintStudioLoadingText(txt);
+      if (!_statusLoadTimer) {
+        _statusLoadTimer = setInterval(function () {
+          if (_statusPillState !== 'loading') {
+            clearInterval(_statusLoadTimer); _statusLoadTimer = null; return;
+          }
+          _paintStudioLoadingText(txt);
+        }, 500);
+      }
+      return;
+    }
+    if (_statusLoadTimer) { clearInterval(_statusLoadTimer); _statusLoadTimer = null; }
+    _statusLoadStartedAt = 0;
+    _statusPillPct = null;
+    if (state === 'ready' || state === 'generating') {
+      _statusPillState = 'ready';
+      setCls('is-ready');
+      var t2 = (global.SlmService && global.SlmService.getLoadTiming) ? global.SlmService.getLoadTiming() : {};
+      var durMs = (meta && meta.loadDurationMs) || t2.lastLoadDurationMs || 0;
+      var nextReady = _t('slmStatusReady', 'AI Ready') + (durMs > 0 ? (' (' + (durMs / 1000).toFixed(1) + 's)') : '');
+      if (txt.textContent !== nextReady) txt.textContent = nextReady;
     } else {
-      pill.classList.add('is-idle');
-      txt.textContent = _t('aisStatusIdle', 'AI Not Loaded');
+      _statusPillState = 'idle';
+      setCls('is-idle');
+      var nextIdle = _t('aisStatusIdle', 'AI Not Loaded');
+      if (txt.textContent !== nextIdle) txt.textContent = nextIdle;
     }
   }
+
+  var _lastChipModelId = '';
 
   async function _refreshModelChip() {
     var chipLabel = document.getElementById('ais-model-chip-label');
@@ -94,6 +136,7 @@
     try {
       var st = await global.SlmService.getStatus();
       var activeId = st.activeModelId || st.activeModel;
+      _lastChipModelId = activeId || '';
       var activeSpec = (st.models || []).find(function (m) { return m.id === activeId; });
       if (activeSpec) {
         var isInstalled = Boolean(activeSpec.isInstalled || activeSpec.installed);
@@ -262,12 +305,43 @@
     _renderPresets();
   }
 
+  function _renderChatThread() {
+    var answerEl = document.getElementById('ais-answer-content');
+    if (!answerEl) return null;
+    if (!_chatMessages.length) {
+      answerEl.innerHTML = '<span class="ais-answer-placeholder" data-i18n="aisAnswerPlaceholder">' +
+        _escapeHtml(_t('aisAnswerPlaceholder', 'Generated output will appear here once ready.')) + '</span>';
+      return null;
+    }
+    var thread = answerEl.querySelector('.ais-chat-thread');
+    if (!thread) {
+      answerEl.innerHTML = '';
+      thread = document.createElement('div');
+      thread.className = 'ais-chat-thread';
+      answerEl.appendChild(thread);
+    }
+    thread.innerHTML = '';
+    var lastAssistantEl = null;
+    _chatMessages.forEach(function (m) {
+      var bubble = document.createElement('div');
+      bubble.className = 'ais-msg ' + (m.role === 'user' ? 'ais-msg-user' : 'ais-msg-assistant');
+      bubble.innerHTML = m.role === 'user'
+        ? _escapeHtml(m.content || '').replace(/\r?\n/g, '<br>')
+        : _formatAnswerHtml(m.content || '…');
+      thread.appendChild(bubble);
+      if (m.role === 'assistant') lastAssistantEl = bubble;
+    });
+    answerEl.scrollTop = answerEl.scrollHeight;
+    return lastAssistantEl;
+  }
+
   function _setGenerating(running, statusMsg) {
     _isGenerating = !!running;
     var runBtn = document.getElementById('ais-run-btn');
     var stopBtn = document.getElementById('ais-stop-btn');
     var statusEl = document.getElementById('ais-gen-status');
     var hasAns = Boolean(_lastAnswerText && _lastAnswerText.trim());
+    var hasThread = _chatMessages.length > 0 || hasAns;
     if (runBtn) runBtn.disabled = _isGenerating;
     if (stopBtn) stopBtn.style.display = _isGenerating ? 'inline-flex' : 'none';
     if (statusEl && statusMsg !== undefined) statusEl.textContent = statusMsg;
@@ -275,6 +349,18 @@
       var b = document.getElementById(id);
       if (b) b.disabled = _isGenerating || !hasAns;
     });
+    var followBar = document.getElementById('ais-followup-bar');
+    var followIn = document.getElementById('ais-followup-input');
+    var followBtn = document.getElementById('ais-followup-btn');
+    var newChatBtn = document.getElementById('ais-new-chat-btn');
+    if (followBar) followBar.hidden = !hasThread;
+    if (followIn) followIn.disabled = _isGenerating;
+    if (followBtn) followBtn.disabled = _isGenerating;
+    if (newChatBtn) {
+      newChatBtn.hidden = !hasThread;
+      newChatBtn.style.display = hasThread ? 'inline-flex' : 'none';
+      newChatBtn.disabled = _isGenerating;
+    }
   }
 
   function _startTimer() {
@@ -316,7 +402,8 @@
     var ctxText = ctxIn ? ctxIn.value.trim() : '';
     var userPrompt = ctxText ? ('Context:\n' + ctxText + '\n\nTask: ' + question) : question;
     var isLong = _answerLength === 'long';
-    var maxTokens = isLong ? 420 : 140;
+    var enableThinking = Boolean(_studioConfig.enableThinking);
+    var maxTokens = isLong ? (enableThinking ? 768 : 420) : (enableThinking ? 384 : 140);
     var limitWords = 0;
     var chk = document.getElementById('ais-word-limit-chk');
     var num = document.getElementById('ais-word-limit-num');
@@ -332,15 +419,27 @@
 
     var answerEl = document.getElementById('ais-answer-content');
     var timeEl = document.getElementById('ais-answer-time');
-    if (answerEl) answerEl.textContent = _t('slmStatusGenerating', 'Generating…');
     if (timeEl) timeEl.textContent = '';
 
     _lastAnswerText = '';
     _lastSysPrompt = sysPrompt;
     _lastUserPrompt = userPrompt;
+    _chatMessages = [
+      { role: 'user', content: userPrompt },
+      { role: 'assistant', content: '' }
+    ];
+    var activeBubble = _renderChatThread();
     _startTimer();
     var alreadyReady = Boolean(global.SlmService.isReady && global.SlmService.isReady());
     _setGenerating(true, alreadyReady ? _t('slmStatusGenerating', 'Generating…') : _t('slmStatusWarmingUp', 'Warming up AI model…'));
+
+    var rafPending = false;
+    function flushAnswer() {
+      rafPending = false;
+      if (!activeBubble) return;
+      activeBubble.innerHTML = _formatAnswerHtml(_lastAnswerText || '…');
+      if (answerEl) answerEl.scrollTop = answerEl.scrollHeight;
+    }
 
     var sampling = _getSamplingParams(isLong);
     try {
@@ -351,18 +450,29 @@
         doSample: sampling.doSample,
         topK: sampling.topK,
         repetitionPenalty: 1.15,
+        enableThinking: enableThinking,
         maxNewTokens: maxTokens,
-        promptDownloadIfMissing: true
+        promptDownloadIfMissing: true,
+        onToken: function (_delta, fullSoFar) {
+          _lastAnswerText = String(fullSoFar || '').trimStart();
+          if (_chatMessages.length) _chatMessages[_chatMessages.length - 1].content = _lastAnswerText;
+          if (!rafPending) {
+            rafPending = true;
+            requestAnimationFrame(flushAnswer);
+          }
+        }
       });
       if (res && res.aborted) {
+        flushAnswer();
         _setGenerating(false, _t('slmStatusReady', 'AI Ready'));
         return;
       }
       if (!res || !res.ok) {
         throw new Error((res && res.error) || 'AI generation failed');
       }
-      _lastAnswerText = String(res.text || '').trim();
-      if (answerEl) answerEl.innerHTML = _formatAnswerHtml(_lastAnswerText);
+      _lastAnswerText = String(res.text || _lastAnswerText || '').trim();
+      if (_chatMessages.length) _chatMessages[_chatMessages.length - 1].content = _lastAnswerText;
+      flushAnswer();
       var elapsed = ((performance.now() - _genStartTime) / 1000).toFixed(1);
       if (timeEl) timeEl.textContent = elapsed + 's';
       _setGenerating(false, _t('boardAiDoneIn', 'Generated in {time}s').replace('{time}', elapsed));
@@ -391,6 +501,19 @@
     var baseText = _lastAnswerText;
     var isLong = _answerLength === 'long';
     var sampling = _getSamplingParams(isLong);
+    var answerEl = document.getElementById('ais-answer-content');
+    var bubbles = answerEl ? answerEl.querySelectorAll('.ais-msg-assistant') : [];
+    var activeBubble = bubbles.length ? bubbles[bubbles.length - 1] : null;
+    var rafPending = false;
+    function flushCont() {
+      rafPending = false;
+      if (activeBubble) {
+        activeBubble.innerHTML = _formatAnswerHtml(_lastAnswerText || '…');
+      } else if (answerEl) {
+        answerEl.innerHTML = _formatAnswerHtml(_lastAnswerText || '…');
+      }
+      if (answerEl) answerEl.scrollTop = answerEl.scrollHeight;
+    }
     _startTimer();
     _setGenerating(true, _t('slmStatusGenerating', 'Generating…'));
     try {
@@ -405,15 +528,26 @@
         doSample: sampling.doSample,
         topK: sampling.topK,
         repetitionPenalty: 1.15,
-        maxNewTokens: isLong ? 420 : 140
+        enableThinking: Boolean(_studioConfig.enableThinking),
+        maxNewTokens: isLong ? (_studioConfig.enableThinking ? 768 : 420) : (_studioConfig.enableThinking ? 384 : 140),
+        onToken: function (_delta, fullSoFar) {
+          var chunk = String(fullSoFar || '').trimStart();
+          var needsSpace = baseText && !/\s$/.test(baseText) && !/^[\s.,!?;:)'"\]]/.test(chunk);
+          _lastAnswerText = baseText + (needsSpace ? ' ' : '') + chunk;
+          if (_chatMessages.length) _chatMessages[_chatMessages.length - 1].content = _lastAnswerText;
+          if (!rafPending) {
+            rafPending = true;
+            requestAnimationFrame(flushCont);
+          }
+        }
       });
-      if (res && res.ok && res.text) {
+      if (res && res.ok && res.text && _lastAnswerText === baseText) {
         var chunk = String(res.text || '').trim();
         var needsSpace = baseText && !/\s$/.test(baseText) && !/^[\s.,!?;:)'"\]]/.test(chunk);
         _lastAnswerText = baseText + (needsSpace ? ' ' : '') + chunk;
-        var answerEl = document.getElementById('ais-answer-content');
-        if (answerEl) answerEl.innerHTML = _formatAnswerHtml(_lastAnswerText);
       }
+      if (_chatMessages.length) _chatMessages[_chatMessages.length - 1].content = _lastAnswerText;
+      flushCont();
       var elapsed = ((performance.now() - _genStartTime) / 1000).toFixed(1);
       var timeEl = document.getElementById('ais-answer-time');
       if (timeEl) timeEl.textContent = elapsed + 's';
@@ -423,6 +557,109 @@
     } finally {
       _stopTimer();
     }
+  }
+
+  async function sendFollowUp() {
+    if (_isGenerating || !global.SlmService) return;
+    var followIn = document.getElementById('ais-followup-input');
+    var followText = followIn ? followIn.value.trim() : '';
+    if (!followText) {
+      if (followIn) followIn.focus();
+      return;
+    }
+    if (followIn) followIn.value = '';
+
+    var isLong = _answerLength === 'long';
+    var enableThinking = Boolean(_studioConfig.enableThinking);
+    var maxTokens = isLong ? (enableThinking ? 768 : 420) : (enableThinking ? 384 : 140);
+    var sampling = _getSamplingParams(isLong);
+    var sysPrompt = _lastSysPrompt || global.SlmService.resolveSystemPrompt('ai-studio', _studioConfig);
+
+    _chatMessages.push({ role: 'user', content: followText });
+    var historyForModel = _chatMessages.slice();
+    _chatMessages.push({ role: 'assistant', content: '' });
+    var activeBubble = _renderChatThread();
+
+    var answerEl = document.getElementById('ais-answer-content');
+    var timeEl = document.getElementById('ais-answer-time');
+    if (timeEl) timeEl.textContent = '';
+
+    _lastAnswerText = '';
+    _startTimer();
+    _setGenerating(true, _t('slmStatusGenerating', 'Generating…'));
+
+    var rafPending = false;
+    function flushFollow() {
+      rafPending = false;
+      if (!activeBubble) return;
+      activeBubble.innerHTML = _formatAnswerHtml(_lastAnswerText || '…');
+      if (answerEl) answerEl.scrollTop = answerEl.scrollHeight;
+    }
+
+    var messages = (sysPrompt ? [{ role: 'system', content: sysPrompt }] : []).concat(historyForModel);
+    try {
+      var res = await global.SlmService.generateText({
+        messages: messages,
+        temperature: sampling.temperature,
+        doSample: sampling.doSample,
+        topK: sampling.topK,
+        repetitionPenalty: 1.15,
+        enableThinking: enableThinking,
+        maxNewTokens: maxTokens,
+        promptDownloadIfMissing: true,
+        onToken: function (_delta, fullSoFar) {
+          _lastAnswerText = String(fullSoFar || '').trimStart();
+          if (_chatMessages.length) _chatMessages[_chatMessages.length - 1].content = _lastAnswerText;
+          if (!rafPending) {
+            rafPending = true;
+            requestAnimationFrame(flushFollow);
+          }
+        }
+      });
+      if (res && res.aborted) {
+        flushFollow();
+        _setGenerating(false, _t('slmStatusReady', 'AI Ready'));
+        return;
+      }
+      if (!res || !res.ok) {
+        throw new Error((res && res.error) || 'AI generation failed');
+      }
+      _lastAnswerText = String(res.text || _lastAnswerText || '').trim();
+      if (_chatMessages.length) _chatMessages[_chatMessages.length - 1].content = _lastAnswerText;
+      flushFollow();
+      var elapsed = ((performance.now() - _genStartTime) / 1000).toFixed(1);
+      if (timeEl) timeEl.textContent = elapsed + 's';
+      _setGenerating(false, _t('boardAiDoneIn', 'Generated in {time}s').replace('{time}', elapsed));
+
+      _studioConfig.history = Array.isArray(_studioConfig.history) ? _studioConfig.history : [];
+      _studioConfig.history.unshift({
+        question: followText,
+        context: '',
+        answer: _lastAnswerText,
+        ts: Date.now()
+      });
+      if (_studioConfig.history.length > 25) _studioConfig.history.length = 25;
+      _renderHistory();
+      _saveConfig();
+    } catch (err) {
+      if (activeBubble) {
+        activeBubble.textContent = (err && err.message) ? err.message : _t('boardAiErrorGen', 'Generation failed — try again');
+      }
+      _setGenerating(false, _t('boardAiErrorGen', 'Generation failed — try again'));
+    } finally {
+      _stopTimer();
+    }
+  }
+
+  function clearChat() {
+    if (_isGenerating) return;
+    _chatMessages = [];
+    _lastAnswerText = '';
+    _lastUserPrompt = '';
+    _renderChatThread();
+    var timeEl = document.getElementById('ais-answer-time');
+    if (timeEl) timeEl.textContent = '';
+    _setGenerating(false, '');
   }
 
   async function copyAnswer() {
@@ -509,18 +746,27 @@
       global.SlmService.onStudioConfigChange(function (cfg) {
         if (cfg) {
           _studioConfig = cfg;
+          var rChk = document.getElementById('ais-reasoning-chk');
+          if (rChk) rChk.checked = Boolean(_studioConfig.enableThinking);
           _renderPresets();
           _syncSysPromptField();
         }
       });
       global.SlmService.onStatusChange(function (evt) {
         if (!evt) return;
-        _updateStatusPill(evt.state || evt.status, evt.progress);
+        var st = evt.state || evt.status;
+        _updateStatusPill(st, evt.progress, evt);
+        if ((st === 'loading' || st === 'ready') && evt.modelId && evt.modelId !== _lastChipModelId) {
+          _lastChipModelId = evt.modelId;
+          _refreshModelChip();
+        }
       });
     }
 
     var varSel = document.getElementById('ais-variation-select');
     if (varSel && _studioConfig.variationMode) varSel.value = _studioConfig.variationMode;
+    var reasoningChk = document.getElementById('ais-reasoning-chk');
+    if (reasoningChk) reasoningChk.checked = Boolean(_studioConfig.enableThinking);
 
     _renderPresets();
     _renderHistory();
@@ -575,6 +821,8 @@
     init: init,
     runGeneration: runGeneration,
     continueGeneration: continueGeneration,
+    sendFollowUp: sendFollowUp,
+    clearChat: clearChat,
     useAnswerAsInput: function () {
       if (!_lastAnswerText) return;
       var ctxBox = document.getElementById('ais-context-box');
@@ -612,7 +860,12 @@
       if (ctxIn) ctxIn.value = item.context || '';
       if (ctxBox) ctxBox.classList.toggle('visible', Boolean(item.context));
       _lastAnswerText = item.answer || '';
-      if (ansEl) ansEl.innerHTML = _formatAnswerHtml(_lastAnswerText);
+      _lastUserPrompt = item.question || '';
+      _chatMessages = [
+        { role: 'user', content: _lastUserPrompt },
+        { role: 'assistant', content: _lastAnswerText }
+      ];
+      _renderChatThread();
       _setGenerating(false);
     },
     clearHistory: async function () {

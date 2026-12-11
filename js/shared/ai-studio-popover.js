@@ -173,6 +173,7 @@
 
     var _popEl = null;
     var _isGenerating = false;
+    var _activeRunId = 0;
     var _contextDismissed = false;
     var _activeCtx = null;
     var _lastAnswerText = '';
@@ -185,6 +186,7 @@
     var _studioConfig = { systemPrompt: '', variationMode: 'balanced', customPresets: [], toolOverrides: {} };
     var _genStartTime = 0;
     var _timerInterval = null;
+    var _lastChipModelId = '';
 
     var DEFAULT_QUICK = [
       { key: 'meaning', label: function () { return _t('boardAiQuickMeaning', 'Meaning'); }, prompt: function () { return _t('boardAiQuickMeaningPrompt', 'Give a clear, simple definition of this word:'); } },
@@ -270,6 +272,7 @@
       try {
         var st = await global.SlmService.getStatus();
         var activeId = st.activeModelId || st.activeModel;
+        _lastChipModelId = activeId || '';
         var activeSpec = (st.models || []).find(function (m) { return m.id === activeId; });
         if (activeSpec) {
           var isInstalled = Boolean(activeSpec.isInstalled || activeSpec.installed);
@@ -412,7 +415,7 @@
       _el('close-btn').addEventListener('click', closePopover);
       _el('model-chip-btn').addEventListener('click', function () {
         if (typeof global.openSlmModelManager === 'function') {
-          global.openSlmModelManager({ onSelectModel: _refreshModelChip });
+          global.openSlmModelManager({ onModelChanged: _refreshModelChip, onSelectModel: _refreshModelChip });
         }
       });
       _el('open-studio-btn').addEventListener('click', function () {
@@ -530,6 +533,7 @@
       });
       _el('run-btn').addEventListener('click', askQuestion);
       _el('stop-btn').addEventListener('click', function () {
+        _activeRunId++;
         if (global.SlmService) global.SlmService.abort();
         _stopTimer();
         _setGenerating(false, _t('slmStatusReady', 'AI Ready'));
@@ -582,8 +586,16 @@
           if (st === 'loading') {
             var pct = typeof evt.progress === 'number' ? (' ' + Math.round(evt.progress) + '%') : '';
             statusEl.textContent = _t('slmStatusWarmingUp', 'Warming up AI model…') + pct;
+            if (evt.modelId && evt.modelId !== _lastChipModelId) {
+              _lastChipModelId = evt.modelId;
+              _refreshModelChip();
+            }
           } else if (st === 'ready') {
             statusEl.textContent = _t('slmStatusReady', 'AI Ready');
+            if (evt.modelId && evt.modelId !== _lastChipModelId) {
+              _lastChipModelId = evt.modelId;
+              _refreshModelChip();
+            }
           }
         });
       }
@@ -658,9 +670,22 @@
       var question = qIn ? qIn.value.trim() : '';
       if (!question) { if (qIn) qIn.focus(); return; }
 
-      var st = await global.SlmService.getStatus();
+      var runId = ++_activeRunId;
+      _setGenerating(true, _t('slmStatusGenerating', 'Generating…'));
+
+      var st;
+      try {
+        st = await global.SlmService.getStatus();
+      } catch (statusErr) {
+        if (runId !== _activeRunId) return;
+        _setGenerating(false, _t('boardAiErrorGen', 'Generation failed — try again'));
+        return;
+      }
+      if (runId !== _activeRunId) return;
+
       var activeSpec = (st.models || []).find(function (m) { return m.id === (st.activeModelId || st.activeModel); });
       if (!activeSpec || !(activeSpec.isInstalled || activeSpec.installed)) {
+        _setGenerating(false, _t('slmStatusReady', 'AI Ready'));
         if (typeof adapter.toast === 'function') adapter.toast(_t('slmErrorNotInstalled', 'The selected AI model is not downloaded yet.'), true);
         if (typeof global.openSlmModelManager === 'function') global.openSlmModelManager({ onSelectModel: _refreshModelChip });
         return;
@@ -680,7 +705,7 @@
       _clamp();
 
       var unsub = global.SlmService.onStatusChange(function (evt) {
-        if (!_isGenerating || !evt) return;
+        if (runId !== _activeRunId || !_isGenerating || !evt) return;
         var evState = evt.state || evt.status;
         if (evState === 'loading') {
           var pct = typeof evt.progress === 'number' ? (' ' + Math.round(evt.progress) + '%') : '';
@@ -705,6 +730,14 @@
       _lastSysPrompt = sysPrompt;
       _lastUserPrompt = userPrompt;
 
+      var rafPending = false;
+      function flushAnswer() {
+        rafPending = false;
+        if (runId !== _activeRunId || !answerContent) return;
+        answerContent.innerHTML = _formatAnswerHtml(_lastAnswerText || '…');
+        answerContent.scrollTop = answerContent.scrollHeight;
+      }
+
       var autoStoppedForCap = false;
       var genPromise = null;
       try {
@@ -718,6 +751,7 @@
           maxNewTokens: maxTokens,
           promptDownloadIfMissing: false,
           onToken: function (_delta, fullSoFar) {
+            if (runId !== _activeRunId) return;
             var nextText = String(fullSoFar || '').trimStart();
             if (itemCap > 0) {
               var capped = _trimCommaList(nextText, itemCap);
@@ -728,10 +762,16 @@
               }
             }
             _lastAnswerText = nextText;
+            if (!rafPending) {
+              rafPending = true;
+              requestAnimationFrame(flushAnswer);
+            }
           }
         });
         var res = await genPromise;
+        if (runId !== _activeRunId) return;
         if (res && res.aborted && !autoStoppedForCap) {
+          flushAnswer();
           _setGenerating(false, _t('slmStatusReady', 'AI Ready'));
           return;
         }
@@ -744,30 +784,36 @@
         } else if (itemCap > 0 && _lastAnswerText) {
           _lastAnswerText = _trimCommaList(_lastAnswerText, itemCap).text;
         }
-        if (answerContent) {
-          answerContent.innerHTML = _formatAnswerHtml(_lastAnswerText || '…');
-          answerContent.scrollTop = answerContent.scrollHeight;
-        }
+        flushAnswer();
         var elapsed = ((performance.now() - _genStartTime) / 1000).toFixed(1);
         if (answerTime) answerTime.textContent = elapsed + 's';
         _setGenerating(false, _t('boardAiDoneIn', 'Generated in {time}s').replace('{time}', elapsed));
         _clamp();
       } catch (err) {
+        if (runId !== _activeRunId) return;
         if (answerContent) answerContent.textContent = (err && err.message) ? err.message : _t('boardAiErrorGen', 'Generation failed — try again');
         _setGenerating(false, _t('boardAiErrorGen', 'Generation failed — try again'));
       } finally {
-        _stopTimer();
+        if (runId === _activeRunId) _stopTimer();
         if (typeof unsub === 'function') unsub();
       }
     }
 
     async function continueAnswer() {
       if (_isGenerating || !_lastAnswerText || !global.SlmService) return;
+      var runId = ++_activeRunId;
       var answerContent = _el('answer-content');
       var answerTime = _el('answer-time');
       var baseText = _lastAnswerText;
       var isLong = _answerLength === 'long';
       var sampling = _getSamplingParams(isLong);
+      var rafPending = false;
+      function flushCont() {
+        rafPending = false;
+        if (runId !== _activeRunId || !answerContent) return;
+        answerContent.innerHTML = _formatAnswerHtml(_lastAnswerText || '…');
+        answerContent.scrollTop = answerContent.scrollHeight;
+      }
       _startTimer();
       _setGenerating(true, _t('slmStatusGenerating', 'Generating…'));
       try {
@@ -783,25 +829,34 @@
           topK: sampling.topK,
           repetitionPenalty: 1.15,
           maxNewTokens: isLong ? 360 : 120,
-          promptDownloadIfMissing: false
+          promptDownloadIfMissing: false,
+          onToken: function (_delta, fullSoFar) {
+            if (runId !== _activeRunId) return;
+            var chunk = String(fullSoFar || '').trimStart();
+            var needsSpace = baseText && !/\s$/.test(baseText) && !/^[\s.,!?;:)'"\]]/.test(chunk);
+            _lastAnswerText = baseText + (needsSpace ? ' ' : '') + chunk;
+            if (!rafPending) {
+              rafPending = true;
+              requestAnimationFrame(flushCont);
+            }
+          }
         });
-        if (res && res.ok && res.text) {
+        if (runId !== _activeRunId) return;
+        if (res && res.ok && res.text && _lastAnswerText === baseText) {
           var chunk = String(res.text || '').trim();
           var needsSpace = baseText && !/\s$/.test(baseText) && !/^[\s.,!?;:)'"\]]/.test(chunk);
           _lastAnswerText = baseText + (needsSpace ? ' ' : '') + chunk;
-          if (answerContent) {
-            answerContent.innerHTML = _formatAnswerHtml(_lastAnswerText);
-            answerContent.scrollTop = answerContent.scrollHeight;
-          }
         }
+        flushCont();
         var elapsed = ((performance.now() - _genStartTime) / 1000).toFixed(1);
         if (answerTime) answerTime.textContent = elapsed + 's';
         _setGenerating(false, _t('boardAiDoneIn', 'Generated in {time}s').replace('{time}', elapsed));
         _clamp();
       } catch (_) {
+        if (runId !== _activeRunId) return;
         _setGenerating(false, _t('boardAiErrorGen', 'Generation failed — try again'));
       } finally {
-        _stopTimer();
+        if (runId === _activeRunId) _stopTimer();
       }
     }
 

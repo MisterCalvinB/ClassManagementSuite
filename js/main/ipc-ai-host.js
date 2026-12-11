@@ -1,5 +1,7 @@
-// Shared AI Host window broker and AI Studio config IPC handlers
+// Shared AI Host window broker, llama.cpp sidecar router, and AI Studio config IPC handlers
 'use strict';
+
+const { createLlamaServerHost, findGgufFileInDir } = require('./llama-server-host');
 
 function registerAiHostIpc(ctx) {
   const {
@@ -10,18 +12,35 @@ function registerAiHostIpc(ctx) {
     fsSync,
     path,
     ROOT_DIR,
-    getWritableRootDir
+    getWritableRootDir,
+    auditLog
   } = ctx;
+
+  function _logAi(level, source, message, extra) {
+    if (typeof auditLog !== 'function') return;
+    try {
+      auditLog(Object.assign({
+        level: level || 'ai',
+        source: source || 'ai-host',
+        message: String(message || '')
+      }, extra || {}));
+    } catch (_) {}
+  }
 
   let aiHostWindow = null;
   let aiHostReadyPromise = null;
+  let activeBackend = 'onnx'; // 'onnx' | 'llama.cpp'
   const requestTargets = new Map(); // requestId -> webContentsId
   let hostState = {
     isReady: false,
     isLoading: false,
     activeModelId: '',
-    progress: 0
+    activeBackend: 'onnx',
+    progress: 0,
+    loadStartedAt: 0,
+    lastLoadDurationMs: 0
   };
+  const llamaHost = createLlamaServerHost(ctx);
 
   function getStudioConfigPath() {
     return path.join(getWritableRootDir(), 'user', 'ai-studio-config.json');
@@ -31,6 +50,7 @@ function registerAiHostIpc(ctx) {
     return {
       systemPrompt: '',
       variationMode: 'balanced',
+      enableThinking: false,
       customPresets: [],
       toolOverrides: {},
       history: []
@@ -112,6 +132,7 @@ function registerAiHostIpc(ctx) {
 
       aiHostWindow = hostWin;
       hostWin._isAiHostWindow = true;
+      _logAi('ai', 'ai-host', 'Spawned shared AI Host window (id=' + hostWin.id + ')');
 
       hostWin.webContents.once('did-finish-load', () => {
         resolve(hostWin);
@@ -156,6 +177,7 @@ function registerAiHostIpc(ctx) {
     });
 
     app.on('before-quit', () => {
+      llamaHost.stopServer(null).catch(() => {});
       if (aiHostWindow && !aiHostWindow.isDestroyed()) {
         try { aiHostWindow.destroy(); } catch (_) {}
         aiHostWindow = null;
@@ -164,7 +186,66 @@ function registerAiHostIpc(ctx) {
     });
   }
 
+  function resolveBackendForModel(modelId, basePath, modelMeta) {
+    if (modelMeta && modelMeta.backend === 'llama.cpp') return 'llama.cpp';
+    if (modelMeta && (modelMeta.ggufFile || modelMeta.ggufPath)) return 'llama.cpp';
+    if (!modelId) return activeBackend || 'onnx';
+    const rootDir = basePath || path.join(getWritableRootDir(), 'user', 'models', 'slm');
+    const modelDir = path.join(rootDir, modelId);
+    try {
+      const metaPath = path.join(modelDir, 'slm-meta.json');
+      if (fsSync.existsSync(metaPath)) {
+        const meta = JSON.parse(fsSync.readFileSync(metaPath, 'utf8'));
+        if (meta && meta.backend === 'llama.cpp') return 'llama.cpp';
+      }
+    } catch (_) {}
+    if (findGgufFileInDir(modelDir, fsSync, path)) return 'llama.cpp';
+    return 'onnx';
+  }
+
+  async function ensureExclusiveBackend(targetBackend) {
+    if (targetBackend === 'llama.cpp') {
+      if (aiHostWindow && !aiHostWindow.isDestroyed() && aiHostWindow.webContents && !aiHostWindow.webContents.isDestroyed()) {
+        try { aiHostWindow.webContents.send('slm:host-command', { type: 'terminate' }); } catch (_) {}
+      }
+      activeBackend = 'llama.cpp';
+      hostState.activeBackend = 'llama.cpp';
+    } else {
+      if (llamaHost.isRunning()) {
+        await llamaHost.stopServer(null);
+      }
+      activeBackend = 'onnx';
+      hostState.activeBackend = 'onnx';
+    }
+  }
+
   async function sendHostCommand(cmd) {
+    const modelId = (cmd && cmd.modelId) || hostState.activeModelId || '';
+    const targetBackend = (cmd && cmd.type === 'terminate')
+      ? activeBackend
+      : resolveBackendForModel(modelId, cmd && cmd.basePath, cmd && cmd.modelMeta);
+
+    if (cmd && cmd.type === 'terminate') {
+      await llamaHost.stopServer(null);
+      if (aiHostWindow && !aiHostWindow.isDestroyed() && aiHostWindow.webContents && !aiHostWindow.webContents.isDestroyed()) {
+        aiHostWindow.webContents.send('slm:host-command', cmd);
+      }
+      return;
+    }
+
+    await ensureExclusiveBackend(targetBackend);
+
+    if (targetBackend === 'llama.cpp') {
+      if (cmd.type === 'init' || cmd.type === 'switch-model') {
+        llamaHost.ensureServer(modelId, cmd.basePath || '', cmd.modelMeta || null, handleHostPayload).catch(() => {});
+      } else if (cmd.type === 'generate') {
+        llamaHost.generate(cmd, handleHostPayload).catch(() => {});
+      } else if (cmd.type === 'abort') {
+        llamaHost.abort(cmd.requestId || '');
+      }
+      return;
+    }
+
     const hostWin = await ensureAiHostWindow();
     if (!hostWin || hostWin.isDestroyed() || !hostWin.webContents || hostWin.webContents.isDestroyed()) {
       throw new Error('AI Host window is unavailable');
@@ -172,33 +253,53 @@ function registerAiHostIpc(ctx) {
     hostWin.webContents.send('slm:host-command', cmd);
   }
 
-  ipcMain.on('slm:host-emit', (_event, payload) => {
+  function handleHostPayload(payload) {
     if (!payload || !payload.type) return;
 
     if (payload.type === 'model-loading') {
       hostState.isReady = false;
       hostState.isLoading = true;
+      if (!hostState.loadStartedAt) hostState.loadStartedAt = Date.now();
       hostState.activeModelId = payload.modelId || hostState.activeModelId;
       hostState.progress = 0;
-      broadcastToToolWindows(payload);
+      _logAi('ai', 'ai-host', `Loading SLM model: ${hostState.activeModelId || 'unknown'}`);
+      broadcastToToolWindows(Object.assign({}, payload, { loadStartedAt: hostState.loadStartedAt }));
     } else if (payload.type === 'model-load-progress') {
       hostState.isLoading = true;
       hostState.progress = payload.progress || 0;
-      broadcastToToolWindows(payload);
+      broadcastToToolWindows(Object.assign({}, payload, { loadStartedAt: hostState.loadStartedAt }));
     } else if (payload.type === 'model-ready') {
       hostState.isReady = true;
       hostState.isLoading = false;
+      if (hostState.loadStartedAt) {
+        hostState.lastLoadDurationMs = Math.max(0, Date.now() - hostState.loadStartedAt);
+        hostState.loadStartedAt = 0;
+      }
       hostState.activeModelId = payload.modelId || hostState.activeModelId;
       hostState.progress = 100;
-      broadcastToToolWindows(payload);
+      _logAi(
+        'ai',
+        'ai-host',
+        `SLM model ready: ${hostState.activeModelId || 'unknown'}${hostState.lastLoadDurationMs ? ` (${hostState.lastLoadDurationMs}ms)` : ''}`,
+        hostState.lastLoadDurationMs ? { durationMs: hostState.lastLoadDurationMs } : undefined
+      );
+      broadcastToToolWindows(Object.assign({}, payload, { loadDurationMs: hostState.lastLoadDurationMs }));
     } else if (payload.type === 'model-error') {
       hostState.isReady = false;
       hostState.isLoading = false;
+      hostState.loadStartedAt = 0;
+      _logAi('error', 'ai-host', `SLM model error (${payload.modelId || hostState.activeModelId || 'unknown'}): ${payload.error || 'Unknown error'}`, { payload });
       broadcastToToolWindows(payload);
     } else if (payload.type === 'disposed') {
       hostState.isReady = false;
       hostState.isLoading = false;
+      hostState.loadStartedAt = 0;
+      _logAi('ai', 'ai-host', 'SLM worker disposed / unloaded');
       broadcastToToolWindows(payload);
+    } else if (payload.type === 'worker-log') {
+      _logAi('ai', 'slm-worker', payload.message || '');
+    } else if (payload.type === 'worker-error') {
+      _logAi('error', 'slm-worker', `SLM worker error: ${payload.error || 'Unknown error'}`, { payload });
     } else if (payload.type === 'generate-token') {
       const targetId = payload.requestId ? requestTargets.get(payload.requestId) : null;
       if (targetId) sendToTarget(targetId, payload);
@@ -209,8 +310,32 @@ function registerAiHostIpc(ctx) {
     ) {
       const targetId = payload.requestId ? requestTargets.get(payload.requestId) : null;
       if (payload.requestId) requestTargets.delete(payload.requestId);
+      if (payload.type === 'generate-result') {
+        _logAi(
+          'ai',
+          'ai-host',
+          `SLM generated ${payload.tokenCount || 0} tokens (${payload.tokensPerSec || 0} tok/s, ${payload.durationMs || 0}ms)`,
+          {
+            durationMs: typeof payload.durationMs === 'number' ? payload.durationMs : undefined,
+            payload: {
+              requestId: payload.requestId,
+              modelId: payload.modelId || hostState.activeModelId,
+              tokenCount: payload.tokenCount || 0,
+              tokensPerSec: payload.tokensPerSec || 0
+            }
+          }
+        );
+      } else if (payload.type === 'generate-aborted') {
+        _logAi('ai', 'ai-host', `SLM generation aborted (${payload.requestId || 'unknown'})`);
+      } else {
+        _logAi('error', 'ai-host', `SLM generation error: ${payload.error || 'Unknown error'}`, { payload });
+      }
       if (targetId) sendToTarget(targetId, payload);
     }
+  }
+
+  ipcMain.on('slm:host-emit', (_event, payload) => {
+    handleHostPayload(payload);
   });
 
   ipcMain.handle('slm:host-get-state', async () => {
@@ -224,6 +349,7 @@ function registerAiHostIpc(ctx) {
         return { ok: true, modelId: hostState.activeModelId, alreadyReady: hostState.isReady, alreadyLoading: hostState.isLoading };
       }
       hostState.isLoading = true;
+      if (!hostState.loadStartedAt) hostState.loadStartedAt = Date.now();
       if (reqId) hostState.activeModelId = reqId;
       await sendHostCommand({
         type: 'init',
@@ -253,10 +379,14 @@ function registerAiHostIpc(ctx) {
 
   ipcMain.handle('slm:host-abort', async (_event, request = {}) => {
     try {
-      await sendHostCommand({
-        type: 'abort',
-        requestId: request.requestId || ''
-      });
+      const reqId = request.requestId || '';
+      llamaHost.abort(reqId);
+      if (activeBackend !== 'llama.cpp') {
+        await sendHostCommand({
+          type: 'abort',
+          requestId: reqId
+        });
+      }
       return { ok: true };
     } catch (err) {
       return { ok: false, error: err && err.message ? err.message : String(err) };
@@ -298,7 +428,9 @@ function registerAiHostIpc(ctx) {
     } catch (_) {}
     if (!activeModel) return null;
     const modelDir = path.join(slmDir, activeModel);
-    if (!fsSync.existsSync(path.join(modelDir, 'config.json'))) return null;
+    const hasConfig = fsSync.existsSync(path.join(modelDir, 'config.json'));
+    const hasGguf = Boolean(findGgufFileInDir(modelDir, fsSync, path));
+    if (!hasConfig && !hasGguf) return null;
     let modelMeta = null;
     try {
       const metaPath = path.join(modelDir, 'slm-meta.json');
@@ -314,6 +446,10 @@ function registerAiHostIpc(ctx) {
   }
 
   return {
+    getHostState: () => Object.assign({
+      hostWindowOpen: Boolean(aiHostWindow && !aiHostWindow.isDestroyed()),
+      activeRequests: requestTargets.size
+    }, hostState),
     warmUpHost: async (opts = {}) => {
       try {
         const launchInfo = opts.modelId ? opts : resolveActiveSlmLaunchInfo();
@@ -322,6 +458,7 @@ function registerAiHostIpc(ctx) {
           return { ok: true, alreadyWarmingOrReady: true };
         }
         hostState.isLoading = true;
+        if (!hostState.loadStartedAt) hostState.loadStartedAt = Date.now();
         hostState.activeModelId = launchInfo.modelId;
         await sendHostCommand({
           type: 'init',

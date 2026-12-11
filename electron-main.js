@@ -4413,6 +4413,7 @@ function applyPresentationDefaultBounds(targetWindow, sourceWindow, toolId, over
   return false;
 }
 
+let aiHostIpcRef = null;
 const { registerAuditIpc } = require('./js/main/ipc-audit');
 const {
   auditLog: _auditLog,
@@ -4422,7 +4423,8 @@ const {
   app, BrowserWindow, ipcMain, path, fsSync,
   ROOT_DIR, PAGE_FILES, getLoadedPageFile, getWritableRootDir,
   setupWindowExternalLinkHandling,
-  getClassroomServerStatus: () => ({ running: false, port: null })
+  getClassroomServerStatus: () => ({ running: false, port: null }),
+  getAiHostState: () => (aiHostIpcRef && typeof aiHostIpcRef.getHostState === 'function' ? aiHostIpcRef.getHostState() : null)
 });
 _instrumentIpcMain(ipcMain);
 
@@ -4713,8 +4715,10 @@ registerMediaAiIpc({
 const { registerAiHostIpc } = require('./js/main/ipc-ai-host');
 const aiHostIpc = registerAiHostIpc({
   app, BrowserWindow, ipcMain, fs, fsSync, path,
-  ROOT_DIR, getWritableRootDir
+  ROOT_DIR, getWritableRootDir,
+  auditLog: _auditLog
 });
+aiHostIpcRef = aiHostIpc;
 
 app.whenReady().then(async () => {
   startMemoryHeartbeat();

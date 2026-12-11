@@ -13,7 +13,8 @@ function registerAuditIpc(ctx) {
     getLoadedPageFile,
     getWritableRootDir,
     setupWindowExternalLinkHandling,
-    getClassroomServerStatus
+    getClassroomServerStatus,
+    getAiHostState
   } = ctx;
 
   const RING_BUFFER_MAX = 5000;
@@ -259,12 +260,17 @@ function registerAuditIpc(ctx) {
   function _buildRemedyHint(kind, metrics, correlated) {
     const counts = Object.create(null);
     let slowItem = null;
-    let hasAiEvent = false;
+    let hasAiEvent = Boolean(metrics && (metrics.topProcess === 'ai-host.html' || metrics.topProcess === 'ai-studio.html'));
     for (let i = 0; i < correlated.length; i++) {
       const ev = correlated[i];
       const key = `${ev.source}:${ev.level}`;
       counts[key] = (counts[key] || 0) + 1;
-      if (ev.level === 'ai' || /\[(SlmWorker|SLM|Whisper|SpeechTranscriber|AI)\]/i.test(ev.message || '')) {
+      if (
+        ev.level === 'ai' ||
+        ev.source === 'ai-host' ||
+        ev.source === 'ai-host.html' ||
+        /\[(SlmWorker|SlmService|SLM|Whisper|SpeechTranscriber|AiHost|AiStudio|AiStudioPopover|AiSystemPromptModal|BoardAI|DocEditorAI|AI)\]/i.test(ev.message || '')
+      ) {
         hasAiEvent = true;
       }
       if (typeof ev.durationMs === 'number' && (!slowItem || ev.durationMs > slowItem.durationMs)) {
@@ -559,19 +565,24 @@ function registerAuditIpc(ctx) {
       }
       return origOn(channel, (event, ...args) => {
         if (isAuditActive()) {
-          let sourceWin = 'unknown';
-          try {
-            const win = BrowserWindow.fromWebContents(event.sender);
-            if (win && !win.isDestroyed()) {
-              sourceWin = getLoadedPageFile(win) || `win#${win.id}`;
-            }
-          } catch (_) {}
-          auditLog({
-            level: 'ipc',
-            source: sourceWin,
-            message: `send ${channel}`,
-            payload: args.length ? (args.length === 1 ? args[0] : args) : undefined
-          });
+          const isStreamingHostTick = channel === 'slm:host-emit' &&
+            args[0] && (args[0].type === 'generate-token' || args[0].type === 'model-load-progress');
+          if (!isStreamingHostTick) {
+            let sourceWin = 'unknown';
+            try {
+              const win = BrowserWindow.fromWebContents(event.sender);
+              if (win && !win.isDestroyed()) {
+                sourceWin = getLoadedPageFile(win) || `win#${win.id}`;
+              }
+            } catch (_) {}
+            const isAi = typeof channel === 'string' && /^(slm|whisper):/.test(channel);
+            auditLog({
+              level: isAi ? 'ai' : 'ipc',
+              source: sourceWin,
+              message: `send ${channel}`,
+              payload: args.length ? (args.length === 1 ? args[0] : args) : undefined
+            });
+          }
         }
         return listener(event, ...args);
       });
@@ -655,6 +666,12 @@ function registerAuditIpc(ctx) {
         serverStatus = getClassroomServerStatus() || serverStatus;
       } catch (_) {}
     }
+    let aiHostState = null;
+    if (typeof getAiHostState === 'function') {
+      try {
+        aiHostState = getAiHostState() || null;
+      } catch (_) {}
+    }
     return {
       enabled: isAuditActive(),
       startOnLaunch: _startOnLaunch,
@@ -670,6 +687,7 @@ function registerAuditIpc(ctx) {
         rssMB: Math.round(mem.rss / (1024 * 1024))
       },
       server: serverStatus,
+      aiHost: aiHostState,
       bufferSize: _ringBuffer.length,
       perf: _getPerfSnapshot()
     };

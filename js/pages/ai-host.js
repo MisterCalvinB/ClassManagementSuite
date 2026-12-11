@@ -7,11 +7,15 @@
   'use strict';
 
   var worker = null;
+  var currentWorkerModelId = '';
 
   function ensureWorker() {
     if (worker) return worker;
     worker = new Worker('../js/workers/slm-worker.js');
     worker.onmessage = function (e) {
+      if (e.data && e.data.type === 'model-ready' && e.data.modelId) {
+        currentWorkerModelId = e.data.modelId;
+      }
       if (window.electronApi && typeof window.electronApi.slmHostEmit === 'function') {
         window.electronApi.slmHostEmit(e.data);
       }
@@ -34,8 +38,26 @@
         if (worker) {
           try { worker.terminate(); } catch (_) {}
           worker = null;
+          currentWorkerModelId = '';
         }
         return;
+      }
+      if (cmd.type === 'switch-model' && worker && cmd.modelId && cmd.modelId !== currentWorkerModelId) {
+        // Terminate old worker to immediately release ONNX WASM linear memory back to the OS.
+        try { worker.terminate(); } catch (_) {}
+        worker = null;
+        currentWorkerModelId = cmd.modelId;
+        var fresh = ensureWorker();
+        fresh.postMessage({
+          type: 'init',
+          modelId: cmd.modelId,
+          basePath: cmd.basePath || '',
+          modelMeta: cmd.modelMeta || null
+        });
+        return;
+      }
+      if ((cmd.type === 'init' || cmd.type === 'switch-model') && cmd.modelId) {
+        currentWorkerModelId = cmd.modelId;
       }
       var w = ensureWorker();
       w.postMessage(cmd);

@@ -1994,6 +1994,11 @@
       var api = getDesktopApi();
       return (api && typeof api.slmDeleteModel === 'function') ? api.slmDeleteModel({ modelId: modelId }) : { ok: false, error: 'unavailable' };
     },
+    async slmRenameModel(modelId, name) {
+      if (!isElectron()) return { ok: false, error: 'web-fallback' };
+      var api = getDesktopApi();
+      return (api && typeof api.slmRenameModel === 'function') ? api.slmRenameModel({ modelId: modelId, name: name }) : { ok: false, error: 'unavailable' };
+    },
     async slmDownloadModel(modelId) {
       if (!isElectron()) return { ok: false, error: 'web-fallback' };
       var api = getDesktopApi();
@@ -2063,6 +2068,26 @@
       }
       var api = getDesktopApi();
       return (api && typeof api.slmSaveStudioConfig === 'function') ? api.slmSaveStudioConfig(config) : { ok: false, error: 'unavailable' };
+    },
+    async llamaGetStatus() {
+      if (!isElectron()) return { ok: false, installed: false, error: 'web-fallback' };
+      var api = getDesktopApi();
+      return (api && typeof api.llamaGetStatus === 'function') ? api.llamaGetStatus() : { ok: false, installed: false, error: 'unavailable' };
+    },
+    async llamaDownloadEngine() {
+      if (!isElectron()) return { ok: false, error: 'web-fallback' };
+      var api = getDesktopApi();
+      return (api && typeof api.llamaDownloadEngine === 'function') ? api.llamaDownloadEngine() : { ok: false, error: 'unavailable' };
+    },
+    async llamaDeleteEngine() {
+      if (!isElectron()) return { ok: false, error: 'web-fallback' };
+      var api = getDesktopApi();
+      return (api && typeof api.llamaDeleteEngine === 'function') ? api.llamaDeleteEngine() : { ok: false, error: 'unavailable' };
+    },
+    onLlamaDownloadProgress(callback) {
+      if (!isElectron()) return () => {};
+      var api = getDesktopApi();
+      return (api && typeof api.onLlamaDownloadProgress === 'function') ? api.onLlamaDownloadProgress(callback) : () => {};
     },
     getPathForFile(file) {
       var api = getDesktopApi();
@@ -2292,7 +2317,7 @@
           if (!_auditActive) return;
           try {
             const formatted = _formatConsoleArgs(arguments);
-            const effectiveLvl = ((lvl === 'log' || lvl === 'info') && /^\[(SlmWorker|SLM|Whisper|SpeechTranscriber|AI)\]/i.test(formatted.message))
+            const effectiveLvl = ((lvl === 'log' || lvl === 'info') && /^\[(SlmWorker|SlmService|SLM|Whisper|SpeechTranscriber|AiHost|AiStudio|AiStudioPopover|AiSystemPromptModal|BoardAI|DocEditorAI|AI)\]/i.test(formatted.message))
               ? 'ai'
               : lvl;
             _pushAuditEntry(effectiveLvl, formatted.message, formatted.payload);

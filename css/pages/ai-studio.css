@@ -323,3 +323,51 @@ body.ais-body {
   gap: 8px;
   flex-wrap: wrap;
 }
+
+.ais-chat-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ais-msg {
+  padding: 10px 12px;
+  border: 2px solid #333333;
+  border-radius: 8px;
+  box-shadow: 2px 2px 0 #555555;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.ais-msg-user {
+  align-self: flex-end;
+  max-width: 85%;
+  background: #e2c96e;
+  color: #1e1e1e;
+  font-weight: 600;
+}
+
+.ais-msg-assistant {
+  align-self: flex-start;
+  max-width: 96%;
+  background: #f5f5f0;
+  color: #1e1e1e;
+}
+
+.ais-followup-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: #ffffff;
+  border-top: 2px solid #333333;
+}
+.ais-followup-bar[hidden] {
+  display: none;
+}
+
+.ais-followup-input {
+  flex: 1;
+  min-width: 0;
+}

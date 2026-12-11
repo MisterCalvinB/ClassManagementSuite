@@ -377,7 +377,7 @@
           templated = pipe.tokenizer.apply_chat_template(inputForPipe, {
             tokenize: false,
             add_generation_prompt: true,
-            enable_thinking: false
+            enable_thinking: Boolean(data.enableThinking)
           });
         } catch (_) {
           // Some models (e.g. Gemma) reject the 'system' role in apply_chat_template.
@@ -400,7 +400,7 @@
             templated = pipe.tokenizer.apply_chat_template(foldedMsgs, {
               tokenize: false,
               add_generation_prompt: true,
-              enable_thinking: false
+              enable_thinking: Boolean(data.enableThinking)
             });
           } catch (_2) {
             templated = buildFallbackChatPrompt(inputForPipe);

@@ -2,6 +2,7 @@
 'use strict';
 
 const { parseZipEntries, normalizeZipEntryPath } = require('./zip-utils');
+const { getLlamaToolsDir, findLlamaServerExecutable, findGgufFileInDir } = require('./llama-server-host');
 
 function registerMediaAiIpc(ctx) {
   const {
@@ -992,9 +993,13 @@ ipcMain.handle('whisper:list-models', async () => {
         if (calculatedSize > 0) sizeBytes = calculatedSize;
       }
 
+      const meta = (status.installed && status.dir) ? _readCustomSlmMetaSync(status.dir) : {};
+      const customName = (typeof meta.name === 'string' && meta.name.trim()) ? meta.name.trim() : '';
       modelsList.push({
         id: spec.id,
-        name: spec.name,
+        name: customName || spec.name,
+        defaultName: spec.name,
+        hasCustomName: Boolean(customName),
         tier: spec.tier,
         isBundled: spec.isBundled,
         isInstalled: status.installed,
@@ -1427,6 +1432,108 @@ const SLM_MODEL_SPECS = {
     dtype: 'q8',
     modelFileName: 'decoder_model_merged',
     descriptionKey: 'slmDeepDesc'
+  },
+  'slm-gguf-qwen25-1.5b': {
+    id: 'slm-gguf-qwen25-1.5b',
+    name: 'Qwen 2.5 — 1.5B Instruct (GGUF Q4_K_M)',
+    tier: 'balanced',
+    backend: 'llama.cpp',
+    isBundled: false,
+    speedRating: '3/3',
+    relativeSpeed: 'Native',
+    ramEstimate: '~1.4 GB',
+    diskSize: '~1.05 GB',
+    sizeBytes: 1117320704,
+    downloadSizeBytes: 1117320704,
+    huggingFaceRepo: 'Qwen/Qwen2.5-1.5B-Instruct-GGUF',
+    ggufRemoteFile: 'qwen2.5-1.5b-instruct-q4_k_m.gguf',
+    ggufLocalFile: 'qwen2.5-1.5b-instruct-q4_k_m.gguf',
+    descriptionKey: 'slmGgufQwen2515bDesc'
+  },
+  'slm-gguf-qwen25-3b': {
+    id: 'slm-gguf-qwen25-3b',
+    name: 'Qwen 2.5 — 3B Instruct (GGUF Q4_K_M)',
+    tier: 'deep',
+    backend: 'llama.cpp',
+    isBundled: false,
+    speedRating: '2/3',
+    relativeSpeed: 'Native',
+    ramEstimate: '~2.5 GB',
+    diskSize: '~1.95 GB',
+    sizeBytes: 2104925184,
+    downloadSizeBytes: 2104925184,
+    huggingFaceRepo: 'Qwen/Qwen2.5-3B-Instruct-GGUF',
+    ggufRemoteFile: 'qwen2.5-3b-instruct-q4_k_m.gguf',
+    ggufLocalFile: 'qwen2.5-3b-instruct-q4_k_m.gguf',
+    descriptionKey: 'slmGgufQwen253bDesc'
+  },
+  'slm-gguf-qwen3-4b': {
+    id: 'slm-gguf-qwen3-4b',
+    name: 'Qwen 3 — 4B Instruct (GGUF Q4_K_M)',
+    tier: 'deep',
+    backend: 'llama.cpp',
+    isBundled: false,
+    speedRating: '2/3',
+    relativeSpeed: 'Native',
+    ramEstimate: '~3.2 GB',
+    diskSize: '~2.50 GB',
+    sizeBytes: 2500000000,
+    downloadSizeBytes: 2500000000,
+    huggingFaceRepo: 'Qwen/Qwen3-4B-GGUF',
+    ggufRemoteFile: 'Qwen3-4B-Q4_K_M.gguf',
+    ggufLocalFile: 'Qwen3-4B-Q4_K_M.gguf',
+    descriptionKey: 'slmGgufQwen34bDesc'
+  },
+  'slm-gguf-gemma3-4b': {
+    id: 'slm-gguf-gemma3-4b',
+    name: 'Gemma 3 — 4B Instruct (GGUF Q4_K_M)',
+    tier: 'deep',
+    backend: 'llama.cpp',
+    isBundled: false,
+    speedRating: '2/3',
+    relativeSpeed: 'Native',
+    ramEstimate: '~3.1 GB',
+    diskSize: '~2.32 GB',
+    sizeBytes: 2490000000,
+    downloadSizeBytes: 2490000000,
+    huggingFaceRepo: 'unsloth/gemma-3-4b-it-GGUF',
+    ggufRemoteFile: 'gemma-3-4b-it-Q4_K_M.gguf',
+    ggufLocalFile: 'gemma-3-4b-it-Q4_K_M.gguf',
+    descriptionKey: 'slmGgufGemma34bDesc'
+  },
+  'slm-gguf-llama32-3b': {
+    id: 'slm-gguf-llama32-3b',
+    name: 'Llama 3.2 — 3B Instruct (GGUF Q4_K_M)',
+    tier: 'deep',
+    backend: 'llama.cpp',
+    isBundled: false,
+    speedRating: '2/3',
+    relativeSpeed: 'Native',
+    ramEstimate: '~2.6 GB',
+    diskSize: '~2.02 GB',
+    sizeBytes: 2020000000,
+    downloadSizeBytes: 2020000000,
+    huggingFaceRepo: 'bartowski/Llama-3.2-3B-Instruct-GGUF',
+    ggufRemoteFile: 'Llama-3.2-3B-Instruct-Q4_K_M.gguf',
+    ggufLocalFile: 'Llama-3.2-3B-Instruct-Q4_K_M.gguf',
+    descriptionKey: 'slmGgufLlama323bDesc'
+  },
+  'slm-gguf-eurollm-1.7b': {
+    id: 'slm-gguf-eurollm-1.7b',
+    name: 'EuroLLM — 1.7B Instruct (GGUF Q4_K_M)',
+    tier: 'balanced',
+    backend: 'llama.cpp',
+    isBundled: false,
+    speedRating: '3/3',
+    relativeSpeed: 'Native',
+    ramEstimate: '~1.5 GB',
+    diskSize: '~1.10 GB',
+    sizeBytes: 1180000000,
+    downloadSizeBytes: 1180000000,
+    huggingFaceRepo: 'mradermacher/EuroLLM-1.7B-Instruct-GGUF',
+    ggufRemoteFile: 'EuroLLM-1.7B-Instruct.Q4_K_M.gguf',
+    ggufLocalFile: 'EuroLLM-1.7B-Instruct.Q4_K_M.gguf',
+    descriptionKey: 'slmGgufEuroLlm17bDesc'
   }
 };
 
@@ -1627,6 +1734,20 @@ function inspectCustomSlmDir(modelId) {
     return { installed: false, dir: '', basePath: '' };
   }
 
+  const meta = _readCustomSlmMetaSync(userModelDir);
+  const ggufPath = findGgufFileInDir(userModelDir, fsSync, path);
+  if (ggufPath) {
+    return {
+      installed: true,
+      isCustom: true,
+      backend: 'llama.cpp',
+      ggufFile: path.basename(ggufPath),
+      dir: userModelDir,
+      basePath: userModelsDir,
+      meta
+    };
+  }
+
   const cfgPath = path.join(userModelDir, 'config.json');
   const tokPath = path.join(userModelDir, 'tokenizer.json');
   const tokCfgPath = path.join(userModelDir, 'tokenizer_config.json');
@@ -1642,13 +1763,13 @@ function inspectCustomSlmDir(modelId) {
     return { installed: false, dir: '', basePath: '' };
   }
 
-  const meta = _readCustomSlmMetaSync(userModelDir);
   patchOnnxIrVersionSync(onnxSpec.onnxPath);
   patchTokenizerCompatibilitySync(tokPath);
 
   return {
     installed: true,
     isCustom: true,
+    backend: 'onnx',
     dir: userModelDir,
     basePath: userModelsDir,
     dtype: meta.dtype || onnxSpec.dtype,
@@ -1676,9 +1797,15 @@ async function discoverCustomSlmModels() {
       const sizeBytes = await _getDirSizeBytes(status.dir);
       const diskLabel = _formatSlmSizeLabel(sizeBytes);
       const meta = status.meta || {};
+      const customName = (typeof meta.name === 'string' && meta.name.trim()) ? meta.name.trim() : '';
+      const defaultName = (typeof meta.huggingFaceRepo === 'string' && meta.huggingFaceRepo.trim())
+        ? (meta.huggingFaceRepo.split('/')[1] || modelId)
+        : modelId;
       customModels.push({
         id: modelId,
-        name: (typeof meta.name === 'string' && meta.name.trim()) ? meta.name.trim() : modelId,
+        name: customName || defaultName,
+        defaultName: defaultName,
+        hasCustomName: Boolean(customName),
         tier: 'custom',
         isCustom: true,
         isBundled: false,
@@ -1692,6 +1819,8 @@ async function discoverCustomSlmModels() {
         sizeBytes,
         modelDir: status.dir,
         basePath: status.basePath,
+        backend: status.backend || meta.backend || 'onnx',
+        ggufFile: status.ggufFile || meta.ggufFile || '',
         dtype: status.dtype || 'q8',
         modelFileName: status.modelFileName || 'model',
         useExternalData: Boolean(status.useExternalData),
@@ -1714,6 +1843,24 @@ async function isSlmModelInstalled(modelId) {
   }
   const userModelsDir = getUserSlmModelsDir();
   const userModelDir = path.join(userModelsDir, modelId);
+
+  if (spec.backend === 'llama.cpp') {
+    const expectedPath = spec.ggufLocalFile ? path.join(userModelDir, spec.ggufLocalFile) : '';
+    const ggufPath = (expectedPath && fsSync.existsSync(expectedPath))
+      ? expectedPath
+      : findGgufFileInDir(userModelDir, fsSync, path);
+    if (ggufPath) {
+      return {
+        installed: true,
+        dir: userModelDir,
+        basePath: userModelsDir,
+        backend: 'llama.cpp',
+        ggufFile: path.basename(ggufPath)
+      };
+    }
+    return { installed: false, dir: '', basePath: '', backend: 'llama.cpp' };
+  }
+
   const cfgPath = path.join(userModelDir, 'config.json');
   const tokPath = path.join(userModelDir, 'tokenizer.json');
   const tokCfgPath = path.join(userModelDir, 'tokenizer_config.json');
@@ -1770,9 +1917,13 @@ ipcMain.handle('slm:list-models', async () => {
         if (calculatedSize > 0) sizeBytes = calculatedSize;
       }
 
+      const meta = (status.installed && status.dir) ? _readCustomSlmMetaSync(status.dir) : {};
+      const customName = (typeof meta.name === 'string' && meta.name.trim()) ? meta.name.trim() : '';
       modelsList.push({
         id: spec.id,
-        name: spec.name,
+        name: customName || spec.name,
+        defaultName: spec.name,
+        hasCustomName: Boolean(customName),
         tier: spec.tier,
         isCustom: false,
         isBundled: false,
@@ -1786,6 +1937,8 @@ ipcMain.handle('slm:list-models', async () => {
         sizeBytes: sizeBytes,
         modelDir: status.dir,
         basePath: status.basePath,
+        backend: spec.backend || status.backend || 'onnx',
+        ggufFile: status.ggufFile || spec.ggufLocalFile || '',
         dtype: spec.dtype || 'q8',
         modelFileName: status.modelFileName || spec.modelFileName || 'model',
         useExternalData: Boolean(spec.useExternalData),
@@ -1848,6 +2001,52 @@ ipcMain.handle('slm:set-active-model', async (_event, request = {}) => {
     };
     await saveSlmConfig(nextCfg);
     return { ok: true, activeModel: modelId, basePath: status.basePath, modelDir: status.dir };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  }
+});
+
+ipcMain.handle('slm:rename-model', async (_event, request = {}) => {
+  try {
+    const modelId = request.modelId;
+    if (!modelId || (!SLM_MODEL_SPECS[modelId] && !_isValidSlmFolderId(modelId))) {
+      return { ok: false, error: 'Invalid SLM model ID' };
+    }
+    const status = await isSlmModelInstalled(modelId);
+    if (!status.installed || !status.dir) {
+      return { ok: false, error: 'Model is not installed on this system' };
+    }
+
+    const trimmedName = String(request.name == null ? '' : request.name).trim().slice(0, 100);
+    const metaPath = path.join(status.dir, 'slm-meta.json');
+    const meta = _readCustomSlmMetaSync(status.dir);
+
+    if (trimmedName) {
+      meta.name = trimmedName;
+    } else {
+      delete meta.name;
+    }
+
+    if (Object.keys(meta).length > 0) {
+      await fs.writeFile(metaPath, JSON.stringify(meta, null, 2), 'utf8');
+    } else if (fsSync.existsSync(metaPath)) {
+      await fs.rm(metaPath, { force: true });
+    }
+
+    const spec = SLM_MODEL_SPECS[modelId];
+    const defaultName = spec
+      ? spec.name
+      : ((typeof meta.huggingFaceRepo === 'string' && meta.huggingFaceRepo.trim())
+        ? (meta.huggingFaceRepo.split('/')[1] || modelId)
+        : modelId);
+
+    return {
+      ok: true,
+      modelId,
+      name: trimmedName || defaultName,
+      defaultName,
+      hasCustomName: Boolean(trimmedName)
+    };
   } catch (err) {
     return { ok: false, error: err?.message || String(err) };
   }
@@ -2044,18 +2243,34 @@ async function _downloadSlmFilesFromRepo(event, opts) {
 
       notifyProgress({ phase: 'extracting', loadedBytes: overallLoaded, totalBytes: expectedBytes, percent: 100 });
 
-      const checkCfg = path.join(stageDir, 'config.json');
-      const checkTok = path.join(stageDir, 'tokenizer.json');
-      const checkOnnx = path.join(stageDir, primaryOnnxRel);
-      const requiredOnnxEntries = filesToDownload.filter(f => f.isOnnx && f.required);
-      const allOnnxPresent = requiredOnnxEntries.every(entry => fsSync.existsSync(path.join(stageDir, entry.local)));
+      const isLlamaBackend = Boolean(opts && opts.backend === 'llama.cpp');
+      if (isLlamaBackend) {
+        const requiredGgufEntries = filesToDownload.filter(f => f.isGguf && f.required);
+        const allGgufPresent = requiredGgufEntries.length > 0 && requiredGgufEntries.every(entry => {
+          const p = path.join(stageDir, entry.local);
+          try {
+            return fsSync.existsSync(p) && fsSync.statSync(p).size > 0;
+          } catch (_) {
+            return false;
+          }
+        });
+        if (!allGgufPresent) {
+          throw new Error('Downloaded GGUF model is incomplete or empty.');
+        }
+      } else {
+        const checkCfg = path.join(stageDir, 'config.json');
+        const checkTok = path.join(stageDir, 'tokenizer.json');
+        const checkOnnx = path.join(stageDir, primaryOnnxRel);
+        const requiredOnnxEntries = filesToDownload.filter(f => f.isOnnx && f.required);
+        const allOnnxPresent = requiredOnnxEntries.every(entry => fsSync.existsSync(path.join(stageDir, entry.local)));
 
-      if (!fsSync.existsSync(checkCfg) || !fsSync.existsSync(checkTok) || !allOnnxPresent) {
-        throw new Error('Downloaded SLM model is incomplete: missing required config, tokenizer, or ONNX files');
+        if (!fsSync.existsSync(checkCfg) || !fsSync.existsSync(checkTok) || !allOnnxPresent) {
+          throw new Error('Downloaded SLM model is incomplete: missing required config, tokenizer, or ONNX files');
+        }
+
+        patchOnnxIrVersionSync(checkOnnx);
+        patchTokenizerCompatibilitySync(checkTok);
       }
-
-      patchOnnxIrVersionSync(checkOnnx);
-      patchTokenizerCompatibilitySync(checkTok);
 
       if (metaOverride && typeof metaOverride === 'object') {
         await fs.writeFile(path.join(stageDir, 'slm-meta.json'), JSON.stringify(metaOverride, null, 2), 'utf8');
@@ -2091,6 +2306,23 @@ ipcMain.handle('slm:download-model', async (event, request = {}) => {
     return { ok: false, error: 'Invalid SLM model specified' };
   }
   const spec = SLM_MODEL_SPECS[modelId];
+  if (spec.backend === 'llama.cpp') {
+    const ggufLocal = spec.ggufLocalFile || path.posix.basename(spec.ggufRemoteFile || 'model.gguf');
+    return _downloadSlmFilesFromRepo(event, {
+      modelId,
+      backend: 'llama.cpp',
+      repo: spec.huggingFaceRepo,
+      filesToDownload: [{ remote: spec.ggufRemoteFile, local: ggufLocal, required: true, isGguf: true }],
+      totalExpectedBytes: spec.downloadSizeBytes || 1117320704,
+      metaOverride: {
+        name: spec.name,
+        backend: 'llama.cpp',
+        ggufFile: ggufLocal,
+        huggingFaceRepo: spec.huggingFaceRepo
+      }
+    });
+  }
+
   const onnxEntries = Array.isArray(spec.onnxRemoteFiles) && spec.onnxRemoteFiles.length
     ? spec.onnxRemoteFiles.map(f => ({ remote: f, local: f, required: true, isOnnx: true }))
     : [{ remote: spec.onnxRemoteFile, local: spec.onnxLocalFile, required: true, isOnnx: true }];
@@ -2102,12 +2334,18 @@ ipcMain.handle('slm:download-model', async (event, request = {}) => {
 
   return _downloadSlmFilesFromRepo(event, {
     modelId,
+    backend: 'onnx',
     repo: spec.huggingFaceRepo,
     filesToDownload,
     totalExpectedBytes: spec.downloadSizeBytes || 523585050,
     primaryOnnxRel: spec.onnxLocalFile
   });
 });
+
+function _parseGgufQuantFromName(fname) {
+  const m = String(fname || '').match(/[-._]((?:I?Q\d+(?:_[A-Z0-9]+)*)|(?:F16|BF16|F32))\.gguf$/i);
+  return m ? m[1].toUpperCase() : 'GGUF';
+}
 
 ipcMain.handle('slm:inspect-hf-repo', async (_event, request = {}) => {
   try {
@@ -2141,23 +2379,23 @@ ipcMain.handle('slm:inspect-hf-repo', async (_event, request = {}) => {
       }
     }
 
-    if (!fileMap.has('config.json') || !fileMap.has('tokenizer.json')) {
-      return {
-        ok: false,
-        error: `Repository "${repo}" is missing config.json or tokenizer.json (required for Transformers.js).`
-      };
-    }
+    const hasOnnxMeta = fileMap.has('config.json') && fileMap.has('tokenizer.json');
+    const onnxPaths = hasOnnxMeta
+      ? Array.from(fileMap.keys()).filter(p => /^onnx\/[^/]+\.onnx$/i.test(p))
+      : [];
+    const ggufPaths = Array.from(fileMap.keys()).filter(p =>
+      /\.gguf$/i.test(p) && !/(^|\/)mmproj/i.test(p) && !/-\d{5}-of-\d{5}\.gguf$/i.test(p)
+    );
 
-    const onnxPaths = Array.from(fileMap.keys()).filter(p => /^onnx\/[^/]+\.onnx$/i.test(p));
-    if (onnxPaths.length === 0) {
-      return {
-        ok: false,
-        error: `No ONNX model files found under onnx/ in "${repo}". Only Transformers.js-compatible ONNX repositories (such as onnx-community/* or Xenova/*) are supported.`
-      };
+    if (onnxPaths.length === 0 && ggufPaths.length === 0) {
+      const errMsg = (!hasOnnxMeta)
+        ? `Repository "${repo}" has no .gguf files and is missing config.json or tokenizer.json (required for Transformers.js ONNX).`
+        : `No ONNX (under onnx/) or GGUF (.gguf) model files found in "${repo}".`;
+      return { ok: false, error: errMsg };
     }
 
     const DTYPE_PRIORITY = { q4: 1, q4f16: 2, q8: 3, int8: 4, uint8: 5, fp16: 6, fp32: 7 };
-    const variants = onnxPaths.map((onnxPath) => {
+    const onnxVariants = onnxPaths.map((onnxPath) => {
       const fname = path.posix.basename(onnxPath);
       const parsed = _parseOnnxVariantFromName(fname);
       const extraFiles = [];
@@ -2175,7 +2413,8 @@ ipcMain.handle('slm:inspect-hf-repo', async (_event, request = {}) => {
       const sizeLabel = _formatSlmSizeLabel(totalBytes);
       return {
         id: onnxPath,
-        label: `${parsed.dtype.toUpperCase()} — ${fname} (${sizeLabel})`,
+        backend: 'onnx',
+        label: `[ONNX] ${parsed.dtype.toUpperCase()} — ${fname} (${sizeLabel})`,
         onnxFile: onnxPath,
         extraFiles,
         dtype: parsed.dtype,
@@ -2186,12 +2425,38 @@ ipcMain.handle('slm:inspect-hf-repo', async (_event, request = {}) => {
       };
     });
 
-    variants.sort((a, b) => {
+    onnxVariants.sort((a, b) => {
       const pa = DTYPE_PRIORITY[a.dtype] || 99;
       const pb = DTYPE_PRIORITY[b.dtype] || 99;
       if (pa !== pb) return pa - pb;
       return a.totalBytes - b.totalBytes;
     });
+
+    const GGUF_PRIORITY = { Q4_K_M: 1, Q4_K_S: 2, IQ4_XS: 3, Q5_K_M: 4, Q5_K_S: 5, Q6_K: 6, Q8_0: 7, Q3_K_M: 8 };
+    const ggufVariants = ggufPaths.map((ggufPath) => {
+      const fname = path.posix.basename(ggufPath);
+      const quant = _parseGgufQuantFromName(fname);
+      const totalBytes = fileMap.get(ggufPath) || 0;
+      const sizeLabel = _formatSlmSizeLabel(totalBytes);
+      return {
+        id: ggufPath,
+        backend: 'llama.cpp',
+        label: `[GGUF] ${quant} — ${fname} (${sizeLabel})`,
+        ggufFile: ggufPath,
+        quant,
+        totalBytes,
+        sizeLabel
+      };
+    });
+
+    ggufVariants.sort((a, b) => {
+      const pa = GGUF_PRIORITY[a.quant] || 50;
+      const pb = GGUF_PRIORITY[b.quant] || 50;
+      if (pa !== pb) return pa - pb;
+      return a.totalBytes - b.totalBytes;
+    });
+
+    const variants = [...ggufVariants, ...onnxVariants];
 
     const repoShort = repo.split('/')[1] || repo;
     let suggestedId = `hf-${repo.replace(/[^a-zA-Z0-9._-]+/g, '-').toLowerCase()}`;
@@ -2211,15 +2476,42 @@ ipcMain.handle('slm:inspect-hf-repo', async (_event, request = {}) => {
 
 ipcMain.handle('slm:import-hf-model', async (event, request = {}) => {
   const repo = _parseHfRepoInput(request.repo);
-  const onnxFile = String(request.onnxFile || '').trim();
-  if (!repo || !/^onnx\/[^/]+\.onnx$/i.test(onnxFile) || onnxFile.indexOf('..') !== -1) {
-    return { ok: false, error: 'Invalid Hugging Face repository or ONNX file selection.' };
-  }
+  const isGgufImport = request.backend === 'llama.cpp' || Boolean(request.ggufFile);
 
   let modelId = String(request.modelId || `hf-${repo.replace(/[^a-zA-Z0-9._-]+/g, '-').toLowerCase()}`).trim();
   modelId = modelId.replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^[-.]+/, '').slice(0, 100);
   if (!_isValidSlmFolderId(modelId) || SLM_MODEL_SPECS[modelId]) {
     modelId = `hf-${Date.now()}`;
+  }
+  const displayName = String(request.displayName || (repo ? repo.split('/')[1] : '') || modelId).trim() || modelId;
+
+  if (isGgufImport) {
+    const ggufFile = String(request.ggufFile || '').trim();
+    if (!repo || !/\.gguf$/i.test(ggufFile) || ggufFile.indexOf('..') !== -1 || ggufFile.startsWith('/')) {
+      return { ok: false, error: 'Invalid Hugging Face repository or GGUF file selection.' };
+    }
+    const localFileName = path.posix.basename(ggufFile);
+    const quant = _parseGgufQuantFromName(localFileName);
+    return _downloadSlmFilesFromRepo(event, {
+      modelId,
+      backend: 'llama.cpp',
+      repo,
+      filesToDownload: [{ remote: ggufFile, local: localFileName, required: true, isGguf: true }],
+      totalExpectedBytes: Number(request.totalBytes) || 1073741824,
+      metaOverride: {
+        name: displayName,
+        backend: 'llama.cpp',
+        ggufFile: localFileName,
+        huggingFaceRepo: repo,
+        quant,
+        description: `Imported GGUF from Hugging Face (${repo}, ${quant}).`
+      }
+    });
+  }
+
+  const onnxFile = String(request.onnxFile || '').trim();
+  if (!repo || !/^onnx\/[^/]+\.onnx$/i.test(onnxFile) || onnxFile.indexOf('..') !== -1) {
+    return { ok: false, error: 'Invalid Hugging Face repository or ONNX file selection.' };
   }
 
   const extraFiles = Array.isArray(request.extraFiles)
@@ -2232,7 +2524,6 @@ ipcMain.handle('slm:import-hf-model', async (event, request = {}) => {
     ...extraFiles.map(f => ({ remote: f, local: f, required: true, isOnnx: true }))
   ];
 
-  const displayName = String(request.displayName || repo.split('/')[1] || modelId).trim() || modelId;
   const parsed = _parseOnnxVariantFromName(path.posix.basename(onnxFile));
   const dtype = String(request.dtype || parsed.dtype || 'q8');
   const modelFileName = String(request.modelFileName || parsed.modelFileName || 'model');
@@ -2240,12 +2531,14 @@ ipcMain.handle('slm:import-hf-model', async (event, request = {}) => {
 
   return _downloadSlmFilesFromRepo(event, {
     modelId,
+    backend: 'onnx',
     repo,
     filesToDownload,
     totalExpectedBytes: Number(request.totalBytes) || 523585050,
     primaryOnnxRel: onnxFile,
     metaOverride: {
       name: displayName,
+      backend: 'onnx',
       huggingFaceRepo: repo,
       dtype,
       modelFileName,
@@ -2253,6 +2546,175 @@ ipcMain.handle('slm:import-hf-model', async (event, request = {}) => {
       description: `Imported from Hugging Face (${repo}, ${dtype.toUpperCase()}).`
     }
   });
+});
+
+function _selectLlamaReleaseAsset(assets) {
+  if (!Array.isArray(assets) || assets.length === 0) return null;
+  const plat = process.platform;
+  const arch = process.arch;
+  const patterns = [];
+
+  if (plat === 'win32' && arch === 'x64') {
+    patterns.push(/win-vulkan-x64\.zip$/i, /win-cpu-x64\.zip$/i, /win-avx2-x64\.zip$/i);
+  } else if (plat === 'win32' && arch === 'arm64') {
+    patterns.push(/win-vulkan-arm64\.zip$/i, /win-cpu-arm64\.zip$/i);
+  } else if (plat === 'linux' && arch === 'x64') {
+    patterns.push(/ubuntu-vulkan-x64\.(tar\.gz|zip)$/i, /ubuntu-x64\.(tar\.gz|zip)$/i);
+  } else if (plat === 'linux' && arch === 'arm64') {
+    patterns.push(/ubuntu-vulkan-arm64\.(tar\.gz|zip)$/i, /ubuntu-arm64\.(tar\.gz|zip)$/i);
+  } else if (plat === 'darwin' && arch === 'arm64') {
+    patterns.push(/macos-arm64\.(tar\.gz|zip)$/i);
+  } else if (plat === 'darwin' && arch === 'x64') {
+    patterns.push(/macos-x64\.(tar\.gz|zip)$/i);
+  }
+
+  for (const re of patterns) {
+    const match = assets.find(a => a && typeof a.name === 'string' && /^llama-/i.test(a.name) && re.test(a.name) && a.browser_download_url);
+    if (match) return match;
+  }
+  return null;
+}
+
+ipcMain.handle('llama:get-status', async () => {
+  try {
+    const found = findLlamaServerExecutable({ ROOT_DIR, getWritableRootDir, fsSync, path });
+    return {
+      ok: true,
+      installed: Boolean(found),
+      executablePath: found ? found.path : '',
+      isUserTools: found ? found.isUserTools : false,
+      platform: process.platform,
+      arch: process.arch
+    };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  }
+});
+
+ipcMain.handle('llama:download-engine', async (event) => {
+  const emitProgress = (prog) => {
+    if (event.sender && !event.sender.isDestroyed()) {
+      try {
+        event.sender.send('llama:download-progress', prog);
+      } catch (_) {}
+    }
+  };
+
+  try {
+    emitProgress({ phase: 'resolving', percent: 0 });
+    const releases = await _fetchJsonWithRedirect('https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=10');
+    let asset = null;
+    if (Array.isArray(releases)) {
+      for (const rel of releases) {
+        if (!rel || rel.draft) continue;
+        const candidate = _selectLlamaReleaseAsset(rel.assets);
+        if (candidate) {
+          asset = candidate;
+          break;
+        }
+      }
+    }
+    if (!asset) {
+      return {
+        ok: false,
+        error: `No prebuilt llama.cpp release asset found for ${process.platform}-${process.arch}.`
+      };
+    }
+
+    const destDir = getLlamaToolsDir(getWritableRootDir, path);
+    const stageDir = path.join(path.dirname(destDir), `.tmp-llama-${Date.now()}`);
+    await fs.mkdir(stageDir, { recursive: true });
+
+    const isZip = /\.zip$/i.test(asset.name);
+    const archivePath = path.join(stageDir, asset.name);
+    let downloadedBytes = 0;
+    const totalBytes = Number(asset.size) || 1;
+    emitProgress({ phase: 'downloading', assetName: asset.name, loadedBytes: 0, totalBytes, percent: 0 });
+
+    await _downloadFileWithRedirect(asset.browser_download_url, archivePath, (delta) => {
+      downloadedBytes += delta;
+      const pct = Math.min(99, Math.round((downloadedBytes / totalBytes) * 1000) / 10);
+      emitProgress({ phase: 'downloading', assetName: asset.name, loadedBytes: downloadedBytes, totalBytes, percent: pct });
+    });
+
+    emitProgress({ phase: 'extracting', assetName: asset.name, percent: 100 });
+    const extractDir = path.join(stageDir, 'extracted');
+    await fs.mkdir(extractDir, { recursive: true });
+
+    if (isZip) {
+      const zipBuf = await fs.readFile(archivePath);
+      const entries = await parseZipEntries(zipBuf);
+      for (const ent of entries) {
+        const cleanRel = normalizeZipEntryPath(ent.name);
+        if (!cleanRel || cleanRel.endsWith('/')) continue;
+        const baseName = path.posix.basename(cleanRel);
+        if (!baseName) continue;
+        const outPath = path.join(extractDir, baseName);
+        await fs.writeFile(outPath, ent.data);
+        if (process.platform !== 'win32') {
+          await fs.chmod(outPath, 0o755).catch(() => {});
+        }
+      }
+    } else {
+      await new Promise((resolve, reject) => {
+        const tarProc = spawn('tar', ['-xzf', archivePath, '-C', extractDir], { windowsHide: true });
+        tarProc.on('error', reject);
+        tarProc.on('exit', (code) => code === 0 ? resolve() : reject(new Error(`tar exited with code ${code}`)));
+      });
+      // Flatten if extracted into a nested folder
+      const topEntries = await fs.readdir(extractDir, { withFileTypes: true });
+      if (topEntries.length === 1 && topEntries[0].isDirectory()) {
+        const nestedDir = path.join(extractDir, topEntries[0].name);
+        const nestedFiles = await fs.readdir(nestedDir, { withFileTypes: true });
+        for (const nf of nestedFiles) {
+          if (nf.isFile() || nf.isSymbolicLink()) {
+            await fs.rename(path.join(nestedDir, nf.name), path.join(extractDir, nf.name)).catch(() => {});
+          }
+        }
+      }
+    }
+
+    await fs.rm(archivePath, { force: true }).catch(() => {});
+    await _replaceDirFromStage(extractDir, destDir);
+    await fs.rm(stageDir, { recursive: true, force: true }).catch(() => {});
+
+    if (process.platform === 'darwin') {
+      await new Promise((resolve) => {
+        const xProc = spawn('xattr', ['-dr', 'com.apple.quarantine', destDir], { windowsHide: true });
+        xProc.on('error', () => resolve());
+        xProc.on('exit', () => resolve());
+      });
+    }
+
+    const found = findLlamaServerExecutable({ ROOT_DIR, getWritableRootDir, fsSync, path });
+    emitProgress({ phase: 'complete', percent: 100 });
+    return {
+      ok: Boolean(found),
+      installed: Boolean(found),
+      executablePath: found ? found.path : '',
+      isUserTools: found ? found.isUserTools : true,
+      assetName: asset.name
+    };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  }
+});
+
+ipcMain.handle('llama:delete-engine', async () => {
+  try {
+    const destDir = getLlamaToolsDir(getWritableRootDir, path);
+    if (fsSync.existsSync(destDir)) {
+      await fs.rm(destDir, { recursive: true, force: true, maxRetries: 4, retryDelay: 120 });
+    }
+    const found = findLlamaServerExecutable({ ROOT_DIR, getWritableRootDir, fsSync, path });
+    return {
+      ok: true,
+      installed: Boolean(found),
+      executablePath: found ? found.path : ''
+    };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  }
 });
 
 }

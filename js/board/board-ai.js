@@ -239,24 +239,71 @@
     if (_popoverInstance) _popoverInstance.askQuestion();
   }
 
-  function _updateNavAiMarker(state, progress) {
+  var _navAiLoadTimer = null;
+  var _navAiLoadStartedAt = 0;
+  var _navAiState = '';
+  var _navAiPct = null;
+
+  function _paintNavAiLoading(marker, lblEl) {
+    var s = Math.max(0, Math.floor((Date.now() - _navAiLoadStartedAt) / 1000));
+    var nextLbl = 'AI ' + s + 's';
+    if (lblEl && lblEl.textContent !== nextLbl) lblEl.textContent = nextLbl;
+    var pct = typeof _navAiPct === 'number' ? (' ' + Math.round(_navAiPct) + '%') : '';
+    var help = _t('boardAiMarkerLoading', 'Warming up AI model…') + pct + ' (' + s + 's)';
+    if (marker.getAttribute('data-hover-help') !== help) {
+      marker.setAttribute('data-hover-help', help);
+      marker.setAttribute('aria-label', help);
+    }
+  }
+
+  function _updateNavAiMarker(state, progress, meta) {
     var marker = document.getElementById('board-ai-nav-marker');
     if (!marker) return;
-    marker.classList.remove('is-idle', 'is-loading', 'is-ready');
+    if (state === 'generating' && _navAiState === 'ready') return;
+    var lblEl = marker.querySelector('span:last-child');
+    var setCls = function (cls) {
+      if (marker.classList.contains(cls)) return;
+      marker.classList.remove('is-idle', 'is-loading', 'is-ready');
+      marker.classList.add(cls);
+    };
     var helpText = '';
     if (state === 'loading') {
-      marker.classList.add('is-loading');
-      var pct = typeof progress === 'number' ? (' ' + Math.round(progress) + '%') : '';
-      helpText = _t('boardAiMarkerLoading', 'Warming up AI model…') + pct;
-    } else if (state === 'ready' || state === 'generating') {
-      marker.classList.add('is-ready');
-      helpText = _t('boardAiMarkerReady', 'AI model loaded and ready');
+      _navAiState = 'loading';
+      setCls('is-loading');
+      if (typeof progress === 'number') _navAiPct = progress;
+      var timing = (global.SlmService && global.SlmService.getLoadTiming) ? global.SlmService.getLoadTiming() : {};
+      _navAiLoadStartedAt = (meta && meta.loadStartedAt) || timing.loadStartedAt || _navAiLoadStartedAt || Date.now();
+      _paintNavAiLoading(marker, lblEl);
+      if (!_navAiLoadTimer) {
+        _navAiLoadTimer = setInterval(function () {
+          if (_navAiState !== 'loading') {
+            clearInterval(_navAiLoadTimer); _navAiLoadTimer = null; return;
+          }
+          _paintNavAiLoading(marker, lblEl);
+        }, 500);
+      }
+      return;
+    }
+    if (_navAiLoadTimer) { clearInterval(_navAiLoadTimer); _navAiLoadTimer = null; }
+    _navAiLoadStartedAt = 0;
+    _navAiPct = null;
+    if (state === 'ready' || state === 'generating') {
+      _navAiState = 'ready';
+      setCls('is-ready');
+      if (lblEl && lblEl.textContent !== 'AI') lblEl.textContent = 'AI';
+      var t2 = (global.SlmService && global.SlmService.getLoadTiming) ? global.SlmService.getLoadTiming() : {};
+      var durMs = (meta && meta.loadDurationMs) || t2.lastLoadDurationMs || 0;
+      helpText = _t('boardAiMarkerReady', 'AI model loaded and ready') + (durMs > 0 ? (' (' + (durMs / 1000).toFixed(1) + 's)') : '');
     } else {
-      marker.classList.add('is-idle');
+      _navAiState = 'idle';
+      setCls('is-idle');
+      if (lblEl && lblEl.textContent !== 'AI') lblEl.textContent = 'AI';
       helpText = _t('boardAiMarkerIdle', 'AI model not loaded (click to open AI Studio)');
     }
-    marker.setAttribute('data-hover-help', helpText);
-    marker.setAttribute('aria-label', helpText);
+    if (marker.getAttribute('data-hover-help') !== helpText) {
+      marker.setAttribute('data-hover-help', helpText);
+      marker.setAttribute('aria-label', helpText);
+    }
   }
 
   function _initNavAiMarker() {
@@ -275,8 +322,8 @@
         global.SlmService.onStatusChange(function (evt) {
           if (!evt) return;
           var st = evt.state || evt.status;
-          if (st === 'loading') _updateNavAiMarker('loading', evt.progress);
-          else if (st === 'ready' || st === 'generating') _updateNavAiMarker('ready');
+          if (st === 'loading') _updateNavAiMarker('loading', evt.progress, evt);
+          else if (st === 'ready' || st === 'generating') _updateNavAiMarker('ready', null, evt);
           else if (st === 'idle' || st === 'error') _updateNavAiMarker('idle');
         });
       }
