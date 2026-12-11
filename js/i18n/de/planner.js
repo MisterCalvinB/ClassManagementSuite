@@ -379,5 +379,20 @@
   "plSubWizFinish": "Hinzufügen & Synchronisieren",
   "pl_exportDateRange": "Datumsbereich (optional)",
   "pl_exportDateFrom": "Von",
-  "pl_exportDateTo": "Bis"
+  "pl_exportDateTo": "Bis",
+  "pl_exportFieldTypeBadge": "Eintragstyp-Label (Lektion, Test...)",
+  "pl_exportFieldClass": "Klassenname",
+  "pl_exportFieldMeta": "Semesterübersicht",
+  "pl_exportFieldFooter": "Fußzeile",
+  "pl_exportElementStyles": "Element-Stiloptionen",
+  "pl_exportResetStyles": "Stile zurücksetzen",
+  "pl_exportStyleCatTypes": "Eintragstypen",
+  "pl_exportStyleCatFields": "Eintragsfelder",
+  "pl_exportStyleCatCustom": "Benutzerdefinierte Felder",
+  "pl_exportStyleCatClasses": "Klassengruppen",
+  "pl_exportStyleCatSchedule": "Zeitplan & Datum/Uhrzeit",
+  "pl_exportDefaultClass": "Standardklasse",
+  "pl_exportWeightNormal": "Normal",
+  "pl_exportWeightBold": "Fett",
+  "pl_exportMetaEntries": "{count} Einträge"
 });

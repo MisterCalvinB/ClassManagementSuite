@@ -379,5 +379,20 @@
   "plSubWizFinish": "Aggiungi e sincronizza",
   "pl_exportDateRange": "Intervallo di date (opzionale)",
   "pl_exportDateFrom": "Dal",
-  "pl_exportDateTo": "Al"
+  "pl_exportDateTo": "Al",
+  "pl_exportFieldTypeBadge": "Etichetta tipo (Lezione, Test...)",
+  "pl_exportFieldClass": "Nome della classe",
+  "pl_exportFieldMeta": "Riepilogo periodo",
+  "pl_exportFieldFooter": "Piè di pagina",
+  "pl_exportElementStyles": "Opzioni stile elementi",
+  "pl_exportResetStyles": "Ripristina stili",
+  "pl_exportStyleCatTypes": "Tipi di voce",
+  "pl_exportStyleCatFields": "Campi voce",
+  "pl_exportStyleCatCustom": "Campi personalizzati",
+  "pl_exportStyleCatClasses": "Gruppi classe",
+  "pl_exportStyleCatSchedule": "Orario & Data/Ora",
+  "pl_exportDefaultClass": "Classe predefinita",
+  "pl_exportWeightNormal": "Normale",
+  "pl_exportWeightBold": "Grassetto",
+  "pl_exportMetaEntries": "{count} voci"
 });

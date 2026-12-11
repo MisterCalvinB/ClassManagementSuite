@@ -379,5 +379,20 @@
   "plSubWizFinish": "Add & Sync Calendar",
   "pl_exportDateRange": "Date range (optional)",
   "pl_exportDateFrom": "From",
-  "pl_exportDateTo": "To"
+  "pl_exportDateTo": "To",
+  "pl_exportFieldTypeBadge": "Entry type label (Lesson, Test...)",
+  "pl_exportFieldClass": "Class name",
+  "pl_exportFieldMeta": "Term summary",
+  "pl_exportFieldFooter": "Footer",
+  "pl_exportElementStyles": "Element Styling Options",
+  "pl_exportResetStyles": "Reset Styles",
+  "pl_exportStyleCatTypes": "Entry Types",
+  "pl_exportStyleCatFields": "Entry Fields",
+  "pl_exportStyleCatCustom": "Custom Fields",
+  "pl_exportStyleCatClasses": "Class Groups",
+  "pl_exportStyleCatSchedule": "Schedule & Date/Time",
+  "pl_exportDefaultClass": "Default Class",
+  "pl_exportWeightNormal": "Normal",
+  "pl_exportWeightBold": "Bold",
+  "pl_exportMetaEntries": "{count} entries"
 });

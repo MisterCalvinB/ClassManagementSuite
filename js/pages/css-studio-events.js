@@ -14,6 +14,7 @@
         var item = e.target.closest('.cs-lib-item[data-style-id]');
         if (!item) return;
         app().selectStyle(item.getAttribute('data-style-id'));
+        app().closeLibraryModal();
       });
     }
 
@@ -38,6 +39,8 @@
     }
 
     var btnMap = {
+      csThemesBtn: function () { app().openLibraryModal(); },
+      csLibraryCloseBtn: function () { app().closeLibraryModal(); },
       csNewBtn: function () { app().createNewTheme(); },
       csDuplicateBtn: function () { app().duplicateCurrentTheme(); },
       csRoForkBtn: function () { app().duplicateCurrentTheme(); },
@@ -153,6 +156,15 @@
       });
     }
 
+    var libraryModal = document.getElementById('csLibraryModal');
+    if (libraryModal) {
+      libraryModal.addEventListener('click', function (e) {
+        if (e.target === libraryModal) {
+          app().closeLibraryModal();
+        }
+      });
+    }
+
     var cssHelperModal = document.getElementById('css-helper-modal');
     if (cssHelperModal) {
       cssHelperModal.addEventListener('click', function (e) {
@@ -173,6 +185,13 @@
     }
 
     document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        var libModal = document.getElementById('csLibraryModal');
+        if (libModal && !libModal.hidden) {
+          app().closeLibraryModal();
+          return;
+        }
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
         app().saveCurrentTheme();

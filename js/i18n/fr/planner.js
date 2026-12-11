@@ -380,5 +380,20 @@
   "plSubWizFinish": "Ajouter & Synchroniser",
   "pl_exportDateRange": "Plage de dates (optionnel)",
   "pl_exportDateFrom": "Du",
-  "pl_exportDateTo": "Au"
+  "pl_exportDateTo": "Au",
+  "pl_exportFieldTypeBadge": "Badge de type (Cours, Test...)",
+  "pl_exportFieldClass": "Nom de la classe",
+  "pl_exportFieldMeta": "Résumé de la période",
+  "pl_exportFieldFooter": "Pied de page",
+  "pl_exportElementStyles": "Styles des éléments",
+  "pl_exportResetStyles": "Réinitialiser les styles",
+  "pl_exportStyleCatTypes": "Types d'entrées",
+  "pl_exportStyleCatFields": "Champs d'entrée",
+  "pl_exportStyleCatCustom": "Champs personnalisés",
+  "pl_exportStyleCatClasses": "Groupes de classes",
+  "pl_exportStyleCatSchedule": "Horaire & Date/Heure",
+  "pl_exportDefaultClass": "Classe par défaut",
+  "pl_exportWeightNormal": "Normal",
+  "pl_exportWeightBold": "Gras",
+  "pl_exportMetaEntries": "{count} entrées"
 });

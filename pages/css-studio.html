@@ -32,60 +32,62 @@
       <div class="cs-header-left">
         <img src="../assets/icons/palette.svg" class="cs-header-icon" alt="" />
         <span class="cs-header-title" data-i18n="cssStudioTitle">CSS Studio</span>
+        <button type="button" class="cs-btn cs-btn-accent cs-themes-trigger" id="csThemesBtn" data-i18n-title="cssStudioLibraryTitle" title="Export Themes">
+          <img src="../assets/icons/library.svg" alt="" />
+          <span class="cs-themes-trigger-label" id="csActiveThemeLabel" data-i18n="cssStudioLibraryTitle">Export Themes</span>
+          <img src="../assets/icons/chevron-down.svg" class="cs-themes-chevron" alt="" />
+        </button>
         <span id="csDirtyBadge" class="cs-dirty-badge" data-i18n="cssStudioUnsaved" hidden>Unsaved</span>
       </div>
       <div class="cs-header-actions">
-        <button type="button" class="cs-btn" id="csNewBtn">
-          <img src="../assets/icons/plus.svg" alt="" />
-          <span data-i18n="cssStudioNew">New Theme</span>
-        </button>
-        <button type="button" class="cs-btn" id="csDuplicateBtn">
-          <img src="../assets/icons/copy.svg" alt="" />
-          <span data-i18n="cssStudioDuplicate">Duplicate</span>
-        </button>
-        <button type="button" class="cs-btn cs-btn-primary" id="csSaveBtn">
-          <img src="../assets/icons/save.svg" alt="" />
-          <span data-i18n="cssStudioSave">Save</span>
-        </button>
-        <button type="button" class="cs-btn" id="csUndoBtn" disabled title="Undo (Ctrl+Z)">
-          <img src="../assets/icons/undo.svg" alt="" />
-          <span data-i18n="cssStudioUndo">Undo</span>
-          <span class="cs-undo-count" id="csUndoCount" hidden>0</span>
-        </button>
-        <button type="button" class="cs-btn" id="csImportBtn">
-          <img src="../assets/icons/upload.svg" alt="" />
-          <span data-i18n="cssStudioImport">Import .css</span>
-        </button>
-        <button type="button" class="cs-btn" id="csDownloadBtn">
-          <img src="../assets/icons/download.svg" alt="" />
-          <span data-i18n="cssStudioDownload">Download .css</span>
-        </button>
-        <button type="button" class="cs-btn cs-btn-danger" id="csDeleteBtn">
-          <img src="../assets/icons/delete.svg" alt="" />
-          <span data-i18n="cssStudioDelete">Delete</span>
-        </button>
-        <button type="button" class="cs-btn tut-trigger-btn" id="csTourBtn" data-i18n-title="btnTour" title="Interactive Tour">?</button>
-        <button type="button" class="cs-btn" id="csLauncherBtn">
-          <img src="../assets/icons/launcher.svg" alt="" />
-          <span data-i18n="launcher">Launcher</span>
-        </button>
+        <div class="cs-header-group">
+          <button type="button" class="cs-btn" id="csNewBtn">
+            <img src="../assets/icons/plus.svg" alt="" />
+            <span data-i18n="cssStudioNew">New Theme</span>
+          </button>
+          <button type="button" class="cs-btn" id="csDuplicateBtn">
+            <img src="../assets/icons/copy.svg" alt="" />
+            <span data-i18n="cssStudioDuplicate">Duplicate</span>
+          </button>
+          <button type="button" class="cs-btn cs-btn-primary" id="csSaveBtn">
+            <img src="../assets/icons/save.svg" alt="" />
+            <span data-i18n="cssStudioSave">Save</span>
+          </button>
+          <button type="button" class="cs-btn" id="csUndoBtn" disabled title="Undo (Ctrl+Z)">
+            <img src="../assets/icons/undo.svg" alt="" />
+            <span data-i18n="cssStudioUndo">Undo</span>
+            <span class="cs-undo-count" id="csUndoCount" hidden>0</span>
+          </button>
+        </div>
+        <span class="cs-header-sep" aria-hidden="true"></span>
+        <div class="cs-header-group">
+          <button type="button" class="cs-btn" id="csImportBtn">
+            <img src="../assets/icons/upload.svg" alt="" />
+            <span data-i18n="cssStudioImport">Import .css</span>
+          </button>
+          <button type="button" class="cs-btn" id="csDownloadBtn">
+            <img src="../assets/icons/download.svg" alt="" />
+            <span data-i18n="cssStudioDownload">Download .css</span>
+          </button>
+          <button type="button" class="cs-btn cs-btn-danger" id="csDeleteBtn">
+            <img src="../assets/icons/delete.svg" alt="" />
+            <span data-i18n="cssStudioDelete">Delete</span>
+          </button>
+        </div>
+        <span class="cs-header-sep" aria-hidden="true"></span>
+        <div class="cs-header-group">
+          <button type="button" class="cs-btn tut-trigger-btn" id="csTourBtn" data-i18n-title="btnTour" title="Interactive Tour">?</button>
+          <button type="button" class="cs-btn" id="csLauncherBtn">
+            <img src="../assets/icons/launcher.svg" alt="" />
+            <span data-i18n="launcher">Launcher</span>
+          </button>
+        </div>
         <input type="file" id="csImportFileInput" accept=".css,text/css" hidden />
       </div>
     </header>
 
     <main class="cs-workspace">
-      <!-- Left: Theme Library -->
-      <section class="cs-panel" id="csLibraryPanel">
-        <div class="cs-panel-hd">
-          <span data-i18n="cssStudioLibraryTitle">Export Themes</span>
-        </div>
-        <div class="cs-lib-search-wrap">
-          <input type="search" id="csLibrarySearch" class="cs-input" data-i18n-placeholder="exportStyleSearchPlaceholder" placeholder="Search styles..." />
-        </div>
-        <ul class="cs-lib-list" id="csThemeList"></ul>
-      </section>
-
-      <!-- Center: Visual Designer / Code Editor -->
+      <!-- Left: Visual Designer / Code Editor -->
       <section class="cs-panel" id="csEditorPanel">
         <div class="cs-panel-hd">
           <span data-i18n="cssStudioEditorTitle">Theme Designer</span>
@@ -343,10 +345,11 @@
         <div class="cs-preview-toolbar">
           <select id="csSampleSelect" class="cs-select"></select>
         </div>
-        <div class="cs-preview-frame-wrap" id="csPreviewFrameWrap">
-          <iframe id="csPreviewIframe" class="cs-preview-iframe" title="Export Preview"></iframe>
-        </div>
-        <div class="cs-inspector-pill" id="csInspectorPill" hidden>
+        <div class="cs-preview-stage" id="csPreviewStage">
+          <div class="cs-preview-frame-wrap" id="csPreviewFrameWrap">
+            <iframe id="csPreviewIframe" class="cs-preview-iframe" title="Export Preview"></iframe>
+          </div>
+          <div class="cs-inspector-pill" id="csInspectorPill" hidden>
           <div class="cs-insp-drawer" id="csInspectorDrawer">
             <div class="cs-insp-breadcrumb" id="csInspBreadcrumb"></div>
             <div class="cs-insp-tabs" id="csInspTabs" role="tablist">
@@ -440,6 +443,7 @@
             </button>
           </div>
         </div>
+        </div>
         <div class="cs-preview-footer">
           <button type="button" class="cs-btn" id="csSetDefaultBtn">
             <img src="../assets/icons/check.svg" alt="" />
@@ -452,6 +456,27 @@
         </div>
       </section>
     </main>
+  </div>
+  <!-- Export Themes Library Modal -->
+  <div id="csLibraryModal" class="modal-overlay" hidden>
+    <div class="modal-box modal-box-library">
+      <div class="modal-header cssh-modal-header">
+        <span class="modal-title cssh-modal-title">
+          <img src="../assets/icons/library.svg" class="btn-icon" alt="" />
+          <span data-i18n="cssStudioLibraryTitle">Export Themes</span>
+        </span>
+        <button type="button" class="neo-icon-btn neo-close-btn" id="csLibraryCloseBtn" aria-label="Close">
+          <img src="../assets/icons/close.svg" class="neo-icon" alt="" />
+        </button>
+      </div>
+      <div class="cs-lib-search-wrap">
+        <div class="cssh-search-wrap cs-lib-search-box">
+          <img src="../assets/icons/search.svg" class="cssh-search-icon" alt="" />
+          <input type="search" id="csLibrarySearch" class="cssh-search-input" data-i18n-placeholder="exportStyleSearchPlaceholder" placeholder="Search styles..." />
+        </div>
+      </div>
+      <ul class="cs-lib-list" id="csThemeList"></ul>
+    </div>
   </div>
   <!-- CSS Helper & Tutorial Modal -->
   <div id="css-helper-modal" class="modal-overlay" hidden>

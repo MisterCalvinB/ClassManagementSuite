@@ -265,6 +265,8 @@
 
     var searchEl = document.getElementById('csLibrarySearch');
     renderThemeLibrary(searchEl ? searchEl.value : '');
+    var activeLabel = document.getElementById('csActiveThemeLabel');
+    if (activeLabel) activeLabel.textContent = st.name || st.filename || tr('cssStudioLibraryTitle', 'Export Themes');
     applyPreviewLive();
     if (global.CssStudioDetach) {
       global.CssStudioDetach.notifyThemeMeta(_isCustom);
@@ -512,12 +514,27 @@
     sel.value = _currentSampleId;
   }
 
+  function openLibraryModal() {
+    var modal = document.getElementById('csLibraryModal');
+    if (!modal) return;
+    modal.hidden = false;
+    var searchEl = document.getElementById('csLibrarySearch');
+    if (searchEl) {
+      setTimeout(function () { searchEl.focus(); searchEl.select(); }, 30);
+    }
+  }
+
+  function closeLibraryModal() {
+    var modal = document.getElementById('csLibraryModal');
+    if (modal) modal.hidden = true;
+  }
+
   function registerTour() {
     if (!global.Tutorial || typeof global.Tutorial.register !== 'function') return;
     global.Tutorial.register('css-studio', {
       steps: [
         {
-          target: '#csLibraryPanel',
+          target: '#csThemesBtn',
           title: tr('tutCssStudioLibTitle', 'Theme Library'),
           text: tr('tutCssStudioLibDesc', 'Browse built-in export themes or your custom themes saved in user/export-css/. Duplicate any built-in theme to customize it.')
         },
@@ -627,6 +644,8 @@
     setPreviewFrameMode: setPreviewFrameMode,
     loadPreviewSample: loadPreviewSample,
     renderThemeLibrary: renderThemeLibrary,
+    openLibraryModal: openLibraryModal,
+    closeLibraryModal: closeLibraryModal,
     addQuickCssRule: addQuickCssRule,
     applyCssRuleToDoc: applyCssRuleToDoc,
     undo: undo,

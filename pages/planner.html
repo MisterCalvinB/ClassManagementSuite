@@ -811,7 +811,7 @@
         </div>
         <div class="field-group">
           <div class="modal-section-label" data-i18n="pl_exportTypes">Entry types</div>
-          <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:4px">
+          <div class="export-cb-row">
             <label class="cb-label"><input type="checkbox" id="exp-t-lesson" checked> <span
                 data-i18n="pl_typeLesson">Lesson</span></label>
             <label class="cb-label"><input type="checkbox" id="exp-t-test" checked> <span
@@ -829,7 +829,11 @@
         </div>
         <div class="field-group">
           <div class="modal-section-label" data-i18n="pl_exportFields">Fields to include</div>
-          <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:4px">
+          <div class="export-cb-row">
+            <label class="cb-label"><input type="checkbox" id="exp-f-type" checked> <span
+                data-i18n="pl_exportFieldTypeBadge">Entry type label (Lesson, Test...)</span></label>
+            <label class="cb-label"><input type="checkbox" id="exp-f-class" checked> <span
+                data-i18n="pl_exportFieldClass">Class name</span></label>
             <label class="cb-label"><input type="checkbox" id="exp-f-topic" checked> <span
                 data-i18n="pl_exportFieldTopic">Topic</span></label>
             <label class="cb-label"><input type="checkbox" id="exp-f-objective" checked> <span
@@ -838,11 +842,15 @@
                 data-i18n="pl_exportFieldNotes">Notes</span></label>
             <label class="cb-label"><input type="checkbox" id="exp-f-custom" checked> <span
                 data-i18n="pl_exportFieldCustom">Custom fields</span></label>
+            <label class="cb-label"><input type="checkbox" id="exp-f-meta" checked> <span
+                data-i18n="pl_exportFieldMeta">Term summary</span></label>
+            <label class="cb-label"><input type="checkbox" id="exp-f-footer" checked> <span
+                data-i18n="pl_exportFieldFooter">Footer</span></label>
           </div>
         </div>
         <div class="field-group">
           <div class="modal-section-label" data-i18n="pl_exportLayout">Layout</div>
-          <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:4px">
+          <div class="export-cb-row">
             <label class="cb-label"><input type="checkbox" id="exp-pdf-fit-page"> <span
                 data-i18n="pl_exportPdfFitOnePage">PDF: fit on one page</span></label>
             <label class="cb-label" id="exp-sep-tables-group" style="display:none"><input type="checkbox" id="exp-sep-classes"> <span
@@ -852,54 +860,54 @@
           </div>
         </div>
         <div class="field-group">
-          <div class="modal-section-label" style="display:flex;align-items:center;justify-content:space-between">
+          <div class="modal-section-label export-section-header-row">
             <span data-i18n="pl_exportElementStyles">Element Styling Options</span>
-            <button class="tb-btn small" type="button" data-plev-142="1" style="font-size:0.7rem;padding:2px 6px">Reset Styles</button>
+            <button class="tb-btn small" type="button" data-plev-142="1" data-i18n="pl_exportResetStyles">Reset Styles</button>
           </div>
           <div class="exp-style-accordion" id="exp-style-accordion"></div>
         </div>
         <div class="field-group" style="margin-top:4px;">
-          <div style="display: flex; align-items: center; justify-content: space-between; background: #fafaf7; border: 1.5px solid #333333; border-radius: 6px; padding: 8px 12px;">
-            <div style="display:flex;align-items:center;gap:8px;">
-              <img src="../assets/icons/layout.svg" style="width:16px;height:16px;" alt="" />
-              <span class="modal-section-label" style="margin: 0;" data-i18n="exportStyleLabel">Export Style:</span>
+          <div class="export-selector-row">
+            <div class="export-selector-label">
+              <img src="../assets/icons/layout.svg" class="btn-icon" alt="" />
+              <span class="modal-section-label" data-i18n="exportStyleLabel">Export Style:</span>
             </div>
             <div id="pl-export-style-selector-wrap" style="display:inline-flex;align-items:center;"></div>
           </div>
-          <div id="pl-export-lang-selector-wrap" style="margin-top: 8px; display: flex; align-items: center; justify-content: space-between; background: #fafaf7; border: 1.5px solid #333333; border-radius: 6px; padding: 8px 12px;"></div>
+          <div id="pl-export-lang-selector-wrap" class="export-selector-row" style="margin-top: 8px;"></div>
         </div>
         <div class="export-grid">
           <button class="export-card" data-plev-143="1">
-            <span class="ec-icon"></span>
+            <span class="ec-icon"><img src="../assets/icons/calendar.svg" alt="" /></span>
             <span class="ec-label" data-i18n="pl_exportIcsLabel">ICS Calendar</span>
             <span class="ec-desc" data-i18n="pl_exportIcsDesc">Import into Google / Apple Calendar (.ics)</span>
           </button>
           <button class="export-card" data-plev-144="1">
-            <span class="ec-icon"></span>
+            <span class="ec-icon"><img src="../assets/icons/table.svg" alt="" /></span>
             <span class="ec-label" data-i18n="pl_exportMdLabel">HTML Table</span>
             <span class="ec-desc" data-i18n="pl_exportMdDesc">Structured HTML table document (.html)</span>
           </button>
           <button class="export-card" data-plev-145="1">
-            <span class="ec-icon"></span>
+            <span class="ec-icon"><img src="../assets/icons/download.svg" alt="" /></span>
             <span class="ec-label" data-i18n="pl_exportCsvLabel">CSV Table</span>
             <span class="ec-desc" data-i18n="pl_exportCsvDesc">Spreadsheet-ready data (.csv)</span>
           </button>
           <button class="export-card" data-plev-146="1">
-            <span class="ec-icon"></span>
+            <span class="ec-icon"><img src="../assets/icons/printer.svg" alt="" /></span>
             <span class="ec-label" data-i18n="pl_exportPdfLabel">PDF</span>
             <span class="ec-desc" data-i18n="pl_exportPdfDesc">Print-ready document (.pdf)</span>
           </button>
           <button class="export-card" data-plev-147="1">
-            <span class="ec-icon"></span>
+            <span class="ec-icon"><img src="../assets/icons/file-text.svg" alt="" /></span>
             <span class="ec-label" data-i18n="pl_exportDocxLabel">DOCX</span>
             <span class="ec-desc" data-i18n="pl_exportDocxDesc">Editable Word document (.docx)</span>
           </button>
         </div>
       </div>
-      <div class="modal-footer" style="display:flex;justify-content:space-between;align-items:center;">
+      <div class="modal-footer export-modal-footer">
         <button class="tb-btn" data-plev-148="1" data-i18n="btnCancel">Cancel</button>
-        <button class="tb-btn" type="button" data-plev-149="1" style="display:inline-flex;align-items:center;gap:6px;font-weight:700;background:#fff;border:2px solid #333;border-radius:6px;box-shadow:2px 2px 0 #555;cursor:pointer;">
-          <img src="../assets/icons/eye.svg" class="btn-icon" alt="" style="width:14px;height:14px;" />
+        <button class="tb-btn" type="button" data-plev-149="1">
+          <img src="../assets/icons/eye.svg" class="btn-icon" alt="" />
           <span data-i18n="exportPreviewBtn">Live Preview</span>
         </button>
       </div>
@@ -907,44 +915,44 @@
   </div>
 
   <!-- ════ FULL-SCREEN LIVE PREVIEW MODAL FOR PLANNER ════ -->
-  <div id="pl-preview-modal" class="modal-overlay" style="display:none; z-index:10002; position:fixed; inset:0; background:rgba(0,0,0,0.45); align-items:center; justify-content:center;">
-    <div class="modal-box" style="max-width:1100px; width:95vw; height:90vh; display:flex; flex-direction:column; padding:18px; border:3px solid #222; box-shadow:6px 6px 0 #222; background:#fff; border-radius:10px;">
-      <div class="modal-header" style="border-bottom:2.5px solid #222; padding-bottom:10px; margin-bottom:8px; display:flex; align-items:center; justify-content:space-between;">
-        <div style="display:flex;align-items:center;gap:8px;">
-          <img src="../assets/icons/eye.svg" style="width:22px;height:22px;" alt="" />
-          <span style="font-weight:900;font-size:1.15rem;letter-spacing:-0.3px;" data-i18n="exportLivePreviewModalTitle">Live Export Preview</span>
+  <div id="pl-preview-modal" class="modal-overlay pl-preview-modal" style="display:none;">
+    <div class="modal-box pl-preview-modal-box">
+      <div class="modal-header pl-preview-header">
+        <div class="pl-preview-title-wrap">
+          <img src="../assets/icons/eye.svg" class="btn-icon" style="width:20px;height:20px;" alt="" />
+          <span data-i18n="exportLivePreviewModalTitle">Live Export Preview</span>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;">
+        <div class="pl-preview-actions">
           <div id="pl-preview-style-selector-wrap" style="display:inline-flex;align-items:center;"></div>
-          <button type="button" class="tb-btn" data-plev-150="1" style="display:inline-flex;align-items:center;gap:4px;padding:5px 10px;font-size:0.78rem;border:2px solid #333;border-radius:6px;background:#fff;box-shadow:2px 2px 0 #555;cursor:pointer;">
-            <img src="../assets/icons/fullscreen.svg" class="btn-icon btn-icon-xs" alt="" style="width:13px;height:13px;" />
+          <button type="button" class="tb-btn small" data-plev-150="1">
+            <img src="../assets/icons/fullscreen.svg" class="btn-icon btn-icon-xs" alt="" />
             <span data-i18n="tcPreviewOpenExternal">Open in System Browser</span>
           </button>
-          <button type="button" class="tb-btn" data-plev-151="1" style="display:inline-flex;align-items:center;gap:4px;padding:5px 10px;font-size:0.78rem;border:2px solid #333;border-radius:6px;background:#fff;box-shadow:2px 2px 0 #555;cursor:pointer;">
-            <img src="../assets/icons/printer.svg" class="btn-icon btn-icon-xs" alt="" style="width:13px;height:13px;" />
+          <button type="button" class="tb-btn small" data-plev-151="1">
+            <img src="../assets/icons/printer.svg" class="btn-icon btn-icon-xs" alt="" />
             <span data-i18n="btnPrint">Print</span>
           </button>
-          <button class="modal-close" data-plev-152="1" style="padding:4px 8px;font-weight:800;border:2px solid #333;border-radius:6px;cursor:pointer;"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+          <button class="modal-close" data-plev-152="1"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
         </div>
       </div>
-      <div style="font-size:0.76rem;color:#555;font-weight:700;margin-bottom:8px;" data-i18n="exportLivePreviewModalSub">
+      <div class="pl-preview-sub" data-i18n="exportLivePreviewModalSub">
         Live rendered view with chosen CSS model before exporting.
       </div>
-      <div style="flex:1;border:2.5px solid #222;box-shadow:3px 3px 0 #222;border-radius:6px;overflow:hidden;background:#f8fafc;min-height:0;">
-        <iframe id="plPreviewIframe" style="width:100%;height:100%;border:none;background:#fff;" title="Planner Preview"></iframe>
+      <div class="pl-preview-frame-wrap">
+        <iframe id="plPreviewIframe" class="pl-preview-iframe" title="Planner Preview"></iframe>
       </div>
-      <div class="modal-footer" style="margin-top:12px;border-top:2px solid #222;padding-top:10px;display:flex;justify-content:space-between;align-items:center;">
-        <button type="button" class="tb-btn" data-plev-153="1" style="display:inline-flex;align-items:center;gap:4px;padding:6px 12px;border:2px solid #333;border-radius:6px;background:#fff;cursor:pointer;">
-          <img src="../assets/icons/arrow-left.svg" class="btn-icon btn-icon-xs" alt="" style="width:13px;height:13px;" />
+      <div class="modal-footer pl-preview-footer">
+        <button type="button" class="tb-btn" data-plev-153="1">
+          <img src="../assets/icons/arrow-left.svg" class="btn-icon btn-icon-xs" alt="" />
           <span data-i18n="tcPreviewBackBtn">Back to Options</span>
         </button>
-        <div style="display:flex;gap:8px;align-items:center;">
-          <button type="button" class="tb-btn" data-plev-154="1" style="display:inline-flex;align-items:center;gap:4px;padding:6px 12px;border:2px solid #333;border-radius:6px;background:#fff;font-weight:700;cursor:pointer;box-shadow:2px 2px 0 #555;">
-            <img src="../assets/icons/download.svg" class="btn-icon btn-icon-xs" alt="" style="width:13px;height:13px;" />
+        <div class="pl-preview-footer-actions">
+          <button type="button" class="tb-btn" data-plev-154="1">
+            <img src="../assets/icons/download.svg" class="btn-icon btn-icon-xs" alt="" />
             <span data-i18n="pl_exportMdLabel">HTML Table</span>
           </button>
-          <button type="button" class="tb-btn primary" data-plev-155="1" style="display:inline-flex;align-items:center;gap:4px;padding:6px 14px;border:2px solid #333;border-radius:6px;background:#e2c96e;font-weight:800;cursor:pointer;box-shadow:2px 2px 0 #555;">
-            <img src="../assets/icons/printer.svg" class="btn-icon btn-icon-xs" alt="" style="width:13px;height:13px;" />
+          <button type="button" class="tb-btn primary" data-plev-155="1">
+            <img src="../assets/icons/printer.svg" class="btn-icon btn-icon-xs" alt="" />
             <span data-i18n="pl_exportPdfLabel">PDF</span>
           </button>
         </div>

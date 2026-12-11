@@ -6229,9 +6229,13 @@
         separateClassTables: chk('exp-sep-classes'),
         separateClassFiles: chk('exp-sep-files'),
         fields: {
+          typeBadge: chk('exp-f-type'),
+          className: chk('exp-f-class'),
           topic: chk('exp-f-topic'), objective: chk('exp-f-objective'),
           notes: chk('exp-f-notes'),
-          custom: chk('exp-f-custom')
+          custom: chk('exp-f-custom'),
+          meta: chk('exp-f-meta'),
+          footer: chk('exp-f-footer')
         }
       };
     }
@@ -6320,9 +6324,26 @@
         return true;
       }).forEach(function (e) { rows.push({ date: e.date, kind: 'entry', entry: e }); });
 
-      // Holidays & no-class ranges — one row per period (range kept as dateTo)
+      // Holidays — one row per period (range kept as dateTo)
       if (sem && (!typeFilter || typeFilter.holiday)) {
-        (sem.holidays || []).concat(sem.noClassRanges || []).forEach(function (h, idx) {
+        (sem.holidays || []).forEach(function (h) {
+          if (!h.date) return;
+          if (semStart && h.date < semStart && (!h.dateTo || h.dateTo < semStart)) return;
+          if (semEnd && h.date > semEnd) return;
+          if (dateFrom && (h.dateTo || h.date) < dateFrom) return;
+          if (dateTo && h.date > dateTo) return;
+          rows.push({
+            date: h.date,
+            dateTo: (h.dateTo && h.dateTo !== h.date) ? h.dateTo : null,
+            kind: 'holiday',
+            label: h.label || t('pl_typeHoliday')
+          });
+        });
+      }
+
+      // No-class ranges (exam sessions, etc.) — gated by typeFilter['no-class']
+      if (sem && (!typeFilter || typeFilter['no-class'])) {
+        (sem.noClassRanges || []).forEach(function (h) {
           if (!h.date) return;
           if (semStart && h.date < semStart && (!h.dateTo || h.dateTo < semStart)) return;
           if (semEnd && h.date > semEnd) return;
@@ -6331,13 +6352,13 @@
           if (Array.isArray(h.classIds) && h.classIds.length && clsFilter && clsFilter !== 'all') {
             if (!h.classIds.includes(clsFilter)) return;
           }
-          var fallbackLbl = idx >= (sem.holidays || []).length ? t('pl_noClassRangeDefault') : t('pl_typeHoliday');
-          var lbl = h.label || fallbackLbl;
-          if (Array.isArray(h.classIds) && h.classIds.length) {
-            var cNames = h.classIds.map(plannerClassDisplayName).filter(Boolean);
-            if (cNames.length) lbl += ' (' + cNames.join(', ') + ')';
-          }
-          rows.push({ date: h.date, dateTo: (h.dateTo && h.dateTo !== h.date) ? h.dateTo : null, kind: 'holiday', label: lbl });
+          rows.push({
+            date: h.date,
+            dateTo: (h.dateTo && h.dateTo !== h.date) ? h.dateTo : null,
+            kind: 'no-class-range',
+            label: h.label || t('pl_noClassRangeDefault'),
+            classIds: Array.isArray(h.classIds) ? h.classIds.slice() : []
+          });
         });
       }
 
@@ -6347,7 +6368,9 @@
 
       rows.sort(function (a, b) {
         if (a.date !== b.date) return a.date < b.date ? -1 : 1;
-        if (a.kind !== b.kind) return a.kind === 'holiday' ? -1 : 1;
+        var aIsRange = a.kind === 'holiday' || a.kind === 'no-class-range';
+        var bIsRange = b.kind === 'holiday' || b.kind === 'no-class-range';
+        if (aIsRange !== bIsRange) return aIsRange ? -1 : 1;
         var at = (a.entry && a.entry.time) || (a.slot && a.slot.time) || '';
         var bt = (b.entry && b.entry.time) || (b.slot && b.slot.time) || '';
         return at < bt ? -1 : at > bt ? 1 : 0;
@@ -6393,27 +6416,34 @@
         if (s.semesterEnd && inIcsRange(s.semesterEnd, s.semesterEnd))
           vevent('sem-end-' + s.id, ';VALUE=DATE:' + s.semesterEnd.replace(/-/g, ''),
             ';VALUE=DATE:' + datePlus1(s.semesterEnd), esc(s.label) + ' – ' + t('pl_icsSemEnd'), '');
-        (s.holidays || []).forEach(function (h) {
-          if (!inIcsRange(h.date, h.dateTo || h.date)) return;
-          var holDtend = h.dateTo && h.dateTo !== h.date
-            ? ';VALUE=DATE:' + datePlus1(h.dateTo)
-            : ';VALUE=DATE:' + datePlus1(h.date);
-          vevent('hol-' + h.date + '-' + (h.dateTo || h.date),
-            ';VALUE=DATE:' + h.date.replace(/-/g, ''), holDtend, h.label || t('pl_typeHoliday'), '');
-        });
-        (s.noClassRanges || []).forEach(function (h) {
-          if (!inIcsRange(h.date, h.dateTo || h.date)) return;
-          var ncDtend = h.dateTo && h.dateTo !== h.date
-            ? ';VALUE=DATE:' + datePlus1(h.dateTo)
-            : ';VALUE=DATE:' + datePlus1(h.date);
-          var ncSummary = h.label || t('pl_noClassRangeDefault');
-          if (Array.isArray(h.classIds) && h.classIds.length) {
-            var ncCls = h.classIds.map(plannerClassDisplayName).filter(Boolean);
-            if (ncCls.length) ncSummary += ' (' + ncCls.join(', ') + ')';
-          }
-          vevent('noclass-' + h.date + '-' + (h.dateTo || h.date),
-            ';VALUE=DATE:' + h.date.replace(/-/g, ''), ncDtend, ncSummary, '');
-        });
+        if (!icsFilters.types || icsFilters.types.holiday) {
+          (s.holidays || []).forEach(function (h) {
+            if (!inIcsRange(h.date, h.dateTo || h.date)) return;
+            var holDtend = h.dateTo && h.dateTo !== h.date
+              ? ';VALUE=DATE:' + datePlus1(h.dateTo)
+              : ';VALUE=DATE:' + datePlus1(h.date);
+            vevent('hol-' + h.date + '-' + (h.dateTo || h.date),
+              ';VALUE=DATE:' + h.date.replace(/-/g, ''), holDtend, h.label || t('pl_typeHoliday'), '');
+          });
+        }
+        if (!icsFilters.types || icsFilters.types['no-class']) {
+          (s.noClassRanges || []).forEach(function (h) {
+            if (!inIcsRange(h.date, h.dateTo || h.date)) return;
+            if (Array.isArray(h.classIds) && h.classIds.length && clsFilter && clsFilter !== 'all') {
+              if (!h.classIds.includes(clsFilter)) return;
+            }
+            var ncDtend = h.dateTo && h.dateTo !== h.date
+              ? ';VALUE=DATE:' + datePlus1(h.dateTo)
+              : ';VALUE=DATE:' + datePlus1(h.date);
+            var ncSummary = h.label || t('pl_noClassRangeDefault');
+            if (Array.isArray(h.classIds) && h.classIds.length) {
+              var ncCls = h.classIds.map(plannerClassDisplayName).filter(Boolean);
+              if (ncCls.length) ncSummary += ' (' + ncCls.join(', ') + ')';
+            }
+            vevent('noclass-' + h.date + '-' + (h.dateTo || h.date),
+              ';VALUE=DATE:' + h.date.replace(/-/g, ''), ncDtend, ncSummary, '');
+          });
+        }
       });
 
       entries.forEach(function (e) {
@@ -6617,7 +6647,7 @@
 
       var categories = [
         {
-          title: 'Entry Types',
+          title: t('pl_exportStyleCatTypes') || 'Entry Types',
           items: [
             { key: 'type_lesson', label: t('pl_typeLesson') },
             { key: 'type_test', label: t('pl_typeTest') },
@@ -6629,7 +6659,7 @@
           }))
         },
         {
-          title: 'Entry Fields',
+          title: t('pl_exportStyleCatFields') || 'Entry Fields',
           items: [
             { key: 'field_topic', label: t('pl_exportFieldTopic') },
             { key: 'field_objective', label: t('pl_exportFieldObjective') },
@@ -6637,21 +6667,21 @@
           ]
         },
         {
-          title: 'Custom Fields',
+          title: t('pl_exportStyleCatCustom') || 'Custom Fields',
           items: (cfg.customFields || []).map(function (name) {
             return { key: 'custom_' + name, label: name };
           })
         },
         {
-          title: 'Class Groups',
+          title: t('pl_exportStyleCatClasses') || 'Class Groups',
           items: [
-            { key: 'class_default', label: 'Default Class' }
+            { key: 'class_default', label: t('pl_exportDefaultClass') || 'Default Class' }
           ].concat(getPlannerClassIds().map(function (cid) {
             return { key: 'class_' + cid, label: plannerClassDisplayName(cid) };
           }))
         },
         {
-          title: 'Schedule & Date/Time',
+          title: t('pl_exportStyleCatSchedule') || 'Schedule & Date/Time',
           items: [
             { key: 'sched_week', label: t('pl_weeksTitle') },
             { key: 'sched_date', label: t('pl_entryDate') },
@@ -6665,7 +6695,7 @@
         if (!cat.items.length) return;
         html += '<div class="exp-style-group">' +
           '<div class="exp-style-group-header" data-pl-action="toggle-exp-group">' +
-          '<span>' + esc(cat.title) + ' (' + cat.items.length + ')</span><span>▾</span>' +
+          '<span>' + esc(cat.title) + ' (' + cat.items.length + ')</span><img src="../assets/icons/chevron-down.svg" class="btn-icon exp-group-chevron" alt="" />' +
           '</div>' +
           '<div class="exp-style-group-body" style="display:' + (catIdx === 0 ? 'flex' : 'none') + '">';
 
@@ -6690,8 +6720,8 @@
             '<div class="exp-style-controls">' +
             '<input type="color" class="exp-style-color" value="' + esc(colorVal) + '" data-pl-change="exp-style-color" data-pl-key="' + esc(it.key) + '" title="Color">' +
             '<select class="exp-style-select" data-pl-change="exp-style-weight" data-pl-key="' + esc(it.key) + '">' +
-            '<option value="normal"' + (isBold ? '' : ' selected') + '>Normal</option>' +
-            '<option value="bold"' + (isBold ? ' selected' : '') + '>Bold</option>' +
+            '<option value="normal"' + (isBold ? '' : ' selected') + '>' + esc(t('pl_exportWeightNormal') || 'Normal') + '</option>' +
+            '<option value="bold"' + (isBold ? ' selected' : '') + '>' + esc(t('pl_exportWeightBold') || 'Bold') + '</option>' +
             '</select>' +
             '<button type="button" class="style-toggle-btn ' + (isUnderline ? 'active' : '') + '" data-pl-action="toggle-exp-style" data-pl-key="' + esc(it.key) + '" data-pl-prop="underline" title="Underline"><u>U</u></button>' +
             '<button type="button" class="style-toggle-btn ' + (isItalic ? 'active' : '') + '" data-pl-action="toggle-exp-style" data-pl-key="' + esc(it.key) + '" data-pl-prop="italic" title="Italics"><i>I</i></button>' +
@@ -6707,7 +6737,7 @@
 
     function getExportRowDateAndSlot(row, isHtml) {
       var dateLabel = formatExportDate(row.date);
-      if (row.kind === 'holiday') {
+      if (row.kind === 'holiday' || row.kind === 'no-class-range') {
         if (row.dateTo) {
           var d2 = new Date(row.dateTo + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
           dateLabel += ' – ' + d2;
@@ -6734,19 +6764,49 @@
       return dateLabel + (timeLabel ? ' · ' + timeLabel : '');
     }
 
+    function getExportBadgeVariant(rawType) {
+      if (rawType === 'test') return 'badge-fail';
+      if (rawType === 'assignment') return 'badge-blue';
+      if (rawType === 'holiday') return 'badge-green';
+      if (rawType === 'lesson' || rawType === 'no-class') return '';
+      return 'badge-purple';
+    }
+
     function formatExportRowDetails(row, fi, customNames, isHtml, hideClass) {
       fi = fi || {};
-      if (row.kind === 'holiday') {
-        var holStr = row.label || t('pl_typeHoliday');
+      var showTypeBadge = fi.typeBadge !== false;
+      var effectiveHideClass = !!hideClass || fi.className === false;
+
+      if (row.kind === 'holiday' || row.kind === 'no-class-range') {
+        var isNoClassRange = row.kind === 'no-class-range';
+        var defaultLbl = isNoClassRange ? t('pl_noClassRangeDefault') : t('pl_typeHoliday');
+        var holStr = row.label || defaultLbl;
         if (row.dateTo) {
           var d1 = new Date(row.date + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
           var d2 = new Date(row.dateTo + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
           holStr += ' (' + d1 + ' – ' + d2 + ')';
         }
+        var badgeText = isNoClassRange ? t('pl_typeNoclass') : t('pl_typeHoliday');
+        var badgeCls = isNoClassRange ? 'exp-type-no-class' : 'exp-type-holiday badge-green';
         if (isHtml) {
-          return '<span class="exp-type exp-type-holiday">' + esc(t('pl_typeHoliday')) + '</span>. <span class="exp-topic">' + esc(holStr) + '</span>';
+          var leadParts = [];
+          if (isNoClassRange && !effectiveHideClass && Array.isArray(row.classIds) && row.classIds.length) {
+            leadParts.push(row.classIds.map(function (cid) {
+              return '<span class="exp-class exp-class-default exp-class-' + slugifyForClass(cid) + '">' + esc(plannerClassDisplayName(cid)) + '</span>';
+            }).join(', '));
+          }
+          if (showTypeBadge) {
+            leadParts.push('<span class="badge exp-type ' + badgeCls + '">' + esc(badgeText) + '</span>');
+          }
+          var leadStr = leadParts.join(' ');
+          return (leadStr ? leadStr + ' ' : '') + '<span class="exp-topic">' + esc(holStr) + '</span>';
         }
-        var hParts = [t('pl_typeHoliday'), holStr];
+        var hParts = [];
+        if (isNoClassRange && !effectiveHideClass && Array.isArray(row.classIds) && row.classIds.length) {
+          hParts.push(row.classIds.map(plannerClassDisplayName).filter(Boolean).join(', '));
+        }
+        if (showTypeBadge) hParts.push(badgeText);
+        hParts.push(holStr);
         return hParts.map(cleanPart).filter(Boolean).join('. ');
       }
       if (row.kind === 'slot') {
@@ -6754,10 +6814,10 @@
         var slotClass = s.classId ? plannerClassDisplayName(s.classId) : t('pl_noClass');
         var clsIdClass = s.classId ? ('exp-class-' + slugifyForClass(s.classId)) : 'exp-class-noclass';
         if (isHtml) {
-          if (hideClass) return '';
+          if (effectiveHideClass) return '';
           return '<span class="exp-class exp-class-default ' + clsIdClass + '">' + esc(slotClass) + '</span>';
         }
-        var sParts = hideClass ? [] : [slotClass];
+        var sParts = effectiveHideClass ? [] : [slotClass];
         return sParts.map(cleanPart).filter(Boolean).join('. ');
       }
 
@@ -6765,38 +6825,47 @@
       var cids = entryClassIds(e);
       var rawType = e.type || 'lesson';
       var typeClass = 'exp-type-' + slugifyForClass(rawType);
+      var badgeVariant = getExportBadgeVariant(rawType);
       var tLabel = typeLabel(rawType);
 
       if (isHtml) {
-        var htmlParts = [];
-        if (!hideClass) {
+        var leadBadges = [];
+        if (!effectiveHideClass) {
           if (cids.length) {
             var clsHtml = cids.map(function (cid) {
               return '<span class="exp-class exp-class-default exp-class-' + slugifyForClass(cid) + '">' + esc(plannerClassDisplayName(cid)) + '</span>';
             }).join(', ');
-            htmlParts.push(clsHtml);
+            leadBadges.push(clsHtml);
           } else {
-            htmlParts.push('<span class="exp-class exp-class-default exp-class-noclass">' + esc(t('pl_noClass')) + '</span>');
+            leadBadges.push('<span class="exp-class exp-class-default exp-class-noclass">' + esc(t('pl_noClass')) + '</span>');
           }
         }
-        htmlParts.push('<span class="exp-type ' + typeClass + '">' + esc(tLabel) + '</span>');
+        if (showTypeBadge) {
+          leadBadges.push('<span class="badge exp-type ' + typeClass + (badgeVariant ? ' ' + badgeVariant : '') + '">' + esc(tLabel) + '</span>');
+        }
 
-        if (fi.topic && e.topic) htmlParts.push('<span class="exp-topic">' + esc(e.topic) + '</span>');
-        if (fi.objective && e.objective) htmlParts.push('<span class="exp-objective">' + esc(e.objective) + '</span>');
-        if (fi.notes && e.notes) htmlParts.push('<span class="exp-notes">' + esc(e.notes) + '</span>');
+        var textParts = [];
+        if (fi.topic && e.topic) textParts.push('<span class="exp-topic">' + esc(e.topic) + '</span>');
+        if (fi.objective && e.objective) textParts.push('<span class="exp-objective">' + esc(e.objective) + '</span>');
+        if (fi.notes && e.notes) textParts.push('<span class="exp-notes">' + esc(e.notes) + '</span>');
         if (fi.custom && e.customFields) {
           (customNames || []).forEach(function (n) {
             if (e.customFields[n]) {
               var cKey = slugifyForClass(n);
-              htmlParts.push('<span class="exp-custom exp-custom-field-' + cKey + '">' + esc(n + ': ' + e.customFields[n]) + '</span>');
+              textParts.push('<span class="exp-custom exp-custom-field-' + cKey + '">' + esc(n + ': ' + e.customFields[n]) + '</span>');
             }
           });
         }
-        return htmlParts.join('. ');
+        var leadStr = leadBadges.join(' ');
+        var bodyStr = textParts.join('. ');
+        if (leadStr && bodyStr) return leadStr + ' ' + bodyStr;
+        return leadStr || bodyStr;
       }
 
       var clsLabel = cids.map(plannerClassDisplayName).join(', ') || t('pl_noClass');
-      var parts = hideClass ? [tLabel] : [clsLabel, tLabel];
+      var parts = [];
+      if (!effectiveHideClass) parts.push(clsLabel);
+      if (showTypeBadge) parts.push(tLabel);
       if (fi.topic && e.topic) parts.push(e.topic);
       if (fi.objective && e.objective) parts.push(e.objective);
       if (fi.notes && e.notes) parts.push(e.notes);
@@ -6918,7 +6987,7 @@
         ? await ExportLangService.withExportLang('planner', function () { return buildExportHtml(clsFilter, previewFilters); })
         : buildExportHtml(clsFilter, previewFilters);
       if (window.ExportStylesService) {
-        html = await ExportStylesService.injectStyleIntoHtml(html, ExportStylesService.getSelectedStyle('planner'));
+        html = await ExportStylesService.injectStyleIntoHtml(html, ExportStylesService.getSelectedStyle('planner'), 'planner');
       }
       if (window.Desktop && Desktop.isElectron()) {
         try {
@@ -6968,7 +7037,7 @@
           var singleFilters = Object.assign({}, filters, { separateClassTables: false, separateClassFiles: false });
           var html = buildExportHtml(cf, singleFilters);
           if (window.ExportStylesService) {
-            html = await ExportStylesService.injectStyleIntoHtml(html, ExportStylesService.getSelectedStyle('planner'));
+            html = await ExportStylesService.injectStyleIntoHtml(html, ExportStylesService.getSelectedStyle('planner'), 'planner');
           }
           await downloadText(html, fileBase + '.html', 'text/html;charset=utf-8');
         }
@@ -7094,7 +7163,7 @@
         '</body></html>';
 
       if (window.ExportStylesService) {
-        html = await ExportStylesService.injectStyleIntoHtml(html, ExportStylesService.getSelectedStyle('planner'));
+        html = await ExportStylesService.injectStyleIntoHtml(html, ExportStylesService.getSelectedStyle('planner'), 'planner');
       }
 
       await downloadText(html,
@@ -7263,7 +7332,7 @@
             var singleFilters = Object.assign({}, filters, { separateClassTables: false, separateClassFiles: false });
             var html = buildExportHtml(cf, singleFilters);
             if (window.ExportStylesService) {
-              html = await ExportStylesService.injectStyleIntoHtml(html, ExportStylesService.getSelectedStyle('planner'));
+              html = await ExportStylesService.injectStyleIntoHtml(html, ExportStylesService.getSelectedStyle('planner'), 'planner');
             }
             const result = await Desktop.printPdf({
               html: html,
@@ -7304,7 +7373,7 @@
             var singleFilters = Object.assign({}, filters, { separateClassTables: false, separateClassFiles: false });
             var html = buildExportHtml(cf, singleFilters);
             if (window.ExportStylesService) {
-              html = await ExportStylesService.injectStyleIntoHtml(html, ExportStylesService.getSelectedStyle('planner'));
+              html = await ExportStylesService.injectStyleIntoHtml(html, ExportStylesService.getSelectedStyle('planner'), 'planner');
             }
             var absPath = destDir.replace(/[\\/]+$/, '') + '/' + fileBase + '.pdf';
             const result = await Desktop.printPdf({
@@ -7333,7 +7402,7 @@
         var singleFilters = Object.assign({}, filters, { separateClassTables: false, separateClassFiles: false });
         var html = buildExportHtml(cf, singleFilters);
         if (window.ExportStylesService) {
-          html = await ExportStylesService.injectStyleIntoHtml(html, ExportStylesService.getSelectedStyle('planner'));
+          html = await ExportStylesService.injectStyleIntoHtml(html, ExportStylesService.getSelectedStyle('planner'), 'planner');
         }
         const result = await Desktop.printPdf({
           html: html,
@@ -7355,7 +7424,7 @@
       var fileBase = getExportFilenameBase(clsFilter);
       var html = buildExportHtml(clsFilter, filters);
       if (window.ExportStylesService) {
-        html = await ExportStylesService.injectStyleIntoHtml(html, ExportStylesService.getSelectedStyle('planner'));
+        html = await ExportStylesService.injectStyleIntoHtml(html, ExportStylesService.getSelectedStyle('planner'), 'planner');
       }
       var pdfReq = { html: html, pdfOptions: pdfOpts };
       if (plannerTarget) {
@@ -7549,8 +7618,8 @@
     }
 
     function buildExportHtml(clsFilter, filters) {
-      filters = filters || { types: null, fields: { topic: true, objective: true, notes: true, custom: true } };
-      var fi = filters.fields;
+      filters = filters || { types: null, fields: { typeBadge: true, className: true, topic: true, objective: true, notes: true, custom: true, meta: true, footer: true } };
+      var fi = filters.fields || {};
       var fitOnePage = !!filters.pdfFitOnePage;
       var separateTables = !!filters.separateClassTables;
       var classList = getExportClassList(clsFilter, separateTables);
@@ -7560,9 +7629,11 @@
         : getExportTitle(clsFilter, mainSem);
 
       var tablesHtml = '';
+      var totalEntryCount = 0;
 
       classList.forEach(function (cf, cIdx) {
         var data = getExportData(cf, filters.types, { includeLessonSlots: !!filters.includeLessonSlots, dateFrom: filters.dateFrom, dateTo: filters.dateTo });
+        totalEntryCount += (data.rows ? data.rows.length : 0);
         var sem = data.sem;
         var classTitle = getExportTitle(cf, sem);
         var totalWeeks = sem && sem.semesterStart && sem.semesterEnd ? getTotalWeeks(sem) : 0;
@@ -7607,21 +7678,22 @@
       var orientation = pdfSettings.orientation;
       var pageSize = pdfSettings.pageSize || 'A4';
       var titleSize = fitOnePage ? '10pt' : '14pt';
-      var metaSize = fitOnePage ? '6.4pt' : '8pt';
+      var metaSize = fitOnePage ? '6.4pt' : '8.5pt';
       var cellPad = fitOnePage ? '2px 3px' : '4px 6px';
       var thSize = fitOnePage ? '6.4pt' : '8pt';
       var dateMainSize = fitOnePage ? '6.6pt' : '8.8pt';
       var actMainSize = fitOnePage ? '6.4pt' : '8.6pt';
-      var colWeekWidth = fitOnePage ? '18%' : '20%';
+      var colWeekWidth = fitOnePage ? '16%' : '18%';
       var colDateWidth = fitOnePage ? '22%' : '24%';
 
       var css = '@page{size:' + pageSize + ' ' + orientation + ';margin:' + pageMargin + '}'
         + '* {box-sizing:border-box;margin:0;padding:0}'
         + 'html,body{width:100%;' + (fitOnePage ? 'height:100%' : '') + '}'
         + 'body{font-family:var(--exp-font-family,\'Lexend\',system-ui,-apple-system,sans-serif);font-size:' + (fitOnePage ? bodyFont : ('var(--exp-font-size,' + bodyFont + ')')) + ';line-height:var(--exp-line-height,1.4);letter-spacing:var(--exp-letter-spacing,normal);word-spacing:var(--exp-word-spacing,normal);color:var(--exp-text-color,#222222);background:var(--exp-bg-page,#ffffff);margin:0;padding:0' + (fitOnePage ? ';display:flex;flex-direction:column;overflow:hidden' : '') + '}'
+        + '.pl-wrap{max-width:960px;margin:0 auto;width:100%' + (fitOnePage ? ';display:flex;flex-direction:column;flex:1;min-height:0' : '') + '}'
         + 'h1{font-size:' + titleSize + ';font-weight:800;color:var(--exp-text-color,#222222);border-bottom:var(--exp-border-width,2px) solid var(--exp-border-color,#333333);padding-bottom:4px;margin-bottom:6px;line-height:1.1}'
         + '.class-heading{font-size:' + (fitOnePage ? '11pt' : '15pt') + ';font-weight:800;margin-bottom:4px;color:var(--exp-text-color,#222222);border-bottom:var(--exp-border-width,2px) solid var(--exp-border-color,#333333);padding-bottom:2px}'
-        + '.meta{font-size:' + metaSize + ';color:var(--exp-text-muted,#475569);margin-bottom:' + (fitOnePage ? '4px' : '10px') + ';line-height:1.1;font-weight:600}'
+        + '.meta{font-size:' + metaSize + ';color:var(--exp-text-muted,#475569);margin-bottom:' + (fitOnePage ? '4px' : '10px') + ';line-height:1.2;font-weight:600}'
         + '.exp-table{width:100%;border-collapse:var(--exp-table-border-collapse,collapse);table-layout:fixed;border:var(--exp-border-width,2px) solid var(--exp-border-color,#333333);border-radius:var(--exp-border-radius,0px);box-shadow:var(--exp-table-shadow,none);background:var(--exp-bg-surface,#ffffff)' + (fitOnePage ? ';flex:1;height:100%' : '') + '}'
         + '.exp-table thead{display:table-header-group}'
         + '.exp-table tr{page-break-inside:avoid;break-inside:avoid}'
@@ -7632,7 +7704,14 @@
         + '.col-week{width:' + colWeekWidth + '}'
         + '.col-date{width:' + colDateWidth + '}'
         + '.date-main,.week-main{font-weight:700;font-size:' + dateMainSize + ';line-height:1.15;color:var(--exp-text-color,#222222)}'
-        + '.act-main{font-size:' + actMainSize + ';line-height:1.25;color:var(--exp-text-color,#222222)}'
+        + '.act-main{font-size:' + actMainSize + ';line-height:1.35;color:var(--exp-text-color,#222222)}'
+        + '.exp-topic{font-weight:700}'
+        + '.exp-class{font-weight:700;margin-right:4px}'
+        + '.badge{display:inline-block;padding:1px 6px;border-radius:var(--exp-border-radius-sm,4px);border:1.5px solid var(--exp-border-color,#333333);font-size:0.85em;font-weight:800;text-transform:uppercase;letter-spacing:.03em;margin-right:4px;background:var(--exp-bg-alt,#fafaf7);color:var(--exp-text-color,#222222)}'
+        + '.badge-green,.badge-pass{background:var(--exp-accent-green,#6abf8e);color:#111111}'
+        + '.badge-blue{background:var(--exp-accent-blue,#5b8fcc);color:#ffffff}'
+        + '.badge-red,.badge-fail{background:var(--exp-accent-coral,#c96b6b);color:#ffffff}'
+        + '.badge-purple{background:var(--exp-accent-purple,#8b7cc2);color:#ffffff}'
         + '.empty-row{text-align:center;color:var(--exp-text-muted,#64748b);font-style:italic}\n'
         + '.class-page-break{page-break-before:always;break-before:page;margin-top:24px}\n'
         + '.planner-export-footer{margin-top:20px;padding-top:8px;border-top:var(--exp-border-width,1.5px) solid var(--exp-border-color,#333333);display:flex;align-items:center;justify-content:space-between;font-size:8pt;color:var(--exp-text-muted,#475569);font-weight:600;text-transform:uppercase;letter-spacing:0.04em;page-break-inside:avoid;break-inside:avoid}\n'
@@ -7645,19 +7724,38 @@
         ? ''
         : ('<h1>' + esc(title) + '</h1>');
 
+      var metaHtml = '';
+      if (fi.meta !== false) {
+        var metaParts = [];
+        var rStart = filters.dateFrom || (mainSem && mainSem.semesterStart) || '';
+        var rEnd = filters.dateTo || (mainSem && mainSem.semesterEnd) || '';
+        if (rStart && rEnd) {
+          metaParts.push(formatExportDate(rStart) + ' – ' + formatExportDate(rEnd));
+        }
+        metaParts.push(tFmt('pl_exportMetaEntries', { count: totalEntryCount }) || (totalEntryCount + ' entries'));
+        if (metaParts.length) {
+          metaHtml = '<p class="meta">' + esc(metaParts.join(' • ')) + '</p>';
+        }
+      }
+
       var teacherName = (typeof window.getAppTeacherName === 'function') ? window.getAppTeacherName() : '';
       var todayStr = new Date().toLocaleDateString();
-      var footerHtml = '<footer class="exp-footer planner-export-footer">'
-        + '<span class="exp-footer-left">' + esc(title) + ' | Class Management Tools</span>'
-        + (teacherName ? ('<span class="exp-footer-center">' + esc(teacherName) + '</span>') : '')
-        + '<span class="exp-footer-right">Exported: ' + esc(todayStr) + '</span>'
-        + '</footer>';
+      var footerHtml = (fi.footer !== false)
+        ? ('<footer class="exp-footer planner-export-footer">'
+          + '<span class="exp-footer-left">' + esc(title) + ' | Class Management Tools</span>'
+          + (teacherName ? ('<span class="exp-footer-center">' + esc(teacherName) + '</span>') : '')
+          + '<span class="exp-footer-right">Exported: ' + esc(todayStr) + '</span>'
+          + '</footer>')
+        : '';
 
       return '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' + esc(title) + '</title>'
         + '<style>' + css + '</style></head><body>'
+        + '<div class="pl-wrap">'
         + topHeaderHtml
+        + metaHtml
         + tablesHtml
-        + footerHtml + '</body></html>';
+        + footerHtml
+        + '</div></body></html>';
     }
 
 
