@@ -261,6 +261,133 @@
 
     var newChatBtn = document.getElementById('ais-new-chat-btn');
     if (newChatBtn) newChatBtn.addEventListener('click', function () { app.clearChat(); });
+
+    // ── Text-to-Speech Answer Read Aloud & Studio Tab ──────────────────────
+    var speakAnsBtn = document.getElementById('ais-speak-btn');
+    if (speakAnsBtn) {
+      speakAnsBtn.addEventListener('click', function () {
+        if (!global.TtsService) return;
+        if (global.TtsService.isSpeaking()) {
+          global.TtsService.stop();
+          return;
+        }
+        var ansEl = document.getElementById('ais-answer-content');
+        var txt = ansEl ? (ansEl.innerText || ansEl.textContent || '').trim() : '';
+        if (!txt) return;
+        global.TtsService.speak(txt).then(function (res) {
+          if (res && !res.ok && res.error && typeof global.showToast === 'function') {
+            global.showToast(res.error, true);
+          }
+        });
+      });
+    }
+
+    ['ais-tts-voices-btn', 'ais-tts-manage-btn'].forEach(function (id) {
+      var btn = document.getElementById(id);
+      if (btn) {
+        btn.addEventListener('click', function () {
+          if (typeof global.openTtsModelModal === 'function') global.openTtsModelModal();
+        });
+      }
+    });
+
+    var modeChatBtn = document.getElementById('ais-mode-chat-btn');
+    var modeTtsBtn = document.getElementById('ais-mode-tts-btn');
+    var ttsPanel = document.getElementById('ais-tts-panel');
+    var sidebar = document.querySelector('.ais-sidebar');
+    var promptCard = document.getElementById('ais-prompt-card');
+    var answerCard = document.getElementById('ais-answer-card');
+    function setStudioMode(mode) {
+      var isTts = mode === 'tts';
+      if (modeChatBtn) modeChatBtn.classList.toggle('active', !isTts);
+      if (modeTtsBtn) modeTtsBtn.classList.toggle('active', isTts);
+      if (sidebar) sidebar.style.display = isTts ? 'none' : '';
+      if (promptCard) promptCard.style.display = isTts ? 'none' : '';
+      if (answerCard) answerCard.style.display = isTts ? 'none' : '';
+      if (ttsPanel) ttsPanel.hidden = !isTts;
+    }
+    if (modeChatBtn) modeChatBtn.addEventListener('click', function () { setStudioMode('chat'); });
+    if (modeTtsBtn) modeTtsBtn.addEventListener('click', function () { setStudioMode('tts'); });
+
+    var ttsRate = document.getElementById('ais-tts-rate');
+    var ttsRateVal = document.getElementById('ais-tts-rate-val');
+    if (ttsRate && ttsRateVal) {
+      ttsRate.addEventListener('input', function () {
+        ttsRateVal.textContent = Number(ttsRate.value).toFixed(2) + 'x';
+      });
+    }
+
+    var ttsSpeakBtn = document.getElementById('ais-tts-speak-btn');
+    if (ttsSpeakBtn) {
+      ttsSpeakBtn.addEventListener('click', function () {
+        if (!global.TtsService) return;
+        if (global.TtsService.isSpeaking()) {
+          global.TtsService.stop();
+          return;
+        }
+        var txt = (document.getElementById('ais-tts-text') && document.getElementById('ais-tts-text').value || '').trim();
+        if (!txt) {
+          if (typeof global.showToast === 'function') global.showToast('Please enter some text first.', true);
+          return;
+        }
+        var lang = document.getElementById('ais-tts-lang') ? document.getElementById('ais-tts-lang').value : 'auto';
+        var rate = ttsRate ? Number(ttsRate.value) : 1.0;
+        global.TtsService.speak(txt, { lang: lang, rate: rate }).then(function (res) {
+          if (res && !res.ok && res.error && typeof global.showToast === 'function') {
+            global.showToast(res.error, true);
+          }
+        });
+      });
+      if (global.TtsService && typeof global.TtsService.onStateChange === 'function') {
+        global.TtsService.onStateChange(function (st) {
+          var lbl = document.getElementById('ais-tts-speak-label');
+          if (!lbl) return;
+          var tr = global.i18n && typeof global.i18n.t === 'function' ? global.i18n.t : function (k) { return k; };
+          lbl.textContent = (st === 'speaking' || st === 'synthesizing')
+            ? (tr('aisTtsStopBtn') !== 'aisTtsStopBtn' ? tr('aisTtsStopBtn') : 'Stop')
+            : (tr('aisTtsSpeakBtn') !== 'aisTtsSpeakBtn' ? tr('aisTtsSpeakBtn') : 'Speak');
+        });
+      }
+    }
+
+    var ttsExportBtn = document.getElementById('ais-tts-export-btn');
+    if (ttsExportBtn) {
+      ttsExportBtn.addEventListener('click', async function () {
+        if (!global.TtsService) return;
+        var txt = (document.getElementById('ais-tts-text') && document.getElementById('ais-tts-text').value || '').trim();
+        if (!txt) {
+          if (typeof global.showToast === 'function') global.showToast('Please enter some text first.', true);
+          return;
+        }
+        var lang = document.getElementById('ais-tts-lang') ? document.getElementById('ais-tts-lang').value : 'auto';
+        var rate = ttsRate ? Number(ttsRate.value) : 1.0;
+        if (typeof global.showToast === 'function') global.showToast('Synthesizing audio...');
+        var res = await global.TtsService.synthesizeToWav(txt, { lang: lang, rate: rate });
+        if (!res || !res.ok || !res.blob) {
+          if (typeof global.showToast === 'function') global.showToast((res && res.error) || 'Audio export failed', true);
+          return;
+        }
+        var fileName = 'speech-' + new Date().toISOString().slice(0, 10) + '.wav';
+        if (global.Desktop && typeof global.Desktop.isElectron === 'function' && global.Desktop.isElectron() && typeof global.Desktop.saveBlob === 'function') {
+          var saved = await global.Desktop.saveBlob('exports', fileName, res.blob);
+          var savedPath = typeof saved === 'string' ? saved : (saved && saved.path);
+          if (savedPath) {
+            if (typeof global.showToast === 'function') global.showToast('Audio exported successfully');
+            if (typeof global.showExportSuccessPopup === 'function') global.showExportSuccessPopup(savedPath, fileName);
+            return;
+          }
+        }
+        var url = URL.createObjectURL(res.blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        if (typeof global.showToast === 'function') global.showToast('Audio exported successfully');
+      });
+    }
   }
 
   document.addEventListener('DOMContentLoaded', function () {

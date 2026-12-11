@@ -431,6 +431,7 @@
         '    <button type="button" class="cai-btn cai-btn-sm" data-cai="continue-btn"><img src="../assets/icons/arrow-right.svg" style="width:11px;height:11px;" alt="" /><span>' + _escapeHtml(_t('boardAiGoOnBtn', 'Go on')) + '</span></button>',
         '    <button type="button" class="cai-btn cai-btn-sm" data-cai="use-as-ctx-btn"><img src="../assets/icons/refresh.svg" style="width:11px;height:11px;" alt="" /><span>' + _escapeHtml(_t('aisUseAsInputBtn', 'Use as Input')) + '</span></button>',
         '    <button type="button" class="cai-btn cai-btn-sm" data-cai="copy-btn"><img src="../assets/icons/copy.svg" style="width:11px;height:11px;" alt="" /><span>' + _escapeHtml(_t('boardAiCopyAnswer', 'Copy')) + '</span></button>',
+        '    <button type="button" class="cai-btn cai-btn-sm" data-cai="speak-btn"><img src="../assets/icons/volume.svg" style="width:11px;height:11px;" alt="" /><span>' + _escapeHtml(_t('ttsReadAloudBtn', 'Read aloud')) + '</span></button>',
         '    <span data-cai="dynamic-actions" style="display:contents;"></span>',
         secBtnHtml,
         priBtnHtml,
@@ -599,6 +600,22 @@
           if (st) st.textContent = msg;
         });
       });
+      if (_el('speak-btn')) {
+        _el('speak-btn').addEventListener('click', function () {
+          if (!global.TtsService) return;
+          if (global.TtsService.isSpeaking()) {
+            global.TtsService.stop();
+            return;
+          }
+          var txt = _lastAnswerText || (_el('answer-content') && _el('answer-content').textContent.trim()) || '';
+          if (!txt) return;
+          global.TtsService.speak(txt).then(function (res) {
+            if (res && !res.ok && res.error && typeof adapter.toast === 'function') {
+              adapter.toast(res.error, true);
+            }
+          });
+        });
+      }
       if (_el('dynamic-actions')) {
         _el('dynamic-actions').addEventListener('click', function (e) {
           var btn = e.target.closest('button[data-dyn-idx]');

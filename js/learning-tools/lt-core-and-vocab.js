@@ -400,15 +400,25 @@
       } catch (e) { }
     }
 
-    function ltSpeakWord(text, rate = 0.92) {
-      if (!text || typeof window.speechSynthesis === 'undefined') return;
+    function ltSpeakWord(text, rate = 0.92, lang = '') {
+      if (!text) return;
       if (typeof soundMuted !== 'undefined' && soundMuted) return;
+      const clean = String(text).replace(/["""]/g, '').trim();
+      if (!clean) return;
+      if (window.TtsService && typeof window.TtsService.speak === 'function') {
+        window.TtsService.speak(clean, {
+          rate: Number(rate) || 0.92,
+          lang: lang || undefined
+        });
+        return;
+      }
+      if (typeof window.speechSynthesis === 'undefined') return;
       try {
-        window.speechSynthesis.cancel();
-        const clean = String(text).replace(/["""]/g, '').trim();
-        if (!clean) return;
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+          window.speechSynthesis.cancel();
+        }
         const utter = new SpeechSynthesisUtterance(clean);
-        utter.lang = 'en-GB';
+        utter.lang = lang || 'en-GB';
         utter.rate = Number(rate) || 0.92;
         const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
         const enVoice = voices.find(v => /^en[-_]GB/i.test(v.lang))

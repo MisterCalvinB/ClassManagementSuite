@@ -328,7 +328,7 @@
     if (runBtn) runBtn.disabled = _isGenerating;
     if (stopBtn) stopBtn.style.display = _isGenerating ? 'inline-flex' : 'none';
     if (statusEl && statusMsg !== undefined) statusEl.textContent = statusMsg;
-    ['ais-continue-btn', 'ais-use-as-ctx-btn', 'ais-copy-btn', 'ais-send-board-btn', 'ais-send-board-nodes-btn', 'ais-send-doc-btn', 'ais-export-btn'].forEach(function (id) {
+    ['ais-continue-btn', 'ais-use-as-ctx-btn', 'ais-copy-btn', 'ais-speak-btn', 'ais-send-board-btn', 'ais-send-board-nodes-btn', 'ais-send-doc-btn', 'ais-export-btn'].forEach(function (id) {
       var b = document.getElementById(id);
       if (b) b.disabled = _isGenerating || !hasAns;
     });

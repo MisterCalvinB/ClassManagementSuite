@@ -1216,5 +1216,13 @@
   "conSearchTabLabel": "Vocab Search",
   "conEmptyTitle": "Blank Board",
   "conEmptyHint": "Double-click anywhere to add a note, drop files/PDFs, or open Templates.",
-  "conEmptyTemplatesBtn": "Templates"
+  "conEmptyTemplatesBtn": "Templates",
+  "aisModeChat": "AI Chat",
+  "aisModeTts": "Text-to-Speech",
+  "aisTtsStudioTitle": "Text-to-Speech Studio (Piper Neural TTS)",
+  "aisTtsPlaceholder": "Enter or paste text to speak aloud or export as a WAV audio file...",
+  "aisTtsLangLabel": "Language",
+  "aisTtsSpeakBtn": "Speak",
+  "aisTtsStopBtn": "Stop",
+  "aisTtsExportWavBtn": "Export WAV"
 });

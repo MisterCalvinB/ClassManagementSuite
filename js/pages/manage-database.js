@@ -2410,6 +2410,7 @@
       <td class="act-cell">
         ${expandable ? `<button type="button" class="btn btn-sm btn-secondary mdb-row-expand-btn" data-mdb-action="toggle-row-expand" aria-expanded="false" title="${t('mdbBtnExpandRow')}"><img src="../assets/icons/chevron-down.svg" class="btn-icon btn-icon-xs" alt="" /></button>` : ''}
         <button class="btn btn-sm btn-secondary" data-mdb-action="open-edit" data-mdb-fi="${row._fi}" data-mdb-ri="${row._ri}"><img src="../assets/icons/edit-word.svg" class="btn-icon btn-icon-xs" alt="" /> ${t('mdbBtnEdit')}</button>
+        <button class="btn btn-sm btn-secondary" data-mdb-action="speak-row" data-mdb-fi="${row._fi}" data-mdb-ri="${row._ri}" title="${t('ttsReadAloudBtn')}"><img src="../assets/icons/volume.svg" class="btn-icon btn-icon-xs" alt="" /></button>
         <button class="btn btn-sm btn-secondary" data-mdb-action="open-tag-link" data-mdb-fi="${row._fi}" data-mdb-ri="${row._ri}" title="Links &amp; Tags"><img src="../assets/icons/links.svg" class="btn-icon btn-icon-xs" alt="" /></button>
         ${(S.typeKey === 'wordbanks') ? `<button class="btn btn-sm btn-secondary" data-mdb-action="word-usage" data-mdb-fi="${row._fi}" data-mdb-ri="${row._ri}" title="Cross-Suite Usage &amp; Reverse-Lookup"><img src="../assets/icons/links.svg" class="btn-icon btn-icon-xs" alt="" /> [USAGE]</button>` : ''}
         <button class="btn btn-sm btn-secondary" data-mdb-action="dup-rec" data-mdb-fi="${row._fi}" data-mdb-ri="${row._ri}" title="${t('mdbBtnDuplicate')}"><img src="../assets/icons/copy.svg" class="btn-icon btn-icon-xs" alt="" /> ${t('mdbBtnDuplicate')}</button>
@@ -3816,6 +3817,55 @@
         updateEditModalLinksBadge(fi, ri);
       }
       $('edit-bg').classList.remove('hidden');
+    }
+
+    function mdbSpeakText(text) {
+      if (!window.TtsService) return;
+      if (window.TtsService.isSpeaking()) {
+        window.TtsService.stop();
+        return;
+      }
+      const clean = String(text || '').trim();
+      if (!clean) return;
+      window.TtsService.speak(clean).then(function (res) {
+        if (res && !res.ok && res.error && typeof showToast === 'function') {
+          showToast(res.error, true);
+        }
+      });
+    }
+
+    function mdbSpeakRecord(rec) {
+      if (!rec) return;
+      const primary = rec.word || rec.term || rec.sentence || rec.question || rec.title || rec.name || rec.english || rec.french || '';
+      const secondary = rec.example || rec.context || rec.definition || '';
+      const parts = [primary, secondary].map(v => String(v || '').trim()).filter(Boolean);
+      if (parts.length) mdbSpeakText(parts.join('. '));
+    }
+
+    function mdbSpeakRow(fi, ri) {
+      const file = S.files && S.files[fi];
+      const rec = file && file.records && file.records[ri];
+      mdbSpeakRecord(rec);
+    }
+
+    function mdbSpeakEditModal() {
+      const body = $('edit-body');
+      if (!body) return;
+      const getVal = (keys) => {
+        for (const k of keys) {
+          const el = body.querySelector(`[data-field="${k}"], [name="${k}"], #ff-${k}`);
+          if (el && el.value && el.value.trim()) return el.value.trim();
+        }
+        return '';
+      };
+      const primary = getVal(['word', 'term', 'sentence', 'question', 'title', 'name', 'english', 'french']);
+      const secondary = getVal(['example', 'context', 'definition']);
+      const parts = [primary, secondary].filter(Boolean);
+      if (parts.length) {
+        mdbSpeakText(parts.join('. '));
+      } else if (S.editMode === 'edit' && S.editFI !== null && S.editRI !== null) {
+        mdbSpeakRow(S.editFI, S.editRI);
+      }
     }
 
     function openAdd() {

@@ -35,6 +35,8 @@
   <link rel="stylesheet" href="../css/tag-link-modal.css">
   <script src="../js/shared/slm-service.js"></script>
   <script src="../js/shared/slm-model-modal.js"></script>
+  <script src="../js/shared/tts-service.js"></script>
+  <script src="../js/shared/tts-model-modal.js"></script>
   <script src="../js/pages/mdb-ai-service.js"></script>
   <script src="../js/pages/manage-database-bootstrap.js"></script>
   <link rel="stylesheet" href="../css/manage-database.css">
@@ -74,6 +76,7 @@
           <button type="button" class="nav-pop-item" id="root-families-btn" style="display:none" data-i18n-help="hhMdbRootFamilies" data-hover-help="Find and merge or connect words sharing the same root."><img src="../assets/icons/merge.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnRootFamilies">Find Root Families</span></button>
           <button type="button" class="nav-pop-item mdb-pop-ai" id="ai-studio-btn" data-mdbev-8="1" style="display:none" data-hover-help="Open AI Generation Studio"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnAiStudio">AI Studio</span></button>
           <button type="button" class="nav-pop-item" id="ai-prompt-btn" data-mdbev-9="1" style="display:none" data-i18n-help="hhMdbAiPrompt" data-hover-help="Copy a ready-to-paste AI prompt formatted for this database's columns."><img src="../assets/icons/copy.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnAiPrompt">AI Prompt</span></button>
+          <button type="button" class="nav-pop-item" id="mdb-tts-voices-btn" data-hover-help="Manage Text-to-Speech Voices" data-i18n-help="ttsManageVoicesBtn"><img src="../assets/icons/volume.svg" class="btn-icon" alt="" /> <span data-i18n="ttsVoicesBtn">TTS Voices</span></button>
         </div>
       </div>
 
@@ -200,6 +203,7 @@
         <button class="btn btn-secondary" id="edit-links-btn" style="margin-right:8px;display:none;" data-mdbev-34="1"><img src="../assets/icons/links.svg" class="btn-icon btn-icon-xs" alt="" /> <span id="edit-links-btn-text">[LINKS &amp; TAGS]</span></button>
         <button class="btn btn-secondary" id="edit-copy-to-btn" style="margin-right:auto;display:none;" data-mdbev-35="1"><img src="../assets/icons/copy.svg" class="btn-icon btn-icon-xs" alt="" /> <span data-i18n="mdbBtnCopyToFile">Copy to file…</span></button>
         <button type="button" class="btn btn-secondary" id="edit-root-merge-btn" style="display:none;"><img src="../assets/icons/merge.svg" class="btn-icon btn-icon-xs" alt="" /> <span data-i18n="mdbBtnEditRootMerge">Merge / Connect…</span></button>
+        <button type="button" class="btn btn-secondary" id="edit-speak-btn"><img src="../assets/icons/volume.svg" class="btn-icon btn-icon-xs" alt="" /> <span data-i18n="ttsReadAloudBtn">Read aloud</span></button>
         <button class="btn btn-secondary" data-mdbev-36="1" data-i18n="mdbBtnCancel">Cancel</button>
         <button class="btn btn-primary" data-mdbev-37="1" data-i18n="mdbBtnSave"><img src="../assets/icons/save.svg" class="btn-icon" alt="" /> Save</button>
       </div>

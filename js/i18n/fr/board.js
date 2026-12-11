@@ -1217,5 +1217,13 @@
   "conSearchTabLabel": "Recherche vocab",
   "conEmptyTitle": "Tableau vierge",
   "conEmptyHint": "Double-cliquez pour ajouter une note, glissez des fichiers/PDF ou ouvrez les modèles.",
-  "conEmptyTemplatesBtn": "Modèles"
+  "conEmptyTemplatesBtn": "Modèles",
+  "aisModeChat": "Discussion IA",
+  "aisModeTts": "Synthèse vocale",
+  "aisTtsStudioTitle": "Studio de synthèse vocale (Piper TTS)",
+  "aisTtsPlaceholder": "Saisissez ou collez du texte à lire à voix haute ou à exporter en fichier audio WAV...",
+  "aisTtsLangLabel": "Langue",
+  "aisTtsSpeakBtn": "Lire",
+  "aisTtsStopBtn": "Arrêter",
+  "aisTtsExportWavBtn": "Exporter WAV"
 });

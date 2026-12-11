@@ -589,6 +589,7 @@ Centralized settings page organized into **four dedicated tabs** for intuitive n
 - **Offline Speech & Language AI Models**:
   - **Speech Recognition Models (Whisper AI)**: Manage, 1-click download, and switch offline transcription models (*Whisper Tiny Quantized*, *Whisper Base*, *Whisper Small*) for Board audio transcription, oral exam evaluation, and live dictation.
   - **Small Language Models (SLM AI)**: Manage, 1-click download, and switch local offline language models (*SmolLM2 360M Ultra Fast*, *Qwen 2.5 0.5B Fast*, *Qwen 2.5 1.5B Balanced*, *Qwen 1.8B Deep*) used for Mind Mapping / AI Studio in Board and smart Autofill / Batch Autofill in Manage Database.
+  - **Text-to-Speech Voices (Piper Neural TTS)**: Hybrid offline-first speech synthesis (`js/shared/tts-service.js`, `js/main/piper-tts-host.js`, `js/main/ipc-tts.js`) with 1-click Piper runtime (`user/tools/piper/`) and EN/FR/DE/IT neural voice downloads (`user/models/tts/`) plus automatic Web Speech API fallback. Integrated into **General Config**, **Board** (nodes, notes, word cards, word detail), **Learning Tools**, **Manage Database**, **Document Editor** (Read Aloud & `.wav` export), and **AI Studio** (Answer Read Aloud & dedicated Text-to-Speech Studio tab with `.wav` export).
 - **Data Location**:
   - Displays current data directory path.
   - Buttons for **Change folder…**, **Reset to default**, **Check for Updates**, **Open Crash Logs**, and **Open Audit Console** (with an optional **Start Audit Mode on launch** toggle).

@@ -32,6 +32,14 @@
         <img src="../assets/icons/brain.svg" style="width:14px;height:14px;" alt="" />
         <span id="ais-model-chip-label">AI Model</span>
       </button>
+      <div class="ais-toggle-group" id="ais-mode-switch" style="margin-right:4px;">
+        <button type="button" id="ais-mode-chat-btn" class="ais-toggle-btn active" data-i18n="aisModeChat">AI Chat</button>
+        <button type="button" id="ais-mode-tts-btn" class="ais-toggle-btn" data-i18n="aisModeTts">Text-to-Speech</button>
+      </div>
+      <button type="button" id="ais-tts-voices-btn" class="ais-model-chip" data-i18n-help="ttsManageVoicesBtn" data-hover-help="Manage Text-to-Speech Voices">
+        <img src="../assets/icons/volume.svg" style="width:14px;height:14px;" alt="" />
+        <span data-i18n="ttsVoicesBtn">TTS Voices</span>
+      </button>
       <button type="button" id="ais-tour-btn" class="tut-trigger-btn" data-i18n-help="tourBtnLabel" data-i18n="tourBtnLabel" data-icon="../assets/icons/play.svg">
         <img src="../assets/icons/play.svg" class="btn-icon" alt="" /> Tour
       </button>
@@ -201,6 +209,10 @@
               <img src="../assets/icons/copy.svg" style="width:12px;height:12px;" alt="" />
               <span data-i18n="boardAiCopyAnswer">Copy</span>
             </button>
+            <button type="button" id="ais-speak-btn" class="ais-btn ais-btn-sm" disabled>
+              <img src="../assets/icons/volume.svg" style="width:12px;height:12px;" alt="" />
+              <span data-i18n="ttsReadAloudBtn">Read aloud</span>
+            </button>
           </div>
           <div class="ais-dest-actions">
             <button type="button" id="ais-send-board-btn" class="ais-btn ais-btn-sm ais-btn-primary" disabled>
@@ -223,6 +235,51 @@
         </div>
       </div>
     </section>
+
+    <!-- Dedicated Text-to-Speech Studio Workspace -->
+    <section class="ais-workspace" id="ais-tts-panel" hidden style="grid-column:1 / -1;">
+      <div class="ais-card">
+        <div class="ais-card-head">
+          <span data-i18n="aisTtsStudioTitle">Text-to-Speech Studio (Piper Neural TTS)</span>
+          <button type="button" id="ais-tts-manage-btn" class="ais-btn ais-btn-sm">
+            <img src="../assets/icons/settings.svg" style="width:12px;height:12px;" alt="" />
+            <span data-i18n="ttsManageVoicesBtn">Manage Voices...</span>
+          </button>
+        </div>
+        <div class="ais-workspace-body" style="display:flex;flex-direction:column;gap:12px;">
+          <textarea id="ais-tts-text" class="ais-textarea" rows="8" data-i18n-placeholder="aisTtsPlaceholder" placeholder="Enter or paste text to speak aloud or export as a WAV audio file..."></textarea>
+          <div class="ais-row" style="flex-wrap:wrap;gap:10px;">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.82rem;font-weight:700;">
+                <span data-i18n="aisTtsLangLabel">Language</span>
+                <select id="ais-tts-lang" class="ais-select">
+                  <option value="auto">Auto</option>
+                  <option value="en">EN</option>
+                  <option value="fr">FR</option>
+                  <option value="de">DE</option>
+                  <option value="it">IT</option>
+                </select>
+              </label>
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.82rem;font-weight:700;">
+                <span data-i18n="ttsSpeedLabel">Default Speed</span>
+                <input type="range" id="ais-tts-rate" min="0.6" max="1.5" step="0.05" value="1.0" style="width:120px;accent-color:#333;" />
+                <span id="ais-tts-rate-val" style="min-width:3.2em;">1.00x</span>
+              </label>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="ais-tts-speak-btn" class="ais-btn ais-btn-primary">
+                <img src="../assets/icons/volume.svg" style="width:14px;height:14px;" alt="" />
+                <span id="ais-tts-speak-label" data-i18n="aisTtsSpeakBtn">Speak</span>
+              </button>
+              <button type="button" id="ais-tts-export-btn" class="ais-btn ais-btn-blue">
+                <img src="../assets/icons/export.svg" style="width:14px;height:14px;filter:brightness(0) invert(1);" alt="" />
+                <span data-i18n="aisTtsExportWavBtn">Export WAV</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <script src="../electron-bridge.js"></script>
@@ -230,6 +287,8 @@
   <script src="../js/shared/dialogs.js"></script>
   <script src="../js/shared/slm-service.js"></script>
   <script src="../js/shared/slm-model-modal.js"></script>
+  <script src="../js/shared/tts-service.js"></script>
+  <script src="../js/shared/tts-model-modal.js"></script>
   <script src="../js/shared/ai-system-prompt-modal.js"></script>
   <script src="../js/shared/menus.js"></script>
   <script src="../js/shared/tutorial.js"></script>

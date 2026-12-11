@@ -736,6 +736,7 @@
         case 'open-col-menu': openColMenu(e, key, el.getAttribute('data-mdb-custom') === 'true'); break;
         case 'open-add-col': openAddColumnModal(); break;
         case 'open-edit': openEdit(fi, ri); break;
+        case 'speak-row': e.stopPropagation(); mdbSpeakRow(fi, ri); break;
         case 'open-tag-link': e.stopPropagation(); openRecordTagLinkModal(fi, ri); break;
         case 'word-usage': openWordReverseLookup(fi, ri); break;
         case 'dup-rec': duplicateRecord(fi, ri); break;
@@ -930,6 +931,18 @@
         if (window.MdbRootMerge && typeof window.MdbRootMerge.openFromEditModal === 'function') {
           window.MdbRootMerge.openFromEditModal();
         }
+      });
+    }
+    var editSpeakBtn = document.getElementById('edit-speak-btn');
+    if (editSpeakBtn) {
+      editSpeakBtn.addEventListener('click', function () {
+        if (typeof mdbSpeakEditModal === 'function') mdbSpeakEditModal();
+      });
+    }
+    var mdbTtsVoicesBtn = document.getElementById('mdb-tts-voices-btn');
+    if (mdbTtsVoicesBtn) {
+      mdbTtsVoicesBtn.addEventListener('click', function () {
+        if (typeof window.openTtsModelModal === 'function') window.openTtsModelModal();
       });
     }
   }

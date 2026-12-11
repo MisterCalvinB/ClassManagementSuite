@@ -1216,5 +1216,13 @@
   "conSearchTabLabel": "Wortschatzsuche",
   "conEmptyTitle": "Leeres Board",
   "conEmptyHint": "Doppelklicken für eine Notiz, Dateien/PDFs ablegen oder Vorlagen öffnen.",
-  "conEmptyTemplatesBtn": "Vorlagen"
+  "conEmptyTemplatesBtn": "Vorlagen",
+  "aisModeChat": "KI-Chat",
+  "aisModeTts": "Sprachausgabe",
+  "aisTtsStudioTitle": "Sprachausgabe-Studio (Piper Neural TTS)",
+  "aisTtsPlaceholder": "Text zum Vorlesen oder Exportieren als WAV-Audiodatei eingeben...",
+  "aisTtsLangLabel": "Sprache",
+  "aisTtsSpeakBtn": "Sprechen",
+  "aisTtsStopBtn": "Stoppen",
+  "aisTtsExportWavBtn": "WAV exportieren"
 });

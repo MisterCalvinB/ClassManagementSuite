@@ -6453,6 +6453,34 @@
       });
       miniActions.appendChild(dictateQuickBtn);
 
+      // Read aloud button
+      const speakQuickBtn = document.createElement('button');
+      speakQuickBtn.className = 'wn-note-mini-btn';
+      speakQuickBtn.setAttribute('data-action', 'speak');
+      speakQuickBtn.title = (window.i18n && typeof i18n.t === 'function' ? i18n.t('ttsReadAloudBtn') : 'Read aloud');
+      speakQuickBtn.innerHTML = '<img src="../assets/icons/volume.svg" class="btn-icon" alt="" />';
+      speakQuickBtn.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); });
+      speakQuickBtn.addEventListener('click', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!window.TtsService) return;
+        if (window.TtsService.isSpeaking()) {
+          window.TtsService.stop();
+          return;
+        }
+        const txt = String((noteData && noteData.text) || (ta && (ta.innerText || ta.textContent)) || '').trim();
+        if (!txt) {
+          if (typeof window.showToast === 'function') window.showToast('No text to read aloud.', true);
+          return;
+        }
+        window.TtsService.speak(txt).then(res => {
+          if (res && !res.ok && res.error && typeof window.showToast === 'function') {
+            window.showToast(res.error, true);
+          }
+        });
+      });
+      miniActions.appendChild(speakQuickBtn);
+
       // KaTeX help button
       const katexHelpBtn = document.createElement('button');
       katexHelpBtn.className = 'wn-note-mini-btn';

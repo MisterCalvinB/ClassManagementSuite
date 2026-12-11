@@ -1216,5 +1216,13 @@
   "conSearchTabLabel": "Ricerca vocaboli",
   "conEmptyTitle": "Lavagna vuota",
   "conEmptyHint": "Fai doppio clic per aggiungere una nota, trascina file/PDF o apri i modelli.",
-  "conEmptyTemplatesBtn": "Modelli"
+  "conEmptyTemplatesBtn": "Modelli",
+  "aisModeChat": "Chat IA",
+  "aisModeTts": "Sintesi vocale",
+  "aisTtsStudioTitle": "Studio di sintesi vocale (Piper TTS)",
+  "aisTtsPlaceholder": "Inserisci o incolla testo da leggere ad alta voce o esportare come file audio WAV...",
+  "aisTtsLangLabel": "Lingua",
+  "aisTtsSpeakBtn": "Leggi",
+  "aisTtsStopBtn": "Ferma",
+  "aisTtsExportWavBtn": "Esporta WAV"
 });

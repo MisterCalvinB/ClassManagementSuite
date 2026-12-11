@@ -15,6 +15,13 @@
       el.addEventListener('click', handler);
     })();
     (function () {
+      var el = document.getElementById('lt-tts-voices-btn');
+      if (!el) return;
+      el.addEventListener('click', function () {
+        if (typeof window.openTtsModelModal === 'function') window.openTtsModelModal();
+      });
+    })();
+    (function () {
       var el = document.querySelector('[data-ltev-2]');
       if (!el) return;
       var handler = function (event) { ShortcutsModal.open({title:t('skmTitle'),rows:[{keys:['Enter'],desc:t('skmLtSubmit')},{keys:['A-Z'],desc:t('skmLtHangmanType')}],noShortcutsText:t('skmNone')}) };
