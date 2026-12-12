@@ -64,6 +64,30 @@
         <div class="ais-preset-form" id="ais-preset-form">
           <input type="text" id="ais-preset-name-input" class="ais-input" data-i18n-placeholder="aisPresetNamePlaceholder" placeholder="Preset name (e.g. B1 Rewrite)…" />
           <textarea id="ais-preset-prompt-input" class="ais-textarea" rows="3" data-i18n-placeholder="aisPresetPromptPlaceholder" placeholder="Prompt template (optional {word} placeholder)…"></textarea>
+          <div class="ais-row" style="flex-wrap:wrap;gap:6px;">
+            <select id="ais-preset-length-select" class="ais-select" title="Answer length">
+              <option value="" data-i18n="aisPresetPrefDefault">Length: Default</option>
+              <option value="brief" data-i18n="boardAiLengthBrief">Brief</option>
+              <option value="long" data-i18n="boardAiLengthLong">Long</option>
+            </select>
+            <select id="ais-preset-reasoning-select" class="ais-select" title="Reasoning">
+              <option value="" data-i18n="aisPresetReasoningDefault">Reasoning: Default</option>
+              <option value="on" data-i18n="aisPresetReasoningOn">Reasoning: On</option>
+              <option value="off" data-i18n="aisPresetReasoningOff">Reasoning: Off</option>
+            </select>
+            <select id="ais-preset-warmth-select" class="ais-select" title="Warmth">
+              <option value="" data-i18n="aisPresetWarmthDefault">Warmth: Default</option>
+              <option value="focused" data-i18n="boardAiVarFocused">Focused</option>
+              <option value="balanced" data-i18n="boardAiVarBalanced">Balanced</option>
+              <option value="creative" data-i18n="boardAiVarCreative">Creative</option>
+            </select>
+            <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.74rem;font-weight:700;cursor:pointer;">
+              <input type="checkbox" id="ais-preset-word-limit-chk" style="accent-color:#6abf8e;" />
+              <span data-i18n="boardAiWordLimitPrefix">Max</span>
+              <input type="number" id="ais-preset-word-limit-num" min="5" max="500" step="5" value="60" style="width:48px;padding:2px 4px;border:1.5px solid #333;border-radius:4px;font:inherit;font-size:0.72rem;font-weight:700;text-align:center;" />
+              <span data-i18n="boardAiWordLimitSuffix">words</span>
+            </label>
+          </div>
           <div class="ais-row">
             <select id="ais-preset-scope-select" class="ais-select">
               <option value="all" data-i18n="aisScopeAllTools">All tools</option>

@@ -428,6 +428,8 @@
   "ht_lt_a7": "<p>Wählen Sie <strong>Grammatik</strong> oder <strong>Geschichte</strong> für Satzbau, Fehlersuche und Leseverständnis aus Ihren Datenbanken.</p>",
   "ht_lt_q8": "Welche Tastenkürzel beschleunigen die Spiele?",
   "ht_lt_a8": "<p><kbd>Leertaste</kbd> oder <kbd>Enter</kbd> decken Karten auf; <img src='../assets/icons/keyboard.svg' class='ht-inline-icon' alt='' /> <strong>Tastenkürzel</strong> zeigt alle Kürzel.</p>",
+"ht_lt_q9": "Wie erzeuge ich per KI Wörter oder Übungen für ein bestimmtes Spiel?",
+"ht_lt_a9": "<p>Klicken Sie im Spiel auf die KI-Schaltfläche. Das AI Studio öffnet sich für dieses Spiel: Wählen Sie Anzahl, Thema oder Zielwörter, GER-Niveau und Spieloptionen. Mit <strong>Jetzt spielen</strong> laden Sie die Einträge, oder Sie geben unter <strong>Als Datei speichern</strong> einen Namen ein (oder wählen eine vorhandene Datei) und speichern.</p>",
   "ht_fm_q4": "Wie synchronisiere ich mit einem USB-Stick oder Cloud-Ordner?",
   "ht_fm_a4": "<p>Im Tab <img src='../assets/icons/syn.svg' class='ht-inline-icon' alt='' /> <strong>Sync</strong> gleichen Sie lokale Daten mit OneDrive, Google Drive oder USB per Klick ab.</p>",
   "ht_fm_q5": "Wie archiviere ich ein abgeschlossenes Schuljahr?",

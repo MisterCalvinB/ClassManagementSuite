@@ -1731,7 +1731,7 @@
       var navBtn = document.getElementById('nav-ai-studio-btn');
       if (navBtn) {
         navBtn.addEventListener('click', function () {
-          if (window.LtAiStudio) window.LtAiStudio.open({ tab: 'sentences' });
+          if (window.LtAiStudio) window.LtAiStudio.open({ game: 'scramble' });
         });
       }
 
@@ -1826,6 +1826,28 @@
         });
       }
 
+      var saveNameIn = document.getElementById('lt-ai-save-name');
+      if (saveNameIn) {
+        saveNameIn.addEventListener('input', function () { saveNameIn.setAttribute('data-touched', '1'); });
+        saveNameIn.addEventListener('focus', async function () {
+          if (!window.LtAiGames || !window.LtAiStudio) return;
+          var list = document.getElementById('lt-ai-save-files');
+          if (!list) return;
+          var files = [];
+          try { files = await window.LtAiGames.listTargetFiles(window.LtAiStudio.getActiveContext()); } catch (_) {}
+          list.textContent = '';
+          files.forEach(function (name) {
+            var opt = document.createElement('option');
+            opt.value = name.replace(/\.js$/i, '');
+            list.appendChild(opt);
+          });
+        });
+      }
+      var topicIn = document.getElementById('lt-ai-topic-input');
+      if (topicIn) {
+        topicIn.addEventListener('input', function () { if (window.LtAiStudio) window.LtAiStudio.refreshFilename(); });
+      }
+
       var saveBtn = document.getElementById('lt-ai-save-db-btn');
       if (saveBtn) {
         saveBtn.addEventListener('click', async function () {
@@ -1840,18 +1862,23 @@
 
       // In-game quick-open buttons
       var inGameMap = [
-        ['sentence-ai-gen-btn', function () { return { tab: 'sentences' }; }],
+        ['scramble-ai-gen-btn', function () { return { game: 'scramble' }; }],
+        ['hangman-ai-gen-btn', function () { return { game: 'hangman' }; }],
+        ['wordsearch-ai-gen-btn', function () { return { game: 'wordsearch' }; }],
+        ['flip-ai-gen-btn', function () { return { game: 'flip' }; }],
+        ['describe-ai-gen-btn', function () { return { game: 'describe' }; }],
+        ['sentence-ai-gen-btn', function () { return { game: 'sentence' }; }],
         ['match-ai-gen-btn', function () {
           var activeModeBtn = document.querySelector('#match-game-section .match-mode-btn.active');
-          return { tab: 'match', matchMode: activeModeBtn ? activeModeBtn.getAttribute('data-mode') : 'def' };
+          return { game: 'match', matchMode: activeModeBtn ? activeModeBtn.getAttribute('data-mode') : 'def' };
         }],
-        ['gap-ai-gen-btn', function () { return { tab: 'banks', bankType: 'gaps' }; }],
-        ['error-ai-gen-btn', function () { return { tab: 'banks', bankType: 'errors' }; }],
-        ['os-ai-gen-btn', function () { return { tab: 'banks', bankType: 'sentences' }; }],
-        ['dict-ai-gen-btn', function () { return { tab: 'banks', bankType: 'dictations' }; }],
-        ['clue-ai-fill-btn', function () { return { tab: 'missing' }; }],
-        ['ipa-ai-fill-btn', function () { return { tab: 'missing' }; }],
-        ['syn-ai-fill-btn', function () { return { tab: 'missing' }; }]
+        ['gap-ai-gen-btn', function () { return { game: 'gap' }; }],
+        ['error-ai-gen-btn', function () { return { game: 'error' }; }],
+        ['os-ai-gen-btn', function () { return { game: 'order' }; }],
+        ['dict-ai-gen-btn', function () { return { game: 'dictation' }; }],
+        ['clue-ai-fill-btn', function () { return { game: 'clue' }; }],
+        ['ipa-ai-fill-btn', function () { return { game: 'ipa' }; }],
+        ['syn-ai-fill-btn', function () { return { game: 'synonym' }; }]
       ];
       inGameMap.forEach(function (pair) {
         var btn = document.getElementById(pair[0]);

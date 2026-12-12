@@ -430,6 +430,8 @@
   "ht_lt_a7": "<p>Sélectionnez <strong>Grammaire</strong> ou <strong>Histoire</strong> pour travailler la construction de phrases, la correction d'erreurs et la lecture depuis vos banques.</p>",
   "ht_lt_q8": "Quels raccourcis accélèrent l'animation des jeux ?",
   "ht_lt_a8": "<p><kbd>Espace</kbd> ou <kbd>Entrée</kbd> révèlent les cartes et passent à la suite. Cliquez sur <img src='../assets/icons/keyboard.svg' class='ht-inline-icon' alt='' /> <strong>Raccourcis</strong> pour les touches de chaque jeu.</p>",
+"ht_lt_q9": "Comment générer des mots ou exercices par IA pour un jeu précis ?",
+"ht_lt_a9": "<p>Cliquez sur le bouton <strong>Générer (IA)</strong> dans le jeu. L'AI Studio s'ouvre sur ce jeu : choisissez le nombre d'éléments, un thème ou des mots cibles, le niveau CECRL et les options du jeu. Utilisez <strong>Jouer maintenant</strong> ou saisissez un nom dans <strong>Enregistrer dans le fichier</strong> (ou choisissez un fichier existant) puis enregistrez.</p>",
   "ht_fm_q4": "Comment synchroniser mes données avec une clé USB ou un dossier cloud ?",
   "ht_fm_a4": "<p>Ouvrez l'onglet <img src='../assets/icons/syn.svg' class='ht-inline-icon' alt='' /> <strong>Synchro</strong> pour comparer vos fichiers locaux avec votre dossier de sauvegarde (OneDrive, Google Drive, USB) et synchroniser en un clic.</p>",
   "ht_fm_q5": "Comment archiver une année scolaire terminée ?",

@@ -428,6 +428,8 @@
   "ht_lt_a7": "<p>Scegli <strong>Grammatica</strong> o <strong>Storie</strong> per esercitare costruzione di frasi, correzione errori e lettura dalle tue banche.</p>",
   "ht_lt_q8": "Quali scorciatoie velocizzano i giochi in classe?",
   "ht_lt_a8": "<p><kbd>Spazio</kbd> o <kbd>Invio</kbd> scoprono le carte; clicca <img src='../assets/icons/keyboard.svg' class='ht-inline-icon' alt='' /> <strong>Scorciatoie</strong> per i tasti di ogni gioco.</p>",
+"ht_lt_q9": "Come genero parole o esercizi con l'IA per un gioco specifico?",
+"ht_lt_a9": "<p>Fai clic sul pulsante IA all'interno del gioco. AI Studio si apre su quel gioco: scegli quanti elementi, un tema o parole mirate, il livello QCER e le opzioni del gioco. Usa <strong>Gioca ora</strong> oppure scrivi un nome in <strong>Salva nel file</strong> (o scegli un file esistente) e salva.</p>",
   "ht_fm_q4": "Come sincronizzo i file con chiavetta USB o cartella cloud?",
   "ht_fm_a4": "<p>Apri la scheda <img src='../assets/icons/syn.svg' class='ht-inline-icon' alt='' /> <strong>Sync</strong> per confrontare e allineare i file con OneDrive, Google Drive o USB in un clic.</p>",
   "ht_fm_q5": "Come archivio un anno scolastico concluso?",

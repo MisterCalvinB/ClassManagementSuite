@@ -6,7 +6,7 @@
 (function (global) {
   'use strict';
 
-  var _activeTab = 'sentences';
+  var _activeTab = 'scramble';
   var _isGenerating = false;
   var _abortController = null;
   var _generatedItems = [];
@@ -15,7 +15,6 @@
   var _startTime = 0;
   var _tokenCount = 0;
   var _rafPending = false;
-  var _activeBankSubType = 'gaps';
   var _contextOptions = {};
 
   function _t(key, fallback) {
@@ -96,24 +95,63 @@
       .replace('{total}', String(scan.total));
   }
 
+  function _specOf(game) {
+    var S = global.LtAiGameSpecs;
+    return (S && S.SPECS[game]) || { kind: 'words', opts: [], label: game };
+  }
+
+  function _buildTabs() {
+    var wrap = _el('lt-ai-tabs');
+    var S = global.LtAiGameSpecs;
+    if (!wrap || !S || wrap.getAttribute('data-built') === '1') return;
+    S.ORDER.forEach(function (key) {
+      var spec = S.SPECS[key];
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'lt-ai-tab';
+      b.setAttribute('role', 'tab');
+      b.setAttribute('data-ai-tab', key);
+      b.setAttribute('data-i18n', spec.labelKey);
+      b.textContent = _t(spec.labelKey, spec.label);
+      wrap.appendChild(b);
+    });
+    wrap.setAttribute('data-built', '1');
+  }
+
+  function _setShown(id, shown) {
+    var el = _el(id);
+    if (el) el.style.display = shown ? '' : 'none';
+  }
+
   function _syncTabUi() {
+    _buildTabs();
+    var spec = _specOf(_activeTab);
+    var opts = spec.opts || [];
     var tabs = document.querySelectorAll('#lt-ai-tabs .lt-ai-tab');
     for (var i = 0; i < tabs.length; i++) {
-      tabs[i].classList.toggle('active', tabs[i].getAttribute('data-ai-tab') === _activeTab);
+      var on = tabs[i].getAttribute('data-ai-tab') === _activeTab;
+      tabs[i].classList.toggle('active', on);
+      tabs[i].setAttribute('aria-selected', on ? 'true' : 'false');
     }
-    var matchWrap = _el('lt-ai-match-mode-wrap');
-    var bankWrap = _el('lt-ai-bank-type-wrap');
-    var scanBar = _el('lt-ai-missing-scan-bar');
-    var topicWrap = _el('lt-ai-topic-wrap');
+    _setShown('lt-ai-match-mode-wrap', opts.indexOf('matchMode') !== -1);
+    _setShown('lt-ai-length-wrap', opts.indexOf('length') !== -1);
+    _setShown('lt-ai-grammar-wrap', opts.indexOf('grammar') !== -1);
+    _setShown('lt-ai-sentences-wrap', opts.indexOf('sentCount') !== -1 || opts.indexOf('dictLen') !== -1);
+    _setShown('lt-ai-missing-scan-bar', spec.kind === 'missing');
+    _setShown('lt-ai-topic-wrap', spec.kind !== 'missing');
+    var title = _el('lt-ai-modal-title');
+    if (title) title.textContent = _t('ltAiStudioTitle', 'AI Studio') + ' - ' + _t(spec.labelKey, spec.label);
+    _updateFilenameDefault();
+    if (spec.kind === 'missing') _updateMissingScanSummary();
+  }
 
-    if (matchWrap) matchWrap.style.display = _activeTab === 'match' ? '' : 'none';
-    if (bankWrap) bankWrap.style.display = _activeTab === 'banks' ? '' : 'none';
-    if (scanBar) scanBar.style.display = _activeTab === 'missing' ? '' : 'none';
-    if (topicWrap) topicWrap.style.display = _activeTab === 'missing' ? 'none' : '';
-
-    if (_activeTab === 'missing') {
-      _updateMissingScanSummary();
-    }
+  function _updateFilenameDefault() {
+    var input = _el('lt-ai-save-name');
+    if (!input || input.getAttribute('data-touched') === '1') return;
+    var topic = _el('lt-ai-topic-input') ? _el('lt-ai-topic-input').value.trim() : '';
+    var S = global.LtAiGameSpecs;
+    var base = 'ai-' + _activeTab + (topic && topic.indexOf(',') === -1 ? '-' + topic : '');
+    input.value = S ? S.sanitizeFilename(base).replace(/\.js$/, '') : base;
   }
 
   function _refreshModelChip() {
@@ -168,64 +206,30 @@
     }
   }
 
+  function _numVal(id) {
+    var el = _el(id);
+    var n = el ? parseInt(el.value, 10) : NaN;
+    return isNaN(n) || n <= 0 ? 0 : n;
+  }
+
   function _buildPromptSpec() {
-    var level = (_el('lt-ai-level-select') && _el('lt-ai-level-select').value) || 'A2';
+    var S = global.LtAiGameSpecs;
+    var spec = _specOf(_activeTab);
+    var levelVal = (_el('lt-ai-level-select') && _el('lt-ai-level-select').value) || 'A2';
+    var level = levelVal === 'any' ? 'A2' : levelVal;
     var count = parseInt((_el('lt-ai-count-select') && _el('lt-ai-count-select').value) || '5', 10);
     var topicRaw = _el('lt-ai-topic-input') ? _el('lt-ai-topic-input').value : '';
     var parsed = _parseTopicOrWords(topicRaw);
     var uiLang = _getTargetLangName();
 
-    if (_activeTab === 'sentences') {
-      var targetWords = parsed.words.length
-        ? parsed.words
-        : _getActiveFilteredWords(count).map(function (w) { return w.word; }).filter(Boolean);
-      var wordListStr = targetWords.slice(0, count).join(', ');
-      var promptCtx = parsed.topic
-        ? 'Topic: "' + parsed.topic + '". Choose ' + count + ' useful vocabulary words for this topic.'
-        : (wordListStr ? 'Target words: ' + wordListStr + '.' : 'Choose ' + count + ' everyday vocabulary words.');
-      return {
-        system: 'You are an ESL/language teacher assistant. Output ONLY valid JSON array, no markdown or extra text.',
-        user: 'Generate ' + count + ' simple, natural ' + level + '-level example sentences for Sentence Builder.\n'
-          + promptCtx + '\n'
-          + 'Each sentence must be 5 to 11 words long, clear, and classroom-friendly.\n'
-          + 'Return JSON array of objects: [{"word":"...","partOfSpeech":"noun|verb|adj|adv","definition":"short definition","example":"Simple sentence using the word."}]',
-        maxTokens: Math.min(900, 120 * count)
-      };
-    }
-
-    if (_activeTab === 'match') {
-      var matchMode = (_el('lt-ai-match-mode-select') && _el('lt-ai-match-mode-select').value) || 'def';
-      var matchWords = parsed.words.length
-        ? parsed.words
-        : _getActiveFilteredWords(count).map(function (w) { return w.word; }).filter(Boolean);
-      var matchCtx = parsed.topic
-        ? 'Topic: "' + parsed.topic + '". Generate ' + count + ' distinct vocabulary pairs.'
-        : (matchWords.length ? 'Use these words: ' + matchWords.slice(0, count).join(', ') + '.' : 'Generate ' + count + ' vocabulary pairs.');
-      var modeHint = matchMode === 'trans'
-        ? 'Include accurate "translation" in ' + uiLang + ' and a concise "definition".'
-        : (matchMode === 'syn'
-          ? 'Include 1-2 clear "synonyms" (comma-separated) and "ipa" pronunciation.'
-          : 'Include a concise, student-friendly "definition" (under 12 words).');
-      return {
-        system: 'You are a vocabulary teacher assistant. Output ONLY a valid JSON array, no markdown or commentary.',
-        user: 'Generate ' + count + ' Definition Match pairs at CEFR ' + level + '.\n'
-          + matchCtx + '\n' + modeHint + '\n'
-          + 'Return JSON array: [{"word":"...","partOfSpeech":"...","definition":"...","translation":"...","synonyms":"...","ipa":"..."}]',
-        maxTokens: Math.min(950, 130 * count)
-      };
-    }
-
-    if (_activeTab === 'missing') {
+    if (spec.kind === 'missing') {
       var fields = _getSelectedMissingFields();
       var scan = global.LtAiGames && typeof global.LtAiGames.scanMissingElements === 'function'
         ? global.LtAiGames.scanMissingElements(fields)
         : { incompleteRecords: [] };
       var targets = scan.incompleteRecords.slice(0, count);
       var compactTargets = targets.map(function (entry) {
-        return {
-          word: entry.record.word,
-          missing: entry.missing
-        };
+        return { word: entry.record.word, missing: entry.missing };
       });
       return {
         system: 'You are a dictionary/language assistant. Output ONLY a valid JSON array.',
@@ -238,51 +242,41 @@
       };
     }
 
-    // banks tab
-    var bankType = (_el('lt-ai-bank-type-select') && _el('lt-ai-bank-type-select').value) || _activeBankSubType || 'gaps';
-    var topicStr = parsed.topic || (parsed.words.length ? parsed.words.join(', ') : 'daily life and school');
-    if (bankType === 'gaps') {
-      return {
-        system: 'You are an ESL grammar teacher. Output ONLY a valid JSON array.',
-        user: 'Create ' + count + ' Gap Fill Challenge sentences at CEFR ' + level + ' about "' + topicStr + '".\n'
-          + 'Use "___" for the single missing word in "sentence".\n'
-          + 'Return JSON array: [{"sentence":"She ___ to school every day.","answer":"goes","level":"' + level + '","grammar":"Present Simple","clue":"3rd person singular"}]',
-        maxTokens: Math.min(900, 120 * count)
-      };
+    var words = parsed.words;
+    if (!words.length && !parsed.topic && (_activeTab === 'sentence' || _activeTab === 'match')) {
+      words = _getActiveFilteredWords(count).map(function (w) { return w.word; }).filter(Boolean);
     }
-    if (bankType === 'errors') {
-      return {
-        system: 'You are an ESL grammar teacher. Output ONLY a valid JSON array.',
-        user: 'Create ' + count + ' Find the Error items at CEFR ' + level + ' about "' + topicStr + '".\n'
-          + 'Return JSON array: [{"correct":"He does not like coffee.","incorrect":"He do not like coffee.","explanation":"Use does not with he/she/it.","level":"' + level + '"}]',
-        maxTokens: Math.min(950, 140 * count)
-      };
-    }
-    if (bankType === 'sentences') {
-      return {
-        system: 'You are a language teacher. Output ONLY a valid JSON array.',
-        user: 'Create 1 short coherent story of 4 to 6 ordered sentences at CEFR ' + level + ' about "' + topicStr + '" for Order Sentences.\n'
-          + 'Return JSON array: [{"title":"Short Story Title","sentences":["First sentence.","Second sentence.","Third sentence.","Fourth sentence."]}]',
-        maxTokens: 600
-      };
-    }
-    return {
-      system: 'You are a language teacher. Output ONLY a valid JSON array.',
-      user: 'Create ' + Math.min(count, 3) + ' short dictation passages (2-4 sentences each) at CEFR ' + level + ' about "' + topicStr + '".\n'
-        + 'Return JSON array: [{"title":"Passage Title","text":"Short clear sentences for student dictation.","level":"' + level + '","theme":"' + topicStr + '"}]',
-      maxTokens: 750
-    };
+    return S.buildPrompt(_activeTab, {
+      count: count,
+      level: levelVal,
+      topic: parsed.topic,
+      words: words.slice(0, count),
+      langName: uiLang,
+      matchMode: (_el('lt-ai-match-mode-select') && _el('lt-ai-match-mode-select').value) || 'def',
+      minLen: _numVal('lt-ai-minlen'),
+      maxLen: _numVal('lt-ai-maxlen'),
+      grammar: _el('lt-ai-grammar-input') ? _el('lt-ai-grammar-input').value.trim() : '',
+      sentCount: _numVal('lt-ai-sentences-select') || 4,
+      dictLen: _numVal('lt-ai-sentences-select') || 3
+    });
   }
 
   function _normalizeParsedItems(parsed) {
-    if (Array.isArray(parsed)) return parsed.filter(function (x) { return x && typeof x === 'object'; });
-    if (parsed && typeof parsed === 'object') {
-      if (Array.isArray(parsed.items)) return parsed.items;
-      if (Array.isArray(parsed.words)) return parsed.words;
-      if (Array.isArray(parsed.records)) return parsed.records;
-      return [parsed];
+    var raw = [];
+    if (Array.isArray(parsed)) raw = parsed;
+    else if (parsed && typeof parsed === 'object') {
+      raw = Array.isArray(parsed.items) ? parsed.items
+        : (Array.isArray(parsed.words) ? parsed.words
+          : (Array.isArray(parsed.records) ? parsed.records : [parsed]));
     }
-    return [];
+    var S = global.LtAiGameSpecs;
+    var levelVal = (_el('lt-ai-level-select') && _el('lt-ai-level-select').value) || '';
+    var out = [];
+    raw.forEach(function (r) {
+      var n = S ? S.normalizeItem(_activeTab, r, levelVal) : r;
+      if (n) out.push(n);
+    });
+    return out;
   }
 
   function _renderPreview() {
@@ -317,38 +311,41 @@
 
       var title = '';
       var sub = '';
-      if (_activeTab === 'sentences') {
-        title = _esc(item.word || 'Sentence') + (item.partOfSpeech ? ' <span class="lt-ai-badge">' + _esc(item.partOfSpeech) + '</span>' : '');
-        sub = _esc(item.example || item.sentence || '') + (item.definition ? '<br><small>' + _esc(item.definition) + '</small>' : '');
-      } else if (_activeTab === 'match') {
-        title = _esc(item.word || '');
-        var pairVal = item.definition || item.translation || item.synonyms || item.ipa || '';
-        sub = _esc(pairVal);
-      } else if (_activeTab === 'missing') {
+      var kind = _specOf(_activeTab).kind;
+      if (kind === 'words') {
+        title = _esc(item.word || '') + (item.partOfSpeech ? ' <span class="lt-ai-badge">' + _esc(item.partOfSpeech) + '</span>' : '');
+        var wParts = [];
+        ['definition', 'example', 'translation', 'synonyms', 'antonyms', 'ipa', 'clues'].forEach(function (k) {
+          if (item[k]) {
+            var v = Array.isArray(item[k]) ? item[k].join(' / ') : String(item[k]);
+            wParts.push('<small><strong>' + _esc(k) + ':</strong> ' + _esc(v) + '</small>');
+          }
+        });
+        sub = wParts.join('<br>');
+      } else if (kind === 'missing') {
         title = _esc(item.word || '');
         var parts = [];
         ['definition', 'example', 'translation', 'synonyms', 'antonyms', 'ipa', 'clues'].forEach(function (k) {
           if (item[k]) {
-            var v = Array.isArray(item[k]) ? item[k].join(' / ') : String(item[k]);
-            parts.push('<strong>' + _esc(k) + ':</strong> ' + _esc(v));
+            var v2 = Array.isArray(item[k]) ? item[k].join(' / ') : String(item[k]);
+            parts.push('<strong>' + _esc(k) + ':</strong> ' + _esc(v2));
           }
         });
         sub = parts.join('<br>');
+      } else if (kind === 'gaps') {
+        title = _esc(item.removedWord || 'Gap') + (item.grammarType ? ' <span class="lt-ai-badge">' + _esc(item.grammarType) + '</span>' : '');
+        sub = _esc(item.sentence || '');
+      } else if (kind === 'errors') {
+        title = _esc(item.correct || '');
+        sub = '<em>' + _esc(item.erroneous || '') + '</em>' + (item.explanation ? '<br>' + _esc(item.explanation) : '');
+      } else if (kind === 'order') {
+        title = _esc(item.title || 'Story');
+        var segs = [];
+        for (var p = 1; p <= 8; p++) if (item['part' + p]) segs.push(_esc(item['part' + p]));
+        sub = segs.join('<br>');
       } else {
-        var bType = (_el('lt-ai-bank-type-select') && _el('lt-ai-bank-type-select').value) || _activeBankSubType;
-        if (bType === 'gaps') {
-          title = _esc(item.answer || 'Gap') + (item.grammar ? ' <span class="lt-ai-badge">' + _esc(item.grammar) + '</span>' : '');
-          sub = _esc(item.sentence || '');
-        } else if (bType === 'errors') {
-          title = _esc(item.correct || '');
-          sub = '<em>' + _esc(item.incorrect || '') + '</em>' + (item.explanation ? '<br>' + _esc(item.explanation) : '');
-        } else if (bType === 'sentences') {
-          title = _esc(item.title || 'Story');
-          sub = Array.isArray(item.sentences) ? item.sentences.map(_esc).join('<br>') : '';
-        } else {
-          title = _esc(item.title || 'Dictation');
-          sub = _esc(item.text || '');
-        }
+        title = _esc(item.title || 'Dictation');
+        sub = _esc(item.text || '');
       }
 
       body.innerHTML = '<div class="lt-ai-card-title">' + title + '</div><div class="lt-ai-card-sub">' + sub + '</div>';
@@ -476,12 +473,17 @@
   function open(options) {
     options = options || {};
     _contextOptions = options;
-    if (options.tab) _activeTab = options.tab;
-    if (options.bankType) {
-      _activeBankSubType = options.bankType;
-      var bankSel = _el('lt-ai-bank-type-select');
-      if (bankSel) bankSel.value = options.bankType;
+    var nextGame = global.LtAiGameSpecs ? global.LtAiGameSpecs.resolveGame(options) : _activeTab;
+    if (nextGame !== _activeTab) {
+      _generatedItems = [];
+      _selectedIndices.clear();
+      _renderPreview();
+      var saveName = _el('lt-ai-save-name');
+      if (saveName) saveName.removeAttribute('data-touched');
     }
+    _activeTab = nextGame;
+    if (options.level && _el('lt-ai-level-select')) _el('lt-ai-level-select').value = options.level;
+    if (options.count && _el('lt-ai-count-select')) _el('lt-ai-count-select').value = String(options.count);
     if (options.matchMode) {
       var mmSel = _el('lt-ai-match-mode-select');
       if (mmSel) mmSel.value = options.matchMode;
@@ -503,7 +505,9 @@
   }
 
   function setTab(tabName) {
-    _activeTab = tabName || 'sentences';
+    _activeTab = (global.LtAiGameSpecs && global.LtAiGameSpecs.SPECS[tabName]) ? tabName : 'scramble';
+    var saveName = _el('lt-ai-save-name');
+    if (saveName) saveName.removeAttribute('data-touched');
     _generatedItems = [];
     _selectedIndices.clear();
     _renderPreview();
@@ -528,11 +532,15 @@
   }
 
   function getActiveContext() {
+    var spec = _specOf(_activeTab);
+    var nameEl = _el('lt-ai-save-name');
     return {
-      tab: _activeTab,
-      bankType: (_el('lt-ai-bank-type-select') && _el('lt-ai-bank-type-select').value) || _activeBankSubType,
+      game: _activeTab,
+      kind: spec.kind,
+      section: spec.section || null,
       matchMode: (_el('lt-ai-match-mode-select') && _el('lt-ai-match-mode-select').value) || 'def',
       level: (_el('lt-ai-level-select') && _el('lt-ai-level-select').value) || 'A2',
+      filename: nameEl ? nameEl.value.trim() : '',
       gameContext: _contextOptions
     };
   }
@@ -548,6 +556,7 @@
     selectAll: selectAll,
     getActiveContext: getActiveContext,
     updateMissingScanSummary: _updateMissingScanSummary,
-    refreshModelChip: _refreshModelChip
+    refreshModelChip: _refreshModelChip,
+    refreshFilename: _updateFilenameDefault
   };
 })(typeof window !== 'undefined' ? window : this);

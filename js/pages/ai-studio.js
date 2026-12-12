@@ -207,6 +207,10 @@
     var nameIn = document.getElementById('ais-preset-name-input');
     var promptIn = document.getElementById('ais-preset-prompt-input');
     var scopeSel = document.getElementById('ais-preset-scope-select');
+    var lengthSel = document.getElementById('ais-preset-length-select');
+    var reasoningSel = document.getElementById('ais-preset-reasoning-select');
+    var wordChk = document.getElementById('ais-preset-word-limit-chk');
+    var wordNum = document.getElementById('ais-preset-word-limit-num');
     if (!form) return;
     _editingPresetId = presetId || null;
     if (presetId) {
@@ -215,11 +219,27 @@
         if (nameIn) nameIn.value = found.label || '';
         if (promptIn) promptIn.value = found.prompt || '';
         if (scopeSel) scopeSel.value = found.scope || 'all';
+        if (lengthSel) lengthSel.value = found.answerLength || '';
+        if (reasoningSel) {
+          reasoningSel.value = typeof found.enableThinking === 'boolean'
+            ? (found.enableThinking ? 'on' : 'off')
+            : '';
+        }
+        if (wordChk) wordChk.checked = Boolean(found.wordLimitEnabled);
+        var warmthSel = document.getElementById('ais-preset-warmth-select');
+        if (warmthSel) warmthSel.value = found.warmth || '';
+        if (wordNum) wordNum.value = found.wordLimit ? String(found.wordLimit) : '60';
       }
     } else {
       if (nameIn) nameIn.value = '';
       if (promptIn) promptIn.value = '';
       if (scopeSel) scopeSel.value = 'all';
+      if (lengthSel) lengthSel.value = '';
+      if (reasoningSel) reasoningSel.value = '';
+      if (wordChk) wordChk.checked = false;
+      var warmthSel0 = document.getElementById('ais-preset-warmth-select');
+      if (warmthSel0) warmthSel0.value = '';
+      if (wordNum) wordNum.value = '60';
     }
     form.classList.add('visible');
     if (nameIn) nameIn.focus();
@@ -235,28 +255,45 @@
     var nameIn = document.getElementById('ais-preset-name-input');
     var promptIn = document.getElementById('ais-preset-prompt-input');
     var scopeSel = document.getElementById('ais-preset-scope-select');
+    var lengthSel = document.getElementById('ais-preset-length-select');
+    var reasoningSel = document.getElementById('ais-preset-reasoning-select');
+    var wordChk = document.getElementById('ais-preset-word-limit-chk');
+    var wordNum = document.getElementById('ais-preset-word-limit-num');
     var label = nameIn ? nameIn.value.trim() : '';
     var prompt = promptIn ? promptIn.value.trim() : '';
     var scope = scopeSel ? scopeSel.value : 'all';
+    var answerLength = lengthSel ? lengthSel.value : '';
+    var reasoningVal = reasoningSel ? reasoningSel.value : '';
+    var enableThinking = reasoningVal === 'on' ? true : (reasoningVal === 'off' ? false : null);
+    var wordLimitEnabled = wordChk ? wordChk.checked : false;
+    var warmthEl = document.getElementById('ais-preset-warmth-select');
+    var warmth = warmthEl ? warmthEl.value : '';
+    var wordLimit = wordNum ? Math.max(5, Math.min(500, parseInt(wordNum.value, 10) || 60)) : 60;
     if (!label || !prompt) {
       if (typeof global.showToast === 'function') {
         global.showToast(_t('aisPresetValidation', 'Please enter both a preset name and prompt.'), true);
       }
       return;
     }
+    var presetObj = {
+      id: _editingPresetId || ('custom-' + Date.now().toString(36)),
+      label: label,
+      prompt: prompt,
+      scope: scope,
+      answerLength: answerLength,
+      enableThinking: enableThinking,
+      wordLimitEnabled: wordLimitEnabled,
+      warmth: warmth,
+      wordLimit: wordLimit
+    };
     _studioConfig.customPresets = Array.isArray(_studioConfig.customPresets) ? _studioConfig.customPresets : [];
     if (_editingPresetId) {
       var idx = _studioConfig.customPresets.findIndex(function (p) { return p.id === _editingPresetId; });
       if (idx !== -1) {
-        _studioConfig.customPresets[idx] = { id: _editingPresetId, label: label, prompt: prompt, scope: scope };
+        _studioConfig.customPresets[idx] = presetObj;
       }
     } else {
-      _studioConfig.customPresets.unshift({
-        id: 'custom-' + Date.now().toString(36),
-        label: label,
-        prompt: prompt,
-        scope: scope
-      });
+      _studioConfig.customPresets.unshift(presetObj);
     }
     await _saveConfig();
     _closePresetForm();
@@ -284,6 +321,27 @@
     if (qIn) {
       qIn.value = promptText;
       qIn.focus();
+    }
+    if (found.answerLength === 'brief' || found.answerLength === 'long') {
+      _answerLength = found.answerLength;
+      document.querySelectorAll('#ais-length-toggle .ais-toggle-btn').forEach(function (b) {
+        b.classList.toggle('active', b.getAttribute('data-length') === _answerLength);
+      });
+    }
+    if (typeof found.enableThinking === 'boolean') {
+      _studioConfig.enableThinking = found.enableThinking;
+      var reasoningChk = document.getElementById('ais-reasoning-chk');
+      if (reasoningChk) reasoningChk.checked = found.enableThinking;
+    }
+    if (typeof found.wordLimitEnabled === 'boolean') {
+      var wordChk = document.getElementById('ais-word-limit-chk');
+      var wordNum = document.getElementById('ais-word-limit-num');
+      if (wordChk) wordChk.checked = found.wordLimitEnabled;
+      if (wordNum && found.wordLimit) wordNum.value = String(found.wordLimit);
+    }
+    if (found.warmth === 'focused' || found.warmth === 'balanced' || found.warmth === 'creative') {
+      var varSelApply = document.getElementById('ais-variation-select');
+      if (varSelApply) varSelApply.value = found.warmth;
     }
     _renderPresets();
   }

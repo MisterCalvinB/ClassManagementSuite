@@ -1172,6 +1172,11 @@
       el.addEventListener('click', handler);
     })();
     (function () {
+      var el = document.querySelector('[data-htev-ltai]');
+      if (!el) return;
+      el.addEventListener('click', function () { toggleAccordion('acc-lt-9') });
+    })();
+    (function () {
       var el = document.querySelector('[data-htev-195]');
       if (!el) return;
       var handler = function (event) { openTool('manage-database.html') };

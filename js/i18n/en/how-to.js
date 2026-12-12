@@ -430,6 +430,8 @@
   "ht_lt_a7": "<p>Choose <strong>Grammar</strong> or <strong>Story</strong> mode to practice sentence building, error spotting, and reading comprehension from your Manage Database banks.</p>",
   "ht_lt_q8": "What keyboard shortcuts speed up classroom games?",
   "ht_lt_a8": "<p>Press <kbd>Space</kbd> or <kbd>Enter</kbd> to reveal cards and advance turns. Click <img src='../assets/icons/keyboard.svg' class='ht-inline-icon' alt='' /> <strong>Shortcuts</strong> for game-specific hotkeys.</p>",
+"ht_lt_q9": "What's the fastest way to generate words or exercises with AI for a specific game?",
+"ht_lt_a9": "<p>Click the <strong>AI Generate</strong> button inside the game (Scrambled Word, Hangman, Word Search, Flash Cards, Describe &amp; Guess, Gap Fill, Find the Error, Order Sentences, Dictation...). The AI Studio opens on that game: choose how many items, a theme or target words, the CEFR level and game options (word length, grammar point, sentences per item). Use <strong>Play Now</strong> to load the items, or type a name in <strong>Save as file</strong> (or pick an existing file) and click <strong>Save to Custom DB</strong>.</p>",
   "ht_fm_q4": "How do I set up and run Sync with a USB drive or cloud folder?",
   "ht_fm_a4": "<p>Open the <img src='../assets/icons/syn.svg' class='ht-inline-icon' alt='' /> <strong>Sync</strong> tab to compare your local files with a backup or cloud folder (OneDrive, Google Drive, USB) and sync changes in one click.</p>",
   "ht_fm_q5": "How do I archive a finished school year cleanly?",

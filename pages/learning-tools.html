@@ -1282,6 +1282,7 @@
     <div id="flip-team-ui" class="hidden"></div>
     <div class="filter-mount"></div>
     <h2 data-i18n="titleFlashCards">Flash Cards</h2>
+    <button type="button" class="action-btn lt-ai-inline-btn" id="flip-ai-gen-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenWords">AI Generate Words</span></button>
     <div class="hangman-tries-row" style="margin-bottom:14px;flex-wrap:wrap;gap:8px;">
       <span class="hangman-tries-label" data-i18n="flipCountLabel">Cards:</span>
       <button class="hangman-tries-btn flip-count-btn" data-ltev-135="1">6</button>
@@ -1299,6 +1300,7 @@
     <div id="hangman-team-ui" class="hidden"></div>
     <div class="filter-mount"></div>
     <h2 data-i18n="titleHangman">Hangman</h2>
+    <button type="button" class="action-btn lt-ai-inline-btn" id="hangman-ai-gen-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenWords">AI Generate Words</span></button>
     <div class="hangman-tries-row">
       <span class="hangman-tries-label" data-i18n="tries">Tries:</span>
       <button class="hangman-tries-btn" data-ltev-142="1">4</button>
@@ -1351,6 +1353,7 @@
     <div id="scramble-team-ui" class="hidden"></div>
     <div class="filter-mount"></div>
     <h2 data-i18n="titleScramble">Scrambled Word</h2>
+    <button type="button" class="action-btn lt-ai-inline-btn" id="scramble-ai-gen-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenWords">AI Generate Words</span></button>
     <p id="scramble-definition" class="scramble-def hidden"></p>
     <div id="scramble-answer-area" class="letter-bag"></div>
     <div id="scramble-letter-bag" class="letter-bag"></div>
@@ -1671,6 +1674,7 @@
     </div>
     <div id="wordsearch-team-ui" class="hidden"></div>
     <h2><img src="../assets/icons/wordsearch.svg" class="main-hdr-icon" alt="" /> Word Search</h2>
+<button type="button" class="action-btn lt-ai-inline-btn" id="wordsearch-ai-gen-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenWords">AI Generate Words</span></button>
 
     <div class="ws-controls">
       <div class="ws-control-group">
@@ -1730,6 +1734,7 @@
     <div id="describe-team-ui" class="hidden"></div>
     <div class="filter-mount"></div>
     <h2 data-i18n="titleDescribeGuess">Describe &amp; Guess</h2>
+<button type="button" class="action-btn lt-ai-inline-btn" id="describe-ai-gen-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenWords">AI Generate Words</span></button>
     <p class="describe-subtitle" data-i18n="describeSubtitle">Describe the secret word to your team without saying the word or any forbidden words!</p>
     <div id="describe-mode-row" class="hangman-tries-row" style="margin-bottom:16px;flex-wrap:wrap;gap:8px;">
       <button type="button" class="hangman-tries-btn active" id="describe-mode-taboo" data-i18n="describeModeTaboo">Taboo Mode</button>
@@ -2425,6 +2430,7 @@
   <script src="../js/learning-tools/lt-rpg-play.js"></script>
   <script src="../js/learning-tools/lt-grammar-dictation-synonyms.js"></script>
   <script src="../js/learning-tools/lt-database-tools.js"></script>
+  <script src="../js/learning-tools/lt-ai-game-specs.js"></script>
   <script src="../js/learning-tools/lt-ai-studio.js"></script>
   <script src="../js/learning-tools/lt-ai-games.js"></script>
   <script src="../js/learning-tools/lt-control-dock.js"></script>
@@ -2919,12 +2925,7 @@
         </div>
       </div>
 
-      <div class="lt-ai-tabs" id="lt-ai-tabs" role="tablist">
-        <button type="button" class="lt-ai-tab active" data-ai-tab="sentences" data-i18n="ltAiTabSentences">Simple Sentences</button>
-        <button type="button" class="lt-ai-tab" data-ai-tab="match" data-i18n="ltAiTabMatch">Definition Match</button>
-        <button type="button" class="lt-ai-tab" data-ai-tab="missing" data-i18n="ltAiTabMissing">Missing Elements</button>
-        <button type="button" class="lt-ai-tab" data-ai-tab="banks" data-i18n="ltAiTabBanks">Game Banks</button>
-      </div>
+      <div class="lt-ai-tabs" id="lt-ai-tabs" role="tablist"></div>
 
       <div class="lt-ai-body">
         <div class="lt-ai-controls-grid">
@@ -2936,11 +2937,13 @@
           <div class="lt-ai-field lt-ai-field-sm" id="lt-ai-level-wrap">
             <label for="lt-ai-level-select" data-i18n="ltAiLevelLabel">CEFR Level</label>
             <select id="lt-ai-level-select">
+              <option value="any" data-i18n="ltAiLevelAny">Any</option>
               <option value="A1">A1</option>
               <option value="A2" selected>A2</option>
               <option value="B1">B1</option>
               <option value="B2">B2</option>
               <option value="C1">C1</option>
+              <option value="C2">C2</option>
             </select>
           </div>
 
@@ -2952,6 +2955,9 @@
               <option value="6">6</option>
               <option value="8">8</option>
               <option value="10">10</option>
+              <option value="12">12</option>
+              <option value="15">15</option>
+              <option value="20">20</option>
             </select>
           </div>
 
@@ -2964,13 +2970,28 @@
             </select>
           </div>
 
-          <div class="lt-ai-field lt-ai-field-sm" id="lt-ai-bank-type-wrap" style="display:none;">
-            <label for="lt-ai-bank-type-select" data-i18n="ltAiBankTypeLabel">Game Bank</label>
-            <select id="lt-ai-bank-type-select">
-              <option value="gaps" data-i18n="titleGapFill">Gap Fill Challenge</option>
-              <option value="errors" data-i18n="titleFindError">Find the Error</option>
-              <option value="sentences" data-i18n="titleOrderSentences">Order Sentences</option>
-              <option value="dictations" data-i18n="titleDictation">Dictation</option>
+          <div class="lt-ai-field lt-ai-field-sm" id="lt-ai-length-wrap" style="display:none;">
+            <label for="lt-ai-minlen" data-i18n="ltAiWordLength">Word length (min / max)</label>
+            <div class="lt-ai-range-row">
+              <input type="number" id="lt-ai-minlen" min="2" max="20" placeholder="min" />
+              <input type="number" id="lt-ai-maxlen" min="2" max="20" placeholder="max" />
+            </div>
+          </div>
+
+          <div class="lt-ai-field" id="lt-ai-grammar-wrap" style="display:none;">
+            <label for="lt-ai-grammar-input" data-i18n="ltAiGrammarLabel">Grammar point (optional)</label>
+            <input type="text" id="lt-ai-grammar-input" data-i18n-placeholder="ltAiGrammarPlaceholder" placeholder="e.g. Present Perfect" autocomplete="off" />
+          </div>
+
+          <div class="lt-ai-field lt-ai-field-sm" id="lt-ai-sentences-wrap" style="display:none;">
+            <label for="lt-ai-sentences-select" data-i18n="ltAiSentencesPer">Sentences per item</label>
+            <select id="lt-ai-sentences-select">
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4" selected>4</option>
+              <option value="5">5</option>
+              <option value="6">6</option>
+              <option value="8">8</option>
             </select>
           </div>
         </div>
@@ -3016,6 +3037,11 @@
       </div>
 
       <div class="lt-ai-footer">
+        <div class="lt-ai-save-name-wrap">
+          <label for="lt-ai-save-name" data-i18n="ltAiSaveFileLabel">Save as file</label>
+          <input type="text" id="lt-ai-save-name" list="lt-ai-save-files" autocomplete="off" placeholder="ai-generated" />
+          <datalist id="lt-ai-save-files"></datalist>
+        </div>
         <button type="button" id="lt-ai-save-db-btn" class="action-btn btn-grey" disabled>
           <img src="../assets/icons/save.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiSaveDbBtn">Save to Custom DB</span>
         </button>

@@ -1025,3 +1025,21 @@ test('Piper TTS host catalog & TtsService text utilities', () => {
   assert.equal(sandbox.TtsService.detectLanguage('Das ist ein schönes Haus.'), 'de');
   assert.equal(sandbox.TtsService.detectLanguage('Ciao, questa è una prova.'), 'it');
 });
+
+test('LtAiGameSpecs: normalizers emit the exact schema each game reads, dedupe and sanitize filenames', () => {
+  const S = require('../js/learning-tools/lt-ai-game-specs.js');
+  const gap = S.normalizeItem('gap', { sentence: 'She ___ home.', answer: 'goes' }, 'A2');
+  assert.equal(gap.sentence, 'She goes home.');
+  assert.equal(gap.removedWord, 'goes');
+  assert.equal(S.normalizeItem('gap', { sentence: 'No match here.', removedWord: 'xyz' }), null);
+  const err = S.normalizeItem('error', { correct: 'He does.', incorrect: 'He do.' }, 'any');
+  assert.equal(err.erroneous, 'He do.');
+  const ord = S.normalizeItem('order', { title: 'T', sentences: ['a', 'b', 'c'] }, 'B1');
+  assert.deepEqual([ord.part1, ord.part2, ord.part3, ord.part4], ['a', 'b', 'c', undefined]);
+  assert.equal(S.normalizeItem('order', { title: 'T', sentences: ['only one'] }), null);
+  assert.ok(/^ai-/.test(S.normalizeItem('dictation', { text: 'Hello.' }).id));
+  assert.equal(S.resolveGame({ tab: 'banks', bankType: 'errors' }), 'error');
+  assert.equal(S.sanitizeFilename('My Set! 1'), 'My-Set-1.js');
+  assert.equal(S.sanitizeFilename('', 'ai-generated-gaps'), 'ai-generated-gaps.js');
+  assert.deepEqual(S.dedupe('words', [{ word: 'A' }, { word: 'a' }, { word: 'b' }], [{ word: 'B' }]).map(w => w.word), ['A']);
+});

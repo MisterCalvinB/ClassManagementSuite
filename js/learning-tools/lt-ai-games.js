@@ -124,102 +124,143 @@
     return Boolean(el && !el.classList.contains('hidden'));
   }
 
-  function _openGameIfNeeded(gameKey, sectionId) {
-    if (_isSectionVisible(sectionId)) return;
-    if (typeof global.showGame === 'function') {
-      try { global.showGame(gameKey); } catch (_) {}
+  /** Open the game section (navTo) or refresh it when it is already on screen. */
+  function _launchGame(sectionId) {
+    if (!sectionId) return;
+    try {
+      if (_isSectionVisible(sectionId)) {
+        if (typeof global.refreshCurrentGame === 'function') global.refreshCurrentGame();
+      } else if (typeof global.navTo === 'function') {
+        global.navTo(sectionId);
+      }
+    } catch (_) { /* game start is best-effort */ }
+  }
+
+  function _specs() { return global.LtAiGameSpecs; }
+
+  // --- AI play pool: while ltAiPlayPoolId is set, games only draw items tagged with it ---
+  var _poolSeq = 0;
+  var _poolCount = 0;
+
+  function _pushBank(globalName, items, source, poolId) {
+    var kind = { gapFillBank: 'gaps', errorBank: 'errors', orderSentences: 'order', dictationBank: 'dictations' }[globalName];
+    var S = _specs();
+    if (!Array.isArray(global[globalName])) global[globalName] = [];
+    var bank = global[globalName];
+    var byKey = Object.create(null);
+    bank.forEach(function (e) { var k = S.dedupKey(kind, e); if (k) byKey[k] = e; });
+    var added = 0;
+    items.slice().reverse().forEach(function (it) {
+      var k = S.dedupKey(kind, it);
+      if (k && byKey[k]) { byKey[k]._aiPlaySet = poolId; return; }
+      var rec = Object.assign({ _aiGenerated: true, _source: source, _aiPlaySet: poolId }, it);
+      bank.unshift(rec);
+      if (k) byKey[k] = rec;
+      added++;
+    });
+    return added;
+  }
+
+  function _renderPoolChip() {
+    var chip = document.getElementById('lt-ai-pool-chip');
+    if (!global.ltAiPlayPoolId) {
+      if (chip) chip.remove();
+      return;
     }
+    if (!chip) {
+      chip = document.createElement('div');
+      chip.id = 'lt-ai-pool-chip';
+      chip.className = 'lt-ai-pool-chip';
+      var txt = document.createElement('span');
+      txt.id = 'lt-ai-pool-chip-text';
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'lt-ai-pool-clear-btn';
+      btn.className = 'lt-ai-mini-btn';
+      btn.textContent = _t('ltAiPoolClear', 'Use all words');
+      btn.addEventListener('click', function () { clearPlayPool(); });
+      chip.appendChild(txt);
+      chip.appendChild(btn);
+      document.body.appendChild(chip);
+    }
+    document.getElementById('lt-ai-pool-chip-text').textContent =
+      _t('ltAiPoolChip', 'Playing AI set: {count} items').replace('{count}', String(_poolCount));
+  }
+
+  function clearPlayPool() {
+    if (!global.ltAiPlayPoolId) return;
+    global.ltAiPlayPoolId = null;
+    _poolCount = 0;
+    _renderPoolChip();
+    var sec = document.querySelector('.game:not(.hidden)');
+    if (sec && sec.id !== 'main-menu' && typeof global.refreshCurrentGame === 'function') {
+      try { global.refreshCurrentGame(); } catch (_) { /* best effort */ }
+    }
+  }
+
+  function _activatePlayPool(kind, items, poolId) {
+    if (kind === 'words') {
+      var n = 0;
+      items.forEach(function (it) {
+        var entry = _findVocabEntry(it.word);
+        if (entry) { entry._aiPlaySet = poolId; n++; }
+      });
+      _poolCount = n;
+    } else {
+      _poolCount = items.length;
+    }
+    global.ltAiPlayPoolId = poolId;
+    _renderPoolChip();
   }
 
   function applyGeneratedItems(ctx, items) {
     if (!Array.isArray(items) || !items.length) return;
-    var tab = (ctx && ctx.tab) || 'sentences';
+    var S = _specs();
+    var game = (ctx && ctx.game) || 'scramble';
+    var spec = (S && S.SPECS[game]) || { kind: 'words', section: null };
+    var loaded = items.length;
+    var poolId = 'ai-' + (++_poolSeq) + '-' + Date.now().toString(36);
 
-    if (tab === 'sentences') {
+    if (spec.kind === 'words') {
       _mergeIntoVocabBank(items, false);
-      _openGameIfNeeded('sentence', 'sentence-game-section');
-      if (typeof global.selectRandomSentence === 'function') {
-        global.selectRandomSentence();
-      }
-    } else if (tab === 'match') {
-      _mergeIntoVocabBank(items, false);
-      if (ctx && ctx.matchMode && typeof global.matchSetMode === 'function') {
-        global.matchSetMode(ctx.matchMode);
-      } else if (typeof global.initMatchGame === 'function') {
-        _openGameIfNeeded('match', 'match-game-section');
-        global.initMatchGame();
-      }
-    } else if (tab === 'missing') {
+      _activatePlayPool('words', items, poolId);
+    } else if (spec.kind === 'missing') {
       _mergeIntoVocabBank(items, true);
-      if (_isSectionVisible('clue-game-section') && typeof global.initClueGame === 'function') global.initClueGame();
-      if (_isSectionVisible('ipa-game-section') && typeof global.initIpaGame === 'function') global.initIpaGame();
-      if (_isSectionVisible('synonym-game-section') && typeof global.initSynGame === 'function') global.initSynGame();
-    } else if (tab === 'banks') {
-      var bankType = (ctx && ctx.bankType) || 'gaps';
-      if (bankType === 'gaps') {
-        if (!Array.isArray(global.gapFillBank)) global.gapFillBank = [];
-        items.forEach(function (it) {
-          if (it && it.sentence && it.answer) {
-            global.gapFillBank.unshift(Object.assign({ _aiGenerated: true, _source: 'gapfillbank' }, it));
-          }
-        });
-        _openGameIfNeeded('gap', 'gap-game-section');
-        if (typeof global.initGapGame === 'function') global.initGapGame();
-      } else if (bankType === 'errors') {
-        if (!Array.isArray(global.errorBank)) global.errorBank = [];
-        items.forEach(function (it) {
-          if (it && it.correct && it.incorrect) {
-            global.errorBank.unshift(Object.assign({ _aiGenerated: true, _source: 'errorbank' }, it));
-          }
-        });
-        _openGameIfNeeded('error', 'error-game-section');
-        if (typeof global.initErrorGame === 'function') global.initErrorGame();
-      } else if (bankType === 'sentences') {
-        if (!Array.isArray(global.orderSentences)) global.orderSentences = [];
-        items.forEach(function (it) {
-          if (it && Array.isArray(it.sentences) && it.sentences.length >= 2) {
-            global.orderSentences.unshift(Object.assign({ _aiGenerated: true, _source: 'ordersentences' }, it));
-          }
-        });
-        _openGameIfNeeded('order', 'order-sentences-section');
-        if (typeof global.osInit === 'function') global.osInit();
-      } else if (bankType === 'dictations') {
-        if (!Array.isArray(global.dictationBank)) global.dictationBank = [];
-        items.forEach(function (it) {
-          if (it && it.text) {
-            global.dictationBank.unshift(Object.assign({ _aiGenerated: true, _source: 'dictation' }, it));
-          }
-        });
-        _openGameIfNeeded('dictation', 'dictation-section');
-        if (typeof global.dictRenderSetup === 'function') global.dictRenderSetup();
+    } else {
+      var bankName = { gaps: 'gapFillBank', errors: 'errorBank', order: 'orderSentences', dictations: 'dictationBank' }[spec.kind];
+      var srcName = { gaps: 'gapfillbank', errors: 'errorbank', order: 'ordersentences', dictations: 'dictation' }[spec.kind];
+      if (bankName) {
+        loaded = _pushBank(bankName, items, srcName, poolId);
+        _activatePlayPool(spec.kind, items, poolId);
       }
+    }
+
+    if (game === 'match' && ctx && ctx.matchMode && typeof global.matchSetMode === 'function') {
+      _launchGame(spec.section);
+      global.matchSetMode(ctx.matchMode);
+    } else if (spec.kind === 'missing') {
+      _launchGame(['clue-game-section', 'ipa-game-section', 'synonym-game-section'].filter(_isSectionVisible)[0] || null);
+    } else {
+      _launchGame(spec.section);
     }
 
     if (typeof global.showToast === 'function') {
-      global.showToast(_t('ltAiAppliedToast', 'Loaded {count} AI items into the game!').replace('{count}', String(items.length)));
+      global.showToast(_t('ltAiAppliedToast', 'Loaded {count} AI items into the game!').replace('{count}', String(loaded)));
     }
   }
 
-  function _resolveBankTypeAndFile(ctx) {
-    var tab = (ctx && ctx.tab) || 'sentences';
-    if (tab === 'sentences' || tab === 'match' || tab === 'missing') {
-      return { type: 'words', filename: 'ai-generated-words.js' };
-    }
-    var bType = (ctx && ctx.bankType) || 'gaps';
-    var map = {
-      gaps: { type: 'gaps', filename: 'ai-generated-gaps.js' },
-      errors: { type: 'errors', filename: 'ai-generated-errors.js' },
-      sentences: { type: 'sentences', filename: 'ai-generated-sentences.js' },
-      dictations: { type: 'dictations', filename: 'ai-generated-dictations.js' }
-    };
-    return map[bType] || { type: 'gaps', filename: 'ai-generated-gaps.js' };
+  function _resolveTarget(ctx) {
+    var S = _specs();
+    var spec = (S && S.SPECS[(ctx && ctx.game) || 'scramble']) || { kind: 'words' };
+    var type = S.bankTypeFor(spec.kind);
+    return { type: type, kind: spec.kind, filename: S.sanitizeFilename(ctx && ctx.filename, 'ai-generated-' + type) };
   }
 
-  function _prepareItemsForSave(type, items) {
-    if (type !== 'words') {
+  function _prepareItemsForSave(target, items) {
+    if (target.type !== 'words') {
       return items.map(function (it) {
         var copy = Object.assign({}, it);
-        delete copy._aiGenerated;
+        Object.keys(copy).forEach(function (k) { if (k.charAt(0) === '_') delete copy[k]; });
         return copy;
       });
     }
@@ -231,56 +272,89 @@
     });
   }
 
+  function _mergeForFile(target, existing, toSave) {
+    var S = _specs();
+    var merged = existing.slice();
+    if (target.type === 'words') {
+      toSave.forEach(function (rec) {
+        var key = String(rec.word || '').toLowerCase();
+        var idx = merged.findIndex(function (e) { return e && String(e.word || '').toLowerCase() === key; });
+        if (idx !== -1) merged[idx] = rec; else merged.push(rec);
+      });
+      return { merged: merged, added: toSave.length };
+    }
+    var fresh = S.dedupe(target.kind, toSave, existing);
+    return { merged: merged.concat(fresh), added: fresh.length };
+  }
+
+  function _downloadBankFile(target, entries) {
+    var cfg = global.CustomBankUtils && typeof global.CustomBankUtils.getConfig === 'function'
+      ? global.CustomBankUtils.getConfig(target.type) : null;
+    var varName = cfg ? cfg.fileVarName : 'customBank';
+    var content = '// ' + target.filename + '\nconst ' + varName + ' = ' + JSON.stringify(entries, null, 2) + ';\n';
+    var blob = new Blob([content], { type: 'text/javascript' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = target.filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  async function listTargetFiles(ctx) {
+    var target = _resolveTarget(ctx);
+    if (!global.CustomBankUtils || typeof global.CustomBankUtils.listCustomFiles !== 'function') return [];
+    var files = await global.CustomBankUtils.listCustomFiles(target.type);
+    return (files || []).map(function (f) { return typeof f === 'string' ? f : (f && (f.name || f.filename)) || ''; })
+      .filter(function (n) { return n && /\.js$/i.test(n); });
+  }
+
   async function saveGeneratedItems(ctx, items) {
     if (!Array.isArray(items) || !items.length) return false;
-    var target = _resolveBankTypeAndFile(ctx);
-    var toSave = _prepareItemsForSave(target.type, items);
+    var target = _resolveTarget(ctx);
+    var toSave = _prepareItemsForSave(target, items);
+    var added = toSave.length;
 
     try {
       if (global.CustomBankUtils && global.Desktop && typeof global.Desktop.isElectron === 'function' && global.Desktop.isElectron()) {
         var existing = [];
         try {
-          var loaded = await global.CustomBankUtils.readCustomBankFile(target.type, target.filename);
-          if (Array.isArray(loaded)) existing = loaded;
-        } catch (_) {}
+          var loadedFile = await global.CustomBankUtils.readCustomBankFile(target.type, target.filename);
+          if (Array.isArray(loadedFile)) existing = loadedFile;
+        } catch (_) { /* new file */ }
 
-        var merged = existing.slice();
-        for (var i = 0; i < toSave.length; i++) {
-          var rec = toSave[i];
-          if (target.type === 'words' && rec.word) {
-            var idx = merged.findIndex(function (e) {
-              return e && e.word && String(e.word).toLowerCase() === String(rec.word).toLowerCase();
-            });
-            if (idx !== -1) merged[idx] = rec;
-            else merged.push(rec);
-          } else {
-            merged.push(rec);
-          }
+        var res = _mergeForFile(target, existing, toSave);
+        added = res.added;
+        var result = await global.CustomBankUtils.saveCustomBankFile(target.type, target.filename, res.merged);
+        if (!result || result.ok === false) {
+          throw new Error((result && result.error) || 'Write failed');
         }
-
-        await global.CustomBankUtils.saveCustomBankFile(target.type, target.filename, merged);
         if (typeof global.awLoadFileBackedCustomBanks === 'function') {
           await global.awLoadFileBackedCustomBanks();
         }
+      } else if (target.type === 'words' && typeof global.awGetCustomWords === 'function' && typeof global.awSaveCustomWords === 'function') {
+        var cw = global.awGetCustomWords();
+        added = _mergeForFile(target, cw, toSave).added;
+        global.awSaveCustomWords(_mergeForFile(target, cw, toSave).merged);
+      } else if (target.type === 'gaps' && typeof global.awGetCustomGaps === 'function') {
+        var g = _mergeForFile(target, global.awGetCustomGaps(), toSave);
+        added = g.added;
+        global.awSaveCustomGaps(g.merged);
+      } else if (target.type === 'errors' && typeof global.awGetCustomErrors === 'function') {
+        var er = _mergeForFile(target, global.awGetCustomErrors(), toSave);
+        added = er.added;
+        global.awSaveCustomErrors(er.merged);
       } else {
-        // Browser fallback via localStorage helpers
-        if (target.type === 'words' && typeof global.awGetCustomWords === 'function' && typeof global.awSaveCustomWords === 'function') {
-          var cw = global.awGetCustomWords();
-          toSave.forEach(function (r) {
-            var idx = cw.findIndex(function (e) { return e && e.word && e.word.toLowerCase() === r.word.toLowerCase(); });
-            if (idx !== -1) cw[idx] = r;
-            else cw.push(r);
-          });
-          global.awSaveCustomWords(cw);
-        } else if (target.type === 'gaps' && typeof global.awGetCustomGaps === 'function' && typeof global.awSaveCustomGaps === 'function') {
-          global.awSaveCustomGaps(global.awGetCustomGaps().concat(toSave));
-        } else if (target.type === 'errors' && typeof global.awGetCustomErrors === 'function' && typeof global.awSaveCustomErrors === 'function') {
-          global.awSaveCustomErrors(global.awGetCustomErrors().concat(toSave));
-        }
+        // No browser storage for this bank type: hand the user a file instead of failing silently.
+        _downloadBankFile(target, toSave);
       }
 
       if (typeof global.showToast === 'function') {
-        global.showToast(_t('ltAiSavedToast', 'Saved {count} items to custom database!').replace('{count}', String(toSave.length)));
+        global.showToast(_t('ltAiSavedToastFile', 'Saved {count} items to {file}')
+          .replace('{count}', String(added))
+          .replace('{file}', target.filename));
       }
       return true;
     } catch (err) {
@@ -294,6 +368,8 @@
   global.LtAiGames = {
     scanMissingElements: scanMissingElements,
     applyGeneratedItems: applyGeneratedItems,
-    saveGeneratedItems: saveGeneratedItems
+    saveGeneratedItems: saveGeneratedItems,
+    listTargetFiles: listTargetFiles,
+    clearPlayPool: clearPlayPool
   };
 })(typeof window !== 'undefined' ? window : this);

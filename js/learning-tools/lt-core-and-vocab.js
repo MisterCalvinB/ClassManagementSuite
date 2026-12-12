@@ -1902,8 +1902,11 @@
       const srcs = current.querySelector('.source-picker-wrap') ? themePickerGetSelected(current.querySelector('.source-picker-wrap')) : ['all'];
       const simple = SIMPLE_WORD_SECTIONS.has(activeSection);
       const out = [];
+      const aiPoolId = window.ltAiPlayPoolId;
+      const aiPoolOn = !!aiPoolId && vocabBank.some(w => w && w._aiPlaySet === aiPoolId);
       vocabBank.forEach(rawItem => {
         if (!rawItem || typeof rawItem.word !== 'string' || !rawItem.word.trim()) return;
+        if (aiPoolOn && rawItem._aiPlaySet !== aiPoolId) return;
         const item = srcs.includes('all') ? rawItem : getSourceScopedItem(rawItem, srcs);
         if (!item || typeof item.word !== 'string' || !item.word.trim()) return;
         const lvlM = (lvls.includes('all') || (item.level && lvls.includes(item.level.toLowerCase())));
@@ -1961,6 +1964,10 @@
       oldSection.style.borderColor = '';
       oldSection.style.boxShadow = '';
 
+      if (sectionId === 'main-menu' && window.LtAiGames && typeof window.LtAiGames.clearPlayPool === 'function') {
+        window.ltAiPlayPoolId = null;
+        window.LtAiGames.clearPlayPool();
+      }
       if (activeSection === 'werewolf-section' && sectionId !== 'werewolf-section') {
         wwStopAutoAdvance();
       }

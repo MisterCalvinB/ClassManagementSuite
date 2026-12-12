@@ -157,8 +157,11 @@
     }
 
     function awGetBankFilteredBySource(type) {
-      const bank = awGetBankByType(type);
-      const selected = awGetSourceSelection(type);
+      const poolId = window.ltAiPlayPoolId;
+      const all = awGetBankByType(type);
+      const pooled = poolId ? all.filter((item) => item && item._aiPlaySet === poolId) : [];
+      const bank = pooled.length ? pooled : all;
+      const selected = pooled.length ? 'all' : awGetSourceSelection(type);
       if (selected === 'all') return bank;
       const baseSource = AW_SOURCE_IDS[type] || type;
       if (selected === 'builtin') {
