@@ -892,6 +892,7 @@
       }
     },
     copyAnswer: copyAnswer,
+    getLastAnswerText: function () { return _lastAnswerText; },
     sendToBoard: sendToBoard,
     sendToBoardNodes: sendToBoardNodes,
     sendToDocEditor: sendToDocEditor,
