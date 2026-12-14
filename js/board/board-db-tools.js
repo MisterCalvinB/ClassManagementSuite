@@ -633,12 +633,19 @@
         };
         const filename = await window.pickCustomDbFile();
         if (!filename) { fb.style.display = 'none'; return; }
+        let exportVar = 'customVocabBank';
         let entries = [];
         try {
-          const result = await Desktop.readText('customData', filename);
+          const result = await Desktop.readText('customWordbanks', filename);
           if (result && result.ok && result.content) {
-            const s = result.content.indexOf('['), e = result.content.lastIndexOf(']');
-            if (s !== -1 && e > s) { try { entries = JSON.parse(result.content.slice(s, e + 1)); } catch { } }
+            if (typeof window._conParseWordbankJs === 'function') {
+              const parsed = window._conParseWordbankJs(result.content);
+              exportVar = parsed.exportVar || 'customVocabBank';
+              entries = parsed.entries || [];
+            } else {
+              const s = result.content.indexOf('['), e = result.content.lastIndexOf(']');
+              if (s !== -1 && e > s) { try { entries = JSON.parse(result.content.slice(s, e + 1)); } catch { } }
+            }
           }
         } catch (e3) { }
         try {
@@ -649,8 +656,8 @@
           if (ci2 !== -1) { entries[ci2] = entryForCustom; } else { entries.push(entryForCustom); }
           const outEntries = (typeof WordbankSchema !== 'undefined') ? WordbankSchema.compactWordbankArray(entries) : entries;
           const lines = outEntries.map(w => ' ' + JSON.stringify(w));
-          const content = `// ${filename}\nconst customVocabBank = [\n${lines.join(',\n')}\n];\n`;
-          await Desktop.saveText('customData', filename, content);
+          const content = `// ${filename}\nconst ${exportVar} = [\n${lines.join(',\n')}\n];\n`;
+          await Desktop.saveText('customWordbanks', filename, content);
           fb.textContent = ` Saved to ${filename}!`;
         } catch (e3) {
           fb.textContent = ' Failed to save to custom DB.';

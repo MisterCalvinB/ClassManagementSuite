@@ -1230,5 +1230,19 @@
   "aisTtsLangLabel": "Sprache",
   "aisTtsSpeakBtn": "Sprechen",
   "aisTtsStopBtn": "Stoppen",
-  "aisTtsExportWavBtn": "WAV exportieren"
+  "aisTtsExportWavBtn": "WAV exportieren",
+  "conAiGenerateBtn": "Mit KI generieren",
+  "conAiStopBtn": "Stoppen",
+  "conAiTargetLangTitle": "Zielsprache",
+  "conAiLangAll": "FR + DE + IT",
+  "conAiSaveToDb": "In Wortbank speichern",
+  "conAiSaveDbTitle": "Ausgewählte KI-Vorschläge auch in der Wortschatzdatenbank speichern",
+  "conAiChooseModel": "Modell wählen",
+  "conAiUnavailable": "Lokale KI (SlmService) ist nicht verfügbar.",
+  "conAiNoModel": "Kein KI-Modell ausgewählt.",
+  "conAiGenerating": "Vorschläge werden generiert...",
+  "conAiLoadingModel": "KI-Modell wird geladen...",
+  "conAiFailed": "Vorschläge konnten nicht generiert werden.",
+  "conAiAddedCount": "{n} KI-Vorschläge hinzugefügt",
+  "conAiNoNewItems": "Keine neuen Vorschläge gefunden."
 });

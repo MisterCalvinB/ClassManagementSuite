@@ -5685,17 +5685,14 @@
         const dbEntries = conLookupDbEntries(baseWord, node.dbWord);
 
         if (type === 'translation') {
-          if (!dbEntries.some(e => !!(e.french || e.translation))) return;
           const choices = conGetTranslationChoices(dbEntries);
           conTransPickerOpen(node, baseWord, choices, 'translation');
           return;
         } else if (type === 'ipa') {
-          if (!dbEntries.some(e => !!e.ipa)) return;
           const choices = conGetIpaChoices(dbEntries);
           conTransPickerOpen(node, baseWord, choices, 'ipa');
           return;
         } else if (type === 'etymology') {
-          if (!dbEntries.some(e => Array.isArray(e.etymology) ? e.etymology.some(x => String(x || '').trim()) : !!String(e.etymology || '').trim())) return;
           const choices = conGetEtymologyChoices(dbEntries);
           conTransPickerOpen(node, baseWord, choices, 'etymology');
           return;

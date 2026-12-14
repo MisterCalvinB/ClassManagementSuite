@@ -662,7 +662,6 @@
         const entries = (matched && matched.length)
           ? matched.map(m => m.entry).filter(Boolean)
           : conLookupDbEntries(node.baseWord || (node.el && node.el.textContent.trim()));
-        if (!entries.length) { conCtxClose(); return; }
 
         const wordsSet = new Set();
         entries.forEach(dbWord => {
@@ -674,7 +673,6 @@
           });
         });
         const words = Array.from(wordsSet);
-        if (!words.length) { conCtxClose(); return; }
 
         conCtxClose();
         conRelPickerOpen(node, relation, words);
@@ -684,6 +682,7 @@
       let _conRelPickerNode = null;
       let _conRelPickerRelation = null;
       let _conRelPickerWords = [];
+      let _conRelPickerAiSet = new Set();
 
       window.conPickerSetAllChecks = function (listSelector, checked, includeDisabled) {
         const selector = listSelector + ' input[type="checkbox"]' + (includeDisabled ? '' : ':not(:disabled)');
@@ -700,63 +699,110 @@
         window.conPickerSetAllChecks('#con-rel-picker-list', false, false);
       };
 
-      function conRelPickerOpen(node, relation, words) {
-        _conRelPickerNode = node;
-        _conRelPickerRelation = relation;
-        _conRelPickerWords = words;
-
-        document.getElementById('con-rel-picker-title').textContent =
-          relation === 'synonyms' ? ' Add Synonyms' : '⚡ Add Antonyms';
-        document.getElementById('con-rel-picker-word-badge').textContent =
-          node.baseWord || node.el.textContent.trim();
-
+      function conAppendRelPickerItem(list, word, i, relation, isAi) {
+        const alreadyOnBoard = !!conNodes.find(n =>
+          (n.baseWord || n.el.textContent).toLowerCase() === word.toLowerCase()
+        );
         const tagClass = relation === 'synonyms' ? 'syn' : 'ant';
         const tagLabel = relation === 'synonyms' ? 'syn' : 'ant';
 
+        const item = document.createElement('label');
+        item.className = 'con-rel-picker-item' + (alreadyOnBoard ? ' on-board' : '');
+        item.title = alreadyOnBoard ? 'Already on board' : '';
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.dataset.idx = String(i);
+        cb.checked = !alreadyOnBoard;
+        cb.disabled = alreadyOnBoard;
+
+        const lbl = document.createElement('span');
+        lbl.className = 'con-rel-picker-item-label';
+        lbl.textContent = word;
+
+        const tag = document.createElement('span');
+        tag.className = 'con-rel-picker-item-tag ' + tagClass;
+        tag.textContent = tagLabel;
+
+        item.appendChild(cb);
+        item.appendChild(lbl);
+        item.appendChild(tag);
+
+        if (isAi) {
+          const aiBadge = document.createElement('span');
+          aiBadge.className = 'con-ai-badge';
+          aiBadge.textContent = 'AI';
+          item.appendChild(aiBadge);
+        }
+
+        if (alreadyOnBoard) {
+          const note = document.createElement('span');
+          note.className = 'con-rel-picker-item-on-board-note';
+          note.textContent = 'on board';
+          item.appendChild(note);
+        }
+        list.appendChild(item);
+      }
+
+      function conRelPickerOpen(node, relation, words) {
+        _conRelPickerNode = node;
+        _conRelPickerRelation = relation;
+        _conRelPickerWords = words.slice();
+        _conRelPickerAiSet = new Set();
+
+        const wordStr = node.baseWord || node.el.textContent.trim();
+        document.getElementById('con-rel-picker-title').textContent =
+          relation === 'synonyms' ? 'Add Synonyms' : 'Add Antonyms';
+        document.getElementById('con-rel-picker-word-badge').textContent = wordStr;
+
         const list = document.getElementById('con-rel-picker-list');
         list.innerHTML = '';
-        words.forEach((word, i) => {
-          const alreadyOnBoard = !!conNodes.find(n =>
-            (n.baseWord || n.el.textContent).toLowerCase() === word.toLowerCase()
-          );
-          const item = document.createElement('label');
-          item.className = 'con-rel-picker-item' + (alreadyOnBoard ? ' on-board' : '');
-          item.title = alreadyOnBoard ? 'Already on board' : '';
+        if (!_conRelPickerWords.length) {
+          const empty = document.createElement('div');
+          empty.className = 'con-def-picker-empty';
+          empty.textContent = relation === 'synonyms'
+            ? 'No saved synonyms for this word yet. Use Generate with AI above.'
+            : 'No saved antonyms for this word yet. Use Generate with AI above.';
+          list.appendChild(empty);
+        } else {
+          _conRelPickerWords.forEach((word, i) => {
+            conAppendRelPickerItem(list, word, i, relation, false);
+          });
+        }
 
-          const cb = document.createElement('input');
-          cb.type = 'checkbox';
-          cb.dataset.idx = String(i);
-          cb.checked = !alreadyOnBoard;
-          cb.disabled = alreadyOnBoard;
-
-          const lbl = document.createElement('span');
-          lbl.className = 'con-rel-picker-item-label';
-          lbl.textContent = word;
-
-          const tag = document.createElement('span');
-          tag.className = 'con-rel-picker-item-tag ' + tagClass;
-          tag.textContent = tagLabel;
-
-          item.appendChild(cb);
-          item.appendChild(lbl);
-          item.appendChild(tag);
-
-          if (alreadyOnBoard) {
-            const note = document.createElement('span');
-            note.className = 'con-rel-picker-item-on-board-note';
-            note.textContent = 'on board';
-            item.appendChild(note);
-          }
-          list.appendChild(item);
-        });
+        if (window.BoardAiPickers && typeof window.BoardAiPickers.mountBar === 'function') {
+          window.BoardAiPickers.mountBar({
+            containerId: 'con-rel-picker-body',
+            insertAfterSelector: '#con-rel-picker-word-badge',
+            showLangSelect: false,
+            onGenerate: async function (bar) {
+              const generated = await window.BoardAiPickers.generateRelatedForPicker(
+                bar, node, wordStr, relation, _conRelPickerWords
+              );
+              if (!generated || !generated.length || _conRelPickerNode !== node) return;
+              const emptyEl = list.querySelector('.con-def-picker-empty');
+              if (emptyEl) emptyEl.remove();
+              generated.forEach(w => {
+                const idx = _conRelPickerWords.length;
+                _conRelPickerWords.push(w);
+                _conRelPickerAiSet.add(w.toLowerCase());
+                conAppendRelPickerItem(list, w, idx, relation, true);
+              });
+            }
+          });
+        }
 
         document.getElementById('con-rel-picker-overlay').classList.add('active');
       }
 
       window.conRelPickerClose = function () {
+        if (window.BoardAiPickers && typeof window.BoardAiPickers.abortActive === 'function') {
+          window.BoardAiPickers.abortActive();
+        }
         _conRelPickerNode = null;
         _conRelPickerRelation = null;
         _conRelPickerWords = [];
+        _conRelPickerAiSet = new Set();
         document.getElementById('con-rel-picker-overlay').classList.remove('active');
       };
 
@@ -771,6 +817,14 @@
         const selected = Array.from(checkboxes)
           .map(cb => _conRelPickerWords[Number(cb.dataset.idx)])
           .filter(Boolean);
+
+        const aiSelected = selected.filter(w => _conRelPickerAiSet.has(w.toLowerCase()));
+        const wordForDb = node.baseWord || (node.el && node.el.textContent.trim()) || '';
+        if (aiSelected.length && wordForDb && window.BoardAiPickers && window.BoardAiPickers.isSaveToDbEnabled()) {
+          const patch = {};
+          patch[relation] = aiSelected;
+          window.BoardAiPickers.persistToVocabDb(wordForDb, patch);
+        }
 
         window.conRelPickerClose();
 
@@ -826,6 +880,8 @@
       // ---- Word Network ----
       let _conNetworkNodeId = null;
       let _conNetworkDepth = 1;
+      let _conNetworkCatWords = {}; // catKey -> string[]
+      let _conNetworkAiWords = {};  // catKey -> Set<string (lowercase)>
       const _conNetworkChipDeselected = new Set(); // "catKey:word.toLowerCase()"
 
       window.conNetworkToggleChip = function (el) {
@@ -854,6 +910,97 @@
         { key: 'etymology', label: 'Etymology', color: '#b45309', edgeLabel: '[ety]', singleValue: true },
       ];
 
+      function conRenderNetworkCategoryRow(row, cat, words, node, wordStr, aiBar) {
+        const aiSet = _conNetworkAiWords[cat.key] || new Set();
+        const onBoardCount = words.filter(w =>
+          conNodes.find(n => (n.baseWord || '').toLowerCase() === w.toLowerCase())
+        ).length;
+        const hasAny = words.length > 0;
+        const countLabel = onBoardCount > 0 && onBoardCount < words.length
+          ? `${words.length - onBoardCount}+${onBoardCount}↗`
+          : words.length > 0 ? String(words.length) : '—';
+
+        row.innerHTML = '';
+
+        const toggleLabel = document.createElement('label');
+        toggleLabel.className = 'con-network-cat-toggle';
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.dataset.cat = cat.key;
+        cb.checked = hasAny;
+        cb.disabled = !hasAny;
+
+        const lblSpan = document.createElement('span');
+        lblSpan.className = 'con-network-cat-label';
+        lblSpan.style.color = cat.color;
+        lblSpan.textContent = cat.label;
+
+        const countSpan = document.createElement('span');
+        countSpan.className = 'con-network-cat-count';
+        countSpan.title = `${onBoardCount} already on board`;
+        countSpan.textContent = countLabel;
+
+        const aiCatBtn = document.createElement('button');
+        aiCatBtn.type = 'button';
+        aiCatBtn.className = 'con-network-cat-ai-btn';
+        aiCatBtn.title = `Generate ${cat.label} with AI`;
+        const aiIcon = document.createElement('img');
+        aiIcon.src = '../assets/icons/sparkles.svg';
+        aiIcon.alt = '';
+        const aiTxt = document.createElement('span');
+        aiTxt.textContent = 'AI';
+        aiCatBtn.appendChild(aiIcon);
+        aiCatBtn.appendChild(aiTxt);
+        aiCatBtn.addEventListener('click', async function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (!window.BoardAiPickers || !aiBar) return;
+          const added = await window.BoardAiPickers.generateNetworkCategory(
+            aiBar, node, wordStr, cat.key, cat.label, !!cat.singleValue, _conNetworkCatWords[cat.key] || []
+          );
+          if (!added || !added.length || _conNetworkNodeId !== node.id) return;
+          if (!_conNetworkCatWords[cat.key]) _conNetworkCatWords[cat.key] = [];
+          if (!_conNetworkAiWords[cat.key]) _conNetworkAiWords[cat.key] = new Set();
+          added.forEach(w => {
+            _conNetworkCatWords[cat.key].push(w);
+            _conNetworkAiWords[cat.key].add(w.toLowerCase());
+          });
+          conRenderNetworkCategoryRow(row, cat, _conNetworkCatWords[cat.key], node, wordStr, aiBar);
+        });
+
+        toggleLabel.appendChild(cb);
+        toggleLabel.appendChild(lblSpan);
+        toggleLabel.appendChild(countSpan);
+        toggleLabel.appendChild(aiCatBtn);
+        row.appendChild(toggleLabel);
+
+        if (hasAny) {
+          const chipsDiv = document.createElement('div');
+          chipsDiv.className = 'con-network-cat-chips';
+          words.forEach(w => {
+            const ob = !!conNodes.find(n => (n.baseWord || '').toLowerCase() === w.toLowerCase());
+            const isAi = aiSet.has(w.toLowerCase());
+            const chip = document.createElement('span');
+            chip.className = 'con-network-chip' + (ob ? ' on-board' : '') + (isAi ? ' is-ai' : '') +
+              (_conNetworkChipDeselected.has(cat.key + ':' + w.toLowerCase()) ? ' chip-inactive' : '');
+            chip.dataset.word = w;
+            chip.title = ob ? 'on board — will link (click to skip)' : 'click to deselect';
+            chip.textContent = w;
+            chip.addEventListener('click', function () {
+              window.conNetworkToggleChip(chip);
+            });
+            chipsDiv.appendChild(chip);
+          });
+          row.appendChild(chipsDiv);
+        } else {
+          const emptyDiv = document.createElement('div');
+          emptyDiv.className = 'con-network-cat-empty';
+          emptyDiv.textContent = '(none)';
+          row.appendChild(emptyDiv);
+        }
+      }
+
       window.conCtxOpenNetworkModal = function () {
         if (!conCtxNodeId) return;
         const node = conNodes.find(n => n.id === conCtxNodeId);
@@ -862,21 +1009,51 @@
         const entries = (matched && matched.length)
           ? matched.map(m => m.entry).filter(Boolean)
           : conLookupDbEntries(node.baseWord || (node.el && node.el.textContent.trim()));
-        if (!entries.length) { conCtxClose(); return; }
 
         conCtxClose();
         _conNetworkNodeId = node.id;
         _conNetworkDepth = 1;
+        _conNetworkCatWords = {};
+        _conNetworkAiWords = {};
         _conNetworkChipDeselected.clear();
 
+        const wordStr = node.baseWord || node.el.textContent.trim() || '';
         document.querySelectorAll('.con-network-depth-btn').forEach(b => {
           b.classList.toggle('active', Number(b.dataset.depth) === 1);
         });
         document.getElementById('con-network-depth-warning').style.display = 'none';
-        document.getElementById('con-network-word-badge').textContent = node.baseWord || node.el.textContent.trim() || '';
+        document.getElementById('con-network-word-badge').textContent = wordStr;
 
         const container = document.getElementById('con-network-categories');
         container.innerHTML = '';
+
+        const catRowMap = {};
+        let aiBar = null;
+        if (window.BoardAiPickers && typeof window.BoardAiPickers.mountBar === 'function') {
+          aiBar = window.BoardAiPickers.mountBar({
+            containerId: 'con-network-body',
+            showLangSelect: false,
+            onGenerate: async function (bar) {
+              const generated = await window.BoardAiPickers.generateNetworkAll(
+                bar, node, wordStr, _conNetworkCatWords
+              );
+              if (!generated || _conNetworkNodeId !== node.id) return;
+              _CON_NETWORK_CATS.forEach(cat => {
+                const added = generated[cat.key];
+                if (!added || !added.length) return;
+                if (!_conNetworkCatWords[cat.key]) _conNetworkCatWords[cat.key] = [];
+                if (!_conNetworkAiWords[cat.key]) _conNetworkAiWords[cat.key] = new Set();
+                added.forEach(w => {
+                  _conNetworkCatWords[cat.key].push(w);
+                  _conNetworkAiWords[cat.key].add(w.toLowerCase());
+                });
+                if (catRowMap[cat.key]) {
+                  conRenderNetworkCategoryRow(catRowMap[cat.key], cat, _conNetworkCatWords[cat.key], node, wordStr, aiBar);
+                }
+              });
+            }
+          });
+        }
 
         _CON_NETWORK_CATS.forEach(cat => {
           const wordsSet = new Set();
@@ -888,36 +1065,13 @@
             list.forEach(w => wordsSet.add(w.trim()));
           });
           const words = Array.from(wordsSet);
-          // A word is "on board" if a node with that baseWord already exists
-          const onBoardCount = words.filter(w =>
-            conNodes.find(n => (n.baseWord || '').toLowerCase() === w.toLowerCase())
-          ).length;
-          // Category is useful if there are any words (on-board ones will be linked, new ones spawned)
-          const hasAny = words.length > 0;
+          _conNetworkCatWords[cat.key] = words;
+          _conNetworkAiWords[cat.key] = new Set();
 
           const row = document.createElement('div');
           row.className = 'con-network-cat-row';
-
-          const chipsHtml = hasAny
-            ? `<div class="con-network-cat-chips">${words.map(w => {
-              const ob = !!conNodes.find(n => (n.baseWord || '').toLowerCase() === w.toLowerCase());
-              const esc = w.replace(/"/g, '&quot;');
-              return `<span class="con-network-chip${ob ? ' on-board' : ''}" data-word="${esc}" title="${ob ? 'on board — will link (click to skip)' : 'click to deselect'}" onclick="conNetworkToggleChip(this)">${w}</span>`;
-            }).join('')}</div>`
-            : `<div class="con-network-cat-empty">(none)</div>`;
-
-          const countLabel = onBoardCount > 0 && onBoardCount < words.length
-            ? `${words.length - onBoardCount}+${onBoardCount}↗`
-            : words.length > 0 ? String(words.length) : '—';
-
-          row.innerHTML = `
-            <label class="con-network-cat-toggle">
-              <input type="checkbox" data-cat="${cat.key}" ${hasAny ? 'checked' : 'disabled'}>
-              <span class="con-network-cat-label" style="color:${cat.color};">${cat.label}</span>
-              <span class="con-network-cat-count" title="${onBoardCount} already on board">${countLabel}</span>
-            </label>
-            ${chipsHtml}
-          `;
+          catRowMap[cat.key] = row;
+          conRenderNetworkCategoryRow(row, cat, words, node, wordStr, aiBar);
           container.appendChild(row);
         });
 
@@ -925,6 +1079,9 @@
       };
 
       window.conNetworkClose = function () {
+        if (window.BoardAiPickers && typeof window.BoardAiPickers.abortActive === 'function') {
+          window.BoardAiPickers.abortActive();
+        }
         document.getElementById('con-network-overlay').classList.remove('active');
         _conNetworkNodeId = null;
       };
@@ -945,12 +1102,33 @@
           enabledCats[cb.dataset.cat] = true;
         });
 
-
+        const depth0CatWords = _conNetworkCatWords;
+        const depth0AiWords = _conNetworkAiWords;
         const srcNodeId = _conNetworkNodeId;
         const maxDepth = _conNetworkDepth;
         window.conNetworkClose();
 
         if (!Object.keys(enabledCats).length) return;
+
+        // Optional Save to Vocab DB for AI-generated items
+        const srcNodeForDb = conNodes.find(n => n.id === srcNodeId);
+        if (srcNodeForDb && window.BoardAiPickers && window.BoardAiPickers.isSaveToDbEnabled()) {
+          const patch = {};
+          _CON_NETWORK_CATS.forEach(cat => {
+            if (!enabledCats[cat.key]) return;
+            const aiSet = depth0AiWords[cat.key];
+            if (!aiSet || !aiSet.size) return;
+            const activeAi = (depth0CatWords[cat.key] || []).filter(w =>
+              aiSet.has(w.toLowerCase()) && !_conNetworkChipDeselected.has(cat.key + ':' + w.toLowerCase())
+            );
+            if (!activeAi.length) return;
+            patch[cat.key] = cat.singleValue ? activeAi[0] : activeAi;
+          });
+          const wordForDb = srcNodeForDb.baseWord || (srcNodeForDb.el && srcNodeForDb.el.textContent.trim()) || '';
+          if (wordForDb && Object.keys(patch).length) {
+            window.BoardAiPickers.persistToVocabDb(wordForDb, patch);
+          }
+        }
 
         conPushUndo();
 
@@ -986,20 +1164,25 @@
           if (!parentNode) continue;
 
           const lookupWord = parentNode.dbWord || parentNode.baseWord || '';
-          const dbEntry = typeof vocabBank !== 'undefined'
+          const dbEntry = depth > 0 && typeof vocabBank !== 'undefined'
             ? vocabBank.find(e => e.word && e.word.toLowerCase() === lookupWord.toLowerCase())
             : null;
-          if (!dbEntry) continue;
+          if (depth > 0 && !dbEntry) continue;
 
           // Collect relations to handle. Skip only words already queued/created in this run.
           const toSpawn = [];
           _CON_NETWORK_CATS.forEach(cat => {
             if (!enabledCats[cat.key]) return;
             if (cat.singleValue && depth > 0) return; // info fields only expand from source node
-            const rawCatVal = dbEntry[cat.key];
-            const catWords = cat.singleValue
-              ? [Array.isArray(rawCatVal) ? rawCatVal[0] : rawCatVal].filter(v => typeof v === 'string' && v.length > 0)
-              : (Array.isArray(rawCatVal) ? rawCatVal : []).filter(v => typeof v === 'string' && v.length > 0);
+            let catWords = [];
+            if (depth === 0) {
+              catWords = (depth0CatWords[cat.key] || []).slice();
+            } else {
+              const rawCatVal = dbEntry[cat.key];
+              catWords = cat.singleValue
+                ? [Array.isArray(rawCatVal) ? rawCatVal[0] : rawCatVal].filter(v => typeof v === 'string' && v.length > 0)
+                : (Array.isArray(rawCatVal) ? rawCatVal : []).filter(v => typeof v === 'string' && v.length > 0);
+            }
             catWords.forEach(w => {
               if (depth === 0 && _conNetworkChipDeselected.has(cat.key + ':' + w.toLowerCase())) return;
               if (!visitedInBFS.has(w.toLowerCase())) {
@@ -1216,9 +1399,42 @@
         return created;
       }
 
+      function conAppendTransPickerItem(list, choice, idx, autoCheck) {
+        const item = document.createElement('label');
+        item.className = 'con-def-picker-item';
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.dataset.idx = String(idx);
+        cb.checked = autoCheck !== undefined ? !!autoCheck : true;
+
+        const textWrap = document.createElement('div');
+        textWrap.className = 'con-def-picker-item-text';
+
+        const tag = document.createElement('span');
+        tag.className = 'con-def-picker-item-tag con-trans-picker-item-tag';
+        tag.textContent = choice.label;
+        if (choice.isAi) {
+          const aiBadge = document.createElement('span');
+          aiBadge.className = 'con-ai-badge';
+          aiBadge.textContent = 'AI';
+          tag.appendChild(aiBadge);
+        }
+
+        const text = document.createElement('div');
+        text.className = 'con-def-picker-item-value';
+        text.textContent = choice.text;
+
+        textWrap.appendChild(tag);
+        textWrap.appendChild(text);
+        item.appendChild(cb);
+        item.appendChild(textWrap);
+        list.appendChild(item);
+      }
+
       function conTransPickerOpen(node, word, choices, mode) {
         _conTransPickerNode = node;
-        _conTransPickerChoices = Array.isArray(choices) ? choices : [];
+        _conTransPickerChoices = Array.isArray(choices) ? choices.slice() : [];
         _conTransPickerMode = (mode === 'ipa' || mode === 'etymology') ? mode : 'translation';
 
         const overlay = document.getElementById('con-trans-picker-overlay');
@@ -1241,7 +1457,7 @@
             : (isEty
               ? 'Choose which etymology value(s) to add as connected node(s).'
               : 'Choose which translation(s) to add as connected node(s).'))
-          : (isIpa ? 'No IPA is saved for this word.' : (isEty ? 'No etymology is saved for this word.' : 'No translation is saved for this word.'));
+          : (isIpa ? 'No IPA is saved for this word. Use Generate with AI above.' : (isEty ? 'No etymology is saved for this word. Use Generate with AI above.' : 'No translation is saved for this word. Use Generate with AI above.'));
         if (confirmBtn) confirmBtn.textContent = _conTransPickerChoices.length ? 'Add Selected' : 'Cancel';
 
         list.innerHTML = '';
@@ -1254,30 +1470,37 @@
           list.appendChild(empty);
         } else {
           _conTransPickerChoices.forEach((choice, idx) => {
-            const item = document.createElement('label');
-            item.className = 'con-def-picker-item';
+            conAppendTransPickerItem(list, choice, idx, true);
+          });
+        }
 
-            const cb = document.createElement('input');
-            cb.type = 'checkbox';
-            cb.dataset.idx = String(idx);
-            cb.checked = true;
-
-            const textWrap = document.createElement('div');
-            textWrap.className = 'con-def-picker-item-text';
-
-            const tag = document.createElement('span');
-            tag.className = 'con-def-picker-item-tag con-trans-picker-item-tag';
-            tag.textContent = choice.label;
-
-            const text = document.createElement('div');
-            text.className = 'con-def-picker-item-value';
-            text.textContent = choice.text;
-
-            textWrap.appendChild(tag);
-            textWrap.appendChild(text);
-            item.appendChild(cb);
-            item.appendChild(textWrap);
-            list.appendChild(item);
+        if (window.BoardAiPickers && typeof window.BoardAiPickers.mountBar === 'function') {
+          window.BoardAiPickers.mountBar({
+            containerId: 'con-trans-picker-body',
+            insertAfterSelector: '#con-trans-picker-word-badge',
+            showLangSelect: _conTransPickerMode === 'translation',
+            onGenerate: async function (bar) {
+              const targetLang = (bar && bar.langSelect) ? bar.langSelect.value : 'french';
+              const generated = await window.BoardAiPickers.generateTransMetaForPicker(
+                bar, node, word || 'Word', _conTransPickerMode, targetLang, _conTransPickerChoices
+              );
+              if (!generated || !generated.length || _conTransPickerNode !== node) return;
+              const emptyEl = list.querySelector('.con-def-picker-empty');
+              if (emptyEl) emptyEl.remove();
+              generated.forEach(c => {
+                const idx = _conTransPickerChoices.length;
+                _conTransPickerChoices.push(c);
+                conAppendTransPickerItem(list, c, idx, true);
+              });
+              if (hint) {
+                hint.textContent = isIpa
+                  ? 'Choose which IPA value(s) to add as connected node(s).'
+                  : (isEty
+                    ? 'Choose which etymology value(s) to add as connected node(s).'
+                    : 'Choose which translation(s) to add as connected node(s).');
+              }
+              if (confirmBtn) confirmBtn.textContent = 'Add Selected';
+            }
           });
         }
 
@@ -1285,6 +1508,9 @@
       }
 
       window.conTransPickerClose = function () {
+        if (window.BoardAiPickers && typeof window.BoardAiPickers.abortActive === 'function') {
+          window.BoardAiPickers.abortActive();
+        }
         _conTransPickerNode = null;
         _conTransPickerChoices = [];
         _conTransPickerMode = 'translation';
@@ -1306,11 +1532,11 @@
         if (!node) { window.conTransPickerClose(); return; }
         if (!_conTransPickerChoices.length) { window.conTransPickerClose(); return; }
 
-        const selected = Array.from(
+        const chosen = Array.from(
           document.querySelectorAll('#con-trans-picker-list input[type="checkbox"]:checked')
         ).map(cb => _conTransPickerChoices[Number(cb.dataset.idx)])
-          .filter(Boolean)
-          .map(choice => choice.text);
+          .filter(Boolean);
+        const selected = chosen.map(choice => choice.text);
 
         if (selected.length === 0) {
           if (typeof mdbToast === 'function') {
@@ -1321,6 +1547,17 @@
                 : 'Select at least one translation to add.'));
           }
           return;
+        }
+
+        const aiChoices = chosen.filter(c => c.isAi);
+        const wordForDb = node.baseWord || (node.el && node.el.textContent.trim()) || '';
+        if (aiChoices.length && wordForDb && window.BoardAiPickers && window.BoardAiPickers.isSaveToDbEnabled()) {
+          const patch = {};
+          aiChoices.forEach(c => {
+            const f = c.field || (mode === 'ipa' ? 'ipa' : (mode === 'etymology' ? 'etymology' : 'french'));
+            if (!patch[f]) patch[f] = c.text;
+          });
+          window.BoardAiPickers.persistToVocabDb(wordForDb, patch);
         }
 
         window.conTransPickerClose();

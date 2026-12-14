@@ -3669,6 +3669,113 @@
         _cwdbEditWord = null;
       }
 
+      function _conParseWordbankJs(content) {
+        if (!content || typeof content !== 'string') return { exportVar: 'customVocabBank', entries: [] };
+        const varMatch = content.match(/\b(?:const|let|var)\s+(\w+)\s*=\s*\[/);
+        const exportVar = varMatch ? varMatch[1] : 'customVocabBank';
+        const s = content.indexOf('[');
+        const e = content.lastIndexOf(']');
+        if (s !== -1 && e > s) {
+          try {
+            const parsed = JSON.parse(content.slice(s, e + 1));
+            if (Array.isArray(parsed)) return { exportVar, entries: parsed };
+          } catch (_) {}
+        }
+        try {
+          const fn = new Function(content + `\n; try { return ${exportVar}; } catch(e) { return []; }`);
+          const res = fn();
+          if (Array.isArray(res)) return { exportVar, entries: res };
+        } catch (_) {}
+        return { exportVar, entries: [] };
+      }
+
+      function _conMergeEntryPatch(entry, patch) {
+        const arrayFields = ['synonyms', 'antonyms', 'otherForms', 'hypernym', 'hyponym', 'definition'];
+        arrayFields.forEach(f => {
+          if (!Array.isArray(patch[f]) || !patch[f].length) return;
+          const cur = Array.isArray(entry[f]) ? entry[f].slice() : (entry[f] ? [entry[f]] : []);
+          const seen = new Set(cur.map(v => String(v).trim().toLowerCase()));
+          patch[f].forEach(v => {
+            const s = String(v || '').trim();
+            if (s && !seen.has(s.toLowerCase())) {
+              seen.add(s.toLowerCase());
+              cur.push(s);
+            }
+          });
+          entry[f] = cur;
+        });
+        const scalarFields = ['ipa', 'french', 'german', 'italian', 'etymology'];
+        scalarFields.forEach(f => {
+          if (!patch[f]) return;
+          const val = String(patch[f]).trim();
+          if (val && (!entry[f] || !String(entry[f]).trim())) {
+            entry[f] = val;
+          }
+        });
+      }
+
+      async function conUpsertWordsInCustomFile(filename, items, options) {
+        if (!filename || !window.Desktop || !Desktop.isElectron()) return false;
+        const opts = options || {};
+        const mode = opts.mode || 'merge'; // 'merge' | 'replace'
+        let exportVar = 'customVocabBank';
+        let entries = [];
+        try {
+          const result = await Desktop.readText('customWordbanks', filename);
+          if (result && result.ok && result.content) {
+            const parsed = _conParseWordbankJs(result.content);
+            exportVar = parsed.exportVar || 'customVocabBank';
+            entries = parsed.entries || [];
+          }
+        } catch (_) {}
+
+        if (typeof WordbankSchema !== 'undefined' && typeof WordbankSchema.normalizeWordbankArray === 'function') {
+          WordbankSchema.normalizeWordbankArray(entries, { inPlace: true });
+        }
+
+        (items || []).forEach(item => {
+          if (!item || !item.word) return;
+          const trimmedWord = String(item.word).trim();
+          const key = trimmedWord.toLowerCase();
+          const idx = entries.findIndex(w => w && w.word && w.word.toLowerCase() === key);
+          if (mode === 'replace' && item.entry) {
+            const { _custom, ...stripped } = item.entry;
+            if (idx !== -1) entries[idx] = stripped;
+            else entries.push(stripped);
+          } else {
+            let targetEntry = idx !== -1 ? entries[idx] : null;
+            if (!targetEntry) {
+              targetEntry = { word: trimmedWord };
+              entries.push(targetEntry);
+            }
+            if (item.patch) _conMergeEntryPatch(targetEntry, item.patch);
+          }
+        });
+
+        const lines = entries.map(w => ' ' + JSON.stringify(w));
+        const content = `// ${filename}\nconst ${exportVar} = [\n${lines.join(',\n')}\n];\n`;
+        await Desktop.saveText('customWordbanks', filename, content);
+
+        try {
+          if (typeof initCustomDatabases === 'function') {
+            _customDbInitPromise = null;
+            await initCustomDatabases();
+            conNodes.forEach(n => {
+              const match = conGetNodeDbEntry(n);
+              if (match) {
+                n.dbWord = match.word;
+                n.el.classList.add('con-node-matched');
+                if (typeof conAddNodeStarBtn === 'function') conAddNodeStarBtn(n);
+                if (typeof conUpdateNodeStarVisual === 'function') conUpdateNodeStarVisual(n);
+              }
+            });
+          }
+        } catch (_) {}
+        return true;
+      }
+      window.conUpsertWordsInCustomFile = conUpsertWordsInCustomFile;
+      window._conParseWordbankJs = _conParseWordbankJs;
+
       async function pickCustomDbFile() {
         return new Promise(async (resolve) => {
           let existingFiles = [];
@@ -3862,17 +3969,23 @@
         const filename = await pickCustomDbFile();
         if (!filename) return;
 
-        // Read existing file entries
+        // Read existing file entries safely (supports both JSON and JS object-literal arrays)
+        let exportVar = 'customVocabBank';
         let entries = [];
         try {
           const res = await Desktop.readText('customWordbanks', filename);
           if (res && res.ok && res.content) {
-            const s = res.content.indexOf('['), e2 = res.content.lastIndexOf(']');
-            if (s !== -1 && e2 > s) { try { entries = JSON.parse(res.content.slice(s, e2 + 1)); } catch { } }
+            const parsed = _conParseWordbankJs(res.content);
+            exportVar = parsed.exportVar || 'customVocabBank';
+            entries = parsed.entries || [];
           }
         } catch { }
 
-        // Build lookup by word (existing entries are not overwritten)
+        if (typeof WordbankSchema !== 'undefined' && typeof WordbankSchema.normalizeWordbankArray === 'function') {
+          WordbankSchema.normalizeWordbankArray(entries, { inPlace: true });
+        }
+
+        // Build lookup by word (existing entries are updated/merged)
         const entryMap = new Map();
         entries.forEach(e => { if (e && e.word) entryMap.set(e.word.toLowerCase(), e); });
 
@@ -3883,20 +3996,22 @@
           return { ...entry, keywords: kws };
         }
 
-        let added = 0, skipped = 0;
+        let added = 0, updated = 0;
         selected.forEach(item => {
           const k = item.word.toLowerCase();
-          if (entryMap.has(k)) {
-            // Word already in file — only add keyword if one was provided
-            if (keyword) entryMap.set(k, _applyKeyword(entryMap.get(k)));
-            skipped++;
-            return;
-          }
-
-          // Use full vocabBank entry if word is known, otherwise minimal stub
           const dbEntry = Array.isArray(window.vocabBank)
             ? vocabBank.find(v => v.word && v.word.toLowerCase() === k)
             : null;
+
+          if (entryMap.has(k)) {
+            const existing = { ...entryMap.get(k) };
+            if (dbEntry) {
+              _conMergeEntryPatch(existing, dbEntry);
+            }
+            entryMap.set(k, _applyKeyword(existing));
+            updated++;
+            return;
+          }
 
           if (dbEntry) {
             const clean = { ...dbEntry };
@@ -3910,12 +4025,14 @@
 
         const allEntries = [...entryMap.values()];
         const lines = allEntries.map(w => ' ' + JSON.stringify(w));
-        const content = `// ${filename}\nconst customVocabBank = [\n${lines.join(',\n')}\n];\n`;
+        const content = `// ${filename}\nconst ${exportVar} = [\n${lines.join(',\n')}\n];\n`;
 
         try {
           await Desktop.saveText('customWordbanks', filename, content);
-          const msg = ` ${added} word${added !== 1 ? 's' : ''} added to ${filename}` +
-            (skipped > 0 ? ` (${skipped} already existed, kept unchanged)` : '');
+          const parts = [];
+          if (added > 0) parts.push(`${added} added`);
+          if (updated > 0) parts.push(`${updated} updated`);
+          const msg = ` ${parts.join(', ') || '0 changes'} in ${filename}`;
           mdbToast(msg);
           conDbExportClose();
           try {
@@ -4022,28 +4139,9 @@
         } else if (target === 'custom' && window.Desktop && Desktop.isElectron()) {
           const filename = await pickCustomDbFile();
           if (!filename) return;
-          let entries = [];
           try {
-            const result = await Desktop.readText('customWordbanks', filename);
-            if (result && result.ok && result.content) {
-              const s = result.content.indexOf('['), e = result.content.lastIndexOf(']');
-              if (s !== -1 && e > s) { try { entries = JSON.parse(result.content.slice(s, e + 1)); } catch { } }
-            }
-          } catch (e3) { /* file doesn't exist yet — start fresh */ }
-          try {
-            const { _custom, ...stripped } = entry;
-            const ci2 = entries.findIndex(w => w.word.toLowerCase() === _cwdbEditWord);
-            if (ci2 !== -1) { entries[ci2] = stripped; } else { entries.push(stripped); }
-            const lines = entries.map(w => ' ' + JSON.stringify(w));
-            const content = `// ${filename}\nconst customVocabBank = [\n${lines.join(',\n')}\n];\n`;
-            await Desktop.saveText('customWordbanks', filename, content);
+            await conUpsertWordsInCustomFile(filename, [{ word: entry.word, entry }], { mode: 'replace' });
             cwdbFeedback(` "${wordDisplay}" saved to ${filename}!`, 'ok');
-            try {
-              if (typeof initCustomDatabases === 'function') {
-                _customDbInitPromise = null;
-                await initCustomDatabases();
-              }
-            } catch (_) {}
           } catch (e3) {
             cwdbFeedback(' Failed to save to custom DB.', 'err');
             return;

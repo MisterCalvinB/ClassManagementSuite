@@ -5492,6 +5492,39 @@
       return choices;
     }
 
+    function conAppendDefPickerItem(list, choice, idx, autoCheck) {
+      const item = document.createElement('label');
+      item.className = 'con-def-picker-item';
+
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.dataset.idx = String(idx);
+      cb.checked = !!autoCheck;
+
+      const textWrap = document.createElement('div');
+      textWrap.className = 'con-def-picker-item-text';
+
+      const tag = document.createElement('span');
+      tag.className = 'con-def-picker-item-tag';
+      tag.textContent = choice.label;
+      if (choice.isAi) {
+        const aiBadge = document.createElement('span');
+        aiBadge.className = 'con-ai-badge';
+        aiBadge.textContent = 'AI';
+        tag.appendChild(aiBadge);
+      }
+
+      const text = document.createElement('div');
+      text.className = 'con-def-picker-item-value';
+      text.textContent = choice.text;
+
+      textWrap.appendChild(tag);
+      textWrap.appendChild(text);
+      item.appendChild(cb);
+      item.appendChild(textWrap);
+      list.appendChild(item);
+    }
+
     function conDefPickerOpen(node, word, choices) {
       _conDefPickerNode = node;
       _conDefPickerChoices = Array.isArray(choices) ? choices : [];
@@ -5513,7 +5546,7 @@
       if (badge) badge.textContent = word || 'Word';
       if (hint) hint.textContent = _conDefPickerChoices.length
         ? 'Untick any meanings you do not want to include in the note.'
-        : 'No saved definition was found for this word. You can still add a blank note.';
+        : 'No saved definition was found for this word. Generate with AI or add a blank note.';
       if (confirmBtn) confirmBtn.textContent = _conDefPickerChoices.length ? 'Add Selected' : 'Add Blank Note';
 
       list.innerHTML = '';
@@ -5524,30 +5557,30 @@
         list.appendChild(empty);
       } else {
         _conDefPickerChoices.forEach((choice, idx) => {
-          const item = document.createElement('label');
-          item.className = 'con-def-picker-item';
+          conAppendDefPickerItem(list, choice, idx, false);
+        });
+      }
 
-          const cb = document.createElement('input');
-          cb.type = 'checkbox';
-          cb.dataset.idx = String(idx);
-          cb.checked = false;
-
-          const textWrap = document.createElement('div');
-          textWrap.className = 'con-def-picker-item-text';
-
-          const tag = document.createElement('span');
-          tag.className = 'con-def-picker-item-tag';
-          tag.textContent = choice.label;
-
-          const text = document.createElement('div');
-          text.className = 'con-def-picker-item-value';
-          text.textContent = choice.text;
-
-          textWrap.appendChild(tag);
-          textWrap.appendChild(text);
-          item.appendChild(cb);
-          item.appendChild(textWrap);
-          list.appendChild(item);
+      if (window.BoardAiPickers && typeof window.BoardAiPickers.mountBar === 'function') {
+        window.BoardAiPickers.mountBar({
+          containerId: 'con-def-picker-body',
+          insertAfterSelector: '#con-def-picker-word-badge',
+          showLangSelect: false,
+          onGenerate: async function (bar) {
+            const generated = await window.BoardAiPickers.generateDefinitionsForPicker(
+              bar, node, word || 'Word', _conDefPickerChoices
+            );
+            if (!generated || !generated.length || _conDefPickerNode !== node) return;
+            const emptyEl = list.querySelector('.con-def-picker-empty');
+            if (emptyEl) emptyEl.remove();
+            generated.forEach(c => {
+              const idx = _conDefPickerChoices.length;
+              _conDefPickerChoices.push(c);
+              conAppendDefPickerItem(list, c, idx, true);
+            });
+            if (hint) hint.textContent = 'Untick any meanings you do not want to include in the note.';
+            if (confirmBtn) confirmBtn.textContent = 'Add Selected';
+          }
         });
       }
 
@@ -5555,6 +5588,9 @@
     }
 
     window.conDefPickerClose = function () {
+      if (window.BoardAiPickers && typeof window.BoardAiPickers.abortActive === 'function') {
+        window.BoardAiPickers.abortActive();
+      }
       _conDefPickerNode = null;
       _conDefPickerChoices = [];
       const overlay = document.getElementById('con-def-picker-overlay');
@@ -5571,18 +5607,24 @@
 
     window.conDefPickerConfirm = function () {
       const node = _conDefPickerNode;
-      const selected = Array.from(document.querySelectorAll('#con-def-picker-list input[type="checkbox"]:checked'))
+      const chosen = Array.from(document.querySelectorAll('#con-def-picker-list input[type="checkbox"]:checked'))
         .map(cb => _conDefPickerChoices[Number(cb.dataset.idx)])
-        .filter(Boolean)
-        .map(choice => choice.text);
+        .filter(Boolean);
+      const selected = chosen.map(choice => choice.text);
 
       if (!node) {
         window.conDefPickerClose();
         return;
       }
       if (_conDefPickerChoices.length > 0 && selected.length === 0) {
-        if (typeof mdbToast === 'function') mdbToast('ℹ Select at least one meaning to add.');
+        if (typeof mdbToast === 'function') mdbToast('Select at least one meaning to add.');
         return;
+      }
+
+      const aiDefs = chosen.filter(c => c.isAi).map(c => c.text);
+      const wordForDb = node.baseWord || (node.el && node.el.textContent.trim().replace(/\n[\s\S]*/, '')) || '';
+      if (aiDefs.length && wordForDb && window.BoardAiPickers && window.BoardAiPickers.isSaveToDbEnabled()) {
+        window.BoardAiPickers.persistToVocabDb(wordForDb, { definition: aiDefs });
       }
 
       window.conDefPickerClose();

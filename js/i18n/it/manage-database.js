@@ -701,5 +701,11 @@
   "mdbRmSelectAtLeastTwo": "Seleziona prima almeno 2 parole.",
   "mdbRmWordRequired": "La parola principale non può essere vuota.",
   "mdbRmSuccessMerged": "{n} parole unite in «{word}».",
-  "mdbRmSuccessConnected": "{n} parole collegate nella famiglia «{root}»."
+  "mdbRmSuccessConnected": "{n} parole collegate nella famiglia «{root}».",
+  "mdbAiPickFieldsTitle": "Seleziona campi da completare",
+  "mdbAiPickFieldsSubtitle": "Scegli quali campi completare automaticamente per:",
+  "mdbAiPickEmpty": "Solo vuoti",
+  "mdbAiPickFieldsRun": "Completa selezionati",
+  "mdbAiFieldEmptyBadge": "vuoto",
+  "mdbAiFieldFilledBadge": "compilato"
 });

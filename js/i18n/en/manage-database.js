@@ -701,5 +701,11 @@
   "mdbRmSelectAtLeastTwo": "Select at least 2 word records first.",
   "mdbRmWordRequired": "Primary word cannot be empty.",
   "mdbRmSuccessMerged": "Merged {n} words into \"{word}\".",
-  "mdbRmSuccessConnected": "Connected {n} words in word family \"{root}\"."
+  "mdbRmSuccessConnected": "Connected {n} words in word family \"{root}\".",
+  "mdbAiPickFieldsTitle": "Select Fields to Autocomplete",
+  "mdbAiPickFieldsSubtitle": "Choose which fields to autocomplete for:",
+  "mdbAiPickEmpty": "Empty only",
+  "mdbAiPickFieldsRun": "Autocomplete Selected",
+  "mdbAiFieldEmptyBadge": "empty",
+  "mdbAiFieldFilledBadge": "filled"
 });

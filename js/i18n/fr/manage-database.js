@@ -701,5 +701,11 @@
   "mdbRmSelectAtLeastTwo": "Sélectionnez d'abord au moins 2 fiches de mots.",
   "mdbRmWordRequired": "Le mot principal ne peut pas être vide.",
   "mdbRmSuccessMerged": "{n} mots fusionnés dans « {word} ».",
-  "mdbRmSuccessConnected": "{n} mots reliés dans la famille « {root} »."
+  "mdbRmSuccessConnected": "{n} mots reliés dans la famille « {root} ».",
+  "mdbAiPickFieldsTitle": "Champs à autocompléter",
+  "mdbAiPickFieldsSubtitle": "Choisissez les champs à autocompléter pour :",
+  "mdbAiPickEmpty": "Vides uniquement",
+  "mdbAiPickFieldsRun": "Autocompléter la sélection",
+  "mdbAiFieldEmptyBadge": "vide",
+  "mdbAiFieldFilledBadge": "rempli"
 });

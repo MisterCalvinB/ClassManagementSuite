@@ -1230,5 +1230,19 @@
   "aisTtsLangLabel": "Language",
   "aisTtsSpeakBtn": "Speak",
   "aisTtsStopBtn": "Stop",
-  "aisTtsExportWavBtn": "Export WAV"
+  "aisTtsExportWavBtn": "Export WAV",
+  "conAiGenerateBtn": "Generate with AI",
+  "conAiStopBtn": "Stop",
+  "conAiTargetLangTitle": "Target language",
+  "conAiLangAll": "FR + DE + IT",
+  "conAiSaveToDb": "Save to Vocab DB",
+  "conAiSaveDbTitle": "Also save selected AI suggestions to your vocabulary database",
+  "conAiChooseModel": "Choose Model",
+  "conAiUnavailable": "Local AI (SlmService) is not available.",
+  "conAiNoModel": "No AI model selected.",
+  "conAiGenerating": "Generating suggestions...",
+  "conAiLoadingModel": "Loading AI model...",
+  "conAiFailed": "Could not generate suggestions.",
+  "conAiAddedCount": "Added {n} AI suggestions",
+  "conAiNoNewItems": "No new suggestions found."
 });

@@ -4121,29 +4121,29 @@
         const hasIpa = entries.some(e => !!String(e.ipa || '').trim());
 
         if (synBtn) {
-          synBtn.style.display = hasSyn ? '' : 'none';
-          if (hasSyn) {
-            synBtn.innerHTML = `<img src="../assets/icons/syn.svg" class="btn-icon" alt="" /><span class="con-ctx-icon-label">syn·${allSynonyms.length}</span>`;
-          }
+          synBtn.style.display = '';
+          synBtn.innerHTML = hasSyn
+            ? `<img src="../assets/icons/syn.svg" class="btn-icon" alt="" /><span class="con-ctx-icon-label">syn·${allSynonyms.length}</span>`
+            : `<img src="../assets/icons/syn.svg" class="btn-icon" alt="" /><span class="con-ctx-icon-label">syn</span>`;
         }
         if (antBtn) {
-          antBtn.style.display = hasAnt ? '' : 'none';
-          if (hasAnt) {
-            antBtn.innerHTML = `<img src="../assets/icons/ant.svg" class="btn-icon" alt="" /><span class="con-ctx-icon-label">ant·${allAntonyms.length}</span>`;
-          }
+          antBtn.style.display = '';
+          antBtn.innerHTML = hasAnt
+            ? `<img src="../assets/icons/ant.svg" class="btn-icon" alt="" /><span class="con-ctx-icon-label">ant·${allAntonyms.length}</span>`
+            : `<img src="../assets/icons/ant.svg" class="btn-icon" alt="" /><span class="con-ctx-icon-label">ant</span>`;
         }
 
         const defBtn = document.getElementById('con-fmt-def');
-        if (defBtn) defBtn.style.display = hasDef ? '' : 'none';
+        if (defBtn) defBtn.style.display = '';
 
         const etyBtn = document.getElementById('con-fmt-ety');
-        if (etyBtn) etyBtn.style.display = hasEty ? '' : 'none';
+        if (etyBtn) etyBtn.style.display = '';
 
         const transBtn = document.getElementById('con-fmt-trans');
-        if (transBtn) transBtn.style.display = hasFr ? '' : 'none';
+        if (transBtn) transBtn.style.display = '';
 
         const ipaBtn = document.getElementById('con-fmt-ipa');
-        if (ipaBtn) ipaBtn.style.display = hasIpa ? '' : 'none';
+        if (ipaBtn) ipaBtn.style.display = '';
 
         const networkBtn = document.getElementById('con-ctx-network-btn');
         const networkWords = new Set();
@@ -4155,15 +4155,15 @@
         });
         const hasNetwork = entries.length > 0 && networkWords.size > 0;
         if (networkBtn) {
-          networkBtn.style.display = hasNetwork ? '' : 'none';
-          if (hasNetwork) {
-            networkBtn.innerHTML = `NET<span class="con-ctx-icon-label">${networkWords.size}</span>`;
-          }
+          networkBtn.style.display = '';
+          networkBtn.innerHTML = hasNetwork
+            ? `NET<span class="con-ctx-icon-label">${networkWords.size}</span>`
+            : `NET`;
         }
 
         const relSep = document.getElementById('con-ctx-relations-sep');
         if (relSep) {
-          relSep.style.display = (hasSyn || hasAnt || hasDef || hasEty || hasFr || hasIpa || hasNetwork) ? '' : 'none';
+          relSep.style.display = '';
         }
 
         if (cardBtn) cardBtn.style.display = entries.length > 0 ? '' : 'none';

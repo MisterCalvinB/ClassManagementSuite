@@ -20747,3 +20747,173 @@ body.wfa-open #search-results {
 .con-empty-hint-btn-secondary {
   background: #eeeee8;
 }
+
+/* --- Board Picker AI Bar (Network / Trans / Def / Rel modals) --- */
+.con-picker-ai-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  background: #f5f5f0;
+  border: 2px solid #333333;
+  border-radius: 8px;
+  box-shadow: 2px 2px 0 #555555;
+}
+
+.con-picker-ai-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.con-ai-gen-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #222222;
+  background: #e2c96e;
+  border: 2px solid #333333;
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 #555555;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+
+.con-ai-gen-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 #555555;
+}
+
+.con-ai-gen-btn.is-busy {
+  background: #c96b6b;
+  color: #ffffff;
+}
+
+.con-ai-gen-btn .btn-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.con-ai-lang-select {
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #222222;
+  background: #ffffff;
+  border: 2px solid #333333;
+  border-radius: 6px;
+  padding: 4px 6px;
+  cursor: pointer;
+}
+
+.con-ai-save-db-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #333333;
+  cursor: pointer;
+  user-select: none;
+}
+
+.con-ai-save-db-cb {
+  width: 14px;
+  height: 14px;
+  accent-color: #333333;
+  cursor: pointer;
+}
+
+.con-picker-ai-status-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 0;
+}
+
+.con-ai-status {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #555555;
+}
+
+.con-ai-status:empty {
+  display: none;
+}
+
+.con-ai-status.is-loading {
+  color: #5b8fcc;
+}
+
+.con-ai-status.is-ok {
+  color: #2e7d4f;
+}
+
+.con-ai-status.is-error,
+.con-ai-status.is-no-model {
+  color: #b54545;
+}
+
+.con-ai-model-btn {
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #222222;
+  background: #ffffff;
+  border: 2px solid #333333;
+  border-radius: 5px;
+  padding: 2px 8px;
+  box-shadow: 1px 1px 0 #555555;
+  cursor: pointer;
+}
+
+.con-ai-badge {
+  display: inline-block;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #e2c96e;
+  color: #222222;
+  border: 1.5px solid #333333;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+
+.con-network-cat-ai-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  font-family: inherit;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #222222;
+  background: #f5f5f0;
+  border: 1.5px solid #333333;
+  border-radius: 5px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.con-network-cat-ai-btn:hover {
+  background: #e2c96e;
+}
+
+.con-network-cat-ai-btn img {
+  width: 11px;
+  height: 11px;
+}
+
+.con-network-chip.is-ai {
+  border: 1.5px dashed #333333;
+  background: #f7f0d4;
+}

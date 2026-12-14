@@ -12551,6 +12551,14 @@ Rules:
           if (e.stopImmediatePropagation) e.stopImmediatePropagation();
           return;
         }
+        if ($('ai-field-picker-bg') && !$('ai-field-picker-bg').classList.contains('hidden')) {
+          if (typeof closeAiFieldPicker === 'function') closeAiFieldPicker(null);
+          else $('ai-field-picker-bg').classList.add('hidden');
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+          return;
+        }
         if ($('autofill-bg') && !$('autofill-bg').classList.contains('hidden')) {
           closeAutofill();
           e.preventDefault();

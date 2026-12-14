@@ -1368,6 +1368,128 @@
   }
 
   /**
+   * Ask the user which fields they want to autocomplete before running AI / local lookup.
+   * Resolves with an array of selected field keys, or null if cancelled.
+   */
+  var _activeFieldPickerResolve = null;
+
+  function mdbCloseAiFieldPicker(resultKeys) {
+    var modalBg = document.getElementById('ai-field-picker-bg');
+    if (modalBg) modalBg.classList.add('hidden');
+    if (typeof _activeFieldPickerResolve === 'function') {
+      var resolve = _activeFieldPickerResolve;
+      _activeFieldPickerResolve = null;
+      resolve(resultKeys || null);
+    }
+  }
+
+  function _formatFieldLabel(f) {
+    if (!f) return '';
+    if (f.customLabel) return String(f.customLabel);
+    if (f.label) return String(f.label);
+    if (typeof window.cap === 'function') return window.cap(f.key);
+    return String(f.key || '').replace(/([A-Z])/g, ' $1').replace(/^./, function (c) { return c.toUpperCase(); }).trim();
+  }
+
+  function mdbPromptFieldsForAutofill(opts) {
+    opts = opts || {};
+    var schema = Array.isArray(opts.schema) ? opts.schema : [];
+    var emptySet = opts.emptySet instanceof Set ? opts.emptySet : new Set();
+    var seedTerm = String(opts.seedTerm || '').trim();
+
+    var modalBg = document.getElementById('ai-field-picker-bg');
+    var listEl = document.getElementById('ai-fp-fields-list');
+    var seedEl = document.getElementById('ai-fp-seed');
+    var runBtn = document.getElementById('ai-fp-run-btn');
+    var cancelBtn = document.getElementById('ai-fp-cancel-btn');
+    var closeBtn = document.getElementById('ai-fp-close-btn');
+    var allBtn = document.getElementById('ai-fp-all-btn');
+    var noneBtn = document.getElementById('ai-fp-none-btn');
+    var emptyBtn = document.getElementById('ai-fp-empty-btn');
+
+    if (!modalBg || !listEl || schema.length === 0) {
+      return Promise.resolve(Array.from(emptySet));
+    }
+
+    // Cancel any stale open picker
+    if (typeof _activeFieldPickerResolve === 'function') {
+      mdbCloseAiFieldPicker(null);
+    }
+
+    if (seedEl) seedEl.textContent = seedTerm;
+
+    var emptyBadgeText = _t('mdbAiFieldEmptyBadge', 'empty');
+    var filledBadgeText = _t('mdbAiFieldFilledBadge', 'filled');
+
+    listEl.innerHTML = schema.map(function (f) {
+      var isEmpty = emptySet.has(f.key);
+      var label = _formatFieldLabel(f);
+      var badgeStyle = isEmpty
+        ? 'background:#dcfce7;color:#166534;border:1px solid #166534;'
+        : 'background:#fef3c7;color:#854d0e;border:1px solid #854d0e;';
+      var badgeLabel = isEmpty ? emptyBadgeText : filledBadgeText;
+      return [
+        '<label style="display:flex;align-items:center;justify-content:space-between;gap:6px;cursor:pointer;font-size:0.8rem;padding:6px 8px;border-radius:6px;border:1.5px solid #333333;background:#ffffff;box-shadow:2px 2px 0 #555555;font-weight:600;">',
+        '  <span style="display:flex;align-items:center;gap:6px;min-width:0;">',
+        '    <input type="checkbox" class="ai-fp-cb" data-field="' + _escapeHtml(f.key) + '" data-empty="' + (isEmpty ? '1' : '0') + '" ' + (isEmpty ? 'checked' : '') + ' style="accent-color:#222222;flex-shrink:0;" />',
+        '    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + _escapeHtml(label) + '">' + _escapeHtml(label) + '</span>',
+        '  </span>',
+        '  <span style="font-size:0.65rem;font-weight:800;padding:1px 5px;border-radius:4px;flex-shrink:0;' + badgeStyle + '">' + _escapeHtml(badgeLabel) + '</span>',
+        '</label>'
+      ].join('');
+    }).join('');
+
+    function syncRunBtn() {
+      var checkedCount = listEl.querySelectorAll('.ai-fp-cb:checked').length;
+      if (runBtn) runBtn.disabled = (checkedCount === 0);
+    }
+    syncRunBtn();
+
+    return new Promise(function (resolve) {
+      _activeFieldPickerResolve = resolve;
+
+      listEl.onchange = syncRunBtn;
+      if (allBtn) {
+        allBtn.onclick = function () {
+          listEl.querySelectorAll('.ai-fp-cb').forEach(function (cb) { cb.checked = true; });
+          syncRunBtn();
+        };
+      }
+      if (noneBtn) {
+        noneBtn.onclick = function () {
+          listEl.querySelectorAll('.ai-fp-cb').forEach(function (cb) { cb.checked = false; });
+          syncRunBtn();
+        };
+      }
+      if (emptyBtn) {
+        emptyBtn.onclick = function () {
+          listEl.querySelectorAll('.ai-fp-cb').forEach(function (cb) {
+            cb.checked = (cb.getAttribute('data-empty') === '1');
+          });
+          syncRunBtn();
+        };
+      }
+      if (cancelBtn) cancelBtn.onclick = function () { mdbCloseAiFieldPicker(null); };
+      if (closeBtn) closeBtn.onclick = function () { mdbCloseAiFieldPicker(null); };
+      modalBg.onclick = function (e) {
+        if (e.target === modalBg) mdbCloseAiFieldPicker(null);
+      };
+      if (runBtn) {
+        runBtn.onclick = function () {
+          var chosen = [];
+          listEl.querySelectorAll('.ai-fp-cb:checked').forEach(function (cb) {
+            var k = cb.getAttribute('data-field');
+            if (k) chosen.push(k);
+          });
+          mdbCloseAiFieldPicker(chosen.length ? chosen : null);
+        };
+      }
+
+      modalBg.classList.remove('hidden');
+    });
+  }
+
+  /**
    * Single-Record Autofill Trigger from Form (#edit-bg)
    */
   async function mdbTriggerFormAiAutofill() {
@@ -1395,6 +1517,7 @@
 
     var formRec = {};
     var activeSchema = window._activeFormSchema || (window.S && window.S.schema) || [];
+    var eligibleFields = [];
     var missingKeys = [];
 
     activeSchema.forEach(function (f) {
@@ -1413,14 +1536,22 @@
       } else {
         missingKeys.push(f.key);
       }
+      if (f.key !== primaryKey) eligibleFields.push(f);
     });
 
-    if (missingKeys.length === 0) {
+    if (eligibleFields.length === 0) {
       if (typeof window.showToast === 'function') {
         window.showToast(_t('mdbAiAllFieldsFilled', 'All form fields are already filled!'));
       }
       return;
     }
+
+    var selectedKeys = await mdbPromptFieldsForAutofill({
+      seedTerm: primaryVal,
+      schema: eligibleFields,
+      emptySet: new Set(missingKeys)
+    });
+    if (!selectedKeys || selectedKeys.length === 0) return;
 
     _isRecordAutofillRunning = true;
     var btn = document.getElementById('mdb-ai-autofill-btn');
@@ -1439,7 +1570,7 @@
           localHits = localHits.filter(function (h) { return !(h.filename === curFile.name && h.rec === curRec); });
         }
       }
-      var missingSet = new Set(missingKeys);
+      var targetSet = new Set(selectedKeys);
       var fieldSuggestions = {};
       var sources = new Set();
 
@@ -1447,7 +1578,7 @@
         sources.add(hit.filename);
         var r = hit.rec;
         Object.keys(r || {}).forEach(function (k) {
-          if (k.startsWith('_') || k === primaryKey || !missingSet.has(k)) return;
+          if (k.startsWith('_') || k === primaryKey || !targetSet.has(k)) return;
           var v = r[k];
           if (v === undefined || v === null || v === '') return;
           if (Array.isArray(v) && v.length === 0) return;
@@ -1459,7 +1590,7 @@
         });
       });
 
-      var stillNeeded = missingKeys.filter(function (k) { return !fieldSuggestions[k] || fieldSuggestions[k].length === 0; });
+      var stillNeeded = selectedKeys.filter(function (k) { return !fieldSuggestions[k] || fieldSuggestions[k].length === 0; });
       var aiAborted = false;
 
       if (stillNeeded.length > 0) {
@@ -1610,6 +1741,7 @@
     }
 
     var activeSchema = (window.S && window.S.schema) || [];
+    var eligibleFields = [];
     var missingKeys = [];
     activeSchema.forEach(function (f) {
       if (!f || !f.key || f.key.startsWith('_')) return;
@@ -1617,14 +1749,22 @@
       if (v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0)) {
         missingKeys.push(f.key);
       }
+      if (f.key !== primaryKey) eligibleFields.push(f);
     });
 
-    if (missingKeys.length === 0) {
+    if (eligibleFields.length === 0) {
       if (typeof window.showToast === 'function') {
         window.showToast(_t('mdbAiAllFieldsFilled', 'All fields are already filled!'));
       }
       return;
     }
+
+    var selectedKeys = await mdbPromptFieldsForAutofill({
+      seedTerm: targetWord,
+      schema: eligibleFields,
+      emptySet: new Set(missingKeys)
+    });
+    if (!selectedKeys || selectedKeys.length === 0) return;
 
     _isRecordAutofillRunning = true;
     try {
@@ -1632,7 +1772,7 @@
         ? window.findAutofillHits(targetWord, typeKey).filter(function (h) { return !(h.filename === file.name && h.rec === rec); })
         : [];
 
-      var missingSet = new Set(missingKeys);
+      var targetSet = new Set(selectedKeys);
       var fieldSuggestions = {};
       var sources = new Set();
 
@@ -1640,7 +1780,7 @@
         sources.add(hit.filename);
         var r = hit.rec;
         Object.keys(r || {}).forEach(function (k) {
-          if (k.startsWith('_') || k === primaryKey || !missingSet.has(k)) return;
+          if (k.startsWith('_') || k === primaryKey || !targetSet.has(k)) return;
           var v = r[k];
           if (v === undefined || v === null || v === '') return;
           if (Array.isArray(v) && v.length === 0) return;
@@ -1652,7 +1792,7 @@
         });
       });
 
-      var stillNeeded = missingKeys.filter(function (k) { return !fieldSuggestions[k] || fieldSuggestions[k].length === 0; });
+      var stillNeeded = selectedKeys.filter(function (k) { return !fieldSuggestions[k] || fieldSuggestions[k].length === 0; });
       var aiAborted = false;
 
       if (stillNeeded.length > 0) {
@@ -3012,6 +3152,7 @@
     triggerFieldAiAutofill: mdbTriggerFieldAiAutofill,
     triggerFormAiAutofill: mdbTriggerFormAiAutofill,
     triggerRecordAutofill: mdbTriggerRecordAutofill,
+    closeAiFieldPicker: mdbCloseAiFieldPicker,
     buildRecordGenerationPrompt: mdbBuildRecordGenerationPrompt,
     generateRecords: mdbGenerateRecords,
     openAiStudio: mdbOpenAiStudio,
@@ -3043,6 +3184,7 @@
   global.mdbTriggerFormAiAutofill = mdbTriggerFormAiAutofill;
   global.mdbTriggerFieldAiAutofill = mdbTriggerFieldAiAutofill;
   global.mdbTriggerRecordAutofill = mdbTriggerRecordAutofill;
+  global.closeAiFieldPicker = mdbCloseAiFieldPicker;
   global.openMdbAiStudio = mdbOpenAiStudio;
   global.closeMdbAiStudio = mdbCloseAiStudio;
   global.mdbApplyAiPreset = mdbApplyPreset;

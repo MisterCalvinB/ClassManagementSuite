@@ -701,5 +701,11 @@
   "mdbRmSelectAtLeastTwo": "Wählen Sie zuerst mindestens 2 Worteinträge aus.",
   "mdbRmWordRequired": "Das Hauptwort darf nicht leer sein.",
   "mdbRmSuccessMerged": "{n} Wörter in „{word}“ zusammengeführt.",
-  "mdbRmSuccessConnected": "{n} Wörter in Wortfamilie „{root}“ verknüpft."
+  "mdbRmSuccessConnected": "{n} Wörter in Wortfamilie „{root}“ verknüpft.",
+  "mdbAiPickFieldsTitle": "Felder zum Autovervollständigen wählen",
+  "mdbAiPickFieldsSubtitle": "Wählen Sie die Felder für:",
+  "mdbAiPickEmpty": "Nur leere",
+  "mdbAiPickFieldsRun": "Auswahl vervollständigen",
+  "mdbAiFieldEmptyBadge": "leer",
+  "mdbAiFieldFilledBadge": "ausgefüllt"
 });

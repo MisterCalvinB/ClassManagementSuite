@@ -1231,5 +1231,19 @@
   "aisTtsLangLabel": "Langue",
   "aisTtsSpeakBtn": "Lire",
   "aisTtsStopBtn": "Arrêter",
-  "aisTtsExportWavBtn": "Exporter WAV"
+  "aisTtsExportWavBtn": "Exporter WAV",
+  "conAiGenerateBtn": "Générer avec l'IA",
+  "conAiStopBtn": "Arrêter",
+  "conAiTargetLangTitle": "Langue cible",
+  "conAiLangAll": "FR + DE + IT",
+  "conAiSaveToDb": "Enregistrer dans la base",
+  "conAiSaveDbTitle": "Enregistrer aussi les suggestions IA sélectionnées dans votre base de vocabulaire",
+  "conAiChooseModel": "Choisir un modèle",
+  "conAiUnavailable": "L'IA locale (SlmService) n'est pas disponible.",
+  "conAiNoModel": "Aucun modèle IA sélectionné.",
+  "conAiGenerating": "Génération des suggestions...",
+  "conAiLoadingModel": "Chargement du modèle IA...",
+  "conAiFailed": "Impossible de générer des suggestions.",
+  "conAiAddedCount": "{n} suggestions IA ajoutées",
+  "conAiNoNewItems": "Aucune nouvelle suggestion trouvée."
 });
