@@ -57,6 +57,12 @@
     <div class="tb-group">
       <span class="tb-group-label" data-i18n="pl_toolbarSetup">Setup</span>
       <button class="tb-btn" data-plev-3="1" data-i18n="pl_btnAddSem" data-i18n-help="hhPlannerAddTerm" data-hover-help="Create a new academic term with start/end dates and holidays.">+ Term</button>
+      <div class="disp-wrap" id="termsWrap">
+        <button type="button" class="tb-btn" id="termsBtn" data-i18n-help="hhPlannerEditTerms" data-hover-help="Edit configured terms or choose the active term."><span data-i18n="pl_btnEditTerms">Edit terms</span> <span class="neo-caret" aria-hidden="true"></span></button>
+        <div class="disp-popover terms-popover" id="termsPopover">
+          <div id="terms-popover-list"></div>
+        </div>
+      </div>
       <button class="tb-btn" data-plev-4="1" data-i18n="pl_btnClasses" data-i18n-help="hhPlannerClasses" data-hover-help="Configure class schedules, weekly slots, and class colors.">Classes</button>
       <button class="tb-btn" data-plev-5="1" data-i18n="pl_btnFields" data-i18n-help="hhPlannerFields" data-hover-help="Add or customise extra fields shown inside lesson entries.">Fields</button>
     </div>
@@ -134,8 +140,6 @@
 
     <div class="tb-group filter-group">
       <span class="tb-group-label" data-i18n="pl_toolbarFilters">Filters</span>
-      <div id="sem-chips" class="cls-chip-bar" style="display:none"></div>
-      <div class="toolbar-sep"></div>
       <div id="class-filter-chips" class="cls-chip-bar">
         <span class="cls-chip all-chip active" data-i18n="pl_allClasses" data-plev-37="1">All</span>
         <span class="cls-chip" data-i18n="pl_unassigned" data-plev-38="1">Unassigned</span>
@@ -797,6 +801,10 @@
         </div>
         <div class="field-group">
           <div class="modal-section-label" data-i18n="pl_exportDateRange">Date range (optional)</div>
+          <label class="export-date-field" style="margin-bottom:8px;">
+            <span data-i18n="pl_btnSemester">Term</span>
+            <select id="exp-sem" class="field-select"></select>
+          </label>
           <div class="export-date-range-row">
             <label class="export-date-field">
               <span data-i18n="pl_exportDateFrom">From</span>

@@ -3061,6 +3061,134 @@ body {
   cursor: pointer;
 }
 
+/* ── Edit Terms popover ── */
+.terms-popover {
+  left: 0;
+  right: auto;
+  min-width: 270px;
+  max-width: 340px;
+  gap: 6px;
+}
+
+.terms-pop-year {
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #666666;
+  margin-top: 4px;
+  padding-bottom: 2px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.terms-pop-year:first-child {
+  margin-top: 0;
+}
+
+.terms-pop-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 6px;
+  background: #fafaf7;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.terms-pop-row.is-active {
+  background: #fef9e7;
+  border-color: #333333;
+}
+
+.terms-pop-select {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  color: inherit;
+}
+
+.terms-pop-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid #333333;
+  flex-shrink: 0;
+  background: #ffffff;
+}
+
+.terms-pop-row.is-active .terms-pop-dot {
+  background: #e2c96e;
+}
+
+.terms-pop-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.terms-pop-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #222222;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.terms-pop-meta {
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: #666666;
+}
+
+.terms-pop-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid #333333;
+  border-radius: 4px;
+  background: #ffffff;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 1px 1px 0 #888888;
+}
+
+.terms-pop-edit:hover {
+  background: #e2c96e;
+}
+
+.terms-pop-empty {
+  font-size: 0.78rem;
+  color: #666666;
+  padding: 4px 2px;
+}
+
+.week-hdr-term {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 1px 6px;
+  margin-right: 8px;
+  border: 1.5px solid #333333;
+  border-radius: 4px;
+  background: #e2c96e;
+  color: #111111;
+  vertical-align: middle;
+}
+
 /* ── Entry detail row ── */
 .entry-content {
   flex: 1;

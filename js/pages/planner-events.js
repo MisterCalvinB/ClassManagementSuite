@@ -21,6 +21,13 @@
       el.addEventListener('click', handler);
     })();
     (function () {
+      var el = document.getElementById('termsBtn');
+      if (!el) return;
+      el.addEventListener('click', function () {
+        if (typeof toggleTermsPopover === 'function') toggleTermsPopover();
+      });
+    })();
+    (function () {
       var el = document.querySelector('[data-plev-4]');
       if (!el) return;
       var handler = function (event) { openClassModal() };

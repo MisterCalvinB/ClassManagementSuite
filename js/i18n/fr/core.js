@@ -3577,6 +3577,7 @@
   "hhGsDupChipScale": "Copier le **modèle d'échelle** et le **seuil d'écart**.",
   "hhGsDupChipCriteria": "Copier tous les **critères de grille** et leurs **points**.",
   "hhPlannerAddTerm": "Créer un {green:**nouveau semestre**} avec dates et vacances.",
+  "hhPlannerEditTerms": "Modifier les **périodes** configurées ou choisir la **période active**.",
   "hhPlannerClasses": "Configurer **classes**, **créneaux hebdomadaires** et **couleurs**.",
   "hhPlannerFields": "Ajouter ou personnaliser les **champs supplémentaires**.",
   "hhPlannerPastToggle": "Afficher ou masquer les séances **antérieures à aujourd'hui**.",

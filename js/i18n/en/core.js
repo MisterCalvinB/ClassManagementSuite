@@ -3660,6 +3660,7 @@
   "hhGsDupChipScale": "Copy **grading scale** model and **next-grade delta** threshold.",
   "hhGsDupChipCriteria": "Copy all **rubric criteria** and **point allocations**.",
   "hhPlannerAddTerm": "Create a {green:**new academic term**} with dates and holidays.",
+  "hhPlannerEditTerms": "Edit configured **terms** or choose the **active term**.",
   "hhPlannerClasses": "Configure **class schedules**, **weekly slots**, and **colors**.",
   "hhPlannerFields": "Add or customise **extra fields** inside lesson entries.",
   "hhPlannerPastToggle": "Show or hide entries from **before today**.",

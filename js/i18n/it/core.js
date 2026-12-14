@@ -2845,6 +2845,7 @@
   "hhGsDupChipScale": "Copia **modello di scala** e **soglia**.",
   "hhGsDupChipCriteria": "Copia tutti i **criteri della griglia** e i **punti**.",
   "hhPlannerAddTerm": "Crea un {green:**nuovo periodo scolastico**} con date e festività.",
+  "hhPlannerEditTerms": "Modifica i **periodi** configurati o scegli il **periodo attivo**.",
   "hhPlannerClasses": "Configura **classi**, **fasce settimanali** e **colori**.",
   "hhPlannerFields": "Aggiungi o personalizza **campi extra** nelle lezioni.",
   "hhPlannerPastToggle": "Mostra o nascondi le voci **precedenti a oggi**.",

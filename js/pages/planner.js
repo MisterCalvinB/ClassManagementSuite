@@ -2318,6 +2318,32 @@
       return cfg.semesters.find(function (s) { return s.id === activeSemId; }) || null;
     }
 
+    function getChronologicalSemesters() {
+      return (cfg.semesters || []).slice().sort(function (a, b) {
+        var sa = (a && a.semesterStart) || '9999-99-99';
+        var sb = (b && b.semesterStart) || '9999-99-99';
+        return sa < sb ? -1 : (sa > sb ? 1 : 0);
+      });
+    }
+
+    function getTermForDate(dateStr) {
+      if (!dateStr) return null;
+      var active = getActiveSem();
+      if (active && active.semesterStart && active.semesterEnd &&
+          dateStr >= active.semesterStart && dateStr <= active.semesterEnd) {
+        return active;
+      }
+      var sems = getChronologicalSemesters();
+      for (var i = 0; i < sems.length; i++) {
+        var s = sems[i];
+        if (s && s.semesterStart && s.semesterEnd &&
+            dateStr >= s.semesterStart && dateStr <= s.semesterEnd) {
+          return s;
+        }
+      }
+      return null;
+    }
+
     function getSemToggleKeyFor(semOrId) {
       var sem = (typeof semOrId === 'string')
         ? (cfg.semesters || []).find(function (s) { return s.id === semOrId; })
@@ -2341,18 +2367,32 @@
       return { id: 'sem-' + uid(), label: label || '', semesterStart: '', semesterEnd: '', holidays: [], noClassRanges: [] };
     }
 
+    function _parseUtcDayMs(dateStr) {
+      var p = String(dateStr || '').split('-');
+      if (p.length !== 3) return NaN;
+      return Date.UTC(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+    }
+
+    function _mondayUtcDayMs(dateStr) {
+      var ms = _parseUtcDayMs(dateStr);
+      if (isNaN(ms)) return NaN;
+      var dow = (new Date(ms).getUTCDay() + 6) % 7;
+      return ms - dow * 86400000;
+    }
+
     function getTotalWeeks(sem) {
       if (!sem || !sem.semesterStart || !sem.semesterEnd) return 0;
-      var s = new Date(sem.semesterStart + 'T12:00:00');
-      var e = new Date(sem.semesterEnd + 'T12:00:00');
-      var diffDays = Math.round((e - s) / (1000 * 60 * 60 * 24)) + 1;
-      return Math.ceil(diffDays / 7);
+      var sMon = _mondayUtcDayMs(sem.semesterStart);
+      var eMon = _mondayUtcDayMs(sem.semesterEnd);
+      if (isNaN(sMon) || isNaN(eMon) || eMon < sMon) return 0;
+      return Math.round((eMon - sMon) / (7 * 86400000)) + 1;
     }
 
     function getWeekNumber(dateStr, semStartStr) {
-      var d = new Date(dateStr + 'T12:00:00');
-      var s = new Date(semStartStr + 'T12:00:00');
-      return Math.floor((d - s) / (7 * 24 * 60 * 60 * 1000)) + 1;
+      var dMon = _mondayUtcDayMs(dateStr);
+      var sMon = _mondayUtcDayMs(semStartStr);
+      if (isNaN(dMon) || isNaN(sMon)) return 1;
+      return Math.round((dMon - sMon) / (7 * 86400000)) + 1;
     }
 
     function isPlannerWeekPast(weekNum, sem, lastDate) {
@@ -2365,14 +2405,17 @@
       }
       var wn = parseInt(weekNum, 10);
       if (isNaN(wn)) return false;
-      var semStart = new Date(sem.semesterStart + 'T00:00:00');
-      var weekEnd = new Date(semStart.getTime() + wn * 7 * 24 * 60 * 60 * 1000);
-      return new Date() >= weekEnd;
+      var sMon = _mondayUtcDayMs(sem.semesterStart);
+      if (isNaN(sMon)) return false;
+      var nextMonStr = new Date(sMon + wn * 7 * 86400000).toISOString().slice(0, 10);
+      var todayLocal = new Date().toISOString().slice(0, 10);
+      return todayLocal >= nextMonStr;
     }
 
-    function isPlannerWeekCollapsed(weekNum, isPast) {
+    function isPlannerWeekCollapsed(weekNum, isPast, semId) {
       if (weekNum == null) return false;
-      var key = (activeSemId || '') + ':' + weekNum;
+      var sid = semId || activeSemId || '';
+      var key = sid + ':' + weekNum;
       if (window._plannerManualWeekCollapse && typeof window._plannerManualWeekCollapse[key] === 'boolean') {
         return window._plannerManualWeekCollapse[key];
       }
@@ -2385,9 +2428,10 @@
       if (!group) return;
       var isCollapsed = group.classList.toggle('collapsed');
       var weekAttr = headerEl.getAttribute('data-week');
-      if (weekAttr != null && activeSemId) {
+      var semAttr = headerEl.getAttribute('data-sem-id') || group.getAttribute('data-sem-id') || activeSemId;
+      if (weekAttr != null && semAttr) {
         if (!window._plannerManualWeekCollapse) window._plannerManualWeekCollapse = {};
-        window._plannerManualWeekCollapse[activeSemId + ':' + weekAttr] = isCollapsed;
+        window._plannerManualWeekCollapse[semAttr + ':' + weekAttr] = isCollapsed;
       }
     }
 
@@ -2433,14 +2477,31 @@
       });
     }
 
+    function closeTermsPopover() {
+      var wrap = document.getElementById('termsWrap');
+      if (wrap) wrap.classList.remove('open');
+    }
+
+    function toggleTermsPopover() {
+      var wrap = document.getElementById('termsWrap');
+      if (!wrap) return;
+      var dispWrap = document.getElementById('dispWrap');
+      if (dispWrap) dispWrap.classList.remove('open');
+      wrap.classList.toggle('open');
+    }
+
     function updateSemToolbar() {
-      var bar = document.getElementById('sem-chips');
-      if (!bar) return;
+      var listEl = document.getElementById('terms-popover-list');
+      if (!listEl) return;
       var hasSems = cfg.semesters.length > 0;
-      bar.style.display = hasSems ? '' : 'none';
-      bar.innerHTML = '';
-      if (!hasSems) return;
-      var activeWeeks = getTotalWeeks(getActiveSem());
+      listEl.innerHTML = '';
+      if (!hasSems) {
+        var emptyEl = document.createElement('div');
+        emptyEl.className = 'terms-pop-empty';
+        emptyEl.textContent = t('pl_semNotSet');
+        listEl.appendChild(emptyEl);
+        return;
+      }
 
       // Group semesters by year (preserve insertion order within each year)
       var groups = {}, yearOrder = [];
@@ -2450,35 +2511,69 @@
         groups[yr].push(s);
       });
 
-      yearOrder.forEach(function (yr, gi) {
+      yearOrder.forEach(function (yr) {
         if (yr) {
-          var lbl = document.createElement('span');
-          lbl.className = 'sem-year-label';
+          var lbl = document.createElement('div');
+          lbl.className = 'terms-pop-year';
           lbl.textContent = yr;
-          bar.appendChild(lbl);
+          listEl.appendChild(lbl);
         }
         groups[yr].forEach(function (s) {
           var isActive = s.id === activeSemId;
-          var chip = document.createElement('span');
-          chip.className = 'sem-chip cls-chip' + (isActive ? ' active' : '');
-          var label = s.label || s.id;
-          if (isActive && activeWeeks > 0) label += ' · ' + tFmt('pl_weekCount', { n: activeWeeks });
-          var labelSpan = document.createElement('span');
-          labelSpan.textContent = label;
-          labelSpan.onclick = (function (id) { return function () { switchSem(id); }; })(s.id);
-          var editSpan = document.createElement('span');
-          editSpan.className = 'sem-chip-edit';
-          editSpan.textContent = '✎';
-          editSpan.onclick = (function (id) { return function (e) { e.stopPropagation(); openSemModal(id); }; })(s.id);
-          chip.appendChild(labelSpan);
-          chip.appendChild(editSpan);
-          bar.appendChild(chip);
+          var totalW = getTotalWeeks(s);
+          var row = document.createElement('div');
+          row.className = 'terms-pop-row' + (isActive ? ' is-active' : '');
+
+          var selBtn = document.createElement('button');
+          selBtn.type = 'button';
+          selBtn.className = 'terms-pop-select';
+          selBtn.title = t('pl_setActiveTermHint') || 'Set as active term';
+          selBtn.onclick = (function (id) {
+            return function () {
+              switchSem(id);
+              closeTermsPopover();
+            };
+          })(s.id);
+
+          var dot = document.createElement('span');
+          dot.className = 'terms-pop-dot';
+          selBtn.appendChild(dot);
+
+          var info = document.createElement('span');
+          info.className = 'terms-pop-info';
+          var titleSpan = document.createElement('span');
+          titleSpan.className = 'terms-pop-title';
+          titleSpan.textContent = s.label || s.id;
+          info.appendChild(titleSpan);
+
+          var metaParts = [];
+          if (s.semesterStart && s.semesterEnd) metaParts.push(s.semesterStart + ' – ' + s.semesterEnd);
+          if (totalW > 0) metaParts.push(tFmt('pl_weekCount', { n: totalW }));
+          if (metaParts.length) {
+            var metaSpan = document.createElement('span');
+            metaSpan.className = 'terms-pop-meta';
+            metaSpan.textContent = metaParts.join(' · ');
+            info.appendChild(metaSpan);
+          }
+          selBtn.appendChild(info);
+
+          var editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'terms-pop-edit';
+          editBtn.title = t('pl_editSemTitle');
+          editBtn.innerHTML = '<img src="../assets/icons/edit.svg" class="btn-icon" alt="" style="width:12px;height:12px;" />';
+          editBtn.onclick = (function (id) {
+            return function (e) {
+              e.stopPropagation();
+              closeTermsPopover();
+              openSemModal(id);
+            };
+          })(s.id);
+
+          row.appendChild(selBtn);
+          row.appendChild(editBtn);
+          listEl.appendChild(row);
         });
-        if (gi < yearOrder.length - 1) {
-          var sep = document.createElement('span');
-          sep.className = 'sem-year-sep';
-          bar.appendChild(sep);
-        }
       });
     }
 
@@ -2493,39 +2588,52 @@
       var activeSem = getActiveSem();
 
       if (viewMode !== 'list') {
-        if (!activeSem || !activeSem.semesterStart || !activeSem.semesterEnd) {
+        var navSems = showOutsideTerm
+          ? getChronologicalSemesters().filter(function (s) { return s && s.semesterStart && s.semesterEnd; })
+          : (activeSem && activeSem.semesterStart && activeSem.semesterEnd ? [activeSem] : []);
+        if (!navSems.length) {
           var emptySpan = document.createElement('span');
           emptySpan.className = 'wn-empty';
           emptySpan.textContent = t('pl_noWeeks') || 'No weeks available';
           listEl.appendChild(emptySpan);
           return;
         }
-        var totalW = getTotalWeeks(activeSem);
-        var semStartD = new Date(activeSem.semesterStart + 'T12:00:00');
-        var semStartMon = new Date(semStartD.getTime() - ((semStartD.getDay() + 6) % 7) * 86400000);
-        var curWeek = getWeekNumber(viewAnchorDate, activeSem.semesterStart);
-        for (var wn = 1; wn <= Math.max(1, totalW); wn++) {
-          var wkMon = new Date(semStartMon.getTime() + (wn - 1) * 7 * 86400000);
-          var wkDateStr = wkMon.toISOString().slice(0, 10);
-          var isPast = isPlannerWeekPast(wn, activeSem, wkDateStr);
-          var item = document.createElement('a');
-          item.className = 'wn-item' + (isPast ? ' wn-past' : '') + (curWeek === wn ? ' active' : '');
-          var wLbl = totalW > 0 ? tFmt('pl_weekLabel', { n: wn, total: totalW }) : ('Week ' + wn);
-          item.textContent = wLbl;
-          item.title = wLbl;
-          item.onclick = (function (ds) {
-            return function (e) {
-              e.preventDefault();
-              viewAnchorDate = ds;
-              if (viewMode === 'month' || viewMode === 'year') {
-                setViewMode('week');
-              } else {
-                renderAgenda();
-              }
-            };
-          })(wkDateStr);
-          listEl.appendChild(item);
-        }
+        var curAnchorSem = showOutsideTerm ? getTermForDate(viewAnchorDate) : activeSem;
+        navSems.forEach(function (semItem) {
+          if (showOutsideTerm && navSems.length > 1) {
+            var semHdr = document.createElement('div');
+            semHdr.className = 'wn-sem-header';
+            semHdr.style.cssText = 'font-size:0.65rem;font-weight:800;text-transform:uppercase;color:#666;padding:6px 4px 2px;';
+            semHdr.textContent = semItem.label || semItem.id;
+            listEl.appendChild(semHdr);
+          }
+          var totalW = getTotalWeeks(semItem);
+          var semStartD = new Date(semItem.semesterStart + 'T12:00:00');
+          var semStartMon = new Date(semStartD.getTime() - ((semStartD.getDay() + 6) % 7) * 86400000);
+          var curWeek = (curAnchorSem && curAnchorSem.id === semItem.id) ? getWeekNumber(viewAnchorDate, semItem.semesterStart) : -1;
+          for (var wn = 1; wn <= Math.max(1, totalW); wn++) {
+            var wkMon = new Date(semStartMon.getTime() + (wn - 1) * 7 * 86400000);
+            var wkDateStr = wkMon.toISOString().slice(0, 10);
+            var isPast = isPlannerWeekPast(wn, semItem, wkDateStr);
+            var item = document.createElement('a');
+            item.className = 'wn-item' + (isPast ? ' wn-past' : '') + (curWeek === wn ? ' active' : '');
+            var wLbl = totalW > 0 ? tFmt('pl_weekLabel', { n: wn, total: totalW }) : ('Week ' + wn);
+            item.textContent = wLbl;
+            item.title = (semItem.label ? semItem.label + ' · ' : '') + wLbl;
+            item.onclick = (function (ds) {
+              return function (e) {
+                e.preventDefault();
+                viewAnchorDate = ds;
+                if (viewMode === 'month' || viewMode === 'year') {
+                  setViewMode('week');
+                } else {
+                  renderAgenda();
+                }
+              };
+            })(wkDateStr);
+            listEl.appendChild(item);
+          }
+        });
         return;
       }
 
@@ -2546,7 +2654,9 @@
         }
 
         var weekNumAttr = hdr.getAttribute('data-week');
-        var isPast = isPlannerWeekPast(weekNumAttr, activeSem);
+        var hdrSemId = hdr.getAttribute('data-sem-id') || activeSemId;
+        var hdrSem = (hdrSemId && cfg.semesters.find(function (s) { return s.id === hdrSemId; })) || activeSem;
+        var isPast = isPlannerWeekPast(weekNumAttr, hdrSem);
 
         if (isPast) {
           hdr.classList.add('week-hdr-past');
@@ -2560,7 +2670,8 @@
           item.classList.add('wn-past');
         }
         var titleSpan = hdr.querySelector('.week-hdr-title');
-        var text = titleSpan ? titleSpan.textContent : hdr.textContent;
+        var termSpan = hdr.querySelector('.week-hdr-term');
+        var text = (termSpan ? termSpan.textContent + ' · ' : '') + (titleSpan ? titleSpan.textContent : hdr.textContent);
         item.textContent = text;
         item.title = text;
         item.onclick = function (e) {
@@ -2569,9 +2680,9 @@
           if (group && group.classList.contains('collapsed')) {
             group.classList.remove('collapsed');
             var weekAttr = hdr.getAttribute('data-week');
-            if (weekAttr != null && activeSemId) {
+            if (weekAttr != null && hdrSemId) {
               if (!window._plannerManualWeekCollapse) window._plannerManualWeekCollapse = {};
-              window._plannerManualWeekCollapse[activeSemId + ':' + weekAttr] = false;
+              window._plannerManualWeekCollapse[hdrSemId + ':' + weekAttr] = false;
             }
           }
           hdr.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -2601,10 +2712,11 @@
       var sub = '';
       if (viewMode === 'day') {
         title = d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-        if (activeSem && activeSem.semesterStart) {
-          var wn = getWeekNumber(viewAnchorDate, activeSem.semesterStart);
-          var tw = getTotalWeeks(activeSem);
-          if (wn > 0) sub = tw > 0 ? tFmt('pl_weekLabel', { n: wn, total: tw }) : ('Week ' + wn);
+        var daySem = showOutsideTerm ? (getTermForDate(viewAnchorDate) || null) : activeSem;
+        if (daySem && daySem.semesterStart) {
+          var wn = getWeekNumber(viewAnchorDate, daySem.semesterStart);
+          var tw = getTotalWeeks(daySem);
+          if (wn > 0) sub = (showOutsideTerm && daySem.label ? daySem.label + ' · ' : '') + (tw > 0 ? tFmt('pl_weekLabel', { n: wn, total: tw }) : ('Week ' + wn));
         }
       } else if (viewMode === 'week') {
         var dow = (d.getDay() + 6) % 7;
@@ -2613,10 +2725,12 @@
         var mStr = mon.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
         var sStr = sun.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
         title = mStr + ' – ' + sStr;
-        if (activeSem && activeSem.semesterStart) {
-          var wn2 = getWeekNumber(mon.toISOString().slice(0, 10), activeSem.semesterStart);
-          var tw2 = getTotalWeeks(activeSem);
-          if (wn2 > 0) sub = tw2 > 0 ? tFmt('pl_weekLabel', { n: wn2, total: tw2 }) : ('Week ' + wn2);
+        var monStr = mon.toISOString().slice(0, 10);
+        var wkSem = showOutsideTerm ? (getTermForDate(monStr) || getTermForDate(viewAnchorDate) || null) : activeSem;
+        if (wkSem && wkSem.semesterStart) {
+          var wn2 = getWeekNumber(monStr, wkSem.semesterStart);
+          var tw2 = getTotalWeeks(wkSem);
+          if (wn2 > 0) sub = (showOutsideTerm && wkSem.label ? wkSem.label + ' · ' : '') + (tw2 > 0 ? tFmt('pl_weekLabel', { n: wn2, total: tw2 }) : ('Week ' + wn2));
         }
       } else if (viewMode === 'month') {
         title = d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
@@ -2673,7 +2787,7 @@
       if (viewMode === 'month') { renderMonthView(el, activeSem); return; }
       if (viewMode === 'year') { renderYearView(el, activeSem); return; }
 
-      if (!activeSem) {
+      if (!activeSem && !(showOutsideTerm && cfg.semesters.length > 0)) {
         el.innerHTML =
           '<div class="empty-state">' +
           '<p class="es-title">' + esc(t('pl_semNotSet')) + '</p>' +
@@ -2698,12 +2812,11 @@
         byDate[s.date].push(s);
       });
 
-      var totalWeeks = getTotalWeeks(activeSem);
+      var showTermBadge = showOutsideTerm && (cfg.semesters || []).length > 1;
       var html = '';
-      var prevWeek = null;
+      var prevWeekKey = null;
       var todayStr = new Date().toISOString().slice(0, 10);
       var _dateLabelCache = Object.create(null);
-      var _weekNumCache = Object.create(null);
 
       function _getDateLabel(dtStr) {
         if (_dateLabelCache[dtStr]) return _dateLabelCache[dtStr];
@@ -2713,26 +2826,29 @@
         return lbl;
       }
 
-      function _getWeekNum(dtStr) {
-        if (!activeSem.semesterStart) return null;
-        if (_weekNumCache[dtStr] !== undefined) return _weekNumCache[dtStr];
-        var wn = getWeekNumber(dtStr, activeSem.semesterStart);
-        _weekNumCache[dtStr] = wn;
-        return wn;
-      }
-
       dates.forEach(function (date) {
-        var weekNum = _getWeekNum(date);
-        if (weekNum !== prevWeek) {
-          if (prevWeek !== null) html += '</div>'; // close week-group
-          prevWeek = weekNum;
-          var isPast = isPlannerWeekPast(weekNum, activeSem, date);
-          var isCollapsed = isPlannerWeekCollapsed(weekNum, isPast);
-          html += '<div class="week-group' + (isCollapsed ? ' collapsed' : '') + (isPast ? ' week-past' : '') + '" data-week="' + (weekNum != null ? weekNum : '') + '">';
+        var dateSem = showOutsideTerm ? getTermForDate(date) : activeSem;
+        var weekNum = (dateSem && dateSem.semesterStart) ? getWeekNumber(date, dateSem.semesterStart) : null;
+        var semTotalWeeks = dateSem ? getTotalWeeks(dateSem) : 0;
+        var hdrSemId = dateSem ? dateSem.id : '__outside__';
+        var weekGroupKey = weekNum !== null ? (hdrSemId + ':' + weekNum) : '__outside__';
+
+        if (weekGroupKey !== prevWeekKey) {
+          if (prevWeekKey !== null) html += '</div>'; // close week-group
+          prevWeekKey = weekGroupKey;
+          var isPast = dateSem ? isPlannerWeekPast(weekNum, dateSem, date) : (date < todayStr);
+          var isCollapsed = isPlannerWeekCollapsed(weekNum, isPast, hdrSemId);
+          html += '<div class="week-group' + (isCollapsed ? ' collapsed' : '') + (isPast ? ' week-past' : '') + '" data-week="' + (weekNum != null ? weekNum : '') + '" data-sem-id="' + esc(hdrSemId) + '">';
           if (weekNum !== null) {
-            var weekLabel = totalWeeks > 0 ? tFmt('pl_weekLabel', { n: weekNum, total: totalWeeks }) : ('Week ' + weekNum);
-            html += '<div class="week-header' + (isPast ? ' week-hdr-past' : '') + '" id="week-hdr-' + weekNum + '" data-week="' + weekNum + '" data-pl-action="toggle-week">' +
+            var weekLabel = semTotalWeeks > 0 ? tFmt('pl_weekLabel', { n: weekNum, total: semTotalWeeks }) : ('Week ' + weekNum);
+            var termBadgeHtml = (showTermBadge && dateSem && dateSem.label) ? ('<span class="week-hdr-term">' + esc(dateSem.label) + '</span>') : '';
+            html += '<div class="week-header' + (isPast ? ' week-hdr-past' : '') + '" id="week-hdr-' + esc(hdrSemId) + '-' + weekNum + '" data-week="' + weekNum + '" data-sem-id="' + esc(hdrSemId) + '" data-pl-action="toggle-week">' +
+              termBadgeHtml +
               '<span class="week-hdr-title">' + esc(weekLabel) + '</span>' +
+              '</div>';
+          } else {
+            html += '<div class="week-header' + (isPast ? ' week-hdr-past' : '') + '" id="week-hdr-outside" data-sem-id="__outside__" data-pl-action="toggle-week">' +
+              '<span class="week-hdr-title">' + esc(t('pl_outsideTermsHeader')) + '</span>' +
               '</div>';
           }
         }
@@ -2746,7 +2862,7 @@
         byDate[date].forEach(function (s) { html += renderSlot(s); });
         html += '</div>';
       });
-      if (prevWeek !== null) html += '</div>'; // close last week-group
+      if (prevWeekKey !== null) html += '</div>'; // close last week-group
       el.innerHTML = html;
       _applyNavHighlight(false);
       updateWeekNav();
@@ -2968,58 +3084,13 @@
     // ── Slot generation ─────────────────────────────────────────────────────────
     function buildSlots(activeSem, forceShowPast) {
       var slots = [];
-      if (!activeSem || !activeSem.semesterStart || !activeSem.semesterEnd) return slots;
+      var targetSems = showOutsideTerm
+        ? getChronologicalSemesters().filter(function (s) { return s && s.semesterStart && s.semesterEnd; })
+        : ((activeSem && activeSem.semesterStart && activeSem.semesterEnd) ? [activeSem] : []);
+      if (!targetSems.length && !showOutsideTerm) return slots;
       var effectiveShowPast = forceShowPast ? true : showPast;
 
-      var start = new Date(activeSem.semesterStart + 'T12:00:00');
-      var end = new Date(activeSem.semesterEnd + 'T12:00:00');
       var today = new Date(); today.setHours(12, 0, 0, 0);
-
-      // Build blocked date data (holidays + exam/no-class ranges):
-      // holDates blocks entire days; noClassAllDates removes scheduled lesson slots for all classes;
-      // noClassByClass[cid] removes scheduled lesson slots only for specific classes;
-      // holRanges supplies one collapsed banner slot each
-      var holDates = new Set();
-      var noClassAllDates = new Set();
-      var noClassByClass = Object.create(null);
-      var holRanges = [];
-      function collectBlockedRange(h, isNoClassRange) {
-        if (!h || !h.date) return;
-        var hStart = new Date(h.date + 'T12:00:00');
-        var hEnd = h.dateTo ? new Date(h.dateTo + 'T12:00:00') : hStart;
-        var visStart = new Date(Math.max(hStart.getTime(), start.getTime()));
-        var visEnd = new Date(Math.min(hEnd.getTime(), end.getTime()));
-        if (visStart > visEnd) return;
-        var scopedCids = (isNoClassRange && Array.isArray(h.classIds) && h.classIds.length) ? h.classIds : null;
-        var hd = new Date(visStart);
-        while (hd <= visEnd) {
-          var hds = hd.toISOString().slice(0, 10);
-          if (!isNoClassRange) {
-            holDates.add(hds);
-          } else if (scopedCids) {
-            scopedCids.forEach(function (cid) {
-              if (!noClassByClass[cid]) noClassByClass[cid] = new Set();
-              noClassByClass[cid].add(hds);
-            });
-          } else {
-            noClassAllDates.add(hds);
-          }
-          hd.setDate(hd.getDate() + 1);
-        }
-        // First visible day (respects showPast)
-        var dispStart = effectiveShowPast ? visStart : new Date(Math.max(visStart.getTime(), today.getTime()));
-        if (dispStart > visEnd) return;
-        var ds0 = dispStart.toISOString().slice(0, 10);
-        var ds1 = visEnd.toISOString().slice(0, 10);
-        holRanges.push({
-          date: ds0, dateTo: ds1 !== ds0 ? ds1 : null,
-          isGlobalHoliday: true, isNoClassRange: !!isNoClassRange,
-          classIds: scopedCids ? scopedCids.slice() : [],
-          holidayLabel: h.label
-        });
-      }
-      (activeSem.holidays || []).forEach(function (h) { collectBlockedRange(h, false); });
-      (activeSem.noClassRanges || []).forEach(function (h) { collectBlockedRange(h, true); });
 
       var emap = {}, consumed = {};
       var allCombinedEntries = entries.slice();
@@ -3049,23 +3120,15 @@
 
       _rebuildEntriesIndex();
 
-      var classIds = Object.keys(cfg.classes);
+      var baseClassIds = Object.keys(cfg.classes);
       var hasAnyClassFilter = filterClasses.size > 0 || filterUnassigned;
-      if (hasAnyClassFilter) classIds = classIds.filter(function (id) { return filterClasses.has(id); });
+      if (hasAnyClassFilter) baseClassIds = baseClassIds.filter(function (id) { return filterClasses.has(id); });
       // Hide archived classes from agenda
-      classIds = classIds.filter(function (id) { return !(classGroupsMeta[id] || {}).archived; });
-      // Hide classes not active in the current term
-      var semKey = getSemToggleKeyFor(activeSem);
-      if (semKey) {
-        classIds = classIds.filter(function (id) {
-          var sems = (cfg.classes[id] || {}).semesters;
-          return !sems || sems[semKey] !== false;
-        });
-      }
+      baseClassIds = baseClassIds.filter(function (id) { return !(classGroupsMeta[id] || {}).archived; });
 
       // Pre-index schedules per class and day-of-week: [cid][dow] -> array of slots
       var classSchedByDow = {};
-      classIds.forEach(function (cid) {
+      baseClassIds.forEach(function (cid) {
         classSchedByDow[cid] = {};
         var sched = (cfg.classes[cid] || {}).schedule || [];
         for (var d_idx = 0; d_idx < 7; d_idx++) {
@@ -3073,109 +3136,165 @@
         }
       });
 
-      var d = new Date(start);
-      while (d <= end) {
-        var ds = d.toISOString().slice(0, 10);
-        var dow = d.getDay();
+      var allHolDates = new Set();
+      var allHolRanges = [];
 
-        if (!effectiveShowPast && d < today) { d.setDate(d.getDate() + 1); continue; }
+      targetSems.forEach(function (sem) {
+        var start = new Date(sem.semesterStart + 'T12:00:00');
+        var end = new Date(sem.semesterEnd + 'T12:00:00');
+        if (isNaN(start.getTime()) || isNaN(end.getTime()) || start > end) return;
 
-        if (holDates.has(ds) || noClassAllDates.has(ds)) { d.setDate(d.getDate() + 1); continue; }
-
-        classIds.forEach(function (cid) {
-          if (noClassByClass[cid] && noClassByClass[cid].has(ds)) return;
-          var todaySlots = classSchedByDow[cid] ? classSchedByDow[cid][dow] : null;
-          if (todaySlots && todaySlots.length > 0) {
-            var k = ds + '|' + cid;
-            consumed[k] = true;
-            var dayEntries = emap[k] || [];
-            var matchedEntries = new Set();
-
-            todaySlots.forEach(function (s) {
-              // 1. Match by exact time first
-              var matches = dayEntries.filter(function (e) {
-                return !matchedEntries.has(e.id) && e.time === s.time;
+        var holDates = new Set();
+        var noClassAllDates = new Set();
+        var noClassByClass = Object.create(null);
+        function collectBlockedRange(h, isNoClassRange) {
+          if (!h || !h.date) return;
+          var hStart = new Date(h.date + 'T12:00:00');
+          var hEnd = h.dateTo ? new Date(h.dateTo + 'T12:00:00') : hStart;
+          var visStart = new Date(Math.max(hStart.getTime(), start.getTime()));
+          var visEnd = new Date(Math.min(hEnd.getTime(), end.getTime()));
+          if (visStart > visEnd) return;
+          var scopedCids = (isNoClassRange && Array.isArray(h.classIds) && h.classIds.length) ? h.classIds : null;
+          var hd = new Date(visStart);
+          while (hd <= visEnd) {
+            var hds = hd.toISOString().slice(0, 10);
+            if (!isNoClassRange) {
+              holDates.add(hds);
+              allHolDates.add(hds);
+            } else if (scopedCids) {
+              scopedCids.forEach(function (cid) {
+                if (!noClassByClass[cid]) noClassByClass[cid] = new Set();
+                noClassByClass[cid].add(hds);
               });
-              if (matches.length > 0) {
-                matches.forEach(function (e) {
-                  matchedEntries.add(e.id);
+            } else {
+              noClassAllDates.add(hds);
+            }
+            hd.setDate(hd.getDate() + 1);
+          }
+          // First visible day (respects showPast)
+          var dispStart = effectiveShowPast ? visStart : new Date(Math.max(visStart.getTime(), today.getTime()));
+          if (dispStart > visEnd) return;
+          var ds0 = dispStart.toISOString().slice(0, 10);
+          var ds1 = visEnd.toISOString().slice(0, 10);
+          allHolRanges.push({
+            date: ds0, dateTo: ds1 !== ds0 ? ds1 : null,
+            isGlobalHoliday: true, isNoClassRange: !!isNoClassRange,
+            classIds: scopedCids ? scopedCids.slice() : [],
+            holidayLabel: h.label
+          });
+        }
+        (sem.holidays || []).forEach(function (h) { collectBlockedRange(h, false); });
+        (sem.noClassRanges || []).forEach(function (h) { collectBlockedRange(h, true); });
+
+        // Hide classes not active in this term
+        var semKey = getSemToggleKeyFor(sem);
+        var semClassIds = baseClassIds;
+        if (semKey) {
+          semClassIds = baseClassIds.filter(function (id) {
+            var sems = (cfg.classes[id] || {}).semesters;
+            return !sems || sems[semKey] !== false;
+          });
+        }
+
+        var d = new Date(start);
+        while (d <= end) {
+          var ds = d.toISOString().slice(0, 10);
+          var dow = d.getDay();
+
+          if (!effectiveShowPast && d < today) { d.setDate(d.getDate() + 1); continue; }
+          if (holDates.has(ds) || noClassAllDates.has(ds)) { d.setDate(d.getDate() + 1); continue; }
+
+          semClassIds.forEach(function (cid) {
+            if (noClassByClass[cid] && noClassByClass[cid].has(ds)) return;
+            var k = ds + '|' + cid;
+            if (consumed[k]) return;
+            var todaySlots = classSchedByDow[cid] ? classSchedByDow[cid][dow] : null;
+            if (todaySlots && todaySlots.length > 0) {
+              consumed[k] = true;
+              var dayEntries = emap[k] || [];
+              var matchedEntries = new Set();
+
+              todaySlots.forEach(function (s) {
+                var matches = dayEntries.filter(function (e) {
+                  return !matchedEntries.has(e.id) && e.time === s.time;
+                });
+                if (matches.length > 0) {
+                  matches.forEach(function (e) {
+                    matchedEntries.add(e.id);
+                    slots.push({
+                      date: ds,
+                      classId: cid,
+                      time: e.time || s.time,
+                      timeEnd: e.timeEnd || s.timeEnd || '',
+                      entry: e,
+                      isGlobalHoliday: false
+                    });
+                  });
+                } else {
+                  var noTimeMatch = dayEntries.find(function (e) {
+                    return !matchedEntries.has(e.id) && !e.time;
+                  });
+                  if (noTimeMatch) {
+                    matchedEntries.add(noTimeMatch.id);
+                    slots.push({
+                      date: ds,
+                      classId: cid,
+                      time: s.time,
+                      timeEnd: s.timeEnd || '',
+                      entry: noTimeMatch,
+                      isGlobalHoliday: false
+                    });
+                  } else {
+                    slots.push({
+                      date: ds,
+                      classId: cid,
+                      time: s.time,
+                      timeEnd: s.timeEnd || '',
+                      entry: null,
+                      isGlobalHoliday: false
+                    });
+                  }
+                }
+              });
+
+              dayEntries.forEach(function (e) {
+                if (!matchedEntries.has(e.id)) {
                   slots.push({
                     date: ds,
                     classId: cid,
-                    time: e.time || s.time,
-                    timeEnd: e.timeEnd || s.timeEnd || '',
+                    time: e.time || '',
+                    timeEnd: e.timeEnd || '',
                     entry: e,
                     isGlobalHoliday: false
                   });
-                });
-              } else {
-                // 2. Try matching a leftover entry that has no time
-                var noTimeMatch = dayEntries.find(function (e) {
-                  return !matchedEntries.has(e.id) && !e.time;
-                });
-                if (noTimeMatch) {
-                  matchedEntries.add(noTimeMatch.id);
-                  slots.push({
-                    date: ds,
-                    classId: cid,
-                    time: s.time,
-                    timeEnd: s.timeEnd || '',
-                    entry: noTimeMatch,
-                    isGlobalHoliday: false
-                  });
-                } else {
-                  // No entry matched this slot
-                  slots.push({
-                    date: ds,
-                    classId: cid,
-                    time: s.time,
-                    timeEnd: s.timeEnd || '',
-                    entry: null,
-                    isGlobalHoliday: false
-                  });
                 }
-              }
-            });
+              });
+            }
+          });
 
-            // 3. Push any leftover entries (unscheduled times) for this class
-            dayEntries.forEach(function (e) {
-              if (!matchedEntries.has(e.id)) {
-                slots.push({
-                  date: ds,
-                  classId: cid,
-                  time: e.time || '',
-                  timeEnd: e.timeEnd || '',
-                  entry: e,
-                  isGlobalHoliday: false
-                });
-              }
-            });
-          }
-        });
-
-        d.setDate(d.getDate() + 1);
-      }
+          d.setDate(d.getDate() + 1);
+        }
+      });
 
       // Inject collapsed holiday slots
-      holRanges.forEach(function (hr) { slots.push(hr); });
+      allHolRanges.forEach(function (hr) { slots.push(hr); });
 
-      // Compute semester-slot key for orphan filtering (same logic as main loop)
-      var activeSemKey = getSemToggleKeyFor(activeSem);
+      // Compute semester-slot key for orphan filtering when in single-term mode
+      var activeSemKey = !showOutsideTerm ? getSemToggleKeyFor(activeSem) : null;
 
-      // Orphan entries (clamped to semester range; excluded from holiday dates)
+      // Orphan entries (clamped to activeSem when !showOutsideTerm; excluded from holiday dates)
       allCombinedEntries.forEach(function (e) {
         var cids = entryClassIds(e);
         var dates = expandEntryDates(e);
-        var hasAnyClassFilter = filterClasses.size > 0 || filterUnassigned;
         if (!cids.length) {
           if (hasAnyClassFilter && !filterUnassigned) return;
           dates.forEach(function (ds) {
             var k = ds + '|__' + e.id;
             if (consumed[k]) return;
-            if (!showOutsideTerm && (ds < activeSem.semesterStart || ds > activeSem.semesterEnd)) return;
-            if (holDates.has(ds)) return;
+            if (!showOutsideTerm && activeSem && (ds < activeSem.semesterStart || ds > activeSem.semesterEnd)) return;
+            if (allHolDates.has(ds)) return;
             var ed = new Date(ds + 'T12:00:00');
-            if (!showPast && ed < today) return;
+            if (!effectiveShowPast && ed < today) return;
             slots.push({ date: ds, classId: '', time: e.time || '', timeEnd: e.timeEnd || '', entry: e, isGlobalHoliday: false });
             consumed[k] = true;
           });
@@ -3186,14 +3305,16 @@
               if (consumed[k]) return;
               if (hasAnyClassFilter && !filterClasses.has(cid)) return;
               if ((classGroupsMeta[cid] || {}).archived) return;
-              if (activeSemKey) {
+              var semForCheck = showOutsideTerm ? getTermForDate(ds) : activeSem;
+              var semKeyForCheck = showOutsideTerm ? getSemToggleKeyFor(semForCheck) : activeSemKey;
+              if (semKeyForCheck) {
                 var sems = (cfg.classes[cid] || {}).semesters;
-                if (sems && sems[activeSemKey] === false) return;
+                if (sems && sems[semKeyForCheck] === false) return;
               }
-              if (!showOutsideTerm && (ds < activeSem.semesterStart || ds > activeSem.semesterEnd)) return;
-              if (holDates.has(ds)) return;
+              if (!showOutsideTerm && activeSem && (ds < activeSem.semesterStart || ds > activeSem.semesterEnd)) return;
+              if (allHolDates.has(ds)) return;
               var ed = new Date(ds + 'T12:00:00');
-              if (!showPast && ed < today) return;
+              if (!effectiveShowPast && ed < today) return;
               var arr = emap[k] || [e];
               arr.forEach(function (ent) {
                 slots.push({ date: ds, classId: cid, time: ent.time || '', timeEnd: ent.timeEnd || '', entry: ent, isGlobalHoliday: false });
@@ -3552,7 +3673,9 @@
 
     function getHolidayDatesMap(activeSem) {
       var map = Object.create(null);
-      if (!activeSem || viewOpts.holidays === false) return map;
+      if (viewOpts.holidays === false) return map;
+      var sems = showOutsideTerm ? getChronologicalSemesters() : (activeSem ? [activeSem] : []);
+      if (!sems.length) return map;
       function addRangeToMap(h, fallbackLabel, isNoClass) {
         if (!h || !h.date) return;
         if (isNoClass && Array.isArray(h.classIds) && h.classIds.length && filterClasses.size > 0) {
@@ -3572,8 +3695,11 @@
           d.setDate(d.getDate() + 1);
         }
       }
-      (activeSem.holidays || []).forEach(function (h) { addRangeToMap(h, t('pl_typeHoliday'), false); });
-      (activeSem.noClassRanges || []).forEach(function (h) { addRangeToMap(h, t('pl_noClassRangeDefault'), true); });
+      sems.forEach(function (sem) {
+        if (!sem) return;
+        (sem.holidays || []).forEach(function (h) { addRangeToMap(h, t('pl_typeHoliday'), false); });
+        (sem.noClassRanges || []).forEach(function (h) { addRangeToMap(h, t('pl_noClassRangeDefault'), true); });
+      });
       return map;
     }
 
@@ -6176,6 +6302,18 @@
       renderExportClassChips();
       renderExportStyleControls();
 
+      var expSemSel = document.getElementById('exp-sem');
+      if (expSemSel) {
+        expSemSel.innerHTML = '';
+        expSemSel.add(new Option(t('pl_showOutside') || 'All terms', '__all__'));
+        getChronologicalSemesters().forEach(function (s) {
+          var lbl = s.label || s.id;
+          if (s.semesterStart && s.semesterEnd) lbl += ' (' + s.semesterStart + ' – ' + s.semesterEnd + ')';
+          expSemSel.add(new Option(lbl, s.id));
+        });
+        expSemSel.value = showOutsideTerm ? '__all__' : (activeSemId || '__all__');
+      }
+
       if (window.ExportStylesService) {
         ExportStylesService.renderStyleSelector(document.getElementById('pl-export-style-selector-wrap'), {
           toolKey: 'planner',
@@ -6239,6 +6377,7 @@
         types[cb.dataset.customType] = cb.checked;
       });
       return {
+        semId: (document.getElementById('exp-sem') && document.getElementById('exp-sem').value) || '',
         dateFrom: dateFrom,
         dateTo: dateTo,
         types: types,
@@ -6271,12 +6410,23 @@
       return cids.indexOf(clsFilter) >= 0;
     }
 
+    function getExportSelectedSem(semId) {
+      if (semId === '__all__') return null;
+      if (semId) {
+        var found = (cfg.semesters || []).find(function (s) { return s.id === semId; });
+        if (found) return found;
+      }
+      return getActiveSem();
+    }
+
     function getExportSlotRows(clsFilter, typeFilter, options) {
       options = options || {};
       var dateFrom = options.dateFrom || '';
       var dateTo = options.dateTo || '';
-      var sem = getActiveSem();
-      if (!sem || !sem.semesterStart || !sem.semesterEnd) return [];
+      var semId = options.semId !== undefined ? options.semId : ((document.getElementById('exp-sem') && document.getElementById('exp-sem').value) || '');
+      var isAllTerms = semId === '__all__';
+      var sem = isAllTerms ? null : getExportSelectedSem(semId);
+      if (!isAllTerms && (!sem || !sem.semesterStart || !sem.semesterEnd)) return [];
       if (typeFilter && !typeFilter.lesson) return [];
 
       var prevShowPast = showPast;
@@ -6286,14 +6436,14 @@
 
       try {
         showPast = true;
-        showOutsideTerm = true;
+        showOutsideTerm = isAllTerms;
         filterUnassigned = false;
         filterClasses = new Set();
         if (clsFilter && !isUnassignedExportClassFilter(clsFilter)) {
           filterClasses.add(clsFilter);
         }
 
-        return (buildSlots(sem) || []).filter(function (s) {
+        return (buildSlots(sem, true) || []).filter(function (s) {
           if (s.isGlobalHoliday) return false;
           if (s.entry) return false;
           if (dateFrom && s.date < dateFrom) return false;
@@ -6325,12 +6475,15 @@
       options = options || {};
       var dateFrom = options.dateFrom || '';
       var dateTo = options.dateTo || '';
-      var sem = getActiveSem();
+      var semId = options.semId !== undefined ? options.semId : ((document.getElementById('exp-sem') && document.getElementById('exp-sem').value) || '');
+      var isAllTerms = semId === '__all__';
+      var sem = isAllTerms ? null : getExportSelectedSem(semId);
       var semStart = sem && sem.semesterStart || '';
       var semEnd = sem && sem.semesterEnd || '';
+      var targetSems = isAllTerms ? getChronologicalSemesters() : (sem ? [sem] : []);
       var rows = [];
 
-      // Entries in active semester (and optional date range)
+      // Entries in selected term(s) (and optional date range)
       entries.filter(function (e) {
         if (!entryMatchesExportClassFilter(e, clsFilter)) return false;
         if ((classGroupsMeta[e.classId] || {}).archived) return false;
@@ -6343,45 +6496,53 @@
       }).forEach(function (e) { rows.push({ date: e.date, kind: 'entry', entry: e }); });
 
       // Holidays — one row per period (range kept as dateTo)
-      if (sem && (!typeFilter || typeFilter.holiday)) {
-        (sem.holidays || []).forEach(function (h) {
-          if (!h.date) return;
-          if (semStart && h.date < semStart && (!h.dateTo || h.dateTo < semStart)) return;
-          if (semEnd && h.date > semEnd) return;
-          if (dateFrom && (h.dateTo || h.date) < dateFrom) return;
-          if (dateTo && h.date > dateTo) return;
-          rows.push({
-            date: h.date,
-            dateTo: (h.dateTo && h.dateTo !== h.date) ? h.dateTo : null,
-            kind: 'holiday',
-            label: h.label || t('pl_typeHoliday')
+      if (targetSems.length && (!typeFilter || typeFilter.holiday)) {
+        targetSems.forEach(function (tSem) {
+          var tStart = tSem.semesterStart || '';
+          var tEnd = tSem.semesterEnd || '';
+          (tSem.holidays || []).forEach(function (h) {
+            if (!h.date) return;
+            if (tStart && h.date < tStart && (!h.dateTo || h.dateTo < tStart)) return;
+            if (tEnd && h.date > tEnd) return;
+            if (dateFrom && (h.dateTo || h.date) < dateFrom) return;
+            if (dateTo && h.date > dateTo) return;
+            rows.push({
+              date: h.date,
+              dateTo: (h.dateTo && h.dateTo !== h.date) ? h.dateTo : null,
+              kind: 'holiday',
+              label: h.label || t('pl_typeHoliday')
+            });
           });
         });
       }
 
       // No-class ranges (exam sessions, etc.) — gated by typeFilter['no-class']
-      if (sem && (!typeFilter || typeFilter['no-class'])) {
-        (sem.noClassRanges || []).forEach(function (h) {
-          if (!h.date) return;
-          if (semStart && h.date < semStart && (!h.dateTo || h.dateTo < semStart)) return;
-          if (semEnd && h.date > semEnd) return;
-          if (dateFrom && (h.dateTo || h.date) < dateFrom) return;
-          if (dateTo && h.date > dateTo) return;
-          if (Array.isArray(h.classIds) && h.classIds.length && clsFilter && clsFilter !== 'all') {
-            if (!h.classIds.includes(clsFilter)) return;
-          }
-          rows.push({
-            date: h.date,
-            dateTo: (h.dateTo && h.dateTo !== h.date) ? h.dateTo : null,
-            kind: 'no-class-range',
-            label: h.label || t('pl_noClassRangeDefault'),
-            classIds: Array.isArray(h.classIds) ? h.classIds.slice() : []
+      if (targetSems.length && (!typeFilter || typeFilter['no-class'])) {
+        targetSems.forEach(function (tSem) {
+          var tStart = tSem.semesterStart || '';
+          var tEnd = tSem.semesterEnd || '';
+          (tSem.noClassRanges || []).forEach(function (h) {
+            if (!h.date) return;
+            if (tStart && h.date < tStart && (!h.dateTo || h.dateTo < tStart)) return;
+            if (tEnd && h.date > tEnd) return;
+            if (dateFrom && (h.dateTo || h.date) < dateFrom) return;
+            if (dateTo && h.date > dateTo) return;
+            if (Array.isArray(h.classIds) && h.classIds.length && clsFilter && clsFilter !== 'all') {
+              if (!h.classIds.includes(clsFilter)) return;
+            }
+            rows.push({
+              date: h.date,
+              dateTo: (h.dateTo && h.dateTo !== h.date) ? h.dateTo : null,
+              kind: 'no-class-range',
+              label: h.label || t('pl_noClassRangeDefault'),
+              classIds: Array.isArray(h.classIds) ? h.classIds.slice() : []
+            });
           });
         });
       }
 
       if (options.includeLessonSlots) {
-        rows = rows.concat(getExportSlotRows(clsFilter, typeFilter, { dateFrom: dateFrom, dateTo: dateTo }));
+        rows = rows.concat(getExportSlotRows(clsFilter, typeFilter, { semId: semId, dateFrom: dateFrom, dateTo: dateTo }));
       }
 
       rows.sort(function (a, b) {
@@ -6921,10 +7082,16 @@
     function getPreparedExportRows(data, sem, totalWeeks, fi, customNames, clsFilter) {
       var prepared = [];
       (data.rows || []).forEach(function (row) {
-        var weekInfo = getWeekGroupInfo(row.date, sem, totalWeeks);
+        var rowSem = sem || getTermForDate(row.date);
+        var rowTotalW = sem ? totalWeeks : (rowSem ? getTotalWeeks(rowSem) : 0);
+        var weekInfo = getWeekGroupInfo(row.date, rowSem, rowTotalW);
+        var wLbl = weekInfo ? weekInfo.label : '';
+        if (!sem && rowSem && rowSem.label && wLbl) {
+          wLbl = rowSem.label + ' · ' + wLbl;
+        }
         prepared.push({
           row: row,
-          weekLabel: weekInfo ? weekInfo.label : '',
+          weekLabel: wLbl,
           dateHtml: getExportRowDateAndSlot(row, true),
           dateText: getExportRowDateAndSlot(row, false),
           detailsHtml: formatExportRowDetails(row, fi, customNames, true, !!clsFilter),
@@ -7066,7 +7233,7 @@
       var fi = filters.fields;
       var separateTables = !!filters.separateClassTables;
       var classList = getExportClassList(clsFilter, separateTables);
-      var mainSem = getActiveSem();
+      var mainSem = getExportSelectedSem(filters.semId);
       var title = (separateTables && classList.length > 1)
         ? (mainSem ? (mainSem.label || 'Planner') : 'Planner')
         : getExportTitle(clsFilter, mainSem);
@@ -7088,7 +7255,7 @@
       var sectionsHtml = '';
 
       classList.forEach(function (cf, cIdx) {
-        var data = getExportData(cf, filters.types, { includeLessonSlots: filters.includeLessonSlots, dateFrom: filters.dateFrom, dateTo: filters.dateTo });
+        var data = getExportData(cf, filters.types, { includeLessonSlots: filters.includeLessonSlots, semId: filters.semId, dateFrom: filters.dateFrom, dateTo: filters.dateTo });
         var cSem = data.sem;
         var classTitle = getExportTitle(cf, cSem);
         var totalWeeks = cSem && cSem.semesterStart && cSem.semesterEnd ? getTotalWeeks(cSem) : 0;
@@ -7211,7 +7378,7 @@
           for (var c = 0; c < classes.length; c++) {
             var cf = classes[c];
             var fileBase = getExportFilenameBase(cf);
-            var data = getExportData(cf, filters.types, { includeLessonSlots: filters.includeLessonSlots, dateFrom: filters.dateFrom, dateTo: filters.dateTo });
+            var data = getExportData(cf, filters.types, { includeLessonSlots: filters.includeLessonSlots, semId: filters.semId, dateFrom: filters.dateFrom, dateTo: filters.dateTo });
             var sem = data.sem;
             var totalWeeks = sem && sem.semesterStart && sem.semesterEnd ? getTotalWeeks(sem) : 0;
             var groups = getPreparedExportRows(data, sem, totalWeeks, fi, customNames, cf);
@@ -7247,7 +7414,7 @@
       var rows = [];
 
       classList.forEach(function (cf, cIdx) {
-        var data = getExportData(cf, filters.types, { includeLessonSlots: filters.includeLessonSlots, dateFrom: filters.dateFrom, dateTo: filters.dateTo });
+        var data = getExportData(cf, filters.types, { includeLessonSlots: filters.includeLessonSlots, semId: filters.semId, dateFrom: filters.dateFrom, dateTo: filters.dateTo });
         var sem = data.sem;
         var classTitle = getExportTitle(cf, sem);
         var totalWeeks = sem && sem.semesterStart && sem.semesterEnd ? getTotalWeeks(sem) : 0;
@@ -7517,7 +7684,7 @@
       var fi = filters.fields || {};
       var separateTables = !!filters.separateClassTables;
       var classList = getExportClassList(clsFilter, separateTables);
-      var mainSem = getActiveSem();
+      var mainSem = getExportSelectedSem(filters.semId);
       var title = (separateTables && classList.length > 1)
         ? (mainSem ? (mainSem.label || 'Planner') : 'Planner')
         : getExportTitle(clsFilter, mainSem);
@@ -7533,7 +7700,7 @@
       var detailsColHeader = t('pl_exportActivitiesCol') || 'Details';
 
       classList.forEach(function (cf, cIdx) {
-        var data = getExportData(cf, filters.types, { includeLessonSlots: !!filters.includeLessonSlots, dateFrom: filters.dateFrom, dateTo: filters.dateTo });
+        var data = getExportData(cf, filters.types, { includeLessonSlots: !!filters.includeLessonSlots, semId: filters.semId, dateFrom: filters.dateFrom, dateTo: filters.dateTo });
         var sem = data.sem;
         var classTitle = getExportTitle(cf, sem);
         var totalWeeks = sem && sem.semesterStart && sem.semesterEnd ? getTotalWeeks(sem) : 0;
@@ -7641,7 +7808,7 @@
       var fitOnePage = !!filters.pdfFitOnePage;
       var separateTables = !!filters.separateClassTables;
       var classList = getExportClassList(clsFilter, separateTables);
-      var mainSem = getActiveSem();
+      var mainSem = getExportSelectedSem(filters.semId);
       var title = (separateTables && classList.length > 1)
         ? (mainSem ? (mainSem.label || 'Planner') : 'Planner')
         : getExportTitle(clsFilter, mainSem);
@@ -7650,7 +7817,7 @@
       var totalEntryCount = 0;
 
       classList.forEach(function (cf, cIdx) {
-        var data = getExportData(cf, filters.types, { includeLessonSlots: !!filters.includeLessonSlots, dateFrom: filters.dateFrom, dateTo: filters.dateTo });
+        var data = getExportData(cf, filters.types, { includeLessonSlots: !!filters.includeLessonSlots, semId: filters.semId, dateFrom: filters.dateFrom, dateTo: filters.dateTo });
         totalEntryCount += (data.rows ? data.rows.length : 0);
         var sem = data.sem;
         var classTitle = getExportTitle(cf, sem);
@@ -8625,7 +8792,7 @@
       var ABS_STEP_MIN = 60;
       var dateStr = viewAnchorDate;
       var todayStr = new Date().toISOString().slice(0, 10);
-      var allSlots = activeSem ? getFilteredViewSlots(activeSem, true) : [];
+      var allSlots = (activeSem || showOutsideTerm) ? getFilteredViewSlots(activeSem, true) : [];
       var daySlots = allSlots.filter(function (s) { return !s.isGlobalHoliday && s.date === dateStr; });
       var holMap = getHolidayDatesMap(activeSem);
       var todosByDate = getTodosByDateMap();
@@ -8743,7 +8910,7 @@
       });
       var weekDateSet = new Set(weekDateStrs);
 
-      var allSlots = activeSem ? getFilteredViewSlots(activeSem, true) : [];
+      var allSlots = (activeSem || showOutsideTerm) ? getFilteredViewSlots(activeSem, true) : [];
       var holMap = getHolidayDatesMap(activeSem);
       var todosByDate = getTodosByDateMap();
 
@@ -8871,7 +9038,7 @@
       var endDowOffset = (lastOfMonth.getDay() + 6) % 7;
       var gridEnd = new Date(lastOfMonth.getTime() + (6 - endDowOffset) * 86400000);
 
-      var allSlots = activeSem ? getFilteredViewSlots(activeSem, true) : [];
+      var allSlots = (activeSem || showOutsideTerm) ? getFilteredViewSlots(activeSem, true) : [];
       var slotsByDate = Object.create(null);
       allSlots.forEach(function (s) {
         if (s.isGlobalHoliday) return;
@@ -8955,7 +9122,7 @@
       if (isNaN(anchor.getTime())) anchor = new Date();
       var year = anchor.getFullYear();
 
-      var allSlots = activeSem ? getFilteredViewSlots(activeSem, true) : [];
+      var allSlots = (activeSem || showOutsideTerm) ? getFilteredViewSlots(activeSem, true) : [];
       var countsByDate = Object.create(null);
       allSlots.forEach(function (s) {
         if (s.isGlobalHoliday) return;
@@ -9218,13 +9385,31 @@
       var idx = _plannerOpenModalStack.indexOf(id);
       if (idx !== -1) _plannerOpenModalStack.splice(idx, 1);
     }
-    function toggleDispPopover() { document.getElementById('dispWrap').classList.toggle('open'); }
+    function toggleDispPopover() {
+      closeTermsPopover();
+      var dispWrap = document.getElementById('dispWrap');
+      if (dispWrap) dispWrap.classList.toggle('open');
+    }
     document.addEventListener('click', function (e) {
-      if (!e.target.closest('#dispWrap')) document.getElementById('dispWrap').classList.remove('open');
+      if (!e.target.closest('#dispWrap')) {
+        var dispWrap = document.getElementById('dispWrap');
+        if (dispWrap) dispWrap.classList.remove('open');
+      }
+      if (!e.target.closest('#termsWrap')) {
+        closeTermsPopover();
+      }
     });
 
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
+        var termsWrap = document.getElementById('termsWrap');
+        if (termsWrap && termsWrap.classList.contains('open')) {
+          termsWrap.classList.remove('open');
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+          return;
+        }
         var dispWrap = document.getElementById('dispWrap');
         if (dispWrap && dispWrap.classList.contains('open')) {
           dispWrap.classList.remove('open');

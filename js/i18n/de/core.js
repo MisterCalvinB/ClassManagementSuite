@@ -2819,6 +2819,7 @@
   "hhGsDupChipScale": "**Notenskala-Modell** und **Schwellenwert** kopieren.",
   "hhGsDupChipCriteria": "Alle **Bewertungskriterien** und **Punkte** kopieren.",
   "hhPlannerAddTerm": "{green:**Neues Halbjahr**} mit Daten und Ferien erstellen.",
+  "hhPlannerEditTerms": "Konfigurierte **Halbjahre** bearbeiten oder das **aktive Halbjahr** wählen.",
   "hhPlannerClasses": "**Klassen**, **Wochenslots** und **Farben** konfigurieren.",
   "hhPlannerFields": "**Zusätzliche Felder** für Stundeneinträge anpassen.",
   "hhPlannerPastToggle": "Einträge **vor heute** ein- oder ausblenden.",
