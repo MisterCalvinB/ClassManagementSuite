@@ -9848,6 +9848,55 @@
     return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  window.lcGetAiContext = function () {
+    var compNames = [];
+    var descIds = Array.isArray(currentPlan.descriptorIds) ? currentPlan.descriptorIds : [];
+    descIds.forEach(function (did) {
+      var found = allCompetences.find(function (c) { return c.id === did; });
+      if (found) compNames.push((found.code ? found.code + ': ' : '') + (found.title || found.description || found.id));
+    });
+    return {
+      title: currentPlan.title || '',
+      subjectId: currentPlan.subjectId || '',
+      yearLevel: currentPlan.yearLevel || 'all',
+      targetDuration: currentPlan.targetDuration || 60,
+      unitTopic: currentPlan.unitTopic || '',
+      bigIdea: currentPlan.bigIdea || '',
+      learningObjectives: Array.isArray(currentPlan.learningObjectives) ? currentPlan.learningObjectives.slice() : [],
+      competences: compNames,
+      existingPhases: Array.isArray(currentPlan.sections) ? currentPlan.sections.map(function (s) {
+        return { title: s.title || '', duration: s.duration || 10 };
+      }) : []
+    };
+  };
+
+  window.lcApplyAiPlan = function (norm, applyMode) {
+    if (!norm) return;
+    if (applyMode === 'replace' && norm.mode === 'full') {
+      if (norm.title) currentPlan.title = norm.title;
+      if (norm.unitTopic) currentPlan.unitTopic = norm.unitTopic;
+      if (norm.bigIdea) currentPlan.bigIdea = norm.bigIdea;
+      if (norm.learningObjectives && norm.learningObjectives.length) currentPlan.learningObjectives = norm.learningObjectives.slice();
+      if (norm.materials && norm.materials.length) currentPlan.materials = norm.materials.slice();
+      if (norm.homework) currentPlan.homework = norm.homework;
+      if (norm.senAccommodations) currentPlan.senAccommodations = norm.senAccommodations;
+      currentPlan.sections = norm.sections.slice();
+    } else {
+      if (!currentPlan.title && norm.title) currentPlan.title = norm.title;
+      if (!currentPlan.unitTopic && norm.unitTopic) currentPlan.unitTopic = norm.unitTopic;
+      if (!currentPlan.bigIdea && norm.bigIdea) currentPlan.bigIdea = norm.bigIdea;
+      if ((!currentPlan.learningObjectives || !currentPlan.learningObjectives.length) && norm.learningObjectives && norm.learningObjectives.length) {
+        currentPlan.learningObjectives = norm.learningObjectives.slice();
+      }
+      if (!Array.isArray(currentPlan.sections)) currentPlan.sections = [];
+      norm.sections.forEach(function (sec) {
+        currentPlan.sections.push(sec);
+      });
+    }
+    isDirty = true;
+    renderPlan();
+  };
+
   if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
     try {
       var _dataChannel = new BroadcastChannel('cmt_data_sync');

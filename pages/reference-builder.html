@@ -21,6 +21,10 @@
   <script src="../js/shared/tag-link-modal.js"></script>
   <script src="../js/shared/export-styles-service.js"></script>
   <script src="../js/shared/export-lang-service.js"></script>
+  <script src="../js/shared/dev-features.js"></script>
+  <script src="../js/shared/slm-service.js"></script>
+  <script src="../js/shared/slm-model-modal.js"></script>
+  <script src="../js/shared/ai-generator-modal.js"></script>
   <script src="../modules/marked/marked.umd.js"></script>
   <script src="../modules/katex/dist/katex.min.js"></script>
 </head>
@@ -76,6 +80,7 @@
           <input type="text" id="rb-filter-year" class="rb-input rb-filter-sm" data-i18n-placeholder="rbFilterYear" placeholder="Year / Grade" />
           <input type="text" id="rb-filter-subdisc" class="rb-input rb-filter-sm" data-i18n-placeholder="rbFilterSubDisc" placeholder="Sub-discipline" />
           <button type="button" class="rb-btn rb-btn-sage" data-rb-action="new-manual" data-i18n="rbNewManualBtn">+ New Reference</button>
+          <button type="button" class="rb-btn rb-btn-amber" data-rb-action="ai-generate-manual" data-dev-feature="aiReferenceBuilder"><img src="../assets/icons/sparkles.svg" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="rbAiGenerateManualBtn">AI Generate…</span></button>
         </div>
 
         <div id="rb-cards-grid" class="rb-cards-grid"></div>
@@ -123,6 +128,8 @@
             <input type="text" id="rb-chapter-subdisc" class="rb-input rb-filter-sm" data-i18n-placeholder="rbSubDiscPh" placeholder="Sub-discipline" />
           </div>
           <div class="rb-workspace-actions">
+            <button type="button" class="rb-btn rb-btn-amber rb-btn-sm" data-rb-action="ai-generate-topic" data-dev-feature="aiReferenceBuilder"><img src="../assets/icons/sparkles.svg" alt="" style="width:12px;height:12px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="rbAiGenerateTopicBtn">AI Topic…</span></button>
+            <button type="button" class="rb-btn rb-btn-sm" data-rb-action="ai-generate-module" data-dev-feature="aiReferenceBuilder"><img src="../assets/icons/sparkles.svg" alt="" style="width:12px;height:12px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="rbAiGenerateModuleBtn">+ AI Module…</span></button>
             <button type="button" class="rb-btn rb-btn-sm" data-rb-action="save-manual" data-i18n="rbSaveBtn">Save</button>
             <button type="button" class="rb-btn rb-btn-amber rb-btn-sm" data-rb-action="open-export-modal" data-i18n="rbExportBtn">Export</button>
             <button type="button" class="rb-btn rb-btn-sm" data-rb-action="toggle-preview" data-i18n="rbPreviewBtn">Preview</button>
@@ -372,6 +379,7 @@
   <script src="../js/reference-builder/rb-module-types.js"></script>
   <script src="../js/reference-builder/rb-quiz-media.js"></script>
   <script src="../js/reference-builder/rb-exporter.js"></script>
+  <script src="../js/reference-builder/rb-ai.js"></script>
   <script src="../js/pages/reference-builder.js"></script>
   <script src="../js/pages/reference-builder-events.js"></script>
 </body>

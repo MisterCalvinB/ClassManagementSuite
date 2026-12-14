@@ -487,7 +487,7 @@
   "ht_cs_q4": "Kann ich integrierte Themen bearbeiten oder eigene importieren und teilen?",
   "ht_cs_a4": "<p>Integrierte Themen sind schreibgeschützt—klicken Sie auf <img src='../assets/icons/copy.svg' class='ht-inline-icon' alt='' /> <strong>Duplizieren</strong>, um eine bearbeitbare Kopie zu erstellen. Außerdem stehen <img src='../assets/icons/undo.svg' class='ht-inline-icon' alt='' /> <strong>Rückgängig</strong>, <img src='../assets/icons/upload.svg' class='ht-inline-icon' alt='' /> <strong>.css importieren</strong> und <img src='../assets/icons/download.svg' class='ht-inline-icon' alt='' /> <strong>.css herunterladen</strong> bereit.</p>",
   "ht_cs_q5": "Wie wende ich ein eigenes Thema beim Export aus einem anderen Tool an?",
-  "ht_cs_a5": "<p>Wählen Sie im Export-Dialog oder in der Vorschauleiste eines unterstützten Tools Ihr gespeichertes Thema aus der Stil-Auswahl oder klicken Sie auf <strong>CSS Studio öffnen</strong>.</p>",
+  "ht_cs_a5": "<p>Wählen Sie im Export-Dialog oder in der Vorschauleiste eines unterstützten Tools Ihr gespeichertes Thema aus der Stil-Auswahl oder klicken Sie auf <strong>CSS Studio öffnen</strong>. Sie können auch in CSS Studio auf <strong>Auf alle Exporte anwenden</strong> klicken oder Standard- und App-spezifische Stile unter <strong>Allgemeine Einstellungen → Export-CSS &amp; Themen</strong> festlegen.</p>",
   "ht_sec_ais_title": "AI Studio",
   "ht_sec_ais_desc": "Nutzen Sie lokale Offline-KI-Modelle für Prompts, Unterrichtsmaterialien und Sprachausgabe.",
   "ht_ais_q1": "Funktioniert AI Studio offline und wie richte ich lokale Modelle ein?",

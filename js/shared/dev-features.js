@@ -19,7 +19,10 @@
     'aiBoard',
     'aiDocumentEditor',
     'aiGradeSheet',
-    'aiParticipationTracker'
+    'aiParticipationTracker',
+    'aiLessonCreator',
+    'aiTestCreator',
+    'aiReferenceBuilder'
   ];
 
   var _listeners = [];

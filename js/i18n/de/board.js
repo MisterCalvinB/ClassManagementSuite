@@ -1260,5 +1260,13 @@
   "conAiLoadingModel": "KI-Modell wird geladen...",
   "conAiFailed": "Vorschläge konnten nicht generiert werden.",
   "conAiAddedCount": "{n} KI-Vorschläge hinzugefügt",
-  "conAiNoNewItems": "Keine neuen Vorschläge gefunden."
+  "conAiNoNewItems": "Keine neuen Vorschläge gefunden.",
+  "searchAiPillFrequency": "Häufigkeit & Verteilung",
+  "searchAiPillSenses": "Bedeutung im Kontext",
+  "searchAiPillPatterns": "Kollokationen & Muster",
+  "searchAiPillTeaching": "Unterrichtsideen",
+  "drAiPillReadability": "Lesbarkeit & Rhythmus",
+  "drAiPillLexical": "Wortschatz & Dialog",
+  "drAiPillCharacters": "Figuren & Themen",
+  "drAiPillCollocations": "Kollokationen & Muster"
 });

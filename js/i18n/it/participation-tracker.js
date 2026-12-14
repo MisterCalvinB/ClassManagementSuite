@@ -482,5 +482,9 @@
   "ptAiReportFallbackNotice": "Generazione IA non riuscita; caricato il riepilogo istantaneo.",
   "ptAiReportNoGroup": "Seleziona prima un gruppo per generare un report IA.",
   "ptAiReportCopiedToast": "Report copiato negli appunti.",
-  "ptAiReportPdfSavedToast": "PDF salvato."
+  "ptAiReportPdfSavedToast": "PDF salvato.",
+  "ptAiPillEngagement": "Partecipazione e slancio",
+  "ptAiPillEquity": "Equità chiamate e assenze",
+  "ptAiPillBadges": "Pattern dei badge",
+  "ptAiPillRecs": "Prossimi passi didattici"
 });

@@ -18,6 +18,14 @@
   var _navAiPct = null;
   var _rafRenderPending = false;
   var _pendingMarkdownBuffer = '';
+  var _lastGenOpts = null;
+
+  var _PT_FOCUS_OPTIONS = [
+    { id: 'engagement', labelKey: 'ptAiPillEngagement', label: 'Engagement & Momentum', section: 'Engagement & Participation Diagnosis' },
+    { id: 'equity', labelKey: 'ptAiPillEquity', label: 'Pick Equity & Attendance', section: 'Equity, Attendance & Pick Distribution' },
+    { id: 'badges', labelKey: 'ptAiPillBadges', label: 'Badge Patterns', section: 'Badge & Session Tag Patterns' },
+    { id: 'recommendations', labelKey: 'ptAiPillRecs', label: 'Teaching Next Steps', section: 'Actionable Teaching Recommendations' }
+  ];
 
   function _t(key, fallback) {
     if (typeof global.t === 'function') {
@@ -577,16 +585,39 @@
     return lines.join('\n');
   }
 
-  function _buildSlmPrompt(payload, lang) {
+  function _buildSlmPrompt(payload, lang, opts) {
     var langName = _getLangName(lang);
+    var customQ = (opts && opts.customQuestion) ? String(opts.customQuestion).trim() : '';
+    var focusIds = (opts && Array.isArray(opts.focusIds) && opts.focusIds.length)
+      ? opts.focusIds
+      : _PT_FOCUS_OPTIONS.map(function (o) { return o.id; });
+
+    if (customQ) {
+      var qSysPrompt = 'You are an experienced pedagogical analyst. Answer the teacher\'s specific question in ' + langName + ' concisely and directly, ' +
+        'strictly grounded in the provided classroom participation JSON data. Interpret what the numbers mean rather than reciting raw numbers. Never invent data.';
+      var qUserPrompt = 'Teacher question: "' + customQ + '"\n\nData:\n' + JSON.stringify(payload);
+      return { systemPrompt: qSysPrompt, userPrompt: qUserPrompt };
+    }
+
+    var selectedSections = _PT_FOCUS_OPTIONS
+      .filter(function (o) { return focusIds.indexOf(o.id) !== -1; })
+      .map(function (o, idx) { return (idx + 1) + ') ' + o.section; });
+
     var systemPrompt = 'You are an experienced pedagogical analyst. Write a concise, insightful bullet-point participation analysis in ' + langName + '. ' +
       'IMPORTANT: Focus on INTERPRETING what the numbers mean, NOT listing raw statistics. Never write bullets that merely recite a number (like "Total Pluses: 12"). ' +
-      'Instead, diagnose engagement balance (mean vs median skew, polarization, chronological momentum), pick equity and attendance impact, ' +
-      'recurring positive/negative badge patterns, and actionable teaching next steps. Cite numbers only briefly in parentheses as evidence. Never invent data. ' +
-      'Use Markdown ## headings for these 4 sections: 1) Engagement & Participation Diagnosis, 2) Equity, Attendance & Pick Distribution, 3) Badge & Session Tag Patterns, 4) Actionable Teaching Recommendations.';
+      'Cite numbers only briefly in parentheses as evidence. Never invent data. ' +
+      'Include ONLY these Markdown ## sections: ' + selectedSections.join(', ') + '.';
 
     var userPrompt = 'Interpret and analyze this classroom participation data in ' + langName + ' (focus on meaning and patterns, not raw number lists):\n' + JSON.stringify(payload);
     return { systemPrompt: systemPrompt, userPrompt: userPrompt };
+  }
+
+  function _buildPtFallbackWithOpts(payload, lang, opts) {
+    var md = buildPtFallbackBulletReport(payload, lang);
+    if (opts && opts.customQuestion) {
+      md = '> **' + _t('aiOptQuestionFallbackNotice', 'Local AI is not loaded; showing relevant participation metrics for your question:') + '** ' + opts.customQuestion + '\n\n' + md;
+    }
+    return md;
   }
 
   function _renderMarkdownToHtml(md) {
@@ -653,9 +684,13 @@
     var stopBtn = document.getElementById('pt-ai-report-stop');
     var regenBtn = document.getElementById('pt-ai-report-regen');
     var fallbackBtn = document.getElementById('pt-ai-report-template');
+    var optEl = document.getElementById('pt-ai-report-options');
     if (stopBtn) stopBtn.classList.toggle('hidden', !_isGenerating);
     if (regenBtn) regenBtn.disabled = _isGenerating;
     if (fallbackBtn) fallbackBtn.disabled = _isGenerating;
+    if (optEl && global.AiReportOptions && typeof global.AiReportOptions.setBusy === 'function') {
+      global.AiReportOptions.setBusy(optEl, _isGenerating);
+    }
   }
 
   function _setViewMode(mode) {
@@ -692,10 +727,14 @@
     return editorEl ? editorEl.value : _pendingMarkdownBuffer;
   }
 
-  async function _runGeneration(forceTemplate) {
+  async function _runGeneration(forceTemplate, opts) {
     var payload = collectPtAiReportPayload(_activeScope);
     if (!payload) return;
     var lang = _getReportLang();
+    var effectiveOpts = opts || _lastGenOpts || {
+      focusIds: (global.AiReportOptions ? global.AiReportOptions.getSelectedFocusIds('participationTracker', _PT_FOCUS_OPTIONS) : _PT_FOCUS_OPTIONS.map(function (o) { return o.id; }))
+    };
+    _lastGenOpts = effectiveOpts;
 
     if (_isGenerating && global.SlmService && typeof global.SlmService.abort === 'function') {
       try { global.SlmService.abort(); } catch (_) {}
@@ -703,7 +742,7 @@
 
     var hasSlm = Boolean(!forceTemplate && global.SlmService && typeof global.SlmService.generateText === 'function');
     if (!hasSlm) {
-      var fb0 = buildPtFallbackBulletReport(payload, lang);
+      var fb0 = _buildPtFallbackWithOpts(payload, lang, effectiveOpts);
       _pendingMarkdownBuffer = fb0;
       _syncPreviewFromMarkdown(fb0);
       _setGeneratingUi(false);
@@ -718,7 +757,7 @@
       var readyRes = await global.SlmService.ensureReady({ promptDownloadIfMissing: false });
       if (reqId !== _activeReqId) return;
       if (!readyRes || !readyRes.ok) {
-        var noModelMd = buildPtFallbackBulletReport(payload, lang);
+        var noModelMd = _buildPtFallbackWithOpts(payload, lang, effectiveOpts);
         _pendingMarkdownBuffer = noModelMd;
         _syncPreviewFromMarkdown(noModelMd);
         _setGeneratingUi(false);
@@ -727,7 +766,7 @@
       }
     }
 
-    var prompts = _buildSlmPrompt(payload, lang);
+    var prompts = _buildSlmPrompt(payload, lang, effectiveOpts);
     var alreadyReady = Boolean(global.SlmService.isReady && global.SlmService.isReady());
     _pendingMarkdownBuffer = '';
     var previewEl = document.getElementById('pt-ai-report-preview');
@@ -770,12 +809,12 @@
         throw new Error((res && res.error) || 'SLM generation failed');
       }
       var finalText = (res && res.text) ? String(res.text).trim() : _pendingMarkdownBuffer.trim();
-      if (!finalText) finalText = buildPtFallbackBulletReport(payload, lang);
+      if (!finalText) finalText = _buildPtFallbackWithOpts(payload, lang, effectiveOpts);
       _pendingMarkdownBuffer = finalText;
       _syncPreviewFromMarkdown(finalText);
     } catch (err) {
       if (reqId !== _activeReqId) return;
-      var fb = buildPtFallbackBulletReport(payload, lang);
+      var fb = _buildPtFallbackWithOpts(payload, lang, effectiveOpts);
       _pendingMarkdownBuffer = fb;
       _syncPreviewFromMarkdown(fb);
       _setModalModeBadge(_t('ptAiReportModeInstant', 'Instant Summary'), false);
@@ -792,6 +831,22 @@
     }
   }
 
+  function _mountPtOptions() {
+    var optEl = document.getElementById('pt-ai-report-options');
+    if (optEl && global.AiReportOptions && typeof global.AiReportOptions.mount === 'function') {
+      global.AiReportOptions.mount(optEl, {
+        toolKey: 'participationTracker',
+        focusOptions: _PT_FOCUS_OPTIONS,
+        onGenerate: function (focusIds) {
+          _runGeneration(false, { focusIds: focusIds });
+        },
+        onAskQuestion: function (questionText, focusIds) {
+          _runGeneration(false, { focusIds: focusIds, customQuestion: questionText });
+        }
+      });
+    }
+  }
+
   function openPtAiReportModal() {
     if (global.DevFeatures && typeof global.DevFeatures.isEnabled === 'function' && !global.DevFeatures.isEnabled('aiParticipationTracker')) return;
     if (typeof currentGroupId === 'undefined' || !currentGroupId) {
@@ -799,8 +854,10 @@
       return;
     }
     _activeScope = (typeof currentStudentName !== 'undefined' && currentStudentName) ? _activeScope : 'group';
+    _lastGenOpts = null;
     _syncScopeButtons();
     _setViewMode('preview');
+    _mountPtOptions();
 
     var titleEl = document.getElementById('pt-ai-report-title');
     if (titleEl) {
@@ -810,7 +867,15 @@
 
     var overlay = document.getElementById('pt-ai-report-overlay');
     if (overlay) overlay.classList.add('active');
-    _runGeneration(false);
+    _pendingMarkdownBuffer = '';
+    var editorEl = document.getElementById('pt-ai-report-editor');
+    var previewEl = document.getElementById('pt-ai-report-preview');
+    if (editorEl) editorEl.value = '';
+    if (previewEl) {
+      previewEl.innerHTML = '<p class="pt-ai-empty">' + _esc(_t('aiOptReadyPrompt', 'Select focus areas above or ask a custom question, then click Generate.')) + '</p>';
+    }
+    _setGeneratingUi(false);
+    _setModalModeBadge(_t('gsAiReportModeReady', 'Ready'), false);
   }
 
   function closePtAiReportModal() {

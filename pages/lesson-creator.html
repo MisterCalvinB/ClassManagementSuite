@@ -30,6 +30,11 @@
   <script src="../js/shared/tag-link-modal.js"></script>
   <script src="../js/shared/export-styles-service.js"></script>
   <script src="../js/shared/export-lang-service.js"></script>
+  <script src="../js/shared/dev-features.js"></script>
+  <script src="../js/shared/slm-service.js"></script>
+  <script src="../js/shared/slm-model-modal.js"></script>
+  <script src="../js/shared/ai-generator-modal.js"></script>
+  <script src="../js/pages/lesson-creator-ai.js"></script>
 </head>
 <body data-neo-hover-all="1">
   <div class="app-container">
@@ -96,6 +101,7 @@
           <button class="nav-pop-item" data-lcev-25="1"><span data-i18n="lcExportBoard">Export to Board (Mindmap)…</span></button>
           <button class="nav-pop-item" data-lcev-26="1"><span data-i18n="lcLinkPlanner">Link to Planner Slot…</span></button>
           <button class="nav-pop-item" data-lcev-27="1"><span data-i18n="lcBtnCompetencePortfolio">Competence Portfolio…</span></button>
+          <button class="nav-pop-item" id="btnLcAiGenerateMenu" data-dev-feature="aiLessonCreator"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="lcAiGenerateBtn">Generate with AI…</span></button>
           <hr class="nav-pop-sep">
           <button class="nav-pop-item" data-lcev-28="1"><span data-i18n="lcOpenCompetenceDb">Open Competences Database…</span></button>
           <button class="nav-pop-item" data-lcev-29="1"><span data-i18n="lcOpenPhaseDb">Open Phases DB…</span></button>
@@ -239,6 +245,8 @@
         <div class="add-phase-bar">
           <button class="neo-btn primary" data-lcev-68="1">+ <span data-i18n="lcAddPhase">Add Phase</span></button>
           <button class="neo-btn" data-lcev-69="1"><span data-i18n="lcLoadTemplate">Load Template…</span></button>
+          <button class="neo-btn" id="btnLcAiGenerateBar" data-dev-feature="aiLessonCreator" style="background:#e2c96e;"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="lcAiGenerateLessonBtn">AI Generate Lesson…</span></button>
+          <button class="neo-btn" id="btnLcAiPhaseBar" data-dev-feature="aiLessonCreator"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="lcAiGeneratePhaseBtn">+ AI Phase…</span></button>
         </div>
       </div>
 

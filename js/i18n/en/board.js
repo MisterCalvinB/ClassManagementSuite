@@ -1260,5 +1260,13 @@
   "conAiLoadingModel": "Loading AI model...",
   "conAiFailed": "Could not generate suggestions.",
   "conAiAddedCount": "Added {n} AI suggestions",
-  "conAiNoNewItems": "No new suggestions found."
+  "conAiNoNewItems": "No new suggestions found.",
+  "searchAiPillFrequency": "Frequency & Distribution",
+  "searchAiPillSenses": "Contextual Senses",
+  "searchAiPillPatterns": "Collocations & Patterns",
+  "searchAiPillTeaching": "Teaching Ideas",
+  "drAiPillReadability": "Readability & Rhythm",
+  "drAiPillLexical": "Lexical & Dialogue",
+  "drAiPillCharacters": "Characters & Themes",
+  "drAiPillCollocations": "Collocations & Patterns"
 });

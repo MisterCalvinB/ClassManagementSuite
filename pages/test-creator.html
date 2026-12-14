@@ -27,6 +27,10 @@
   <script src="../js/shared/test-creator-service.js"></script>
   <script src="../js/shared/export-styles-service.js"></script>
   <script src="../js/shared/export-lang-service.js"></script>
+  <script src="../js/shared/dev-features.js"></script>
+  <script src="../js/shared/slm-service.js"></script>
+  <script src="../js/shared/slm-model-modal.js"></script>
+  <script src="../js/shared/ai-generator-modal.js"></script>
   <script src="../modules/xlsx.min.js"></script>
   <style>
     @keyframes tcPulseCard {
@@ -118,6 +122,7 @@
           <button class="nav-pop-item" data-tcev-35="1"><img src="../assets/icons/links.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="tcManageSequences">Unit Sequences…</span></button>
           <button class="nav-pop-item" data-tcev-36="1"><img src="../assets/icons/links.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="tcPullFromLesson">Pull from Lesson Plan…</span></button>
           <button class="nav-pop-item" data-tcev-37="1"><img src="../assets/icons/links.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="tcGenerateRevisionMindmap">Generate Revision Mindmap…</span></button>
+          <button class="nav-pop-item" id="btnTcAiGenerateMenu" data-dev-feature="aiTestCreator"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="tcAiGenerateBtn">Generate with AI…</span></button>
         </div>
       </div>
 
@@ -170,6 +175,7 @@
           <button class="neo-btn sm" id="drawerToggleBtn" data-tcev-53="1" data-hover-help="Toggle Resource Drawer (Ctrl+B)" data-i18n-help="tcToggleDrawerTooltip"><img src="../assets/icons/folder.svg" class="btn-icon" alt="" style="width:13px;height:13px;" /> <span data-i18n="tcDrawerBtn">Resources</span></button>
           <button class="neo-btn sm" data-tcev-54="1" data-hover-help="Test Models &amp; Templates" data-i18n-help="tcTemplatesTooltip"><img src="../assets/icons/copy.svg" class="btn-icon" alt="" style="width:13px;height:13px;" /> <span data-i18n="tcTemplates">Templates</span></button>
           <button class="neo-btn sm" data-tcev-55="1" data-hover-help="Open Saved Test" data-i18n-help="tcOpenSavedTestTooltip"><img src="../assets/icons/folder.svg" class="btn-icon" alt="" style="width:13px;height:13px;" /> <span data-i18n="btnOpen">Open</span></button>
+          <button class="neo-btn sm" id="btnTcAiGenerateTop" data-dev-feature="aiTestCreator" style="background:#e2c96e;"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" style="width:13px;height:13px;" /> <span data-i18n="tcAiGenerateShortBtn">AI Generate</span></button>
           <button class="neo-btn primary sm" data-tcev-56="1"><span data-i18n="btnSave">Save</span></button>
           <button class="neo-btn teal sm" data-tcev-57="1"><span data-i18n="tcBtnGradeSheet">Grade Sheet</span></button>
           <button class="neo-btn sm" id="btn-tc-unit-seq" data-tcev-58="1" data-hover-help="Manage Unit Sequence" data-i18n-help="tcUnitSeqTooltip" style="background:#fef08a;color:#713f12;font-weight:800;border-color:#ca8a04;display:inline-flex;align-items:center;gap:4px;"><img src="../assets/icons/links.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-1px;" /><span data-i18n="tcUnitSequence">Unit:</span> <span id="tcUnitSeqDisplay" data-i18n="tcNone">None</span></button>
@@ -450,6 +456,7 @@
               <button class="neo-btn sm" style="background:#f3e8ff;color:#6b21a8;border-color:#9333ea;" data-tcev-116="1">+ <span data-i18n="tcBtnCustomBlock">Custom Block</span></button>
               <button class="neo-btn sm" style="background:#e2e8f0;color:#1e293b;border-color:#475569;" data-tcev-117="1">+ <span data-i18n="tcBtnLineBlock">Line Block</span></button>
               <button class="neo-btn sm" style="background:#fee2e2;color:#991b1b;border-color:#dc2626;" data-tcev-118="1">+ <span data-i18n="tcBtnPdfBlock">PDF Document</span></button>
+              <button class="neo-btn sm" id="btnTcAiExerciseBar" data-dev-feature="aiTestCreator" style="background:#e2c96e;"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="tcAiGenerateExerciseBtn">+ AI Exercise…</span></button>
             </div>
           </div>
         </div>
@@ -2716,6 +2723,7 @@
   <script src="../js/test-creator/tc-banks-and-rubrics.js"></script>
   <script src="../js/test-creator/tc-styles-and-preview.js"></script>
   <script src="../js/test-creator/tc-sequences-and-storage.js"></script>
+  <script src="../js/test-creator/tc-ai.js"></script>
   <script src="../js/pages/test-creator.js"></script>
   <script src="../js/pages/test-creator-events.js"></script>
 </body>

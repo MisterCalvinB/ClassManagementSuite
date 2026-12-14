@@ -1134,10 +1134,9 @@ html, body {
 
 /* ── Live Preview Element Inspector ── */
 .cs-inspector-pill {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 12px;
+  position: relative;
+  flex: 0 0 auto;
+  margin: 8px 12px 12px;
   z-index: 25;
   background: #ffffff;
   border: 2px solid #333333;
@@ -1214,10 +1213,60 @@ html, body {
   cursor: pointer;
 }
 
+.cs-insp-chip.has-rule::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #4d9e6f;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
 .cs-insp-chip.active {
   background: #e2c96e;
   color: #111111;
   box-shadow: 1px 1px 0 #555555;
+}
+
+.cs-insp-rule-status {
+  font-size: 0.62rem;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1.5px solid #333333;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.cs-insp-rule-status.existing {
+  background: #dcfce7;
+  color: #166534;
+  border-color: #6abf8e;
+}
+
+.cs-insp-rule-status.is-new {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #e2c96e;
+}
+
+.cmt-insp-rule-edit-btn {
+  font-family: inherit;
+  font-size: 0.62rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1.5px solid #333333;
+  background: #e2c96e;
+  color: #111111;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.cmt-insp-rule-edit-btn:hover {
+  background: #d4b84e;
 }
 
 .cs-insp-grid {
@@ -1338,6 +1387,7 @@ body.cs-detached-inspector .cs-preview-toolbar,
 body.cs-detached-inspector .cs-preview-frame-wrap,
 body.cs-detached-inspector .cs-preview-footer,
 body.cs-detached-inspector #csInspDetachBtn,
+body.cs-detached-inspector #csInspToggleBtn,
 body.cs-detached-inspector #csInspCloseBtn {
   display: none !important;
 }
@@ -1363,6 +1413,7 @@ body.cs-detached-inspector .cs-preview-stage {
 
 body.cs-detached-inspector #csInspectorPill {
   position: static;
+  margin: 0;
   display: flex !important;
   height: 100%;
   border: none;

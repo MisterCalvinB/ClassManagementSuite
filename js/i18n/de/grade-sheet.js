@@ -1257,5 +1257,22 @@
   "gsAiReportNoTest": "Öffnen Sie zuerst einen Test, um einen KI-Bericht zu erstellen.",
   "gsAiReportSavedToast": "Bericht in den Testdaten gespeichert.",
   "gsAiReportCopiedToast": "Bericht in die Zwischenablage kopiert.",
-  "gsReportPdfSavedToast": "PDF gespeichert."
+  "gsReportPdfSavedToast": "PDF gespeichert.",
+  "gsAiReportModeReady": "Bereit",
+  "gsAiClassSummaryBtn": "KI-Bericht",
+  "gsAiClassSummaryBtnHelp": "KI-Zusammenfassungsbericht für diese Klasse erstellen",
+  "gsAiClassSummaryTitle": "KI-Klassenübersichtsbericht",
+  "gsAiCompareBtn": "KI-Bericht",
+  "gsAiCompareBtnHelp": "KI-Vergleichsbericht für ausgewählte Klassen erstellen",
+  "gsAiCompareTitle": "KI-Klassenvergleichsbericht",
+  "gsAiPillPerformance": "Leistung & Verteilung",
+  "gsAiPillCriteria": "Kriterien & Engpässe",
+  "gsAiPillObservations": "Beobachtungs-Chips",
+  "gsAiPillRecs": "Unterrichtsimpulse",
+  "gsAiPillSemesterTrends": "Semestertrends",
+  "gsAiPillTestProgression": "Testverlauf",
+  "gsAiPillDistribution": "Streuung & Bestehensquote",
+  "gsAiPillRanking": "Klassenranking & Abstände",
+  "gsAiPillEquity": "Streuung & Bestehensquote",
+  "gsAiPillPatterns": "Beobachtungsmuster"
 });

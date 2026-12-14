@@ -482,5 +482,9 @@
   "ptAiReportFallbackNotice": "KI-Generierung fehlgeschlagen; stattdessen Sofort-Zusammenfassung geladen.",
   "ptAiReportNoGroup": "Wählen Sie zuerst eine Gruppe aus, um einen KI-Bericht zu erstellen.",
   "ptAiReportCopiedToast": "Bericht in die Zwischenablage kopiert.",
-  "ptAiReportPdfSavedToast": "PDF gespeichert."
+  "ptAiReportPdfSavedToast": "PDF gespeichert.",
+  "ptAiPillEngagement": "Beteiligung & Dynamik",
+  "ptAiPillEquity": "Aufruf-Fairness & Präsenz",
+  "ptAiPillBadges": "Abzeichen-Muster",
+  "ptAiPillRecs": "Unterrichtsimpulse"
 });

@@ -487,7 +487,7 @@
   "ht_cs_q4": "Posso modificare i temi integrati o importare e condividere i miei?",
   "ht_cs_a4": "<p>I temi integrati sono di sola lettura—fai clic su <img src='../assets/icons/copy.svg' class='ht-inline-icon' alt='' /> <strong>Duplica</strong> per creare una copia personalizzabile. Puoi anche usare <img src='../assets/icons/undo.svg' class='ht-inline-icon' alt='' /> <strong>Annulla</strong>, <img src='../assets/icons/upload.svg' class='ht-inline-icon' alt='' /> <strong>Importa .css</strong> e <img src='../assets/icons/download.svg' class='ht-inline-icon' alt='' /> <strong>Scarica .css</strong>.</p>",
   "ht_cs_q5": "Come applico un tema personalizzato quando esporto da un altro strumento?",
-  "ht_cs_a5": "<p>Nella finestra di esportazione o nella barra di anteprima di uno strumento compatibile, scegli il tuo tema dal selettore stile oppure fai clic su <strong>Apri CSS Studio</strong>.</p>",
+  "ht_cs_a5": "<p>Nella finestra di esportazione o nella barra di anteprima di uno strumento compatibile, scegli il tuo tema dal selettore stile oppure fai clic su <strong>Apri CSS Studio</strong>. Puoi anche fare clic su <strong>Applica a tutte le esportazioni</strong> in CSS Studio, oppure configurare lo stile predefinito e le eccezioni per app in <strong>Configurazione generale → CSS di esportazione e temi</strong>.</p>",
   "ht_sec_ais_title": "AI Studio",
   "ht_sec_ais_desc": "Esegui modelli IA locali offline per prompt, contenuti didattici e sintesi vocale.",
   "ht_ais_q1": "AI Studio funziona offline e come configuro i modelli locali?",

@@ -1855,5 +1855,79 @@
       return exportCompareXlsx('ods');
     }
 
+    function getCompareAiSnapshot() {
+      const selectedClasses = (appState.classes || []).filter(c => _cmpState.selectedClassIds.includes(c.id));
+      if (!selectedClasses.length) return null;
+      const classes = selectedClasses.map(classObj => {
+        ensureClassStructures(classObj);
+        const validScores = [];
+        const s1Scores = [];
+        const s2Scores = [];
+        (classObj.students || []).forEach(st => {
+          const comp = computeStudent(st, classObj);
+          if (comp.sem1Avg != null) s1Scores.push(comp.sem1Avg);
+          if (comp.sem2Avg != null) s2Scores.push(comp.sem2Avg);
+          if (_cmpState.scope === 'year' || _cmpState.scope === 'dist') {
+            if (comp.yearAvg != null) validScores.push(comp.yearAvg);
+            else if (_cmpState.scope === 'dist' && comp.sem1Avg != null) validScores.push(comp.sem1Avg);
+          } else if (_cmpState.scope === 'sem1') {
+            if (comp.sem1Avg != null) validScores.push(comp.sem1Avg);
+          } else if (_cmpState.scope === 'sem2') {
+            if (comp.sem2Avg != null) validScores.push(comp.sem2Avg);
+          } else if (_cmpState.scope === 'tests') {
+            if (_cmpState.testIndex === 'timeline') {
+              if (comp.yearAvg != null) validScores.push(comp.yearAvg);
+            } else {
+              const tIdx = Number(_cmpState.testIndex) || 0;
+              const n1 = (classObj.testCounts && classObj.testCounts.sem1) || 0;
+              const n2 = (classObj.testCounts && classObj.testCounts.sem2) || 0;
+              if (tIdx < (n1 + n2)) {
+                const sem = tIdx < n1 ? 'sem1' : 'sem2';
+                const localIdx = tIdx < n1 ? tIdx : tIdx - n1;
+                const grade = getTestDisplayGrade(st, classObj, sem, localIdx);
+                if (grade != null) validScores.push(grade);
+              }
+            }
+          }
+        });
+        const stats = calcComprehensiveStats(validScores);
+        const passThresh = (classObj.scaleMax >= 10) ? (classObj.scaleMax / 2) : 4;
+        const passCount = validScores.filter(v => v >= passThresh).length;
+        const passRate = validScores.length ? Math.round((passCount / validScores.length) * 100) : null;
+        const s1Mean = s1Scores.length ? (s1Scores.reduce((a, b) => a + b, 0) / s1Scores.length) : null;
+        const s2Mean = s2Scores.length ? (s2Scores.reduce((a, b) => a + b, 0) / s2Scores.length) : null;
+        const topChips = typeof getTopObservationChips === 'function'
+          ? getTopObservationChips(classObj, { semester: _cmpState.scope === 'sem1' ? 'sem1' : (_cmpState.scope === 'sem2' ? 'sem2' : 'all'), limit: 6 })
+          : [];
+        return {
+          className: classObj.name || 'Class',
+          level: classObj.level || '',
+          year: classObj.year || '',
+          studentCount: (classObj.students || []).length,
+          gradedCount: validScores.length,
+          mean: stats.mean,
+          median: stats.median,
+          min: stats.min,
+          max: stats.max,
+          passThreshold: passThresh,
+          passRate: passRate,
+          s1Mean: s1Mean,
+          s2Mean: s2Mean,
+          topChips: (Array.isArray(topChips) ? topChips : []).slice(0, 5).map(ch => ({
+            name: ch.name,
+            kind: ch.kind || '',
+            percentage: ch.percentage || 0
+          }))
+        };
+      });
+      return {
+        scope: _cmpState.scope || 'year',
+        testIndex: _cmpState.testIndex,
+        classCount: classes.length,
+        classes: classes
+      };
+    }
+
     window.openCompareClassesScreen = openCompareClassesScreen;
+    window.getCompareAiSnapshot = getCompareAiSnapshot;
 

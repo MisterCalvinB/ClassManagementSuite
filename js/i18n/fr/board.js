@@ -1261,5 +1261,13 @@
   "conAiLoadingModel": "Chargement du modèle IA...",
   "conAiFailed": "Impossible de générer des suggestions.",
   "conAiAddedCount": "{n} suggestions IA ajoutées",
-  "conAiNoNewItems": "Aucune nouvelle suggestion trouvée."
+  "conAiNoNewItems": "Aucune nouvelle suggestion trouvée.",
+  "searchAiPillFrequency": "Fréquence & répartition",
+  "searchAiPillSenses": "Sens en contexte",
+  "searchAiPillPatterns": "Collocations & schémas",
+  "searchAiPillTeaching": "Pistes pédagogiques",
+  "drAiPillReadability": "Lisibilité & rythme",
+  "drAiPillLexical": "Lexique & dialogue",
+  "drAiPillCharacters": "Personnages & thèmes",
+  "drAiPillCollocations": "Collocations & schémas"
 });

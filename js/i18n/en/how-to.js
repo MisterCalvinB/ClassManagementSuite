@@ -487,7 +487,7 @@
   "ht_cs_q4": "Can I edit built-in themes, or import and share my own?",
   "ht_cs_a4": "<p>Built-in themes are read-only so you never lose defaults—click <img src='../assets/icons/copy.svg' class='ht-inline-icon' alt='' /> <strong>Duplicate</strong> to create an editable custom copy. You can also use <img src='../assets/icons/undo.svg' class='ht-inline-icon' alt='' /> <strong>Undo</strong>, <img src='../assets/icons/upload.svg' class='ht-inline-icon' alt='' /> <strong>Import .css</strong>, and <img src='../assets/icons/download.svg' class='ht-inline-icon' alt='' /> <strong>Download .css</strong> to share themes.</p>",
   "ht_cs_q5": "How do I apply a custom theme when exporting from another tool?",
-  "ht_cs_a5": "<p>In any supported tool's export dialog or preview bar, choose your saved theme from the style selector dropdown, or click <strong>Open CSS Studio</strong> right from the style menu to tweak it.</p>",
+  "ht_cs_a5": "<p>In any supported tool's export dialog or preview bar, choose your saved theme from the style selector dropdown, or click <strong>Open CSS Studio</strong> right from the style menu to tweak it. You can also click <strong>Apply to All Exports</strong> in CSS Studio, or configure the global default and per-app overrides in <strong>General Config → Export CSS &amp; Themes</strong>.</p>",
   "ht_sec_ais_title": "AI Studio",
   "ht_sec_ais_desc": "Run offline local AI models for prompting, classroom content creation, and text-to-speech voices.",
   "ht_ais_q1": "Does AI Studio work offline and how do I set up local models?",

@@ -853,6 +853,18 @@
         handlers.onJumpToLine(rule.startLine, rule);
       });
     }
+    if (rule.editable && handlers && typeof handlers.onSelectRule === 'function') {
+      var editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'cmt-insp-rule-edit-btn';
+      editBtn.textContent = tr('inspTabEdit', 'Edit');
+      editBtn.title = tr('csInspEditRuleTitle', 'Edit this rule');
+      editBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        handlers.onSelectRule(rule.matchedSelector || rule.selector, rule);
+      });
+      head.appendChild(editBtn);
+    }
     head.appendChild(meta);
     card.appendChild(head);
 

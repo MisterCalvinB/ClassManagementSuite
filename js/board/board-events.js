@@ -6705,7 +6705,7 @@
           'dr-project-passages-btn': function () { window.DistantReadingUI.projectPassagesToBoard(); },
           'dr-run-compare-btn': function () { window.DistantReadingUI.runComparison(); },
           'dr-project-compare-btn': function () { window.DistantReadingUI.projectComparisonToBoard(); },
-          'dr-ai-summary-btn': function () { window.DistantReadingUI.runAiSummary(); },
+          'dr-ai-summary-btn': function () { if (window.DistantReadingUI.openAiReportPanel) window.DistantReadingUI.openAiReportPanel(); else window.DistantReadingUI.runAiSummary(); },
           'dr-ai-export-html-btn': function () { window.DistantReadingUI.exportAiReport('html'); },
           'dr-ai-export-md-btn': function () { window.DistantReadingUI.exportAiReport('md'); },
           'dr-ai-close-btn': function () { window.DistantReadingUI.closeAiReport(); },

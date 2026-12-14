@@ -1257,5 +1257,22 @@
   "gsAiReportNoTest": "Apri prima una verifica per generare un report IA.",
   "gsAiReportSavedToast": "Report salvato nei dati della verifica.",
   "gsAiReportCopiedToast": "Report copiato negli appunti.",
-  "gsReportPdfSavedToast": "PDF salvato."
+  "gsReportPdfSavedToast": "PDF salvato.",
+  "gsAiReportModeReady": "Pronto",
+  "gsAiClassSummaryBtn": "Report IA",
+  "gsAiClassSummaryBtnHelp": "Genera un report IA riepilogativo della classe",
+  "gsAiClassSummaryTitle": "Report IA riepilogo classe",
+  "gsAiCompareBtn": "Report IA",
+  "gsAiCompareBtnHelp": "Genera un report IA comparativo tra le classi selezionate",
+  "gsAiCompareTitle": "Report IA confronto classi",
+  "gsAiPillPerformance": "Rendimento e distribuzione",
+  "gsAiPillCriteria": "Criteri e criticità",
+  "gsAiPillObservations": "Tag di osservazione",
+  "gsAiPillRecs": "Prossimi passi didattici",
+  "gsAiPillSemesterTrends": "Andamento semestri",
+  "gsAiPillTestProgression": "Progressione verifiche",
+  "gsAiPillDistribution": "Dispersione e sufficienze",
+  "gsAiPillRanking": "Classifica e divari",
+  "gsAiPillEquity": "Dispersione e sufficienze",
+  "gsAiPillPatterns": "Pattern di osservazione"
 });

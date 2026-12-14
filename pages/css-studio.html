@@ -359,14 +359,12 @@
                 <span class="cs-insp-tab-count" id="csInspCascadeCount">0</span>
               </button>
               <button type="button" class="cs-insp-tab" data-insp-tab="computed" role="tab" aria-selected="false" data-i18n="inspTabComputed">Computed</button>
-              <button type="button" class="cs-btn cs-btn-sm cs-insp-toggle-inline" id="csInspToggleBtn" title="Toggle drawer">
-                <img src="../assets/icons/sliders.svg" alt="" />
-              </button>
             </div>
             <div class="cs-insp-tab-panel" id="csInspTabEdit">
               <div class="cs-insp-row">
                 <label class="cs-insp-lbl" for="csInspSelector" data-i18n="deInspSelector">Selector</label>
                 <input id="csInspSelector" class="cs-input cs-insp-sel-inp" type="text" spellcheck="false" />
+                <span class="cs-insp-rule-status" id="csInspRuleStatus"></span>
                 <button type="button" class="cs-btn cs-btn-sm cs-insp-imp-btn" id="csInspImpBtn" aria-pressed="false" title="Toggle !important">!important</button>
               </div>
               <div class="cs-insp-chips" id="csInspChips"></div>
@@ -415,7 +413,7 @@
                 <span class="cs-insp-lbl" data-i18n="deInspAlign">Align</span>
                 <div class="cs-insp-seg" id="csInspAlignGroup">
                   <button type="button" class="cs-insp-seg-btn" data-align="left" title="Left"><img src="../assets/icons/align-left.svg" alt="" /></button>
-                  <button type="button" class="cs-insp-seg-btn" data-align="center" title="Center"><img src="../assets/icons/align-center.svg" alt="" /></button>
+                  <button type="button" class="cs-insp-seg-btn" data-align="center" title="Center"><img src="../assets/icons/align-center-h.svg" alt="" /></button>
                   <button type="button" class="cs-insp-seg-btn" data-align="right" title="Right"><img src="../assets/icons/align-right.svg" alt="" /></button>
                   <button type="button" class="cs-insp-seg-btn" data-align="justify" title="Justify"><img src="../assets/icons/align-justify.svg" alt="" /></button>
                 </div>
@@ -433,6 +431,9 @@
           </div>
           <div class="cs-insp-pill-bar">
             <span class="cs-insp-tag-badge" id="csInspTagBadge">&lt;elem&gt;</span>
+            <button type="button" class="cs-btn cs-btn-sm" id="csInspToggleBtn" aria-expanded="true" title="Collapse / Expand inspector">
+              <img src="../assets/icons/chevron-down.svg" alt="" />
+            </button>
             <button type="button" class="cs-btn cs-btn-sm" id="csInspJumpBtn">CSS</button>
             <button type="button" class="cs-btn cs-btn-sm" id="csInspDetachBtn" data-i18n-title="cssStudioDetachInspector" title="Pop out inspector">
               <img src="../assets/icons/external-link.svg" alt="" />
@@ -448,6 +449,10 @@
           <button type="button" class="cs-btn" id="csSetDefaultBtn">
             <img src="../assets/icons/check.svg" alt="" />
             <span data-i18n="cssStudioSetDefault">Set as Suite Default</span>
+          </button>
+          <button type="button" class="cs-btn cs-btn-primary" id="csApplyAllBtn">
+            <img src="../assets/icons/check-circle.svg" alt="" />
+            <span data-i18n="cssStudioApplyAll">Apply to All Exports</span>
           </button>
           <button type="button" class="cs-btn cs-btn-accent" id="csTestExportBtn">
             <img src="../assets/icons/export.svg" alt="" />

@@ -412,6 +412,9 @@
       var act = actionEl.getAttribute('data-rb-action');
       if (act === 'new-subject') app.openSubjectModal('');
       else if (act === 'new-manual') app.openNewManualModal();
+      else if (act === 'ai-generate-manual') { if (typeof root.rbOpenAiGenerator === 'function') root.rbOpenAiGenerator('full', { fromLibrary: true }); }
+      else if (act === 'ai-generate-topic') { if (typeof root.rbOpenAiGenerator === 'function') root.rbOpenAiGenerator('full'); }
+      else if (act === 'ai-generate-module') { if (typeof root.rbOpenAiGenerator === 'function') root.rbOpenAiGenerator('block'); }
       else if (act === 'save-manual') await app.saveCurrentManual(false);
       else if (act === 'open-export-modal') app.openExportModal();
       else if (act === 'preview-mode-html') app.setPreviewMode('html');

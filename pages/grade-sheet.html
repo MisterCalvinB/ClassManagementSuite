@@ -288,6 +288,7 @@
           </div>
           <button id="btn-add-student" class="btn" data-i18n="gsBtnAddStudent"><img src="../assets/icons/plus.svg" class="btn-icon" alt="" /> Add Student</button>
           <button id="btn-add-test" class="btn primary" data-i18n="gsBtnAddTest"><img src="../assets/icons/plus.svg" class="btn-icon" alt="" /> Add Test</button>
+          <button id="btn-class-ai-report" class="btn" type="button" data-dev-feature="aiGradeSheet" data-hover-help="Generate an AI class summary report" data-i18n-help="gsAiClassSummaryBtnHelp"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="gsAiClassSummaryBtn">AI Report</span></button>
           <div class="dropdown dropdown-hover" id="summary-export-dropdown">
             <button id="btn-summary-export-trigger" class="btn" data-i18n="gsBtnExportReportsDropdown"><img src="../assets/icons/export.svg" class="btn-icon" alt="" /> Export &amp; Reports <span class="neo-caret" aria-hidden="true"></span></button>
             <div class="dropdown-menu hidden" id="summary-export-menu">
@@ -672,6 +673,7 @@
               </button>
             </div>
           </div>
+          <button id="btn-compare-ai-report" class="btn" type="button" data-dev-feature="aiGradeSheet" data-hover-help="Generate an AI comparison report across selected classes" data-i18n-help="gsAiCompareBtnHelp"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="gsAiCompareBtn">AI Report</span></button>
           <button class="btn" id="btn-cmp-tour-trigger" data-ev-9="1"><img src="../assets/icons/play.svg" class="btn-icon" alt="" /> Tour</button>
         </div>
       </div>
@@ -2797,6 +2799,8 @@
         </div>
       </div>
 
+      <div id="gs-ai-report-options" class="ai-opt-bar"></div>
+
       <div class="gs-ai-report-body">
         <div id="gs-ai-report-preview" class="gs-ai-report-preview"></div>
         <textarea id="gs-ai-report-editor" class="gs-ai-report-editor hidden" rows="16"></textarea>
@@ -2894,6 +2898,7 @@
   <script src="../js/grade-sheet/gs-report-templates.js"></script>
   <script src="../js/grade-sheet/gs-exports-reports.js"></script>
   <script src="../js/grade-sheet/gs-picture-export.js"></script>
+  <script src="../js/shared/ai-report-options.js"></script>
   <script src="../js/grade-sheet/gs-ai-report.js"></script>
   <script src="../js/pages/grade-sheet.js"></script>
 <!-- Credits Modal -->

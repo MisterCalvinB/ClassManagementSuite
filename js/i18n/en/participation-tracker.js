@@ -482,5 +482,9 @@
   "ptAiReportFallbackNotice": "AI generation failed; loaded instant summary instead.",
   "ptAiReportNoGroup": "Select a group first to generate an AI report.",
   "ptAiReportCopiedToast": "Report copied to clipboard.",
-  "ptAiReportPdfSavedToast": "PDF saved."
+  "ptAiReportPdfSavedToast": "PDF saved.",
+  "ptAiPillEngagement": "Engagement & Momentum",
+  "ptAiPillEquity": "Pick Equity & Attendance",
+  "ptAiPillBadges": "Badge Patterns",
+  "ptAiPillRecs": "Teaching Next Steps"
 });

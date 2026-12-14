@@ -1395,9 +1395,43 @@
   // OPTIONAL LOCAL AI SUMMARY (window.SlmService)
   // ================================================================
 
+  const _DR_FOCUS_OPTIONS = [
+    { id: 'readability', labelKey: 'drAiPillReadability', label: 'Readability & Rhythm', section: 'Readability & Sentence Rhythm' },
+    { id: 'lexical', labelKey: 'drAiPillLexical', label: 'Lexical & Dialogue', section: 'Lexical Richness & Dialogue Balance' },
+    { id: 'characters', labelKey: 'drAiPillCharacters', label: 'Characters & Themes', section: 'Characters & Thematic Weight' },
+    { id: 'collocations', labelKey: 'drAiPillCollocations', label: 'Collocations & Patterns', section: 'Collocation & Statistical Patterns' }
+  ];
+
   function closeAiReport() {
     const outEl = document.getElementById('dr-ai-summary-output');
     if (outEl) outEl.style.display = 'none';
+  }
+
+  function _mountDrAiOptions() {
+    const optEl = document.getElementById('dr-ai-report-options');
+    if (optEl && global.AiReportOptions && typeof global.AiReportOptions.mount === 'function') {
+      global.AiReportOptions.mount(optEl, {
+        toolKey: 'boardDistantReading',
+        focusOptions: _DR_FOCUS_OPTIONS,
+        onGenerate: (focusIds) => runAiSummary({ focusIds }),
+        onAskQuestion: (questionText, focusIds) => runAiSummary({ focusIds, customQuestion: questionText })
+      });
+    }
+  }
+
+  function openAiReportPanel() {
+    if (global.DevFeatures && typeof global.DevFeatures.isEnabled === 'function' && !global.DevFeatures.isEnabled('aiBoard')) {
+      return;
+    }
+    if (!state.rawText || !state.rawText.trim()) {
+      _toast(_t('charNetNoBookError', 'Please select or load a novel first.'), true);
+      return;
+    }
+    const outEl = document.getElementById('dr-ai-summary-output');
+    const bodyEl = document.getElementById('dr-ai-summary-body') || outEl;
+    if (outEl) outEl.style.display = 'block';
+    if (bodyEl) bodyEl.textContent = _t('aiOptReadyPrompt', 'Select focus areas above or ask a custom question, then click Generate.');
+    _mountDrAiOptions();
   }
 
   function _collectDistantReadingNumbers() {
@@ -1456,7 +1490,7 @@
     };
   }
 
-  async function runAiSummary() {
+  async function runAiSummary(opts) {
     if (global.DevFeatures && typeof global.DevFeatures.isEnabled === 'function' && !global.DevFeatures.isEnabled('aiBoard')) {
       return;
     }
@@ -1472,9 +1506,13 @@
     const btn = document.getElementById('dr-ai-summary-btn');
     const outEl = document.getElementById('dr-ai-summary-output');
     const bodyEl = document.getElementById('dr-ai-summary-body') || outEl;
+    const optEl = document.getElementById('dr-ai-report-options');
     if (outEl) outEl.style.display = 'block';
     if (bodyEl) bodyEl.textContent = _t('drAiGenerating', 'Analysing metrics and generating AI report...');
     if (btn) btn.disabled = true;
+    if (optEl && global.AiReportOptions && typeof global.AiReportOptions.setBusy === 'function') {
+      global.AiReportOptions.setBusy(optEl, true);
+    }
 
     try {
       if (!state.stylistics && global.DistantReadingStylistics) {
@@ -1493,12 +1531,12 @@
       const lex = d.lexical;
       const syn = d.syntax;
 
-      const sysPrompt = 'You are a quantitative literary analyst. Interpret the provided Distant Reading numbers accurately and concisely. ' +
-        'Organize your report into 4 short sections: (1) Readability & Sentence Rhythm, (2) Lexical Richness & Dialogue Balance, ' +
-        '(3) Characters & Thematic Weight, (4) Collocation & Statistical Patterns. ' +
-        'Explain what each number means for the style and difficulty of the text. Do not invent plot events, quotes, or facts not present in the numbers.';
+      const customQ = (opts && opts.customQuestion) ? String(opts.customQuestion).trim() : '';
+      const focusIds = (opts && Array.isArray(opts.focusIds) && opts.focusIds.length)
+        ? opts.focusIds
+        : _DR_FOCUS_OPTIONS.map(o => o.id);
 
-      const prompt = 'Title: "' + (state.bookLabel || 'this text') + '" (' + state.lang.toUpperCase() + ', ' + d.wordCount + ' words, ' + d.sectionCount + ' sections)\n' +
+      const metricsBlock = 'Title: "' + (state.bookLabel || 'this text') + '" (' + state.lang.toUpperCase() + ', ' + d.wordCount + ' words, ' + d.sectionCount + ' sections)\n' +
         'Readability: Flesch-Kincaid Grade=' + (r.fleschKincaidGrade ?? 'N/A') +
         ', Flesch Reading Ease=' + (r.fleschReadingEase ?? 'N/A') +
         ', LIX=' + (r.lix ?? 'N/A') +
@@ -1509,8 +1547,23 @@
         'Character Network: ' + d.networkLine + '\n' +
         'Top Themes: ' + d.topThemes + '\n' +
         'Top Collocations: ' + d.topCollocations +
-        d.compareLine + '\n\n' +
-        'Write a clear, numbers-grounded interpretation report for a teacher.';
+        d.compareLine;
+
+      let sysPrompt;
+      let prompt;
+      if (customQ) {
+        sysPrompt = 'You are a quantitative literary analyst. Answer the teacher\'s specific question directly and concisely, ' +
+          'grounded strictly in the provided Distant Reading numbers. Do not invent plot events, quotes, or facts not present in the numbers.';
+        prompt = metricsBlock + '\n\nTeacher question: "' + customQ + '"';
+      } else {
+        const selectedSections = _DR_FOCUS_OPTIONS
+          .filter(o => focusIds.indexOf(o.id) !== -1)
+          .map((o, idx) => '(' + (idx + 1) + ') ' + o.section);
+        sysPrompt = 'You are a quantitative literary analyst. Interpret the provided Distant Reading numbers accurately and concisely. ' +
+          'Organize your report into ONLY these short sections: ' + selectedSections.join(', ') + '. ' +
+          'Explain what each number means for the style and difficulty of the text. Do not invent plot events, quotes, or facts not present in the numbers.';
+        prompt = metricsBlock + '\n\nWrite a clear, numbers-grounded interpretation report for a teacher.';
+      }
 
       const result = await global.SlmService.generateText({
         systemPrompt: sysPrompt,
@@ -1531,6 +1584,9 @@
       if (bodyEl) bodyEl.textContent = (err && err.message) ? err.message : 'Local AI generation failed.';
     } finally {
       if (btn) btn.disabled = false;
+      if (optEl && global.AiReportOptions && typeof global.AiReportOptions.setBusy === 'function') {
+        global.AiReportOptions.setBusy(optEl, false);
+      }
     }
   }
 
@@ -2322,6 +2378,7 @@
     handleCompareFileBUpload,
     runComparison,
     projectComparisonToBoard,
+    openAiReportPanel,
     runAiSummary,
     closeAiReport,
     exportAiReport,

@@ -6,7 +6,7 @@
 (function (global) {
   'use strict';
 
-  var _activeCtx = null; // { classObj, sem, testIndex }
+  var _activeCtx = null; // { mode: 'test'|'classSummary'|'compareClasses', classObj, sem, testIndex }
   var _isGenerating = false;
   var _activeReqId = 0;
   var _viewMode = 'preview'; // 'preview' | 'edit'
@@ -17,6 +17,37 @@
   var _navAiPct = null;
   var _rafRenderPending = false;
   var _pendingMarkdownBuffer = '';
+  var _lastGenOpts = null;
+
+  var _FOCUS_BY_MODE = {
+    test: {
+      toolKey: 'gradeSheet',
+      options: [
+        { id: 'performance', labelKey: 'gsAiPillPerformance', label: 'Performance & Skew', section: 'Performance Diagnosis' },
+        { id: 'criteria', labelKey: 'gsAiPillCriteria', label: 'Criteria & Bottlenecks', section: 'Criteria Mastery & Bottlenecks' },
+        { id: 'observations', labelKey: 'gsAiPillObservations', label: 'Observation Chips', section: 'Observation Chip Patterns' },
+        { id: 'recommendations', labelKey: 'gsAiPillRecs', label: 'Teaching Next Steps', section: 'Actionable Teaching Recommendations' }
+      ]
+    },
+    classSummary: {
+      toolKey: 'gradeSheetClassSummary',
+      options: [
+        { id: 'semesterTrends', labelKey: 'gsAiPillSemesterTrends', label: 'Semester Trends', section: 'Overall & Semester Trends' },
+        { id: 'testProgression', labelKey: 'gsAiPillTestProgression', label: 'Test Progression', section: 'Test-by-Test Progression' },
+        { id: 'distribution', labelKey: 'gsAiPillDistribution', label: 'Spread & Pass Rate', section: 'Grade Spread & Pass Rate' },
+        { id: 'recommendations', labelKey: 'gsAiPillRecs', label: 'Teaching Next Steps', section: 'Actionable Teaching Recommendations' }
+      ]
+    },
+    compareClasses: {
+      toolKey: 'gradeSheetCompare',
+      options: [
+        { id: 'ranking', labelKey: 'gsAiPillRanking', label: 'Class Ranking & Gaps', section: 'Cross-Class Ranking & Gaps' },
+        { id: 'equity', labelKey: 'gsAiPillEquity', label: 'Spread & Pass Equity', section: 'Spread & Pass Rate Equity' },
+        { id: 'patterns', labelKey: 'gsAiPillPatterns', label: 'Observation Patterns', section: 'Observation & Criteria Patterns' },
+        { id: 'recommendations', labelKey: 'gsAiPillRecs', label: 'Teaching Next Steps', section: 'Actionable Teaching Recommendations' }
+      ]
+    }
+  };
 
   function _t(key, fallback) {
     if (typeof global.t === 'function') {
@@ -428,40 +459,224 @@
     return lines.join('\n');
   }
 
-  function _buildSlmPrompt(payload, lang) {
-    var langName = _getLangName(lang);
-    var spread = (payload.min != null && payload.max != null) ? Number(_fmt(payload.max - payload.min)) : null;
-    var skew = (payload.mean != null && payload.median != null) ? Number(_fmt(payload.mean - payload.median)) : null;
-    var summary = {
-      test: payload.testName,
-      class: payload.className,
-      semester: payload.semester,
-      graded: payload.gradedCount + '/' + payload.totalStudents,
-      absentOrUngraded: payload.absentOrUngraded,
-      average: payload.mean != null ? Number(_fmt(payload.mean)) : null,
-      median: payload.median != null ? Number(_fmt(payload.median)) : null,
-      meanMinusMedian: skew,
-      min: payload.min != null ? Number(_fmt(payload.min)) : null,
-      max: payload.max != null ? Number(_fmt(payload.max)) : null,
-      spread: spread,
-      passRatePct: payload.passRate,
-      passThreshold: payload.passThreshold,
-      criteria: payload.criteria.map(function (c) {
-        return { name: c.name, pct: c.pct, avg: c.avgPts != null ? Number(_fmt(c.avgPts)) : null, max: c.maxPts, bonus: c.isBonus || undefined };
-      }),
-      topStrengthChips: payload.strengthChips.map(function (c) { return c.name + ' (' + c.percentage + '%)'; }),
-      topImproveChips: payload.improveChips.map(function (c) { return c.name + ' (' + c.percentage + '%)'; }),
-      otherChips: payload.otherChips.map(function (c) { return c.name + ' (' + c.percentage + '%)'; })
+  function collectClassSummaryAiReportPayload(classObj) {
+    if (!classObj) return null;
+    if (typeof ensureClassStructures === 'function') ensureClassStructures(classObj);
+    var students = Array.isArray(classObj.students) ? classObj.students : [];
+    var s1Avgs = [];
+    var s2Avgs = [];
+    var yearAvgs = [];
+    students.forEach(function (st) {
+      if (typeof computeStudent === 'function') {
+        var c = computeStudent(st, classObj);
+        if (c.sem1Avg != null && !isNaN(c.sem1Avg)) s1Avgs.push(Number(c.sem1Avg));
+        if (c.sem2Avg != null && !isNaN(c.sem2Avg)) s2Avgs.push(Number(c.sem2Avg));
+        if (c.yearAvg != null && !isNaN(c.yearAvg)) yearAvgs.push(Number(c.yearAvg));
+      }
+    });
+    var yearStats = typeof calcComprehensiveStats === 'function' ? calcComprehensiveStats(yearAvgs) : { mean: null, median: null, min: null, max: null };
+    var s1Stats = typeof calcComprehensiveStats === 'function' ? calcComprehensiveStats(s1Avgs) : { mean: null, median: null };
+    var s2Stats = typeof calcComprehensiveStats === 'function' ? calcComprehensiveStats(s2Avgs) : { mean: null, median: null };
+    var passThreshold = (classObj.scaleMax >= 10) ? (classObj.scaleMax / 2) : 4;
+    var passCount = yearAvgs.filter(function (v) { return v >= passThreshold; }).length;
+    var passRate = yearAvgs.length ? Math.round((passCount / yearAvgs.length) * 100) : null;
+
+    var testProgression = [];
+    ['sem1', 'sem2'].forEach(function (sem) {
+      var count = (classObj.testCounts && classObj.testCounts[sem]) || 0;
+      for (var i = 0; i < count; i++) {
+        var cfg = typeof getTestConfig === 'function' ? getTestConfig(classObj, sem, i) : {};
+        var vals = [];
+        students.forEach(function (st) {
+          var arr = sem === 'sem1' ? st.sem1Tests : st.sem2Tests;
+          var v = arr ? arr[i] : null;
+          if (v != null && !isNaN(Number(v))) vals.push(Number(v));
+        });
+        if (vals.length) {
+          var tMean = vals.reduce(function (a, b) { return a + b; }, 0) / vals.length;
+          testProgression.push({
+            semester: sem === 'sem1' ? 'S1' : 'S2',
+            testName: (cfg && cfg.testName) ? cfg.testName : ('T' + (i + 1)),
+            mean: Number(_fmt(tMean)),
+            graded: vals.length
+          });
+        }
+      }
+    });
+
+    var topChips = typeof getTopObservationChips === 'function'
+      ? getTopObservationChips(classObj, { semester: 'all', limit: 10 })
+      : [];
+
+    return {
+      mode: 'classSummary',
+      className: classObj.name || 'Class',
+      level: classObj.level || '',
+      year: classObj.year || '',
+      totalStudents: students.length,
+      passThreshold: passThreshold,
+      yearMean: yearStats.mean,
+      yearMedian: yearStats.median,
+      yearMin: yearStats.min,
+      yearMax: yearStats.max,
+      passRate: passRate,
+      s1Mean: s1Stats.mean,
+      s2Mean: s2Stats.mean,
+      tests: testProgression,
+      topChips: (Array.isArray(topChips) ? topChips : []).slice(0, 8).map(function (ch) {
+        return { name: ch.name, kind: ch.kind || '', percentage: ch.percentage || 0 };
+      })
     };
+  }
 
-    var systemPrompt = 'You are an experienced pedagogical analyst. Write a concise, insightful bullet-point test analysis in ' + langName + '. ' +
-      'IMPORTANT: Focus on INTERPRETING what the numbers mean, NOT listing raw statistics. Never write bullets that merely recite a number (like "Average: 4.5" or "Min: 2.0"). ' +
-      'Instead, diagnose distribution shape (e.g., whether low outliers pull the mean below the median, or whether scores are polarized vs clustered), ' +
-      'identify which criteria caused point loss vs mastery, connect recurring observation chips (class-wide vs localized) to those criteria, and give concrete teaching actions. ' +
+  function _buildClassSummaryFallbackReport(payload, lang, opts) {
+    if (!payload) return '';
+    var focusIds = (opts && Array.isArray(opts.focusIds) && opts.focusIds.length)
+      ? opts.focusIds
+      : ['semesterTrends', 'testProgression', 'distribution', 'recommendations'];
+    var hasFocus = function (id) { return focusIds.indexOf(id) !== -1; };
+    var lines = ['# ' + _t('gsAiClassSummaryTitle', 'AI Class Summary Report') + ': ' + payload.className];
+    if (opts && opts.customQuestion) {
+      lines.push('');
+      lines.push('> **' + _t('aiOptQuestionFallbackNotice', 'Local AI is not loaded; showing relevant class metrics for your question:') + '** ' + opts.customQuestion);
+    }
+    lines.push('');
+    if (hasFocus('semesterTrends')) {
+      lines.push('## ' + _t('gsAiPillSemesterTrends', 'Semester Trends'));
+      if (payload.s1Mean != null || payload.s2Mean != null) {
+        lines.push('- S1 mean: **' + _fmt(payload.s1Mean) + '** | S2 mean: **' + _fmt(payload.s2Mean) + '** | Year mean: **' + _fmt(payload.yearMean) + '**.');
+      } else {
+        lines.push('- No semester averages available yet.');
+      }
+      lines.push('');
+    }
+    if (hasFocus('testProgression')) {
+      lines.push('## ' + _t('gsAiPillTestProgression', 'Test Progression'));
+      if (payload.tests.length) {
+        payload.tests.forEach(function (tItem) {
+          lines.push('- **' + tItem.semester + ' ' + tItem.testName + '**: mean ' + _fmt(tItem.mean) + ' (' + tItem.graded + '/' + payload.totalStudents + ' graded).');
+        });
+      } else {
+        lines.push('- No graded tests recorded yet.');
+      }
+      lines.push('');
+    }
+    if (hasFocus('distribution')) {
+      lines.push('## ' + _t('gsAiPillDistribution', 'Spread & Pass Rate'));
+      lines.push('- Pass rate: **' + (payload.passRate != null ? payload.passRate + '%' : '-') + '** (threshold ' + _fmt(payload.passThreshold) + '), median **' + _fmt(payload.yearMedian) + '**, range **' + _fmt(payload.yearMin) + '–' + _fmt(payload.yearMax) + '**.');
+      lines.push('');
+    }
+    if (hasFocus('recommendations')) {
+      lines.push('## ' + _t('gsAiPillRecs', 'Teaching Next Steps'));
+      if (payload.passRate != null && payload.passRate < 75) {
+        lines.push('- Prioritize targeted support for students below the pass threshold (' + _fmt(payload.passThreshold) + ').');
+      } else {
+        lines.push('- Maintain current pacing and reinforce skills from weaker tests.');
+      }
+    }
+    return lines.join('\n');
+  }
+
+  function _buildCompareFallbackReport(payload, lang, opts) {
+    if (!payload || !Array.isArray(payload.classes)) return '';
+    var focusIds = (opts && Array.isArray(opts.focusIds) && opts.focusIds.length)
+      ? opts.focusIds
+      : ['ranking', 'equity', 'patterns', 'recommendations'];
+    var hasFocus = function (id) { return focusIds.indexOf(id) !== -1; };
+    var sorted = payload.classes.slice().sort(function (a, b) { return (b.mean || -999) - (a.mean || -999); });
+    var lines = ['# ' + _t('gsAiCompareTitle', 'AI Class Comparison Report') + ' (' + payload.scope.toUpperCase() + ')'];
+    if (opts && opts.customQuestion) {
+      lines.push('');
+      lines.push('> **' + _t('aiOptQuestionFallbackNotice', 'Local AI is not loaded; showing relevant comparison metrics for your question:') + '** ' + opts.customQuestion);
+    }
+    lines.push('');
+    if (hasFocus('ranking')) {
+      lines.push('## ' + _t('gsAiPillRanking', 'Class Ranking & Gaps'));
+      sorted.forEach(function (c, i) {
+        lines.push('- **#' + (i + 1) + ' ' + c.className + '**: mean ' + _fmt(c.mean) + ', median ' + _fmt(c.median) + ' (' + c.gradedCount + '/' + c.studentCount + ' graded).');
+      });
+      lines.push('');
+    }
+    if (hasFocus('equity')) {
+      lines.push('## ' + _t('gsAiPillEquity', 'Spread & Pass Equity'));
+      sorted.forEach(function (c) {
+        lines.push('- **' + c.className + '**: pass rate ' + (c.passRate != null ? c.passRate + '%' : '-') + ', range ' + _fmt(c.min) + '–' + _fmt(c.max) + '.');
+      });
+      lines.push('');
+    }
+    if (hasFocus('patterns')) {
+      lines.push('## ' + _t('gsAiPillPatterns', 'Observation Patterns'));
+      sorted.forEach(function (c) {
+        if (c.topChips && c.topChips.length) {
+          lines.push('- **' + c.className + '**: ' + c.topChips.slice(0, 3).map(function (ch) { return ch.name + ' (' + ch.percentage + '%)'; }).join(', ') + '.');
+        }
+      });
+      lines.push('');
+    }
+    if (hasFocus('recommendations')) {
+      lines.push('## ' + _t('gsAiPillRecs', 'Teaching Next Steps'));
+      if (sorted.length >= 2 && sorted[0].mean != null && sorted[sorted.length - 1].mean != null) {
+        lines.push('- Compare instructional pacing between **' + sorted[0].className + '** and **' + sorted[sorted.length - 1].className + '** to align support.');
+      } else {
+        lines.push('- Review class-by-class pass rates and focus remediation where spread is widest.');
+      }
+    }
+    return lines.join('\n');
+  }
+
+  function _buildSlmPrompt(payload, lang, opts) {
+    var langName = _getLangName(lang);
+    var mode = (_activeCtx && _activeCtx.mode) || 'test';
+    var customQ = (opts && opts.customQuestion) ? String(opts.customQuestion).trim() : '';
+    var focusCfg = _FOCUS_BY_MODE[mode] || _FOCUS_BY_MODE.test;
+    var focusIds = (opts && Array.isArray(opts.focusIds) && opts.focusIds.length)
+      ? opts.focusIds
+      : focusCfg.options.map(function (o) { return o.id; });
+
+    var summary = payload;
+    if (mode === 'test') {
+      var spread = (payload.min != null && payload.max != null) ? Number(_fmt(payload.max - payload.min)) : null;
+      var skew = (payload.mean != null && payload.median != null) ? Number(_fmt(payload.mean - payload.median)) : null;
+      summary = {
+        test: payload.testName,
+        class: payload.className,
+        semester: payload.semester,
+        graded: payload.gradedCount + '/' + payload.totalStudents,
+        absentOrUngraded: payload.absentOrUngraded,
+        average: payload.mean != null ? Number(_fmt(payload.mean)) : null,
+        median: payload.median != null ? Number(_fmt(payload.median)) : null,
+        meanMinusMedian: skew,
+        min: payload.min != null ? Number(_fmt(payload.min)) : null,
+        max: payload.max != null ? Number(_fmt(payload.max)) : null,
+        spread: spread,
+        passRatePct: payload.passRate,
+        passThreshold: payload.passThreshold,
+        criteria: payload.criteria.map(function (c) {
+          return { name: c.name, pct: c.pct, avg: c.avgPts != null ? Number(_fmt(c.avgPts)) : null, max: c.maxPts, bonus: c.isBonus || undefined };
+        }),
+        topStrengthChips: payload.strengthChips.map(function (c) { return c.name + ' (' + c.percentage + '%)'; }),
+        topImproveChips: payload.improveChips.map(function (c) { return c.name + ' (' + c.percentage + '%)'; }),
+        otherChips: payload.otherChips.map(function (c) { return c.name + ' (' + c.percentage + '%)'; })
+      };
+    }
+
+    if (customQ) {
+      var qSysPrompt = 'You are an experienced pedagogical analyst. Answer the teacher\'s specific question in ' + langName + ' concisely and directly, ' +
+        'strictly grounded in the provided JSON data. Interpret what the numbers mean rather than listing raw statistics. Never invent data or student names.';
+      var qUserPrompt = 'Teacher question: "' + customQ + '"\n\nData:\n' + JSON.stringify(summary);
+      return { systemPrompt: qSysPrompt, userPrompt: qUserPrompt };
+    }
+
+    var selectedSections = focusCfg.options
+      .filter(function (o) { return focusIds.indexOf(o.id) !== -1; })
+      .map(function (o, idx) { return (idx + 1) + ') ' + o.section; });
+
+    var systemPrompt = 'You are an experienced pedagogical analyst. Write a concise, insightful bullet-point analysis in ' + langName + '. ' +
+      'IMPORTANT: Focus on INTERPRETING what the numbers mean, NOT listing raw statistics. Never write bullets that merely recite a number. ' +
       'Cite numbers only briefly in parentheses as evidence. Never invent data or student names. ' +
-      'Use Markdown ## headings for these 4 sections: 1) Performance Diagnosis, 2) Criteria Mastery & Bottlenecks, 3) Observation Chip Patterns, 4) Actionable Teaching Recommendations.';
+      'Include ONLY these Markdown ## sections: ' + selectedSections.join(', ') + '.';
 
-    var userPrompt = 'Interpret and analyze this scored test data in ' + langName + ' (focus on meaning and patterns, not raw number lists):\n' + JSON.stringify(summary);
+    var userPrompt = 'Interpret and analyze this classroom data in ' + langName + ':\n' + JSON.stringify(summary);
     return { systemPrompt: systemPrompt, userPrompt: userPrompt };
   }
 
@@ -531,9 +746,13 @@
     var stopBtn = document.getElementById('gs-ai-report-stop');
     var regenBtn = document.getElementById('gs-ai-report-regen');
     var fallbackBtn = document.getElementById('gs-ai-report-template');
+    var optEl = document.getElementById('gs-ai-report-options');
     if (stopBtn) stopBtn.classList.toggle('hidden', !_isGenerating);
     if (regenBtn) regenBtn.disabled = _isGenerating;
     if (fallbackBtn) fallbackBtn.disabled = _isGenerating;
+    if (optEl && global.AiReportOptions && typeof global.AiReportOptions.setBusy === 'function') {
+      global.AiReportOptions.setBusy(optEl, _isGenerating);
+    }
   }
 
   function _setViewMode(mode) {
@@ -563,14 +782,39 @@
     return editorEl ? editorEl.value : _pendingMarkdownBuffer;
   }
 
-  async function _runGeneration(forceTemplate) {
+  function _buildActivePayload() {
+    if (!_activeCtx) return null;
+    if (_activeCtx.mode === 'classSummary') {
+      return collectClassSummaryAiReportPayload(_activeCtx.classObj);
+    }
+    if (_activeCtx.mode === 'compareClasses') {
+      return typeof global.getCompareAiSnapshot === 'function' ? global.getCompareAiSnapshot() : null;
+    }
+    return collectTestAiReportPayload(_activeCtx.classObj, _activeCtx.sem, _activeCtx.testIndex);
+  }
+
+  function _buildActiveFallback(payload, lang, opts) {
+    var mode = (_activeCtx && _activeCtx.mode) || 'test';
+    if (mode === 'classSummary') return _buildClassSummaryFallbackReport(payload, lang, opts);
+    if (mode === 'compareClasses') return _buildCompareFallbackReport(payload, lang, opts);
+    var md = buildFallbackBulletReport(payload, lang);
+    if (opts && opts.customQuestion) {
+      md = '> **' + _t('aiOptQuestionFallbackNotice', 'Local AI is not loaded; showing relevant test metrics for your question:') + '** ' + opts.customQuestion + '\n\n' + md;
+    }
+    return md;
+  }
+
+  async function _runGeneration(forceTemplate, opts) {
     if (!_activeCtx) return;
-    var classObj = _activeCtx.classObj;
-    var sem = _activeCtx.sem;
-    var testIndex = _activeCtx.testIndex;
-    var payload = collectTestAiReportPayload(classObj, sem, testIndex);
+    var payload = _buildActivePayload();
     if (!payload) return;
     var lang = _getReportLang();
+    var mode = _activeCtx.mode || 'test';
+    var focusCfg = _FOCUS_BY_MODE[mode] || _FOCUS_BY_MODE.test;
+    var effectiveOpts = opts || _lastGenOpts || {
+      focusIds: (global.AiReportOptions ? global.AiReportOptions.getSelectedFocusIds(focusCfg.toolKey, focusCfg.options) : focusCfg.options.map(function (o) { return o.id; }))
+    };
+    _lastGenOpts = effectiveOpts;
 
     if (_isGenerating && global.SlmService && typeof global.SlmService.abort === 'function') {
       try { global.SlmService.abort(); } catch (_) {}
@@ -578,7 +822,7 @@
 
     var hasSlm = Boolean(!forceTemplate && global.SlmService && typeof global.SlmService.generateText === 'function');
     if (!hasSlm) {
-      var fallbackMd = buildFallbackBulletReport(payload, lang);
+      var fallbackMd = _buildActiveFallback(payload, lang, effectiveOpts);
       _pendingMarkdownBuffer = fallbackMd;
       _syncPreviewFromMarkdown(fallbackMd);
       _setGeneratingUi(false);
@@ -593,7 +837,7 @@
       var readyRes = await global.SlmService.ensureReady({ promptDownloadIfMissing: false });
       if (reqId !== _activeReqId) return;
       if (!readyRes || !readyRes.ok) {
-        var noModelMd = buildFallbackBulletReport(payload, lang);
+        var noModelMd = _buildActiveFallback(payload, lang, effectiveOpts);
         _pendingMarkdownBuffer = noModelMd;
         _syncPreviewFromMarkdown(noModelMd);
         _setGeneratingUi(false);
@@ -602,7 +846,7 @@
       }
     }
 
-    var prompts = _buildSlmPrompt(payload, lang);
+    var prompts = _buildSlmPrompt(payload, lang, effectiveOpts);
     var alreadyReady = Boolean(global.SlmService.isReady && global.SlmService.isReady());
     _pendingMarkdownBuffer = '';
     var previewEl = document.getElementById('gs-ai-report-preview');
@@ -645,12 +889,12 @@
         throw new Error((res && res.error) || 'SLM generation failed');
       }
       var finalText = (res && res.text) ? String(res.text).trim() : _pendingMarkdownBuffer.trim();
-      if (!finalText) finalText = buildFallbackBulletReport(payload, lang);
+      if (!finalText) finalText = _buildActiveFallback(payload, lang, effectiveOpts);
       _pendingMarkdownBuffer = finalText;
       _syncPreviewFromMarkdown(finalText);
     } catch (err) {
       if (reqId !== _activeReqId) return;
-      var fb = buildFallbackBulletReport(payload, lang);
+      var fb = _buildActiveFallback(payload, lang, effectiveOpts);
       _pendingMarkdownBuffer = fb;
       _syncPreviewFromMarkdown(fb);
       _setModalModeBadge(_t('gsAiReportModeInstant', 'Instant Summary'), false);
@@ -667,6 +911,35 @@
     }
   }
 
+  function _mountOptionsForMode(mode) {
+    var optEl = document.getElementById('gs-ai-report-options');
+    var focusCfg = _FOCUS_BY_MODE[mode] || _FOCUS_BY_MODE.test;
+    if (optEl && global.AiReportOptions && typeof global.AiReportOptions.mount === 'function') {
+      global.AiReportOptions.mount(optEl, {
+        toolKey: focusCfg.toolKey,
+        focusOptions: focusCfg.options,
+        onGenerate: function (focusIds) {
+          _runGeneration(false, { focusIds: focusIds });
+        },
+        onAskQuestion: function (questionText, focusIds) {
+          _runGeneration(false, { focusIds: focusIds, customQuestion: questionText });
+        }
+      });
+    }
+  }
+
+  function _showReadyPrompt() {
+    _pendingMarkdownBuffer = '';
+    var editorEl = document.getElementById('gs-ai-report-editor');
+    var previewEl = document.getElementById('gs-ai-report-preview');
+    if (editorEl) editorEl.value = '';
+    if (previewEl) {
+      previewEl.innerHTML = '<p class="gs-ai-empty">' + _esc(_t('aiOptReadyPrompt', 'Select focus areas above or ask a custom question, then click Generate.')) + '</p>';
+    }
+    _setGeneratingUi(false);
+    _setModalModeBadge(_t('gsAiReportModeReady', 'Ready'), false);
+  }
+
   function openTestAiReportModal(classObj, sem, testIndex) {
     if (global.DevFeatures && typeof global.DevFeatures.isEnabled === 'function' && !global.DevFeatures.isEnabled('aiGradeSheet')) return;
     if (!classObj || sem == null || testIndex == null) {
@@ -681,15 +954,19 @@
       return;
     }
 
-    _activeCtx = { classObj: classObj, sem: sem, testIndex: testIndex };
+    _activeCtx = { mode: 'test', classObj: classObj, sem: sem, testIndex: testIndex };
+    _lastGenOpts = null;
     var config = typeof getTestConfig === 'function' ? getTestConfig(classObj, sem, testIndex) : {};
     var titleEl = document.getElementById('gs-ai-report-title');
     if (titleEl) {
       var tName = (config && config.testName) ? config.testName : ('T' + (Number(testIndex) + 1));
       titleEl.textContent = _t('gsAiReportTitle', 'AI Test Report') + ' — ' + tName;
     }
+    var saveBtn = document.getElementById('gs-ai-report-save-test');
+    if (saveBtn) saveBtn.classList.remove('hidden');
     _updateSavedBadge(config);
     _setViewMode('preview');
+    _mountOptionsForMode('test');
 
     var overlay = document.getElementById('gs-ai-report-overlay');
     if (overlay) overlay.classList.remove('hidden');
@@ -703,8 +980,55 @@
         config.aiReport.mode === 'ai'
       );
     } else {
-      _runGeneration(false);
+      _showReadyPrompt();
     }
+  }
+
+  function openClassSummaryAiReportModal(classObj) {
+    if (global.DevFeatures && typeof global.DevFeatures.isEnabled === 'function' && !global.DevFeatures.isEnabled('aiGradeSheet')) return;
+    if (!classObj && typeof getActiveClass === 'function') classObj = getActiveClass();
+    if (!classObj) return;
+
+    _activeCtx = { mode: 'classSummary', classObj: classObj, sem: null, testIndex: null };
+    _lastGenOpts = null;
+    var titleEl = document.getElementById('gs-ai-report-title');
+    if (titleEl) {
+      titleEl.textContent = _t('gsAiClassSummaryTitle', 'AI Class Summary Report') + ' — ' + (classObj.name || 'Class');
+    }
+    var saveBtn = document.getElementById('gs-ai-report-save-test');
+    if (saveBtn) saveBtn.classList.add('hidden');
+    _updateSavedBadge(null);
+    _setViewMode('preview');
+    _mountOptionsForMode('classSummary');
+
+    var overlay = document.getElementById('gs-ai-report-overlay');
+    if (overlay) overlay.classList.remove('hidden');
+    _showReadyPrompt();
+  }
+
+  function openCompareAiReportModal() {
+    if (global.DevFeatures && typeof global.DevFeatures.isEnabled === 'function' && !global.DevFeatures.isEnabled('aiGradeSheet')) return;
+    var snap = typeof global.getCompareAiSnapshot === 'function' ? global.getCompareAiSnapshot() : null;
+    if (!snap || !snap.classes || !snap.classes.length) {
+      if (typeof showToast === 'function') showToast(_t('gsCmpNoClassesSelected', 'Please select at least one class to compare.'), true);
+      return;
+    }
+
+    _activeCtx = { mode: 'compareClasses', classObj: null, sem: null, testIndex: null };
+    _lastGenOpts = null;
+    var titleEl = document.getElementById('gs-ai-report-title');
+    if (titleEl) {
+      titleEl.textContent = _t('gsAiCompareTitle', 'AI Class Comparison Report') + ' (' + snap.classCount + ')';
+    }
+    var saveBtn = document.getElementById('gs-ai-report-save-test');
+    if (saveBtn) saveBtn.classList.add('hidden');
+    _updateSavedBadge(null);
+    _setViewMode('preview');
+    _mountOptionsForMode('compareClasses');
+
+    var overlay = document.getElementById('gs-ai-report-overlay');
+    if (overlay) overlay.classList.remove('hidden');
+    _showReadyPrompt();
   }
 
   function closeTestAiReportModal() {
@@ -967,6 +1291,8 @@
     };
 
     bind('btn-test-ai-report', function () { openTestAiReportModal(); });
+    bind('btn-class-ai-report', function () { openClassSummaryAiReportModal(); });
+    bind('btn-compare-ai-report', function () { openCompareAiReportModal(); });
     bind('gs-ai-report-close', closeTestAiReportModal);
     bind('gs-ai-report-close-footer', closeTestAiReportModal);
     bind('gs-ai-report-regen', function () { _runGeneration(false); });
@@ -996,6 +1322,8 @@
   }
 
   global.openTestAiReportModal = openTestAiReportModal;
+  global.openClassSummaryAiReportModal = openClassSummaryAiReportModal;
+  global.openCompareAiReportModal = openCompareAiReportModal;
   global.closeTestAiReportModal = closeTestAiReportModal;
   global.initGsAiReport = initGsAiReport;
 

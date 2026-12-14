@@ -385,10 +385,22 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
 
-  function setAsSuiteDefault() {
+  async function setAsSuiteDefault() {
     if (!_currentStyleId || !global.ExportStylesService) return;
-    global.ExportStylesService.setSelectedStyle(null, _currentStyleId);
+    if (_isCustom && _dirty) {
+      await saveCurrentTheme();
+    }
+    global.ExportStylesService.setDefaultStyle(_currentStyleId);
     if (global.showToast) global.showToast(tr('csToastDefaultSet', 'Set as default export style across apps'));
+  }
+
+  async function applyToAllExports() {
+    if (!_currentStyleId || !global.ExportStylesService) return;
+    if (_isCustom && _dirty) {
+      await saveCurrentTheme();
+    }
+    global.ExportStylesService.applyStyleToAllExports(_currentStyleId);
+    if (global.showToast) global.showToast(tr('csToastAppliedAll', 'Applied to all exports across all apps'));
   }
 
   async function testExportHtml() {
@@ -639,6 +651,7 @@
     importCssFile: importCssFile,
     downloadCurrentCss: downloadCurrentCss,
     setAsSuiteDefault: setAsSuiteDefault,
+    applyToAllExports: applyToAllExports,
     testExportHtml: testExportHtml,
     switchEditorMode: switchEditorMode,
     setPreviewFrameMode: setPreviewFrameMode,

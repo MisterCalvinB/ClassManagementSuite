@@ -1257,5 +1257,22 @@
   "gsAiReportNoTest": "Open a test first to generate an AI report.",
   "gsAiReportSavedToast": "Report saved to test data.",
   "gsAiReportCopiedToast": "Report copied to clipboard.",
-  "gsReportPdfSavedToast": "PDF saved."
+  "gsReportPdfSavedToast": "PDF saved.",
+  "gsAiReportModeReady": "Ready",
+  "gsAiClassSummaryBtn": "AI Report",
+  "gsAiClassSummaryBtnHelp": "Generate an AI class summary report",
+  "gsAiClassSummaryTitle": "AI Class Summary Report",
+  "gsAiCompareBtn": "AI Report",
+  "gsAiCompareBtnHelp": "Generate an AI comparison report across selected classes",
+  "gsAiCompareTitle": "AI Class Comparison Report",
+  "gsAiPillPerformance": "Performance & Skew",
+  "gsAiPillCriteria": "Criteria & Bottlenecks",
+  "gsAiPillObservations": "Observation Chips",
+  "gsAiPillRecs": "Teaching Next Steps",
+  "gsAiPillSemesterTrends": "Semester Trends",
+  "gsAiPillTestProgression": "Test Progression",
+  "gsAiPillDistribution": "Spread & Pass Rate",
+  "gsAiPillRanking": "Class Ranking & Gaps",
+  "gsAiPillEquity": "Spread & Pass Equity",
+  "gsAiPillPatterns": "Observation Patterns"
 });

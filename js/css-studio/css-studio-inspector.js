@@ -164,9 +164,17 @@
       var r = rules[i];
       var sels = r.selector.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
       for (var j = 0; j < sels.length; j++) {
-        var clean = sels[j].replace(/::?[a-zA-Z-]+(?:\([^)]*\))?/g, '').trim() || '*';
+        var matchedSel = false;
         try {
-          if (el.matches(sels[j]) || el.matches(clean)) {
+          if (el.matches(sels[j])) {
+            matchedSel = true;
+          } else {
+            var clean = sels[j].replace(/::?[a-zA-Z-]+(?:\([^)]*\))?/g, '').trim();
+            if (clean && el.matches(clean)) {
+              matchedSel = true;
+            }
+          }
+          if (matchedSel) {
             matched.push({
               selector: r.selector,
               matchedSelector: sels[j],
@@ -234,6 +242,17 @@
     return lines.join('\n');
   }
 
+  function _specificityScore(sel) {
+    if (global.CssCascadeInspector && typeof global.CssCascadeInspector.computeSpecificity === 'function') {
+      var sp = global.CssCascadeInspector.computeSpecificity(sel);
+      if (Array.isArray(sp)) return (sp[0] * 10000) + (sp[1] * 100) + sp[2];
+    }
+    var s = String(sel || '');
+    var ids = (s.match(/#[a-zA-Z_-][\w-]*/g) || []).length;
+    var cls = (s.match(/\.[a-zA-Z_-][\w-]*/g) || []).length;
+    return (ids * 10000) + (cls * 100) + 1;
+  }
+
   function buildSelectorCandidates(el, matchingRules) {
     var candidates = [];
     var seen = new Set();
@@ -244,13 +263,26 @@
       }
     }
     if (!el || !el.tagName) return candidates;
+    var tag = el.tagName.toLowerCase();
+    var isHtml = tag === 'html';
+
     if (Array.isArray(matchingRules)) {
-      matchingRules.forEach(function (r) {
-        if (r.matchedSelector) add(r.matchedSelector);
+      var sortedRules = matchingRules.filter(function (r) {
+        var ms = (r.matchedSelector || '').trim();
+        if (!ms || ms === '*') return false;
+        if (!isHtml && (ms === ':root' || ms === 'html')) return false;
+        return true;
+      }).slice().sort(function (a, b) {
+        var sa = _specificityScore(a.matchedSelector);
+        var sb = _specificityScore(b.matchedSelector);
+        if (sb !== sa) return sb - sa;
+        return (b.startLine || 0) - (a.startLine || 0);
+      });
+      sortedRules.forEach(function (r) {
+        add(r.matchedSelector);
       });
     }
     if (el.id) add('#' + el.id);
-    var tag = el.tagName.toLowerCase();
     var classes = Array.from(el.classList || []).filter(function (c) {
       return c && c.indexOf('cs-') !== 0 && c.indexOf('cmt-') !== 0;
     });
@@ -321,12 +353,17 @@
   function renderSelectorChips() {
     var wrap = document.getElementById('csInspChips');
     if (!wrap) return;
+    var cssText = typeof _state.getCss === 'function' ? _state.getCss() : '';
     wrap.innerHTML = '';
     _state.candidates.forEach(function (sel) {
+      var existing = findExactRule(sel, cssText);
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'cs-insp-chip' + (sel === _state.selector ? ' active' : '');
+      btn.className = 'cs-insp-chip' + (existing ? ' has-rule' : '') + (sel === _state.selector ? ' active' : '');
       btn.textContent = sel;
+      btn.title = existing
+        ? tr('csInspChipExistingTitle', 'Existing CSS rule (click to edit)')
+        : tr('csInspChipNewTitle', 'New selector suggestion (click to target)');
       btn.setAttribute('data-insp-sel', sel);
       wrap.appendChild(btn);
     });
@@ -336,6 +373,17 @@
     var cssText = typeof _state.getCss === 'function' ? _state.getCss() : '';
     var rule = findExactRule(_state.selector, cssText);
     var decls = rule ? parseDeclarations(rule.body) : new Map();
+
+    var statusEl = document.getElementById('csInspRuleStatus');
+    if (statusEl) {
+      if (rule) {
+        statusEl.className = 'cs-insp-rule-status existing';
+        statusEl.textContent = tr('csInspRuleExisting', 'Existing') + (rule.startLine ? ' L' + rule.startLine : '');
+      } else {
+        statusEl.className = 'cs-insp-rule-status is-new';
+        statusEl.textContent = tr('csInspRuleNew', 'New rule');
+      }
+    }
 
     var anyImp = false;
     decls.forEach(function (v) {
@@ -348,19 +396,37 @@
       impBtn.setAttribute('aria-pressed', String(anyImp));
     }
 
+    var cs = null;
+    if (_state.selectedEl && _state.iframe && _state.iframe.contentWindow) {
+      try { cs = _state.iframe.contentWindow.getComputedStyle(_state.selectedEl); } catch (_) {}
+    }
+
     var getClean = function (prop) { return stripImportant(decls.get(prop) || '').value; };
-    var setVal = function (id, prop) {
+    var setVal = function (id, prop, computedHint) {
       var el = document.getElementById(id);
-      if (el) el.value = getClean(prop);
+      if (!el) return;
+      var val = getClean(prop);
+      if (document.activeElement !== el) {
+        el.value = val;
+      }
+      if (el.tagName === 'INPUT') {
+        if (!val && computedHint) {
+          el.placeholder = computedHint;
+        } else if (el.dataset.defaultPh) {
+          el.placeholder = el.dataset.defaultPh;
+        }
+      }
     };
 
-    setVal('csInspColor', 'color');
-    setVal('csInspBg', 'background-color');
-    setVal('csInspFontSize', 'font-size');
+    var colorHint = cs ? (normalizeHexColor(cs.color) || cs.color) : '';
+    var bgHint = cs ? (normalizeHexColor(cs.backgroundColor) || cs.backgroundColor) : '';
+    setVal('csInspColor', 'color', colorHint);
+    setVal('csInspBg', 'background-color', bgHint);
+    setVal('csInspFontSize', 'font-size', cs ? cs.fontSize : '');
     setVal('csInspFontWeight', 'font-weight');
-    setVal('csInspPadding', 'padding');
-    setVal('csInspBorder', 'border');
-    setVal('csInspRadius', 'border-radius');
+    setVal('csInspPadding', 'padding', cs ? cs.padding : '');
+    setVal('csInspBorder', 'border', cs ? cs.border : '');
+    setVal('csInspRadius', 'border-radius', cs ? cs.borderRadius : '');
 
     var computed = _state.computedColors || null;
     if (!computed && _state.selectedEl && _state.iframe && _state.iframe.contentWindow) {
@@ -414,7 +480,15 @@
           inp.spellcheck = false;
           inp.value = stripImportant(rawVal).value;
           inp.setAttribute('data-dyn-prop', prop);
+          var dynTimer = null;
+          inp.addEventListener('input', function () {
+            clearTimeout(dynTimer);
+            dynTimer = setTimeout(function () {
+              applyStyleProp(prop, inp.value.trim());
+            }, 120);
+          });
           inp.addEventListener('change', function () {
+            clearTimeout(dynTimer);
             applyStyleProp(prop, inp.value.trim());
           });
 
@@ -534,6 +608,42 @@
     });
   }
 
+  function ensureSelectedElementVisible(el) {
+    if (!el || !el.isConnected) return;
+    var scrollAction = function () {
+      if (!el.isConnected) return;
+      try {
+        el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+      } catch (_) {
+        try { el.scrollIntoView(false); } catch (_) {}
+      }
+      var wrap = document.getElementById('csPreviewFrameWrap');
+      var ifr = _state.iframe;
+      if (wrap && ifr && wrap.scrollHeight > wrap.clientHeight) {
+        try {
+          var elRect = el.getBoundingClientRect();
+          var ifrRect = ifr.getBoundingClientRect();
+          var wrapRect = wrap.getBoundingClientRect();
+          var elTopInWrap = ifrRect.top - wrapRect.top + wrap.scrollTop + elRect.top;
+          var elBottomInWrap = elTopInWrap + elRect.height;
+          var viewTop = wrap.scrollTop;
+          var viewBottom = viewTop + wrap.clientHeight;
+          if (elTopInWrap < viewTop + 12 || elBottomInWrap > viewBottom - 12) {
+            var targetTop = Math.max(0, elTopInWrap - (wrap.clientHeight * 0.4));
+            wrap.scrollTo({ top: targetTop, behavior: 'smooth' });
+          }
+        } catch (_) {}
+      }
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(scrollAction);
+      });
+    } else {
+      scrollAction();
+    }
+  }
+
   function selectElement(el) {
     if (!el || !el.tagName) return;
     if (_state.selectedEl && _state.selectedEl !== el) {
@@ -582,6 +692,7 @@
     if (pill) pill.hidden = false;
     var drawer = document.getElementById('csInspectorDrawer');
     if (drawer) drawer.hidden = !_state.drawerOpen;
+    ensureSelectedElementVisible(el);
 
     if (global.CssStudioDetach && !global.CssStudioDetach.isDetached()) {
       global.CssStudioDetach.notifyInspectorSelect(
@@ -759,6 +870,14 @@
         _state.drawerOpen = !_state.drawerOpen;
         var drawer = document.getElementById('csInspectorDrawer');
         if (drawer) drawer.hidden = !_state.drawerOpen;
+        toggleBtn.setAttribute('aria-expanded', _state.drawerOpen ? 'true' : 'false');
+        var icon = toggleBtn.querySelector('img');
+        if (icon) {
+          icon.style.transform = _state.drawerOpen ? '' : 'rotate(180deg)';
+        }
+        if (_state.drawerOpen && _state.selectedEl) {
+          ensureSelectedElementVisible(_state.selectedEl);
+        }
       });
     }
 
@@ -792,6 +911,25 @@
       });
     }
 
+    function bindLiveTextInput(el, prop, onSync) {
+      if (!el) return;
+      var timer = null;
+      el.addEventListener('input', function () {
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+          var v = el.value.trim();
+          if (onSync) onSync(v);
+          applyStyleProp(prop, v);
+        }, 120);
+      });
+      el.addEventListener('change', function () {
+        clearTimeout(timer);
+        var v = el.value.trim();
+        if (onSync) onSync(v);
+        applyStyleProp(prop, v);
+      });
+    }
+
     var colorPicker = document.getElementById('csInspColorPicker');
     var colorInput = document.getElementById('csInspColor');
     if (colorPicker) {
@@ -800,9 +938,10 @@
         applyStyleProp('color', colorPicker.value);
       });
     }
-    if (colorInput) {
-      colorInput.addEventListener('change', function () { applyStyleProp('color', colorInput.value.trim()); });
-    }
+    bindLiveTextInput(colorInput, 'color', function (v) {
+      var hex = normalizeHexColor(v);
+      if (colorPicker && hex) colorPicker.value = hex;
+    });
 
     var bgPicker = document.getElementById('csInspBgPicker');
     var bgInput = document.getElementById('csInspBg');
@@ -812,9 +951,10 @@
         applyStyleProp('background-color', bgPicker.value);
       });
     }
-    if (bgInput) {
-      bgInput.addEventListener('change', function () { applyStyleProp('background-color', bgInput.value.trim()); });
-    }
+    bindLiveTextInput(bgInput, 'background-color', function (v) {
+      var hex = normalizeHexColor(v);
+      if (bgPicker && hex) bgPicker.value = hex;
+    });
 
     var fieldMap = {
       csInspFontSize: 'font-size',
@@ -826,9 +966,13 @@
     Object.keys(fieldMap).forEach(function (id) {
       var el = document.getElementById(id);
       if (!el) return;
-      el.addEventListener('change', function () {
-        applyStyleProp(fieldMap[id], el.value.trim());
-      });
+      if (el.tagName === 'SELECT') {
+        el.addEventListener('change', function () {
+          applyStyleProp(fieldMap[id], el.value.trim());
+        });
+      } else {
+        bindLiveTextInput(el, fieldMap[id]);
+      }
     });
 
     var alignGroup = document.getElementById('csInspAlignGroup');

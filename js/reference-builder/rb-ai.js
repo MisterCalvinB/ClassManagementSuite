@@ -1,0 +1,357 @@
+/**
+ * js/reference-builder/rb-ai.js
+ * Structured AI Generator adapter for Reference Builder.
+ * Gated behind DevFeatures.isEnabled('aiReferenceBuilder').
+ */
+(function (global) {
+  'use strict';
+
+  var AI_MODULE_TYPES = ['definition', 'rule', 'example', 'tip', 'warning', 'procedure', 'table', 'summary'];
+
+  function _t(key, fallback) {
+    if (global.i18n && typeof global.i18n.t === 'function') {
+      var val = global.i18n.t(key);
+      if (val && val !== key) return val;
+    }
+    return fallback || key;
+  }
+
+  function _esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function _normalizeTypeId(raw, allTypes) {
+    var val = String(raw || '').trim().toLowerCase();
+    var ids = allTypes.map(function (t) { return t.id; });
+    if (ids.indexOf(val) !== -1) return val;
+    if (val.indexOf('def') !== -1) return 'definition';
+    if (val.indexOf('rul') !== -1 || val.indexOf('form') !== -1) return 'rule';
+    if (val.indexOf('ex') !== -1) return 'example';
+    if (val.indexOf('tip') !== -1 || val.indexOf('hint') !== -1) return 'tip';
+    if (val.indexOf('warn') !== -1 || val.indexOf('pit') !== -1) return 'warning';
+    if (val.indexOf('proc') !== -1 || val.indexOf('step') !== -1) return 'procedure';
+    if (val.indexOf('tab') !== -1) return 'table';
+    if (val.indexOf('sum') !== -1) return 'summary';
+    return 'definition';
+  }
+
+  function _buildModuleFromAi(raw, depth, customTypes) {
+    var allTypes = global.RbModuleTypes.getAllTypes(customTypes || []);
+    var typeId = _normalizeTypeId(raw && (raw.typeId || raw.type), allTypes);
+    var typeDef = global.RbModuleTypes.getTypeById(typeId, customTypes || []);
+    var data = global.RbModuleTypes.createDefaultDataForType(typeDef);
+    var modTitle = String((raw && raw.title) || typeDef.defaultName || 'Module').trim();
+
+    if (depth !== 'structure') {
+      var src = (raw && raw.data && typeof raw.data === 'object') ? raw.data : (raw || {});
+      (typeDef.fields || []).forEach(function (f) {
+        if (src[f.key] === undefined) return;
+        if (f.kind === 'list') {
+          if (Array.isArray(src[f.key])) data[f.key] = src[f.key].map(String).filter(Boolean);
+        } else if (f.kind === 'keyvalue') {
+          if (Array.isArray(src[f.key])) {
+            data[f.key] = src[f.key].map(function (p) {
+              return { key: String((p && (p.key || p.left || p.prompt)) || ''), value: String((p && (p.value || p.right || p.analysis)) || '') };
+            });
+          }
+        } else if (f.kind === 'table') {
+          if (src[f.key] && Array.isArray(src[f.key].headers) && Array.isArray(src[f.key].rows)) {
+            data[f.key] = {
+              headers: src[f.key].headers.map(String),
+              rows: src[f.key].rows.map(function (r) { return Array.isArray(r) ? r.map(String) : []; })
+            };
+          }
+        } else {
+          data[f.key] = String(src[f.key] || '');
+        }
+      });
+      if (!data.body && src.content && typeof src.content === 'string') {
+        data.body = src.content;
+      }
+    }
+
+    return {
+      id: global.RbStore.uuid(),
+      typeId: typeDef.id,
+      title: modTitle,
+      accentColor: typeDef.color || '#5b8fcc',
+      layoutStyle: typeDef.styleVariant || 'callout',
+      data: data
+    };
+  }
+
+  function _getContext() {
+    var app = global.RbApp;
+    if (!app || !app.state) return {};
+    var st = app.state;
+    var subj = st.activeSubjectId && typeof app._getSubjectById === 'function' ? app._getSubjectById(st.activeSubjectId) : null;
+    var man = st.activeManual;
+    var ch = (man && typeof app._getActiveChapter === 'function') ? app._getActiveChapter() : null;
+    return {
+      inEditor: Boolean(man),
+      subjectId: st.activeSubjectId || (man && man.subjectId) || '',
+      subjectName: subj ? subj.name : '',
+      manualTitle: man ? man.title : '',
+      level: man ? man.level : '',
+      year: man ? man.year : '',
+      subDiscipline: man ? man.subDiscipline : '',
+      chapterTitle: ch ? ch.title : '',
+      existingModules: (ch && Array.isArray(ch.modules)) ? ch.modules.map(function (m) {
+        return { typeId: m.typeId, title: m.title };
+      }) : []
+    };
+  }
+
+  function openAiGenerator(initialMode, opts) {
+    if (global.DevFeatures && typeof global.DevFeatures.isEnabled === 'function' && !global.DevFeatures.isEnabled('aiReferenceBuilder')) {
+      return;
+    }
+    if (!global.AiGeneratorModal || typeof global.AiGeneratorModal.open !== 'function') {
+      if (typeof global.showToast === 'function') global.showToast('AI Generator Modal not loaded.', true);
+      return;
+    }
+
+    opts = opts || {};
+    var ctx = _getContext();
+    var fromLibrary = Boolean(opts.fromLibrary || !ctx.inEditor);
+    var app = global.RbApp;
+    var customTypes = (app && app.state && app.state.index && app.state.index.customModuleTypes) || [];
+    var allTypes = global.RbModuleTypes.getAllTypes(customTypes);
+    var typeOptions = allTypes
+      .filter(function (t) { return AI_MODULE_TYPES.indexOf(t.id) !== -1 || t.isCustom; })
+      .map(function (t) { return { value: t.id, label: _t(t.nameKey, t.defaultName) }; });
+
+    var modes = fromLibrary
+      ? [{ id: 'full', label: _t('rbAiModeManual', 'Full Reference Manual') }]
+      : [
+          { id: 'full', label: _t('rbAiModeTopic', 'Full Topic / Chapter') },
+          { id: 'block', label: _t('rbAiModeModule', 'Single Module') }
+        ];
+
+    global.AiGeneratorModal.open({
+      toolId: 'reference-builder',
+      title: _t('rbAiModalTitle', 'AI Reference Generator'),
+      initialMode: (!fromLibrary && initialMode === 'block') ? 'block' : 'full',
+      modes: modes,
+      allowReplace: !fromLibrary,
+      initialValues: {
+        topic: fromLibrary ? '' : (ctx.chapterTitle || ctx.manualTitle || ''),
+        level: ctx.level || '',
+        language: (global.i18n && global.i18n.getCurrentLanguage) ? global.i18n.getCurrentLanguage() : 'en',
+        moduleCount: 5,
+        moduleType: 'definition',
+        sourceText: ''
+      },
+      getContextSummary: function () {
+        var c = _getContext();
+        var pills = [];
+        if (c.subjectName) pills.push('Subject: ' + c.subjectName);
+        if (c.manualTitle) pills.push('Manual: ' + c.manualTitle);
+        if (c.level) pills.push('Level: ' + c.level);
+        if (c.existingModules && c.existingModules.length) pills.push('Modules: ' + c.existingModules.length);
+        return { pills: pills, hasContext: pills.length > 0 };
+      },
+      fields: [
+        {
+          id: 'topic',
+          label: _t('rbAiTopicLabel', 'Reference Topic / Title'),
+          type: 'text',
+          fullWidth: true,
+          placeholder: _t('rbAiTopicPh', 'e.g. Modal Verbs, Photosynthesis, Quadratic Formula...')
+        },
+        {
+          id: 'level',
+          label: _t('rbAiLevelLabel', 'Level / Grade'),
+          type: 'text',
+          placeholder: 'e.g. B1, Grade 10'
+        },
+        {
+          id: 'language',
+          label: _t('rbAiLangLabel', 'Output Language'),
+          type: 'select',
+          options: [
+            { value: 'en', label: 'English' },
+            { value: 'fr', label: 'Français' },
+            { value: 'de', label: 'Deutsch' },
+            { value: 'it', label: 'Italiano' }
+          ]
+        },
+        {
+          id: 'moduleCount',
+          label: _t('rbAiModCountLabel', 'Number of Modules'),
+          type: 'number',
+          min: 2,
+          max: 10,
+          step: 1,
+          showWhen: function (st) { return st.mode === 'full'; }
+        },
+        {
+          id: 'moduleType',
+          label: _t('rbAiModTypeLabel', 'Module Type'),
+          type: 'select',
+          options: typeOptions,
+          showWhen: function (st) { return st.mode === 'block'; }
+        },
+        {
+          id: 'sourceText',
+          label: _t('rbAiSourceLabel', 'Notes / Definitions / Reference Text (optional)'),
+          type: 'textarea',
+          placeholder: _t('rbAiSourcePh', 'Paste notes, rules, or examples to structure into reference modules...')
+        }
+      ],
+      validate: function (values) {
+        if (!String(values.topic || '').trim() && !String(values.sourceText || '').trim()) {
+          return _t('rbAiNeedTopic', 'Please enter a topic or reference notes.');
+        }
+        return null;
+      },
+      buildPrompt: function (values, mode, depth, useContext) {
+        var c = useContext ? _getContext() : {};
+        var isStructure = depth === 'structure';
+        var langNames = { en: 'English', fr: 'French', de: 'German', it: 'Italian' };
+        var langName = langNames[values.language] || 'English';
+        var validTypes = typeOptions.map(function (o) { return o.value; }).join(', ');
+
+        var ctxLines = [];
+        if (useContext) {
+          if (c.subjectName) ctxLines.push('Subject: ' + c.subjectName);
+          if (c.manualTitle) ctxLines.push('Manual: ' + c.manualTitle);
+          if (c.subDiscipline) ctxLines.push('Sub-discipline: ' + c.subDiscipline);
+          if (c.existingModules && c.existingModules.length) {
+            ctxLines.push('Existing modules in chapter: ' + c.existingModules.map(function (m) { return m.title + ' (' + m.typeId + ')'; }).join(', '));
+          }
+        }
+
+        var systemPrompt = 'You are an expert textbook and reference guide author. Output strictly valid JSON in ' + langName + '.';
+        if (mode === 'block') {
+          var mType = values.moduleType || 'definition';
+          var userPromptBlock = [
+            'Generate 1 reference module of typeId "' + mType + '" in ' + langName + ' on topic: "' + (values.topic || 'Concept') + '".',
+            values.level ? ('Target level: ' + values.level) : '',
+            ctxLines.length ? ('Context:\n' + ctxLines.join('\n')) : '',
+            values.sourceText ? ('Notes:\n' + values.sourceText.slice(0, 1400)) : '',
+            isStructure
+              ? 'STRUCTURE ONLY: Return JSON object { "typeId": "' + mType + '", "title": string }. Leave data empty.'
+              : 'Return JSON object { "typeId": "' + mType + '", "title": string, "data": object } where data matches the type (e.g. definition:{term,body}, rule:{body,exceptions:[]}, example:{body,pairs:[{key,value}]}, procedure:{steps:[],body}, table:{table:{headers:[],rows:[[]]},caption}, tip/warning/summary:{body}).'
+          ].filter(Boolean).join('\n');
+          return { systemPrompt: systemPrompt, userPrompt: userPromptBlock, expectObject: true, maxNewTokens: isStructure ? 200 : 750 };
+        }
+
+        var modCnt = Math.max(2, Math.min(10, Number(values.moduleCount) || 5));
+        var userPromptFull = [
+          'Generate a reference ' + (fromLibrary ? 'manual' : 'topic chapter') + ' in ' + langName + ' on: "' + (values.topic || 'Reference') + '".',
+          values.level ? ('Target level: ' + values.level) : '',
+          'Include ' + modCnt + ' well-structured modules using typeId from: ' + validTypes + '.',
+          ctxLines.length ? ('Context:\n' + ctxLines.join('\n')) : '',
+          values.sourceText ? ('Notes:\n' + values.sourceText.slice(0, 1400)) : '',
+          isStructure
+            ? 'STRUCTURE ONLY: Return JSON object { "title": string, "subtitle": string, "summary": string, "modules": [ { "typeId": string, "title": string } ] }. Do NOT fill module body or data.'
+            : 'Return JSON object { "title": string, "subtitle": string, "summary": string, "modules": [ { "typeId": string, "title": string, "data": object } ] }.'
+        ].filter(Boolean).join('\n');
+
+        return { systemPrompt: systemPrompt, userPrompt: userPromptFull, expectObject: true, maxNewTokens: isStructure ? 550 : 1500 };
+      },
+      normalizeResult: function (data, values, mode, depth) {
+        if (!data || typeof data !== 'object') return null;
+        if (mode === 'block') {
+          var rawMod = Array.isArray(data.modules) ? data.modules[0] : data;
+          if (!rawMod || typeof rawMod !== 'object') return null;
+          if (values.moduleType && !rawMod.typeId && !rawMod.type) rawMod.typeId = values.moduleType;
+          return { mode: 'block', depth: depth, modules: [_buildModuleFromAi(rawMod, depth, customTypes)] };
+        }
+        var rawMods = Array.isArray(data.modules) ? data.modules : [];
+        if (!rawMods.length && Array.isArray(data.chapters) && data.chapters[0] && Array.isArray(data.chapters[0].modules)) {
+          rawMods = data.chapters[0].modules;
+        }
+        if (!rawMods.length) return null;
+        return {
+          mode: 'full',
+          depth: depth,
+          fromLibrary: fromLibrary,
+          title: String(data.title || values.topic || 'Reference').trim(),
+          subtitle: String(data.subtitle || '').trim(),
+          summary: String(data.summary || '').trim(),
+          level: String(values.level || '').trim(),
+          modules: rawMods.map(function (m) { return _buildModuleFromAi(m, depth, customTypes); })
+        };
+      },
+      renderPreview: function (norm, container, mode, depth) {
+        var html = [];
+        if (norm.mode === 'full') {
+          html.push('<div style="font-weight:800;font-size:0.92rem;margin-bottom:4px;">' + _esc(norm.title) + '</div>');
+          if (norm.subtitle || norm.summary) {
+            html.push('<div style="font-size:0.75rem;color:#555;margin-bottom:6px;">' + _esc(norm.subtitle || norm.summary) + '</div>');
+          }
+        }
+        norm.modules.forEach(function (m, idx) {
+          html.push('<div style="padding:6px 8px;margin-bottom:6px;background:#f5f5f0;border:1.5px solid #333;border-radius:6px;">');
+          html.push('<div style="display:flex;justify-content:space-between;font-weight:800;font-size:0.8rem;"><span>' + (idx + 1) + '. ' + _esc(m.title) + '</span><span>' + _esc(m.typeId) + '</span></div>');
+          if (depth !== 'structure' && m.data) {
+            var snippet = m.data.term || m.data.body || (Array.isArray(m.data.steps) && m.data.steps[0]) || '';
+            if (snippet) html.push('<div style="font-size:0.74rem;color:#444;margin-top:2px;">' + _esc(String(snippet).slice(0, 140)) + '</div>');
+          } else if (depth === 'structure') {
+            html.push('<div style="font-size:0.7rem;color:#666;font-style:italic;margin-top:2px;">' + _esc(_t('rbAiSkeletonHint', 'Outline only — fill in module content after inserting.')) + '</div>');
+          }
+          html.push('</div>');
+        });
+        container.innerHTML = html.join('');
+      },
+      onApply: async function (norm, applyMode) {
+        if (!app || !app.state) return false;
+        if (norm.fromLibrary) {
+          var manualObj = global.RbStore.createManualObj({
+            subjectId: app.state.activeSubjectId || '',
+            title: norm.title,
+            subtitle: norm.subtitle,
+            level: norm.level,
+            chapters: [
+              {
+                id: global.RbStore.uuid(),
+                title: norm.title,
+                level: norm.level,
+                year: '',
+                subDiscipline: '',
+                summary: norm.summary || '',
+                modules: norm.modules.slice()
+              }
+            ]
+          });
+          var saved = await global.RbStore.saveManual(manualObj, app.state.index);
+          app.state.index = saved.index;
+          app.renderReferenceCards();
+          await app.openManual(manualObj.id);
+          if (typeof global.showToast === 'function') {
+            global.showToast(_t('rbAiAppliedToast', 'AI reference content created.'));
+          }
+          return true;
+        }
+
+        var man = app.state.activeManual;
+        var ch = typeof app._getActiveChapter === 'function' ? app._getActiveChapter() : null;
+        if (!man || !ch) return false;
+
+        if (applyMode === 'replace' && norm.mode === 'full') {
+          if (norm.title) ch.title = norm.title;
+          if (norm.summary) ch.summary = norm.summary;
+          ch.modules = norm.modules.slice();
+        } else {
+          if (!Array.isArray(ch.modules)) ch.modules = [];
+          norm.modules.forEach(function (m) { ch.modules.push(m); });
+        }
+        app.state.dirty = true;
+        app.renderEditorAll();
+        app.schedulePreviewUpdate();
+        if (typeof global.showToast === 'function') {
+          global.showToast(_t('rbAiAppliedToast', 'AI reference content inserted.'));
+        }
+        return true;
+      }
+    });
+  }
+
+  global.rbOpenAiGenerator = openAiGenerator;
+})(typeof window !== 'undefined' ? window : this);

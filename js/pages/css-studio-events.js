@@ -49,6 +49,7 @@
       csDeleteBtn: function () { app().deleteCurrentTheme(); },
       csDownloadBtn: function () { app().downloadCurrentCss(); },
       csSetDefaultBtn: function () { app().setAsSuiteDefault(); },
+      csApplyAllBtn: function () { app().applyToAllExports(); },
       csTestExportBtn: function () { app().testExportHtml(); },
       csTabVisual: function () { app().switchEditorMode('visual'); },
       csTabCode: function () { app().switchEditorMode('code'); },

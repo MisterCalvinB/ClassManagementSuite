@@ -61,17 +61,114 @@
     }
   ];
 
+  var EXPORT_TOOLS = [
+    { key: 'adminGroups', i18nKey: 'gcAppAdminGroups', fallback: 'Administrative Groups' },
+    { key: 'classPlan', i18nKey: 'gcAppClassPlan', fallback: 'Class Plan' },
+    { key: 'documentEditor', i18nKey: 'gcAppDocumentEditor', fallback: 'Document Editor' },
+    { key: 'gradeSheet', i18nKey: 'gcAppGradeSheet', fallback: 'Grade Sheet' },
+    { key: 'lessonCreator', i18nKey: 'gcAppLessonCreator', fallback: 'Lesson Creator' },
+    { key: 'participationTracker', i18nKey: 'gcAppParticipationTracker', fallback: 'Participation Tracker' },
+    { key: 'planner', i18nKey: 'gcAppPlanner', fallback: 'Planner' },
+    { key: 'referenceBuilder', i18nKey: 'gcAppReferenceBuilder', fallback: 'Reference Builder' },
+    { key: 'scheduleMaker', i18nKey: 'gcAppScheduleMaker', fallback: 'Schedule Maker' },
+    { key: 'testCreator', i18nKey: 'gcAppTestCreator', fallback: 'Test Creator' }
+  ];
+
   var _styleListCache = null;
   var _styleContentCache = {};
   var _activeDropdowns = [];
+  var _selectionListeners = [];
+  var _persistQueue = Promise.resolve();
   var WEB_CUSTOM_INDEX_KEY = 'cmt_custom_export_css_index';
   var WEB_CUSTOM_PREFIX = 'cmt_custom_export_css_';
   var _bc = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('cmt-export-styles-updated') : null;
+
+  function _emitSelectionEvent(detail) {
+    _activeDropdowns.forEach(function (dd) {
+      if (typeof dd.refresh === 'function') {
+        try { dd.refresh(); } catch (_) {}
+      }
+    });
+    _selectionListeners.forEach(function (fn) {
+      try { fn(detail); } catch (_) {}
+    });
+  }
+
   if (_bc) {
-    _bc.onmessage = function () {
+    _bc.onmessage = function (ev) {
+      var data = ev && ev.data ? ev.data : {};
+      if (data.type === 'selection-updated') {
+        _emitSelectionEvent(data);
+        return;
+      }
       _styleListCache = null;
       _styleContentCache = {};
+      _emitSelectionEvent({ type: 'styles-updated', styleId: data.styleId || null });
     };
+  }
+
+  function _broadcastSelection(detail) {
+    var payload = Object.assign({ type: 'selection-updated' }, detail || {});
+    _emitSelectionEvent(payload);
+    if (_bc) {
+      try { _bc.postMessage(payload); } catch (_) {}
+    }
+  }
+
+  function _clearAllLocalAppOverrides() {
+    try {
+      var toRemove = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf('cmt_export_style_') === 0 && k !== 'cmt_export_style_default') {
+          toRemove.push(k);
+        }
+      }
+      toRemove.forEach(function (k) { localStorage.removeItem(k); });
+    } catch (_) {}
+  }
+
+  function _persistExportStyleConfig(opts) {
+    if (!window.Desktop || !Desktop.isElectron() || typeof Desktop.saveJson !== 'function') {
+      return Promise.resolve();
+    }
+    _persistQueue = _persistQueue.then(async function () {
+      try {
+        var data = {};
+        if (typeof Desktop.readJson === 'function') {
+          var expRes = await Desktop.readJson('user', 'export-config.json');
+          if (expRes && expRes.ok && expRes.data && typeof expRes.data === 'object') {
+            data = expRes.data;
+          }
+        }
+        if (opts && Object.prototype.hasOwnProperty.call(opts, 'defaultExportStyle')) {
+          data.defaultExportStyle = opts.defaultExportStyle;
+        }
+        if (opts && opts.clearAllOverrides) {
+          data.appExportStyles = {};
+        } else if (opts && opts.setAppOverride) {
+          if (!data.appExportStyles || typeof data.appExportStyles !== 'object') {
+            data.appExportStyles = {};
+          }
+          if (opts.setAppOverride.styleId) {
+            data.appExportStyles[opts.setAppOverride.toolKey] = opts.setAppOverride.styleId;
+          } else {
+            delete data.appExportStyles[opts.setAppOverride.toolKey];
+          }
+        }
+        if (typeof window !== 'undefined') {
+          if (!window.CMT_EXPORT_CONFIG || typeof window.CMT_EXPORT_CONFIG !== 'object') {
+            window.CMT_EXPORT_CONFIG = {};
+          }
+          if (data.defaultExportStyle) window.CMT_EXPORT_CONFIG.defaultExportStyle = data.defaultExportStyle;
+          if (data.appExportStyles) window.CMT_EXPORT_CONFIG.appExportStyles = Object.assign({}, data.appExportStyles);
+        }
+        await Desktop.saveJson('user', 'export-config.json', data);
+      } catch (err) {
+        console.warn('[ExportStylesService] Could not persist export-config.json:', err);
+      }
+    });
+    return _persistQueue;
   }
 
   function _readWebCustomIndex() {
@@ -423,6 +520,84 @@
       return cssText;
     },
 
+    EXPORT_TOOLS: EXPORT_TOOLS,
+
+    getExportTools() {
+      return EXPORT_TOOLS.slice();
+    },
+
+    onChange(fn) {
+      if (typeof fn !== 'function') return function () {};
+      _selectionListeners.push(fn);
+      return function () {
+        _selectionListeners = _selectionListeners.filter(function (f) { return f !== fn; });
+      };
+    },
+
+    async hydrateFromExportConfig() {
+      if (!window.Desktop || !Desktop.isElectron() || typeof Desktop.readJson !== 'function') return;
+      try {
+        var res = await Desktop.readJson('user', 'export-config.json');
+        if (!res || !res.ok || !res.data || typeof res.data !== 'object') return;
+        var cfg = res.data;
+        if (typeof window !== 'undefined') {
+          window.CMT_EXPORT_CONFIG = Object.assign(window.CMT_EXPORT_CONFIG || {}, cfg);
+        }
+        if (cfg.defaultExportStyle) {
+          try { localStorage.setItem('cmt_export_style_default', cfg.defaultExportStyle); } catch (_) {}
+        }
+        if (cfg.appExportStyles && typeof cfg.appExportStyles === 'object') {
+          _clearAllLocalAppOverrides();
+          Object.keys(cfg.appExportStyles).forEach(function (k) {
+            var val = cfg.appExportStyles[k];
+            if (val) {
+              try { localStorage.setItem('cmt_export_style_' + k, val); } catch (_) {}
+            }
+          });
+        }
+        _emitSelectionEvent({ type: 'selection-updated', scope: 'hydrate' });
+      } catch (_) {}
+    },
+
+    /**
+     * Get the global default export style
+     * @returns {string} styleId
+     */
+    getDefaultStyle() {
+      try {
+        var def = localStorage.getItem('cmt_export_style_default');
+        if (def) return def;
+      } catch (_) {}
+      return this.DEFAULT_STYLE_ID;
+    },
+
+    /**
+     * Set the global default export style (without clearing per-app overrides)
+     * @param {string} styleId
+     */
+    setDefaultStyle(styleId) {
+      if (!styleId) return;
+      try {
+        localStorage.setItem('cmt_export_style_default', styleId);
+      } catch (_) {}
+      _persistExportStyleConfig({ defaultExportStyle: styleId });
+      _broadcastSelection({ scope: 'default', styleId: styleId });
+    },
+
+    /**
+     * Get explicit per-app style override, or '' if inheriting the global default
+     * @param {string} toolKey
+     * @returns {string}
+     */
+    getAppStyleOverride(toolKey) {
+      if (!toolKey) return '';
+      try {
+        return localStorage.getItem('cmt_export_style_' + toolKey) || '';
+      } catch (_) {
+        return '';
+      }
+    },
+
     /**
      * Get teacher's saved preference for a tool, or suite default
      * @param {string} [toolKey] e.g. "planner", "scheduleMaker", "lessonCreator", "testCreator", "gradeSheet"
@@ -442,18 +617,60 @@
     },
 
     /**
-     * Save teacher's selected style
+     * Save teacher's selected style for a specific tool (or global default if toolKey is omitted)
      * @param {string} [toolKey]
      * @param {string} styleId
      */
     setSelectedStyle(toolKey, styleId) {
+      if (!toolKey) {
+        this.setDefaultStyle(styleId);
+        return;
+      }
+      if (!styleId) {
+        this.clearSelectedStyle(toolKey);
+        return;
+      }
+      try {
+        localStorage.setItem('cmt_export_style_' + toolKey, styleId);
+      } catch (_) {}
+      _persistExportStyleConfig({ setAppOverride: { toolKey: toolKey, styleId: styleId } });
+      _broadcastSelection({ scope: 'app', toolKey: toolKey, styleId: styleId });
+    },
+
+    /**
+     * Clear a per-app override so the app falls back to the global default
+     * @param {string} toolKey
+     */
+    clearSelectedStyle(toolKey) {
+      if (!toolKey) return;
+      try {
+        localStorage.removeItem('cmt_export_style_' + toolKey);
+      } catch (_) {}
+      _persistExportStyleConfig({ setAppOverride: { toolKey: toolKey, styleId: '' } });
+      _broadcastSelection({ scope: 'app', toolKey: toolKey, styleId: '' });
+    },
+
+    /**
+     * Clear all per-app overrides while keeping the current global default
+     */
+    clearAllAppOverrides() {
+      _clearAllLocalAppOverrides();
+      _persistExportStyleConfig({ clearAllOverrides: true });
+      _broadcastSelection({ scope: 'reset-apps' });
+    },
+
+    /**
+     * Set a style as global default AND clear all per-app overrides so every export uses it
+     * @param {string} styleId
+     */
+    applyStyleToAllExports(styleId) {
       if (!styleId) return;
       try {
-        if (toolKey) {
-          localStorage.setItem('cmt_export_style_' + toolKey, styleId);
-        }
         localStorage.setItem('cmt_export_style_default', styleId);
       } catch (_) {}
+      _clearAllLocalAppOverrides();
+      _persistExportStyleConfig({ defaultExportStyle: styleId, clearAllOverrides: true });
+      _broadcastSelection({ scope: 'all', styleId: styleId });
     },
 
     /**
@@ -1004,7 +1221,16 @@
       var ddState = {
         wrapEl: wrap,
         popoverEl: popover,
-        selectedId: currentStyleId
+        toolKey: toolKey,
+        selectedId: currentStyleId,
+        refresh: function () {
+          var nextId = ExportStylesService.getSelectedStyle(toolKey);
+          if (nextId && nextId !== ddState.selectedId) {
+            ddState.selectedId = nextId;
+            updateTriggerLabel();
+            renderList(searchInput.value);
+          }
+        }
       };
       _activeDropdowns.push(ddState);
 
@@ -1125,4 +1351,16 @@
   };
 
   window.ExportStylesService = ExportStylesService;
+  if (typeof window !== 'undefined') {
+    setTimeout(function () {
+      ExportStylesService.hydrateFromExportConfig();
+      if (window.Desktop && typeof Desktop.onDataChanged === 'function') {
+        Desktop.onDataChanged(function (ev) {
+          if (ev && ev.filename === 'export-config.json') {
+            ExportStylesService.hydrateFromExportConfig();
+          }
+        });
+      }
+    }, 0);
+  }
 })();

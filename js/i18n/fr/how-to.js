@@ -487,7 +487,7 @@
   "ht_cs_q4": "Puis-je modifier les thèmes intégrés, ou importer et partager les miens ?",
   "ht_cs_a4": "<p>Les thèmes intégrés sont en lecture seule afin de préserver les modèles par défaut : cliquez sur <img src='../assets/icons/copy.svg' class='ht-inline-icon' alt='' /> <strong>Dupliquer</strong> pour créer une copie personnalisable. Vous pouvez aussi utiliser <img src='../assets/icons/undo.svg' class='ht-inline-icon' alt='' /> <strong>Annuler</strong>, <img src='../assets/icons/upload.svg' class='ht-inline-icon' alt='' /> <strong>Importer .css</strong> et <img src='../assets/icons/download.svg' class='ht-inline-icon' alt='' /> <strong>Télécharger .css</strong>.</p>",
   "ht_cs_q5": "Comment appliquer un thème personnalisé lors d'un export depuis un autre outil ?",
-  "ht_cs_a5": "<p>Dans la fenêtre d'exportation ou la barre d'aperçu d'un outil compatible, sélectionnez votre thème dans la liste des styles, ou cliquez sur <strong>Ouvrir Studio CSS</strong> pour l'ajuster.</p>",
+  "ht_cs_a5": "<p>Dans la fenêtre d'exportation ou la barre d'aperçu d'un outil compatible, sélectionnez votre thème dans la liste des styles, ou cliquez sur <strong>Ouvrir Studio CSS</strong> pour l'ajuster. Vous pouvez aussi cliquer sur <strong>Appliquer à tous les exports</strong> dans CSS Studio, ou configurer le style par défaut et les exceptions par application dans <strong>Configuration générale → CSS d'export et thèmes</strong>.</p>",
   "ht_sec_ais_title": "Studio IA",
   "ht_sec_ais_desc": "Exécutez des modèles d'IA locaux hors ligne pour vos requêtes, contenus de classe et voix de synthèse.",
   "ht_ais_q1": "Studio IA fonctionne-t-il hors ligne et comment configurer les modèles locaux ?",

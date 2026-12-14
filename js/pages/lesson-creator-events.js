@@ -3,6 +3,14 @@
   'use strict';
   function bindEvents() {
     (function () {
+      var aiMenu = document.getElementById('btnLcAiGenerateMenu');
+      if (aiMenu) aiMenu.addEventListener('click', function () { if (typeof window.lcOpenAiGenerator === 'function') window.lcOpenAiGenerator('full'); });
+      var aiBar = document.getElementById('btnLcAiGenerateBar');
+      if (aiBar) aiBar.addEventListener('click', function () { if (typeof window.lcOpenAiGenerator === 'function') window.lcOpenAiGenerator('full'); });
+      var aiPhase = document.getElementById('btnLcAiPhaseBar');
+      if (aiPhase) aiPhase.addEventListener('click', function () { if (typeof window.lcOpenAiGenerator === 'function') window.lcOpenAiGenerator('block'); });
+    })();
+    (function () {
       var el = document.querySelector('[data-lcev-1]');
       if (!el) return;
       var handler = function (event) { lcNewPlan() };

@@ -1257,5 +1257,22 @@
   "gsAiReportNoTest": "Ouvrez d'abord un test pour générer un rapport IA.",
   "gsAiReportSavedToast": "Rapport enregistré dans les données du test.",
   "gsAiReportCopiedToast": "Rapport copié dans le presse-papiers.",
-  "gsReportPdfSavedToast": "PDF enregistré."
+  "gsReportPdfSavedToast": "PDF enregistré.",
+  "gsAiReportModeReady": "Prêt",
+  "gsAiClassSummaryBtn": "Rapport IA",
+  "gsAiClassSummaryBtnHelp": "Générer un rapport IA de synthèse de classe",
+  "gsAiClassSummaryTitle": "Rapport IA de synthèse de classe",
+  "gsAiCompareBtn": "Rapport IA",
+  "gsAiCompareBtnHelp": "Générer un rapport IA comparatif des classes sélectionnées",
+  "gsAiCompareTitle": "Rapport IA comparatif des classes",
+  "gsAiPillPerformance": "Performance & écarts",
+  "gsAiPillCriteria": "Critères & blocages",
+  "gsAiPillObservations": "Étiquettes d'observation",
+  "gsAiPillRecs": "Pistes pédagogiques",
+  "gsAiPillSemesterTrends": "Tendances semestrielles",
+  "gsAiPillTestProgression": "Progression des tests",
+  "gsAiPillDistribution": "Dispersion & réussite",
+  "gsAiPillRanking": "Classement & écarts",
+  "gsAiPillEquity": "Dispersion & réussite",
+  "gsAiPillPatterns": "Tendances d'observation"
 });

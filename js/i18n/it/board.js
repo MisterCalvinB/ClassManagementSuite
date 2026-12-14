@@ -1260,5 +1260,13 @@
   "conAiLoadingModel": "Caricamento modello IA...",
   "conAiFailed": "Impossibile generare suggerimenti.",
   "conAiAddedCount": "Aggiunti {n} suggerimenti IA",
-  "conAiNoNewItems": "Nessun nuovo suggerimento trovato."
+  "conAiNoNewItems": "Nessun nuovo suggerimento trovato.",
+  "searchAiPillFrequency": "Frequenza e distribuzione",
+  "searchAiPillSenses": "Sensi contestuali",
+  "searchAiPillPatterns": "Collocazioni e schemi",
+  "searchAiPillTeaching": "Spunti didattici",
+  "drAiPillReadability": "Leggibilità e ritmo",
+  "drAiPillLexical": "Lessico e dialogo",
+  "drAiPillCharacters": "Personaggi e temi",
+  "drAiPillCollocations": "Collocazioni e schemi"
 });

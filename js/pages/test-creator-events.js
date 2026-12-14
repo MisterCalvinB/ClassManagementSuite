@@ -3,6 +3,14 @@
   'use strict';
   function bindEvents() {
     (function () {
+      var aiMenu = document.getElementById('btnTcAiGenerateMenu');
+      if (aiMenu) aiMenu.addEventListener('click', function () { if (typeof window.tcOpenAiGenerator === 'function') window.tcOpenAiGenerator('full'); });
+      var aiTop = document.getElementById('btnTcAiGenerateTop');
+      if (aiTop) aiTop.addEventListener('click', function () { if (typeof window.tcOpenAiGenerator === 'function') window.tcOpenAiGenerator('full'); });
+      var aiEx = document.getElementById('btnTcAiExerciseBar');
+      if (aiEx) aiEx.addEventListener('click', function () { if (typeof window.tcOpenAiGenerator === 'function') window.tcOpenAiGenerator('block'); });
+    })();
+    (function () {
       var el = document.querySelector('[data-tcev-1]');
       if (!el) return;
       var handler = function (event) { tcNewTest() };

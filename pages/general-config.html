@@ -14,6 +14,7 @@
   <script src="../js/shared/i18n.js"></script>
   <script src="../js/shared/dialogs.js"></script>
   <script src="../js/shared/export-roots.js"></script>
+  <script src="../js/shared/export-styles-service.js"></script>
   <script src="../js/shared/wizard.js"></script>
   <script src="../js/shared/color-picker.js"></script>
   <script src="../js/shared/speech-transcriber.js"></script>
@@ -139,11 +140,10 @@
             </div>
           </section>
 
-          <!-- ── PDF Export Settings ────────────────────────── -->
-          <section class="config-section">
-            <h2 data-i18n="gcSecPdfExport">PDF Export Settings</h2>
-            <p class="section-desc" data-i18n="gcSecPdfExportDesc">Configure margin spacing and default page layout
-              orientation for PDF documents generated across all tools.</p>
+          <!-- ── Export Settings (PDF & CSS Themes) ─────────── -->
+          <section class="config-section" id="gcExportCssSection">
+            <h2 data-i18n="gcSecPdfExport">Export Settings (PDF &amp; CSS Themes)</h2>
+            <p class="section-desc" data-i18n="gcSecPdfExportDesc">Configure default PDF page layout (size, margins, orientation) and export CSS themes from CSS Studio across all tools.</p>
 
             <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;">
               <div class="field" style="flex:1;min-width:160px;">
@@ -176,6 +176,47 @@
             </div>
             <p class="field-hint" style="margin-top:8px;">
               <span class="save-status" id="pdfExportSaveStatus" data-i18n="saved">Saved</span>
+            </p>
+
+            <div class="field" style="margin-top:16px;padding-top:14px;border-top:1.5px solid #e5e5e0;">
+              <label class="field-label" for="gcDefaultExportCssSelect" data-i18n="gcFieldDefaultExportCss">Default Export CSS</label>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+                <select id="gcDefaultExportCssSelect"
+                  style="flex:1;min-width:220px;max-width:360px;padding:8px 12px;border-radius:6px;border:1.5px solid var(--border-color,#333333);font-size:0.86rem;background:var(--card-bg,#fff);color:var(--text-color,#111);">
+                </select>
+                <button type="button" class="neo-btn neo-btn-sm neo-btn-primary" id="gcApplyCssAllBtn"
+                  style="display:inline-flex;align-items:center;gap:6px;">
+                  <img src="../assets/icons/check.svg" style="width:14px;height:14px;" alt="" />
+                  <span data-i18n="gcApplyCssToAllBtn">Apply to All Exports</span>
+                </button>
+                <button type="button" class="neo-btn neo-btn-sm" id="gcOpenCssStudioBtn"
+                  style="display:inline-flex;align-items:center;gap:6px;">
+                  <img src="../assets/icons/palette.svg" style="width:14px;height:14px;" alt="" />
+                  <span data-i18n="gcOpenCssStudioBtn">Open CSS Studio</span>
+                </button>
+              </div>
+              <p class="field-hint" data-i18n="gcDefaultExportCssHint">Setting the default applies to apps without a custom override. Click "Apply to All Exports" to overwrite all per-app selections.</p>
+            </div>
+
+            <div class="field" style="margin-top:16px;padding-top:14px;border-top:1.5px solid #e5e5e0;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+                <div>
+                  <label class="field-label" style="margin-bottom:2px;" data-i18n="gcPerAppExportCss">Per-App Export CSS</label>
+                  <p class="field-hint" style="margin:0;" data-i18n="gcPerAppExportCssDesc">Optionally assign a specific stylesheet per app. Changes made in an app's export dialog also update this setting.</p>
+                </div>
+                <button type="button" class="neo-btn neo-btn-sm" id="gcResetPerAppCssBtn"
+                  style="display:inline-flex;align-items:center;gap:5px;">
+                  <img src="../assets/icons/refresh.svg" style="width:13px;height:13px;" alt="" />
+                  <span data-i18n="gcResetPerAppCssBtn">Reset All to Default</span>
+                </button>
+              </div>
+              <div id="gcPerAppExportCssGrid"
+                style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px;margin-top:10px;">
+              </div>
+            </div>
+
+            <p class="field-hint" style="margin-top:10px;">
+              <span class="save-status" id="exportCssSaveStatus" data-i18n="saved">Saved</span>
             </p>
           </section>
 
@@ -350,6 +391,9 @@
                     <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiDocumentEditor" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiDocumentEditor">AI Studio (Document Editor)</span></label>
                     <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiGradeSheet" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiGradeSheet">AI Report &amp; Studio (Grade Sheet)</span></label>
                     <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiParticipationTracker" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiParticipationTracker">AI Report &amp; Studio (Participation Tracker)</span></label>
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiLessonCreator" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiLessonCreator">AI Generator (Lesson Creator)</span></label>
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiTestCreator" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiTestCreator">AI Generator (Test Creator)</span></label>
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiReferenceBuilder" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiReferenceBuilder">AI Generator (Reference Builder)</span></label>
                   </div>
                 </div>
               </div>
@@ -3298,6 +3342,7 @@
       } catch (e) { }
     });
   </script>
+  <script src="../js/pages/general-config-export-css.js"></script>
 </body>
 
 </html>
