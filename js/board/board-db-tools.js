@@ -4084,6 +4084,9 @@
     let currentLang = (typeof getLang === 'function') ? getLang() : ((typeof window !== 'undefined' && typeof window.getLang === 'function') ? window.getLang() : 'en');
 
     function showDevFeaturesEnabled() {
+      if (typeof window !== 'undefined' && window.DevFeatures && typeof window.DevFeatures.isEnabled === 'function') {
+        return window.DevFeatures.isEnabled('studentInputNote');
+      }
       try {
         if (window.CMT_APP_SETTINGS && window.CMT_APP_SETTINGS.showDevFeatures === true) return true;
         const cfg = JSON.parse(localStorage.getItem('cmt-general-config') || '{}');
@@ -4097,26 +4100,11 @@
       if (!studentNoteItem) return;
       const syncEnabled = showDevFeaturesEnabled();
       studentNoteItem.style.display = syncEnabled ? '' : 'none';
-      if (!syncEnabled && window.Desktop && typeof Desktop.isElectron === 'function' && Desktop.isElectron() && typeof Desktop.readJson === 'function') {
-        Desktop.readJson('user', 'app-settings.json').then((res) => {
-          const data = res && res.ok && res.data && typeof res.data === 'object' ? res.data : null;
-          if (data && data.showDevFeatures === true) {
-            studentNoteItem.style.display = '';
-            return true;
-          }
-          return false;
-        }).then((found) => {
-          if (found) return;
-          return Desktop.readJson('user', 'config.js').then((legacyRes) => {
-            const ls = legacyRes && legacyRes.ok && legacyRes.data && legacyRes.data.launcherSettings;
-            if (ls && ls.showDevFeatures === true) {
-              studentNoteItem.style.display = '';
-            }
-          });
-        }).catch(() => {});
-      }
     }
     applyDevFeatureVisibility();
+    if (typeof window !== 'undefined' && window.DevFeatures && typeof window.DevFeatures.onChange === 'function') {
+      window.DevFeatures.onChange(applyDevFeatureVisibility);
+    }
 
     function getTranslation(w, lang) {
       const l = lang || currentLang;

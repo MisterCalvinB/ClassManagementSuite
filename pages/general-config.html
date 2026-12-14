@@ -23,6 +23,7 @@
   <script src="../js/shared/tts-service.js"></script>
   <script src="../js/shared/tts-model-modal.js"></script>
   <script src="../js/shared/window-helper.js"></script>
+  <script src="../js/shared/dev-features.js"></script>
   <link rel="stylesheet" href="../css/general-config.css">
   <script src="../js/shared/tutorial.js"></script>
 </head>
@@ -320,8 +321,38 @@
                 <span data-i18n="gcShowDevFeatures">Show features in development</span>
                 <span class="save-status" id="devFeaturesSaveStatus" data-i18n="saved">Saved</span>
               </label>
-              <p class="field-hint" data-i18n="gcShowDevFeaturesHint">When off, hides beta tools and remote sync
-                features (FTP, Google Drive, WebDAV, Phone Remote, Student Input Note, Multiplayer Host).</p>
+              <p class="field-hint" data-i18n="gcShowDevFeaturesHint">When off, hides all beta tools, remote sync providers, and AI features in development.</p>
+            </div>
+            <div id="devFeaturesChecklistWrap" style="display:none;margin-top:12px;padding:12px 14px;background:#ffffff;border:2px solid #333333;border-radius:8px;box-shadow:2px 2px 0 #555555;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                <strong style="font-size:0.86rem;color:#111;" data-i18n="gcDevFeaturesCustomizeTitle">Include / exclude individual features</strong>
+                <div style="display:flex;gap:6px;">
+                  <button type="button" class="btn btn-outline" id="devFeaturesSelectAllBtn" style="padding:3px 9px;font-size:0.78rem;" data-i18n="gcDevFeaturesSelectAll">Select All</button>
+                  <button type="button" class="btn btn-outline" id="devFeaturesDeselectAllBtn" style="padding:3px 9px;font-size:0.78rem;" data-i18n="gcDevFeaturesDeselectAll">Deselect All</button>
+                </div>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;">
+                <div>
+                  <div style="font-size:0.78rem;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;color:#555;margin-bottom:6px;" data-i18n="gcDevGroupBetaRemote">Beta &amp; Remote Tools</div>
+                  <div style="display:flex;flex-direction:column;gap:6px;font-size:0.84rem;">
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="ftpSync" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatFtpSync">FTP / FTPS Sync</span></label>
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="gdriveSync" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatGdriveSync">Google Drive Sync</span></label>
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="webdavSync" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatWebdavSync">WebDAV Sync</span></label>
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="phoneRemote" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatPhoneRemote">Phone Remote (Class Management)</span></label>
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="studentInputNote" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatStudentInputNote">Student Input Note (Board)</span></label>
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="multiplayerHost" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatMultiplayerHost">Multiplayer Quiz Host (Learning Tools)</span></label>
+                  </div>
+                </div>
+                <div>
+                  <div style="font-size:0.78rem;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;color:#555;margin-bottom:6px;" data-i18n="gcDevGroupAi">AI Features (Development)</div>
+                  <div style="display:flex;flex-direction:column;gap:6px;font-size:0.84rem;">
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiBoard" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiBoard">AI Studio &amp; Summaries (Board)</span></label>
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiDocumentEditor" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiDocumentEditor">AI Studio (Document Editor)</span></label>
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiGradeSheet" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiGradeSheet">AI Report &amp; Studio (Grade Sheet)</span></label>
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiParticipationTracker" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiParticipationTracker">AI Report &amp; Studio (Participation Tracker)</span></label>
+                  </div>
+                </div>
+              </div>
             </div>
           </section>
         </div>
@@ -593,7 +624,7 @@
           </section>
 
           <!-- ── FTP Sync ─────────────────────────────────── -->
-          <section class="config-section" id="ftpSyncSection" data-dev-only="true">
+          <section class="config-section" id="ftpSyncSection" data-dev-feature="ftpSync">
             <h2 data-i18n="gcFtpSync">FTP Sync <span class="badge badge-dev"
                 style="font-size:0.72rem;font-weight:600;padding:2px 7px;border-radius:10px;background:rgba(234,179,8,0.15);color:#b45309;border:1px solid rgba(234,179,8,0.4);margin-left:8px;vertical-align:middle;">Dev</span>
             </h2>
@@ -670,7 +701,7 @@
 
             <!-- ── Google Drive Sync ─────────────────────────── -->
           </section>
-          <section class="config-section" id="gdriveSyncSection" data-dev-only="true">
+          <section class="config-section" id="gdriveSyncSection" data-dev-feature="gdriveSync">
             <h2 data-i18n="gcDriveSync">Google Drive Sync <span class="badge badge-dev"
                 style="font-size:0.72rem;font-weight:600;padding:2px 7px;border-radius:10px;background:rgba(234,179,8,0.15);color:#b45309;border:1px solid rgba(234,179,8,0.4);margin-left:8px;vertical-align:middle;">Dev</span>
             </h2>
@@ -732,7 +763,7 @@
 
             <!-- ── WebDAV Sync ───────────────────────────────── -->
           </section>
-          <section class="config-section" id="webdavSyncSection" data-dev-only="true">
+          <section class="config-section" id="webdavSyncSection" data-dev-feature="webdavSync">
             <h2 data-i18n="gcWebdavSync">WebDAV Sync <span class="badge badge-dev"
                 style="font-size:0.72rem;font-weight:600;padding:2px 7px;border-radius:10px;background:rgba(234,179,8,0.15);color:#b45309;border:1px solid rgba(234,179,8,0.4);margin-left:8px;vertical-align:middle;">Dev</span>
             </h2>
@@ -1725,20 +1756,72 @@
       if (typeof gcRefreshSlmModel === 'function') gcRefreshSlmModel();
     });
 
-    function updateDevFeaturesVisibility() {
-      var isDev = !!showDevFeaturesToggle.checked;
-      document.querySelectorAll('[data-dev-only="true"]').forEach(function (el) {
-        el.style.display = isDev ? '' : 'none';
+    var showDevFeaturesToggle = document.getElementById('showDevFeaturesToggle');
+    var devFeaturesSaveStatus = document.getElementById('devFeaturesSaveStatus');
+    var devFeaturesChecklistWrap = document.getElementById('devFeaturesChecklistWrap');
+    var devFeatureItemChks = document.querySelectorAll('.dev-feature-item-chk');
+
+    function getDevFeaturesMapFromUI() {
+      var map = {};
+      devFeatureItemChks.forEach(function (chk) {
+        var key = chk.getAttribute('data-dev-key');
+        if (key) map[key] = !!chk.checked;
+      });
+      return map;
+    }
+
+    function applyDevFeaturesMapToUI(devFeaturesMap) {
+      var raw = (devFeaturesMap && typeof devFeaturesMap === 'object') ? devFeaturesMap : {};
+      devFeatureItemChks.forEach(function (chk) {
+        var key = chk.getAttribute('data-dev-key');
+        if (key) chk.checked = raw[key] !== false;
       });
     }
 
-    var showDevFeaturesToggle = document.getElementById('showDevFeaturesToggle');
-    var devFeaturesSaveStatus = document.getElementById('devFeaturesSaveStatus');
-    showDevFeaturesToggle.addEventListener('change', function () {
-      patchLauncherSettings({ showDevFeatures: !!showDevFeaturesToggle.checked });
+    function updateDevFeaturesVisibility() {
+      var isDev = !!showDevFeaturesToggle.checked;
+      if (devFeaturesChecklistWrap) {
+        devFeaturesChecklistWrap.style.display = isDev ? '' : 'none';
+      }
+      if (window.DevFeatures && typeof window.DevFeatures.applyVisibility === 'function') {
+        window.DevFeatures.applyVisibility();
+      } else {
+        document.querySelectorAll('[data-dev-only="true"]').forEach(function (el) {
+          el.style.display = isDev ? '' : 'none';
+        });
+      }
+    }
+
+    function saveDevFeaturesState() {
+      patchLauncherSettings({
+        showDevFeatures: !!showDevFeaturesToggle.checked,
+        devFeatures: getDevFeaturesMapFromUI()
+      });
       updateDevFeaturesVisibility();
+      if (window.DevFeatures && typeof window.DevFeatures.broadcastChange === 'function') {
+        window.DevFeatures.broadcastChange();
+      }
       flashSaved(devFeaturesSaveStatus || startupStatus);
+    }
+
+    showDevFeaturesToggle.addEventListener('change', saveDevFeaturesState);
+    devFeatureItemChks.forEach(function (chk) {
+      chk.addEventListener('change', saveDevFeaturesState);
     });
+    var devSelectAllBtn = document.getElementById('devFeaturesSelectAllBtn');
+    if (devSelectAllBtn) {
+      devSelectAllBtn.addEventListener('click', function () {
+        devFeatureItemChks.forEach(function (chk) { chk.checked = true; });
+        saveDevFeaturesState();
+      });
+    }
+    var devDeselectAllBtn = document.getElementById('devFeaturesDeselectAllBtn');
+    if (devDeselectAllBtn) {
+      devDeselectAllBtn.addEventListener('click', function () {
+        devFeatureItemChks.forEach(function (chk) { chk.checked = false; });
+        saveDevFeaturesState();
+      });
+    }
 
     var scoringMotivatorsToggle = document.getElementById('scoringMotivatorsToggle');
     var classroomDefaultsSaveStatus = document.getElementById('classroomDefaultsSaveStatus');
@@ -2596,6 +2679,7 @@
       refreshStartupPresets(cfg.startupPresetId || '');
 
       showDevFeaturesToggle.checked = cfg.showDevFeatures === true;
+      applyDevFeaturesMapToUI(cfg.devFeatures);
       updateDevFeaturesVisibility();
 
       if (scoringMotivatorsToggle) {

@@ -28,6 +28,7 @@
   <script src="../js/shared/shortcuts-modal.js"></script>
   <script src="../js/shared/tutorial.js"></script>
   <script src="../js/shared/menus.js"></script>
+  <script src="../js/shared/dev-features.js"></script>
   <script src="../js/shared/student-name-utils.js"></script>
   <script src="../js/shared/competence-aggregator-service.js"></script>
   <script src="../js/shared/links-service.js"></script>
@@ -80,6 +81,7 @@
   <script src="../js/board/bp-persistence-and-templates.js"></script>
   <script src="../js/board/board-pages.js"></script>
   <script src="../js/board/board-session-io.js"></script>
+  <script src="../js/board/search-ai-report.js"></script>
   <script src="../js/board/board-mirror.js"></script>
   <script src="../js/board/board-shortcuts.js"></script>
   <script src="../js/board/board-media-tools.js"></script>
@@ -109,7 +111,7 @@
         <button id="bst-tab-history" class="bst-tab" data-bev-4="1" data-hover-help="Save History" data-i18n-help="historySectionTitle">
           <img src="../assets/icons/history.svg" class="btn-icon" alt="" /> <span data-i18n="historySectionTitle">History</span>
         </button>
-        <button type="button" id="board-ai-nav-marker" class="board-ai-nav-marker is-idle" data-hover-help="AI model not loaded (click to open AI Studio)" data-i18n-help="boardAiMarkerIdle" aria-label="AI model status">
+        <button type="button" id="board-ai-nav-marker" class="board-ai-nav-marker is-idle" data-dev-feature="aiBoard" data-hover-help="AI model not loaded (click to open AI Studio)" data-i18n-help="boardAiMarkerIdle" aria-label="AI model status">
           <span class="board-ai-nav-dot" aria-hidden="true"></span>
           <span>AI</span>
         </button>
@@ -902,9 +904,11 @@
           <span id="dr-corpus-stats" style="font-size:0.75rem; font-weight:600; color:#555;"></span>
         </h3>
         <div style="display:flex; gap:6px; align-items:center;">
-          <button type="button" class="action-btn btn-sm" id="dr-ai-summary-btn"
-            style="padding:4px 10px; background:#8b7cc2; color:#fff; font-size:0.75rem; font-weight:700;">
-            <span data-i18n="drAiSummaryBtn">AI Summary</span>
+          <button type="button" class="action-btn btn-sm" id="dr-ai-summary-btn" data-dev-feature="aiBoard"
+            data-hover-help="Generate an AI analysis &amp; interpretation of the numbers" data-i18n-help="drAiReportBtnHelp"
+            style="padding:4px 10px; background:#8b7cc2; color:#fff; font-size:0.75rem; font-weight:700; display:inline-flex; align-items:center; gap:5px;">
+            <img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" />
+            <span data-i18n="drAiReportBtn">AI Report</span>
           </button>
           <button type="button" class="action-btn btn-grey btn-sm" id="dr-export-html-btn"
             style="padding:4px 10px; font-size:0.75rem; font-weight:700;" data-i18n="drExportHtmlBtn">Export HTML</button>
@@ -1012,7 +1016,20 @@
       <div id="char-net-progress-wrap" class="char-net-progress-wrap" style="margin:0 18px;">
         <div id="char-net-progress-fill" class="char-net-progress-fill"></div>
       </div>
-      <div id="dr-ai-summary-output" class="dr-ai-summary-box" style="display:none;"></div>
+      <div id="dr-ai-summary-output" class="dr-ai-summary-box" data-dev-feature="aiBoard" style="display:none;">
+        <div class="dr-ai-report-header">
+          <div class="dr-ai-report-title">
+            <img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" />
+            <span data-i18n="drAiReportTitle">AI Metrics Analysis &amp; Interpretation</span>
+          </div>
+          <div class="dr-ai-report-actions">
+            <button type="button" class="action-btn btn-grey btn-sm" id="dr-ai-export-html-btn" data-i18n="drExportHtmlBtn">Export HTML</button>
+            <button type="button" class="action-btn btn-grey btn-sm" id="dr-ai-export-md-btn" data-i18n="drExportMdBtn">Export MD</button>
+            <button type="button" class="action-btn btn-grey btn-sm" id="dr-ai-close-btn" aria-label="Close" data-i18n-aria="btnClose"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /></button>
+          </div>
+        </div>
+        <div id="dr-ai-summary-body" class="dr-ai-report-body"></div>
+      </div>
 
       <!-- Studio Tabs -->
       <div id="dr-studio-tabs" class="dr-tab-strip">
@@ -1409,7 +1426,7 @@
           data-hover-help="Add IPA node(s)">IPA</button>
         <button class="con-ctx-icon-btn" id="con-ctx-network-btn" data-bev-168="1"
           data-hover-help="Word Network — spawn related words radially">NET</button>
-        <button class="con-ctx-icon-btn" id="con-ctx-ai-studio-btn"
+        <button class="con-ctx-icon-btn" id="con-ctx-ai-studio-btn" data-dev-feature="aiBoard"
           data-hover-help="Open AI Studio — look up this node" data-i18n-help="boardAiStudioBtnTitle"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> AI</button>
         <button class="con-ctx-icon-btn" id="con-ctx-speak-btn"
           data-hover-help="Read aloud" data-i18n-help="ttsReadAloudBtn"><img src="../assets/icons/volume.svg" class="btn-icon" alt="" /></button>
@@ -1631,7 +1648,7 @@
             data-hover-help="Merge selected words into a phrase group or single node" data-i18n-help="conMergeModalTitle"><img src="../assets/icons/merge.svg" class="btn-icon" alt="" /></button>
           <button class="con-fmt-btn-wide con-mini-action" id="con-ctx-multi-lib-btn" data-bev-229="1"
             data-hover-help="Save selection to Premade Library" data-i18n-help="conSaveSelectionToLibrary"><img src="../assets/icons/library.svg" class="btn-icon" alt="" /></button>
-          <button class="con-fmt-btn-wide con-mini-action" id="con-ctx-multi-ai-studio-btn"
+          <button class="con-fmt-btn-wide con-mini-action" id="con-ctx-multi-ai-studio-btn" data-dev-feature="aiBoard"
             data-hover-help="Open AI Studio — look up selection" data-i18n-help="boardAiStudioBtnTitle"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /></button>
         </div>
 
@@ -1846,7 +1863,7 @@
         </div>
       </div>
       <div style="display:flex; align-items:center; gap:5px;">
-        <button type="button" class="action-btn btn-sm" id="con-ncp-ai-btn" data-hover-help="Open AI Studio — look up this node" data-i18n-help="boardAiStudioBtnTitle" style="padding:2px 7px; font-size:0.68rem; display:inline-flex; align-items:center; gap:4px; font-weight:700; background:#e2c96e;">
+        <button type="button" class="action-btn btn-sm" id="con-ncp-ai-btn" data-dev-feature="aiBoard" data-hover-help="Open AI Studio — look up this node" data-i18n-help="boardAiStudioBtnTitle" style="padding:2px 7px; font-size:0.68rem; display:inline-flex; align-items:center; gap:4px; font-weight:700; background:#e2c96e;">
           <img src="../assets/icons/sparkles.svg" style="width:13px;height:13px;" alt="" />
           <span>AI</span>
         </button>
@@ -2024,10 +2041,10 @@
           <button type="button" class="con-board-ctx-action-btn" data-bev-296="1" data-hover-help="Import Text" data-i18n-help="conCtxImportText">
             <img src="../assets/icons/import-tool.svg" class="btn-icon" alt="" />
           </button>
-          <button type="button" class="con-board-ctx-action-btn btn-primary" data-bev-297="1" data-hover-help="AI Studio" data-i18n-help="boardAiStudioTitle">
+          <button type="button" class="con-board-ctx-action-btn btn-primary" data-bev-297="1" data-dev-feature="aiBoard" data-hover-help="AI Studio" data-i18n-help="boardAiStudioTitle">
             <img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" />
           </button>
-          <button type="button" class="con-board-ctx-action-btn" id="con-board-ctx-summarize-btn" data-hover-help="Summarise Board — AI summary of all nodes and notes" data-i18n-help="boardAiSummarizeBoardTitle">
+          <button type="button" class="con-board-ctx-action-btn" id="con-board-ctx-summarize-btn" data-dev-feature="aiBoard" data-hover-help="Summarise Board — AI summary of all nodes and notes" data-i18n-help="boardAiSummarizeBoardTitle">
             <img src="../assets/icons/file-text.svg" class="btn-icon" alt="" />
           </button>
           <button type="button" class="con-board-ctx-action-btn" id="con-ctx-student-note-dev" data-bev-298="1" style="display:none;" data-hover-help="Student Note">
@@ -3234,7 +3251,29 @@
         data-hover-help="Analyse word frequency in the loaded book">Word Freq</button>
       <button class="action-btn btn-grey" data-bev-479="1"
         data-hover-help="Open Distant Reading Studio (Character Network, Stylistics, Themes, Collocations)"><img src="../assets/icons/network.svg" class="btn-icon" alt="" /> <span data-i18n="btnCharacterNetwork">Distant Reading Studio</span></button>
+      <button type="button" class="action-btn btn-sm" id="search-ai-report-btn" data-dev-feature="aiBoard"
+        data-hover-help="Generate an AI micro-analysis &amp; summary of the current search results" data-i18n-help="searchAiReportBtnHelp"
+        style="padding:4px 10px; background:#8b7cc2; color:#fff; font-size:0.78rem; font-weight:700; display:inline-flex; align-items:center; gap:5px;">
+        <img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" />
+        <span data-i18n="searchAiReportBtn">AI Report</span>
+      </button>
     </div>
+
+        <div id="search-ai-report-panel" class="search-ai-report-box" data-dev-feature="aiBoard" style="display:none;">
+          <div class="dr-ai-report-header">
+            <div class="dr-ai-report-title">
+              <img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" />
+              <span data-i18n="searchAiReportTitle">AI Search Micro-Analysis</span>
+              <span id="search-ai-report-meta" class="search-ai-report-meta"></span>
+            </div>
+            <div class="dr-ai-report-actions">
+              <button type="button" class="action-btn btn-grey btn-sm" id="search-ai-export-html-btn" data-i18n="drExportHtmlBtn">Export HTML</button>
+              <button type="button" class="action-btn btn-grey btn-sm" id="search-ai-export-md-btn" data-i18n="drExportMdBtn">Export MD</button>
+              <button type="button" class="action-btn btn-grey btn-sm" id="search-ai-close-btn" aria-label="Close" data-i18n-aria="btnClose"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /></button>
+            </div>
+          </div>
+          <div id="search-ai-report-body" class="dr-ai-report-body"></div>
+        </div>
 
         <div id="search-results"></div>
       </div>
@@ -3408,13 +3447,13 @@
               <span data-i18n="btnCharacterNetwork">Distant Reading Studio</span></button>
             <div class="con-tb-menu-sep"></div>
             <div class="con-tb-menu-hdr" data-i18n="conMenuSecAiMedia">AI &amp; Capture</div>
-            <button class="action-btn btn-yellow" id="con-tb-ai-studio-btn" data-bev-517="1"
+            <button class="action-btn btn-yellow" id="con-tb-ai-studio-btn" data-bev-517="1" data-dev-feature="aiBoard"
               data-hover-help="Open AI Studio — expand mind map nodes & generate sentences/analysis" data-i18n-help="boardAiStudioBtnTitle"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" />
               <span data-i18n="boardAiStudioTitle">AI Studio</span></button>
-            <button class="action-btn btn-grey" id="con-tb-ai-summarize-board-btn"
+            <button class="action-btn btn-grey" id="con-tb-ai-summarize-board-btn" data-dev-feature="aiBoard"
               data-hover-help="Summarise Board — AI summary of all nodes and notes" data-i18n-help="boardAiSummarizeBoardTitle"><img src="../assets/icons/file-text.svg" class="btn-icon" alt="" />
               <span data-i18n="boardAiSummarizeBoardBtn">Summarise Board</span></button>
-            <button class="action-btn btn-grey" id="con-tb-ai-models-btn" data-bev-518="1"
+            <button class="action-btn btn-grey" id="con-tb-ai-models-btn" data-bev-518="1" data-dev-feature="aiBoard"
               data-hover-help="Manage Offline AI Language Models" data-i18n-help="slmManageModelsTitle"><img src="../assets/icons/brain.svg" class="btn-icon" alt="" />
               <span data-i18n="boardAiModelsBtn">AI Models</span></button>
             <button class="action-btn btn-grey" id="con-tb-tts-voices-btn"
@@ -4058,7 +4097,7 @@
                 data-hover-help="Add IPA node(s)">IPA</button>
               <button type="button" class="con-ctx-icon-btn" id="wn-sp-vocab-net-btn"
                 data-hover-help="Word Network — spawn related words radially">NET</button>
-              <button type="button" class="con-ctx-icon-btn" id="wn-sp-vocab-ai-btn"
+              <button type="button" class="con-ctx-icon-btn" id="wn-sp-vocab-ai-btn" data-dev-feature="aiBoard"
                 data-hover-help="Open AI Studio — look up this word" data-i18n-help="boardAiStudioBtnTitle"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> AI</button>
               <button type="button" class="con-ctx-icon-btn" id="wn-sp-vocab-speak-btn"
                 data-hover-help="Read aloud" data-i18n-help="ttsReadAloudBtn"><img src="../assets/icons/volume.svg" class="btn-icon" alt="" /></button>
@@ -4284,7 +4323,7 @@
             <button type="button" class="con-board-ctx-action-btn" id="wn-sp-convert-btn" data-bev-691="1" data-hover-help="Convert note to word" data-i18n-help="wnConvertToNodeTitle">
               <img src="../assets/icons/text.svg" class="btn-icon" alt="" />
             </button>
-            <button type="button" class="con-board-ctx-action-btn" id="wn-sp-ai-studio-btn" data-hover-help="Open AI Studio — look up this note" data-i18n-help="boardAiStudioBtnTitle">
+            <button type="button" class="con-board-ctx-action-btn" id="wn-sp-ai-studio-btn" data-dev-feature="aiBoard" data-hover-help="Open AI Studio — look up this note" data-i18n-help="boardAiStudioBtnTitle">
               <img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" />
             </button>
             <button type="button" class="con-board-ctx-action-btn" id="wn-sp-speak-btn" data-hover-help="Read aloud" data-i18n-help="ttsReadAloudBtn">
@@ -4366,8 +4405,12 @@
 
   <!-- Search Results Context Menu -->
   <div id="search-ctx-menu">
-    <div class="search-ctx-title">Search Result</div>
-    <div class="search-ctx-item" data-bev-717="1" style="color:#888;font-size:0.75rem;display:flex;align-items:center;gap:6px;"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /> <span>Close</span></div>
+    <div class="search-ctx-title" data-i18n="searchCtxTitle">Search Result</div>
+    <div class="search-ctx-item" id="search-ctx-ai-analyse-item" data-dev-feature="aiBoard" style="display:flex;align-items:center;gap:6px;font-weight:700;">
+      <img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" style="width:13px;height:13px;" />
+      <span data-i18n="searchCtxAiAnalyse">Analyse excerpt (AI)</span>
+    </div>
+    <div class="search-ctx-item" data-bev-717="1" style="color:#888;font-size:0.75rem;display:flex;align-items:center;gap:6px;"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /> <span data-i18n="btnClose">Close</span></div>
   </div>
   <div id="history-delete-overlay" data-bev-718="1">
     <div id="history-delete-popup">

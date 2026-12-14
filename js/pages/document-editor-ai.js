@@ -111,6 +111,7 @@
   } catch (_) {}
 
   global.deAiOpenPopover = function (options, anchorEl) {
+    if (global.DevFeatures && typeof global.DevFeatures.isEnabled === 'function' && !global.DevFeatures.isEnabled('aiDocumentEditor')) return;
     var inst = _ensurePopover();
     if (inst) inst.openPopover(options, anchorEl);
   };

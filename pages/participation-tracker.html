@@ -27,7 +27,13 @@
   <script src="../js/shared/color-picker.js"></script>
         <script src="../js/shared/export-styles-service.js"></script>
         <script src="../js/shared/export-lang-service.js"></script>
+        <script src="../modules/marked/marked.umd.js" defer></script>
+        <script src="../js/shared/slm-service.js"></script>
+        <script src="../js/shared/slm-model-modal.js"></script>
+        <script src="../js/shared/ai-system-prompt-modal.js"></script>
+        <script src="../js/shared/ai-studio-popover.js"></script>
         <script src="../js/shared/menus.js"></script>
+        <script src="../js/shared/dev-features.js"></script>
         <script>
         (function () {
             function injectClassicScript(source, name) {
@@ -83,6 +89,10 @@
 <body data-neo-hover-all="1">
 <nav id="app-nav" style="display:flex;align-items:center;gap:10px;background:#111;padding:8px 16px;border-radius:6px;margin-bottom:16px;flex-wrap:wrap;box-sizing:border-box;">
   <span class="nav-brand" style="color:#fff;font-weight:900;font-size:1rem;letter-spacing:1px;margin-right:10px;text-transform:uppercase;"></span>
+  <button type="button" id="pt-ai-nav-marker" class="pt-ai-nav-marker is-idle" data-dev-feature="aiParticipationTracker" data-hover-help="AI model not loaded (click to open AI Studio)" data-i18n-help="boardAiMarkerIdle" aria-label="AI model status">
+    <span class="pt-ai-nav-dot" aria-hidden="true"></span>
+    <span>AI</span>
+  </button>
   <div id="app-hamburger" class="hm-wrap">
     <button class="tut-trigger-btn" data-ptev-1="1" data-i18n-help="skmTitle" data-hover-help="Keyboard Shortcuts">?</button>
     <button class="tut-trigger-btn" data-ptev-2="1" data-i18n="tourBtnLabel" data-i18n-help="tourBtnLabel" data-icon="../assets/icons/play.svg"><img src="../assets/icons/play.svg" class="btn-icon" alt="" /> Tour</button>
@@ -114,6 +124,7 @@
                         <span class="neo-caret" aria-hidden="true"></span>
                     </button>
                     <button class="btn-success btn-icon pt-toolbar-btn" id="openRulesBtn" data-ptev-3="1" data-i18n="ptBtnObjectives" data-i18n-help="hhPtObjectives" data-hover-help="Configure participation grading thresholds, points, and rules."><img src="../assets/icons/grade-sheet.svg" class="btn-icon" alt="" /> Objectives &amp; Grading</button>
+                    <button type="button" class="btn-secondary btn-icon pt-toolbar-btn" id="ptAiReportBtn" data-dev-feature="aiParticipationTracker" data-i18n-help="hhPtAiReport" data-hover-help-accent="yellow" data-hover-help="Generate an analytical {yellow:**AI bullet-point report**} on participation equity, badges, and trends."><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ptBtnAiReport">AI Report</span></button>
                     <button class="btn-primary btn-icon pt-toolbar-btn" id="exportBtn" data-ptev-4="1" data-i18n="ptBtnExport" data-i18n-help="hhPtExport" data-hover-help="Export participation records to Excel, CSV, PDF, or HTML."><img src="../assets/icons/export.svg" class="btn-icon" alt="" /> Export <span class="neo-caret" aria-hidden="true"></span></button>
                     <div class="pt-more-menu-wrap" id="ptMoreMenuWrap">
                         <button type="button" class="btn-secondary btn-icon pt-toolbar-btn" id="ptMoreMenuBtn" aria-haspopup="true" aria-expanded="false">
@@ -1397,7 +1408,55 @@
     <script src="../js/participation-tracker/pt-student-nav.js"></script>
     <script src="../js/participation-tracker/pt-compare.js"></script>
     <script src="../js/participation-tracker/pt-phase-rollover.js"></script>
+    <script src="../js/participation-tracker/pt-ai-report.js"></script>
     <script src="../js/pages/participation-tracker.js"></script>
+
+    <!-- AI Participation Report Modal -->
+    <div id="pt-ai-report-overlay" class="modal">
+        <div class="modal-content pt-ai-report-modal">
+            <div class="pt-ai-report-header">
+                <div class="pt-ai-report-title-wrap">
+                    <span class="pt-ai-report-icon-box"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /></span>
+                    <h3 id="pt-ai-report-title" style="margin:0;" data-i18n="ptAiReportTitle">AI Participation Report</h3>
+                    <span id="pt-ai-report-mode-badge" class="pt-ai-mode-badge is-fallback"></span>
+                </div>
+                <button id="pt-ai-report-close" class="modal-close neo-icon-btn neo-close-btn" type="button" aria-label="Close"><img src="../assets/icons/close.svg" class="neo-icon" alt="" /></button>
+            </div>
+
+            <div class="pt-ai-report-toolbar">
+                <div class="pt-ai-report-left-tools">
+                    <div class="pt-ai-report-tabs">
+                        <button id="pt-ai-report-tab-preview" class="btn-secondary active" type="button" data-i18n="ptAiReportTabPreview">Preview</button>
+                        <button id="pt-ai-report-tab-edit" class="btn-secondary" type="button" data-i18n="ptAiReportTabEdit">Edit Markdown</button>
+                    </div>
+                    <div id="pt-ai-report-scope-wrap" class="pt-ai-report-tabs hidden">
+                        <button id="pt-ai-report-scope-group" class="btn-secondary active" type="button" data-i18n="ptAiReportScopeGroup">Group Overview</button>
+                        <button id="pt-ai-report-scope-student" class="btn-secondary" type="button" data-i18n="ptAiReportScopeStudent">Selected Student</button>
+                    </div>
+                </div>
+                <div class="pt-ai-report-actions">
+                    <button id="pt-ai-report-regen" class="btn-primary btn-icon" type="button"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ptAiReportRegen">Regenerate</span></button>
+                    <button id="pt-ai-report-template" class="btn-secondary btn-icon" type="button"><img src="../assets/icons/file-text.svg" class="btn-icon" alt="" /> <span data-i18n="ptAiReportInstantBtn">Instant Summary</span></button>
+                    <button id="pt-ai-report-stop" class="btn-secondary btn-icon hidden" type="button"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /> <span data-i18n="ptAiReportStop">Stop</span></button>
+                    <button id="pt-ai-report-copy" class="btn-secondary btn-icon" type="button"><img src="../assets/icons/copy.svg" class="btn-icon" alt="" /> <span data-i18n="ptAiReportCopy">Copy</span></button>
+                </div>
+            </div>
+
+            <div class="pt-ai-report-body">
+                <div id="pt-ai-report-preview" class="pt-ai-report-preview"></div>
+                <textarea id="pt-ai-report-editor" class="pt-ai-report-editor hidden" rows="16"></textarea>
+            </div>
+
+            <div class="pt-ai-report-footer">
+                <div class="pt-ai-report-export-row">
+                    <button id="pt-ai-report-export-md" class="btn-primary btn-icon" type="button"><img src="../assets/icons/document-editor.svg" class="btn-icon" alt="" /> <span data-i18n="ptAiReportExportMd">Export Markdown (.md)</span></button>
+                    <button id="pt-ai-report-export-html" class="btn-secondary btn-icon" type="button"><img src="../assets/icons/file-text.svg" class="btn-icon" alt="" /> <span data-i18n="ptAiReportExportHtml">Export HTML (.html)</span></button>
+                    <button id="pt-ai-report-export-pdf" class="btn-secondary btn-icon" type="button"><img src="../assets/icons/printer.svg" class="btn-icon" alt="" /> <span data-i18n="ptAiReportExportPdf">Export PDF (.pdf)</span></button>
+                </div>
+                <button id="pt-ai-report-close-footer" class="btn-secondary" type="button" data-i18n="btnClose">Close</button>
+            </div>
+        </div>
+    </div>
     <!-- Finish Phase / New Term Rollover Modal -->
     <div id="ptPhaseRolloverModal" class="modal">
         <div class="modal-content" style="max-width: 620px;">

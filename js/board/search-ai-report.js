@@ -1,0 +1,435 @@
+/**
+ * Class Management Tools — Vocab Search AI Micro-Analysis Report
+ * Generates a concise AI micro-analysis & summary of Vocab Search results
+ * and exports clean HTML/Markdown reports (gated behind DevFeatures 'aiBoard').
+ */
+(function (global) {
+  'use strict';
+
+  var _state = {
+    query: '',
+    scope: 'paragraph',
+    reportText: '',
+    stats: null,
+    sampledExcerpts: [],
+    isRunning: false
+  };
+
+  function _t(key, fallback) {
+    if (global.i18n && typeof global.i18n.t === 'function') {
+      var val = global.i18n.t(key);
+      if (val && val !== key) return val;
+    }
+    return fallback || key;
+  }
+
+  function _esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function _toast(msg, isError) {
+    if (typeof global.showToast === 'function') {
+      global.showToast(msg, !!isError);
+    } else if (typeof global.mdbToast === 'function') {
+      global.mdbToast(msg);
+    }
+  }
+
+  function _isAllowed() {
+    if (global.DevFeatures && typeof global.DevFeatures.isEnabled === 'function') {
+      return global.DevFeatures.isEnabled('aiBoard');
+    }
+    return true;
+  }
+
+  function _trimExcerpt(text, maxLen) {
+    var clean = String(text || '').replace(/\s+/g, ' ').trim();
+    if (clean.length <= maxLen) return clean;
+    var cut = clean.slice(0, maxLen);
+    var sp = cut.lastIndexOf(' ');
+    if (sp > maxLen * 0.6) cut = cut.slice(0, sp);
+    return cut + '...';
+  }
+
+  function _sampleExcerpts(results, maxSamples) {
+    if (!Array.isArray(results) || !results.length) return [];
+    if (results.length <= maxSamples) return results.slice();
+    var out = [];
+    var step = (results.length - 1) / (maxSamples - 1);
+    for (var i = 0; i < maxSamples; i++) {
+      out.push(results[Math.round(i * step)]);
+    }
+    return out;
+  }
+
+  function _computeStats(results, totalParagraphs) {
+    var total = results.length;
+    var booksSet = {};
+    var early = 0;
+    var middle = 0;
+    var late = 0;
+    var denom = totalParagraphs > 1 ? (totalParagraphs - 1) : 1;
+
+    for (var i = 0; i < total; i++) {
+      var r = results[i];
+      if (r.bookTitle) booksSet[r.bookTitle] = true;
+      var idx = Number.isFinite(r.paragraphStartIndex) ? r.paragraphStartIndex : 0;
+      var pct = totalParagraphs > 1 ? Math.round((idx / denom) * 100) : 0;
+      if (pct <= 33) early++;
+      else if (pct <= 66) middle++;
+      else late++;
+    }
+
+    return {
+      totalMatches: total,
+      bookCount: Object.keys(booksSet).length,
+      books: Object.keys(booksSet),
+      earlyCount: early,
+      middleCount: middle,
+      lateCount: late
+    };
+  }
+
+  function resetReport() {
+    _state.query = '';
+    _state.reportText = '';
+    _state.stats = null;
+    _state.sampledExcerpts = [];
+    var panel = document.getElementById('search-ai-report-panel');
+    var body = document.getElementById('search-ai-report-body');
+    var meta = document.getElementById('search-ai-report-meta');
+    if (body) body.textContent = '';
+    if (meta) meta.textContent = '';
+    if (panel) panel.style.display = 'none';
+  }
+
+  function closeReport() {
+    var panel = document.getElementById('search-ai-report-panel');
+    if (panel) panel.style.display = 'none';
+  }
+
+  async function runReport() {
+    if (!_isAllowed()) return;
+    if (_state.isRunning) return;
+
+    var snapshot = (typeof global.getVocabSearchResults === 'function')
+      ? global.getVocabSearchResults()
+      : null;
+    var results = (snapshot && Array.isArray(snapshot.results)) ? snapshot.results : [];
+    var query = (snapshot && snapshot.query) ? String(snapshot.query).trim() : '';
+
+    if (!results.length) {
+      _toast(_t('searchAiNoResults', 'Run a search with at least one result first.'), true);
+      return;
+    }
+    if (!global.SlmService || typeof global.SlmService.generateText !== 'function') {
+      _toast(_t('drAiUnavailable', 'Local AI (SlmService) is not available.'), true);
+      return;
+    }
+
+    var btn = document.getElementById('search-ai-report-btn');
+    var panel = document.getElementById('search-ai-report-panel');
+    var body = document.getElementById('search-ai-report-body');
+    var meta = document.getElementById('search-ai-report-meta');
+
+    var stats = _computeStats(results, snapshot.totalParagraphs || 0);
+    var samples = _sampleExcerpts(results, 8);
+
+    _state.query = query || (results[0] && results[0].word) || '';
+    _state.scope = snapshot.scope || 'paragraph';
+    _state.stats = stats;
+    _state.sampledExcerpts = samples;
+    _state.reportText = '';
+    _state.isRunning = true;
+
+    if (panel) panel.style.display = 'block';
+    if (meta) {
+      meta.textContent = '"' + _state.query + '" · ' + stats.totalMatches + ' ' + _t('searchAiMatchesLabel', 'matches');
+    }
+    if (body) {
+      body.textContent = _t('searchAiGenerating', 'Analysing search results with local AI...');
+    }
+    if (btn) btn.disabled = true;
+
+    try {
+      var excerptLines = samples.map(function (item, idx) {
+        var tag = item.bookTitle ? ('[' + item.bookTitle + '] ') : '';
+        return (idx + 1) + '. ' + tag + _trimExcerpt(item.contextText, 220);
+      }).join('\n');
+
+      var bookSummary = stats.bookCount > 0
+        ? ('Books matched (' + stats.bookCount + '): ' + stats.books.slice(0, 6).join(', '))
+        : ('Source: ' + (snapshot.bookStatus || 'Loaded book'));
+
+      var sysPrompt = 'You are a concise literary & vocabulary analyst. Provide a focused micro-analysis of the search results in 3 short sections: ' +
+        '(1) Frequency & Distribution, (2) Contextual Senses & Usage, (3) Notable Patterns or Collocations. ' +
+        'Base every claim strictly on the provided counts and excerpts. Do not invent facts outside the excerpts.';
+
+      var userPrompt = 'Search term: "' + _state.query + '"\n' +
+        'Scope: ' + _state.scope + '\n' +
+        'Total matches: ' + stats.totalMatches + ' (Early: ' + stats.earlyCount + ', Middle: ' + stats.middleCount + ', Late: ' + stats.lateCount + ')\n' +
+        bookSummary + '\n\n' +
+        'Representative excerpts:\n' + excerptLines + '\n\n' +
+        'Write a clear micro-analysis summary for a teacher.';
+
+      var result = await global.SlmService.generateText({
+        systemPrompt: sysPrompt,
+        userPrompt: userPrompt,
+        temperature: 0.15,
+        topK: 20,
+        repetitionPenalty: 1.15,
+        maxNewTokens: 320,
+        onToken: function (_tok, partial) {
+          if (body && partial) body.textContent = partial;
+        }
+      });
+
+      var finalText = (result && result.text) ? result.text.trim() : '';
+      _state.reportText = finalText;
+      if (body) body.textContent = finalText || _t('drAiNoOutput', 'No response generated.');
+    } catch (err) {
+      if (body) body.textContent = (err && err.message) ? err.message : 'Local AI generation failed.';
+    } finally {
+      _state.isRunning = false;
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function analyseExcerpt(index) {
+    if (!_isAllowed()) return;
+    if (_state.isRunning) return;
+
+    var snapshot = (typeof global.getVocabSearchResults === 'function')
+      ? global.getVocabSearchResults()
+      : null;
+    var results = (snapshot && Array.isArray(snapshot.results)) ? snapshot.results : [];
+    var item = results[index];
+    if (!item) {
+      _toast(_t('searchAiNoResults', 'Run a search with at least one result first.'), true);
+      return;
+    }
+    if (!global.SlmService || typeof global.SlmService.generateText !== 'function') {
+      _toast(_t('drAiUnavailable', 'Local AI (SlmService) is not available.'), true);
+      return;
+    }
+
+    var btn = document.getElementById('search-ai-report-btn');
+    var panel = document.getElementById('search-ai-report-panel');
+    var body = document.getElementById('search-ai-report-body');
+    var meta = document.getElementById('search-ai-report-meta');
+
+    var query = (snapshot && snapshot.query) ? String(snapshot.query).trim() : (item.word || '');
+    var totalParas = snapshot.totalParagraphs || 0;
+    var pct = (totalParas > 1 && Number.isFinite(item.paragraphStartIndex))
+      ? Math.round((item.paragraphStartIndex / (totalParas - 1)) * 100)
+      : null;
+
+    _state.query = query;
+    _state.scope = snapshot.scope || 'paragraph';
+    _state.stats = {
+      totalMatches: 1,
+      bookCount: item.bookTitle ? 1 : 0,
+      books: item.bookTitle ? [item.bookTitle] : [],
+      earlyCount: (pct !== null && pct <= 33) ? 1 : 0,
+      middleCount: (pct !== null && pct > 33 && pct <= 66) ? 1 : 0,
+      lateCount: (pct !== null && pct > 66) ? 1 : 0
+    };
+    _state.sampledExcerpts = [item];
+    _state.reportText = '';
+    _state.isRunning = true;
+
+    if (panel) panel.style.display = 'block';
+    if (meta) {
+      var resLabel = _t('searchAiExcerptMeta', 'Excerpt #{index}').replace('{index}', String(index + 1));
+      meta.textContent = resLabel + ' · "' + query + '"' + (item.bookTitle ? (' · ' + item.bookTitle) : '') + (pct !== null ? (' (' + pct + '%)') : '');
+    }
+    if (body) {
+      body.textContent = _t('searchAiGenerating', 'Analysing search results with local AI...');
+    }
+    if (btn) btn.disabled = true;
+
+    try {
+      var sysPrompt = 'You are a concise literary & linguistic analyst. Analyse the single provided excerpt in 3 short points: ' +
+        '(1) Contextual meaning and grammatical/semantic role of the target word, ' +
+        '(2) Tone, register, or stylistic features in this passage, ' +
+        '(3) Key collocations or clues in the surrounding text. ' +
+        'Base every claim strictly on the provided excerpt.';
+
+      var userPrompt = 'Target word: "' + query + '"\n' +
+        (item.bookTitle ? ('Book: ' + item.bookTitle + '\n') : '') +
+        (pct !== null ? ('Position in text: ' + pct + '%\n') : '') +
+        'Excerpt:\n"' + _trimExcerpt(item.contextText, 900) + '"\n\n' +
+        'Provide a concise excerpt analysis for a teacher.';
+
+      var result = await global.SlmService.generateText({
+        systemPrompt: sysPrompt,
+        userPrompt: userPrompt,
+        temperature: 0.15,
+        topK: 20,
+        repetitionPenalty: 1.15,
+        maxNewTokens: 280,
+        onToken: function (_tok, partial) {
+          if (body && partial) body.textContent = partial;
+        }
+      });
+
+      var finalText = (result && result.text) ? result.text.trim() : '';
+      _state.reportText = finalText;
+      if (body) body.textContent = finalText || _t('drAiNoOutput', 'No response generated.');
+    } catch (err) {
+      if (body) body.textContent = (err && err.message) ? err.message : 'Local AI generation failed.';
+    } finally {
+      _state.isRunning = false;
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function exportReport(format) {
+    if (!_isAllowed()) return;
+    if (!_state.reportText || !_state.reportText.trim()) {
+      _toast(_t('searchAiExportEmpty', 'Generate a search AI report first.'), true);
+      return;
+    }
+
+    var safeQuery = (_state.query || 'search').replace(/[\/\\?*:|"<>]/g, '-');
+    var ext = format === 'md' ? 'md' : 'html';
+    var filename = 'vocab-search-' + safeQuery + '-ai-report.' + ext;
+    var stats = _state.stats || { totalMatches: 0, earlyCount: 0, middleCount: 0, lateCount: 0 };
+
+    var content = '';
+    if (ext === 'md') {
+      var mdExcerpts = _state.sampledExcerpts.map(function (item, idx) {
+        var tag = item.bookTitle ? (' (' + item.bookTitle + ')') : '';
+        return (idx + 1) + '. ' + _trimExcerpt(item.contextText, 240) + tag;
+      }).join('\n');
+
+      content = '# Vocab Search AI Micro-Analysis: "' + _state.query + '"\n\n' +
+        '- **Total Matches**: ' + stats.totalMatches + '\n' +
+        '- **Distribution**: Early ' + stats.earlyCount + ' | Middle ' + stats.middleCount + ' | Late ' + stats.lateCount + '\n' +
+        '- **Scope**: ' + _state.scope + '\n\n' +
+        '## AI Micro-Analysis\n\n' + _state.reportText + '\n\n' +
+        '## Sampled Excerpts\n\n' + mdExcerpts + '\n';
+    } else {
+      var paragraphsHtml = _state.reportText
+        .split(/\r?\n\r?\n+/)
+        .map(function (p) { return '<p>' + _esc(p.trim()).replace(/\r?\n/g, '<br>') + '</p>'; })
+        .join('');
+      var excerptsHtml = _state.sampledExcerpts.map(function (item) {
+        var tag = item.bookTitle ? ('<span class="sr-book-tag">' + _esc(item.bookTitle) + '</span> ') : '';
+        return '<li>' + tag + _esc(_trimExcerpt(item.contextText, 240)) + '</li>';
+      }).join('');
+
+      content = '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Vocab Search AI Report: ' +
+        _esc(_state.query) + '</title><style>' +
+        'body{font-family:Lexend,Segoe UI,Arial,sans-serif;background:#f5f5f0;color:#111;max-width:860px;margin:28px auto;padding:0 16px;line-height:1.55;}' +
+        '.sr-rep-card{background:#fff;border:2px solid #333;border-radius:10px;box-shadow:4px 4px 0 #555;padding:18px;margin-bottom:16px;}' +
+        '.sr-rep-ai{background:#f3f0fa;border-left:6px solid #8b7cc2;}' +
+        '.sr-rep-meta{display:flex;gap:12px;flex-wrap:wrap;font-size:0.86rem;color:#333;margin-top:8px;}' +
+        '.sr-rep-pill{background:#f5f5f0;border:1.5px solid #333;border-radius:6px;padding:4px 10px;font-weight:700;}' +
+        '.sr-book-tag{display:inline-block;background:#e2c96e;border:1px solid #333;border-radius:4px;padding:1px 6px;font-size:0.78rem;font-weight:700;margin-right:4px;}' +
+        '</style></head><body>' +
+        '<div class="sr-rep-card"><h1>Vocab Search AI Micro-Analysis: &ldquo;' + _esc(_state.query) + '&rdquo;</h1>' +
+        '<div class="sr-rep-meta">' +
+        '<span class="sr-rep-pill">Matches: ' + _esc(stats.totalMatches) + '</span>' +
+        '<span class="sr-rep-pill">Early: ' + _esc(stats.earlyCount) + '</span>' +
+        '<span class="sr-rep-pill">Middle: ' + _esc(stats.middleCount) + '</span>' +
+        '<span class="sr-rep-pill">Late: ' + _esc(stats.lateCount) + '</span>' +
+        '</div></div>' +
+        '<div class="sr-rep-card sr-rep-ai"><h2>AI Micro-Analysis</h2>' + paragraphsHtml + '</div>' +
+        '<div class="sr-rep-card"><h2>Sampled Excerpts</h2><ol>' + excerptsHtml + '</ol></div>' +
+        '</body></html>';
+    }
+
+    if (global.saveExportWithDestination) {
+      return await global.saveExportWithDestination({
+        filename: filename,
+        toolKey: 'boardSearchAiReport',
+        mimeType: ext === 'md' ? 'text/markdown;charset=utf-8' : 'text/html;charset=utf-8',
+        allowDocEditor: true,
+        filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
+        buildContent: function () { return content; }
+      });
+    }
+    if (global.Desktop && typeof global.Desktop.isElectron === 'function' && global.Desktop.isElectron() && typeof global.Desktop.saveToDisk === 'function') {
+      var res = await global.Desktop.saveToDisk({
+        title: 'Export Vocab Search AI Report',
+        defaultPath: filename,
+        filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
+        content: content,
+        encoding: 'utf8'
+      });
+      if (res && res.ok && typeof global.showExportSuccessPopup === 'function') {
+        global.showExportSuccessPopup(res.path, filename);
+      }
+    } else {
+      var blob = new Blob([content], { type: ext === 'md' ? 'text/markdown;charset=utf-8' : 'text/html;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { document.body.removeChild(a); URL.revokeObjectURL(url); }, 100);
+    }
+  }
+
+  function _bindEvents() {
+    var runBtn = document.getElementById('search-ai-report-btn');
+    var expHtmlBtn = document.getElementById('search-ai-export-html-btn');
+    var expMdBtn = document.getElementById('search-ai-export-md-btn');
+    var closeBtn = document.getElementById('search-ai-close-btn');
+    var ctxAnalyseItem = document.getElementById('search-ctx-ai-analyse-item');
+
+    if (runBtn && !runBtn._searchAiBound) {
+      runBtn._searchAiBound = true;
+      runBtn.addEventListener('click', runReport);
+    }
+    if (expHtmlBtn && !expHtmlBtn._searchAiBound) {
+      expHtmlBtn._searchAiBound = true;
+      expHtmlBtn.addEventListener('click', function () { exportReport('html'); });
+    }
+    if (expMdBtn && !expMdBtn._searchAiBound) {
+      expMdBtn._searchAiBound = true;
+      expMdBtn.addEventListener('click', function () { exportReport('md'); });
+    }
+    if (closeBtn && !closeBtn._searchAiBound) {
+      closeBtn._searchAiBound = true;
+      closeBtn.addEventListener('click', closeReport);
+    }
+    if (ctxAnalyseItem && !ctxAnalyseItem._searchAiBound) {
+      ctxAnalyseItem._searchAiBound = true;
+      ctxAnalyseItem.addEventListener('click', function () {
+        var menu = document.getElementById('search-ctx-menu');
+        var idx = menu && menu.dataset.searchIndex != null ? parseInt(menu.dataset.searchIndex, 10) : -1;
+        if (menu) {
+          menu.style.display = 'none';
+          delete menu.dataset.searchIndex;
+        }
+        if (!Number.isNaN(idx) && idx >= 0) {
+          analyseExcerpt(idx);
+        }
+      });
+    }
+  }
+
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', _bindEvents);
+    } else {
+      _bindEvents();
+    }
+  }
+
+  global.SearchAiReport = {
+    runReport: runReport,
+    analyseExcerpt: analyseExcerpt,
+    resetReport: resetReport,
+    closeReport: closeReport,
+    exportReport: exportReport
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -169,10 +169,9 @@
       state.pairExcerpts = {};
     }
     const aiBox = document.getElementById('dr-ai-summary-output');
-    if (aiBox) {
-      aiBox.textContent = '';
-      aiBox.style.display = 'none';
-    }
+    const aiBody = document.getElementById('dr-ai-summary-body');
+    if (aiBody) aiBody.textContent = '';
+    if (aiBox) aiBox.style.display = 'none';
     _clearAnalysisDom(!!options.clearCharacters);
   }
 
@@ -1396,7 +1395,71 @@
   // OPTIONAL LOCAL AI SUMMARY (window.SlmService)
   // ================================================================
 
+  function closeAiReport() {
+    const outEl = document.getElementById('dr-ai-summary-output');
+    if (outEl) outEl.style.display = 'none';
+  }
+
+  function _collectDistantReadingNumbers() {
+    const text = state.rawText || '';
+    const wordCount = (text.match(/\S+/g) || []).length;
+    const sectionCount = Math.max(1, (text.match(/(?:^|\n)\s*(?:chapter|chapitre|kapitel|capitolo|book|livre)\b/gi) || []).length);
+    const r = (state.stylistics && state.stylistics.readability) || {};
+    const lex = (state.stylistics && state.stylistics.lexical) || {};
+    const syn = (state.stylistics && state.stylistics.syntax) || {};
+
+    const topChars = (state.detectedCharacters || []).slice(0, 8)
+      .map(c => c.name + ' (' + c.count + ' mentions)')
+      .join(', ') || 'None detected';
+
+    let networkLine = 'Not generated yet';
+    if (state.lastMetrics && Array.isArray(state.lastMetrics.nodes)) {
+      const nCount = state.lastMetrics.nodes.length;
+      const eCount = Array.isArray(state.lastMetrics.edges) ? state.lastMetrics.edges.length : 0;
+      const maxEdges = nCount > 1 ? (nCount * (nCount - 1)) / 2 : 0;
+      const density = maxEdges > 0 ? (eCount / maxEdges).toFixed(2) : '0.00';
+      const topCentral = state.lastMetrics.nodes.slice().sort((a, b) => (b.normDegree || 0) - (a.normDegree || 0)).slice(0, 3)
+        .map(nd => nd.name + ' (deg ' + (nd.normDegree != null ? nd.normDegree.toFixed(2) : nd.degree || 0) + ')').join(', ');
+      networkLine = nCount + ' nodes, ' + eCount + ' edges, density=' + density + (topCentral ? '; most central: ' + topCentral : '');
+    }
+
+    const topThemes = ((state.themes && state.themes.fields) || []).filter(f => f.hits > 0).slice(0, 6)
+      .map(f => f.label + ': ' + f.hits + ' hits (' + f.per10k + '/10k words)')
+      .join('; ') || 'None';
+
+    const topCollocations = ((state.collocations && state.collocations.bigrams) || []).slice(0, 8)
+      .map(b => '"' + b.phrase + '" (Freq=' + b.count + ', PMI=' + b.pmi + ', G2=' + b.g2 + ')')
+      .join('; ') || 'None';
+
+    let compareLine = '';
+    if (state.compareResult && state.compareResult.stylisticsB) {
+      const sB = state.compareResult.stylisticsB;
+      compareLine = '\nComparison vs "' + (state.compareBookBLabel || 'Book B') + '": ' +
+        'B FK=' + sB.readability.fleschKincaidGrade +
+        ', B LIX=' + sB.readability.lix +
+        ', B MATTR=' + sB.lexical.mattr +
+        ', B Dialogue=' + sB.syntax.dialogueRatio + '%' +
+        ', Jaccard Vocab Overlap=' + (state.compareResult.vocab ? state.compareResult.vocab.jaccardPct + '%' : 'N/A');
+    }
+
+    return {
+      wordCount,
+      sectionCount,
+      readability: r,
+      lexical: lex,
+      syntax: syn,
+      topChars,
+      networkLine,
+      topThemes,
+      topCollocations,
+      compareLine
+    };
+  }
+
   async function runAiSummary() {
+    if (global.DevFeatures && typeof global.DevFeatures.isEnabled === 'function' && !global.DevFeatures.isEnabled('aiBoard')) {
+      return;
+    }
     if (!state.rawText || !state.rawText.trim()) {
       _toast(_t('charNetNoBookError', 'Please select or load a novel first.'), true);
       return;
@@ -1408,14 +1471,12 @@
 
     const btn = document.getElementById('dr-ai-summary-btn');
     const outEl = document.getElementById('dr-ai-summary-output');
-    if (outEl) {
-      outEl.style.display = 'block';
-      outEl.textContent = _t('drAiGenerating', 'Generating literary synthesis with local AI...');
-    }
+    const bodyEl = document.getElementById('dr-ai-summary-body') || outEl;
+    if (outEl) outEl.style.display = 'block';
+    if (bodyEl) bodyEl.textContent = _t('drAiGenerating', 'Analysing metrics and generating AI report...');
     if (btn) btn.disabled = true;
 
     try {
-      // Ensure core metrics are available for a rich prompt
       if (!state.stylistics && global.DistantReadingStylistics) {
         state.stylistics = await global.DistantReadingStylistics.analyze(state.rawText, { lang: state.lang });
       }
@@ -1423,20 +1484,33 @@
         const fields = await global.DistantReadingThemes.analyzeSemanticFields(state.rawText, state.customThemes, { lang: state.lang });
         state.themes = { fields };
       }
+      if (!state.collocations && global.DistantReadingCollocations) {
+        await runCollocations();
+      }
 
-      const topChars = (state.detectedCharacters || []).slice(0, 6).map(c => c.name + ' (' + c.count + ')').join(', ') || 'N/A';
-      const topThemes = (state.themes && state.themes.fields || []).slice(0, 4).map(f => f.label + ' (' + f.hits + ')').join(', ') || 'N/A';
-      const fk = state.stylistics ? state.stylistics.readability.fleschKincaidGrade : 'N/A';
-      const lix = state.stylistics ? state.stylistics.readability.lix : 'N/A';
-      const mattr = state.stylistics ? state.stylistics.lexical.mattr : 'N/A';
+      const d = _collectDistantReadingNumbers();
+      const r = d.readability;
+      const lex = d.lexical;
+      const syn = d.syntax;
 
-      const sysPrompt = 'You are a literary analysis assistant. Write exactly 4 concise bullet points summarizing only the provided text metrics, top characters, and top themes. Do not invent plot events, quotes, or facts not shown in the metrics.';
-      const prompt = 'Title: "' + (state.bookLabel || 'this text') + '"\n' +
-        'Language: ' + state.lang.toUpperCase() + '\n' +
-        'Metrics: Flesch-Kincaid Grade=' + fk + ', LIX=' + lix + ', MATTR=' + mattr + '\n' +
-        'Top Characters: ' + topChars + '\n' +
-        'Top Themes: ' + topThemes + '\n\n' +
-        'Provide a 4-bullet distant-reading synthesis based strictly on the data above.';
+      const sysPrompt = 'You are a quantitative literary analyst. Interpret the provided Distant Reading numbers accurately and concisely. ' +
+        'Organize your report into 4 short sections: (1) Readability & Sentence Rhythm, (2) Lexical Richness & Dialogue Balance, ' +
+        '(3) Characters & Thematic Weight, (4) Collocation & Statistical Patterns. ' +
+        'Explain what each number means for the style and difficulty of the text. Do not invent plot events, quotes, or facts not present in the numbers.';
+
+      const prompt = 'Title: "' + (state.bookLabel || 'this text') + '" (' + state.lang.toUpperCase() + ', ' + d.wordCount + ' words, ' + d.sectionCount + ' sections)\n' +
+        'Readability: Flesch-Kincaid Grade=' + (r.fleschKincaidGrade ?? 'N/A') +
+        ', Flesch Reading Ease=' + (r.fleschReadingEase ?? 'N/A') +
+        ', LIX=' + (r.lix ?? 'N/A') +
+        ', Gunning Fog=' + (r.gunningFog ?? 'N/A') + '\n' +
+        'Syntax & Dialogue: Avg Sentence Length=' + (r.avgSentenceLength ?? 'N/A') + ' words (sigma=' + (syn.stdDevSentenceLength ?? 'N/A') + '), Dialogue Ratio=' + (syn.dialogueRatio ?? 'N/A') + '%\n' +
+        'Lexical Diversity: MATTR=' + (lex.mattr ?? 'N/A') + ', Hapax Legomena=' + (lex.hapaxRatio ?? 'N/A') + '%\n' +
+        'Top Characters: ' + d.topChars + '\n' +
+        'Character Network: ' + d.networkLine + '\n' +
+        'Top Themes: ' + d.topThemes + '\n' +
+        'Top Collocations: ' + d.topCollocations +
+        d.compareLine + '\n\n' +
+        'Write a clear, numbers-grounded interpretation report for a teacher.';
 
       const result = await global.SlmService.generateText({
         systemPrompt: sysPrompt,
@@ -1444,19 +1518,105 @@
         temperature: 0.15,
         topK: 20,
         repetitionPenalty: 1.15,
-        maxNewTokens: 280,
+        maxNewTokens: 420,
         onToken: (_tok, partial) => {
-          if (outEl && partial) outEl.textContent = partial;
+          if (bodyEl && partial) bodyEl.textContent = partial;
         }
       });
 
       const finalText = (result && result.text) ? result.text.trim() : '';
       state.aiSummaryText = finalText;
-      if (outEl) outEl.textContent = finalText || _t('drAiNoOutput', 'No response generated.');
+      if (bodyEl) bodyEl.textContent = finalText || _t('drAiNoOutput', 'No response generated.');
     } catch (err) {
-      if (outEl) outEl.textContent = (err && err.message) ? err.message : 'Local AI generation failed.';
+      if (bodyEl) bodyEl.textContent = (err && err.message) ? err.message : 'Local AI generation failed.';
     } finally {
       if (btn) btn.disabled = false;
+    }
+  }
+
+  async function exportAiReport(format) {
+    if (global.DevFeatures && typeof global.DevFeatures.isEnabled === 'function' && !global.DevFeatures.isEnabled('aiBoard')) {
+      return;
+    }
+    if (!state.aiSummaryText || !state.aiSummaryText.trim()) {
+      _toast(_t('drAiNoOutput', 'Generate an AI report first.'), true);
+      return;
+    }
+    const title = state.bookLabel || 'Distant-Reading-AI-Report';
+    const safeName = title.replace(/[\/\\?*:|"<>]/g, '-');
+    const ext = format === 'md' ? 'md' : 'html';
+    const filename = safeName + '-ai-report.' + ext;
+    const d = _collectDistantReadingNumbers();
+    const r = d.readability;
+    const lex = d.lexical;
+    const syn = d.syntax;
+
+    let content = '';
+    if (ext === 'md') {
+      content = '# AI Distant Reading Report: ' + title + '\n\n' +
+        '- **Language**: ' + state.lang.toUpperCase() + '\n' +
+        '- **Words**: ' + d.wordCount.toLocaleString() + ' (' + d.sectionCount + ' sections)\n' +
+        '- **Flesch-Kincaid Grade**: ' + (r.fleschKincaidGrade ?? 'N/A') + ' | **Flesch Ease**: ' + (r.fleschReadingEase ?? 'N/A') + ' | **LIX**: ' + (r.lix ?? 'N/A') + ' | **Gunning Fog**: ' + (r.gunningFog ?? 'N/A') + '\n' +
+        '- **MATTR**: ' + (lex.mattr ?? 'N/A') + ' | **Hapax**: ' + (lex.hapaxRatio ?? 'N/A') + '% | **Dialogue**: ' + (syn.dialogueRatio ?? 'N/A') + '%\n\n' +
+        '## AI Analysis & Interpretation\n\n' + state.aiSummaryText + '\n';
+    } else {
+      const paragraphsHtml = state.aiSummaryText
+        .split(/\r?\n\r?\n+/)
+        .map(p => '<p>' + _esc(p.trim()).replace(/\r?\n/g, '<br>') + '</p>')
+        .join('');
+      content = '<!DOCTYPE html><html lang="' + _esc(state.lang) + '"><head><meta charset="UTF-8"><title>' +
+        _esc(title) + ' — AI Distant Reading Report</title><style>' +
+        'body{font-family:Lexend,Segoe UI,Arial,sans-serif;background:#f5f5f0;color:#111;max-width:900px;margin:28px auto;padding:0 16px;line-height:1.55;}' +
+        '.dr-rep-card{background:#fff;border:2px solid #333;border-radius:10px;box-shadow:4px 4px 0 #555;padding:18px;margin-bottom:16px;}' +
+        '.dr-rep-ai{background:#f3f0fa;border-left:6px solid #8b7cc2;}' +
+        '.dr-rep-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:10px;}' +
+        '.dr-rep-stat{background:#f5f5f0;border:1.5px solid #333;border-radius:6px;padding:8px 10px;font-size:0.86rem;}' +
+        '.dr-rep-stat strong{display:block;font-size:0.75rem;color:#555;text-transform:uppercase;}' +
+        '</style></head><body>' +
+        '<div class="dr-rep-card"><h1>AI Distant Reading Report: ' + _esc(title) + '</h1>' +
+        '<p>Language: ' + _esc(state.lang.toUpperCase()) + ' | Words: ' + _esc(d.wordCount.toLocaleString()) + '</p>' +
+        '<div class="dr-rep-grid">' +
+        '<div class="dr-rep-stat"><strong>Flesch-Kincaid</strong>' + _esc(r.fleschKincaidGrade ?? 'N/A') + '</div>' +
+        '<div class="dr-rep-stat"><strong>Flesch Ease</strong>' + _esc(r.fleschReadingEase ?? 'N/A') + '</div>' +
+        '<div class="dr-rep-stat"><strong>LIX</strong>' + _esc(r.lix ?? 'N/A') + '</div>' +
+        '<div class="dr-rep-stat"><strong>MATTR</strong>' + _esc(lex.mattr ?? 'N/A') + '</div>' +
+        '<div class="dr-rep-stat"><strong>Hapax %</strong>' + _esc((lex.hapaxRatio ?? 'N/A') + '%') + '</div>' +
+        '<div class="dr-rep-stat"><strong>Dialogue %</strong>' + _esc((syn.dialogueRatio ?? 'N/A') + '%') + '</div>' +
+        '</div></div>' +
+        '<div class="dr-rep-card dr-rep-ai"><h2>AI Analysis &amp; Interpretation</h2>' + paragraphsHtml + '</div>' +
+        '</body></html>';
+    }
+
+    if (global.saveExportWithDestination) {
+      return await global.saveExportWithDestination({
+        filename,
+        toolKey: 'distantReading',
+        mimeType: ext === 'md' ? 'text/markdown;charset=utf-8' : 'text/html;charset=utf-8',
+        allowDocEditor: true,
+        filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
+        buildContent: () => content
+      });
+    }
+    if (global.Desktop && global.Desktop.isElectron() && typeof global.Desktop.saveToDisk === 'function') {
+      const res = await global.Desktop.saveToDisk({
+        title: 'Export AI Distant Reading Report',
+        defaultPath: filename,
+        filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
+        content,
+        encoding: 'utf8'
+      });
+      if (res && res.ok && typeof global.showExportSuccessPopup === 'function') {
+        global.showExportSuccessPopup(res.path, filename);
+      }
+    } else {
+      const blob = new Blob([content], { type: ext === 'md' ? 'text/markdown;charset=utf-8' : 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 100);
     }
   }
 
@@ -2163,6 +2323,8 @@
     runComparison,
     projectComparisonToBoard,
     runAiSummary,
+    closeAiReport,
+    exportAiReport,
     exportReport,
     showExcerpts,
     closeExcerpts,

@@ -642,12 +642,21 @@
     let quizDevFeaturesEnabled = false;
 
     function readDevFeaturesSetting() {
+      if (typeof window !== 'undefined' && window.DevFeatures && typeof window.DevFeatures.isEnabled === 'function') {
+        return window.DevFeatures.isEnabled('multiplayerHost');
+      }
       try {
         const cfg = JSON.parse(localStorage.getItem('cmt-general-config') || '{}');
         return cfg.showDevFeatures === true;
       } catch (_) {
         return false;
       }
+    }
+
+    if (typeof window !== 'undefined' && window.DevFeatures && typeof window.DevFeatures.onChange === 'function') {
+      window.DevFeatures.onChange(function () {
+        quizApplyDevFeatureVisibility();
+      });
     }
 
     function quizApplyDevFeatureVisibility() {

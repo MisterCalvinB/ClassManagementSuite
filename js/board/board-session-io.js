@@ -4227,6 +4227,9 @@
       document.getElementById('search-results').innerHTML = '';
       searchResults = [];
       searchCtxClose();
+      if (global.SearchAiReport && typeof global.SearchAiReport.resetReport === 'function') {
+        global.SearchAiReport.resetReport();
+      }
     }
 
     function searchSyncShortcutSelection(path = '') {
@@ -6438,6 +6441,7 @@
       e.stopPropagation();
       searchCtxIndex = index;
       const menu = document.getElementById('search-ctx-menu');
+      menu.dataset.searchIndex = String(index);
       menu.style.display = 'block';
 
       // Fixed-position menu should use viewport coordinates (clientX/clientY),
@@ -6460,7 +6464,11 @@
     }
 
     function searchCtxClose() {
-      document.getElementById('search-ctx-menu').style.display = 'none';
+      const menu = document.getElementById('search-ctx-menu');
+      if (menu) {
+        menu.style.display = 'none';
+        delete menu.dataset.searchIndex;
+      }
       searchCtxIndex = -1;
     }
 
@@ -6912,5 +6920,17 @@
   window.searchAvailableBooks = global.searchAvailableBooks = searchAvailableBooks;
   window.searchReadShortcutBook = global.searchReadShortcutBook = searchReadShortcutBook;
   window.searchExpandResultParagraph = global.searchExpandResultParagraph = searchExpandResultParagraph;
+  window.getVocabSearchResults = global.getVocabSearchResults = function () {
+    var wordEl = document.getElementById('search-word');
+    var scopeEl = document.querySelector('input[name="search-scope"]:checked');
+    var statusEl = document.getElementById('search-book-status');
+    return {
+      query: wordEl ? wordEl.value.trim() : '',
+      scope: scopeEl ? scopeEl.value : 'paragraph',
+      bookStatus: statusEl ? statusEl.textContent : '',
+      totalParagraphs: Array.isArray(searchParagraphs) ? searchParagraphs.length : 0,
+      results: Array.isArray(searchResults) ? searchResults.slice() : []
+    };
+  };
 
 })(typeof window !== "undefined" ? window : this);

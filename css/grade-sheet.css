@@ -7204,3 +7204,163 @@ select.nav-btn option {
   outline-offset: -2px;
   background-color: #eff6ff !important;
 }
+
+/* --- AI Studio Nav Marker --- */
+.gs-ai-nav-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.2;
+  border-radius: 6px;
+  border: 2px solid #333333;
+  background: #242424;
+  color: #ffffff;
+  cursor: pointer;
+}
+.gs-ai-nav-marker:hover {
+  background: #333333;
+  border-color: #888888;
+}
+.gs-ai-nav-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid #111111;
+  background: #c96b6b;
+  flex-shrink: 0;
+}
+.gs-ai-nav-marker.is-idle .gs-ai-nav-dot { background: #c96b6b; }
+.gs-ai-nav-marker.is-loading .gs-ai-nav-dot { background: #e6953a; }
+.gs-ai-nav-marker.is-ready .gs-ai-nav-dot { background: #6abf8e; }
+
+/* --- AI Test Report Modal (Light Neobrutalist) --- */
+.gs-ai-report-modal {
+  max-width: 780px;
+  width: 92vw;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 20px;
+  background: #f5f5f0;
+  border: 2px solid #333333;
+  border-radius: 10px;
+  box-shadow: 4px 4px 0 #555555;
+  gap: 12px;
+}
+.gs-ai-report-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.gs-ai-report-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.gs-ai-report-icon-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  background: #e2c96e;
+  border: 2px solid #333333;
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 #555555;
+}
+.gs-ai-mode-badge,
+.gs-ai-saved-badge {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border: 1.5px solid #333333;
+  border-radius: 4px;
+}
+.gs-ai-mode-badge.is-ai { background: #6abf8e; color: #111111; }
+.gs-ai-mode-badge.is-fallback { background: #e2c96e; color: #111111; }
+.gs-ai-saved-badge { background: #5b8fcc; color: #ffffff; }
+.gs-ai-report-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.gs-ai-report-tabs,
+.gs-ai-report-actions,
+.gs-ai-report-export-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.gs-ai-report-tabs .btn.active {
+  background: #e2c96e;
+  color: #111111;
+}
+.gs-ai-report-body {
+  flex: 1;
+  min-height: 260px;
+  max-height: 52vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.gs-ai-report-preview {
+  flex: 1;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 2px solid #333333;
+  border-radius: 8px;
+  padding: 16px 20px;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: #1e1e1e;
+}
+.gs-ai-report-preview h1 {
+  font-size: 1.2rem;
+  margin: 0 0 10px 0;
+  padding-bottom: 6px;
+  border-bottom: 2px solid #333333;
+}
+.gs-ai-report-preview h2 {
+  font-size: 0.96rem;
+  margin: 14px 0 6px 0;
+  padding: 2px 8px;
+  background: #e2c96e;
+  border: 1.5px solid #333333;
+  border-radius: 4px;
+  display: inline-block;
+}
+.gs-ai-report-preview ul {
+  margin: 6px 0 10px 18px;
+  padding: 0;
+}
+.gs-ai-report-preview li { margin-bottom: 4px; }
+.gs-ai-report-editor {
+  flex: 1;
+  width: 100%;
+  box-sizing: border-box;
+  resize: none;
+  background: #ffffff;
+  border: 2px solid #333333;
+  border-radius: 8px;
+  padding: 12px 14px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: #1e1e1e;
+}
+.gs-ai-report-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}

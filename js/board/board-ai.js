@@ -544,6 +544,7 @@
   }
 
   function boardAiOpenPopover(options, anchorEl) {
+    if (global.DevFeatures && typeof global.DevFeatures.isEnabled === 'function' && !global.DevFeatures.isEnabled('aiBoard')) return;
     var inst = _ensurePopover();
     if (inst) inst.openPopover(options, anchorEl);
   }
@@ -553,6 +554,7 @@
   }
 
   function boardAiSummarizeBoard(anchorEl, options) {
+    if (global.DevFeatures && typeof global.DevFeatures.isEnabled === 'function' && !global.DevFeatures.isEnabled('aiBoard')) return;
     var allNodes = (typeof window.conGetNodes === 'function' ? window.conGetNodes() : (window.conNodes || [])) || [];
     var allNotes = (typeof window.conGetNotes === 'function' ? window.conGetNotes() : (window.conNotes || [])) || [];
     if (allNodes.length === 0 && allNotes.length === 0) {

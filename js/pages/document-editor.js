@@ -1967,6 +1967,7 @@ window.addEventListener('DOMContentLoaded', function () {
   document.addEventListener('keydown', function (e) {
     const key = String(e.key || '').toLowerCase();
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && key === 'a') {
+      if (window.DevFeatures && typeof window.DevFeatures.isEnabled === 'function' && !window.DevFeatures.isEnabled('aiDocumentEditor')) return;
       e.preventDefault();
       if (typeof window.deAiOpenPopover === 'function') window.deAiOpenPopover();
       return;

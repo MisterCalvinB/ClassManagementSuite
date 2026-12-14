@@ -6706,6 +6706,9 @@
           'dr-run-compare-btn': function () { window.DistantReadingUI.runComparison(); },
           'dr-project-compare-btn': function () { window.DistantReadingUI.projectComparisonToBoard(); },
           'dr-ai-summary-btn': function () { window.DistantReadingUI.runAiSummary(); },
+          'dr-ai-export-html-btn': function () { window.DistantReadingUI.exportAiReport('html'); },
+          'dr-ai-export-md-btn': function () { window.DistantReadingUI.exportAiReport('md'); },
+          'dr-ai-close-btn': function () { window.DistantReadingUI.closeAiReport(); },
           'dr-export-html-btn': function () { window.DistantReadingUI.exportReport('html'); },
           'dr-export-md-btn': function () { window.DistantReadingUI.exportReport('md'); }
         };

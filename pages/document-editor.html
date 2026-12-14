@@ -104,7 +104,7 @@
     <div class="nav-group">
       <button class="nav-btn"><span data-i18n="menuTools">Tools</span> <span class="neo-caret" aria-hidden="true"></span></button>
       <div class="nav-group-popup">
-        <button class="nav-pop-item" id="btn-de-ai-studio"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /><span data-i18n="deAiStudioMenu">AI Studio…</span> <span class="nav-pop-hint">Ctrl+⇧A</span></button>
+        <button class="nav-pop-item" id="btn-de-ai-studio" data-dev-feature="aiDocumentEditor"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /><span data-i18n="deAiStudioMenu">AI Studio…</span> <span class="nav-pop-hint">Ctrl+⇧A</span></button>
         <button class="nav-pop-item" id="btn-de-read-aloud"><img src="../assets/icons/volume.svg" class="btn-icon" alt="" /><span id="de-read-aloud-label" data-i18n="deReadAloudMenu">Read Aloud</span></button>
         <button class="nav-pop-item" id="btn-de-tts-voices"><img src="../assets/icons/settings.svg" class="btn-icon" alt="" /><span data-i18n="deTtsVoicesMenu">TTS Voices…</span></button>
         <button class="nav-pop-item" id="btn-de-clean-code" data-i18n-help="deCleanCodeHelp"><img src="../assets/icons/clear-format.svg" class="btn-icon" alt="" /><span data-i18n="deCleanCodeBtn">Clean Code</span> <span class="nav-pop-hint">Ctrl+⇧F</span></button>
@@ -536,8 +536,8 @@
     <button class="tb-btn" id="tb-insert-pagebreak" data-i18n-help="deFormatPageBreak" data-hover-help="Page Break"><img src="../assets/icons/scissors.svg" class="btn-icon" alt="" /> Page Break</button>
     <div class="tb-sep"></div>
     <button class="tb-btn" id="tb-insert-field" data-i18n-help="deFormatMergeField" data-hover-help="Insert Student Field"><img src="../assets/icons/groups.svg" class="btn-icon" alt="" /> Field <span class="neo-caret" aria-hidden="true"></span></button>
-    <div class="tb-sep"></div>
-    <button class="tb-btn" id="tb-ai-studio" data-i18n-help="deAiToolbarBtnTitle" data-hover-help="Open AI Studio (Ctrl+Shift+A)"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="boardAiStudioTitle">AI Studio</span></button>
+    <div class="tb-sep" data-dev-feature="aiDocumentEditor"></div>
+    <button class="tb-btn" id="tb-ai-studio" data-dev-feature="aiDocumentEditor" data-i18n-help="deAiToolbarBtnTitle" data-hover-help="Open AI Studio (Ctrl+Shift+A)"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="boardAiStudioTitle">AI Studio</span></button>
   </div>
 
   <!-- ── Main split ────────────────────────────────────────── -->
@@ -760,7 +760,7 @@
           <img src="../assets/icons/dictionary.svg" alt="">
           <span data-i18n="dictLookupWord">Look up in Dictionary</span>
         </button>
-        <button type="button" class="de-dict-pill-btn" id="btn-de-dict-pill-ai">
+        <button type="button" class="de-dict-pill-btn" id="btn-de-dict-pill-ai" data-dev-feature="aiDocumentEditor">
           <img src="../assets/icons/sparkles.svg" alt="">
           <span data-i18n="deAiPillBtn">AI Studio</span>
         </button>
@@ -1473,6 +1473,7 @@
   <script src="../js/shared/wizard.js"></script>
   <script src="../js/shared/color-picker.js"></script>
   <script src="../js/shared/menus.js"></script>
+  <script src="../js/shared/dev-features.js"></script>
   <script src="../js/pages/mailposting-service.js"></script>
   <script src="../js/document-editor/de-mini-db.js"></script>
   <script src="../modules/katex/dist/katex.min.js"></script>

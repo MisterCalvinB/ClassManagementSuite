@@ -1416,15 +1416,24 @@
             const appSettings = (typeof window !== 'undefined' && window.CMT_APP_SETTINGS && typeof window.CMT_APP_SETTINGS === 'object')
                 ? window.CMT_APP_SETTINGS
                 : getLoadedConfig()?.launcherSettings;
-            let showDevFeatures = !!(appSettings?.showDevFeatures);
-            if (!showDevFeatures) {
+            let showPhoneRemote = (typeof window !== 'undefined' && window.DevFeatures && typeof window.DevFeatures.isEnabled === 'function')
+                ? window.DevFeatures.isEnabled('phoneRemote')
+                : !!(appSettings?.showDevFeatures);
+            if (!showPhoneRemote && !(typeof window !== 'undefined' && window.DevFeatures)) {
                 try {
                     const generalCfg = JSON.parse(localStorage.getItem('cmt-general-config') || '{}');
-                    showDevFeatures = generalCfg.showDevFeatures === true;
+                    showPhoneRemote = generalCfg.showDevFeatures === true;
                 } catch (_) { }
             }
             const remoteBtn = document.getElementById('remote-settings-btn');
-            if (remoteBtn) remoteBtn.style.display = showDevFeatures ? 'flex' : 'none';
+            if (remoteBtn) remoteBtn.style.display = showPhoneRemote ? 'flex' : 'none';
+            if (typeof window !== 'undefined' && window.DevFeatures && typeof window.DevFeatures.onChange === 'function' && !window.__cmPhoneRemoteSub) {
+                window.__cmPhoneRemoteSub = true;
+                window.DevFeatures.onChange(function () {
+                    const btn = document.getElementById('remote-settings-btn');
+                    if (btn) btn.style.display = window.DevFeatures.isEnabled('phoneRemote') ? 'flex' : 'none';
+                });
+            }
 
             const config = getLoadedConfig();
             if (config?.classGroups && Object.keys(config.classGroups).length) {
