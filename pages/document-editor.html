@@ -557,6 +557,10 @@
               <img src="../assets/icons/library.svg" class="btn-icon" alt="" />
               <span data-i18n="deFileTabTemplates">Templates</span>
             </button>
+            <button type="button" id="de-empty-recent-btn" class="de-empty-hint-btn de-empty-hint-btn-recent" style="display:none;">
+              <img src="../assets/icons/clock.svg" class="btn-icon" alt="" />
+              <span data-i18n="deEmptyRecentBtn">Recent Documents</span>
+            </button>
             <button type="button" id="de-empty-blank-btn" class="de-empty-hint-btn de-empty-hint-btn-secondary">
               <img src="../assets/icons/file-text.svg" class="btn-icon" alt="" />
               <span data-i18n="deEmptyBlankBtn">Blank Document</span>
@@ -1392,6 +1396,20 @@
           <button type="button" class="modal-btn" id="btn-de-merge-open" data-i18n="deMergeOpenEditorBtn">Open in Editor</button>
           <button type="button" class="modal-btn" id="btn-de-merge-save" data-i18n="deMergeSaveAsBtn">Merge &amp; Save As…</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Recent Documents Modal ─────────────────────────────── -->
+  <div class="modal-overlay" id="de-recent-docs-modal" hidden>
+    <div class="modal-box de-neo-modal de-recent-modal-box">
+      <div class="modal-header">
+        <span class="modal-title" data-i18n="deRecentModalTitle">Recent Documents</span>
+        <button class="modal-close-btn" id="de-recent-docs-close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+      </div>
+      <div class="modal-body">
+        <p class="de-modal-desc" data-i18n="deRecentModalDesc">Select one of your last five created or edited documents to open it.</p>
+        <div id="de-recent-docs-list" class="de-neo-list de-recent-docs-list"></div>
       </div>
     </div>
   </div>

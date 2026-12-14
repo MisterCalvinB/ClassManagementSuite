@@ -845,42 +845,10 @@ async function openFromQueryParams(forcedParams) {
     }
   } else if (absPath) {
     await loadExternalDocByAbsPath(absPath);
-  } else {
-    // Fallback: restore last open document on reload
-    try {
-      const rawLast = localStorage.getItem('cmt-doceditor-last-open');
-      if (rawLast) {
-        const last = JSON.parse(rawLast);
-        let isAlreadyOpen = false;
-        if (window.Desktop && Desktop.isElectron() && typeof Desktop.checkFileOpen === 'function') {
-          try {
-            const check = await Desktop.checkFileOpen({
-              pageFile: 'document-editor.html',
-              diskPath: last.diskPath,
-              target: last.target,
-              relativePath: last.relPath || last.name
-            });
-            if (check && check.isOpen) isAlreadyOpen = true;
-          } catch (_) {}
-        }
-        if (!isAlreadyOpen) {
-          if (last && last.diskPath) {
-            await loadExternalDocByAbsPath(last.diskPath);
-          } else if (last && last.target && last.relPath) {
-            if (last.target === 'docEditorDocs') {
-              await loadDoc(last.relPath);
-            } else {
-              await loadExternalDoc(last.target, last.relPath);
-            }
-          } else if (last && last.name) {
-            await loadDoc(last.name);
-          }
-        }
-      }
-    } catch (_) {}
   }
 
   _initialLoadDone = true;
+  if (typeof window.deSyncEmptyHint === 'function') window.deSyncEmptyHint();
   if (section) {
     setTimeout(() => deScrollToSection(section), 250);
   }
@@ -1391,6 +1359,223 @@ async function doSaveAll(filename, folderPath = null) {
 }
 
 let _deEmptyDismissed = false;
+let _deFallbackRecentDoc = null;
+let _deFallbackRecentChecked = false;
+let _deFallbackRecentPromise = null;
+
+function getDeLastOpenedDocInfo() {
+  try {
+    const rawLast = localStorage.getItem('cmt-doceditor-last-open');
+    if (!rawLast) return null;
+    const last = JSON.parse(rawLast);
+    if (last && (last.diskPath || last.relPath || last.name)) return last;
+  } catch (_) {}
+  return null;
+}
+
+function getDeStoredRecentDocs() {
+  const results = [];
+  try {
+    const rawList = localStorage.getItem('cmt-doceditor-recent-docs');
+    if (rawList) {
+      const parsed = JSON.parse(rawList);
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (item && (item.diskPath || item.relPath || item.name)) results.push(item);
+        }
+      }
+    }
+  } catch (_) {}
+  const last = getDeLastOpenedDocInfo();
+  if (last) results.push(last);
+  return results;
+}
+
+function getDeRecentDocKey(entry) {
+  if (!entry) return '';
+  if (entry.diskPath) return 'disk:' + String(entry.diskPath).toLowerCase();
+  const target = entry.target || 'docEditorDocs';
+  const rel = String(entry.relPath || entry.name || '').replace(/\\/g, '/').toLowerCase();
+  return target + ':' + rel;
+}
+
+async function getDeTopRecentDocs(limit = 5) {
+  const byKey = new Map();
+  let diskDocKeys = null;
+
+  if (window.Desktop && Desktop.isElectron()) {
+    try {
+      const files = await refreshDocList();
+      if (Array.isArray(files)) {
+        diskDocKeys = new Set();
+        for (const f of files) {
+          const relPath = f.relativePath || f.filename;
+          if (!relPath) continue;
+          const entry = {
+            target: 'docEditorDocs',
+            relPath,
+            name: f.filename || deBasename(relPath),
+            ts: Math.max(Number(f.mtimeMs) || 0, Number(f.birthtimeMs) || 0)
+          };
+          const key = getDeRecentDocKey(entry);
+          diskDocKeys.add(key);
+          byKey.set(key, entry);
+        }
+      }
+    } catch (_) {}
+  }
+
+  for (const stored of getDeStoredRecentDocs()) {
+    const key = getDeRecentDocKey(stored);
+    if (!key) continue;
+    const isDocEditorFile = !stored.diskPath && (!stored.target || stored.target === 'docEditorDocs');
+    if (isDocEditorFile && diskDocKeys && !diskDocKeys.has(key)) {
+      continue;
+    }
+    const existing = byKey.get(key);
+    const storedTs = Number(stored.ts) || 0;
+    if (!existing) {
+      byKey.set(key, Object.assign({}, stored, { ts: storedTs }));
+    } else if (storedTs > (Number(existing.ts) || 0)) {
+      existing.ts = storedTs;
+    }
+  }
+
+  const sorted = Array.from(byKey.values()).sort((a, b) => (Number(b.ts) || 0) - (Number(a.ts) || 0));
+  if (sorted.length > 0 && !_deFallbackRecentDoc) {
+    _deFallbackRecentDoc = sorted[0];
+  }
+  _deFallbackRecentChecked = true;
+  return sorted.slice(0, limit);
+}
+
+async function resolveDeFallbackRecentDoc() {
+  if (_deFallbackRecentChecked) return _deFallbackRecentDoc;
+  if (_deFallbackRecentPromise) return _deFallbackRecentPromise;
+  _deFallbackRecentPromise = (async () => {
+    try {
+      const list = await getDeTopRecentDocs(1);
+      if (list.length > 0) _deFallbackRecentDoc = list[0];
+    } catch (_) {
+    } finally {
+      _deFallbackRecentChecked = true;
+      _deFallbackRecentPromise = null;
+    }
+    return _deFallbackRecentDoc;
+  })();
+  return _deFallbackRecentPromise;
+}
+
+async function openRecentDocEntry(entry) {
+  if (!entry) return;
+  hideModal('de-recent-docs-modal');
+  if (entry.diskPath) {
+    await loadExternalDocByAbsPath(entry.diskPath);
+  } else if (entry.target && entry.relPath) {
+    if (entry.target === 'docEditorDocs') {
+      await loadDoc(entry.relPath);
+    } else {
+      await loadExternalDoc(entry.target, entry.relPath);
+    }
+  } else if (entry.name) {
+    await loadDoc(entry.name);
+  }
+}
+
+function renderRecentDocsModalList(listEl, docs) {
+  if (!listEl) return;
+  while (listEl.firstChild) listEl.removeChild(listEl.firstChild);
+  if (!docs || docs.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'de-empty-hint';
+    empty.style.position = 'static';
+    empty.style.pointerEvents = 'auto';
+    empty.textContent = (window.t && t('deRecentModalEmpty')) || 'No recent documents found.';
+    listEl.appendChild(empty);
+    return;
+  }
+
+  const locale = (window.i18n && typeof i18n.getLocale === 'function') ? i18n.getLocale() : undefined;
+  for (const doc of docs) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'de-recent-doc-item';
+
+    const main = document.createElement('div');
+    main.className = 'de-recent-doc-main';
+
+    const icon = document.createElement('img');
+    icon.src = '../assets/icons/file-text.svg';
+    icon.className = 'de-recent-doc-icon';
+    icon.alt = '';
+    main.appendChild(icon);
+
+    const textWrap = document.createElement('div');
+    textWrap.className = 'de-recent-doc-text';
+
+    const nameEl = document.createElement('span');
+    nameEl.className = 'de-recent-doc-name';
+    const displayName = doc.name || deBasename(doc.relPath || doc.diskPath || '') || 'Document';
+    nameEl.textContent = displayName;
+    textWrap.appendChild(nameEl);
+
+    const pathText = doc.diskPath || doc.relPath || '';
+    if (pathText && pathText !== displayName) {
+      const pathEl = document.createElement('span');
+      pathEl.className = 'de-recent-doc-path';
+      pathEl.textContent = pathText;
+      textWrap.appendChild(pathEl);
+    }
+    main.appendChild(textWrap);
+    btn.appendChild(main);
+
+    const meta = document.createElement('div');
+    meta.className = 'de-recent-doc-meta';
+
+    if (doc.ts && Number(doc.ts) > 0) {
+      const dateEl = document.createElement('span');
+      dateEl.className = 'de-recent-doc-date';
+      try {
+        dateEl.textContent = new Date(Number(doc.ts)).toLocaleDateString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      } catch (_) {
+        dateEl.textContent = new Date(Number(doc.ts)).toLocaleDateString();
+      }
+      meta.appendChild(dateEl);
+    }
+
+    const extMatch = String(displayName).match(/\.([a-z0-9]+)$/i);
+    if (extMatch) {
+      const badge = document.createElement('span');
+      badge.className = 'de-recent-doc-badge';
+      badge.textContent = extMatch[1].toUpperCase();
+      meta.appendChild(badge);
+    }
+
+    btn.appendChild(meta);
+    btn.addEventListener('click', () => {
+      openRecentDocEntry(doc);
+    });
+    listEl.appendChild(btn);
+  }
+}
+
+async function openRecentDocsModal() {
+  const modal = document.getElementById('de-recent-docs-modal');
+  const listEl = document.getElementById('de-recent-docs-list');
+  if (!modal || !listEl) return;
+  showModal('de-recent-docs-modal');
+  const docs = await getDeTopRecentDocs(5);
+  renderRecentDocsModalList(listEl, docs);
+}
+
+function updateDeRecentBtnUi(recentBtn, hasRecent) {
+  if (!recentBtn) return;
+  if (hasRecent) {
+    recentBtn.style.display = '';
+  } else {
+    recentBtn.style.display = 'none';
+  }
+}
 
 window.deSyncEmptyHint = function (resetDismiss) {
   if (resetDismiss) _deEmptyDismissed = false;
@@ -1401,6 +1586,16 @@ window.deSyncEmptyHint = function (resetDismiss) {
   if (hint.style.display !== nextDisplay) {
     hint.style.display = nextDisplay;
   }
+  const recentBtn = document.getElementById('de-empty-recent-btn');
+  if (recentBtn) {
+    const hasLocal = Boolean(getDeStoredRecentDocs().length > 0 || _deFallbackRecentDoc);
+    updateDeRecentBtnUi(recentBtn, hasLocal);
+    if (!hasLocal && !_deFallbackRecentChecked && window.Desktop && Desktop.isElectron()) {
+      resolveDeFallbackRecentDoc().then((fallback) => {
+        if (fallback) updateDeRecentBtnUi(document.getElementById('de-empty-recent-btn'), true);
+      });
+    }
+  }
 };
 
 (function wireDeEmptyHint() {
@@ -1410,6 +1605,27 @@ window.deSyncEmptyHint = function (resetDismiss) {
       tplBtn.dataset.wired = '1';
       tplBtn.addEventListener('click', function () {
         if (typeof openTemplateModal === 'function') openTemplateModal();
+      });
+    }
+    const recentBtn = document.getElementById('de-empty-recent-btn');
+    if (recentBtn && !recentBtn.dataset.wired) {
+      recentBtn.dataset.wired = '1';
+      recentBtn.addEventListener('click', function () {
+        openRecentDocsModal();
+      });
+    }
+    const recentCloseBtn = document.getElementById('de-recent-docs-close');
+    if (recentCloseBtn && !recentCloseBtn.dataset.wired) {
+      recentCloseBtn.dataset.wired = '1';
+      recentCloseBtn.addEventListener('click', function () {
+        hideModal('de-recent-docs-modal');
+      });
+    }
+    const recentModal = document.getElementById('de-recent-docs-modal');
+    if (recentModal && !recentModal.dataset.wired) {
+      recentModal.dataset.wired = '1';
+      recentModal.addEventListener('click', function (ev) {
+        if (ev.target === recentModal) hideModal('de-recent-docs-modal');
       });
     }
     const blankBtn = document.getElementById('de-empty-blank-btn');

@@ -556,5 +556,9 @@
   "deAudioExportFailed": "Échec de l'export audio : ",
   "deEmptyTitle": "Document vierge",
   "deEmptyHint": "Commencez à saisir, chargez un modèle ou continuez avec un document vierge.",
-  "deEmptyBlankBtn": "Document vierge"
+  "deEmptyRecentBtn": "Documents récents",
+  "deEmptyBlankBtn": "Document vierge",
+  "deRecentModalTitle": "Documents récents",
+  "deRecentModalDesc": "Sélectionnez l'un des cinq derniers documents créés ou modifiés pour l'ouvrir.",
+  "deRecentModalEmpty": "Aucun document récent trouvé."
 });

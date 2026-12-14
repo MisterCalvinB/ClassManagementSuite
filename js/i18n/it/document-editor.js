@@ -556,5 +556,9 @@
   "deAudioExportFailed": "Esportazione audio non riuscita: ",
   "deEmptyTitle": "Documento vuoto",
   "deEmptyHint": "Inizia a scrivere, carica un modello o continua con un documento vuoto.",
-  "deEmptyBlankBtn": "Documento vuoto"
+  "deEmptyRecentBtn": "Documenti recenti",
+  "deEmptyBlankBtn": "Documento vuoto",
+  "deRecentModalTitle": "Documenti recenti",
+  "deRecentModalDesc": "Seleziona uno degli ultimi cinque documenti creati o modificati per aprirlo.",
+  "deRecentModalEmpty": "Nessun documento recente trovato."
 });

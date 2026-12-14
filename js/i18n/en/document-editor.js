@@ -556,5 +556,9 @@
   "deAudioExportFailed": "Audio export failed: ",
   "deEmptyTitle": "Blank Document",
   "deEmptyHint": "Start typing, load a template, or continue with a blank document.",
-  "deEmptyBlankBtn": "Blank Document"
+  "deEmptyRecentBtn": "Recent Documents",
+  "deEmptyBlankBtn": "Blank Document",
+  "deRecentModalTitle": "Recent Documents",
+  "deRecentModalDesc": "Select one of your last five created or edited documents to open it.",
+  "deRecentModalEmpty": "No recent documents found."
 });

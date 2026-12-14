@@ -1595,6 +1595,35 @@
       var handler = function (event) { toggleAccordion('acc-fm-7') };
       el.addEventListener('click', handler);
     })();
+    (function () {
+      var bindings = [
+        ['[data-htev-cs-nav]', 'click', function () { navTo('css-studio'); }],
+        ['[data-htev-cs-open]', 'click', function () { openTool('css-studio.html'); }],
+        ['[data-htev-cs-1]', 'click', function () { toggleAccordion('acc-cs-1'); }],
+        ['[data-htev-cs-2]', 'click', function () { toggleAccordion('acc-cs-2'); }],
+        ['[data-htev-cs-3]', 'click', function () { toggleAccordion('acc-cs-3'); }],
+        ['[data-htev-cs-4]', 'click', function () { toggleAccordion('acc-cs-4'); }],
+        ['[data-htev-cs-5]', 'click', function () { toggleAccordion('acc-cs-5'); }],
+        ['[data-htev-ais-nav]', 'click', function () { navTo('ai-studio'); }],
+        ['[data-htev-ais-open]', 'click', function () { openTool('ai-studio.html'); }],
+        ['[data-htev-ais-1]', 'click', function () { toggleAccordion('acc-ais-1'); }],
+        ['[data-htev-ais-2]', 'click', function () { toggleAccordion('acc-ais-2'); }],
+        ['[data-htev-ais-3]', 'click', function () { toggleAccordion('acc-ais-3'); }],
+        ['[data-htev-ais-4]', 'click', function () { toggleAccordion('acc-ais-4'); }],
+        ['[data-htev-ais-5]', 'click', function () { toggleAccordion('acc-ais-5'); }],
+        ['[data-htev-rb-nav]', 'click', function () { navTo('reference-builder'); }],
+        ['[data-htev-rb-open]', 'click', function () { openTool('reference-builder.html'); }],
+        ['[data-htev-rb-1]', 'click', function () { toggleAccordion('acc-rb-1'); }],
+        ['[data-htev-rb-2]', 'click', function () { toggleAccordion('acc-rb-2'); }],
+        ['[data-htev-rb-3]', 'click', function () { toggleAccordion('acc-rb-3'); }],
+        ['[data-htev-rb-4]', 'click', function () { toggleAccordion('acc-rb-4'); }],
+        ['[data-htev-rb-5]', 'click', function () { toggleAccordion('acc-rb-5'); }]
+      ];
+      bindings.forEach(function (b) {
+        var el = document.querySelector(b[0]);
+        if (el) el.addEventListener(b[1], b[2]);
+      });
+    })();
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', bindEvents);

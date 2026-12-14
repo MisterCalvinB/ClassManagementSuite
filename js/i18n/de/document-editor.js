@@ -556,5 +556,9 @@
   "deAudioExportFailed": "Audio-Export fehlgeschlagen: ",
   "deEmptyTitle": "Leeres Dokument",
   "deEmptyHint": "Beginnen Sie mit der Eingabe, laden Sie eine Vorlage oder fahren Sie mit einem leeren Dokument fort.",
-  "deEmptyBlankBtn": "Leeres Dokument"
+  "deEmptyRecentBtn": "Letzte Dokumente",
+  "deEmptyBlankBtn": "Leeres Dokument",
+  "deRecentModalTitle": "Letzte Dokumente",
+  "deRecentModalDesc": "Wählen Sie eines Ihrer letzten fünf erstellten oder bearbeiteten Dokumente zum Öffnen aus.",
+  "deRecentModalEmpty": "Keine letzten Dokumente gefunden."
 });

@@ -437,36 +437,61 @@ function updateDocIndicator() {
   }
 }
 
+function deRecordRecentDocEntry(entry) {
+  if (!entry || (!entry.diskPath && !entry.relPath && !entry.name)) return;
+  try {
+    const key = entry.diskPath
+      ? ('disk:' + String(entry.diskPath).toLowerCase())
+      : ((entry.target || 'docEditorDocs') + ':' + String(entry.relPath || entry.name || '').replace(/\\/g, '/').toLowerCase());
+    const raw = localStorage.getItem('cmt-doceditor-recent-docs');
+    const list = raw ? JSON.parse(raw) : [];
+    const arr = Array.isArray(list) ? list.filter((item) => {
+      if (!item) return false;
+      const itemKey = item.diskPath
+        ? ('disk:' + String(item.diskPath).toLowerCase())
+        : ((item.target || 'docEditorDocs') + ':' + String(item.relPath || item.name || '').replace(/\\/g, '/').toLowerCase());
+      return itemKey !== key;
+    }) : [];
+    arr.unshift(Object.assign({}, entry, { ts: Date.now() }));
+    localStorage.setItem('cmt-doceditor-recent-docs', JSON.stringify(arr.slice(0, 10)));
+  } catch (_) {}
+}
+
 function dePersistActiveDocState() {
   if (!_initialLoadDone) return;
   try {
+    let entry = null;
     if (currentOpenedDiskPath) {
-      localStorage.setItem('cmt-doceditor-last-open', JSON.stringify({ diskPath: currentOpenedDiskPath, name: currentDocName }));
+      entry = { diskPath: currentOpenedDiskPath, name: currentDocName };
+      localStorage.setItem('cmt-doceditor-last-open', JSON.stringify(entry));
       if (window.history && window.history.replaceState) {
         window.history.replaceState(null, '', window.location.pathname + '?editAbsPath=' + encodeURIComponent(currentOpenedDiskPath));
       }
     } else if (currentEditTarget && currentEditRelPath) {
-      localStorage.setItem('cmt-doceditor-last-open', JSON.stringify({ target: currentEditTarget, relPath: currentEditRelPath, name: currentDocName, subdir: currentDocSubdir, isDocs: currentDocStoredInDocs }));
+      entry = { target: currentEditTarget, relPath: currentEditRelPath, name: currentDocName, subdir: currentDocSubdir, isDocs: currentDocStoredInDocs };
+      localStorage.setItem('cmt-doceditor-last-open', JSON.stringify(entry));
       if (window.history && window.history.replaceState) {
         window.history.replaceState(null, '', window.location.pathname + '?editTarget=' + encodeURIComponent(currentEditTarget) + '&editRelPath=' + encodeURIComponent(currentEditRelPath));
       }
     } else if (currentDocStoredInDocs && currentDocName) {
       const relPath = currentDocSubdir ? (currentDocSubdir.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '') + '/' + currentDocName) : currentDocName;
-      localStorage.setItem('cmt-doceditor-last-open', JSON.stringify({ target: 'docEditorDocs', relPath: relPath, name: currentDocName, subdir: currentDocSubdir, isDocs: true }));
+      entry = { target: 'docEditorDocs', relPath: relPath, name: currentDocName, subdir: currentDocSubdir, isDocs: true };
+      localStorage.setItem('cmt-doceditor-last-open', JSON.stringify(entry));
       if (window.history && window.history.replaceState) {
         window.history.replaceState(null, '', window.location.pathname + '?editTarget=docEditorDocs&editRelPath=' + encodeURIComponent(relPath));
       }
     } else if (currentDocName) {
-      localStorage.setItem('cmt-doceditor-last-open', JSON.stringify({ target: 'docEditorDocs', relPath: currentDocName, name: currentDocName, isDocs: true }));
+      entry = { target: 'docEditorDocs', relPath: currentDocName, name: currentDocName, isDocs: true };
+      localStorage.setItem('cmt-doceditor-last-open', JSON.stringify(entry));
       if (window.history && window.history.replaceState) {
         window.history.replaceState(null, '', window.location.pathname + '?editTarget=docEditorDocs&editRelPath=' + encodeURIComponent(currentDocName));
       }
     } else {
-      localStorage.removeItem('cmt-doceditor-last-open');
       if (window.history && window.history.replaceState) {
         window.history.replaceState(null, '', window.location.pathname);
       }
     }
+    if (entry) deRecordRecentDocEntry(entry);
   } catch (_) {}
 }
 

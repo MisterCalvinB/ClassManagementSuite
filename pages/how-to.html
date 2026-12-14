@@ -165,9 +165,18 @@
 
       <div class="sidebar-item" id="nav-css-studio">
         <div class="sidebar-row">
-          <button type="button" class="sidebar-row-main" data-section="css-studio">
+          <button type="button" class="sidebar-row-main" data-section="css-studio" data-htev-cs-nav="1">
             <img src="../assets/icons/palette.svg" class="ht-icon-img" alt="" />
-            <span>CSS Studio</span>
+            <span data-i18n="ht_sec_cs_title">CSS Studio</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="sidebar-item" id="nav-ai-studio">
+        <div class="sidebar-row">
+          <button type="button" class="sidebar-row-main" data-section="ai-studio" data-htev-ais-nav="1">
+            <img src="../assets/icons/sparkles.svg" class="ht-icon-img" alt="" />
+            <span data-i18n="ht_sec_ais_title">AI Studio</span>
           </button>
         </div>
       </div>
@@ -285,6 +294,15 @@
           <button type="button" class="sidebar-row-main" data-section="document-editor" data-htev-39="1">
             <img src="../assets/icons/document-editor.svg" class="ht-icon-img" alt="" />
             <span data-i18n="ht_sec_de_title">Document Editor</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="sidebar-item" id="nav-reference-builder">
+        <div class="sidebar-row">
+          <button type="button" class="sidebar-row-main" data-section="reference-builder" data-htev-rb-nav="1">
+            <img src="../assets/icons/reference-builder.svg" class="ht-icon-img" alt="" />
+            <span data-i18n="ht_sec_rb_title">Reference Builder</span>
           </button>
         </div>
       </div>
@@ -965,12 +983,112 @@
     </section>
 
     <!-- ═══ CSS STUDIO ═══════════════════════════════════ -->
+    <!-- ═══ CSS STUDIO ════════════════════════════════════════ -->
     <section class="tool-section" id="css-studio">
       <div class="tool-header">
         <span class="tool-icon"><img src="../assets/icons/palette.svg" class="ht-hdr-icon-img" alt="" /></span>
-        <h2>CSS Studio</h2>
+        <h2 data-i18n="ht_sec_cs_title">CSS Studio</h2>
+        <button type="button" class="open-tool-btn" data-htev-cs-open="1">
+          <span data-i18n="ht_openTool">Open</span>
+          <img src="../assets/icons/arrow-right.svg" class="ht-btn-icon-inv" alt="" />
+        </button>
       </div>
-      <p class="tool-overview">Design custom export CSS themes visually or in code (`user/export-css/*.css`) and preview them live across Lesson Creator, Test Creator, Document Editor, Grade Sheet, Participation Tracker, Schedule Maker, Class Plan, Planner, Reference Builder, and Administrative Groups. Click any element in the preview to open the Light Neobrutalist Element Inspector (docked or detached) with an interactive Ancestor Breadcrumb, quick rule Editor, **All Styles** cascade view (inline, custom, base sample, inherited rules, CSS variables, and overridden markers), and filterable **Computed** styles.</p>
+      <p class="tool-overview" data-i18n="ht_sec_cs_desc">Design custom export CSS themes visually or in code and preview them live across your tools.</p>
+
+      <div class="accordion" id="acc-cs-1">
+        <button type="button" class="accordion-header" data-htev-cs-1="1">
+          <span class="faq-q-badge" data-i18n="ht_qBadge">Q</span>
+          <span class="accordion-title" data-i18n="ht_cs_q1">What is CSS Studio and which tools use its themes?</span>
+          <span class="accordion-arrow"><img src="../assets/icons/chevron-down.svg" alt="" /></span>
+        </button>
+        <div class="accordion-body"><div class="accordion-inner" data-i18n-html="ht_cs_a1"></div></div>
+      </div>
+      <div class="accordion" id="acc-cs-2">
+        <button type="button" class="accordion-header" data-htev-cs-2="1">
+          <span class="faq-q-badge" data-i18n="ht_qBadge">Q</span>
+          <span class="accordion-title" data-i18n="ht_cs_q2">How do I switch between Visual Designer and CSS Code?</span>
+          <span class="accordion-arrow"><img src="../assets/icons/chevron-down.svg" alt="" /></span>
+        </button>
+        <div class="accordion-body"><div class="accordion-inner" data-i18n-html="ht_cs_a2"></div></div>
+      </div>
+      <div class="accordion" id="acc-cs-3">
+        <button type="button" class="accordion-header" data-htev-cs-3="1">
+          <span class="faq-q-badge" data-i18n="ht_qBadge">Q</span>
+          <span class="accordion-title" data-i18n="ht_cs_q3">How do I inspect and style a specific element in the live preview?</span>
+          <span class="accordion-arrow"><img src="../assets/icons/chevron-down.svg" alt="" /></span>
+        </button>
+        <div class="accordion-body"><div class="accordion-inner" data-i18n-html="ht_cs_a3"></div></div>
+      </div>
+      <div class="accordion" id="acc-cs-4">
+        <button type="button" class="accordion-header" data-htev-cs-4="1">
+          <span class="faq-q-badge" data-i18n="ht_qBadge">Q</span>
+          <span class="accordion-title" data-i18n="ht_cs_q4">Can I edit built-in themes, or import and share my own?</span>
+          <span class="accordion-arrow"><img src="../assets/icons/chevron-down.svg" alt="" /></span>
+        </button>
+        <div class="accordion-body"><div class="accordion-inner" data-i18n-html="ht_cs_a4"></div></div>
+      </div>
+      <div class="accordion" id="acc-cs-5">
+        <button type="button" class="accordion-header" data-htev-cs-5="1">
+          <span class="faq-q-badge" data-i18n="ht_qBadge">Q</span>
+          <span class="accordion-title" data-i18n="ht_cs_q5">How do I apply a custom theme when exporting from another tool?</span>
+          <span class="accordion-arrow"><img src="../assets/icons/chevron-down.svg" alt="" /></span>
+        </button>
+        <div class="accordion-body"><div class="accordion-inner" data-i18n-html="ht_cs_a5"></div></div>
+      </div>
+    </section>
+
+    <!-- ═══ AI STUDIO ═════════════════════════════════════════ -->
+    <section class="tool-section" id="ai-studio">
+      <div class="tool-header">
+        <span class="tool-icon"><img src="../assets/icons/sparkles.svg" class="ht-hdr-icon-img" alt="" /></span>
+        <h2 data-i18n="ht_sec_ais_title">AI Studio</h2>
+        <button type="button" class="open-tool-btn" data-htev-ais-open="1">
+          <span data-i18n="ht_openTool">Open</span>
+          <img src="../assets/icons/arrow-right.svg" class="ht-btn-icon-inv" alt="" />
+        </button>
+      </div>
+      <p class="tool-overview" data-i18n="ht_sec_ais_desc">Run offline local AI models for prompting, classroom content creation, and text-to-speech voices.</p>
+
+      <div class="accordion" id="acc-ais-1">
+        <button type="button" class="accordion-header" data-htev-ais-1="1">
+          <span class="faq-q-badge" data-i18n="ht_qBadge">Q</span>
+          <span class="accordion-title" data-i18n="ht_ais_q1">Does AI Studio work offline and how do I set up local models?</span>
+          <span class="accordion-arrow"><img src="../assets/icons/chevron-down.svg" alt="" /></span>
+        </button>
+        <div class="accordion-body"><div class="accordion-inner" data-i18n-html="ht_ais_a1"></div></div>
+      </div>
+      <div class="accordion" id="acc-ais-2">
+        <button type="button" class="accordion-header" data-htev-ais-2="1">
+          <span class="faq-q-badge" data-i18n="ht_qBadge">Q</span>
+          <span class="accordion-title" data-i18n="ht_ais_q2">How do Prompt Presets, System Prompts, and Prompt Pills work?</span>
+          <span class="accordion-arrow"><img src="../assets/icons/chevron-down.svg" alt="" /></span>
+        </button>
+        <div class="accordion-body"><div class="accordion-inner" data-i18n-html="ht_ais_a2"></div></div>
+      </div>
+      <div class="accordion" id="acc-ais-3">
+        <button type="button" class="accordion-header" data-htev-ais-3="1">
+          <span class="faq-q-badge" data-i18n="ht_qBadge">Q</span>
+          <span class="accordion-title" data-i18n="ht_ais_q3">How do I attach documents as context, dictate prompts, or ask follow-up questions?</span>
+          <span class="accordion-arrow"><img src="../assets/icons/chevron-down.svg" alt="" /></span>
+        </button>
+        <div class="accordion-body"><div class="accordion-inner" data-i18n-html="ht_ais_a3"></div></div>
+      </div>
+      <div class="accordion" id="acc-ais-4">
+        <button type="button" class="accordion-header" data-htev-ais-4="1">
+          <span class="faq-q-badge" data-i18n="ht_qBadge">Q</span>
+          <span class="accordion-title" data-i18n="ht_ais_q4">How do Voice Mode and offline TTS Voices work?</span>
+          <span class="accordion-arrow"><img src="../assets/icons/chevron-down.svg" alt="" /></span>
+        </button>
+        <div class="accordion-body"><div class="accordion-inner" data-i18n-html="ht_ais_a4"></div></div>
+      </div>
+      <div class="accordion" id="acc-ais-5">
+        <button type="button" class="accordion-header" data-htev-ais-5="1">
+          <span class="faq-q-badge" data-i18n="ht_qBadge">Q</span>
+          <span class="accordion-title" data-i18n="ht_ais_q5">Where can I use AI features in other tools like Board, Document Editor, or Games?</span>
+          <span class="accordion-arrow"><img src="../assets/icons/chevron-down.svg" alt="" /></span>
+        </button>
+        <div class="accordion-body"><div class="accordion-inner" data-i18n-html="ht_ais_a5"></div></div>
+      </div>
     </section>
 
     <!-- ═══ MEDIA CONVERTER ═══════════════════════════════════ -->
@@ -2124,6 +2242,60 @@
           <span class="accordion-arrow"><img src="../assets/icons/chevron-down.svg" alt="" /></span>
         </button>
         <div class="accordion-body"><div class="accordion-inner" data-i18n-html="ht_de_a11"></div></div>
+      </div>
+    </section>
+
+    <!-- ═══ REFERENCE BUILDER ═════════════════════════════════ -->
+    <section class="tool-section" id="reference-builder">
+      <div class="tool-header">
+        <span class="tool-icon"><img src="../assets/icons/reference-builder.svg" class="ht-hdr-icon-img" alt="" /></span>
+        <h2 data-i18n="ht_sec_rb_title">Reference Builder</h2>
+        <button type="button" class="open-tool-btn" data-htev-rb-open="1">
+          <span data-i18n="ht_openTool">Open</span>
+          <img src="../assets/icons/arrow-right.svg" class="ht-btn-icon-inv" alt="" />
+        </button>
+      </div>
+      <p class="tool-overview" data-i18n="ht_sec_rb_desc">Create structured subject reference manuals, grammar guides, and study booklets with live HTML/PDF preview.</p>
+
+      <div class="accordion" id="acc-rb-1">
+        <button type="button" class="accordion-header" data-htev-rb-1="1">
+          <span class="faq-q-badge" data-i18n="ht_qBadge">Q</span>
+          <span class="accordion-title" data-i18n="ht_rb_q1">How do I organize Subjects and Reference Manuals?</span>
+          <span class="accordion-arrow"><img src="../assets/icons/chevron-down.svg" alt="" /></span>
+        </button>
+        <div class="accordion-body"><div class="accordion-inner" data-i18n-html="ht_rb_a1"></div></div>
+      </div>
+      <div class="accordion" id="acc-rb-2">
+        <button type="button" class="accordion-header" data-htev-rb-2="1">
+          <span class="faq-q-badge" data-i18n="ht_qBadge">Q</span>
+          <span class="accordion-title" data-i18n="ht_rb_q2">How do I build Topics and Modules, or create Custom Module Types?</span>
+          <span class="accordion-arrow"><img src="../assets/icons/chevron-down.svg" alt="" /></span>
+        </button>
+        <div class="accordion-body"><div class="accordion-inner" data-i18n-html="ht_rb_a2"></div></div>
+      </div>
+      <div class="accordion" id="acc-rb-3">
+        <button type="button" class="accordion-header" data-htev-rb-3="1">
+          <span class="faq-q-badge" data-i18n="ht_qBadge">Q</span>
+          <span class="accordion-title" data-i18n="ht_rb_q3">How do I preview my manual in HTML or PDF and customize its style?</span>
+          <span class="accordion-arrow"><img src="../assets/icons/chevron-down.svg" alt="" /></span>
+        </button>
+        <div class="accordion-body"><div class="accordion-inner" data-i18n-html="ht_rb_a3"></div></div>
+      </div>
+      <div class="accordion" id="acc-rb-4">
+        <button type="button" class="accordion-header" data-htev-rb-4="1">
+          <span class="faq-q-badge" data-i18n="ht_qBadge">Q</span>
+          <span class="accordion-title" data-i18n="ht_rb_q4">What formats can I export a Reference Manual to?</span>
+          <span class="accordion-arrow"><img src="../assets/icons/chevron-down.svg" alt="" /></span>
+        </button>
+        <div class="accordion-body"><div class="accordion-inner" data-i18n-html="ht_rb_a4"></div></div>
+      </div>
+      <div class="accordion" id="acc-rb-5">
+        <button type="button" class="accordion-header" data-htev-rb-5="1">
+          <span class="faq-q-badge" data-i18n="ht_qBadge">Q</span>
+          <span class="accordion-title" data-i18n="ht_rb_q5">Can I jump to a manual, topic, or module from Quick Switcher?</span>
+          <span class="accordion-arrow"><img src="../assets/icons/chevron-down.svg" alt="" /></span>
+        </button>
+        <div class="accordion-body"><div class="accordion-inner" data-i18n-html="ht_rb_a5"></div></div>
       </div>
     </section>
 
