@@ -54,6 +54,8 @@
       '.cai-model-chip:hover { background: #e2c96e; }',
       '.cai-icon-btn, .cai-close-btn { width: 26px; height: 26px; background: #ffffff; border: 1.5px solid #333333; border-radius: 6px; box-shadow: 1.5px 1.5px 0 #555555; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }',
       '.cai-icon-btn:hover, .cai-icon-btn.active { background: #e2c96e; }',
+      '.cai-icon-btn.is-recording { background: #c96b6b; border-color: #111111; }',
+      '.cai-icon-btn.is-recording img { filter: brightness(0) invert(1); }',
       '.cai-close-btn:hover { background: #f2dede; }',
       '.cai-prompt-editor { display: none; flex-direction: column; gap: 8px; padding: 10px 12px; background: #efefe9; border-bottom: 1.5px solid #333333; }',
       '.cai-prompt-editor.visible { display: flex; }',
@@ -196,6 +198,16 @@
       { key: 'synonyms', label: function () { return _t('boardAiQuickSynonyms', 'Synonyms'); }, prompt: function () { return _t('boardAiQuickSynonymsPrompt', 'List 4-5 common synonyms for this word:'); } },
       { key: 'antonyms', label: function () { return _t('boardAiQuickAntonyms', 'Antonyms'); }, prompt: function () { return _t('boardAiQuickAntonymsPrompt', 'List 4-5 common antonyms for this word:'); } }
     ];
+
+    function _setAnswerLength(len) {
+      _answerLength = len === 'long' ? 'long' : 'brief';
+      var toggle = _el('length-toggle');
+      if (toggle) {
+        Array.from(toggle.querySelectorAll('.cai-length-btn')).forEach(function (b) {
+          b.classList.toggle('active', b.getAttribute('data-length') === _answerLength);
+        });
+      }
+    }
 
     function _el(suffix) {
       return _popEl ? _popEl.querySelector('[data-cai="' + suffix + '"]') : null;
@@ -419,6 +431,7 @@
         '    <div class="cai-length-toggle" data-cai="length-toggle"><button type="button" class="cai-length-btn active" data-length="brief">' + _escapeHtml(_t('boardAiLengthBrief', 'Brief')) + '</button><button type="button" class="cai-length-btn" data-length="long">' + _escapeHtml(_t('boardAiLengthLong', 'Long')) + '</button></div>',
         '    <div class="cai-status-text" data-cai="status-text">' + _escapeHtml(_t('slmStatusReady', 'AI Ready')) + '</div>',
         '    <div style="display:flex;align-items:center;gap:6px;">',
+        '      <button type="button" class="cai-icon-btn" data-cai="mic-btn" title="' + _escapeHtml(_t('aisMicDictateTitle', 'Dictate prompt (Microphone)')) + '"' + (global.SpeechTranscriber ? '' : ' hidden') + '><img src="../assets/icons/mic.svg" style="width:13px;height:13px;" alt="" /></button>',
         '      <button type="button" class="cai-btn cai-btn-danger" data-cai="stop-btn" style="display:none;"><img src="../assets/icons/stop.svg" style="width:11px;height:11px;" alt="" /><span>' + _escapeHtml(_t('boardAiStopBtn', 'Stop')) + '</span></button>',
         '      <button type="button" class="cai-btn cai-btn-primary" data-cai="run-btn"><img src="../assets/icons/sparkles.svg" style="width:13px;height:13px;" alt="" /><span>' + _escapeHtml(_t('boardAiAskBtn', 'Ask')) + '</span></button>',
         '    </div>',
@@ -525,6 +538,10 @@
         } else if (key) {
           var qList = _getQuickList();
           var def = qList.find(function (q) { return q.key === key; });
+          if (def && typeof def.onClick === 'function') {
+            def.onClick(_activeCtx);
+            return;
+          }
           promptText = def ? (typeof def.prompt === 'function' ? def.prompt() : def.prompt) : '';
           _questionLinkedKey = key;
         }
@@ -549,10 +566,7 @@
       _el('length-toggle').addEventListener('click', function (e) {
         var btn = e.target.closest('.cai-length-btn');
         if (!btn || _isGenerating) return;
-        _answerLength = btn.getAttribute('data-length') === 'long' ? 'long' : 'brief';
-        Array.from(_el('length-toggle').querySelectorAll('.cai-length-btn')).forEach(function (b) {
-          b.classList.toggle('active', b.getAttribute('data-length') === _answerLength);
-        });
+        _setAnswerLength(btn.getAttribute('data-length'));
       });
       _el('word-limit-num').addEventListener('input', function () {
         var chk = _el('word-limit-chk');
@@ -565,6 +579,48 @@
       _el('question-input').addEventListener('keydown', function (e) {
         if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); askQuestion(); }
       });
+      if (_el('mic-btn')) {
+        var _popMicActive = false;
+        _el('mic-btn').addEventListener('click', async function () {
+          var micBtn = _el('mic-btn');
+          if (!global.SpeechTranscriber) return;
+          if (_popMicActive) {
+            _popMicActive = false;
+            micBtn.classList.remove('is-recording');
+            try { global.SpeechTranscriber.stop(); } catch (_) {}
+            return;
+          }
+          if (global.TtsService && global.TtsService.isSpeaking()) global.TtsService.stop();
+          _popMicActive = true;
+          micBtn.classList.add('is-recording');
+          var ok = await global.SpeechTranscriber.start({
+            onStateChange: function (st) {
+              if (st === 'idle' || st === 'error') {
+                _popMicActive = false;
+                micBtn.classList.remove('is-recording');
+              }
+            },
+            onTranscript: function (res) {
+              if (!res || !res.text || !res.isFinal) return;
+              var qIn = _el('question-input');
+              if (qIn) {
+                var prev = qIn.value.trim();
+                qIn.value = prev ? (prev + ' ' + res.text.trim()) : res.text.trim();
+                qIn.focus();
+              }
+            },
+            onError: function (msg) {
+              _popMicActive = false;
+              micBtn.classList.remove('is-recording');
+              if (msg && typeof adapter.toast === 'function') adapter.toast(msg, true);
+            }
+          });
+          if (!ok) {
+            _popMicActive = false;
+            micBtn.classList.remove('is-recording');
+          }
+        });
+      }
       _el('run-btn').addEventListener('click', askQuestion);
       _el('stop-btn').addEventListener('click', function () {
         _activeRunId++;
@@ -575,7 +631,10 @@
       _el('continue-btn').addEventListener('click', continueAnswer);
       _el('use-as-ctx-btn').addEventListener('click', function () {
         if (!_lastAnswerText) return;
-        _contextDismissed = false;
+        if (options && (options.answerLength === 'long' || options.answerLength === 'brief')) {
+        _setAnswerLength(options.answerLength);
+      }
+      _contextDismissed = false;
         _activeCtx = {
           pills: [{ label: _t('aisPrevOutputPill', 'Previous output'), isNote: true }],
           textContext: 'Previous output:\n"""\n' + _lastAnswerText + '\n"""',
@@ -695,6 +754,9 @@
         _studioConfig = await global.SlmService.getStudioConfig();
         _renderQuickPills();
       }
+      if (options && (options.answerLength === 'long' || options.answerLength === 'brief')) {
+        _setAnswerLength(options.answerLength);
+      }
       _contextDismissed = false;
       _activeCtx = typeof adapter.resolveContext === 'function' ? adapter.resolveContext(options) : { pills: [], textContext: '', hasContext: false };
       _renderContextBar();
@@ -734,6 +796,11 @@
 
     function closePopover() {
       if (_popEl) _popEl.classList.remove('visible');
+      var micBtn = _el('mic-btn');
+      if (micBtn && micBtn.classList.contains('is-recording')) {
+        micBtn.classList.remove('is-recording');
+        if (global.SpeechTranscriber) { try { global.SpeechTranscriber.stop(); } catch (_) {} }
+      }
     }
 
     async function askQuestion() {
@@ -788,20 +855,44 @@
       });
 
       var isLong = _answerLength === 'long';
-      var maxTokens = isLong ? 360 : 120;
       var limitWords = _getLimitWords();
-      if (limitWords) maxTokens = Math.max(40, Math.ceil(limitWords * 1.8) + 20);
       var itemCap = _detectListItemCap(question, _questionLinkedKey, isLong);
+      var baseSys = _getEffectiveSystemPrompt(limitWords);
+      var profile = (global.SlmService && typeof global.SlmService.resolveGenerationProfile === 'function')
+        ? global.SlmService.resolveGenerationProfile({
+          answerLength: _answerLength,
+          enableThinking: Boolean(_studioConfig && _studioConfig.enableThinking),
+          limitWords: limitWords,
+          variationMode: _variationMode,
+          baseSystemPrompt: baseSys,
+          skipLengthHint: itemCap > 0
+        })
+        : {
+          maxNewTokens: isLong ? 680 : 240,
+          temperature: _getSamplingParams(isLong).temperature,
+          doSample: _getSamplingParams(isLong).doSample,
+          topK: _getSamplingParams(isLong).topK,
+          systemPrompt: baseSys
+        };
+      var maxTokens = profile.maxNewTokens;
       if (itemCap > 0 && !limitWords) maxTokens = Math.min(maxTokens, Math.max(56, itemCap * 11));
 
-      var sysPrompt = _getEffectiveSystemPrompt(limitWords);
-      var sampling = _getSamplingParams(isLong);
+      var sysPrompt = profile.systemPrompt;
+      var sampling = profile;
       var ctxStr = _hasCtx() && _activeCtx.textContext ? _activeCtx.textContext : '';
       var cleanQ = question.replace(/[:：\s]+$/, '');
       var userPrompt = ctxStr ? (ctxStr + '\n\nTask: ' + cleanQ) : question;
       _lastSysPrompt = sysPrompt;
       _lastUserPrompt = userPrompt;
 
+      var contProfile = (global.SlmService && typeof global.SlmService.resolveGenerationProfile === 'function')
+        ? global.SlmService.resolveGenerationProfile({
+          answerLength: _answerLength,
+          enableThinking: Boolean(_studioConfig && _studioConfig.enableThinking),
+          variationMode: _variationMode,
+          skipLengthHint: true
+        })
+        : Object.assign({ maxNewTokens: isLong ? 680 : 240 }, sampling);
       var rafPending = false;
       function flushAnswer() {
         rafPending = false;
@@ -856,10 +947,18 @@
         } else if (itemCap > 0 && _lastAnswerText) {
           _lastAnswerText = _trimCommaList(_lastAnswerText, itemCap).text;
         }
+        var wasTruncated = false;
+        if (itemCap <= 0 && !autoStoppedForCap && global.SlmService && typeof global.SlmService.trimToCompleteSentence === 'function') {
+          var trimRes = global.SlmService.trimToCompleteSentence(_lastAnswerText, maxTokens, res && res.tokenCount ? res.tokenCount : 0);
+          _lastAnswerText = trimRes.text;
+          wasTruncated = trimRes.truncated;
+        }
         flushAnswer();
         var elapsed = ((performance.now() - _genStartTime) / 1000).toFixed(1);
         if (answerTime) answerTime.textContent = elapsed + 's';
-        _setGenerating(false, _t('boardAiDoneIn', 'Generated in {time}s').replace('{time}', elapsed));
+        var doneStatus = _t('boardAiDoneIn', 'Generated in {time}s').replace('{time}', elapsed);
+        if (wasTruncated) doneStatus += ' — ' + _t('aisTruncatedHint', 'Truncated (click Go on)');
+        _setGenerating(false, doneStatus);
         _clamp();
       } catch (err) {
         if (runId !== _activeRunId) return;
@@ -879,6 +978,14 @@
       var baseText = _lastAnswerText;
       var isLong = _answerLength === 'long';
       var sampling = _getSamplingParams(isLong);
+      var contProfile = (global.SlmService && typeof global.SlmService.resolveGenerationProfile === 'function')
+        ? global.SlmService.resolveGenerationProfile({
+          answerLength: _answerLength,
+          enableThinking: Boolean(_studioConfig && _studioConfig.enableThinking),
+          variationMode: _variationMode,
+          skipLengthHint: true
+        })
+        : Object.assign({ maxNewTokens: isLong ? 680 : 240 }, sampling);
       var rafPending = false;
       function flushCont() {
         rafPending = false;
@@ -896,11 +1003,11 @@
             { role: 'assistant', content: baseText },
             { role: 'user', content: 'Continue directly from where you stopped without repeating previous text.' }
           ],
-          temperature: sampling.temperature,
-          doSample: sampling.doSample,
-          topK: sampling.topK,
+          temperature: contProfile.temperature,
+          doSample: contProfile.doSample,
+          topK: contProfile.topK,
           repetitionPenalty: 1.15,
-          maxNewTokens: isLong ? 360 : 120,
+          maxNewTokens: contProfile.maxNewTokens,
           promptDownloadIfMissing: false,
           onToken: function (_delta, fullSoFar) {
             if (runId !== _activeRunId) return;

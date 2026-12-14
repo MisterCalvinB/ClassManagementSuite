@@ -44,8 +44,113 @@
     if (typeof window.conCloseNodeWordCard === 'function') window.conCloseNodeWordCard();
   }
 
+  function boardAiCollectFullBoardContext(override) {
+    var ov = override || {};
+    var allNodes = (typeof window.conGetNodes === 'function' ? window.conGetNodes() : (window.conNodes || [])) || [];
+    var allNotes = (typeof window.conGetNotes === 'function' ? window.conGetNotes() : (window.conNotes || [])) || [];
+    var allGroups = (typeof window.conGetGroups === 'function' ? window.conGetGroups() : (window.conGroups || [])) || [];
+
+    var nodeLabelMap = new Map();
+    allNodes.forEach(function (n) {
+      if (!n) return;
+      var label = (n.baseWord || (n.el && n.el.textContent) || '').replace(/\s+/g, ' ').trim();
+      if (label) nodeLabelMap.set(String(n.id), label);
+    });
+
+    var MAX_CONTEXT_CHARS = 4500;
+    var lines = [];
+    var totalChars = 0;
+    var omittedCount = 0;
+
+    function _pushLine(line) {
+      if (!line) return true;
+      if (totalChars + line.length + 1 > MAX_CONTEXT_CHARS) {
+        omittedCount++;
+        return false;
+      }
+      lines.push(line);
+      totalChars += line.length + 1;
+      return true;
+    }
+
+    _pushLine('Board content (' + allNodes.length + ' nodes, ' + allNotes.length + ' notes):');
+
+    var groupedNodeIds = new Set();
+    if (allGroups.length > 0) {
+      allGroups.forEach(function (g) {
+        if (!g) return;
+        var memberIds = Array.isArray(g.nodeIds) ? g.nodeIds : (Array.isArray(g.nodes) ? g.nodes : []);
+        var memberLabels = [];
+        memberIds.forEach(function (nid) {
+          var key = String(nid);
+          var lbl = nodeLabelMap.get(key);
+          if (lbl) {
+            groupedNodeIds.add(key);
+            memberLabels.push('"' + lbl + '"');
+          }
+        });
+        if (memberLabels.length > 0) {
+          var gTitle = (g.title || g.name || g.label || 'Group').replace(/\s+/g, ' ').trim();
+          _pushLine('Group "' + gTitle + '": ' + memberLabels.join(', '));
+        }
+      });
+    }
+
+    var ungroupedLabels = [];
+    allNodes.forEach(function (n) {
+      if (!n) return;
+      var key = String(n.id);
+      if (groupedNodeIds.has(key)) return;
+      var lbl = nodeLabelMap.get(key);
+      if (lbl) ungroupedLabels.push('"' + lbl + '"');
+    });
+    if (ungroupedLabels.length > 0) {
+      _pushLine((groupedNodeIds.size > 0 ? 'Other nodes: ' : 'Nodes: ') + ungroupedLabels.join(', '));
+    }
+
+    if (allNotes.length > 0) {
+      _pushLine('Notes:');
+      allNotes.forEach(function (nt, idx) {
+        if (!nt) return;
+        var rawTxt = (nt.text || _stripHtml(nt.html) || '').trim();
+        if (!rawTxt) return;
+        var snippet = _trimAtWordBoundary(rawTxt, 650);
+        var attachedLbl = nt.nodeId ? nodeLabelMap.get(String(nt.nodeId)) : '';
+        var prefix = attachedLbl ? ('- Note on "' + attachedLbl + '": ') : ('- Note ' + (idx + 1) + ': ');
+        _pushLine(prefix + snippet);
+      });
+    }
+
+    if (omittedCount > 0) {
+      lines.push('[... ' + omittedCount + ' more item(s) omitted for brevity]');
+    }
+
+    var brd = document.getElementById('constellation-board');
+    var anchorX = typeof ov.boardX === 'number' ? ov.boardX : Math.round(((brd && brd.scrollLeft) || 0) + ((brd && brd.clientWidth) || 900) / 2);
+    var anchorY = typeof ov.boardY === 'number' ? ov.boardY : Math.round(((brd && brd.scrollTop) || 0) + Math.min(280, ((brd && brd.clientHeight) || 520) / 2));
+
+    var pillTpl = _t('boardAiFullBoardPill', 'Board ({nodes} nodes, {notes} notes)');
+    var pillLabel = pillTpl.replace('{nodes}', String(allNodes.length)).replace('{notes}', String(allNotes.length));
+
+    return {
+      nodes: allNodes,
+      notes: allNotes,
+      anchorX: anchorX,
+      anchorY: anchorY,
+      primaryWords: [],
+      pills: [{ label: pillLabel, isNote: false }],
+      textContext: lines.join('\n'),
+      hasContext: allNodes.length > 0 || allNotes.length > 0,
+      isFullBoard: true,
+      anchorRect: null
+    };
+  }
+
   function boardAiResolveSelection(override) {
     var ov = override || {};
+    if (ov.boardScope === 'all') {
+      return boardAiCollectFullBoardContext(ov);
+    }
     var allNodes = (typeof window.conGetNodes === 'function' ? window.conGetNodes() : (window.conNodes || [])) || [];
     var allNotes = (typeof window.conGetNotes === 'function' ? window.conGetNotes() : (window.conNotes || [])) || [];
     var selectedNodes = [];
@@ -159,7 +264,7 @@
     var resolved = ctx || boardAiResolveSelection();
     var noteX = Math.max(30, (resolved.anchorX || 200) + 90);
     var noteY = Math.max(30, (resolved.anchorY || 200) - 40);
-    var linkedNodeId = (resolved.hasContext && resolved.nodes && resolved.nodes.length === 1) ? resolved.nodes[0].id : null;
+    var linkedNodeId = (!resolved.isFullBoard && resolved.hasContext && resolved.nodes && resolved.nodes.length === 1) ? resolved.nodes[0].id : null;
 
     var noteObj = window.conAddNoteObject({
       nodeId: linkedNodeId,
@@ -174,7 +279,7 @@
       height: 110
     });
 
-    if (noteObj && resolved.hasContext) {
+    if (noteObj && resolved.hasContext && !resolved.isFullBoard) {
       var anchors = (resolved.nodes || []).map(function (n) { return n.id; }).concat((resolved.notes || []).map(function (nt) { return nt.id; }));
       anchors.forEach(function (aId) {
         if (String(aId) !== String(noteObj.id) && typeof window.conAddEdge === 'function') {
@@ -222,7 +327,7 @@
     if (typeof window.conPushUndo === 'function') window.conPushUndo();
 
     var resolved = ctx || boardAiResolveSelection();
-    var srcNode = (resolved.hasContext && resolved.nodes && resolved.nodes.length === 1) ? resolved.nodes[0] : null;
+    var srcNode = (!resolved.isFullBoard && resolved.hasContext && resolved.nodes && resolved.nodes.length === 1) ? resolved.nodes[0] : null;
     var originX = resolved.anchorX || 240;
     var originY = resolved.anchorY || 200;
     var chosenLayout = (typeof window.conGetBoardCtxLayout === 'function') ? window.conGetBoardCtxLayout() : 'horizontal';
@@ -249,7 +354,7 @@
     }
 
     var anchorIds = [];
-    if (resolved.hasContext) {
+    if (resolved.hasContext && !resolved.isFullBoard) {
       (resolved.nodes || []).forEach(function (n) { anchorIds.push(n.id); });
       (resolved.notes || []).forEach(function (nt) { anchorIds.push(nt.id); });
     }
@@ -308,6 +413,13 @@
   }
 
   function _getBoardQuickPrompts(ctx, hasCtx) {
+    if (hasCtx && ctx && ctx.isFullBoard) {
+      return [
+        { key: 'summarize_board', label: _t('boardAiQuickSummarize', 'Summarize'), prompt: _t('boardAiSummarizeBoardPrompt', 'Summarize the entire board (all nodes and notes) clearly in concise key points:') },
+        { key: 'bullets', label: _t('boardAiQuickBullets', 'Bullet Points'), prompt: _t('boardAiQuickBulletsPrompt', 'Turn this text into a concise bulleted list:') },
+        { key: 'translate', label: _t('boardAiQuickTranslate', 'Translate'), prompt: _t('boardAiQuickTranslatePrompt', 'Translate this text into French (or English if already French):') }
+      ];
+    }
     if (hasCtx && ctx && ctx.notes && ctx.notes.length > 0 && (!ctx.nodes || ctx.nodes.length === 0)) {
       return [
         { key: 'summarize', label: _t('boardAiQuickSummarize', 'Summarize'), prompt: _t('boardAiQuickSummarizePrompt', 'Summarize this note concisely in 2-3 key points:') },
@@ -320,6 +432,7 @@
     }
     if (!hasCtx) {
       return [
+        { key: 'summarize_board', label: _t('boardAiQuickSummarizeBoard', 'Summarise Board'), onClick: function () { boardAiSummarizeBoard(); } },
         { key: 'brainstorm', label: _t('boardAiQuickBrainstorm', 'Brainstorm'), prompt: _t('boardAiQuickBrainstormPrompt', 'List 6 key vocabulary words or concepts (comma-separated) for:') },
         { key: 'vocab_list', label: _t('boardAiQuickVocabList', 'Vocab List'), prompt: _t('boardAiQuickVocabListPrompt', 'Give 5 useful words (comma-separated) for the topic:') },
         { key: 'meaning', label: _t('boardAiQuickMeaning', 'Meaning'), prompt: _t('boardAiQuickDefineEmptyPrompt', 'Give a clear, student-friendly definition of') },
@@ -341,7 +454,7 @@
         onClick: _addNodesToBoard
       }
     ];
-    if (hasCtx && ctx && ctx.notes && ctx.notes.length === 1) {
+    if (!ctx.isFullBoard && hasCtx && ctx && ctx.notes && ctx.notes.length === 1) {
       actions.push({
         id: 'replace-note',
         label: _t('boardAiReplaceNote', 'Replace Note'),
@@ -356,7 +469,7 @@
         title: _t('boardAiAppendNoteHelp', 'Append this answer to the selected note'),
         onClick: function (txt, html, c, closeCb) { _updateSelectedNote(txt, html, c, 'append', closeCb); }
       });
-    } else if (hasCtx && ctx && ctx.nodes && ctx.nodes.length === 1 && (!ctx.notes || ctx.notes.length === 0)) {
+    } else if (!ctx.isFullBoard && hasCtx && ctx && ctx.nodes && ctx.nodes.length === 1 && (!ctx.notes || ctx.notes.length === 0)) {
       actions.push({
         id: 'update-node',
         label: _t('boardAiUpdateNode', 'Update Node'),
@@ -378,11 +491,15 @@
         resolveContext: function (options) {
           options = options || {};
           var ov = {
+            boardScope: options.boardScope || null,
             nodeId: options.nodeId || null,
             noteId: options.noteId || null,
             boardX: typeof options.boardX === 'number' ? options.boardX : null,
             boardY: typeof options.boardY === 'number' ? options.boardY : null
           };
+          if (ov.boardScope === 'all') {
+            return boardAiResolveSelection(ov);
+          }
           if (!ov.nodeId && typeof window.conGetCtxNodeId === 'function' && window.conGetCtxNodeId()) {
             var multi = window.conGetMultiSelected ? window.conGetMultiSelected() : null;
             if (!multi || multi.size <= 1) ov.nodeId = window.conGetCtxNodeId();
@@ -413,6 +530,25 @@
 
   function boardAiClosePopover() {
     if (_popoverInstance) _popoverInstance.closePopover();
+  }
+
+  function boardAiSummarizeBoard(anchorEl, options) {
+    var allNodes = (typeof window.conGetNodes === 'function' ? window.conGetNodes() : (window.conNodes || [])) || [];
+    var allNotes = (typeof window.conGetNotes === 'function' ? window.conGetNotes() : (window.conNotes || [])) || [];
+    if (allNodes.length === 0 && allNotes.length === 0) {
+      var emptyMsg = _t('boardAiSummarizeEmpty', 'The board has no nodes or notes to summarize.');
+      if (typeof window.mdbToast === 'function') window.mdbToast(emptyMsg, true);
+      else if (typeof window.showToast === 'function') window.showToast(emptyMsg, true);
+      return;
+    }
+    var opts = Object.assign({
+      answerLength: 'long'
+    }, options || {}, {
+      boardScope: 'all',
+      initialPrompt: _t('boardAiSummarizeBoardPrompt', 'Summarize the entire board (all nodes and notes) clearly in concise key points:'),
+      autoAsk: true
+    });
+    boardAiOpenPopover(opts, anchorEl || null);
   }
 
   function boardAiAskQuestion() {
@@ -549,6 +685,8 @@
     openPopover: boardAiOpenPopover,
     closePopover: boardAiClosePopover,
     resolveSelection: boardAiResolveSelection,
+    collectFullBoardContext: boardAiCollectFullBoardContext,
+    summarizeBoard: boardAiSummarizeBoard,
     askQuestion: boardAiAskQuestion,
     setSystemPrompt: function (val) {
       var inst = _ensurePopover();
@@ -558,5 +696,6 @@
 
   global.boardAiOpenPopover = boardAiOpenPopover;
   global.boardAiClosePopover = boardAiClosePopover;
+  global.boardAiSummarizeBoard = boardAiSummarizeBoard;
   global.boardAiRunCurrentAction = boardAiAskQuestion;
 })(typeof window !== 'undefined' ? window : this);

@@ -1739,6 +1739,15 @@
         }
 
         if (docRes && docRes.ok) {
+          var docSavedPath = (docRes.file && docRes.file.path) || docRes.path || ('user/document-editor/docs/' + filename);
+          _linkExportedFileToOrigin(docSavedPath, {
+            sourceUrn: config.sourceUrn || config.originUrn,
+            sourceTitle: config.sourceTitle,
+            relation: config.relation || 'exported_file',
+            target: 'docEditorDocs',
+            destination: 'doc-editor',
+            fileName: filename
+          });
           if (typeof Desktop.openTool === 'function') {
             Desktop.openTool('document-editor.html', {
               query: { editTarget: 'docEditorDocs', editRelPath: filename, editAbsPath: docRes.path || undefined }
@@ -1827,8 +1836,23 @@
       }
 
       if (result && result.ok) {
+        if (result.path) {
+          _linkExportedFileToOrigin(result.path, {
+            sourceUrn: config.sourceUrn || config.originUrn,
+            sourceTitle: config.sourceTitle,
+            relation: config.relation || 'exported_file',
+            target: exportTarget || config.target || 'user',
+            destination: dest,
+            fileName: result.name || filename
+          });
+        }
         if (config.showSuccessPopup !== false && result.path) {
-          _showExportSuccessPopup(result.path, result.name || filename);
+          _showExportSuccessPopup({
+            filePath: result.path,
+            fileName: result.name || filename,
+            target: exportTarget || config.target || '',
+            sourceUrn: config.sourceUrn || config.originUrn || ''
+          });
         }
       } else if (result && !result.ok && !result.canceled) {
         if (typeof showToast === 'function') {
@@ -1919,6 +1943,109 @@
     exportOverlay.classList.remove('open');
   }
 
+  function _inferActiveExportOriginUrn() {
+    try {
+      if (typeof window.cmtGetExportOriginUrn === 'function') {
+        var customUrn = window.cmtGetExportOriginUrn();
+        if (customUrn) return String(customUrn);
+      }
+      if (typeof window.getDeActiveDocUrn === 'function') {
+        var docUrn = window.getDeActiveDocUrn();
+        if (docUrn) return String(docUrn);
+      }
+      if (typeof window.boardGetActiveSessionUrn === 'function') {
+        var boardUrn = window.boardGetActiveSessionUrn();
+        if (boardUrn) return String(boardUrn);
+      }
+      if (window.LinksService && typeof window.LinksService.makeUrn === 'function') {
+        if (window.tcState && window.tcState.activeTestId) {
+          return window.LinksService.makeUrn('test', window.tcState.activeTestId);
+        }
+        if (window.gsCurrentClassId) {
+          return window.LinksService.makeUrn('class', window.gsCurrentClassId);
+        }
+        if (window.smCurrentFilename) {
+          return window.LinksService.makeUrn('schedule', window.smCurrentFilename);
+        }
+        var sp = new URLSearchParams(window.location.search || '');
+        var pUrn = sp.get('urn') || sp.get('evalUrn');
+        if (pUrn) return pUrn;
+        var pDoc = sp.get('editRelPath');
+        if (pDoc) {
+          var pTarget = sp.get('editTarget') || 'docEditorDocs';
+          return window.LinksService.makeUrn('doc', pTarget === 'docEditorDocs' ? ('docEditorDocs/' + pDoc) : pDoc);
+        }
+        var pBoard = sp.get('openFilename');
+        if (pBoard) return window.LinksService.makeUrn('board', pBoard);
+        var pTest = sp.get('testId');
+        if (pTest) return window.LinksService.makeUrn('test', pTest);
+        var pPlanner = sp.get('entryId') || sp.get('plannerEntryId');
+        if (pPlanner) return window.LinksService.makeUrn('planner', pPlanner);
+        var pClass = sp.get('classId');
+        if (pClass) return window.LinksService.makeUrn('class', pClass);
+      }
+    } catch (_) { }
+    return '';
+  }
+
+  function _linkExportedFileToOrigin(exportedPath, opts) {
+    try {
+      if (!exportedPath || !window.LinksService || typeof window.LinksService.addLink !== 'function') return null;
+      opts = opts || {};
+      var originUrn = opts.sourceUrn || opts.originUrn || _inferActiveExportOriginUrn();
+      if (!originUrn) return null;
+
+      var normPath = String(exportedPath).replace(/\\/g, '/').trim();
+      if (!normPath) return null;
+      var fileName = opts.fileName || normPath.split('/').pop() || 'export';
+      var ext = (fileName.indexOf('.') !== -1) ? fileName.split('.').pop().toLowerCase() : '';
+
+      var docMatch = normPath.match(/\/user\/document-editor\/docs\/(.+)$/i) || normPath.match(/^docEditorDocs\/(.+)$/i);
+      var isDocEditor = opts.destination === 'doc-editor' || opts.target === 'docEditorDocs' || Boolean(docMatch);
+      var relPath = normPath;
+      var target = opts.target || 'user';
+      var exportedUrn = '';
+
+      if (isDocEditor) {
+        var docRel = docMatch ? docMatch[1] : fileName;
+        relPath = docRel;
+        target = 'docEditorDocs';
+        exportedUrn = window.LinksService.makeUrn('doc', 'docEditorDocs/' + docRel);
+      } else {
+        var userMatch = normPath.match(/\/user\/(.+)$/i);
+        if (userMatch) {
+          relPath = 'user/' + userMatch[1];
+        }
+        exportedUrn = window.LinksService.makeUrn('file', relPath);
+      }
+
+      var cOrigin = typeof window.LinksService.canonicalizeUrn === 'function'
+        ? window.LinksService.canonicalizeUrn(originUrn)
+        : originUrn;
+      var cExported = typeof window.LinksService.canonicalizeUrn === 'function'
+        ? window.LinksService.canonicalizeUrn(exportedUrn)
+        : exportedUrn;
+      if (!cOrigin || !cExported || cOrigin === cExported) return null;
+
+      var entityMeta = {
+        title: fileName,
+        subtitle: 'Exported ' + (ext ? ext.toUpperCase() : 'FILE') + ' • ' + fileName,
+        type: isDocEditor ? 'doc' : 'file',
+        target: target,
+        relativePath: relPath
+      };
+      if (typeof window.LinksService.registerEntity === 'function') {
+        Promise.resolve(window.LinksService.registerEntity(cExported, entityMeta)).catch(function () { });
+      }
+      return Promise.resolve(window.LinksService.addLink(cOrigin, cExported, {
+        relation: opts.relation || 'exported_file',
+        targetMeta: entityMeta
+      })).catch(function () { return null; });
+    } catch (_) {
+      return null;
+    }
+  }
+
   function _showExportSuccessPopup(filePathOrOptions, fileName, isFolder) {
     if (!window.Desktop || !Desktop.isElectron()) {
       // Browsers do standard downloads, so bypass
@@ -1930,6 +2057,7 @@
     var customTitle = '';
     var target = '';
     var relativePath = '';
+    var sourceUrn = '';
     if (filePathOrOptions && typeof filePathOrOptions === 'object') {
       filePath = filePathOrOptions.filePath || filePathOrOptions.path || '';
       fileName = filePathOrOptions.fileName || fileName;
@@ -1937,11 +2065,19 @@
       relativePath = filePathOrOptions.relativePath || filePathOrOptions.relPath || '';
       isFolder = filePathOrOptions.isFolder !== undefined ? filePathOrOptions.isFolder : isFolder;
       customTitle = filePathOrOptions.title || '';
+      sourceUrn = filePathOrOptions.sourceUrn || filePathOrOptions.originUrn || '';
     } else {
       filePath = String(filePathOrOptions || '');
     }
 
     var name = fileName || (filePath ? filePath.split(/[\\/]/).pop() : 'export');
+    if (!isFolder && filePath) {
+      _linkExportedFileToOrigin(filePath, {
+        sourceUrn: sourceUrn,
+        target: target,
+        fileName: name
+      });
+    }
     var titleText = customTitle || _getExportText('exportSuccessTitle', 'Export Complete');
     var defaultMsg = '"{name}" has been successfully exported.';
     if (isFolder) {
@@ -2473,6 +2609,7 @@
   window.showExportSuccessPopup = _showExportSuccessPopup;
   window.promptExportDestination = _promptExportDestination;
   window.saveExportWithDestination = _saveExportWithDestination;
+  window.cmtLinkExportedFile = _linkExportedFileToOrigin;
   window.sendToDocumentEditor = _sendToDocumentEditor;
   window.resolveExportFilenameConflict = _resolveExportFilenameConflict;
   window.cmtRenderExportRootButtons = _renderCustomExportRootsInto;

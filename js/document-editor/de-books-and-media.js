@@ -1190,6 +1190,9 @@ if (new URLSearchParams(window.location.search).get('presentation') !== '1') {
     if (typeof window.deRefreshSplitMarkerDecorations === 'function') {
       window.deRefreshSplitMarkerDecorations();
     }
+    if (typeof window.deSyncEmptyHint === 'function') {
+      window.deSyncEmptyHint();
+    }
   });
 
   cssEditor.onDidChangeModelContent(function () {

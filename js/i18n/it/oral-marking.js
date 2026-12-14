@@ -79,5 +79,7 @@
   "omShortcutSpaceDesc": "Metti in pausa / Riprendi timer",
   "omShortcutPDesc": "Attiva/disattiva vista presentazione",
   "omShortcutSaveDesc": "Salva i voti nel Registro Voti",
-  "omShortcutEscDesc": "Esci dalla presentazione o chiudi finestra"
+  "omShortcutEscDesc": "Esci dalla presentazione o chiudi finestra",
+  "omLinksBtn": "Link & Tag",
+  "hhOmLinks": "Gestisci link e tag per questa sessione orale, verifica nel Registro Voti e criteri."
 });

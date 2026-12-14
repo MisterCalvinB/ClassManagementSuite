@@ -79,5 +79,7 @@
   "omShortcutSpaceDesc": "Timer pausieren / fortsetzen",
   "omShortcutPDesc": "Präsentationsansicht umschalten",
   "omShortcutSaveDesc": "Noten in Notentabelle speichern",
-  "omShortcutEscDesc": "Präsentationsansicht beenden oder Dialog schließen"
+  "omShortcutEscDesc": "Präsentationsansicht beenden oder Dialog schließen",
+  "omLinksBtn": "Links & Tags",
+  "hhOmLinks": "Links und Tags für diese mündliche Prüfung, den Notentabellen-Test und die Kriterien verwalten."
 });

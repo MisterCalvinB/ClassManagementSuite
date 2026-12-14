@@ -52,8 +52,27 @@ function findGgufFileInDir(dirPath, fsSync, path) {
   if (!dirPath || !fsSync.existsSync(dirPath)) return '';
   try {
     const entries = fsSync.readdirSync(dirPath, { withFileTypes: true });
-    const gguf = entries.find(e => e.isFile() && e.name.toLowerCase().endsWith('.gguf'));
-    return gguf ? path.join(dirPath, gguf.name) : '';
+    const isMainGguf = (name) => {
+      const low = String(name || '').toLowerCase();
+      return low.endsWith('.gguf') && !low.startsWith('mmproj');
+    };
+    const topMatches = entries.filter(e => e.isFile() && isMainGguf(e.name));
+    if (topMatches.length > 0) {
+      const preferred = topMatches.find(e => !/-\d{5}-of-\d{5}\.gguf$/i.test(e.name))
+        || topMatches.find(e => /-00001-of-\d{5}\.gguf$/i.test(e.name))
+        || topMatches[0];
+      return path.join(dirPath, preferred.name);
+    }
+    for (const sub of entries) {
+      if (!sub.isDirectory()) continue;
+      const subDir = path.join(dirPath, sub.name);
+      try {
+        const subEntries = fsSync.readdirSync(subDir, { withFileTypes: true });
+        const subMatch = subEntries.find(e => e.isFile() && isMainGguf(e.name));
+        if (subMatch) return path.join(subDir, subMatch.name);
+      } catch (_) {}
+    }
+    return '';
   } catch (_) {
     return '';
   }
@@ -220,7 +239,7 @@ function createLlamaServerHost(ctx) {
     }
   }
 
-  function waitForHealth(targetPort, token, childProc, stderrTail, timeoutMs = 60000) {
+  function waitForHealth(targetPort, token, childProc, stderrTail, timeoutMs = 120000) {
     const startedAt = Date.now();
     return new Promise((resolve, reject) => {
       let finished = false;
@@ -329,72 +348,108 @@ function createLlamaServerHost(ctx) {
         });
       }
 
-      const nextPort = await getFreePort();
-      const nextKey = crypto.randomBytes(24).toString('hex');
       const ctxSize = Number(modelMeta && modelMeta.ctxSize) || 4096;
-      const gpuLayers = (modelMeta && modelMeta.gpuLayers !== undefined) ? String(modelMeta.gpuLayers) : '99';
+      const hasExplicitGpuLayers = modelMeta && modelMeta.gpuLayers !== undefined && modelMeta.gpuLayers !== null && modelMeta.gpuLayers !== '';
+      const explicitGpuLayers = hasExplicitGpuLayers ? String(modelMeta.gpuLayers) : '';
 
-      const args = [
-        '-m', ggufPath,
-        '--host', '127.0.0.1',
-        '--port', String(nextPort),
-        '--api-key', nextKey,
-        '-c', String(ctxSize),
-        '-ngl', gpuLayers,
-        '--no-webui'
-      ];
+      const spawnAndWait = async (forceCpu) => {
+        const nextPort = await getFreePort();
+        const nextKey = crypto.randomBytes(24).toString('hex');
 
-      const exeDir = path.dirname(exe.path);
-      const env = Object.assign({}, process.env);
-      if (process.platform === 'linux') {
-        env.LD_LIBRARY_PATH = env.LD_LIBRARY_PATH ? `${exeDir}:${env.LD_LIBRARY_PATH}` : exeDir;
-      } else if (process.platform === 'darwin') {
-        env.DYLD_LIBRARY_PATH = env.DYLD_LIBRARY_PATH ? `${exeDir}:${env.DYLD_LIBRARY_PATH}` : exeDir;
-      }
-
-      const stderrTail = [];
-      const child = spawnFn(exe.path, args, {
-        cwd: exeDir,
-        env,
-        stdio: ['ignore', 'pipe', 'pipe'],
-        windowsHide: true
-      });
-
-      proc = child;
-      port = nextPort;
-      apiKey = nextKey;
-
-      child.stderr.on('data', (chunk) => {
-        const lines = String(chunk || '').split(/\r?\n/).filter(Boolean);
-        for (const line of lines) {
-          stderrTail.push(line);
-          if (stderrTail.length > 40) stderrTail.shift();
+        const args = [
+          '-m', ggufPath,
+          '--host', '127.0.0.1',
+          '--port', String(nextPort),
+          '--api-key', nextKey,
+          '-c', String(ctxSize),
+          '--no-webui'
+        ];
+        if (forceCpu) {
+          args.push('-ngl', '0', '--device', 'none');
+        } else if (hasExplicitGpuLayers) {
+          args.push('-ngl', explicitGpuLayers);
         }
-      });
 
-      child.on('exit', (code) => {
-        if (proc === child) {
-          proc = null;
-          isReady = false;
-          isLoading = false;
-          if (code && code !== 0) {
-            _log('error', `llama-server exited unexpectedly with code ${code}`);
+        const exeDir = path.dirname(exe.path);
+        const env = Object.assign({}, process.env);
+        if (process.platform === 'linux') {
+          env.LD_LIBRARY_PATH = env.LD_LIBRARY_PATH ? `${exeDir}:${env.LD_LIBRARY_PATH}` : exeDir;
+        } else if (process.platform === 'darwin') {
+          env.DYLD_LIBRARY_PATH = env.DYLD_LIBRARY_PATH ? `${exeDir}:${env.DYLD_LIBRARY_PATH}` : exeDir;
+        }
+
+        const stderrTail = [];
+        const child = spawnFn(exe.path, args, {
+          cwd: exeDir,
+          env,
+          stdio: ['ignore', 'pipe', 'pipe'],
+          windowsHide: true
+        });
+
+        proc = child;
+        port = nextPort;
+        apiKey = nextKey;
+        isLoading = true;
+        isReady = false;
+
+        child.stderr.on('data', (chunk) => {
+          const lines = String(chunk || '').split(/\r?\n/).filter(Boolean);
+          for (const line of lines) {
+            stderrTail.push(line);
+            if (stderrTail.length > 40) stderrTail.shift();
           }
+        });
+
+        child.on('exit', (code) => {
+          if (proc === child) {
+            proc = null;
+            isReady = false;
+            isLoading = false;
+            if (code && code !== 0) {
+              _log('error', `llama-server exited unexpectedly with code ${code}`);
+            }
+          }
+        });
+
+        try {
+          await waitForHealth(nextPort, nextKey, child, stderrTail);
+          return { port: nextPort, apiKey: nextKey };
+        } catch (err) {
+          if (proc === child) {
+            proc = null;
+          }
+          try {
+            if (!child.killed) child.kill('SIGTERM');
+          } catch (_) {}
+          throw err;
         }
-      });
+      };
 
       try {
-        await waitForHealth(nextPort, nextKey, child, stderrTail);
+        let result;
+        const alreadyCpu = explicitGpuLayers === '0';
+        try {
+          result = await spawnAndWait(alreadyCpu);
+        } catch (firstErr) {
+          const firstErrStr = String(firstErr && (firstErr.message || firstErr));
+          const isGpuOrOomError = /out of memory|failed to allocate|cuda_error_out_of_memory|vk::outofdevicememory|vk::Queue::submit|ErrorDeviceLost|ggml_vulkan|device lost|failed to fit|bad_alloc/i.test(firstErrStr);
+          if (alreadyCpu || !isGpuOrOomError) {
+            throw firstErr;
+          }
+          _log('ai', `llama-server GPU/Vulkan startup failed for [${modelId}]; retrying in CPU-only mode (-ngl 0 --device none).`);
+          result = await spawnAndWait(true);
+        }
+
         isLoading = false;
         isReady = true;
         startPromise = null;
         startingKey = '';
         resetIdleTimer();
-        _log('ai', `llama-server ready for [${modelId}] on 127.0.0.1:${nextPort}`);
+        _log('ai', `llama-server ready for [${modelId}] on 127.0.0.1:${result.port}`);
         if (typeof emit === 'function') {
           emit({ type: 'model-ready', modelId });
         }
-        return { port: nextPort, apiKey: nextKey };
+        return result;
       } catch (err) {
         const errStr = String(err && (err.message || err));
         const isOom = /out of memory|failed to allocate|cuda_error_out_of_memory|vk::outofdevicememory|bad_alloc/i.test(errStr);
@@ -470,7 +525,6 @@ function createLlamaServerHost(ctx) {
         bodyObj.response_format = { type: 'json_object' };
       }
 
-      const payloadStr = JSON.stringify(bodyObj);
       const controller = new AbortController();
       activeControllers.set(requestId, controller);
 
@@ -483,121 +537,147 @@ function createLlamaServerHost(ctx) {
       let hasStreamedContent = false;
       let earlyStopped = false;
 
-      await new Promise((resolve, reject) => {
-        const req = http.request({
-          hostname: '127.0.0.1',
-          port: serverInfo.port,
-          path: '/v1/chat/completions',
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Content-Length': Buffer.byteLength(payloadStr),
-            Authorization: `Bearer ${serverInfo.apiKey}`
-          }
-        }, (res) => {
-          if (res.statusCode && res.statusCode >= 400) {
-            let errBody = '';
-            res.on('data', c => { errBody += c; });
-            res.on('end', () => reject(new Error(`llama-server HTTP ${res.statusCode}: ${errBody.slice(0, 300)}`)));
-            return;
-          }
-
-          let sseBuffer = '';
-          res.on('data', (chunk) => {
-            if (abortedRequests.has(requestId) || earlyStopped) return;
-            sseBuffer += chunk.toString('utf8');
-            const lines = sseBuffer.split(/\r?\n/);
-            sseBuffer = lines.pop() || '';
-
-            for (const line of lines) {
-              const trimmedLine = line.trim();
-              if (!trimmedLine || !trimmedLine.startsWith('data:')) continue;
-              const dataPart = trimmedLine.slice(5).trim();
-              if (dataPart === '[DONE]') continue;
-
-              let parsed;
-              try {
-                parsed = JSON.parse(dataPart);
-              } catch (_) {
-                continue;
-              }
-              const choice = parsed && parsed.choices && parsed.choices[0];
-              const deltaObj = choice && choice.delta ? choice.delta : null;
-              let delta = (deltaObj && typeof deltaObj.content === 'string')
-                ? deltaObj.content
-                : (choice && choice.message && typeof choice.message.content === 'string' ? choice.message.content : '');
-              const reasoningDelta = (deltaObj && typeof deltaObj.reasoning_content === 'string')
-                ? deltaObj.reasoning_content
-                : '';
-              if (reasoningDelta) {
-                reasoningText += reasoningDelta;
-                if (enableThinking && !delta) {
-                  delta = reasoningDelta;
-                  hasStreamedReasoning = true;
-                }
-              } else if (delta) {
-                if (enableThinking && hasStreamedReasoning && !hasStreamedContent) {
-                  delta = '\n\n' + delta;
-                }
-                hasStreamedContent = true;
-              }
-              if (!delta) continue;
-
-              tokenCount++;
-              if (!firstTokenTime) firstTokenTime = Date.now();
-              partialText += delta;
-
-              let effectiveText = partialText;
-              if (stopOnJsonComplete && effectiveText.length > 8) {
-                const jsonEnd = checkBalancedJsonEnd(effectiveText.trimStart());
-                if (jsonEnd > 0) {
-                  const leadingWs = effectiveText.length - effectiveText.trimStart().length;
-                  effectiveText = effectiveText.slice(0, leadingWs + jsonEnd);
-                  partialText = effectiveText;
-                  earlyStopped = true;
-                }
-              }
-
-              const curSpeed = firstTokenTime
-                ? (tokenCount / Math.max(0.05, (Date.now() - firstTokenTime) / 1000))
-                : 0;
-              emit({
-                type: 'generate-token',
-                requestId,
-                token: delta,
-                partialText: effectiveText,
-                tokenCount,
-                tokensPerSec: Math.round(curSpeed * 10) / 10
-              });
-
-              if (earlyStopped) {
-                req.destroy();
-                resolve();
-                return;
-              }
+      const sendCompletionRequest = (reqBodyObj) => {
+        const payloadStr = JSON.stringify(reqBodyObj);
+        return new Promise((resolve, reject) => {
+          const req = http.request({
+            hostname: '127.0.0.1',
+            port: serverInfo.port,
+            path: '/v1/chat/completions',
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Content-Length': Buffer.byteLength(payloadStr),
+              Authorization: `Bearer ${serverInfo.apiKey}`
             }
+          }, (res) => {
+            if (res.statusCode && res.statusCode >= 400) {
+              let errBody = '';
+              res.on('data', c => { errBody += c; });
+              res.on('end', () => {
+                const err = new Error(`llama-server HTTP ${res.statusCode}: ${errBody.slice(0, 300)}`);
+                err.statusCode = res.statusCode;
+                reject(err);
+              });
+              return;
+            }
+
+            let sseBuffer = '';
+            res.on('data', (chunk) => {
+              if (abortedRequests.has(requestId) || earlyStopped) return;
+              sseBuffer += chunk.toString('utf8');
+              const lines = sseBuffer.split(/\r?\n/);
+              sseBuffer = lines.pop() || '';
+
+              for (const line of lines) {
+                const trimmedLine = line.trim();
+                if (!trimmedLine || !trimmedLine.startsWith('data:')) continue;
+                const dataPart = trimmedLine.slice(5).trim();
+                if (dataPart === '[DONE]') continue;
+
+                let parsed;
+                try {
+                  parsed = JSON.parse(dataPart);
+                } catch (_) {
+                  continue;
+                }
+                const choice = parsed && parsed.choices && parsed.choices[0];
+                const deltaObj = choice && choice.delta ? choice.delta : null;
+                let delta = (deltaObj && typeof deltaObj.content === 'string')
+                  ? deltaObj.content
+                  : (choice && choice.message && typeof choice.message.content === 'string' ? choice.message.content : '');
+                const reasoningDelta = (deltaObj && typeof deltaObj.reasoning_content === 'string')
+                  ? deltaObj.reasoning_content
+                  : '';
+                if (reasoningDelta) {
+                  reasoningText += reasoningDelta;
+                  if (enableThinking && !delta) {
+                    delta = reasoningDelta;
+                    hasStreamedReasoning = true;
+                  }
+                } else if (delta) {
+                  if (enableThinking && hasStreamedReasoning && !hasStreamedContent) {
+                    delta = '\n\n' + delta;
+                  }
+                  hasStreamedContent = true;
+                }
+                if (!delta) continue;
+
+                tokenCount++;
+                if (!firstTokenTime) firstTokenTime = Date.now();
+                partialText += delta;
+
+                let effectiveText = partialText;
+                if (stopOnJsonComplete && effectiveText.length > 8) {
+                  const jsonEnd = checkBalancedJsonEnd(effectiveText.trimStart());
+                  if (jsonEnd > 0) {
+                    const leadingWs = effectiveText.length - effectiveText.trimStart().length;
+                    effectiveText = effectiveText.slice(0, leadingWs + jsonEnd);
+                    partialText = effectiveText;
+                    earlyStopped = true;
+                  }
+                }
+
+                const curSpeed = firstTokenTime
+                  ? (tokenCount / Math.max(0.05, (Date.now() - firstTokenTime) / 1000))
+                  : 0;
+                emit({
+                  type: 'generate-token',
+                  requestId,
+                  token: delta,
+                  partialText: effectiveText,
+                  tokenCount,
+                  tokensPerSec: Math.round(curSpeed * 10) / 10
+                });
+
+                if (earlyStopped) {
+                  req.destroy();
+                  resolve();
+                  return;
+                }
+              }
+            });
+
+            res.on('end', () => resolve());
+            res.on('error', (err) => {
+              if (earlyStopped || abortedRequests.has(requestId)) resolve();
+              else reject(err);
+            });
           });
 
-          res.on('end', () => resolve());
-          res.on('error', (err) => {
+          controller.signal.addEventListener('abort', () => {
+            req.destroy();
+            resolve();
+          }, { once: true });
+
+          req.on('error', (err) => {
             if (earlyStopped || abortedRequests.has(requestId)) resolve();
             else reject(err);
           });
+
+          req.write(payloadStr);
+          req.end();
         });
+      };
 
-        controller.signal.addEventListener('abort', () => {
-          req.destroy();
-          resolve();
-        }, { once: true });
-
-        req.on('error', (err) => {
-          if (earlyStopped || abortedRequests.has(requestId)) resolve();
-          else reject(err);
-        });
-
-        req.write(payloadStr);
-        req.end();
-      });
+      try {
+        await sendCompletionRequest(bodyObj);
+      } catch (reqErr) {
+        const sc = reqErr && reqErr.statusCode;
+        if (!abortedRequests.has(requestId) && (sc === 400 || sc === 422 || sc === 500) && (bodyObj.chat_template_kwargs || bodyObj.response_format)) {
+          const fallbackBody = Object.assign({}, bodyObj);
+          delete fallbackBody.chat_template_kwargs;
+          delete fallbackBody.response_format;
+          partialText = '';
+          reasoningText = '';
+          hasStreamedReasoning = false;
+          hasStreamedContent = false;
+          tokenCount = 0;
+          await sendCompletionRequest(fallbackBody);
+        } else {
+          throw reqErr;
+        }
+      }
 
       resetIdleTimer();
 

@@ -553,5 +553,8 @@
   "deEmptyDocSpeech": "Rien à lire à voix haute.",
   "deAudioExporting": "Synthèse audio en cours...",
   "deAudioExported": "Audio exporté avec succès",
-  "deAudioExportFailed": "Échec de l'export audio : "
+  "deAudioExportFailed": "Échec de l'export audio : ",
+  "deEmptyTitle": "Document vierge",
+  "deEmptyHint": "Commencez à saisir, chargez un modèle ou continuez avec un document vierge.",
+  "deEmptyBlankBtn": "Document vierge"
 });

@@ -547,6 +547,23 @@
     </div>
     <div id="editor-pane">
       <div id="md-editor-container"></div>
+      <div id="de-empty-hint" class="de-empty-hint" style="display:none;">
+        <div class="de-empty-hint-card">
+          <img src="../assets/icons/document-editor.svg" class="de-empty-hint-icon" alt="" />
+          <h4 class="de-empty-hint-title" data-i18n="deEmptyTitle">Blank Document</h4>
+          <p class="de-empty-hint-sub" data-i18n="deEmptyHint">Start typing, load a template, or continue with a blank document.</p>
+          <div class="de-empty-hint-actions">
+            <button type="button" id="de-empty-templates-btn" class="de-empty-hint-btn">
+              <img src="../assets/icons/library.svg" class="btn-icon" alt="" />
+              <span data-i18n="deFileTabTemplates">Templates</span>
+            </button>
+            <button type="button" id="de-empty-blank-btn" class="de-empty-hint-btn de-empty-hint-btn-secondary">
+              <img src="../assets/icons/file-text.svg" class="btn-icon" alt="" />
+              <span data-i18n="deEmptyBlankBtn">Blank Document</span>
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
     <div id="split-divider"></div>
     <div id="preview-pane">

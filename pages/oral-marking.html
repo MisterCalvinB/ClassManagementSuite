@@ -8,11 +8,14 @@
   <link rel="stylesheet" href="../modules/lexend/lexend.css">
   <link rel="stylesheet" href="../css/neo-ui.css">
   <link rel="stylesheet" href="../css/menus.css">
+  <link rel="stylesheet" href="../css/tag-link-modal.css">
   <script src="../electron-bridge.js"></script>
   <script src="../js/shared/dialogs.js"></script>
   <script src="../js/shared/color-picker.js"></script>
   <script src="../js/shared/student-name-utils.js"></script>
   <script src="../js/shared/i18n.js"></script>
+  <script src="../js/shared/links-service.js"></script>
+  <script src="../js/shared/tag-link-modal.js"></script>
   <script src="../js/shared/shortcuts-modal.js"></script>
   <script src="../js/shared/tutorial.js"></script>
   <script src="../js/shared/menus.js"></script>
@@ -1058,6 +1061,7 @@
       <button class="om-pill-btn" id="om-load-btn" data-ev-4="1"><img src="../assets/icons/schedule-maker.svg" class="btn-icon" alt="" /><span data-i18n="omLoadSchedule">Load Schedule</span></button>
       <button class="om-pill-btn hidden" id="om-save-gs-btn" data-ev-5="1" data-i18n-help="hhOmSaveGs" data-hover-help="Export and save these oral exam scores directly into Grade Sheet."><img src="../assets/icons/save.svg" class="btn-icon" alt="" /><span data-i18n="omBtnSaveGrades">Save to Grade Sheet</span></button>
       <button class="om-pill-btn hidden" id="om-open-gs-btn" data-ev-6="1" data-i18n-help="hhOmOpenGs" data-hover-help="Open the linked test in Grade Sheet."><img src="../assets/icons/grade-sheet.svg" class="btn-icon" alt="" /><span data-i18n="omOpenGradeSheet">Open in Grade Sheet</span></button>
+      <button class="om-pill-btn" id="om-links-btn" data-ev-19="1" data-i18n-help="hhOmLinks" data-hover-help="Manage links and tags for this oral session, Grade Sheet test, and criteria."><img src="../assets/icons/links.svg" class="btn-icon" alt="" /><span data-i18n="omLinksBtn">Links &amp; Tags</span></button>
       <button class="om-pill-btn hidden" id="om-reset-btn" data-ev-7="1" data-i18n-help="hhOmReset" data-hover-help="Clear current oral exam scores and restart the session."><img src="../assets/icons/eraser.svg" class="btn-icon" alt="" /><span data-i18n="omResetSession">Reset Session</span></button>
       <button class="om-pill-btn" id="om-presenter-btn" data-ev-8="1" data-i18n-help="hhOmPresent" data-hover-help="Open a clean student-facing presenter screen showing timer and turn order."><img src="../assets/icons/presentation.svg" class="btn-icon" alt="" /><span data-i18n="omPresent">Present</span></button>
     </div>
@@ -1259,8 +1263,15 @@
     if (window._cmtApplyNavBrand) window._cmtApplyNavBrand();
     initKeyboardShortcuts();
     const params = new URLSearchParams(window.location.search);
-    let openSched = params.get('openSchedule');
+    let openSched = params.get('openSchedule') || params.get('file') || '';
     let sessId = params.get('sessionId') || '';
+    const paramEvalUrn = params.get('evalUrn') || params.get('urn') || '';
+    const paramClassId = params.get('classId') || params.get('group') || '';
+    const paramSem = params.get('semester') || params.get('sem') || '';
+    const paramTestIdx = params.get('testIndex');
+    const paramPlannerId = params.get('entryId') || params.get('plannerEntryId') || '';
+    const paramCriteria = params.get('criteria') || '';
+    if (paramPlannerId) incomingPlannerEntryId = paramPlannerId;
     if (!openSched) {
       try {
         const pendingRaw = localStorage.getItem('cmt-oral-marking-open');
@@ -1289,9 +1300,55 @@
     }
     if (openSched) {
       await loadScheduleFile(openSched, sessId);
+      if (paramCriteria) {
+        const wanted = paramCriteria.split(',').map(s => s.trim()).filter(Boolean);
+        if (wanted.length) {
+          sessionCriteria = wanted.filter(n => criteriaByName[n]);
+          renderCriteriaPicker();
+        }
+      }
+      updateOmLinksBadge();
       return;
     }
+    if (paramEvalUrn || (paramClassId && paramTestIdx !== null)) {
+      let cId = paramClassId;
+      let semKey = paramSem || 'sem1';
+      let tIdx = paramTestIdx !== null ? parseInt(paramTestIdx, 10) : 0;
+      if (paramEvalUrn && paramEvalUrn.startsWith('cmt:eval:')) {
+        const parts = paramEvalUrn.slice('cmt:eval:'.length).split(':');
+        if (parts[0]) cId = decodeURIComponent(parts[0]);
+        if (parts[1]) semKey = parts[1];
+        if (parts[2] !== undefined) tIdx = parseInt(parts[2], 10) || 0;
+      }
+      if (cId) {
+        const classSt = buildClassStudents(cId);
+        const synthSchedule = {
+          title: getGroupName(cId) || 'Oral Exam',
+          group: cId,
+          date: params.get('date') || new Date().toISOString().slice(0, 10),
+          plannerEntryId: paramPlannerId || '',
+          linkedGradeTest: { classId: cId, semester: semKey, testIndex: Number.isFinite(tIdx) ? tIdx : 0 },
+          items: classSt.map(st => ({
+            type: 'student',
+            studentId: st.id,
+            name: (st.customName || [st.firstName, st.lastName].filter(Boolean).join(' ')).trim(),
+            sen: false
+          }))
+        };
+        await applySchedule(synthSchedule, '');
+        if (paramCriteria) {
+          const wanted = paramCriteria.split(',').map(s => s.trim()).filter(Boolean);
+          if (wanted.length) {
+            sessionCriteria = wanted.filter(n => criteriaByName[n]);
+            renderCriteriaPicker();
+          }
+        }
+        updateOmLinksBadge();
+        return;
+      }
+    }
     const saved = tryRestoreSession();
+    updateOmLinksBadge();
     if (!saved) {
       showSetup();
     }
@@ -1317,16 +1374,25 @@
       }
     } catch (e) { /* silently fail */ }
     try {
+      criteria = [];
+      criteriaByName = {};
       const r = await Desktop.readText('user', 'correction-criteria.js');
       if (r?.ok && r.content) {
-        const fn = new Function(r.content + '; return typeof XLSM_CRITERIA !== "undefined" ? XLSM_CRITERIA : [];');
-        const arr = fn();
-        criteria = Array.isArray(arr) ? arr : [];
-        criteriaByName = {};
-        criteria.forEach(c => {
-          const n = typeof c === 'string' ? c : (c.name || '');
-          if (n) criteriaByName[n] = c;
-        });
+        registerCriteriaEntries(parseCriteriaList(r.content));
+      }
+      if (typeof Desktop.listFiles === 'function') {
+        const listRes = await Desktop.listFiles('customCriteria', { extensions: ['.js', '.json'] });
+        const files = Array.isArray(listRes) ? listRes : (listRes && Array.isArray(listRes.files) ? listRes.files : []);
+        for (const item of files) {
+          const fn = typeof item === 'string' ? item : (item && (item.filename || item.name));
+          if (!fn || fn === 'correction-criteria.js') continue;
+          try {
+            const cr = await Desktop.readText('customCriteria', fn);
+            if (cr?.ok && cr.content) {
+              registerCriteriaEntries(parseCriteriaList(cr.content));
+            }
+          } catch (_) {}
+        }
       }
     } catch (e) { /* silently fail */ }
     try {
@@ -1377,6 +1443,66 @@
   }
 
   let linkedTestCriteriaNames = [];
+  let currentScheduleFilename = '';
+  let incomingPlannerEntryId = '';
+
+  function getOmActiveUrn() {
+    if (typeof window.LinksService === 'undefined') return '';
+    if (linkedGradeTest && linkedGradeTest.classId) {
+      const semKey = (linkedGradeTest.semester && String(linkedGradeTest.semester).startsWith('sem')) ? linkedGradeTest.semester : 'sem1';
+      const idxNum = (typeof linkedGradeTest.testIndex === 'number' ? linkedGradeTest.testIndex : parseInt(linkedGradeTest.testIndex, 10)) || 0;
+      return LinksService.makeUrn('eval', `${linkedGradeTest.classId}:${semKey}:${idxNum}`);
+    }
+    if (currentScheduleFilename) {
+      return LinksService.makeUrn('schedule', currentScheduleFilename);
+    }
+    if (schedule && schedule.group) {
+      return LinksService.makeUrn('class', schedule.group);
+    }
+    return LinksService.makeUrn('schedule', 'oral-session-' + (oralSessionId || 'active'));
+  }
+
+  async function updateOmLinksBadge() {
+    const btn = document.getElementById('om-links-btn');
+    if (!btn || typeof window.LinksService === 'undefined') return;
+    const span = btn.querySelector('span');
+    if (!span) return;
+    const urn = getOmActiveUrn();
+    const baseLabel = t('omLinksBtn') || 'Links & Tags';
+    if (!urn) {
+      span.textContent = baseLabel;
+      return;
+    }
+    try {
+      const links = await LinksService.getLinksFor(urn);
+      const tags = await LinksService.getTagsFor(urn);
+      const count = (links ? links.length : 0) + (tags ? tags.length : 0);
+      span.textContent = count > 0 ? `${baseLabel} (${count})` : baseLabel;
+    } catch (_) {
+      span.textContent = baseLabel;
+    }
+  }
+
+  function openOmLinksModal() {
+    if (typeof window.TagLinkModal === 'undefined' || typeof TagLinkModal.open !== 'function') return;
+    const urn = getOmActiveUrn();
+    if (!urn) return;
+    const title = (schedule && schedule.title) ? schedule.title : (t('omTitle') || 'Oral Marking');
+    const cId = (linkedGradeTest && linkedGradeTest.classId) || (schedule && schedule.group) || '';
+    TagLinkModal.open({
+      urn,
+      title,
+      badge: '[ORAL]',
+      subtitle: getGroupName(cId) || (schedule && schedule.date) || '',
+      classId: cId
+    });
+  }
+
+  window.addEventListener('cmt-links-changed', function () {
+    updateOmLinksBadge();
+  });
+
+  window.cmtGetExportOriginUrn = getOmActiveUrn;
 
   async function loadLinkedGradeCriteria(lgt) {
     linkedTestCriteriaNames = [];
@@ -1397,10 +1523,14 @@
         const name = typeof c === 'string' ? c.trim() : (c && (c.name || c.label || c.title) ? String(c.name || c.label || c.title).trim() : '');
         if (!name) return;
         linkedTestCriteriaNames.push(name);
-        if (!criteriaByName[name]) {
-          const entry = typeof c === 'object' ? Object.assign({}, c, { name }) : { name };
+        const entry = typeof c === 'object' ? Object.assign({}, c, { name }) : { name };
+        const existing = resolveCriterionByName(name);
+        if (!existing) {
           criteria.push(entry);
           criteriaByName[name] = entry;
+        } else if (!hasCriterionDescriptors(existing) && hasCriterionDescriptors(entry)) {
+          Object.assign(existing, entry);
+          criteriaByName[name] = existing;
         }
       });
     } catch (_) {}
@@ -1616,6 +1746,7 @@
   async function loadScheduleFile(fname, sessionId) {
     closeScheduleModal();
     try {
+      currentScheduleFilename = fname;
       const res = await Desktop.readByPath(SCHEDULE_TARGET, SCHEDULE_DIR + fname);
       if (!res?.ok) throw new Error(res?.error || 'read error');
       const fn = new Function(res.content + '\nreturn (typeof SCHEDULE_DATA !== "undefined") ? SCHEDULE_DATA : null;');
@@ -1630,13 +1761,36 @@
   async function applySchedule(obj, sessionId) {
     let effectiveObj = obj;
     if (obj && obj.multiMode && Array.isArray(obj.sessions) && obj.sessions.length > 0) {
-      const picked = (sessionId ? obj.sessions.find(s => s.id === sessionId) : null) || obj.sessions[0];
-      effectiveObj = Object.assign({}, obj, {
-        date: picked.date || obj.date || '',
-        startTime: picked.startTime || obj.startTime || '08:00',
-        room: picked.room !== undefined ? picked.room : (obj.room || ''),
-        items: Array.isArray(picked.items) ? picked.items : (obj.items || [])
-      });
+      if (sessionId && sessionId !== 'all') {
+        const picked = obj.sessions.find(s => s.id === sessionId) || obj.sessions[0];
+        effectiveObj = Object.assign({}, obj, {
+          date: picked.date || obj.date || '',
+          startTime: picked.startTime || obj.startTime || '08:00',
+          room: picked.room !== undefined ? picked.room : (obj.room || ''),
+          items: Array.isArray(picked.items) ? picked.items : (obj.items || [])
+        });
+      } else {
+        const combinedItems = [];
+        const seenKeys = new Set();
+        obj.sessions.forEach(sess => {
+          const sItems = Array.isArray(sess.items) ? sess.items : [];
+          sItems.forEach(item => {
+            if (item && item.type === 'student') {
+              const key = item.studentId || item.id || (item.name || '').trim().toLowerCase();
+              if (key && seenKeys.has(key)) return;
+              if (key) seenKeys.add(key);
+            }
+            combinedItems.push(item);
+          });
+        });
+        const firstSess = obj.sessions[0];
+        effectiveObj = Object.assign({}, obj, {
+          date: firstSess.date || obj.date || '',
+          startTime: firstSess.startTime || obj.startTime || '08:00',
+          room: firstSess.room !== undefined ? firstSess.room : (obj.room || ''),
+          items: combinedItems
+        });
+      }
     }
     schedule    = effectiveObj;
     sessionStarted = false;
@@ -1648,6 +1802,30 @@
       : null;
     if (typeof updateOpenGsButton === 'function') updateOpenGsButton();
     await loadLinkedGradeCriteria(linkedGradeTest);
+    if (typeof window.LinksService !== 'undefined') {
+      try {
+        const activeUrn = getOmActiveUrn();
+        if (activeUrn) {
+          await LinksService.registerEntity(activeUrn, {
+            title: effectiveObj.title || t('omTitle') || 'Oral Marking',
+            subtitle: getGroupName(effectiveObj.group) || effectiveObj.date || '',
+            classId: effectiveObj.group || '',
+            date: effectiveObj.date || ''
+          });
+          if (effectiveObj.group) {
+            await LinksService.addLink(activeUrn, LinksService.makeUrn('class', effectiveObj.group), { relation: 'oral_for_class' });
+          }
+          const pId = effectiveObj.plannerEntryId || incomingPlannerEntryId;
+          if (pId) {
+            await LinksService.addLink(activeUrn, LinksService.makeUrn('planner', pId), { relation: 'oral_for_lesson' });
+          }
+          if (currentScheduleFilename && linkedGradeTest && linkedGradeTest.classId) {
+            await LinksService.addLink(activeUrn, LinksService.makeUrn('schedule', currentScheduleFilename), { relation: 'oral_schedule' });
+          }
+        }
+      } catch (_) {}
+      updateOmLinksBadge();
+    }
 
     const nonBreaks = (effectiveObj.items || []).filter(i => i.type === 'student' && !i.excluded);
     students = nonBreaks.map(item => {
@@ -1901,7 +2079,7 @@
 
     sessionCriteria.forEach(name => {
       if (!name) return;
-      const crit = criteriaByName[name] || {};
+      const crit = resolveCriterionByName(name) || {};
       const grades = getCritGrades(crit).filter(g => Number.isFinite(Number(g)));
       const minFromCrit = crit.minPoints != null && !isNaN(Number(crit.minPoints)) ? Number(crit.minPoints) : null;
       const maxFromCrit = crit.maxPoints != null && !isNaN(Number(crit.maxPoints)) ? Number(crit.maxPoints) : null;
@@ -1977,7 +2155,7 @@
 
     sessionCriteria.forEach((name, ci) => {
       if (!name) return;
-      const crit   = criteriaByName[name] || name;
+      const crit   = resolveCriterionByName(name) || name;
       const grades = getCritGrades(crit);
       const minFromCrit = (typeof crit === 'object' && crit.minPoints != null && !isNaN(Number(crit.minPoints))) ? Number(crit.minPoints) : null;
       const maxFromCrit = (typeof crit === 'object' && crit.maxPoints != null && !isNaN(Number(crit.maxPoints))) ? Number(crit.maxPoints) : null;
@@ -2081,6 +2259,8 @@
 
   function setCritScore(idx, ci, name, g, clickedPill, scoreSpan) {
     const s = students[idx];
+    if (!s.criteriaScores || typeof s.criteriaScores !== 'object') s.criteriaScores = {};
+    if (!s.criteriaComments || typeof s.criteriaComments !== 'object') s.criteriaComments = {};
     if (s.criteriaScores[name] === g) {
       // Deselect when clicking the already selected pill
       delete s.criteriaScores[name];
@@ -2098,9 +2278,6 @@
     pillsRow.querySelectorAll('.om-pill').forEach(p => p.classList.remove('selected'));
     clickedPill.classList.add('selected');
     scoreSpan.textContent = fmtGrade(g);
-    // Show sentence chips from criteria descriptor
-    const chipsDiv = document.getElementById('om-crit-desc-' + ci);
-    if (chipsDiv) buildCritChips(chipsDiv, idx, ci, name, g);
     // Reveal comment field and focus it so teacher can type immediately
     const commentDiv = document.getElementById('om-crit-comment-' + ci);
     if (commentDiv) {
@@ -2108,6 +2285,9 @@
       const ta = commentDiv.querySelector('textarea');
       if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
     }
+    // Show sentence chips from criteria descriptor
+    const chipsDiv = document.getElementById('om-crit-desc-' + ci);
+    if (chipsDiv) buildCritChips(chipsDiv, idx, ci, name, g);
     // Update auto-computed overall indicator and summary
     updateCriteriaSummary(idx);
     refreshOverallPills(idx);
@@ -2163,14 +2343,77 @@
   }
 
   function splitIntoSentences(text) {
-    const parts = text.match(/[^.!?]*[.!?]+(?:\s|$)/g);
-    return parts ? parts.map(s => s.trim()).filter(Boolean) : [text.trim()];
+    const str = String(text || '').trim();
+    if (!str) return [];
+    const parts = str.match(/[^.!?]*[.!?]+(?:\s|$)/g);
+    return parts ? parts.map(s => s.trim()).filter(Boolean) : [str];
+  }
+
+  function parseCriteriaList(content) {
+    if (!content || typeof content !== 'string') return [];
+    const extractFromObj = (obj) => {
+      if (!obj || typeof obj !== 'object') return null;
+      if (Array.isArray(obj)) return obj;
+      return obj.criteria || obj.records || obj.XLSM_CRITERIA || obj.customCriteria || obj.items || obj.data || null;
+    };
+    const trimmed = content.trim();
+    if ((trimmed.startsWith('[') && trimmed.endsWith(']')) || (trimmed.startsWith('{') && trimmed.endsWith('}'))) {
+      try {
+        const arr = extractFromObj(JSON.parse(trimmed));
+        if (Array.isArray(arr)) return arr;
+      } catch (_) {}
+    }
+    try {
+      const varMatch = content.match(/(?:(?:const|let|var)\s+(\w+)\s*=|window\.([A-Za-z0-9_$]+)\s*=)\s*[\[{]/);
+      const sandbox = {};
+      let suffix = '\n;try{return window.XLSM_CRITERIA || window.customCriteria || window.CRITERIA || (typeof XLSM_CRITERIA !== "undefined" ? XLSM_CRITERIA : null) || (typeof customCriteria !== "undefined" ? customCriteria : null) || (typeof CRITERIA !== "undefined" ? CRITERIA : null);}catch(e){return null;}';
+      if (varMatch && varMatch[1]) suffix = `\n;try{return ${varMatch[1]};}catch(e){return null;}`;
+      else if (varMatch && varMatch[2]) suffix = `\n;try{return window[${JSON.stringify(varMatch[2])}];}catch(e){return null;}`;
+      const fn = new Function('window', content + suffix);
+      const arr = extractFromObj(fn(sandbox));
+      if (Array.isArray(arr)) return arr;
+    } catch (_) {}
+    return [];
+  }
+
+  function hasCriterionDescriptors(crit) {
+    if (!crit || typeof crit !== 'object') return false;
+    const map = crit.comments || (crit.xlsm && crit.xlsm.comments) || crit.xlsm || crit.descriptors;
+    return !!(map && typeof map === 'object' && Object.values(map).some(v => typeof v === 'string' && v.trim()));
+  }
+
+  function registerCriteriaEntries(arr) {
+    if (!Array.isArray(arr)) return;
+    arr.forEach(c => {
+      const n = typeof c === 'string' ? c.trim() : (c && (c.name || c.label || c.title) ? String(c.name || c.label || c.title).trim() : '');
+      if (!n) return;
+      const entry = typeof c === 'object' ? Object.assign({}, c, { name: n }) : { name: n };
+      const existing = criteriaByName[n];
+      if (!existing) {
+        criteria.push(entry);
+        criteriaByName[n] = entry;
+      } else if (!hasCriterionDescriptors(existing) && hasCriterionDescriptors(entry)) {
+        Object.assign(existing, entry);
+      }
+    });
+  }
+
+  function resolveCriterionByName(name) {
+    if (!name) return null;
+    if (criteriaByName[name]) return criteriaByName[name];
+    const trimmed = String(name).trim();
+    if (criteriaByName[trimmed]) return criteriaByName[trimmed];
+    const lower = trimmed.toLowerCase();
+    for (const k of Object.keys(criteriaByName)) {
+      if (k.trim().toLowerCase() === lower) return criteriaByName[k];
+    }
+    return null;
   }
 
   // Renders selectable sentence chips from the criteria descriptor into `container`.
   function buildCritChips(container, idx, ci, name, g) {
     container.innerHTML = '';
-    const crit = criteriaByName[name] || null;
+    const crit = resolveCriterionByName(name);
     const desc = getDescriptorForGrade(crit, g);
     if (!desc) { container.classList.add('hidden'); return; }
     container.classList.remove('hidden');
@@ -2178,6 +2421,7 @@
     if (!sentences.length) { container.classList.add('hidden'); return; }
 
     const s = students[idx];
+    if (!s.criteriaComments || typeof s.criteriaComments !== 'object') s.criteriaComments = {};
     const stored = s.criteriaComments[name] || '';
     const selected = new Set(sentences.filter(sen => stored.includes(sen)));
 
@@ -2202,7 +2446,8 @@
     const allChip = document.createElement('button');
     allChip.type = 'button';
     allChip.className = 'om-sentence-chip om-sentence-chip-all';
-    allChip.textContent = t('gsStudentAllChip');
+    const allLabel = t('gsStudentAllChip');
+    allChip.textContent = (allLabel && allLabel !== 'gsStudentAllChip') ? allLabel : (t('qdBanksAll') || 'All');
     allChip.addEventListener('click', () => {
       const shouldSelectAll = selected.size !== sentences.length;
       selected.clear();
@@ -2237,19 +2482,24 @@
   // Returns the descriptor text for a criterion at the nearest grade level.
   function getDescriptorForGrade(crit, grade) {
     if (!crit || typeof crit === 'string' || grade == null) return null;
-    const comments = crit.comments;
+    const comments = crit.comments || (crit.xlsm && crit.xlsm.comments) || crit.xlsm || crit.descriptors;
     if (!comments || typeof comments !== 'object') return null;
     const target = Number(grade);
     if (isNaN(target)) return null;
     // Find the highest comment key whose numeric value is <= target
     const keys = Object.keys(comments)
-      .map(k => ({ k, v: parseFloat(k) }))
+      .map(k => ({ k, v: parseFloat(String(k).replace(',', '.')) }))
       .filter(x => !isNaN(x.v))
       .sort((a, b) => b.v - a.v);
     for (const { k, v } of keys) {
-      if (target >= v - 1e-9) return comments[k] || null;
+      if (target >= v - 1e-9) {
+        const val = comments[k];
+        return (typeof val === 'string' && val.trim()) ? val.trim() : null;
+      }
     }
-    return keys.length ? (comments[keys[keys.length - 1].k] || null) : null;
+    if (!keys.length) return null;
+    const fallback = comments[keys[keys.length - 1].k];
+    return (typeof fallback === 'string' && fallback.trim()) ? fallback.trim() : null;
   }
 
   // ── Timer ────────────────────────────────────────────────
@@ -2583,7 +2833,7 @@
     showNotice(t('omSessionResetDone') || 'Session reset successfully.');
   }
 
-  function openInGradeSheet() {
+  async function openInGradeSheet() {
     const navParams = linkedGradeTest ? {
       classId: linkedGradeTest.classId,
       semester: linkedGradeTest.semester,
@@ -2597,6 +2847,11 @@
           navCh.postMessage(navParams);
         }
       } catch (e) {}
+      if (typeof window.LinksService !== 'undefined' && typeof LinksService.openUrn === 'function') {
+        const semKey = (navParams.semester && String(navParams.semester).startsWith('sem')) ? navParams.semester : 'sem1';
+        const idxNum = (typeof navParams.testIndex === 'number' ? navParams.testIndex : parseInt(navParams.testIndex, 10)) || 0;
+        return LinksService.openUrn(LinksService.makeUrn('eval', `${navParams.classId}:${semKey}:${idxNum}`));
+      }
     }
     if (window.Desktop && typeof Desktop.openTool === 'function') {
       Desktop.openTool('grade-sheet.html');
@@ -3065,6 +3320,33 @@
       persistSession();
       updateSaveBtn();
 
+      if (typeof window.LinksService !== 'undefined') {
+        try {
+          const evalUrn = LinksService.makeUrn('eval', `${classId}:${semKey}:${nextTestIndex}`);
+          const testLabelTitle = schedule?.title || `${getGroupName(classId)} Oral`;
+          await LinksService.registerEntity(evalUrn, {
+            title: testLabelTitle,
+            subtitle: `${getGroupName(classId)} • ${semKey.toUpperCase()}`,
+            classId,
+            type: 'eval'
+          });
+          await LinksService.addLink(evalUrn, LinksService.makeUrn('class', classId), { relation: 'assessment_for_class' });
+          if (currentScheduleFilename) {
+            await LinksService.addLink(evalUrn, LinksService.makeUrn('schedule', currentScheduleFilename), { relation: 'oral_schedule' });
+          }
+          const pId = (schedule && schedule.plannerEntryId) || incomingPlannerEntryId;
+          if (pId) {
+            await LinksService.addLink(evalUrn, LinksService.makeUrn('planner', pId), { relation: 'assessment_for_lesson' });
+          }
+          for (const cDef of criteriaDefs) {
+            if (cDef && cDef.name) {
+              await LinksService.addLink(evalUrn, LinksService.makeUrn('criteria', cDef.name), { relation: 'uses_criterion' });
+            }
+          }
+          updateOmLinksBadge();
+        } catch (_) {}
+      }
+
       if (typeof BroadcastChannel !== 'undefined') {
         try {
           const gradesCh = new BroadcastChannel('cmt-grades');
@@ -3482,6 +3764,12 @@
       var el = document.querySelector('[data-ev-18]');
       if (!el) return;
       var handler = function (event) { closeScheduleModal() };
+      el.addEventListener('click', handler);
+    })();
+    (function () {
+      var el = document.querySelector('[data-ev-19]');
+      if (!el) return;
+      var handler = function (event) { openOmLinksModal() };
       el.addEventListener('click', handler);
     })();
   });

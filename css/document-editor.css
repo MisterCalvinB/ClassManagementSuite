@@ -754,6 +754,7 @@ body {
 }
 
 #editor-pane {
+  position: relative;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -6019,5 +6020,87 @@ body.de-detached-mode.de-detach-inspector .de-insp-computed-list {
 #btn-de-external-assets .btn-icon {
   width: 12px;
   height: 12px;
+}
+
+/* ── Blank-Document Empty Hint ─────────────────────────────────────────── */
+.de-empty-hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.de-empty-hint-card {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 380px;
+  padding: 20px 22px;
+  text-align: center;
+  background: #ffffff;
+  border: 2px solid #333333;
+  border-radius: 10px;
+  box-shadow: 4px 4px 0 #555555;
+}
+
+.de-empty-hint-icon {
+  width: 30px;
+  height: 30px;
+  opacity: 0.85;
+}
+
+.de-empty-hint-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #222222;
+}
+
+.de-empty-hint-sub {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: #555555;
+}
+
+.de-empty-hint-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.de-empty-hint-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #222222;
+  background: #e2c96e;
+  border: 2px solid #333333;
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 #555555;
+  cursor: pointer;
+}
+
+.de-empty-hint-btn .btn-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.de-empty-hint-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 #555555;
+}
+
+.de-empty-hint-btn-secondary {
+  background: #eeeee8;
 }
 

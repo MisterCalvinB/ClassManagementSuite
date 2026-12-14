@@ -955,6 +955,24 @@
         } catch (_) {}
       }
 
+      window.cmtGetExportOriginUrn = function () {
+        if (!window.LinksService || typeof window.LinksService.makeUrn !== 'function') return '';
+        var clsSel = document.getElementById('exp-cls');
+        var clsVal = clsSel ? String(clsSel.value || '') : '';
+        if (clsVal && clsVal !== '__no_class__') {
+          return window.LinksService.makeUrn('class', clsVal);
+        }
+        if (typeof filterClasses !== 'undefined' && filterClasses && filterClasses.size === 1) {
+          var onlyCls = Array.from(filterClasses)[0];
+          if (onlyCls && onlyCls !== '__no_class__') {
+            return window.LinksService.makeUrn('class', onlyCls);
+          }
+        }
+        var activeSem = typeof getActiveSem === 'function' ? getActiveSem() : null;
+        var semKey = (activeSem && (activeSem.id || activeSem.label)) ? String(activeSem.id || activeSem.label) : 'schedule';
+        return window.LinksService.makeUrn('planner', semKey);
+      };
+
       try {
         if (window.Pins) {
           plannerPins = await Pins.getPins();

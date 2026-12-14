@@ -553,5 +553,8 @@
   "deEmptyDocSpeech": "Nessun testo da leggere.",
   "deAudioExporting": "Sintesi audio in corso...",
   "deAudioExported": "Audio esportato con successo",
-  "deAudioExportFailed": "Esportazione audio non riuscita: "
+  "deAudioExportFailed": "Esportazione audio non riuscita: ",
+  "deEmptyTitle": "Documento vuoto",
+  "deEmptyHint": "Inizia a scrivere, carica un modello o continua con un documento vuoto.",
+  "deEmptyBlankBtn": "Documento vuoto"
 });

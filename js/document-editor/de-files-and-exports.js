@@ -1390,6 +1390,48 @@ async function doSaveAll(filename, folderPath = null) {
   finally { docSaveInProgress = false; }
 }
 
+let _deEmptyDismissed = false;
+
+window.deSyncEmptyHint = function (resetDismiss) {
+  if (resetDismiss) _deEmptyDismissed = false;
+  const hint = document.getElementById('de-empty-hint');
+  if (!hint) return;
+  const hasText = Boolean(typeof mdEditor !== 'undefined' && mdEditor && mdEditor.getValue().trim());
+  const nextDisplay = (!hasText && !_deEmptyDismissed) ? 'flex' : 'none';
+  if (hint.style.display !== nextDisplay) {
+    hint.style.display = nextDisplay;
+  }
+};
+
+(function wireDeEmptyHint() {
+  function bind() {
+    const tplBtn = document.getElementById('de-empty-templates-btn');
+    if (tplBtn && !tplBtn.dataset.wired) {
+      tplBtn.dataset.wired = '1';
+      tplBtn.addEventListener('click', function () {
+        if (typeof openTemplateModal === 'function') openTemplateModal();
+      });
+    }
+    const blankBtn = document.getElementById('de-empty-blank-btn');
+    if (blankBtn && !blankBtn.dataset.wired) {
+      blankBtn.dataset.wired = '1';
+      blankBtn.addEventListener('click', function () {
+        _deEmptyDismissed = true;
+        window.deSyncEmptyHint();
+        if (typeof mdEditor !== 'undefined' && mdEditor && typeof mdEditor.focus === 'function') {
+          mdEditor.focus();
+        }
+      });
+    }
+    window.deSyncEmptyHint();
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bind);
+  } else {
+    bind();
+  }
+})();
+
 async function newDoc() {
   if (docModified && mdEditor && mdEditor.getValue().trim()) {
     if (!await showConfirm('Discard unsaved changes?')) return;
@@ -1408,6 +1450,7 @@ async function newDoc() {
   deApplyManagedDocState('', null);
   syncPopupToState();
   applyPageLayoutToPreview();
+  if (typeof window.deSyncEmptyHint === 'function') window.deSyncEmptyHint(true);
 }
 
 // ── Version history ──────────────────────────────────────

@@ -1935,6 +1935,17 @@
       el.addEventListener('click', handler);
     })();
     (function () {
+      var el = document.getElementById('con-board-ctx-summarize-btn');
+      if (!el) return;
+      el.addEventListener('click', function () {
+        var bx = typeof window._boardCtxX === 'number' ? window._boardCtxX : null;
+        var by = typeof window._boardCtxY === 'number' ? window._boardCtxY : null;
+        if (typeof window.boardAiSummarizeBoard === 'function') {
+          window.boardAiSummarizeBoard(this, { boardX: bx, boardY: by });
+        }
+      });
+    })();
+    (function () {
       var el = document.querySelector('[data-bev-298]');
       if (!el) return;
       var handler = function (event) { conBoardCtxOpenStudentNote() };
@@ -3291,6 +3302,13 @@
       if (!el) return;
       var handler = function (event) { boardAiOpenPopover(null, this) };
       el.addEventListener('click', handler);
+    })();
+    (function () {
+      var el = document.getElementById('con-tb-ai-summarize-board-btn');
+      if (!el) return;
+      el.addEventListener('click', function () {
+        if (typeof window.boardAiSummarizeBoard === 'function') window.boardAiSummarizeBoard(this);
+      });
     })();
     (function () {
       var el = document.querySelector('[data-bev-518]');

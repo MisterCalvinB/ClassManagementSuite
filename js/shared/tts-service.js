@@ -232,6 +232,16 @@
 
   function stop() {
     activeRunId += 1;
+    if (activeStream) {
+      if (activeStream._wake) {
+        try { activeStream._wake(); } catch (_) {}
+        activeStream._wake = null;
+      }
+      if (activeStream.doneResolve) {
+        try { activeStream.doneResolve({ ok: false, aborted: true }); } catch (_) {}
+      }
+      activeStream = null;
+    }
     _cleanupAudio();
     if (activeRequestId) {
       try {
@@ -352,9 +362,9 @@
     if (!_isDesktop() || !global.electronApi) {
       return null;
     }
-    var cfg = await getConfig(true);
+    var cfg = await getConfig(false);
     if (cfg.engine === 'system') return null;
-    var catalog = await listModels(true);
+    var catalog = await listModels(false);
     if (!catalog || !catalog.hasEngine) return null;
 
     var targetVoiceId = voiceIdOverride || (cfg.voicesByLang && cfg.voicesByLang[lang]);
@@ -366,6 +376,19 @@
     return match ? match.id : null;
   }
 
+  function _synthesizePiperChunk(text, lang, piperVoiceId, rate, reqId) {
+    activeRequestId = reqId;
+    return global.electronApi.ttsSynthesize({
+      text: text,
+      lang: lang,
+      modelId: piperVoiceId,
+      rate: rate,
+      requestId: reqId
+    }).finally(function () {
+      if (activeRequestId === reqId) activeRequestId = '';
+    });
+  }
+
   async function speak(rawText, options) {
     var opts = options || {};
     var clean = opts.plainText ? String(rawText || '').trim() : sanitizeText(rawText);
@@ -373,7 +396,7 @@
 
     stop();
     var runId = activeRunId;
-    var cfg = await getConfig(true);
+    var cfg = await getConfig(false);
     var lang = (opts.lang && opts.lang !== 'auto') ? String(opts.lang).slice(0, 2).toLowerCase() : detectLanguage(clean);
     var rate = (typeof opts.rate === 'number') ? opts.rate : (cfg.rate || 1.0);
     var chunks = splitIntoChunks(clean, 240);
@@ -383,19 +406,20 @@
       var piperVoiceId = await _canUsePiper(lang, opts.voiceId);
 
       if (piperVoiceId) {
+        var nextPromise = _synthesizePiperChunk(chunks[0], lang, piperVoiceId, rate, 'tts-' + runId + '-0');
         for (var i = 0; i < chunks.length; i++) {
           if (runId !== activeRunId) break;
-          _notifyState('synthesizing');
-          activeRequestId = 'tts-' + runId + '-' + i;
-          var res = await global.electronApi.ttsSynthesize({
-            text: chunks[i],
-            lang: lang,
-            modelId: piperVoiceId,
-            rate: rate,
-            requestId: activeRequestId
-          });
-          activeRequestId = '';
+          if (state !== 'speaking' && state !== 'paused') _notifyState('synthesizing');
+          var res = await nextPromise;
           if (runId !== activeRunId) break;
+
+          // Prefetch next chunk in parallel while current chunk plays
+          if (i + 1 < chunks.length) {
+            nextPromise = _synthesizePiperChunk(chunks[i + 1], lang, piperVoiceId, rate, 'tts-' + runId + '-' + (i + 1));
+          } else {
+            nextPromise = null;
+          }
+
           if (res && res.ok && res.wavBase64) {
             await _playWavBlob(_base64ToWavBlob(res.wavBase64), runId);
           } else if (cfg.engine === 'auto') {
@@ -426,6 +450,142 @@
       }
       return { ok: false, error: err && err.message ? err.message : String(err) };
     }
+  }
+
+  // ── Streaming Sentence-by-Sentence TTS Queue ────────────────────────────
+  var activeStream = null;
+
+  function startStream(options) {
+    stop();
+    var runId = activeRunId;
+    var opts = options || {};
+    var streamObj = {
+      runId: runId,
+      opts: opts,
+      queue: [],
+      ended: false,
+      running: false,
+      cfg: null,
+      piperVoiceId: null,
+      lang: opts.lang && opts.lang !== 'auto' ? String(opts.lang).slice(0, 2).toLowerCase() : '',
+      rate: typeof opts.rate === 'number' ? opts.rate : null,
+      initPromise: null,
+      doneResolve: null,
+      donePromise: null,
+      chunkIdx: 0
+    };
+    streamObj.donePromise = new Promise(function (resolve) { streamObj.doneResolve = resolve; });
+    streamObj.initPromise = (async function () {
+      streamObj.cfg = await getConfig(false);
+      if (streamObj.rate === null) streamObj.rate = streamObj.cfg.rate || 1.0;
+    })();
+    activeStream = streamObj;
+    if (typeof opts.onStart === 'function') opts.onStart();
+    return streamObj;
+  }
+
+  async function _pumpStream(streamObj) {
+    if (!streamObj || streamObj.running || streamObj.runId !== activeRunId) return;
+    streamObj.running = true;
+    try {
+      await streamObj.initPromise;
+      while (streamObj.runId === activeRunId) {
+        if (!streamObj.queue.length) {
+          if (streamObj.ended) break;
+          await new Promise(function (r) { streamObj._wake = r; });
+          streamObj._wake = null;
+          continue;
+        }
+        var item = streamObj.queue.shift();
+        if (!streamObj.lang) streamObj.lang = detectLanguage(item.text);
+        if (streamObj.piperVoiceId === null && streamObj.cfg.engine !== 'system') {
+          streamObj.piperVoiceId = (await _canUsePiper(streamObj.lang, streamObj.opts.voiceId)) || '';
+        }
+        var usePiper = Boolean(streamObj.piperVoiceId);
+        if (usePiper) {
+          if (state !== 'speaking' && state !== 'paused') _notifyState('synthesizing');
+          var res = await item.synthPromise;
+          if (streamObj.runId !== activeRunId) break;
+          // Prefetch next item if already queued
+          if (streamObj.queue.length && !streamObj.queue[0].synthPromise) {
+            var nxt = streamObj.queue[0];
+            nxt.synthPromise = _synthesizePiperChunk(nxt.text, streamObj.lang, streamObj.piperVoiceId, streamObj.rate, 'tts-s-' + streamObj.runId + '-' + (streamObj.chunkIdx++));
+          }
+          if (res && res.ok && res.wavBase64) {
+            await _playWavBlob(_base64ToWavBlob(res.wavBase64), streamObj.runId);
+          } else if (streamObj.cfg.engine === 'auto') {
+            await _speakWebSpeechChunk(item.text, streamObj.lang, streamObj.rate, streamObj.runId);
+          }
+        } else {
+          await _speakWebSpeechChunk(item.text, streamObj.lang, streamObj.rate, streamObj.runId);
+        }
+      }
+    } catch (err) {
+      if (streamObj.runId === activeRunId && typeof streamObj.opts.onError === 'function') {
+        streamObj.opts.onError(err);
+      }
+    } finally {
+      streamObj.running = false;
+      if (streamObj.runId === activeRunId && streamObj.ended && !streamObj.queue.length) {
+        activeStream = null;
+        _notifyState('idle');
+        if (typeof streamObj.opts.onEnd === 'function') streamObj.opts.onEnd();
+        if (streamObj.doneResolve) streamObj.doneResolve({ ok: true });
+      }
+    }
+  }
+
+  function pushStreamText(rawText) {
+    if (!activeStream || activeStream.runId !== activeRunId) return;
+    var clean = sanitizeText(rawText);
+    if (!clean) return;
+    var streamObj = activeStream;
+    var parts = splitIntoChunks(clean, 240);
+    parts.forEach(function (part) {
+      var item = { text: part, synthPromise: null };
+      if (streamObj.piperVoiceId && streamObj.queue.length === 0) {
+        item.synthPromise = _synthesizePiperChunk(part, streamObj.lang || detectLanguage(part), streamObj.piperVoiceId, streamObj.rate || 1.0, 'tts-s-' + streamObj.runId + '-' + (streamObj.chunkIdx++));
+      }
+      streamObj.queue.push(item);
+    });
+    if (streamObj._wake) {
+      var w = streamObj._wake;
+      streamObj._wake = null;
+      w();
+    }
+    if (!streamObj.running) {
+      streamObj.initPromise.then(function () {
+        if (!streamObj.lang && parts.length) streamObj.lang = detectLanguage(parts[0]);
+        if (streamObj.piperVoiceId === null && streamObj.cfg.engine !== 'system') {
+          return _canUsePiper(streamObj.lang, streamObj.opts.voiceId).then(function (v) {
+            streamObj.piperVoiceId = v || '';
+            if (streamObj.piperVoiceId && streamObj.queue.length && !streamObj.queue[0].synthPromise) {
+              streamObj.queue[0].synthPromise = _synthesizePiperChunk(streamObj.queue[0].text, streamObj.lang, streamObj.piperVoiceId, streamObj.rate, 'tts-s-' + streamObj.runId + '-' + (streamObj.chunkIdx++));
+            }
+          });
+        }
+      }).then(function () {
+        _pumpStream(streamObj);
+      });
+    }
+  }
+
+  function endStream() {
+    if (!activeStream || activeStream.runId !== activeRunId) return Promise.resolve({ ok: true });
+    var streamObj = activeStream;
+    streamObj.ended = true;
+    if (streamObj._wake) {
+      var w = streamObj._wake;
+      streamObj._wake = null;
+      w();
+    }
+    if (!streamObj.running && !streamObj.queue.length) {
+      activeStream = null;
+      _notifyState('idle');
+      if (typeof streamObj.opts.onEnd === 'function') streamObj.opts.onEnd();
+      if (streamObj.doneResolve) streamObj.doneResolve({ ok: true });
+    }
+    return streamObj.donePromise;
   }
 
   async function synthesizeToWav(rawText, options) {
@@ -463,6 +623,9 @@
     splitIntoChunks: splitIntoChunks,
     detectLanguage: detectLanguage,
     speak: speak,
+    startStream: startStream,
+    pushStreamText: pushStreamText,
+    endStream: endStream,
     stop: stop,
     pause: pause,
     resume: resume,

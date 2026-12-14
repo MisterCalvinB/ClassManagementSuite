@@ -79,5 +79,7 @@
   "omResetSession": "Réinitialiser la session",
   "omConfirmReset": "Réinitialiser la session d'évaluation orale et décharger l'horaire ?",
   "omConfirmResetWithGrades": "Attention : des élèves ont été notés dans cette session. La réinitialisation effacera toutes les notes et déchargera l'horaire. Continuer ?",
-  "omSessionResetDone": "Session réinitialisée avec succès."
+  "omSessionResetDone": "Session réinitialisée avec succès.",
+  "omLinksBtn": "Liens & Tags",
+  "hhOmLinks": "Gérer les liens et tags de cette session orale, de l'évaluation du carnet de notes et des critères."
 });

@@ -152,7 +152,9 @@
           env.localModelPath = modelBasePath;
           if (env.backends && env.backends.onnx && env.backends.onnx.wasm) {
             env.backends.onnx.wasm.wasmPaths = await resolveWasmPaths(wasmBasePath);
-            env.backends.onnx.wasm.numThreads = 1;
+            var canMultiThread = Boolean(self.crossOriginIsolated);
+            var cores = (self.navigator && self.navigator.hardwareConcurrency) ? self.navigator.hardwareConcurrency : 2;
+            env.backends.onnx.wasm.numThreads = canMultiThread ? Math.min(4, Math.max(2, cores)) : 1;
           }
 
           transcriber = await tf.pipeline('automatic-speech-recognition', modelId, {
@@ -505,6 +507,10 @@
         var pcm = data.chunk;
         var energy = processVad(pcm);
         audioBufferQueue.push(pcm);
+        // Prevent unbounded queue growth while inference is running (cap ~8s = 128000 samples)
+        if (isProcessingAudio && audioBufferQueue.length > 60) {
+          audioBufferQueue.splice(0, audioBufferQueue.length - 60);
+        }
 
         postMessage({
           type: 'mic-level',

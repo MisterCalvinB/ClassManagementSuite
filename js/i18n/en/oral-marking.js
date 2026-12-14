@@ -79,5 +79,7 @@
   "omResetSession": "Reset Session",
   "omConfirmReset": "Reset the oral marking session and unload the schedule?",
   "omConfirmResetWithGrades": "Warning: Students have been marked in this session. Resetting will erase current session marks and unload the schedule. Continue?",
-  "omSessionResetDone": "Session reset successfully."
+  "omSessionResetDone": "Session reset successfully.",
+  "omLinksBtn": "Links & Tags",
+  "hhOmLinks": "Manage links and tags for this oral session, Grade Sheet test, and criteria."
 });

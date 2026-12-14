@@ -274,6 +274,10 @@
   async function setActiveModel(modelId) {
     if (!modelId) return { ok: false, error: 'Missing modelId' };
 
+    if (!modelMetaMap[modelId]) {
+      try { await listAvailableModels(); } catch (_) {}
+    }
+
     var basePath = activeModelBasePath;
     if (global.Desktop && typeof global.Desktop.slmSetActiveModel === 'function') {
       var res = await global.Desktop.slmSetActiveModel(modelId);
@@ -431,12 +435,23 @@
         };
       }
 
-      var w = initWorker();
-      if (!w) {
-        throw new Error('Could not initialize SLM Web Worker');
+      var targetModelId = options.modelId || activeModelId;
+      if (!isModelReady || isModelLoading || targetModelId !== activeModelId) {
+        var wuRes = await warmUp(targetModelId);
+        if (!wuRes || !wuRes.ok) {
+          return {
+            ok: false,
+            error: (wuRes && wuRes.error) || 'SLM model failed to warm up'
+          };
+        }
       }
 
-      _notifyStatus({ state: 'generating', modelId: activeModelId, requestId: requestId });
+      var w = initWorker();
+      if (!w) {
+        return { ok: false, error: 'Could not initialize SLM Web Worker' };
+      }
+
+      _notifyStatus({ state: 'generating', modelId: targetModelId || activeModelId, requestId: requestId });
 
       return new Promise(function (resolve, reject) {
         pendingRequests[requestId] = {
@@ -455,7 +470,6 @@
           }
         }
 
-        var targetModelId = options.modelId || activeModelId;
         w.postMessage({
           type: 'generate',
           requestId: requestId,
@@ -953,34 +967,99 @@
     return onStatusChange(paint);
   }
 
+  var _warmUpPromise = null;
+  var _warmUpTargetId = '';
+
+  function _waitForModelReadyEvent(targetId, timeoutMs) {
+    return new Promise(function (resolve) {
+      if (isModelReady && (!targetId || activeModelId === targetId)) {
+        return resolve({ ok: true, modelId: activeModelId });
+      }
+      var settled = false;
+      var unsub = null;
+      var timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        if (typeof unsub === 'function') unsub();
+        resolve({ ok: isModelReady, modelId: activeModelId, error: isModelReady ? '' : 'Model warmup timed out' });
+      }, timeoutMs || 120000);
+      unsub = onStatusChange(function (st) {
+        if (settled || !st) return;
+        if (st.state === 'ready' && (!targetId || !st.modelId || st.modelId === targetId)) {
+          settled = true;
+          clearTimeout(timer);
+          if (typeof unsub === 'function') unsub();
+          resolve({ ok: true, modelId: st.modelId || activeModelId });
+        } else if (st.state === 'error') {
+          settled = true;
+          clearTimeout(timer);
+          if (typeof unsub === 'function') unsub();
+          resolve({ ok: false, error: st.error || 'Model failed to load' });
+        }
+      });
+    });
+  }
+
   async function warmUp(modelId) {
-    if ((isModelReady || isModelLoading) && (!modelId || modelId === activeModelId)) {
+    var reqId = modelId || activeModelId || '';
+    if (isModelReady && (!reqId || reqId === activeModelId)) {
       return { ok: true, modelId: activeModelId };
     }
-    try {
-      var ready = await ensureReady({ promptDownloadIfMissing: false });
-      if (!ready || !ready.ok) return { ok: false };
-      var targetId = modelId || activeModelId;
-      if (_useElectronHost() && typeof global.Desktop.slmHostWarmUp === 'function') {
-        _ensureElectronHostSync();
-        return await global.Desktop.slmHostWarmUp({
+    if (_warmUpPromise && (!reqId || reqId === _warmUpTargetId)) {
+      return _warmUpPromise;
+    }
+    _warmUpTargetId = reqId;
+    var p = (async function () {
+      try {
+        var ready = await ensureReady({ promptDownloadIfMissing: false });
+        if (!ready || !ready.ok) {
+          return { ok: false, error: (ready && ready.error) || 'No AI model installed' };
+        }
+        var targetId = modelId || ready.modelId || activeModelId;
+        if (!modelMetaMap[targetId]) {
+          try { await listAvailableModels(); } catch (_) {}
+        }
+        if (_useElectronHost() && typeof global.Desktop.slmHostWarmUp === 'function') {
+          _ensureElectronHostSync();
+          var waitEvPromise = isModelLoading ? _waitForModelReadyEvent(targetId, 120000) : null;
+          var hostRes = await global.Desktop.slmHostWarmUp({
+            modelId: targetId,
+            basePath: activeModelBasePath,
+            modelMeta: modelMetaMap[targetId] || null
+          });
+          if (!hostRes || hostRes.ok === false) {
+            return { ok: false, error: (hostRes && hostRes.error) || 'Failed to warm up model' };
+          }
+          if (hostRes.alreadyLoading && waitEvPromise) {
+            return await waitEvPromise;
+          }
+          if (!isModelReady) {
+            return await _waitForModelReadyEvent(targetId, 120000);
+          }
+          return { ok: true, modelId: targetId };
+        }
+        var w = initWorker();
+        if (!w) return { ok: false, error: 'Could not initialize SLM Web Worker' };
+        var workerWait = _waitForModelReadyEvent(targetId, 120000);
+        w.postMessage({
+          type: 'init',
           modelId: targetId,
           basePath: activeModelBasePath,
           modelMeta: modelMetaMap[targetId] || null
         });
+        return await workerWait;
+      } catch (err) {
+        return { ok: false, error: (err && err.message) ? err.message : String(err || 'Warmup failed') };
       }
-      var w = initWorker();
-      if (!w) return { ok: false };
-      w.postMessage({
-        type: 'init',
-        modelId: targetId,
-        basePath: activeModelBasePath,
-        modelMeta: modelMetaMap[targetId] || null
-      });
-      return { ok: true, modelId: targetId };
-    } catch (_) {
-      return { ok: false };
-    }
+    })();
+    _warmUpPromise = p;
+    p.then(function () {
+      if (_warmUpPromise === p) {
+        _warmUpPromise = null;
+        _warmUpTargetId = '';
+      }
+    });
+    return p;
   }
 
   function _normalizeStudioConfig(raw) {
@@ -1068,6 +1147,79 @@
     return String(cfg.systemPrompt || '').trim();
   }
 
+  function resolveGenerationProfile(options) {
+    var opts = options || {};
+    var isLong = opts.answerLength === 'long';
+    var enableThinking = Boolean(opts.enableThinking);
+    var limitWords = Math.max(0, Number(opts.limitWords) || 0);
+    var mode = opts.variationMode || 'balanced';
+
+    var sampling;
+    if (mode === 'focused') {
+      sampling = { temperature: 0.1, doSample: false, topK: 20 };
+    } else if (mode === 'creative') {
+      sampling = { temperature: isLong ? 0.8 : 0.7, doSample: true, topK: 50 };
+    } else {
+      sampling = { temperature: isLong ? 0.55 : 0.4, doSample: true, topK: 40 };
+    }
+
+    var maxTokens = isLong
+      ? (enableThinking ? 1024 : 680)
+      : (enableThinking ? 512 : 240);
+
+    if (limitWords > 0) {
+      maxTokens = Math.max(80, Math.ceil(limitWords * 2.4) + 40) + (enableThinking ? 256 : 0);
+    }
+
+    var sysPrompt = String(opts.baseSystemPrompt || '').trim();
+    if (limitWords > 0) {
+      if (sysPrompt.indexOf(limitWords + ' words') === -1) {
+        sysPrompt = (sysPrompt ? sysPrompt + ' ' : '') +
+          'Strict limit: at most ' + limitWords + ' words. Always finish your final sentence.';
+      }
+    } else if (!isLong && !opts.skipLengthHint) {
+      if (sysPrompt.indexOf('complete sentences') === -1) {
+        sysPrompt = (sysPrompt ? sysPrompt + ' ' : '') +
+          'Be concise: answer in 2-4 complete sentences (under ~85 words) and always finish your final sentence.';
+      }
+    }
+    if (enableThinking && !isLong && sysPrompt.indexOf('reasoning very brief') === -1) {
+      sysPrompt = (sysPrompt ? sysPrompt + ' ' : '') + 'Keep your reasoning very brief.';
+    }
+
+    return {
+      maxNewTokens: maxTokens,
+      temperature: sampling.temperature,
+      doSample: sampling.doSample,
+      topK: sampling.topK,
+      systemPrompt: sysPrompt
+    };
+  }
+
+  function trimToCompleteSentence(rawText, maxTokens, tokenCount) {
+    var text = String(rawText || '').trim();
+    if (!text) return { text: text, truncated: false };
+    var hitCeiling = Boolean(maxTokens && tokenCount && tokenCount >= maxTokens);
+    if (!hitCeiling) return { text: text, truncated: false };
+    // Already ends cleanly (punctuation, quote/paren after punctuation, or closed code fence)
+    if (/[.!?…]["')\]]*$/.test(text) || /```\s*$/.test(text)) {
+      return { text: text, truncated: false };
+    }
+    // Find last sentence boundary retaining >= 55% of text
+    var minIdx = Math.floor(text.length * 0.55);
+    var bestEnd = -1;
+    var re = /[.!?…]["')\]]*(?=\s|$)/g;
+    var m;
+    while ((m = re.exec(text)) !== null) {
+      var endPos = m.index + m[0].length;
+      if (endPos >= minIdx) bestEnd = endPos;
+    }
+    if (bestEnd > 0) {
+      return { text: text.slice(0, bestEnd).trim(), truncated: true };
+    }
+    return { text: text, truncated: true };
+  }
+
   global.SlmService = {
     listAvailableModels: listAvailableModels,
     getStatus: getStatus,
@@ -1094,7 +1246,9 @@
     getStudioConfig: getStudioConfig,
     saveStudioConfig: saveStudioConfig,
     onStudioConfigChange: onStudioConfigChange,
-    resolveSystemPrompt: resolveSystemPrompt
+    resolveSystemPrompt: resolveSystemPrompt,
+    resolveGenerationProfile: resolveGenerationProfile,
+    trimToCompleteSentence: trimToCompleteSentence
   };
 
 })(typeof window !== 'undefined' ? window : this);

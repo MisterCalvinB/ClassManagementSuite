@@ -293,17 +293,22 @@ body.ais-body {
 
 .ais-answer-content {
   padding: 14px;
-  min-height: 140px;
-  max-height: 360px;
+  min-height: 160px;
+  max-height: 440px;
   overflow-y: auto;
+  box-sizing: border-box;
   font-size: 0.9rem;
   line-height: 1.55;
-  background: #ffffff;
+  color: var(--neo-dark, #222222);
+  background: var(--neo-card-bg-subtle, #fafaf7);
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 .ais-answer-placeholder {
-  color: #777777;
+  color: var(--neo-gray-dark, #475569);
   font-size: 0.84rem;
+  font-weight: 500;
 }
 
 .ais-answer-footer {
@@ -313,8 +318,8 @@ body.ais-body {
   gap: 8px;
   flex-wrap: wrap;
   padding: 10px 14px;
-  background: #f5f5f0;
-  border-top: 2px solid #333333;
+  background: var(--neo-bg, #f5f5f0);
+  border-top: var(--neo-border-width, 2px) solid var(--neo-border-color, #333333);
 }
 
 .ais-dest-actions {
@@ -332,27 +337,91 @@ body.ais-body {
 
 .ais-msg {
   padding: 10px 12px;
-  border: 2px solid #333333;
-  border-radius: 8px;
-  box-shadow: 2px 2px 0 #555555;
+  border: var(--neo-border-sm, 1.5px) solid var(--neo-border-color, #333333);
+  border-radius: var(--neo-radius-md, 6px);
+  box-shadow: var(--neo-shadow-sm, 2px 2px 0 #888888);
   font-size: 0.88rem;
-  line-height: 1.5;
+  line-height: 1.55;
+  color: var(--neo-dark, #222222);
   word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .ais-msg-user {
   align-self: flex-end;
   max-width: 85%;
-  background: #e2c96e;
-  color: #1e1e1e;
+  background: #fef9c3;
   font-weight: 600;
 }
 
+.ais-msg-ctx-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  margin-bottom: 6px;
+  background: var(--neo-card-bg, #ffffff);
+  border: var(--neo-border-sm, 1.5px) solid var(--neo-border-color, #333333);
+  border-radius: var(--neo-radius-sm, 4px);
+  box-shadow: 1.5px 1.5px 0 #888888;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--neo-dark, #222222);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .ais-msg-assistant {
+  position: relative;
   align-self: flex-start;
   max-width: 96%;
-  background: #f5f5f0;
+  padding-right: 40px;
+  background: var(--neo-card-bg, #ffffff);
+}
+
+.ais-msg-copy-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  background: #ffffff;
   color: #1e1e1e;
+  border: 1.5px solid #333333;
+  border-radius: 4px;
+  box-shadow: 2px 2px 0 #555555;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease, transform 0.12s ease, background-color 0.12s ease;
+}
+
+.ais-msg-assistant:hover .ais-msg-copy-btn,
+.ais-msg-assistant:focus-within .ais-msg-copy-btn,
+.ais-msg-copy-btn.is-copied {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.ais-msg-copy-btn:hover {
+  background: #e2c96e;
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 #555555;
+}
+
+.ais-msg-copy-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 #555555;
+}
+
+.ais-msg-copy-btn.is-copied {
+  background: #6abf8e;
 }
 
 .ais-followup-bar {
@@ -370,4 +439,384 @@ body.ais-body {
 .ais-followup-input {
   flex: 1;
   min-width: 0;
+}
+
+#ais-prompt-card {
+  position: relative;
+}
+
+.ais-drop-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: rgba(254, 249, 195, 0.94);
+  border: 3px dashed #333333;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #1e1e1e;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+}
+
+#ais-prompt-card.is-dragover .ais-drop-overlay {
+  opacity: 1;
+}
+
+.ais-ctx-source-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  background: #ffffff;
+  border: 1.5px solid #333333;
+  border-radius: 4px;
+  box-shadow: 2px 2px 0 #888888;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #1e1e1e;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ais-ctx-source-badge[hidden] {
+  display: none;
+}
+
+.ais-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.ais-modal-box {
+  width: 100%;
+  max-width: 520px;
+  max-height: 80vh;
+  background: #ffffff;
+  border: 2.5px solid #333333;
+  border-radius: 10px;
+  box-shadow: 6px 6px 0 #222222;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ais-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  background: #eaeae4;
+  border-bottom: 2px solid #333333;
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+
+.ais-modal-body {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ais-doc-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  background: #ffffff;
+  border: 2px solid #333333;
+  border-radius: 6px;
+}
+
+.ais-doc-search-wrap .ais-input {
+  border: none;
+  padding: 7px 0;
+  box-shadow: none;
+}
+
+.ais-doc-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  max-height: 360px;
+  padding-right: 2px;
+}
+
+.ais-doc-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: #f5f5f0;
+  border: 1.5px solid #333333;
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 #555555;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #1e1e1e;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ais-doc-item:hover {
+  background: #e2c96e;
+}
+
+.ais-doc-item-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ais-doc-item-folder {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #555555;
+}
+
+.ais-doc-picker-empty {
+  padding: 20px 10px;
+  text-align: center;
+  font-size: 0.82rem;
+  color: #555555;
+  font-weight: 600;
+}
+
+/* Voice Dictation & Live Meter */
+.ais-prompt-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+}
+.ais-prompt-input-wrap .ais-textarea {
+  padding-right: 44px;
+}
+.ais-mic-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: #ffffff;
+  border: 2px solid #333333;
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 #555555;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+.ais-prompt-input-wrap .ais-mic-btn {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+}
+.ais-mic-btn-sm {
+  width: 30px;
+  height: 30px;
+}
+.ais-mic-btn:hover {
+  background: #e2c96e;
+  transform: translate(-1px, -1px);
+}
+.ais-mic-btn.is-recording {
+  background: #c96b6b;
+  border-color: #111111;
+}
+.ais-mic-btn.is-recording img {
+  filter: brightness(0) invert(1);
+}
+.ais-mic-meter {
+  height: 5px;
+  background: #eaeae4;
+  border: 1.5px solid #333333;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.ais-mic-meter[hidden] {
+  display: none;
+}
+.ais-mic-meter-fill {
+  height: 100%;
+  width: 100%;
+  background: #6abf8e;
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 0.08s linear;
+}
+
+/* History Filter & Rich Items */
+.ais-history-search-wrap {
+  padding: 8px 12px 0;
+}
+.ais-history-search {
+  padding: 5px 8px;
+  font-size: 0.76rem;
+  border-width: 1.5px;
+}
+.ais-history-item-meta {
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: #666666;
+  white-space: nowrap;
+}
+
+/* Follow-up Auto-Growing Textarea */
+.ais-followup-input {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  min-height: 34px;
+  max-height: 120px;
+  padding: 6px 10px;
+  line-height: 1.4;
+}
+
+/* Per-Message Actions (Copy + Speak) */
+.ais-msg-assistant {
+  padding-right: 68px;
+}
+.ais-msg-actions {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ais-msg-actions .ais-msg-copy-btn {
+  position: static;
+}
+.ais-msg-assistant:hover .ais-msg-actions .ais-msg-copy-btn,
+.ais-msg-assistant:focus-within .ais-msg-actions .ais-msg-copy-btn {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Rich Markdown, Code Blocks, KaTeX & Thinking Blocks */
+.ais-md-p {
+  margin: 0 0 8px;
+}
+.ais-md-p:last-child {
+  margin-bottom: 0;
+}
+.ais-md-h {
+  margin: 10px 0 6px;
+  font-weight: 800;
+  color: #1e1e1e;
+}
+.ais-md-h:first-child {
+  margin-top: 0;
+}
+.ais-md-list {
+  margin: 4px 0 8px;
+  padding-left: 20px;
+}
+.ais-md-list li {
+  margin-bottom: 3px;
+}
+.ais-md-quote {
+  margin: 6px 0 8px;
+  padding: 6px 10px;
+  background: #f5f5f0;
+  border-left: 3px solid #5b8fcc;
+  border-radius: 4px;
+  color: #333333;
+}
+.ais-inline-code {
+  padding: 1px 5px;
+  background: #eaeae4;
+  border: 1px solid #cccccc;
+  border-radius: 4px;
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 0.84em;
+}
+.ais-code-block {
+  margin: 8px 0;
+  border: 1.5px solid #333333;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #1e1e1e;
+  color: #f5f5f0;
+}
+.ais-code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 10px;
+  background: #2c2c2c;
+  border-bottom: 1px solid #444444;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #eaeae4;
+}
+.ais-code-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  background: #ffffff;
+  color: #1e1e1e;
+  border: 1px solid #333333;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ais-code-copy-btn:hover {
+  background: #e2c96e;
+}
+.ais-code-block pre {
+  margin: 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+.ais-think-box {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  background: #f5f5f0;
+  border: 1.5px solid #333333;
+  border-radius: 6px;
+  font-size: 0.8rem;
+}
+.ais-think-box summary {
+  font-weight: 800;
+  cursor: pointer;
+  color: #444444;
+}
+.ais-think-body {
+  margin-top: 6px;
+  color: #555555;
+  line-height: 1.45;
+}
+.ais-math-block {
+  margin: 8px 0;
+  overflow-x: auto;
 }

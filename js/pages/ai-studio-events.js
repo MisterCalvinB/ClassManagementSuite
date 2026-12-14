@@ -89,10 +89,26 @@
     var histList = document.getElementById('ais-history-list');
     if (histList) {
       histList.addEventListener('click', function (e) {
+        var delBtn = e.target.closest('[data-del-history]');
+        if (delBtn) {
+          e.stopPropagation();
+          var delIdx = parseInt(delBtn.getAttribute('data-del-history'), 10);
+          if (!isNaN(delIdx) && typeof app.deleteHistoryItem === 'function') {
+            app.deleteHistoryItem(delIdx);
+          }
+          return;
+        }
         var item = e.target.closest('[data-history-idx]');
         if (item) {
           app.restoreHistory(parseInt(item.getAttribute('data-history-idx'), 10));
         }
+      });
+    }
+
+    var histSearch = document.getElementById('ais-history-search');
+    if (histSearch) {
+      histSearch.addEventListener('input', function () {
+        if (typeof app.filterHistory === 'function') app.filterHistory(histSearch.value);
       });
     }
 
@@ -175,6 +191,81 @@
       clearCtxBtn.addEventListener('click', function () {
         ctxIn.value = '';
         ctxBox.classList.remove('visible');
+        if (typeof app.clearContextSource === 'function') app.clearContextSource();
+      });
+    }
+
+    async function handleContextFile(file) {
+      if (!file || !global.AiStudioContext) return;
+      var res = await global.AiStudioContext.extractTextFromFile(file);
+      if (!res || !res.ok) {
+        if (typeof global.showToast === 'function') {
+          global.showToast((res && res.error) || 'Could not read text from this file.', true);
+        }
+        return;
+      }
+      if (typeof app.setContextFromSource === 'function') {
+        app.setContextFromSource(res.text, res.name, res.truncated, res.maxChars);
+      }
+    }
+
+    var pickAppDocBtn = document.getElementById('ais-pick-app-doc-btn');
+    if (pickAppDocBtn) {
+      pickAppDocBtn.addEventListener('click', function () {
+        if (global.AiStudioContext && typeof global.AiStudioContext.openAppDocPickerModal === 'function') {
+          global.AiStudioContext.openAppDocPickerModal({
+            onSelect: function (res) {
+              if (res && res.ok && typeof app.setContextFromSource === 'function') {
+                app.setContextFromSource(res.text, res.name, res.truncated, res.maxChars);
+              }
+            }
+          });
+        }
+      });
+    }
+
+    var browseCtxBtn = document.getElementById('ais-browse-ctx-file-btn');
+    var ctxFileInput = document.getElementById('ais-ctx-file-input');
+    if (browseCtxBtn && ctxFileInput) {
+      browseCtxBtn.addEventListener('click', function () {
+        ctxFileInput.click();
+      });
+      ctxFileInput.addEventListener('change', function () {
+        var f = ctxFileInput.files && ctxFileInput.files[0];
+        if (f) handleContextFile(f);
+        ctxFileInput.value = '';
+      });
+    }
+
+    var promptCard = document.getElementById('ais-prompt-card');
+    if (promptCard) {
+      var dragDepth = 0;
+      var hasFiles = function (dt) {
+        if (!dt || !dt.types) return false;
+        return Array.prototype.indexOf.call(dt.types, 'Files') !== -1;
+      };
+      promptCard.addEventListener('dragenter', function (e) {
+        if (!hasFiles(e.dataTransfer)) return;
+        e.preventDefault();
+        dragDepth++;
+        promptCard.classList.add('is-dragover');
+      });
+      promptCard.addEventListener('dragover', function (e) {
+        if (!hasFiles(e.dataTransfer)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+      });
+      promptCard.addEventListener('dragleave', function (e) {
+        if (!hasFiles(e.dataTransfer)) return;
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) promptCard.classList.remove('is-dragover');
+      });
+      promptCard.addEventListener('drop', function (e) {
+        dragDepth = 0;
+        promptCard.classList.remove('is-dragover');
+        if (!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+        e.preventDefault();
+        handleContextFile(e.dataTransfer.files[0]);
       });
     }
 
@@ -234,6 +325,48 @@
     var copyBtn = document.getElementById('ais-copy-btn');
     if (copyBtn) copyBtn.addEventListener('click', function () { app.copyAnswer(); });
 
+    var answerContent = document.getElementById('ais-answer-content');
+    if (answerContent) {
+      answerContent.addEventListener('scroll', function () {
+        if (typeof app.onAnswerScroll === 'function') app.onAnswerScroll(answerContent);
+      }, { passive: true });
+      answerContent.addEventListener('click', function (e) {
+        var codeCopyBtn = e.target.closest('.ais-code-copy-btn');
+        if (codeCopyBtn) {
+          var block = codeCopyBtn.closest('.ais-code-block');
+          var codeEl = block ? block.querySelector('pre code') : null;
+          if (codeEl && typeof app.copyRawText === 'function') {
+            app.copyRawText(codeEl.textContent || '');
+          }
+          return;
+        }
+        var speakMsgBtn = e.target.closest('[data-speak-msg-idx]');
+        if (speakMsgBtn) {
+          var sIdx = parseInt(speakMsgBtn.getAttribute('data-speak-msg-idx'), 10);
+          if (!isNaN(sIdx) && typeof app.speakMessage === 'function') {
+            app.speakMessage(sIdx);
+          }
+          return;
+        }
+        var msgCopyBtn = e.target.closest('[data-copy-msg-idx]');
+        if (!msgCopyBtn) return;
+        var idx = parseInt(msgCopyBtn.getAttribute('data-copy-msg-idx'), 10);
+        if (isNaN(idx) || typeof app.copyMessage !== 'function') return;
+        app.copyMessage(idx).then(function (ok) {
+          if (!ok) return;
+          var img = msgCopyBtn.querySelector('img');
+          if (img) img.src = '../assets/icons/check.svg';
+          msgCopyBtn.classList.add('is-copied');
+          if (msgCopyBtn._copyTimer) clearTimeout(msgCopyBtn._copyTimer);
+          msgCopyBtn._copyTimer = setTimeout(function () {
+            if (img) img.src = '../assets/icons/copy.svg';
+            msgCopyBtn.classList.remove('is-copied');
+            msgCopyBtn._copyTimer = null;
+          }, 1400);
+        });
+      });
+    }
+
     var boardBtn = document.getElementById('ais-send-board-btn');
     if (boardBtn) boardBtn.addEventListener('click', function () { app.sendToBoard(); });
 
@@ -247,17 +380,39 @@
     if (exportBtn) exportBtn.addEventListener('click', function () { app.exportAnswer(); });
 
     var followBtn = document.getElementById('ais-followup-btn');
-    if (followBtn) followBtn.addEventListener('click', function () { app.sendFollowUp(); });
+    if (followBtn) followBtn.addEventListener('click', function () {
+      app.sendFollowUp();
+      if (followIn) followIn.style.height = 'auto';
+    });
 
     var followIn = document.getElementById('ais-followup-input');
     if (followIn) {
+      followIn.addEventListener('input', function () {
+        followIn.style.height = 'auto';
+        followIn.style.height = Math.min(120, followIn.scrollHeight) + 'px';
+      });
       followIn.addEventListener('keydown', function (e) {
         if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault();
           app.sendFollowUp();
+          followIn.style.height = 'auto';
         }
       });
     }
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        if (global.SlmService && typeof global.SlmService.abort === 'function') {
+          global.SlmService.abort();
+        }
+        if (global.TtsService && global.TtsService.isSpeaking()) {
+          global.TtsService.stop();
+        }
+        if (global.AiStudioVoice && typeof global.AiStudioVoice.stopListening === 'function') {
+          global.AiStudioVoice.stopListening();
+        }
+      }
+    });
 
     var newChatBtn = document.getElementById('ais-new-chat-btn');
     if (newChatBtn) newChatBtn.addEventListener('click', function () { app.clearChat(); });
@@ -286,15 +441,8 @@
           }
         });
       });
-      if (global.TtsService && typeof global.TtsService.onStateChange === 'function') {
-        global.TtsService.onStateChange(function (st) {
-          var lbl = speakAnsBtn.querySelector('span');
-          if (!lbl) return;
-          var tr = global.i18n && typeof global.i18n.t === 'function' ? global.i18n.t : function (k) { return k; };
-          lbl.textContent = (st === 'speaking' || st === 'synthesizing')
-            ? (tr('aisTtsStopBtn') !== 'aisTtsStopBtn' ? tr('aisTtsStopBtn') : 'Stop')
-            : (tr('ttsReadAloudBtn') !== 'ttsReadAloudBtn' ? tr('ttsReadAloudBtn') : 'Read aloud');
-        });
+      if (global.AiStudioVoice && typeof global.AiStudioVoice.init === 'function') {
+        global.AiStudioVoice.init();
       }
     }
 

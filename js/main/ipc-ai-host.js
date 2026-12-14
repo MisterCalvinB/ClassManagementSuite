@@ -196,7 +196,7 @@ function registerAiHostIpc(ctx) {
       const metaPath = path.join(modelDir, 'slm-meta.json');
       if (fsSync.existsSync(metaPath)) {
         const meta = JSON.parse(fsSync.readFileSync(metaPath, 'utf8'));
-        if (meta && meta.backend === 'llama.cpp') return 'llama.cpp';
+        if (meta && (meta.backend === 'llama.cpp' || meta.ggufFile || meta.ggufPath)) return 'llama.cpp';
       }
     } catch (_) {}
     if (findGgufFileInDir(modelDir, fsSync, path)) return 'llama.cpp';
@@ -237,13 +237,24 @@ function registerAiHostIpc(ctx) {
 
     if (targetBackend === 'llama.cpp') {
       if (cmd.type === 'init' || cmd.type === 'switch-model') {
-        llamaHost.ensureServer(modelId, cmd.basePath || '', cmd.modelMeta || null, handleHostPayload).catch(() => {});
+        try {
+          await llamaHost.ensureServer(modelId, cmd.basePath || '', cmd.modelMeta || null, handleHostPayload);
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: err && err.message ? err.message : String(err) };
+        }
       } else if (cmd.type === 'generate') {
-        llamaHost.generate(cmd, handleHostPayload).catch(() => {});
+        llamaHost.generate(cmd, handleHostPayload).catch((err) => {
+          handleHostPayload({
+            type: 'generate-error',
+            requestId: cmd.requestId,
+            error: err && err.message ? err.message : String(err)
+          });
+        });
       } else if (cmd.type === 'abort') {
         llamaHost.abort(cmd.requestId || '');
       }
-      return;
+      return { ok: true };
     }
 
     const hostWin = await ensureAiHostWindow();
@@ -351,12 +362,16 @@ function registerAiHostIpc(ctx) {
       hostState.isLoading = true;
       if (!hostState.loadStartedAt) hostState.loadStartedAt = Date.now();
       if (reqId) hostState.activeModelId = reqId;
-      await sendHostCommand({
+      const res = await sendHostCommand({
         type: 'init',
         modelId: reqId,
         basePath: request.basePath || '',
         modelMeta: request.modelMeta || null
       });
+      if (res && res.ok === false) {
+        hostState.isLoading = false;
+        return { ok: false, error: res.error || 'Failed to warm up model' };
+      }
       return { ok: true };
     } catch (err) {
       hostState.isLoading = false;

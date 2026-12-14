@@ -320,9 +320,28 @@
           var ratio = sourceSampleRate / targetSampleRate;
           var newLength = Math.round(inputData.length / ratio);
           resampled = new Float32Array(newLength);
-          for (var i = 0; i < newLength; i++) {
-            var originIdx = Math.floor(i * ratio);
-            resampled[i] = inputData[originIdx] || 0;
+          if (ratio >= 2) {
+            // Anti-aliased box-average downsampling for 44.1/48 kHz -> 16 kHz
+            for (var i = 0; i < newLength; i++) {
+              var startIdx = Math.floor(i * ratio);
+              var endIdx = Math.min(inputData.length, Math.floor((i + 1) * ratio));
+              if (endIdx <= startIdx) {
+                resampled[i] = inputData[startIdx] || 0;
+              } else {
+                var acc = 0;
+                for (var k = startIdx; k < endIdx; k++) acc += inputData[k];
+                resampled[i] = acc / (endIdx - startIdx);
+              }
+            }
+          } else {
+            // Linear interpolation for closer sample rates
+            for (var i2 = 0; i2 < newLength; i2++) {
+              var pos = i2 * ratio;
+              var lo = Math.floor(pos);
+              var hi = Math.min(inputData.length - 1, lo + 1);
+              var frac = pos - lo;
+              resampled[i2] = (inputData[lo] || 0) * (1 - frac) + (inputData[hi] || 0) * frac;
+            }
           }
         }
 

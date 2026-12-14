@@ -161,6 +161,34 @@ function createPiperTtsHost(ctx) {
   const { ROOT_DIR, getWritableRootDir, fs: fsAsync, path, spawn } = ctx;
   const syncFs = ctx.fsSync;
   const activeJobs = new Map();
+  const IDLE_DISPOSE_MS = 10 * 60 * 1000;
+  let supportsJsonInput = true;
+  let warmWorker = null;
+
+  function _disposeWarmWorker() {
+    if (!warmWorker) return;
+    if (warmWorker.idleTimer) {
+      clearTimeout(warmWorker.idleTimer);
+      warmWorker.idleTimer = null;
+    }
+    if (warmWorker.pendingReject) {
+      try { warmWorker.pendingReject(new Error('Piper worker disposed')); } catch (_) {}
+      warmWorker.pendingReject = null;
+    }
+    if (warmWorker.child) {
+      try { warmWorker.child.kill(); } catch (_) {}
+      warmWorker.child = null;
+    }
+    warmWorker = null;
+  }
+
+  function _resetWarmIdleTimer() {
+    if (!warmWorker) return;
+    if (warmWorker.idleTimer) clearTimeout(warmWorker.idleTimer);
+    warmWorker.idleTimer = setTimeout(() => {
+      _disposeWarmWorker();
+    }, IDLE_DISPOSE_MS);
+  }
 
   function abort(requestId) {
     if (requestId && activeJobs.has(requestId)) {
@@ -169,36 +197,163 @@ function createPiperTtsHost(ctx) {
       activeJobs.delete(requestId);
       return true;
     }
+    if (requestId && warmWorker && warmWorker.activeRequestId === requestId) {
+      _disposeWarmWorker();
+      return true;
+    }
     if (!requestId) {
       for (const [, job] of activeJobs.entries()) {
         try { job.kill(); } catch (_) {}
       }
       activeJobs.clear();
+      _disposeWarmWorker();
       return true;
     }
     return false;
   }
 
-  async function synthesizeToWavBuffer({ text, modelId, rate = 1.0, requestId = '' }) {
-    const cleanText = String(text || '').trim();
-    if (!cleanText) {
-      return { ok: false, error: 'Empty text' };
+  function _ensureWarmWorker(piperBin, modelPaths, modelId, lengthScale) {
+    const key = `${piperBin.path}|${modelId}|${lengthScale}`;
+    if (warmWorker && warmWorker.key === key && warmWorker.child && !warmWorker.child.killed) {
+      _resetWarmIdleTimer();
+      return warmWorker;
     }
+    _disposeWarmWorker();
+    const args = [
+      '--model', modelPaths.onnxPath,
+      '--config', modelPaths.jsonPath,
+      '--json-input',
+      '--length_scale', lengthScale
+    ];
+    const child = spawn(piperBin.path, args, {
+      cwd: piperBin.dir,
+      stdio: ['pipe', 'pipe', 'pipe'],
+      windowsHide: true
+    });
+    const workerObj = {
+      key,
+      child,
+      queue: Promise.resolve(),
+      stderrText: '',
+      stdoutBuf: '',
+      onStdoutLine: null,
+      pendingReject: null,
+      activeRequestId: '',
+      idleTimer: null
+    };
+    child.stderr.on('data', (chunk) => {
+      if (workerObj.stderrText.length < 2000) workerObj.stderrText += String(chunk);
+    });
+    child.stdout.on('data', (chunk) => {
+      workerObj.stdoutBuf += String(chunk);
+      const lines = workerObj.stdoutBuf.split(/\r?\n/);
+      workerObj.stdoutBuf = lines.pop() || '';
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (line && typeof workerObj.onStdoutLine === 'function') {
+          workerObj.onStdoutLine(line);
+        }
+      }
+    });
+    child.on('error', () => {
+      if (warmWorker === workerObj) _disposeWarmWorker();
+    });
+    child.on('close', () => {
+      if (warmWorker === workerObj) _disposeWarmWorker();
+    });
+    warmWorker = workerObj;
+    _resetWarmIdleTimer();
+    return workerObj;
+  }
 
-    const piperBin = findPiperExecutable({ ROOT_DIR, getWritableRootDir, fsSync: syncFs, path });
-    if (!piperBin) {
-      return { ok: false, error: 'Piper TTS engine is not installed', code: 'NO_ENGINE' };
+  async function _synthesizeWarm(piperBin, modelPaths, modelId, cleanText, lengthScale, outFile, requestId) {
+    const workerObj = _ensureWarmWorker(piperBin, modelPaths, modelId, lengthScale);
+    const runTask = () => new Promise((resolve, reject) => {
+      if (!workerObj.child || workerObj.child.killed || workerObj.child.exitCode !== null) {
+        reject(new Error('WARM_DEAD'));
+        return;
+      }
+      _resetWarmIdleTimer();
+      workerObj.activeRequestId = requestId || '';
+      let settled = false;
+      let pollTimer = null;
+      let timeoutId = null;
+      let lastSize = -1;
+
+      const cleanup = () => {
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        if (timeoutId) { clearTimeout(timeoutId); timeoutId = null; }
+        workerObj.onStdoutLine = null;
+        workerObj.pendingReject = null;
+        workerObj.activeRequestId = '';
+      };
+
+      const finishOk = async () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        try {
+          const wavBuffer = await fsAsync.readFile(outFile);
+          if (!wavBuffer || wavBuffer.length <= 44) {
+            reject(new Error('WARM_EMPTY'));
+            return;
+          }
+          resolve({ ok: true, wavBase64: wavBuffer.toString('base64') });
+        } catch (err) {
+          reject(err);
+        }
+      };
+
+      const finishErr = (err) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(err);
+      };
+
+      workerObj.pendingReject = finishErr;
+      workerObj.onStdoutLine = () => {
+        // Piper prints output path on stdout when WAV is flushed
+        finishOk();
+      };
+
+      // Fallback poll in case a Piper build writes the file without flushing stdout
+      pollTimer = setInterval(async () => {
+        if (settled) return;
+        try {
+          const st = await fsAsync.stat(outFile);
+          if (st && st.size > 44) {
+            if (lastSize === st.size) {
+              finishOk();
+            } else {
+              lastSize = st.size;
+            }
+          }
+        } catch (_) {}
+      }, 20);
+
+      timeoutId = setTimeout(() => {
+        finishErr(new Error('WARM_TIMEOUT'));
+      }, 15000);
+
+      try {
+        const payload = JSON.stringify({ text: cleanText, output_file: outFile }) + '\n';
+        workerObj.child.stdin.write(payload, 'utf8');
+      } catch (err) {
+        finishErr(err);
+      }
+    });
+
+    const p = workerObj.queue.then(runTask, runTask);
+    workerObj.queue = p.catch(() => {});
+    try {
+      return await p;
+    } finally {
+      try { await fsAsync.unlink(outFile); } catch (_) {}
     }
+  }
 
-    const modelPaths = getVoiceModelPaths(modelId, getWritableRootDir, path);
-    if (!isVoiceInstalled(modelId, getWritableRootDir, syncFs, path)) {
-      return { ok: false, error: `TTS voice "${modelId}" is not installed`, code: 'NO_MODEL' };
-    }
-
-    const numericRate = Math.max(0.5, Math.min(2.0, Number(rate) || 1.0));
-    const lengthScale = (1.0 / numericRate).toFixed(3);
-    const outFile = path.join(os.tmpdir(), `cmt-tts-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.wav`);
-
+  function _synthesizeOneShot(piperBin, modelPaths, cleanText, lengthScale, outFile, requestId) {
     const args = [
       '--model', modelPaths.onnxPath,
       '--config', modelPaths.jsonPath,
@@ -274,6 +429,45 @@ function createPiperTtsHost(ctx) {
         finish({ ok: false, error: err?.message || String(err) });
       }
     });
+  }
+
+  async function synthesizeToWavBuffer({ text, modelId, rate = 1.0, requestId = '' }) {
+    const cleanText = String(text || '').trim();
+    if (!cleanText) {
+      return { ok: false, error: 'Empty text' };
+    }
+
+    const piperBin = findPiperExecutable({ ROOT_DIR, getWritableRootDir, fsSync: syncFs, path });
+    if (!piperBin) {
+      return { ok: false, error: 'Piper TTS engine is not installed', code: 'NO_ENGINE' };
+    }
+
+    const modelPaths = getVoiceModelPaths(modelId, getWritableRootDir, path);
+    if (!isVoiceInstalled(modelId, getWritableRootDir, syncFs, path)) {
+      return { ok: false, error: `TTS voice "${modelId}" is not installed`, code: 'NO_MODEL' };
+    }
+
+    const numericRate = Math.max(0.5, Math.min(2.0, Number(rate) || 1.0));
+    const lengthScale = (1.0 / numericRate).toFixed(3);
+    const outFile = path.join(os.tmpdir(), `cmt-tts-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.wav`);
+
+    if (supportsJsonInput) {
+      try {
+        return await _synthesizeWarm(piperBin, modelPaths, modelId, cleanText, lengthScale, outFile, requestId);
+      } catch (err) {
+        const msg = err && err.message ? err.message : '';
+        if (msg === 'Piper worker disposed') {
+          return { ok: false, error: 'Aborted' };
+        }
+        // Disable warm mode if binary rejected --json-input or timed out on first use
+        if (warmWorker && /json-input|unknown|unrecognized/i.test(warmWorker.stderrText || '')) {
+          supportsJsonInput = false;
+        }
+        _disposeWarmWorker();
+      }
+    }
+
+    return _synthesizeOneShot(piperBin, modelPaths, cleanText, lengthScale, outFile, requestId);
   }
 
   return {

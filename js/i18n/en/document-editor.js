@@ -553,5 +553,8 @@
   "deEmptyDocSpeech": "Nothing to read aloud.",
   "deAudioExporting": "Synthesizing audio...",
   "deAudioExported": "Audio exported successfully",
-  "deAudioExportFailed": "Audio export failed: "
+  "deAudioExportFailed": "Audio export failed: ",
+  "deEmptyTitle": "Blank Document",
+  "deEmptyHint": "Start typing, load a template, or continue with a blank document.",
+  "deEmptyBlankBtn": "Blank Document"
 });

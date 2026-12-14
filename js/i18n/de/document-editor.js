@@ -553,5 +553,8 @@
   "deEmptyDocSpeech": "Kein Text zum Vorlesen vorhanden.",
   "deAudioExporting": "Audio wird synthetisiert...",
   "deAudioExported": "Audio erfolgreich exportiert",
-  "deAudioExportFailed": "Audio-Export fehlgeschlagen: "
+  "deAudioExportFailed": "Audio-Export fehlgeschlagen: ",
+  "deEmptyTitle": "Leeres Dokument",
+  "deEmptyHint": "Beginnen Sie mit der Eingabe, laden Sie eine Vorlage oder fahren Sie mit einem leeren Dokument fort.",
+  "deEmptyBlankBtn": "Leeres Dokument"
 });
