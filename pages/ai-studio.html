@@ -175,6 +175,22 @@
             <textarea id="ais-context-input" class="ais-textarea" rows="3" data-i18n-placeholder="aisContextPlaceholder" placeholder="Optional reference text, word(s), or excerpt…"></textarea>
           </div>
 
+          <div class="ais-prompt-pills-bar" id="ais-prompt-pills-bar"></div>
+          <div class="ais-pills-editor" id="ais-pills-editor">
+            <div class="ais-row" style="flex-wrap:nowrap;">
+              <input type="text" id="ais-pill-label-input" class="ais-input ais-pill-input-sm" data-i18n-placeholder="aisPillLabelPlaceholder" placeholder="Pill label (e.g. No markdown)" style="flex:0 0 160px;" />
+              <input type="text" id="ais-pill-text-input" class="ais-input ais-pill-input-sm" data-i18n-placeholder="aisPillTextPlaceholder" placeholder="Text to add to prompt…" style="flex:1;" />
+              <button type="button" id="ais-pill-save-btn" class="ais-btn ais-btn-sm ais-btn-green" data-i18n="aisSaveBtn">Save</button>
+              <button type="button" id="ais-pill-reset-btn" class="ais-mini-btn" data-i18n-help="aisPillResetTitle" title="Reset defaults">
+                <img src="../assets/icons/refresh.svg" width="11" height="11" alt="" />
+              </button>
+              <button type="button" id="ais-pill-cancel-btn" class="ais-mini-btn" aria-label="Close">
+                <img src="../assets/icons/close.svg" width="11" height="11" alt="" />
+              </button>
+            </div>
+            <div class="ais-pills-editor-list" id="ais-pills-editor-list"></div>
+          </div>
+
           <div class="ais-prompt-input-wrap">
             <textarea id="ais-question-input" class="ais-textarea" rows="4" data-i18n-placeholder="aisPromptPlaceholder" placeholder="Type your prompt or pick a preset on the left…"></textarea>
             <button type="button" id="ais-mic-btn" class="ais-mic-btn" data-i18n-help="aisMicDictateTitle" data-hover-help="Dictate prompt (Microphone)" aria-pressed="false" aria-label="Dictate prompt">
@@ -319,6 +335,7 @@
   <script src="../js/pages/ai-studio-context.js"></script>
   <script src="../js/pages/ai-studio-markdown.js"></script>
   <script src="../js/pages/ai-studio-voice.js"></script>
+  <script src="../js/pages/ai-studio-pills.js"></script>
   <script src="../js/pages/ai-studio.js"></script>
   <script src="../js/pages/ai-studio-events.js"></script>
 </body>

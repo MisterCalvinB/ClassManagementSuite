@@ -820,3 +820,79 @@ body.ais-body {
   margin: 8px 0;
   overflow-x: auto;
 }
+
+/* Compose Prompt Quick-Modifier Pills */
+.ais-prompt-pills-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ais-prompt-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  background: #ffffff;
+  color: #1e1e1e;
+  border: 1.5px solid #333333;
+  border-radius: 5px;
+  box-shadow: 1.5px 1.5px 0 #555555;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+.ais-prompt-pill:hover {
+  background: #e2c96e;
+  transform: translate(-1px, -1px);
+}
+.ais-prompt-pill.active {
+  background: #6abf8e;
+}
+.ais-pills-editor {
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #f5f5f0;
+  border: 1.5px solid #333333;
+  border-radius: 6px;
+}
+.ais-pills-editor.visible {
+  display: flex;
+}
+.ais-pill-input-sm {
+  padding: 5px 8px;
+  font-size: 0.76rem;
+  border-width: 1.5px;
+}
+.ais-pills-editor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+.ais-pill-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  background: #ffffff;
+  border: 1.5px solid #333333;
+  border-radius: 5px;
+  font-size: 0.74rem;
+}
+.ais-pill-edit-label {
+  font-weight: 800;
+  white-space: nowrap;
+}
+.ais-pill-edit-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #555555;
+}

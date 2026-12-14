@@ -1062,15 +1062,29 @@
     return p;
   }
 
+  var DEFAULT_PROMPT_PILLS = [
+    { id: 'pill-no-md', label: 'No markdown', text: 'Use plain text only with no markdown formatting.' },
+    { id: 'pill-comma', label: 'Comma-separated', text: 'Output as a comma-separated list only.' },
+    { id: 'pill-bullets', label: 'Bullet list', text: 'Format the answer as concise bullet points.' },
+    { id: 'pill-b1', label: 'Simple English', text: 'Use clear, simple CEFR B1-level language.' }
+  ];
+
   function _normalizeStudioConfig(raw) {
     var cfg = (raw && typeof raw === 'object') ? raw : {};
+    var pills = Array.isArray(cfg.promptPills)
+      ? cfg.promptPills.filter(function (p) { return p && typeof p.label === 'string' && typeof p.text === 'string'; }).map(function (p, i) {
+          return { id: String(p.id || ('pill-' + i)), label: p.label, text: p.text };
+        })
+      : DEFAULT_PROMPT_PILLS.map(function (p) { return Object.assign({}, p); });
     return {
       systemPrompt: typeof cfg.systemPrompt === 'string' ? cfg.systemPrompt : '',
       systemPrompts: Array.isArray(cfg.systemPrompts) ? cfg.systemPrompts : [],
       activeSystemPromptId: typeof cfg.activeSystemPromptId === 'string' ? cfg.activeSystemPromptId : '',
       toolActiveSystemPromptIds: (cfg.toolActiveSystemPromptIds && typeof cfg.toolActiveSystemPromptIds === 'object') ? cfg.toolActiveSystemPromptIds : {},
       variationMode: (cfg.variationMode === 'focused' || cfg.variationMode === 'balanced' || cfg.variationMode === 'creative') ? cfg.variationMode : 'balanced',
+      enableThinking: Boolean(cfg.enableThinking),
       customPresets: Array.isArray(cfg.customPresets) ? cfg.customPresets : [],
+      promptPills: pills,
       toolOverrides: (cfg.toolOverrides && typeof cfg.toolOverrides === 'object') ? cfg.toolOverrides : {},
       history: Array.isArray(cfg.history) ? cfg.history : []
     };

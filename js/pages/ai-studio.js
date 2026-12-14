@@ -1204,6 +1204,9 @@
           if (rChk) rChk.checked = Boolean(_studioConfig.enableThinking);
           _renderPresets();
           _syncSysPromptField();
+          if (global.AiStudioPills && typeof global.AiStudioPills.render === 'function') {
+            global.AiStudioPills.render();
+          }
         }
       });
       global.SlmService.onStatusChange(function (evt) {
@@ -1225,6 +1228,9 @@
     _renderPresets();
     _renderHistory();
     _syncSysPromptField();
+    if (global.AiStudioPills && typeof global.AiStudioPills.init === 'function') {
+      global.AiStudioPills.init();
+    }
     _refreshModelChip().then(function () {
       if (global.SlmService && typeof global.SlmService.warmUp === 'function' && (!global.SlmService.isReady || !global.SlmService.isReady())) {
         global.SlmService.warmUp().catch(function () {});
