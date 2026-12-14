@@ -165,14 +165,14 @@ function createPiperTtsHost(ctx) {
   let supportsJsonInput = true;
   let warmWorker = null;
 
-  function _disposeWarmWorker() {
+  function _disposeWarmWorker(reason) {
     if (!warmWorker) return;
     if (warmWorker.idleTimer) {
       clearTimeout(warmWorker.idleTimer);
       warmWorker.idleTimer = null;
     }
     if (warmWorker.pendingReject) {
-      try { warmWorker.pendingReject(new Error('Piper worker disposed')); } catch (_) {}
+      try { warmWorker.pendingReject(new Error(reason || 'Piper worker disposed')); } catch (_) {}
       warmWorker.pendingReject = null;
     }
     if (warmWorker.child) {
@@ -186,7 +186,7 @@ function createPiperTtsHost(ctx) {
     if (!warmWorker) return;
     if (warmWorker.idleTimer) clearTimeout(warmWorker.idleTimer);
     warmWorker.idleTimer = setTimeout(() => {
-      _disposeWarmWorker();
+      _disposeWarmWorker('Piper worker idle');
     }, IDLE_DISPOSE_MS);
   }
 
@@ -197,8 +197,8 @@ function createPiperTtsHost(ctx) {
       activeJobs.delete(requestId);
       return true;
     }
-    if (requestId && warmWorker && warmWorker.activeRequestId === requestId) {
-      _disposeWarmWorker();
+    if (requestId && warmWorker && (warmWorker.activeRequestId === requestId || (warmWorker.queuedIds && warmWorker.queuedIds.has(requestId)))) {
+      _disposeWarmWorker('Piper worker aborted');
       return true;
     }
     if (!requestId) {
@@ -206,7 +206,7 @@ function createPiperTtsHost(ctx) {
         try { job.kill(); } catch (_) {}
       }
       activeJobs.clear();
-      _disposeWarmWorker();
+      _disposeWarmWorker('Piper worker aborted');
       return true;
     }
     return false;
@@ -239,6 +239,7 @@ function createPiperTtsHost(ctx) {
       onStdoutLine: null,
       pendingReject: null,
       activeRequestId: '',
+      queuedIds: new Set(),
       idleTimer: null
     };
     child.stderr.on('data', (chunk) => {
@@ -256,10 +257,10 @@ function createPiperTtsHost(ctx) {
       }
     });
     child.on('error', () => {
-      if (warmWorker === workerObj) _disposeWarmWorker();
+      if (warmWorker === workerObj) _disposeWarmWorker('Piper worker closed');
     });
     child.on('close', () => {
-      if (warmWorker === workerObj) _disposeWarmWorker();
+      if (warmWorker === workerObj) _disposeWarmWorker('Piper worker closed');
     });
     warmWorker = workerObj;
     _resetWarmIdleTimer();
@@ -268,7 +269,9 @@ function createPiperTtsHost(ctx) {
 
   async function _synthesizeWarm(piperBin, modelPaths, modelId, cleanText, lengthScale, outFile, requestId) {
     const workerObj = _ensureWarmWorker(piperBin, modelPaths, modelId, lengthScale);
+    if (requestId && workerObj.queuedIds) workerObj.queuedIds.add(requestId);
     const runTask = () => new Promise((resolve, reject) => {
+      if (requestId && workerObj.queuedIds) workerObj.queuedIds.delete(requestId);
       if (!workerObj.child || workerObj.child.killed || workerObj.child.exitCode !== null) {
         reject(new Error('WARM_DEAD'));
         return;
@@ -456,14 +459,14 @@ function createPiperTtsHost(ctx) {
         return await _synthesizeWarm(piperBin, modelPaths, modelId, cleanText, lengthScale, outFile, requestId);
       } catch (err) {
         const msg = err && err.message ? err.message : '';
-        if (msg === 'Piper worker disposed') {
+        if (msg === 'Piper worker aborted') {
           return { ok: false, error: 'Aborted' };
         }
         // Disable warm mode if binary rejected --json-input or timed out on first use
         if (warmWorker && /json-input|unknown|unrecognized/i.test(warmWorker.stderrText || '')) {
           supportsJsonInput = false;
         }
-        _disposeWarmWorker();
+        _disposeWarmWorker('Piper worker closed');
       }
     }
 

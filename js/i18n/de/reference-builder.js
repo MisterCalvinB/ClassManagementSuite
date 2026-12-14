@@ -181,5 +181,13 @@
   "rbAiSourcePh": "Notizen, Regeln oder Beispiele einfügen...",
   "rbAiNeedTopic": "Bitte geben Sie ein Thema oder Referenznotizen ein.",
   "rbAiSkeletonHint": "Nur Gliederung — Modulinhalt nach dem Einfügen ausfüllen.",
-  "rbAiAppliedToast": "KI-Referenzinhalt eingefügt."
+  "rbAiAppliedToast": "KI-Referenzinhalt eingefügt.",
+  "rbAiFillModuleModalTitle": "Modul mit KI füllen",
+  "rbAiFillTopicModalTitle": "Thema mit KI füllen",
+  "rbAiFillModuleApply": "Dieses Modul füllen",
+  "rbAiFillTopicApply": "Dieses Thema füllen",
+  "rbAiFillModuleBtnTitle": "Modul mit KI füllen",
+  "rbAiFillTopicBtnTitle": "Thema mit KI füllen",
+  "rbCtxAiFillModule": "Modul mit KI füllen…",
+  "rbCtxAiFillTopic": "Thema mit KI füllen…"
 });

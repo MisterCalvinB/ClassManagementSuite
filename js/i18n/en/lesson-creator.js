@@ -609,5 +609,10 @@
   "lcAiSourcePh": "Paste curriculum notes, key vocabulary, or instructions to incorporate...",
   "lcAiNeedTopic": "Please enter a lesson topic or reference notes.",
   "lcAiSkeletonHint": "Outline only — fill in phase details after inserting.",
-  "lcAiAppliedToast": "AI lesson content inserted."
+  "lcAiAppliedToast": "AI lesson content inserted.",
+  "lcAiFillPhaseModalTitle": "Fill Phase with AI",
+  "lcAiFillPhaseApply": "Fill This Phase",
+  "lcAiFillPhaseBtnTitle": "Fill phase with AI",
+  "lcAiFillBtn": "AI Fill",
+  "lcCtxAiFillPhase": "Fill Phase with AI…"
 });

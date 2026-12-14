@@ -609,5 +609,10 @@
   "lcAiSourcePh": "Lehrplanhinweise, Schlüsselwörter oder Anweisungen einfügen...",
   "lcAiNeedTopic": "Bitte geben Sie ein Thema oder Referenznotizen ein.",
   "lcAiSkeletonHint": "Nur Gliederung — Phasendetails nach dem Einfügen ausfüllen.",
-  "lcAiAppliedToast": "KI-Unterrichtsinhalt eingefügt."
+  "lcAiAppliedToast": "KI-Unterrichtsinhalt eingefügt.",
+  "lcAiFillPhaseModalTitle": "Phase mit KI füllen",
+  "lcAiFillPhaseApply": "Diese Phase füllen",
+  "lcAiFillPhaseBtnTitle": "Phase mit KI füllen",
+  "lcAiFillBtn": "KI-Füllen",
+  "lcCtxAiFillPhase": "Phase mit KI füllen…"
 });

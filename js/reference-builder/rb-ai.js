@@ -119,6 +119,22 @@
     var ctx = _getContext();
     var fromLibrary = Boolean(opts.fromLibrary || !ctx.inEditor);
     var app = global.RbApp;
+    var man = app && app.state && app.state.activeManual;
+    var targetChapter = null;
+    var targetModule = null;
+    if (!fromLibrary && man && Array.isArray(man.chapters)) {
+      if (opts.targetChapterId) {
+        targetChapter = man.chapters.find(function (c) { return c.id === opts.targetChapterId; }) || null;
+      }
+      if (opts.targetModuleId) {
+        var activeCh = typeof app._getActiveChapter === 'function' ? app._getActiveChapter() : null;
+        if (activeCh && Array.isArray(activeCh.modules)) {
+          targetModule = activeCh.modules.find(function (m) { return m.id === opts.targetModuleId; }) || null;
+          if (targetModule) targetChapter = activeCh;
+        }
+      }
+    }
+    var isTargetingExisting = Boolean(targetModule || targetChapter);
     var customTypes = (app && app.state && app.state.index && app.state.index.customModuleTypes) || [];
     var allTypes = global.RbModuleTypes.getAllTypes(customTypes);
     var typeOptions = allTypes
@@ -132,19 +148,35 @@
           { id: 'block', label: _t('rbAiModeModule', 'Single Module') }
         ];
 
+    var modalTitle = _t('rbAiModalTitle', 'AI Reference Generator');
+    if (targetModule) modalTitle = _t('rbAiFillModuleModalTitle', 'Fill Module with AI');
+    else if (targetChapter) modalTitle = _t('rbAiFillTopicModalTitle', 'Fill Topic with AI');
+
+    var initialTopic = fromLibrary ? '' : (ctx.chapterTitle || ctx.manualTitle || '');
+    if (targetModule) initialTopic = targetModule.title || (targetChapter && targetChapter.title) || ctx.manualTitle || '';
+    else if (targetChapter) initialTopic = targetChapter.title || ctx.manualTitle || '';
+
     global.AiGeneratorModal.open({
       toolId: 'reference-builder',
-      title: _t('rbAiModalTitle', 'AI Reference Generator'),
-      initialMode: (!fromLibrary && initialMode === 'block') ? 'block' : 'full',
+      title: modalTitle,
+      initialMode: (!fromLibrary && (initialMode === 'block' || targetModule)) ? 'block' : 'full',
       modes: modes,
+      lockMode: isTargetingExisting,
+      hideAppend: isTargetingExisting,
       allowReplace: !fromLibrary,
+      allowReplaceInBlock: Boolean(targetModule),
+      replaceLabel: function () {
+        if (targetModule) return _t('rbAiFillModuleApply', 'Fill This Module');
+        if (targetChapter) return _t('rbAiFillTopicApply', 'Fill This Topic');
+        return _t('aiGenModalReplace', 'Replace Current');
+      },
       initialValues: {
-        topic: fromLibrary ? '' : (ctx.chapterTitle || ctx.manualTitle || ''),
-        level: ctx.level || '',
+        topic: initialTopic,
+        level: (targetChapter && targetChapter.level) || ctx.level || '',
         language: (global.i18n && global.i18n.getCurrentLanguage) ? global.i18n.getCurrentLanguage() : 'en',
         moduleCount: 5,
-        moduleType: 'definition',
-        sourceText: ''
+        moduleType: (targetModule && targetModule.typeId) || 'definition',
+        sourceText: (targetChapter && !targetModule && targetChapter.summary) ? targetChapter.summary : ''
       },
       getContextSummary: function () {
         var c = _getContext();
@@ -331,13 +363,19 @@
         }
 
         var man = app.state.activeManual;
-        var ch = typeof app._getActiveChapter === 'function' ? app._getActiveChapter() : null;
+        var ch = targetChapter || (typeof app._getActiveChapter === 'function' ? app._getActiveChapter() : null);
         if (!man || !ch) return false;
 
-        if (applyMode === 'replace' && norm.mode === 'full') {
+        if (targetModule && norm.modules && norm.modules[0]) {
+          var genMod = norm.modules[0];
+          targetModule.typeId = genMod.typeId || targetModule.typeId;
+          if (genMod.title) targetModule.title = genMod.title;
+          targetModule.data = genMod.data || {};
+        } else if (applyMode === 'replace' && norm.mode === 'full') {
           if (norm.title) ch.title = norm.title;
           if (norm.summary) ch.summary = norm.summary;
           ch.modules = norm.modules.slice();
+          if (targetChapter) app.state.activeChapterId = targetChapter.id;
         } else {
           if (!Array.isArray(ch.modules)) ch.modules = [];
           norm.modules.forEach(function (m) { ch.modules.push(m); });

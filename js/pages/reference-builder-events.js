@@ -88,6 +88,25 @@
       app.closeTopicContextMenu();
     }
 
+    var ctxTopicAi = ev.target.closest('[data-rb-ctx-topic-ai]');
+    if (ctxTopicAi) {
+      var idxTai = parseInt(ctxTopicAi.getAttribute('data-rb-ctx-topic-ai'), 10);
+      var chTai = app.state.activeManual && app.state.activeManual.chapters && app.state.activeManual.chapters[idxTai];
+      if (chTai && typeof root.rbOpenAiGenerator === 'function') {
+        root.rbOpenAiGenerator('full', { targetChapterId: chTai.id });
+      }
+      return;
+    }
+
+    var ctxModAi = ev.target.closest('[data-rb-ctx-mod-ai]');
+    if (ctxModAi) {
+      var mIdAi = ctxModAi.getAttribute('data-rb-ctx-mod-ai');
+      if (mIdAi && typeof root.rbOpenAiGenerator === 'function') {
+        root.rbOpenAiGenerator('block', { targetModuleId: mIdAi });
+      }
+      return;
+    }
+
     var ctxSaveTopic = ev.target.closest('[data-rb-ctx-save-topic]');
     if (ctxSaveTopic) {
       var idxSt = parseInt(ctxSaveTopic.getAttribute('data-rb-ctx-save-topic'), 10);
@@ -633,6 +652,20 @@
       return;
     }
 
+    var chAiEl = ev.target.closest('[data-rb-ch-ai]');
+    if (chAiEl) {
+      var chIdAi = chAiEl.getAttribute('data-rb-ch-ai');
+      if (chIdAi) {
+        app.state.activeChapterId = chIdAi;
+        app.renderOutline();
+        app.renderChapterWorkspace();
+        if (typeof root.rbOpenAiGenerator === 'function') {
+          root.rbOpenAiGenerator('full', { targetChapterId: chIdAi });
+        }
+      }
+      return;
+    }
+
     var selChEl = ev.target.closest('[data-rb-select-chapter]');
     if (selChEl) {
       app.state.activeChapterId = selChEl.getAttribute('data-rb-select-chapter');
@@ -685,6 +718,15 @@
       var fBlock = toggleFieldOptsEl.closest('.rb-field-block');
       var fBar = fBlock && fBlock.querySelector('.rb-field-cust-bar');
       if (fBar) fBar.classList.toggle('is-hidden', !nextFOpen);
+      return;
+    }
+
+    var modAiEl = ev.target.closest('[data-rb-mod-ai]');
+    if (modAiEl) {
+      var modIdAiBtn = modAiEl.getAttribute('data-rb-mod-ai');
+      if (modIdAiBtn && typeof root.rbOpenAiGenerator === 'function') {
+        root.rbOpenAiGenerator('block', { targetModuleId: modIdAiBtn });
+      }
       return;
     }
 

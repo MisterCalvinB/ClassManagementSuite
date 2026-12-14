@@ -1337,12 +1337,18 @@
     speakMessage: function (idx) {
       var msg = _chatMessages[idx];
       if (!msg || !msg.content || !global.TtsService) return;
-      if (global.TtsService.isSpeaking()) {
+      if (global.TtsService.isSpeaking() && this._speakingMsgIdx === idx) {
+        this._speakingMsgIdx = -1;
         global.TtsService.stop();
         return;
       }
+      var self = this;
+      this._speakingMsgIdx = idx;
       global.TtsService.speak(msg.content).then(function (res) {
-        if (res && !res.ok && res.error && typeof global.showToast === 'function') {
+        if (self._speakingMsgIdx === idx && !global.TtsService.isSpeaking()) {
+          self._speakingMsgIdx = -1;
+        }
+        if (res && !res.ok && !res.aborted && res.error && typeof global.showToast === 'function') {
           global.showToast(res.error, true);
         }
       });

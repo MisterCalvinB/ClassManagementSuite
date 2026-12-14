@@ -86,7 +86,7 @@
     return {};
   }
 
-  function openAiGenerator(initialMode) {
+  function openAiGenerator(initialMode, opts) {
     if (global.DevFeatures && typeof global.DevFeatures.isEnabled === 'function' && !global.DevFeatures.isEnabled('aiLessonCreator')) {
       return;
     }
@@ -95,7 +95,10 @@
       return;
     }
 
+    opts = opts || {};
     var ctx = _getContext();
+    var hasTargetPhase = typeof opts.targetPhaseIdx === 'number' && Array.isArray(ctx.sections) && ctx.sections[opts.targetPhaseIdx];
+    var targetSec = hasTargetPhase ? ctx.sections[opts.targetPhaseIdx] : null;
     var actOptions = [{ value: 'auto', label: _t('lcAiActivityAuto', 'Auto (AI chooses)') }];
     ((global.LessonCreatorService && global.LessonCreatorService.DEFAULT_ACTIVITY_TYPES) || []).forEach(function (a) {
       actOptions.push({ value: a.id, label: a.shortName || a.name });
@@ -103,21 +106,27 @@
 
     global.AiGeneratorModal.open({
       toolId: 'lesson-creator',
-      title: _t('lcAiModalTitle', 'AI Lesson Generator'),
-      initialMode: initialMode === 'block' ? 'block' : 'full',
+      title: targetSec ? _t('lcAiFillPhaseModalTitle', 'Fill Phase with AI') : _t('lcAiModalTitle', 'AI Lesson Generator'),
+      initialMode: (initialMode === 'block' || targetSec) ? 'block' : 'full',
       modes: [
         { id: 'full', label: _t('lcAiModeFull', 'Full Lesson Plan') },
         { id: 'block', label: _t('lcAiModePhase', 'Single Phase') }
       ],
+      lockMode: Boolean(targetSec),
+      hideAppend: Boolean(targetSec),
+      allowReplaceInBlock: Boolean(targetSec),
+      replaceLabel: function () {
+        return targetSec ? _t('lcAiFillPhaseApply', 'Fill This Phase') : _t('aiGenModalReplace', 'Replace Current');
+      },
       initialValues: {
-        topic: ctx.title || ctx.unitTopic || '',
+        topic: targetSec ? (targetSec.title || ctx.title || ctx.unitTopic || '') : (ctx.title || ctx.unitTopic || ''),
         level: ctx.yearLevel && ctx.yearLevel !== 'all' ? ctx.yearLevel : '',
         duration: ctx.targetDuration || 60,
         phaseCount: 4,
-        phaseDuration: 15,
-        activityType: 'auto',
+        phaseDuration: targetSec ? (Number(targetSec.duration) || 15) : 15,
+        activityType: (targetSec && targetSec.activityTypeId) ? targetSec.activityTypeId : 'auto',
         language: (global.i18n && global.i18n.getCurrentLanguage) ? global.i18n.getCurrentLanguage() : 'en',
-        sourceText: ''
+        sourceText: targetSec ? (targetSec.objective || '') : ''
       },
       getContextSummary: function () {
         var c = _getContext();
@@ -307,7 +316,7 @@
       },
       onApply: function (norm, applyMode) {
         if (typeof global.lcApplyAiPlan === 'function') {
-          global.lcApplyAiPlan(norm, applyMode);
+          global.lcApplyAiPlan(norm, applyMode, targetSec ? { targetPhaseIdx: opts.targetPhaseIdx } : undefined);
           if (typeof global.showToast === 'function') {
             global.showToast(_t('lcAiAppliedToast', 'AI lesson content inserted.'));
           }

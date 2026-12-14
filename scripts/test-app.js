@@ -1024,6 +1024,74 @@ test('Piper TTS host catalog & TtsService text utilities', () => {
   assert.equal(sandbox.TtsService.detectLanguage('Bonjour, comment allez-vous ?'), 'fr');
   assert.equal(sandbox.TtsService.detectLanguage('Das ist ein schönes Haus.'), 'de');
   assert.equal(sandbox.TtsService.detectLanguage('Ciao, questa è una prova.'), 'it');
+  assert.equal(sandbox.TtsService.detectLanguage('This is a non-linear model per student, not a roll of a die at a café.'), 'en');
+});
+
+test('TtsService.speak keeps using Piper when switching outputs mid-speech', async () => {
+  const ttsCode = fs.readFileSync(path.join(ROOT, 'js', 'shared', 'tts-service.js'), 'utf8');
+  let piperCalls = 0;
+  let webSpeechCalls = 0;
+  let abortedIds = [];
+  const fakeWavB64 = Buffer.from('RIFF' + '\0'.repeat(48)).toString('base64');
+
+  class FakeAudio {
+    constructor() { this.paused = false; this.src = ''; }
+    play() {
+      if (this.onplay) this.onplay();
+      return Promise.resolve();
+    }
+    pause() { this.paused = true; }
+  }
+
+  const sandbox = {
+    window: {},
+    console,
+    setTimeout,
+    clearTimeout,
+    atob: (s) => Buffer.from(s, 'base64').toString('binary'),
+    Blob: class { constructor(parts, opts) { this.parts = parts; this.opts = opts; } },
+    URL: { createObjectURL: () => 'blob:fake', revokeObjectURL: () => {} },
+    Audio: FakeAudio,
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    electronApi: {
+      isElectron: true,
+      ttsGetConfig: async () => ({ ok: true, config: { engine: 'auto', rate: 1.0, voicesByLang: { en: 'en_GB-alba-medium' } } }),
+      ttsListModels: async () => ({ ok: true, hasEngine: true, models: [{ id: 'en_GB-alba-medium', lang: 'en', installed: true }] }),
+      ttsSynthesize: async () => {
+        piperCalls += 1;
+        return { ok: true, wavBase64: fakeWavB64 };
+      },
+      ttsAbort: async (req) => {
+        if (req && req.requestId) abortedIds.push(req.requestId);
+        return { ok: true, aborted: true };
+      }
+    },
+    SpeechSynthesisUtterance: function (t) { this.text = t; },
+    speechSynthesis: {
+      speaking: false,
+      pending: false,
+      paused: false,
+      getVoices: () => [],
+      cancel: () => {},
+      speak: () => { webSpeechCalls += 1; }
+    }
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(ttsCode, sandbox);
+
+  // Start first output (will hang in FakeAudio playback since onended isn't fired yet)
+  const p1 = sandbox.TtsService.speak('First output sentence.');
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(piperCalls, 1);
+  assert.equal(webSpeechCalls, 0);
+
+  // Switch to a second output with words that previously triggered false language detection
+  const p2 = sandbox.TtsService.speak('Second output with non-linear per-student café notes.');
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(piperCalls, 2);
+  assert.equal(webSpeechCalls, 0);
+  sandbox.TtsService.stop();
+  await Promise.all([p1, p2]);
 });
 
 test('TtsService streaming speaks all queued lines sequentially even when speechSynthesis.speaking lags', async () => {

@@ -1355,5 +1355,10 @@
   "tcAiSourcePh": "Lesetext, Vokabelliste oder spezifische Anweisungen einfügen...",
   "tcAiNeedTopic": "Bitte geben Sie ein Testthema oder einen Quelltext ein.",
   "tcAiSkeletonHint": "Nur Gliederung — eigene Aufgabenpunkte nach dem Einfügen ergänzen.",
-  "tcAiAppliedToast": "KI-Testinhalt eingefügt."
+  "tcAiAppliedToast": "KI-Testinhalt eingefügt.",
+  "tcAiFillExModalTitle": "Übung mit KI füllen",
+  "tcAiFillExApply": "Diese Übung füllen",
+  "tcAiFillExBtnTitle": "Übung mit KI füllen",
+  "tcAiFillBtn": "KI-Füllen",
+  "tcCtxAiFillEx": "Übung mit KI füllen…"
 });

@@ -260,13 +260,15 @@
     if (stopBtn) stopBtn.style.display = _state.isGenerating ? 'inline-flex' : 'none';
 
     var hasRes = Boolean(_state.lastNormalized);
+    var showAppend = hasRes && !_config.hideAppend;
     if (appendBtn) {
-      appendBtn.style.display = hasRes ? 'inline-flex' : 'none';
+      appendBtn.style.display = showAppend ? 'inline-flex' : 'none';
       appendBtn.textContent = (_config.appendLabel && _config.appendLabel(_state)) || _t('aiGenModalAppend', 'Append');
     }
-    var allowReplace = hasRes && _state.mode === 'full' && (_config.allowReplace !== false);
+    var allowReplace = hasRes && (_state.mode === 'full' || _config.allowReplaceInBlock === true) && (_config.allowReplace !== false);
     if (replaceBtn) {
       replaceBtn.style.display = allowReplace ? 'inline-flex' : 'none';
+      replaceBtn.classList.toggle('sage', Boolean(_config.hideAppend));
       replaceBtn.textContent = (_config.replaceLabel && _config.replaceLabel(_state)) || _t('aiGenModalReplace', 'Replace Current');
     }
   }
@@ -475,7 +477,7 @@
     var wrap = _overlay.querySelector('[data-aigen-modes]');
     if (!wrap) return;
     var modes = _config.modes || [{ id: 'full', label: _t('aiGenModalFull', 'Full') }];
-    wrap.style.display = modes.length > 1 ? 'inline-flex' : 'none';
+    wrap.style.display = (!_config.lockMode && modes.length > 1) ? 'inline-flex' : 'none';
     wrap.innerHTML = modes.map(function (m) {
       var cls = m.id === _state.mode ? ' active' : '';
       return '<button type="button" class="cmt-aigen-seg-btn' + cls + '" data-aigen-mode="' + _esc(m.id) + '">' + _esc(m.label) + '</button>';

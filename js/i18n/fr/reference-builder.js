@@ -181,5 +181,13 @@
   "rbAiSourcePh": "Collez des notes, règles ou exemples à structurer en modules...",
   "rbAiNeedTopic": "Veuillez saisir un sujet ou des notes de référence.",
   "rbAiSkeletonHint": "Plan uniquement — complétez le contenu du module après insertion.",
-  "rbAiAppliedToast": "Contenu de référence IA inséré."
+  "rbAiAppliedToast": "Contenu de référence IA inséré.",
+  "rbAiFillModuleModalTitle": "Remplir le module avec l'IA",
+  "rbAiFillTopicModalTitle": "Remplir le thème avec l'IA",
+  "rbAiFillModuleApply": "Remplir ce module",
+  "rbAiFillTopicApply": "Remplir ce thème",
+  "rbAiFillModuleBtnTitle": "Remplir le module avec l'IA",
+  "rbAiFillTopicBtnTitle": "Remplir le thème avec l'IA",
+  "rbCtxAiFillModule": "Remplir le module avec l'IA…",
+  "rbCtxAiFillTopic": "Remplir le thème avec l'IA…"
 });

@@ -1355,5 +1355,10 @@
   "tcAiSourcePh": "Incolla un brano di lettura, una lista di vocaboli o istruzioni...",
   "tcAiNeedTopic": "Inserisci un argomento del test o un testo sorgente.",
   "tcAiSkeletonHint": "Solo schema — aggiungi i tuoi elementi dopo l'inserimento.",
-  "tcAiAppliedToast": "Contenuto del test IA inserito."
+  "tcAiAppliedToast": "Contenuto del test IA inserito.",
+  "tcAiFillExModalTitle": "Compila esercizio con IA",
+  "tcAiFillExApply": "Compila questo esercizio",
+  "tcAiFillExBtnTitle": "Compila esercizio con IA",
+  "tcAiFillBtn": "Compila IA",
+  "tcCtxAiFillEx": "Compila esercizio con IA…"
 });

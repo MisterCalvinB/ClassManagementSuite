@@ -1355,5 +1355,10 @@
   "tcAiSourcePh": "Collez un texte de lecture, une liste de vocabulaire ou des consignes...",
   "tcAiNeedTopic": "Veuillez saisir un sujet ou un texte source.",
   "tcAiSkeletonHint": "Plan uniquement — ajoutez vos propres éléments après insertion.",
-  "tcAiAppliedToast": "Contenu de test IA inséré."
+  "tcAiAppliedToast": "Contenu de test IA inséré.",
+  "tcAiFillExModalTitle": "Remplir l'exercice avec l'IA",
+  "tcAiFillExApply": "Remplir cet exercice",
+  "tcAiFillExBtnTitle": "Remplir l'exercice avec l'IA",
+  "tcAiFillBtn": "Remplir IA",
+  "tcCtxAiFillEx": "Remplir l'exercice avec l'IA…"
 });

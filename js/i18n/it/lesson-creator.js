@@ -609,5 +609,10 @@
   "lcAiSourcePh": "Incolla note del programma, vocaboli chiave o istruzioni...",
   "lcAiNeedTopic": "Inserisci un argomento della lezione o delle note.",
   "lcAiSkeletonHint": "Solo schema — compila i dettagli della fase dopo l'inserimento.",
-  "lcAiAppliedToast": "Contenuto della lezione IA inserito."
+  "lcAiAppliedToast": "Contenuto della lezione IA inserito.",
+  "lcAiFillPhaseModalTitle": "Compila fase con IA",
+  "lcAiFillPhaseApply": "Compila questa fase",
+  "lcAiFillPhaseBtnTitle": "Compila fase con IA",
+  "lcAiFillBtn": "Compila IA",
+  "lcCtxAiFillPhase": "Compila fase con IA…"
 });

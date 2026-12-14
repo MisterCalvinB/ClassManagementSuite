@@ -559,6 +559,9 @@ function renderExerciseCards() {
   if (typeof updateCompetenceTargetDropdown === 'function') updateCompetenceTargetDropdown();
   if (typeof updateCriteriaTargetDropdown === 'function') updateCriteriaTargetDropdown();
   if (typeof updateScaleTargetDropdown === 'function') updateScaleTargetDropdown();
+  if (window.DevFeatures && typeof window.DevFeatures.applyVisibility === 'function') {
+    window.DevFeatures.applyVisibility(list);
+  }
 }
 window.tcRenderAllExercises = renderExerciseCards;
 
@@ -1958,11 +1961,18 @@ function tcCardActionsHtml(ex, idx, isOpen) {
   var id = ex.id;
   var T = function (k, d) { return escapeHtml(i18n.t(k) || d); };
   var A = function (k, d) { return escapeAttr(i18n.t(k) || d); };
-  return (isOpen === null ? '' :
+  var isSection = isOpen === null || (ex.type && (ex.type.indexOf('section_') === 0 || ex.type === 'custom_block'));
+  var aiBtnHtml = isSection ? '' :
+    '<button type="button" class="card-settings-btn tc-ai-fill-btn" data-dev-feature="aiTestCreator" onclick="tcOpenAiForExercise(\'' + id + '\')" title="' + A('tcAiFillExBtnTitle', 'Fill exercise with AI') + '">' + tcCardIcon('sparkles') + '<span>' + T('tcAiFillBtn', 'AI Fill') + '</span></button>';
+  var aiMenuHtml = isSection ? '' :
+    '<button type="button" data-dev-feature="aiTestCreator" onclick="tcOpenAiForExercise(\'' + id + '\')">' + T('tcCtxAiFillEx', 'Fill Exercise with AI…') + '</button>';
+  return aiBtnHtml +
+    (isOpen === null ? '' :
     '<button type="button" id="optionsBtn_' + id + '" class="card-settings-btn tc-options-btn' + (isOpen ? ' yellow' : '') + (tcHasExStyle(ex) ? ' has-style' : '') + '" onclick="tcToggleExerciseOptions(\'' + id + '\')">' + tcCardIcon('settings') + '<span>' + T('tcSettings', 'Settings') + '</span></button>') +
     '<div class="card-menu-wrap">' +
       '<button type="button" class="card-btn-icon" onclick="tcToggleCardMenu(\'' + id + '\', event)" title="' + A('tcMoreActions', 'More actions') + '">' + tcCardIcon('dots') + '</button>' +
       '<div class="card-menu" id="cardMenu_' + id + '">' +
+        aiMenuHtml +
         '<button type="button" onclick="tcMoveExercise(' + idx + ', -1)">' + T('tcMoveUp', 'Move up') + '</button>' +
         '<button type="button" onclick="tcMoveExercise(' + idx + ', 1)">' + T('tcMoveDown', 'Move down') + '</button>' +
         '<button type="button" onclick="tcDuplicateExercise(\'' + id + '\')">' + T('tcDuplicate', 'Duplicate') + '</button>' +
@@ -2618,5 +2628,42 @@ window.tcDuplicateSubItem = function (exId, arrayProp, idx) {
     updatePointsBadge();
     tcOnDirty();
   }
+};
+
+window.tcCloseExerciseContextMenu = function () {
+  var m = document.getElementById('tc-ex-context-menu');
+  if (m) m.classList.add('is-hidden');
+};
+
+window.tcOpenExerciseContextMenu = function (x, y, exId, idx) {
+  var exs = (currentTest && Array.isArray(currentTest.exercises)) ? currentTest.exercises : [];
+  var ex = exs[idx];
+  if (!ex || (ex.type && (ex.type.indexOf('section_') === 0 || ex.type === 'custom_block'))) return;
+  var menu = document.getElementById('tc-ex-context-menu');
+  if (!menu) {
+    menu = document.createElement('div');
+    menu.id = 'tc-ex-context-menu';
+    menu.className = 'cmt-ctx-menu is-hidden';
+    document.body.appendChild(menu);
+  }
+  var aiEnabled = !(window.DevFeatures && typeof window.DevFeatures.isEnabled === 'function' && !window.DevFeatures.isEnabled('aiTestCreator'));
+  var t = function (k, d) { return (typeof i18n !== 'undefined' && i18n.t && i18n.t(k) !== k) ? i18n.t(k) : d; };
+  var html = [];
+  if (aiEnabled) {
+    html.push('<button type="button" class="cmt-ctx-item" data-tc-ctx-action="ai-fill-ex" data-tc-id="' + escapeAttr(ex.id) + '" data-tc-idx="' + idx + '">' + escapeHtml(t('tcCtxAiFillEx', 'Fill Exercise with AI…')) + '</button>');
+    html.push('<hr class="cmt-ctx-sep" />');
+  }
+  if (idx > 0) html.push('<button type="button" class="cmt-ctx-item" data-tc-ctx-action="move-up" data-tc-id="' + escapeAttr(ex.id) + '" data-tc-idx="' + idx + '">' + escapeHtml(t('tcMoveUp', 'Move up')) + '</button>');
+  if (idx < exs.length - 1) html.push('<button type="button" class="cmt-ctx-item" data-tc-ctx-action="move-down" data-tc-id="' + escapeAttr(ex.id) + '" data-tc-idx="' + idx + '">' + escapeHtml(t('tcMoveDown', 'Move down')) + '</button>');
+  html.push('<button type="button" class="cmt-ctx-item" data-tc-ctx-action="dup-ex" data-tc-id="' + escapeAttr(ex.id) + '" data-tc-idx="' + idx + '">' + escapeHtml(t('tcDuplicate', 'Duplicate')) + '</button>');
+  html.push('<hr class="cmt-ctx-sep" />');
+  html.push('<button type="button" class="cmt-ctx-item is-danger" data-tc-ctx-action="del-ex" data-tc-id="' + escapeAttr(ex.id) + '" data-tc-idx="' + idx + '">' + escapeHtml(t('tcDelete', 'Delete')) + '</button>');
+  menu.innerHTML = html.join('');
+  menu.classList.remove('is-hidden');
+  var rect = menu.getBoundingClientRect();
+  var left = Math.max(8, Math.min(x, window.innerWidth - Math.max(rect.width, 210) - 8));
+  var top = Math.max(8, Math.min(y, window.innerHeight - Math.max(rect.height, 180) - 8));
+  menu.style.left = left + 'px';
+  menu.style.top = top + 'px';
 };
 

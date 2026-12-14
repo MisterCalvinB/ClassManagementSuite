@@ -5588,6 +5588,14 @@ mark.search-highlight {
   box-shadow: 3px 3px 0 #5b8fcc;
 }
 
+.card-settings-btn.tc-ai-fill-btn {
+  background: #fef08a;
+}
+
+.card-settings-btn.tc-ai-fill-btn:hover {
+  background: #e2c96e;
+}
+
 .card-menu-wrap {
   position: relative;
 }

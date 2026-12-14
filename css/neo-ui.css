@@ -1929,3 +1929,56 @@ button.action-btn:not(.btn-grey):not(.btn-yellow):not(.btn-orange):not(.btn-blue
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+/* ── Shared Light Neobrutalist Floating Context Menu ── */
+.cmt-ctx-menu {
+  position: fixed;
+  z-index: 10050;
+  min-width: 200px;
+  padding: 6px;
+  background: #ffffff;
+  border: 2px solid var(--neo-border-color, #333333);
+  border-radius: var(--neo-radius-md, 8px);
+  box-shadow: var(--neo-shadow-lg, 4px 4px 0 #555555);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: "Lexend", system-ui, sans-serif;
+}
+
+.cmt-ctx-menu.is-hidden {
+  display: none;
+}
+
+.cmt-ctx-item {
+  width: 100%;
+  text-align: left;
+  padding: 6px 10px;
+  background: transparent;
+  border: 1.5px solid transparent;
+  border-radius: 5px;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #1e1e1e;
+  cursor: pointer;
+}
+
+.cmt-ctx-item:hover {
+  background: var(--neo-yellow, #e2c96e);
+  border-color: var(--neo-border-color, #333333);
+}
+
+.cmt-ctx-item.is-danger {
+  color: #9b2c2c;
+}
+
+.cmt-ctx-item.is-danger:hover {
+  background: #f8d7da;
+}
+
+.cmt-ctx-sep {
+  border: none;
+  border-top: 1.5px solid #d8d8d0;
+  margin: 4px 0;
+}

@@ -10,6 +10,7 @@
   var activeRunId = 0;
   var activeAudio = null;
   var activeAudioUrl = '';
+  var activeAudioResolve = null;
   var activeRequestId = '';
   var activeUtterance = null;
   var listeners = [];
@@ -196,15 +197,48 @@
 
   function detectLanguage(text) {
     var s = ' ' + String(text || '').toLowerCase() + ' ';
-    if (/[äöüß]/.test(s) || /\b(der|die|das|und|ist|nicht|ich|sie|hallo|guten|danke)\b/.test(s)) return 'de';
-    if (/[ì]/.test(s) || /\b(il|lo|gli|che|non|per|una|sono|con|ciao|grazie|buongiorno|questa|questo)\b/.test(s)) return 'it';
-    if (/[çêëîïûÿœ]/.test(s) || /\b(le|la|les|des|est|pour|dans|avec|une|bonjour|merci|vous|nous|comment)\b/.test(s)) return 'fr';
-    if (/[àâéèôù]/.test(s)) return 'fr';
+    var scores = { en: 0, fr: 0, de: 0, it: 0 };
+
+    var enWords = s.match(/(?:^|[\s(["'])(the|and|is|are|was|were|that|this|these|those|with|for|from|have|has|had|not|you|your|they|their|which|will|would|could|should|can|to|of|in|on|at|by|or|as|be|an|it|its|we|our|but|if|all|more|when|what|how|there|here|about|into|also|only|some|such|than|then|them|been|being|do|does|did|one|two|use|used|using)(?=[\s.,!?;:)\]"']|$)/g);
+    if (enWords) scores.en += enWords.length;
+
+    var deChars = s.match(/[äöüß]/g);
+    var deWords = s.match(/(?:^|[\s(["'])(der|die|das|und|ist|nicht|ich|sie|ein|eine|mit|für|auf|hallo|guten|danke)(?=[\s.,!?;:)\]"']|$)/g);
+    if (deChars) scores.de += deChars.length * 2;
+    if (deWords) scores.de += deWords.length;
+
+    var itChars = s.match(/[ì]/g);
+    var itWords = s.match(/(?:^|[\s(["'])(il|lo|gli|che|non|per|una|uno|sono|con|della|delle|ciao|grazie|buongiorno|questa|questo)(?=[\s.,!?;:)\]"']|$)/g);
+    if (itChars) scores.it += itChars.length * 2;
+    if (itWords) scores.it += itWords.length;
+
+    var frStrongChars = s.match(/[çêëîïûÿœ]/g);
+    var frChars = s.match(/[àâéèôù]/g);
+    var frWords = s.match(/(?:^|[\s(["'])(le|la|les|des|est|pour|dans|avec|une|un|qui|que|sont|bonjour|merci|vous|nous|comment)(?=[\s.,!?;:)\]"']|$)/g);
+    if (frStrongChars) scores.fr += frStrongChars.length * 2;
+    if (frChars) scores.fr += frChars.length;
+    if (frWords) scores.fr += frWords.length;
+
+    var appLang = '';
     if (global.i18n && typeof global.i18n.getLang === 'function') {
-      var appLang = String(global.i18n.getLang() || 'en').slice(0, 2).toLowerCase();
-      if (LOCALE_MAP[appLang]) return appLang;
+      var rawLang = String(global.i18n.getLang() || 'en').slice(0, 2).toLowerCase();
+      if (LOCALE_MAP[rawLang]) appLang = rawLang;
     }
-    return 'en';
+    if (appLang && scores[appLang] > 0) {
+      scores[appLang] += 0.5;
+    }
+
+    var bestLang = appLang || 'en';
+    var bestScore = 0;
+    var langs = ['en', 'fr', 'de', 'it'];
+    for (var i = 0; i < langs.length; i++) {
+      var code = langs[i];
+      if (scores[code] > bestScore) {
+        bestScore = scores[code];
+        bestLang = code;
+      }
+    }
+    return bestLang;
   }
 
   function _base64ToWavBlob(b64) {
@@ -218,6 +252,11 @@
   }
 
   function _cleanupAudio() {
+    if (activeAudioResolve) {
+      var resFn = activeAudioResolve;
+      activeAudioResolve = null;
+      try { resFn(); } catch (_) {}
+    }
     if (activeAudio) {
       try {
         activeAudio.onplay = null;
@@ -338,6 +377,7 @@
     return new Promise(function (resolve, reject) {
       if (runId !== activeRunId) { resolve(); return; }
       _cleanupAudio();
+      activeAudioResolve = resolve;
       var url = global.URL.createObjectURL(blob);
       activeAudioUrl = url;
       var audio = new global.Audio(url);
@@ -346,10 +386,12 @@
         if (runId === activeRunId) _notifyState('speaking');
       };
       audio.onended = function () {
+        activeAudioResolve = null;
         _cleanupAudio();
         resolve();
       };
       audio.onerror = function () {
+        activeAudioResolve = null;
         if (runId !== activeRunId) {
           resolve();
           return;
@@ -359,12 +401,14 @@
       };
       audio.play().catch(function (err) {
         if (runId !== activeRunId) {
+          activeAudioResolve = null;
           resolve();
           return;
         }
         if (err && err.name === 'AbortError' && state === 'paused') {
           return;
         }
+        activeAudioResolve = null;
         _cleanupAudio();
         reject(err);
       });

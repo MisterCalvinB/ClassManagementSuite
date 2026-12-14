@@ -1728,6 +1728,9 @@
         case 'toggle-expand': lcTogglePhaseExpand(idx); break;
         case 'open-mindmap': lcOpenPhaseMindmapLink(idx); break;
         case 'open-export-phase': lcOpenExportPhaseModal(idx); break;
+        case 'ai-fill-phase':
+          if (typeof window.lcOpenAiGenerator === 'function') window.lcOpenAiGenerator('block', { targetPhaseIdx: idx });
+          break;
         case 'open-split': lcOpenSplitModal(idx); break;
         case 'dup-phase': lcDuplicatePhase(idx); break;
         case 'del-phase': lcDeletePhase(idx); break;
@@ -1813,6 +1816,54 @@
       e.dataTransfer.setData('application/json', JSON.stringify({ type: 'wordbank-item', itemIdx: origIdx }));
       e.dataTransfer.setData('text/plain', 'wordbank:' + origIdx);
       e.dataTransfer.effectAllowed = 'copy';
+    });
+
+    document.addEventListener('contextmenu', function (e) {
+      var list = document.getElementById('phaseCardsList');
+      if (!list || !list.contains(e.target)) return;
+      if (e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      var card = e.target.closest('.phase-card');
+      if (!card) return;
+      var idx = parseInt(card.dataset.index, 10);
+      if (isNaN(idx)) return;
+      e.preventDefault();
+      if (typeof window.lcOpenPhaseContextMenu === 'function') {
+        window.lcOpenPhaseContextMenu(e.clientX, e.clientY, idx);
+      }
+    });
+
+    document.addEventListener('click', function (e) {
+      var ctxBtn = e.target.closest('#lc-phase-context-menu [data-lc-ctx-action]');
+      if (ctxBtn) {
+        var act = ctxBtn.getAttribute('data-lc-ctx-action');
+        var idx = parseInt(ctxBtn.getAttribute('data-lc-idx'), 10);
+        if (typeof window.lcClosePhaseContextMenu === 'function') window.lcClosePhaseContextMenu();
+        if (!isNaN(idx)) {
+          if (act === 'ai-fill-phase' && typeof window.lcOpenAiGenerator === 'function') {
+            window.lcOpenAiGenerator('block', { targetPhaseIdx: idx });
+          } else if (act === 'dup-phase' && typeof lcDuplicatePhase === 'function') {
+            lcDuplicatePhase(idx);
+          } else if (act === 'open-split' && typeof lcOpenSplitModal === 'function') {
+            lcOpenSplitModal(idx);
+          } else if (act === 'move-up' && typeof lcMovePhaseRelative === 'function') {
+            lcMovePhaseRelative(idx, -1);
+          } else if (act === 'move-down' && typeof lcMovePhaseRelative === 'function') {
+            lcMovePhaseRelative(idx, 1);
+          } else if (act === 'del-phase' && typeof lcDeletePhase === 'function') {
+            lcDeletePhase(idx);
+          }
+        }
+        return;
+      }
+      if (!e.target.closest('#lc-phase-context-menu') && typeof window.lcClosePhaseContextMenu === 'function') {
+        window.lcClosePhaseContextMenu();
+      }
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && typeof window.lcClosePhaseContextMenu === 'function') {
+        window.lcClosePhaseContextMenu();
+      }
     });
   }
   if (document.readyState === 'loading') {

@@ -1355,5 +1355,10 @@
   "tcAiSourcePh": "Paste reading passage, vocabulary list, or specific instructions...",
   "tcAiNeedTopic": "Please enter a test topic or source text.",
   "tcAiSkeletonHint": "Outline only — add your own items after inserting.",
-  "tcAiAppliedToast": "AI test content inserted."
+  "tcAiAppliedToast": "AI test content inserted.",
+  "tcAiFillExModalTitle": "Fill Exercise with AI",
+  "tcAiFillExApply": "Fill This Exercise",
+  "tcAiFillExBtnTitle": "Fill exercise with AI",
+  "tcAiFillBtn": "AI Fill",
+  "tcCtxAiFillEx": "Fill Exercise with AI…"
 });

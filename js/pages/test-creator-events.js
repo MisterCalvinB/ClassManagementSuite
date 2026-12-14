@@ -2836,6 +2836,53 @@
       var handler = function (event) { tcClosePdfZoomModal() };
       el.addEventListener('click', handler);
     })();
+
+    document.addEventListener('contextmenu', function (e) {
+      var list = document.getElementById('exerciseCardsList');
+      if (!list || !list.contains(e.target)) return;
+      if (e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      var card = e.target.closest('.exercise-card-item');
+      if (!card) return;
+      var exId = card.getAttribute('data-id');
+      var idx = parseInt(card.getAttribute('data-index'), 10);
+      if (!exId || isNaN(idx)) return;
+      if (card.className.indexOf('section-card-') !== -1) return;
+      e.preventDefault();
+      if (typeof window.tcOpenExerciseContextMenu === 'function') {
+        window.tcOpenExerciseContextMenu(e.clientX, e.clientY, exId, idx);
+      }
+    });
+
+    document.addEventListener('click', function (e) {
+      var ctxBtn = e.target.closest('#tc-ex-context-menu [data-tc-ctx-action]');
+      if (ctxBtn) {
+        var act = ctxBtn.getAttribute('data-tc-ctx-action');
+        var exId = ctxBtn.getAttribute('data-tc-id');
+        var idx = parseInt(ctxBtn.getAttribute('data-tc-idx'), 10);
+        if (typeof window.tcCloseExerciseContextMenu === 'function') window.tcCloseExerciseContextMenu();
+        if (act === 'ai-fill-ex' && exId && typeof window.tcOpenAiForExercise === 'function') {
+          window.tcOpenAiForExercise(exId);
+        } else if (act === 'move-up' && !isNaN(idx) && typeof tcMoveExercise === 'function') {
+          tcMoveExercise(idx, -1);
+        } else if (act === 'move-down' && !isNaN(idx) && typeof tcMoveExercise === 'function') {
+          tcMoveExercise(idx, 1);
+        } else if (act === 'dup-ex' && exId && typeof tcDuplicateExercise === 'function') {
+          tcDuplicateExercise(exId);
+        } else if (act === 'del-ex' && exId && typeof tcDeleteExercise === 'function') {
+          tcDeleteExercise(exId);
+        }
+        return;
+      }
+      if (!e.target.closest('#tc-ex-context-menu') && typeof window.tcCloseExerciseContextMenu === 'function') {
+        window.tcCloseExerciseContextMenu();
+      }
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && typeof window.tcCloseExerciseContextMenu === 'function') {
+        window.tcCloseExerciseContextMenu();
+      }
+    });
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', bindEvents);

@@ -1,6 +1,9 @@
 // Live Audit Console & Verbose Diagnostic Logging IPC module
 'use strict';
 
+const os = require('os');
+const { execFile } = require('child_process');
+
 function registerAuditIpc(ctx) {
   const {
     app,
@@ -41,6 +44,8 @@ function registerAuditIpc(ctx) {
   let _lastWorkingSetMB = 0;
   let _lastRssMB = 0;
   let _lastSpikeTs = { cpu: 0, memory: 0, 'event-loop': 0 };
+  let _llamaPerfCache = { pid: 0, cpuPct: 0, workingSetMB: 0, ts: 0, lastCpuMs: 0, lastSampleTs: 0 };
+  let _llamaPerfInFlight = false;
   const _perfHistory = [];
   const _spikes = [];
   const _peaks = {
@@ -260,7 +265,14 @@ function registerAuditIpc(ctx) {
   function _buildRemedyHint(kind, metrics, correlated) {
     const counts = Object.create(null);
     let slowItem = null;
-    let hasAiEvent = Boolean(metrics && (metrics.topProcess === 'ai-host.html' || metrics.topProcess === 'ai-studio.html'));
+    let hasAiEvent = Boolean(
+      metrics && (
+        metrics.topProcess === 'ai-host.html' ||
+        metrics.topProcess === 'ai-studio.html' ||
+        metrics.topProcess === 'llama-server' ||
+        metrics.topProcess === 'llama-server (GGUF)'
+      )
+    );
     for (let i = 0; i < correlated.length; i++) {
       const ev = correlated[i];
       const key = `${ev.source}:${ev.level}`;
@@ -269,7 +281,8 @@ function registerAuditIpc(ctx) {
         ev.level === 'ai' ||
         ev.source === 'ai-host' ||
         ev.source === 'ai-host.html' ||
-        /\[(SlmWorker|SlmService|SLM|Whisper|SpeechTranscriber|AiHost|AiStudio|AiStudioPopover|AiSystemPromptModal|BoardAI|DocEditorAI|AI)\]/i.test(ev.message || '')
+        ev.source === 'llama-server' ||
+        /\[(SlmWorker|SlmService|SLM|GGUF|LlamaServer|Whisper|SpeechTranscriber|AiHost|AiStudio|AiStudioPopover|AiSystemPromptModal|BoardAI|DocEditorAI|AI)\]|llama-server|\.gguf/i.test(ev.message || '')
       ) {
         hasAiEvent = true;
       }
@@ -278,7 +291,7 @@ function registerAuditIpc(ctx) {
       }
     }
     if (hasAiEvent && (kind === 'cpu' || kind === 'memory' || kind === 'event-loop')) {
-      return `AI model activity (SLM/Whisper) detected during ${kind} spike (${metrics.cpuPct}% CPU, ${metrics.workingSetMB} MB RAM). Consider switching to a lighter model tier or unloading idle AI workers.`;
+      return `AI model activity (SLM/GGUF/Whisper) detected during ${kind} spike (${metrics.cpuPct}% CPU, ${metrics.workingSetMB} MB RAM). Consider switching to a lighter model tier or unloading idle AI workers.`;
     }
     if (kind === 'slow-ipc' && slowItem) {
       return `Slow IPC (${slowItem.durationMs}ms) from ${slowItem.source}: consider offloading heavy disk/CPU work to a worker thread or chunking the payload.`;
@@ -341,6 +354,69 @@ function registerAuditIpc(ctx) {
     }
   }
 
+  function _refreshLlamaPerfAsync(pid) {
+    const numPid = Number(pid);
+    if (!numPid || numPid <= 0 || _llamaPerfInFlight) return;
+    const now = Date.now();
+    if (_llamaPerfCache.pid === numPid && (now - _llamaPerfCache.ts) < 2500) return;
+
+    _llamaPerfInFlight = true;
+    const finish = () => { _llamaPerfInFlight = false; };
+
+    if (process.platform === 'win32') {
+      const psCmd = `$p = Get-Process -Id ${numPid} -ErrorAction SilentlyContinue; if ($p) { "$($p.WorkingSet64),$($p.TotalProcessorTime.TotalMilliseconds)" }`;
+      execFile(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-Command', psCmd],
+        { timeout: 2000, windowsHide: true },
+        (err, stdout) => {
+          finish();
+          if (err || !stdout) return;
+          const parts = String(stdout).trim().split(',');
+          if (parts.length < 2) return;
+          const wsBytes = Number(parts[0]);
+          const totalCpuMs = Number(parts[1]);
+          if (!Number.isFinite(wsBytes) || !Number.isFinite(totalCpuMs)) return;
+
+          const sampleNow = Date.now();
+          let cpuPct = 0;
+          if (_llamaPerfCache.pid === numPid && _llamaPerfCache.lastSampleTs > 0 && totalCpuMs >= _llamaPerfCache.lastCpuMs) {
+            const elapsedMs = Math.max(100, sampleNow - _llamaPerfCache.lastSampleTs);
+            const cpuCount = Math.max(1, (os.cpus() || []).length);
+            cpuPct = Math.round(((totalCpuMs - _llamaPerfCache.lastCpuMs) / (elapsedMs * cpuCount)) * 1000) / 10;
+            if (!Number.isFinite(cpuPct) || cpuPct < 0) cpuPct = 0;
+          }
+          _llamaPerfCache = {
+            pid: numPid,
+            cpuPct,
+            workingSetMB: Math.round(wsBytes / (1024 * 1024)),
+            ts: sampleNow,
+            lastCpuMs: totalCpuMs,
+            lastSampleTs: sampleNow
+          };
+        }
+      );
+    } else {
+      execFile('ps', ['-p', String(numPid), '-o', 'rss=,pcpu='], { timeout: 2000 }, (err, stdout) => {
+        finish();
+        if (err || !stdout) return;
+        const parts = String(stdout).trim().split(/\s+/);
+        if (parts.length < 2) return;
+        const rssKB = parseFloat(parts[0]);
+        const cpuPct = parseFloat(parts[1]);
+        const sampleNow = Date.now();
+        _llamaPerfCache = {
+          pid: numPid,
+          cpuPct: Number.isFinite(cpuPct) ? Math.round(cpuPct * 10) / 10 : 0,
+          workingSetMB: Number.isFinite(rssKB) ? Math.round(rssKB / 1024) : 0,
+          ts: sampleNow,
+          lastCpuMs: 0,
+          lastSampleTs: sampleNow
+        };
+      });
+    }
+  }
+
   function _samplePerf() {
     if (!isAuditActive()) return;
     const nowTs = Date.now();
@@ -372,6 +448,25 @@ function registerAuditIpc(ctx) {
           topProcScore = score;
           topProcName = label;
         }
+      }
+    } catch (_) {}
+
+    try {
+      const aiHost = typeof getAiHostState === 'function' ? getAiHostState() : null;
+      const llamaPid = aiHost && aiHost.llamaServer && aiHost.llamaServer.running ? aiHost.llamaServer.pid : 0;
+      if (llamaPid > 0) {
+        _refreshLlamaPerfAsync(llamaPid);
+        if (_llamaPerfCache.pid === llamaPid && (nowTs - _llamaPerfCache.ts) < 15000) {
+          totalCpu += _llamaPerfCache.cpuPct;
+          totalWorkingSetKB += _llamaPerfCache.workingSetMB * 1024;
+          const llamaScore = _llamaPerfCache.cpuPct * 4 + (_llamaPerfCache.workingSetMB / 10);
+          if (llamaScore > topProcScore) {
+            topProcScore = llamaScore;
+            topProcName = 'llama-server (GGUF)';
+          }
+        }
+      } else if (_llamaPerfCache.pid !== 0) {
+        _llamaPerfCache = { pid: 0, cpuPct: 0, workingSetMB: 0, ts: 0, lastCpuMs: 0, lastSampleTs: 0 };
       }
     } catch (_) {}
 

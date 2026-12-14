@@ -273,7 +273,7 @@
     };
   }
 
-  function openAiGenerator(initialMode) {
+  function openAiGenerator(initialMode, opts) {
     if (global.DevFeatures && typeof global.DevFeatures.isEnabled === 'function' && !global.DevFeatures.isEnabled('aiTestCreator')) {
       return;
     }
@@ -282,7 +282,12 @@
       return;
     }
 
+    opts = opts || {};
     var ctx = _getContext();
+    var targetEx = null;
+    if (opts.targetExerciseId && typeof currentTest !== 'undefined' && currentTest && Array.isArray(currentTest.exercises)) {
+      targetEx = currentTest.exercises.find(function (e) { return e.id === opts.targetExerciseId; }) || null;
+    }
     var typeOptions = [
       { value: 'mcq', label: _t('tcTypeMcq', 'Multiple Choice (MCQ)') },
       { value: 'cloze', label: _t('tcTypeCloze', 'Cloze / Gap Fill') },
@@ -298,21 +303,27 @@
 
     global.AiGeneratorModal.open({
       toolId: 'test-creator',
-      title: _t('tcAiModalTitle', 'AI Test Generator'),
-      initialMode: initialMode === 'block' ? 'block' : 'full',
+      title: targetEx ? _t('tcAiFillExModalTitle', 'Fill Exercise with AI') : _t('tcAiModalTitle', 'AI Test Generator'),
+      initialMode: (initialMode === 'block' || targetEx) ? 'block' : 'full',
       modes: [
         { id: 'full', label: _t('tcAiModeFull', 'Full Test') },
         { id: 'block', label: _t('tcAiModeExercise', 'Single Exercise') }
       ],
+      lockMode: Boolean(targetEx),
+      hideAppend: Boolean(targetEx),
+      allowReplaceInBlock: Boolean(targetEx),
+      replaceLabel: function () {
+        return targetEx ? _t('tcAiFillExApply', 'Fill This Exercise') : _t('aiGenModalReplace', 'Replace Current');
+      },
       initialValues: {
-        topic: ctx.scope || ctx.title || '',
+        topic: targetEx ? (targetEx.title || ctx.scope || ctx.title || '') : (ctx.scope || ctx.title || ''),
         level: '',
         language: (global.i18n && global.i18n.getCurrentLanguage) ? global.i18n.getCurrentLanguage() : 'en',
         exerciseCount: 4,
         targetPoints: ctx.targetPoints || 20,
-        exerciseType: 'mcq',
+        exerciseType: (targetEx && SUPPORTED_TYPES.indexOf(targetEx.type) !== -1) ? targetEx.type : 'mcq',
         itemCount: 4,
-        sourceText: ''
+        sourceText: targetEx ? (targetEx.instructions || '') : ''
       },
       getContextSummary: function () {
         var c = _getContext();
@@ -479,7 +490,14 @@
       },
       onApply: function (norm, applyMode) {
         if (typeof currentTest === 'undefined' || !currentTest) return false;
-        if (applyMode === 'replace' && norm.mode === 'full') {
+        if (targetEx && norm.exercises && norm.exercises[0]) {
+          var genEx = norm.exercises[0];
+          targetEx.type = genEx.type || targetEx.type;
+          if (genEx.title) targetEx.title = genEx.title;
+          if (genEx.instructions !== undefined) targetEx.instructions = genEx.instructions;
+          if (genEx.points) targetEx.points = genEx.points;
+          targetEx.content = genEx.content || {};
+        } else if (applyMode === 'replace' && norm.mode === 'full') {
           if (norm.title) currentTest.title = norm.title;
           if (norm.scope) currentTest.scope = norm.scope;
           currentTest.exercises = norm.exercises.slice();
@@ -503,4 +521,7 @@
   }
 
   global.tcOpenAiGenerator = openAiGenerator;
+  global.tcOpenAiForExercise = function (exerciseId) {
+    openAiGenerator('block', { targetExerciseId: exerciseId });
+  };
 })(typeof window !== 'undefined' ? window : this);

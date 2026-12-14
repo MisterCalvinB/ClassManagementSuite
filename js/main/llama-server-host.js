@@ -157,6 +157,7 @@ function createLlamaServerHost(ctx) {
   let startingKey = '';
   let idleTimer = null;
   let activeGenerations = 0;
+  let lastEmit = null;
   const activeControllers = new Map(); // requestId -> AbortController
   const abortedRequests = new Set();
 
@@ -181,7 +182,7 @@ function createLlamaServerHost(ctx) {
         resetIdleTimer();
         return;
       }
-      stopServer(null).then(() => {
+      stopServer(lastEmit).then(() => {
         _log('ai', 'llama-server disposed after idle timeout to free RAM.');
       }).catch(() => {});
     }, IDLE_DISPOSE_MS);
@@ -304,6 +305,7 @@ function createLlamaServerHost(ctx) {
   }
 
   async function ensureServer(modelId, basePath, modelMeta, emit) {
+    if (typeof emit === 'function') lastEmit = emit;
     const ggufPath = resolveModelGgufPath(modelId, basePath, modelMeta);
     if (!ggufPath) {
       const err = new Error(`No .gguf model file found for [${modelId}].`);
@@ -407,6 +409,9 @@ function createLlamaServerHost(ctx) {
             isLoading = false;
             if (code && code !== 0) {
               _log('error', `llama-server exited unexpectedly with code ${code}`);
+            }
+            if (typeof lastEmit === 'function') {
+              try { lastEmit({ type: 'disposed' }); } catch (_) {}
             }
           }
         });
@@ -743,7 +748,17 @@ function createLlamaServerHost(ctx) {
     generate,
     abort,
     isRunning: () => Boolean(proc && !proc.killed),
-    getActiveModelId: () => activeModelId
+    getActiveModelId: () => activeModelId,
+    getState: () => ({
+      running: Boolean(proc && !proc.killed),
+      pid: proc && !proc.killed && proc.pid ? proc.pid : 0,
+      port: proc && !proc.killed ? port : 0,
+      isReady: Boolean(isReady && proc && !proc.killed),
+      isLoading: Boolean(isLoading),
+      modelId: activeModelId || '',
+      ggufFile: activeModelPath ? path.basename(activeModelPath) : '',
+      activeGenerations
+    })
   };
 }
 

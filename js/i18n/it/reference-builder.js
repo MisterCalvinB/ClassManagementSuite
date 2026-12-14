@@ -181,5 +181,13 @@
   "rbAiSourcePh": "Incolla note, regole o esempi da strutturare in moduli...",
   "rbAiNeedTopic": "Inserisci un argomento o delle note di riferimento.",
   "rbAiSkeletonHint": "Solo schema — compila il contenuto del modulo dopo l'inserimento.",
-  "rbAiAppliedToast": "Contenuto di riferimento IA inserito."
+  "rbAiAppliedToast": "Contenuto di riferimento IA inserito.",
+  "rbAiFillModuleModalTitle": "Compila modulo con IA",
+  "rbAiFillTopicModalTitle": "Compila argomento con IA",
+  "rbAiFillModuleApply": "Compila questo modulo",
+  "rbAiFillTopicApply": "Compila questo argomento",
+  "rbAiFillModuleBtnTitle": "Compila modulo con IA",
+  "rbAiFillTopicBtnTitle": "Compila argomento con IA",
+  "rbCtxAiFillModule": "Compila modulo con IA…",
+  "rbCtxAiFillTopic": "Compila argomento con IA…"
 });

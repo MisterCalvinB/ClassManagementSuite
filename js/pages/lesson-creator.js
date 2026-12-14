@@ -1801,6 +1801,7 @@
         '<div class="phase-actions-group">',
         (isCompact ? ('  <button type="button" class="icon-btn" data-lc-action="toggle-expand" data-lc-idx="' + idx + '" title="' + (isExpanded ? (i18n.t('lcCollapseDetails') || 'Collapse Details') : (i18n.t('lcExpandDetails') || 'Expand Details')) + '" style="font-weight:800;display:inline-flex;align-items:center;gap:3px;background:' + (isExpanded ? 'var(--neo-yellow)' : '#fff') + ';"><span>' + (isExpanded ? ('▲ ' + i18n.t('lcLessBtn')) : ('▼ ' + i18n.t('lcMoreBtn'))) + '</span></button>') : ''),
         (sec.boardFile ? ('  <button type="button" class="icon-btn" data-lc-action="open-mindmap" data-lc-idx="' + idx + '" style="display:inline-flex;align-items:center;gap:3px;background:#fef08a;border:1.5px solid #000;font-weight:800;" title="' + escapeHtml(sec.boardFile + (sec.boardNodeId ? (' (' + sec.boardNodeId + ')') : '')) + '"><img src="../assets/icons/links.svg" class="btn-icon btn-icon-xs" alt=""><span>[BOARD: ' + escapeHtml(sec.boardFile.replace(/\.(js|json)$/i, '')) + ']</span></button>') : ('  <button type="button" class="icon-btn" data-lc-action="open-mindmap" data-lc-idx="' + idx + '" title="' + (i18n.t('lcLinkBoardTitle') || 'Link to Board mindmap') + '" style="display:inline-flex;align-items:center;gap:3px;"><img src="../assets/icons/links.svg" class="btn-icon btn-icon-xs" alt=""><span>' + (i18n.t('lcLinkBoardBtn') || 'Mindmap') + '</span></button>')),
+        '  <button type="button" class="icon-btn" data-lc-action="ai-fill-phase" data-lc-idx="' + idx + '" data-dev-feature="aiLessonCreator" title="' + escapeHtml(i18n.t('lcAiFillPhaseBtnTitle') || 'Fill phase with AI') + '" style="display:inline-flex;align-items:center;gap:3px;background:#fef08a;"><img src="../assets/icons/sparkles.svg" class="btn-icon btn-icon-xs" alt=""><span>' + escapeHtml(i18n.t('lcAiFillBtn') || 'AI Fill') + '</span></button>',
         '  <button type="button" class="icon-btn" data-lc-action="open-export-phase" data-lc-idx="' + idx + '" title="' + (i18n.t('lcExportPhaseBtnTitle') || 'Add phase to database') + '" style="display:inline-flex;align-items:center;gap:3px;"><img src="../assets/icons/save.svg" class="btn-icon btn-icon-xs" alt=""><span>' + (i18n.t('lcExportPhaseBtn') || 'Add to DB') + '</span></button>',
         '  <button class="icon-btn" data-lc-action="open-split" data-lc-idx="' + idx + '" title="Split Phase">Split</button>',
         '  <button class="icon-btn" data-lc-action="dup-phase" data-lc-idx="' + idx + '" title="Duplicate Phase">Duplicate</button>',
@@ -1860,6 +1861,9 @@
     list.querySelectorAll('.phase-input, .phase-textarea').forEach(function (el) {
       lcAutoResizeField(el);
     });
+    if (window.DevFeatures && typeof window.DevFeatures.applyVisibility === 'function') {
+      window.DevFeatures.applyVisibility(list);
+    }
   }
 
   function buildActivityPills(selectedId, phaseIndex) {
@@ -9866,13 +9870,64 @@
       competences: compNames,
       existingPhases: Array.isArray(currentPlan.sections) ? currentPlan.sections.map(function (s) {
         return { title: s.title || '', duration: s.duration || 10 };
-      }) : []
+      }) : [],
+      sections: Array.isArray(currentPlan.sections) ? currentPlan.sections : []
     };
   };
 
-  window.lcApplyAiPlan = function (norm, applyMode) {
+  window.lcClosePhaseContextMenu = function () {
+    var m = document.getElementById('lc-phase-context-menu');
+    if (m) m.classList.add('is-hidden');
+  };
+
+  window.lcOpenPhaseContextMenu = function (x, y, idx) {
+    var secs = (currentPlan && Array.isArray(currentPlan.sections)) ? currentPlan.sections : [];
+    if (idx < 0 || idx >= secs.length) return;
+    var menu = document.getElementById('lc-phase-context-menu');
+    if (!menu) {
+      menu = document.createElement('div');
+      menu.id = 'lc-phase-context-menu';
+      menu.className = 'cmt-ctx-menu is-hidden';
+      document.body.appendChild(menu);
+    }
+    var aiEnabled = !(window.DevFeatures && typeof window.DevFeatures.isEnabled === 'function' && !window.DevFeatures.isEnabled('aiLessonCreator'));
+    var t = function (k, d) { return (typeof i18n !== 'undefined' && i18n.t && i18n.t(k) !== k) ? i18n.t(k) : d; };
+    var html = [];
+    if (aiEnabled) {
+      html.push('<button type="button" class="cmt-ctx-item" data-lc-ctx-action="ai-fill-phase" data-lc-idx="' + idx + '">' + escapeHtml(t('lcCtxAiFillPhase', 'Fill Phase with AI…')) + '</button>');
+      html.push('<hr class="cmt-ctx-sep" />');
+    }
+    html.push('<button type="button" class="cmt-ctx-item" data-lc-ctx-action="dup-phase" data-lc-idx="' + idx + '">' + escapeHtml(t('lcDuplicate', 'Duplicate')) + '</button>');
+    html.push('<button type="button" class="cmt-ctx-item" data-lc-ctx-action="open-split" data-lc-idx="' + idx + '">' + escapeHtml(t('lcSplit', 'Split')) + '</button>');
+    if (idx > 0) html.push('<button type="button" class="cmt-ctx-item" data-lc-ctx-action="move-up" data-lc-idx="' + idx + '">' + escapeHtml(t('lcMovePhaseUp', 'Move Up')) + '</button>');
+    if (idx < secs.length - 1) html.push('<button type="button" class="cmt-ctx-item" data-lc-ctx-action="move-down" data-lc-idx="' + idx + '">' + escapeHtml(t('lcMovePhaseDown', 'Move Down')) + '</button>');
+    html.push('<hr class="cmt-ctx-sep" />');
+    html.push('<button type="button" class="cmt-ctx-item is-danger" data-lc-ctx-action="del-phase" data-lc-idx="' + idx + '">' + escapeHtml(t('lcDelete', 'Delete')) + '</button>');
+    menu.innerHTML = html.join('');
+    menu.classList.remove('is-hidden');
+    var rect = menu.getBoundingClientRect();
+    var left = Math.max(8, Math.min(x, window.innerWidth - Math.max(rect.width, 210) - 8));
+    var top = Math.max(8, Math.min(y, window.innerHeight - Math.max(rect.height, 180) - 8));
+    menu.style.left = left + 'px';
+    menu.style.top = top + 'px';
+  };
+
+  window.lcApplyAiPlan = function (norm, applyMode, opts) {
     if (!norm) return;
-    if (applyMode === 'replace' && norm.mode === 'full') {
+    if (opts && typeof opts.targetPhaseIdx === 'number' && Array.isArray(currentPlan.sections) && currentPlan.sections[opts.targetPhaseIdx] && norm.sections && norm.sections[0]) {
+      var target = currentPlan.sections[opts.targetPhaseIdx];
+      var src = norm.sections[0];
+      if (src.title) target.title = src.title;
+      if (src.duration) target.duration = src.duration;
+      if (src.activityTypeId) target.activityTypeId = src.activityTypeId;
+      if (src.interactionTypeId) target.interactionTypeId = src.interactionTypeId;
+      target.objective = src.objective || '';
+      target.teacherAction = src.teacherAction || '';
+      target.studentAction = src.studentAction || '';
+      target.resources = src.resources || '';
+      target.assessmentStrategy = src.assessmentStrategy || '';
+      target.differentiation = src.differentiation || '';
+    } else if (applyMode === 'replace' && norm.mode === 'full') {
       if (norm.title) currentPlan.title = norm.title;
       if (norm.unitTopic) currentPlan.unitTopic = norm.unitTopic;
       if (norm.bigIdea) currentPlan.bigIdea = norm.bigIdea;

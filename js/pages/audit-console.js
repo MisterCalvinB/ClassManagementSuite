@@ -25,6 +25,9 @@
     isLoading: false,
     isGenerating: false,
     activeModelId: '',
+    activeBackend: 'onnx',
+    configuredGgufFile: '',
+    llamaServer: null,
     progress: 0,
     lastLoadDurationMs: 0,
     hostWindowOpen: false,
@@ -383,20 +386,23 @@
   function _renderAiStatus() {
     if (!els.statAi) return;
     const parts = [];
-    const slmModel = _aiHostState.activeModelId || _aiConfiguredSlm;
+    const llama = _aiHostState.llamaServer;
+    const isLlama = _aiHostState.activeBackend === 'llama.cpp' || Boolean(llama && llama.running);
+    const slmModel = (llama && llama.running && llama.modelId) || _aiHostState.activeModelId || _aiConfiguredSlm;
     if (slmModel) {
       let stateLabel = _t('auditAiCold', 'Cold');
-      if (_aiHostState.isGenerating || (_aiHostState.activeRequests && _aiHostState.activeRequests > 0)) {
+      if (_aiHostState.isGenerating || (_aiHostState.activeRequests && _aiHostState.activeRequests > 0) || (llama && llama.activeGenerations > 0)) {
         stateLabel = _t('auditAiGenerating', 'Generating');
-      } else if (_aiHostState.isLoading) {
+      } else if (_aiHostState.isLoading || (llama && llama.isLoading)) {
         const pct = Math.round(_aiHostState.progress || 0);
-        stateLabel = `${_t('auditAiLoading', 'Loading')} ${pct}%`;
-      } else if (_aiHostState.isReady) {
+        stateLabel = pct > 0 ? `${_t('auditAiLoading', 'Loading')} ${pct}%` : _t('auditAiLoading', 'Loading');
+      } else if (_aiHostState.isReady || (llama && llama.isReady)) {
         stateLabel = _t('auditAiReady', 'Ready');
       } else if (_aiHostState.error) {
         stateLabel = _t('auditAiError', 'Error');
       }
-      parts.push(`SLM:${slmModel} (${stateLabel})`);
+      const prefix = isLlama ? 'GGUF' : 'SLM';
+      parts.push(`${prefix}:${slmModel} (${stateLabel})`);
     }
     if (_aiConfiguredWhisper) {
       parts.push(`Whisper:${_aiConfiguredWhisper}`);
@@ -405,6 +411,15 @@
     const pill = els.statAi.closest('.stat-pill');
     if (pill) {
       const details = [];
+      if (slmModel) {
+        details.push(isLlama ? 'Backend: llama.cpp (GGUF)' : 'Backend: ONNX');
+      }
+      if (llama && llama.running) {
+        details.push(`llama-server: PID ${llama.pid} (:${llama.port})`);
+        if (llama.ggufFile) details.push(`File: ${llama.ggufFile}`);
+      } else if (_aiHostState.configuredGgufFile) {
+        details.push(`File: ${_aiHostState.configuredGgufFile}`);
+      }
       if (_aiHostState.hostWindowOpen) details.push('AI Host: active');
       if (_aiHostState.lastLoadDurationMs > 0) details.push(`Load: ${_aiHostState.lastLoadDurationMs}ms`);
       if (_aiHostState.error) details.push(`Error: ${_aiHostState.error}`);
@@ -417,6 +432,9 @@
     _aiHostState.isReady = Boolean(aiHost.isReady);
     _aiHostState.isLoading = Boolean(aiHost.isLoading);
     if (aiHost.activeModelId) _aiHostState.activeModelId = aiHost.activeModelId;
+    if (aiHost.activeBackend) _aiHostState.activeBackend = aiHost.activeBackend;
+    if (typeof aiHost.configuredGgufFile === 'string') _aiHostState.configuredGgufFile = aiHost.configuredGgufFile;
+    if (aiHost.llamaServer !== undefined) _aiHostState.llamaServer = aiHost.llamaServer;
     if (typeof aiHost.progress === 'number') _aiHostState.progress = aiHost.progress;
     if (typeof aiHost.lastLoadDurationMs === 'number') _aiHostState.lastLoadDurationMs = aiHost.lastLoadDurationMs;
     _aiHostState.hostWindowOpen = Boolean(aiHost.hostWindowOpen);
@@ -761,6 +779,7 @@
     if (window.Desktop && typeof window.Desktop.onSlmHostEvent === 'function') {
       unsubs.push(window.Desktop.onSlmHostEvent((ev) => {
         if (!ev || !ev.type) return;
+        if (ev.backend) _aiHostState.activeBackend = ev.backend;
         if (ev.type === 'model-loading') {
           _aiHostState.isReady = false;
           _aiHostState.isLoading = true;
@@ -777,6 +796,7 @@
           _aiHostState.progress = 100;
           if (ev.modelId) _aiHostState.activeModelId = ev.modelId;
           if (typeof ev.loadDurationMs === 'number') _aiHostState.lastLoadDurationMs = ev.loadDurationMs;
+          _refreshAiStatus();
         } else if (ev.type === 'model-error') {
           _aiHostState.isReady = false;
           _aiHostState.isLoading = false;
@@ -785,6 +805,7 @@
           _aiHostState.isReady = false;
           _aiHostState.isLoading = false;
           _aiHostState.isGenerating = false;
+          _aiHostState.llamaServer = null;
         } else if (ev.type === 'generate-token') {
           _aiHostState.isGenerating = true;
         } else if (ev.type === 'generate-result' || ev.type === 'generate-aborted' || ev.type === 'generate-error') {

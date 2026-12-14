@@ -132,6 +132,9 @@
         '</article>'
       );
     }).join('');
+    if (root.DevFeatures && typeof root.DevFeatures.applyVisibility === 'function') {
+      root.DevFeatures.applyVisibility(list);
+    }
   }
 
   function showLibraryView() {
@@ -192,6 +195,7 @@
           '<span class="rb-outline-label">' + (idx + 1) + '. ' + _esc(ch.title || 'Topic') + '</span>' +
           '<span class="rb-outline-actions">' +
             '<span class="rb-chip">' + (ch.modules ? ch.modules.length : 0) + '</span>' +
+            '<button type="button" class="rb-btn rb-btn-sm rb-outline-btn rb-btn-amber" data-rb-ch-ai="' + _esc(ch.id) + '" data-dev-feature="aiReferenceBuilder" title="' + _esc(_t('rbAiFillTopicBtnTitle', 'Fill topic with AI')) + '"><img src="../assets/icons/sparkles.svg" class="rb-btn-icon" alt="" /></button>' +
             demoteBtn +
             '<button type="button" class="rb-btn rb-btn-sm rb-outline-btn" data-rb-ch-up="' + idx + '" title="Move topic up">↑</button>' +
             '<button type="button" class="rb-btn rb-btn-sm rb-outline-btn" data-rb-ch-down="' + idx + '" title="Move topic down">↓</button>' +
@@ -200,6 +204,9 @@
         '</div>'
       );
     }).join('');
+    if (root.DevFeatures && typeof root.DevFeatures.applyVisibility === 'function') {
+      root.DevFeatures.applyVisibility(list);
+    }
   }
 
   function _renderQuizFieldHtml(modId, fieldKey, quizObj) {
@@ -432,6 +439,7 @@
               '<optgroup label="' + _esc(_t('rbOptGroupHierarchy', 'Hierarchy')) + '">' + hierOptionsHtml + '</optgroup>' +
             '</select>' +
             '<input type="text" class="rb-input rb-mod-title-input" value="' + _esc(mod.title || '') + '" placeholder="Module title" data-rb-mod-title="' + _esc(mod.id) + '" />' +
+            '<button type="button" class="rb-btn rb-btn-sm rb-btn-amber" data-rb-mod-ai="' + _esc(mod.id) + '" data-dev-feature="aiReferenceBuilder" title="' + _esc(_t('rbAiFillModuleBtnTitle', 'Fill module with AI')) + '"><img src="../assets/icons/sparkles.svg" class="rb-btn-icon" alt="" /></button>' +
             '<button type="button" class="rb-btn rb-btn-sm' + (isModStyleOpen ? ' rb-btn-amber' : '') + '" data-rb-toggle-mod-style="' + _esc(mod.id) + '" title="' + _esc(_t('rbModStyleToggleTitle', 'Module layout & style options')) + '"><img src="../assets/icons/palette.svg" class="rb-btn-icon" alt="" /></button>' +
             '<button type="button" class="rb-btn rb-btn-sm" data-rb-mod-dup="' + idx + '" title="' + _esc(_t('rbDuplicateModuleTitle', 'Duplicate module')) + '"><img src="../assets/icons/copy.svg" class="rb-btn-icon" alt="" /></button>' +
             '<button type="button" class="rb-btn rb-btn-sm" data-rb-mod-up="' + idx + '" title="Move up">↑</button>' +
@@ -456,6 +464,9 @@
         '</section>'
       );
     }).join('');
+    if (root.DevFeatures && typeof root.DevFeatures.applyVisibility === 'function') {
+      root.DevFeatures.applyVisibility(listEl);
+    }
   }
 
   async function _buildExportPreviewHtml() {
@@ -633,6 +644,9 @@
       var cls = c === selected ? 'rb-color-swatch is-selected' : 'rb-color-swatch';
       return '<button type="button" class="' + cls + '" style="background:' + c + '" data-rb-pick-color="' + kind + '|' + c + '"></button>';
     }).join('');
+    if (root.DevFeatures && typeof root.DevFeatures.applyVisibility === 'function') {
+      root.DevFeatures.applyVisibility(list);
+    }
   }
 
   function openNewManualModal() {
@@ -685,6 +699,9 @@
         '</div>'
       );
     }).join('');
+    if (root.DevFeatures && typeof root.DevFeatures.applyVisibility === 'function') {
+      root.DevFeatures.applyVisibility(list);
+    }
   }
 
   function openExportModal() {
@@ -746,6 +763,9 @@
         '</div>'
       );
     }).join('');
+    if (root.DevFeatures && typeof root.DevFeatures.applyVisibility === 'function') {
+      root.DevFeatures.applyVisibility(list);
+    }
   }
 
   function closeAllModals() {
@@ -779,7 +799,9 @@
     var chs = state.activeManual && state.activeManual.chapters;
     if (!chs || chIdx < 0 || chIdx >= chs.length) return;
     var canRemove = chs.length > 1;
+    var aiEnabled = !(root.DevFeatures && typeof root.DevFeatures.isEnabled === 'function' && !root.DevFeatures.isEnabled('aiReferenceBuilder'));
     _showContextMenuAt(x, y,
+      (aiEnabled ? '<button type="button" class="rb-context-item" data-rb-ctx-topic-ai="' + chIdx + '">' + _esc(_t('rbCtxAiFillTopic', 'Fill Topic with AI…')) + '</button><hr class="rb-context-sep" />' : '') +
       '<button type="button" class="rb-context-item" data-rb-ctx-save-topic="' + chIdx + '">' + _esc(_t('rbCtxSaveTopicDb', 'Save Topic to Database')) + '</button>' +
       '<button type="button" class="rb-context-item" data-rb-ctx-insert-topic="' + chIdx + '">' + _esc(_t('rbCtxInsertTopicDb', 'Insert Topic from Database…')) + '</button>' +
       '<hr class="rb-context-sep" />' +
@@ -800,7 +822,9 @@
       var active = t.id === mod.typeId ? ' is-active-opt' : '';
       return '<button type="button" class="rb-context-item' + active + '" data-rb-ctx-mod-type="' + _esc(mod.id) + '|' + _esc(t.id) + '">' + _esc(_t(t.nameKey, t.defaultName)) + '</button>';
     }).join('');
+    var aiEnabled = !(root.DevFeatures && typeof root.DevFeatures.isEnabled === 'function' && !root.DevFeatures.isEnabled('aiReferenceBuilder'));
     _showContextMenuAt(x, y,
+      (aiEnabled ? '<button type="button" class="rb-context-item" data-rb-ctx-mod-ai="' + _esc(mod.id) + '">' + _esc(_t('rbCtxAiFillModule', 'Fill Module with AI…')) + '</button><hr class="rb-context-sep" />' : '') +
       '<button type="button" class="rb-context-item" data-rb-ctx-mod-dup="' + modIdx + '">' + _esc(_t('rbDuplicateModuleTitle', 'Duplicate module')) + '</button>' +
       '<div class="rb-context-submenu-wrap">' +
         '<button type="button" class="rb-context-item rb-context-sub-trigger">' + _esc(_t('rbCtxChangeType', 'Change Type')) + ' ›</button>' +
@@ -887,6 +911,9 @@
         '</div>'
       );
     }).join('');
+    if (root.DevFeatures && typeof root.DevFeatures.applyVisibility === 'function') {
+      root.DevFeatures.applyVisibility(list);
+    }
   }
 
   function openSavedTopicsModal() {

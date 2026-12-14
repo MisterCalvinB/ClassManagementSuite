@@ -181,5 +181,13 @@
   "rbAiSourcePh": "Paste notes, rules, or examples to structure into reference modules...",
   "rbAiNeedTopic": "Please enter a topic or reference notes.",
   "rbAiSkeletonHint": "Outline only — fill in module content after inserting.",
-  "rbAiAppliedToast": "AI reference content inserted."
+  "rbAiAppliedToast": "AI reference content inserted.",
+  "rbAiFillModuleModalTitle": "Fill Module with AI",
+  "rbAiFillTopicModalTitle": "Fill Topic with AI",
+  "rbAiFillModuleApply": "Fill This Module",
+  "rbAiFillTopicApply": "Fill This Topic",
+  "rbAiFillModuleBtnTitle": "Fill module with AI",
+  "rbAiFillTopicBtnTitle": "Fill topic with AI",
+  "rbCtxAiFillModule": "Fill Module with AI…",
+  "rbCtxAiFillTopic": "Fill Topic with AI…"
 });

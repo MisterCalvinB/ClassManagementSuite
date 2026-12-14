@@ -609,5 +609,10 @@
   "lcAiSourcePh": "Collez des notes du programme, du vocabulaire clé ou des consignes...",
   "lcAiNeedTopic": "Veuillez saisir un sujet de leçon ou des notes.",
   "lcAiSkeletonHint": "Plan uniquement — complétez les détails de la phase après insertion.",
-  "lcAiAppliedToast": "Contenu de leçon IA inséré."
+  "lcAiAppliedToast": "Contenu de leçon IA inséré.",
+  "lcAiFillPhaseModalTitle": "Remplir la phase avec l'IA",
+  "lcAiFillPhaseApply": "Remplir cette phase",
+  "lcAiFillPhaseBtnTitle": "Remplir la phase avec l'IA",
+  "lcAiFillBtn": "Remplir IA",
+  "lcCtxAiFillPhase": "Remplir la phase avec l'IA…"
 });

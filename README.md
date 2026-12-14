@@ -1540,6 +1540,7 @@ Neobrutalist instructional design studio for constructing structured, competency
 - **Class Group Inheritance**: Selecting a class automatically inherits scheduled timetable period duration, subject, and year/CEFR levels.
 - **Export to Board Mindmaps**: Non-destructively export or append lesson phase clusters as structured nodes directly into [Board](#boardhtml) constellation mindmaps.
 - **Multi-Format Export with Granular Competence Field Selection**: Export formatted lesson plan documents to **HTML**, **DOCX**, **Markdown (.md)**, printable **PDF**, or curriculum coverage **CSV** and multi-sheet **Excel (.xlsx / .ods)**. A dedicated **Competence Details to Include** sub-panel lets you customize exactly which competence fields appear in exports (Competence Code, Title & Name, Base Description, Detailed Description Lines, Level/Tier Badge, Category Tags, Keywords/Tags, and Notes/Comments, with 1-click presets for *All Fields*, *Standard*, and *Code & Title*). Full support for the **Horizontal Landscape Table** layout with interactively resizable columns, natural word wrapping without mid-word breaking, and clean shadow-free competence chips. Destination selection allows saving directly to the `to-print` folder or using the native file picker, and universal completion dialogs provide one-click **Open File**, **Open Folder**, and **Open with Document Editor** (for HTML and Markdown files).
+- **Per-Phase AI Fill & Context Menu** *(Developer & Beta Features)*: Click **AI Fill** on any lesson phase header—or right-click a phase card (`Fill Phase with AI…`, Duplicate, Split, Move, Delete)—to populate that phase in-place using the local AI generator (`js/pages/lesson-creator-ai.js`).
 
 ---
 
@@ -1608,6 +1609,7 @@ Neobrutalist test and exam authoring studio for creating printable assessments, 
   - **Editable DOCX & LibreOffice Writer (.odt)**: Exact PDF parity formatting with resolved custom stylesheets (`user/export-css/*.css`), Word MSO page sections, embedded pictures (`Pictures/` in ODT), Neobrutalist cards, student metadata tables, and crisp ruled writing lines across open questions and essays.
   - **Markdown & Semantic HTML**: Clean structured markup with A4 sheet screen emulation, Lexend typography, ruled lines, and KaTeX math support.
   - **Universal Completion Modal**: Standardized dialog offering **Open File**, **Open Folder**, and **Open with Document Editor** (for HTML, Markdown, ODT, and DOCX files).
+- **Per-Exercise AI Fill & Context Menu** *(Developer & Beta Features)*: Click **AI Fill** on any exercise card header, choose **Fill Exercise with AI…** in the card overflow menu, or right-click an exercise card (also offering Move Up/Down, Duplicate, Delete) to populate that exercise in-place using the local AI generator (`js/test-creator/tc-ai.js`).
 
 ---
 
@@ -1620,6 +1622,7 @@ Modular reference manual and textbook builder organized by **Subjects → Refere
 - **Built-in & Custom Module Types**: Includes Definition, Rule/Grammar Point, Example, Tip, Warning, Procedure, Comparison Table, Picture/Diagram, Video Embed, Interactive Quiz (inline + `customQuizzes` bank importer), CMT Tool Link (`LinksService`), and Summary—plus a **Custom Module Type Builder** for custom fields, colors, and icons.
 - **Global Search & Deep Linking**: Indexed in `QuickSwitcher` (`Ctrl+K`) and Launcher Global Search, and deep-linkable via `cmt:reference:<manualId>[#<moduleId>]`.
 - **4-Format Export**: Export to interactive **HTML** (self-checking quizzes), print-ready **PDF**, **Markdown (`.md`)**, and **OpenDocument Text (`.odt`)** with `ExportStylesService` themes.
+- **Per-Module & Per-Topic AI Fill** *(Developer & Beta Features)*: Click the AI button on any topic in the outline or any module card header—or right-click a topic or module (`Fill Topic with AI…` / `Fill Module with AI…`)—to populate that item in-place using the local AI generator (`js/reference-builder/rb-ai.js`).
 
 ---
 
