@@ -1151,12 +1151,40 @@
       inp.placeholder = t('typeAnswer');
       var chk = el('button', 'sg-btn sg-btn-sage', t('check'));
       chk.type = 'button';
+      var accepted = [item.removedWord];
+      var pushExtra = function (val) {
+        if (!val) return;
+        if (Array.isArray(val)) val.forEach(pushExtra);
+        else if (typeof val === 'string') val.split(/[,;/|]+/).forEach(function (p) { if (p.trim()) accepted.push(p.trim()); });
+      };
+      pushExtra(item.acceptedAnswers);
+      pushExtra(item.answers);
+      var seenAns = Object.create(null);
+      accepted = accepted.filter(function (a) {
+        var s = String(a || '').trim();
+        var k = normText(s);
+        if (!s || !k || seenAns[k]) return false;
+        seenAns[k] = true;
+        return true;
+      });
+      var allAnsText = accepted.join(' / ');
+
+      var locked = false;
       chk.addEventListener('click', function () {
-        if (normText(inp.value) === normText(item.removedWord)) {
-          score++; showRewardToast(); shell.markUsed(item.removedWord, true); idx++; draw();
+        if (locked) return;
+        locked = true;
+        var valNorm = normText(inp.value);
+        if (valNorm && accepted.some(function (a) { return normText(a) === valNorm; })) {
+          score++; showRewardToast(); shell.markUsed(item.removedWord, true);
+          if (accepted.length > 1) {
+            shell.body.appendChild(el('div', 'sg-feedback sg-feedback-ok', allAnsText));
+            setTimeout(function () { idx++; draw(); }, 900);
+          } else {
+            idx++; draw();
+          }
         } else {
           shell.markUsed(item.removedWord, false);
-          shell.body.appendChild(el('div', 'sg-feedback sg-feedback-err', t('wrong') + ' ' + item.removedWord));
+          shell.body.appendChild(el('div', 'sg-feedback sg-feedback-err', t('wrong') + ' ' + allAnsText));
           setTimeout(function () { idx++; draw(); }, 1000);
         }
       });

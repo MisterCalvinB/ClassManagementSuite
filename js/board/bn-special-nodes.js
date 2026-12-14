@@ -3106,14 +3106,28 @@
         const bw = _cs.width;
         const bh = _cs.height;
 
+        const noteRects = (typeof window.conGetNotes === 'function' ? window.conGetNotes() : ((typeof conNotes !== 'undefined') ? conNotes : []))
+          .filter(n => n && !n.hidden)
+          .map(n => {
+            const el = (typeof window.wnGetNoteElementById === 'function')
+              ? window.wnGetNoteElementById(n.id)
+              : document.querySelector(`.con-word-note[data-id="${n.id}"]`);
+            const nw = (n._cachedW > 0) ? n._cachedW : ((el && el.offsetWidth > 0) ? (n._cachedW = el.offsetWidth) : (typeof n.width === 'number' && n.width > 0 ? n.width : 120));
+            const nh = (n._cachedH > 0) ? n._cachedH : ((el && el.offsetHeight > 0) ? (n._cachedH = el.offsetHeight) : (typeof n.height === 'number' && n.height > 0 ? n.height : 80));
+            return { x: Number(n.x) || 0, y: Number(n.y) || 0, w: nw, h: nh };
+          });
+
         function overlaps(tx, ty) {
-          return conNodes.some(n => {
+          const hitNode = conNodes.some(n => {
             if (excludeId && n.id === excludeId) return false;
             const nw = (n.el && n.el.offsetWidth) || 80;
             const nh = (n.el && n.el.offsetHeight) || 32;
             return !(tx + estW + pad <= n.x || tx >= n.x + nw + pad ||
               ty + estH + pad <= n.y || ty >= n.y + nh + pad);
           });
+          if (hitNode) return true;
+          return noteRects.some(nr => !(tx + estW + pad <= nr.x || tx >= nr.x + nr.w + pad ||
+            ty + estH + pad <= nr.y || ty >= nr.y + nr.h + pad));
         }
 
         function clamp(tx, ty) {
@@ -3148,14 +3162,28 @@
         const bw = _cs.width;
         const bh = _cs.height;
 
+        const noteRects = (typeof window.conGetNotes === 'function' ? window.conGetNotes() : ((typeof conNotes !== 'undefined') ? conNotes : []))
+          .filter(n => n && !n.hidden)
+          .map(n => {
+            const el = (typeof window.wnGetNoteElementById === 'function')
+              ? window.wnGetNoteElementById(n.id)
+              : document.querySelector(`.con-word-note[data-id="${n.id}"]`);
+            const nw = (n._cachedW > 0) ? n._cachedW : ((el && el.offsetWidth > 0) ? (n._cachedW = el.offsetWidth) : (typeof n.width === 'number' && n.width > 0 ? n.width : 120));
+            const nh = (n._cachedH > 0) ? n._cachedH : ((el && el.offsetHeight > 0) ? (n._cachedH = el.offsetHeight) : (typeof n.height === 'number' && n.height > 0 ? n.height : 80));
+            return { x: Number(n.x) || 0, y: Number(n.y) || 0, w: nw, h: nh };
+          });
+
         function overlaps(tx, ty) {
-          return conNodes.some(n => {
+          const hitNode = conNodes.some(n => {
             if (excludeId && n.id === excludeId) return false;
             const nw = (n.el && n.el.offsetWidth) || 80;
             const nh = (n.el && n.el.offsetHeight) || 32;
             return !(tx + estW + pad <= n.x || tx >= n.x + nw + pad ||
               ty + estH + pad <= n.y || ty >= n.y + nh + pad);
           });
+          if (hitNode) return true;
+          return noteRects.some(nr => !(tx + estW + pad <= nr.x || tx >= nr.x + nr.w + pad ||
+            ty + estH + pad <= nr.y || ty >= nr.y + nr.h + pad));
         }
 
         function clamp(tx, ty) {
@@ -5677,11 +5705,14 @@
         conRedrawEdges();
       };
 
-      window.conCtxToggleAnnotation = function (type) {
-        if (!conCtxNodeId) return;
-        const node = conNodes.find(n => n.id === conCtxNodeId);
+      window.conCtxToggleAnnotation = function (type, explicitTarget) {
+        let node = explicitTarget || null;
+        if (!node) {
+          if (!conCtxNodeId) return;
+          node = conNodes.find(n => n.id === conCtxNodeId);
+        }
         if (!node) return;
-        const baseWord = node.baseWord || node.el.dataset.baseWord || node.el.textContent.trim();
+        const baseWord = node.baseWord || (node.el && node.el.dataset && node.el.dataset.baseWord) || (node.el && node.el.textContent.trim()) || '';
         const dbEntries = conLookupDbEntries(baseWord, node.dbWord);
 
         if (type === 'translation') {

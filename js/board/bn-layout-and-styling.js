@@ -654,14 +654,18 @@
         if (newId) conAddEdge(newId, node.id);
       };
 
-      window.conCtxAddRelated = function (relation) {
-        if (!conCtxNodeId) return;
-        const node = conNodes.find(n => n.id === conCtxNodeId);
+      window.conCtxAddRelated = function (relation, explicitTarget) {
+        let node = explicitTarget || null;
+        if (!node) {
+          if (!conCtxNodeId) return;
+          node = conNodes.find(n => n.id === conCtxNodeId);
+        }
         if (!node) { conCtxClose(); return; }
-        const matched = conGetNodeDbEntries(node);
+        const wordStr = node.baseWord || (node.el && node.el.textContent.trim()) || '';
+        const matched = node.isNoteTarget ? [] : conGetNodeDbEntries(node);
         const entries = (matched && matched.length)
           ? matched.map(m => m.entry).filter(Boolean)
-          : conLookupDbEntries(node.baseWord || (node.el && node.el.textContent.trim()));
+          : conLookupDbEntries(wordStr, node.dbWord);
 
         const wordsSet = new Set();
         entries.forEach(dbWord => {
@@ -750,7 +754,7 @@
         _conRelPickerWords = words.slice();
         _conRelPickerAiSet = new Set();
 
-        const wordStr = node.baseWord || node.el.textContent.trim();
+        const wordStr = node.baseWord || (node.el && node.el.textContent.trim()) || '';
         document.getElementById('con-rel-picker-title').textContent =
           relation === 'synonyms' ? 'Add Synonyms' : 'Add Antonyms';
         document.getElementById('con-rel-picker-word-badge').textContent = wordStr;
@@ -833,9 +837,12 @@
           ? conGetBoardCanvasSize(brd)
           : { width: Math.max(brd.clientWidth || 0, brd.scrollWidth || 0), height: Math.max(brd.clientHeight || 0, brd.scrollHeight || 0) };
         const bw = _cs.width, bh = _cs.height;
-        const originX = node.x + (node.el.offsetWidth || 80) / 2;
-        const originY = node.y + (node.el.offsetHeight || 36) / 2;
-        const radius = 110;
+        const srcW = (node.el && node.el.offsetWidth) || 80;
+        const srcH = (node.el && node.el.offsetHeight) || 36;
+        const originX = node.x + srcW / 2;
+        const originY = node.y + srcH / 2;
+        const minClearRadius = node.isNoteTarget ? (Math.hypot(srcW / 2, srcH / 2) + 32) : 0;
+        const radius = Math.max(110, minClearRadius);
         const count = selected.length;
 
         selected.forEach((word, i) => {
@@ -870,7 +877,7 @@
             id, el, x: nx, y: ny,
             dbWord: dbMatch ? dbMatch.word : null,
             baseWord: dbMatch ? dbMatch.word : word,
-            sourceWord: node.baseWord || node.el.textContent.trim(), relation
+            sourceWord: node.baseWord || (node.el && node.el.textContent.trim()) || '', relation
           });
           conAttachNodeEvents(id, el);
           conAddEdge(node.id, id);
@@ -879,6 +886,7 @@
 
       // ---- Word Network ----
       let _conNetworkNodeId = null;
+      let _conNetworkSourceTarget = null;
       let _conNetworkDepth = 1;
       let _conNetworkCatWords = {}; // catKey -> string[]
       let _conNetworkAiWords = {};  // catKey -> Set<string (lowercase)>
@@ -1001,23 +1009,27 @@
         }
       }
 
-      window.conCtxOpenNetworkModal = function () {
-        if (!conCtxNodeId) return;
-        const node = conNodes.find(n => n.id === conCtxNodeId);
+      window.conCtxOpenNetworkModal = function (explicitTarget) {
+        let node = explicitTarget || null;
+        if (!node) {
+          if (!conCtxNodeId) return;
+          node = conNodes.find(n => n.id === conCtxNodeId);
+        }
         if (!node) { conCtxClose(); return; }
-        const matched = conGetNodeDbEntries(node);
+        const wordStr = node.baseWord || (node.el && node.el.textContent.trim()) || '';
+        const matched = node.isNoteTarget ? [] : conGetNodeDbEntries(node);
         const entries = (matched && matched.length)
           ? matched.map(m => m.entry).filter(Boolean)
-          : conLookupDbEntries(node.baseWord || (node.el && node.el.textContent.trim()));
+          : conLookupDbEntries(wordStr, node.dbWord);
 
         conCtxClose();
         _conNetworkNodeId = node.id;
+        _conNetworkSourceTarget = node;
         _conNetworkDepth = 1;
         _conNetworkCatWords = {};
         _conNetworkAiWords = {};
         _conNetworkChipDeselected.clear();
 
-        const wordStr = node.baseWord || node.el.textContent.trim() || '';
         document.querySelectorAll('.con-network-depth-btn').forEach(b => {
           b.classList.toggle('active', Number(b.dataset.depth) === 1);
         });
@@ -1084,6 +1096,7 @@
         }
         document.getElementById('con-network-overlay').classList.remove('active');
         _conNetworkNodeId = null;
+        _conNetworkSourceTarget = null;
       };
 
       window.conNetworkSetDepth = function (d) {
@@ -1105,13 +1118,14 @@
         const depth0CatWords = _conNetworkCatWords;
         const depth0AiWords = _conNetworkAiWords;
         const srcNodeId = _conNetworkNodeId;
+        const srcSourceTarget = _conNetworkSourceTarget;
         const maxDepth = _conNetworkDepth;
         window.conNetworkClose();
 
         if (!Object.keys(enabledCats).length) return;
 
         // Optional Save to Vocab DB for AI-generated items
-        const srcNodeForDb = conNodes.find(n => n.id === srcNodeId);
+        const srcNodeForDb = conNodes.find(n => n.id === srcNodeId) || srcSourceTarget;
         if (srcNodeForDb && window.BoardAiPickers && window.BoardAiPickers.isSaveToDbEnabled()) {
           const patch = {};
           _CON_NETWORK_CATS.forEach(cat => {
@@ -1150,8 +1164,8 @@
         // visitedInBFS tracks only words queued/created in THIS run to prevent cycles.
         // Pre-existing words are NOT seeded here so they can still be linked.
         const visitedInBFS = new Set();
-        const srcNode0 = conNodes.find(n => n.id === srcNodeId);
-        if (srcNode0) visitedInBFS.add((srcNode0.baseWord || srcNode0.el.textContent.trim()).toLowerCase());
+        const srcNode0 = conNodes.find(n => n.id === srcNodeId) || srcSourceTarget;
+        if (srcNode0) visitedInBFS.add((srcNode0.baseWord || (srcNode0.el && srcNode0.el.textContent.trim()) || '').toLowerCase());
 
         // BFS: { nodeId, depth }
         const queue = [{ nodeId: srcNodeId, depth: 0 }];
@@ -1160,7 +1174,7 @@
           const { nodeId: parentNodeId, depth } = queue.shift();
           if (depth >= maxDepth) continue;
 
-          const parentNode = conNodes.find(n => n.id === parentNodeId);
+          const parentNode = conNodes.find(n => n.id === parentNodeId) || (parentNodeId === srcNodeId ? srcSourceTarget : null);
           if (!parentNode) continue;
 
           const lookupWord = parentNode.dbWord || parentNode.baseWord || '';
@@ -1195,12 +1209,13 @@
 
           // Compute radial positions only for words that need new nodes
           const newWords = toSpawn.filter(item => !item.existingId);
-          const nodeW = parentNode.el.offsetWidth || 80;
-          const nodeH = parentNode.el.offsetHeight || 32;
+          const nodeW = (parentNode.el && parentNode.el.offsetWidth) || 80;
+          const nodeH = (parentNode.el && parentNode.el.offsetHeight) || 32;
           const cx = parentNode.x + nodeW / 2;
           const cy = parentNode.y + nodeH / 2;
           const count = newWords.length;
-          const radius = Math.max(180, count * 32);
+          const minClearRadius = parentNode.isNoteTarget ? (Math.hypot(nodeW / 2, nodeH / 2) + 32) : 0;
+          const radius = Math.max(180, count * 32, minClearRadius);
           let newWordIdx = 0;
 
           toSpawn.forEach(item => {
@@ -1254,7 +1269,7 @@
               id: newId, el, x: nx, y: ny,
               dbWord: dbMatch ? dbMatch.word : null,
               baseWord: dbMatch ? dbMatch.word : item.word,
-              sourceWord: parentNode.baseWord || parentNode.el.textContent.trim(),
+              sourceWord: parentNode.baseWord || (parentNode.el && parentNode.el.textContent.trim()) || '',
               relation: item.cat.key,
               locked: false,
               fontFamily: window._bcNodeFontFamily || null
@@ -1348,9 +1363,12 @@
           : { width: Math.max(brd.clientWidth || 0, brd.scrollWidth || 0), height: Math.max(brd.clientHeight || 0, brd.scrollHeight || 0) };
         const bw = _cs.width;
         const bh = _cs.height;
-        const originX = node.x + (node.el.offsetWidth || 80) / 2;
-        const originY = node.y + (node.el.offsetHeight || 36) / 2;
-        const radius = Math.max(110, 96 + selected.length * 6);
+        const srcW = (node.el && node.el.offsetWidth) || 80;
+        const srcH = (node.el && node.el.offsetHeight) || 36;
+        const originX = node.x + srcW / 2;
+        const originY = node.y + srcH / 2;
+        const minClearRadius = node.isNoteTarget ? (Math.hypot(srcW / 2, srcH / 2) + 32) : 0;
+        const radius = Math.max(110, 96 + selected.length * 6, minClearRadius);
         const stroke = relation === 'ipa' ? '#7c3aed' : (relation === 'etymology' ? '#b45309' : '#059669');
         let created = 0;
 
@@ -1386,7 +1404,7 @@
             y: ny,
             dbWord: null,
             baseWord: text,
-            sourceWord: node.baseWord || node.el.textContent.trim(),
+            sourceWord: node.baseWord || (node.el && node.el.textContent.trim()) || '',
             relation
           };
           conNodes.push(child);

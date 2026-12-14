@@ -1299,8 +1299,63 @@
       bindCopy(ipaEl, meta.ipa || '');
       bindCopy(frEl, meta.french || '');
       bindCopy(defEl, meta.definition || '');
+
+      // Sync Vocabulary & Relations badge counts (syn, ant, NET)
+      const synBtn = document.getElementById('wn-sp-vocab-syn-btn');
+      const antBtn = document.getElementById('wn-sp-vocab-ant-btn');
+      const netBtn = document.getElementById('wn-sp-vocab-net-btn');
+      let entries = [];
+      if (wordStr && typeof window.conLookupDbEntries === 'function') {
+        entries = window.conLookupDbEntries(wordStr) || [];
+      } else if (wordStr && typeof conLookupDbEntries === 'function') {
+        entries = conLookupDbEntries(wordStr) || [];
+      }
+      if (!entries.length && meta.entry) entries = [meta.entry];
+
+      const allSynonyms = Array.from(new Set(entries.flatMap(e => Array.isArray(e.synonyms) ? e.synonyms : (e.synonyms ? [e.synonyms] : [])).filter(Boolean)));
+      const allAntonyms = Array.from(new Set(entries.flatMap(e => Array.isArray(e.antonyms) ? e.antonyms : (e.antonyms ? [e.antonyms] : [])).filter(Boolean)));
+      if (synBtn) {
+        synBtn.innerHTML = allSynonyms.length
+          ? `<img src="../assets/icons/syn.svg" class="btn-icon" alt="" /><span class="con-ctx-icon-label">syn·${allSynonyms.length}</span>`
+          : `<img src="../assets/icons/syn.svg" class="btn-icon" alt="" /><span class="con-ctx-icon-label">syn</span>`;
+      }
+      if (antBtn) {
+        antBtn.innerHTML = allAntonyms.length
+          ? `<img src="../assets/icons/ant.svg" class="btn-icon" alt="" /><span class="con-ctx-icon-label">ant·${allAntonyms.length}</span>`
+          : `<img src="../assets/icons/ant.svg" class="btn-icon" alt="" /><span class="con-ctx-icon-label">ant</span>`;
+      }
+      const networkWords = new Set();
+      entries.forEach(e => {
+        ['synonyms', 'antonyms', 'otherForms', 'otherTerms', 'hypernym', 'hyponym'].forEach(k => {
+          const arr = Array.isArray(e[k]) ? e[k] : (e[k] ? [e[k]] : []);
+          arr.forEach(w => { if (w && typeof w === 'string') networkWords.add(w.trim()); });
+        });
+      });
+      if (netBtn) {
+        netBtn.innerHTML = (entries.length > 0 && networkWords.size > 0)
+          ? `NET<span class="con-ctx-icon-label">${networkWords.size}</span>`
+          : `NET`;
+      }
+
       box.style.display = '';
     }
+
+    function wnBuildWordMetaTarget() {
+      if (!_wnActiveNote || !_wnPopupWordMeta) return null;
+      const noteEl = wnGetNoteElementById(_wnActiveNote.id);
+      const wordStr = String(_wnPopupWordMeta.word || _wnPopupWordMeta.lookupWord || '').trim();
+      if (!wordStr) return null;
+      return {
+        id: _wnActiveNote.id,
+        el: noteEl,
+        x: Number(_wnActiveNote.x) || 0,
+        y: Number(_wnActiveNote.y) || 0,
+        baseWord: wordStr,
+        dbWord: _wnPopupWordMeta.entry ? _wnPopupWordMeta.entry.word : null,
+        isNoteTarget: true
+      };
+    }
+    window.wnBuildWordMetaTarget = global.wnBuildWordMetaTarget = wnBuildWordMetaTarget;
 
     window.wnOpenDictionaryForSelectedWord = function () {
       const word = (_wnPopupWordMeta && (_wnPopupWordMeta.word || _wnPopupWordMeta.lookupWord))
@@ -5336,18 +5391,23 @@
     function conCreateDefinitionNote(node, noteText) {
       const board = document.getElementById('constellation-board');
       if (!board || !node) return;
-      const x = (node.x || parseInt(node.el.style.left) || 0) + (node.el.offsetWidth || 80) + 12;
-      const y = (node.y || parseInt(node.el.style.top) || 0);
+      let x = (node.x || (node.el && parseInt(node.el.style.left)) || 0) + ((node.el && node.el.offsetWidth) || 80) + 12;
+      let y = (node.y || (node.el && parseInt(node.el.style.top)) || 0);
+      if (typeof conFindFreePosition === 'function') {
+        ({ x, y } = conFindFreePosition(x, y));
+      } else if (typeof window.conFindFreePosition === 'function') {
+        ({ x, y } = window.conFindFreePosition(x, y));
+      }
       const nid = conGetNextNoteId();
       const noteData = {
-        id: nid, nodeId: node.id || null, text: noteText || '', x, y,
+        id: nid, nodeId: node.isNoteTarget ? null : (node.id || null), text: noteText || '', x, y,
         color: '#444444', bg: '#ffffff', fontSize: 12,
         bold: false, italic: true, underline: false, strike: false,
         hidden: false, locked: false, manualSize: false, width: null, height: null
       };
       conNotes.push(noteData);
       conNoteBuild(noteData);
-      if (node.el) {
+      if (node.el && !node.isNoteTarget) {
         node.el.classList.add('has-con-note');
         if (typeof conUpdateNodeNoteButton === 'function') conUpdateNodeNoteButton(node);
       }
@@ -5631,17 +5691,20 @@
       conCreateDefinitionNote(node, selected.join('\n'));
     };
 
-    // Add a definition note next to a node (from con-ctx-menu)
-    window.conCtxAddDefinition = function () {
-      const id = (window.conGetCtxNodeId && window.conGetCtxNodeId()) || (window.conGetSelected && window.conGetSelected());
-      const node = (window.conGetNodes ? window.conGetNodes() : []).find(n => n.id === id);
+    // Add a definition note next to a node (from con-ctx-menu) or a note word-meta target
+    window.conCtxAddDefinition = function (explicitTarget) {
+      let node = explicitTarget || null;
+      if (!node) {
+        const id = (window.conGetCtxNodeId && window.conGetCtxNodeId()) || (window.conGetSelected && window.conGetSelected());
+        node = (window.conGetNodes ? window.conGetNodes() : []).find(n => n.id === id);
+      }
       if (window.conCtxClose) window.conCtxClose();
       if (!node) return;
-      const word = node.baseWord || node.el.textContent.trim().replace(/\n[\s\S]*/, '');
-      const matched = conGetNodeDbEntries(node);
+      const word = node.baseWord || (node.el && node.el.textContent.trim().replace(/\n[\s\S]*/, '')) || '';
+      const matched = node.isNoteTarget ? [] : conGetNodeDbEntries(node);
       const entries = (matched && matched.length)
         ? matched.map(m => m.entry).filter(Boolean)
-        : conLookupDbEntries(word);
+        : conLookupDbEntries(word, node.dbWord);
       const choices = conGetDefinitionChoices(entries);
       conDefPickerOpen(node, word, choices);
     };

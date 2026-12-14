@@ -9905,46 +9905,8 @@ body.is-dragging-mini-thumb .con-page-mini-thumb img,
 
 #wn-style-popup {
   position: absolute;
-  background: #fffffff2;
-  border: 2px solid #111;
-  border-radius: 6px;
-  padding: 8px 10px 7px;
-  width: auto;
   max-height: calc(100vh - 16px);
   max-height: calc(100dvh - 16px);
-  overflow-y: auto;
-  overflow-x: hidden;
-  box-sizing: border-box;
-  box-shadow: 3px 3px 0 #111;
-  font-family: inherit;
-}
-
-#wn-style-popup h4 {
-  margin: 0 0 7px;
-  font-size: 0.7rem;
-  font-weight: 900;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  color: #555;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  cursor: move;
-  user-select: none;
-}
-
-#wn-style-popup h4 button {
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: #aaa;
-  font-size: 1rem;
-  line-height: 1;
-  padding: 0;
-}
-
-#wn-style-popup h4 button:hover {
-  color: #111;
 }
 
 #wn-sp-wordmeta {
@@ -9994,6 +9956,19 @@ body.is-dragging-mini-thumb .con-page-mini-thumb img,
   color: #111;
   text-decoration: underline;
   text-decoration-style: dotted;
+}
+
+#wn-sp-wordmeta .con-ctx-icon-row {
+  padding: 3px 0 0;
+  gap: 2px;
+}
+
+#wn-sp-wordmeta .con-ctx-icon-btn {
+  min-width: 24px;
+  height: 28px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0 3px;
 }
 
 .wn-sp-row {
@@ -13624,23 +13599,14 @@ body.con-anim-paused .con-media-item[class*="con-anim-"]::before {
       max-width: min(500px, calc(100vw - 16px)) !important;
     }
 
-    #con-ctx-menu {
-      width: 320px;
-      min-width: 260px;
-      max-width: min(340px, calc(100vw - 16px)) !important;
-    }
-
-    #con-ctx-menu.is-multi {
-      width: 620px;
-      max-width: min(660px, calc(100vw - 16px)) !important;
-    }
-
+    #con-ctx-menu,
     #wn-style-popup {
       width: 330px;
       min-width: 270px;
-      max-width: min(380px, calc(100vw - 16px)) !important;
+      max-width: min(360px, calc(100vw - 16px)) !important;
     }
 
+    #con-ctx-menu.is-multi,
     #wn-style-popup.is-multi {
       width: 620px;
       max-width: min(660px, calc(100vw - 16px)) !important;
@@ -13716,7 +13682,9 @@ body.con-anim-paused .con-media-item[class*="con-anim-"]::before {
     }
 
     #con-ctx-preset-btns,
-    #con-ctx-menu.is-multi #con-ctx-preset-btns {
+    #con-ctx-menu.is-multi #con-ctx-preset-btns,
+    #wn-sp-preset-btns,
+    #wn-style-popup.is-multi #wn-sp-preset-btns {
       display: flex !important;
       flex-wrap: wrap !important;
       gap: 2px;
@@ -13724,14 +13692,16 @@ body.con-anim-paused .con-media-item[class*="con-anim-"]::before {
       flex: 1 1 0%;
     }
 
-    #con-ctx-preset-btns .con-preset-btn {
+    #con-ctx-preset-btns .con-preset-btn,
+    #wn-sp-preset-btns .con-preset-btn {
       font-size: 0.56rem;
       padding: 1px 4px;
       line-height: 1.25;
       border-radius: 3px;
     }
 
-    #con-ctx-preset-btns .con-preset-btn.active {
+    #con-ctx-preset-btns .con-preset-btn.active,
+    #wn-sp-preset-btns .con-preset-btn.active {
       outline-width: 1.5px;
       outline-offset: 0px;
     }
@@ -13792,7 +13762,8 @@ body.con-anim-paused .con-media-item[class*="con-anim-"]::before {
       }
     }
 
-    #con-ctx-menu.is-multi .con-ctx-col-left > .con-ctx-sep:last-child {
+    #con-ctx-menu.is-multi .con-ctx-col-left > .con-ctx-sep:last-child,
+    #wn-style-popup.is-multi .wn-sp-col-left > .con-ctx-sep:last-child {
       display: none;
     }
 
@@ -20206,23 +20177,10 @@ body.wfa-open #search-results {
 #con-ctx-menu {
   position: fixed;
   z-index: 9000;
-  background: var(--neo-card-bg, #ffffff);
-  border: 2px solid var(--neo-border-color, #333333);
-  border-radius: var(--neo-radius-md, 6px);
-  box-shadow: var(--neo-shadow-lg, 4px 4px 0 #555555);
-  width: 320px;
-  max-width: min(340px, calc(100vw - 16px));
   max-height: calc(100dvh - 16px);
-  overflow-y: auto;
-  overflow-x: hidden;
   overscroll-behavior: contain;
-  box-sizing: border-box;
-  padding: 3px 0;
   display: none;
   flex-direction: column;
-  font-family: inherit;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(0, 0, 0, 0.28) transparent;
 }
 
 #con-ctx-menu::-webkit-scrollbar {

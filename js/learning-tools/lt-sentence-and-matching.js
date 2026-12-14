@@ -1294,6 +1294,36 @@
     let gapClueRevealed = false;
     let gapProjectionRevealAll = false;
 
+    function _gapGetAcceptedAnswers(gapObj) {
+      if (!gapObj) return [];
+      const rawList = [];
+      if (gapObj.removedWord) rawList.push(gapObj.removedWord);
+      const pushExtra = (val) => {
+        if (!val) return;
+        if (Array.isArray(val)) {
+          val.forEach(item => pushExtra(item));
+        } else if (typeof val === 'string') {
+          val.split(/[,;/|]+/).forEach(part => {
+            const s = part.trim();
+            if (s) rawList.push(s);
+          });
+        }
+      };
+      pushExtra(gapObj.acceptedAnswers);
+      pushExtra(gapObj.answers);
+      const seen = new Set();
+      const out = [];
+      rawList.forEach(item => {
+        const s = String(item || '').trim();
+        const k = s.toLowerCase().replace(/\s+/g, ' ');
+        if (s && !seen.has(k)) {
+          seen.add(k);
+          out.push(s);
+        }
+      });
+      return out;
+    }
+
     function _gapBuildPatternHint(str) {
       return String(str || '').split(/\s+/).map(word => {
         if (!word) return '';
@@ -1308,7 +1338,8 @@
         html += ` <span class="grammar-badge" style="background:#e2c96e;color:#222;">Pattern: ${_gapBuildPatternHint(currentGapObj.removedWord)}</span>`;
       }
       if (presenterPreview) {
-        html += ` <span class="grammar-badge gap-presenter-answer">Answer: ${currentGapObj.removedWord}</span>`;
+        const allAns = _gapGetAcceptedAnswers(currentGapObj).join(' / ');
+        html += ` <span class="grammar-badge gap-presenter-answer">Answer: ${allAns}</span>`;
       }
       return html;
     }
@@ -1382,6 +1413,21 @@
       if (!g || !e) return false;
       if (g === e) return true;
       return _normalizeContractions(g) === _normalizeContractions(e);
+    }
+
+    function _gapMatchesAnyAnswer(guess, gapObj) {
+      const accepted = _gapGetAcceptedAnswers(gapObj);
+      return accepted.some(ans => _gapMatchesAnswer(guess, ans));
+    }
+
+    function _gapIsPrefixOfAnotherAccepted(guess, gapObj) {
+      const gNorm = _normalizeContractions(String(guess || '').trim().toLowerCase().replace(/\s+/g, ' '));
+      if (!gNorm) return false;
+      const accepted = _gapGetAcceptedAnswers(gapObj);
+      return accepted.some(ans => {
+        const aNorm = _normalizeContractions(String(ans || '').trim().toLowerCase().replace(/\s+/g, ' '));
+        return aNorm.length > gNorm.length && aNorm.startsWith(gNorm);
+      });
     }
 
     function initGapGame() {
@@ -1472,7 +1518,9 @@
     }
     function updateLiveGap(text) {
       renderSentenceWithGap(text);
-      if (currentGapObj && _gapMatchesAnswer(text, currentGapObj.removedWord)) checkGap();
+      if (currentGapObj && _gapMatchesAnyAnswer(text, currentGapObj) && !_gapIsPrefixOfAnotherAccepted(text, currentGapObj)) {
+        checkGap();
+      }
     }
     function revealGapClue() {
       if (ltIsPresenterPreviewActive('gap-game-section')) {
@@ -1493,9 +1541,10 @@
     function checkGap() {
       if (!currentGapObj) return;
       const guess = document.getElementById('gap-input').value.trim();
-      if (_gapMatchesAnswer(guess, currentGapObj.removedWord)) {
+      if (_gapMatchesAnyAnswer(guess, currentGapObj)) {
         awardPoints(POINTS_WIN);
-        showSuccess(() => ltAdvanceTurnOrNext(initGapGame));
+        const allAns = _gapGetAcceptedAnswers(currentGapObj);
+        showSuccess(() => ltAdvanceTurnOrNext(initGapGame), allAns.join(' / '));
       } else {
         awardPoints(POINTS_WRONG_PENALTY);
         showFailure();
@@ -1504,13 +1553,15 @@
     function revealGap() {
       if (!currentGapObj) return;
       awardPoints(POINTS_LOSE);
+      const allAns = _gapGetAcceptedAnswers(currentGapObj);
+      const allAnsText = allAns.join(' / ');
       const input = document.getElementById('gap-input');
       input.value = currentGapObj.removedWord; renderSentenceWithGap(currentGapObj.removedWord);
       const fb = document.getElementById('gap-feedback');
-      fb.innerHTML = `${t("answerLabel")} <strong>${currentGapObj.removedWord}</strong>`; fb.className = "feedback status-wrong"; fb.classList.remove('hidden');
+      fb.innerHTML = `${t("answerLabel")} <strong>${allAns.map(a => escapeHtml(a)).join(' / ')}</strong>`; fb.className = "feedback status-wrong"; fb.classList.remove('hidden');
       const gapWordObj = vocabBank.find(w => w.word.toLowerCase() === currentGapObj.removedWord.toLowerCase());
       if (gapWordObj) showExplanationBtn(gapWordObj, 'gap-feedback');
-      showFailure(`${t('answerLabel')} ${currentGapObj.removedWord}`, () => ltAdvanceTurnOrNext(initGapGame));
+      showFailure(`${t('answerLabel')} ${allAnsText}`, () => ltAdvanceTurnOrNext(initGapGame));
     }
 
     // --- GAME: FIND THE ERROR ---

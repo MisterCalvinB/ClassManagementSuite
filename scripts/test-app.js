@@ -1109,3 +1109,48 @@ test('LtAiGameSpecs: normalizers emit the exact schema each game reads, dedupe a
   assert.equal(S.sanitizeFilename('', 'ai-generated-gaps'), 'ai-generated-gaps.js');
   assert.deepEqual(S.dedupe('words', [{ word: 'A' }, { word: 'a' }, { word: 'b' }], [{ word: 'B' }]).map(w => w.word), ['A']);
 });
+
+test('MdbSchemaVerifier: parses .js/.json files, auto-detects type/app, validates tiered rules, and applies safe fixes', () => {
+  const V = require('../js/manage-database/schema-verifier.js');
+
+  // 1. Parse JS assignment & auto-detect wordbank
+  const jsText = 'window.customVocabBank = [{"w":"apple","en":"apple","syn":"fruit"}];';
+  const parsed = V.parseDatabaseFileContent(jsText, 'wordbanks');
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.varName, 'customVocabBank');
+  assert.equal(parsed.records.length, 1);
+
+  const detected = V.detectBestType(parsed.records, 'vocab.js', parsed.varName);
+  assert.equal(detected[0].typeKey, 'wordbanks');
+  assert.ok(detected[0].apps.includes('Learning Tools'));
+
+  // 2. Verify legacy aliases & safe fixes
+  const wbReport = V.verifyRecordsAgainstType(parsed.records, 'wordbanks', { varName: parsed.varName });
+  assert.equal(wbReport.status, 'warnings');
+  assert.ok(wbReport.fixableCount > 0);
+
+  const fixRes = V.applySafeFixes(parsed.records, 'wordbanks');
+  assert.ok(fixRes.fixedCount > 0);
+  assert.equal(parsed.records[0].word, 'apple');
+  assert.deepEqual(parsed.records[0].synonyms, ['fruit']);
+
+  const wbAfter = V.verifyRecordsAgainstType(parsed.records, 'wordbanks', { varName: parsed.varName });
+  assert.equal(wbAfter.status, 'valid');
+
+  // 3. App-specific rule errors (criteria bounds + badge enum + hex color)
+  const badCrit = V.verifyRecordsAgainstType([{ name: 'Speaking', minPoints: 10, maxPoints: 5 }], 'criteria');
+  assert.equal(badCrit.status, 'invalid');
+  assert.ok(badCrit.issues.some(i => i.code === 'criteria_bounds'));
+
+  const badBadge = V.verifyRecordsAgainstType([{ label: 'Star', tone: 'invalid_tone' }], 'badgebanks');
+  assert.equal(badBadge.status, 'invalid');
+  assert.ok(badBadge.issues.some(i => i.code === 'invalid_enum'));
+
+  const badChip = V.verifyRecordsAgainstType([{ type: 'Good', color: 'not-hex', items: ['Great'] }], 'chips');
+  assert.equal(badChip.status, 'invalid');
+  assert.ok(badChip.issues.some(i => i.code === 'invalid_hex_color'));
+
+  // 4. Multi-type wordbank fields (array or string for translations/theme/pos)
+  const arrTrans = V.verifyRecordsAgainstType([{ word: 'apple', french: ['pomme', 'fruit'], theme: ['food', 'nature'] }], 'wordbanks');
+  assert.equal(arrTrans.status, 'valid');
+});

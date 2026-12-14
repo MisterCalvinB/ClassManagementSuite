@@ -1381,8 +1381,12 @@
         if (sec === 'sentence-game-section' && typeof targetWords !== 'undefined' && Array.isArray(targetWords) && targetWords.length) {
           return targetWords.join(' ');
         }
-        if (sec === 'gap-game-section' && typeof currentGapObj !== 'undefined' && currentGapObj && currentGapObj.removedWord) {
-          return currentGapObj.removedWord;
+        if (sec === 'gap-game-section' && typeof currentGapObj !== 'undefined' && currentGapObj) {
+          if (typeof _gapGetAcceptedAnswers === 'function') {
+            const allAns = _gapGetAcceptedAnswers(currentGapObj);
+            if (allAns.length) return allAns.join(' / ');
+          }
+          if (currentGapObj.removedWord) return currentGapObj.removedWord;
         }
         if (sec === 'error-game-section' && typeof currentErrorObj !== 'undefined' && currentErrorObj && currentErrorObj.correct) {
           return currentErrorObj.correct;

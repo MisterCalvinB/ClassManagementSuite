@@ -77,8 +77,8 @@
     if (spec.kind === 'gaps') {
       var gram = o.grammar ? ' Focus on this grammar point: ' + o.grammar + '.' : '';
       out.user = 'Create ' + count + ' Gap Fill sentences, ' + level + ', ' + topic + '.' + gram + '\n'
-        + 'Write each sentence COMPLETE (do not insert blanks). "removedWord" is the exact word that students must fill in and it must appear in the sentence.\n'
-        + 'Return JSON array: [{"sentence":"She goes to school every day.","removedWord":"goes","infinitive":"go","grammarType":"Present Simple","level":"A2"}]';
+        + 'Write each sentence COMPLETE (do not insert blanks). "removedWord" is the exact word that students must fill in and it must appear in the sentence. Optionally include "acceptedAnswers" (array) if other answers are also valid.\n'
+        + 'Return JSON array: [{"sentence":"She goes to school every day.","removedWord":"goes","acceptedAnswers":[],"infinitive":"go","grammarType":"Present Simple","level":"A2"}]';
       return out;
     }
     if (spec.kind === 'errors') {
@@ -127,13 +127,27 @@
       if (!sentence || !removed) return null;
       if (sentence.indexOf('___') !== -1) sentence = sentence.replace(/_{3,}/, removed);
       if (sentence.toLowerCase().indexOf(removed.toLowerCase()) === -1) return null;
-      return {
+      var rawAcc = raw.acceptedAnswers || raw.answers;
+      var accList = [];
+      var seenAcc = Object.create(null);
+      seenAcc[removed.toLowerCase().replace(/\s+/g, ' ')] = true;
+      (Array.isArray(rawAcc) ? rawAcc : (typeof rawAcc === 'string' ? rawAcc.split(/[,;/|]+/) : [])).forEach(function (a) {
+        var s = _str(a);
+        var k = s.toLowerCase().replace(/\s+/g, ' ');
+        if (s && !seenAcc[k]) {
+          seenAcc[k] = true;
+          accList.push(s);
+        }
+      });
+      var gapRec = {
         sentence: sentence,
         removedWord: removed,
         infinitive: _str(raw.infinitive),
         grammarType: _str(raw.grammarType || raw.grammar),
         level: lvl
       };
+      if (accList.length) gapRec.acceptedAnswers = accList;
+      return gapRec;
     }
     if (spec.kind === 'errors') {
       var correct = _str(raw.correct);

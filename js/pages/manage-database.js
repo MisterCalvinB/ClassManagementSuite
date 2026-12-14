@@ -1411,6 +1411,7 @@
       } else if (typeKey === 'gapfillbanks') {
         addStr('sentence', { isLong: true });
         addStr('removedWord');
+        addArr('acceptedAnswers');
         addStr('infinitive');
         addStr('grammarType');
         addStr('level');
@@ -7806,6 +7807,7 @@ Format:
   {
     "sentence": "She has been working here since 2019.",
     "removedWord": "has been working",
+    "acceptedAnswers": ["has worked"],
     "infinitive": "work",
     "grammarType": "Present Perfect Continuous",
     "level": "b2"
@@ -7815,6 +7817,7 @@ Format:
 Rules:
 - "sentence" and "removedWord" are required.
 - "removedWord" must appear exactly in the sentence.
+- "acceptedAnswers" is an optional array of other valid answers for the same gap.
 - "level" should be lowercase: a1, a2, b1, b2, c1, c2.
 - No markdown or explanation text.`,
 
@@ -12715,5 +12718,17 @@ Rules:
       renderAll,
       batchKey,
       closeBatchPanel,
+      getCustomColumns
+    };
+
+    window.MdbSchemaBridge = {
+      S,
+      TYPE_DEFS,
+      getTypeDef,
+      saveFile,
+      buildSchema,
+      getAllRecords,
+      renderAll,
+      openEdit,
       getCustomColumns
     };

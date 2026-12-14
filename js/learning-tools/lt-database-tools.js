@@ -484,11 +484,28 @@
     // ---- GAP FILL ----
     let awEditGapIdx = -1;
 
+    function _awParseGapAccepted(raw, removedWord) {
+      const primaryNorm = String(removedWord || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      const seen = new Set(primaryNorm ? [primaryNorm] : []);
+      const out = [];
+      String(raw || '').split(/[,;/|]+/).forEach(part => {
+        const s = part.trim();
+        const k = s.toLowerCase().replace(/\s+/g, ' ');
+        if (s && !seen.has(k)) {
+          seen.add(k);
+          out.push(s);
+        }
+      });
+      return out;
+    }
+
     function awEditGap(idx) {
       const custom = awGetCustomGaps(); const g = custom[idx]; if (!g) return;
       awEditGapIdx = idx;
       document.getElementById('aw-gap-sentence').value = g.sentence || '';
       document.getElementById('aw-gap-removed').value = g.removedWord || '';
+      const accEl = document.getElementById('aw-gap-accepted');
+      if (accEl) accEl.value = Array.isArray(g.acceptedAnswers) ? g.acceptedAnswers.join(', ') : (g.acceptedAnswers || '');
       document.getElementById('aw-gap-infinitive').value = g.infinitive || '';
       document.getElementById('aw-gap-grammar').value = g.grammarType || '';
       document.getElementById('aw-gap-level').value = g.level || '';
@@ -507,7 +524,7 @@
     }
 
     function awClearGap() {
-      ['aw-gap-sentence', 'aw-gap-removed', 'aw-gap-infinitive', 'aw-gap-grammar', 'aw-gap-level']
+      ['aw-gap-sentence', 'aw-gap-removed', 'aw-gap-accepted', 'aw-gap-infinitive', 'aw-gap-grammar', 'aw-gap-level']
         .forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
       document.getElementById('aw-gap-feedback').textContent = '';
     }
@@ -518,7 +535,10 @@
       if (!sentence) { awSetFeedback('aw-gap-feedback', '⚠ Sentence is required.', 'err'); return; }
       if (!removed) { awSetFeedback('aw-gap-feedback', '⚠ Removed word(s) required.', 'err'); return; }
       if (!sentence.toLowerCase().includes(removed.toLowerCase())) { awSetFeedback('aw-gap-feedback', `⚠ "${removed}" not found in the sentence.`, 'err'); return; }
+      const accEl = document.getElementById('aw-gap-accepted');
+      const acceptedAnswers = _awParseGapAccepted(accEl ? accEl.value : '', removed);
       const entry = { sentence, removedWord: removed, infinitive: document.getElementById('aw-gap-infinitive').value.trim() || '', grammarType: document.getElementById('aw-gap-grammar').value.trim() || '', level: document.getElementById('aw-gap-level').value || '', _custom: true };
+      if (acceptedAnswers.length) entry.acceptedAnswers = acceptedAnswers;
       if (awEditGapIdx >= 0) {
         const custom = awGetCustomGaps(); const old = custom[awEditGapIdx];
         const bi = gapFillBank.findIndex(v => v.sentence.toLowerCase() === old.sentence.toLowerCase() && v._custom);
@@ -851,11 +871,14 @@
     function awRenderManageGaps() {
       const custom = awGetCustomGaps(); const tbody = document.getElementById('aw-manage-gaps-body'); const empty = document.getElementById('aw-manage-gaps-empty');
       empty.style.display = custom.length ? 'none' : 'block';
-      tbody.innerHTML = custom.map((g, i) => `<tr>
+      tbody.innerHTML = custom.map((g, i) => {
+        const alts = Array.isArray(g.acceptedAnswers) && g.acceptedAnswers.length ? `<div style="font-size:0.78rem;color:#555;">/ ${g.acceptedAnswers.join(' / ')}</div>` : '';
+        return `<tr>
         <td style="max-width:220px;">${g.sentence.substring(0, 80)}${g.sentence.length > 80 ? '…' : ''}</td>
-        <td><strong>${g.removedWord || ''}</strong></td><td>${g.grammarType || ''}</td><td>${g.level || ''}</td>
+        <td><strong>${g.removedWord || ''}</strong>${alts}</td><td>${g.grammarType || ''}</td><td>${g.level || ''}</td>
         <td style="display:flex;gap:6px;"><button class="aw-edit-btn" onclick="awEditGap(${i})">✏️</button><button class="aw-delete-btn" onclick="awDeleteGap(${i})">✕</button></td>
-      </tr>`).join('');
+      </tr>`;
+      }).join('');
     }
     function awRenderManageErrors() {
       const custom = awGetCustomErrors(); const tbody = document.getElementById('aw-manage-errors-body'); const empty = document.getElementById('aw-manage-errors-empty');

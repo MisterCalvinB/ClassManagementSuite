@@ -56,6 +56,7 @@
       <div class="nav-group-popup">
         <button type="button" class="nav-pop-item mdb-type-only" id="new-file-btn" data-mdbev-6="1"><img src="../assets/icons/plus.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnNewFile">New File</span></button>
         <button type="button" class="nav-pop-item" data-mdbev-1="1"><img src="../assets/icons/import.svg" class="btn-icon" alt="" /> <span data-i18n="importShortcutBtn">Import</span></button>
+        <button type="button" class="nav-pop-item" id="verify-schema-file-btn" data-mdbev-sv-file="1" data-i18n-help="hhMdbVerifySchema" data-hover-help="Verify that a database file matches the schema of the app it is used for."><img src="../assets/icons/check-circle.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnVerifySchema">Verify Schema…</span></button>
         <hr class="nav-pop-sep mdb-type-only">
         <button type="button" class="nav-pop-item mdb-type-only" id="merge-btn" data-mdbev-12="1" style="display:none" data-i18n-help="hhMdbMerge" data-hover-help="Merge records from another database file into this one."><img src="../assets/icons/merge.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnMergeFiles">Merge Files</span></button>
         <button type="button" class="nav-pop-item mdb-type-only" id="file-links-btn" data-mdbev-13="1" style="display:none" data-i18n-help="hhMdbLinks" data-hover-help="Attach external links, tags, or curriculum units to this database file."><img src="../assets/icons/links.svg" class="btn-icon" alt="" /> <span id="file-links-btn-text">[LINKS &amp; TAGS]</span></button>
@@ -77,6 +78,7 @@
           <button type="button" class="nav-pop-item mdb-pop-ai" id="ai-studio-btn" data-mdbev-8="1" style="display:none" data-hover-help="Open AI Generation Studio"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnAiStudio">AI Studio</span></button>
           <button type="button" class="nav-pop-item" id="ai-prompt-btn" data-mdbev-9="1" style="display:none" data-i18n-help="hhMdbAiPrompt" data-hover-help="Copy a ready-to-paste AI prompt formatted for this database's columns."><img src="../assets/icons/copy.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnAiPrompt">AI Prompt</span></button>
           <button type="button" class="nav-pop-item" id="mdb-tts-voices-btn" data-hover-help="Manage Text-to-Speech Voices" data-i18n-help="ttsManageVoicesBtn"><img src="../assets/icons/volume.svg" class="btn-icon" alt="" /> <span data-i18n="ttsVoicesBtn">TTS Voices</span></button>
+          <button type="button" class="nav-pop-item" id="verify-schema-btn" data-mdbev-sv-tools="1" data-i18n-help="hhMdbVerifySchema" data-hover-help="Verify that a database file matches the schema of the app it is used for."><img src="../assets/icons/check-circle.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnVerifySchema">Verify Schema…</span></button>
         </div>
       </div>
 
@@ -1006,6 +1008,55 @@
     </div>
   </div>
 
+  <!-- Schema Verifier Modal -->
+  <div id="schema-verifier-bg" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="sv-modal-title">
+    <div class="modal sv-modal">
+      <div class="modal-hd">
+        <span id="sv-modal-title" data-i18n="mdbSvModalTitle">Verify App Schema</span>
+        <button type="button" class="modal-x" id="sv-modal-close" aria-label="Close"><img src="../assets/icons/close.svg" class="btn-icon btn-icon-xs" alt="Close" /></button>
+      </div>
+      <div class="modal-bd sv-body">
+        <div class="sv-tabs">
+          <button type="button" class="sv-tab is-active" id="sv-tab-loaded" data-i18n="mdbSvTabLoaded">Loaded File(s)</button>
+          <button type="button" class="sv-tab" id="sv-tab-external" data-i18n="mdbSvTabExternal">External File (.js / .json)</button>
+        </div>
+
+        <div id="sv-loaded-panel" class="sv-source-panel">
+          <label class="form-lbl" for="sv-loaded-file-select" data-i18n="mdbSvSelectLoadedFile">File to Verify</label>
+          <select id="sv-loaded-file-select"></select>
+        </div>
+
+        <div id="sv-external-panel" class="sv-source-panel hidden">
+          <div class="sv-ext-grid">
+            <div>
+              <label class="form-lbl" for="sv-external-file-input" data-i18n="mdbSvChooseFile">Choose Database File</label>
+              <div class="sv-file-row">
+                <input type="file" id="sv-external-file-input" accept=".js,.json" />
+                <span id="sv-external-file-name" class="sv-file-name"></span>
+              </div>
+            </div>
+            <div>
+              <label class="form-lbl" for="sv-type-select" data-i18n="mdbSvTargetSchema">Target Database / App Schema</label>
+              <div class="sv-type-row">
+                <select id="sv-type-select"></select>
+                <button type="button" class="btn btn-secondary btn-sm" id="sv-autodetect-btn" data-i18n="mdbSvAutoDetect">Auto-detect</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="sv-report-area" class="sv-report-area"></div>
+      </div>
+      <div class="modal-ft sv-footer">
+        <div class="sv-footer-left">
+          <button type="button" class="btn btn-primary btn-sm hidden" id="sv-apply-fixes-btn"></button>
+          <button type="button" class="btn btn-secondary btn-sm" id="sv-copy-report-btn" data-i18n="mdbSvCopyReport">Copy Report</button>
+        </div>
+        <button type="button" class="btn btn-secondary" id="sv-close-btn" data-i18n="mdbBtnClose">Close</button>
+      </div>
+    </div>
+  </div>
+
   <script src="../js/pages/manage-database.js"></script>
   <script src="../js/manage-database/standalone-game-catalog.js"></script>
   <script src="../js/manage-database/standalone-game-css.js"></script>
@@ -1015,6 +1066,8 @@
   <script src="../js/manage-database/standalone-game-modal.js"></script>
   <script src="../js/pages/manage-database-ai-prompt.js"></script>
   <script src="../js/manage-database/word-root-merge.js"></script>
+  <script src="../js/manage-database/schema-verifier.js"></script>
+  <script src="../js/manage-database/schema-verifier-modal.js"></script>
   <script src="../js/pages/manage-database-events.js"></script>
   <script src="../js/pages/manage-database-import-modal.js"></script>
 </body>

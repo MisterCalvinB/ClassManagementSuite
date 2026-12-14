@@ -3404,6 +3404,18 @@
           s.classList.toggle('active', j === conActivePalette);
         });
 
+        // Sync text colour swatches & picker
+        const rawTextColor = (node && node.el ? (node.el.style.color || '#111111') : '#111111').trim();
+        const hexTextColor = (typeof rgbToHex === 'function' ? rgbToHex(rawTextColor) : rawTextColor).toLowerCase();
+        document.querySelectorAll('#con-ctx-text-swatches .con-swatch').forEach(s => {
+          const swHex = (s.dataset.color || '').toLowerCase();
+          s.classList.toggle('active', swHex === hexTextColor);
+        });
+        const textColorPicker = document.getElementById('con-ctx-text-color');
+        if (textColorPicker && /^#[0-9a-f]{6}$/i.test(hexTextColor)) {
+          textColorPicker.value = hexTextColor;
+        }
+
         // Sync size slider
         const sizeSlider = document.getElementById('con-ctx-font-size');
         if (sizeSlider && node) {
@@ -3506,7 +3518,15 @@
           _conSyncPresetButtons();
           // Sync border color display to the palette border
           const mainNode = conCtxNodeId ? conNodes.find(n => n.id === conCtxNodeId) : null;
-          if (mainNode) conSyncBorderControls(mainNode);
+          if (mainNode) {
+            conSyncBorderControls(mainNode);
+            const hexText = (typeof rgbToHex === 'function' ? rgbToHex(text) : text).toLowerCase();
+            document.querySelectorAll('#con-ctx-text-swatches .con-swatch').forEach(s => {
+              s.classList.toggle('active', (s.dataset.color || '').toLowerCase() === hexText);
+            });
+            const tcp = document.getElementById('con-ctx-text-color');
+            if (tcp && /^#[0-9a-f]{6}$/i.test(hexText)) tcp.value = hexText;
+          }
           if (targets.length && typeof window._conMirrorSend === 'function' && typeof window.conSerializeNodeForMirror === 'function') {
             window._conMirrorSend({
               type: 'nodes-style',
@@ -3702,6 +3722,38 @@
           btn.classList.toggle('active', btn.dataset.bstyle === style);
         });
         conRedrawEdges();
+      };
+
+      window.conCtxApplyTextColor = function (color) {
+        if (!color) return;
+        conPushUndo();
+        const targets = (conMultiSelected.size > 1)
+          ? conNodes.filter(n => conMultiSelected.has(n.id))
+          : (conCtxNodeId ? [conNodes.find(n => n.id === conCtxNodeId)].filter(Boolean) : []);
+        const _prevSuppress = !!window._conSuppressMirrorObserver;
+        window._conSuppressMirrorObserver = true;
+        try {
+          targets.forEach(node => {
+            node.el.style.color = color;
+          });
+          const hexText = (typeof rgbToHex === 'function' ? rgbToHex(color) : color).toLowerCase();
+          document.querySelectorAll('#con-ctx-text-swatches .con-swatch').forEach(s => {
+            s.classList.toggle('active', (s.dataset.color || '').toLowerCase() === hexText);
+          });
+          const tcp = document.getElementById('con-ctx-text-color');
+          if (tcp && /^#[0-9a-f]{6}$/i.test(hexText)) tcp.value = hexText;
+          if (targets.length && typeof window._conMirrorSend === 'function' && typeof window.conSerializeNodeForMirror === 'function') {
+            window._conMirrorSend({
+              type: 'nodes-style',
+              nodes: targets.map(window.conSerializeNodeForMirror).filter(Boolean),
+              revision: (typeof window._conBumpBoardRevision === 'function') ? window._conBumpBoardRevision() : null
+            });
+          }
+        } finally {
+          if (!_prevSuppress) {
+            setTimeout(() => { window._conSuppressMirrorObserver = false; }, 60);
+          }
+        }
       };
 
       window.conCtxApplyBorderColor = function (color) {
@@ -5036,27 +5088,32 @@
         conCtxClose();
       };
 
-      // Add a new word connected to the current context node — reuses the board popup
-      window.conCtxAddConnectedWord = function (arrowType) {
+      // Add a new word connected to the current context node or note target — reuses the board popup
+      window.conCtxAddConnectedWord = function (arrowType, explicitTarget) {
         _pendingConnectType = arrowType || 'none';
-        const srcId = conCtxNodeId || (window.conGetCtxNodeId ? window.conGetCtxNodeId() : (window.conGetSelected ? window.conGetSelected() : null));
-        const srcNode = conNodes.find(n => n.id === srcId);
+        let srcNode = explicitTarget || null;
+        let srcId = srcNode ? srcNode.id : null;
+        if (!srcNode) {
+          srcId = conCtxNodeId || (window.conGetCtxNodeId ? window.conGetCtxNodeId() : (window.conGetSelected ? window.conGetSelected() : null));
+          srcNode = conNodes.find(n => n.id === srcId);
+        }
         if (!srcNode) { conCtxClose(); return; }
 
-        // Position the popup near (but offset from) the source node
+        // Position the popup near (but offset from) the source node/note
         const brd = board();
         const brdRect = brd.getBoundingClientRect();
-        _boardCtxX = srcNode.x + (srcNode.el.offsetWidth || 80) + 30;
+        const srcW = (srcNode.el && srcNode.el.offsetWidth) || 80;
+        _boardCtxX = srcNode.x + srcW + 30;
         _boardCtxY = srcNode.y;
         _pendingConnectSrcId = srcId;
 
         // Update popup title to hint it will be connected
         const title = document.querySelector('#con-board-ctx-menu .con-ctx-title');
-        if (title) title.textContent = `Connect to "${srcNode.baseWord || srcNode.el.textContent.trim()}"`;
+        if (title) title.textContent = `Connect to "${srcNode.baseWord || (srcNode.el && srcNode.el.textContent.trim()) || ''}"`;
 
-        // Show popup near the source node (adjusting for board scroll)
+        // Show popup near the source node/note (adjusting for board scroll)
         const bmenu = document.getElementById('con-board-ctx-menu');
-        const nodeScreenX = brdRect.left + srcNode.x - (brd.scrollLeft || 0) + (srcNode.el.offsetWidth || 80) + 10;
+        const nodeScreenX = brdRect.left + srcNode.x - (brd.scrollLeft || 0) + srcW + 10;
         const nodeScreenY = brdRect.top + srcNode.y - (brd.scrollTop || 0);
 
         conCtxClose();

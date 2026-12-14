@@ -3815,6 +3815,80 @@
       el.addEventListener('click', handler);
     })();
     (function () {
+      function _getNoteWordTarget() {
+        return (typeof window.wnBuildWordMetaTarget === 'function') ? window.wnBuildWordMetaTarget() : null;
+      }
+      function _dismissNoteStylePopup() {
+        if (typeof window.wnStyleDismiss === 'function') window.wnStyleDismiss();
+      }
+      function _bindVocabBtn(id, fn) {
+        var btn = document.getElementById(id);
+        if (!btn) return;
+        btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+        btn.addEventListener('click', function () {
+          var target = _getNoteWordTarget();
+          if (!target) return;
+          fn(target, btn);
+        });
+      }
+      _bindVocabBtn('wn-sp-vocab-syn-btn', function (t) {
+        _dismissNoteStylePopup();
+        if (typeof window.conCtxAddRelated === 'function') window.conCtxAddRelated('synonyms', t);
+      });
+      _bindVocabBtn('wn-sp-vocab-ant-btn', function (t) {
+        _dismissNoteStylePopup();
+        if (typeof window.conCtxAddRelated === 'function') window.conCtxAddRelated('antonyms', t);
+      });
+      _bindVocabBtn('wn-sp-vocab-def-btn', function (t) {
+        _dismissNoteStylePopup();
+        if (typeof window.conCtxAddDefinition === 'function') window.conCtxAddDefinition(t);
+      });
+      _bindVocabBtn('wn-sp-vocab-ety-btn', function (t) {
+        _dismissNoteStylePopup();
+        if (typeof window.conCtxToggleAnnotation === 'function') window.conCtxToggleAnnotation('etymology', t);
+      });
+      _bindVocabBtn('wn-sp-vocab-trans-btn', function (t) {
+        _dismissNoteStylePopup();
+        if (typeof window.conCtxToggleAnnotation === 'function') window.conCtxToggleAnnotation('translation', t);
+      });
+      _bindVocabBtn('wn-sp-vocab-ipa-btn', function (t) {
+        _dismissNoteStylePopup();
+        if (typeof window.conCtxToggleAnnotation === 'function') window.conCtxToggleAnnotation('ipa', t);
+      });
+      _bindVocabBtn('wn-sp-vocab-net-btn', function (t) {
+        _dismissNoteStylePopup();
+        if (typeof window.conCtxOpenNetworkModal === 'function') window.conCtxOpenNetworkModal(t);
+      });
+      _bindVocabBtn('wn-sp-vocab-ai-btn', function (t, btn) {
+        if (typeof window.boardAiOpenPopover === 'function') {
+          window.boardAiOpenPopover({ noteId: t.id, selectedText: t.baseWord }, btn);
+        }
+      });
+      _bindVocabBtn('wn-sp-vocab-speak-btn', function (t) {
+        if (t.baseWord) _boardSpeakText(t.baseWord);
+      });
+      _bindVocabBtn('wn-sp-vocab-links-btn', function (t) {
+        _dismissNoteStylePopup();
+        if (typeof window.conCtxOpenLinksModal === 'function') window.conCtxOpenLinksModal(t.id);
+      });
+      _bindVocabBtn('wn-sp-vocab-addconn-btn', function (t) {
+        _dismissNoteStylePopup();
+        if (typeof window.conCtxAddConnectedWord === 'function') window.conCtxAddConnectedWord(undefined, t);
+      });
+      _bindVocabBtn('wn-sp-vocab-fwd-btn', function (t) {
+        _dismissNoteStylePopup();
+        if (typeof window.conCtxAddConnectedWord === 'function') window.conCtxAddConnectedWord('forward', t);
+      });
+      _bindVocabBtn('wn-sp-vocab-bwd-btn', function (t) {
+        _dismissNoteStylePopup();
+        if (typeof window.conCtxAddConnectedWord === 'function') window.conCtxAddConnectedWord('backward', t);
+      });
+      _bindVocabBtn('wn-sp-vocab-both-btn', function (t) {
+        _dismissNoteStylePopup();
+        if (typeof window.conCtxAddConnectedWord === 'function') window.conCtxAddConnectedWord('both', t);
+      });
+    })();
+    (function () {
       var el = document.querySelector('[data-bev-599]');
       if (!el) return;
       var handler = function (event) { conSwitchFontUnit('pt') };

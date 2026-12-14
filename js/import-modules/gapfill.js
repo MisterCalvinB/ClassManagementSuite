@@ -20,6 +20,12 @@ window.IMPORT_MODULE_GAPFILL = {
       autoMatch: ['removed word', 'removedword', 'gap', 'missing word', 'missing', 'blank', 'mot manquant', 'fehlendes wort', 'parola mancante', 'answer', 'word', 'gap word']
     },
     {
+      key: 'acceptedAnswers',
+      i18nKey: 'importGapfillFieldAccepted',
+      required: false,
+      autoMatch: ['accepted answers', 'acceptedanswers', 'other answers', 'alternatives', 'alt answers', 'autres reponses', 'andere antworten', 'altre risposte']
+    },
+    {
       key: 'infinitive',
       i18nKey: 'importGapfillFieldInfinitive',
       required: false,
@@ -63,6 +69,24 @@ window.IMPORT_MODULE_GAPFILL = {
 
       var gapObj = { sentence: sentenceRaw };
       if (row.removedWord !== undefined && row.removedWord !== '') gapObj.removedWord = row.removedWord;
+      if (row.acceptedAnswers !== undefined && row.acceptedAnswers !== '') {
+        var rawAcc = Array.isArray(row.acceptedAnswers)
+          ? row.acceptedAnswers
+          : String(row.acceptedAnswers).split(/[,;/|]+/);
+        var primaryK = String(gapObj.removedWord || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        var seenAcc = {};
+        if (primaryK) seenAcc[primaryK] = true;
+        var cleanAcc = [];
+        rawAcc.forEach(function (a) {
+          var s = String(a || '').trim();
+          var ak = s.toLowerCase().replace(/\s+/g, ' ');
+          if (s && !seenAcc[ak]) {
+            seenAcc[ak] = true;
+            cleanAcc.push(s);
+          }
+        });
+        if (cleanAcc.length) gapObj.acceptedAnswers = cleanAcc;
+      }
       if (row.infinitive !== undefined && row.infinitive !== '') gapObj.infinitive = row.infinitive;
       if (row.grammarType !== undefined && row.grammarType !== '') gapObj.grammarType = row.grammarType;
       if (row.level !== undefined && row.level !== '') gapObj.level = row.level;

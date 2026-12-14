@@ -1225,7 +1225,36 @@
           };
           container.appendChild(sw);
         });
+        conInitTextSwatches();
       }
+
+      const _CON_TEXT_SWATCH_DEFAULTS = ['#111111', '#ffffff', '#555555', '#dc2626', '#ea580c', '#d97706', '#16a34a', '#0d9488', '#2563eb', '#0284c7', '#7c3aed', '#db2777'];
+      function conInitTextSwatches() {
+        const container = document.getElementById('con-ctx-text-swatches');
+        if (!container) return;
+        container.innerHTML = '';
+        _CON_TEXT_SWATCH_DEFAULTS.forEach(color => {
+          const sw = document.createElement('div');
+          sw.className = 'con-swatch';
+          sw.dataset.color = color;
+          sw.style.background = color;
+          sw.style.borderColor = color === '#ffffff' ? '#ccc' : color;
+          sw.style.outline = 'none';
+          sw.title = color;
+          sw.addEventListener('click', function () {
+            if (typeof window.conCtxApplyTextColor === 'function') window.conCtxApplyTextColor(color);
+          });
+          container.appendChild(sw);
+        });
+        const picker = document.getElementById('con-ctx-text-color');
+        if (picker && !picker.dataset.boundTextColor) {
+          picker.dataset.boundTextColor = '1';
+          picker.addEventListener('input', function () {
+            if (typeof window.conCtxApplyTextColor === 'function') window.conCtxApplyTextColor(this.value);
+          });
+        }
+      }
+      window.conInitTextSwatches = conInitTextSwatches;
 
       const _CON_BORDER_SWATCH_DEFAULTS = ['#111111', '#555555', '#dc2626', '#ea580c', '#d97706', '#16a34a', '#0d9488', '#2563eb', '#0284c7', '#7c3aed', '#db2777'];
       window.CON_BORDER_SWATCHES = _CON_BORDER_SWATCH_DEFAULTS.slice();

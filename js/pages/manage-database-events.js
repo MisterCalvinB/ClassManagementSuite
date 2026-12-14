@@ -945,6 +945,18 @@
         if (typeof window.openTtsModelModal === 'function') window.openTtsModelModal();
       });
     }
+    var verifyFileBtn = document.getElementById('verify-schema-file-btn');
+    if (verifyFileBtn) {
+      verifyFileBtn.addEventListener('click', function () {
+        if (typeof window.openSchemaVerifierModal === 'function') window.openSchemaVerifierModal();
+      });
+    }
+    var verifyToolsBtn = document.getElementById('verify-schema-btn');
+    if (verifyToolsBtn) {
+      verifyToolsBtn.addEventListener('click', function () {
+        if (typeof window.openSchemaVerifierModal === 'function') window.openSchemaVerifierModal('loaded');
+      });
+    }
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', bindEvents);
