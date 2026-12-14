@@ -201,8 +201,9 @@ function _parseOnnxVariantFromName(fname) {
   return { dtype: 'fp32', modelFileName: base || 'model' };
 }
 
-function _downloadFileWithRedirect(url, destPath, onChunk, maxRedirects = 5) {
+function _downloadFileWithRedirect(url, destPath, onChunk, maxRedirects = 5, cancelState = null) {
   return new Promise((resolve, reject) => {
+    if (cancelState && cancelState.cancelled) return reject(new Error('Download cancelled'));
     if (maxRedirects <= 0) return reject(new Error('Too many redirects'));
     let settled = false;
     const finishOk = () => {
@@ -225,7 +226,7 @@ function _downloadFileWithRedirect(url, destPath, onChunk, maxRedirects = 5) {
           nextUrl = new URL(nextUrl, parsed.origin).href;
         }
         res.resume();
-        _downloadFileWithRedirect(nextUrl, destPath, onChunk, maxRedirects - 1).then(finishOk, finishErr);
+        _downloadFileWithRedirect(nextUrl, destPath, onChunk, maxRedirects - 1, cancelState).then(finishOk, finishErr);
         return;
       }
       if (res.statusCode !== 200) {
@@ -260,6 +261,11 @@ function _downloadFileWithRedirect(url, destPath, onChunk, maxRedirects = 5) {
     req.setTimeout(30000, () => {
       req.destroy(new Error('Download request timed out'));
     });
+    if (cancelState) {
+      cancelState.abort = () => {
+        try { req.destroy(new Error('Download cancelled')); } catch (_) {}
+      };
+    }
     req.on('error', finishErr);
   });
 }
@@ -963,17 +969,33 @@ async function _getDirSizeBytes(dirPath) {
   return total;
 }
 
+function _hasValidWhisperFiles(dirPath, allowFlatOnnx = false) {
+  if (!dirPath) return false;
+  const cfg = path.join(dirPath, 'config.json');
+  if (!fsSync.existsSync(cfg)) return false;
+  const encNested = path.join(dirPath, 'onnx', 'encoder_model_quantized.onnx');
+  const decNested = path.join(dirPath, 'onnx', 'decoder_model_merged_quantized.onnx');
+  if (fsSync.existsSync(encNested) && fsSync.existsSync(decNested)) return true;
+  if (allowFlatOnnx) {
+    const encFlat = path.join(dirPath, 'encoder_model_quantized.onnx');
+    const decFlat = path.join(dirPath, 'decoder_model_merged_quantized.onnx');
+    if (fsSync.existsSync(encFlat) && fsSync.existsSync(decFlat)) return true;
+  }
+  return false;
+}
+
 async function isWhisperModelInstalled(modelId) {
   if (modelId === 'whisper-tiny') {
     const bundledDir = path.join(getBundledWhisperDir(), 'whisper-tiny');
-    const bundledCfg = path.join(bundledDir, 'config.json');
-    if (fsSync.existsSync(bundledCfg)) return { installed: true, isBundled: true, dir: bundledDir, basePath: getBundledWhisperDir() };
-    const rootCfg = path.join(getBundledWhisperDir(), 'config.json');
-    if (fsSync.existsSync(rootCfg)) return { installed: true, isBundled: true, dir: getBundledWhisperDir(), basePath: getBundledWhisperDir() };
+    if (_hasValidWhisperFiles(bundledDir, false)) {
+      return { installed: true, isBundled: true, dir: bundledDir, basePath: getBundledWhisperDir() };
+    }
+    if (_hasValidWhisperFiles(getBundledWhisperDir(), true)) {
+      return { installed: true, isBundled: true, dir: getBundledWhisperDir(), basePath: getBundledWhisperDir() };
+    }
   }
   const userModelDir = path.join(getUserWhisperModelsDir(), modelId);
-  const userCfg = path.join(userModelDir, 'config.json');
-  if (fsSync.existsSync(userCfg)) {
+  if (_hasValidWhisperFiles(userModelDir, false)) {
     return { installed: true, isBundled: false, dir: userModelDir, basePath: getUserWhisperModelsDir() };
   }
   return { installed: false, isBundled: false, dir: '', basePath: '' };
@@ -1025,10 +1047,12 @@ ipcMain.handle('whisper:list-models', async () => {
         m.isActive = (m.id === activeModel);
       }
     }
+    const resolvedActiveObj = modelsList.find(m => m.id === activeModel);
 
     return {
       ok: true,
       activeModel: activeModel,
+      activeModelBasePath: resolvedActiveObj ? resolvedActiveObj.basePath : '',
       models: modelsList,
       userModelsDir: getUserWhisperModelsDir(),
       bundledDir: getBundledWhisperDir()
@@ -1058,6 +1082,16 @@ ipcMain.handle('whisper:set-active-model', async (_event, request = {}) => {
       return { ok: false, error: 'Model is not installed on this system' };
     }
     await saveWhisperConfig({ activeModel: modelId });
+    try {
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (win && !win.isDestroyed() && win.webContents && !win.webContents.isDestroyed()) {
+          win.webContents.send('whisper:active-model-changed', {
+            activeModel: modelId,
+            basePath: status.basePath
+          });
+        }
+      }
+    } catch (_) {}
     return { ok: true, activeModel: modelId, basePath: status.basePath, modelDir: status.dir };
   } catch (err) {
     return { ok: false, error: err?.message || String(err) };
@@ -1090,6 +1124,23 @@ ipcMain.handle('whisper:delete-model', async (_event, request = {}) => {
   }
 });
 
+let _activeWhisperDownload = null;
+
+ipcMain.handle('whisper:cancel-download', async (_event, request = {}) => {
+  if (!_activeWhisperDownload) {
+    return { ok: false, error: 'No active Whisper download' };
+  }
+  const targetModelId = request && request.modelId;
+  if (targetModelId && _activeWhisperDownload.modelId !== targetModelId) {
+    return { ok: false, error: 'Different model download is active' };
+  }
+  _activeWhisperDownload.cancelled = true;
+  if (typeof _activeWhisperDownload.abort === 'function') {
+    _activeWhisperDownload.abort();
+  }
+  return { ok: true, modelId: _activeWhisperDownload.modelId };
+});
+
 ipcMain.handle('whisper:download-model', async (event, request = {}) => {
   const modelId = request.modelId;
   if (!modelId || !WHISPER_MODEL_SPECS[modelId]) {
@@ -1099,6 +1150,12 @@ ipcMain.handle('whisper:download-model', async (event, request = {}) => {
   if (spec.isBundled) {
     return { ok: true, modelId, message: 'Model is pre-bundled' };
   }
+  if (_activeWhisperDownload) {
+    return { ok: false, error: `Another download (${_activeWhisperDownload.modelId}) is already in progress` };
+  }
+
+  const downloadState = { modelId, cancelled: false, abort: null };
+  _activeWhisperDownload = downloadState;
 
   const userModelsDir = getUserWhisperModelsDir();
   const destDir = path.join(userModelsDir, modelId);
@@ -1176,6 +1233,9 @@ ipcMain.handle('whisper:download-model', async (event, request = {}) => {
     notifyProgress({ phase: 'downloading', loadedBytes: 0, totalBytes: totalExpectedBytes, percent: 0 });
 
     for (const file of WHISPER_MODEL_FILES) {
+      if (downloadState.cancelled) {
+        throw new Error('Download cancelled');
+      }
       if (event.sender && event.sender.isDestroyed()) {
         throw new Error('Download aborted: window closed');
       }
@@ -1198,13 +1258,13 @@ ipcMain.handle('whisper:download-model', async (event, request = {}) => {
             percent: pct,
             currentFile: file
           });
-        });
+        }, 5, downloadState);
         downloaded = true;
       } catch (pErr) {
         lastErr = pErr;
       }
 
-      if (!downloaded) {
+      if (!downloaded && !downloadState.cancelled) {
         try {
           await _downloadFileWithRedirect(fallbackUrl, targetFilePath, (chunkBytes) => {
             overallLoaded += chunkBytes;
@@ -1216,7 +1276,7 @@ ipcMain.handle('whisper:download-model', async (event, request = {}) => {
               percent: pct,
               currentFile: file
             });
-          });
+          }, 5, downloadState);
           downloaded = true;
         } catch (fErr) {
           lastErr = fErr;
@@ -1252,7 +1312,11 @@ ipcMain.handle('whisper:download-model', async (event, request = {}) => {
         await fs.rm(stageDir, { recursive: true, force: true });
       }
     } catch (_) {}
-    return { ok: false, error: err?.message || String(err) };
+    return { ok: false, cancelled: !!downloadState.cancelled, error: err?.message || String(err) };
+  } finally {
+    if (_activeWhisperDownload === downloadState) {
+      _activeWhisperDownload = null;
+    }
   }
 });
 

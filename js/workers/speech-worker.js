@@ -12,18 +12,23 @@
   var isInitialized = false;
   var activeLanguage = 'auto'; // 'en' | 'fr' | 'de' | 'it' | 'auto'
   var audioSampleRate = 16000;
-  var vadThreshold = 0.010; // Responsive threshold for standard microphones
+  var vadThreshold = 0.010; // Base threshold; adapted dynamically by noiseFloor
+  var noiseFloor = 0.004;
 
   // Sample-based VAD counters (independent of chunk sizes from AudioWorklet/ScriptProcessor)
   var speechSamples = 0;
   var silenceSamples = 0;
   var isSpeaking = false;
   var audioBufferQueue = [];
+  var queuedSamples = 0;
   var lastProcessTime = Date.now();
 
   var transcriber = null;
   var isModelLoading = false;
   var isProcessingAudio = false;
+  var pendingProcess = false;
+  var idleUnloadTimer = null;
+  var IDLE_UNLOAD_MS = 5 * 60 * 1000;
 
   var LANG_MAP = {
     'fr': 'french',
@@ -94,18 +99,47 @@
     }
   }
 
+  function scheduleIdleUnload() {
+    if (idleUnloadTimer) {
+      clearTimeout(idleUnloadTimer);
+      idleUnloadTimer = null;
+    }
+    idleUnloadTimer = setTimeout(function () {
+      idleUnloadTimer = null;
+      if (!isSpeaking && !isProcessingAudio && !activeFileJob && !isModelLoading && transcriber) {
+        disposeCurrentTranscriber();
+        postMessage({ type: 'worker-log', message: 'Unloaded idle Whisper model to free memory.' });
+      }
+    }, IDLE_UNLOAD_MS);
+  }
+
+  function clearIdleUnload() {
+    if (idleUnloadTimer) {
+      clearTimeout(idleUnloadTimer);
+      idleUnloadTimer = null;
+    }
+  }
+
   /**
    * Dynamically load requested Whisper model (tiny, base, small)
    */
   async function loadModel(modelId, customBasePath) {
     modelId = modelId || currentModelId || 'whisper-tiny';
     if (transcriber && currentModelId === modelId && (!customBasePath || customBasePath === currentBasePath)) {
+      scheduleIdleUnload();
       return transcriber;
     }
 
     if (pipelinePromise) {
       try { await pipelinePromise; } catch (_) {}
+      if (transcriber && currentModelId === modelId && (!customBasePath || customBasePath === currentBasePath)) {
+        scheduleIdleUnload();
+        return transcriber;
+      }
     }
+
+    clearIdleUnload();
+    var failedWithFallback = false;
 
     pipelinePromise = (async function () {
       isModelLoading = true;
@@ -164,9 +198,9 @@
 
           currentModelId = modelId;
           currentBasePath = modelBasePath;
-          isModelLoading = false;
           postMessage({ type: 'model-ready', modelId: modelId });
           postMessage({ type: 'worker-log', message: 'Whisper model [' + modelId + '] loaded and ready.' });
+          scheduleIdleUnload();
           return transcriber;
         } else {
           postMessage({ type: 'worker-log', message: 'Error: transformers module undefined after import' });
@@ -181,22 +215,24 @@
           error: errStr,
           oom: isOom
         });
-        isModelLoading = false;
-
-        // Auto fallback to whisper-tiny if advanced model failed
         if (modelId !== 'whisper-tiny') {
-          postMessage({ type: 'worker-log', message: 'Reverting to default whisper-tiny model after error...' });
-          try {
-            return await loadModel('whisper-tiny', wasmBasePath);
-          } catch (_) {}
+          failedWithFallback = true;
         }
+      } finally {
+        isModelLoading = false;
+        pipelinePromise = null;
       }
-      isModelLoading = false;
-      pipelinePromise = null;
       return null;
     })();
 
-    return pipelinePromise;
+    var loaded = await pipelinePromise;
+    if (!loaded && failedWithFallback) {
+      postMessage({ type: 'worker-log', message: 'Reverting to default whisper-tiny model after error...' });
+      try {
+        return await loadModel('whisper-tiny', getSttBasePath());
+      } catch (_) {}
+    }
+    return loaded;
   }
 
   /**
@@ -218,11 +254,16 @@
   }
 
   /**
-   * Sample-Accurate Voice Activity Detection (VAD)
+   * Sample-Accurate Voice Activity Detection (VAD) with adaptive noise floor
    */
   function processVad(float32Array) {
     var energy = computeRms(float32Array);
-    var speakingNow = energy > vadThreshold;
+    var effectiveThreshold = Math.max(vadThreshold, noiseFloor * 2.2);
+    var speakingNow = energy > effectiveThreshold;
+
+    if (!isSpeaking && !speakingNow && energy < vadThreshold * 3) {
+      noiseFloor = Math.min(0.030, Math.max(0.002, noiseFloor * 0.96 + energy * 0.04));
+    }
 
     if (speakingNow) {
       speechSamples += float32Array.length;
@@ -265,7 +306,11 @@
     if (/^[\(\[\{][^\)\]\}]+[\)\]\}]$/i.test(cleaned)) {
       return '';
     }
-    cleaned = cleaned.replace(/[\(\[\{](?:sous-titres|musique|music|applause|rires|laughter|bruit|noise)[\)\]\}]/gi, '').trim();
+    cleaned = cleaned.replace(/[\(\[\{](?:sous-titres|musique|music|applause|rires|laughter|bruit|noise|silence|blank_audio)[\)\]\}]/gi, '').trim();
+    // Filter common Whisper silence hallucinations (EN/FR/DE/IT)
+    if (/^(?:sous-titres r[ée]alis[ée]s.*|amara\.org.*|merci d'avoir regard[ée].*|thank you for watching\.?!|thanks for watching\.?!|please subscribe.*|untertitel.*|sottotitoli.*|\.+|\*+)$/i.test(cleaned)) {
+      return '';
+    }
     return cleaned;
   }
 
@@ -273,7 +318,11 @@
    * Process accumulated audio chunks into neural transcription
    */
   async function processAudioBuffer() {
-    if (audioBufferQueue.length === 0 || isProcessingAudio) return;
+    if (audioBufferQueue.length === 0) return;
+    if (isProcessingAudio) {
+      pendingProcess = true;
+      return;
+    }
     lastProcessTime = Date.now();
 
     var totalLength = 0;
@@ -293,12 +342,14 @@
       offset += audioBufferQueue[j].length;
     }
     audioBufferQueue = [];
+    queuedSamples = 0;
 
     var rms = computeRms(merged);
     if (rms < vadThreshold * 0.5) {
       return;
     }
 
+    clearIdleUnload();
     isProcessingAudio = true;
     postMessage({
       type: 'transcribe-status',
@@ -312,7 +363,9 @@
         var lang = LANG_MAP[activeLanguage] || null;
         var opts = {
           task: 'transcribe',
-          return_timestamps: false
+          return_timestamps: false,
+          no_repeat_ngram_size: 3,
+          repetition_penalty: 1.1
         };
         if (lang) opts.language = lang;
 
@@ -328,24 +381,23 @@
             durationSec: merged.length / audioSampleRate,
             language: activeLanguage
           });
-          isProcessingAudio = false;
-          postMessage({
-            type: 'transcribe-status',
-            status: 'listening'
-          });
-          return;
         }
       }
     } catch (err) {
       console.error('[SpeechWorker] Transcription error:', err);
       postMessage({ type: 'worker-log', message: 'Inference error: ' + (err.message || err) });
+    } finally {
+      isProcessingAudio = false;
+      postMessage({
+        type: 'transcribe-status',
+        status: 'listening'
+      });
+      scheduleIdleUnload();
+      if (pendingProcess) {
+        pendingProcess = false;
+        processAudioBuffer();
+      }
     }
-
-    isProcessingAudio = false;
-    postMessage({
-      type: 'transcribe-status',
-      status: 'listening'
-    });
   }
 
   var activeFileJob = null;
@@ -388,14 +440,16 @@
     var targetLang = LANG_MAP[lang] || LANG_MAP[activeLanguage] || null;
     var opts = {
       task: 'transcribe',
-      return_timestamps: false
+      return_timestamps: false,
+      no_repeat_ngram_size: 3,
+      repetition_penalty: 1.1
     };
     if (targetLang) opts.language = targetLang;
 
-    // 30 seconds at 16000 Hz = 480000 samples
+    // 30 seconds at 16000 Hz = 480000 samples; split at lowest-energy silence boundary in last 4s
     var windowSamples = 30 * audioSampleRate;
-    // 29-second step gives 1s overlap between chunks
-    var stepSamples = 29 * audioSampleRate;
+    var searchBackSamples = 4 * audioSampleRate;
+    var winStep = Math.floor(audioSampleRate * 0.1); // 100ms
     var totalSamples = pcm.length;
     var totalDuration = totalSamples / audioSampleRate;
 
@@ -403,10 +457,25 @@
     if (totalSamples <= windowSamples) {
       chunks.push(pcm);
     } else {
-      for (var offset = 0; offset < totalSamples; offset += stepSamples) {
-        var end = Math.min(totalSamples, offset + windowSamples);
-        chunks.push(pcm.subarray(offset, end));
-        if (end >= totalSamples) break;
+      var pos = 0;
+      while (pos < totalSamples) {
+        var maxEnd = Math.min(totalSamples, pos + windowSamples);
+        if (maxEnd >= totalSamples) {
+          chunks.push(pcm.subarray(pos, totalSamples));
+          break;
+        }
+        var searchStart = Math.max(pos + audioSampleRate * 10, maxEnd - searchBackSamples);
+        var bestSplit = maxEnd;
+        var lowestRms = Infinity;
+        for (var s = searchStart; s + winStep <= maxEnd; s += winStep) {
+          var wRms = computeRms(pcm.subarray(s, s + winStep));
+          if (wRms < lowestRms) {
+            lowestRms = wRms;
+            bestSplit = s + Math.floor(winStep / 2);
+          }
+        }
+        chunks.push(pcm.subarray(pos, bestSplit));
+        pos = bestSplit;
       }
     }
 
@@ -507,9 +576,14 @@
         var pcm = data.chunk;
         var energy = processVad(pcm);
         audioBufferQueue.push(pcm);
+        queuedSamples += pcm.length;
         // Prevent unbounded queue growth while inference is running (cap ~8s = 128000 samples)
-        if (isProcessingAudio && audioBufferQueue.length > 60) {
-          audioBufferQueue.splice(0, audioBufferQueue.length - 60);
+        var maxQueuedSamples = audioSampleRate * 8;
+        if (isProcessingAudio && queuedSamples > maxQueuedSamples) {
+          while (audioBufferQueue.length > 1 && queuedSamples > maxQueuedSamples) {
+            var dropped = audioBufferQueue.shift();
+            queuedSamples -= dropped.length;
+          }
         }
 
         postMessage({
@@ -519,12 +593,25 @@
         });
         break;
 
+      case 'set-vad-threshold':
+        if (typeof data.threshold === 'number' && data.threshold > 0 && data.threshold < 0.5) {
+          vadThreshold = data.threshold;
+        }
+        break;
+
+      case 'unload-model':
+        clearIdleUnload();
+        disposeCurrentTranscriber();
+        break;
+
       case 'flush':
         processAudioBuffer();
         break;
 
       case 'reset':
         audioBufferQueue = [];
+        queuedSamples = 0;
+        pendingProcess = false;
         isSpeaking = false;
         speechSamples = 0;
         silenceSamples = 0;

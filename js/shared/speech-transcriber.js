@@ -23,11 +23,60 @@
   var activeModelId = 'whisper-tiny';
   var activeModelBasePath = '';
   var modelSwitchResolvers = [];
+  var configResolvePromise = null;
+  var activeModelUnsub = null;
 
   try {
     var storedModel = localStorage.getItem('cmt-active-whisper-model');
     if (storedModel) activeModelId = storedModel;
   } catch (_) {}
+
+  function ensureModelConfigResolved() {
+    if (configResolvePromise) return configResolvePromise;
+    configResolvePromise = (async function () {
+      if (global.Desktop && typeof global.Desktop.whisperListModels === 'function') {
+        try {
+          var res = await global.Desktop.whisperListModels();
+          if (res && res.ok) {
+            if (res.activeModel) {
+              activeModelId = res.activeModel;
+              try { localStorage.setItem('cmt-active-whisper-model', activeModelId); } catch (_) {}
+            }
+            if (res.activeModelBasePath) {
+              activeModelBasePath = res.activeModelBasePath;
+            }
+          }
+        } catch (_) {}
+      }
+      return { modelId: activeModelId, basePath: activeModelBasePath };
+    })();
+    return configResolvePromise;
+  }
+
+  function subscribeCrossWindowModelSync() {
+    if (activeModelUnsub) return;
+    if (global.Desktop && typeof global.Desktop.onWhisperActiveModelChanged === 'function') {
+      activeModelUnsub = global.Desktop.onWhisperActiveModelChanged(function (data) {
+        if (!data || !data.activeModel) return;
+        var nextId = data.activeModel;
+        var nextBase = data.basePath || '';
+        if (nextId === activeModelId && nextBase === activeModelBasePath) return;
+        activeModelId = nextId;
+        activeModelBasePath = nextBase;
+        try { localStorage.setItem('cmt-active-whisper-model', activeModelId); } catch (_) {}
+        if (worker) {
+          worker.postMessage({
+            type: 'set-model',
+            modelId: activeModelId,
+            customBasePath: activeModelBasePath
+          });
+        }
+        if (typeof callbacks.onModelChange === 'function') {
+          callbacks.onModelChange(activeModelId);
+        }
+      });
+    }
+  }
 
   var callbacks = {
     onStateChange: null,
@@ -116,16 +165,21 @@
         } else if (data.type === 'model-ready') {
           activeModelId = data.modelId || activeModelId;
           console.log('[SpeechTranscriber] Whisper offline model ready [' + activeModelId + ']');
-          var mResolvers = modelSwitchResolvers.slice(0);
-          modelSwitchResolvers = [];
-          for (var mr = 0; mr < mResolvers.length; mr++) {
-            mResolvers[mr].resolve({ ok: true, modelId: activeModelId });
+          var remaining = [];
+          for (var mr = 0; mr < modelSwitchResolvers.length; mr++) {
+            var entry = modelSwitchResolvers[mr];
+            if (!entry.modelId || entry.modelId === activeModelId) {
+              entry.resolve({ ok: true, modelId: activeModelId });
+            } else {
+              remaining.push(entry);
+            }
           }
+          modelSwitchResolvers = remaining;
           if (typeof callbacks.onModelChange === 'function') {
             callbacks.onModelChange(activeModelId);
           }
         } else if (data.type === 'model-error') {
-          console.warn('[SpeechTranscriber] Model error notice:', data.error);
+          console.warn('[SpeechWorker] Model error notice:', data.error);
           if (data.oom) {
             if (typeof global.showToast === 'function') {
               global.showToast((global.i18n && typeof global.i18n.t === 'function')
@@ -133,12 +187,18 @@
                 : 'Whisper model memory exceeded. Reverting to Whisper Tiny.', true);
             }
             activeModelId = 'whisper-tiny';
+            activeModelBasePath = '';
           }
-          var meResolvers = modelSwitchResolvers.slice(0);
-          modelSwitchResolvers = [];
-          for (var mer = 0; mer < meResolvers.length; mer++) {
-            meResolvers[mer].reject(new Error(data.error || 'Failed to load model'));
+          var errRemaining = [];
+          for (var mer = 0; mer < modelSwitchResolvers.length; mer++) {
+            var errEntry = modelSwitchResolvers[mer];
+            if (!errEntry.modelId || !data.modelId || errEntry.modelId === data.modelId) {
+              errEntry.reject(new Error(data.error || 'Failed to load model'));
+            } else {
+              errRemaining.push(errEntry);
+            }
           }
+          modelSwitchResolvers = errRemaining;
         } else if (data.type === 'transcribe-result') {
           if (data.text) {
             if (currentTranscript) {
@@ -194,11 +254,16 @@
         }
       };
 
-      worker.postMessage({
-        type: 'init',
-        language: activeLanguage,
-        modelId: activeModelId,
-        customBasePath: activeModelBasePath
+      subscribeCrossWindowModelSync();
+      ensureModelConfigResolved().then(function () {
+        if (worker) {
+          worker.postMessage({
+            type: 'init',
+            language: activeLanguage,
+            modelId: activeModelId,
+            customBasePath: activeModelBasePath
+          });
+        }
       });
     } catch (err) {
       console.warn('[SpeechTranscriber] Web Worker initialization notice:', err);
@@ -665,7 +730,7 @@
           isBundled: true,
           isInstalled: true,
           isActive: activeModelId === 'whisper-tiny',
-          speedRating: '⚡⚡⚡',
+          speedRating: 'Fast',
           relativeSpeed: '1.0×',
           ramEstimate: '~180 MB',
           diskSize: '~41 MB',
@@ -678,7 +743,7 @@
           isBundled: false,
           isInstalled: false,
           isActive: activeModelId === 'whisper-base',
-          speedRating: '⚡⚡',
+          speedRating: 'Medium',
           relativeSpeed: '~1.8×',
           ramEstimate: '~350 MB',
           diskSize: '~75 MB',
@@ -693,7 +758,7 @@
           isBundled: false,
           isInstalled: false,
           isActive: activeModelId === 'whisper-small',
-          speedRating: '⚡',
+          speedRating: 'Standard',
           relativeSpeed: '~3.5×',
           ramEstimate: '~850 MB',
           diskSize: '~245 MB',
@@ -727,17 +792,21 @@
       } catch (_) {}
     }
 
+    configResolvePromise = Promise.resolve({ modelId: activeModelId, basePath: activeModelBasePath });
+    var wasUninitialized = !worker;
     initWorker();
 
     return new Promise(function (resolve, reject) {
-      modelSwitchResolvers.push({ resolve: resolve, reject: reject });
+      modelSwitchResolvers.push({ modelId: modelId, resolve: resolve, reject: reject });
 
       if (worker) {
-        worker.postMessage({
-          type: 'set-model',
-          modelId: modelId,
-          customBasePath: customBasePath || activeModelBasePath
-        });
+        if (!wasUninitialized) {
+          worker.postMessage({
+            type: 'set-model',
+            modelId: modelId,
+            customBasePath: customBasePath || activeModelBasePath
+          });
+        }
       } else {
         resolve({ ok: true, modelId: modelId });
       }
@@ -764,13 +833,43 @@
     try {
       var res = await global.Desktop.whisperDownloadModel(modelId);
       if (!res || !res.ok) {
-        throw new Error((res && res.error) || 'Failed to download model');
+        var dlErr = new Error((res && res.error) || 'Failed to download model');
+        if (res && res.cancelled) dlErr.cancelled = true;
+        throw dlErr;
       }
       return res;
     } finally {
       if (typeof unsub === 'function') {
         try { unsub(); } catch (_) {}
       }
+    }
+  }
+
+  /**
+   * Cancel an active Whisper model download
+   */
+  async function cancelDownload(modelId) {
+    if (!global.Desktop || typeof global.Desktop.whisperCancelDownload !== 'function') {
+      return { ok: false, error: 'Unavailable' };
+    }
+    return await global.Desktop.whisperCancelDownload(modelId);
+  }
+
+  /**
+   * Adjust live VAD sensitivity threshold
+   */
+  function setVadThreshold(threshold) {
+    if (worker && typeof threshold === 'number') {
+      worker.postMessage({ type: 'set-vad-threshold', threshold: threshold });
+    }
+  }
+
+  /**
+   * Unload Whisper model from worker memory
+   */
+  function unloadModel() {
+    if (worker) {
+      worker.postMessage({ type: 'unload-model' });
     }
   }
 
@@ -812,7 +911,10 @@
     setActiveModel: setActiveModel,
     listAvailableModels: listAvailableModels,
     downloadModel: downloadModel,
-    deleteModel: deleteModel
+    cancelDownload: cancelDownload,
+    deleteModel: deleteModel,
+    setVadThreshold: setVadThreshold,
+    unloadModel: unloadModel
   };
 
 })(typeof window !== 'undefined' ? window : this);

@@ -80,45 +80,45 @@
     var inputEl = document.getElementById(_activeTarget === 'followup' ? 'ais-followup-input' : 'ais-question-input');
     _setMicUi(true, _activeTarget);
 
-    var ok = await global.SpeechTranscriber.start({
-      onStateChange: function (st) {
-        if (st === 'idle' || st === 'error') {
-          _setMicUi(false, _activeTarget);
-        }
-      },
-      onMicLevel: function (lvl) {
-        if (_isListening) _updateMeter(lvl);
-        // Barge-in if TTS somehow restarted
-        if (lvl > 0.18 && global.TtsService && global.TtsService.isSpeaking()) {
-          global.TtsService.stop();
-        }
-      },
-      onTranscript: function (res) {
-        if (!res || !res.text) return;
-        var text = String(res.text).trim();
-        if (!text || !res.isFinal) return;
-        if (inputEl) {
-          var prev = inputEl.value.trim();
-          inputEl.value = prev ? (prev + ' ' + text) : text;
-          inputEl.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-        // In Voice Mode, auto-submit finalized dictation and stop mic during reply
-        if (_voiceMode && global.AiStudioApp) {
-          stopListening();
-          if (_activeTarget === 'followup' && typeof global.AiStudioApp.sendFollowUp === 'function') {
-            global.AiStudioApp.sendFollowUp();
-          } else if (typeof global.AiStudioApp.runGeneration === 'function') {
-            global.AiStudioApp.runGeneration();
-          }
-        }
-      },
-      onError: function (msg) {
+    global.SpeechTranscriber.on('onStateChange', function (st) {
+      if (st === 'idle' || st === 'error') {
         _setMicUi(false, _activeTarget);
-        if (msg && typeof global.showToast === 'function') {
-          global.showToast(msg, true);
+      }
+    });
+    global.SpeechTranscriber.on('onMicLevel', function (lvl) {
+      if (_isListening) _updateMeter(lvl);
+      // Barge-in if TTS somehow restarted
+      if (lvl > 0.18 && global.TtsService && global.TtsService.isSpeaking()) {
+        global.TtsService.stop();
+      }
+    });
+    global.SpeechTranscriber.on('onInterimResult', null);
+    global.SpeechTranscriber.on('onFinalResult', function (fullText, finalChunk) {
+      var text = String(finalChunk || fullText || '').trim();
+      if (!text) return;
+      if (inputEl) {
+        var prev = inputEl.value.trim();
+        inputEl.value = prev ? (prev + ' ' + text) : text;
+        inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      // In Voice Mode, auto-submit finalized dictation and stop mic during reply
+      if (_voiceMode && global.AiStudioApp) {
+        stopListening();
+        if (_activeTarget === 'followup' && typeof global.AiStudioApp.sendFollowUp === 'function') {
+          global.AiStudioApp.sendFollowUp();
+        } else if (typeof global.AiStudioApp.runGeneration === 'function') {
+          global.AiStudioApp.runGeneration();
         }
       }
     });
+    global.SpeechTranscriber.on('onError', function (msg) {
+      _setMicUi(false, _activeTarget);
+      if (msg && typeof global.showToast === 'function') {
+        global.showToast(msg, true);
+      }
+    });
+
+    var ok = await global.SpeechTranscriber.start({});
 
     if (!ok) {
       _setMicUi(false, _activeTarget);

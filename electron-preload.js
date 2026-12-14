@@ -675,6 +675,9 @@ const exposedApi = {
   whisperDownloadModel(request) {
     return invoke('whisper:download-model', request);
   },
+  whisperCancelDownload(request) {
+    return invoke('whisper:cancel-download', request);
+  },
   onWhisperDownloadProgress(callback) {
     if (!ipcRenderer || typeof ipcRenderer.on !== 'function') return () => {};
     const listener = (_event, data) => {
@@ -683,6 +686,16 @@ const exposedApi = {
     ipcRenderer.on('whisper:download-progress', listener);
     return () => {
       try { ipcRenderer.removeListener('whisper:download-progress', listener); } catch (_) {}
+    };
+  },
+  onWhisperActiveModelChanged(callback) {
+    if (!ipcRenderer || typeof ipcRenderer.on !== 'function') return () => {};
+    const listener = (_event, data) => {
+      try { callback(data); } catch (e) { console.error('Whisper active model listener error:', e); }
+    };
+    ipcRenderer.on('whisper:active-model-changed', listener);
+    return () => {
+      try { ipcRenderer.removeListener('whisper:active-model-changed', listener); } catch (_) {}
     };
   },
   // ── Offline Small Language Models (SLM) ────────────────────────────────────

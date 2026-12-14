@@ -593,28 +593,30 @@
           if (global.TtsService && global.TtsService.isSpeaking()) global.TtsService.stop();
           _popMicActive = true;
           micBtn.classList.add('is-recording');
-          var ok = await global.SpeechTranscriber.start({
-            onStateChange: function (st) {
-              if (st === 'idle' || st === 'error') {
-                _popMicActive = false;
-                micBtn.classList.remove('is-recording');
-              }
-            },
-            onTranscript: function (res) {
-              if (!res || !res.text || !res.isFinal) return;
-              var qIn = _el('question-input');
-              if (qIn) {
-                var prev = qIn.value.trim();
-                qIn.value = prev ? (prev + ' ' + res.text.trim()) : res.text.trim();
-                qIn.focus();
-              }
-            },
-            onError: function (msg) {
+          global.SpeechTranscriber.on('onStateChange', function (st) {
+            if (st === 'idle' || st === 'error') {
               _popMicActive = false;
               micBtn.classList.remove('is-recording');
-              if (msg && typeof adapter.toast === 'function') adapter.toast(msg, true);
             }
           });
+          global.SpeechTranscriber.on('onMicLevel', null);
+          global.SpeechTranscriber.on('onInterimResult', null);
+          global.SpeechTranscriber.on('onFinalResult', function (fullText, finalChunk) {
+            var text = String(finalChunk || fullText || '').trim();
+            if (!text) return;
+            var qIn = _el('question-input');
+            if (qIn) {
+              var prev = qIn.value.trim();
+              qIn.value = prev ? (prev + ' ' + text) : text;
+              qIn.focus();
+            }
+          });
+          global.SpeechTranscriber.on('onError', function (msg) {
+            _popMicActive = false;
+            micBtn.classList.remove('is-recording');
+            if (msg && typeof adapter.toast === 'function') adapter.toast(msg, true);
+          });
+          var ok = await global.SpeechTranscriber.start({});
           if (!ok) {
             _popMicActive = false;
             micBtn.classList.remove('is-recording');
@@ -669,7 +671,7 @@
           var txt = _lastAnswerText || (_el('answer-content') && _el('answer-content').textContent.trim()) || '';
           if (!txt) return;
           global.TtsService.speak(txt).then(function (res) {
-            if (res && !res.ok && res.error && typeof adapter.toast === 'function') {
+            if (res && !res.ok && !res.aborted && res.error && typeof adapter.toast === 'function') {
               adapter.toast(res.error, true);
             }
           });

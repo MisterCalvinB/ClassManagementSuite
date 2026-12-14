@@ -1838,7 +1838,7 @@
               isBundled: true,
               isInstalled: true,
               isActive: true,
-              speedRating: '⚡⚡⚡',
+              speedRating: 'Fast',
               relativeSpeed: '1.0×',
               ramEstimate: '~180 MB',
               diskSize: '~41 MB',
@@ -1852,7 +1852,7 @@
               isBundled: false,
               isInstalled: false,
               isActive: false,
-              speedRating: '⚡⚡',
+              speedRating: 'Medium',
               relativeSpeed: '~1.8×',
               ramEstimate: '~350 MB',
               diskSize: '~75 MB',
@@ -1867,7 +1867,7 @@
               isBundled: false,
               isInstalled: false,
               isActive: false,
-              speedRating: '⚡',
+              speedRating: 'Standard',
               relativeSpeed: '~3.5×',
               ramEstimate: '~850 MB',
               diskSize: '~245 MB',
@@ -1901,10 +1901,20 @@
       var api = getDesktopApi();
       return (api && typeof api.whisperDownloadModel === 'function') ? api.whisperDownloadModel({ modelId: modelId }) : { ok: false, error: 'unavailable' };
     },
+    async whisperCancelDownload(modelId) {
+      if (!isElectron()) return { ok: false, error: 'web-fallback' };
+      var api = getDesktopApi();
+      return (api && typeof api.whisperCancelDownload === 'function') ? api.whisperCancelDownload({ modelId: modelId }) : { ok: false, error: 'unavailable' };
+    },
     onWhisperDownloadProgress(callback) {
       if (!isElectron()) return () => {};
       var api = getDesktopApi();
       return (api && typeof api.onWhisperDownloadProgress === 'function') ? api.onWhisperDownloadProgress(callback) : () => {};
+    },
+    onWhisperActiveModelChanged(callback) {
+      if (!isElectron()) return () => {};
+      var api = getDesktopApi();
+      return (api && typeof api.onWhisperActiveModelChanged === 'function') ? api.onWhisperActiveModelChanged(callback) : () => {};
     },
     async slmListModels() {
       if (!isElectron()) {

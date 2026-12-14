@@ -11,6 +11,7 @@
   var activeAudio = null;
   var activeAudioUrl = '';
   var activeRequestId = '';
+  var activeUtterance = null;
   var listeners = [];
   var cachedConfig = null;
   var cachedCatalog = null;
@@ -219,6 +220,9 @@
   function _cleanupAudio() {
     if (activeAudio) {
       try {
+        activeAudio.onplay = null;
+        activeAudio.onended = null;
+        activeAudio.onerror = null;
         activeAudio.pause();
         activeAudio.src = '';
       } catch (_) {}
@@ -253,6 +257,7 @@
       } catch (_) {}
       activeRequestId = '';
     }
+    activeUtterance = null;
     if (typeof global.speechSynthesis !== 'undefined') {
       try {
         if (global.speechSynthesis.speaking || global.speechSynthesis.pending || global.speechSynthesis.paused) {
@@ -314,21 +319,18 @@
       utter.onstart = function () {
         if (runId === activeRunId) _notifyState('speaking');
       };
-      utter.onend = function () { resolve(); };
+      utter.onend = function () {
+        if (activeUtterance === utter) activeUtterance = null;
+        resolve();
+      };
       utter.onerror = function (ev) {
+        if (activeUtterance === utter) activeUtterance = null;
         if (ev && ev.error === 'canceled') resolve();
         else reject(new Error((ev && ev.error) || 'Speech synthesis failed'));
       };
-      var doSpeak = function () {
-        if (runId !== activeRunId) { resolve(); return; }
-        global.speechSynthesis.speak(utter);
-      };
-      if (global.speechSynthesis.speaking || global.speechSynthesis.pending) {
-        try { global.speechSynthesis.cancel(); } catch (_) {}
-        setTimeout(doSpeak, 50);
-      } else {
-        doSpeak();
-      }
+      if (runId !== activeRunId) { resolve(); return; }
+      activeUtterance = utter;
+      global.speechSynthesis.speak(utter);
     });
   }
 
@@ -348,10 +350,21 @@
         resolve();
       };
       audio.onerror = function () {
+        if (runId !== activeRunId) {
+          resolve();
+          return;
+        }
         _cleanupAudio();
         reject(new Error('Audio playback failed'));
       };
       audio.play().catch(function (err) {
+        if (runId !== activeRunId) {
+          resolve();
+          return;
+        }
+        if (err && err.name === 'AbortError' && state === 'paused') {
+          return;
+        }
         _cleanupAudio();
         reject(err);
       });
@@ -396,6 +409,7 @@
 
     stop();
     var runId = activeRunId;
+    _notifyState('synthesizing');
     var cfg = await getConfig(false);
     var lang = (opts.lang && opts.lang !== 'auto') ? String(opts.lang).slice(0, 2).toLowerCase() : detectLanguage(clean);
     var rate = (typeof opts.rate === 'number') ? opts.rate : (cfg.rate || 1.0);
@@ -444,10 +458,11 @@
       }
       return { ok: true };
     } catch (err) {
-      if (runId === activeRunId) {
-        _notifyState('idle');
-        if (typeof opts.onError === 'function') opts.onError(err);
+      if (runId !== activeRunId) {
+        return { ok: false, aborted: true };
       }
+      _notifyState('idle');
+      if (typeof opts.onError === 'function') opts.onError(err);
       return { ok: false, error: err && err.message ? err.message : String(err) };
     }
   }
@@ -502,22 +517,38 @@
           streamObj.piperVoiceId = (await _canUsePiper(streamObj.lang, streamObj.opts.voiceId)) || '';
         }
         var usePiper = Boolean(streamObj.piperVoiceId);
-        if (usePiper) {
-          if (state !== 'speaking' && state !== 'paused') _notifyState('synthesizing');
-          var res = await item.synthPromise;
-          if (streamObj.runId !== activeRunId) break;
-          // Prefetch next item if already queued
-          if (streamObj.queue.length && !streamObj.queue[0].synthPromise) {
-            var nxt = streamObj.queue[0];
-            nxt.synthPromise = _synthesizePiperChunk(nxt.text, streamObj.lang, streamObj.piperVoiceId, streamObj.rate, 'tts-s-' + streamObj.runId + '-' + (streamObj.chunkIdx++));
-          }
-          if (res && res.ok && res.wavBase64) {
-            await _playWavBlob(_base64ToWavBlob(res.wavBase64), streamObj.runId);
-          } else if (streamObj.cfg.engine === 'auto') {
+        try {
+          if (usePiper) {
+            if (state !== 'speaking' && state !== 'paused') _notifyState('synthesizing');
+            if (!item.synthPromise) {
+              item.synthPromise = _synthesizePiperChunk(
+                item.text,
+                streamObj.lang,
+                streamObj.piperVoiceId,
+                streamObj.rate,
+                'tts-s-' + streamObj.runId + '-' + (streamObj.chunkIdx++)
+              );
+            }
+            var res = await item.synthPromise;
+            if (streamObj.runId !== activeRunId) break;
+            // Prefetch next item if already queued
+            if (streamObj.queue.length && !streamObj.queue[0].synthPromise) {
+              var nxt = streamObj.queue[0];
+              nxt.synthPromise = _synthesizePiperChunk(nxt.text, streamObj.lang, streamObj.piperVoiceId, streamObj.rate, 'tts-s-' + streamObj.runId + '-' + (streamObj.chunkIdx++));
+            }
+            if (res && res.ok && res.wavBase64) {
+              await _playWavBlob(_base64ToWavBlob(res.wavBase64), streamObj.runId);
+            } else if (streamObj.cfg.engine === 'auto') {
+              await _speakWebSpeechChunk(item.text, streamObj.lang, streamObj.rate, streamObj.runId);
+            }
+          } else {
             await _speakWebSpeechChunk(item.text, streamObj.lang, streamObj.rate, streamObj.runId);
           }
-        } else {
-          await _speakWebSpeechChunk(item.text, streamObj.lang, streamObj.rate, streamObj.runId);
+        } catch (itemErr) {
+          if (streamObj.runId !== activeRunId) break;
+          if (typeof streamObj.opts.onError === 'function') {
+            streamObj.opts.onError(itemErr);
+          }
         }
       }
     } catch (err) {

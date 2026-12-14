@@ -218,6 +218,25 @@
       }
     }
 
+    var selectedText = typeof ov.selectedText === 'string' ? ov.selectedText.trim() : '';
+    if (selectedText) {
+      var selectedTextSnippet = _trimAtWordBoundary(selectedText, 700);
+      var selPillTxt = selectedText.replace(/\s+/g, ' ').trim();
+      if (selPillTxt.length > 26) selPillTxt = selPillTxt.slice(0, 24) + '…';
+      return {
+        nodes: [],
+        notes: selectedNotes,
+        selectedText: selectedText,
+        anchorX: anchorX,
+        anchorY: anchorY,
+        primaryWords: [],
+        pills: [{ label: selPillTxt, isNote: true }],
+        textContext: 'Selected text: "' + selectedTextSnippet + '"',
+        hasContext: true,
+        anchorRect: anchorRect
+      };
+    }
+
     var words = selectedNodes.slice(0, 6).map(function (n) {
       return (n.baseWord || (n.el && n.el.textContent.trim()) || '').trim();
     }).filter(Boolean);
@@ -494,13 +513,14 @@
             boardScope: options.boardScope || null,
             nodeId: options.nodeId || null,
             noteId: options.noteId || null,
+            selectedText: typeof options.selectedText === 'string' ? options.selectedText.trim() : '',
             boardX: typeof options.boardX === 'number' ? options.boardX : null,
             boardY: typeof options.boardY === 'number' ? options.boardY : null
           };
           if (ov.boardScope === 'all') {
             return boardAiResolveSelection(ov);
           }
-          if (!ov.nodeId && typeof window.conGetCtxNodeId === 'function' && window.conGetCtxNodeId()) {
+          if (!ov.selectedText && !ov.nodeId && typeof window.conGetCtxNodeId === 'function' && window.conGetCtxNodeId()) {
             var multi = window.conGetMultiSelected ? window.conGetMultiSelected() : null;
             if (!multi || multi.size <= 1) ov.nodeId = window.conGetCtxNodeId();
           }

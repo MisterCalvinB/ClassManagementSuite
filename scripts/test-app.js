@@ -1026,6 +1026,72 @@ test('Piper TTS host catalog & TtsService text utilities', () => {
   assert.equal(sandbox.TtsService.detectLanguage('Ciao, questa è una prova.'), 'it');
 });
 
+test('TtsService streaming speaks all queued lines sequentially even when speechSynthesis.speaking lags', async () => {
+  const ttsCode = fs.readFileSync(path.join(ROOT, 'js', 'shared', 'tts-service.js'), 'utf8');
+  const spoken = [];
+  let cancelCount = 0;
+  let activeUtter = null;
+  const sandbox = {
+    window: {},
+    console,
+    setTimeout,
+    clearTimeout,
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    SpeechSynthesisUtterance: function (text) {
+      this.text = text;
+      this.lang = '';
+      this.rate = 1;
+      this.voice = null;
+      this.onstart = null;
+      this.onend = null;
+      this.onerror = null;
+    },
+    speechSynthesis: {
+      speaking: false,
+      pending: false,
+      paused: false,
+      getVoices: () => [],
+      cancel: () => {
+        cancelCount += 1;
+        if (activeUtter && typeof activeUtter.onerror === 'function') {
+          const u = activeUtter;
+          activeUtter = null;
+          setTimeout(() => u.onerror({ error: 'canceled' }), 10);
+        }
+      },
+      speak: (utter) => {
+        activeUtter = utter;
+        sandbox.speechSynthesis.speaking = true;
+        setTimeout(() => {
+          if (activeUtter !== utter) return;
+          spoken.push(utter.text);
+          if (typeof utter.onstart === 'function') utter.onstart();
+          // Simulate Chromium/SAPI leaving `speaking = true` briefly when `onend` fires
+          if (typeof utter.onend === 'function') utter.onend();
+          setTimeout(() => {
+            if (activeUtter === utter) {
+              activeUtter = null;
+              sandbox.speechSynthesis.speaking = false;
+            }
+          }, 15);
+        }, 5);
+      }
+    }
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(ttsCode, sandbox);
+
+  sandbox.TtsService.startStream();
+  sandbox.TtsService.pushStreamText('First line.');
+  sandbox.TtsService.pushStreamText('Second line.');
+  sandbox.TtsService.pushStreamText('Third line.');
+  sandbox.TtsService.pushStreamText('Fourth line.');
+  await sandbox.TtsService.endStream();
+
+  assert.deepEqual(spoken, ['First line.', 'Second line.', 'Third line.', 'Fourth line.']);
+  assert.equal(cancelCount, 0);
+});
+
 test('LtAiGameSpecs: normalizers emit the exact schema each game reads, dedupe and sanitize filenames', () => {
   const S = require('../js/learning-tools/lt-ai-game-specs.js');
   const gap = S.normalizeItem('gap', { sentence: 'She ___ home.', answer: 'goes' }, 'A2');

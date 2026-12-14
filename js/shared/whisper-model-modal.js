@@ -315,6 +315,19 @@
         font-weight: 600;
         line-height: 1.3;
         margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .whisper-footer-icon {
+        width: 14px;
+        height: 14px;
+        flex-shrink: 0;
+      }
+      .whisper-desktop-only {
+        font-size: 0.75rem;
+        color: #777777;
+        font-weight: 600;
       }
     `;
     document.head.appendChild(styleEl);
@@ -323,14 +336,14 @@
     overlay.id = 'whisper-model-overlay';
     overlay.className = 'whisper-modal-overlay';
     overlay.style.display = 'none';
-    overlay.onclick = function (e) {
+    overlay.addEventListener('click', function (e) {
       if (e.target === overlay) {
         window.closeWhisperModelManager();
       }
-    };
+    });
 
     overlay.innerHTML = `
-      <div id="whisper-model-dialog" class="whisper-modal-dialog" onclick="event.stopPropagation()">
+      <div id="whisper-model-dialog" class="whisper-modal-dialog">
         <div class="whisper-modal-header">
           <div class="whisper-modal-header-left">
             <img src="../assets/icons/dictation.svg" class="whisper-modal-icon" alt="" />
@@ -339,7 +352,7 @@
               <p class="whisper-modal-subtitle" data-i18n="whisperModelManagerSubtitle">${_t('whisperModelManagerSubtitle', 'Select, download and switch between offline speech models.')}</p>
             </div>
           </div>
-          <button type="button" class="whisper-modal-close-btn" onclick="closeWhisperModelManager()" title="${_t('btnClose', 'Close')}">
+          <button type="button" class="whisper-modal-close-btn" data-whisper-action="close" title="${_t('btnClose', 'Close')}">
             <img src="../assets/icons/clear.svg" alt="" />
           </button>
         </div>
@@ -348,14 +361,37 @@
         </div>
         <div class="whisper-modal-footer">
           <p class="whisper-footer-note">
-            🔒 100% Offline AI. All transcription occurs on your device without sending voice data to the cloud.
+            <img src="../assets/icons/lock.svg" class="whisper-footer-icon" alt="" />
+            <span data-i18n="whisperOfflineNote">${_t('whisperOfflineNote', '100% Offline AI. All transcription occurs on your device without sending voice data to the cloud.')}</span>
           </p>
-          <button type="button" class="whisper-btn" onclick="closeWhisperModelManager()">
+          <button type="button" class="whisper-btn" data-whisper-action="close">
             <span data-i18n="btnClose">${_t('btnClose', 'Close')}</span>
           </button>
         </div>
       </div>
     `;
+
+    var dialogEl = overlay.querySelector('#whisper-model-dialog');
+    if (dialogEl) {
+      dialogEl.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var btn = e.target && e.target.closest ? e.target.closest('[data-whisper-action]') : null;
+        if (!btn) return;
+        var action = btn.getAttribute('data-whisper-action');
+        var modelId = btn.getAttribute('data-model-id');
+        if (action === 'close') {
+          window.closeWhisperModelManager();
+        } else if (action === 'select' && modelId) {
+          whisperManagerSelectModel(modelId);
+        } else if (action === 'download' && modelId) {
+          whisperManagerDownloadModel(modelId);
+        } else if (action === 'cancel-download' && modelId) {
+          whisperManagerCancelDownload(modelId);
+        } else if (action === 'delete' && modelId) {
+          whisperManagerDeleteModel(modelId);
+        }
+      });
+    }
 
     document.body.appendChild(overlay);
   }
@@ -379,12 +415,22 @@
     var models = (result && result.models) || [];
     var activeModelId = (result && result.activeModel) || (global.SpeechTranscriber && global.SpeechTranscriber.getActiveModel()) || 'whisper-tiny';
 
-    container.innerHTML = '';
+    var existingCards = {};
+    container.querySelectorAll('.whisper-model-card[data-model-id]').forEach(function (el) {
+      existingCards[el.getAttribute('data-model-id')] = el;
+    });
 
+    var seenIds = {};
     models.forEach(function (m) {
-      var card = document.createElement('div');
+      seenIds[m.id] = true;
+      var card = existingCards[m.id];
+      var isNew = !card;
+      if (isNew) {
+        card = document.createElement('div');
+        card.id = 'whisper-card-' + m.id;
+        card.setAttribute('data-model-id', m.id);
+      }
       card.className = 'whisper-model-card' + (m.id === activeModelId ? ' is-active' : '');
-      card.id = 'whisper-card-' + m.id;
 
       if (_whisperModalActiveOptions && _whisperModalActiveOptions.highlightModelId === m.id) {
         card.classList.add('highlighted');
@@ -413,23 +459,30 @@
         `;
       } else if (m.isInstalled) {
         actionsHtml = `
-          <button type="button" class="whisper-btn whisper-btn-primary" onclick="whisperManagerSelectModel('${m.id}')">
+          <button type="button" class="whisper-btn whisper-btn-primary" data-whisper-action="select" data-model-id="${m.id}">
             <span>${_t('whisperSelectModel', 'Select as Active')}</span>
           </button>
         `;
         if (!m.isBundled) {
           actionsHtml += `
-            <button type="button" class="whisper-btn whisper-btn-delete" onclick="whisperManagerDeleteModel('${m.id}')" title="${_t('whisperDeleteModelBtn', 'Delete Model')}">
+            <button type="button" class="whisper-btn whisper-btn-delete" data-whisper-action="delete" data-model-id="${m.id}" title="${_t('whisperDeleteModelBtn', 'Delete Model')}">
               <img src="../assets/icons/delete.svg" alt="" />
             </button>
           `;
         }
+      } else if (_activeDownloadModelId === m.id) {
+        actionsHtml = `
+          <button type="button" class="whisper-btn whisper-btn-delete" id="whisper-cancel-dl-btn-${m.id}" data-whisper-action="cancel-download" data-model-id="${m.id}">
+            <img src="../assets/icons/clear.svg" alt="" />
+            <span>${_t('whisperCancelDownloadBtn', 'Cancel')}</span>
+          </button>
+        `;
       } else {
         if (m.webDisabled) {
-          actionsHtml = `<span style="font-size:0.75rem;color:#888;">Desktop Only</span>`;
+          actionsHtml = `<span class="whisper-desktop-only">${_t('whisperDesktopOnly', 'Desktop Only')}</span>`;
         } else {
           actionsHtml = `
-            <button type="button" class="whisper-btn whisper-btn-download" id="whisper-dl-btn-${m.id}" onclick="whisperManagerDownloadModel('${m.id}')">
+            <button type="button" class="whisper-btn whisper-btn-download" id="whisper-dl-btn-${m.id}" data-whisper-action="download" data-model-id="${m.id}">
               <img src="../assets/icons/download.svg" alt="" />
               <span>${_t('whisperDownloadModelBtn', 'Download Model')}</span>
             </button>
@@ -437,43 +490,64 @@
         }
       }
 
-      card.innerHTML = `
-        <div class="whisper-card-top">
-          <div class="whisper-card-name">
-            <span>${m.name}</span>
+      if (isNew) {
+        card.innerHTML = `
+          <div class="whisper-card-top">
+            <div class="whisper-card-name">
+              <span class="whisper-card-title-text">${m.name}</span>
+            </div>
+            <span class="whisper-badge ${badgeClass}">${badgeText}</span>
           </div>
-          <span class="whisper-badge ${badgeClass}">${badgeText}</span>
-        </div>
-        <p class="whisper-card-desc">${descText}</p>
-        <div class="whisper-specs-row">
-          <div class="whisper-spec-chip">
-            <span class="label">${_t('whisperRelativeSpeed', 'Speed')}:</span>
-            <span>${m.speedRating || '⚡⚡'} (${m.relativeSpeed || '1.0×'})</span>
+          <p class="whisper-card-desc">${descText}</p>
+          <div class="whisper-specs-row">
+            <div class="whisper-spec-chip">
+              <span class="label">${_t('whisperRelativeSpeed', 'Speed')}:</span>
+              <span class="whisper-spec-speed">${m.speedRating || 'Medium'} (${m.relativeSpeed || '1.0x'})</span>
+            </div>
+            <div class="whisper-spec-chip">
+              <span class="label">${_t('whisperRamEstimate', 'RAM')}:</span>
+              <span class="whisper-spec-ram">${m.ramEstimate || '~200 MB'}</span>
+            </div>
+            <div class="whisper-spec-chip">
+              <span class="label">${_t('whisperDiskSize', 'Size')}:</span>
+              <span class="whisper-spec-disk">${m.diskSize || '~50 MB'}</span>
+            </div>
           </div>
-          <div class="whisper-spec-chip">
-            <span class="label">${_t('whisperRamEstimate', 'RAM')}:</span>
-            <span>${m.ramEstimate || '~200 MB'}</span>
+          <div class="whisper-progress-wrap" id="whisper-progress-${m.id}">
+            <div class="whisper-progress-track">
+              <div class="whisper-progress-fill" id="whisper-fill-${m.id}"></div>
+            </div>
+            <div class="whisper-progress-labels">
+              <span id="whisper-status-${m.id}">${_t('whisperDownloading', 'Downloading Speech Model...')}</span>
+              <span id="whisper-pct-${m.id}">0%</span>
+            </div>
           </div>
-          <div class="whisper-spec-chip">
-            <span class="label">${_t('whisperDiskSize', 'Size')}:</span>
-            <span>${m.diskSize || '~50 MB'}</span>
+          <div class="whisper-card-actions" id="whisper-actions-${m.id}">
+            ${actionsHtml}
           </div>
-        </div>
-        <div class="whisper-progress-wrap" id="whisper-progress-${m.id}">
-          <div class="whisper-progress-track">
-            <div class="whisper-progress-fill" id="whisper-fill-${m.id}"></div>
-          </div>
-          <div class="whisper-progress-labels">
-            <span id="whisper-status-${m.id}">${_t('whisperDownloading', 'Downloading Speech Model...')}</span>
-            <span id="whisper-pct-${m.id}">0%</span>
-          </div>
-        </div>
-        <div class="whisper-card-actions" id="whisper-actions-${m.id}">
-          ${actionsHtml}
-        </div>
-      `;
+        `;
+        container.appendChild(card);
+      } else {
+        var titleEl = card.querySelector('.whisper-card-title-text');
+        if (titleEl && titleEl.textContent !== m.name) titleEl.textContent = m.name;
+        var badgeEl = card.querySelector('.whisper-badge');
+        if (badgeEl) {
+          badgeEl.className = 'whisper-badge ' + badgeClass;
+          if (badgeEl.textContent !== badgeText) badgeEl.textContent = badgeText;
+        }
+        var descEl = card.querySelector('.whisper-card-desc');
+        if (descEl && descEl.textContent !== descText) descEl.textContent = descText;
+        var actionsEl = card.querySelector('.whisper-card-actions');
+        if (actionsEl && actionsEl.innerHTML !== actionsHtml) {
+          actionsEl.innerHTML = actionsHtml;
+        }
+      }
+    });
 
-      container.appendChild(card);
+    Object.keys(existingCards).forEach(function (id) {
+      if (!seenIds[id] && existingCards[id].parentNode) {
+        existingCards[id].parentNode.removeChild(existingCards[id]);
+      }
     });
   }
 
@@ -499,7 +573,7 @@
       }
     } catch (err) {
       if (typeof global.showToast === 'function') {
-        global.showToast('Failed to activate model: ' + (err.message || err), true);
+        global.showToast(_t('whisperActivateFailed', 'Failed to activate model:') + ' ' + (err.message || err), true);
       }
     }
   }
@@ -515,10 +589,19 @@
     var progFill = document.getElementById('whisper-fill-' + modelId);
     var progStatus = document.getElementById('whisper-status-' + modelId);
     var progPct = document.getElementById('whisper-pct-' + modelId);
-    var dlBtn = document.getElementById('whisper-dl-btn-' + modelId);
+    var actionsEl = document.getElementById('whisper-actions-' + modelId);
 
     if (progWrap) progWrap.style.display = 'flex';
-    if (dlBtn) dlBtn.disabled = true;
+    if (progFill) progFill.style.width = '0%';
+    if (progPct) progPct.textContent = '0%';
+    if (actionsEl) {
+      actionsEl.innerHTML = `
+        <button type="button" class="whisper-btn whisper-btn-delete" id="whisper-cancel-dl-btn-${modelId}" data-whisper-action="cancel-download" data-model-id="${modelId}">
+          <img src="../assets/icons/clear.svg" alt="" />
+          <span>${_t('whisperCancelDownloadBtn', 'Cancel')}</span>
+        </button>
+      `;
+    }
 
     try {
       if (global.SpeechTranscriber && typeof global.SpeechTranscriber.downloadModel === 'function') {
@@ -539,15 +622,38 @@
 
       // Model successfully downloaded, automatically select it!
       _activeDownloadModelId = null;
+      if (progWrap) progWrap.style.display = 'none';
       await whisperManagerSelectModel(modelId);
     } catch (err) {
       console.error('[WhisperModelModal] Download error:', err);
       _activeDownloadModelId = null;
       if (progWrap) progWrap.style.display = 'none';
-      if (dlBtn) dlBtn.disabled = false;
+      await _renderModelsList();
       if (typeof global.showToast === 'function') {
-        global.showToast(_t('whisperDownloadFailed', 'Model download failed') + ': ' + (err.message || err), true);
+        if (err && err.cancelled) {
+          global.showToast(_t('whisperDownloadCancelled', 'Model download cancelled.'));
+        } else {
+          global.showToast(_t('whisperDownloadFailed', 'Model download failed') + ': ' + (err.message || err), true);
+        }
       }
+    }
+  }
+
+  /**
+   * Cancel an active model download
+   */
+  async function whisperManagerCancelDownload(modelId) {
+    if (!modelId) return;
+    var cancelBtn = document.getElementById('whisper-cancel-dl-btn-' + modelId);
+    if (cancelBtn) cancelBtn.disabled = true;
+    try {
+      if (global.SpeechTranscriber && typeof global.SpeechTranscriber.cancelDownload === 'function') {
+        await global.SpeechTranscriber.cancelDownload(modelId);
+      } else if (global.Desktop && typeof global.Desktop.whisperCancelDownload === 'function') {
+        await global.Desktop.whisperCancelDownload(modelId);
+      }
+    } catch (err) {
+      console.warn('[WhisperModelModal] Cancel download notice:', err);
     }
   }
 
@@ -576,14 +682,14 @@
       await _renderModelsList();
 
       if (typeof global.showToast === 'function') {
-        global.showToast('Model deleted successfully');
+        global.showToast(_t('whisperModelDeleted', 'Speech model deleted.'));
       }
       if (_whisperModalActiveOptions && typeof _whisperModalActiveOptions.onModelChanged === 'function') {
         _whisperModalActiveOptions.onModelChanged(currentActive);
       }
     } catch (err) {
       if (typeof global.showToast === 'function') {
-        global.showToast('Failed to delete model: ' + (err.message || err), true);
+        global.showToast(_t('whisperDeleteFailed', 'Failed to delete model:') + ' ' + (err.message || err), true);
       }
     }
   }
@@ -661,6 +767,7 @@
   global.closeWhisperModelManager = closeWhisperModelManager;
   global.whisperManagerSelectModel = whisperManagerSelectModel;
   global.whisperManagerDownloadModel = whisperManagerDownloadModel;
+  global.whisperManagerCancelDownload = whisperManagerCancelDownload;
   global.whisperManagerDeleteModel = whisperManagerDeleteModel;
 
 })(typeof window !== 'undefined' ? window : this);

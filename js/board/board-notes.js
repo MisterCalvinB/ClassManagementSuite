@@ -1211,6 +1211,14 @@
       return '';
     }
 
+    function wnGetSelectedTextInsideActiveNote() {
+      const active = _wnActiveNote || (typeof window !== 'undefined' ? window._wnActiveNote : null);
+      if (!active) return '';
+      const noteEl = wnGetNoteElementById(active.id);
+      const editor = noteEl && noteEl.querySelector('.wn-note-editor, textarea');
+      return editor ? wnGetSelectedTextInsideEditor(editor) : '';
+    }
+
     function wnResolveWordMetaFromNoteContext(noteEl, triggerEvent) {
       if (!noteEl) return null;
       const editor = noteEl.querySelector('.wn-note-editor, textarea');
@@ -8025,6 +8033,7 @@
   window.wnRememberSelection = global.wnRememberSelection = wnRememberSelection;
   window.wnRestoreSelection = global.wnRestoreSelection = wnRestoreSelection;
   window.wnOpenDictionaryForSelectedWord = global.wnOpenDictionaryForSelectedWord = wnOpenDictionaryForSelectedWord;
+  window.wnGetSelectedTextInsideActiveNote = global.wnGetSelectedTextInsideActiveNote = wnGetSelectedTextInsideActiveNote;
   window.wnOpenDictionaryForNote = global.wnOpenDictionaryForNote = wnOpenDictionaryForNote;
   window.wnCreateNote = global.wnCreateNote = function(text, x, y) { if (typeof conCtxAddNote === 'function') return conCtxAddNote(text, x, y); };
   window.wnApplyAiContentToNote = global.wnApplyAiContentToNote = function(noteData, text, html, mode) {

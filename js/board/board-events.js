@@ -4375,7 +4375,18 @@
     (function () {
       var el = document.getElementById('wn-sp-ai-studio-btn');
       if (!el) return;
-      var handler = function (event) { if (typeof boardAiOpenPopover === 'function') boardAiOpenPopover({}, this); };
+      var handler = function (event) {
+        if (typeof boardAiOpenPopover !== 'function') return;
+        var opts = {};
+        if (window._wnActiveNote && window._wnActiveNote.id) {
+          opts.noteId = window._wnActiveNote.id;
+        }
+        if (window._wnStylePopupTargetMode === 'selection' && typeof window.wnGetSelectedTextInsideActiveNote === 'function') {
+          var selText = window.wnGetSelectedTextInsideActiveNote();
+          if (selText) opts.selectedText = selText;
+        }
+        boardAiOpenPopover(opts, this);
+      };
       el.addEventListener('click', handler);
     })();
     (function () {
