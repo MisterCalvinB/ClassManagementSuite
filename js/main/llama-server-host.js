@@ -151,6 +151,7 @@ function createLlamaServerHost(ctx) {
   let apiKey = '';
   let activeModelId = '';
   let activeModelPath = '';
+  let activeForceCpu = false;
   let isReady = false;
   let isLoading = false;
   let startPromise = null;
@@ -209,6 +210,7 @@ function createLlamaServerHost(ctx) {
     startingKey = '';
     activeModelId = '';
     activeModelPath = '';
+    activeForceCpu = false;
 
     if (oldProc) {
       await new Promise((resolve) => {
@@ -259,7 +261,8 @@ function createLlamaServerHost(ctx) {
         if (finished) return;
         if (Date.now() - startedAt > timeoutMs) {
           childProc.removeListener('exit', onExit);
-          return fail(new Error('llama-server health check timed out'));
+          const tail = Array.isArray(stderrTail) ? stderrTail.slice(-8).join('\n').trim() : '';
+          return fail(new Error(`llama-server health check timed out${tail ? ': ' + tail : ''}`));
         }
         const req = http.get({
           hostname: '127.0.0.1',
@@ -304,7 +307,7 @@ function createLlamaServerHost(ctx) {
     return findGgufFileInDir(modelDir, fsSync, path);
   }
 
-  async function ensureServer(modelId, basePath, modelMeta, emit) {
+  async function ensureServer(modelId, basePath, modelMeta, emit, options = {}) {
     if (typeof emit === 'function') lastEmit = emit;
     const ggufPath = resolveModelGgufPath(modelId, basePath, modelMeta);
     if (!ggufPath) {
@@ -315,12 +318,16 @@ function createLlamaServerHost(ctx) {
       throw err;
     }
 
-    if (isReady && proc && !proc.killed && activeModelId === modelId && activeModelPath === ggufPath) {
+    const hasExplicitGpuLayers = modelMeta && modelMeta.gpuLayers !== undefined && modelMeta.gpuLayers !== null && modelMeta.gpuLayers !== '';
+    const explicitGpuLayers = hasExplicitGpuLayers ? String(modelMeta.gpuLayers) : '';
+    const requestedCpuOnly = Boolean((options && options.forceCpu) || (modelMeta && modelMeta.forceCpu) || explicitGpuLayers === '0');
+
+    if (isReady && proc && !proc.killed && activeModelId === modelId && activeModelPath === ggufPath && activeForceCpu === requestedCpuOnly) {
       resetIdleTimer();
       return { port, apiKey };
     }
 
-    const targetKey = `${modelId}|${ggufPath}`;
+    const targetKey = `${modelId}|${ggufPath}|${requestedCpuOnly ? 'cpu' : 'auto'}`;
     if (startPromise && startingKey === targetKey) {
       return startPromise;
     }
@@ -341,20 +348,19 @@ function createLlamaServerHost(ctx) {
       isReady = false;
       activeModelId = modelId;
       activeModelPath = ggufPath;
+      activeForceCpu = requestedCpuOnly;
 
       if (typeof emit === 'function') {
         emit({
           type: 'model-loading',
           modelId,
-          message: `Starting llama.cpp server [${modelId}]...`
+          message: `Starting llama.cpp server [${modelId}]${requestedCpuOnly ? ' (CPU-only)' : ''}...`
         });
       }
 
       const ctxSize = Number(modelMeta && modelMeta.ctxSize) || 4096;
-      const hasExplicitGpuLayers = modelMeta && modelMeta.gpuLayers !== undefined && modelMeta.gpuLayers !== null && modelMeta.gpuLayers !== '';
-      const explicitGpuLayers = hasExplicitGpuLayers ? String(modelMeta.gpuLayers) : '';
 
-      const spawnAndWait = async (forceCpu) => {
+      const spawnAndWait = async (forceCpu, healthTimeoutMs = 120000) => {
         const nextPort = await getFreePort();
         const nextKey = crypto.randomBytes(24).toString('hex');
 
@@ -417,7 +423,7 @@ function createLlamaServerHost(ctx) {
         });
 
         try {
-          await waitForHealth(nextPort, nextKey, child, stderrTail);
+          await waitForHealth(nextPort, nextKey, child, stderrTail, healthTimeoutMs);
           return { port: nextPort, apiKey: nextKey };
         } catch (err) {
           if (proc === child) {
@@ -432,17 +438,25 @@ function createLlamaServerHost(ctx) {
 
       try {
         let result;
-        const alreadyCpu = explicitGpuLayers === '0';
-        try {
-          result = await spawnAndWait(alreadyCpu);
-        } catch (firstErr) {
-          const firstErrStr = String(firstErr && (firstErr.message || firstErr));
-          const isGpuOrOomError = /out of memory|failed to allocate|cuda_error_out_of_memory|vk::outofdevicememory|vk::Queue::submit|ErrorDeviceLost|ggml_vulkan|device lost|failed to fit|bad_alloc/i.test(firstErrStr);
-          if (alreadyCpu || !isGpuOrOomError) {
-            throw firstErr;
+        if (requestedCpuOnly) {
+          result = await spawnAndWait(true, 120000);
+        } else {
+          try {
+            result = await spawnAndWait(false, 45000);
+          } catch (firstErr) {
+            const firstErrStr = String(firstErr && (firstErr.message || firstErr));
+            _log('error', `llama-server GPU/Vulkan startup failed for [${modelId}]: ${firstErrStr}`);
+            _log('ai', `Retrying llama-server for [${modelId}] in CPU-only mode (-ngl 0 --device none).`);
+            if (typeof emit === 'function') {
+              emit({
+                type: 'model-loading',
+                modelId,
+                message: `Vulkan/GPU startup failed for [${modelId}]; retrying in CPU-only mode...`
+              });
+            }
+            activeForceCpu = true;
+            result = await spawnAndWait(true, 120000);
           }
-          _log('ai', `llama-server GPU/Vulkan startup failed for [${modelId}]; retrying in CPU-only mode (-ngl 0 --device none).`);
-          result = await spawnAndWait(true);
         }
 
         isLoading = false;
@@ -490,7 +504,7 @@ function createLlamaServerHost(ctx) {
     activeGenerations++;
 
     try {
-      const serverInfo = await ensureServer(modelId, data.basePath, data.modelMeta, emit);
+      const serverInfo = await ensureServer(modelId, data.basePath, data.modelMeta, emit, { forceCpu: Boolean(data.forceCpu) });
       if (abortedRequests.has(requestId)) {
         abortedRequests.delete(requestId);
         emit({ type: 'generate-aborted', requestId });

@@ -551,7 +551,8 @@
       { selector: '#auditStatsBar', title: _t('tutAudit1Title', 'Live System Stats'), text: _t('tutAudit1Text', 'Monitor open windows, Main process memory usage, Classroom Server status, and log buffer capacity.') },
       { selector: '#auditLevelChips', title: _t('tutAudit2Title', 'Filter by Stream & Level'), text: _t('tutAudit2Text', 'Isolate errors, warnings, IPC calls, cross-window sync, file I/O, or server logs with one click.') },
       { selector: '#auditStreamWrap', title: _t('tutAudit3Title', 'Inspect Payloads'), text: _t('tutAudit3Text', 'Click any log entry with a {...} badge to expand and inspect its full JSON payload or stack trace.') },
-      { selector: '#auditFreeMemoryBtn', title: _t('tutAudit4Title', 'Free Unused Memory'), text: _t('tutAudit4Text', 'Purge idle AI models (SLM, Whisper), dictionary workers, and renderer caches without interrupting active tasks.') }
+      { selector: '#auditFreeMemoryBtn', title: _t('tutAudit4Title', 'Free Unused Memory'), text: _t('tutAudit4Text', 'Purge idle AI models (SLM, Whisper), dictionary workers, and renderer caches without interrupting active tasks.') },
+      { selector: '#auditSystemInfoBtn', title: _t('tutAudit5Title', 'System Info & Requirements'), text: _t('tutAudit5Text', 'Inspect your CPU, RAM, GPU, and free disk space compared against local LLM/SLM, Whisper, and Piper TTS requirements.') }
     ].filter((s) => {
       if (!s || !s.selector) return false;
       let el = null;
@@ -660,6 +661,268 @@
       els.exportJsonBtn.addEventListener('click', () => _exportLogs('json'));
     }
 
+  function _evaluateTier(info, req) {
+    const ram = info && info.memory ? info.memory.totalGB : 0;
+    const freeRam = info && info.memory ? info.memory.freeGB : 0;
+    const cores = info && info.cpu ? info.cpu.cores : 1;
+    const freeDisk = info && info.disk && typeof info.disk.freeGB === 'number' ? info.disk.freeGB : null;
+
+    let status = 'optimal';
+    const notes = [];
+
+    if (ram < req.minRamGB) {
+      status = 'insufficient';
+      notes.push(_t('auditSysNoteLowRam', 'Total RAM ({ram} GB) is below {min} GB minimum.')
+        .replace('{ram}', String(ram))
+        .replace('{min}', String(req.minRamGB)));
+    } else if (ram < req.recRamGB || cores < req.recCores) {
+      status = 'compatible';
+      if (ram < req.recRamGB) {
+        notes.push(_t('auditSysNoteRecRam', '{rec} GB RAM recommended for smooth multitasking.')
+          .replace('{rec}', String(req.recRamGB)));
+      }
+      if (cores < req.recCores) {
+        notes.push(_t('auditSysNoteRecCores', '{rec}+ CPU cores recommended for faster inference.')
+          .replace('{rec}', String(req.recCores)));
+      }
+    }
+
+    if (status !== 'insufficient' && freeRam > 0 && freeRam < req.minFreeRamGB) {
+      status = 'tight';
+      notes.push(_t('auditSysNoteFreeRam', 'Only {free} GB RAM currently free — close apps or use Free Memory.')
+        .replace('{free}', String(freeRam)));
+    }
+
+    if (freeDisk !== null && freeDisk < req.minDiskGB) {
+      status = status === 'insufficient' ? 'insufficient' : 'tight';
+      notes.push(_t('auditSysNoteLowDisk', 'Low free disk space ({free} GB available, ~{need} GB needed).')
+        .replace('{free}', String(freeDisk))
+        .replace('{need}', String(req.minDiskGB)));
+    }
+
+    if (notes.length === 0) {
+      notes.push(_t('auditSysNoteReady', 'Hardware meets recommended specs.'));
+    }
+
+    return { status, note: notes.join(' ') };
+  }
+
+  function _renderSystemInfo(info) {
+    if (!els.sysInfoBody) return;
+    els.sysInfoBody.replaceChildren();
+
+    if (!info || !info.ok) {
+      const errEl = document.createElement('div');
+      errEl.className = 'audit-empty';
+      errEl.textContent = _t('auditSysInfoUnavailable', 'System info is only available in the Desktop Electron app.');
+      els.sysInfoBody.appendChild(errEl);
+      return;
+    }
+
+    // Section 1: Hardware Specs
+    const hwTitle = document.createElement('h3');
+    hwTitle.className = 'sysinfo-section-title';
+    hwTitle.textContent = _t('auditSysHardwareTitle', 'System Specifications');
+    els.sysInfoBody.appendChild(hwTitle);
+
+    const grid = document.createElement('div');
+    grid.className = 'sysinfo-specs-grid';
+
+    const addSpecCard = (label, value, sub) => {
+      const card = document.createElement('div');
+      card.className = 'sysinfo-spec-card';
+      const lbl = document.createElement('div');
+      lbl.className = 'sysinfo-spec-label';
+      lbl.textContent = label;
+      const val = document.createElement('div');
+      val.className = 'sysinfo-spec-value';
+      val.textContent = value;
+      card.appendChild(lbl);
+      card.appendChild(val);
+      if (sub) {
+        const subEl = document.createElement('div');
+        subEl.className = 'sysinfo-spec-sub';
+        subEl.textContent = sub;
+        card.appendChild(subEl);
+      }
+      grid.appendChild(card);
+    };
+
+    const cpu = info.cpu || {};
+    addSpecCard(
+      _t('auditSysCpuLabel', 'Processor (CPU)'),
+      cpu.model || 'Unknown',
+      `${cpu.cores || 1} ${_t('auditSysCoresUnit', 'logical cores')} · ${info.os ? info.os.arch : ''}${cpu.speedMhz ? ` · ${cpu.speedMhz} MHz` : ''}`
+    );
+
+    const mem = info.memory || {};
+    addSpecCard(
+      _t('auditSysRamLabel', 'Memory (RAM)'),
+      `${mem.totalGB || 0} GB ${_t('auditSysTotalUnit', 'total')}`,
+      `${mem.freeGB || 0} GB ${_t('auditSysFreeUnit', 'free')} (${mem.usedGB || 0} GB ${_t('auditSysUsedUnit', 'used')})`
+    );
+
+    const gpu = info.gpu || {};
+    const gpuNames = Array.isArray(gpu.devices) && gpu.devices.length
+      ? gpu.devices.map((g) => g.name).join(' / ')
+      : _t('auditSysGpuNone', 'No dedicated GPU detected (CPU fallback)');
+    addSpecCard(
+      _t('auditSysGpuLabel', 'Graphics (GPU)'),
+      gpuNames,
+      `${_t('auditSysGpuAccel', 'Hardware acceleration')}: ${gpu.acceleration || 'unknown'}`
+    );
+
+    const disk = info.disk || {};
+    addSpecCard(
+      _t('auditSysDiskLabel', 'Data Drive Storage'),
+      typeof disk.freeGB === 'number'
+        ? `${disk.freeGB} GB ${_t('auditSysFreeUnit', 'free')}${typeof disk.totalGB === 'number' ? ` / ${disk.totalGB} GB` : ''}`
+        : _t('auditSysUnknown', 'Unknown'),
+      disk.path || ''
+    );
+
+    const osInfo = info.os || {};
+    addSpecCard(
+      _t('auditSysOsLabel', 'OS & Runtime'),
+      `${osInfo.platform || ''} ${osInfo.release || ''} (${osInfo.arch || ''})`,
+      `Electron ${osInfo.electron || '-'} · Chromium ${osInfo.chrome || '-'} · Node ${osInfo.node || '-'}`
+    );
+
+    const rt = info.runtimes || {};
+    addSpecCard(
+      _t('auditSysRuntimesLabel', 'Local AI & TTS Binaries'),
+      `llama.cpp: ${rt.llamaInstalled ? _t('auditSysInstalled', 'Installed') : _t('auditSysNotInstalled', 'Not installed')}`,
+      `Piper TTS: ${rt.piperInstalled ? _t('auditSysInstalled', 'Installed') : _t('auditSysNotInstalled', 'Not installed')}`
+    );
+
+    els.sysInfoBody.appendChild(grid);
+
+    // Section 2: Requirements Comparison
+    const reqTitle = document.createElement('h3');
+    reqTitle.className = 'sysinfo-section-title';
+    reqTitle.textContent = _t('auditSysReqTitle', 'AI & Speech Requirements Comparison');
+    els.sysInfoBody.appendChild(reqTitle);
+
+    const reqList = document.createElement('div');
+    reqList.className = 'sysinfo-req-list';
+
+    const tiers = [
+      {
+        name: _t('auditSysTierSlmFast', 'SLM / LLM — Ultra-Fast & Fast (270M – 0.6B)'),
+        specs: _t('auditSysTierSlmFastSpecs', 'Models: Gemma 3 270M, SmolLM2 360M, Qwen 2.5 0.5B, Qwen 3 0.6B · Min: 4 GB RAM (8 GB rec.), 2+ cores, ~0.6 GB disk'),
+        minRamGB: 4, recRamGB: 8, minFreeRamGB: 1.5, recCores: 4, minDiskGB: 1
+      },
+      {
+        name: _t('auditSysTierSlmBalanced', 'SLM / LLM — Balanced (1B – 1.8B)'),
+        specs: _t('auditSysTierSlmBalancedSpecs', 'Models: Gemma 3 1B, Qwen 2.5 1.5B, Qwen 1.8B · Min: 8 GB RAM, 4+ cores, ~1.8 GB disk'),
+        minRamGB: 8, recRamGB: 8, minFreeRamGB: 2.5, recCores: 4, minDiskGB: 2
+      },
+      {
+        name: _t('auditSysTierSlmLarge', 'SLM / LLM — Large GGUF / Custom (3B – 8B+)'),
+        specs: _t('auditSysTierSlmLargeSpecs', 'Via llama.cpp GGUF · Min: 16 GB RAM (or 6–8 GB VRAM), 6+ cores, ~3–5 GB disk'),
+        minRamGB: 16, recRamGB: 16, minFreeRamGB: 5, recCores: 6, minDiskGB: 5
+      },
+      {
+        name: _t('auditSysTierWhisperSmall', 'Whisper Offline STT — Tiny & Base'),
+        specs: _t('auditSysTierWhisperSmallSpecs', 'Models: Whisper Tiny (~41 MB), Base (~78 MB) · Min: 4 GB RAM, 2+ cores (4+ rec.)'),
+        minRamGB: 4, recRamGB: 6, minFreeRamGB: 1, recCores: 4, minDiskGB: 0.3
+      },
+      {
+        name: _t('auditSysTierWhisperMed', 'Whisper Offline STT — Small'),
+        specs: _t('auditSysTierWhisperMedSpecs', 'Model: Whisper Small (~242 MB) · Min: 8 GB RAM, 4+ cores'),
+        minRamGB: 8, recRamGB: 8, minFreeRamGB: 2, recCores: 4, minDiskGB: 0.5
+      },
+      {
+        name: _t('auditSysTierPiper', 'Piper Neural TTS — Offline Voices'),
+        specs: _t('auditSysTierPiperSpecs', 'Models: EN/FR/DE/IT Medium (~63 MB/voice) · Min: 2 GB RAM (4 GB rec.), 2+ cores, ~0.2 GB disk'),
+        minRamGB: 2, recRamGB: 4, minFreeRamGB: 0.5, recCores: 2, minDiskGB: 0.2
+      }
+    ];
+
+    const badgeLabels = {
+      optimal: _t('auditSysBadgeOptimal', 'Optimal'),
+      compatible: _t('auditSysBadgeCompatible', 'Compatible'),
+      tight: _t('auditSysBadgeTight', 'Tight RAM/Disk'),
+      insufficient: _t('auditSysBadgeInsufficient', 'Below Min')
+    };
+
+    for (let i = 0; i < tiers.length; i++) {
+      const t = tiers[i];
+      const evalRes = _evaluateTier(info, t);
+      const card = document.createElement('div');
+      card.className = 'sysinfo-req-card';
+
+      const main = document.createElement('div');
+      main.className = 'sysinfo-req-main';
+      const nameEl = document.createElement('div');
+      nameEl.className = 'sysinfo-req-name';
+      nameEl.textContent = t.name;
+      const specsEl = document.createElement('div');
+      specsEl.className = 'sysinfo-req-specs';
+      specsEl.textContent = t.specs;
+      const noteEl = document.createElement('div');
+      noteEl.className = 'sysinfo-req-note';
+      noteEl.textContent = evalRes.note;
+      main.appendChild(nameEl);
+      main.appendChild(specsEl);
+      main.appendChild(noteEl);
+
+      const badge = document.createElement('span');
+      badge.className = `sysinfo-badge badge-${evalRes.status}`;
+      badge.textContent = badgeLabels[evalRes.status] || evalRes.status;
+
+      card.appendChild(main);
+      card.appendChild(badge);
+      reqList.appendChild(card);
+    }
+
+    els.sysInfoBody.appendChild(reqList);
+  }
+
+  async function _openSystemInfoModal() {
+    if (!els.sysInfoModal) return;
+    els.sysInfoModal.hidden = false;
+    if (els.sysInfoBody) {
+      els.sysInfoBody.replaceChildren();
+      const loading = document.createElement('div');
+      loading.className = 'audit-empty';
+      loading.textContent = _t('auditSysInfoLoading', 'Inspecting system hardware...');
+      els.sysInfoBody.appendChild(loading);
+    }
+    try {
+      const info = (window.Desktop && typeof window.Desktop.auditGetSystemInfo === 'function')
+        ? await window.Desktop.auditGetSystemInfo()
+        : null;
+      _renderSystemInfo(info);
+    } catch (_) {
+      _renderSystemInfo(null);
+    }
+  }
+
+  function _closeSystemInfoModal() {
+    if (els.sysInfoModal) els.sysInfoModal.hidden = true;
+  }
+
+    if (els.systemInfoBtn) {
+      els.systemInfoBtn.addEventListener('click', _openSystemInfoModal);
+    }
+    if (els.sysInfoRefreshBtn) {
+      els.sysInfoRefreshBtn.addEventListener('click', _openSystemInfoModal);
+    }
+    if (els.sysInfoCloseBtn) {
+      els.sysInfoCloseBtn.addEventListener('click', _closeSystemInfoModal);
+    }
+    if (els.sysInfoModal) {
+      els.sysInfoModal.addEventListener('click', (ev) => {
+        if (ev.target === els.sysInfoModal) _closeSystemInfoModal();
+      });
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape' && els.sysInfoModal && !els.sysInfoModal.hidden) {
+          _closeSystemInfoModal();
+        }
+      });
+    }
+
     if (els.freeMemoryBtn) {
       els.freeMemoryBtn.addEventListener('click', async () => {
         if (!window.Desktop || typeof window.Desktop.auditFreeMemory !== 'function') return;
@@ -758,6 +1021,11 @@
     els.copyBtn = document.getElementById('auditCopyBtn');
     els.exportTxtBtn = document.getElementById('auditExportTxtBtn');
     els.exportJsonBtn = document.getElementById('auditExportJsonBtn');
+    els.systemInfoBtn = document.getElementById('auditSystemInfoBtn');
+    els.sysInfoModal = document.getElementById('auditSysInfoModal');
+    els.sysInfoBody = document.getElementById('auditSysInfoBody');
+    els.sysInfoRefreshBtn = document.getElementById('auditSysInfoRefreshBtn');
+    els.sysInfoCloseBtn = document.getElementById('auditSysInfoCloseBtn');
     els.freeMemoryBtn = document.getElementById('auditFreeMemoryBtn');
     els.clearBtn = document.getElementById('auditClearBtn');
     els.tourBtn = document.getElementById('auditTourBtn');

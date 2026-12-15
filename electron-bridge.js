@@ -1749,6 +1749,11 @@
       var api = getDesktopApi();
       return (api && typeof api.auditFreeMemory === 'function') ? api.auditFreeMemory() : Promise.resolve({ ok: false });
     },
+    auditGetSystemInfo() {
+      if (!isElectron()) return Promise.resolve({ ok: false });
+      var api = getDesktopApi();
+      return (api && typeof api.auditGetSystemInfo === 'function') ? api.auditGetSystemInfo() : Promise.resolve({ ok: false });
+    },
     onAuditSpike(cb) {
       var api = getDesktopApi();
       return (api && typeof api.onAuditSpike === 'function') ? api.onAuditSpike(cb) : function () {};
@@ -2003,6 +2008,11 @@
       if (!isElectron()) return { ok: true, activeModel: modelId };
       var api = getDesktopApi();
       return (api && typeof api.slmSetActiveModel === 'function') ? api.slmSetActiveModel({ modelId: modelId, device: device }) : { ok: false, error: 'unavailable' };
+    },
+    async slmSetDevice(device) {
+      if (!isElectron()) return { ok: true, device: device === 'cpu' ? 'cpu' : 'auto' };
+      var api = getDesktopApi();
+      return (api && typeof api.slmSetDevice === 'function') ? api.slmSetDevice({ device: device }) : { ok: false, error: 'unavailable' };
     },
     async slmDeleteModel(modelId) {
       if (!isElectron()) return { ok: false, error: 'web-fallback' };

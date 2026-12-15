@@ -775,6 +775,8 @@
   "slmLlamaDownloadFailed": "Herunterladen der llama.cpp-Engine fehlgeschlagen",
   "slmLlamaDownloadSuccess": "llama.cpp-Engine installiert und bereit!",
   "slmLlamaRemoveConfirm": "Heruntergeladene llama.cpp-Engine aus user/tools/llama entfernen?",
+  "slmLlamaCpuOnly": "Nur CPU (GPU/Vulkan deaktivieren)",
+  "slmLlamaCpuOnlyHint": "Nur-CPU-Modus (-ngl 0) erzwingen, falls Vulkan/GPU hängt oder fehlschlägt",
   "aisReasoningLabel": "Denkprozess",
   "aiWarnUnderpoweredBody": "Das aktive Modell ({model}, {activeParams}) liegt unter dem Minimum von {minParams} für diese Aufgabe und kann halluzinieren oder ungenaue Ergebnisse liefern. Prüfen Sie die Ausgabe sorgfältig oder wechseln Sie zu {recommendedParams}+.",
   "aiWarnNoModelBody": "Kein lokales KI-Modell aktiv. Wählen Sie ein Modell mit mindestens {minParams} Parametern für zuverlässige Ergebnisse.",

@@ -683,6 +683,8 @@
   "slmLlamaDownloadFailed": "Échec du téléchargement du moteur llama.cpp",
   "slmLlamaDownloadSuccess": "Moteur llama.cpp installé et prêt !",
   "slmLlamaRemoveConfirm": "Supprimer le moteur llama.cpp téléchargé de user/tools/llama ?",
+  "slmLlamaCpuOnly": "CPU uniquement (désactiver GPU/Vulkan)",
+  "slmLlamaCpuOnlyHint": "Forcer le mode CPU uniquement (-ngl 0) si Vulkan/GPU se bloque ou échoue",
   "aisReasoningLabel": "Raisonnement",
   "aiWarnUnderpoweredBody": "Le modèle actif ({model}, {activeParams}) est inférieur au minimum de {minParams} pour cette tâche et peut halluciner ou produire des erreurs. Relisez attentivement ou passez à {recommendedParams}+.",
   "aiWarnNoModelBody": "Aucun modèle IA local n'est actif. Sélectionnez un modèle d'au moins {minParams} paramètres pour des résultats fiables.",

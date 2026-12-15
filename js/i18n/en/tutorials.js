@@ -14,6 +14,8 @@
   "tutAudit3Text": "Click any log entry with a {...} badge to expand and inspect its full JSON payload or stack trace.",
   "tutAudit4Title": "Free Unused Memory",
   "tutAudit4Text": "Purge idle AI models (SLM, Whisper), dictionary workers, and renderer caches without interrupting active tasks.",
+  "tutAudit5Title": "System Info & Requirements",
+  "tutAudit5Text": "Inspect your CPU, RAM, GPU, and free disk space compared against local LLM/SLM, Whisper, and Piper TTS requirements.",
   "tutSw1Text": "Welcome! The Setup Wizard helps you configure all fundamental suite settings in one organized checklist.",
   "tutSw2Title": "Demo Data Loader",
   "tutSw2Text": "Click here to populate sample classes, term dates, and timetable periods to test the apps immediately.",

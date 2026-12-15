@@ -708,6 +708,9 @@ const exposedApi = {
   slmSetActiveModel(request) {
     return invoke('slm:set-active-model', request);
   },
+  slmSetDevice(request) {
+    return invoke('slm:set-device', request);
+  },
   slmDeleteModel(request) {
     return invoke('slm:delete-model', request);
   },
@@ -859,6 +862,9 @@ const exposedApi = {
   },
   auditFreeMemory() {
     return invoke('audit:free-memory');
+  },
+  auditGetSystemInfo() {
+    return invoke('audit:get-system-info');
   },
   onAuditPurgeMemory(callback) {
     if (!ipcRenderer || typeof callback !== 'function') return () => {};

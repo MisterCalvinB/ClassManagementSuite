@@ -14,6 +14,8 @@
   "tutAudit3Text": "Cliquez sur une entrée avec un badge {...} pour déplier son contenu JSON ou sa trace d'erreur.",
   "tutAudit4Title": "Libérer la mémoire inutilisée",
   "tutAudit4Text": "Purge les modèles IA inactifs (SLM, Whisper), les workers du dictionnaire et les caches sans interrompre les tâches actives.",
+  "tutAudit5Title": "Infos système et prérequis",
+  "tutAudit5Text": "Consultez votre CPU, RAM, GPU et espace disque libre comparés aux prérequis des modèles SLM/LLM, Whisper et Piper TTS.",
   "tutSw1Text": "Bienvenue ! Cet assistant vous guide pour configurer tous les paramètres fondamentaux dans une liste claire.",
   "tutSw2Title": "Données de démonstration",
   "tutSw2Text": "Cliquez ici pour charger des exemples de classes, semestres et horaires pour explorer la suite sans attendre.",

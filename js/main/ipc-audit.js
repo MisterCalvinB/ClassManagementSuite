@@ -1058,6 +1058,107 @@ function registerAuditIpc(ctx) {
     };
   });
 
+  ipcMain.handle('audit:get-system-info', async () => {
+    const cpus = os.cpus() || [];
+    const cpuModel = cpus[0] && cpus[0].model ? String(cpus[0].model).trim() : 'Unknown CPU';
+    const cpuCores = cpus.length || 1;
+    const cpuSpeedMhz = cpus[0] && typeof cpus[0].speed === 'number' ? cpus[0].speed : 0;
+    const totalMemBytes = os.totalmem();
+    const freeMemBytes = os.freemem();
+    const totalMemGB = Math.round((totalMemBytes / (1024 * 1024 * 1024)) * 10) / 10;
+    const freeMemGB = Math.round((freeMemBytes / (1024 * 1024 * 1024)) * 10) / 10;
+    const usedMemGB = Math.max(0, Math.round((totalMemGB - freeMemGB) * 10) / 10);
+
+    let gpus = [];
+    try {
+      if (app && typeof app.getGPUInfo === 'function') {
+        const gpuPromise = app.getGPUInfo('basic');
+        const timeoutPromise = new Promise((resolve) => setTimeout(() => resolve(null), 1200));
+        const info = await Promise.race([gpuPromise, timeoutPromise]);
+        if (info && Array.isArray(info.gpuDevice)) {
+          gpus = info.gpuDevice
+            .filter((d) => d && (d.description || d.deviceString || d.vendorId))
+            .map((d) => ({
+              name: d.description || d.deviceString || `GPU (${d.vendorId || 'unknown'})`,
+              active: Boolean(d.active)
+            }));
+        }
+      }
+    } catch (_) {}
+
+    let gpuAccel = 'unknown';
+    try {
+      if (app && typeof app.getGPUFeatureStatus === 'function') {
+        const feat = app.getGPUFeatureStatus();
+        if (feat) {
+          gpuAccel = feat.webgl || feat.gpu_compositing || 'unknown';
+        }
+      }
+    } catch (_) {}
+
+    const rootDir = typeof getWritableRootDir === 'function' ? getWritableRootDir() : ROOT_DIR;
+    let freeDiskGB = null;
+    let totalDiskGB = null;
+    try {
+      if (fsSync && typeof fsSync.statfsSync === 'function') {
+        const st = fsSync.statfsSync(rootDir);
+        if (st && typeof st.bavail === 'number' && typeof st.bsize === 'number') {
+          freeDiskGB = Math.round(((st.bavail * st.bsize) / (1024 * 1024 * 1024)) * 10) / 10;
+        }
+        if (st && typeof st.blocks === 'number' && typeof st.bsize === 'number') {
+          totalDiskGB = Math.round(((st.blocks * st.bsize) / (1024 * 1024 * 1024)) * 10) / 10;
+        }
+      }
+    } catch (_) {}
+
+    let llamaInstalled = false;
+    let piperInstalled = false;
+    try {
+      const exeExt = process.platform === 'win32' ? '.exe' : '';
+      const llamaUser = path.join(rootDir, 'user', 'tools', 'llama', `llama-server${exeExt}`);
+      const llamaApp = path.join(ROOT_DIR, 'bin', 'llama', `llama-server${exeExt}`);
+      llamaInstalled = Boolean((fsSync && fsSync.existsSync(llamaUser)) || (fsSync && fsSync.existsSync(llamaApp)));
+      const piperUser = path.join(rootDir, 'user', 'tools', 'piper', `piper${exeExt}`);
+      const piperApp = path.join(ROOT_DIR, 'bin', 'piper', `piper${exeExt}`);
+      piperInstalled = Boolean((fsSync && fsSync.existsSync(piperUser)) || (fsSync && fsSync.existsSync(piperApp)));
+    } catch (_) {}
+
+    return {
+      ok: true,
+      os: {
+        platform: process.platform,
+        release: os.release(),
+        arch: process.arch,
+        electron: process.versions.electron || '',
+        chrome: process.versions.chrome || '',
+        node: process.versions.node || ''
+      },
+      cpu: {
+        model: cpuModel,
+        cores: cpuCores,
+        speedMhz: cpuSpeedMhz
+      },
+      memory: {
+        totalGB: totalMemGB,
+        freeGB: freeMemGB,
+        usedGB: usedMemGB
+      },
+      gpu: {
+        devices: gpus,
+        acceleration: gpuAccel
+      },
+      disk: {
+        path: rootDir,
+        freeGB: freeDiskGB,
+        totalGB: totalDiskGB
+      },
+      runtimes: {
+        llamaInstalled,
+        piperInstalled
+      }
+    };
+  });
+
   ipcMain.on('audit:renderer-log', (event, entries) => {
     if (!isAuditActive()) return;
     let fallbackSource = 'renderer';

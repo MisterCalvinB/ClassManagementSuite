@@ -51,6 +51,10 @@
           <img src="../assets/icons/export.svg" class="btn-icon" alt="" />
           <span data-i18n="auditExportJson">Export .json</span>
         </button>
+        <button type="button" class="neo-btn neo-btn-sm" id="auditSystemInfoBtn" title="System specs &amp; AI/Speech requirements">
+          <img src="../assets/icons/info.svg" class="btn-icon" alt="" />
+          <span data-i18n="auditSystemInfo">System Info</span>
+        </button>
         <button type="button" class="neo-btn neo-btn-sm" id="auditFreeMemoryBtn" title="Purge unused memory (SLM, Whisper, Dictionary, caches)">
           <img src="../assets/icons/refresh.svg" class="btn-icon" alt="" />
           <span data-i18n="auditFreeMemory">Free Memory</span>
@@ -161,6 +165,30 @@
       <div class="audit-empty" id="auditEmptyState" data-i18n="auditEmpty">Waiting for log events...</div>
       <div class="audit-list" id="auditList" role="log" aria-live="polite"></div>
     </main>
+  </div>
+
+  <div class="sysinfo-backdrop" id="auditSysInfoModal" hidden role="dialog" aria-modal="true" aria-labelledby="auditSysInfoTitle">
+    <div class="sysinfo-dialog">
+      <div class="sysinfo-header">
+        <div class="sysinfo-title-wrap">
+          <img src="../assets/icons/monitor.svg" class="audit-logo-icon" alt="" />
+          <div>
+            <h2 class="sysinfo-title" id="auditSysInfoTitle" data-i18n="auditSysInfoTitle">System Info &amp; AI Requirements</h2>
+            <p class="sysinfo-subtitle" data-i18n="auditSysInfoSubtitle">Hardware capabilities compared to local SLM/LLM, Whisper &amp; Piper TTS requirements</p>
+          </div>
+        </div>
+        <div class="sysinfo-header-actions">
+          <button type="button" class="neo-btn neo-btn-sm" id="auditSysInfoRefreshBtn" title="Refresh system info">
+            <img src="../assets/icons/refresh.svg" class="btn-icon" alt="" />
+            <span data-i18n="auditSysInfoRefresh">Refresh</span>
+          </button>
+          <button type="button" class="neo-btn neo-btn-sm" id="auditSysInfoCloseBtn" title="Close">
+            <img src="../assets/icons/close.svg" class="btn-icon" alt="" />
+          </button>
+        </div>
+      </div>
+      <div class="sysinfo-body" id="auditSysInfoBody"></div>
+    </div>
   </div>
 
   <script src="../js/pages/audit-console.js"></script>

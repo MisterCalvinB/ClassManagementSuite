@@ -236,15 +236,16 @@ function registerAiHostIpc(ctx) {
     await ensureExclusiveBackend(targetBackend);
 
     if (targetBackend === 'llama.cpp') {
+      const forceCpu = resolveSlmDevice() === 'cpu';
       if (cmd.type === 'init' || cmd.type === 'switch-model') {
         try {
-          await llamaHost.ensureServer(modelId, cmd.basePath || '', cmd.modelMeta || null, handleHostPayload);
+          await llamaHost.ensureServer(modelId, cmd.basePath || '', cmd.modelMeta || null, handleHostPayload, { forceCpu });
           return { ok: true };
         } catch (err) {
           return { ok: false, error: err && err.message ? err.message : String(err) };
         }
       } else if (cmd.type === 'generate') {
-        llamaHost.generate(cmd, handleHostPayload).catch((err) => {
+        llamaHost.generate(Object.assign({}, cmd, { forceCpu }), handleHostPayload).catch((err) => {
           handleHostPayload({
             type: 'generate-error',
             requestId: cmd.requestId,
@@ -454,6 +455,19 @@ function registerAiHostIpc(ctx) {
       return { ok: false, error: err && err.message ? err.message : String(err) };
     }
   });
+
+  function resolveSlmDevice() {
+    try {
+      const cfgPath = path.join(getWritableRootDir(), 'user', 'slm-config.json');
+      if (fsSync.existsSync(cfgPath)) {
+        const parsed = JSON.parse(fsSync.readFileSync(cfgPath, 'utf8'));
+        if (parsed && typeof parsed.device === 'string' && parsed.device.trim()) {
+          return parsed.device.trim();
+        }
+      }
+    } catch (_) {}
+    return 'auto';
+  }
 
   function resolveActiveSlmLaunchInfo() {
     const writable = getWritableRootDir();

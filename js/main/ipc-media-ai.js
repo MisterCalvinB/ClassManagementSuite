@@ -2087,6 +2087,22 @@ ipcMain.handle('slm:set-active-model', async (_event, request = {}) => {
   }
 });
 
+ipcMain.handle('slm:set-device', async (_event, request = {}) => {
+  try {
+    const rawDevice = request && typeof request.device === 'string' ? request.device.trim().toLowerCase() : 'auto';
+    const device = rawDevice === 'cpu' ? 'cpu' : 'auto';
+    const existing = await loadSlmConfig();
+    const nextCfg = {
+      ...existing,
+      device
+    };
+    await saveSlmConfig(nextCfg);
+    return { ok: true, device };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  }
+});
+
 ipcMain.handle('slm:rename-model', async (_event, request = {}) => {
   try {
     const modelId = request.modelId;

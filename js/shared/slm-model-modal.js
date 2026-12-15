@@ -512,6 +512,26 @@
       '  font-weight: 700;',
       '  color: #333333;',
       '}',
+      '.slm-llama-cpu-toggle {',
+      '  display: inline-flex;',
+      '  align-items: center;',
+      '  gap: 6px;',
+      '  padding: 4px 10px;',
+      '  background: #ffffff;',
+      '  border: 2px solid #333333;',
+      '  border-radius: 6px;',
+      '  box-shadow: 2px 2px 0 #555555;',
+      '  font-size: 0.75rem;',
+      '  font-weight: 700;',
+      '  color: #333333;',
+      '  cursor: pointer;',
+      '  user-select: none;',
+      '}',
+      '.slm-llama-cpu-toggle input {',
+      '  accent-color: #5b8fcc;',
+      '  cursor: pointer;',
+      '  margin: 0;',
+      '}',
       '.slm-badge.badge-gguf {',
       '  background: #5b8fcc;',
       '  color: #ffffff;',
@@ -549,6 +569,10 @@
       '        <span id="slm-llama-status-text">' + _t('slmLlamaEngineChecking', 'Checking llama.cpp engine...') + '</span>',
       '      </div>',
       '      <div class="slm-footer-actions" id="slm-llama-actions">',
+      '        <label class="slm-llama-cpu-toggle" id="slm-llama-cpu-wrap" style="display:none;" title="' + _escapeHtml(_t('slmLlamaCpuOnlyHint', 'Force CPU-only mode (-ngl 0) if Vulkan/GPU hangs or fails')) + '">',
+      '          <input type="checkbox" id="slm-llama-cpu-checkbox" />',
+      '          <span data-i18n="slmLlamaCpuOnly">' + _t('slmLlamaCpuOnly', 'CPU-only (disable GPU/Vulkan)') + '</span>',
+      '        </label>',
       '        <button type="button" class="slm-btn slm-btn-download" id="slm-llama-dl-btn" data-slm-action="llama-download" style="display:none;">',
       '          <img src="' + _resolveIconPath('download.svg') + '" alt="" />',
       '          <span data-i18n="slmLlamaDownloadBtn">' + _t('slmLlamaDownloadBtn', 'Download Engine') + '</span>',
@@ -675,6 +699,21 @@
     });
 
     document.body.appendChild(overlay);
+
+    var cpuCheckbox = document.getElementById('slm-llama-cpu-checkbox');
+    if (cpuCheckbox) {
+      cpuCheckbox.addEventListener('change', async function () {
+        var isCpu = Boolean(cpuCheckbox.checked);
+        if (global.Desktop && typeof global.Desktop.slmSetDevice === 'function') {
+          try {
+            await global.Desktop.slmSetDevice(isCpu ? 'cpu' : 'auto');
+            if (typeof global.Desktop.slmHostRequest === 'function') {
+              global.Desktop.slmHostRequest({ type: 'terminate' }).catch(function () {});
+            }
+          } catch (_) {}
+        }
+      });
+    }
   }
 
   async function _renderModelsList() {
@@ -1232,6 +1271,8 @@
     var statusEl = document.getElementById('slm-llama-status-text');
     var dlBtn = document.getElementById('slm-llama-dl-btn');
     var delBtn = document.getElementById('slm-llama-del-btn');
+    var cpuWrap = document.getElementById('slm-llama-cpu-wrap');
+    var cpuCheckbox = document.getElementById('slm-llama-cpu-checkbox');
     try {
       var res = await global.Desktop.llamaGetStatus();
       var installed = Boolean(res && res.ok && res.installed);
@@ -1242,6 +1283,14 @@
       }
       if (dlBtn) dlBtn.style.display = installed ? 'none' : 'inline-flex';
       if (delBtn) delBtn.style.display = (installed && res.isUserTools) ? 'inline-flex' : 'none';
+      if (cpuWrap) cpuWrap.style.display = installed ? 'inline-flex' : 'none';
+      if (installed && cpuCheckbox && typeof global.Desktop.slmGetConfig === 'function') {
+        try {
+          var cfgRes = await global.Desktop.slmGetConfig();
+          var dev = (cfgRes && cfgRes.ok && cfgRes.config && cfgRes.config.device) ? cfgRes.config.device : 'auto';
+          cpuCheckbox.checked = (dev === 'cpu');
+        } catch (_) {}
+      }
     } catch (_) {}
   }
 

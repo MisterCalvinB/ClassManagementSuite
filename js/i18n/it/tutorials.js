@@ -14,6 +14,8 @@
   "tutAudit3Text": "Clicca su qualsiasi voce con il badge {...} per espandere il payload JSON completo o lo stack trace.",
   "tutAudit4Title": "Libera memoria inutilizzata",
   "tutAudit4Text": "Svuota i modelli IA inattivi (SLM, Whisper), i worker del dizionario e le cache senza interrompere le attività attive.",
+  "tutAudit5Title": "Info sistema e requisiti",
+  "tutAudit5Text": "Confronta CPU, RAM, GPU e spazio libero su disco con i requisiti dei modelli locali LLM/SLM, Whisper e Piper TTS.",
   "tutSw1Text": "Benvenuto! Questa procedura ti guida nella configurazione di base in una lista chiara.",
   "tutSw2Title": "Dati dimostrativi",
   "tutSw2Text": "Clicca qui per caricare dati di esempio e provare subito tutte le funzioni.",
