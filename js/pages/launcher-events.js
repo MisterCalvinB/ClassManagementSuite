@@ -511,7 +511,7 @@
     on('headerUnitExplorerBtn', function () { if (typeof global.openUnitExplorerModal === 'function') global.openUnitExplorerModal(); });
     on('headerMoreBtn', function (e) { e.stopPropagation(); global.toggleHeaderMoreMenu(e); });
     on('headerSetupWizardBtn', function () { global.closeHeaderMoreMenu(); global.openModal('pages/setup-wizard.html'); });
-    on('headerConfigBtn', function () { global.closeHeaderMoreMenu(); global.openModal('pages/general-config.html'); });
+    on('headerConfigBtn', function () { global.closeHeaderMoreMenu(); global.openApp('pages/general-config.html'); });
     on('headerShortcutsBtn', function () {
       global.closeHeaderMoreMenu();
       if (typeof global.ShortcutsModal !== 'undefined') global.ShortcutsModal.open({ title: tr('skmTitle', 'Shortcuts'), rows: [], noShortcutsText: tr('skmNone', 'None') });

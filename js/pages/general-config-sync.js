@@ -665,6 +665,7 @@
     tr.className = 'sync-child-row ' + _getSyncRowClass(c.kind);
     tr.dataset.parentGroup = groupKey;
     tr.dataset.path = c.relativePath;
+    tr._leafData = c;
     function escHtml(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
     var pathClass = isDeep ? 'sync-leaf-path' : 'sync-child-path';
     var displayPath = c.relativePath.startsWith(groupKey + '/') ? c.relativePath.slice(groupKey.length + 1) : c.relativePath;
@@ -792,14 +793,41 @@
     applySyncConflictFilters();
   }
 
-  function applySyncConflictFilters() {
+  function isTwoSidedComparableKind(kind) {
+    return kind === 'conflict' || kind === 'modified-src' || kind === 'modified-dest';
+  }
+
+  function getActiveSyncFilters() {
     var search = syncConflictSearch.value.trim().toLowerCase();
     var days = parseInt(_syncDaysVal, 10);
     var cutoff = days > 0 ? Date.now() - days * 86400000 : 0;
     if (syncConflictSinceLastSync.checked && _lastSyncTime > 0) cutoff = Math.max(cutoff, _lastSyncTime);
-    var diffSizeOnly = syncConflictDiffSize.checked;
-    var dateTolMs = Math.max(0, parseFloat(syncConflictDateTol.value) || 0) * 1000;
-    var cat = _syncCatVal;
+    return {
+      search: search,
+      cutoff: cutoff,
+      diffSizeOnly: syncConflictDiffSize.checked,
+      dateTolMs: Math.max(0, parseFloat(syncConflictDateTol.value) || 0) * 1000,
+      cat: _syncCatVal
+    };
+  }
+
+  function isSyncLeafVisible(leaf, f) {
+    if (!leaf) return true;
+    f = f || getActiveSyncFilters();
+    if (f.search && leaf.relativePath.toLowerCase().indexOf(f.search) === -1) return false;
+    if (f.cat && SYNC_CAT_RULES[f.cat] && !SYNC_CAT_RULES[f.cat](leaf.relativePath)) return false;
+    if (f.cutoff > 0 && Math.max(leaf.srcMtimeMs || 0, leaf.destMtimeMs || 0) < f.cutoff) return false;
+    if (isTwoSidedComparableKind(leaf.kind)) {
+      if (f.diffSizeOnly && leaf.srcSize === leaf.destSize) return false;
+      if (f.dateTolMs > 0 && Math.abs((leaf.srcMtimeMs || 0) - (leaf.destMtimeMs || 0)) <= f.dateTolMs) return false;
+    }
+    return true;
+  }
+
+  function applySyncConflictFilters() {
+    var f = getActiveSyncFilters();
+    var search = f.search;
+    var cat = f.cat;
 
     function itemMatchesSearch(item, q) {
       if (item.relativePath.toLowerCase().indexOf(q) !== -1) return true;
@@ -809,12 +837,16 @@
       return false;
     }
 
-    function allConflictLeaves(item, pred) {
+    function isLeafVisible(leaf) {
+      return isSyncLeafVisible(leaf, f);
+    }
+
+    function hasVisibleLeaf(item) {
+      if (!item) return true;
       if (item.isGroup || item.isSubGroup) {
-        return item.groupItems.every(function (child) { return allConflictLeaves(child, pred); });
+        return (item.groupItems || []).some(function (child) { return hasVisibleLeaf(child); });
       }
-      if (item.kind !== 'conflict') return true;
-      return pred(item);
+      return isLeafVisible(item);
     }
 
     var filtered = _syncConflictsAll.filter(function (c) {
@@ -823,15 +855,7 @@
         var catPath = c.relativePath + (c.isGroup && !c.relativePath.endsWith('/') ? '/' : '');
         if (!SYNC_CAT_RULES[cat](catPath)) return false;
       }
-      if (cutoff > 0) {
-        var newest = Math.max(c.srcMtimeMs || 0, c.destMtimeMs || 0);
-        if (newest < cutoff) return false;
-      }
-      if (c.kind === 'conflict') {
-        if (diffSizeOnly && allConflictLeaves(c, function (l) { return l.srcSize === l.destSize; })) return false;
-        if (dateTolMs > 0 && allConflictLeaves(c, function (l) { return Math.abs((l.srcMtimeMs || 0) - (l.destMtimeMs || 0)) <= dateTolMs; })) return false;
-      }
-      return true;
+      return hasVisibleLeaf(c);
     });
 
     var statusOrder = { 'new': 0, 'deleted-src': 1, 'deleted-dest': 1, 'modified-src': 2, 'modified-dest': 2, 'conflict': 3, 'mixed': 4 };
@@ -853,20 +877,9 @@
       if (!c) return true;
       if (entry.isSubGroup) {
         if (search && !itemMatchesSearch(c, search)) return false;
-        if (cutoff > 0 && Math.max(c.srcMtimeMs || 0, c.destMtimeMs || 0) < cutoff) return false;
-        if (c.kind === 'conflict') {
-          if (diffSizeOnly && allConflictLeaves(c, function (l) { return l.srcSize === l.destSize; })) return false;
-          if (dateTolMs > 0 && allConflictLeaves(c, function (l) { return Math.abs((l.srcMtimeMs || 0) - (l.destMtimeMs || 0)) <= dateTolMs; })) return false;
-        }
-      } else {
-        if (search && c.relativePath.toLowerCase().indexOf(search) === -1) return false;
-        if (cutoff > 0 && Math.max(c.srcMtimeMs || 0, c.destMtimeMs || 0) < cutoff) return false;
-        if (c.kind === 'conflict') {
-          if (diffSizeOnly && c.srcSize === c.destSize) return false;
-          if (dateTolMs > 0 && Math.abs((c.srcMtimeMs || 0) - (c.destMtimeMs || 0)) <= dateTolMs) return false;
-        }
+        return hasVisibleLeaf(c);
       }
-      return true;
+      return isLeafVisible(c);
     }
 
     if (_syncConflictTbody) {
@@ -881,7 +894,18 @@
           if (badgeEl) {
             var visCount = 0;
             for (var vc = 0; vc < visibleChildren.length; vc++) {
-              visCount += visibleChildren[vc].isSubGroup ? (visibleChildren[vc].data.fileCount || 0) : 1;
+              if (visibleChildren[vc].isSubGroup) {
+                var sgLeaves = _syncSubGroupChildren.get(visibleChildren[vc].key) || [];
+                var sgVis = sgLeaves.filter(function (tr) { return isLeafVisible(tr._leafData); }).length;
+                visCount += sgVis;
+                var sgBadge = visibleChildren[vc].tr.querySelector('.group-count-badge');
+                if (sgBadge) {
+                  var sgTotal = visibleChildren[vc].data.fileCount || sgLeaves.length;
+                  sgBadge.textContent = sgVis < sgTotal ? (sgVis + ' / ' + sgTotal + ' files') : (sgTotal + ' files');
+                }
+              } else {
+                visCount += 1;
+              }
             }
             badgeEl.textContent = visCount < filtered[i].fileCount
               ? (visCount + ' / ' + filtered[i].fileCount + ' files')
@@ -894,7 +918,9 @@
               if (visibleChildren[ci].isSubGroup && _syncExpandedGroups.has(visibleChildren[ci].key)) {
                 var subLeaves = _syncSubGroupChildren.get(visibleChildren[ci].key) || [];
                 for (var si = 0; si < subLeaves.length; si++) {
-                  _syncConflictTbody.appendChild(subLeaves[si]);
+                  if (isLeafVisible(subLeaves[si]._leafData)) {
+                    _syncConflictTbody.appendChild(subLeaves[si]);
+                  }
                 }
               }
             }
@@ -954,8 +980,9 @@
     }
   }
 
-  // Collect decisions for all items (including those temporarily hidden by filters)
+  // Collect decisions for visible items; items hidden by active filters are skipped
   function collectSyncDecisions() {
+    var filters = getActiveSyncFilters();
     var decisions = [];
     for (var [relPath, item] of _syncConflictItems) {
       var entry = null;
@@ -975,6 +1002,10 @@
             var subLeaves = _syncSubGroupChildren.get(ch.key) || [];
             for (var k = 0; k < ch.data.groupItems.length; k++) {
               var leaf = ch.data.groupItems[k];
+              if (!isSyncLeafVisible(leaf, filters)) {
+                decisions.push({ relativePath: leaf.relativePath, action: 'skip' });
+                continue;
+              }
               var leafRow = subLeaves[k];
               var leafSel = leafRow && leafRow.querySelector('select.child-action-select');
               var leafAct = (leafSel && leafSel.value) ? leafSel.value : sgAction;
@@ -991,6 +1022,10 @@
             }
           } else {
             var leafData = ch.data;
+            if (!isSyncLeafVisible(leafData, filters)) {
+              decisions.push({ relativePath: leafData.relativePath, action: 'skip' });
+              continue;
+            }
             var leafRow2 = ch.tr;
             var leafSel2 = leafRow2 && leafRow2.querySelector('select.child-action-select');
             var leafAct2 = (leafSel2 && leafSel2.value) ? leafSel2.value : groupAction;
@@ -1007,6 +1042,10 @@
           }
         }
       } else {
+        if (entry && !isSyncLeafVisible(entry, filters)) {
+          decisions.push({ relativePath: relPath, action: 'skip' });
+          continue;
+        }
         var sel2 = item.querySelector('select.action-select');
         var act2 = sel2 ? sel2.value : 'skip';
         if (act2 === 'keep-newer') {
@@ -1032,11 +1071,13 @@
 
   syncConflictSearch.addEventListener('input', applySyncConflictFilters);
   syncConflictDiffSize.addEventListener('change', applySyncConflictFilters);
-  syncConflictDateTol.addEventListener('input', function () {
-    _syncTolS = parseFloat(this.value) || 0;
+  function onDateTolChanged() {
+    _syncTolS = Math.max(0, parseFloat(syncConflictDateTol.value) || 0);
     try { var c = JSON.parse(localStorage.getItem('cmt-general-config') || '{}'); c.syncMtimeTolS = _syncTolS; localStorage.setItem('cmt-general-config', JSON.stringify(c)); } catch { }
     applySyncConflictFilters();
-  });
+  }
+  syncConflictDateTol.addEventListener('input', onDateTolChanged);
+  syncConflictDateTol.addEventListener('change', onDateTolChanged);
   syncConflictSinceLastSync.addEventListener('change', applySyncConflictFilters);
 
   function _findSelectForPath(relPath) {
@@ -1181,9 +1222,24 @@
     document.getElementById('runSyncBtn').disabled = true;
     setSyncStatus(t('gcSyncing'), '');
     syncAddedDetails.style.display = 'none';
+    var sb = window.SyncBackupModal;
+    var syncPathEl = document.getElementById('syncPath');
+    if (sb) {
+      sb.start({
+        kind: 'sync',
+        title: t('sbModalSyncTitle'),
+        detail: syncPathEl ? syncPathEl.textContent : '',
+        message: t('gcSyncing')
+      });
+    }
     try {
       var res = await window.electronApi.runSync({ mode: 'both', mtimeTolMs: _syncTolS * 1000 });
-      if (!res || !res.ok) { setSyncStatus((res && res.error) || t('gcSyncFailed'), 'err'); return; }
+      if (!res || !res.ok) {
+        var errMsg = (res && res.error) || t('gcSyncFailed');
+        setSyncStatus(errMsg, 'err');
+        if (sb) sb.finish({ status: 'error', message: errMsg });
+        return;
+      }
       var errCount = (res.errors && res.errors.length) || 0;
       var hasConflicts = res.conflicts && res.conflicts.length > 0;
       var hasNewFiles = res.newFiles && res.newFiles.length > 0;
@@ -1191,20 +1247,37 @@
         var parts = [];
         if (hasConflicts) parts.push(tFmt('gcSyncConflictsCount', { n: res.conflicts.length }));
         if (hasNewFiles) parts.push(tFmt('gcSyncNewFilesCount', { n: res.newFiles.length }));
-        setSyncStatus(tFmt('gcSyncNeedReview', { items: parts.join(', ') }), '');
+        var reviewMsg = tFmt('gcSyncNeedReview', { items: parts.join(', ') });
+        setSyncStatus(reviewMsg, '');
         buildSyncConflictModal(res.conflicts || [], res.newFiles || []);
-        syncConflictOverlay.classList.add('open');
+        if (sb && sb.isMinimized()) {
+          sb.finish({
+            status: 'conflicts',
+            message: reviewMsg,
+            onReviewConflicts: function () { syncConflictOverlay.classList.add('open'); }
+          });
+        } else {
+          if (sb) sb.close();
+          syncConflictOverlay.classList.add('open');
+        }
         return;
       }
       if (errCount) {
-        setSyncStatus(tFmt('gcSyncedWith', { n: errCount }), 'err');
+        var errCountMsg = tFmt('gcSyncedWith', { n: errCount });
+        setSyncStatus(errCountMsg, 'err');
+        if (sb) sb.finish({ status: 'error', message: errCountMsg });
       } else {
         setSyncStatus(t('gcSyncComplete'), 'ok');
         _saveLastSyncTime();
         notifySyncCompleted({ mode: 'both', copied: res.copied });
+        if (sb) sb.finish({ status: 'success', message: t('gcSyncComplete') });
       }
       refreshSyncLog();
-    } catch (err) { setSyncStatus(String(err && err.message ? err.message : err), 'err'); }
+    } catch (err) {
+      var catchMsg = String(err && err.message ? err.message : err);
+      setSyncStatus(catchMsg, 'err');
+      if (sb) sb.finish({ status: 'error', message: catchMsg });
+    }
     finally {
       if (!syncConflictOverlay.classList.contains('open')) document.getElementById('runSyncBtn').disabled = false;
     }
@@ -1226,23 +1299,33 @@
 
     setSyncStatus(t('gcMirroring'), '');
     syncAddedDetails.style.display = 'none';
+    var sb = window.SyncBackupModal;
+    if (sb) sb.start({ kind: 'sync', title: t('sbModalSyncTitle'), message: t('gcMirroring') });
     try {
       var res = await window.electronApi.runSync({ mode: 'mirror-to-target' });
       if (!res || !res.ok) {
-        setSyncStatus((res && res.error) || t('gcSyncFailed'), 'err');
+        var errMsg = (res && res.error) || t('gcSyncFailed');
+        setSyncStatus(errMsg, 'err');
+        if (sb) sb.finish({ status: 'error', message: errMsg });
         return;
       }
       var errCount = (res.errors && res.errors.length) || 0;
       if (errCount) {
-        setSyncStatus(tFmt('gcSyncedWith', { n: errCount }), 'err');
+        var errCountMsg = tFmt('gcSyncedWith', { n: errCount });
+        setSyncStatus(errCountMsg, 'err');
+        if (sb) sb.finish({ status: 'error', message: errCountMsg });
       } else {
-        setSyncStatus(tFmt('gcMirrorComplete', { copied: res.copied || 0, deleted: res.deleted || 0 }), 'ok');
+        var okMsg = tFmt('gcMirrorComplete', { copied: res.copied || 0, deleted: res.deleted || 0 });
+        setSyncStatus(okMsg, 'ok');
         _saveLastSyncTime();
         notifySyncCompleted({ mode: 'mirror-to-target', copied: res.copied });
+        if (sb) sb.finish({ status: 'success', message: okMsg });
       }
       refreshSyncLog();
     } catch (err) {
-      setSyncStatus(String(err && err.message ? err.message : err), 'err');
+      var catchMsg = String(err && err.message ? err.message : err);
+      setSyncStatus(catchMsg, 'err');
+      if (sb) sb.finish({ status: 'error', message: catchMsg });
     } finally {
       if (btnAppToSync) btnAppToSync.disabled = false;
       if (btnSyncToApp) btnSyncToApp.disabled = false;
@@ -1266,23 +1349,33 @@
 
     setSyncStatus(t('gcMirroring'), '');
     syncAddedDetails.style.display = 'none';
+    var sb = window.SyncBackupModal;
+    if (sb) sb.start({ kind: 'sync', title: t('sbModalSyncTitle'), message: t('gcMirroring') });
     try {
       var res = await window.electronApi.runSync({ mode: 'mirror-to-source' });
       if (!res || !res.ok) {
-        setSyncStatus((res && res.error) || t('gcSyncFailed'), 'err');
+        var errMsg = (res && res.error) || t('gcSyncFailed');
+        setSyncStatus(errMsg, 'err');
+        if (sb) sb.finish({ status: 'error', message: errMsg });
         return;
       }
       var errCount = (res.errors && res.errors.length) || 0;
       if (errCount) {
-        setSyncStatus(tFmt('gcSyncedWith', { n: errCount }), 'err');
+        var errCountMsg = tFmt('gcSyncedWith', { n: errCount });
+        setSyncStatus(errCountMsg, 'err');
+        if (sb) sb.finish({ status: 'error', message: errCountMsg });
       } else {
-        setSyncStatus(tFmt('gcMirrorComplete', { copied: res.copied || 0, deleted: res.deleted || 0 }), 'ok');
+        var okMsg = tFmt('gcMirrorComplete', { copied: res.copied || 0, deleted: res.deleted || 0 });
+        setSyncStatus(okMsg, 'ok');
         _saveLastSyncTime();
         notifySyncCompleted({ mode: 'mirror-to-source', copied: res.copied });
+        if (sb) sb.finish({ status: 'success', message: okMsg });
       }
       refreshSyncLog();
     } catch (err) {
-      setSyncStatus(String(err && err.message ? err.message : err), 'err');
+      var catchMsg = String(err && err.message ? err.message : err);
+      setSyncStatus(catchMsg, 'err');
+      if (sb) sb.finish({ status: 'error', message: catchMsg });
     } finally {
       if (btnAppToSync) btnAppToSync.disabled = false;
       if (btnSyncToApp) btnSyncToApp.disabled = false;
@@ -1516,27 +1609,51 @@
     if (!window.electronApi || typeof apiFn !== 'function') return;
     setRemoteStatus(statusElId, t('gcSyncing'), '');
     btnEl.disabled = true;
+    var sb = window.SyncBackupModal;
+    if (sb) {
+      sb.start({
+        kind: 'sync',
+        title: t('sbModalSyncTitle'),
+        detail: String(provider || '').toUpperCase(),
+        message: t('gcSyncing')
+      });
+    }
     try {
       var res = await apiFn();
       if (!res || !res.ok) {
-        setRemoteStatus(statusElId, tFmt('gcCloudSyncFailed', { error: (res && res.error) || '' }), 'err');
+        var errMsg = tFmt('gcCloudSyncFailed', { error: (res && res.error) || '' });
+        setRemoteStatus(statusElId, errMsg, 'err');
+        if (sb) sb.finish({ status: 'error', message: errMsg });
         return;
       }
       if (res.conflicts && res.conflicts.length > 0) {
         window._isCloudSyncConflict = true;
+        var conflictMsg = tFmt('gcSyncConflictsCount', { n: res.conflicts.length });
         buildSyncConflictModal(res.conflicts, res.newFiles || []);
-        syncConflictOverlay.classList.add('open');
-        setRemoteStatus(statusElId, tFmt('gcSyncConflictsCount', { n: res.conflicts.length }), 'err');
+        setRemoteStatus(statusElId, conflictMsg, 'err');
+        if (sb && sb.isMinimized()) {
+          sb.finish({
+            status: 'conflicts',
+            message: conflictMsg,
+            onReviewConflicts: function () { syncConflictOverlay.classList.add('open'); }
+          });
+        } else {
+          if (sb) sb.close();
+          syncConflictOverlay.classList.add('open');
+        }
       } else {
         var msg = tFmt('gcCloudSyncDone', { copied: res.copied || 0, deleted: res.deleted || 0 });
         setRemoteStatus(statusElId, msg, 'ok');
         if ((res.downloaded || 0) > 0 || (res.deleted || 0) > 0) {
           notifySyncCompleted({ remote: provider });
         }
+        if (sb) sb.finish({ status: 'success', message: msg });
       }
       refreshSyncLog();
     } catch (e) {
-      setRemoteStatus(statusElId, String(e && e.message || e), 'err');
+      var catchMsg = String(e && e.message || e);
+      setRemoteStatus(statusElId, catchMsg, 'err');
+      if (sb) sb.finish({ status: 'error', message: catchMsg });
     } finally {
       btnEl.disabled = false;
     }

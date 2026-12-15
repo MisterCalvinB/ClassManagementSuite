@@ -12,6 +12,8 @@
   "tutAudit2Text": "Filtern Sie Fehler, Warnungen, IPC-Aufrufe, Sync-Nachrichten, Datei-E/A oder Server-Logs mit einem Klick.",
   "tutAudit3Title": "Payloads untersuchen",
   "tutAudit3Text": "Klicken Sie auf einen Eintrag mit {...}-Symbol, um das vollständige JSON-Payload oder den Stack-Trace anzuzeigen.",
+  "tutAudit4Title": "Ungenutzten Speicher freigeben",
+  "tutAudit4Text": "Leert inaktive KI-Modelle (SLM, Whisper), Wörterbuch-Worker und Renderer-Caches, ohne aktive Aufgaben zu unterbrechen.",
   "tutSw1Text": "Willkommen! Der Assistent hilft Ihnen bei allen grundlegenden Einstellungen in einer übersichtlichen Checkliste.",
   "tutSw2Title": "Beispieldaten",
   "tutSw2Text": "Klicken Sie hier, um Beispieldaten zu laden und die Apps sofort auszuprobieren.",

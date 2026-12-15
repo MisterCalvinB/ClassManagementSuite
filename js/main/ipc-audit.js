@@ -17,7 +17,10 @@ function registerAuditIpc(ctx) {
     getWritableRootDir,
     setupWindowExternalLinkHandling,
     getClassroomServerStatus,
-    getAiHostState
+    getAiHostState,
+    getAiHostIpc,
+    getDictionaryService,
+    clearSessionCache
   } = ctx;
 
   const RING_BUFFER_MAX = 5000;
@@ -912,6 +915,147 @@ function registerAuditIpc(ctx) {
 
   ipcMain.handle('audit:is-enabled', () => {
     return { ok: true, enabled: isAuditActive(), startOnLaunch: _startOnLaunch };
+  });
+
+  const _pendingPurgeAcks = new Map();
+  let _purgeSeq = 0;
+
+  ipcMain.on('audit:purge-renderer-memory-ack', (_event, payload) => {
+    if (!payload || !payload.requestId) return;
+    const pending = _pendingPurgeAcks.get(payload.requestId);
+    if (!pending) return;
+    pending.acks.push(payload);
+    if (pending.acks.length >= pending.expected) {
+      clearTimeout(pending.timer);
+      _pendingPurgeAcks.delete(payload.requestId);
+      pending.resolve(pending.acks);
+    }
+  });
+
+  function _purgeRendererMemory() {
+    const wins = BrowserWindow.getAllWindows().filter((w) => w && !w.isDestroyed() && w.webContents && !w.webContents.isDestroyed());
+    if (wins.length === 0) {
+      return Promise.resolve({ windows: 0, whisperPurged: 0, whisperBusy: 0 });
+    }
+    const requestId = `purge-${++_purgeSeq}-${Date.now()}`;
+    return new Promise((resolve) => {
+      const entry = {
+        expected: wins.length,
+        acks: [],
+        timer: null,
+        resolve: (acks) => {
+          let whisperPurged = 0;
+          let whisperBusy = 0;
+          for (let i = 0; i < acks.length; i++) {
+            const wStatus = acks[i] && acks[i].whisper;
+            if (wStatus === 'purged') whisperPurged++;
+            else if (wStatus === 'busy') whisperBusy++;
+          }
+          resolve({ windows: wins.length, whisperPurged, whisperBusy });
+        }
+      };
+      entry.timer = setTimeout(() => {
+        _pendingPurgeAcks.delete(requestId);
+        entry.resolve(entry.acks);
+      }, 350);
+      _pendingPurgeAcks.set(requestId, entry);
+
+      for (let i = 0; i < wins.length; i++) {
+        try {
+          wins[i].webContents.send('audit:purge-renderer-memory', { requestId });
+        } catch (_) {
+          entry.expected = Math.max(0, entry.expected - 1);
+        }
+      }
+      if (entry.expected === 0) {
+        clearTimeout(entry.timer);
+        _pendingPurgeAcks.delete(requestId);
+        entry.resolve([]);
+      }
+    });
+  }
+
+  ipcMain.handle('audit:free-memory', async () => {
+    const beforeMetrics = await _samplePerfMetrics();
+    const beforeMB = beforeMetrics && typeof beforeMetrics.workingSetMB === 'number' ? beforeMetrics.workingSetMB : 0;
+
+    const purged = [];
+    const skipped = [];
+    const notLoaded = [];
+
+    // 1. SLM (llama-server + AI Host window)
+    try {
+      const aiHost = typeof getAiHostIpc === 'function' ? getAiHostIpc() : null;
+      if (aiHost && typeof aiHost.purgeIdleAi === 'function') {
+        const aiRes = await aiHost.purgeIdleAi();
+        if (aiRes) {
+          if (aiRes.slmLlama === 'purged') purged.push('SLM (llama.cpp)');
+          else if (aiRes.slmLlama === 'busy') skipped.push('SLM (llama.cpp)');
+          else notLoaded.push('SLM (llama.cpp)');
+
+          if (aiRes.slmOnnx === 'purged') purged.push('SLM (ONNX)');
+          else if (aiRes.slmOnnx === 'busy') skipped.push('SLM (ONNX)');
+          else notLoaded.push('SLM (ONNX)');
+        }
+      }
+    } catch (_) {}
+
+    // 2. Quick Dictionary worker
+    try {
+      const dictSvc = typeof getDictionaryService === 'function' ? getDictionaryService() : null;
+      if (dictSvc && typeof dictSvc.purgeIdle === 'function') {
+        const dictRes = dictSvc.purgeIdle();
+        if (dictRes === 'purged') purged.push('Dictionary');
+        else if (dictRes === 'busy') skipped.push('Dictionary');
+        else notLoaded.push('Dictionary');
+      }
+    } catch (_) {}
+
+    // 3. Renderer Whisper workers + Blink webFrame caches
+    try {
+      const renRes = await _purgeRendererMemory();
+      if (renRes.whisperPurged > 0) purged.push(`Whisper (${renRes.whisperPurged})`);
+      else if (renRes.whisperBusy > 0) skipped.push(`Whisper (${renRes.whisperBusy})`);
+      else notLoaded.push('Whisper');
+      if (renRes.windows > 0) purged.push(`Renderer caches (${renRes.windows})`);
+    } catch (_) {}
+
+    // 4. Electron HTTP/disk session cache
+    try {
+      if (typeof clearSessionCache === 'function') {
+        await clearSessionCache();
+        purged.push('Session cache');
+      }
+    } catch (_) {}
+
+    // 5. Optional V8 GC if exposed
+    try {
+      if (typeof global.gc === 'function') {
+        global.gc();
+      }
+    } catch (_) {}
+
+    await new Promise((r) => setTimeout(r, 150));
+    const afterMetrics = await _samplePerfMetrics();
+    const afterMB = afterMetrics && typeof afterMetrics.workingSetMB === 'number' ? afterMetrics.workingSetMB : beforeMB;
+    const freedMB = Math.max(0, beforeMB - afterMB);
+
+    auditLog({
+      level: 'perf',
+      source: 'audit-memory',
+      message: `Memory purge complete: ${beforeMB} MB -> ${afterMB} MB (freed ${freedMB} MB)`,
+      payload: { beforeMB, afterMB, freedMB, purged, skipped, notLoaded }
+    });
+
+    return {
+      ok: true,
+      beforeMB,
+      afterMB,
+      freedMB,
+      purged,
+      skipped,
+      notLoaded
+    };
   });
 
   ipcMain.on('audit:renderer-log', (event, entries) => {

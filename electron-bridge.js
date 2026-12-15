@@ -1744,6 +1744,11 @@
       var api = getDesktopApi();
       return (api && typeof api.auditResetPeaks === 'function') ? api.auditResetPeaks() : Promise.resolve({ ok: false });
     },
+    auditFreeMemory() {
+      if (!isElectron()) return Promise.resolve({ ok: false });
+      var api = getDesktopApi();
+      return (api && typeof api.auditFreeMemory === 'function') ? api.auditFreeMemory() : Promise.resolve({ ok: false });
+    },
     onAuditSpike(cb) {
       var api = getDesktopApi();
       return (api && typeof api.onAuditSpike === 'function') ? api.onAuditSpike(cb) : function () {};
@@ -2319,6 +2324,23 @@
   // ── Live Audit Console Renderer Instrumentation ─────────────────────────────
   try {
     const _isAuditConsolePage = typeof location !== 'undefined' && /audit-console\.html$/i.test(location.pathname || '');
+    if (isElectron() && desktopApi && typeof desktopApi.onAuditPurgeMemory === 'function') {
+      desktopApi.onAuditPurgeMemory(function (payload) {
+        let whisperStatus = 'not-loaded';
+        try {
+          if (typeof window !== 'undefined' && window.SpeechTranscriber && typeof window.SpeechTranscriber.purgeIdleWorker === 'function') {
+            const res = window.SpeechTranscriber.purgeIdleWorker();
+            if (res && res.status) whisperStatus = res.status;
+          }
+        } catch (_) {}
+        if (typeof desktopApi.auditSendPurgeMemoryAck === 'function') {
+          desktopApi.auditSendPurgeMemoryAck({
+            requestId: payload && payload.requestId ? payload.requestId : '',
+            whisper: whisperStatus
+          });
+        }
+      });
+    }
     if (isElectron() && !_isAuditConsolePage) {
       const desktopApi = getDesktopApi();
       let _auditActive = false;

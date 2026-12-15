@@ -488,8 +488,48 @@ function registerAiHostIpc(ctx) {
     };
   }
 
+  async function purgeIdleAi() {
+    const result = {
+      slmLlama: 'not-loaded',
+      slmOnnx: 'not-loaded'
+    };
+
+    try {
+      const llamaState = typeof llamaHost.getState === 'function' ? llamaHost.getState() : null;
+      if (llamaState && llamaState.running) {
+        if (llamaState.isLoading || llamaState.activeGenerations > 0) {
+          result.slmLlama = 'busy';
+        } else {
+          await llamaHost.stopServer(handleHostPayload);
+          result.slmLlama = 'purged';
+        }
+      }
+    } catch (_) {
+      result.slmLlama = 'error';
+    }
+
+    if (aiHostWindow && !aiHostWindow.isDestroyed()) {
+      if (hostState.isLoading || hostState.isGenerating || activeRequests.size > 0) {
+        result.slmOnnx = 'busy';
+      } else {
+        try {
+          aiHostWindow.destroy();
+        } catch (_) {}
+        aiHostWindow = null;
+        aiHostReadyPromise = null;
+        hostState = { isReady: false, isLoading: false, activeModelId: '', progress: 0 };
+        broadcastHostEvent({ type: 'disposed', reason: 'memory-purge' });
+        _logAi('ai', 'ai-host', 'Destroyed idle AI Host window during memory purge');
+        result.slmOnnx = 'purged';
+      }
+    }
+
+    return result;
+  }
+
   return {
     getHostState: () => buildHostStateSnapshot(),
+    purgeIdleAi,
     warmUpHost: async (opts = {}) => {
       try {
         const launchInfo = opts.modelId ? opts : resolveActiveSlmLaunchInfo();

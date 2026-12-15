@@ -857,6 +857,27 @@ const exposedApi = {
   auditResetPeaks() {
     return invoke('audit:reset-peaks');
   },
+  auditFreeMemory() {
+    return invoke('audit:free-memory');
+  },
+  onAuditPurgeMemory(callback) {
+    if (!ipcRenderer || typeof callback !== 'function') return () => {};
+    const listener = (_event, payload) => {
+      try {
+        if (webFrame && typeof webFrame.clearCache === 'function') {
+          webFrame.clearCache();
+        }
+      } catch (_) {}
+      try { callback(payload); } catch (e) { console.error(e); }
+    };
+    ipcRenderer.on('audit:purge-renderer-memory', listener);
+    return () => {
+      try { ipcRenderer.removeListener('audit:purge-renderer-memory', listener); } catch (_) {}
+    };
+  },
+  auditSendPurgeMemoryAck(payload) {
+    try { ipcRenderer.send('audit:purge-renderer-memory-ack', payload); } catch (_) {}
+  },
   onAuditSpike(callback) {
     if (!ipcRenderer || typeof ipcRenderer.on !== 'function') return () => {};
     const listener = (_event, spike) => {

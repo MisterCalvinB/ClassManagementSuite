@@ -13,6 +13,7 @@
   <script src="../electron-bridge.js"></script>
   <script src="../js/shared/i18n.js"></script>
   <script src="../js/shared/dialogs.js"></script>
+  <script src="../js/shared/sync-backup-modal.js"></script>
   <script src="../js/shared/export-roots.js"></script>
   <script src="../js/shared/export-styles-service.js"></script>
   <script src="../js/shared/wizard.js"></script>
@@ -2468,21 +2469,36 @@
     document.getElementById('runBackupBtn').addEventListener('click', async function () {
       this.disabled = true;
       setBackupStatus(t('gcBackingUp'), '');
+      var selectedFmt = backupFmtSel ? backupFmtSel.value : 'folder';
+      var sb = window.SyncBackupModal;
+      if (sb) {
+        sb.start({
+          kind: 'backup',
+          title: t('sbModalBackupTitle'),
+          detail: selectedFmt.toUpperCase(),
+          message: t('gcBackingUp')
+        });
+      }
       try {
-        var selectedFmt = backupFmtSel ? backupFmtSel.value : 'folder';
         var res = await window.electronApi.runBackup({ format: selectedFmt });
         if (!res || !res.ok) {
-          setBackupStatus((res && res.error) || t('gcBackupFailed'), 'err');
+          var errMsg = (res && res.error) || t('gcBackupFailed');
+          setBackupStatus(errMsg, 'err');
+          if (sb) sb.finish({ status: 'error', message: errMsg });
         } else {
           var errCount = (res.errors && res.errors.length) || 0;
-          if (errCount) {
-            setBackupStatus(tFmt('gcCopiedFilesErrors', { copied: res.copied, errors: errCount }), 'err');
-          } else {
-            setBackupStatus(tFmt('gcBackupComplete', { copied: res.copied, location: res.backupLocation }), 'ok');
-          }
+          var doneMsg = errCount
+            ? tFmt('gcCopiedFilesErrors', { copied: res.copied, errors: errCount })
+            : tFmt('gcBackupComplete', { copied: res.copied, location: res.backupLocation });
+          setBackupStatus(doneMsg, errCount ? 'err' : 'ok');
+          if (sb) sb.finish({ status: errCount ? 'error' : 'success', message: doneMsg });
           await refreshBackupPath();
         }
-      } catch (err) { setBackupStatus(String(err && err.message ? err.message : err), 'err'); }
+      } catch (err) {
+        var catchMsg = String(err && err.message ? err.message : err);
+        setBackupStatus(catchMsg, 'err');
+        if (sb) sb.finish({ status: 'error', message: catchMsg });
+      }
       finally { this.disabled = false; }
     });
 

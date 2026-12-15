@@ -874,6 +874,21 @@
   }
 
   /**
+   * Terminate an idle Whisper worker to immediately reclaim WASM/ONNX memory.
+   * Skips if actively listening, processing, or transcribing a file.
+   */
+  function purgeIdleWorker() {
+    if (!worker) return { status: 'not-loaded' };
+    if (state === 'listening' || state === 'processing' || Object.keys(fileTranscriptionCallbacks).length > 0) {
+      return { status: 'busy', state: state };
+    }
+    try { worker.postMessage({ type: 'unload-model' }); } catch (_) {}
+    try { worker.terminate(); } catch (_) {}
+    worker = null;
+    return { status: 'purged' };
+  }
+
+  /**
    * Delete an installed Whisper model
    */
   async function deleteModel(modelId) {
@@ -914,7 +929,8 @@
     cancelDownload: cancelDownload,
     deleteModel: deleteModel,
     setVadThreshold: setVadThreshold,
-    unloadModel: unloadModel
+    unloadModel: unloadModel,
+    purgeIdleWorker: purgeIdleWorker
   };
 
 })(typeof window !== 'undefined' ? window : this);

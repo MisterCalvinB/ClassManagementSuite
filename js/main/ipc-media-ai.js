@@ -2,6 +2,7 @@
 'use strict';
 
 const { parseZipEntries, normalizeZipEntryPath } = require('./zip-utils');
+const { extractTarGz } = require('./tar-utils');
 const { getLlamaToolsDir, findLlamaServerExecutable, findGgufFileInDir } = require('./llama-server-host');
 
 function registerMediaAiIpc(ctx) {
@@ -2736,11 +2737,7 @@ ipcMain.handle('llama:download-engine', async (event) => {
         }
       }
     } else {
-      await new Promise((resolve, reject) => {
-        const tarProc = spawn('tar', ['-xzf', archivePath, '-C', extractDir], { windowsHide: true });
-        tarProc.on('error', reject);
-        tarProc.on('exit', (code) => code === 0 ? resolve() : reject(new Error(`tar exited with code ${code}`)));
-      });
+      await extractTarGz(archivePath, extractDir);
       // Flatten if extracted into a nested folder
       const topEntries = await fs.readdir(extractDir, { withFileTypes: true });
       if (topEntries.length === 1 && topEntries[0].isDirectory()) {
@@ -2751,6 +2748,7 @@ ipcMain.handle('llama:download-engine', async (event) => {
             await fs.rename(path.join(nestedDir, nf.name), path.join(extractDir, nf.name)).catch(() => {});
           }
         }
+        await fs.rm(nestedDir, { recursive: true, force: true }).catch(() => {});
       }
     }
 

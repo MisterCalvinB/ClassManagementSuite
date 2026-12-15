@@ -89,8 +89,7 @@
       pageFile: 'pages/general-config.html',
       icon: 'assets/icons/general-config.svg',
       title: 'General Config',
-      desc: 'Set the app title, configure data and backup folders, and adjust launcher preferences.',
-      modal: true
+      desc: 'Set the app title, configure data and backup folders, and adjust launcher preferences.'
     },
     {
       id: 'fileManager',

@@ -4468,5 +4468,19 @@
   "lcAiConfirmReplace": "Vorhandenen Phasen-/Lektionsinhalt durch den KI-generierten Inhalt ersetzen?",
   "rbAiConfirmReplace": "Vorhandenen Modul-/Kapitelinhalt durch den KI-generierten Inhalt ersetzen?",
   "aisSysMgrEmptyPrompt": "Bitte geben Sie vor dem Speichern einen System-Prompt ein.",
-  "aisSysMgrConfirmDelete": "Diesen System-Prompt löschen?"
+  "aisSysMgrConfirmDelete": "Diesen System-Prompt löschen?",
+  "sbModalSyncTitle": "Daten werden synchronisiert",
+  "sbModalBackupTitle": "Sicherung wird erstellt",
+  "sbModalMinimize": "Minimieren",
+  "sbModalMinimizeWork": "Minimieren & weiterarbeiten",
+  "sbModalRestore": "Details anzeigen",
+  "sbModalClose": "Schließen",
+  "sbModalRunning": "Vorgang läuft...",
+  "sbModalSyncDone": "Synchronisation abgeschlossen",
+  "sbModalBackupDone": "Sicherung abgeschlossen",
+  "sbModalFailed": "Vorgang fehlgeschlagen",
+  "sbModalConflicts": "Konflikte gefunden",
+  "sbModalReviewConflicts": "Konflikte prüfen",
+  "sbPopoverSyncing": "Synchronisiere...",
+  "sbPopoverBackingUp": "Sicherung läuft..."
 });

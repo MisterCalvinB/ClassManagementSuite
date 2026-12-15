@@ -4467,5 +4467,19 @@
   "lcAiConfirmReplace": "Replace existing phase/lesson content with the generated AI content?",
   "rbAiConfirmReplace": "Replace existing module/chapter content with the generated AI content?",
   "aisSysMgrEmptyPrompt": "Please enter a system prompt before saving.",
-  "aisSysMgrConfirmDelete": "Delete this system prompt?"
+  "aisSysMgrConfirmDelete": "Delete this system prompt?",
+  "sbModalSyncTitle": "Synchronizing Data",
+  "sbModalBackupTitle": "Creating Backup",
+  "sbModalMinimize": "Minimize",
+  "sbModalMinimizeWork": "Minimize & continue working",
+  "sbModalRestore": "Show details",
+  "sbModalClose": "Close",
+  "sbModalRunning": "Operation in progress...",
+  "sbModalSyncDone": "Sync Complete",
+  "sbModalBackupDone": "Backup Complete",
+  "sbModalFailed": "Operation Failed",
+  "sbModalConflicts": "Conflicts Found",
+  "sbModalReviewConflicts": "Review Conflicts",
+  "sbPopoverSyncing": "Syncing...",
+  "sbPopoverBackingUp": "Backing up..."
 });

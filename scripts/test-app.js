@@ -290,6 +290,62 @@ test('zip-utils: crc32, DOS timestamp round-trip, and buildZip output structure'
   assert.ok(zipBuf.includes(Buffer.from([0x50, 0x4b, 0x05, 0x06])));
 });
 
+test('tar-utils: extractTarGz extracts files, resolves chained symlinks, and blocks traversal', async () => {
+  const os = require('os');
+  const zlib = require('zlib');
+  const { extractTarGz } = require(path.join(ROOT, 'js', 'main', 'tar-utils.js'));
+
+  const makeTarHeader = (name, size, typeFlag = '0', linkName = '', mode = 0o755) => {
+    const h = Buffer.alloc(512, 0);
+    h.write(name, 0, Math.min(name.length, 100), 'utf8');
+    h.write(mode.toString(8).padStart(7, '0') + '\0', 100, 8, 'ascii');
+    h.write('0000000\0', 108, 8, 'ascii');
+    h.write('0000000\0', 116, 8, 'ascii');
+    h.write(size.toString(8).padStart(11, '0') + '\0', 124, 12, 'ascii');
+    h.write('00000000000\0', 136, 12, 'ascii');
+    h.fill(0x20, 148, 156);
+    h.write(typeFlag, 156, 1, 'ascii');
+    if (linkName) h.write(linkName, 157, Math.min(linkName.length, 100), 'utf8');
+    h.write('ustar\0', 257, 6, 'ascii');
+    h.write('00', 263, 2, 'ascii');
+    let sum = 0;
+    for (let i = 0; i < 512; i++) sum += h[i];
+    h.write(sum.toString(8).padStart(6, '0') + '\0 ', 148, 8, 'ascii');
+    return h;
+  };
+
+  const makeTarEntry = (name, contentBuf, typeFlag = '0', linkName = '') => {
+    const hdr = makeTarHeader(name, contentBuf.length, typeFlag, linkName);
+    const padLen = (512 - (contentBuf.length % 512)) % 512;
+    return Buffer.concat([hdr, contentBuf, Buffer.alloc(padLen, 0)]);
+  };
+
+  const tarChunks = [
+    makeTarEntry('llama-test/', Buffer.alloc(0), '5'),
+    makeTarEntry('llama-test/llama-server', Buffer.from('BIN_SERVER')),
+    makeTarEntry('llama-test/libllama.so.1.1.1', Buffer.from('SHARED_LIB')),
+    makeTarEntry('llama-test/libllama.so.1', Buffer.alloc(0), '2', 'libllama.so.1.1.1'),
+    makeTarEntry('llama-test/libllama.so', Buffer.alloc(0), '2', 'libllama.so.1'),
+    makeTarEntry('../evil.txt', Buffer.from('NOPE')),
+    Buffer.alloc(1024, 0)
+  ];
+  const gzBuf = zlib.gzipSync(Buffer.concat(tarChunks));
+
+  const tmpBase = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'cmt-tar-test-'));
+  try {
+    const archivePath = path.join(tmpBase, 'test.tar.gz');
+    const extractDir = path.join(tmpBase, 'out');
+    await fs.promises.writeFile(archivePath, gzBuf);
+    await extractTarGz(archivePath, extractDir);
+
+    assert.equal(await fs.promises.readFile(path.join(extractDir, 'llama-test', 'llama-server'), 'utf8'), 'BIN_SERVER');
+    assert.equal(await fs.promises.readFile(path.join(extractDir, 'llama-test', 'libllama.so'), 'utf8'), 'SHARED_LIB');
+    assert.equal(fs.existsSync(path.join(tmpBase, 'evil.txt')), false);
+  } finally {
+    await fs.promises.rm(tmpBase, { recursive: true, force: true });
+  }
+});
+
 test('backup-worker: zip, targz, and folder backups run off the main thread and produce valid output', async () => {
   const os = require('os');
   const zlib = require('zlib');

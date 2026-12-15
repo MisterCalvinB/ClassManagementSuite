@@ -4424,7 +4424,10 @@ const {
   ROOT_DIR, PAGE_FILES, getLoadedPageFile, getWritableRootDir,
   setupWindowExternalLinkHandling,
   getClassroomServerStatus: () => ({ running: false, port: null }),
-  getAiHostState: () => (aiHostIpcRef && typeof aiHostIpcRef.getHostState === 'function' ? aiHostIpcRef.getHostState() : null)
+  getAiHostState: () => (aiHostIpcRef && typeof aiHostIpcRef.getHostState === 'function' ? aiHostIpcRef.getHostState() : null),
+  getAiHostIpc: () => aiHostIpcRef,
+  getDictionaryService: () => _dictionaryService,
+  clearSessionCache: () => (session && session.defaultSession && typeof session.defaultSession.clearCache === 'function' ? session.defaultSession.clearCache() : Promise.resolve())
 });
 _instrumentIpcMain(ipcMain);
 

@@ -4468,5 +4468,19 @@
   "lcAiConfirmReplace": "Remplacer le contenu existant de la phase ou de la leçon par le contenu généré par l'IA ?",
   "rbAiConfirmReplace": "Remplacer le contenu existant du module ou du chapitre par le contenu généré par l'IA ?",
   "aisSysMgrEmptyPrompt": "Veuillez saisir une invite système avant d'enregistrer.",
-  "aisSysMgrConfirmDelete": "Supprimer cette invite système ?"
+  "aisSysMgrConfirmDelete": "Supprimer cette invite système ?",
+  "sbModalSyncTitle": "Synchronisation des données",
+  "sbModalBackupTitle": "Création de la sauvegarde",
+  "sbModalMinimize": "Réduire",
+  "sbModalMinimizeWork": "Réduire et continuer à travailler",
+  "sbModalRestore": "Afficher les détails",
+  "sbModalClose": "Fermer",
+  "sbModalRunning": "Opération en cours...",
+  "sbModalSyncDone": "Synchronisation terminée",
+  "sbModalBackupDone": "Sauvegarde terminée",
+  "sbModalFailed": "Échec de l'opération",
+  "sbModalConflicts": "Conflits détectés",
+  "sbModalReviewConflicts": "Examiner les conflits",
+  "sbPopoverSyncing": "Synchronisation...",
+  "sbPopoverBackingUp": "Sauvegarde..."
 });

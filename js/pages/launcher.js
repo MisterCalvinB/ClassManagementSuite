@@ -17,8 +17,8 @@
   var _sbCountTarget = null;
   var _sbCountBtn = null;
 
-  var MODAL_WIDE = { 'pages/about.html': true, 'pages/general-config.html': true, 'pages/setup-wizard.html': true };
-  var MODAL_HEIGHT = { 'pages/about.html': '80vh', 'pages/credits.html': '80vh', 'pages/general-config.html': '86vh', 'pages/setup-wizard.html': '88vh' };
+  var MODAL_WIDE = { 'pages/about.html': true, 'pages/setup-wizard.html': true };
+  var MODAL_HEIGHT = { 'pages/about.html': '80vh', 'pages/credits.html': '80vh', 'pages/setup-wizard.html': '88vh' };
 
   function tr(key, fallback) {
     if (typeof global.t === 'function') {
@@ -73,10 +73,66 @@
   }
 
   // ── iframe Modal ────────────────────────────────────────
-  function openModalAndSync() {
-    sessionStorage.setItem('cmt-config-tab', 'storage');
-    sessionStorage.setItem('cmt-config-section', 'sync');
-    openModal('pages/general-config.html#sync');
+  function openSyncConfigWindow() {
+    if (typeof global.openApp === 'function') {
+      global.openApp('pages/general-config.html?tab=sync&section=sync');
+    } else if (global.Desktop && global.Desktop.isElectron()) {
+      global.Desktop.openTool('pages/general-config.html', { query: { tab: 'sync', section: 'sync' } });
+    } else {
+      global.location.href = 'pages/general-config.html?tab=sync&section=sync';
+    }
+  }
+
+  async function runSyncFromLauncher(syncLocation, runningMsg, successMsg) {
+    var sb = global.SyncBackupModal;
+    var msg = runningMsg || tr('gcSyncing', 'Syncing...');
+    if (sb) sb.start({ kind: 'sync', detail: syncLocation || '', message: msg });
+    else if (typeof global.showToast === 'function') global.showToast(msg, 3000);
+    try {
+      var syncRes = await global.electronApi.runSync({ mode: 'both' });
+      if (!syncRes || !syncRes.ok) {
+        var failMsg = (syncRes && syncRes.error) || tr('gcSyncFailed', 'Sync failed.');
+        if (sb) sb.finish({ status: 'error', message: failMsg });
+        else if (typeof global.showToast === 'function') global.showToast(failMsg, true);
+        return { ok: false, error: failMsg };
+      }
+      var hasConflicts = (syncRes.conflicts && syncRes.conflicts.length > 0) || (syncRes.newFiles && syncRes.newFiles.length > 0);
+      if (hasConflicts) {
+        if (sb) {
+          sb.finish({
+            status: 'conflicts',
+            message: tr('usbSyncConflicts', 'Sync paused: conflicts need review in General Config.'),
+            onReviewConflicts: function () { openModalWithConflicts(syncRes.conflicts, syncRes.newFiles); }
+          });
+        } else {
+          openModalWithConflicts(syncRes.conflicts, syncRes.newFiles);
+        }
+        return { ok: true, conflicts: true };
+      }
+      refreshLauncherAfterSync({ showToast: false });
+      var okMsg = successMsg || tr('gcSyncComplete', 'Sync complete.');
+      if (sb) sb.finish({ status: 'success', message: okMsg });
+      else if (typeof global.showToast === 'function') global.showToast(okMsg, 3500);
+      return { ok: true, conflicts: false };
+    } catch (err) {
+      var errText = String(err && err.message ? err.message : err);
+      if (sb) sb.finish({ status: 'error', message: errText });
+      else if (typeof global.showToast === 'function') global.showToast(errText, true);
+      return { ok: false, error: errText };
+    }
+  }
+
+  async function openModalAndSync() {
+    if (global.electronApi && typeof global.electronApi.getSyncLocation === 'function' && typeof global.electronApi.runSync === 'function') {
+      try {
+        var res = await global.electronApi.getSyncLocation();
+        if (res && res.ok && res.syncLocation && res.accessible) {
+          await runSyncFromLauncher(res.syncLocation, tr('gcSyncing', 'Syncing...'), tr('gcSyncComplete', 'Sync complete.'));
+          return;
+        }
+      } catch (_) {}
+    }
+    openSyncConfigWindow();
   }
 
   function openModal(src) {
@@ -117,13 +173,13 @@
   }
 
   function openModalWithConflicts(conflicts, newFiles) {
-    sessionStorage.setItem('cmt-config-tab', 'storage');
-    sessionStorage.setItem('cmt-config-section', 'sync');
-    sessionStorage.setItem('cmt-pending-sync-conflicts', JSON.stringify({
-      conflicts: conflicts || [],
-      newFiles: newFiles || []
-    }));
-    openModal('pages/general-config.html#sync');
+    try {
+      localStorage.setItem('cmt-pending-sync-conflicts', JSON.stringify({
+        conflicts: conflicts || [],
+        newFiles: newFiles || []
+      }));
+    } catch (_) {}
+    openSyncConfigWindow();
   }
 
   async function checkStartupSync() {
@@ -135,14 +191,11 @@
       sessionStorage.setItem('cmt-startup-sync-checked', '1');
 
       if (res.startupSyncMode === 'auto') {
-        if (typeof global.showToast === 'function') global.showToast(tr('launcherStartupSyncing', 'Syncing data with target location...'), 3000);
-        var syncRes = await global.electronApi.runSync({ mode: 'both' });
-        if (syncRes && syncRes.ok) {
-          var hasConflicts = (syncRes.conflicts && syncRes.conflicts.length > 0) || (syncRes.newFiles && syncRes.newFiles.length > 0);
-          if (hasConflicts) { openModalWithConflicts(syncRes.conflicts, syncRes.newFiles); return; }
-          refreshLauncherAfterSync({ showToast: false });
-          if (typeof global.showToast === 'function') global.showToast(tr('launcherStartupSyncSuccess', 'Startup sync completed successfully.'), 3500);
-        }
+        await runSyncFromLauncher(
+          res.syncLocation,
+          tr('launcherStartupSyncing', 'Syncing data with target location...'),
+          tr('launcherStartupSyncSuccess', 'Startup sync completed successfully.')
+        );
         return;
       }
 
@@ -160,22 +213,14 @@
           if (dsmBtn) dsmBtn.disabled = true;
           var originalText = actBtn.textContent;
           actBtn.textContent = tr('gcSyncing', 'Syncing...');
-          try {
-            var sr = await global.electronApi.runSync({ mode: 'both' });
-            if (!sr || !sr.ok) {
-              if (typeof global.showToast === 'function') global.showToast((sr && sr.error) || tr('gcSyncFailed', 'Sync failed.'), true);
-              actBtn.disabled = false;
-              if (dsmBtn) dsmBtn.disabled = false;
-              actBtn.textContent = originalText;
-              return;
-            }
-            var hasC = (sr.conflicts && sr.conflicts.length > 0) || (sr.newFiles && sr.newFiles.length > 0);
-            if (hasC) { banner.style.display = 'none'; openModalWithConflicts(sr.conflicts, sr.newFiles); return; }
+          var result = await runSyncFromLauncher(
+            res.syncLocation,
+            tr('gcSyncing', 'Syncing...'),
+            tr('launcherStartupSyncSuccess', 'Startup sync completed successfully.')
+          );
+          if (result && result.ok) {
             banner.style.display = 'none';
-            refreshLauncherAfterSync({ showToast: false });
-            if (typeof global.showToast === 'function') global.showToast(tr('launcherStartupSyncSuccess', 'Startup sync completed successfully.'), 3500);
-          } catch (err) {
-            if (typeof global.showToast === 'function') global.showToast(String(err && err.message ? err.message : err), true);
+          } else {
             actBtn.disabled = false;
             if (dsmBtn) dsmBtn.disabled = false;
             actBtn.textContent = originalText;

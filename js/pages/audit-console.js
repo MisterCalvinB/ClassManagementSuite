@@ -550,7 +550,8 @@
     const steps = [
       { selector: '#auditStatsBar', title: _t('tutAudit1Title', 'Live System Stats'), text: _t('tutAudit1Text', 'Monitor open windows, Main process memory usage, Classroom Server status, and log buffer capacity.') },
       { selector: '#auditLevelChips', title: _t('tutAudit2Title', 'Filter by Stream & Level'), text: _t('tutAudit2Text', 'Isolate errors, warnings, IPC calls, cross-window sync, file I/O, or server logs with one click.') },
-      { selector: '#auditStreamWrap', title: _t('tutAudit3Title', 'Inspect Payloads'), text: _t('tutAudit3Text', 'Click any log entry with a {...} badge to expand and inspect its full JSON payload or stack trace.') }
+      { selector: '#auditStreamWrap', title: _t('tutAudit3Title', 'Inspect Payloads'), text: _t('tutAudit3Text', 'Click any log entry with a {...} badge to expand and inspect its full JSON payload or stack trace.') },
+      { selector: '#auditFreeMemoryBtn', title: _t('tutAudit4Title', 'Free Unused Memory'), text: _t('tutAudit4Text', 'Purge idle AI models (SLM, Whisper), dictionary workers, and renderer caches without interrupting active tasks.') }
     ].filter((s) => {
       if (!s || !s.selector) return false;
       let el = null;
@@ -659,6 +660,48 @@
       els.exportJsonBtn.addEventListener('click', () => _exportLogs('json'));
     }
 
+    if (els.freeMemoryBtn) {
+      els.freeMemoryBtn.addEventListener('click', async () => {
+        if (!window.Desktop || typeof window.Desktop.auditFreeMemory !== 'function') return;
+        const labelEl = els.freeMemoryBtn.querySelector('span');
+        const prevText = labelEl ? labelEl.textContent : '';
+        els.freeMemoryBtn.disabled = true;
+        if (labelEl) labelEl.textContent = _t('auditFreeingMemory', 'Freeing...');
+        try {
+          const res = await window.Desktop.auditFreeMemory();
+          await _refreshStats();
+          await _refreshAiStatus();
+          if (res && res.ok && typeof window.showToast === 'function') {
+            const purged = Array.isArray(res.purged) ? res.purged : [];
+            const skipped = Array.isArray(res.skipped) ? res.skipped : [];
+            const freedMB = typeof res.freedMB === 'number' ? res.freedMB : 0;
+            let msg = '';
+            if (freedMB > 0) {
+              msg = _t('auditFreedMemory', 'Freed {mb} MB').replace('{mb}', String(freedMB));
+            } else if (purged.length > 0) {
+              msg = _t('auditPurgedCaches', 'Unused caches purged');
+            } else {
+              msg = _t('auditNothingToPurge', 'No unused memory to purge');
+            }
+            if (purged.length > 0) {
+              msg += ' — ' + purged.join(', ');
+            }
+            if (skipped.length > 0) {
+              msg += ' (' + _t('auditSkippedBusy', 'Skipped busy: {items}').replace('{items}', skipped.join(', ')) + ')';
+            }
+            window.showToast(msg);
+          }
+        } catch (err) {
+          if (typeof window.showToast === 'function') {
+            window.showToast((err && err.message) || 'Failed to free memory', true);
+          }
+        } finally {
+          els.freeMemoryBtn.disabled = false;
+          if (labelEl) labelEl.textContent = prevText || _t('auditFreeMemory', 'Free Memory');
+        }
+      });
+    }
+
     if (els.clearBtn) {
       els.clearBtn.addEventListener('click', async () => {
         _entries = [];
@@ -715,6 +758,7 @@
     els.copyBtn = document.getElementById('auditCopyBtn');
     els.exportTxtBtn = document.getElementById('auditExportTxtBtn');
     els.exportJsonBtn = document.getElementById('auditExportJsonBtn');
+    els.freeMemoryBtn = document.getElementById('auditFreeMemoryBtn');
     els.clearBtn = document.getElementById('auditClearBtn');
     els.tourBtn = document.getElementById('auditTourBtn');
     els.statWindows = document.getElementById('statWindows');

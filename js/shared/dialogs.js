@@ -853,6 +853,20 @@
     clearTimeout(usbSyncHideTimer);
   }
 
+  function _ensureSyncBackupModal() {
+    if (window.SyncBackupModal) return Promise.resolve(window.SyncBackupModal);
+    return new Promise(function (resolve) {
+      try {
+        var s = document.createElement('script');
+        var isPages = (window.location.pathname || '').indexOf('/pages/') !== -1 || (window.location.pathname || '').indexOf('\\pages\\') !== -1;
+        s.src = (isPages ? '../js/shared/sync-backup-modal.js' : 'js/shared/sync-backup-modal.js');
+        s.onload = function () { resolve(window.SyncBackupModal || null); };
+        s.onerror = function () { resolve(null); };
+        (document.head || document.documentElement).appendChild(s);
+      } catch (_) { resolve(null); }
+    });
+  }
+
   function ensureUsbSyncBanner() {
     if (usbSyncBanner) return;
     usbSyncBanner = document.createElement('div');
@@ -906,12 +920,20 @@
       newNowBtn.disabled = true;
       newDismissBtn.disabled = true;
       newNowBtn.textContent = _usbSyncT('usbSyncSyncing', 'Syncing...');
+      var sb = await _ensureSyncBackupModal();
+      if (sb) {
+        sb.start({
+          kind: 'sync',
+          detail: (data && data.syncLocation) ? String(data.syncLocation) : '',
+          message: _usbSyncT('usbSyncSyncing', 'Syncing...')
+        });
+      }
       try {
         var res = await window.electronApi.runSync({ mode: 'both' });
         if (!res || !res.ok) {
-          if (typeof window.showToast === 'function') {
-            window.showToast((res && res.error) || _usbSyncT('usbSyncFailed', 'USB sync failed.'), true);
-          }
+          var failMsg = (res && res.error) || _usbSyncT('usbSyncFailed', 'USB sync failed.');
+          if (sb) sb.finish({ status: 'error', message: failMsg });
+          else if (typeof window.showToast === 'function') window.showToast(failMsg, true);
           newNowBtn.disabled = false;
           newDismissBtn.disabled = false;
           newNowBtn.textContent = _usbSyncT('usbSyncNow', 'Sync now');
@@ -927,28 +949,37 @@
             conflicts: res.conflicts || [],
             newFiles: res.newFiles || []
           });
-          if (typeof window.gcOpenSyncConflicts === 'function') {
-            window.gcOpenSyncConflicts(res.conflicts || [], res.newFiles || []);
-          } else if (typeof window.openModal === 'function') {
-            sessionStorage.setItem('cmt-config-tab', 'storage');
-            sessionStorage.setItem('cmt-config-section', 'sync');
-            sessionStorage.setItem('cmt-pending-sync-conflicts', payloadStr);
-            window.openModal('pages/general-config.html#sync');
-          } else if (window.electronApi && typeof window.electronApi.openTool === 'function') {
-            try { localStorage.setItem('cmt-pending-sync-conflicts', payloadStr); } catch (e) { }
-            window.electronApi.openTool('pages/general-config.html?tab=sync&section=sync');
-          } else if (typeof window.showToast === 'function') {
-            window.showToast(_usbSyncT('usbSyncConflicts', 'Sync paused: conflicts need review in General Config.'), true);
+          var openConflictsFn = function () {
+            if (typeof window.gcOpenSyncConflicts === 'function') {
+              window.gcOpenSyncConflicts(res.conflicts || [], res.newFiles || []);
+            } else if (window.electronApi && typeof window.electronApi.openTool === 'function') {
+              try { localStorage.setItem('cmt-pending-sync-conflicts', payloadStr); } catch (e) { }
+              window.electronApi.openTool('pages/general-config.html?tab=sync&section=sync');
+            } else if (typeof window.showToast === 'function') {
+              window.showToast(_usbSyncT('usbSyncConflicts', 'Sync paused: conflicts need review in General Config.'), true);
+            }
+          };
+          if (sb && sb.isMinimized()) {
+            sb.finish({
+              status: 'conflicts',
+              message: _usbSyncT('usbSyncConflicts', 'Sync paused: conflicts need review in General Config.'),
+              onReviewConflicts: openConflictsFn
+            });
+          } else {
+            if (sb) sb.close();
+            openConflictsFn();
           }
           return;
         }
-        if (typeof window.showToast === 'function') {
+        if (sb) {
+          sb.finish({ status: 'success', message: _usbSyncT('usbSyncSuccess', 'USB sync completed.') });
+        } else if (typeof window.showToast === 'function') {
           window.showToast(_usbSyncT('usbSyncSuccess', 'USB sync completed.'), false);
         }
       } catch (err) {
-        if (typeof window.showToast === 'function') {
-          window.showToast(String(err && err.message ? err.message : err), true);
-        }
+        var errMsg = String(err && err.message ? err.message : err);
+        if (sb) sb.finish({ status: 'error', message: errMsg });
+        else if (typeof window.showToast === 'function') window.showToast(errMsg, true);
         newNowBtn.disabled = false;
         newDismissBtn.disabled = false;
         newNowBtn.textContent = _usbSyncT('usbSyncNow', 'Sync now');
@@ -2394,20 +2425,22 @@
 
         const confirmed = await window.showConfirm(msg);
         if (confirmed) {
-          if (typeof showToast === 'function') {
-            showToast(typeof window.t === 'function' ? window.t('gcBackingUp') : 'Backing up...', 3000);
+          const sb = await _ensureSyncBackupModal();
+          const backingMsg = (typeof window.t === 'function' ? window.t('gcBackingUp') : 'Backing up...');
+          if (sb) {
+            sb.start({ kind: 'backup', detail: 'ZIP', message: backingMsg });
+          } else if (typeof showToast === 'function') {
+            showToast(backingMsg, 3000);
           }
           const backupRes = await window.electronApi.runBackup({ format: 'zip' });
           if (backupRes && backupRes.ok) {
             const successMsg = typeof window.t === 'function' ? window.t('scheduledBackupSuccessToast') : 'Scheduled ZIP backup successfully created!';
-            if (typeof showToast === 'function') {
-              showToast(successMsg, 4000);
-            }
+            if (sb) sb.finish({ status: 'success', message: successMsg });
+            else if (typeof showToast === 'function') showToast(successMsg, 4000);
           } else {
             const errText = (backupRes && backupRes.error) || (typeof window.t === 'function' ? window.t('gcBackupFailed') : 'Backup failed');
-            if (typeof showToast === 'function') {
-              showToast(errText, true);
-            }
+            if (sb) sb.finish({ status: 'error', message: errText });
+            else if (typeof showToast === 'function') showToast(errText, true);
           }
         }
       }

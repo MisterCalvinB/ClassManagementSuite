@@ -4468,5 +4468,19 @@
   "lcAiConfirmReplace": "Sostituire il contenuto esistente della fase o della lezione con il contenuto generato dall'IA?",
   "rbAiConfirmReplace": "Sostituire il contenuto esistente del modulo o del capitolo con il contenuto generato dall'IA?",
   "aisSysMgrEmptyPrompt": "Inserisci un prompt di sistema prima di salvare.",
-  "aisSysMgrConfirmDelete": "Eliminare questo prompt di sistema?"
+  "aisSysMgrConfirmDelete": "Eliminare questo prompt di sistema?",
+  "sbModalSyncTitle": "Sincronizzazione dei dati",
+  "sbModalBackupTitle": "Creazione del backup",
+  "sbModalMinimize": "Riduci a icona",
+  "sbModalMinimizeWork": "Riduci e continua a lavorare",
+  "sbModalRestore": "Mostra dettagli",
+  "sbModalClose": "Chiudi",
+  "sbModalRunning": "Operazione in corso...",
+  "sbModalSyncDone": "Sincronizzazione completata",
+  "sbModalBackupDone": "Backup completato",
+  "sbModalFailed": "Operazione non riuscita",
+  "sbModalConflicts": "Conflitti rilevati",
+  "sbModalReviewConflicts": "Esamina conflitti",
+  "sbPopoverSyncing": "Sincronizzazione...",
+  "sbPopoverBackingUp": "Backup in corso..."
 });

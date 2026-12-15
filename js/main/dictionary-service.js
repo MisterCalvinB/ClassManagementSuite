@@ -160,7 +160,14 @@ function createDictionaryService(options) {
     if (instance) instance.terminate().catch(() => {});
   }
 
-  return { listBanks, setBanks, search, getStatus, dispose };
+  function purgeIdle() {
+    if (!worker) return 'not-loaded';
+    if (pending.size > 0) return 'busy';
+    dispose();
+    return 'purged';
+  }
+
+  return { listBanks, setBanks, search, getStatus, dispose, purgeIdle };
 }
 
 module.exports = { createDictionaryService };
