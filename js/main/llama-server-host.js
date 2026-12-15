@@ -152,6 +152,7 @@ function createLlamaServerHost(ctx) {
   let activeModelId = '';
   let activeModelPath = '';
   let activeForceCpu = false;
+  const vulkanFailedKeys = new Set();
   let isReady = false;
   let isLoading = false;
   let startPromise = null;
@@ -321,13 +322,15 @@ function createLlamaServerHost(ctx) {
     const hasExplicitGpuLayers = modelMeta && modelMeta.gpuLayers !== undefined && modelMeta.gpuLayers !== null && modelMeta.gpuLayers !== '';
     const explicitGpuLayers = hasExplicitGpuLayers ? String(modelMeta.gpuLayers) : '';
     const requestedCpuOnly = Boolean((options && options.forceCpu) || (modelMeta && modelMeta.forceCpu) || explicitGpuLayers === '0');
+    const modelBaseKey = `${modelId}|${ggufPath}`;
+    const shouldUseCpu = requestedCpuOnly || vulkanFailedKeys.has(modelBaseKey);
 
-    if (isReady && proc && !proc.killed && activeModelId === modelId && activeModelPath === ggufPath && activeForceCpu === requestedCpuOnly) {
+    if (isReady && proc && !proc.killed && activeModelId === modelId && activeModelPath === ggufPath && (!requestedCpuOnly || activeForceCpu)) {
       resetIdleTimer();
       return { port, apiKey };
     }
 
-    const targetKey = `${modelId}|${ggufPath}|${requestedCpuOnly ? 'cpu' : 'auto'}`;
+    const targetKey = `${modelId}|${ggufPath}|${shouldUseCpu ? 'cpu' : 'auto'}`;
     if (startPromise && startingKey === targetKey) {
       return startPromise;
     }
@@ -348,13 +351,13 @@ function createLlamaServerHost(ctx) {
       isReady = false;
       activeModelId = modelId;
       activeModelPath = ggufPath;
-      activeForceCpu = requestedCpuOnly;
+      activeForceCpu = shouldUseCpu;
 
       if (typeof emit === 'function') {
         emit({
           type: 'model-loading',
           modelId,
-          message: `Starting llama.cpp server [${modelId}]${requestedCpuOnly ? ' (CPU-only)' : ''}...`
+          message: `Starting llama.cpp server [${modelId}]${shouldUseCpu ? ' (CPU-only)' : ''}...`
         });
       }
 
@@ -438,7 +441,7 @@ function createLlamaServerHost(ctx) {
 
       try {
         let result;
-        if (requestedCpuOnly) {
+        if (shouldUseCpu) {
           result = await spawnAndWait(true, 120000);
         } else {
           try {
@@ -447,6 +450,7 @@ function createLlamaServerHost(ctx) {
             const firstErrStr = String(firstErr && (firstErr.message || firstErr));
             _log('error', `llama-server GPU/Vulkan startup failed for [${modelId}]: ${firstErrStr}`);
             _log('ai', `Retrying llama-server for [${modelId}] in CPU-only mode (-ngl 0 --device none).`);
+            vulkanFailedKeys.add(modelBaseKey);
             if (typeof emit === 'function') {
               emit({
                 type: 'model-loading',

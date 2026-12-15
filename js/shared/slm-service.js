@@ -970,6 +970,13 @@
           if (!hostRes || hostRes.ok === false) {
             return { ok: false, error: (hostRes && hostRes.error) || 'Failed to warm up model' };
           }
+          if (hostRes.alreadyReady) {
+            activeModelId = hostRes.modelId || targetId;
+            isModelReady = true;
+            isModelLoading = false;
+            _notifyStatus({ state: 'ready', modelId: activeModelId });
+            return { ok: true, modelId: activeModelId };
+          }
           if (hostRes.alreadyLoading && waitEvPromise) {
             return await waitEvPromise;
           }
