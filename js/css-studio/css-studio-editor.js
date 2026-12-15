@@ -15,7 +15,7 @@
     card: '\n.report-card, .card {\n  background: var(--exp-bg-surface);\n  border: var(--exp-border-width) solid var(--exp-border-color);\n  border-radius: var(--exp-border-radius);\n  box-shadow: var(--exp-shadow);\n  padding: 14px 18px;\n}\n',
     table: '\ntable.data-table th {\n  background: var(--exp-table-th-bg);\n  text-transform: uppercase;\n  font-size: 11px;\n  letter-spacing: 0.04em;\n}\n',
     badge: '\n.badge-custom {\n  display: inline-block;\n  padding: 2px 8px;\n  border-radius: var(--exp-border-radius-sm);\n  background: var(--exp-accent-blue);\n  color: #ffffff;\n  font-weight: 700;\n}\n',
-    print: '\n@media print {\n  body { background: #ffffff; padding: 0; }\n  .report-card, table { break-inside: avoid; }\n  .page-break { page-break-before: always; }\n}\n'
+    print: '\n@media print {\n  body { background: #ffffff; padding: 0 5px 5px 0; }\n  .report-card { break-inside: avoid; }\n  table { width: 100% !important; overflow: visible !important; page-break-inside: auto !important; break-inside: auto !important; }\n  .page-break { page-break-before: always; }\n}\n'
   };
 
   function getValue() {

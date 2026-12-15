@@ -7480,6 +7480,22 @@
       });
     }
 
+    function ensurePlannerPdfPrintSafety(html) {
+      if (!html || /id="cmt-planner-print-safety"/.test(html)) return html;
+      // Preserve booktabs-style themes (like Classic Academic) that intentionally omit vertical borders
+      var isBooktabs = /border-left\s*:\s*none\s*!important/i.test(html);
+      var safetyCss = '@media print {' +
+        'body{padding:0 5px 5px 0 !important;}' +
+        '.planner-export-table{width:100% !important;overflow:visible !important;page-break-inside:auto !important;break-inside:auto !important;}' +
+        (isBooktabs ? '' :
+          '.planner-export-table tbody:not(:last-of-type) tr:last-child td{border-bottom:var(--exp-border-width,2px) solid var(--exp-border-color,#333333) !important;}'
+        ) +
+        '}';
+      var tag = '<style id="cmt-planner-print-safety">' + safetyCss + '</style>';
+      if (/<\/head>/i.test(html)) return html.replace(/<\/head>/i, tag + '</head>');
+      return html + tag;
+    }
+
     async function doExportPdf() {
       if (window.ExportLangService) {
         return await ExportLangService.withExportLang('planner', _doExportPdfInner);
@@ -7519,6 +7535,7 @@
             if (window.ExportStylesService) {
               html = await ExportStylesService.injectStyleIntoHtml(html, ExportStylesService.getSelectedStyle('planner'), 'planner');
             }
+            html = ensurePlannerPdfPrintSafety(html);
             const result = await Desktop.printPdf({
               html: html,
               target: plannerTarget,
@@ -7560,6 +7577,7 @@
             if (window.ExportStylesService) {
               html = await ExportStylesService.injectStyleIntoHtml(html, ExportStylesService.getSelectedStyle('planner'), 'planner');
             }
+            html = ensurePlannerPdfPrintSafety(html);
             var absPath = destDir.replace(/[\\/]+$/, '') + '/' + fileBase + '.pdf';
             const result = await Desktop.printPdf({
               html: html,
@@ -7589,6 +7607,7 @@
         if (window.ExportStylesService) {
           html = await ExportStylesService.injectStyleIntoHtml(html, ExportStylesService.getSelectedStyle('planner'), 'planner');
         }
+        html = ensurePlannerPdfPrintSafety(html);
         const result = await Desktop.printPdf({
           html: html,
           defaultName: fileBase + '.pdf',
@@ -7611,6 +7630,7 @@
       if (window.ExportStylesService) {
         html = await ExportStylesService.injectStyleIntoHtml(html, ExportStylesService.getSelectedStyle('planner'), 'planner');
       }
+      html = ensurePlannerPdfPrintSafety(html);
       var pdfReq = { html: html, pdfOptions: pdfOpts };
       if (plannerTarget) {
         pdfReq.target = plannerTarget;
@@ -7835,13 +7855,15 @@
           '<table class="exp-table planner-export-table"><thead><tr><th class="col-week">' +
           esc(weekColHeader) + '</th><th class="col-date">' +
           esc(dateColHeader) + '</th><th class="col-acts">' +
-          esc(detailsColHeader) + '</th></tr></thead><tbody>';
+          esc(detailsColHeader) + '</th></tr></thead>';
 
         if (!data.rows.length) {
-          sectionHtml += '<tr><td colspan="3" class="empty-row">' + esc(t('pl_noEntries')) + '</td></tr>';
+          sectionHtml += '<tbody><tr><td colspan="3" class="empty-row">' + esc(t('pl_noEntries')) + '</td></tr></tbody>';
         } else {
           var groups = getPreparedExportRows(data, sem, totalWeeks, fi, customNames, cf);
           groups.forEach(function (grp) {
+            var tbodyClass = (grp.count <= 10) ? ' class="exp-week-group"' : ' class="exp-week-group-large"';
+            sectionHtml += '<tbody' + tbodyClass + '>';
             grp.items.forEach(function (item, idx) {
               sectionHtml += '<tr>';
               if (idx === 0) {
@@ -7850,10 +7872,11 @@
               sectionHtml += '<td class="col-date"><div class="date-main">' + item.dateHtml + '</div></td>' +
                 '<td class="col-acts"><div class="act-main">' + item.detailsHtml + '</div></td></tr>';
             });
+            sectionHtml += '</tbody>';
           });
         }
 
-        sectionHtml += '</tbody></table></div>';
+        sectionHtml += '</table></div>';
         tablesHtml += sectionHtml;
       });
 
@@ -7885,7 +7908,9 @@
         + '.exp-table th,.exp-table td{border:var(--exp-table-cell-border,var(--exp-border-width,1.5px) solid var(--exp-border-color,#333333));vertical-align:top;padding:' + cellPad + ';color:var(--exp-text-color,#222222)}'
         + '.exp-table th{background:var(--exp-table-th-bg,#fafaf7);font-size:' + thSize + ';font-weight:800;text-transform:uppercase;letter-spacing:.05em;text-align:left;height:24px;color:var(--exp-text-color,#222222);border-bottom:var(--exp-border-width,2px) solid var(--exp-border-color,#333333)}'
         + '.exp-table tbody tr{height:' + (fitOnePage ? '1%' : 'auto') + '}'
-        + '.exp-table tbody tr:nth-child(even) td{background:var(--exp-table-row-even,#f8fafc)}'
+        + '.exp-table tbody.exp-week-group{page-break-inside:avoid;break-inside:avoid}'
+        + '.exp-table tbody:nth-of-type(even) td{background:var(--exp-table-row-even,#f8fafc)}'
+        + '@media print{body{padding:0 5px 5px 0}.exp-table{overflow:visible}}'
         + '.col-week{width:' + colWeekWidth + '}'
         + '.col-date{width:' + colDateWidth + '}'
         + '.date-main,.week-main{font-weight:700;font-size:' + dateMainSize + ';line-height:1.15;color:var(--exp-text-color,#222222)}'

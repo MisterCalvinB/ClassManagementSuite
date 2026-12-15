@@ -215,7 +215,7 @@ th:last-child, td:last-child, table.report-table th:last-child, table.report-tab
   border-right: none;
 }
 
-tbody tr:last-child td, table.report-table tbody tr:last-child td {
+tbody:last-of-type tr:last-child td, table.report-table tbody:last-of-type tr:last-child td {
   border-bottom: none;
 }
 
@@ -654,18 +654,35 @@ th.th-highlight, table.report-table th.th-highlight {
     print-color-adjust: exact !important;
   }
   body {
-    padding: 0 !important;
+    padding: 0 5px 5px 0 !important;
     background: #fbf9f4 !important;
   }
   .table-toolbar {
     display: none !important;
   }
-  table {
+  table, table.report-table, .report-table, .data-table, .exp-table {
     width: 100% !important;
-    box-shadow: none !important;
-    border-collapse: collapse !important;
+    border-collapse: separate !important;
+    border-spacing: 0;
+    border-radius: var(--exp-border-radius) !important;
+    overflow: visible !important;
+    box-shadow: var(--exp-shadow);
+    border: var(--exp-border-width) solid var(--exp-border-color) !important;
     page-break-inside: auto !important;
     break-inside: auto !important;
+  }
+  th, td, table.report-table th, table.report-table td, .report-table th, .report-table td {
+    border-bottom: 1.5px solid var(--exp-border-color);
+    border-right: 1.5px solid var(--exp-border-color);
+  }
+  th:last-child, td:last-child, table.report-table th:last-child, table.report-table td:last-child {
+    border-right: none;
+  }
+  tbody:last-of-type tr:last-child td, table.report-table tbody:last-of-type tr:last-child td {
+    border-bottom: none;
+  }
+  thead th, table.report-table th, .report-table th {
+    border-bottom: 2.5px solid var(--exp-border-color) !important;
   }
   thead {
     display: table-header-group !important;
