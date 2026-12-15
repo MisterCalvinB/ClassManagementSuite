@@ -976,8 +976,8 @@ function registerAuditIpc(ctx) {
   }
 
   ipcMain.handle('audit:free-memory', async () => {
-    const beforeMetrics = await _samplePerfMetrics();
-    const beforeMB = beforeMetrics && typeof beforeMetrics.workingSetMB === 'number' ? beforeMetrics.workingSetMB : 0;
+    _samplePerf();
+    const beforeMB = _currentPerf && typeof _currentPerf.workingSetMB === 'number' ? _currentPerf.workingSetMB : 0;
 
     const purged = [];
     const skipped = [];
@@ -1036,8 +1036,8 @@ function registerAuditIpc(ctx) {
     } catch (_) {}
 
     await new Promise((r) => setTimeout(r, 150));
-    const afterMetrics = await _samplePerfMetrics();
-    const afterMB = afterMetrics && typeof afterMetrics.workingSetMB === 'number' ? afterMetrics.workingSetMB : beforeMB;
+    _samplePerf();
+    const afterMB = _currentPerf && typeof _currentPerf.workingSetMB === 'number' ? _currentPerf.workingSetMB : beforeMB;
     const freedMB = Math.max(0, beforeMB - afterMB);
 
     auditLog({
