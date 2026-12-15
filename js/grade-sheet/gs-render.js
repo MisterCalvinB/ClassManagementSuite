@@ -923,7 +923,7 @@
         ...(showSem2 ? [t('gsColSem2Avg')] : []),
         ...(showSem1 && showSem2 ? [t('gsColYearAvg')] : []),
         t('gsColRoundedFinal'),
-        ...(showRankCol ? [t('gsColRank')] : []),
+        ...(showRankCol ? [t('gsColRank'), t('gsColPercentile')] : []),
         ...(showCommentsCol ? [t('gsColComments')] : [])
       ];
 
@@ -958,13 +958,13 @@
         }
         th.appendChild(label);
         if (idx >= 3) th.classList.add("num");
-        if (h === "Rank") th.style.textAlign = "center";
+        if (h === t('gsColRank') || h === t('gsColPercentile')) th.style.textAlign = "center";
         if (idx <= 2) th.classList.add("col-shrink");
         headerRow.appendChild(th);
       });
       thead.appendChild(headerRow);
 
-      const rankMap = rankStudents(classObj);
+      const { rankById: rankMap, percentileById: percentileMap } = rankAndPercentileStudents(classObj);
       const nameMode = getGsNameDisplayMode();
 
       classObj.students.forEach(student => {
@@ -1009,7 +1009,10 @@
           ...(showSem2 ? [fmtAvg(c.sem2Avg)] : []),
           ...(showSem1 && showSem2 ? [fmtAvg(c.yearAvg)] : []),
           fmtAvg(c.roundedFinal),
-          ...(showRankCol ? [rankMap.get(student.id) ?? "-"] : []),
+          ...(showRankCol ? [
+            rankMap.get(student.id) ?? "-",
+            percentileMap.get(student.id) != null ? `${percentileMap.get(student.id)}%` : "-"
+          ] : []),
           ...(showCommentsCol ? [student.comments || ""] : [])
         ];
         const rowNums = [
@@ -1020,7 +1023,7 @@
           ...(showSem2 ? [c.sem2Avg] : []),
           ...(showSem1 && showSem2 ? [c.yearAvg] : []),
           c.roundedFinal,
-          ...(showRankCol ? [null] : []),
+          ...(showRankCol ? [null, null] : []),
           ...(showCommentsCol ? [null] : [])
         ];
 
@@ -1094,7 +1097,7 @@
             const isAvgCol = idx === sem1AvgColIdx || idx === sem2AvgColIdx || idx === yearAvgColIdx || idx === roundedFinalColIdx;
             applyGradeColor(td, rowNums[idx], testCfg, { classObj, isSummary: true, isAverage: isAvgCol });
           }
-          if (showRankCol && idx === roundedFinalColIdx + 1) td.style.textAlign = "center";
+          if (showRankCol && (idx === roundedFinalColIdx + 1 || idx === roundedFinalColIdx + 2)) td.style.textAlign = "center";
           if (idx === sem1AvgColIdx || idx === sem2AvgColIdx) td.style.fontWeight = "700";
           if (idx === sem1AvgColIdx) {
             td.style.cursor = "pointer";
@@ -1175,7 +1178,7 @@
       if (hasStats) {
         const sepTr = document.createElement("tr");
         const sepTd = document.createElement("td");
-        sepTd.colSpan = roundedFinalColIdx + 1 + (showRankCol ? 1 : 0) + (showCommentsCol ? 1 : 0);
+        sepTd.colSpan = roundedFinalColIdx + 1 + (showRankCol ? 2 : 0) + (showCommentsCol ? 1 : 0);
         sepTd.style.cssText = "padding:0;background:var(--line);height:2px;";
         sepTr.appendChild(sepTd);
         tbody.appendChild(sepTr);
@@ -1218,10 +1221,11 @@
             str.appendChild(td);
           });
 
-          // Rank and Comments — empty
-          ["Rank", "Comments"].forEach(() => {
+          // Rank, Percentile and Comments — empty
+          const trailingEmptyCount = (showRankCol ? 2 : 0) + (showCommentsCol ? 1 : 0);
+          for (let ti = 0; ti < trailingEmptyCount; ti++) {
             str.appendChild(document.createElement("td"));
-          });
+          }
 
           tbody.appendChild(str);
         });
@@ -1400,12 +1404,13 @@
       tbody.innerHTML = "";
 
       const hr = document.createElement("tr");
-      [t('gsColIndex'), t('gsEditStudentFirstName'), t('gsEditStudentLastName'), t('gsStudentGradeTitle'), t('gsColNextGradeDelta'), t('gsColObservations'), t('gsColPoints'), t('gsColTime')].forEach(h => {
+      [t('gsColIndex'), t('gsEditStudentFirstName'), t('gsEditStudentLastName'), t('gsStudentGradeTitle'), t('gsColRank'), t('gsColPercentile'), t('gsColNextGradeDelta'), t('gsColObservations'), t('gsColPoints'), t('gsColTime')].forEach(h => {
         const th = document.createElement("th");
         const label = document.createElement("div");
         label.className = "th-label";
         label.textContent = h;
-        if ([t('gsStudentGradeTitle'), t('gsColNextGradeDelta'), t('gsColPoints'), t('gsColTime')].includes(h)) th.classList.add("td-pts");
+        if ([t('gsStudentGradeTitle'), t('gsColRank'), t('gsColPercentile'), t('gsColNextGradeDelta'), t('gsColPoints'), t('gsColTime')].includes(h)) th.classList.add("td-pts");
+        if (h === t('gsColRank') || h === t('gsColPercentile')) th.style.textAlign = "center";
         if ([t('gsColIndex'), t('gsEditStudentFirstName'), t('gsEditStudentLastName')].includes(h)) th.classList.add("col-shrink");
         th.appendChild(label);
         hr.appendChild(th);
@@ -1441,6 +1446,7 @@
         }).filter(v => v != null)
       );
       const perCritStats = perCritVals.map(calcStats);
+      const { rankById: testRankMap, percentileById: testPercentileMap } = rankAndPercentileForTest(classObj, sem, testIndex);
 
       classObj.students.forEach(student => {
         const tr = document.createElement("tr");
@@ -1542,6 +1548,20 @@
         tdGrade.addEventListener("click", () => openStudentModal(student, classObj, sem, testIndex, tr, config));
         applyGradeColor(tdGrade, displayGrade, config, { classObj });
 
+        const tdRank = document.createElement("td");
+        tdRank.className = "td-criteria-display";
+        tdRank.dataset.col = "rank";
+        tdRank.style.textAlign = "center";
+        const testRankVal = testRankMap.get(student.id);
+        tdRank.textContent = testRankVal != null ? String(testRankVal) : "—";
+
+        const tdPercentile = document.createElement("td");
+        tdPercentile.className = "td-criteria-display";
+        tdPercentile.dataset.col = "percentile";
+        tdPercentile.style.textAlign = "center";
+        const testPctVal = testPercentileMap.get(student.id);
+        tdPercentile.textContent = testPctVal != null ? `${testPctVal}%` : "—";
+
         const tdNote = document.createElement("td");
         const noteArray = student.testNotes[sem];
         if (!Array.isArray(noteArray[testIndex])) {
@@ -1576,7 +1596,7 @@
         const ctVal = student.correctionTime[sem][testIndex];
         tdCorrTime.textContent = formatCorrectionTime(ctVal);
 
-        [tdIdx, tdFirst, tdLast, tdGrade, tdNextDelta, tdNote, tdCriteriaScore, tdCorrTime].forEach(td => tr.appendChild(td));
+        [tdIdx, tdFirst, tdLast, tdGrade, tdRank, tdPercentile, tdNextDelta, tdNote, tdCriteriaScore, tdCorrTime].forEach(td => tr.appendChild(td));
 
         tr.style.cursor = "pointer";
         tr.addEventListener("click", ev => {
@@ -1744,7 +1764,7 @@
         const sepTr = document.createElement("tr");
         sepTr.dataset.statsRow = "1";
         const sepTd = document.createElement("td");
-        sepTd.colSpan = 8 + config.criteria.length;
+        sepTd.colSpan = 10 + config.criteria.length;
         sepTd.style.cssText = "padding:0;background:var(--line);height:2px;";
         sepTr.appendChild(sepTd);
         tbody.appendChild(sepTr);
@@ -1771,6 +1791,9 @@
           gradeTd.textContent = gv != null ? fmt(gv) : "—";
           if (gv != null) applyGradeColor(gradeTd, gv, config, { classObj });
           str.appendChild(gradeTd);
+
+          str.appendChild(document.createElement("td"));
+          str.appendChild(document.createElement("td"));
 
           const nextDeltaStatTd = document.createElement("td");
           str.appendChild(nextDeltaStatTd);
@@ -1817,6 +1840,9 @@
         totGradeTd.className = "td-grade-display";
         totGradeTd.textContent = "—";
         totTr.appendChild(totGradeTd);
+
+        totTr.appendChild(document.createElement("td"));
+        totTr.appendChild(document.createElement("td"));
 
         const totNextDeltaTd = document.createElement("td");
         totTr.appendChild(totNextDeltaTd);
@@ -5357,34 +5383,52 @@
       const noteArray = student.testNotes[sem][testIndex] || [];
 
       // Grade cell = td index 3
-      tr.cells[3].textContent = sourceArray[testIndex] == null ? "\u2014" : String(sourceArray[testIndex]);
-      applyGradeColor(tr.cells[3], sourceArray[testIndex], config, { classObj });
+      const displayGrade = getTestDisplayGrade(student, classObj, sem, testIndex);
+      tr.dataset.hasGrade = (displayGrade != null && !Number.isNaN(Number(displayGrade))) ? "1" : "0";
+      tr.cells[3].textContent = displayGrade == null ? "\u2014" : String(displayGrade);
+      applyGradeColor(tr.cells[3], displayGrade, config, { classObj });
 
-      // Next-grade proximity cell = index 4
-      updateNextGradeDeltaCell(tr.cells[4], config, totals, sourceArray[testIndex]);
+      // Refresh Rank (index 4) and Percentile (index 5) across all student rows in-place
+      const tbody = tr.closest("tbody");
+      const { rankById: testRankMap, percentileById: testPercentileMap } = rankAndPercentileForTest(classObj, sem, testIndex);
+      const rowsToUpdate = tbody ? Array.from(tbody.querySelectorAll("tr[data-student-id]")) : [tr];
+      rowsToUpdate.forEach(row => {
+        const sid = row.dataset.studentId;
+        if (row.cells[4]) {
+          const rVal = testRankMap.has(sid) ? testRankMap.get(sid) : testRankMap.get(Number(sid));
+          row.cells[4].textContent = rVal != null ? String(rVal) : "\u2014";
+        }
+        if (row.cells[5]) {
+          const pVal = testPercentileMap.has(sid) ? testPercentileMap.get(sid) : testPercentileMap.get(Number(sid));
+          row.cells[5].textContent = pVal != null ? `${pVal}%` : "\u2014";
+        }
+      });
+
+      // Next-grade proximity cell = index 6
+      updateNextGradeDeltaCell(tr.cells[6], config, totals, displayGrade);
 
       const noteText = noteArray.map(s => {
         const value = sectionDisplayText(s);
         return value ? (s.label ? s.label + ": " : "") + value : "";
       }).filter(Boolean).join(" / ") || "\u2014";
-      tr.cells[5].textContent = noteText;
-      applyObsCellTooltip(tr.cells[5], noteArray);
+      tr.cells[7].textContent = noteText;
+      applyObsCellTooltip(tr.cells[7], noteArray);
 
-      // Criteria score = td index 6
+      // Criteria score = td index 8
       if (totals.totalPossible > 0) {
         const displayedScored = fmtN((totals.totalScored || 0) + (totals.totalBonusScored || 0));
-        tr.cells[6].textContent = `${displayedScored} / ${fmtN(totals.totalPossible)}`;
+        tr.cells[8].textContent = `${displayedScored} / ${fmtN(totals.totalPossible)}`;
       } else {
-        tr.cells[6].textContent = "\u2014";
+        tr.cells[8].textContent = "\u2014";
       }
 
-      // Correction time cell = index 7
-      if (tr.cells[7]) {
+      // Correction time cell = index 9
+      if (tr.cells[9]) {
         const ct = student.correctionTime ? student.correctionTime[sem][testIndex] : null;
-        tr.cells[7].textContent = formatCorrectionTime(ct);
+        tr.cells[9].textContent = formatCorrectionTime(ct);
       }
 
-      // Per-criterion cells start at index 8
+      // Per-criterion cells start at index 10
       const perCritMeans = config.criteria.map(criterion => {
         const vals = classObj.students.map(s => {
           const cMap = s.criteriaResults[sem][testIndex] || {};
@@ -5394,7 +5438,7 @@
         return stats ? stats.mean : null;
       });
       config.criteria.forEach((criterion, i) => {
-        const cell = tr.cells[8 + i];
+        const cell = tr.cells[10 + i];
         if (!cell) return;
         const pts = criteriaMap[criterion.id] ? criteriaMap[criterion.id].points : null;
         const ptsNum = toNumber(pts);

@@ -663,6 +663,9 @@
     if (customQ) {
       var qSysPrompt = 'You are an experienced pedagogical analyst. Answer the teacher\'s specific question in ' + langName + ' concisely and directly, ' +
         'strictly grounded in the provided JSON data. Interpret what the numbers mean rather than listing raw statistics. Never invent data or student names.';
+      if (global.AiReportHelpers && typeof global.AiReportHelpers.resolveSystemPromptForTool === 'function') {
+        qSysPrompt = global.AiReportHelpers.resolveSystemPromptForTool('grade-sheet', qSysPrompt);
+      }
       var qUserPrompt = 'Teacher question: "' + customQ + '"\n\nData:\n' + JSON.stringify(summary);
       return { systemPrompt: qSysPrompt, userPrompt: qUserPrompt };
     }
@@ -675,6 +678,9 @@
       'IMPORTANT: Focus on INTERPRETING what the numbers mean, NOT listing raw statistics. Never write bullets that merely recite a number. ' +
       'Cite numbers only briefly in parentheses as evidence. Never invent data or student names. ' +
       'Include ONLY these Markdown ## sections: ' + selectedSections.join(', ') + '.';
+    if (global.AiReportHelpers && typeof global.AiReportHelpers.resolveSystemPromptForTool === 'function') {
+      systemPrompt = global.AiReportHelpers.resolveSystemPromptForTool('grade-sheet', systemPrompt);
+    }
 
     var userPrompt = 'Interpret and analyze this classroom data in ' + langName + ':\n' + JSON.stringify(summary);
     return { systemPrompt: systemPrompt, userPrompt: userPrompt };
@@ -683,6 +689,9 @@
   function _renderMarkdownToHtml(md) {
     var text = String(md || '').trim();
     if (!text) return '<p class="gs-ai-empty">' + _esc(_t('gsAiReportEmpty', 'No report generated yet.')) + '</p>';
+    if (global.AiReportHelpers && typeof global.AiReportHelpers.renderMarkdownToHtml === 'function') {
+      return global.AiReportHelpers.renderMarkdownToHtml(text);
+    }
     if (global.marked && typeof global.marked.parse === 'function') {
       try {
         return global.marked.parse(text);
@@ -1042,7 +1051,7 @@
   }
 
   function saveAiReportToTest() {
-    if (!_activeCtx) return;
+    if (!_activeCtx || _activeCtx.mode !== 'test') return;
     var md = _getCurrentMarkdown().trim();
     if (!md) return;
     var config = typeof getTestConfig === 'function' ? getTestConfig(_activeCtx.classObj, _activeCtx.sem, _activeCtx.testIndex) : null;
@@ -1065,7 +1074,14 @@
   }
 
   function _buildSafeFilename(ext) {
+    if (_activeCtx && _activeCtx.mode === 'compareClasses') {
+      return 'class-comparison-ai-report.' + ext;
+    }
     var className = (_activeCtx && _activeCtx.classObj && _activeCtx.classObj.name) ? _activeCtx.classObj.name : 'class';
+    if (_activeCtx && _activeCtx.mode === 'classSummary') {
+      var sumRaw = (className + '-summary-ai-report').toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
+      return (sumRaw || 'class-summary-ai-report') + '.' + ext;
+    }
     var cfg = (_activeCtx && typeof getTestConfig === 'function') ? getTestConfig(_activeCtx.classObj, _activeCtx.sem, _activeCtx.testIndex) : {};
     var testName = (cfg && cfg.testName) ? cfg.testName : ('T' + ((_activeCtx ? _activeCtx.testIndex : 0) + 1));
     var raw = (className + '-' + testName + '-ai-report').toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
@@ -1073,6 +1089,9 @@
   }
 
   function buildSemanticReportHtml(md, titleText) {
+    if (global.AiReportHelpers && typeof global.AiReportHelpers.buildSemanticReportHtml === 'function') {
+      return global.AiReportHelpers.buildSemanticReportHtml(md, titleText || 'AI Test Report', _getReportLang());
+    }
     var bodyHtml = _renderMarkdownToHtml(md);
     return '<!DOCTYPE html>\n<html lang="' + _esc(_getReportLang()) + '">\n<head>\n' +
       '  <meta charset="UTF-8" />\n' +
@@ -1150,8 +1169,12 @@
         toolKey: 'gradeSheet',
         landscape: false
       });
-      if (res && res.ok && typeof showToast === 'function') {
-        showToast(_t('gsReportPdfSavedToast', 'PDF saved.'));
+      if (res && res.ok) {
+        if (typeof showExportSuccessPopup === 'function' && res.path) {
+          showExportSuccessPopup(res.path, res.name || targetFile);
+        } else if (typeof showToast === 'function') {
+          showToast(_t('gsReportPdfSavedToast', 'PDF saved.'));
+        }
       }
       return;
     }
@@ -1295,8 +1318,14 @@
     bind('btn-compare-ai-report', function () { openCompareAiReportModal(); });
     bind('gs-ai-report-close', closeTestAiReportModal);
     bind('gs-ai-report-close-footer', closeTestAiReportModal);
-    bind('gs-ai-report-regen', function () { _runGeneration(false); });
-    bind('gs-ai-report-template', function () { _runGeneration(true); });
+    bind('gs-ai-report-regen', function () {
+      if (_lastGenOpts && _lastGenOpts.customQuestion) delete _lastGenOpts.customQuestion;
+      _runGeneration(false, _lastGenOpts);
+    });
+    bind('gs-ai-report-template', function () {
+      if (_lastGenOpts && _lastGenOpts.customQuestion) delete _lastGenOpts.customQuestion;
+      _runGeneration(true, _lastGenOpts);
+    });
     bind('gs-ai-report-stop', function () {
       if (global.SlmService && typeof global.SlmService.abort === 'function') {
         try { global.SlmService.abort(); } catch (_) {}
@@ -1317,6 +1346,11 @@
       overlay.dataset.gsAiBound = '1';
       overlay.addEventListener('click', function (e) {
         if (e.target === overlay) closeTestAiReportModal();
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !overlay.classList.contains('hidden')) {
+          closeTestAiReportModal();
+        }
       });
     }
   }

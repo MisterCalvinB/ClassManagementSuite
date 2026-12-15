@@ -154,6 +154,74 @@
     });
   }
 
+  function _isAiBoardEnabled() {
+    return !global.DevFeatures || global.DevFeatures.isEnabled('aiBoard');
+  }
+
+  function _extractVocabLinesFromText(rawText) {
+    if (!rawText || typeof rawText !== 'string') return null;
+    var lines = rawText.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+    var fallbackItems = [];
+    var currentItem = null;
+    var BLACKLIST_KEYS = new Set([
+      'title', 'width', 'height', 'style', 'border', 'color', 'background',
+      'margin', 'padding', 'font', 'type', 'version', 'task', 'database',
+      'system', 'user', 'assistant', 'role', 'status', 'error', 'warning',
+      'note', 'notes', 'instruction', 'instructions', 'rule', 'rules',
+      'schema', 'format', 'code', 'class', 'id', 'count', 'level', 'model',
+      'table', 'column', 'columns', 'row', 'rows', 'property', 'properties',
+      'key', 'keys', 'value', 'values', 'target', 'view', 'size',
+      'english', 'german', 'french', 'italian', 'spanish', 'portuguese', 'russian', 'chinese', 'japanese', 'latin',
+      'examplesentence', 'sentence', 'sentences', 'translation', 'translations', 'equivalent',
+      'topic', 'theme', 'concept', 'concepts', 'definition', 'definitions', 'meaning',
+      'synonym', 'synonyms', 'antonym', 'antonyms', 'hypernym', 'hyponym', 'partofspeech'
+    ]);
+    lines.forEach(function (line) {
+      var kvMatch = line.match(/^(?:[-*•\d.]+\s*)?([a-zA-Z_]+)\s*[:=-]\s*(.+)$/);
+      if (kvMatch) {
+        var k = kvMatch[1].toLowerCase().trim();
+        var v = kvMatch[2].replace(/^["']|["']$/g, '').trim();
+        if (k === 'word' || k === 'term' || k === 'label') {
+          var vLower = v.toLowerCase();
+          if (v.length >= 2 && v.length <= 35 && v.split(/\s+/).length <= 4 && !BLACKLIST_KEYS.has(vLower) && !/example\s*sentence|illustrat|translation|equivalent/i.test(v)) {
+            if (currentItem && currentItem.word) fallbackItems.push(currentItem);
+            currentItem = { word: v, relation: 'related', pos: 'noun', def: '' };
+          }
+        } else if (k === 'relation' || k === 'link' || k === 'type') {
+          if (currentItem) currentItem.relation = v;
+        } else if (k === 'pos' || k === 'partofspeech') {
+          if (currentItem) currentItem.pos = v;
+        } else if (k === 'def' || k === 'definition') {
+          if (currentItem) currentItem.def = v;
+        } else if (!BLACKLIST_KEYS.has(k) && /^[A-Za-z\s'-]{2,35}$/.test(kvMatch[1].trim()) && v.length > 2) {
+          var candidateWord = kvMatch[1].trim();
+          var candLower = candidateWord.toLowerCase();
+          if (!BLACKLIST_KEYS.has(candLower) && candidateWord.split(/\s+/).length <= 4 && !/example\s*sentence|illustrat|translation|equivalent/i.test(candidateWord)) {
+            if (currentItem && currentItem.word) fallbackItems.push(currentItem);
+            currentItem = { word: candidateWord, relation: 'related', pos: 'noun', def: v };
+          }
+        }
+      } else {
+        var bulletMatch = line.match(/^(?:[-*•\d.]+\s*)?([A-Za-z\s'-]{2,30})(?:\s*\(([^)]+)\))?\s*[:–-]\s*(.+)$/);
+        if (bulletMatch) {
+          var candWord = bulletMatch[1].trim();
+          var candLower = candWord.toLowerCase();
+          if (!BLACKLIST_KEYS.has(candLower) && candWord.split(/\s+/).length <= 4 && !/example\s*sentence|illustrat|translation|equivalent/i.test(candWord)) {
+            if (currentItem && currentItem.word) fallbackItems.push(currentItem);
+            currentItem = {
+              word: candWord,
+              relation: 'related',
+              pos: (bulletMatch[2] || 'noun').trim(),
+              def: (bulletMatch[3] || '').trim()
+            };
+          }
+        }
+      }
+    });
+    if (currentItem && currentItem.word) fallbackItems.push(currentItem);
+    return fallbackItems.length > 0 ? fallbackItems : null;
+  }
+
   /**
    * Mount or retrieve the reusable Light Neobrutalist AI bar in a modal body.
    */
@@ -162,6 +230,13 @@
     if (!container) return null;
 
     var existing = _mountedBars[opts.containerId];
+    if (!_isAiBoardEnabled()) {
+      if (existing && existing.barEl && existing.barEl.parentNode) {
+        existing.barEl.remove();
+      }
+      delete _mountedBars[opts.containerId];
+      return null;
+    }
     if (existing && existing.barEl && existing.barEl.parentNode === container) {
       existing.onGenerate = opts.onGenerate;
       if (existing.langSelect) {
@@ -293,7 +368,7 @@
    * Execute an SLM JSON generation request tied to a mounted AI bar.
    */
   async function runBarGeneration(bar, slmOpts) {
-    if (!bar) return null;
+    if (!bar || !_isAiBoardEnabled()) return null;
     if (!global.SlmService || typeof global.SlmService.generateJson !== 'function') {
       _setBarStatus(bar, _t('conAiUnavailable', 'Local AI (SlmService) is not available.'), 'error');
       return null;
@@ -331,6 +406,10 @@
       _setBarBusy(bar, false);
 
       if (!res || !res.ok || !res.data) {
+        if (res && !res.aborted && res.rawText) {
+          var lineFallback = _extractVocabLinesFromText(res.rawText);
+          if (lineFallback) return lineFallback;
+        }
         var errMsg = (res && res.error) ? String(res.error) : _t('conAiFailed', 'Could not generate suggestions.');
         var isMissing = /no model|not found|download|selected/i.test(errMsg);
         _setBarStatus(bar, errMsg, isMissing ? 'no-model' : 'error');

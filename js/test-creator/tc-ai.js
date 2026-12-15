@@ -16,7 +16,8 @@
     'table_completion',
     'odd_one_out',
     'reading_comprehension',
-    'composition'
+    'composition',
+    'picture_description'
   ];
 
   function _t(key, fallback) {
@@ -55,6 +56,7 @@
     if (val.indexOf('odd') !== -1 || val.indexOf('intrud') !== -1) return 'odd_one_out';
     if (val.indexOf('read') !== -1 || val.indexOf('compreh') !== -1) return 'reading_comprehension';
     if (val.indexOf('comp') !== -1 || val.indexOf('essay') !== -1 || val.indexOf('writ') !== -1) return 'composition';
+    if (val.indexOf('pict') !== -1 || val.indexOf('image') !== -1 || val.indexOf('visual') !== -1) return 'picture_description';
     return 'open_question';
   }
 
@@ -96,6 +98,9 @@
         ex.content.passageTitle = '';
         ex.content.passageText = '';
         ex.content.subQuestions = [];
+        break;
+      case 'picture_description':
+        ex.content.items = [];
         break;
       default:
         break;
@@ -158,6 +163,20 @@
         });
         ex.content.prompt = ex.content.items[0].prompt;
         ex.content.sampleAnswer = ex.content.items[0].sampleAnswer;
+        ex.points = ex.content.items.reduce(function (s, it) { return s + (Number(it.points) || 1); }, 0);
+      }
+    } else if (type === 'picture_description') {
+      var pds = Array.isArray(c.items) ? c.items : (c.prompt ? [{ prompt: c.prompt, imageCaption: c.imageCaption }] : []);
+      if (pds.length) {
+        ex.content.items = pds.map(function (it) {
+          return {
+            id: _uuid(),
+            prompt: String((it && (it.prompt || it.question)) || it || '').trim(),
+            lineCount: Math.max(3, Number(it && it.lineCount) || 6),
+            imageCaption: String((it && (it.imageCaption || it.caption)) || '').trim(),
+            points: Math.max(1, Number(it && it.points) || 4)
+          };
+        });
         ex.points = ex.content.items.reduce(function (s, it) { return s + (Number(it.points) || 1); }, 0);
       }
     } else if (type === 'matching') {
@@ -415,26 +434,50 @@
         var ctxLines = [];
         if (useContext) {
           if (c.subject) ctxLines.push('Subject: ' + c.subject);
+          if (c.scope) ctxLines.push('Scope: ' + c.scope);
+          if (c.durationMinutes) ctxLines.push('Duration: ' + c.durationMinutes + ' min');
           if (c.competences && c.competences.length) ctxLines.push('Competences:\n- ' + c.competences.slice(0, 6).join('\n- '));
           if (c.existingExercises && c.existingExercises.length) {
             ctxLines.push('Existing exercises: ' + c.existingExercises.map(function (e) { return e.title + ' (' + e.type + ', ' + e.points + 'pts)'; }).join(', '));
           }
         }
+        var rawSource = String(values.sourceText || '');
+        var trimmedSource = rawSource.slice(0, 1400);
+        var truncNotice = rawSource.length > 1400 ? _t('aiGenSourceTrimmed', 'Source text trimmed to 1400 chars') : '';
+
+        var schemaByType = {
+          mcq: '{questions:[{prompt,options,correctIndices,points}]}',
+          cloze: '{items:[{text:"word [blank]"}]}',
+          open_question: '{items:[{prompt,sampleAnswer,points}]}',
+          matching: '{pairs:[{left,right}]}',
+          transformation: '{items:[{source,keyword,target,sampleAnswer}]}',
+          translation: '{items:[{source,sampleAnswer,points}]}',
+          table_completion: '{headers:[],rows:[[]]}',
+          odd_one_out: '{items:[{words:[],intruder,justificationKey}]}',
+          reading_comprehension: '{passageTitle,passageText,subQuestions:[{prompt,solution,points}]}',
+          composition: '{prompt,minWords,maxWords,sampleAnswer}',
+          picture_description: '{items:[{prompt,imageCaption,lineCount,points}]}'
+        };
 
         var systemPrompt = 'You are an expert educational assessment designer. Output strictly valid JSON in ' + langName + '.';
+        if (global.SlmService && typeof global.SlmService.resolveSystemPrompt === 'function') {
+          var customSys = String(global.SlmService.resolveSystemPrompt('test-creator') || '').trim();
+          if (customSys) systemPrompt += '\n\nAdditional teacher instructions:\n' + customSys;
+        }
         if (mode === 'block') {
           var exType = values.exerciseType || 'mcq';
           var itemCnt = Math.max(1, Math.min(12, Number(values.itemCount) || 4));
+          var typeSchema = schemaByType[exType] || '{items:[{prompt,sampleAnswer}]}';
           var userPromptBlock = [
             'Generate 1 test exercise of type "' + exType + '" in ' + langName + ' on topic: "' + (values.topic || 'Assessment') + '".',
             values.level ? ('Target level: ' + values.level) : '',
             ctxLines.length ? ('Context:\n' + ctxLines.join('\n')) : '',
-            values.sourceText ? ('Source material:\n' + values.sourceText.slice(0, 1400)) : '',
+            trimmedSource ? ('Source material:\n' + trimmedSource) : '',
             isStructure
               ? 'STRUCTURE ONLY: Return JSON object { "type": "' + exType + '", "title": string, "instructions": string, "points": number }. Do NOT generate questions or items.'
-              : 'Include ' + itemCnt + ' items inside "content" matching the "' + exType + '" schema (e.g. mcq:{questions:[{prompt,options,correctIndices,points}]}, cloze:{items:[{text:"word [blank]"}]}, open_question:{items:[{prompt,sampleAnswer,points}]}, matching:{pairs:[{left,right}]}, odd_one_out:{items:[{words,intruder,justificationKey}]}, reading_comprehension:{passageTitle,passageText,subQuestions:[{prompt,solution,points}]}). Return JSON { "type": "' + exType + '", "title": string, "instructions": string, "points": number, "content": object }.'
+              : 'Include ' + itemCnt + ' items inside "content" matching "' + exType + '": ' + typeSchema + '. Return JSON { "type": "' + exType + '", "title": string, "instructions": string, "points": number, "content": object }.'
           ].filter(Boolean).join('\n');
-          return { systemPrompt: systemPrompt, userPrompt: userPromptBlock, expectObject: true, maxNewTokens: isStructure ? 280 : 950 };
+          return { systemPrompt: systemPrompt, userPrompt: userPromptBlock, expectObject: true, maxNewTokens: isStructure ? 280 : 950, truncationNotice: truncNotice };
         }
 
         var exCnt = Math.max(1, Math.min(10, Number(values.exerciseCount) || 4));
@@ -445,13 +488,13 @@
           'Create ' + exCnt + ' varied exercises whose points sum to ' + ptsTotal + '.',
           'Allowed exercise types: ' + SUPPORTED_TYPES.join(', ') + '.',
           ctxLines.length ? ('Context:\n' + ctxLines.join('\n')) : '',
-          values.sourceText ? ('Source material:\n' + values.sourceText.slice(0, 1400)) : '',
+          trimmedSource ? ('Source material:\n' + trimmedSource) : '',
           isStructure
             ? 'STRUCTURE ONLY: Return JSON object { "title": string, "scope": string, "exercises": [ { "type": string, "title": string, "instructions": string, "points": number } ] }. Do NOT generate individual questions or items.'
-            : 'Return JSON object { "title": string, "scope": string, "exercises": [ { "type": string, "title": string, "instructions": string, "points": number, "content": object } ] } with 2-4 items per exercise.'
+            : 'Return JSON object { "title": string, "scope": string, "exercises": [ { "type": string, "title": string, "instructions": string, "points": number, "content": object } ] } with 2-4 items per exercise. Content schemas: mcq:{questions:[{prompt,options,correctIndices,points}]}, cloze:{items:[{text}]}, open_question:{items:[{prompt,sampleAnswer}]}, matching:{pairs:[{left,right}]}, transformation:{items:[{source,keyword,target}]}, translation:{items:[{source,sampleAnswer}]}, odd_one_out:{items:[{words,intruder}]}, reading_comprehension:{passageTitle,passageText,subQuestions:[{prompt,solution}]}.'
         ].filter(Boolean).join('\n');
 
-        return { systemPrompt: systemPrompt, userPrompt: userPromptFull, expectObject: true, maxNewTokens: isStructure ? 600 : 1500 };
+        return { systemPrompt: systemPrompt, userPrompt: userPromptFull, expectObject: true, maxNewTokens: isStructure ? 600 : 1500, truncationNotice: truncNotice };
       },
       normalizeResult: function (data, values, mode, depth) {
         if (!data || typeof data !== 'object') return null;
@@ -474,22 +517,51 @@
       renderPreview: function (norm, container, mode, depth) {
         var html = [];
         if (norm.mode === 'full' && norm.title) {
-          html.push('<div style="font-weight:800;font-size:0.92rem;margin-bottom:4px;">' + _esc(norm.title) + '</div>');
-          if (norm.scope) html.push('<div style="font-size:0.75rem;color:#555;margin-bottom:6px;">' + _esc(norm.scope) + '</div>');
+          html.push('<div class="cmt-aigen-preview-title">' + _esc(norm.title) + '</div>');
+          if (norm.scope) html.push('<div class="cmt-aigen-preview-sub">' + _esc(norm.scope) + '</div>');
         }
         norm.exercises.forEach(function (ex, idx) {
-          html.push('<div style="padding:6px 8px;margin-bottom:6px;background:#f5f5f0;border:1.5px solid #333;border-radius:6px;">');
-          html.push('<div style="display:flex;justify-content:space-between;font-weight:800;font-size:0.8rem;"><span>' + (idx + 1) + '. ' + _esc(ex.title) + '</span><span>' + _esc(ex.type) + ' · ' + ex.points + ' pts</span></div>');
-          if (ex.instructions) html.push('<div style="font-size:0.74rem;color:#444;margin-top:2px;">' + _esc(ex.instructions) + '</div>');
+          html.push('<div class="cmt-aigen-preview-card">');
+          html.push('<div class="cmt-aigen-preview-row"><span>' + (idx + 1) + '. ' + _esc(ex.title) + '</span><span class="cmt-aigen-preview-meta">' + _esc(ex.type) + ' · ' + ex.points + ' pts</span></div>');
+          if (ex.instructions) html.push('<div class="cmt-aigen-preview-text">' + _esc(ex.instructions) + '</div>');
           if (depth === 'structure') {
-            html.push('<div style="font-size:0.7rem;color:#666;font-style:italic;margin-top:2px;">' + _esc(_t('tcAiSkeletonHint', 'Outline only — add your own items after inserting.')) + '</div>');
+            html.push('<div class="cmt-aigen-preview-hint">' + _esc(_t('tcAiSkeletonHint', 'Outline only — add your own items after inserting.')) + '</div>');
+          } else if (ex.content) {
+            var c = ex.content;
+            var snippets = [];
+            if (Array.isArray(c.questions) && c.questions.length) {
+              snippets = c.questions.slice(0, 3).map(function (q, qi) { return (qi + 1) + ') ' + q.prompt; });
+            } else if (Array.isArray(c.items) && c.items.length) {
+              snippets = c.items.slice(0, 3).map(function (it, ii) {
+                if (Array.isArray(it.words)) return (ii + 1) + ') ' + it.words.join(', ') + (it.intruder ? ' [' + it.intruder + ']' : '');
+                return (ii + 1) + ') ' + (it.prompt || it.text || it.source || '');
+              });
+            } else if (Array.isArray(c.pairs) && c.pairs.length) {
+              snippets = c.pairs.slice(0, 3).map(function (p) { return p.left + ' -> ' + p.right; });
+            } else if (c.passageTitle || c.passageText) {
+              snippets = [(c.passageTitle ? c.passageTitle + ': ' : '') + String(c.passageText || '').slice(0, 120)];
+              if (Array.isArray(c.subQuestions)) snippets.push('(' + c.subQuestions.length + ' sub-questions)');
+            } else if (c.prompt) {
+              snippets = [String(c.prompt).slice(0, 140)];
+            } else if (Array.isArray(c.headers) && c.headers.length) {
+              snippets = [c.headers.join(' | ') + ' (' + ((c.rows && c.rows.length) || 0) + ' rows)'];
+            }
+            if (snippets.length) {
+              html.push('<div class="cmt-aigen-preview-muted">' + snippets.map(_esc).join('<br>') + '</div>');
+            }
           }
           html.push('</div>');
         });
         container.innerHTML = html.join('');
       },
-      onApply: function (norm, applyMode) {
+      onApply: async function (norm, applyMode) {
         if (typeof currentTest === 'undefined' || !currentTest) return false;
+        var willOverwrite = (targetEx && norm.exercises && norm.exercises[0])
+          || (applyMode === 'replace' && norm.mode === 'full' && Array.isArray(currentTest.exercises) && currentTest.exercises.length > 0);
+        if (willOverwrite && typeof global.showConfirm === 'function') {
+          var ok = await global.showConfirm(_t('tcAiConfirmReplace', 'Replace existing exercise/test content with the generated AI content?'));
+          if (!ok) return false;
+        }
         if (targetEx && norm.exercises && norm.exercises[0]) {
           var genEx = norm.exercises[0];
           targetEx.type = genEx.type || targetEx.type;

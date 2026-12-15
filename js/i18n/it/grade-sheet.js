@@ -893,6 +893,7 @@
   "gsColSem2Avg": "Media P2",
   "gsColRoundedFinal": "Voto Finale Arrotondato",
   "gsColRank": "Posizione",
+  "gsColPercentile": "Percentile",
   "gsColComments": "Commenti",
   "gsStudentMissingInGroups": "Studente non trovato nel file class-groups.js attuale — voti conservati.",
   "gsStatMean": "Media",

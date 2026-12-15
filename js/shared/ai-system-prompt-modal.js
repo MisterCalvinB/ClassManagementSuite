@@ -134,6 +134,12 @@
     _editingId = null;
   }
 
+  function _resolveIcon(name) {
+    var path = (typeof location !== 'undefined' && location.pathname) ? location.pathname : '';
+    var prefix = /\/pages\//i.test(path) ? '../assets/icons/' : 'assets/icons/';
+    return prefix + name;
+  }
+
   function _ensureModal() {
     if (_overlay && document.body.contains(_overlay)) return _overlay;
     _injectStyles();
@@ -145,7 +151,7 @@
       '<div id="cmt-sys-mgr-modal">',
       '  <div class="csm-head">',
       '    <span>' + _esc(_t('aisSysMgrTitle', 'Manage System Prompts')) + '</span>',
-      '    <button type="button" class="csm-btn csm-btn-danger" id="csm-close-btn"><img src="../assets/icons/close.svg" style="width:12px;height:12px;" alt="" /></button>',
+      '    <button type="button" class="csm-btn csm-btn-danger" id="csm-close-btn" aria-label="' + _esc(_t('btnClose', 'Close')) + '"><img src="' + _esc(_resolveIcon('close.svg')) + '" style="width:12px;height:12px;" alt="" /></button>',
       '  </div>',
       '  <div class="csm-body">',
       '    <div class="csm-toolbar">',
@@ -153,11 +159,16 @@
       '        <option value="global">' + _esc(_t('aisScopeGlobal', 'Global Default (All Tools)')) + '</option>',
       '        <option value="board">' + _esc(_t('aisScopeBoardOverride', 'Board Override')) + '</option>',
       '        <option value="document-editor">' + _esc(_t('aisScopeDocEditorOverride', 'Document Editor Override')) + '</option>',
+      '        <option value="participation-tracker">' + _esc(_t('toolParticipationTracker', 'Participation Tracker')) + '</option>',
+      '        <option value="grade-sheet">' + _esc(_t('toolGradeSheet', 'Grade Sheet')) + '</option>',
+      '        <option value="lesson-creator">' + _esc(_t('toolLessonCreator', 'Lesson Creator')) + '</option>',
+      '        <option value="test-creator">' + _esc(_t('toolTestCreator', 'Test Creator')) + '</option>',
+      '        <option value="reference-builder">' + _esc(_t('toolReferenceBuilder', 'Reference Builder')) + '</option>',
       '        <option value="ai-studio">' + _esc(_t('aisTitle', 'AI Studio')) + '</option>',
       '      </select>',
       '      <div class="csm-actions">',
       '        <button type="button" class="csm-btn" id="csm-clear-active-btn">' + _esc(_t('aisSysMgrNone', 'None (Default)')) + '</button>',
-      '        <button type="button" class="csm-btn csm-btn-primary" id="csm-new-btn"><img src="../assets/icons/plus.svg" style="width:12px;height:12px;" alt="" /><span>' + _esc(_t('aisSysMgrNewBtn', 'New')) + '</span></button>',
+      '        <button type="button" class="csm-btn csm-btn-primary" id="csm-new-btn"><img src="' + _esc(_resolveIcon('plus.svg')) + '" style="width:12px;height:12px;" alt="" /><span>' + _esc(_t('aisSysMgrNewBtn', 'New')) + '</span></button>',
       '      </div>',
       '    </div>',
       '    <div class="csm-editor" id="csm-editor">',
@@ -177,6 +188,11 @@
 
     ov.addEventListener('click', function (e) {
       if (e.target === ov) closeSystemPromptManager();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && _overlay && _overlay.classList.contains('open')) {
+        closeSystemPromptManager();
+      }
     });
     ov.querySelector('#csm-close-btn').addEventListener('click', closeSystemPromptManager);
     ov.querySelector('#csm-new-btn').addEventListener('click', function () { _openEditor(null); });
@@ -200,7 +216,12 @@
     ov.querySelector('#csm-save-btn').addEventListener('click', async function () {
       var name = ov.querySelector('#csm-name-input').value.trim() || 'Custom Prompt';
       var prompt = ov.querySelector('#csm-prompt-input').value.trim();
-      if (!prompt) return;
+      if (!prompt) {
+        if (typeof global.showToast === 'function') {
+          global.showToast(_t('aisSysMgrEmptyPrompt', 'Please enter a system prompt before saving.'), true);
+        }
+        return;
+      }
       _cfg.systemPrompts = Array.isArray(_cfg.systemPrompts) ? _cfg.systemPrompts : [];
       if (_editingId) {
         var idx = _cfg.systemPrompts.findIndex(function (p) { return p.id === _editingId; });
@@ -257,6 +278,10 @@
       var delBtn = e.target.closest('[data-csm-del]');
       if (delBtn) {
         var delId = delBtn.getAttribute('data-csm-del');
+        if (typeof global.showConfirm === 'function') {
+          var ok = await global.showConfirm(_t('aisSysMgrConfirmDelete', 'Delete this system prompt?'));
+          if (!ok) return;
+        }
         _cfg.systemPrompts = (_cfg.systemPrompts || []).filter(function (p) { return p.id !== delId; });
         if (_cfg.activeSystemPromptId === delId) _cfg.activeSystemPromptId = '';
         if (_cfg.toolActiveSystemPromptIds) {

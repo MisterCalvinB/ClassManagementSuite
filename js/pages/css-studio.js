@@ -323,6 +323,22 @@
     }
   }
 
+  async function forkWithCss(name, cssText) {
+    if (!global.ExportStylesService || !global.CssStudioParser) return false;
+    var cleanName = String(name || 'AI Custom Theme').trim() || 'AI Custom Theme';
+    var filename = global.CssStudioParser.slugifyFilename(cleanName);
+    var res = await global.ExportStylesService.saveCustomStyle(filename, cssText);
+    if (res && res.ok) {
+      if (global.showToast) global.showToast(tr('csToastCreated', 'Custom style created'));
+      await refreshLibrary(res.styleId);
+      return true;
+    }
+    if (global.showToast) {
+      global.showToast((res && res.error) || tr('csErrSave', 'Failed to save style'), true);
+    }
+    return false;
+  }
+
   async function saveCurrentTheme() {
     if (!_isCustom) {
       await duplicateCurrentTheme();
@@ -543,30 +559,38 @@
 
   function registerTour() {
     if (!global.Tutorial || typeof global.Tutorial.register !== 'function') return;
-    global.Tutorial.register('css-studio', {
-      steps: [
-        {
-          target: '#csThemesBtn',
-          title: tr('tutCssStudioLibTitle', 'Theme Library'),
-          text: tr('tutCssStudioLibDesc', 'Browse built-in export themes or your custom themes saved in user/export-css/. Duplicate any built-in theme to customize it.')
-        },
-        {
-          target: '#csEditorModeTabs',
-          title: tr('tutCssStudioEditorTitle', 'Visual Designer & Code Editor'),
-          text: tr('tutCssStudioEditorDesc', 'Adjust fonts, colors, borders, tables, and page margins visually, or switch to the CSS Code tab for full control.')
-        },
-        {
-          target: '#csPreviewPanel',
-          title: tr('tutCssStudioPreviewTitle', 'Live Multi-App Preview'),
-          text: tr('tutCssStudioPreviewDesc', 'Preview your theme in real time across Grade Sheet, Test Creator, Lesson Creator, Schedule Maker, Class Plan, and more.')
-        },
-        {
-          target: '#csSaveBtn',
-          title: tr('tutCssStudioSaveTitle', 'Save & Sync Everywhere'),
-          text: tr('tutCssStudioSaveDesc', 'Saving writes your .css file to user/export-css/ and makes it immediately available in every tool export dialog.')
-        }
-      ]
-    });
+    var steps = [
+      {
+        target: '#csThemesBtn',
+        title: tr('tutCssStudioLibTitle', 'Theme Library'),
+        text: tr('tutCssStudioLibDesc', 'Browse built-in export themes or your custom themes saved in user/export-css/. Duplicate any built-in theme to customize it.')
+      },
+      {
+        target: '#csEditorModeTabs',
+        title: tr('tutCssStudioEditorTitle', 'Visual Designer & Code Editor'),
+        text: tr('tutCssStudioEditorDesc', 'Adjust fonts, colors, borders, tables, and page margins visually, or switch to the CSS Code tab for full control.')
+      }
+    ];
+    if (global.DevFeatures && typeof global.DevFeatures.isEnabled === 'function' && global.DevFeatures.isEnabled('aiCssStudio')) {
+      steps.push({
+        target: '#csAiGenBtn',
+        title: tr('tutCssStudioAiTitle', 'AI CSS Generator'),
+        text: tr('tutCssStudioAiDesc', 'Describe a style or pick a quick preset to generate full themes or targeted CSS rules with local AI.')
+      });
+    }
+    steps.push(
+      {
+        target: '#csPreviewPanel',
+        title: tr('tutCssStudioPreviewTitle', 'Live Multi-App Preview'),
+        text: tr('tutCssStudioPreviewDesc', 'Preview your theme in real time across Grade Sheet, Test Creator, Lesson Creator, Schedule Maker, Class Plan, and more.')
+      },
+      {
+        target: '#csSaveBtn',
+        title: tr('tutCssStudioSaveTitle', 'Save & Sync Everywhere'),
+        text: tr('tutCssStudioSaveDesc', 'Saving writes your .css file to user/export-css/ and makes it immediately available in every tool export dialog.')
+      }
+    );
+    global.Tutorial.register('css-studio', { steps: steps });
   }
 
   async function init() {
@@ -662,6 +686,8 @@
     addQuickCssRule: addQuickCssRule,
     applyCssRuleToDoc: applyCssRuleToDoc,
     undo: undo,
+    forkWithCss: forkWithCss,
+    getCurrentSampleId: function () { return _currentSampleId; },
     getCurrentCss: function () { return _currentCss; },
     isCustom: function () { return _isCustom; },
     applyCssChange: applyCssChange

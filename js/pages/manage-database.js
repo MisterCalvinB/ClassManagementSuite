@@ -1540,6 +1540,28 @@
       } else if (typeKey === 'rolebanks') {
         addStr('role');
         addStr('explanation', { isLong: true });
+      } else if (typeKey === 'references') {
+        addStr('id');
+        addStr('manualTitle');
+        addStr('topic');
+        addStr('moduleTitle');
+        addStr('typeId');
+        addStr('level');
+        addStr('year');
+        addStr('subDiscipline');
+        addStr('content', { isLong: true });
+      } else if (typeKey === 'testbanks') {
+        addStr('id');
+        addStr('title');
+        addStr('type');
+        addStr('subject');
+        addStr('instructions', { isLong: true });
+        addNum('points');
+        addNum('pointsPerItem');
+        addObj('content', { isLong: true });
+        addArr('markingRubric', { longArray: true });
+        addStr('answerKey', { isLong: true });
+        addArr('tags');
       }
 
       const customCols = getCustomColumns(typeKey);
@@ -8235,6 +8257,26 @@ Format:
 Rules:
 - "role" (string) is required.
 - "explanation" (string) describes the student's responsibilities.
+- No markdown or explanation text.`,
+
+      reporttemplates: `Generate JSON for Grade Sheet report templates.
+Return ONLY valid JSON (array of objects), no markdown.
+
+Format:
+[
+  {
+    "id": "tpl-semester-summary",
+    "name": "Semester Progress Report",
+    "appliesTo": "semester",
+    "htmlBody": "<section class=\"report-card\"><h2>{{studentName}}</h2><p class=\"report-meta\">{{className}} - {{termLabel}}</p><div class=\"report-grade\">{{finalGrade}}</div><p class=\"report-comment\">{{teacherComment}}</p></section>",
+    "customCss": ".report-card { border: 2px solid #333333; border-radius: 10px; padding: 16px; background: #ffffff; } .report-meta { color: #555555; font-size: 0.9rem; } .report-grade { font-size: 1.5rem; font-weight: 700; margin: 8px 0; }"
+  }
+]
+
+Rules:
+- "id", "name", "appliesTo", "htmlBody", and "customCss" are required.
+- "appliesTo" must be one of: "all", "test", "semester", "year".
+- "htmlBody" must use semantic HTML with CSS classes (avoid inline styles).
 - No markdown or explanation text.`,
     };
     window.AI_PROMPTS = AI_PROMPTS;

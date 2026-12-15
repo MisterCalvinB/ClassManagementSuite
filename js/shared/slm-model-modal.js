@@ -199,6 +199,34 @@
       '  background: #e2c96e;',
       '  color: #222222;',
       '}',
+      '.slm-badge.badge-task-rec {',
+      '  background: #dff3e6;',
+      '  color: #1f5c38;',
+      '  border-color: #337a4e;',
+      '}',
+      '.slm-badge.badge-task-under {',
+      '  background: #fdf3d7;',
+      '  color: #6b4700;',
+      '  border-color: #8a6200;',
+      '}',
+      '.slm-task-threshold-bar {',
+      '  display: flex;',
+      '  align-items: center;',
+      '  gap: 8px;',
+      '  padding: 9px 12px;',
+      '  background: #fdf3d7;',
+      '  border: 2px solid #333333;',
+      '  border-radius: 8px;',
+      '  box-shadow: 2px 2px 0 #555555;',
+      '  font-size: 0.78rem;',
+      '  font-weight: 700;',
+      '  color: #1e1e1e;',
+      '}',
+      '.slm-task-threshold-bar img {',
+      '  width: 16px;',
+      '  height: 16px;',
+      '  flex-shrink: 0;',
+      '}',
       '.slm-badge.badge-custom {',
       '  background: #8b7cc2;',
       '  color: #ffffff;',
@@ -510,8 +538,8 @@
       '        <p class="slm-modal-subtitle" data-i18n="slmModelManagerSubtitle">' + _t('slmModelManagerSubtitle', 'Download and switch local AI models for Board mind mapping, textual analysis, and Database autofill.') + '</p>',
       '      </div>',
       '    </div>',
-      '    <button type="button" class="slm-modal-close-btn" data-slm-action="close" title="' + _t('btnClose', 'Close') + '">',
-      '      <img src="' + _resolveIconPath('clear.svg') + '" alt="" />',
+      '    <button type="button" class="slm-modal-close-btn" data-slm-action="close" aria-label="' + _t('btnClose', 'Close') + '" title="' + _t('btnClose', 'Close') + '">',
+      '      <img src="' + _resolveIconPath('close.svg') + '" alt="" />',
       '    </button>',
       '  </div>',
       '  <div class="slm-llama-bar" id="slm-llama-bar">',
@@ -609,6 +637,7 @@
 
     overlay.addEventListener('click', function (e) {
       if (e.target === overlay) {
+        if (_activeDownloadModelId || _llamaEngineBusy) return;
         closeSlmModelManager();
         return;
       }
@@ -671,6 +700,20 @@
     });
 
     container.innerHTML = '';
+
+    var minReqParamsB = (_slmModalActiveOptions && typeof _slmModalActiveOptions.recommendedMinParamsB === 'number')
+      ? _slmModalActiveOptions.recommendedMinParamsB
+      : null;
+
+    if (minReqParamsB !== null) {
+      var minReqLabel = minReqParamsB < 1 ? (Math.round(minReqParamsB * 1000) + 'M') : ((Math.round(minReqParamsB * 10) / 10) + 'B');
+      var thresholdBar = document.createElement('div');
+      thresholdBar.className = 'slm-task-threshold-bar';
+      thresholdBar.innerHTML = '<img src="' + _resolveIconPath('warning.svg') + '" alt="" /><span>' +
+        _escapeHtml(_t('slmTaskThresholdBanner', 'Current task recommends at least {minParams} parameters to reduce hallucinations.').replace('{minParams}', minReqLabel)) +
+        '</span>';
+      container.appendChild(thresholdBar);
+    }
 
     models.forEach(function (m) {
       var isActive = Boolean(activeModelId && m.id === activeModelId && m.isInstalled);
@@ -759,10 +802,24 @@
         ? ' <span class="slm-badge badge-gguf">GGUF</span>'
         : ' <span class="slm-badge badge-onnx">ONNX</span>';
 
+      var mParamsB = typeof m.paramsB === 'number'
+        ? m.paramsB
+        : ((global.SlmService && typeof global.SlmService.parseParamsBillions === 'function')
+          ? global.SlmService.parseParamsBillions((m.name || '') + ' ' + (m.id || ''))
+          : null);
+      var taskSuitabilityBadge = '';
+      if (minReqParamsB !== null && mParamsB !== null) {
+        if (mParamsB >= minReqParamsB) {
+          taskSuitabilityBadge = ' <span class="slm-badge badge-task-rec">' + _escapeHtml(_t('slmRecommendedForTask', 'Recommended for task')) + '</span>';
+        } else {
+          taskSuitabilityBadge = ' <span class="slm-badge badge-task-under">' + _escapeHtml(_t('slmBelowTaskThreshold', 'May hallucinate on this task')) + '</span>';
+        }
+      }
+
       card.innerHTML = [
         '<div class="slm-card-top">',
         '  <div class="slm-card-name">',
-        '    <span>' + safeName + '</span>' + backendTag + customInlineBadge,
+        '    <span>' + safeName + '</span>' + backendTag + customInlineBadge + taskSuitabilityBadge,
         '  </div>',
         '  <span class="slm-badge ' + badgeClass + '">' + _escapeHtml(badgeText) + '</span>',
         '</div>',
@@ -771,7 +828,7 @@
         '  <div class="slm-spec-chip">',
         '    <img src="' + _resolveIconPath('zap.svg') + '" alt="" />',
         '    <span class="label">' + _t('slmRelativeSpeed', 'Speed') + ':</span>',
-        '    <span>' + _escapeHtml(m.speedRating || '2/3') + ' (' + _escapeHtml(m.relativeSpeed || '1.0×') + ')</span>',
+        '    <span>' + _escapeHtml(m.speedRating || '2/3') + ' (' + _escapeHtml(m.relativeSpeed || '1.0x') + ')</span>',
         '  </div>',
         '  <div class="slm-spec-chip">',
         '    <span class="label">' + _t('slmRamEstimate', 'RAM') + ':</span>',
@@ -997,6 +1054,9 @@
         }
         if (typeof _slmModalActiveOptions.onSelectModel === 'function') {
           _slmModalActiveOptions.onSelectModel(modelId);
+        }
+        if (typeof _slmModalActiveOptions.onSelected === 'function') {
+          _slmModalActiveOptions.onSelected(modelId);
         }
       }
     } catch (err) {

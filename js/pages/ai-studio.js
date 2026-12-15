@@ -36,6 +36,7 @@
   var _genStartTime = 0;
   var _timerInterval = null;
   var _channel = null;
+  var _warnBanner = null;
 
   try {
     if (typeof BroadcastChannel !== 'undefined') {
@@ -239,6 +240,9 @@
     document.querySelectorAll('#ais-length-toggle .ais-toggle-btn').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-length') === _answerLength);
     });
+    if (_warnBanner && typeof _warnBanner.update === 'function') {
+      _warnBanner.update({ minParamsB: _answerLength === 'long' ? 1.5 : 1.0 });
+    }
   }
 
   function _restoreBaseline() {
@@ -1228,6 +1232,13 @@
     _renderPresets();
     _renderHistory();
     _syncSysPromptField();
+    var warnHost = document.getElementById('ais-warn-banner-host');
+    if (warnHost && global.AiWarningBanner && typeof global.AiWarningBanner.mount === 'function') {
+      _warnBanner = global.AiWarningBanner.mount(warnHost, {
+        taskId: 'ai-studio',
+        minParamsB: _answerLength === 'long' ? 1.5 : 1.0
+      });
+    }
     if (global.AiStudioPills && typeof global.AiStudioPills.init === 'function') {
       global.AiStudioPills.init();
     }
@@ -1378,7 +1389,7 @@
     refreshModelChip: _refreshModelChip,
     getConfig: function () { return _studioConfig; },
     saveConfig: _saveConfig,
-    setAnswerLength: function (len) { _answerLength = len === 'long' ? 'long' : 'brief'; },
+    setAnswerLength: function (len) { _setLengthUi(len); },
     restoreHistory: function (idx) {
       var item = (_studioConfig.history || [])[idx];
       if (!item) return;

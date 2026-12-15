@@ -12,6 +12,10 @@
   <script src="../js/shared/i18n.js"></script>
   <script src="../js/shared/dialogs.js"></script>
   <script src="../js/shared/export-styles-service.js"></script>
+  <script src="../js/shared/dev-features.js"></script>
+  <script src="../js/shared/slm-service.js"></script>
+  <script src="../js/shared/slm-model-modal.js"></script>
+  <script src="../js/shared/ai-warning-banner.js"></script>
   <script src="../js/shared/tutorial.js"></script>
   <script src="../js/shared/menus.js"></script>
   <script src="../modules/monaco-editor/min/vs/loader.js"></script>
@@ -22,6 +26,7 @@
   <script src="../js/shared/css-cascade-inspector.js"></script>
   <script src="../js/css-studio/css-studio-inspector.js"></script>
   <script src="../js/css-studio/css-studio-detach.js"></script>
+  <script src="../js/css-studio/css-studio-ai.js"></script>
   <script src="../js/document-editor/de-css-helper.js"></script>
   <script src="../js/pages/css-studio.js"></script>
   <script src="../js/pages/css-studio-events.js"></script>
@@ -92,6 +97,10 @@
         <div class="cs-panel-hd">
           <span data-i18n="cssStudioEditorTitle">Theme Designer</span>
           <div class="cs-panel-hd-right">
+            <button type="button" class="cs-btn cs-btn-sm cs-btn-accent" id="csAiGenBtn" data-dev-feature="aiCssStudio" style="display:none;">
+              <img src="../assets/icons/sparkles.svg" alt="" />
+              <span data-i18n="cssStudioAiBtn">AI Generator</span>
+            </button>
             <button type="button" class="cs-btn cs-btn-sm" id="btn-css-helper" data-i18n-help="deCssHelperTitle">
               <img src="../assets/icons/lightbulb.svg" alt="" />
               <span data-i18n="deCssHelperBtn">CSS Helper</span>

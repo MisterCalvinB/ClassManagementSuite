@@ -220,8 +220,12 @@
         var ctxLines = [];
         if (useContext) {
           if (c.subjectId) ctxLines.push('Subject: ' + c.subjectId);
+          if (c.yearLevel) ctxLines.push('Year / Level: ' + c.yearLevel);
           if (c.unitTopic) ctxLines.push('Unit Topic: ' + c.unitTopic);
           if (c.bigIdea) ctxLines.push('Big Idea: ' + c.bigIdea);
+          if (c.learningObjectives && c.learningObjectives.length) {
+            ctxLines.push('Learning Objectives:\n- ' + c.learningObjectives.slice(0, 6).join('\n- '));
+          }
           if (c.competences && c.competences.length) {
             ctxLines.push('Linked Competences:\n- ' + c.competences.slice(0, 6).join('\n- '));
           }
@@ -231,10 +235,16 @@
         }
 
         var systemPrompt = 'You are an expert pedagogical lesson planner. Output strictly valid JSON in ' + langName + '.';
+        if (global.SlmService && typeof global.SlmService.resolveSystemPrompt === 'function') {
+          var customSys = String(global.SlmService.resolveSystemPrompt('lesson-creator') || '').trim();
+          if (customSys) systemPrompt += '\n\nAdditional teacher instructions:\n' + customSys;
+        }
         var userPrompt = '';
+        var rawSource = String(values.sourceText || '');
 
         if (mode === 'block') {
           var actHint = (values.activityType && values.activityType !== 'auto') ? values.activityType : 'one of: ' + validActs;
+          var blockTrunc = rawSource.length > 1200 ? _t('aiGenSourceTrimmed', 'Source text trimmed to 1200 chars') : '';
           userPrompt = [
             'Generate 1 lesson phase in ' + langName + ' for topic: "' + (values.topic || 'Lesson') + '".',
             values.level ? ('Target level: ' + values.level) : '',
@@ -242,16 +252,17 @@
             'activityTypeId must be ' + actHint + '.',
             'interactionTypeId must be one of: ' + validInts + '.',
             ctxLines.length ? ('Context:\n' + ctxLines.join('\n')) : '',
-            values.sourceText ? ('Reference material:\n' + values.sourceText.slice(0, 1200)) : '',
+            rawSource ? ('Reference material:\n' + rawSource.slice(0, 1200)) : '',
             isStructure
               ? 'STRUCTURE ONLY: Return JSON object with keys: title, duration (number), activityTypeId, interactionTypeId, objective (1 short sentence). Leave teacherAction, studentAction, resources, assessmentStrategy, differentiation as empty strings "".'
               : 'Return JSON object with keys: title, duration (number), activityTypeId, interactionTypeId, objective, teacherAction, studentAction, resources, assessmentStrategy, differentiation.'
           ].filter(Boolean).join('\n');
-          return { systemPrompt: systemPrompt, userPrompt: userPrompt, expectObject: true, maxNewTokens: isStructure ? 320 : 650 };
+          return { systemPrompt: systemPrompt, userPrompt: userPrompt, expectObject: true, maxNewTokens: isStructure ? 320 : 650, truncationNotice: blockTrunc };
         }
 
         var count = Math.max(2, Math.min(8, Number(values.phaseCount) || 4));
         var totalMin = Math.max(10, Math.min(240, Number(values.duration) || 60));
+        var fullTrunc = rawSource.length > 1400 ? _t('aiGenSourceTrimmed', 'Source text trimmed to 1400 chars') : '';
         userPrompt = [
           'Generate a lesson plan in ' + langName + ' for topic: "' + (values.topic || 'Lesson') + '".',
           values.level ? ('Target level: ' + values.level) : '',
@@ -259,13 +270,13 @@
           'Each phase activityTypeId must be one of: ' + validActs + '.',
           'Each phase interactionTypeId must be one of: ' + validInts + '.',
           ctxLines.length ? ('Context:\n' + ctxLines.join('\n')) : '',
-          values.sourceText ? ('Reference material:\n' + values.sourceText.slice(0, 1400)) : '',
+          rawSource ? ('Reference material:\n' + rawSource.slice(0, 1400)) : '',
           isStructure
             ? 'STRUCTURE ONLY: Return JSON object { "title": string, "unitTopic": string, "bigIdea": string, "learningObjectives": [string], "sections": [ { "title": string, "duration": number, "activityTypeId": string, "interactionTypeId": string, "objective": string } ] }. Do NOT fill teacherAction, studentAction, resources, or differentiation.'
             : 'Return JSON object { "title": string, "unitTopic": string, "bigIdea": string, "learningObjectives": [string], "materials": [string], "homework": string, "senAccommodations": string, "sections": [ { "title": string, "duration": number, "activityTypeId": string, "interactionTypeId": string, "objective": string, "teacherAction": string, "studentAction": string, "resources": string, "assessmentStrategy": string, "differentiation": string } ] }.'
         ].filter(Boolean).join('\n');
 
-        return { systemPrompt: systemPrompt, userPrompt: userPrompt, expectObject: true, maxNewTokens: isStructure ? 700 : 1400 };
+        return { systemPrompt: systemPrompt, userPrompt: userPrompt, expectObject: true, maxNewTokens: isStructure ? 700 : 1400, truncationNotice: fullTrunc };
       },
       normalizeResult: function (data, values, mode, depth) {
         if (!data || typeof data !== 'object') return null;
@@ -293,29 +304,42 @@
       renderPreview: function (norm, container, mode, depth) {
         var html = [];
         if (norm.mode === 'full') {
-          html.push('<div style="font-weight:800;font-size:0.92rem;margin-bottom:4px;">' + _esc(norm.title) + '</div>');
+          html.push('<div class="cmt-aigen-preview-title">' + _esc(norm.title) + '</div>');
           if (norm.unitTopic || norm.bigIdea) {
-            html.push('<div style="font-size:0.75rem;color:#555;margin-bottom:6px;">' + _esc(norm.unitTopic || norm.bigIdea) + '</div>');
+            html.push('<div class="cmt-aigen-preview-sub">' + _esc(norm.unitTopic || norm.bigIdea) + '</div>');
           }
           if (norm.learningObjectives && norm.learningObjectives.length) {
-            html.push('<ul style="margin:0 0 8px 18px;padding:0;font-size:0.76rem;">' + norm.learningObjectives.map(function (o) { return '<li>' + _esc(o) + '</li>'; }).join('') + '</ul>');
+            html.push('<ul class="cmt-aigen-preview-list">' + norm.learningObjectives.map(function (o) { return '<li>' + _esc(o) + '</li>'; }).join('') + '</ul>');
           }
         }
         norm.sections.forEach(function (sec, idx) {
-          html.push('<div style="padding:6px 8px;margin-bottom:6px;background:#f5f5f0;border:1.5px solid #333;border-radius:6px;">');
-          html.push('<div style="display:flex;justify-content:space-between;font-weight:800;font-size:0.8rem;"><span>' + (idx + 1) + '. ' + _esc(sec.title) + '</span><span>' + sec.duration + ' min · ' + _esc(sec.activityTypeId) + '</span></div>');
-          if (sec.objective) html.push('<div style="font-size:0.75rem;color:#333;margin-top:2px;">' + _esc(sec.objective) + '</div>');
-          if (depth !== 'structure' && (sec.teacherAction || sec.studentAction)) {
-            html.push('<div style="font-size:0.72rem;color:#555;margin-top:3px;">' + _esc(sec.teacherAction || sec.studentAction) + '</div>');
-          } else if (depth === 'structure') {
-            html.push('<div style="font-size:0.7rem;color:#666;font-style:italic;margin-top:2px;">' + _esc(_t('lcAiSkeletonHint', 'Outline only — fill in phase details after inserting.')) + '</div>');
+          html.push('<div class="cmt-aigen-preview-card">');
+          html.push('<div class="cmt-aigen-preview-row"><span>' + (idx + 1) + '. ' + _esc(sec.title) + '</span><span class="cmt-aigen-preview-meta">' + sec.duration + ' min · ' + _esc(sec.activityTypeId) + '</span></div>');
+          if (sec.objective) html.push('<div class="cmt-aigen-preview-text">' + _esc(sec.objective) + '</div>');
+          if (depth !== 'structure') {
+            var details = [];
+            if (sec.teacherAction) details.push('Teacher: ' + sec.teacherAction);
+            if (sec.studentAction) details.push('Students: ' + sec.studentAction);
+            if (sec.resources) details.push('Resources: ' + sec.resources);
+            if (sec.assessmentStrategy) details.push('Assessment: ' + sec.assessmentStrategy);
+            if (sec.differentiation) details.push('Differentiation: ' + sec.differentiation);
+            if (details.length) {
+              html.push('<div class="cmt-aigen-preview-muted">' + details.map(_esc).join('<br>') + '</div>');
+            }
+          } else {
+            html.push('<div class="cmt-aigen-preview-hint">' + _esc(_t('lcAiSkeletonHint', 'Outline only — fill in phase details after inserting.')) + '</div>');
           }
           html.push('</div>');
         });
         container.innerHTML = html.join('');
       },
-      onApply: function (norm, applyMode) {
+      onApply: async function (norm, applyMode) {
         if (typeof global.lcApplyAiPlan === 'function') {
+          var willOverwrite = Boolean(targetSec) || (applyMode === 'replace' && norm.mode === 'full' && c.existingPhases && c.existingPhases.length > 0);
+          if (willOverwrite && typeof global.showConfirm === 'function') {
+            var ok = await global.showConfirm(_t('lcAiConfirmReplace', 'Replace existing phase/lesson content with the generated AI content?'));
+            if (!ok) return false;
+          }
           global.lcApplyAiPlan(norm, applyMode, targetSec ? { targetPhaseIdx: opts.targetPhaseIdx } : undefined);
           if (typeof global.showToast === 'function') {
             global.showToast(_t('lcAiAppliedToast', 'AI lesson content inserted.'));

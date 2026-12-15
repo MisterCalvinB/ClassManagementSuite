@@ -30,6 +30,7 @@
         <script src="../modules/marked/marked.umd.js" defer></script>
         <script src="../js/shared/slm-service.js"></script>
         <script src="../js/shared/slm-model-modal.js"></script>
+        <script src="../js/shared/ai-warning-banner.js"></script>
         <script src="../js/shared/ai-system-prompt-modal.js"></script>
         <script src="../js/shared/ai-studio-popover.js"></script>
         <script src="../js/shared/menus.js"></script>
@@ -1409,17 +1410,18 @@
     <script src="../js/participation-tracker/pt-compare.js"></script>
     <script src="../js/participation-tracker/pt-phase-rollover.js"></script>
     <script src="../js/shared/ai-report-options.js"></script>
+    <script src="../js/shared/ai-report-helpers.js"></script>
     <script src="../js/participation-tracker/pt-ai-report.js"></script>
     <script src="../js/pages/participation-tracker.js"></script>
 
     <!-- AI Participation Report Modal -->
-    <div id="pt-ai-report-overlay" class="modal">
+    <div id="pt-ai-report-overlay" class="modal" role="dialog" aria-modal="true" aria-labelledby="pt-ai-report-title">
         <div class="modal-content pt-ai-report-modal">
             <div class="pt-ai-report-header">
                 <div class="pt-ai-report-title-wrap">
                     <span class="pt-ai-report-icon-box"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /></span>
                     <h3 id="pt-ai-report-title" style="margin:0;" data-i18n="ptAiReportTitle">AI Participation Report</h3>
-                    <span id="pt-ai-report-mode-badge" class="pt-ai-mode-badge is-fallback"></span>
+                    <span id="pt-ai-report-mode-badge" class="pt-ai-mode-badge is-fallback" aria-live="polite"></span>
                 </div>
                 <button id="pt-ai-report-close" class="modal-close neo-icon-btn neo-close-btn" type="button" aria-label="Close"><img src="../assets/icons/close.svg" class="neo-icon" alt="" /></button>
             </div>
@@ -1447,7 +1449,7 @@
 
             <div class="pt-ai-report-body">
                 <div id="pt-ai-report-preview" class="pt-ai-report-preview"></div>
-                <textarea id="pt-ai-report-editor" class="pt-ai-report-editor hidden" rows="16"></textarea>
+                <textarea id="pt-ai-report-editor" class="pt-ai-report-editor hidden" rows="16" aria-label="Edit Markdown"></textarea>
             </div>
 
             <div class="pt-ai-report-footer">

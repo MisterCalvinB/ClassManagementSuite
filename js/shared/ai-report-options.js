@@ -254,6 +254,13 @@
     containerEl.innerHTML = '';
     containerEl.classList.add('ai-opt-bar');
 
+    if (global.AiWarningBanner && typeof global.AiWarningBanner.mount === 'function') {
+      var warnWrap = document.createElement('div');
+      warnWrap.className = 'ai-opt-warn-wrap';
+      containerEl.appendChild(warnWrap);
+      global.AiWarningBanner.mount(warnWrap, { taskId: 'ai-report', compact: true });
+    }
+
     // Row 1: Focus Pills + Generate Button
     if (focusOptions.length) {
       var focusRow = document.createElement('div');

@@ -1336,6 +1336,7 @@ const SLM_MODEL_SPECS = {
   'slm-ultra': {
     id: 'slm-ultra',
     name: 'SmolLM2 — 360M Instruct (Ultra Fast)',
+    paramsB: 0.36,
     tier: 'ultra',
     isBundled: false,
     speedRating: '4/4',
@@ -1354,6 +1355,7 @@ const SLM_MODEL_SPECS = {
   'slm-gemma3-270m': {
     id: 'slm-gemma3-270m',
     name: 'Gemma 3 — 270M Instruct (Ultra Fast)',
+    paramsB: 0.27,
     tier: 'ultra',
     isBundled: false,
     speedRating: '4/4',
@@ -1373,6 +1375,7 @@ const SLM_MODEL_SPECS = {
   'slm-fast': {
     id: 'slm-fast',
     name: 'Qwen 2.5 — 0.5B Instruct (Fast)',
+    paramsB: 0.5,
     tier: 'fast',
     isBundled: false,
     speedRating: '3/3',
@@ -1391,6 +1394,7 @@ const SLM_MODEL_SPECS = {
   'slm-qwen3-0.6b': {
     id: 'slm-qwen3-0.6b',
     name: 'Qwen 3 — 0.6B Instruct (Fast)',
+    paramsB: 0.6,
     tier: 'fast',
     isBundled: false,
     speedRating: '3/3',
@@ -1409,6 +1413,7 @@ const SLM_MODEL_SPECS = {
   'slm-gemma3-1b': {
     id: 'slm-gemma3-1b',
     name: 'Gemma 3 — 1B Instruct (Balanced)',
+    paramsB: 1.0,
     tier: 'balanced',
     isBundled: false,
     speedRating: '2/3',
@@ -1428,6 +1433,7 @@ const SLM_MODEL_SPECS = {
   'slm-balanced': {
     id: 'slm-balanced',
     name: 'Qwen 2.5 — 1.5B Instruct (Balanced)',
+    paramsB: 1.5,
     tier: 'balanced',
     isBundled: false,
     speedRating: '2/3',
@@ -1446,6 +1452,7 @@ const SLM_MODEL_SPECS = {
   'slm-qwen3-1.7b': {
     id: 'slm-qwen3-1.7b',
     name: 'Qwen 3 — 1.7B Instruct (Quality)',
+    paramsB: 1.7,
     tier: 'deep',
     isBundled: false,
     speedRating: '1/3',
@@ -1464,6 +1471,7 @@ const SLM_MODEL_SPECS = {
   'slm-smollm2-1.7b': {
     id: 'slm-smollm2-1.7b',
     name: 'SmolLM2 — 1.7B Instruct (Quality)',
+    paramsB: 1.7,
     tier: 'deep',
     isBundled: false,
     speedRating: '2/3',
@@ -1482,6 +1490,7 @@ const SLM_MODEL_SPECS = {
   'slm-deep': {
     id: 'slm-deep',
     name: 'Qwen 1.8B Deep Instruct (Quality)',
+    paramsB: 1.8,
     tier: 'deep',
     isBundled: false,
     speedRating: '1/3',
@@ -1500,6 +1509,7 @@ const SLM_MODEL_SPECS = {
   'slm-gguf-qwen25-1.5b': {
     id: 'slm-gguf-qwen25-1.5b',
     name: 'Qwen 2.5 — 1.5B Instruct (GGUF Q4_K_M)',
+    paramsB: 1.5,
     tier: 'balanced',
     backend: 'llama.cpp',
     isBundled: false,
@@ -1517,6 +1527,7 @@ const SLM_MODEL_SPECS = {
   'slm-gguf-qwen25-3b': {
     id: 'slm-gguf-qwen25-3b',
     name: 'Qwen 2.5 — 3B Instruct (GGUF Q4_K_M)',
+    paramsB: 3.0,
     tier: 'deep',
     backend: 'llama.cpp',
     isBundled: false,
@@ -1534,6 +1545,7 @@ const SLM_MODEL_SPECS = {
   'slm-gguf-qwen3-4b': {
     id: 'slm-gguf-qwen3-4b',
     name: 'Qwen 3 — 4B Instruct (GGUF Q4_K_M)',
+    paramsB: 4.0,
     tier: 'deep',
     backend: 'llama.cpp',
     isBundled: false,
@@ -1551,6 +1563,7 @@ const SLM_MODEL_SPECS = {
   'slm-gguf-gemma3-4b': {
     id: 'slm-gguf-gemma3-4b',
     name: 'Gemma 3 — 4B Instruct (GGUF Q4_K_M)',
+    paramsB: 4.0,
     tier: 'deep',
     backend: 'llama.cpp',
     isBundled: false,
@@ -1568,6 +1581,7 @@ const SLM_MODEL_SPECS = {
   'slm-gguf-llama32-3b': {
     id: 'slm-gguf-llama32-3b',
     name: 'Llama 3.2 — 3B Instruct (GGUF Q4_K_M)',
+    paramsB: 3.0,
     tier: 'deep',
     backend: 'llama.cpp',
     isBundled: false,
@@ -1585,6 +1599,7 @@ const SLM_MODEL_SPECS = {
   'slm-gguf-eurollm-1.7b': {
     id: 'slm-gguf-eurollm-1.7b',
     name: 'EuroLLM — 1.7B Instruct (GGUF Q4_K_M)',
+    paramsB: 1.7,
     tier: 'balanced',
     backend: 'llama.cpp',
     isBundled: false,
@@ -1989,6 +2004,7 @@ ipcMain.handle('slm:list-models', async () => {
         defaultName: spec.name,
         hasCustomName: Boolean(customName),
         tier: spec.tier,
+        paramsB: typeof spec.paramsB === 'number' ? spec.paramsB : null,
         isCustom: false,
         isBundled: false,
         isInstalled: status.installed,

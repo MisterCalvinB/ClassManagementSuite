@@ -39,6 +39,12 @@
       .replace(/'/g, '&#39;');
   }
 
+  function _resolveIcon(name) {
+    var path = (typeof location !== 'undefined' && location.pathname) ? location.pathname : '';
+    var prefix = /\/pages\//i.test(path) ? '../assets/icons/' : 'assets/icons/';
+    return prefix + name;
+  }
+
   function _toast(msg, isError) {
     if (typeof global.showToast === 'function') {
       global.showToast(msg, !!isError);
@@ -131,8 +137,19 @@
       '  box-shadow: 3px 3px 0 #555555;',
       '}',
       '.cmt-aigen-preview-wrap.visible { display: flex; }',
-      '.cmt-aigen-preview-head { font-size: 0.8rem; font-weight: 800; color: #1e1e1e; border-bottom: 1.5px solid #eaeae4; padding-bottom: 5px; }',
-      '.cmt-aigen-preview-body { max-height: 220px; overflow-y: auto; font-size: 0.8rem; line-height: 1.45; }',
+      '.cmt-aigen-preview-head { font-size: 0.8rem; font-weight: 800; color: #1e1e1e; border-bottom: 1.5px solid #eaeae4; padding-bottom: 5px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }',
+      '.cmt-aigen-preview-body { max-height: 240px; overflow-y: auto; font-size: 0.8rem; line-height: 1.45; }',
+      '.cmt-aigen-preview-title { font-weight: 800; font-size: 0.92rem; margin-bottom: 4px; color: #1e1e1e; }',
+      '.cmt-aigen-preview-sub { font-size: 0.75rem; color: #555555; margin-bottom: 6px; }',
+      '.cmt-aigen-preview-list { margin: 0 0 8px 18px; padding: 0; font-size: 0.76rem; color: #333333; }',
+      '.cmt-aigen-preview-card { padding: 7px 9px; margin-bottom: 6px; background: #f5f5f0; border: 1.5px solid #333333; border-radius: 6px; }',
+      '.cmt-aigen-preview-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-weight: 800; font-size: 0.8rem; color: #1e1e1e; }',
+      '.cmt-aigen-preview-meta { font-size: 0.72rem; font-weight: 700; color: #555555; white-space: nowrap; }',
+      '.cmt-aigen-preview-text { font-size: 0.74rem; color: #333333; margin-top: 3px; }',
+      '.cmt-aigen-preview-muted { font-size: 0.72rem; color: #555555; margin-top: 3px; }',
+      '.cmt-aigen-preview-hint { font-size: 0.7rem; color: #666666; font-style: italic; margin-top: 3px; }',
+      '.cmt-aigen-ctx-warn { font-size: 0.71rem; font-weight: 700; color: #7a5c12; background: #f8efd0; border: 1.5px solid #333333; border-radius: 4px; padding: 2px 7px; }',
+      '.cmt-aigen-close img { width: 14px; height: 14px; display: block; }',
       '.cmt-aigen-footer {',
       '  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;',
       '  padding: 10px 16px; background: #ffffff; border-top: 2px solid #333333;',
@@ -152,6 +169,7 @@
       '.cmt-aigen-btn.sage { background: #6abf8e; }',
       '.cmt-aigen-btn.sage:hover { background: #59ae7d; }',
       '.cmt-aigen-btn.danger { background: #c96b6b; color: #ffffff; }',
+      '.cmt-aigen-btn.danger:hover { background: #b45858; }',
       '@media (max-width: 600px) { .cmt-aigen-grid { grid-template-columns: 1fr; } }'
     ].join('\n');
     document.head.appendChild(style);
@@ -299,6 +317,7 @@
     try {
       var promptSpec = _config.buildPrompt(values, _state.mode, _state.depth, _state.useContext);
       var tokenCount = 0;
+      _state.abortController = typeof AbortController === 'function' ? new AbortController() : null;
       var res = await global.SlmService.generateJson({
         systemPrompt: promptSpec.systemPrompt,
         userPrompt: promptSpec.userPrompt,
@@ -307,6 +326,7 @@
         temperature: typeof promptSpec.temperature === 'number' ? promptSpec.temperature : 0.25,
         doSample: promptSpec.doSample !== undefined ? promptSpec.doSample : true,
         promptDownloadIfMissing: true,
+        signal: _state.abortController ? _state.abortController.signal : undefined,
         onToken: function () {
           tokenCount += 1;
           if (tokenCount % 6 === 0) {
@@ -335,11 +355,16 @@
         _config.renderPreview(normalized, prevBody, _state.mode, _state.depth);
       }
       if (prevWrap) prevWrap.classList.add('visible');
-      _setStatus(_t('aiGenModalReadyPreview', 'Preview ready. Review and insert below.'));
+      var doneMsg = _t('aiGenModalReadyPreview', 'Preview ready. Review and insert below.');
+      if (promptSpec && promptSpec.truncationNotice) {
+        doneMsg += ' (' + promptSpec.truncationNotice + ')';
+      }
+      _setStatus(doneMsg);
     } catch (err) {
       _setStatus(String((err && err.message) || err || 'Error'), true);
     } finally {
       _state.isGenerating = false;
+      _state.abortController = null;
       _renderButtons();
     }
   }
@@ -371,15 +396,16 @@
       '<div class="cmt-aigen-dialog" role="dialog" aria-modal="true">',
       '  <div class="cmt-aigen-header">',
       '    <div class="cmt-aigen-title-wrap">',
-      '      <span class="cmt-aigen-badge"><img src="../assets/icons/sparkles.svg" alt="" /></span>',
+      '      <span class="cmt-aigen-badge"><img src="' + _esc(_resolveIcon('sparkles.svg')) + '" alt="" /></span>',
       '      <span data-aigen-title>AI Generator</span>',
       '    </div>',
       '    <div class="cmt-aigen-header-right">',
       '      <button type="button" class="cmt-aigen-model-chip" data-aigen-model-chip></button>',
-      '      <button type="button" class="cmt-aigen-close" data-aigen-close aria-label="Close">X</button>',
+      '      <button type="button" class="cmt-aigen-close" data-aigen-close aria-label="Close"><img src="' + _esc(_resolveIcon('close.svg')) + '" alt="" /></button>',
       '    </div>',
       '  </div>',
       '  <div class="cmt-aigen-body">',
+      '    <div data-aigen-warn-host></div>',
       '    <div class="cmt-aigen-switches">',
       '      <div class="cmt-aigen-seg" data-aigen-modes></div>',
       '      <div class="cmt-aigen-seg" data-aigen-depths>',
@@ -423,7 +449,7 @@
       if (closeBtn) { close(); return; }
       var chip = e.target.closest('[data-aigen-model-chip]');
       if (chip && typeof global.openSlmModelManager === 'function') {
-        global.openSlmModelManager({ onClose: _refreshModelChip });
+        global.openSlmModelManager({ onClose: _refreshModelChip, onModelChanged: _refreshModelChip });
         return;
       }
       var modeBtn = e.target.closest('[data-aigen-mode]');
@@ -444,8 +470,12 @@
         return;
       }
       if (e.target.closest('[data-aigen-generate]')) { _handleGenerate(); return; }
-      if (e.target.closest('[data-aigen-stop]') && global.SlmService && global.SlmService.abort) {
-        global.SlmService.abort();
+      if (e.target.closest('[data-aigen-stop]')) {
+        if (_state.abortController) {
+          _state.abortController.abort();
+        } else if (global.SlmService && global.SlmService.abort) {
+          global.SlmService.abort();
+        }
         return;
       }
       if (e.target.closest('[data-aigen-append]')) { _handleApply('append'); return; }
@@ -469,6 +499,12 @@
 
     document.body.appendChild(el);
     _overlay = el;
+    if (global.AiWarningBanner && typeof global.AiWarningBanner.mount === 'function') {
+      var warnHost = el.querySelector('[data-aigen-warn-host]');
+      if (warnHost) {
+        global.AiWarningBanner.mount(warnHost, { taskId: 'structured-generator' });
+      }
+    }
     return el;
   }
 

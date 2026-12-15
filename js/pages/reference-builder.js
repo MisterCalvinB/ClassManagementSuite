@@ -133,7 +133,7 @@
       );
     }).join('');
     if (root.DevFeatures && typeof root.DevFeatures.applyVisibility === 'function') {
-      root.DevFeatures.applyVisibility(list);
+      root.DevFeatures.applyVisibility(grid);
     }
   }
 
@@ -645,7 +645,7 @@
       return '<button type="button" class="' + cls + '" style="background:' + c + '" data-rb-pick-color="' + kind + '|' + c + '"></button>';
     }).join('');
     if (root.DevFeatures && typeof root.DevFeatures.applyVisibility === 'function') {
-      root.DevFeatures.applyVisibility(list);
+      root.DevFeatures.applyVisibility(wrap);
     }
   }
 
@@ -700,7 +700,7 @@
       );
     }).join('');
     if (root.DevFeatures && typeof root.DevFeatures.applyVisibility === 'function') {
-      root.DevFeatures.applyVisibility(list);
+      root.DevFeatures.applyVisibility(wrap);
     }
   }
 
@@ -764,7 +764,7 @@
       );
     }).join('');
     if (root.DevFeatures && typeof root.DevFeatures.applyVisibility === 'function') {
-      root.DevFeatures.applyVisibility(list);
+      root.DevFeatures.applyVisibility(listEl);
     }
   }
 
@@ -912,7 +912,7 @@
       );
     }).join('');
     if (root.DevFeatures && typeof root.DevFeatures.applyVisibility === 'function') {
-      root.DevFeatures.applyVisibility(list);
+      root.DevFeatures.applyVisibility(listEl);
     }
   }
 

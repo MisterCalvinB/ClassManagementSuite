@@ -595,6 +595,9 @@
     if (customQ) {
       var qSysPrompt = 'You are an experienced pedagogical analyst. Answer the teacher\'s specific question in ' + langName + ' concisely and directly, ' +
         'strictly grounded in the provided classroom participation JSON data. Interpret what the numbers mean rather than reciting raw numbers. Never invent data.';
+      if (global.AiReportHelpers && typeof global.AiReportHelpers.resolveSystemPromptForTool === 'function') {
+        qSysPrompt = global.AiReportHelpers.resolveSystemPromptForTool('participation-tracker', qSysPrompt);
+      }
       var qUserPrompt = 'Teacher question: "' + customQ + '"\n\nData:\n' + JSON.stringify(payload);
       return { systemPrompt: qSysPrompt, userPrompt: qUserPrompt };
     }
@@ -607,6 +610,9 @@
       'IMPORTANT: Focus on INTERPRETING what the numbers mean, NOT listing raw statistics. Never write bullets that merely recite a number (like "Total Pluses: 12"). ' +
       'Cite numbers only briefly in parentheses as evidence. Never invent data. ' +
       'Include ONLY these Markdown ## sections: ' + selectedSections.join(', ') + '.';
+    if (global.AiReportHelpers && typeof global.AiReportHelpers.resolveSystemPromptForTool === 'function') {
+      systemPrompt = global.AiReportHelpers.resolveSystemPromptForTool('participation-tracker', systemPrompt);
+    }
 
     var userPrompt = 'Interpret and analyze this classroom participation data in ' + langName + ' (focus on meaning and patterns, not raw number lists):\n' + JSON.stringify(payload);
     return { systemPrompt: systemPrompt, userPrompt: userPrompt };
@@ -623,6 +629,9 @@
   function _renderMarkdownToHtml(md) {
     var text = String(md || '').trim();
     if (!text) return '<p class="pt-ai-empty">' + _esc(_t('ptAiReportEmpty', 'No report generated yet.')) + '</p>';
+    if (global.AiReportHelpers && typeof global.AiReportHelpers.renderMarkdownToHtml === 'function') {
+      return global.AiReportHelpers.renderMarkdownToHtml(text);
+    }
     if (global.marked && typeof global.marked.parse === 'function') {
       try { return global.marked.parse(text); } catch (_) {}
     }
@@ -1126,8 +1135,14 @@
     bind('ptAiReportBtn', openPtAiReportModal);
     bind('pt-ai-report-close', closePtAiReportModal);
     bind('pt-ai-report-close-footer', closePtAiReportModal);
-    bind('pt-ai-report-regen', function () { _runGeneration(false); });
-    bind('pt-ai-report-template', function () { _runGeneration(true); });
+    bind('pt-ai-report-regen', function () {
+      if (_lastGenOpts && _lastGenOpts.customQuestion) delete _lastGenOpts.customQuestion;
+      _runGeneration(false, _lastGenOpts);
+    });
+    bind('pt-ai-report-template', function () {
+      if (_lastGenOpts && _lastGenOpts.customQuestion) delete _lastGenOpts.customQuestion;
+      _runGeneration(true, _lastGenOpts);
+    });
     bind('pt-ai-report-stop', function () {
       if (global.SlmService && typeof global.SlmService.abort === 'function') {
         try { global.SlmService.abort(); } catch (_) {}
@@ -1145,13 +1160,15 @@
       if (_activeScope === 'group') return;
       _activeScope = 'group';
       _syncScopeButtons();
-      _runGeneration(false);
+      if (_lastGenOpts && _lastGenOpts.customQuestion) delete _lastGenOpts.customQuestion;
+      _runGeneration(false, _lastGenOpts);
     });
     bind('pt-ai-report-scope-student', function () {
       if (_activeScope === 'student' || !currentStudentName) return;
       _activeScope = 'student';
       _syncScopeButtons();
-      _runGeneration(false);
+      if (_lastGenOpts && _lastGenOpts.customQuestion) delete _lastGenOpts.customQuestion;
+      _runGeneration(false, _lastGenOpts);
     });
 
     var overlay = document.getElementById('pt-ai-report-overlay');
@@ -1159,6 +1176,11 @@
       overlay.dataset.ptAiBound = '1';
       overlay.addEventListener('click', function (e) {
         if (e.target === overlay) closePtAiReportModal();
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && overlay.classList.contains('active')) {
+          closePtAiReportModal();
+        }
       });
     }
   }

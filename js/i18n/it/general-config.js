@@ -42,6 +42,7 @@
   "gcDevFeatAiLessonCreator": "Generatore IA (Creatore di lezioni)",
   "gcDevFeatAiTestCreator": "Generatore IA (Creatore di test)",
   "gcDevFeatAiReferenceBuilder": "Generatore IA (Creatore di schede)",
+  "gcDevFeatAiCssStudio": "Generatore CSS IA (CSS Studio)",
   "gcSyncLocation": "Sincronizzazione locale",
   "gcSyncDesc": "Sincronizza la cartella dati corrente con un'altra posizione salvata.",
   "gcSyncNow": "Sincronizza ora",

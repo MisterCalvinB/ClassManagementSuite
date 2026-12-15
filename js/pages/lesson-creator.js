@@ -9921,12 +9921,14 @@
       if (src.duration) target.duration = src.duration;
       if (src.activityTypeId) target.activityTypeId = src.activityTypeId;
       if (src.interactionTypeId) target.interactionTypeId = src.interactionTypeId;
-      target.objective = src.objective || '';
-      target.teacherAction = src.teacherAction || '';
-      target.studentAction = src.studentAction || '';
-      target.resources = src.resources || '';
-      target.assessmentStrategy = src.assessmentStrategy || '';
-      target.differentiation = src.differentiation || '';
+      if (src.objective) target.objective = src.objective;
+      if (norm.depth !== 'structure') {
+        target.teacherAction = src.teacherAction || '';
+        target.studentAction = src.studentAction || '';
+        target.resources = src.resources || '';
+        target.assessmentStrategy = src.assessmentStrategy || '';
+        target.differentiation = src.differentiation || '';
+      }
     } else if (applyMode === 'replace' && norm.mode === 'full') {
       if (norm.title) currentPlan.title = norm.title;
       if (norm.unitTopic) currentPlan.unitTopic = norm.unitTopic;
@@ -9943,6 +9945,11 @@
       if ((!currentPlan.learningObjectives || !currentPlan.learningObjectives.length) && norm.learningObjectives && norm.learningObjectives.length) {
         currentPlan.learningObjectives = norm.learningObjectives.slice();
       }
+      if ((!currentPlan.materials || !currentPlan.materials.length) && norm.materials && norm.materials.length) {
+        currentPlan.materials = norm.materials.slice();
+      }
+      if (!currentPlan.homework && norm.homework) currentPlan.homework = norm.homework;
+      if (!currentPlan.senAccommodations && norm.senAccommodations) currentPlan.senAccommodations = norm.senAccommodations;
       if (!Array.isArray(currentPlan.sections)) currentPlan.sections = [];
       norm.sections.forEach(function (sec) {
         currentPlan.sections.push(sec);

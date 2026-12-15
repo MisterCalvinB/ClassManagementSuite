@@ -959,6 +959,7 @@
   "gsColSem2Avg": "Term 2 Avg",
   "gsColRoundedFinal": "Rounded Final",
   "gsColRank": "Rank",
+  "gsColPercentile": "Percentile",
   "gsColComments": "Comments",
   "gsStudentMissingInGroups": "Student not found in current class-groups.js — grades retained.",
   "gsStatMean": "Mean",

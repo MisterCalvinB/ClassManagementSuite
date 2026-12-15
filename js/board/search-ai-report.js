@@ -103,7 +103,18 @@
     };
   }
 
+  function _abortRunning() {
+    if (_state.abortController) {
+      try { _state.abortController.abort(); } catch (_) {}
+      _state.abortController = null;
+    } else if (_state.isRunning && global.SlmService && typeof global.SlmService.abort === 'function') {
+      global.SlmService.abort();
+    }
+    if (_state.isRunning) _setBusy(false);
+  }
+
   function resetReport() {
+    _abortRunning();
     _state.query = '';
     _state.reportText = '';
     _state.stats = null;
@@ -117,6 +128,7 @@
   }
 
   function closeReport() {
+    _abortRunning();
     var panel = document.getElementById('search-ai-report-panel');
     if (panel) panel.style.display = 'none';
   }
@@ -262,6 +274,8 @@
           'Write a clear micro-analysis summary for a teacher.';
       }
 
+      var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+      _state.abortController = ctrl;
       var result = await global.SlmService.generateText({
         systemPrompt: sysPrompt,
         userPrompt: userPrompt,
@@ -269,17 +283,22 @@
         topK: 20,
         repetitionPenalty: 1.15,
         maxNewTokens: 320,
+        signal: ctrl ? ctrl.signal : undefined,
         onToken: function (_tok, partial) {
+          if (ctrl && ctrl.signal.aborted) return;
           if (body && partial) body.textContent = partial;
         }
       });
+      if (ctrl && ctrl.signal.aborted) return;
 
       var finalText = (result && result.text) ? result.text.trim() : '';
       _state.reportText = finalText;
       if (body) body.textContent = finalText || _t('drAiNoOutput', 'No response generated.');
     } catch (err) {
+      if (_state.abortController && _state.abortController.signal.aborted) return;
       if (body) body.textContent = (err && err.message) ? err.message : 'Local AI generation failed.';
     } finally {
+      _state.abortController = null;
       _setBusy(false);
     }
   }
@@ -352,6 +371,8 @@
         'Excerpt:\n"' + _trimExcerpt(item.contextText, 900) + '"\n\n' +
         'Provide a concise excerpt analysis for a teacher.';
 
+      var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+      _state.abortController = ctrl;
       var result = await global.SlmService.generateText({
         systemPrompt: sysPrompt,
         userPrompt: userPrompt,
@@ -359,17 +380,22 @@
         topK: 20,
         repetitionPenalty: 1.15,
         maxNewTokens: 280,
+        signal: ctrl ? ctrl.signal : undefined,
         onToken: function (_tok, partial) {
+          if (ctrl && ctrl.signal.aborted) return;
           if (body && partial) body.textContent = partial;
         }
       });
+      if (ctrl && ctrl.signal.aborted) return;
 
       var finalText = (result && result.text) ? result.text.trim() : '';
       _state.reportText = finalText;
       if (body) body.textContent = finalText || _t('drAiNoOutput', 'No response generated.');
     } catch (err) {
+      if (_state.abortController && _state.abortController.signal.aborted) return;
       if (body) body.textContent = (err && err.message) ? err.message : 'Local AI generation failed.';
     } finally {
+      _state.abortController = null;
       _setBusy(false);
     }
   }

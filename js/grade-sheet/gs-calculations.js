@@ -1103,27 +1103,65 @@
       return { sem1Avg, sem2Avg, yearAvg, roundedFinal };
     }
 
-    function rankStudents(classObj) {
-      const entries = classObj.students.map(s => {
-        const c = computeStudent(s, classObj);
-        const score = c.yearAvg != null ? c.yearAvg : (c.roundedFinal != null ? c.roundedFinal : -Infinity);
-        return { id: s.id, score: score == null ? -Infinity : score };
-      });
-
-      entries.sort((a, b) => b.score - a.score);
+    /**
+     * Compute competition rank (1, 1, 3...) and midpoint percentile
+     * (((below + 0.5 * tied) / N) * 100, rounded) from [{ id, score }] entries.
+     */
+    function computeRankAndPercentileFromEntries(entries) {
       const rankById = new Map();
+      const percentileById = new Map();
+      const valid = [];
 
-      let rank = 0;
-      let previousScore = null;
-      entries.forEach((e, idx) => {
-        if (e.score !== previousScore) {
-          rank = idx + 1;
-          previousScore = e.score;
+      entries.forEach(e => {
+        if (e && e.score != null && Number.isFinite(e.score)) {
+          valid.push({ id: e.id, score: e.score });
+        } else if (e) {
+          rankById.set(e.id, null);
+          percentileById.set(e.id, null);
         }
-        rankById.set(e.id, e.score === -Infinity ? null : rank);
       });
 
-      return rankById;
+      valid.sort((a, b) => b.score - a.score);
+      const n = valid.length;
+      let i = 0;
+      while (i < n) {
+        const score = valid[i].score;
+        let j = i + 1;
+        while (j < n && valid[j].score === score) j++;
+        const rank = i + 1;
+        const tied = j - i;
+        const below = n - j;
+        const percentile = Math.round(((below + 0.5 * tied) / n) * 100);
+        for (let k = i; k < j; k++) {
+          rankById.set(valid[k].id, rank);
+          percentileById.set(valid[k].id, percentile);
+        }
+        i = j;
+      }
+
+      return { rankById, percentileById };
+    }
+
+    function rankAndPercentileStudents(classObj) {
+      const entries = (classObj && Array.isArray(classObj.students) ? classObj.students : []).map(s => {
+        const c = computeStudent(s, classObj);
+        const score = c.yearAvg != null ? c.yearAvg : (c.roundedFinal != null ? c.roundedFinal : null);
+        return { id: s.id, score: (score != null && Number.isFinite(Number(score))) ? Number(score) : null };
+      });
+      return computeRankAndPercentileFromEntries(entries);
+    }
+
+    function rankStudents(classObj) {
+      return rankAndPercentileStudents(classObj).rankById;
+    }
+
+    function rankAndPercentileForTest(classObj, sem, testIndex) {
+      const entries = (classObj && Array.isArray(classObj.students) ? classObj.students : []).map(s => {
+        const g = getTestDisplayGrade(s, classObj, sem, testIndex);
+        const num = g != null ? Number(g) : NaN;
+        return { id: s.id, score: Number.isFinite(num) ? num : null };
+      });
+      return computeRankAndPercentileFromEntries(entries);
     }
 
     function defaultStudent(index, firstNameOrFull, maybeLastName, maybeId) {

@@ -959,6 +959,7 @@
   "gsColSem2Avg": "Moy. P2",
   "gsColRoundedFinal": "Note finale arrondie",
   "gsColRank": "Rang",
+  "gsColPercentile": "Centile",
   "gsColComments": "Commentaires",
   "gsStudentMissingInGroups": "Élève non trouvé dans class-groups.js actuel — notes conservées.",
   "gsStatMean": "Moyenne",

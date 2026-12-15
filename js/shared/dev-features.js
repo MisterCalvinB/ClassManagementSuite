@@ -22,7 +22,8 @@
     'aiParticipationTracker',
     'aiLessonCreator',
     'aiTestCreator',
-    'aiReferenceBuilder'
+    'aiReferenceBuilder',
+    'aiCssStudio'
   ];
 
   var _listeners = [];

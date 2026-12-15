@@ -1017,6 +1017,7 @@
   "gsColSem2Avg": "Sem. 2 Durchschn.",
   "gsColRoundedFinal": "Gerundete Endnote",
   "gsColRank": "Rang",
+  "gsColPercentile": "Perzentil",
   "gsColComments": "Kommentare",
   "gsStudentMissingInGroups": "Schüler nicht in der aktuellen class-groups.js gefunden — Noten beibehalten.",
   "gsStatMean": "Mittelwert",

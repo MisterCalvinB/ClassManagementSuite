@@ -949,38 +949,39 @@
         countSpan.title = `${onBoardCount} already on board`;
         countSpan.textContent = countLabel;
 
-        const aiCatBtn = document.createElement('button');
-        aiCatBtn.type = 'button';
-        aiCatBtn.className = 'con-network-cat-ai-btn';
-        aiCatBtn.title = `Generate ${cat.label} with AI`;
-        const aiIcon = document.createElement('img');
-        aiIcon.src = '../assets/icons/sparkles.svg';
-        aiIcon.alt = '';
-        const aiTxt = document.createElement('span');
-        aiTxt.textContent = 'AI';
-        aiCatBtn.appendChild(aiIcon);
-        aiCatBtn.appendChild(aiTxt);
-        aiCatBtn.addEventListener('click', async function (ev) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          if (!window.BoardAiPickers || !aiBar) return;
-          const added = await window.BoardAiPickers.generateNetworkCategory(
-            aiBar, node, wordStr, cat.key, cat.label, !!cat.singleValue, _conNetworkCatWords[cat.key] || []
-          );
-          if (!added || !added.length || _conNetworkNodeId !== node.id) return;
-          if (!_conNetworkCatWords[cat.key]) _conNetworkCatWords[cat.key] = [];
-          if (!_conNetworkAiWords[cat.key]) _conNetworkAiWords[cat.key] = new Set();
-          added.forEach(w => {
-            _conNetworkCatWords[cat.key].push(w);
-            _conNetworkAiWords[cat.key].add(w.toLowerCase());
-          });
-          conRenderNetworkCategoryRow(row, cat, _conNetworkCatWords[cat.key], node, wordStr, aiBar);
-        });
-
         toggleLabel.appendChild(cb);
         toggleLabel.appendChild(lblSpan);
         toggleLabel.appendChild(countSpan);
-        toggleLabel.appendChild(aiCatBtn);
+        if (!window.DevFeatures || window.DevFeatures.isEnabled('aiBoard')) {
+          const aiCatBtn = document.createElement('button');
+          aiCatBtn.type = 'button';
+          aiCatBtn.className = 'con-network-cat-ai-btn';
+          aiCatBtn.title = `Generate ${cat.label} with AI`;
+          const aiIcon = document.createElement('img');
+          aiIcon.src = '../assets/icons/sparkles.svg';
+          aiIcon.alt = '';
+          const aiTxt = document.createElement('span');
+          aiTxt.textContent = 'AI';
+          aiCatBtn.appendChild(aiIcon);
+          aiCatBtn.appendChild(aiTxt);
+          aiCatBtn.addEventListener('click', async function (ev) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            if (!window.BoardAiPickers || !aiBar) return;
+            const added = await window.BoardAiPickers.generateNetworkCategory(
+              aiBar, node, wordStr, cat.key, cat.label, !!cat.singleValue, _conNetworkCatWords[cat.key] || []
+            );
+            if (!added || !added.length || _conNetworkNodeId !== node.id) return;
+            if (!_conNetworkCatWords[cat.key]) _conNetworkCatWords[cat.key] = [];
+            if (!_conNetworkAiWords[cat.key]) _conNetworkAiWords[cat.key] = new Set();
+            added.forEach(w => {
+              _conNetworkCatWords[cat.key].push(w);
+              _conNetworkAiWords[cat.key].add(w.toLowerCase());
+            });
+            conRenderNetworkCategoryRow(row, cat, _conNetworkCatWords[cat.key], node, wordStr, aiBar);
+          });
+          toggleLabel.appendChild(aiCatBtn);
+        }
         row.appendChild(toggleLabel);
 
         if (hasAny) {

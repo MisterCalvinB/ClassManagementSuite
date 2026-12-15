@@ -55,7 +55,7 @@
         } else if (f.kind === 'keyvalue') {
           if (Array.isArray(src[f.key])) {
             data[f.key] = src[f.key].map(function (p) {
-              return { key: String((p && (p.key || p.left || p.prompt)) || ''), value: String((p && (p.value || p.right || p.analysis)) || '') };
+              return { left: String((p && (p.left || p.key || p.prompt)) || ''), right: String((p && (p.right || p.value || p.analysis)) || '') };
             });
           }
         } else if (f.kind === 'table') {
@@ -84,13 +84,19 @@
     };
   }
 
-  function _getContext() {
+  function _getContext(targetChapterId) {
     var app = global.RbApp;
     if (!app || !app.state) return {};
     var st = app.state;
     var subj = st.activeSubjectId && typeof app._getSubjectById === 'function' ? app._getSubjectById(st.activeSubjectId) : null;
     var man = st.activeManual;
-    var ch = (man && typeof app._getActiveChapter === 'function') ? app._getActiveChapter() : null;
+    var ch = null;
+    if (man && targetChapterId && Array.isArray(man.chapters)) {
+      ch = man.chapters.find(function (c) { return c.id === targetChapterId; }) || null;
+    }
+    if (!ch && man && typeof app._getActiveChapter === 'function') {
+      ch = app._getActiveChapter();
+    }
     return {
       inEditor: Boolean(man),
       subjectId: st.activeSubjectId || (man && man.subjectId) || '',
@@ -116,7 +122,7 @@
     }
 
     opts = opts || {};
-    var ctx = _getContext();
+    var ctx = _getContext(opts.targetChapterId);
     var fromLibrary = Boolean(opts.fromLibrary || !ctx.inEditor);
     var app = global.RbApp;
     var man = app && app.state && app.state.activeManual;
@@ -134,6 +140,7 @@
         }
       }
     }
+    var targetChapterId = targetChapter ? targetChapter.id : (opts.targetChapterId || '');
     var isTargetingExisting = Boolean(targetModule || targetChapter);
     var customTypes = (app && app.state && app.state.index && app.state.index.customModuleTypes) || [];
     var allTypes = global.RbModuleTypes.getAllTypes(customTypes);
@@ -179,7 +186,7 @@
         sourceText: (targetChapter && !targetModule && targetChapter.summary) ? targetChapter.summary : ''
       },
       getContextSummary: function () {
-        var c = _getContext();
+        var c = _getContext(targetChapterId);
         var pills = [];
         if (c.subjectName) pills.push('Subject: ' + c.subjectName);
         if (c.manualTitle) pills.push('Manual: ' + c.manualTitle);
@@ -242,7 +249,7 @@
         return null;
       },
       buildPrompt: function (values, mode, depth, useContext) {
-        var c = useContext ? _getContext() : {};
+        var c = useContext ? _getContext(targetChapterId) : {};
         var isStructure = depth === 'structure';
         var langNames = { en: 'English', fr: 'French', de: 'German', it: 'Italian' };
         var langName = langNames[values.language] || 'English';
@@ -259,18 +266,33 @@
         }
 
         var systemPrompt = 'You are an expert textbook and reference guide author. Output strictly valid JSON in ' + langName + '.';
+        if (global.SlmService && typeof global.SlmService.resolveSystemPrompt === 'function') {
+          var customSys = String(global.SlmService.resolveSystemPrompt('reference-builder') || '').trim();
+          if (customSys) systemPrompt += '\n\nAdditional teacher instructions:\n' + customSys;
+        }
+        var rawSource = String(values.sourceText || '');
+        var trimmedSource = rawSource.slice(0, 1400);
+        var truncNotice = rawSource.length > 1400 ? _t('aiGenSourceTrimmed', 'Source text trimmed to 1400 chars') : '';
+
         if (mode === 'block') {
           var mType = values.moduleType || 'definition';
+          var mDef = global.RbModuleTypes.getTypeById(mType, customTypes || []);
+          var customSchemaHint = '';
+          if (mDef && mDef.isCustom && Array.isArray(mDef.fields) && mDef.fields.length) {
+            customSchemaHint = ' Custom type "' + mType + '" data keys: {' + mDef.fields.map(function (f) {
+              return '"' + f.key + '": ' + (f.kind === 'list' ? '[string]' : f.kind === 'keyvalue' ? '[{left,right}]' : f.kind === 'table' ? '{headers:[],rows:[[]]}' : 'string');
+            }).join(', ') + '}.';
+          }
           var userPromptBlock = [
             'Generate 1 reference module of typeId "' + mType + '" in ' + langName + ' on topic: "' + (values.topic || 'Concept') + '".',
             values.level ? ('Target level: ' + values.level) : '',
             ctxLines.length ? ('Context:\n' + ctxLines.join('\n')) : '',
-            values.sourceText ? ('Notes:\n' + values.sourceText.slice(0, 1400)) : '',
+            trimmedSource ? ('Notes:\n' + trimmedSource) : '',
             isStructure
               ? 'STRUCTURE ONLY: Return JSON object { "typeId": "' + mType + '", "title": string }. Leave data empty.'
-              : 'Return JSON object { "typeId": "' + mType + '", "title": string, "data": object } where data matches the type (e.g. definition:{term,body}, rule:{body,exceptions:[]}, example:{body,pairs:[{key,value}]}, procedure:{steps:[],body}, table:{table:{headers:[],rows:[[]]},caption}, tip/warning/summary:{body}).'
+              : 'Return JSON object { "typeId": "' + mType + '", "title": string, "data": object } where data matches the type (e.g. definition:{term,body}, rule:{body,exceptions:[]}, example:{body,pairs:[{left,right}]}, procedure:{steps:[],body}, table:{table:{headers:[],rows:[[]]},caption}, tip/warning/summary:{body}).' + customSchemaHint
           ].filter(Boolean).join('\n');
-          return { systemPrompt: systemPrompt, userPrompt: userPromptBlock, expectObject: true, maxNewTokens: isStructure ? 200 : 750 };
+          return { systemPrompt: systemPrompt, userPrompt: userPromptBlock, expectObject: true, maxNewTokens: isStructure ? 200 : 750, truncationNotice: truncNotice };
         }
 
         var modCnt = Math.max(2, Math.min(10, Number(values.moduleCount) || 5));
@@ -279,13 +301,13 @@
           values.level ? ('Target level: ' + values.level) : '',
           'Include ' + modCnt + ' well-structured modules using typeId from: ' + validTypes + '.',
           ctxLines.length ? ('Context:\n' + ctxLines.join('\n')) : '',
-          values.sourceText ? ('Notes:\n' + values.sourceText.slice(0, 1400)) : '',
+          trimmedSource ? ('Notes:\n' + trimmedSource) : '',
           isStructure
             ? 'STRUCTURE ONLY: Return JSON object { "title": string, "subtitle": string, "summary": string, "modules": [ { "typeId": string, "title": string } ] }. Do NOT fill module body or data.'
             : 'Return JSON object { "title": string, "subtitle": string, "summary": string, "modules": [ { "typeId": string, "title": string, "data": object } ] }.'
         ].filter(Boolean).join('\n');
 
-        return { systemPrompt: systemPrompt, userPrompt: userPromptFull, expectObject: true, maxNewTokens: isStructure ? 550 : 1500 };
+        return { systemPrompt: systemPrompt, userPrompt: userPromptFull, expectObject: true, maxNewTokens: isStructure ? 550 : 1500, truncationNotice: truncNotice };
       },
       normalizeResult: function (data, values, mode, depth) {
         if (!data || typeof data !== 'object') return null;
@@ -314,19 +336,19 @@
       renderPreview: function (norm, container, mode, depth) {
         var html = [];
         if (norm.mode === 'full') {
-          html.push('<div style="font-weight:800;font-size:0.92rem;margin-bottom:4px;">' + _esc(norm.title) + '</div>');
+          html.push('<div class="cmt-aigen-preview-title">' + _esc(norm.title) + '</div>');
           if (norm.subtitle || norm.summary) {
-            html.push('<div style="font-size:0.75rem;color:#555;margin-bottom:6px;">' + _esc(norm.subtitle || norm.summary) + '</div>');
+            html.push('<div class="cmt-aigen-preview-sub">' + _esc(norm.subtitle || norm.summary) + '</div>');
           }
         }
         norm.modules.forEach(function (m, idx) {
-          html.push('<div style="padding:6px 8px;margin-bottom:6px;background:#f5f5f0;border:1.5px solid #333;border-radius:6px;">');
-          html.push('<div style="display:flex;justify-content:space-between;font-weight:800;font-size:0.8rem;"><span>' + (idx + 1) + '. ' + _esc(m.title) + '</span><span>' + _esc(m.typeId) + '</span></div>');
+          html.push('<div class="cmt-aigen-preview-card">');
+          html.push('<div class="cmt-aigen-preview-row"><span>' + (idx + 1) + '. ' + _esc(m.title) + '</span><span class="cmt-aigen-preview-meta">' + _esc(m.typeId) + '</span></div>');
           if (depth !== 'structure' && m.data) {
             var snippet = m.data.term || m.data.body || (Array.isArray(m.data.steps) && m.data.steps[0]) || '';
-            if (snippet) html.push('<div style="font-size:0.74rem;color:#444;margin-top:2px;">' + _esc(String(snippet).slice(0, 140)) + '</div>');
+            if (snippet) html.push('<div class="cmt-aigen-preview-text">' + _esc(String(snippet).slice(0, 140)) + '</div>');
           } else if (depth === 'structure') {
-            html.push('<div style="font-size:0.7rem;color:#666;font-style:italic;margin-top:2px;">' + _esc(_t('rbAiSkeletonHint', 'Outline only — fill in module content after inserting.')) + '</div>');
+            html.push('<div class="cmt-aigen-preview-hint">' + _esc(_t('rbAiSkeletonHint', 'Outline only — fill in module content after inserting.')) + '</div>');
           }
           html.push('</div>');
         });
@@ -334,6 +356,14 @@
       },
       onApply: async function (norm, applyMode) {
         if (!app || !app.state) return false;
+        if (!norm.fromLibrary) {
+          var activeCh = (app.state.activeManual && typeof app._getActiveChapter === 'function') ? app._getActiveChapter() : null;
+          var willOverwrite = Boolean(targetModule) || (applyMode === 'replace' && norm.mode === 'full' && activeCh && Array.isArray(activeCh.modules) && activeCh.modules.length > 0);
+          if (willOverwrite && typeof global.showConfirm === 'function') {
+            var ok = await global.showConfirm(_t('rbAiConfirmReplace', 'Replace existing module/chapter content with the generated AI content?'));
+            if (!ok) return false;
+          }
+        }
         if (norm.fromLibrary) {
           var manualObj = global.RbStore.createManualObj({
             subjectId: app.state.activeSubjectId || '',

@@ -218,6 +218,14 @@
       }
     }
 
+    var anchorRect = null;
+    if (selectedNodes.length > 0 && selectedNodes[0].el) {
+      anchorRect = selectedNodes[0].el.getBoundingClientRect();
+    } else if (selectedNotes.length > 0) {
+      var noteEl = document.querySelector('.con-word-note[data-id="' + selectedNotes[0].id + '"]');
+      if (noteEl) anchorRect = noteEl.getBoundingClientRect();
+    }
+
     var selectedText = typeof ov.selectedText === 'string' ? ov.selectedText.trim() : '';
     if (selectedText) {
       var selectedTextSnippet = _trimAtWordBoundary(selectedText, 700);
@@ -255,14 +263,6 @@
     var ctxParts = [];
     if (words.length > 0) ctxParts.push('Selected word(s): ' + words.map(function (w) { return '"' + w + '"'; }).join(', '));
     if (noteSnippets.length > 0) ctxParts.push('Selected note: "' + noteSnippets.join('" | "') + '"');
-
-    var anchorRect = null;
-    if (selectedNodes.length > 0 && selectedNodes[0].el) {
-      anchorRect = selectedNodes[0].el.getBoundingClientRect();
-    } else if (selectedNotes.length > 0) {
-      var noteEl = document.querySelector('.con-word-note[data-id="' + selectedNotes[0].id + '"]');
-      if (noteEl) anchorRect = noteEl.getBoundingClientRect();
-    }
 
     return {
       nodes: selectedNodes,
@@ -680,6 +680,11 @@
             _addNodesToBoard(msg.text, msg.html || msg.text, null, null);
           }
         });
+        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+          window.addEventListener('beforeunload', function () {
+            try { ch.close(); } catch (_) {}
+          }, { once: true });
+        }
       }
       var pendingRaw = localStorage.getItem('cmt-ai-pending-board-note');
       if (pendingRaw) {

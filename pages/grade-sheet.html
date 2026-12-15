@@ -30,6 +30,7 @@
   <script src="../js/shared/export-lang-service.js"></script>
   <script src="../js/shared/slm-service.js"></script>
   <script src="../js/shared/slm-model-modal.js"></script>
+  <script src="../js/shared/ai-warning-banner.js"></script>
   <script src="../js/shared/ai-system-prompt-modal.js"></script>
   <script src="../js/shared/ai-studio-popover.js"></script>
   <script>
@@ -2773,13 +2774,13 @@
   </div>
 
   <!-- ── AI TEST REPORT MODAL ── -->
-  <div id="gs-ai-report-overlay" class="crit-popup-overlay hidden" style="z-index: 10650;">
+  <div id="gs-ai-report-overlay" class="crit-popup-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="gs-ai-report-title" style="z-index: 10650;">
     <div class="crit-popup gs-ai-report-modal">
       <div class="gs-ai-report-header">
         <div class="gs-ai-report-title-wrap">
           <span class="gs-ai-report-icon-box"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /></span>
           <span id="gs-ai-report-title" class="crit-popup-title" data-i18n="gsAiReportTitle">AI Test Report</span>
-          <span id="gs-ai-report-mode-badge" class="gs-ai-mode-badge is-fallback"></span>
+          <span id="gs-ai-report-mode-badge" class="gs-ai-mode-badge is-fallback" aria-live="polite"></span>
           <span id="gs-ai-report-saved-badge" class="gs-ai-saved-badge hidden" data-i18n="gsAiReportSavedBadge">Saved</span>
         </div>
         <button id="gs-ai-report-close" class="btn btn-sm" type="button" aria-label="Close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /></button>
@@ -2803,7 +2804,7 @@
 
       <div class="gs-ai-report-body">
         <div id="gs-ai-report-preview" class="gs-ai-report-preview"></div>
-        <textarea id="gs-ai-report-editor" class="gs-ai-report-editor hidden" rows="16"></textarea>
+        <textarea id="gs-ai-report-editor" class="gs-ai-report-editor hidden" rows="16" aria-label="Edit Markdown"></textarea>
       </div>
 
       <div class="gs-ai-report-footer">
@@ -2899,6 +2900,7 @@
   <script src="../js/grade-sheet/gs-exports-reports.js"></script>
   <script src="../js/grade-sheet/gs-picture-export.js"></script>
   <script src="../js/shared/ai-report-options.js"></script>
+  <script src="../js/shared/ai-report-helpers.js"></script>
   <script src="../js/grade-sheet/gs-ai-report.js"></script>
   <script src="../js/pages/grade-sheet.js"></script>
 <!-- Credits Modal -->

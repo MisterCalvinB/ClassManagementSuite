@@ -776,6 +776,14 @@
   "slmLlamaDownloadSuccess": "llama.cpp-Engine installiert und bereit!",
   "slmLlamaRemoveConfirm": "Heruntergeladene llama.cpp-Engine aus user/tools/llama entfernen?",
   "aisReasoningLabel": "Denkprozess",
+  "aiWarnUnderpoweredBody": "Das aktive Modell ({model}, {activeParams}) liegt unter dem Minimum von {minParams} für diese Aufgabe und kann halluzinieren oder ungenaue Ergebnisse liefern. Prüfen Sie die Ausgabe sorgfältig oder wechseln Sie zu {recommendedParams}+.",
+  "aiWarnNoModelBody": "Kein lokales KI-Modell aktiv. Wählen Sie ein Modell mit mindestens {minParams} Parametern für zuverlässige Ergebnisse.",
+  "aiWarnUnknownSizeBody": "Die Parameteranzahl des Modells ist unbekannt. Für diese Aufgabe werden {minParams}+ Parameter empfohlen, um Halluzinationen zu minimieren — überprüfen Sie die Ausgabe immer.",
+  "aiWarnHallucinationNote": "Lokale KI ({activeParams}) kann dennoch halluzinieren oder Fehler machen — prüfen Sie generierte Inhalte immer vor der Verwendung.",
+  "aiWarnSwitchModelBtn": "Modell wechseln",
+  "slmTaskThresholdBanner": "Für diese Aufgabe werden mindestens {minParams} Parameter empfohlen, um Halluzinationen zu reduzieren.",
+  "slmRecommendedForTask": "Für Aufgabe empfohlen",
+  "slmBelowTaskThreshold": "Kann bei dieser Aufgabe halluzinieren",
   "lmLinksTitle": "Links und Tags",
   "lmTagsSection": "Tags",
   "lmExistingTags": "Verfügbare System-Tags",
@@ -4454,5 +4462,11 @@
   "aiGenModalStopped": "Erstellung gestoppt.",
   "aiGenModalReadyPreview": "Vorschau bereit. Prüfen und unten einfügen.",
   "aiGenModalParseError": "Keine gültige Struktur generiert. Erneut versuchen oder Eingabe vereinfachen.",
-  "aiGenModalSlmMissing": "SLM-Dienst ist nicht verfügbar."
+  "aiGenModalSlmMissing": "SLM-Dienst ist nicht verfügbar.",
+  "aiGenSourceTrimmed": "Quelltext auf Kontextlimit gekürzt",
+  "tcAiConfirmReplace": "Vorhandenen Übungs-/Testinhalt durch den KI-generierten Inhalt ersetzen?",
+  "lcAiConfirmReplace": "Vorhandenen Phasen-/Lektionsinhalt durch den KI-generierten Inhalt ersetzen?",
+  "rbAiConfirmReplace": "Vorhandenen Modul-/Kapitelinhalt durch den KI-generierten Inhalt ersetzen?",
+  "aisSysMgrEmptyPrompt": "Bitte geben Sie vor dem Speichern einen System-Prompt ein.",
+  "aisSysMgrConfirmDelete": "Diesen System-Prompt löschen?"
 });

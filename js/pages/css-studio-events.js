@@ -60,6 +60,12 @@
         if (global.CssStudioDetach) global.CssStudioDetach.redockAndClose();
       },
       'btn-add-rule': function () { app().addQuickCssRule(); },
+      csAiGenBtn: function () {
+        if (global.DevFeatures && typeof global.DevFeatures.isEnabled === 'function' && !global.DevFeatures.isEnabled('aiCssStudio')) return;
+        if (global.CssStudioAi && typeof global.CssStudioAi.open === 'function') {
+          global.CssStudioAi.open();
+        }
+      },
       'btn-css-helper': function () {
         if (global.DeCssHelper && typeof global.DeCssHelper.open === 'function') {
           global.DeCssHelper.open('properties');

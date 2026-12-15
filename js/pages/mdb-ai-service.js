@@ -636,6 +636,81 @@
         '"soundType" must be one of: "none", "whitenoise", "binaural", "custom_audio".',
         '"soundVol" must be an integer between 0 and 100.'
       ]
+    },
+    references: {
+      title: 'Reference Manuals & Study Guides',
+      badge: 'Reference Manuals',
+      badgeColor: '#5b8fcc',
+      guide: 'Generates structured reference manual entries with manual title, topic, module title, CEFR level, sub-discipline, and clear explanatory content.',
+      topicLabel: 'Subject, Grammar Topic, or Reference Concept',
+      topicPlaceholder: 'e.g., Passive Voice, Essay Structure, Literary Devices, Verb Tenses...',
+      textLabel: 'Source Notes or Lesson Handout',
+      textPlaceholder: 'Paste notes, syllabus outlines, or handouts to convert into structured reference entries...',
+      focusPlaceholder: 'e.g., Focus on concise rules, clear examples, B1-B2 learner-friendly explanations...',
+      defaultCount: 3,
+      showCefr: true,
+      defaultCefr: 'B1',
+      presets: [
+        { label: 'Grammar Reference', val: 'Passive Voice & Reported Speech Reference' },
+        { label: 'Academic Writing', val: 'Essay Structure, Thesis Statements & Linking Words' },
+        { label: 'Literary Analysis', val: 'Rhetorical & Literary Devices Reference Guide' },
+        { label: 'Speaking Strategies', val: 'Oral Presentation & Debate Phrases Guide' }
+      ],
+      schemaInstructions: [
+        'Each record MUST include: "id", "manualTitle", "topic", "moduleTitle", "typeId", "level", "year", "subDiscipline", "content".',
+        '"topic", "moduleTitle", and "content" must be non-empty strings.',
+        '"level" should be a CEFR level (A1-C2) or "".'
+      ]
+    },
+    rolebanks: {
+      title: 'Classroom Student & Team Roles',
+      badge: 'Class Roles',
+      badgeColor: '#6abf8e',
+      guide: 'Generates classroom and group-work student roles with clear role titles and concise explanations of responsibilities.',
+      topicLabel: 'Classroom Activity, Group Dynamic, or Role Theme',
+      topicPlaceholder: 'e.g., Group Project Roles, Debate Team Roles, Lab Safety Roles, Peer Review...',
+      textLabel: 'Activity Instructions or Group Guidelines',
+      textPlaceholder: 'Paste group-work guidelines or lesson instructions to extract student roles from...',
+      focusPlaceholder: 'e.g., Focus on inclusive roles, clear student-friendly responsibilities, 1-2 sentence explanations...',
+      defaultCount: 4,
+      showCefr: false,
+      defaultCefr: 'Any',
+      presets: [
+        { label: 'Group Discussion', val: 'Collaborative Group Discussion & Seminar Roles' },
+        { label: 'Project & Research', val: 'Team Research Project & Presentation Roles' },
+        { label: 'Peer Editing', val: 'Writing Workshop & Peer Feedback Roles' },
+        { label: 'Classroom Helpers', val: 'Daily Classroom Management & Helper Roles' }
+      ],
+      schemaInstructions: [
+        'Each record MUST include: "role" and "explanation".',
+        '"role" must be a concise role title (string).',
+        '"explanation" must clearly describe the student responsibilities (string).'
+      ]
+    },
+    reporttemplates: {
+      title: 'Grade Sheet Report Templates',
+      badge: 'Report Templates',
+      badgeColor: '#8b7cc2',
+      guide: 'Generates customizable HTML/CSS report card and assessment feedback templates for tests, semesters, or full-year summaries.',
+      topicLabel: 'Report Purpose, Assessment Type, or Layout Style',
+      topicPlaceholder: 'e.g., Semester Progress Report, Oral Exam Feedback Sheet, Compact Test Summary...',
+      textLabel: 'Grading Criteria or Report Requirements',
+      textPlaceholder: 'Paste report requirements or sections you want included in the HTML template...',
+      focusPlaceholder: 'e.g., Focus on clean print-friendly HTML, clear headings, Light Neobrutalist borders...',
+      defaultCount: 2,
+      showCefr: false,
+      defaultCefr: 'Any',
+      presets: [
+        { label: 'Semester Report', val: 'Clean Semester Progress & Competence Report Card' },
+        { label: 'Test Feedback', val: 'Individual Test Breakdown & Teacher Comment Sheet' },
+        { label: 'Oral Exam Sheet', val: 'Oral Examination Criteria & Rubric Feedback Report' },
+        { label: 'Annual Summary', val: 'End-of-Year Student Achievement Summary' }
+      ],
+      schemaInstructions: [
+        'Each record MUST include: "id", "name", "appliesTo", "htmlBody", "customCss".',
+        '"appliesTo" must be one of: "all", "test", "semester", "year".',
+        '"htmlBody" must contain clean semantic HTML using classes (no inline styles).'
+      ]
     }
   };
 
@@ -770,19 +845,23 @@
     if (typeKey === 'wordbanks') return 'word';
     if (typeKey === 'quotebanks') return 'quote';
     if (typeKey === 'dictations') return 'title';
-    if (typeKey === 'grammarbanks') return 'rule';
+    if (typeKey === 'grammarbanks') return 'topic';
     if (typeKey === 'gapfillbanks') return 'sentence';
-    if (typeKey === 'errorbanks') return 'sentence';
-    if (typeKey === 'sentencebanks') return 'sentence';
+    if (typeKey === 'errorbanks') return 'correct';
+    if (typeKey === 'sentencebanks') return 'title';
     if (typeKey === 'storybanks') return 'title';
-    if (typeKey === 'quizzes') return 'title';
+    if (typeKey === 'quizzes') return 'question';
+    if (typeKey === 'references') return 'topic';
     if (typeKey === 'testbanks') return 'title';
     if (typeKey === 'competences' || typeKey === 'descriptors') return 'title';
+    if (typeKey === 'phases') return 'title';
     if (typeKey === 'criteria') return 'name';
-    if (typeKey === 'phases') return 'name';
-    if (typeKey === 'chips') return 'label';
-    if (typeKey === 'badgebanks') return 'name';
+    if (typeKey === 'scales') return 'label';
+    if (typeKey === 'chips') return 'type';
+    if (typeKey === 'badgebanks') return 'label';
     if (typeKey === 'modebanks') return 'name';
+    if (typeKey === 'rolebanks') return 'role';
+    if (typeKey === 'reporttemplates') return 'name';
     return 'title';
   }
 
@@ -1945,7 +2024,7 @@
           status: stepStatus
         });
         if (usesAi) {
-          var recLabel = rec[primaryKey] || rec.word || rec.title || rec.name || ('#' + (i + 1));
+          var recLabel = rec[primaryKey] || rec.word || rec.title || rec.name || rec.role || rec.label || rec.topic || rec.question || ('#' + (i + 1));
           mdbUpdateAiProgressPopover({
             status: '[' + (i + 1) + ' / ' + total + '] ' + pct + '% — ' + recLabel,
             meta: requestedFields.join(', '),
@@ -2401,6 +2480,10 @@
     options = options || {};
     var modal = document.getElementById('ai-studio-bg');
     if (!modal) return;
+    var warnHost = document.getElementById('mdb-ai-warn-banner-host');
+    if (warnHost && global.AiWarningBanner && typeof global.AiWarningBanner.mount === 'function') {
+      global.AiWarningBanner.mount(warnHost, { taskId: 'mdb-autofill', compact: true });
+    }
 
     var typeKey = (window.S && window.S.typeKey) || 'wordbanks';
     var typeCfg = mdbGetTypeConfig(typeKey);
@@ -3053,8 +3136,8 @@
           resWrap.style.display = 'block';
           var primaryKey = mdbGetPrimaryFieldKey(window.S ? window.S.typeKey : 'wordbanks');
           listEl.innerHTML = res.records.map(function (r, i) {
-            var title = r[primaryKey] || r.word || r.title || r.quote || r.sentence || ('Item ' + (i + 1));
-            var sub = r.definition || r.explanation || r.level || r.theme || '';
+            var title = r[primaryKey] || r.word || r.title || r.name || r.role || r.label || r.topic || r.question || r.quote || r.sentence || ('Item ' + (i + 1));
+            var sub = r.definition || r.explanation || r.content || r.meaning || r.subtitle || r.level || r.theme || '';
             return [
               '<div style="border:1.5px solid #333;border-radius:6px;padding:8px 10px;background:#fff;box-shadow:2px 2px 0 #555;">',
               '  <div style="font-weight:800;font-size:0.82rem;color:#1e1e1e;">' + _escapeHtml(title) + '</div>',

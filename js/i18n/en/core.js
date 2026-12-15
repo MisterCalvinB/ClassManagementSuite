@@ -684,6 +684,14 @@
   "slmLlamaDownloadSuccess": "llama.cpp engine installed and ready!",
   "slmLlamaRemoveConfirm": "Remove the downloaded llama.cpp engine from user/tools/llama?",
   "aisReasoningLabel": "Reasoning",
+  "aiWarnUnderpoweredBody": "Active model ({model}, {activeParams}) is below the {minParams} minimum for this task and may hallucinate or produce inaccurate output. Review results carefully or switch to {recommendedParams}+.",
+  "aiWarnNoModelBody": "No local AI model is active. Select a model with at least {minParams} parameters for reliable results.",
+  "aiWarnUnknownSizeBody": "Model parameter count is unknown. For this task, {minParams}+ parameters are recommended to minimize hallucinations — always verify generated output.",
+  "aiWarnHallucinationNote": "Local AI ({activeParams}) can still hallucinate or make mistakes — always review generated content before using it.",
+  "aiWarnSwitchModelBtn": "Switch Model",
+  "slmTaskThresholdBanner": "Current task recommends at least {minParams} parameters to reduce hallucinations.",
+  "slmRecommendedForTask": "Recommended for task",
+  "slmBelowTaskThreshold": "May hallucinate on this task",
   "lmLinksTitle": "Links and Tags",
   "lmTagsSection": "Tags",
   "lmExistingTags": "Available System Tags",
@@ -4453,5 +4461,11 @@
   "aiGenModalStopped": "Generation stopped.",
   "aiGenModalReadyPreview": "Preview ready. Review and insert below.",
   "aiGenModalParseError": "Could not generate valid structured output. Try again or simplify the prompt.",
-  "aiGenModalSlmMissing": "SLM service is not available."
+  "aiGenModalSlmMissing": "SLM service is not available.",
+  "aiGenSourceTrimmed": "Source text trimmed to fit context",
+  "tcAiConfirmReplace": "Replace existing exercise/test content with the generated AI content?",
+  "lcAiConfirmReplace": "Replace existing phase/lesson content with the generated AI content?",
+  "rbAiConfirmReplace": "Replace existing module/chapter content with the generated AI content?",
+  "aisSysMgrEmptyPrompt": "Please enter a system prompt before saving.",
+  "aisSysMgrConfirmDelete": "Delete this system prompt?"
 });

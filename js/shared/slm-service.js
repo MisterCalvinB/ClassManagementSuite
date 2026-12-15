@@ -248,7 +248,14 @@
             for (var mi = 0; mi < res.models.length; mi++) {
               var mod = res.models[mi];
               if (mod && mod.id) {
+                var parsedParams = typeof mod.paramsB === 'number'
+                  ? mod.paramsB
+                  : parseParamsBillions((mod.name || '') + ' ' + (mod.id || ''));
                 modelMetaMap[mod.id] = {
+                  id: mod.id,
+                  name: mod.name || mod.id,
+                  tier: mod.tier || '',
+                  paramsB: parsedParams,
                   backend: mod.backend || 'onnx',
                   ggufFile: mod.ggufFile || '',
                   dtype: mod.dtype || 'q8',
@@ -348,9 +355,7 @@
     if (activeModelId === modelId) {
       activeModelId = res.activeModel || '';
       try { localStorage.setItem('cmt-active-slm-model', activeModelId); } catch (_) {}
-      if (worker) {
-        worker.postMessage({ type: 'dispose' });
-      }
+      dispose();
     }
     return res;
   }
@@ -462,12 +467,13 @@
 
         if (options.signal && typeof options.signal.addEventListener === 'function') {
           if (options.signal.aborted) {
-            abort(requestId);
-          } else {
-            options.signal.addEventListener('abort', function () {
-              abort(requestId);
-            }, { once: true });
+            delete pendingRequests[requestId];
+            resolve({ ok: false, aborted: true, error: 'Aborted' });
+            return;
           }
+          options.signal.addEventListener('abort', function () {
+            abort(requestId);
+          }, { once: true });
         }
 
         w.postMessage({
@@ -698,74 +704,6 @@
       return recoveredList;
     }
 
-    // 4. Line-based / bullet-point fallback parsing if model output prose list instead of JSON
-    var lines = rawText.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
-    var fallbackItems = [];
-    var currentItem = null;
-    var BLACKLIST_KEYS = new Set([
-      'title', 'width', 'height', 'style', 'border', 'color', 'background',
-      'margin', 'padding', 'font', 'type', 'version', 'task', 'database',
-      'system', 'user', 'assistant', 'role', 'status', 'error', 'warning',
-      'note', 'notes', 'instruction', 'instructions', 'rule', 'rules',
-      'schema', 'format', 'code', 'class', 'id', 'count', 'level', 'model',
-      'table', 'column', 'columns', 'row', 'rows', 'property', 'properties',
-      'key', 'keys', 'value', 'values', 'target', 'view', 'size',
-      'english', 'german', 'french', 'italian', 'spanish', 'portuguese', 'russian', 'chinese', 'japanese', 'latin',
-      'examplesentence', 'sentence', 'sentences', 'translation', 'translations', 'equivalent',
-      'topic', 'theme', 'concept', 'concepts', 'definition', 'definitions', 'meaning',
-      'synonym', 'synonyms', 'antonym', 'antonyms', 'hypernym', 'hyponym', 'partofspeech'
-    ]);
-
-    lines.forEach(function (line) {
-      // Matches "1. Word: Concept" or "- word: Concept" or "Word: Concept"
-      var kvMatch = line.match(/^(?:[-*•\d.]+\s*)?([a-zA-Z_]+)\s*[:=-]\s*(.+)$/);
-      if (kvMatch) {
-        var k = kvMatch[1].toLowerCase().trim();
-        var v = kvMatch[2].replace(/^["']|["']$/g, '').trim();
-        if (k === 'word' || k === 'term' || k === 'label') {
-          var vLower = v.toLowerCase();
-          if (v.length >= 2 && v.length <= 35 && v.split(/\s+/).length <= 4 && !BLACKLIST_KEYS.has(vLower) && !/example\s*sentence|illustrat|translation|equivalent/i.test(v)) {
-            if (currentItem && currentItem.word) fallbackItems.push(currentItem);
-            currentItem = { word: v, relation: 'related', pos: 'noun', def: '' };
-          }
-        } else if (k === 'relation' || k === 'link' || k === 'type') {
-          if (currentItem) currentItem.relation = v;
-        } else if (k === 'pos' || k === 'partofspeech') {
-          if (currentItem) currentItem.pos = v;
-        } else if (k === 'def' || k === 'definition') {
-          if (currentItem) currentItem.def = v;
-        } else if (!BLACKLIST_KEYS.has(k) && /^[A-Za-z\s'-]{2,35}$/.test(kvMatch[1].trim()) && v.length > 2) {
-          // The key itself is the word! (e.g. "Metaphor: A figure of speech")
-          var candidateWord = kvMatch[1].trim();
-          var candLower = candidateWord.toLowerCase();
-          if (!BLACKLIST_KEYS.has(candLower) && candidateWord.split(/\s+/).length <= 4 && !/example\s*sentence|illustrat|translation|equivalent/i.test(candidateWord)) {
-            if (currentItem && currentItem.word) fallbackItems.push(currentItem);
-            currentItem = { word: candidateWord, relation: 'related', pos: 'noun', def: v };
-          }
-        }
-      } else {
-        // Matches "1. Concept (noun): Definition"
-        var bulletMatch = line.match(/^(?:[-*•\d.]+\s*)?([A-Za-z\s'-]{2,30})(?:\s*\(([^)]+)\))?\s*[:–-]\s*(.+)$/);
-        if (bulletMatch) {
-          var candWord = bulletMatch[1].trim();
-          var candLower = candWord.toLowerCase();
-          if (!BLACKLIST_KEYS.has(candLower) && candWord.split(/\s+/).length <= 4 && !/example\s*sentence|illustrat|translation|equivalent/i.test(candWord)) {
-            if (currentItem && currentItem.word) fallbackItems.push(currentItem);
-            currentItem = {
-              word: candWord,
-              relation: 'related',
-              pos: (bulletMatch[2] || 'noun').trim(),
-              def: (bulletMatch[3] || '').trim()
-            };
-          }
-        }
-      }
-    });
-    if (currentItem && currentItem.word) fallbackItems.push(currentItem);
-    if (fallbackItems.length > 0) {
-      return fallbackItems;
-    }
-
     console.warn('[SlmService] Failed to extract JSON from raw SLM output:\n', rawText);
     return null;
   }
@@ -790,6 +728,8 @@
       maxNewTokens: options.maxNewTokens || 512,
       temperature: typeof options.temperature === 'number' ? options.temperature : 0.2,
       doSample: options.doSample !== undefined ? options.doSample : false,
+      topK: options.topK,
+      repetitionPenalty: options.repetitionPenalty,
       stopOnJsonComplete: options.stopOnJsonComplete !== false,
       stopSequences: options.stopSequences || null,
       onToken: options.onToken,
@@ -1234,10 +1174,69 @@
     return { text: text, truncated: true };
   }
 
+  var KNOWN_MODEL_PARAMS_B = {
+    'slm-ultra': 0.36,
+    'slm-gemma3-270m': 0.27,
+    'slm-fast': 0.5,
+    'slm-qwen3-0.6b': 0.6,
+    'slm-gemma3-1b': 1.0,
+    'slm-balanced': 1.5,
+    'slm-qwen3-1.7b': 1.7,
+    'slm-smollm2-1.7b': 1.7,
+    'slm-deep': 1.8,
+    'slm-gguf-qwen25-1.5b': 1.5,
+    'slm-gguf-qwen25-3b': 3.0,
+    'slm-gguf-qwen3-4b': 4.0,
+    'slm-gguf-gemma3-4b': 4.0,
+    'slm-gguf-llama32-3b': 3.0,
+    'slm-gguf-eurollm-1.7b': 1.7
+  };
+
+  /**
+   * Parse parameter count in billions (e.g. "1.5B" -> 1.5, "360M" -> 0.36) from a model ID or name.
+   */
+  function parseParamsBillions(raw) {
+    if (!raw || typeof raw !== 'string') return null;
+    if (Object.prototype.hasOwnProperty.call(KNOWN_MODEL_PARAMS_B, raw)) {
+      return KNOWN_MODEL_PARAMS_B[raw];
+    }
+    var bMatch = raw.match(/(?:^|[^0-9a-zA-Z])(\d+(?:\.\d+)?)\s*b(?=$|[^0-9a-zA-Z])/i);
+    if (bMatch) {
+      var valB = parseFloat(bMatch[1]);
+      if (!isNaN(valB) && valB > 0 && valB < 1000) return valB;
+    }
+    var mMatch = raw.match(/(?:^|[^0-9a-zA-Z])(\d+(?:\.\d+)?)\s*m(?=$|[^0-9a-zA-Z])/i);
+    if (mMatch) {
+      var valM = parseFloat(mMatch[1]);
+      if (!isNaN(valM) && valM > 0 && valM < 10000) return Math.round((valM / 1000) * 1000) / 1000;
+    }
+    return null;
+  }
+
+  function getModelInfo(modelId) {
+    var id = modelId || activeModelId || '';
+    if (!id) return null;
+    var meta = modelMetaMap[id] || null;
+    var paramsB = (meta && typeof meta.paramsB === 'number')
+      ? meta.paramsB
+      : (Object.prototype.hasOwnProperty.call(KNOWN_MODEL_PARAMS_B, id)
+        ? KNOWN_MODEL_PARAMS_B[id]
+        : parseParamsBillions((meta && meta.name) ? meta.name : id));
+    return {
+      id: id,
+      name: (meta && meta.name) ? meta.name : id,
+      tier: (meta && meta.tier) ? meta.tier : '',
+      paramsB: paramsB,
+      backend: (meta && meta.backend) ? meta.backend : 'onnx'
+    };
+  }
+
   global.SlmService = {
     listAvailableModels: listAvailableModels,
     getStatus: getStatus,
     getActiveModel: function () { return activeModelId; },
+    getModelInfo: getModelInfo,
+    parseParamsBillions: parseParamsBillions,
     isReady: function () { return isModelReady; },
     isLoading: function () { return isModelLoading; },
     getLoadTiming: function () { return { loadStartedAt: loadStartedAt, lastLoadDurationMs: lastLoadDurationMs }; },

@@ -189,6 +189,10 @@
     var _genStartTime = 0;
     var _timerInterval = null;
     var _lastChipModelId = '';
+    var _lastOpenOptions = null;
+    var _activeRequestId = null;
+    var _speechListenersBound = false;
+    var _warnBanner = null;
 
     var DEFAULT_QUICK = [
       { key: 'meaning', label: function () { return _t('boardAiQuickMeaning', 'Meaning'); }, prompt: function () { return _t('boardAiQuickMeaningPrompt', 'Give a clear, simple definition of this word:'); } },
@@ -206,6 +210,9 @@
         Array.from(toggle.querySelectorAll('.cai-length-btn')).forEach(function (b) {
           b.classList.toggle('active', b.getAttribute('data-length') === _answerLength);
         });
+      }
+      if (_warnBanner && typeof _warnBanner.update === 'function') {
+        _warnBanner.update({ taskId: _answerLength === 'long' ? 'popover-long' : 'popover-brief' });
       }
     }
 
@@ -425,6 +432,7 @@
         '</div>',
         '<div class="cai-context-bar" data-cai="context-bar"><div class="cai-context-pills" data-cai="context-pills"></div><button type="button" class="cai-ctx-clear" data-cai="clear-ctx-btn">' + _escapeHtml(_t('boardAiClearBtn', 'Clear')) + '</button></div>',
         '<div class="cai-body">',
+        '  <div class="cai-warn-host" data-cai="warn-host"></div>',
         '  <div class="cai-quick-prompts" data-cai="quick-prompts"></div>',
         '  <textarea class="cai-textarea" data-cai="question-input" rows="2" placeholder="' + _escapeHtml(_t('boardAiAskPlaceholder', 'Ask a question…')) + '"></textarea>',
         '  <div class="cai-footer">',
@@ -454,6 +462,15 @@
 
       document.body.appendChild(pop);
       _popEl = pop;
+      if (global.AiWarningBanner && typeof global.AiWarningBanner.mount === 'function') {
+        var warnHost = _el('warn-host');
+        if (warnHost) {
+          _warnBanner = global.AiWarningBanner.mount(warnHost, {
+            taskId: _answerLength === 'long' ? 'popover-long' : 'popover-brief',
+            compact: true
+          });
+        }
+      }
       _renderQuickPills();
 
       _el('close-btn').addEventListener('click', closePopover);
@@ -593,29 +610,34 @@
           if (global.TtsService && global.TtsService.isSpeaking()) global.TtsService.stop();
           _popMicActive = true;
           micBtn.classList.add('is-recording');
-          global.SpeechTranscriber.on('onStateChange', function (st) {
-            if (st === 'idle' || st === 'error') {
+          if (!_speechListenersBound) {
+            _speechListenersBound = true;
+            global.SpeechTranscriber.on('onStateChange', function (st) {
+              if (st === 'idle' || st === 'error') {
+                _popMicActive = false;
+                var btn = _el('mic-btn');
+                if (btn) btn.classList.remove('is-recording');
+              }
+            });
+            global.SpeechTranscriber.on('onMicLevel', null);
+            global.SpeechTranscriber.on('onInterimResult', null);
+            global.SpeechTranscriber.on('onFinalResult', function (fullText, finalChunk) {
+              var text = String(finalChunk || fullText || '').trim();
+              if (!text) return;
+              var qIn = _el('question-input');
+              if (qIn) {
+                var prev = qIn.value.trim();
+                qIn.value = prev ? (prev + ' ' + text) : text;
+                qIn.focus();
+              }
+            });
+            global.SpeechTranscriber.on('onError', function (msg) {
               _popMicActive = false;
-              micBtn.classList.remove('is-recording');
-            }
-          });
-          global.SpeechTranscriber.on('onMicLevel', null);
-          global.SpeechTranscriber.on('onInterimResult', null);
-          global.SpeechTranscriber.on('onFinalResult', function (fullText, finalChunk) {
-            var text = String(finalChunk || fullText || '').trim();
-            if (!text) return;
-            var qIn = _el('question-input');
-            if (qIn) {
-              var prev = qIn.value.trim();
-              qIn.value = prev ? (prev + ' ' + text) : text;
-              qIn.focus();
-            }
-          });
-          global.SpeechTranscriber.on('onError', function (msg) {
-            _popMicActive = false;
-            micBtn.classList.remove('is-recording');
-            if (msg && typeof adapter.toast === 'function') adapter.toast(msg, true);
-          });
+              var btn = _el('mic-btn');
+              if (btn) btn.classList.remove('is-recording');
+              if (msg && typeof adapter.toast === 'function') adapter.toast(msg, true);
+            });
+          }
           var ok = await global.SpeechTranscriber.start({});
           if (!ok) {
             _popMicActive = false;
@@ -626,16 +648,23 @@
       _el('run-btn').addEventListener('click', askQuestion);
       _el('stop-btn').addEventListener('click', function () {
         _activeRunId++;
-        if (global.SlmService) global.SlmService.abort();
+        if (global.SlmService) {
+          if (_activeRequestId) {
+            global.SlmService.abort(_activeRequestId);
+            _activeRequestId = null;
+          } else {
+            global.SlmService.abort();
+          }
+        }
         _stopTimer();
         _setGenerating(false, _t('slmStatusReady', 'AI Ready'));
       });
       _el('continue-btn').addEventListener('click', continueAnswer);
       _el('use-as-ctx-btn').addEventListener('click', function () {
         if (!_lastAnswerText) return;
-        if (options && (options.answerLength === 'long' || options.answerLength === 'brief')) {
-        _setAnswerLength(options.answerLength);
-      }
+        if (_lastOpenOptions && (_lastOpenOptions.answerLength === 'long' || _lastOpenOptions.answerLength === 'brief')) {
+          _setAnswerLength(_lastOpenOptions.answerLength);
+        }
       _contextDismissed = false;
         _activeCtx = {
           pills: [{ label: _t('aisPrevOutputPill', 'Previous output'), isNote: true }],
@@ -750,6 +779,7 @@
     }
 
     async function openPopover(options, anchorEl) {
+      _lastOpenOptions = options || null;
       if (typeof adapter.dismissCompetingMenus === 'function') adapter.dismissCompetingMenus();
       var pop = _ensureDom();
       if (global.SlmService && typeof global.SlmService.getStudioConfig === 'function') {
@@ -933,7 +963,9 @@
             }
           }
         });
+        _activeRequestId = genPromise && genPromise.requestId ? genPromise.requestId : null;
         var res = await genPromise;
+        _activeRequestId = null;
         if (runId !== _activeRunId) return;
         if (res && res.aborted && !autoStoppedForCap) {
           flushAnswer();
@@ -998,7 +1030,7 @@
       _startTimer();
       _setGenerating(true, _t('slmStatusGenerating', 'Generating…'));
       try {
-        var res = await global.SlmService.generateText({
+        var contPromise = global.SlmService.generateText({
           messages: [
             { role: 'system', content: _lastSysPrompt || '' },
             { role: 'user', content: _lastUserPrompt || 'Answer the question.' },
@@ -1022,6 +1054,9 @@
             }
           }
         });
+        _activeRequestId = contPromise && contPromise.requestId ? contPromise.requestId : null;
+        var res = await contPromise;
+        _activeRequestId = null;
         if (runId !== _activeRunId) return;
         if (res && res.ok && res.text && _lastAnswerText === baseText) {
           var chunk = String(res.text || '').trim();

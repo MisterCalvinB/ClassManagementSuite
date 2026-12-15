@@ -776,6 +776,14 @@
   "slmLlamaDownloadSuccess": "Motore llama.cpp installato e pronto!",
   "slmLlamaRemoveConfirm": "Rimuovere il motore llama.cpp scaricato da user/tools/llama?",
   "aisReasoningLabel": "Ragionamento",
+  "aiWarnUnderpoweredBody": "Il modello attivo ({model}, {activeParams}) è inferiore al minimo di {minParams} per questa attività e può generare allucinazioni o errori. Controlla attentamente i risultati o passa a {recommendedParams}+.",
+  "aiWarnNoModelBody": "Nessun modello IA locale attivo. Seleziona un modello con almeno {minParams} parametri per risultati affidabili.",
+  "aiWarnUnknownSizeBody": "Il numero di parametri del modello è sconosciuto. Per questa attività si consigliano almeno {minParams}+ parametri per ridurre le allucinazioni — verifica sempre il risultato.",
+  "aiWarnHallucinationNote": "L'IA locale ({activeParams}) può comunque generare allucinazioni o errori — rivedi sempre il contenuto generato prima di usarlo.",
+  "aiWarnSwitchModelBtn": "Cambia modello",
+  "slmTaskThresholdBanner": "L'attività corrente consiglia almeno {minParams} parametri per ridurre le allucinazioni.",
+  "slmRecommendedForTask": "Consigliato per l'attività",
+  "slmBelowTaskThreshold": "Rischio di allucinazioni",
   "lmLinksTitle": "Collegamenti e Tag",
   "lmTagsSection": "Tag",
   "lmExistingTags": "Tag di sistema disponibili",
@@ -4454,5 +4462,11 @@
   "aiGenModalStopped": "Generazione interrotta.",
   "aiGenModalReadyPreview": "Anteprima pronta. Controlla e inserisci qui sotto.",
   "aiGenModalParseError": "Impossibile generare una struttura valida. Riprova o semplifica la richiesta.",
-  "aiGenModalSlmMissing": "Il servizio SLM non è disponibile."
+  "aiGenModalSlmMissing": "Il servizio SLM non è disponibile.",
+  "aiGenSourceTrimmed": "Testo sorgente ridotto per rientrare nel limite di contesto",
+  "tcAiConfirmReplace": "Sostituire il contenuto esistente dell'esercizio o della verifica con il contenuto generato dall'IA?",
+  "lcAiConfirmReplace": "Sostituire il contenuto esistente della fase o della lezione con il contenuto generato dall'IA?",
+  "rbAiConfirmReplace": "Sostituire il contenuto esistente del modulo o del capitolo con il contenuto generato dall'IA?",
+  "aisSysMgrEmptyPrompt": "Inserisci un prompt di sistema prima di salvare.",
+  "aisSysMgrConfirmDelete": "Eliminare questo prompt di sistema?"
 });

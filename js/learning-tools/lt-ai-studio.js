@@ -493,6 +493,10 @@
     }
     _syncTabUi();
     _refreshModelChip();
+    var warnHost = _el('lt-ai-warn-banner-host');
+    if (warnHost && global.AiWarningBanner && typeof global.AiWarningBanner.mount === 'function') {
+      global.AiWarningBanner.mount(warnHost, { taskId: 'lt-ai-studio', compact: true });
+    }
 
     var overlay = _el('lt-ai-studio-overlay');
     if (overlay) overlay.classList.add('open');

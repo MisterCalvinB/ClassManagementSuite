@@ -1402,7 +1402,13 @@
     { id: 'collocations', labelKey: 'drAiPillCollocations', label: 'Collocations & Patterns', section: 'Collocation & Statistical Patterns' }
   ];
 
+  let _drAiAbortController = null;
+
   function closeAiReport() {
+    if (_drAiAbortController) {
+      try { _drAiAbortController.abort(); } catch (_) {}
+      _drAiAbortController = null;
+    }
     const outEl = document.getElementById('dr-ai-summary-output');
     if (outEl) outEl.style.display = 'none';
   }
@@ -1565,6 +1571,8 @@
         prompt = metricsBlock + '\n\nWrite a clear, numbers-grounded interpretation report for a teacher.';
       }
 
+      _drAiAbortController = typeof AbortController === 'function' ? new AbortController() : null;
+      const ctrl = _drAiAbortController;
       const result = await global.SlmService.generateText({
         systemPrompt: sysPrompt,
         userPrompt: prompt,
@@ -1572,17 +1580,22 @@
         topK: 20,
         repetitionPenalty: 1.15,
         maxNewTokens: 420,
+        signal: ctrl ? ctrl.signal : undefined,
         onToken: (_tok, partial) => {
+          if (ctrl && ctrl.signal.aborted) return;
           if (bodyEl && partial) bodyEl.textContent = partial;
         }
       });
+      if (ctrl && ctrl.signal.aborted) return;
 
       const finalText = (result && result.text) ? result.text.trim() : '';
       state.aiSummaryText = finalText;
       if (bodyEl) bodyEl.textContent = finalText || _t('drAiNoOutput', 'No response generated.');
     } catch (err) {
+      if (_drAiAbortController && _drAiAbortController.signal.aborted) return;
       if (bodyEl) bodyEl.textContent = (err && err.message) ? err.message : 'Local AI generation failed.';
     } finally {
+      _drAiAbortController = null;
       if (btn) btn.disabled = false;
       if (optEl && global.AiReportOptions && typeof global.AiReportOptions.setBusy === 'function') {
         global.AiReportOptions.setBusy(optEl, false);
