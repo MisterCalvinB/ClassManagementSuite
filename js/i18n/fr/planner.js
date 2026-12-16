@@ -398,5 +398,20 @@
   "pl_exportDefaultClass": "Classe par défaut",
   "pl_exportWeightNormal": "Normal",
   "pl_exportWeightBold": "Gras",
-  "pl_exportMetaEntries": "{count} entrées"
+  "pl_exportMetaEntries": "{count} entrées",
+  "pl_icsDropHint": "Déposez un fichier .ics ici ou cliquez pour parcourir",
+  "pl_icsExportDone": "Calendrier ICS exporté",
+  "pl_subColor": "Couleur",
+  "pl_subEventCount": "{n} événement(s)",
+  "pl_subErrorLabel": "Erreur",
+  "pl_subEditBtn": "Modifier",
+  "pl_subDisableBtn": "Désactiver",
+  "pl_subEnableBtn": "Activer",
+  "pl_subDeleteBtn": "Supprimer",
+  "pl_subCorsHint": "Le navigateur a bloqué ce flux (CORS). Ouvrez le Planificateur dans l'application bureau pour synchroniser les flux externes.",
+  "pl_subUntitled": "Événement sans titre",
+  "pl_subMetaClass": "Classe",
+  "pl_subMetaType": "Type",
+  "pl_subMetaLocation": "Lieu",
+  "pl_subDetailHint": "Cet événement est synchronisé depuis un flux de calendrier externe. Cliquez ci-dessous pour le convertir en entrée locale modifiable."
 });

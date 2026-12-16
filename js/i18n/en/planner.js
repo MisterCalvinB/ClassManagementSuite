@@ -397,5 +397,20 @@
   "pl_exportDefaultClass": "Default Class",
   "pl_exportWeightNormal": "Normal",
   "pl_exportWeightBold": "Bold",
-  "pl_exportMetaEntries": "{count} entries"
+  "pl_exportMetaEntries": "{count} entries",
+  "pl_icsDropHint": "Drop an .ics file here or click to browse",
+  "pl_icsExportDone": "ICS calendar exported",
+  "pl_subColor": "Color",
+  "pl_subEventCount": "{n} event(s)",
+  "pl_subErrorLabel": "Error",
+  "pl_subEditBtn": "Edit",
+  "pl_subDisableBtn": "Disable",
+  "pl_subEnableBtn": "Enable",
+  "pl_subDeleteBtn": "Delete",
+  "pl_subCorsHint": "Browser CORS blocked this feed URL. Open Planner in the desktop app to sync external feeds.",
+  "pl_subUntitled": "Untitled Event",
+  "pl_subMetaClass": "Class",
+  "pl_subMetaType": "Type",
+  "pl_subMetaLocation": "Location",
+  "pl_subDetailHint": "This event is synchronized from an external calendar feed. Click below to convert it into an editable local planner entry."
 });

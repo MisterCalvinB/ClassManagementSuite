@@ -3861,6 +3861,22 @@ ipcMain.handle('app:fetch-url', async (event, request = {}) => {
   let clean = targetUrl;
   if (clean.startsWith('webcal://')) clean = 'https://' + clean.slice(9);
 
+  const MAX_BYTES = 10 * 1024 * 1024; // 10 MB safety cap
+
+  function isBlockedHost(hostname) {
+    const h = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
+    if (!h) return true;
+    if (h === 'localhost' || h.endsWith('.localhost') || h === '::1' || h === '0.0.0.0') return true;
+    if (/^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) || /^169\.254\./.test(h)) return true;
+    const m172 = h.match(/^172\.(\d+)\./);
+    if (m172) {
+      const oct = parseInt(m172[1], 10);
+      if (oct >= 16 && oct <= 31) return true;
+    }
+    if (/^(fc|fd|fe80)/i.test(h)) return true;
+    return false;
+  }
+
   return new Promise((resolve) => {
     function doFetch(curUrl, redirectCount = 0) {
       if (redirectCount > 5) {
@@ -3868,25 +3884,85 @@ ipcMain.handle('app:fetch-url', async (event, request = {}) => {
       }
       try {
         const urlObj = new URL(curUrl);
+        if (urlObj.protocol !== 'https:' && urlObj.protocol !== 'http:') {
+          return resolve({ ok: false, error: 'Unsupported URL protocol: ' + urlObj.protocol });
+        }
+        if (isBlockedHost(urlObj.hostname)) {
+          return resolve({ ok: false, error: 'Blocked local or private network address' });
+        }
         const client = urlObj.protocol === 'https:' ? require('https') : require('http');
+        const reqHeaders = {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) ClassManagementSuite/1.0',
+          'Accept': 'text/calendar, text/plain, */*',
+          'Accept-Encoding': 'gzip, deflate, br'
+        };
+        if (request.etag) reqHeaders['If-None-Match'] = String(request.etag);
+        if (request.lastModified) reqHeaders['If-Modified-Since'] = String(request.lastModified);
+
         const req = client.get(curUrl, {
-          headers: {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) ClassManagementSuite/1.0',
-            'Accept': 'text/calendar, text/plain, */*'
-          },
+          headers: reqHeaders,
           timeout: 20000
         }, (res) => {
           if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+            res.resume();
             const nextUrl = new URL(res.headers.location, curUrl).toString();
             return doFetch(nextUrl, redirectCount + 1);
           }
+          if (res.statusCode === 304) {
+            res.resume();
+            return resolve({
+              ok: true,
+              notModified: true,
+              status: 304,
+              etag: res.headers.etag || request.etag || '',
+              lastModified: res.headers['last-modified'] || request.lastModified || ''
+            });
+          }
           if (res.statusCode < 200 || res.statusCode >= 300) {
+            res.resume();
             return resolve({ ok: false, status: res.statusCode, error: `HTTP ${res.statusCode} ${res.statusMessage || ''}` });
           }
-          let data = '';
-          res.setEncoding('utf8');
-          res.on('data', chunk => { data += chunk; });
-          res.on('end', () => { resolve({ ok: true, content: data, status: res.statusCode }); });
+
+          const zlib = require('zlib');
+          const enc = String(res.headers['content-encoding'] || '').toLowerCase().trim();
+          let stream = res;
+          if (enc === 'gzip') stream = res.pipe(zlib.createGunzip());
+          else if (enc === 'deflate') stream = res.pipe(zlib.createInflate());
+          else if (enc === 'br' && typeof zlib.createBrotliDecompress === 'function') {
+            stream = res.pipe(zlib.createBrotliDecompress());
+          }
+
+          const chunks = [];
+          let totalBytes = 0;
+          let aborted = false;
+
+          stream.on('data', (chunk) => {
+            if (aborted) return;
+            const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+            totalBytes += buf.length;
+            if (totalBytes > MAX_BYTES) {
+              aborted = true;
+              req.destroy();
+              return resolve({ ok: false, error: 'Calendar feed exceeds 10 MB limit' });
+            }
+            chunks.push(buf);
+          });
+          stream.on('end', () => {
+            if (aborted) return;
+            const content = Buffer.concat(chunks).toString('utf8');
+            resolve({
+              ok: true,
+              content,
+              status: res.statusCode,
+              etag: res.headers.etag || '',
+              lastModified: res.headers['last-modified'] || ''
+            });
+          });
+          stream.on('error', (err) => {
+            if (aborted) return;
+            aborted = true;
+            resolve({ ok: false, error: err.message });
+          });
         });
 
         req.on('error', (err) => {

@@ -397,5 +397,20 @@
   "pl_exportDefaultClass": "Standardklasse",
   "pl_exportWeightNormal": "Normal",
   "pl_exportWeightBold": "Fett",
-  "pl_exportMetaEntries": "{count} Einträge"
+  "pl_exportMetaEntries": "{count} Einträge",
+  "pl_icsDropHint": ".ics-Datei hier ablegen oder zum Durchsuchen klicken",
+  "pl_icsExportDone": "ICS-Kalender exportiert",
+  "pl_subColor": "Farbe",
+  "pl_subEventCount": "{n} Termin(e)",
+  "pl_subErrorLabel": "Fehler",
+  "pl_subEditBtn": "Bearbeiten",
+  "pl_subDisableBtn": "Deaktivieren",
+  "pl_subEnableBtn": "Aktivieren",
+  "pl_subDeleteBtn": "Löschen",
+  "pl_subCorsHint": "Der Browser hat diesen Feed blockiert (CORS). Öffnen Sie den Planer in der Desktop-App, um externe Feeds zu synchronisieren.",
+  "pl_subUntitled": "Unbenannter Termin",
+  "pl_subMetaClass": "Klasse",
+  "pl_subMetaType": "Typ",
+  "pl_subMetaLocation": "Ort",
+  "pl_subDetailHint": "Dieser Termin wird aus einem externen Kalender-Feed synchronisiert. Klicken Sie unten, um ihn in einen bearbeitbaren lokalen Eintrag umzuwandeln."
 });

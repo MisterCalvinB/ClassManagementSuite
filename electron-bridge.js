@@ -336,13 +336,14 @@
     return getDesktopApi().migrateClassUuids();
   }
 
-  async function fetchUrl(url) {
+  async function fetchUrl(urlOrOpts) {
+    var req = (urlOrOpts && typeof urlOrOpts === 'object') ? urlOrOpts : { url: urlOrOpts };
     if (isElectron() && getDesktopApi() && typeof getDesktopApi().fetchUrl === 'function') {
-      return getDesktopApi().fetchUrl({ url });
+      return getDesktopApi().fetchUrl(req);
     }
     // Web fallback
     try {
-      let fetchUrl = String(url || '').trim();
+      let fetchUrl = String(req.url || '').trim();
       if (fetchUrl.startsWith('webcal://')) fetchUrl = 'https://' + fetchUrl.slice(9);
       const resp = await fetch(fetchUrl, { method: 'GET', cache: 'no-cache' });
       if (!resp.ok) return { ok: false, status: resp.status, error: `HTTP ${resp.status} ${resp.statusText || ''}` };

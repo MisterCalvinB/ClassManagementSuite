@@ -397,5 +397,20 @@
   "pl_exportDefaultClass": "Classe predefinita",
   "pl_exportWeightNormal": "Normale",
   "pl_exportWeightBold": "Grassetto",
-  "pl_exportMetaEntries": "{count} voci"
+  "pl_exportMetaEntries": "{count} voci",
+  "pl_icsDropHint": "Trascina qui un file .ics o clicca per sfogliare",
+  "pl_icsExportDone": "Calendario ICS esportato",
+  "pl_subColor": "Colore",
+  "pl_subEventCount": "{n} evento/i",
+  "pl_subErrorLabel": "Errore",
+  "pl_subEditBtn": "Modifica",
+  "pl_subDisableBtn": "Disattiva",
+  "pl_subEnableBtn": "Attiva",
+  "pl_subDeleteBtn": "Elimina",
+  "pl_subCorsHint": "Il browser ha bloccato questo feed (CORS). Apri il Planner nell'app desktop per sincronizzare i feed esterni.",
+  "pl_subUntitled": "Evento senza titolo",
+  "pl_subMetaClass": "Classe",
+  "pl_subMetaType": "Tipo",
+  "pl_subMetaLocation": "Luogo",
+  "pl_subDetailHint": "Questo evento è sincronizzato da un feed calendario esterno. Clicca qui sotto per convertirlo in una voce locale modificabile."
 });

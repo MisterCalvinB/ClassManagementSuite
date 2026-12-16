@@ -2910,7 +2910,8 @@
       var timeLabel = s.time || '';
       if (s.timeEnd) timeLabel += '–' + s.timeEnd;
       var isSelected = entry && selectedEntryIds.has(entry.id);
-      var r = '<div class="entry-row' + (isNoclass ? ' entry-noclass' : '') + (isSubscribed ? ' entry-subscribed' : '') + (isSelected ? ' selected' : '') + '" data-date="' + esc(s.date) + '" data-classid="' + esc(s.classId || '') + '" data-time="' + esc(s.time || '') + '" data-timeend="' + esc(s.timeEnd || '') + '"' + (entry ? ' data-entry-id="' + esc(entry.id) + '"' + (isSubscribed ? '' : ' draggable="true"') : '') + ' style="--cls-color:' + color + '" data-pl-action="row-click">';
+      var subColorStyle = (isSubscribed && entry && entry.subColor) ? ';--sub-color:' + esc(entry.subColor) : '';
+      var r = '<div class="entry-row' + (isNoclass ? ' entry-noclass' : '') + (isSubscribed ? ' entry-subscribed' : '') + (isSelected ? ' selected' : '') + '" data-date="' + esc(s.date) + '" data-classid="' + esc(s.classId || '') + '" data-time="' + esc(s.time || '') + '" data-timeend="' + esc(s.timeEnd || '') + '"' + (entry ? ' data-entry-id="' + esc(entry.id) + '"' + (isSubscribed ? '' : ' draggable="true"') : '') + ' style="--cls-color:' + color + subColorStyle + '" data-pl-action="row-click">';
       r += '<div class="entry-color-bar"></div>';
       if (entry && !isSubscribed) r += '<span class="drag-handle" title="Drag to copy content" draggable="false">&#8942;</span>';
       if (multiSelectMode && entry) {
@@ -6567,125 +6568,38 @@
     function _doExportIcsInner() {
       var clsFilter = document.getElementById('exp-cls').value;
       var fileBase = getExportFilenameBase(clsFilter);
-      var now = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-      var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Class Management Tools//Planner//EN',
-        'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
-
-      function vevent(uid_, dtstart, dtend, summary, desc) {
-        var ev = ['BEGIN:VEVENT', 'UID:' + uid_ + '@cmt-planner', 'DTSTAMP:' + now,
-          'DTSTART' + dtstart, 'DTEND' + dtend, 'SUMMARY:' + icsEsc(summary)];
-        if (desc) ev.push('DESCRIPTION:' + icsEsc(desc));
-        ev.push('END:VEVENT');
-        lines = lines.concat(ev);
-      }
-
       var icsFilters = getExportFilters();
       var icsDateFrom = icsFilters.dateFrom || '';
       var icsDateTo = icsFilters.dateTo || '';
-      function inIcsRange(startDate, endDate) {
-        if (icsDateFrom && (endDate || startDate) < icsDateFrom) return false;
-        if (icsDateTo && startDate > icsDateTo) return false;
-        return true;
-      }
+      var slotRows = icsFilters.includeLessonSlots
+        ? getExportSlotRows(clsFilter, icsFilters.types, { dateFrom: icsDateFrom, dateTo: icsDateTo })
+        : [];
 
-      cfg.semesters.forEach(function (s) {
-        if (s.semesterStart && inIcsRange(s.semesterStart, s.semesterStart))
-          vevent('sem-start-' + s.id, ';VALUE=DATE:' + s.semesterStart.replace(/-/g, ''),
-            ';VALUE=DATE:' + datePlus1(s.semesterStart), esc(s.label) + ' – ' + t('pl_icsSemStart'), '');
-        if (s.semesterEnd && inIcsRange(s.semesterEnd, s.semesterEnd))
-          vevent('sem-end-' + s.id, ';VALUE=DATE:' + s.semesterEnd.replace(/-/g, ''),
-            ';VALUE=DATE:' + datePlus1(s.semesterEnd), esc(s.label) + ' – ' + t('pl_icsSemEnd'), '');
-        if (!icsFilters.types || icsFilters.types.holiday) {
-          (s.holidays || []).forEach(function (h) {
-            if (!inIcsRange(h.date, h.dateTo || h.date)) return;
-            var holDtend = h.dateTo && h.dateTo !== h.date
-              ? ';VALUE=DATE:' + datePlus1(h.dateTo)
-              : ';VALUE=DATE:' + datePlus1(h.date);
-            vevent('hol-' + h.date + '-' + (h.dateTo || h.date),
-              ';VALUE=DATE:' + h.date.replace(/-/g, ''), holDtend, h.label || t('pl_typeHoliday'), '');
-          });
-        }
-        if (!icsFilters.types || icsFilters.types['no-class']) {
-          (s.noClassRanges || []).forEach(function (h) {
-            if (!inIcsRange(h.date, h.dateTo || h.date)) return;
-            if (Array.isArray(h.classIds) && h.classIds.length && clsFilter && clsFilter !== 'all') {
-              if (!h.classIds.includes(clsFilter)) return;
-            }
-            var ncDtend = h.dateTo && h.dateTo !== h.date
-              ? ';VALUE=DATE:' + datePlus1(h.dateTo)
-              : ';VALUE=DATE:' + datePlus1(h.date);
-            var ncSummary = h.label || t('pl_noClassRangeDefault');
-            if (Array.isArray(h.classIds) && h.classIds.length) {
-              var ncCls = h.classIds.map(plannerClassDisplayName).filter(Boolean);
-              if (ncCls.length) ncSummary += ' (' + ncCls.join(', ') + ')';
-            }
-            vevent('noclass-' + h.date + '-' + (h.dateTo || h.date),
-              ';VALUE=DATE:' + h.date.replace(/-/g, ''), ncDtend, ncSummary, '');
-          });
+      var icsContent = PlannerIcs.buildIcsCalendar({
+        semesters: cfg.semesters || [],
+        entries: entries || [],
+        slotRows: slotRows,
+        filters: icsFilters,
+        clsFilter: clsFilter,
+        classDisplayName: plannerClassDisplayName,
+        entryClassIds: entryClassIds,
+        entryMatchesClassFilter: entryMatchesExportClassFilter,
+        labels: {
+          semStart: t('pl_icsSemStart'),
+          semEnd: t('pl_icsSemEnd'),
+          holiday: t('pl_typeHoliday'),
+          noClassRangeDefault: t('pl_noClassRangeDefault'),
+          noClass: t('pl_noClass'),
+          lessonSlot: t('pl_exportLessonSlotLabel')
         }
       });
 
-      entries.forEach(function (e) {
-        if (e.type === 'no-class') return;
-        if (!entryMatchesExportClassFilter(e, clsFilter)) return;
-        if (!icsFilters.types[e.type || 'lesson']) return;
-        if (!inIcsRange(e.date, e.dateTo || e.date)) return;
-        var prefix = e.type === 'test' ? 'TEST: ' : e.type === 'assignment' ? 'DUE: ' : '';
-        var clsLabel = entryClassIds(e).map(plannerClassDisplayName).join(', ') || e.classId || t('pl_noClass');
-        var summary = prefix + clsLabel + (e.topic ? ' – ' + e.topic : '');
-        var dtstart, dtend;
-        var icsEndDate = (e.dateTo && e.dateTo > e.date) ? e.dateTo : null;
-        if (icsEndDate) {
-          dtstart = ';VALUE=DATE:' + e.date.replace(/-/g, '');
-          dtend = ';VALUE=DATE:' + datePlus1(icsEndDate);
-        } else if (e.time) {
-          dtstart = ':' + e.date.replace(/-/g, '') + 'T' + e.time.replace(':', '') + '00';
-          dtend = e.timeEnd
-            ? ':' + e.date.replace(/-/g, '') + 'T' + e.timeEnd.replace(':', '') + '00'
-            : ':' + e.date.replace(/-/g, '') + 'T' + timeAddHour(e.time) + '00';
-        } else {
-          dtstart = ';VALUE=DATE:' + e.date.replace(/-/g, '');
-          dtend = ';VALUE=DATE:' + datePlus1(e.date);
-        }
-        var fi = icsFilters.fields;
-        var descParts = [
-          fi.objective && e.objective,
-          fi.notes && e.notes && ('Notes: ' + e.notes)
-        ];
-        if (fi.custom && e.customFields) {
-          Object.keys(e.customFields).forEach(function (k) {
-            if (e.customFields[k]) descParts.push(k + ': ' + e.customFields[k]);
-          });
-        }
-        var desc = descParts.filter(Boolean).join('\\n');
-        vevent('entry-' + e.id, dtstart, dtend, summary, desc);
-      });
-
-      if (icsFilters.includeLessonSlots) {
-        getExportSlotRows(clsFilter, icsFilters.types, { dateFrom: icsDateFrom, dateTo: icsDateTo }).forEach(function (row) {
-          var s = row.slot;
-          var clsLabel = s.classId ? plannerClassDisplayName(s.classId) : t('pl_noClass');
-          var summary = clsLabel + ' – ' + t('pl_exportLessonSlotLabel');
-          var dtstart, dtend;
-          if (s.time) {
-            dtstart = ':' + row.date.replace(/-/g, '') + 'T' + s.time.replace(':', '') + '00';
-            var endT = s.timeEnd || timeAddHour(s.time);
-            dtend = ':' + row.date.replace(/-/g, '') + 'T' + endT.replace(':', '') + '00';
-          } else {
-            dtstart = ';VALUE=DATE:' + row.date.replace(/-/g, '');
-            dtend = ';VALUE=DATE:' + datePlus1(row.date);
-          }
-          vevent('slot-' + row.date + '-' + (s.classId || 'noclass') + '-' + (s.time || 'all'), dtstart, dtend, summary, '');
-        });
-      }
-
-      lines.push('END:VCALENDAR');
       if (window.Desktop && Desktop.isElectron()) {
         Desktop.saveToDisk({
           title: 'Save Calendar File',
           defaultPath: fileBase + '.ics',
           filters: [{ name: 'Calendar Files', extensions: ['ics'] }],
-          content: lines.join('\r\n'),
+          content: icsContent,
           encoding: 'utf8'
         }).then(function (result) {
           if (result && result.ok) {
@@ -6695,12 +6609,13 @@
           }
         });
       } else {
-        var blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+        var blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
         var url = URL.createObjectURL(blob);
         var a = document.createElement('a');
         a.href = url; a.download = fileBase + '.ics';
         document.body.appendChild(a); a.click(); document.body.removeChild(a);
         URL.revokeObjectURL(url);
+        showToast(t('pl_icsExportDone'));
       }
       closeModal('exportModal');
     }
@@ -7998,15 +7913,13 @@
     }
 
     function datePlus1(dateStr) {
-      var d = new Date(dateStr + 'T12:00:00'); d.setDate(d.getDate() + 1);
-      return d.toISOString().slice(0, 10).replace(/-/g, '');
+      return PlannerIcs.datePlus1(dateStr);
     }
     function timeAddHour(t_) {
-      var p = t_.split(':');
-      return String((parseInt(p[0]) + 1) % 24).padStart(2, '0') + (p[1] || '00');
+      return PlannerIcs.timeAddHour(t_).hhmm;
     }
     function icsEsc(s) {
-      return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+      return PlannerIcs.icsEsc(s);
     }
 
     function formatExportDate(dateStr) {
@@ -9519,6 +9432,25 @@
       renderIcsPreview();
     }
 
+    function icsInitDropzone() {
+      var dz = document.getElementById('ics-dropzone');
+      if (!dz || dz.dataset.bound) return;
+      dz.dataset.bound = '1';
+      dz.addEventListener('dragover', function (e) {
+        e.preventDefault();
+        dz.classList.add('is-dragover');
+      });
+      dz.addEventListener('dragleave', function () {
+        dz.classList.remove('is-dragover');
+      });
+      dz.addEventListener('drop', function (e) {
+        e.preventDefault();
+        dz.classList.remove('is-dragover');
+        var files = e.dataTransfer && e.dataTransfer.files;
+        if (files && files.length) onIcsFileChange(files[0]);
+      });
+    }
+
     function openIcsImportModal() {
       var sel = document.getElementById('ics-imp-class');
       while (sel.options.length > 1) sel.remove(1);
@@ -9543,11 +9475,12 @@
       document.getElementById('ics-import-btn').style.display = 'none';
       document.getElementById('ics-parse-status').textContent = '';
       _icsParsed = [];
+      icsInitDropzone();
       openModal('icsImportModal');
     }
 
-    function onIcsFileChange() {
-      var file = document.getElementById('ics-imp-file').files[0];
+    function onIcsFileChange(fileOverride) {
+      var file = fileOverride || (document.getElementById('ics-imp-file').files && document.getElementById('ics-imp-file').files[0]);
       if (!file) return;
       var reader = new FileReader();
       reader.onload = function (e) {
@@ -9572,361 +9505,51 @@
       reader.readAsText(file, 'utf-8');
     }
 
-    // ── ICS file parser ──────────────────────────────────────────────────────────
+    // ── ICS file parser (delegated to PlannerIcs) ────────────────────────────────
 
     function parseIcsFile(text, options) {
       options = options || {};
-      var minDateStr = options.minDate || '';
-      var maxLimit = typeof options.maxLimit === 'number' ? options.maxLimit : 25000;
-
-      // Unfold RFC 5545 line continuations (CRLF/LF + whitespace = continuation)
-      var unfolded = text.replace(/\r\n[ \t]/g, '').replace(/\r[ \t]/g, '').replace(/\n[ \t]/g, '');
-      var lines = unfolded.split(/\r\n|\r|\n/);
-
-      var calTzid = null;
-      var inEvent = false;
-      var cur = null;
-      var rawEvents = [];
-
-      lines.forEach(function (line) {
-        if (!line.trim()) return;
-        var prop = icsLineProp(line);
-        if (!prop) return;
-
-        if (prop.name === 'BEGIN' && prop.value.toUpperCase() === 'VEVENT') {
-          inEvent = true;
-          cur = { summary: '', description: '', dtstart: null, dtend: null, rrule: null, exdates: [] };
-          return;
-        }
-        if (prop.name === 'END' && prop.value.toUpperCase() === 'VEVENT') {
-          if (cur && cur.dtstart) rawEvents.push(cur);
-          inEvent = false; cur = null;
-          return;
-        }
-        if (!inEvent) {
-          if (prop.name === 'X-WR-TIMEZONE') calTzid = prop.value;
-          return;
-        }
-
-        switch (prop.name) {
-          case 'SUMMARY': cur.summary = icsUnescape(prop.value); break;
-          case 'DESCRIPTION': cur.description = icsUnescape(prop.value); break;
-          case 'DTSTART': cur.dtstart = icsDateParse(prop, calTzid); break;
-          case 'DTEND': cur.dtend = icsDateParse(prop, calTzid); break;
-          case 'RRULE': cur.rrule = prop.value; break;
-          case 'EXDATE':
-            icsExDateParse(prop, calTzid).forEach(function (d) { cur.exdates.push(d); });
-            break;
-        }
-      });
-
       var activeSem = getActiveSem();
-      var semStart = activeSem && activeSem.semesterStart || '';
-      var semEnd = activeSem && activeSem.semesterEnd || '';
-
-      var expanded = [];
-
-      rawEvents.forEach(function (ev) {
-        if (expanded.length >= maxLimit) return;
-
-        // Time component of dtend applies to all recurrences
-        var timeEnd = (ev.dtend && !ev.dtend.allDay && ev.dtend.time) ? ev.dtend.time : '';
-
-        var occurrences;
-        if (ev.rrule) {
-          // Expand up to 2 years into the future from today or past semesterEnd
-          var maxFuture = new Date();
-          maxFuture.setFullYear(maxFuture.getFullYear() + 2);
-          if (semEnd) {
-            var sEndD = new Date(semEnd + 'T23:59:59');
-            if (sEndD > maxFuture) maxFuture = sEndD;
-          }
-          occurrences = icsExpandRRule(ev.rrule, ev.dtstart.date, ev.dtstart.time, ev.dtstart.allDay,
-            maxFuture.toISOString().slice(0, 10), ev.exdates, minDateStr);
-        } else {
-          if (!minDateStr || ev.dtstart.date >= minDateStr) {
-            occurrences = [{ date: ev.dtstart.date, time: ev.dtstart.time, allDay: ev.dtstart.allDay }];
-          } else {
-            occurrences = [];
-          }
-        }
-
-        occurrences.forEach(function (occ) {
-          if (expanded.length >= maxLimit) return;
-          var inSem = semStart && semEnd
-            ? (occ.date >= semStart && occ.date <= semEnd)
-            : true;
-          expanded.push({
-            date: occ.date,
-            time: occ.time || '',
-            timeEnd: occ.allDay ? '' : timeEnd,
-            allDay: !!occ.allDay,
-            summary: ev.summary,
-            description: ev.description,
-            inSem: inSem
-          });
-        });
-      });
-
-      expanded.sort(function (a, b) {
-        return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.time < b.time ? -1 : 1);
-      });
-      return expanded;
+      return PlannerIcs.parseIcsFile(text, Object.assign({
+        semStart: activeSem && activeSem.semesterStart || '',
+        semEnd: activeSem && activeSem.semesterEnd || ''
+      }, options));
     }
 
-    // Parse a raw ICS property line → {name, params, value}
-    function icsLineProp(line) {
-      var colon = line.indexOf(':');
-      if (colon < 0) return null;
-      var namePart = line.slice(0, colon);
-      var value = line.slice(colon + 1);
-      var segs = namePart.split(';');
-      var name = segs[0].toUpperCase();
-      var params = {};
-      for (var i = 1; i < segs.length; i++) {
-        var eq = segs[i].indexOf('=');
-        if (eq >= 0) params[segs[i].slice(0, eq).toUpperCase()] = segs[i].slice(eq + 1);
-      }
-      return { name: name, params: params, value: value };
-    }
-
-    // Parse a DTSTART/DTEND property → {date:'YYYY-MM-DD', time:'HH:MM', allDay:bool}
-    function icsDateParse(prop, calTzid) {
-      var val = (prop.value || '').trim();
-      var tzid = (prop.params && prop.params.TZID) || calTzid || null;
-      var isDate = prop.params && prop.params.VALUE === 'DATE';
-
-      // All-day: pure YYYYMMDD
-      if (isDate || /^\d{8}$/.test(val)) {
-        return {
-          date: val.slice(0, 4) + '-' + val.slice(4, 6) + '-' + val.slice(6, 8),
-          time: '',
-          allDay: true
-        };
-      }
-
-      // Date-time: YYYYMMDDTHHmmss[Z]
-      var isUtc = val.endsWith('Z');
-      var base = val.replace(/Z$/, '');
-      var y = base.slice(0, 4), mo = base.slice(4, 6), d = base.slice(6, 8);
-      var h = base.slice(9, 11), mi = base.slice(11, 13), s = base.slice(13, 15) || '00';
-      var dt;
-
-      if (isUtc) {
-        dt = new Date(y + '-' + mo + '-' + d + 'T' + h + ':' + mi + ':' + s + 'Z');
-      } else if (tzid) {
-        dt = icsTzToUtc(+y, +mo, +d, +h, +mi, +s, tzid);
-      } else {
-        dt = new Date(y + '-' + mo + '-' + d + 'T' + h + ':' + mi + ':' + s);
-      }
-
-      if (!dt || isNaN(dt.getTime())) return null;
-
-      var localDate = dt.getFullYear() + '-' +
-        String(dt.getMonth() + 1).padStart(2, '0') + '-' +
-        String(dt.getDate()).padStart(2, '0');
-      var localTime = String(dt.getHours()).padStart(2, '0') + ':' +
-        String(dt.getMinutes()).padStart(2, '0');
-
-      return { date: localDate, time: localTime, allDay: false };
-    }
-
-    // Convert a local datetime in a named IANA timezone to a UTC Date object.
-    // Uses Intl.DateTimeFormat to derive the UTC offset at that moment.
-    function icsTzToUtc(y, mo, d, h, mi, s, tzid) {
-      try {
-        var assumed = new Date(Date.UTC(y, mo - 1, d, h, mi, s));
-        var fmt = new Intl.DateTimeFormat('en', {
-          timeZone: tzid,
-          year: 'numeric', month: '2-digit', day: '2-digit',
-          hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
-        });
-        var parts = fmt.formatToParts(assumed);
-        var p = {};
-        parts.forEach(function (x) { p[x.type] = +x.value; });
-        var shown = new Date(Date.UTC(p.year, p.month - 1, p.day,
-          p.hour === 24 ? 0 : p.hour, p.minute, p.second));
-        // offsetMs: how much the timezone is "ahead" of the value we assumed was UTC
-        var offsetMs = assumed.getTime() - shown.getTime();
-        return new Date(assumed.getTime() + offsetMs);
-      } catch (e) {
-        // Fallback: treat as local floating time
-        return new Date(y, mo - 1, d, h, mi, s);
-      }
-    }
-
-    // Parse an EXDATE property → array of 'YYYY-MM-DD' strings
-    function icsExDateParse(prop, calTzid) {
-      return prop.value.split(',').map(function (v) {
-        var parsed = icsDateParse({ value: v.trim(), params: prop.params || {} }, calTzid);
-        return parsed ? parsed.date : null;
-      }).filter(Boolean);
-    }
-
-    // Unescape ICS text field values
     function icsUnescape(s) {
-      return String(s || '')
-        .replace(/\\n/gi, '\n').replace(/\\,/g, ',')
-        .replace(/\\;/g, ';').replace(/\\\\/g, '\\');
-    }
-
-    // ── RRULE expander ──────────────────────────────────────────────────────────
-
-    var _ICS_DAYS = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
-
-    function icsExpandRRule(rruleStr, startDateStr, startTime, startAllDay, limitDateStr, exdates, minDateStr) {
-      var exSet = new Set(exdates || []);
-
-      // Parse RRULE params; uppercase both keys and values for uniform comparisons
-      var params = {};
-      rruleStr.split(';').forEach(function (p) {
-        var eq = p.indexOf('=');
-        if (eq >= 0) params[p.slice(0, eq).toUpperCase()] = p.slice(eq + 1).toUpperCase();
-      });
-
-      var freq = params.FREQ || '';
-      var interval = Math.max(1, parseInt(params.INTERVAL) || 1);
-      var count = params.COUNT ? parseInt(params.COUNT) : null;
-      var wkstKey = params.WKST || 'MO';
-      var wkstDay = _ICS_DAYS[wkstKey] !== undefined ? _ICS_DAYS[wkstKey] : 1;
-
-      // Parse UNTIL (may be UTC or local)
-      var until = null;
-      if (params.UNTIL) {
-        var u = params.UNTIL;
-        var uBase = u.replace(/Z$/, '');
-        var uIso = uBase.slice(0, 4) + '-' + uBase.slice(4, 6) + '-' + uBase.slice(6, 8);
-        if (uBase.length > 8) {
-          uIso += 'T' + uBase.slice(9, 11) + ':' + uBase.slice(11, 13) + ':' + (uBase.slice(13, 15) || '00');
-          if (u.endsWith('Z')) uIso += 'Z';
-        } else {
-          uIso += 'T23:59:59';
-        }
-        until = new Date(uIso);
-        if (isNaN(until)) until = null;
-      }
-
-      // Parse BYDAY (strip ordinal prefixes like "2MO" → "MO")
-      var byDay = null;
-      if (params.BYDAY) {
-        byDay = params.BYDAY.split(',').map(function (d) {
-          return _ICS_DAYS[d.replace(/^[+-]?\d+/, '')];
-        }).filter(function (d) { return d !== undefined && d !== null; });
-      }
-
-      var limitDate = new Date(limitDateStr + 'T23:59:59');
-      if (until && until < limitDate) limitDate = until;
-
-      // Use noon to sidestep DST boundary issues with setDate/setMonth
-      var startDate = new Date(startDateStr + 'T12:00:00');
-      var results = [];
-
-      function push(d) {
-        var ds = d.getFullYear() + '-' +
-          String(d.getMonth() + 1).padStart(2, '0') + '-' +
-          String(d.getDate()).padStart(2, '0');
-        if (minDateStr && ds < minDateStr) return;
-        if (!exSet.has(ds)) {
-          results.push({ date: ds, time: startTime || '', allDay: !!startAllDay });
-        }
-      }
-
-      function overLimit() {
-        return results.length >= 5000 || (count !== null && results.length >= count);
-      }
-
-      if (freq === 'DAILY') {
-        var cur = new Date(startDate);
-        var iters = 0;
-        while (cur <= limitDate && !overLimit() && iters < 10000) {
-          if (!byDay || byDay.indexOf(cur.getDay()) >= 0) push(cur);
-          cur.setDate(cur.getDate() + interval);
-          iters++;
-        }
-
-      } else if (freq === 'WEEKLY') {
-        if (byDay && byDay.length > 0) {
-          // Advance week-by-week (INTERVAL weeks at a time), generating all BYDAY days per window
-          var weekBaseDow = (startDate.getDay() - wkstDay + 7) % 7;
-          var weekBase = new Date(startDate);
-          weekBase.setDate(weekBase.getDate() - weekBaseDow);
-
-          var wk = new Date(weekBase);
-          var iters = 0;
-          while (wk <= limitDate && !overLimit() && iters < 5000) {
-            byDay.forEach(function (dow) {
-              var off = (dow - wkstDay + 7) % 7;
-              var occ = new Date(wk);
-              occ.setDate(occ.getDate() + off);
-              occ.setHours(12, 0, 0, 0);
-              if (occ < startDate || occ > limitDate) return;
-              if (!overLimit()) push(occ);
-            });
-            wk.setDate(wk.getDate() + 7 * interval);
-            iters++;
-          }
-        } else {
-          var cur = new Date(startDate);
-          var iters = 0;
-          while (cur <= limitDate && !overLimit() && iters < 5000) {
-            push(cur);
-            cur.setDate(cur.getDate() + 7 * interval);
-            iters++;
-          }
-        }
-
-      } else if (freq === 'MONTHLY') {
-        var cur = new Date(startDate);
-        var iters = 0;
-        while (cur <= limitDate && !overLimit() && iters < 1000) {
-          push(cur);
-          cur.setMonth(cur.getMonth() + interval);
-          iters++;
-        }
-
-      } else if (freq === 'YEARLY') {
-        var cur = new Date(startDate);
-        var iters = 0;
-        while (cur <= limitDate && !overLimit() && iters < 100) {
-          push(cur);
-          cur.setFullYear(cur.getFullYear() + interval);
-          iters++;
-        }
-      }
-
-      results.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
-      return results;
+      return PlannerIcs.icsUnescape(s);
     }
 
     // ── ICS preview renderer ──────────────────────────────────────────────────────
 
     function renderIcsPreview() {
       if (!_icsParsed.length) return;
-      var classId = document.getElementById('ics-imp-class').value;
 
       var inSem = _icsParsed.filter(function (e) { return e.inSem; });
       var outSem = _icsParsed.filter(function (e) { return !e.inSem; });
+      var cid = icsResolveClassId();
 
       function isDup(ev) {
-        var cid = icsResolveClassId();
         if (!cid) return false;
         return entries.some(function (e) {
-          return e.classId === cid && e.date === ev.date && (e.time || '') === (ev.time || '');
+          if (e.classId !== cid) return false;
+          if (ev.uid && e.icsUid && e.icsUid === ev.uid && e.date === ev.date) return true;
+          return e.date === ev.date && (e.time || '') === (ev.time || '') &&
+            ((e.topic || '') === (ev.summary || '') || (!ev.summary && !e.topic));
         });
       }
 
       function buildTable(evs, checkedByDefault) {
         if (!evs.length) {
-          return '<p style="font-size:.8rem;color:#aaa;padding:8px 10px;text-align:center">' +
-            esc(t('pl_icsImpNone')) + '</p>';
+          return '<p class="ics-empty-msg">' + esc(t('pl_icsImpNone')) + '</p>';
         }
-        var html = '<table style="width:100%;border-collapse:collapse;font-size:.78rem">'
-          + '<thead><tr style="position:sticky;top:0;background:#f0f0f0;z-index:1">'
-          + '<th style="padding:4px 6px;text-align:center;border-bottom:1.5px solid #bbb;width:28px"></th>'
-          + '<th style="padding:4px 8px;text-align:left;border-bottom:1.5px solid #bbb;white-space:nowrap">' + esc(t('pl_icsColDate')) + '</th>'
-          + '<th style="padding:4px 8px;text-align:left;border-bottom:1.5px solid #bbb;white-space:nowrap">' + esc(t('pl_icsColTime')) + '</th>'
-          + '<th style="padding:4px 8px;text-align:left;border-bottom:1.5px solid #bbb">' + esc(t('pl_icsColTopic')) + '</th>'
-          + '<th style="padding:4px 8px;text-align:left;border-bottom:1.5px solid #bbb;width:70px"></th>'
+        var html = '<table class="ics-table">'
+          + '<thead><tr>'
+          + '<th></th>'
+          + '<th>' + esc(t('pl_icsColDate')) + '</th>'
+          + '<th>' + esc(t('pl_icsColTime')) + '</th>'
+          + '<th>' + esc(t('pl_icsColTopic')) + '</th>'
+          + '<th></th>'
           + '</tr></thead><tbody>';
 
         evs.forEach(function (ev) {
@@ -9935,22 +9558,23 @@
           var d = new Date(ev.date + 'T12:00:00');
           var dateLabel = d.toLocaleDateString(undefined,
             { weekday: 'short', day: 'numeric', month: 'short', year: '2-digit' });
-          var timeLabel = ev.time ? (ev.time + (ev.timeEnd ? '–' + ev.timeEnd : '')) : '';
-          var title = esc(ev.summary) + (ev.description ? ' | ' + esc(ev.description.slice(0, 100)) : '');
+          if (ev.dateTo && ev.dateTo > ev.date) {
+            var d2 = new Date(ev.dateTo + 'T12:00:00');
+            dateLabel += ' \u2192 ' + d2.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+          }
+          var timeLabel = ev.time ? (ev.time + (ev.timeEnd ? '\u2013' + ev.timeEnd : '')) : '';
+          var title = esc(ev.summary) + (ev.location ? ' [' + esc(ev.location) + ']' : '') + (ev.description ? ' | ' + esc(ev.description.slice(0, 100)) : '');
           var shouldCheck = checkedByDefault && !dup;
-          html += '<tr style="border-bottom:1px solid #eee">'
-            + '<td style="padding:3px 6px;text-align:center">'
+          html += '<tr>'
+            + '<td class="ics-td-check">'
             + '<input type="checkbox" data-idx="' + idx + '"' + (shouldCheck ? ' checked' : '') + '>'
             + '</td>'
-            + '<td style="padding:3px 8px;white-space:nowrap">' + esc(dateLabel) + '</td>'
-            + '<td style="padding:3px 8px;white-space:nowrap;color:#666;font-size:.74rem">' + esc(timeLabel) + '</td>'
-            + '<td style="padding:3px 8px;max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + title + '">'
-            + esc(ev.summary || '—') + '</td>'
-            + '<td style="padding:3px 8px">'
-            + (dup
-              ? '<span style="font-size:.65rem;font-weight:800;background:#fef3c7;color:#92400e;padding:1px 5px;border-radius:3px;white-space:nowrap">'
-              + esc(t('pl_icsImpDuplicate')) + '</span>'
-              : '')
+            + '<td style="white-space:nowrap">' + esc(dateLabel) + '</td>'
+            + '<td class="ics-td-time">' + esc(timeLabel) + '</td>'
+            + '<td class="ics-td-topic" title="' + title + '">'
+            + esc(ev.summary || '\u2014') + '</td>'
+            + '<td>'
+            + (dup ? '<span class="ics-dup-badge">' + esc(t('pl_icsImpDuplicate')) + '</span>' : '')
             + '</td></tr>';
         });
         html += '</tbody></table>';
@@ -9999,19 +9623,26 @@
       }
 
       toImport.forEach(function (ev) {
-        entries.push({
+        var combinedNotes = [ev.description, ev.location ? (t('pl_subMetaLocation') + ': ' + ev.location) : '']
+          .filter(Boolean).join('\n');
+        var newObj = {
           id: uid(),
           classId: classId,
           date: ev.date,
+          dateTo: ev.dateTo || '',
           time: ev.time || '',
           timeEnd: ev.timeEnd || '',
           type: type,
           topic: ev.summary || '',
           objective: '',
-          notes: ev.description || '',
+          notes: combinedNotes,
+          icsUid: ev.uid || '',
           customFields: undefined,
           gsLink: null
-        });
+        };
+        if (!newObj.dateTo) delete newObj.dateTo;
+        if (!newObj.icsUid) delete newObj.icsUid;
+        entries.push(newObj);
       });
 
       persistEntries();
@@ -10040,9 +9671,6 @@
     function getActiveSubscribedEntries() {
       var list = [];
       var subs = cfg.subscriptions || [];
-      var activeSem = getActiveSem();
-      var semStart = activeSem && activeSem.semesterStart || '';
-      var semEnd = activeSem && activeSem.semesterEnd || '';
       var todayStr = new Date().toISOString().slice(0, 10);
       var globalFutureOnly = cfg.subFutureOnly !== false;
 
@@ -10051,16 +9679,19 @@
         var cache = (window.PLANNER_SUBSCRIPTION_CACHE || {})[sub.id];
         if (cache && Array.isArray(cache.events)) {
           var isSubFutureOnly = sub.futureOnly !== undefined ? (sub.futureOnly !== false) : globalFutureOnly;
+          var convertedSet = new Set(sub.convertedUids || []);
           cache.events.forEach(function (ev) {
-            // If future-only is active on this feed or globally, filter out events before today
-            if (isSubFutureOnly && ev.date < todayStr) {
+            if (isSubFutureOnly && (ev.dateTo || ev.date) < todayStr) {
               return;
             }
-            // Apply assigned or auto-matched class ID
-            var cid = sub.assignMode === 'fixed' ? (sub.classId || '') : (ev.classId || '');
+            if (convertedSet.has(ev.uid || ev.id) || convertedSet.has(ev.id)) {
+              return;
+            }
+            var cid = sub.assignMode === 'fixed' ? (sub.classId || '') : (sub.assignMode === 'unassigned' ? '' : (ev.classId || ''));
             list.push(Object.assign({}, ev, {
               classId: cid,
               subName: sub.name || cache.calName || t('pl_subFeedHeaderFallback'),
+              subColor: sub.color || '#5b8fcc',
               type: ev.type || sub.defaultType || 'lesson',
               _isSubscribed: true
             }));
@@ -10079,10 +9710,11 @@
         if (cache && Array.isArray(cache.events)) {
           var found = cache.events.find(function (e) { return e.id === id; });
           if (found) {
-            var cid = sub.assignMode === 'fixed' ? (sub.classId || '') : (found.classId || '');
+            var cid = sub.assignMode === 'fixed' ? (sub.classId || '') : (sub.assignMode === 'unassigned' ? '' : (found.classId || ''));
             return Object.assign({}, found, {
               classId: cid,
               subName: sub.name || cache.calName || t('pl_subFeedHeaderFallback'),
+              subColor: sub.color || '#5b8fcc',
               type: found.type || sub.defaultType || 'lesson',
               _isSubscribed: true
             });
@@ -10136,7 +9768,9 @@
           provider: 'google',
           name: '',
           url: '',
+          assignMode: 'auto',
           entryType: 'lesson',
+          futureOnly: true,
           autoSync: true
         },
         quickModeToggle: {
@@ -10156,9 +9790,9 @@
                 '<h3 class="cmt-wiz-step-heading">' + ctx.escHtml(tr('plSubWizProvHeading', 'Which calendar do you want to connect?')) + '</h3>' +
                 '<p class="cmt-wiz-step-sub">' + ctx.escHtml(tr('plSubWizProvSub', 'Pick your calendar service to see where to find your share link.')) + '</p>';
               ctx.renderCards(container, [
-                { id: 'google', icon: 'calendar.svg', badge: 'Google', title: tr('plSubOptGoogle', 'Google Calendar'), desc: tr('plSubOptGoogleDesc', 'Settings → Integrate calendar → Secret address in iCal format.') },
-                { id: 'outlook', icon: 'calendar.svg', badge: 'Outlook', title: tr('plSubOptOutlook', 'Microsoft Outlook / 365'), desc: tr('plSubOptOutlookDesc', 'Settings → Shared calendars → Publish a calendar → ICS link.') },
-                { id: 'apple', icon: 'calendar.svg', badge: 'iCloud', title: tr('plSubOptApple', 'Apple iCloud Calendar'), desc: tr('plSubOptAppleDesc', 'Share icon next to calendar → Public Calendar → Copy Link.') },
+                { id: 'google', icon: 'calendar.svg', badge: 'Google', title: tr('plSubOptGoogle', 'Google Calendar'), desc: tr('plSubOptGoogleDesc', 'Settings -> Integrate calendar -> Secret address in iCal format.') },
+                { id: 'outlook', icon: 'calendar.svg', badge: 'Outlook', title: tr('plSubOptOutlook', 'Microsoft Outlook / 365'), desc: tr('plSubOptOutlookDesc', 'Settings -> Shared calendars -> Publish a calendar -> ICS link.') },
+                { id: 'apple', icon: 'calendar.svg', badge: 'iCloud', title: tr('plSubOptApple', 'Apple iCloud Calendar'), desc: tr('plSubOptAppleDesc', 'Share icon next to calendar -> Public Calendar -> Copy Link.') },
                 { id: 'other', icon: 'globe.svg', badge: '.ICS', title: tr('plSubOptOther', 'Other School / Web Calendar'), desc: tr('plSubOptOtherDesc', 'Any .ics or webcal:// calendar feed URL.') }
               ], st.provider, function (item) { st.provider = item.id; });
             }
@@ -10168,11 +9802,24 @@
             label: tr('plSubWizStep2', '2. Link & Options'),
             render: function (container, st, ctx) {
               var hintMap = {
-                google: tr('plSubHintGoogle', 'In Google Calendar: open Settings (gear) → select your calendar → scroll to "Secret address in iCal format" and copy it.'),
-                outlook: tr('plSubHintOutlook', 'In Outlook Web: Settings → Calendar → Shared calendars → Publish a calendar → copy the ICS link.'),
+                google: tr('plSubHintGoogle', 'In Google Calendar: open Settings (gear) -> select your calendar -> scroll to "Secret address in iCal format" and copy it.'),
+                outlook: tr('plSubHintOutlook', 'In Outlook Web: Settings -> Calendar -> Shared calendars -> Publish a calendar -> copy the ICS link.'),
                 apple: tr('plSubHintApple', 'In iCloud Calendar: click the share icon next to your calendar, enable Public Calendar, and copy the link.'),
                 other: tr('plSubHintOther', 'Paste the .ics or webcal:// link provided by your school or timetable tool.')
               };
+              var classOpts = '<option value="auto">' + ctx.escHtml(tr('pl_subAssignAuto', 'Auto-match by calendar name')) + '</option>' +
+                '<option value="__unassigned__">' + ctx.escHtml(tr('pl_subAssignUnassigned', 'No assigned class (General)')) + '</option>';
+              getPlannerClassIds().forEach(function (cid) {
+                classOpts += '<option value="' + ctx.escHtml(cid) + '"' + (st.assignMode === cid ? ' selected' : '') + '>' + ctx.escHtml(plannerClassDisplayName(cid)) + '</option>';
+              });
+              var typeOpts = '<option value="lesson">' + ctx.escHtml(tr('pl_typeLesson', 'Lesson')) + '</option>' +
+                '<option value="test">' + ctx.escHtml(tr('pl_typeTest', 'Test')) + '</option>' +
+                '<option value="assignment">' + ctx.escHtml(tr('pl_typeAssignment', 'Assignment Due')) + '</option>' +
+                '<option value="holiday">' + ctx.escHtml(tr('pl_typeHoliday', 'Holiday')) + '</option>';
+              (cfg.customTypes || []).forEach(function (ct) {
+                typeOpts += '<option value="' + ctx.escHtml(ct) + '">' + ctx.escHtml(ct) + '</option>';
+              });
+
               container.innerHTML =
                 '<h3 class="cmt-wiz-step-heading">' + ctx.escHtml(tr('plSubWizLinkHeading', 'Paste your calendar link')) + '</h3>' +
                 '<p class="cmt-wiz-step-sub">' + ctx.escHtml(hintMap[st.provider] || hintMap.other) + '</p>' +
@@ -10181,13 +9828,34 @@
                   '<input type="text" class="cmt-wiz-input" id="pl-wiz-sub-name" placeholder="e.g. School Timetable" value="' + ctx.escHtml(st.name) + '" style="margin-bottom:10px;">' +
                   '<label class="cmt-wiz-label">' + ctx.escHtml(tr('plSubUrlLabel', 'Calendar Link (.ics or webcal://)')) + '</label>' +
                   '<input type="text" class="cmt-wiz-input" id="pl-wiz-sub-url" placeholder="https://... or webcal://..." value="' + ctx.escHtml(st.url) + '" style="margin-bottom:10px;">' +
+                  '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">' +
+                    '<div>' +
+                      '<label class="cmt-wiz-label">' + ctx.escHtml(tr('pl_subAssignMode', 'Class Assignment')) + '</label>' +
+                      '<select class="cmt-wiz-input" id="pl-wiz-sub-assign">' + classOpts + '</select>' +
+                    '</div>' +
+                    '<div>' +
+                      '<label class="cmt-wiz-label">' + ctx.escHtml(tr('pl_subDefaultType', 'Default entry type')) + '</label>' +
+                      '<select class="cmt-wiz-input" id="pl-wiz-sub-type">' + typeOpts + '</select>' +
+                    '</div>' +
+                  '</div>' +
+                  '<label style="display:flex;align-items:center;gap:8px;font-size:0.84rem;font-weight:600;cursor:pointer;margin-bottom:6px;">' +
+                    '<input type="checkbox" id="pl-wiz-sub-future" ' + (st.futureOnly ? 'checked' : '') + ' style="width:15px;height:15px;accent-color:#222;">' +
+                    '<span>' + ctx.escHtml(tr('pl_subFutureOnly', 'Show only upcoming / future events')) + '</span>' +
+                  '</label>' +
                   '<label style="display:flex;align-items:center;gap:8px;font-size:0.84rem;font-weight:600;cursor:pointer;">' +
                     '<input type="checkbox" id="pl-wiz-sub-auto" ' + (st.autoSync ? 'checked' : '') + ' style="width:15px;height:15px;accent-color:#222;">' +
                     '<span>' + ctx.escHtml(tr('plSubAutoSyncLabel', 'Automatically refresh events when opening Planner')) + '</span>' +
                   '</label>' +
                 '</div>';
+              var assignEl = container.querySelector('#pl-wiz-sub-assign');
+              var typeEl = container.querySelector('#pl-wiz-sub-type');
+              if (assignEl) assignEl.value = st.assignMode || 'auto';
+              if (typeEl) typeEl.value = st.entryType || 'lesson';
               container.querySelector('#pl-wiz-sub-name').addEventListener('input', function () { st.name = this.value; });
               container.querySelector('#pl-wiz-sub-url').addEventListener('input', function () { st.url = this.value.trim(); });
+              if (assignEl) assignEl.addEventListener('change', function () { st.assignMode = this.value; });
+              if (typeEl) typeEl.addEventListener('change', function () { st.entryType = this.value; });
+              container.querySelector('#pl-wiz-sub-future').addEventListener('change', function () { st.futureOnly = this.checked; });
               container.querySelector('#pl-wiz-sub-auto').addEventListener('change', function () { st.autoSync = this.checked; });
             },
             validate: function (st) {
@@ -10198,16 +9866,29 @@
         ],
         finishLabel: tr('plSubWizFinish', 'Add & Sync Calendar'),
         finishIcon: 'check.svg',
-        onFinish: function (st) {
-          openLegacySubscriptionsModal();
-          var urlEl = document.getElementById('sub-url-input');
-          var nameEl = document.getElementById('sub-name-input');
-          var autoEl = document.getElementById('sub-autosync-cb');
-          var saveBtn = document.getElementById('sub-save-btn');
-          if (urlEl) urlEl.value = st.url;
-          if (nameEl) nameEl.value = st.name || 'Calendar';
-          if (autoEl) autoEl.checked = !!st.autoSync;
-          if (saveBtn) saveBtn.click();
+        onFinish: async function (st) {
+          if (!cfg.subscriptions) cfg.subscriptions = [];
+          var assignVal = st.assignMode || 'auto';
+          var mode = assignVal === 'auto' ? 'auto' : (assignVal === '__unassigned__' ? 'unassigned' : 'fixed');
+          var cid = mode === 'fixed' ? assignVal : '';
+          var subObj = {
+            id: uid(),
+            url: (st.url || '').trim(),
+            name: (st.name || '').trim(),
+            assignMode: mode,
+            classId: cid,
+            defaultType: st.entryType || 'lesson',
+            color: PRESET_COLORS[cfg.subscriptions.length % PRESET_COLORS.length] || '#5b8fcc',
+            futureOnly: st.futureOnly !== false,
+            autoSync: st.autoSync !== false,
+            enabled: true,
+            lastSync: null,
+            lastStatus: null,
+            errorMsg: null
+          };
+          cfg.subscriptions.push(subObj);
+          await persistCfg();
+          await syncSubscription(subObj.id);
         }
       });
     }
@@ -10246,6 +9927,8 @@
       document.getElementById('sub-name-input').value = '';
       document.getElementById('sub-assign-select').value = 'auto';
       document.getElementById('sub-type-select').value = 'lesson';
+      var colorEl = document.getElementById('sub-color-input');
+      if (colorEl) colorEl.value = '#5b8fcc';
       document.getElementById('sub-futureonly-cb').checked = true;
       document.getElementById('sub-autosync-cb').checked = true;
       document.getElementById('sub-form-title').textContent = t('pl_subAddTitle');
@@ -10260,7 +9943,7 @@
       var subs = cfg.subscriptions || [];
 
       if (!subs.length) {
-        listEl.innerHTML = '<div style="padding:16px;text-align:center;color:#64748b;font-size:.82rem;font-weight:600;">' + esc(t('pl_subNoFeeds')) + '</div>';
+        listEl.innerHTML = '<div class="sub-empty-list">' + esc(t('pl_subNoFeeds')) + '</div>';
         return;
       }
 
@@ -10270,20 +9953,23 @@
         var evCount = (cache.events || []).length;
         var displayName = sub.name || cache.calName || t('pl_subFeedHeaderFallback');
         var isEnabled = sub.enabled !== false;
-        
+        var subColor = sub.color || '#5b8fcc';
+
         var classTag = '';
         if (sub.assignMode === 'fixed' && sub.classId) {
-          classTag = '<span style="background:#f1f5f9;color:#334155;padding:1px 6px;border-radius:4px;font-size:.68rem;font-weight:700;">' + esc(plannerClassDisplayName(sub.classId)) + '</span>';
+          classTag = '<span class="sub-class-tag">' + esc(plannerClassDisplayName(sub.classId)) + '</span>';
         } else if (sub.assignMode === 'auto') {
-          var matchedName = cache.calName || 'Auto';
-          classTag = '<span style="background:#eff6ff;color:#1d4ed8;padding:1px 6px;border-radius:4px;font-size:.68rem;font-weight:700;">' + esc(tFmt('pl_subFeedNameAutoMatched', { cls: matchedName })) + '</span>';
+          var matchedName = cache.resolvedClassId ? plannerClassDisplayName(cache.resolvedClassId) : t('pl_subAssignUnassigned');
+          classTag = '<span class="sub-class-tag is-auto">' + esc(tFmt('pl_subFeedNameAutoMatched', { cls: matchedName })) + '</span>';
         } else {
-          classTag = '<span style="background:#f8fafc;color:#64748b;padding:1px 6px;border-radius:4px;font-size:.68rem;font-weight:700;">' + esc(t('pl_subAssignUnassigned')) + '</span>';
+          classTag = '<span class="sub-class-tag">' + esc(t('pl_subAssignUnassigned')) + '</span>';
         }
 
-        var syncTimeText = sub.lastSync ? tFmt('pl_subLastSync', { time: new Date(sub.lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }) : t('pl_subNeverSynced');
+        var syncTimeText = sub.lastSync
+          ? tFmt('pl_subLastSync', { time: new Date(sub.lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })
+          : t('pl_subNeverSynced');
 
-        html += '<div class="feed-item' + (!isEnabled ? ' feed-item-disabled' : '') + '" id="feed-item-' + esc(sub.id) + '">'
+        html += '<div class="feed-item' + (!isEnabled ? ' feed-item-disabled' : '') + '" id="feed-item-' + esc(sub.id) + '" style="--sub-color:' + esc(subColor) + '">'
           + '<div class="feed-info">'
           + '<div class="feed-title-row">'
           + '<span class="feed-title">' + esc(displayName) + '</span>'
@@ -10291,16 +9977,16 @@
           + '</div>'
           + '<div class="feed-meta">'
           + '<span class="feed-meta-url" title="' + esc(sub.url) + '">' + esc(sub.url) + '</span>'
-          + '<span>• ' + esc(evCount + ' ' + (evCount === 1 ? 'event' : 'events')) + '</span>'
-          + '<span>• ' + esc(syncTimeText) + '</span>'
-          + (sub.lastStatus === 'error' ? '<span style="color:#b91c1c;font-weight:700;">• ' + esc(sub.errorMsg || 'Error') + '</span>' : '')
+          + '<span>' + esc(tFmt('pl_subEventCount', { n: evCount })) + '</span>'
+          + '<span>' + esc(syncTimeText) + '</span>'
+          + (sub.lastStatus === 'error' ? '<span class="sub-error-tag">' + esc(sub.errorMsg || t('pl_subErrorLabel')) + '</span>' : '')
           + '</div>'
           + '</div>'
           + '<div class="feed-actions">'
           + '<button class="tb-btn" data-pl-action="sub-sync" data-pl-sub="' + esc(sub.id) + '" title="' + esc(t('pl_subSyncNow')) + '"><img src="../assets/icons/refresh.svg" class="btn-icon" id="sync-icon-' + esc(sub.id) + '" alt="" /> <span data-i18n="pl_subSyncNow">' + esc(t('pl_subSyncNow')) + '</span></button>'
-          + '<button class="tb-btn" data-pl-action="sub-edit" data-pl-sub="' + esc(sub.id) + '" title="Edit"><img src="../assets/icons/edit-word.svg" class="btn-icon" alt="" /></button>'
-          + '<button class="tb-btn" data-pl-action="sub-toggle" data-pl-sub="' + esc(sub.id) + '" title="' + (isEnabled ? 'Disable' : 'Enable') + '"><img src="../assets/icons/' + (isEnabled ? 'eye.svg' : 'lock.svg') + '" class="btn-icon" alt="" /></button>'
-          + '<button class="tb-btn" data-pl-action="sub-delete" data-pl-sub="' + esc(sub.id) + '" title="Delete"><img src="../assets/icons/delete.svg" class="btn-icon" alt="" /></button>'
+          + '<button class="tb-btn" data-pl-action="sub-edit" data-pl-sub="' + esc(sub.id) + '" title="' + esc(t('pl_subEditBtn')) + '"><img src="../assets/icons/edit-word.svg" class="btn-icon" alt="" /></button>'
+          + '<button class="tb-btn" data-pl-action="sub-toggle" data-pl-sub="' + esc(sub.id) + '" title="' + esc(isEnabled ? t('pl_subDisableBtn') : t('pl_subEnableBtn')) + '"><img src="../assets/icons/' + (isEnabled ? 'eye.svg' : 'lock.svg') + '" class="btn-icon" alt="" /></button>'
+          + '<button class="tb-btn" data-pl-action="sub-delete" data-pl-sub="' + esc(sub.id) + '" title="' + esc(t('pl_subDeleteBtn')) + '"><img src="../assets/icons/delete.svg" class="btn-icon" alt="" /></button>'
           + '</div>'
           + '</div>';
       });
@@ -10322,6 +10008,8 @@
       var assignMode = document.getElementById('sub-assign-select').value;
       var classId = (assignMode !== 'auto' && assignMode !== '__unassigned__') ? assignMode : '';
       var defaultType = document.getElementById('sub-type-select').value || 'lesson';
+      var colorEl = document.getElementById('sub-color-input');
+      var color = (colorEl && colorEl.value) || '#5b8fcc';
       var futureOnly = document.getElementById('sub-futureonly-cb').checked;
       var autoSync = document.getElementById('sub-autosync-cb').checked;
 
@@ -10331,13 +10019,19 @@
       if (editId) {
         subObj = cfg.subscriptions.find(function (s) { return s.id === editId; });
         if (subObj) {
+          var urlChanged = subObj.url !== url;
           subObj.url = url;
           subObj.name = name;
           subObj.assignMode = assignMode === 'auto' ? 'auto' : (assignMode === '__unassigned__' ? 'unassigned' : 'fixed');
           subObj.classId = classId;
           subObj.defaultType = defaultType;
+          subObj.color = color;
           subObj.futureOnly = futureOnly;
           subObj.autoSync = autoSync;
+          if (urlChanged) {
+            subObj.etag = '';
+            subObj.lastModified = '';
+          }
         }
       } else {
         subObj = {
@@ -10347,6 +10041,7 @@
           assignMode: assignMode === 'auto' ? 'auto' : (assignMode === '__unassigned__' ? 'unassigned' : 'fixed'),
           classId: classId,
           defaultType: defaultType,
+          color: color,
           futureOnly: futureOnly,
           autoSync: autoSync,
           enabled: true,
@@ -10361,7 +10056,6 @@
       resetSubscriptionForm();
       renderSubscriptionsModalList();
 
-      // Trigger immediate sync for this subscription
       if (subObj) {
         syncSubscription(subObj.id);
       }
@@ -10374,13 +10068,15 @@
       document.getElementById('sub-edit-id').value = sub.id;
       document.getElementById('sub-url-input').value = sub.url || '';
       document.getElementById('sub-name-input').value = sub.name || '';
-      
+
       var assignSel = document.getElementById('sub-assign-select');
       if (sub.assignMode === 'auto') assignSel.value = 'auto';
       else if (sub.assignMode === 'unassigned') assignSel.value = '__unassigned__';
       else assignSel.value = sub.classId || 'auto';
 
       document.getElementById('sub-type-select').value = sub.defaultType || 'lesson';
+      var colorEl = document.getElementById('sub-color-input');
+      if (colorEl) colorEl.value = sub.color || '#5b8fcc';
       document.getElementById('sub-futureonly-cb').checked = sub.futureOnly !== false;
       document.getElementById('sub-autosync-cb').checked = sub.autoSync !== false;
 
@@ -10422,21 +10118,42 @@
       }
 
       var icsText = '';
+      var etag = '';
+      var lastModified = '';
       if (window.Desktop && typeof Desktop.fetchUrl === 'function') {
-        var r = await Desktop.fetchUrl(fetchUrl);
+        var r = await Desktop.fetchUrl({
+          url: fetchUrl,
+          etag: sub.etag || '',
+          lastModified: sub.lastModified || ''
+        });
         if (!r || !r.ok) {
           throw new Error(r ? (r.error || 'HTTP ' + r.status) : 'Network error');
         }
-        icsText = r.content || '';
-      } else {
-        var resp = await fetch(fetchUrl, { method: 'GET', cache: 'no-cache' });
-        if (!resp.ok) {
-          throw new Error('HTTP ' + resp.status + ' ' + (resp.statusText || ''));
+        if (r.notModified) {
+          return { notModified: true, etag: r.etag || sub.etag || '', lastModified: r.lastModified || sub.lastModified || '' };
         }
-        icsText = await resp.text();
+        icsText = r.content || '';
+        etag = r.etag || '';
+        lastModified = r.lastModified || '';
+      } else {
+        try {
+          var resp = await fetch(fetchUrl, { method: 'GET', cache: 'no-cache' });
+          if (!resp.ok) {
+            throw new Error('HTTP ' + resp.status + ' ' + (resp.statusText || ''));
+          }
+          icsText = await resp.text();
+        } catch (err) {
+          if (err && err.name === 'TypeError') {
+            throw new Error(t('pl_subCorsHint'));
+          }
+          throw err;
+        }
       }
 
-      return parseSubscriptionIcs(icsText, sub);
+      var parsed = parseSubscriptionIcs(icsText, sub);
+      parsed.etag = etag;
+      parsed.lastModified = lastModified;
+      return parsed;
     }
 
     function parseSubscriptionIcs(text, sub) {
@@ -10464,7 +10181,7 @@
       } else if (sub.assignMode === 'unassigned') {
         targetClassId = '';
       } else {
-        // Auto-match mode: match against existing classes by name or id
+        // Auto-match mode: match against existing classes only (do not pollute cfg.classes)
         var searchName = (calName || sub.name || '').trim().toLowerCase();
         if (searchName) {
           var allCids = getPlannerClassIds();
@@ -10476,20 +10193,6 @@
               break;
             }
           }
-          // If no matching class exists, create a planner class dynamically
-          if (!targetClassId && calName) {
-            targetClassId = calName;
-            if (!cfg.classes[targetClassId]) {
-              cfg.classes[targetClassId] = {
-                color: PRESET_COLORS[Object.keys(cfg.classes).length % PRESET_COLORS.length],
-                schedule: [],
-                objectives: [],
-                manual: true
-              };
-              persistCfg();
-              populateSelects();
-            }
-          }
         }
       }
 
@@ -10498,21 +10201,25 @@
       var rawParsed = parseIcsFile(text, { minDate: minDate, maxLimit: 25000 });
       var events = [];
       rawParsed.forEach(function (ev, idx) {
-        events.push({
+        var evObj = {
           id: 'sub_' + sub.id + '_' + ev.date + '_' + (ev.time ? ev.time.replace(':', '') : 'all') + '_' + idx,
+          uid: ev.uid || '',
           subId: sub.id,
           subName: sub.name || calName || t('pl_subFeedHeaderFallback'),
           calName: calName,
           classId: targetClassId,
           date: ev.date,
+          dateTo: ev.dateTo || '',
           time: ev.time || '',
           timeEnd: ev.timeEnd || '',
           type: sub.defaultType || 'lesson',
           topic: ev.summary || '',
-          notes: [ev.description, ev.location ? ('Location: ' + ev.location) : ''].filter(Boolean).join('\n'),
+          notes: [ev.description, ev.location ? (t('pl_subMetaLocation') + ': ' + ev.location) : ''].filter(Boolean).join('\n'),
           location: ev.location || '',
           _isSubscribed: true
-        });
+        };
+        if (!evObj.dateTo) delete evObj.dateTo;
+        events.push(evObj);
       });
 
       return { calName: calName, resolvedClassId: targetClassId, events: events };
@@ -10530,31 +10237,40 @@
       try {
         var res = await fetchSubscriptionFeed(sub);
         window.PLANNER_SUBSCRIPTION_CACHE = window.PLANNER_SUBSCRIPTION_CACHE || {};
-        window.PLANNER_SUBSCRIPTION_CACHE[sub.id] = {
-          calName: res.calName,
-          resolvedClassId: res.resolvedClassId,
-          lastSync: new Date().toISOString(),
-          events: res.events
-        };
+        var eventCount = ((window.PLANNER_SUBSCRIPTION_CACHE[sub.id] || {}).events || []).length;
+        if (!res.notModified) {
+          window.PLANNER_SUBSCRIPTION_CACHE[sub.id] = {
+            calName: res.calName,
+            resolvedClassId: res.resolvedClassId,
+            lastSync: new Date().toISOString(),
+            events: res.events
+          };
+          eventCount = res.events.length;
+        } else if (window.PLANNER_SUBSCRIPTION_CACHE[sub.id]) {
+          window.PLANNER_SUBSCRIPTION_CACHE[sub.id].lastSync = new Date().toISOString();
+        }
+        sub.etag = res.etag || sub.etag || '';
+        sub.lastModified = res.lastModified || sub.lastModified || '';
         sub.lastSync = new Date().toISOString();
         sub.lastStatus = 'ok';
         sub.errorMsg = null;
 
         await persistCfg();
-        await persistSubscriptionsCache();
+        if (!res.notModified) await persistSubscriptionsCache();
 
+        var cachedEvs = (window.PLANNER_SUBSCRIPTION_CACHE[sub.id] || {}).events || [];
         var activeSem = getActiveSem();
         var semStart = activeSem && activeSem.semesterStart || '';
         var semEnd = activeSem && activeSem.semesterEnd || '';
-        var hasInSem = semStart && semEnd ? res.events.some(function (ev) { return ev.date >= semStart && ev.date <= semEnd; }) : true;
-        if (!showOutsideTerm && !hasInSem && res.events.length > 0) {
+        var hasInSem = semStart && semEnd ? cachedEvs.some(function (ev) { return ev.date >= semStart && ev.date <= semEnd; }) : true;
+        if (!showOutsideTerm && !hasInSem && cachedEvs.length > 0) {
           showOutsideTerm = true;
           syncToggleSeg('outsideBtn', 'all');
         }
 
         renderSubscriptionsModalList();
         render();
-        showToast(tFmt('pl_subSyncSuccess', { n: res.events.length }));
+        showToast(tFmt('pl_subSyncSuccess', { n: eventCount }));
       } catch (err) {
         console.warn('Subscription sync error:', err);
         sub.lastStatus = 'error';
@@ -10578,31 +10294,51 @@
 
       var totalEvents = 0;
       var errors = [];
+      var anyModified = false;
+      var CONCURRENCY = 3;
+      var cursor = 0;
 
-      for (var i = 0; i < subs.length; i++) {
-        var sub = subs[i];
-        try {
-          var res = await fetchSubscriptionFeed(sub);
-          window.PLANNER_SUBSCRIPTION_CACHE = window.PLANNER_SUBSCRIPTION_CACHE || {};
-          window.PLANNER_SUBSCRIPTION_CACHE[sub.id] = {
-            calName: res.calName,
-            resolvedClassId: res.resolvedClassId,
-            lastSync: new Date().toISOString(),
-            events: res.events
-          };
-          sub.lastSync = new Date().toISOString();
-          sub.lastStatus = 'ok';
-          sub.errorMsg = null;
-          totalEvents += res.events.length;
-        } catch (err) {
-          sub.lastStatus = 'error';
-          sub.errorMsg = err.message || 'Network error';
-          errors.push(sub.name || 'Feed #' + (i + 1));
+      async function syncWorker() {
+        while (cursor < subs.length) {
+          var idx = cursor++;
+          var sub = subs[idx];
+          try {
+            var res = await fetchSubscriptionFeed(sub);
+            window.PLANNER_SUBSCRIPTION_CACHE = window.PLANNER_SUBSCRIPTION_CACHE || {};
+            if (!res.notModified) {
+              window.PLANNER_SUBSCRIPTION_CACHE[sub.id] = {
+                calName: res.calName,
+                resolvedClassId: res.resolvedClassId,
+                lastSync: new Date().toISOString(),
+                events: res.events
+              };
+              anyModified = true;
+              totalEvents += res.events.length;
+            } else {
+              var cached = window.PLANNER_SUBSCRIPTION_CACHE[sub.id];
+              if (cached && Array.isArray(cached.events)) totalEvents += cached.events.length;
+            }
+            sub.etag = res.etag || sub.etag || '';
+            sub.lastModified = res.lastModified || sub.lastModified || '';
+            sub.lastSync = new Date().toISOString();
+            sub.lastStatus = 'ok';
+            sub.errorMsg = null;
+          } catch (err) {
+            sub.lastStatus = 'error';
+            sub.errorMsg = err.message || 'Network error';
+            errors.push(sub.name || 'Feed #' + (idx + 1));
+          }
         }
       }
 
+      var workers = [];
+      for (var w = 0; w < Math.min(CONCURRENCY, subs.length); w++) {
+        workers.push(syncWorker());
+      }
+      await Promise.all(workers);
+
       await persistCfg();
-      await persistSubscriptionsCache();
+      if (anyModified) await persistSubscriptionsCache();
       renderSubscriptionsModalList();
       render();
 
@@ -10627,29 +10363,26 @@
 
       var d = new Date(entry.date + 'T12:00:00');
       var dateLabel = d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-      var timeLabel = entry.time ? (entry.time + (entry.timeEnd ? ' – ' + entry.timeEnd : '')) : t('pl_allDay');
+      var timeLabel = entry.time ? (entry.time + (entry.timeEnd ? ' \u2013 ' + entry.timeEnd : '')) : t('pl_allDay');
       var className = entry.classId ? plannerClassDisplayName(entry.classId) : t('pl_noClass');
+      var badgeStyle = entry.subColor ? ' style="--sub-color:' + esc(entry.subColor) + '"' : '';
 
-      var html = '<div style="display:flex;flex-direction:column;gap:10px;">'
-        + '<div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid #e2e8f0;padding-bottom:8px;">'
-        + '<div><div style="font-size:1.05rem;font-weight:800;color:#0f172a;">' + esc(entry.topic || 'Untitled Event') + '</div>'
-        + '<div style="font-size:.76rem;color:#64748b;font-weight:600;margin-top:2px;">' + esc(dateLabel) + ' • ' + esc(timeLabel) + '</div></div>'
-        + '<span class="sub-feed-badge" style="font-size:.75rem;padding:3px 8px;"><img src="../assets/icons/feed.svg" class="sub-badge-icon" style="width:12px; height:12px;" alt="" /> ' + esc(entry.subName || 'Calendar Feed') + '</span>'
+      var html = '<div class="sub-event-card">'
+        + '<div class="sub-event-header">'
+        + '<div><div class="sub-event-title">' + esc(entry.topic || t('pl_subUntitled')) + '</div>'
+        + '<div class="sub-event-datetime">' + esc(dateLabel) + ' \u2014 ' + esc(timeLabel) + '</div></div>'
+        + '<span class="sub-feed-badge"' + badgeStyle + '><img src="../assets/icons/feed.svg" class="sub-badge-icon" style="width:12px; height:12px;" alt="" /> ' + esc(entry.subName || t('pl_subFeedHeaderFallback')) + '</span>'
         + '</div>'
-        + '<div style="display:flex;gap:12px;font-size:.78rem;color:#475569;">'
-        + '<div><strong>Class:</strong> ' + esc(className) + '</div>'
-        + '<div><strong>Type:</strong> ' + esc(typeLabel(entry.type || 'lesson')) + '</div>'
+        + '<div class="sub-event-meta">'
+        + '<div><strong>' + esc(t('pl_subMetaClass')) + ':</strong> ' + esc(className) + '</div>'
+        + '<div><strong>' + esc(t('pl_subMetaType')) + ':</strong> ' + esc(typeLabel(entry.type || 'lesson')) + '</div>'
         + '</div>';
 
       if (entry.notes) {
-        html += '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:8px 10px;font-size:.8rem;color:#334155;white-space:pre-wrap;max-height:160px;overflow-y:auto;">'
-          + esc(entry.notes)
-          + '</div>';
+        html += '<div class="sub-event-notes">' + esc(entry.notes) + '</div>';
       }
 
-      html += '<div style="font-size:.74rem;color:#64748b;font-style:italic;">'
-        + 'This event is synchronized from an external Google / iCal calendar feed. Click below to convert it into an editable local planner entry.'
-        + '</div>'
+      html += '<div class="sub-event-hint">' + esc(t('pl_subDetailHint')) + '</div>'
         + '</div>';
 
       bodyEl.innerHTML = html;
@@ -10664,15 +10397,19 @@
         id: uid(),
         classId: subEv.classId || '',
         date: subEv.date,
+        dateTo: subEv.dateTo || '',
         time: subEv.time || '',
         timeEnd: subEv.timeEnd || '',
         type: subEv.type || 'lesson',
         topic: subEv.topic || '',
         objective: '',
         notes: subEv.notes || '',
+        icsUid: subEv.uid || '',
         customFields: undefined,
         gsLink: null
       };
+      if (!newEntry.dateTo) delete newEntry.dateTo;
+      if (!newEntry.icsUid) delete newEntry.icsUid;
 
       if (newEntry.classId && !cfg.classes[newEntry.classId]) {
         cfg.classes[newEntry.classId] = {
@@ -10681,8 +10418,20 @@
           objectives: [],
           manual: true
         };
-        persistCfg();
       }
+
+      // Mark this feed event as converted so it doesn't render as a duplicate
+      if (subEv.subId) {
+        var parentSub = (cfg.subscriptions || []).find(function (s) { return s.id === subEv.subId; });
+        if (parentSub) {
+          if (!Array.isArray(parentSub.convertedUids)) parentSub.convertedUids = [];
+          var convKey = subEv.uid || subEv.id;
+          if (convKey && parentSub.convertedUids.indexOf(convKey) === -1) {
+            parentSub.convertedUids.push(convKey);
+          }
+        }
+      }
+      persistCfg();
 
       entries.push(newEntry);
       persistEntries();

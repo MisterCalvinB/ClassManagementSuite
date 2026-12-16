@@ -989,10 +989,13 @@
 
   <!-- ════ ICS IMPORT MODAL ════ -->
   <div class="modal-overlay" id="icsImportModal" data-plev-162="1">
-    <div class="modal-box wide" data-plev-163="1" style="width:700px">
+    <div class="modal-box wide" data-plev-163="1" style="width:720px;max-width:95vw;">
       <div class="modal-header">
-        <h2 data-i18n="pl_icsImpTitle">Import ICS</h2>
-        <button class="modal-close" data-plev-164="1"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <div class="ics-modal-title-wrap">
+          <img src="../assets/icons/calendar.svg" class="btn-icon" alt="" />
+          <h2 data-i18n="pl_icsImpTitle">Import ICS</h2>
+        </div>
+        <button class="modal-close" data-plev-164="1"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /></button>
       </div>
       <div class="modal-body">
         <div class="field-row">
@@ -1016,39 +1019,34 @@
         </div>
         <div class="field-group">
           <label data-i18n="pl_icsImpFile">ICS file</label>
-          <input type="file" id="ics-imp-file" accept=".ics,.ical" data-plev-167="1"
-            style="padding:6px 0;font-size:.82rem;width:100%;cursor:pointer">
+          <div id="ics-dropzone" class="ics-dropzone">
+            <input type="file" id="ics-imp-file" accept=".ics,.ical" data-plev-167="1" class="ics-file-input">
+            <span class="ics-dropzone-hint" data-i18n="pl_icsDropHint">Drop an .ics file here or click to browse</span>
+          </div>
         </div>
         <div id="ics-preview" style="display:none">
-          <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
-            <div style="font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:#222;flex:1"
-              data-i18n="pl_icsImpInSem">In active term</div>
+          <div class="ics-section-bar">
+            <div class="ics-section-label" data-i18n="pl_icsImpInSem">In active term</div>
             <button class="add-link" data-plev-168="1" data-i18n="pl_icsSelectAll">All</button>
-            <span style="color:#bbb;font-size:.8rem">/</span>
+            <span class="ics-sep">/</span>
             <button class="add-link" data-plev-169="1" data-i18n="pl_icsSelectNone">None</button>
           </div>
-          <div style="border-bottom:2px solid #bbb;margin-bottom:4px"></div>
-          <div id="ics-preview-in" style="max-height:240px;overflow-y:auto;border:1.5px solid #ccc;border-radius:4px">
-          </div>
+          <div id="ics-preview-in" class="ics-preview-box"></div>
           <div id="ics-outside-section" style="display:none">
-            <div style="display:flex;align-items:center;gap:8px;margin-top:10px">
-              <div
-                style="font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:#222;flex:1"
-                data-i18n="pl_icsImpOutSem">Outside active term</div>
+            <div class="ics-section-bar" style="margin-top:12px;">
+              <div class="ics-section-label" data-i18n="pl_icsImpOutSem">Outside active term</div>
               <button class="add-link" data-plev-170="1" data-i18n="pl_icsSelectAll">All</button>
-              <span style="color:#bbb;font-size:.8rem">/</span>
+              <span class="ics-sep">/</span>
               <button class="add-link" data-plev-171="1" data-i18n="pl_icsSelectNone">None</button>
             </div>
-            <div style="border-bottom:2px solid #bbb;margin-bottom:4px"></div>
-            <p style="font-size:.75rem;color:#888;font-weight:600;margin-bottom:4px" data-i18n="pl_icsImpOutSemNote">
+            <p class="ics-outside-note" data-i18n="pl_icsImpOutSemNote">
               These entries will appear once a term covering these dates is created.</p>
-            <div id="ics-preview-out"
-              style="max-height:150px;overflow-y:auto;border:1.5px solid #ccc;border-radius:4px"></div>
+            <div id="ics-preview-out" class="ics-preview-box ics-preview-box-sm"></div>
           </div>
         </div>
       </div>
       <div class="modal-footer">
-        <span id="ics-parse-status" style="font-size:.75rem;color:#666;font-weight:700;margin-right:auto"></span>
+        <span id="ics-parse-status" class="ics-status-text"></span>
         <button class="tb-btn" data-plev-172="1" data-i18n="btnCancel">Cancel</button>
         <button class="tb-btn primary" id="ics-import-btn" data-plev-173="1" style="display:none"
           data-i18n="pl_icsImpBtnConfirm">Import Selected</button>
@@ -1084,24 +1082,24 @@
 
   <!-- ════ CALENDAR SUBSCRIPTIONS MODAL ════ -->
   <div class="modal-overlay" id="subscriptionsModal" data-plev-181="1">
-    <div class="modal-box wide" data-plev-182="1" style="width:740px;max-width:95vw;">
+    <div class="modal-box wide" data-plev-182="1" style="width:760px;max-width:95vw;">
       <div class="modal-header">
-        <div style="display:flex;align-items:center;gap:8px;">
-          <img src="../assets/icons/feed.svg" class="btn-icon" style="width:12px;height:12px;" alt="" />
+        <div class="ics-modal-title-wrap">
+          <img src="../assets/icons/feed.svg" class="btn-icon" alt="" />
           <h2 data-i18n="pl_subModalTitle">Calendar Subscriptions (Google / iCal)</h2>
         </div>
-        <button class="modal-close" data-plev-183="1"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close" data-plev-183="1"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /></button>
       </div>
       <div class="modal-body">
         <!-- Add / Edit Subscription Form -->
-        <div style="background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:8px;padding:12px 14px;">
-          <div style="font-size:.82rem;font-weight:800;color:#0f172a;margin-bottom:8px;" id="sub-form-title" data-i18n="pl_subAddTitle">Add Calendar Subscription</div>
+        <div class="sub-form-card">
+          <div class="sub-form-title" id="sub-form-title" data-i18n="pl_subAddTitle">Add Calendar Subscription</div>
           <input type="hidden" id="sub-edit-id" value="" />
-          
+
           <div class="field-group" style="margin-bottom:8px;">
             <label data-i18n="pl_subUrl">iCal / Google Calendar URL</label>
-            <input type="url" id="sub-url-input" class="field-input" placeholder="https://calendar.google.com/calendar/ical/.../basic.ics or webcal://..." style="font-family:monospace;font-size:.8rem;" />
-            <p style="font-size:.73rem;color:#64748b;margin:3px 0 0;" data-i18n="pl_subUrlHint">Paste your Google Calendar secret iCal address or any public .ics / webcal feed link.</p>
+            <input type="url" id="sub-url-input" class="field-input sub-url-input" placeholder="https://calendar.google.com/calendar/ical/.../basic.ics or webcal://..." />
+            <p class="sub-url-hint" data-i18n="pl_subUrlHint">Paste your Google Calendar secret iCal address or any public .ics / webcal feed link.</p>
           </div>
 
           <div class="field-row" style="margin-bottom:8px;">
@@ -1116,7 +1114,7 @@
                 <option value="__unassigned__" data-i18n="pl_subAssignUnassigned">No assigned class (General)</option>
               </select>
             </div>
-            <div class="field-group" style="flex:1.5;">
+            <div class="field-group" style="flex:1.4;">
               <label data-i18n="pl_subDefaultType">Default type</label>
               <select id="sub-type-select" class="field-select">
                 <option value="lesson" data-i18n="pl_typeLesson">Lesson</option>
@@ -1125,18 +1123,22 @@
                 <option value="holiday" data-i18n="pl_typeHoliday">Holiday</option>
               </select>
             </div>
+            <div class="field-group" style="flex:0 0 64px;">
+              <label data-i18n="pl_subColor">Color</label>
+              <input type="color" id="sub-color-input" class="sub-color-input" value="#5b8fcc" />
+            </div>
           </div>
 
-          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:10px;">
-            <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
-              <label class="cb-label" style="font-size:.8rem;font-weight:600;color:#334155;">
+          <div class="sub-form-actions-row">
+            <div class="sub-checkboxes-row">
+              <label class="cb-label">
                 <input type="checkbox" id="sub-futureonly-cb" checked /> <span data-i18n="pl_subFutureOnly">Show only upcoming / future events</span>
               </label>
-              <label class="cb-label" style="font-size:.8rem;font-weight:600;color:#334155;">
+              <label class="cb-label">
                 <input type="checkbox" id="sub-autosync-cb" checked /> <span data-i18n="pl_subAutoSync">Sync automatically on launch</span>
               </label>
             </div>
-            <div style="display:flex;gap:6px;">
+            <div class="sub-btn-group">
               <button class="tb-btn" id="sub-cancel-edit-btn" data-plev-184="1" style="display:none;" data-i18n="btnCancel">Cancel</button>
               <button class="tb-btn primary" id="sub-save-btn" data-plev-185="1"><img src="../assets/icons/save.svg" class="btn-icon" alt="" /> <span id="sub-save-btn-text" data-i18n="pl_subBtnAdd">+ Add Subscription</span></button>
             </div>
@@ -1144,16 +1146,16 @@
         </div>
 
         <!-- Active Subscriptions List -->
-        <div style="margin-top:16px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-            <div style="font-size:.78rem;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:#475569;" data-i18n="pl_btnSubscriptions">Active Subscriptions</div>
-            <button class="tb-btn" id="sub-sync-all-btn" data-plev-186="1" style="padding:4px 8px;font-size:.74rem;"><img src="../assets/icons/refresh.svg" class="btn-icon" alt="" /> <span data-i18n="pl_subSyncAll">Sync All Feeds</span></button>
+        <div class="sub-list-section">
+          <div class="sub-list-header">
+            <div class="sub-list-heading" data-i18n="pl_btnSubscriptions">Active Subscriptions</div>
+            <button class="tb-btn" id="sub-sync-all-btn" data-plev-186="1"><img src="../assets/icons/refresh.svg" class="btn-icon" alt="" /> <span data-i18n="pl_subSyncAll">Sync All Feeds</span></button>
           </div>
           <div class="feed-list" id="sub-feed-list"></div>
         </div>
       </div>
       <div class="modal-footer">
-        <span id="sub-global-status" style="font-size:.75rem;font-weight:700;color:#64748b;margin-right:auto;"></span>
+        <span id="sub-global-status" class="ics-status-text"></span>
         <button class="tb-btn" data-plev-187="1" data-i18n="exportCloseBtn">Close</button>
       </div>
     </div>
@@ -1188,6 +1190,7 @@
       <button id="dcp-yes" data-plev-194="1"> Copy</button>
     </div>
   </div>
+  <script src="../js/planner/planner-ics.js"></script>
   <script src="../js/pages/planner.js"></script>
   <script src="../js/pages/planner-events.js"></script>
 </body>
