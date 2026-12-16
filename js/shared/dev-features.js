@@ -23,7 +23,8 @@
     'aiLessonCreator',
     'aiTestCreator',
     'aiReferenceBuilder',
-    'aiCssStudio'
+    'aiCssStudio',
+    'boardHandwritingOcr'
   ];
 
   var _listeners = [];

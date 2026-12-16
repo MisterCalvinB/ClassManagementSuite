@@ -32,7 +32,9 @@
     lastLoadDurationMs: 0,
     hostWindowOpen: false,
     activeRequests: 0,
-    error: ''
+    error: '',
+    gpu: null,
+    llamaGpuPerf: null
   };
 
   const els = {};
@@ -383,12 +385,95 @@
     els.spikesList.replaceChildren(frag);
   }
 
+  function _formatLlamaGpuInfo(gpu, llamaGpuPerf) {
+    const perfVram = llamaGpuPerf && typeof llamaGpuPerf.gpuVramMB === 'number' ? llamaGpuPerf.gpuVramMB : 0;
+    const perfUtil = llamaGpuPerf && typeof llamaGpuPerf.gpuUtilPct === 'number' ? llamaGpuPerf.gpuUtilPct : 0;
+    const hasPerfSample = Boolean(llamaGpuPerf && llamaGpuPerf.pid > 0);
+    const livePerfSuffix = perfVram > 0
+      ? ` (${Math.round(perfVram)} MB VRAM${perfUtil > 0 ? `, ${perfUtil}% GPU` : ''})`
+      : (perfUtil > 0 ? ` (${perfUtil}% GPU)` : '');
+
+    if (!gpu || typeof gpu !== 'object') {
+      if (perfVram > 10 || perfUtil > 0) {
+        return {
+          state: 'gpu',
+          shortText: `${_t('auditAiGpu', 'GPU')}${perfUtil > 0 ? ` ${perfUtil}%` : ''}`,
+          fullText: `${_t('auditAiExecGpu', 'GPU')}${livePerfSuffix}`
+        };
+      }
+      if (hasPerfSample) {
+        return {
+          state: 'cpu',
+          shortText: _t('auditAiCpu', 'CPU'),
+          fullText: `${_t('auditAiExecCpu', 'CPU-only')} (0 MB VRAM)`
+        };
+      }
+      return null;
+    }
+    if (gpu.mode === 'gpu') {
+      const baseShort = gpu.backend ? `${_t('auditAiGpu', 'GPU')}/${gpu.backend}` : _t('auditAiGpu', 'GPU');
+      const shortText = perfUtil > 0 ? `${baseShort} ${perfUtil}%` : baseShort;
+      const parts = [gpu.backend, gpu.deviceName].filter(Boolean).join(' - ');
+      const layers = gpu.totalLayers !== null ? `, ${gpu.offloadedLayers}/${gpu.totalLayers} ${_t('auditAiLayers', 'layers')}` : '';
+      const vramVal = perfVram > 0 ? perfVram : (gpu.vramMB || 0);
+      const vram = vramVal ? `, ~${Math.round(vramVal)} MB VRAM` : '';
+      const utilStr = perfUtil > 0 ? `, ${perfUtil}% GPU` : '';
+      const detail = parts ? ` (${parts}${layers}${vram}${utilStr})` : (layers || vram || utilStr ? ` (${(layers + vram + utilStr).replace(/^,\s*/, '')})` : '');
+      return { state: 'gpu', shortText, fullText: `${_t('auditAiExecGpu', 'GPU')}${detail}` };
+    }
+    if (gpu.mode === 'partial') {
+      const shortText = gpu.totalLayers !== null
+        ? `${_t('auditAiGpu', 'GPU')} ${gpu.offloadedLayers}/${gpu.totalLayers}`
+        : _t('auditAiGpu', 'GPU');
+      const parts = [gpu.backend, gpu.deviceName].filter(Boolean).join(' - ');
+      const layers = gpu.totalLayers !== null ? `${gpu.offloadedLayers}/${gpu.totalLayers} ${_t('auditAiLayers', 'layers')}` : '';
+      const vramVal = perfVram > 0 ? perfVram : (gpu.vramMB || 0);
+      const vram = vramVal ? `~${Math.round(vramVal)} MB VRAM` : '';
+      const utilStr = perfUtil > 0 ? `${perfUtil}% GPU` : '';
+      const meta = [parts, layers, vram, utilStr].filter(Boolean).join(', ');
+      return { state: 'partial', shortText, fullText: `${_t('auditAiExecPartialGpu', 'Partial GPU')}${meta ? ` (${meta})` : ''}` };
+    }
+    if (gpu.mode === 'cpu') {
+      const shortText = _t('auditAiCpu', 'CPU');
+      const reason = gpu.fallbackReason ? ` (${gpu.fallbackReason})` : '';
+      return { state: 'cpu', shortText, fullText: `${_t('auditAiExecCpu', 'CPU-only')}${reason}` };
+    }
+    if (gpu.mode === 'unknown') {
+      if (perfVram > 10 || perfUtil > 0) {
+        const baseShort = gpu.backend ? `${_t('auditAiGpu', 'GPU')}/${gpu.backend}` : _t('auditAiGpu', 'GPU');
+        return {
+          state: 'gpu',
+          shortText: perfUtil > 0 ? `${baseShort} ${perfUtil}%` : baseShort,
+          fullText: `${_t('auditAiExecGpu', 'GPU')}${gpu.deviceName ? ` (${gpu.deviceName})` : ''}${livePerfSuffix}`
+        };
+      }
+      if (hasPerfSample) {
+        return {
+          state: 'cpu',
+          shortText: _t('auditAiCpu', 'CPU'),
+          fullText: `${_t('auditAiExecCpu', 'CPU-only')} (0 MB VRAM)`
+        };
+      }
+      const shortText = gpu.backend || _t('auditAiAuto', 'Auto');
+      const dev = gpu.deviceName ? ` (${gpu.deviceName})` : '';
+      return { state: 'unknown', shortText, fullText: `${shortText}${dev}` };
+    }
+    return null;
+  }
+
   function _renderAiStatus() {
     if (!els.statAi) return;
     const parts = [];
     const llama = _aiHostState.llamaServer;
     const isLlama = _aiHostState.activeBackend === 'llama.cpp' || Boolean(llama && llama.running);
     const slmModel = (llama && llama.running && llama.modelId) || _aiHostState.activeModelId || _aiConfiguredSlm;
+    const activeGpu = (llama && llama.running && llama.gpu) || _aiHostState.gpu || null;
+    const llamaPerf = (llama && llama.running && _aiHostState.llamaGpuPerf && _aiHostState.llamaGpuPerf.pid === llama.pid)
+      ? _aiHostState.llamaGpuPerf
+      : null;
+    const gpuInfo = isLlama && (llama && llama.running ? llama.isReady : _aiHostState.isReady)
+      ? _formatLlamaGpuInfo(activeGpu, llamaPerf)
+      : null;
     if (slmModel) {
       let stateLabel = _t('auditAiCold', 'Cold');
       if (_aiHostState.isGenerating || (_aiHostState.activeRequests && _aiHostState.activeRequests > 0) || (llama && llama.activeGenerations > 0)) {
@@ -402,7 +487,8 @@
         stateLabel = _t('auditAiError', 'Error');
       }
       const prefix = isLlama ? 'GGUF' : 'SLM';
-      parts.push(`${prefix}:${slmModel} (${stateLabel})`);
+      const statusWithGpu = gpuInfo ? `${stateLabel} · ${gpuInfo.shortText}` : stateLabel;
+      parts.push(`${prefix}:${slmModel} (${statusWithGpu})`);
     }
     if (_aiConfiguredWhisper) {
       parts.push(`Whisper:${_aiConfiguredWhisper}`);
@@ -410,9 +496,14 @@
     els.statAi.textContent = parts.length ? parts.join(' | ') : _t('auditAiIdle', 'Idle');
     const pill = els.statAi.closest('.stat-pill');
     if (pill) {
+      pill.classList.toggle('ai-gpu-active', Boolean(gpuInfo && (gpuInfo.state === 'gpu' || gpuInfo.state === 'partial')));
+      pill.classList.toggle('ai-cpu-fallback', Boolean(gpuInfo && gpuInfo.state === 'cpu'));
       const details = [];
       if (slmModel) {
         details.push(isLlama ? 'Backend: llama.cpp (GGUF)' : 'Backend: ONNX');
+      }
+      if (gpuInfo) {
+        details.push(`${_t('auditAiExecLabel', 'Execution')}: ${gpuInfo.fullText}`);
       }
       if (llama && llama.running) {
         details.push(`llama-server: PID ${llama.pid} (:${llama.port})`);
@@ -435,6 +526,8 @@
     if (aiHost.activeBackend) _aiHostState.activeBackend = aiHost.activeBackend;
     if (typeof aiHost.configuredGgufFile === 'string') _aiHostState.configuredGgufFile = aiHost.configuredGgufFile;
     if (aiHost.llamaServer !== undefined) _aiHostState.llamaServer = aiHost.llamaServer;
+    if (aiHost.gpu !== undefined) _aiHostState.gpu = aiHost.gpu;
+    else if (aiHost.llamaServer && aiHost.llamaServer.gpu !== undefined) _aiHostState.gpu = aiHost.llamaServer.gpu;
     if (typeof aiHost.progress === 'number') _aiHostState.progress = aiHost.progress;
     if (typeof aiHost.lastLoadDurationMs === 'number') _aiHostState.lastLoadDurationMs = aiHost.lastLoadDurationMs;
     _aiHostState.hostWindowOpen = Boolean(aiHost.hostWindowOpen);
@@ -452,6 +545,9 @@
       els.statServer.textContent = stats.server.running
         ? `:${stats.server.port || 8787}`
         : _t('auditServerOff', 'Off');
+    }
+    if (stats.perf && stats.perf.llamaGpu !== undefined) {
+      _aiHostState.llamaGpuPerf = stats.perf.llamaGpu;
     }
     if (stats.aiHost) {
       _applyAiHostSnapshot(stats.aiHost);
@@ -789,9 +885,13 @@
     );
 
     const rt = info.runtimes || {};
+    const llamaExecInfo = rt.llamaRunning ? _formatLlamaGpuInfo(rt.llamaGpu, _aiHostState.llamaGpuPerf) : null;
+    const llamaRuntimeVal = rt.llamaInstalled
+      ? `llama.cpp: ${_t('auditSysInstalled', 'Installed')}${llamaExecInfo ? ` · ${llamaExecInfo.fullText}` : ''}`
+      : `llama.cpp: ${_t('auditSysNotInstalled', 'Not installed')}`;
     addSpecCard(
       _t('auditSysRuntimesLabel', 'Local AI & TTS Binaries'),
-      `llama.cpp: ${rt.llamaInstalled ? _t('auditSysInstalled', 'Installed') : _t('auditSysNotInstalled', 'Not installed')}`,
+      llamaRuntimeVal,
       `Piper TTS: ${rt.piperInstalled ? _t('auditSysInstalled', 'Installed') : _t('auditSysNotInstalled', 'Not installed')}`
     );
 
@@ -1097,6 +1197,7 @@
           _aiHostState.isLoading = true;
           _aiHostState.error = '';
           _aiHostState.progress = 0;
+          _aiHostState.gpu = null;
           if (ev.modelId) _aiHostState.activeModelId = ev.modelId;
         } else if (ev.type === 'model-load-progress') {
           _aiHostState.isLoading = true;
@@ -1106,18 +1207,21 @@
           _aiHostState.isLoading = false;
           _aiHostState.error = '';
           _aiHostState.progress = 100;
+          _aiHostState.gpu = ev.gpu || null;
           if (ev.modelId) _aiHostState.activeModelId = ev.modelId;
           if (typeof ev.loadDurationMs === 'number') _aiHostState.lastLoadDurationMs = ev.loadDurationMs;
           _refreshAiStatus();
         } else if (ev.type === 'model-error') {
           _aiHostState.isReady = false;
           _aiHostState.isLoading = false;
+          _aiHostState.gpu = null;
           _aiHostState.error = ev.error || 'Error';
         } else if (ev.type === 'disposed') {
           _aiHostState.isReady = false;
           _aiHostState.isLoading = false;
           _aiHostState.isGenerating = false;
           _aiHostState.llamaServer = null;
+          _aiHostState.gpu = null;
         } else if (ev.type === 'generate-token') {
           _aiHostState.isGenerating = true;
         } else if (ev.type === 'generate-result' || ev.type === 'generate-aborted' || ev.type === 'generate-error') {

@@ -38,7 +38,8 @@ function registerAiHostIpc(ctx) {
     activeBackend: 'onnx',
     progress: 0,
     loadStartedAt: 0,
-    lastLoadDurationMs: 0
+    lastLoadDurationMs: 0,
+    gpu: null
   };
   const llamaHost = createLlamaServerHost(ctx);
 
@@ -274,6 +275,7 @@ function registerAiHostIpc(ctx) {
       if (!hostState.loadStartedAt) hostState.loadStartedAt = Date.now();
       hostState.activeModelId = payload.modelId || hostState.activeModelId;
       hostState.progress = 0;
+      hostState.gpu = null;
       _logAi('ai', 'ai-host', `Loading SLM model: ${hostState.activeModelId || 'unknown'}`);
       broadcastToToolWindows(Object.assign({}, payload, { backend: activeBackend, loadStartedAt: hostState.loadStartedAt }));
     } else if (payload.type === 'model-load-progress') {
@@ -289,6 +291,7 @@ function registerAiHostIpc(ctx) {
       }
       hostState.activeModelId = payload.modelId || hostState.activeModelId;
       hostState.progress = 100;
+      hostState.gpu = payload.gpu || null;
       _logAi(
         'ai',
         'ai-host',
@@ -300,12 +303,14 @@ function registerAiHostIpc(ctx) {
       hostState.isReady = false;
       hostState.isLoading = false;
       hostState.loadStartedAt = 0;
+      hostState.gpu = null;
       _logAi('error', 'ai-host', `SLM model error (${payload.modelId || hostState.activeModelId || 'unknown'}): ${payload.error || 'Unknown error'}`, { payload });
       broadcastToToolWindows(Object.assign({}, payload, { backend: activeBackend }));
     } else if (payload.type === 'disposed') {
       hostState.isReady = false;
       hostState.isLoading = false;
       hostState.loadStartedAt = 0;
+      hostState.gpu = null;
       _logAi('ai', 'ai-host', 'SLM worker disposed / unloaded');
       broadcastToToolWindows(Object.assign({}, payload, { backend: activeBackend }));
     } else if (payload.type === 'worker-log') {
@@ -370,7 +375,8 @@ function registerAiHostIpc(ctx) {
       llamaServer: llamaState,
       configuredGgufFile
     }, hostState, {
-      activeBackend: resolvedBackend
+      activeBackend: resolvedBackend,
+      gpu: (llamaState && llamaState.gpu) || hostState.gpu || null
     });
     if (resolvedBackend === 'llama.cpp' && llamaState && !llamaState.running && !llamaState.isLoading) {
       snapshot.isReady = false;

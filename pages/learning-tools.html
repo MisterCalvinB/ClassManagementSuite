@@ -22,6 +22,7 @@
   <script src="../js/shared/color-picker.js"></script>
   <script src="../js/shared/menus.js"></script>
   <script src="../js/shared/dev-features.js"></script>
+  <script src="../js/shared/remote-host.js"></script>
   <script src="../js/shared/slm-service.js"></script>
   <script src="../js/shared/slm-model-modal.js"></script>
   <script src="../js/shared/ai-warning-banner.js"></script>
@@ -228,6 +229,7 @@
       <button id="nav-ai-studio-btn" class="tut-trigger-btn lt-nav-ai-btn" data-i18n-help="ltHelpAiStudio" data-hover-help="AI Studio for Games"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiStudioBtn">AI Studio</span></button>
       <button id="mute-btn" class="tut-trigger-btn" data-ltev-1="1" data-i18n-help="btnMuteToggle" data-hover-help="Mute / Unmute Sound"><img src="../assets/icons/volume.svg" class="btn-icon" style="filter:invert(1);" alt="" /></button>
       <button id="lt-tts-voices-btn" class="tut-trigger-btn" data-i18n-help="ttsManageVoicesBtn" data-hover-help="Manage Text-to-Speech Voices"><img src="../assets/icons/volume.svg" class="btn-icon" style="filter:invert(1);" alt="" /> <span data-i18n="ttsVoicesBtn">TTS Voices</span></button>
+      <button type="button" id="lt-remote-btn" class="tut-trigger-btn" data-dev-feature="phoneRemote" data-i18n-help="remote_btn_title" data-hover-help="Phone Remote" style="display:none;"><img src="../assets/icons/smartphone.svg" class="btn-icon" alt="" /> <span data-i18n="remote_btn_label">Remote</span> <span id="lt-remote-badge" class="cm-remote-badge" style="display:none;">0</span></button>
       <button id="lt-skm-trigger" class="tut-trigger-btn"
         data-ltev-2="1"
         data-i18n-help="skmTitle" data-hover-help="Keyboard Shortcuts">?</button>
@@ -2447,6 +2449,7 @@
   <script src="../js/learning-tools/lt-scoring-settings.js"></script>
   <script src="../js/learning-tools/lt-cm-link.js"></script>
   <script src="../js/pages/learning-tools.js"></script>
+  <script src="../js/learning-tools/lt-remote.js"></script>
 
   <!-- ===================== GENERAL SCORING & CUSTOMIZATION SETTINGS MODAL ===================== -->
   <div id="lt-scoring-settings-overlay">

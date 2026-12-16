@@ -47,7 +47,7 @@ function registerAuditIpc(ctx) {
   let _lastWorkingSetMB = 0;
   let _lastRssMB = 0;
   let _lastSpikeTs = { cpu: 0, memory: 0, 'event-loop': 0 };
-  let _llamaPerfCache = { pid: 0, cpuPct: 0, workingSetMB: 0, ts: 0, lastCpuMs: 0, lastSampleTs: 0 };
+  let _llamaPerfCache = { pid: 0, cpuPct: 0, workingSetMB: 0, gpuUtilPct: 0, gpuVramMB: 0, ts: 0, lastCpuMs: 0, lastSampleTs: 0 };
   let _llamaPerfInFlight = false;
   const _perfHistory = [];
   const _spikes = [];
@@ -367,11 +367,23 @@ function registerAuditIpc(ctx) {
     const finish = () => { _llamaPerfInFlight = false; };
 
     if (process.platform === 'win32') {
-      const psCmd = `$p = Get-Process -Id ${numPid} -ErrorAction SilentlyContinue; if ($p) { "$($p.WorkingSet64),$($p.TotalProcessorTime.TotalMilliseconds)" }`;
+      const psCmd = [
+        `$p = Get-Process -Id ${numPid} -ErrorAction SilentlyContinue;`,
+        `if ($p) {`,
+        `  $vram = 0; $gpuPct = 0;`,
+        `  try {`,
+        `    $gm = Get-CimInstance -ClassName Win32_PerfFormattedData_GPUPerformanceCounters_GPUProcessMemory -Filter "Name LIKE 'pid_${numPid}_%'" -ErrorAction SilentlyContinue;`,
+        `    if ($gm) { $vram = [math]::Round((($gm | Measure-Object -Property DedicatedUsage -Sum).Sum) / 1MB, 1) }`,
+        `    $ge = Get-CimInstance -ClassName Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -Filter "Name LIKE 'pid_${numPid}_%'" -ErrorAction SilentlyContinue;`,
+        `    if ($ge) { $gpuPct = [math]::Round((($ge | Measure-Object -Property UtilizationPercentage -Maximum).Maximum), 1) }`,
+        `  } catch {}`,
+        `  "$($p.WorkingSet64),$($p.TotalProcessorTime.TotalMilliseconds),$vram,$gpuPct"`,
+        `}`
+      ].join(' ');
       execFile(
         'powershell.exe',
         ['-NoProfile', '-NonInteractive', '-Command', psCmd],
-        { timeout: 2000, windowsHide: true },
+        { timeout: 2500, windowsHide: true },
         (err, stdout) => {
           finish();
           if (err || !stdout) return;
@@ -379,6 +391,8 @@ function registerAuditIpc(ctx) {
           if (parts.length < 2) return;
           const wsBytes = Number(parts[0]);
           const totalCpuMs = Number(parts[1]);
+          const gpuVramMB = parts.length >= 3 && Number.isFinite(Number(parts[2])) ? Number(parts[2]) : 0;
+          const gpuUtilPct = parts.length >= 4 && Number.isFinite(Number(parts[3])) ? Number(parts[3]) : 0;
           if (!Number.isFinite(wsBytes) || !Number.isFinite(totalCpuMs)) return;
 
           const sampleNow = Date.now();
@@ -393,6 +407,8 @@ function registerAuditIpc(ctx) {
             pid: numPid,
             cpuPct,
             workingSetMB: Math.round(wsBytes / (1024 * 1024)),
+            gpuUtilPct,
+            gpuVramMB,
             ts: sampleNow,
             lastCpuMs: totalCpuMs,
             lastSampleTs: sampleNow
@@ -412,6 +428,8 @@ function registerAuditIpc(ctx) {
           pid: numPid,
           cpuPct: Number.isFinite(cpuPct) ? Math.round(cpuPct * 10) / 10 : 0,
           workingSetMB: Number.isFinite(rssKB) ? Math.round(rssKB / 1024) : 0,
+          gpuUtilPct: 0,
+          gpuVramMB: 0,
           ts: sampleNow,
           lastCpuMs: 0,
           lastSampleTs: sampleNow
@@ -469,7 +487,7 @@ function registerAuditIpc(ctx) {
           }
         }
       } else if (_llamaPerfCache.pid !== 0) {
-        _llamaPerfCache = { pid: 0, cpuPct: 0, workingSetMB: 0, ts: 0, lastCpuMs: 0, lastSampleTs: 0 };
+        _llamaPerfCache = { pid: 0, cpuPct: 0, workingSetMB: 0, gpuUtilPct: 0, gpuVramMB: 0, ts: 0, lastCpuMs: 0, lastSampleTs: 0 };
       }
     } catch (_) {}
 
@@ -564,11 +582,20 @@ function registerAuditIpc(ctx) {
   }
 
   function _getPerfSnapshot() {
+    const nowTs = Date.now();
+    const llamaGpu = (_llamaPerfCache.pid > 0 && (nowTs - _llamaPerfCache.ts) < 15000)
+      ? {
+          pid: _llamaPerfCache.pid,
+          gpuUtilPct: _llamaPerfCache.gpuUtilPct || 0,
+          gpuVramMB: _llamaPerfCache.gpuVramMB || 0
+        }
+      : null;
     return {
       current: _currentPerf,
       peaks: Object.assign({}, _peaks),
       history: _perfHistory.slice(),
-      spikes: _spikes.slice()
+      spikes: _spikes.slice(),
+      llamaGpu
     };
   }
 
@@ -1123,6 +1150,16 @@ function registerAuditIpc(ctx) {
       piperInstalled = Boolean((fsSync && fsSync.existsSync(piperUser)) || (fsSync && fsSync.existsSync(piperApp)));
     } catch (_) {}
 
+    let llamaRunning = false;
+    let llamaGpu = null;
+    try {
+      const aiHost = typeof getAiHostState === 'function' ? getAiHostState() : null;
+      if (aiHost && aiHost.llamaServer && aiHost.llamaServer.running) {
+        llamaRunning = true;
+        llamaGpu = aiHost.llamaServer.gpu || aiHost.gpu || null;
+      }
+    } catch (_) {}
+
     return {
       ok: true,
       os: {
@@ -1154,6 +1191,8 @@ function registerAuditIpc(ctx) {
       },
       runtimes: {
         llamaInstalled,
+        llamaRunning,
+        llamaGpu,
         piperInstalled
       }
     };

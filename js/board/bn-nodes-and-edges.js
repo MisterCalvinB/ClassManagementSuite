@@ -4149,9 +4149,13 @@
 
       function conSyncCtxMenuWordUi(node) {
         const matched = conGetNodeDbEntries(node);
-        const entries = (matched && matched.length)
+        let entries = (matched && matched.length)
           ? matched.map(m => m.entry).filter(Boolean)
           : (conGetNodeDbEntry(node) ? [conGetNodeDbEntry(node)] : []);
+        if (!entries.length && node && typeof conLookupDbEntries === 'function') {
+          const wordStr = node.baseWord || (node.el && (node.el.dataset.baseWord || node.el.textContent.trim())) || '';
+          if (wordStr) entries = conLookupDbEntries(wordStr, node.dbWord);
+        }
         const dbWord = entries[0] || null;
 
         const label = document.getElementById('con-ctx-word-label');

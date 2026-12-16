@@ -1170,6 +1170,7 @@
         if (overlay) overlay.classList.toggle('active', mode === 'draw');
         const panel = document.getElementById('con-draw-panel');
         if (panel) panel.style.display = mode === 'draw' ? 'flex' : 'none';
+        if (typeof window._conSyncDrawHintPill === 'function') window._conSyncDrawHintPill();
         if (typeof window._conSyncDrawOverlaySize === 'function') window._conSyncDrawOverlaySize();
         // Reset eraser when exiting draw mode
         if (mode !== 'draw' && _conDrawEraserMode) window.conDrawToggleEraser();

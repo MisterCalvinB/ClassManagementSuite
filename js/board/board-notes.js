@@ -5585,9 +5585,15 @@
       list.appendChild(item);
     }
 
-    function conDefPickerOpen(node, word, choices) {
+    function conDefPickerOpen(node, word, choices, meta) {
       _conDefPickerNode = node;
       _conDefPickerChoices = Array.isArray(choices) ? choices : [];
+
+      const isDecomposed = !!(meta && meta.isDecomposed);
+      const groups = (meta && Array.isArray(meta.groups)) ? meta.groups : [];
+      const decomposedTerms = (meta && Array.isArray(meta.decomposedTerms) && meta.decomposedTerms.length)
+        ? meta.decomposedTerms
+        : groups.map(g => g.term);
 
       const overlay = document.getElementById('con-def-picker-overlay');
       const title = document.getElementById('con-def-picker-title');
@@ -5604,17 +5610,31 @@
 
       if (title) title.textContent = 'Add Definition';
       if (badge) badge.textContent = word || 'Word';
+      if (typeof window.conSyncPickerDecomposedBanner === 'function') {
+        window.conSyncPickerDecomposedBanner(
+          'con-def-picker-modal',
+          'con-def-picker-body',
+          '#con-def-picker-word-badge',
+          isDecomposed,
+          decomposedTerms
+        );
+      }
       if (hint) hint.textContent = _conDefPickerChoices.length
         ? 'Untick any meanings you do not want to include in the note.'
         : 'No saved definition was found for this word. Generate with AI or add a blank note.';
       if (confirmBtn) confirmBtn.textContent = _conDefPickerChoices.length ? 'Add Selected' : 'Add Blank Note';
 
       list.innerHTML = '';
+      list.classList.remove('con-picker-decomposed-grid');
       if (!_conDefPickerChoices.length) {
         const empty = document.createElement('div');
         empty.className = 'con-def-picker-empty';
         empty.textContent = 'No definition or translation is saved for this word yet.';
         list.appendChild(empty);
+      } else if (isDecomposed && groups.length && typeof window.conRenderPickerColumns === 'function') {
+        window.conRenderPickerColumns(list, groups, (colList, choice, idx) => {
+          conAppendDefPickerItem(colList, choice, idx, false);
+        });
       } else {
         _conDefPickerChoices.forEach((choice, idx) => {
           conAppendDefPickerItem(list, choice, idx, false);
@@ -5636,10 +5656,33 @@
             generated.forEach(c => {
               const idx = _conDefPickerChoices.length;
               _conDefPickerChoices.push(c);
-              conAppendDefPickerItem(list, c, idx, true);
+              if (typeof window.conAppendAiItemToPickerList === 'function') {
+                window.conAppendAiItemToPickerList(list, target => {
+                  conAppendDefPickerItem(target, c, idx, true);
+                });
+              } else {
+                conAppendDefPickerItem(list, c, idx, true);
+              }
             });
             if (hint) hint.textContent = 'Untick any meanings you do not want to include in the note.';
             if (confirmBtn) confirmBtn.textContent = 'Add Selected';
+          },
+          onSaveSelected: async function () {
+            const chosen = Array.from(document.querySelectorAll('#con-def-picker-list input[type="checkbox"]:checked'))
+              .map(cb => _conDefPickerChoices[Number(cb.dataset.idx)])
+              .filter(Boolean);
+            if (!chosen.length) return 'empty';
+            const defs = chosen.filter(c => c.kind !== 'translation').map(c => c.text);
+            const trans = chosen
+              .filter(c => c.kind === 'translation')
+              .map(c => String(c.text || '').replace(/^\(|\)$/g, '').trim())
+              .filter(Boolean);
+            const patch = {};
+            if (defs.length) patch.definition = defs;
+            if (trans.length) patch.french = trans.join(' · ');
+            if (!Object.keys(patch).length) return 'empty';
+            const wordForDb = (node && (node.baseWord || (node.el && node.el.textContent.trim().replace(/\n[\s\S]*/, '')))) || word || '';
+            return await window.BoardAiPickers.persistToVocabDb(wordForDb, patch);
           }
         });
       }
@@ -5681,12 +5724,6 @@
         return;
       }
 
-      const aiDefs = chosen.filter(c => c.isAi).map(c => c.text);
-      const wordForDb = node.baseWord || (node.el && node.el.textContent.trim().replace(/\n[\s\S]*/, '')) || '';
-      if (aiDefs.length && wordForDb && window.BoardAiPickers && window.BoardAiPickers.isSaveToDbEnabled()) {
-        window.BoardAiPickers.persistToVocabDb(wordForDb, { definition: aiDefs });
-      }
-
       window.conDefPickerClose();
       conCreateDefinitionNote(node, selected.join('\n'));
     };
@@ -5701,12 +5738,32 @@
       if (window.conCtxClose) window.conCtxClose();
       if (!node) return;
       const word = node.baseWord || (node.el && node.el.textContent.trim().replace(/\n[\s\S]*/, '')) || '';
-      const matched = node.isNoteTarget ? [] : conGetNodeDbEntries(node);
-      const entries = (matched && matched.length)
-        ? matched.map(m => m.entry).filter(Boolean)
-        : conLookupDbEntries(word, node.dbWord);
-      const choices = conGetDefinitionChoices(entries);
-      conDefPickerOpen(node, word, choices);
+      const lookup = typeof window.conResolveNodeLookup === 'function'
+        ? window.conResolveNodeLookup(node)
+        : { word, isDecomposed: false, entries: conLookupDbEntries(word, node.dbWord), groups: [] };
+
+      let choices = [];
+      let grouped = [];
+      if (lookup.isDecomposed && Array.isArray(lookup.groups) && lookup.groups.length) {
+        lookup.groups.forEach(grp => {
+          const grpChoices = conGetDefinitionChoices(grp.entries);
+          if (!grpChoices.length) return;
+          const items = grpChoices.map(c => {
+            const idx = choices.length;
+            choices.push(c);
+            return { item: c, idx };
+          });
+          grouped.push({ term: grp.term, items });
+        });
+      } else {
+        choices = conGetDefinitionChoices(lookup.entries);
+      }
+
+      conDefPickerOpen(node, lookup.word || word, choices, {
+        isDecomposed: lookup.isDecomposed,
+        groups: grouped,
+        decomposedTerms: (lookup.groups || []).map(g => g.term)
+      });
     };
 
     function conNoteAutosize(ta, noteData) {

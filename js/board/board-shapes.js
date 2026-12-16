@@ -970,41 +970,79 @@
       window.conShapeFromData = conShapeFromData;
 
       // ---- Shape draw panel UI ----
+      function _conT(key, fallback) {
+        return (typeof i18n !== 'undefined' && i18n && typeof i18n.t === 'function')
+          ? (i18n.t(key) || fallback)
+          : fallback;
+      }
+
+      function _conUpdateDrawLinePreview() {
+        const lineEl = document.getElementById('con-draw-line-preview-stroke');
+        if (!lineEl) return;
+        lineEl.setAttribute('stroke', _conDrawColor || '#e53935');
+        const px = Number(_conDrawThickness) || 4;
+        const clamped = Math.max(1.5, Math.min(7, px * 0.65));
+        lineEl.setAttribute('stroke-width', String(Math.round(clamped * 10) / 10));
+        lineEl.setAttribute('opacity', String(Number.isFinite(_conDrawOpacity) ? _conDrawOpacity : 1));
+        const dashStyle = _conDrawShapeDash || 'solid';
+        if (dashStyle === 'dashed') lineEl.setAttribute('stroke-dasharray', '5 3');
+        else if (dashStyle === 'dotted') lineEl.setAttribute('stroke-dasharray', '1.5 3');
+        else lineEl.removeAttribute('stroke-dasharray');
+      }
+      window._conUpdateDrawLinePreview = _conUpdateDrawLinePreview;
+
+      function _conSyncDrawHintPill() {
+        const pill = document.getElementById('con-draw-hint-pill');
+        if (!pill) return;
+        const mode = _getConMode();
+        if (mode !== 'draw' || _conDrawHandMode || _conDrawEraserMode) {
+          pill.style.display = 'none';
+          return;
+        }
+        if (_conDrawShapeTool === 'polygon') {
+          pill.textContent = _conT('conDrawHintPolygon', 'Click to add points · Double-click or click start to close · Ctrl: 45° snap · Esc: cancel');
+          pill.style.display = 'flex';
+        } else if (_conDrawShapeTool) {
+          pill.textContent = _conT('conDrawHintShapeSnap', 'Drag to draw · Hold Ctrl to snap proportions / angles');
+          pill.style.display = 'flex';
+        } else {
+          pill.style.display = 'none';
+        }
+      }
+      window._conSyncDrawHintPill = _conSyncDrawHintPill;
+
       function conShapeInitPanel() {
         const typeBtns = document.getElementById('con-shape-type-btns');
         if (typeBtns && !typeBtns.childElementCount) {
           // Freehand button (pen — no shape selected)
           const fbtn = document.createElement('button');
+          fbtn.type = 'button';
           fbtn.className = 'action-btn btn-grey';
           fbtn.id = 'con-draw-freehand-btn';
-          fbtn.textContent = 'Freehand';
-          fbtn.title = 'Freehand pen';
-          fbtn.style.cssText = 'font-size:0.75rem;padding:3px 8px;';
+          fbtn.innerHTML = '<img src="../assets/icons/pen.svg" class="btn-icon" alt="" /><span>' + _conT('conDrawShapeFreehand', 'Freehand') + '</span>';
+          fbtn.title = _conT('conDrawPenTitle', 'Freehand pen (B)');
           fbtn.onclick = () => {
-            _conDrawHandMode = false;
-            _conDrawEraserMode = false;
-            _conDrawShapeTool = null;
-            _conShapeSyncPanelState();
-            _conDrawSyncOverlayCursor();
+            if (typeof window.conDrawSelectFreehand === 'function') window.conDrawSelectFreehand();
             if (window.conDrawCloseAllMenus) window.conDrawCloseAllMenus();
           };
           typeBtns.appendChild(fbtn);
 
           const SHAPE_DEFS = [
-            { id: 'rect', label: 'Rectangle', title: 'Rectangle' },
-            { id: 'circle', label: 'Circle', title: 'Circle / Ellipse' },
-            { id: 'diamond', label: 'Diamond', title: 'Diamond' },
-            { id: 'line', label: 'Line', title: 'Line' },
-            { id: 'arrow', label: 'Arrow', title: 'Arrow' },
-            { id: 'polygon', label: 'Polygon', title: 'Polygon (click to add points · Ctrl = snap angles · click start point or double-click to close)' }
+            { id: 'rect', icon: 'shape-rect.svg', key: 'conDrawShapeRect', label: 'Rectangle' },
+            { id: 'circle', icon: 'shape-circle.svg', key: 'conDrawShapeCircle', label: 'Circle' },
+            { id: 'diamond', icon: 'shape-diamond.svg', key: 'conDrawShapeDiamond', label: 'Diamond' },
+            { id: 'line', icon: 'shape-line.svg', key: 'conDrawShapeLine', label: 'Line' },
+            { id: 'arrow', icon: 'shape-arrow.svg', key: 'conDrawShapeArrow', label: 'Arrow' },
+            { id: 'polygon', icon: 'shape-polygon.svg', key: 'conDrawShapePolygon', label: 'Polygon' }
           ];
           SHAPE_DEFS.forEach(t => {
             const btn = document.createElement('button');
+            btn.type = 'button';
             btn.className = 'action-btn btn-grey';
             btn.dataset.stype = t.id;
-            btn.textContent = t.label;
-            btn.title = t.title;
-            btn.style.cssText = 'font-size:0.75rem;padding:3px 8px;';
+            const lbl = _conT(t.key, t.label);
+            btn.innerHTML = '<img src="../assets/icons/' + t.icon + '" class="btn-icon" alt="" /><span>' + lbl + '</span>';
+            btn.title = lbl;
             btn.onclick = () => {
               conDrawSetShapeTool(t.id);
               if (window.conDrawCloseAllMenus) window.conDrawCloseAllMenus();
@@ -1014,14 +1052,22 @@
         }
         const dashBtns = document.getElementById('con-shape-dash-btns');
         if (dashBtns && !dashBtns.childElementCount) {
-          [['solid', 'Solid', 'Solid line'], ['dashed', 'Dashed', 'Dashed line'], ['dotted', 'Dotted', 'Dotted line']].forEach(([style, label, tip]) => {
+          [
+            ['solid', 'conDrawDashSolid', 'Solid'],
+            ['dashed', 'conDrawDashDashed', 'Dashed'],
+            ['dotted', 'conDrawDashDotted', 'Dotted']
+          ].forEach(([style, key, fallback]) => {
             const btn = document.createElement('button');
+            btn.type = 'button';
             btn.className = 'action-btn btn-grey';
             btn.dataset.dash = style;
-            btn.title = tip;
-            btn.textContent = label;
-            btn.style.cssText = 'font-size:0.72rem;padding:3px 6px;';
-            btn.onclick = () => conShapeSetDrawDash(style);
+            const lbl = _conT(key, fallback);
+            btn.title = lbl;
+            btn.textContent = lbl;
+            btn.onclick = () => {
+              if (typeof window._conDrawClearActivePreset === 'function') window._conDrawClearActivePreset();
+              conShapeSetDrawDash(style);
+            };
             dashBtns.appendChild(btn);
           });
         }
@@ -1043,49 +1089,68 @@
         // Sync fill none button
         const noneBtn = document.getElementById('con-shape-fill-none-btn');
         if (noneBtn) {
-          noneBtn.style.background = _conDrawShapeFill === 'none' ? '#111' : '#f5f5f5';
-          noneBtn.style.color = _conDrawShapeFill === 'none' ? '#fff' : '';
-          noneBtn.style.borderColor = _conDrawShapeFill === 'none' ? '#111' : '#ccc';
+          noneBtn.classList.toggle('con-panel-active', _conDrawShapeFill === 'none');
         }
         const fillInput = document.getElementById('con-shape-fill-input');
         if (fillInput && _conDrawShapeFill !== 'none') fillInput.value = _conDrawShapeFill;
-        // Sync freehand button (active when no shape tool and not erasing)
+
+        const isPenActive = _conDrawShapeTool === null && !_conDrawEraserMode && !_conDrawHandMode;
+        const isShapeActive = !!_conDrawShapeTool && !_conDrawEraserMode && !_conDrawHandMode;
+
+        // Sync freehand buttons (both main bar Pen button & dropdown item)
+        const penBtn = document.getElementById('con-draw-pen-btn');
+        if (penBtn) penBtn.classList.toggle('con-panel-active', isPenActive);
         const freehandBtn = document.getElementById('con-draw-freehand-btn');
-        if (freehandBtn) {
-          freehandBtn.classList.toggle('con-panel-active', _conDrawShapeTool === null && !_conDrawEraserMode);
-        }
-        // Sync shapes button label on toolbar
+        if (freehandBtn) freehandBtn.classList.toggle('con-panel-active', isPenActive);
+
+        // Sync shapes button on toolbar
+        const shapesBtn = document.getElementById('con-draw-shapes-btn');
+        if (shapesBtn) shapesBtn.classList.toggle('con-panel-active', isShapeActive);
+        const shapesBtnIcon = document.getElementById('con-draw-shapes-btn-icon');
         const shapesBtnLabel = document.getElementById('con-draw-shapes-btn-label');
+        const shapeMeta = {
+          rect: { key: 'conDrawShapeRect', fallback: 'Rectangle', icon: 'shape-rect.svg' },
+          circle: { key: 'conDrawShapeCircle', fallback: 'Circle', icon: 'shape-circle.svg' },
+          diamond: { key: 'conDrawShapeDiamond', fallback: 'Diamond', icon: 'shape-diamond.svg' },
+          line: { key: 'conDrawShapeLine', fallback: 'Line', icon: 'shape-line.svg' },
+          arrow: { key: 'conDrawShapeArrow', fallback: 'Arrow', icon: 'shape-arrow.svg' },
+          polygon: { key: 'conDrawShapePolygon', fallback: 'Polygon', icon: 'shape-polygon.svg' }
+        };
         if (shapesBtnLabel) {
-          const shapeNames = {
-            rect: 'Rectangle',
-            circle: 'Circle',
-            diamond: 'Diamond',
-            line: 'Line',
-            arrow: 'Arrow',
-            polygon: 'Polygon'
-          };
-          if (_conDrawShapeTool && shapeNames[_conDrawShapeTool]) {
-            shapesBtnLabel.textContent = shapeNames[_conDrawShapeTool];
+          if (_conDrawShapeTool && shapeMeta[_conDrawShapeTool]) {
+            shapesBtnLabel.textContent = _conT(shapeMeta[_conDrawShapeTool].key, shapeMeta[_conDrawShapeTool].fallback);
           } else {
-            shapesBtnLabel.textContent = 'Shapes';
+            shapesBtnLabel.textContent = _conT('conDrawShapes', 'Shapes');
           }
         }
-        // Sync eraser button
+        if (shapesBtnIcon) {
+          const iconFile = (_conDrawShapeTool && shapeMeta[_conDrawShapeTool])
+            ? shapeMeta[_conDrawShapeTool].icon
+            : 'shape-rect.svg';
+          shapesBtnIcon.src = '../assets/icons/' + iconFile;
+        }
+
+        // Sync eraser button & meta badge
         const eraserBtn = document.getElementById('con-draw-eraser-btn');
         if (eraserBtn) {
-          eraserBtn.classList.toggle('con-panel-active', _conDrawEraserMode);
+          eraserBtn.classList.toggle('con-panel-active', !!_conDrawEraserMode);
           const lbl = document.getElementById('con-draw-eraser-label');
           if (lbl) {
             lbl.textContent = _conDrawEraserMode
-              ? (typeof i18n !== 'undefined' && i18n.t ? i18n.t('conDrawErasing') || 'Erasing' : 'Erasing')
-              : (typeof i18n !== 'undefined' && i18n.t ? i18n.t('conDrawErase') || 'Erase' : 'Erase');
-          } else {
-            eraserBtn.innerHTML = '<img src="../assets/icons/eraser.svg" class="btn-icon" alt="" /> <span id="con-draw-eraser-label">' + (_conDrawEraserMode ? 'Erasing' : 'Erase') + '</span>';
+              ? _conT('conDrawErasing', 'Erasing')
+              : _conT('conDrawErase', 'Erase');
+          }
+          const meta = document.getElementById('con-draw-eraser-meta');
+          if (meta) {
+            const typeShort = (window._conEraserType === 'stroke')
+              ? _conT('conDrawEraserStroke', 'Stroke')
+              : _conT('conDrawEraserPartial', 'Partial');
+            meta.textContent = typeShort + ' · ' + (window._conEraserRadius || 20) + 'px';
           }
         }
         const handBtn = document.getElementById('con-draw-hand-btn');
         if (handBtn) handBtn.classList.toggle('con-panel-active', !!_conDrawHandMode);
+
         // Show/hide arrowhead size controls (only for arrow tool)
         const _showAh = _conDrawShapeTool === 'arrow';
         const ahGroup = document.getElementById('con-draw-arrowhead-group');
@@ -1097,6 +1162,8 @@
         if (typeof _conSyncEraserToolbarBtn === 'function') {
           _conSyncEraserToolbarBtn();
         }
+        _conUpdateDrawLinePreview();
+        _conSyncDrawHintPill();
       }
 
       function _conDrawSyncOverlayCursor() {
@@ -1123,13 +1190,25 @@
         if (typeof window.updateBoardModeToggleUI === 'function') window.updateBoardModeToggleUI();
       };
 
+      window.conDrawSelectFreehand = function () {
+        if (window._conPolygonReset) window._conPolygonReset();
+        _conDrawHandMode = false;
+        _conDrawEraserMode = false;
+        _conDrawShapeTool = null;
+        _conShapeSyncPanelState();
+        _conDrawSyncOverlayCursor();
+        if (typeof window.updateBoardModeToggleUI === 'function') window.updateBoardModeToggleUI();
+      };
+
       window.conDrawSetShapeTool = function (type) {
         if (window._conPolygonReset) window._conPolygonReset();
+        if (typeof window._conDrawClearActivePreset === 'function') window._conDrawClearActivePreset();
         _conDrawHandMode = false;
         _conDrawEraserMode = false;
         _conDrawShapeTool = (_conDrawShapeTool === type) ? null : type;
         _conShapeSyncPanelState();
         _conDrawSyncOverlayCursor();
+        if (typeof window.updateBoardModeToggleUI === 'function') window.updateBoardModeToggleUI();
       };
 
       // Direct setter used by pen presets (bypasses toggle behaviour)
@@ -1153,6 +1232,7 @@
 
       // Draw panel helpers exposed globally
       window.conDrawSetColor = function (color) {
+        if (typeof window._conDrawClearActivePreset === 'function') window._conDrawClearActivePreset();
         _conDrawHandMode = false;
         _conDrawEraserMode = false;
         _conDrawColor = color;
@@ -1168,6 +1248,7 @@
         _conDrawSyncOverlayCursor();
       };
       window.conDrawSetThickness = function (v, isUnitValue) {
+        if (typeof window._conDrawClearActivePreset === 'function') window._conDrawClearActivePreset();
         _conDrawThickness = isUnitValue ? conThicknessUnitToPx(v, window.conThicknessUnit) : (Number(v) || 4);
         const slider = document.getElementById('con-draw-thickness');
         if (slider) {
@@ -1176,11 +1257,14 @@
         }
         const val = document.getElementById('con-draw-thickness-val');
         if (val) val.textContent = conFormatThickness(_conDrawThickness, window.conThicknessUnit);
+        _conUpdateDrawLinePreview();
       };
       window.conDrawSetOpacity = function (v) {
+        if (typeof window._conDrawClearActivePreset === 'function') window._conDrawClearActivePreset();
         _conDrawOpacity = Math.max(0.05, Math.min(1, Number(v) || 1));
         const val = document.getElementById('con-draw-opacity-val');
         if (val) val.textContent = Math.round(_conDrawOpacity * 100) + '%';
+        _conUpdateDrawLinePreview();
       };
       window.conDrawSetArrowheadSize = function (v) {
         const n = Number(v) || 20;
@@ -1197,6 +1281,7 @@
         const sBtn = document.getElementById('con-eraser-type-stroke-btn');
         if (pBtn) pBtn.classList.toggle('con-panel-active', window._conEraserType === 'partial');
         if (sBtn) sBtn.classList.toggle('con-panel-active', window._conEraserType === 'stroke');
+        _conShapeSyncPanelState();
       };
 
       window.conDrawSetEraserRadius = function (v) {
@@ -1209,6 +1294,7 @@
         if (typeof window._conUpdateEraserOutlineSize === 'function') {
           window._conUpdateEraserOutlineSize();
         }
+        _conShapeSyncPanelState();
       };
 
       window.conDrawToggleEraser = function () {
@@ -1273,7 +1359,86 @@
         });
       }
 
+      window.conDrawSaveCurrentPreset = async function () {
+        const unit = window.conThicknessUnit || 'mm';
+        const defaultName = _conDrawShapeTool
+          ? (_conDrawShapeTool.charAt(0).toUpperCase() + _conDrawShapeTool.slice(1))
+          : ((_conDrawOpacity < 0.75) ? _conT('conDrawHighlighter', 'Highlighter') : _conT('conDrawPen', 'Pen'));
+        const name = (typeof showPrompt === 'function')
+          ? await showPrompt(_conT('conDrawSavePresetPrompt', 'Preset name:'), defaultName)
+          : window.prompt(_conT('conDrawSavePresetPrompt', 'Preset name:'), defaultName);
+        if (!name || !String(name).trim()) return;
+        const preset = {
+          name: String(name).trim(),
+          color: _conDrawColor || '#e53935',
+          opacity: Number.isFinite(_conDrawOpacity) ? _conDrawOpacity : 1,
+          thickness: Math.round((Number(_conDrawThickness) || 4) * 10) / 10,
+          thicknessUnit: unit,
+          shape: _conDrawShapeTool || '',
+          dashStyle: _conDrawShapeDash || 'solid',
+          icon: ''
+        };
+        window._bcPenPresets = Array.isArray(window._bcPenPresets) ? window._bcPenPresets : [];
+        window._bcPenPresets.push(preset);
+        if (window.BOARD_CONFIG && typeof window.BOARD_CONFIG === 'object') {
+          window.BOARD_CONFIG.penPresets = window._bcPenPresets.slice();
+          if (window.Desktop && typeof Desktop.saveJson === 'function') {
+            try { await Desktop.saveJson('user', 'board-config.json', window.BOARD_CONFIG); } catch (_) {}
+          }
+        }
+        if (typeof window.conDrawInitPenPresets === 'function') {
+          window.conDrawInitPenPresets();
+          const container = document.getElementById('con-draw-preset-btns');
+          if (container) {
+            const btns = container.querySelectorAll('.con-draw-preset-icon-btn');
+            btns.forEach((b, i) => b.classList.toggle('con-panel-active', i === btns.length - 1));
+          }
+        }
+        if (typeof showToast === 'function') showToast(_conT('conDrawPresetSaved', 'Pen preset saved'));
+      };
+
+      function _conWireDrawPanelStaticControls() {
+        const penBtn = document.getElementById('con-draw-pen-btn');
+        if (penBtn && !penBtn._conWired) {
+          penBtn._conWired = true;
+          penBtn.addEventListener('click', () => {
+            if (typeof window.conDrawSelectFreehand === 'function') window.conDrawSelectFreehand();
+            if (typeof window.conDrawCloseAllMenus === 'function') window.conDrawCloseAllMenus();
+          });
+        }
+        const handBtn = document.getElementById('con-draw-hand-btn');
+        if (handBtn && !handBtn._conWired) {
+          handBtn._conWired = true;
+          handBtn.addEventListener('click', () => {
+            if (typeof window.conDrawToggleHand === 'function') window.conDrawToggleHand();
+            if (typeof window.conDrawCloseAllMenus === 'function') window.conDrawCloseAllMenus();
+          });
+        }
+        const savePresetBtn = document.getElementById('con-draw-save-preset-btn');
+        if (savePresetBtn && !savePresetBtn._conWired) {
+          savePresetBtn._conWired = true;
+          savePresetBtn.addEventListener('click', () => {
+            if (typeof window.conDrawSaveCurrentPreset === 'function') window.conDrawSaveCurrentPreset();
+          });
+        }
+        const undoBtn = document.getElementById('con-draw-undo-btn');
+        if (undoBtn && !undoBtn._conWired) {
+          undoBtn._conWired = true;
+          undoBtn.addEventListener('click', () => {
+            if (typeof window.conUndo === 'function') window.conUndo();
+          });
+        }
+        const redoBtn = document.getElementById('con-draw-redo-btn');
+        if (redoBtn && !redoBtn._conWired) {
+          redoBtn._conWired = true;
+          redoBtn.addEventListener('click', () => {
+            if (typeof window.conRedo === 'function') window.conRedo();
+          });
+        }
+      }
+
       function conDrawInitPanel() {
+        _conWireDrawPanelStaticControls();
         const container = document.getElementById('con-draw-color-swatches');
         if (!container || container.childElementCount) return;
         if (typeof window.conDrawInitPenPresets === 'function') window.conDrawInitPenPresets();

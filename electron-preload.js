@@ -476,6 +476,39 @@ const exposedApi = {
   remoteConfigSave(config) {
     return invoke('app:remote-config-save', config);
   },
+  remoteRegisterHost(meta) {
+    return invoke('app:remote-register-host', meta);
+  },
+  remoteUnregisterHost() {
+    return invoke('app:remote-unregister-host');
+  },
+  remotePingTest() {
+    return invoke('app:remote-ping-test');
+  },
+  onRemoteAction(callback) {
+    if (!ipcRenderer || typeof callback !== 'function') return () => {};
+    const sub = (_event, data) => callback(data);
+    ipcRenderer.on('remote:action', sub);
+    return () => {
+      try { ipcRenderer.removeListener('remote:action', sub); } catch (_) {}
+    };
+  },
+  onRemoteStatus(callback) {
+    if (!ipcRenderer || typeof callback !== 'function') return () => {};
+    const sub = (_event, data) => callback(data);
+    ipcRenderer.on('remote:status', sub);
+    return () => {
+      try { ipcRenderer.removeListener('remote:status', sub); } catch (_) {}
+    };
+  },
+  onRemoteRequestState(callback) {
+    if (!ipcRenderer || typeof callback !== 'function') return () => {};
+    const sub = (_event, data) => callback(data);
+    ipcRenderer.on('remote:request-state', sub);
+    return () => {
+      try { ipcRenderer.removeListener('remote:request-state', sub); } catch (_) {}
+    };
+  },
   quizSaveResult(payload) {
     return invoke('app:quiz-save-result', payload);
   },
@@ -750,6 +783,9 @@ const exposedApi = {
   },
   slmHostGetState() {
     return invoke('slm:host-get-state');
+  },
+  ocrEnsureLang(request) {
+    return invoke('ocr:ensure-lang', request);
   },
   slmHostEmit(payload) {
     if (ipcRenderer && typeof ipcRenderer.send === 'function') {

@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; script-src 'self' 'unsafe-inline' file: blob:; style-src 'self' 'unsafe-inline' file: data:; connect-src 'self' ws://127.0.0.1:* http://127.0.0.1:* file: data: blob:; font-src 'self' file: data:; img-src 'self' file: data: blob:; media-src 'self' file: data: blob:; worker-src 'self' file: blob:;">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; script-src 'self' file: blob:; style-src 'self' 'unsafe-inline' file: data:; connect-src 'self' ws: wss: file: data: blob:; font-src 'self' file: data:; img-src 'self' file: data: blob:; media-src 'self' file: data: blob:; worker-src 'self' file: blob:;">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <title>CMS Remote</title>
+  <title>Classroom Remote</title>
   <link rel="stylesheet" href="../modules/lexend/lexend.css">
   <link rel="stylesheet" href="../css/neo-ui.css">
   <link rel="stylesheet" href="../css/remote.css">
@@ -13,428 +13,44 @@
 
 <!-- Auth / connecting overlay -->
 <div id="overlay">
-  <h1>CMS Remote</h1>
+  <h1>Classroom Remote</h1>
   <div id="overlay-spinner" class="spinner"></div>
-  <p id="overlay-status">Connecting…</p>
+  <p id="overlay-status">Connecting...</p>
   <div id="token-form" style="display:none">
-    <p style="color:#cbd5e1;">Enter the 6-character token shown on the desktop:</p>
+    <p style="color:#cbd5e1;">Enter the 6-character code shown on your computer:</p>
     <input id="token-input" type="text" maxlength="6" placeholder="AB3C9D" autocomplete="off" autocorrect="off" spellcheck="false">
-    <button id="token-submit">Connect</button>
+    <button id="token-submit" type="button">Connect</button>
     <div id="overlay-msg"></div>
-  <div id="overlay-hint">Make sure your phone and computer are on the <strong style="color:#cbd5e1;">same Wi-Fi network</strong>.<br>If it still fails, the computer's firewall may be blocking port 7823 — ask your IT admin or check the desktop app for instructions.</div>
+    <div id="overlay-hint">Make sure your phone and computer are on the <strong style="color:#cbd5e1;">same Wi-Fi network</strong>.<br>If it still fails, check the computer's firewall or use the Easy Connect helper on your desktop.</div>
   </div>
 </div>
 
-<!-- Reconnect banner (shown while WS is down after auth) -->
+<!-- Reconnect banner -->
 <div id="reconnect-banner">Connection lost - reconnecting...</div>
 
 <!-- Top bar -->
 <div id="top-bar" style="display:none">
-  <span class="app-name">CMS Remote</span>
+  <span class="app-name">Remote</span>
   <div id="conn-dot"></div>
-  <span id="conn-label">•••</span>
+  <span id="conn-label">...</span>
+  <button type="button" id="follow-focus-btn" class="follow-btn active" title="Follow active desktop window">Auto: ON</button>
+  <button type="button" id="remote-help-btn" class="help-btn" title="Quick guide">?</button>
 </div>
 
-<!-- Group tabs -->
-<div id="group-tabs-wrap" style="display:none">
-  <div id="group-tabs"></div>
+<!-- Multi-App Window Switcher -->
+<div id="app-tabs-wrap" style="display:none">
+  <div id="app-tabs"></div>
 </div>
 
-<!-- Student list -->
-<div id="student-list"></div>
-<div id="empty-state">No students found in this group.</div>
+<!-- Active App View Container -->
+<div id="remote-view-root"></div>
 
 <!-- Toast -->
 <div id="toast"></div>
 
-<script>
-(function () {
-  'use strict';
-
-  // ── State ──────────────────────────────────────────────────
-  const params      = new URLSearchParams(location.search);
-  let   token       = (params.get('t') || '').toUpperCase().trim();
-  let   ws          = null;
-  let   wsConnected = false;
-  let   authenticated = false;
-  let   reconnectTimer  = null;
-  let   reconnectDelay  = 1000;
-  let   connectTimeout  = null;
-  let   state       = { activeGroup: null, groupNames: [], groupLabels: {}, groups: {}, badgeDefinitions: [] };
-  let   activeGroup = null;
-  let   pendingCmds      = {}; // cmdId → {studentId, resolve, reject, timer}
-  let   pendingStudentIds = new Set(); // student IDs with unconfirmed local changes
-  let   cmdSeq      = 0;
-
-  // ── DOM refs ───────────────────────────────────────────────
-  const overlay        = document.getElementById('overlay');
-  const overlaySpin    = document.getElementById('overlay-spinner');
-  const overlayStatus  = document.getElementById('overlay-status');
-  const tokenForm      = document.getElementById('token-form');
-  const tokenInput     = document.getElementById('token-input');
-  const overlayMsg     = document.getElementById('overlay-msg');
-  const reconnectBanner= document.getElementById('reconnect-banner');
-  const topBar         = document.getElementById('top-bar');
-  const connDot        = document.getElementById('conn-dot');
-  const connLabel      = document.getElementById('conn-label');
-  const groupTabsWrap  = document.getElementById('group-tabs-wrap');
-  const groupTabs      = document.getElementById('group-tabs');
-  const studentList    = document.getElementById('student-list');
-  const emptyState     = document.getElementById('empty-state');
-  const toast          = document.getElementById('toast');
-
-  // ── Toast ──────────────────────────────────────────────────
-  let toastTimer = null;
-  function showToast(msg, isErr) {
-    toast.textContent = msg;
-    toast.className   = 'show' + (isErr ? ' err' : '');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { toast.className = ''; }, 1800);
-  }
-
-  // ── WebSocket ──────────────────────────────────────────────
-  function wsUrl() {
-    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    return `${proto}://${location.host}/cms-ws`;
-  }
-
-  function connect() {
-    if (ws) { try { ws.close(); } catch (_) {} }
-    clearTimeout(connectTimeout);
-    // Show timeout hint if still not connected after 8 s
-    connectTimeout = setTimeout(() => {
-      if (!wsConnected) {
-        overlaySpin.style.display    = 'none';
-        overlayStatus.textContent    = 'Cannot reach the server.';
-        document.getElementById('overlay-hint').style.display = 'block';
-        if (!token) tokenForm.style.display = 'flex';
-      }
-    }, 8000);
-    ws = new WebSocket(wsUrl());
-
-    ws.onopen = () => {
-      wsConnected  = true;
-      reconnectDelay = 1000;
-      clearTimeout(connectTimeout);
-      document.getElementById('overlay-hint').style.display = 'none';
-      reconnectBanner.style.display = 'none';
-      connDot.className = 'connected';
-      connLabel.textContent = 'Connected';
-      // Immediately send auth if we already have a token
-      if (token) {
-        ws.send(JSON.stringify({ type: 'auth', token }));
-        overlayStatus.textContent = 'Authenticating…';
-      } else {
-        // Show token entry form
-        overlaySpin.style.display = 'none';
-        overlayStatus.style.display = 'none';
-        tokenForm.style.display = 'flex';
-      }
-    };
-
-    ws.onmessage = (e) => {
-      let msg;
-      try { msg = JSON.parse(e.data); } catch { return; }
-      handleMsg(msg);
-    };
-
-    ws.onclose = () => {
-      wsConnected = false;
-      connDot.className = 'disconnected';
-      connLabel.textContent = 'Disconnected';
-      if (authenticated) {
-        reconnectBanner.style.display = 'block';
-        scheduleReconnect();
-      } else if (token) {
-        // Auth failed or server down — show token form
-        overlaySpin.style.display = 'none';
-        overlayStatus.textContent = 'Connection lost.';
-        tokenForm.style.display = 'flex';
-        scheduleReconnect();
-      } else {
-        scheduleReconnect();
-      }
-    };
-
-    ws.onerror = () => {};
-  }
-
-  function scheduleReconnect() {
-    clearTimeout(reconnectTimer);
-    reconnectTimer = setTimeout(() => { connect(); }, reconnectDelay);
-    reconnectDelay = Math.min(reconnectDelay * 1.5, 8000);
-  }
-
-  // ── Message handler ────────────────────────────────────────
-  function handleMsg(msg) {
-    if (msg.type === 'auth_ok') {
-      authenticated = true;
-      overlay.style.display = 'none';
-      topBar.style.display   = 'flex';
-      groupTabsWrap.style.display = 'block';
-      connDot.className   = 'connected';
-      connLabel.textContent = 'Live';
-    } else if (msg.type === 'auth_fail') {
-      overlayMsg.textContent = msg.reason || 'Invalid token';
-      tokenForm.style.display = 'flex';
-      overlaySpin.style.display = 'none';
-      overlayStatus.style.display = 'none';
-      token = ''; // force re-entry
-    } else if (msg.type === 'state') {
-      applyState(msg);
-    } else if (msg.type === 'ack') {
-      const p = pendingCmds[msg.cmdId];
-      if (p) { clearTimeout(p.timer); pendingStudentIds.delete(p.studentId); delete pendingCmds[msg.cmdId]; p.resolve && p.resolve(msg); }
-    } else if (msg.type === 'error') {
-      const p = pendingCmds[msg.cmdId];
-      if (p) { clearTimeout(p.timer); pendingStudentIds.delete(p.studentId); delete pendingCmds[msg.cmdId]; p.reject && p.reject(new Error(msg.reason)); }
-      showToast(msg.reason || 'Error', true);
-    } else if (msg.type === 'pong') {
-      // heartbeat response
-    }
-  }
-
-  // ── State / render ─────────────────────────────────────────
-  function applyState(msg) {
-    if (msg.groupNames)       state.groupNames       = msg.groupNames;
-    if (msg.groupLabels)      state.groupLabels      = msg.groupLabels;
-    if (msg.badgeDefinitions) state.badgeDefinitions = msg.badgeDefinitions;
-    if (msg.activeGroup)      state.activeGroup      = msg.activeGroup;
-
-    if (msg.groups) {
-      if (pendingStudentIds.size === 0) {
-        state.groups = msg.groups;
-      } else {
-        // Preserve local optimistic changes for students with unconfirmed actions
-        const merged = {};
-        for (const gName of Object.keys(msg.groups)) {
-          const localGroup = state.groups[gName] || [];
-          merged[gName] = msg.groups[gName].map(s => {
-            if (!pendingStudentIds.has(s.id)) return s;
-            const local = localGroup.find(l => l.id === s.id);
-            return local ? { ...s, pluses: local.pluses, minuses: local.minuses, badges: local.badges } : s;
-          });
-        }
-        state.groups = merged;
-      }
-    }
-
-    // Switch to active group if we haven't chosen one yet, or if the desktop switched
-    if (!activeGroup || activeGroup !== state.activeGroup) {
-      activeGroup = state.activeGroup || state.groupNames[0] || null;
-    }
-
-    renderTabs();
-    renderStudents();
-  }
-
-  function renderTabs() {
-    groupTabs.innerHTML = '';
-    (state.groupNames || []).forEach(name => {
-      const tab = document.createElement('div');
-      tab.className = 'group-tab' + (name === activeGroup ? ' active' : '');
-      tab.textContent = (state.groupLabels && state.groupLabels[name]) || name;
-      tab.addEventListener('click', () => {
-        activeGroup = name;
-        renderTabs();
-        renderStudents();
-      });
-      groupTabs.appendChild(tab);
-    });
-  }
-
-  function renderStudents() {
-    const students = (state.groups[activeGroup] || []);
-    studentList.innerHTML = '';
-    emptyState.style.display = students.length === 0 ? 'block' : 'none';
-
-    students.forEach(s => {
-      const card = buildStudentCard(s);
-      studentList.appendChild(card);
-    });
-  }
-
-  function buildStudentCard(s) {
-    const card = document.createElement('div');
-    card.className = 'student-card' + (s.isAbsent ? ' absent' : '');
-
-    const main = document.createElement('div');
-    main.className = 'student-main';
-
-    // Left: name + badges under
-    const info = document.createElement('div');
-    info.className = 'student-info';
-
-    const nameEl = document.createElement('div');
-    nameEl.className = 'student-name';
-    nameEl.textContent = s.name;
-    info.appendChild(nameEl);
-
-    const availBadges = (state.badgeDefinitions || []).filter(b => !b.isBuiltin);
-    const badges = s.badges || [];
-    let picker = null;
-
-    if (badges.length > 0 || availBadges.length > 0) {
-      const bRow = document.createElement('div');
-      bRow.className = 'badge-row';
-
-      badges.forEach(b => {
-        const chip = document.createElement('span');
-        chip.className = 'badge-chip ' + (b.tone === 'negative' ? 'neg' : 'pos');
-        chip.textContent = b.icon + '\u200a' + b.label;
-        chip.title = 'Tap to remove';
-        chip.addEventListener('click', () => sendAction(s, { action: 'badge_remove', icon: b.icon }));
-        bRow.appendChild(chip);
-      });
-
-      if (availBadges.length > 0) {
-        picker = document.createElement('div');
-        picker.className = 'badge-picker';
-        availBadges.forEach(b => {
-          const btn = document.createElement('button');
-          btn.className = 'badge-btn ' + (b.tone === 'negative' ? 'neg' : 'pos');
-          btn.textContent = b.icon + ' ' + b.label;
-          btn.addEventListener('click', () => {
-            sendAction(s, { action: 'badge_add', icon: b.icon, label: b.label, tone: b.tone });
-            picker.classList.remove('open');
-          });
-          picker.appendChild(btn);
-        });
-
-        const addBtn = document.createElement('button');
-        addBtn.className = 'badge-add-btn';
-        addBtn.title = 'Add badge';
-        addBtn.textContent = '+';
-        addBtn.addEventListener('click', () => picker.classList.toggle('open'));
-        bRow.appendChild(addBtn);
-      }
-
-      info.appendChild(bRow);
-    }
-
-    main.appendChild(info);
-
-    // Score pills
-    const pp = document.createElement('span');
-    pp.className = 'score-pill plus';
-    pp.textContent = '+' + (s.pluses || 0);
-    main.appendChild(pp);
-
-    const mm = document.createElement('span');
-    mm.className = 'score-pill minus';
-    mm.textContent = '\u2212' + (s.minuses || 0);
-    main.appendChild(mm);
-
-    // Buttons (right side)
-    const btnMinus = document.createElement('button');
-    btnMinus.className = 'btn-score btn-minus';
-    btnMinus.textContent = '\u2212';
-    btnMinus.addEventListener('click', () => sendAction(s, { action: 'score', delta: -1 }));
-    main.appendChild(btnMinus);
-
-    const btnPlus = document.createElement('button');
-    btnPlus.className = 'btn-score btn-plus';
-    btnPlus.textContent = '+';
-    btnPlus.addEventListener('click', () => sendAction(s, { action: 'score', delta: 1 }));
-    main.appendChild(btnPlus);
-
-    card.appendChild(main);
-    if (picker) card.appendChild(picker);
-
-    return card;
-  }
-
-  // ── Send action ────────────────────────────────────────────
-  function sendAction(student, extra) {
-    if (!authenticated || !wsConnected || !ws || ws.readyState !== WebSocket.OPEN) {
-      showToast('Not connected', true);
-      return;
-    }
-    const cmdId = String(Date.now()) + '-' + (++cmdSeq);
-    const msg   = {
-      type: 'action',
-      cmdId,
-      studentId: student.id,
-      groupName: activeGroup,
-      ...extra
-    };
-
-    // Optimistic local update
-    if (extra.action === 'score') {
-      const now = new Date();
-      const time = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      const timestamp = now.toISOString();
-      if (extra.delta > 0) {
-        student.pluses = (student.pluses || 0) + 1;
-        if (!student.plusHistory) student.plusHistory = [];
-        student.plusHistory.push({ time, timestamp });
-      } else {
-        student.minuses = (student.minuses || 0) + 1;
-        if (!student.minusHistory) student.minusHistory = [];
-        student.minusHistory.push({ time, timestamp });
-      }
-      renderStudents();
-      showToast(extra.delta > 0 ? '+1 for ' + student.name : '-1 for ' + student.name);
-    } else if (extra.action === 'badge_add') {
-      if (!student.badges) student.badges = [];
-      const now = new Date();
-      student.badges.push({
-        icon: extra.icon,
-        label: extra.label,
-        tone: extra.tone || 'positive',
-        time: now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-        timestamp: now.toISOString()
-      });
-      renderStudents();
-      showToast(extra.label);
-    } else if (extra.action === 'badge_remove') {
-      if (student.badges) {
-        const idx = student.badges.findIndex(b => b.icon === extra.icon);
-        if (idx !== -1) { student.badges.splice(idx, 1); renderStudents(); }
-      }
-      showToast('Badge removed');
-    }
-    pendingStudentIds.add(student.id);
-
-    try { ws.send(JSON.stringify(msg)); } catch (_) {}
-
-    pendingCmds[cmdId] = {
-      studentId: student.id,
-      timer: setTimeout(() => { pendingStudentIds.delete(student.id); delete pendingCmds[cmdId]; }, 5000)
-    };
-  }
-
-  // ── Token form ─────────────────────────────────────────────
-  document.getElementById('token-submit').addEventListener('click', () => {
-    const val = tokenInput.value.toUpperCase().trim();
-    if (val.length !== 6) { overlayMsg.textContent = 'Token must be 6 characters'; return; }
-    token = val;
-    overlayMsg.textContent = '';
-    if (wsConnected && ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: 'auth', token }));
-      tokenForm.style.display = 'none';
-      overlaySpin.style.display = 'block';
-      overlayStatus.style.display = 'block';
-      overlayStatus.textContent = 'Authenticating…';
-    } else {
-      connect();
-    }
-  });
-
-  tokenInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') document.getElementById('token-submit').click();
-  });
-
-  // ── Heartbeat ──────────────────────────────────────────────
-  setInterval(() => {
-    if (wsConnected && ws && ws.readyState === WebSocket.OPEN) {
-      try { ws.send(JSON.stringify({ type: 'ping' })); } catch (_) {}
-    }
-  }, 25000);
-
-  // ── Boot ───────────────────────────────────────────────────
-  connect();
-})();
-</script>
+<script src="../js/remote/remote-core.js"></script>
+<script src="../js/remote/views/remote-cms.js"></script>
+<script src="../js/remote/views/remote-board.js"></script>
+<script src="../js/remote/views/remote-learning-tools.js"></script>
 </body>
 </html>

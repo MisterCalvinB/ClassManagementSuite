@@ -137,6 +137,16 @@ body {
   background: #e2c96e;
 }
 
+.stat-pill.ai-gpu-active {
+  background: #eef7f1;
+  border-color: #6abf8e;
+}
+
+.stat-pill.ai-cpu-fallback {
+  background: #fdf8e8;
+  border-color: #e2c96e;
+}
+
 .audit-spikes-panel {
   background: var(--audit-card);
   border: 2px solid var(--audit-border);

@@ -162,8 +162,6 @@
             if (!hasOtherSelection) {
               conDrawingSelected.add(d.id);
               el.classList.add('con-drawing-selected');
-              el.style.pointerEvents = 'auto';
-              el.style.cursor = 'grab';
               _conDrawingShowHandles(d);
             }
           }
@@ -203,8 +201,6 @@
             } else {
               conDrawingSelected.add(d.id);
               el.classList.add('con-drawing-selected');
-              el.style.pointerEvents = 'auto';
-              el.style.cursor = 'grab';
               _conDrawingShowHandles(d);
             }
             if (typeof window.conMirrorSyncSelection === 'function') window.conMirrorSyncSelection();
@@ -222,8 +218,6 @@
             // Now select only this drawing
             conDrawingSelected.add(d.id);
             el.classList.add('con-drawing-selected');
-            el.style.pointerEvents = 'auto';
-            el.style.cursor = 'grab';
             _conDrawingShowHandles(d);
           }
           if (typeof window.conMirrorSyncSelection === 'function') window.conMirrorSyncSelection();
@@ -462,17 +456,9 @@
                 if (window.conNoteClearSelection) window.conNoteClearSelection();
                 if (window.conShapeClearSelection) window.conShapeClearSelection();
                 if (typeof conTableClearSelection === 'function') conTableClearSelection();
-                conDrawingSelected.clear();
-                document.querySelectorAll('#constellation-board .con-drawing.con-drawing-selected')
-                  .forEach(el => {
-                    el.classList.remove('con-drawing-selected');
-                    el.style.pointerEvents = 'none';
-                    el.style.cursor = 'default';
-                  });
+                if (window.conDrawingClearSelection) window.conDrawingClearSelection();
                 conDrawingSelected.add(d.id);
                 el.classList.add('con-drawing-selected');
-                el.style.pointerEvents = 'auto';
-                el.style.cursor = 'grab';
                 _conDrawingShowHandles(d);
                 if (typeof window.conMirrorSyncSelection === 'function') window.conMirrorSyncSelection();
               }

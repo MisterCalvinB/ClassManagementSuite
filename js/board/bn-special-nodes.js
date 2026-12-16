@@ -5169,34 +5169,87 @@
       };
 
       // ---- Node formatting helpers ----
-      // Returns an array of vocabBank entries for baseWord.
-      // Returns all entries across all databases matching the lemma or inflected forms.
-      function conLookupDbEntries(baseWord, dbWordOverride) {
-        if (typeof vocabBank === 'undefined' || !Array.isArray(vocabBank)) return [];
+      // Returns detailed lookup result: { isDecomposed, entries, groups }
+      // First looks for a match with all words (the full phrase); only if the phrase
+      // does not exist in vocabBank does it decompose into individual words.
+      function conLookupDbEntriesDetailed(baseWord, dbWordOverride) {
+        if (typeof vocabBank === 'undefined' || !Array.isArray(vocabBank)) {
+          return { isDecomposed: false, entries: [], groups: [] };
+        }
         const targetWord = dbWordOverride || baseWord;
-        if (!targetWord) return [];
+        if (!targetWord) return { isDecomposed: false, entries: [], groups: [] };
+
         const allMatches = conFindAllDbEntries(targetWord);
         if (allMatches && allMatches.length > 0) {
-          return allMatches.map(m => m.entry).filter(Boolean);
+          const entries = allMatches.map(m => m.entry).filter(Boolean);
+          return {
+            isDecomposed: false,
+            entries,
+            groups: [{ term: String(targetWord).trim(), entries }]
+          };
         }
+
         const parts = String(targetWord).trim().split(/\s+/).filter(Boolean);
         if (parts.length >= 2) {
           const results = [];
           const seen = new Set();
+          const groups = [];
+          const seenTerms = new Set();
+
           parts.forEach(p => {
+            const normTerm = typeof conNormalizeWordForLookup === 'function'
+              ? conNormalizeWordForLookup(p)
+              : String(p).toLowerCase();
+            if (!normTerm || seenTerms.has(normTerm)) return;
+            seenTerms.add(normTerm);
+
             const matches = conFindAllDbEntries(p);
+            const partEntries = [];
             matches.forEach(m => {
-              if (m && m.entry && !seen.has(m.entry)) {
-                seen.add(m.entry);
-                results.push(m.entry);
+              if (m && m.entry) {
+                partEntries.push(m.entry);
+                if (!seen.has(m.entry)) {
+                  seen.add(m.entry);
+                  results.push(m.entry);
+                }
               }
             });
+            if (partEntries.length > 0) {
+              const displayTerm = String(p).replace(/^["'«»“„\s]+|["'«»”\s,.;:!?]+$/g, '').trim() || p;
+              groups.push({ term: displayTerm, entries: partEntries });
+            }
           });
-          if (results.length > 0) return results;
+
+          if (results.length > 0) {
+            return { isDecomposed: true, entries: results, groups };
+          }
         }
-        return [];
+
+        return { isDecomposed: false, entries: [], groups: [] };
+      }
+      window.conLookupDbEntriesDetailed = conLookupDbEntriesDetailed;
+
+      // Returns an array of vocabBank entries for baseWord.
+      // Returns all entries across all databases matching the lemma or inflected forms.
+      function conLookupDbEntries(baseWord, dbWordOverride) {
+        return conLookupDbEntriesDetailed(baseWord, dbWordOverride).entries;
       }
       window.conLookupDbEntries = conLookupDbEntries;
+
+      // Resolve a node's DB entries: checks full phrase (node.dbWord / baseWord) first,
+      // and only decomposes multi-word nodes if no phrase match exists.
+      function conResolveNodeLookup(node) {
+        if (!node) return { word: '', isDecomposed: false, entries: [], groups: [] };
+        const word = node.baseWord || (node.el && node.el.dataset && node.el.dataset.baseWord) || (node.el && node.el.textContent.trim().replace(/\n[\s\S]*/, '')) || '';
+        const matched = node.isNoteTarget ? [] : (typeof conGetNodeDbEntries === 'function' ? conGetNodeDbEntries(node) : []);
+        if (matched && matched.length) {
+          const entries = matched.map(m => m.entry).filter(Boolean);
+          return { word, isDecomposed: false, entries, groups: [{ term: word, entries }] };
+        }
+        const detailed = conLookupDbEntriesDetailed(word, node.dbWord);
+        return { word, isDecomposed: detailed.isDecomposed, entries: detailed.entries, groups: detailed.groups };
+      }
+      window.conResolveNodeLookup = conResolveNodeLookup;
 
       function boardTransformCasingText(text, casing) {
         if (!text) return '';
@@ -5712,22 +5765,36 @@
           node = conNodes.find(n => n.id === conCtxNodeId);
         }
         if (!node) return;
-        const baseWord = node.baseWord || (node.el && node.el.dataset && node.el.dataset.baseWord) || (node.el && node.el.textContent.trim()) || '';
-        const dbEntries = conLookupDbEntries(baseWord, node.dbWord);
+        const lookup = conResolveNodeLookup(node);
+        const baseWord = lookup.word;
 
-        if (type === 'translation') {
-          const choices = conGetTranslationChoices(dbEntries);
-          conTransPickerOpen(node, baseWord, choices, 'translation');
-          return;
-        } else if (type === 'ipa') {
-          const choices = conGetIpaChoices(dbEntries);
-          conTransPickerOpen(node, baseWord, choices, 'ipa');
-          return;
-        } else if (type === 'etymology') {
-          const choices = conGetEtymologyChoices(dbEntries);
-          conTransPickerOpen(node, baseWord, choices, 'etymology');
-          return;
+        const choiceBuilder = type === 'translation'
+          ? conGetTranslationChoices
+          : (type === 'ipa' ? conGetIpaChoices : (type === 'etymology' ? conGetEtymologyChoices : null));
+        if (!choiceBuilder) return;
+
+        let choices = [];
+        let grouped = [];
+        if (lookup.isDecomposed && Array.isArray(lookup.groups) && lookup.groups.length) {
+          lookup.groups.forEach(grp => {
+            const grpChoices = choiceBuilder(grp.entries);
+            if (!grpChoices.length) return;
+            const items = grpChoices.map(c => {
+              const idx = choices.length;
+              choices.push(c);
+              return { item: c, idx };
+            });
+            grouped.push({ term: grp.term, items });
+          });
+        } else {
+          choices = choiceBuilder(lookup.entries);
         }
+
+        conTransPickerOpen(node, baseWord, choices, type, {
+          isDecomposed: lookup.isDecomposed,
+          groups: grouped,
+          decomposedTerms: (lookup.groups || []).map(g => g.term)
+        });
       };
 
       window.conCtxToggleMask = function () {

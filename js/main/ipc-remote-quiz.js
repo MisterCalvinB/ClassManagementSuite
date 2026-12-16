@@ -164,6 +164,10 @@ function registerRemoteQuizIpc(ctx) {
     return candidates.length > 0 ? candidates[0].ip : '127.0.0.1';
   }
 
+  const _remoteHosts = new Map(); // webContentsId -> { win, wcId, app, title }
+  const _hookedRemoteWins = new WeakSet();
+  let _focusedRemoteWcId = null;
+
   function _cmsFindClassManagementWindow() {
     const mainWin = BrowserWindow.getAllWindows().find(
       w => !w.isDestroyed() && !isPresentationWindow(w) && getLoadedPageFile(w) === PAGE_FILES.classManagement
@@ -174,42 +178,156 @@ function registerRemoteQuizIpc(ctx) {
     ) || null;
   }
 
-  function _cmsNotifyStatus() {
-    const win = _cmsFindClassManagementWindow();
-    if (!win) return;
-    win.webContents.executeJavaScript(
-      `window._cmsRemoteStatusUpdate && window._cmsRemoteStatusUpdate(${_cmsConnectedCount})`
-    ).catch(() => { });
+  function _remoteBuildWindowsList() {
+    const windows = [];
+    for (const [wcId, entry] of _remoteHosts.entries()) {
+      if (!entry.win || entry.win.isDestroyed()) {
+        _remoteHosts.delete(wcId);
+        continue;
+      }
+      windows.push({
+        windowId: wcId,
+        app: entry.app,
+        title: entry.title || entry.app
+      });
+    }
+    return {
+      focusedWindowId: (_focusedRemoteWcId && _remoteHosts.has(_focusedRemoteWcId))
+        ? _focusedRemoteWcId
+        : (windows.length > 0 ? windows[0].windowId : null),
+      windows
+    };
   }
 
-  const _CMS_ALLOWED_ACTIONS = new Set(['score', 'badge_add', 'badge_remove']);
+  function _remoteBroadcastWindows() {
+    if (!_cmsRelayConnected || !_cmsRelayWs || _cmsRelayWs.readyState !== 1) return;
+    const list = _remoteBuildWindowsList();
+    try {
+      _cmsRelayWs.send(JSON.stringify({
+        type: 'host_windows',
+        focusedWindowId: list.focusedWindowId,
+        windows: list.windows
+      }));
+    } catch (_) { }
+  }
+
+  function _cmsNotifyStatus() {
+    const payload = {
+      running: _cmsRelayConnected,
+      connected: _cmsConnectedCount > 0,
+      count: _cmsConnectedCount
+    };
+    let notified = false;
+    for (const [wcId, entry] of _remoteHosts.entries()) {
+      if (!entry.win || entry.win.isDestroyed()) {
+        _remoteHosts.delete(wcId);
+        continue;
+      }
+      try {
+        entry.win.webContents.send('remote:status', payload);
+        notified = true;
+      } catch (_) { }
+    }
+    if (!notified) {
+      const win = _cmsFindClassManagementWindow();
+      if (win && !win.isDestroyed()) {
+        try { win.webContents.send('remote:status', payload); } catch (_) { }
+      }
+    }
+  }
+
+  const _REMOTE_ALLOWED_ACTIONS = {
+    'class-management': new Set([
+      'score', 'badge_add', 'badge_remove',
+      'timer_start', 'timer_pause', 'timer_reset', 'timer_add', 'timer_set',
+      'random_pick', 'toggle_absent', 'toggle_flag',
+      'team_score', 'sound_play', 'toggle_presentation', 'select_group'
+    ]),
+    'board': new Set([
+      'page_prev', 'page_next', 'page_goto',
+      'zoom_in', 'zoom_out', 'zoom_fit',
+      'focus_node', 'focus_group',
+      'toggle_mirror', 'toggle_curtain', 'reveal_next', 'reveal_all',
+      'media_toggle', 'quick_note', 'quick_photo'
+    ]),
+    'learning-tools': new Set([
+      'flashcard_flip', 'item_next', 'item_prev', 'speak',
+      'team_score', 'timer_toggle', 'timer_reset',
+      'reveal_answer', 'switch_mode', 'switch_list',
+      'quiz_start', 'quiz_next', 'quiz_reveal', 'quiz_end'
+    ])
+  };
+
+  function _remoteFindTargetWindow(app, windowId) {
+    if (windowId != null) {
+      const entry = _remoteHosts.get(Number(windowId));
+      if (entry && entry.win && !entry.win.isDestroyed()) return entry.win;
+    }
+    if (_focusedRemoteWcId != null) {
+      const focused = _remoteHosts.get(_focusedRemoteWcId);
+      if (focused && focused.win && !focused.win.isDestroyed() && focused.app === app) {
+        return focused.win;
+      }
+    }
+    for (const entry of _remoteHosts.values()) {
+      if (entry.win && !entry.win.isDestroyed() && entry.app === app) {
+        return entry.win;
+      }
+    }
+    if (app === 'class-management') return _cmsFindClassManagementWindow();
+    return null;
+  }
+
+  function _remoteSanitizeAction(msg) {
+    const app = String(msg.app || 'class-management');
+    const action = String(msg.action || '');
+    const allowed = _REMOTE_ALLOWED_ACTIONS[app];
+    if (!allowed || !allowed.has(action)) return null;
+
+    const clean = { app, action };
+    if (msg.windowId != null) clean.windowId = Number(msg.windowId);
+
+    // Copy & bound common primitive fields
+    if (msg.studentId !== undefined && msg.studentId !== null) clean.studentId = msg.studentId;
+    if (typeof msg.groupName === 'string') clean.groupName = msg.groupName.substring(0, 128);
+    if (msg.delta !== undefined) clean.delta = Number(msg.delta) < 0 ? -1 : 1;
+    if (typeof msg.icon === 'string') clean.icon = msg.icon.substring(0, 16);
+    if (typeof msg.label === 'string') clean.label = msg.label.substring(0, 64);
+    if (msg.tone !== undefined) clean.tone = msg.tone === 'negative' ? 'negative' : 'positive';
+
+    // Structured payload for Board, Games, and extended CMS actions
+    const p = (msg.payload && typeof msg.payload === 'object' && !Array.isArray(msg.payload)) ? msg.payload : {};
+    const safePayload = {};
+    if (p.seconds !== undefined) safePayload.seconds = Math.max(0, Math.min(7200, Number(p.seconds) || 0));
+    if (p.deltaSeconds !== undefined) safePayload.deltaSeconds = Math.max(-600, Math.min(600, Number(p.deltaSeconds) || 0));
+    if (p.team !== undefined) safePayload.team = String(p.team).substring(0, 32);
+    if (p.delta !== undefined) safePayload.delta = Math.max(-100, Math.min(100, Number(p.delta) || 0));
+    if (typeof p.sound === 'string') safePayload.sound = p.sound.substring(0, 64);
+    if (typeof p.groupName === 'string') safePayload.groupName = p.groupName.substring(0, 128);
+    if (p.pageIndex !== undefined) safePayload.pageIndex = Math.max(0, Math.min(500, Number(p.pageIndex) || 0));
+    if (typeof p.nodeId === 'string') safePayload.nodeId = p.nodeId.substring(0, 128);
+    if (typeof p.groupId === 'string') safePayload.groupId = p.groupId.substring(0, 128);
+    if (typeof p.text === 'string') safePayload.text = p.text.substring(0, 2000);
+    if (typeof p.mode === 'string') safePayload.mode = p.mode.substring(0, 64);
+    if (typeof p.listId === 'string') safePayload.listId = p.listId.substring(0, 128);
+    if (typeof p.dataUrl === 'string' && action === 'quick_photo') {
+      // Strictly allow JPEG/PNG/WebP data URLs up to ~2.5 MB
+      if (/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(p.dataUrl) && p.dataUrl.length <= 3 * 1024 * 1024) {
+        safePayload.dataUrl = p.dataUrl;
+      }
+    }
+    clean.payload = safePayload;
+    return clean;
+  }
 
   function _cmsDispatchAction(msg) {
-    const { action, studentId, groupName, delta, icon, label, tone } = msg;
-    if (!_CMS_ALLOWED_ACTIONS.has(action)) return;
-    if (studentId === undefined || studentId === null || typeof groupName !== 'string') return;
-
-    const sId = JSON.stringify(studentId);
-    const sGrp = JSON.stringify(String(groupName).substring(0, 128));
-    let jsCall;
-
-    if (action === 'score') {
-      const d = (Number(delta) < 0) ? -1 : 1;
-      jsCall = `window._cmsRemoteAction && window._cmsRemoteAction({action:'score',studentId:${sId},groupName:${sGrp},delta:${d}})`;
-    } else if (action === 'badge_add') {
-      const sIcon = JSON.stringify(String(icon || '').substring(0, 8));
-      const sLabel = JSON.stringify(String(label || '').substring(0, 64));
-      const sTone = (tone === 'negative') ? '"negative"' : '"positive"';
-      jsCall = `window._cmsRemoteAction && window._cmsRemoteAction({action:'badge_add',studentId:${sId},groupName:${sGrp},icon:${sIcon},label:${sLabel},tone:${sTone}})`;
-    } else if (action === 'badge_remove') {
-      const sIcon = JSON.stringify(String(icon || '').substring(0, 8));
-      jsCall = `window._cmsRemoteAction && window._cmsRemoteAction({action:'badge_remove',studentId:${sId},groupName:${sGrp},icon:${sIcon}})`;
-    }
-
-    if (jsCall) {
-      const win = _cmsFindClassManagementWindow();
-      if (win) win.webContents.executeJavaScript(jsCall).catch(() => { });
-    }
+    const clean = _remoteSanitizeAction(msg);
+    if (!clean) return;
+    const win = _remoteFindTargetWindow(clean.app, clean.windowId);
+    if (!win || win.isDestroyed()) return;
+    try {
+      win.webContents.send('remote:action', clean);
+    } catch (_) { }
   }
 
   function _cmsRelayDisconnect() {
@@ -290,11 +408,25 @@ function registerRemoteQuizIpc(ctx) {
         } else if (msg.type === 'action') {
           _cmsDispatchAction(msg);
         } else if (msg.type === 'request_state') {
-          const cmsWin = _cmsFindClassManagementWindow();
-          if (cmsWin) {
-            cmsWin.webContents.executeJavaScript(
-              'window._remotePushStateDebounced && window._remotePushStateDebounced()'
-            ).catch(() => { });
+          const targetId = msg.windowId != null ? Number(msg.windowId) : null;
+          if (targetId && _remoteHosts.has(targetId)) {
+            const entry = _remoteHosts.get(targetId);
+            if (entry && entry.win && !entry.win.isDestroyed()) {
+              try { entry.win.webContents.send('remote:request-state'); } catch (_) { }
+            }
+          } else {
+            let sentAny = false;
+            for (const entry of _remoteHosts.values()) {
+              if (entry.win && !entry.win.isDestroyed()) {
+                try { entry.win.webContents.send('remote:request-state'); sentAny = true; } catch (_) { }
+              }
+            }
+            if (!sentAny) {
+              const cmsWin = _cmsFindClassManagementWindow();
+              if (cmsWin && !cmsWin.isDestroyed()) {
+                try { cmsWin.webContents.send('remote:request-state'); } catch (_) { }
+              }
+            }
           }
         }
       });
@@ -330,6 +462,8 @@ function registerRemoteQuizIpc(ctx) {
       const wsUrl = `ws://127.0.0.1:${_localServerPort}/cms-ws`;
       const result = await _connectCmsRelay(wsUrl, _remoteHostSecret, _remoteToken);
       if (!result.ok) return result;
+      _remoteBroadcastWindows();
+      _cmsNotifyStatus();
       const ip = _remoteGetLocalIp();
       return { ok: true, mode: 'local', port: _localServerPort, ip, token: _remoteToken, connected: 0 };
     }
@@ -344,6 +478,8 @@ function registerRemoteQuizIpc(ctx) {
 
     const result = await _connectCmsRelay(wsUrl, _remoteHostSecret, _remoteToken);
     if (!result.ok) return result;
+    _remoteBroadcastWindows();
+    _cmsNotifyStatus();
 
     _cmsRelayServerUrl = serverUrl;
     let httpUrl = '';
@@ -354,13 +490,14 @@ function registerRemoteQuizIpc(ctx) {
   ipcMain.handle('app:remote-stop', async () => {
     _cmsRelayDisconnect();
     _remoteToken = null;
+    _cmsNotifyStatus();
     stopLocalServerIfUnused();
     return { ok: true };
   });
 
   ipcMain.handle('app:remote-status', async () => {
-    if (!_cmsRelayConnected) return { running: false };
     const ip = _remoteGetLocalIp();
+    if (!_cmsRelayConnected) return { running: false, ip };
     let httpUrl = '';
     if (_cmsRelayMode === 'external' && _cmsRelayServerUrl) {
       try { httpUrl = _cmsBuildHttpUrl(_cmsRelayServerUrl); } catch (_) { }
@@ -372,11 +509,82 @@ function registerRemoteQuizIpc(ctx) {
     };
   });
 
-  ipcMain.handle('app:remote-push-state', async (_event, stateData) => {
-    if (_cmsRelayConnected && _cmsRelayWs && stateData) {
-      try { _cmsRelayWs.send(JSON.stringify({ type: 'state', ...stateData })); } catch (_) { }
+  ipcMain.handle('app:remote-push-state', async (event, stateData) => {
+    if (_cmsRelayConnected && _cmsRelayWs && _cmsRelayWs.readyState === 1 && stateData) {
+      const senderId = event && event.sender ? event.sender.id : null;
+      const hostEntry = senderId ? _remoteHosts.get(senderId) : null;
+      const envelope = {
+        type: 'state',
+        ...stateData
+      };
+      if (hostEntry) {
+        if (!envelope.app) envelope.app = hostEntry.app;
+        if (envelope.windowId == null) envelope.windowId = hostEntry.wcId;
+        if (!envelope.title) envelope.title = hostEntry.title;
+      }
+      try { _cmsRelayWs.send(JSON.stringify(envelope)); } catch (_) { }
     }
     return { ok: true };
+  });
+
+  ipcMain.handle('app:remote-register-host', async (event, meta = {}) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win || win.isDestroyed() || isPresentationWindow(win)) return { ok: false };
+    const wcId = event.sender.id;
+    const appId = String(meta.appId || 'class-management').substring(0, 64);
+    const title = String(meta.title || appId).substring(0, 128);
+    _remoteHosts.set(wcId, { win, wcId, app: appId, title });
+    if (win.isFocused()) _focusedRemoteWcId = wcId;
+
+    if (!_hookedRemoteWins.has(win)) {
+      _hookedRemoteWins.add(win);
+      win.on('focus', () => {
+        if (_remoteHosts.has(wcId)) {
+          _focusedRemoteWcId = wcId;
+          _remoteBroadcastWindows();
+        }
+      });
+      win.on('closed', () => {
+        _remoteHosts.delete(wcId);
+        if (_focusedRemoteWcId === wcId) _focusedRemoteWcId = null;
+        _remoteBroadcastWindows();
+      });
+    }
+
+    _remoteBroadcastWindows();
+    try {
+      win.webContents.send('remote:status', {
+        running: _cmsRelayConnected,
+        connected: _cmsConnectedCount > 0,
+        count: _cmsConnectedCount
+      });
+    } catch (_) { }
+    return { ok: true, windowId: wcId };
+  });
+
+  ipcMain.handle('app:remote-unregister-host', async (event) => {
+    const wcId = event && event.sender ? event.sender.id : null;
+    if (wcId != null && _remoteHosts.has(wcId)) {
+      _remoteHosts.delete(wcId);
+      if (_focusedRemoteWcId === wcId) _focusedRemoteWcId = null;
+      _remoteBroadcastWindows();
+    }
+    return { ok: true };
+  });
+
+  ipcMain.handle('app:remote-ping-test', async (_event, msg) => {
+    if (!_cmsRelayConnected || !_cmsRelayWs || _cmsRelayWs.readyState !== 1) {
+      return { ok: false, error: 'Remote not running' };
+    }
+    try {
+      _cmsRelayWs.send(JSON.stringify({
+        type: 'ping_test',
+        message: String(msg || 'Connection OK!').substring(0, 120)
+      }));
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e && e.message ? e.message : 'Send failed' };
+    }
   });
 
   ipcMain.handle('app:remote-new-token', async () => {

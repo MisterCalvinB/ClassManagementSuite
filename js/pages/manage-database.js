@@ -4246,7 +4246,10 @@
           : (isCompLinkedField
             ? `<button type="button" class="btn btn-secondary btn-sm" data-mdb-action="comp-picker" data-mdb-key="linkedCompetenceIds" style="padding:2px 8px;font-size:0.75rem;margin-left:auto;border-radius:4px;cursor:pointer;"><img src="../assets/icons/plus.svg" class="btn-icon btn-icon-xs" alt="" /> <span data-i18n="mdbLinkCompetence">${t('mdbLinkCompetence', 'Link Competence')}</span></button>`
             : (canAiField
-              ? `<button type="button" class="btn-field-ai" data-mdb-action="field-ai-autofill" data-mdb-key="${esc(field.key)}" title="${t('mdbAiFieldFill', 'AI Suggest')}"><img src="../assets/icons/sparkles.svg" style="width:10px;height:10px;" alt="" /> AI</button>`
+              ? `<div class="btn-field-actions">
+                  <button type="button" class="btn-field-db" data-mdb-action="field-db-autofill" data-mdb-key="${esc(field.key)}" title="${t('mdbBtnDbAutofill', 'Check Database')}"><img src="../assets/icons/search.svg" style="width:10px;height:10px;" alt="" /> <span data-i18n="mdbBtnDbAutofill">${t('mdbBtnDbAutofill', 'Check Database')}</span></button>
+                  <button type="button" class="btn-field-ai" data-mdb-action="field-ai-autofill" data-mdb-key="${esc(field.key)}" title="${t('mdbAiFieldFill', 'AI Suggest')}"><img src="../assets/icons/sparkles.svg" style="width:10px;height:10px;" alt="" /> AI</button>
+                </div>`
               : '')));
 
       if (isCompCriteriaField || isCompLinkedField) {
@@ -6363,6 +6366,95 @@
       renderAutofillModalUi(relevantHits, sources, fieldSuggestions, rec);
     }
 
+    function applyFieldValueToInput(el, fieldKey, val, schema) {
+      if (!el) return;
+      const activeSchema = schema || _activeFormSchema || (S.schema.length ? S.schema : getDefaultSchema(S.typeKey));
+      const fieldDef = activeSchema.find(f => f && f.key === fieldKey);
+
+      if (el.type === 'checkbox' || (fieldDef && fieldDef.type === 'boolean')) {
+        el.checked = Boolean(val);
+      } else if (el.tagName === 'SELECT') {
+        const selStr = Array.isArray(val) ? val.join(', ') : String(val);
+        const matchedOpt = Array.from(el.options).find(o => o.value.toLowerCase() === selStr.toLowerCase());
+        if (matchedOpt) {
+          el.value = matchedOpt.value;
+        } else if (selStr) {
+          const newOpt = document.createElement('option');
+          newOpt.value = selStr;
+          newOpt.textContent = selStr;
+          el.appendChild(newOpt);
+          el.value = selStr;
+        }
+      } else if (fieldDef && fieldDef.type === 'array') {
+        const sep = fieldDef.longArray ? '\n' : ', ';
+        el.value = Array.isArray(val) ? val.join(sep) : String(val);
+      } else if (fieldDef && fieldDef.type === 'object') {
+        el.value = typeof val === 'object' ? JSON.stringify(val, null, 2) : String(val);
+      } else {
+        el.value = Array.isArray(val) ? val.join(', ') : String(val);
+      }
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    async function triggerFieldDbAutofill(fieldKey) {
+      const el = $(`ff-${fieldKey}`);
+      if (!el || !fieldKey) return;
+
+      const primaryKey = (typeof MdbAi !== 'undefined' && typeof MdbAi.getPrimaryFieldKey === 'function')
+        ? MdbAi.getPrimaryFieldKey(S.typeKey)
+        : 'word';
+      const primaryEl = $(`ff-${primaryKey}`)
+        || $('ff-word')
+        || $('ff-english')
+        || $('ff-title')
+        || $('ff-name')
+        || $('ff-sentence')
+        || $('ff-quote')
+        || $('ff-rule')
+        || $('ff-question')
+        || document.querySelector('#edit-body input[type="text"]');
+
+      const targetWord = (primaryEl ? primaryEl.value : '').trim();
+      if (!targetWord) {
+        showToast(t('mdbAutofillNoWord'), true);
+        if (primaryEl) primaryEl.focus();
+        return;
+      }
+
+      const editingRec = (S.editMode === 'edit' && S.files[S.editFI] && S.files[S.editFI].records)
+        ? S.files[S.editFI].records[S.editRI]
+        : null;
+      const editingFilename = (S.editMode === 'edit' && S.files[S.editFI]) ? S.files[S.editFI].name : null;
+
+      const hits = findAutofillHits(targetWord).filter(h => !(editingRec && h.filename === editingFilename && h.rec === editingRec));
+      if (!hits.length) {
+        showToast(t('mdbAutofillNoMatches'), true);
+        return;
+      }
+
+      const candidates = [];
+      for (const hit of hits) {
+        const val = hit.rec ? hit.rec[fieldKey] : undefined;
+        if (val === undefined || val === null || val === '') continue;
+        if (Array.isArray(val) && val.length === 0) continue;
+        const valStr = JSON.stringify(val);
+        if (!candidates.some(c => JSON.stringify(c.val) === valStr)) {
+          candidates.push({ val, filename: hit.filename });
+        }
+      }
+
+      if (!candidates.length) {
+        showToast(t('mdbAutofillNoMatches'), true);
+        return;
+      }
+
+      applyFieldValueToInput(el, fieldKey, candidates[0].val);
+      el.classList.add('ai-pulsing-input');
+      setTimeout(() => el.classList.remove('ai-pulsing-input'), 1400);
+      showToast(t('mdbAutofillApplied'));
+    }
+
     async function triggerWordAutofill() {
       if (typeof mdbTriggerFormAiAutofill === 'function') {
         return mdbTriggerFormAiAutofill();
@@ -6492,32 +6584,7 @@
         if (!el) return;
 
         const schema = _activeFormSchema || (S.schema.length ? S.schema : getDefaultSchema(S.typeKey));
-        const fieldDef = schema.find(f => f.key === fieldKey);
-
-        if (fieldDef && fieldDef.type === 'array') {
-          const sep = fieldDef.longArray ? '\n' : ', ';
-          el.value = Array.isArray(val) ? val.join(sep) : String(val);
-        } else if (fieldDef && fieldDef.type === 'boolean') {
-          el.checked = Boolean(val);
-        } else if (fieldDef && fieldDef.type === 'object') {
-          el.value = typeof val === 'object' ? JSON.stringify(val, null, 2) : String(val);
-        } else if (el.tagName === 'SELECT') {
-          const selStr = Array.isArray(val) ? val.join(', ') : String(val);
-          const matchedOpt = Array.from(el.options).find(o => o.value.toLowerCase() === selStr.toLowerCase());
-          if (matchedOpt) {
-            el.value = matchedOpt.value;
-          } else if (selStr) {
-            const newOpt = document.createElement('option');
-            newOpt.value = selStr;
-            newOpt.textContent = selStr;
-            el.appendChild(newOpt);
-            el.value = selStr;
-          }
-        } else {
-          el.value = Array.isArray(val) ? val.join(', ') : String(val);
-        }
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-        el.dispatchEvent(new Event('change', { bubbles: true }));
+        applyFieldValueToInput(el, fieldKey, val, schema);
       });
 
       closeAutofill();

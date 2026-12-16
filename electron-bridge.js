@@ -868,6 +868,42 @@
     return getDesktopApi().remoteConfigSave(config);
   }
 
+  async function remoteRegisterHost(meta) {
+    if (!isElectron()) return { ok: false };
+    const api = getDesktopApi();
+    return typeof api.remoteRegisterHost === 'function' ? api.remoteRegisterHost(meta) : { ok: false };
+  }
+
+  async function remoteUnregisterHost() {
+    if (!isElectron()) return { ok: false };
+    const api = getDesktopApi();
+    return typeof api.remoteUnregisterHost === 'function' ? api.remoteUnregisterHost() : { ok: false };
+  }
+
+  async function remotePingTest() {
+    if (!isElectron()) return { ok: false };
+    const api = getDesktopApi();
+    return typeof api.remotePingTest === 'function' ? api.remotePingTest() : { ok: false };
+  }
+
+  function onRemoteAction(callback) {
+    if (!isElectron() || typeof callback !== 'function') return () => {};
+    const api = getDesktopApi();
+    return typeof api.onRemoteAction === 'function' ? api.onRemoteAction(callback) : () => {};
+  }
+
+  function onRemoteStatus(callback) {
+    if (!isElectron() || typeof callback !== 'function') return () => {};
+    const api = getDesktopApi();
+    return typeof api.onRemoteStatus === 'function' ? api.onRemoteStatus(callback) : () => {};
+  }
+
+  function onRemoteRequestState(callback) {
+    if (!isElectron() || typeof callback !== 'function') return () => {};
+    const api = getDesktopApi();
+    return typeof api.onRemoteRequestState === 'function' ? api.onRemoteRequestState(callback) : () => {};
+  }
+
   async function quizSaveResult(payload) {
     if (!isElectron()) return null;
     return getDesktopApi().quizSaveResult(payload);
@@ -1701,6 +1737,12 @@
     remoteNewToken,
     remoteConfigRead,
     remoteConfigSave,
+    remoteRegisterHost,
+    remoteUnregisterHost,
+    remotePingTest,
+    onRemoteAction,
+    onRemoteStatus,
+    onRemoteRequestState,
     quizSaveResult,
     quizServerStart,
     quizServerStop,
@@ -2073,6 +2115,11 @@
       if (!isElectron()) return () => {};
       var api = getDesktopApi();
       return (api && typeof api.onSlmHostEvent === 'function') ? api.onSlmHostEvent(callback) : () => {};
+    },
+    async ocrEnsureLang(request) {
+      if (!isElectron()) return { ok: false, error: 'web-fallback' };
+      var api = getDesktopApi();
+      return (api && typeof api.ocrEnsureLang === 'function') ? api.ocrEnsureLang(request) : { ok: false, error: 'unavailable' };
     },
     async ttsGetConfig() {
       if (!isElectron()) {

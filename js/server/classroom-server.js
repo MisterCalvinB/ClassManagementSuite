@@ -520,16 +520,23 @@ function quizNoteOnClose(ws) {
 // CMS relay state
 // ─────────────────────────────────────────────────────────────────────────────
 
-let cmsHostWs        = null;   // the Electron app's WS connection
+let cmsHostWs         = null;   // the Electron app's WS connection
 let cmsHostSecretHash = null;  // SHA-256 of the host secret (set on first host_hello)
-let cmsStudentToken  = null;   // 6-char token phones must send
-let cmsLastState     = null;   // last cached state JSON (sent to new phone connections)
-const cmsClients     = new Set(); // authenticated phone WS connections
-const cmsSockets     = new Map(); // ws → { role: 'cms-host' | 'cms-client', authed: bool }
+let cmsStudentToken   = null;   // 6-char token phones must send
+let cmsLastState      = null;   // last cached legacy state JSON (sent to new phone connections)
+let remoteWindowsList = { focusedWindowId: null, windows: [] };
+const remoteStatesByWindow = new Map(); // windowId (string/number) -> serialized state JSON
+const cmsClients      = new Set(); // authenticated phone WS connections
+const cmsSockets      = new Map(); // ws → { role: 'cms-host' | 'cms-client', authed: bool }
 
 function cmsBroadcastToClients(payload) {
   const msg = JSON.stringify(payload);
-  cmsLastState = msg;
+  if (payload && payload.windowId != null) {
+    remoteStatesByWindow.set(String(payload.windowId), msg);
+  }
+  if (!payload || !payload.app || payload.app === 'class-management') {
+    cmsLastState = msg;
+  }
   for (const ws of cmsClients) {
     if (ws.readyState === 1) try { ws.send(msg); } catch (_) {}
   }
@@ -544,10 +551,30 @@ function cmsCheckRate(ws) {
   const now = Date.now();
   if (!ws._rl) ws._rl = { n: 0, t: now };
   if (now - ws._rl.t > 2000) { ws._rl = { n: 1, t: now }; return true; }
-  return (++ws._rl.n) <= 15;
+  return (++ws._rl.n) <= 25;
 }
 
-const CMS_ALLOWED_ACTIONS = new Set(['score', 'badge_add', 'badge_remove']);
+const REMOTE_ALLOWED_ACTIONS = {
+  'class-management': new Set([
+    'score', 'badge_add', 'badge_remove',
+    'timer_start', 'timer_pause', 'timer_reset', 'timer_add', 'timer_set',
+    'random_pick', 'toggle_absent', 'toggle_flag',
+    'team_score', 'sound_play', 'toggle_presentation', 'select_group'
+  ]),
+  'board': new Set([
+    'page_prev', 'page_next', 'page_goto',
+    'zoom_in', 'zoom_out', 'zoom_fit',
+    'focus_node', 'focus_group',
+    'toggle_mirror', 'toggle_curtain', 'reveal_next', 'reveal_all',
+    'media_toggle', 'quick_note', 'quick_photo'
+  ]),
+  'learning-tools': new Set([
+    'flashcard_flip', 'item_next', 'item_prev', 'speak',
+    'team_score', 'timer_toggle', 'timer_reset',
+    'reveal_answer', 'switch_mode', 'switch_list',
+    'quiz_start', 'quiz_next', 'quiz_reveal', 'quiz_end'
+  ])
+};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CMS socket handler
@@ -602,7 +629,20 @@ function cmsOnMessage(ws, raw) {
     cmsSockets.set(ws, { role: 'cms-client', authed: true });
     cmsClients.add(ws);
     sendJson(ws, { type: 'auth_ok' });
-    if (cmsLastState) try { ws.send(cmsLastState); } catch (_) {}
+    if (remoteWindowsList && Array.isArray(remoteWindowsList.windows) && remoteWindowsList.windows.length > 0) {
+      sendJson(ws, {
+        type: 'windows',
+        focusedWindowId: remoteWindowsList.focusedWindowId,
+        windows: remoteWindowsList.windows
+      });
+    }
+    if (remoteStatesByWindow.size > 0) {
+      for (const cachedState of remoteStatesByWindow.values()) {
+        try { ws.send(cachedState); } catch (_) {}
+      }
+    } else if (cmsLastState) {
+      try { ws.send(cmsLastState); } catch (_) {}
+    }
     // Ask app to push fresh state
     if (cmsHostWs && cmsHostWs.readyState === 1) {
       sendJson(cmsHostWs, { type: 'request_state' });
@@ -617,6 +657,27 @@ function cmsOnMessage(ws, raw) {
   if (meta.role === 'cms-host') {
     if (type === 'state') {
       cmsBroadcastToClients(msg);
+    } else if (type === 'host_windows') {
+      remoteWindowsList = {
+        focusedWindowId: msg.focusedWindowId != null ? msg.focusedWindowId : null,
+        windows: Array.isArray(msg.windows) ? msg.windows : []
+      };
+      const winPayload = JSON.stringify({
+        type: 'windows',
+        focusedWindowId: remoteWindowsList.focusedWindowId,
+        windows: remoteWindowsList.windows
+      });
+      for (const clientWs of cmsClients) {
+        if (clientWs.readyState === 1) try { clientWs.send(winPayload); } catch (_) {}
+      }
+    } else if (type === 'ping_test') {
+      const testPayload = JSON.stringify({
+        type: 'ping_test',
+        message: String(msg.message || 'Connection OK!').slice(0, 120)
+      });
+      for (const clientWs of cmsClients) {
+        if (clientWs.readyState === 1) try { clientWs.send(testPayload); } catch (_) {}
+      }
     } else if (type === 'new_token') {
       const newToken = String(msg.token || '').toUpperCase().trim();
       if (newToken && newToken.length >= 4) {
@@ -624,6 +685,7 @@ function cmsOnMessage(ws, raw) {
         for (const ws of cmsClients) { try { ws.close(); } catch (_) {} }
         cmsClients.clear();
         cmsLastState = null;
+        remoteStatesByWindow.clear();
         cmsNotifyHostClientCount();
       }
     } else if (type === 'ping') {
@@ -635,8 +697,10 @@ function cmsOnMessage(ws, raw) {
   // ── Client messages (phone) ───────────────────────────────────────────────
   if (meta.role === 'cms-client' && meta.authed) {
     if (type === 'action') {
+      const app = String(msg.app || 'class-management');
       const action = String(msg.action || '');
-      if (!CMS_ALLOWED_ACTIONS.has(action)) {
+      const allowedSet = REMOTE_ALLOWED_ACTIONS[app];
+      if (!allowedSet || !allowedSet.has(action)) {
         sendJson(ws, { type: 'error', cmdId: msg.cmdId, reason: 'Unknown action.' }); return;
       }
       if (!cmsCheckRate(ws)) {
@@ -656,10 +720,25 @@ function cmsOnMessage(ws, raw) {
       // Send immediate ack to phone, relay action to host
       sendJson(ws, { type: 'ack', cmdId, ok: true });
       if (cmsHostWs && cmsHostWs.readyState === 1) {
-        sendJson(cmsHostWs, { type: 'action', ...msg });
+        sendJson(cmsHostWs, { type: 'action', ...msg, app });
+      }
+    } else if (type === 'select_window') {
+      const winKey = msg.windowId != null ? String(msg.windowId) : null;
+      if (winKey && remoteStatesByWindow.has(winKey)) {
+        try { ws.send(remoteStatesByWindow.get(winKey)); } catch (_) {}
+      }
+      if (cmsHostWs && cmsHostWs.readyState === 1) {
+        sendJson(cmsHostWs, { type: 'request_state', windowId: msg.windowId != null ? msg.windowId : null });
       }
     } else if (type === 'request_state') {
-      if (cmsLastState) try { ws.send(cmsLastState); } catch (_) {}
+      if (msg.windowId != null && remoteStatesByWindow.has(String(msg.windowId))) {
+        try { ws.send(remoteStatesByWindow.get(String(msg.windowId))); } catch (_) {}
+      } else if (cmsLastState) {
+        try { ws.send(cmsLastState); } catch (_) {}
+      }
+      if (cmsHostWs && cmsHostWs.readyState === 1) {
+        sendJson(cmsHostWs, { type: 'request_state', windowId: msg.windowId != null ? msg.windowId : null });
+      }
     } else if (type === 'ping') {
       sendJson(ws, { type: 'pong' });
     }
@@ -734,7 +813,7 @@ const server = http.createServer(async (req, res) => {
 
 const quizWss = new WebSocketServer({ noServer: true });
 const noteWss = new WebSocketServer({ noServer: true });
-const cmsWss  = new WebSocketServer({ noServer: true });
+const cmsWss  = new WebSocketServer({ noServer: true, maxPayload: 3 * 1024 * 1024 });
 
 function attachServer(wss, endpointName, onMsg, onClose) {
   wss.on('connection', (ws) => {
@@ -758,9 +837,10 @@ server.on('upgrade', (req, socket, head) => {
   let pathname = '';
   try { pathname = new URL(req.url || '/', 'http://localhost').pathname; } catch (_) {}
 
-  const target = pathname === '/quiz-ws' ? quizWss
-               : pathname === '/note-ws' ? noteWss
-               : pathname === '/cms-ws'  ? cmsWss
+  const target = pathname === '/quiz-ws'   ? quizWss
+               : pathname === '/note-ws'   ? noteWss
+               : pathname === '/cms-ws'    ? cmsWss
+               : pathname === '/remote-ws' ? cmsWss
                : null;
 
   if (!target) {

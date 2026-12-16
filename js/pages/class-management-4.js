@@ -3,46 +3,69 @@
 
             var _currentMode = 'local'; // 'local' | 'external'
 
+            function _buildCmsRemoteState() {
+                const groupNames = Object.keys(studentGroups || {});
+                const groupLabels = {};
+                groupNames.forEach(function (gId) {
+                    groupLabels[gId] = (rawMeta[gId] && rawMeta[gId].name) ? rawMeta[gId].name : gId;
+                });
+                const payload = {
+                    activeGroup: selectedGroupName,
+                    groupNames,
+                    groupLabels,
+                    groups: {},
+                    badgeDefinitions: (badgeDefinitions || []).map(function (b) {
+                        return { ...b };
+                    }),
+                    timer: {
+                        running: !!(typeof timerInterval !== 'undefined' && timerInterval),
+                        remaining: (typeof remainingSeconds !== 'undefined') ? Number(remainingSeconds || 0) : 0
+                    },
+                    noise: {
+                        playing: !!(document.getElementById('wn-play-btn') && document.getElementById('wn-play-btn').classList.contains('playing')),
+                        muted: !!(document.getElementById('wn-mute-btn') && document.getElementById('wn-mute-btn').classList.contains('muted')),
+                        sfxMuted: !!(document.getElementById('ucm-sfx-mute-btn') && document.getElementById('ucm-sfx-mute-btn').classList.contains('active')),
+                        type: (function () {
+                            var active = document.querySelector('#ucm-sound-section .wn-type-btn.active');
+                            return active ? active.id.replace('wn-type-', '') : 'white';
+                        })()
+                    },
+                    presentationOpen: !!(document.getElementById('ucm-pres-toggle-btn') && document.getElementById('ucm-pres-toggle-btn').classList.contains('active')),
+                    lastPicked: window._cmsLastPickedStudent || null
+                };
+                groupNames.forEach(function (gName) {
+                    payload.groups[gName] = (studentGroups[gName] || []).map(function (s) {
+                        return {
+                            id: s.id,
+                            name: s.name,
+                            isAbsent: !!s.isAbsent,
+                            pluses: s.pluses || 0,
+                            minuses: s.minuses || 0,
+                            teamPluses: s.teamPluses || 0,
+                            teamMinuses: s.teamMinuses || 0,
+                            badges: (s.badges || []).map(function (b) {
+                                return { icon: b.icon, label: b.label, tone: b.tone };
+                            }),
+                            role: s.role || null,
+                            isFlagged: !!s.isFlagged
+                        };
+                    });
+                });
+                return payload;
+            }
+
             // ── State push (debounced 250 ms) ──────────────────────────
             let _remotePushTimer = null;
             function _remotePushStateDebounced() {
+                if (window.RemoteHost && typeof window.RemoteHost.pushStateDebounced === 'function') {
+                    window.RemoteHost.pushStateDebounced(250);
+                    return;
+                }
                 clearTimeout(_remotePushTimer);
                 _remotePushTimer = setTimeout(function () {
                     if (!window.Desktop || !window.Desktop.isElectron()) return;
                     try {
-                        const groupNames = Object.keys(studentGroups || {});
-                        const groupLabels = {};
-                        groupNames.forEach(function (gId) {
-                            groupLabels[gId] = (rawMeta[gId] && rawMeta[gId].name) ? rawMeta[gId].name : gId;
-                        });
-                        const statePayload = {
-                            activeGroup: selectedGroupName,
-                            groupNames,
-                            groupLabels,
-                            groups: {},
-                            badgeDefinitions: (badgeDefinitions || []).map(function (b) {
-                                return { ...b };
-                            })
-                        };
-                        groupNames.forEach(function (gName) {
-                            statePayload.groups[gName] = (studentGroups[gName] || []).map(function (s) {
-                                return {
-                                    id: s.id,
-                                    name: s.name,
-                                    isAbsent: !!s.isAbsent,
-                                    pluses: s.pluses || 0,
-                                    minuses: s.minuses || 0,
-                                    teamPluses: s.teamPluses || 0,
-                                    teamMinuses: s.teamMinuses || 0,
-                                    badges: (s.badges || []).map(function (b) {
-                                        return { icon: b.icon, label: b.label, tone: b.tone };
-                                    }),
-                                    role: s.role || null,
-                                    isFlagged: !!s.isFlagged
-                                };
-                            });
-                        });
-                        window.Desktop.remotePushState(statePayload).catch(function () { });
+                        window.Desktop.remotePushState(_buildCmsRemoteState()).catch(function () { });
                     } catch (e) { /* ignore */ }
                 }, 250);
             }
@@ -55,9 +78,9 @@
                 try {
                     var action = act.action;
                     var studentId = act.studentId;
-                    var groupName = act.groupName;
+                    var groupName = act.groupName || (act.payload && act.payload.groupName);
                     // Switch active class group if different to process remote action in correct context
-                    if (groupName !== selectedGroupName) {
+                    if (groupName && groupName !== selectedGroupName) {
                         if (typeof selectGroup === 'function') {
                             selectGroup(groupName);
                         } else {
@@ -70,10 +93,94 @@
                         awardBadge(studentId, act.icon, act.label, act.tone || 'positive', '');
                     } else if (action === 'badge_remove') {
                         removeBadge(studentId, act.icon);
+                    } else if (action === 'select_group') {
+                        if (groupName && typeof selectGroup === 'function') selectGroup(groupName);
+                    } else if (action === 'toggle_absent') {
+                        var grp = studentGroups && studentGroups[selectedGroupName];
+                        var st = grp && grp.find(function (x) { return String(x.id) === String(studentId); });
+                        if (st) {
+                            st.isAbsent = !st.isAbsent;
+                            if (typeof saveAll === 'function') saveAll();
+                            if (typeof render === 'function') render();
+                        }
+                    } else if (action === 'toggle_flag') {
+                        var grpF = studentGroups && studentGroups[selectedGroupName];
+                        var stF = grpF && grpF.find(function (x) { return String(x.id) === String(studentId); });
+                        if (stF) {
+                            stF.isFlagged = !stF.isFlagged;
+                            if (typeof saveAll === 'function') saveAll();
+                            if (typeof render === 'function') render();
+                        }
+                    } else if (action === 'random_pick') {
+                        var pool = (studentGroups && studentGroups[selectedGroupName] || []).filter(function (x) { return !x.isAbsent; });
+                        if (pool.length > 0) {
+                            var picked = pool[Math.floor(Math.random() * pool.length)];
+                            window._cmsLastPickedStudent = { id: picked.id, name: picked.name };
+                            if (typeof showToast === 'function') showToast(picked.name);
+                        }
+                    } else if (action === 'timer_start') {
+                        var startBtn = document.getElementById('timer-start');
+                        if (startBtn) startBtn.click();
+                    } else if (action === 'timer_pause' || action === 'timer_reset') {
+                        var stopBtn = document.getElementById('timer-stop');
+                        if (stopBtn) stopBtn.click();
+                    } else if (action === 'timer_set') {
+                        var secs = Number(act.payload && act.payload.seconds || 60);
+                        var mIn = document.getElementById('popup-timer-minutes') || document.getElementById('timer-minutes');
+                        var sIn = document.getElementById('popup-timer-seconds') || document.getElementById('timer-seconds');
+                        if (mIn) mIn.value = String(Math.floor(secs / 60));
+                        if (sIn) sIn.value = String(secs % 60);
+                        var startB = document.getElementById('timer-start');
+                        if (startB) startB.click();
+                    } else if (action === 'timer_add') {
+                        if (typeof remainingSeconds !== 'undefined') {
+                            remainingSeconds = Math.max(0, Number(remainingSeconds || 0) + Number((act.payload && act.payload.deltaSeconds) || 60));
+                        }
+                    } else if (action === 'sound_play') {
+                        var snd = (act.payload && act.payload.sound) ? String(act.payload.sound) : 'beep';
+                        if (snd === 'white' || snd === 'pink' || snd === 'brown' || snd === 'file') {
+                            var tBtn = document.getElementById('wn-type-' + snd);
+                            if (tBtn) tBtn.click();
+                            var pBtn = document.getElementById('wn-play-btn');
+                            if (pBtn && !pBtn.classList.contains('playing')) pBtn.click();
+                        } else if (snd === 'play') {
+                            var playBtn = document.getElementById('wn-play-btn');
+                            if (playBtn) playBtn.click();
+                        } else if (snd === 'mute') {
+                            var muteBtn = document.getElementById('wn-mute-btn');
+                            if (muteBtn) muteBtn.click();
+                        } else if (snd === 'sfx_mute') {
+                            var sfxBtn = document.getElementById('ucm-sfx-mute-btn');
+                            if (sfxBtn) sfxBtn.click();
+                        } else {
+                            var testBeep = document.getElementById('timer-test-beep');
+                            if (testBeep) testBeep.click();
+                        }
+                    } else if (action === 'toggle_presentation') {
+                        var presBtn = document.getElementById('ucm-pres-toggle-btn') || document.getElementById('presentation-mode-btn') || document.getElementById('cm-presentation-btn');
+                        if (presBtn) presBtn.click();
                     }
                     _remotePushStateDebounced();
                 } catch (e) { console.warn('_cmsRemoteAction error:', e); }
             };
+
+            if (window.RemoteHost && typeof window.RemoteHost.register === 'function') {
+                window.RemoteHost.register({
+                    appId: 'class-management',
+                    getTitle: function () {
+                        var lbl = (typeof rawMeta !== 'undefined' && rawMeta[selectedGroupName] && rawMeta[selectedGroupName].name)
+                            ? rawMeta[selectedGroupName].name : selectedGroupName;
+                        return 'Class Management' + (lbl ? ' — ' + lbl : '');
+                    },
+                    getState: _buildCmsRemoteState,
+                    onAction: window._cmsRemoteAction,
+                    onStatus: function (st) {
+                        if (typeof window._cmsRemoteStatusUpdate === 'function') {
+                            window._cmsRemoteStatusUpdate(st ? st.count : 0);
+                        }
+                    }
+                });
+            }
 
             // ── Status update from main process (connected phone count) ─
             window._cmsRemoteStatusUpdate = function (count) {
@@ -125,6 +232,10 @@
 
             // ── Modal open / close ─────────────────────────────────────
             window.openRemoteModal = function (triggerEvent) {
+                if (window.RemoteHost && typeof window.RemoteHost.openEasyWizard === 'function') {
+                    window.RemoteHost.openEasyWizard();
+                    return;
+                }
                 if (window.CmtWizard && !(triggerEvent && triggerEvent.shiftKey)) {
                     openRemoteWizard();
                     return;

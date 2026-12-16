@@ -756,6 +756,9 @@
           else if (typeof triggerWordAutofill === 'function') triggerWordAutofill();
           break;
         case 'comp-picker': openMdbCompetencePicker(key); break;
+        case 'field-db-autofill':
+          if (typeof triggerFieldDbAutofill === 'function') triggerFieldDbAutofill(key);
+          break;
         case 'field-ai-autofill': mdbTriggerFieldAiAutofill(key); break;
         case 'pic-choose': document.getElementById(id + '-file')?.click(); break;
         case 'pic-clear': mdbClearWordPicture(id); break;

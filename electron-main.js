@@ -4729,6 +4729,11 @@ const aiHostIpc = registerAiHostIpc({
 });
 aiHostIpcRef = aiHostIpc;
 
+const { registerOcrIpc } = require('./js/main/ipc-ocr');
+registerOcrIpc({
+  ipcMain, fs, fsSync, path, http, https, getWritableRootDir
+});
+
 app.whenReady().then(async () => {
   startMemoryHeartbeat();
   startLauncherBackgroundCleanup();

@@ -9,7 +9,6 @@
 (function (global) {
   'use strict';
 
-  var _saveToDbEnabled = false;
   var _activeGeneration = null; // { barEl, btnEl, statusEl, aborted }
   var _mountedBars = {}; // containerId -> { barEl, ... }
 
@@ -147,13 +146,6 @@
     }
   }
 
-  function _syncSaveCheckboxes() {
-    Object.keys(_mountedBars).forEach(function (id) {
-      var b = _mountedBars[id];
-      if (b && b.saveCb) b.saveCb.checked = _saveToDbEnabled;
-    });
-  }
-
   function _isAiBoardEnabled() {
     return !global.DevFeatures || global.DevFeatures.isEnabled('aiBoard');
   }
@@ -239,8 +231,12 @@
     }
     if (existing && existing.barEl && existing.barEl.parentNode === container) {
       existing.onGenerate = opts.onGenerate;
+      existing.onSaveSelected = opts.onSaveSelected;
       if (existing.langSelect) {
         existing.langSelect.style.display = opts.showLangSelect ? '' : 'none';
+      }
+      if (existing.saveBtn) {
+        existing.saveBtn.style.display = typeof opts.onSaveSelected === 'function' ? '' : 'none';
       }
       _setBarStatus(existing, '', '');
       _setBarBusy(existing, false);
@@ -284,21 +280,25 @@
     langSelect.value = _getDefaultTransLang();
     langSelect.style.display = opts.showLangSelect ? '' : 'none';
 
-    var saveLabel = document.createElement('label');
-    saveLabel.className = 'con-ai-save-db-label';
-    saveLabel.title = _t('conAiSaveDbTitle', 'Also save selected AI suggestions to your vocabulary database');
-    var saveCb = document.createElement('input');
-    saveCb.type = 'checkbox';
-    saveCb.className = 'con-ai-save-db-cb';
-    saveCb.checked = _saveToDbEnabled;
+    var saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'con-ai-save-db-btn';
+    saveBtn.title = _t('conAiSaveSelectedTitle', 'Save currently selected items to your vocabulary database');
+    var saveIcon = document.createElement('img');
+    saveIcon.src = '../assets/icons/save.svg';
+    saveIcon.alt = '';
+    saveIcon.className = 'btn-icon';
     var saveSpan = document.createElement('span');
     saveSpan.textContent = _t('conAiSaveToDb', 'Save to Vocab DB');
-    saveLabel.appendChild(saveCb);
-    saveLabel.appendChild(saveSpan);
+    saveBtn.appendChild(saveIcon);
+    saveBtn.appendChild(saveSpan);
+    if (typeof opts.onSaveSelected !== 'function') {
+      saveBtn.style.display = 'none';
+    }
 
     rowTop.appendChild(genBtn);
     rowTop.appendChild(langSelect);
-    rowTop.appendChild(saveLabel);
+    rowTop.appendChild(saveBtn);
 
     var statusRow = document.createElement('div');
     statusRow.className = 'con-picker-ai-status-row';
@@ -339,16 +339,27 @@
       barEl: barEl,
       btnEl: genBtn,
       langSelect: langSelect,
-      saveCb: saveCb,
+      saveBtn: saveBtn,
       statusEl: statusEl,
       modelBtn: modelBtn,
-      onGenerate: opts.onGenerate
+      onGenerate: opts.onGenerate,
+      onSaveSelected: opts.onSaveSelected
     };
     _mountedBars[opts.containerId] = barObj;
 
-    saveCb.addEventListener('change', function () {
-      _saveToDbEnabled = !!saveCb.checked;
-      _syncSaveCheckboxes();
+    saveBtn.addEventListener('click', async function () {
+      if (typeof barObj.onSaveSelected !== 'function') return;
+      saveBtn.disabled = true;
+      try {
+        var saved = await barObj.onSaveSelected(barObj);
+        if (saved === true) {
+          _setBarStatus(barObj, _t('conAiSavedToDb', 'Saved to Vocab DB.'), 'ok');
+        } else if (saved === 'empty') {
+          _setBarStatus(barObj, _t('conAiNothingSelectedToSave', 'Select at least one item to save.'), '');
+        }
+      } finally {
+        saveBtn.disabled = false;
+      }
     });
 
     genBtn.addEventListener('click', function () {
@@ -740,7 +751,7 @@
    * (updating an existing file or creating a new one via pickCustomDbFile), with localStorage fallback.
    */
   async function persistToVocabDb(word, patch) {
-    if (!_saveToDbEnabled || !word || !patch) return false;
+    if (!word || !patch) return false;
     var bank = global.vocabBank;
     if (!Array.isArray(bank)) return false;
 
@@ -789,7 +800,7 @@
   global.BoardAiPickers = {
     mountBar: mountBar,
     abortActive: abortActive,
-    isSaveToDbEnabled: function () { return _saveToDbEnabled; },
+    isSaveToDbEnabled: function () { return false; },
     persistToVocabDb: persistToVocabDb,
     generateRelatedForPicker: generateRelatedForPicker,
     generateDefinitionsForPicker: generateDefinitionsForPicker,

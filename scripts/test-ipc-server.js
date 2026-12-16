@@ -363,6 +363,56 @@ test('Classroom Server integration: HTTP static routes and /quiz-ws + /cms-ws We
     cmsClient.send(JSON.stringify({ type: 'auth', token: '123456' }));
     const clientWelcome = await cmsClient.nextMsg((m) => m.type === 'auth_ok');
     assert.equal(clientWelcome.type, 'auth_ok', 'CMS client must authenticate with valid token');
+
+    // 4. Multi-app remote routing (windows, board, learning-tools, ping_test, allowlist)
+    cmsHost.send(JSON.stringify({
+      type: 'host_windows',
+      focusedWindowId: 12,
+      windows: [
+        { windowId: 11, app: 'class-management', title: 'Class Management — 3A' },
+        { windowId: 12, app: 'board', title: 'Board — Unit 3' },
+        { windowId: 13, app: 'learning-tools', title: 'Learning Tools' }
+      ]
+    }));
+    const winMsg = await cmsClient.nextMsg((m) => m.type === 'windows');
+    assert.equal(winMsg.focusedWindowId, 12);
+    assert.equal(winMsg.windows.length, 3);
+
+    cmsClient.send(JSON.stringify({
+      type: 'action',
+      app: 'board',
+      windowId: 12,
+      action: 'page_next',
+      cmdId: 'b1'
+    }));
+    const boardAck = await cmsClient.nextMsg((m) => m.type === 'ack' && m.cmdId === 'b1');
+    assert.equal(boardAck.ok, true);
+    const boardActOnHost = await cmsHost.nextMsg((m) => m.type === 'action' && m.app === 'board');
+    assert.equal(boardActOnHost.action, 'page_next');
+
+    cmsClient.send(JSON.stringify({
+      type: 'action',
+      app: 'learning-tools',
+      windowId: 13,
+      action: 'quiz_next',
+      cmdId: 'lt1'
+    }));
+    const ltActOnHost = await cmsHost.nextMsg((m) => m.type === 'action' && m.app === 'learning-tools');
+    assert.equal(ltActOnHost.action, 'quiz_next');
+
+    cmsClient.send(JSON.stringify({
+      type: 'action',
+      app: 'board',
+      windowId: 12,
+      action: 'not_a_real_action',
+      cmdId: 'bad1'
+    }));
+    const badErr = await cmsClient.nextMsg((m) => m.type === 'error' && m.cmdId === 'bad1');
+    assert.equal(badErr.reason, 'Unknown action.');
+
+    cmsHost.send(JSON.stringify({ type: 'ping_test', message: 'Test OK' }));
+    const pingMsg = await cmsClient.nextMsg((m) => m.type === 'ping_test');
+    assert.equal(pingMsg.message, 'Test OK');
   } finally {
     for (const s of sockets) {
       try { s.close(); } catch (_) {}

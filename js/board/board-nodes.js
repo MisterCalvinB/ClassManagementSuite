@@ -1465,8 +1465,6 @@
 
       if (typeof window.conDrawSetColor === 'function') window.conDrawSetColor(p.color || '#111111');
       if (typeof window.conDrawSetThickness === 'function') window.conDrawSetThickness(p.thickness || 4);
-      const tSlider = document.getElementById('con-draw-thickness');
-      if (tSlider) tSlider.value = p.thickness || 4;
       if (typeof window.conDrawSetOpacity === 'function') window.conDrawSetOpacity(p.opacity !== undefined ? p.opacity : 1);
       const oSlider = document.getElementById('con-draw-opacity');
       if (oSlider) oSlider.value = p.opacity !== undefined ? p.opacity : 1;
@@ -1480,6 +1478,14 @@
         });
       }
       if (typeof window.conDrawCloseAllMenus === 'function') window.conDrawCloseAllMenus();
+    };
+
+    window._conDrawClearActivePreset = function () {
+      const container = document.getElementById('con-draw-preset-btns');
+      if (!container) return;
+      container.querySelectorAll('.con-draw-preset-icon-btn.con-panel-active').forEach(b => {
+        b.classList.remove('con-panel-active');
+      });
     };
 
     const _BC_A4_SIZE_PX = {
