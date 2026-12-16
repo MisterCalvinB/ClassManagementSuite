@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; script-src 'self' file:; style-src 'self' file:; img-src 'self' file: data: blob:; font-src 'self' file: data:;">
+  <title>Desktop Annotation Overlay</title>
+  <link rel="stylesheet" href="../modules/lexend/lexend.css">
+  <link rel="stylesheet" href="../css/board-overlay.css">
+  <script src="../electron-bridge.js"></script>
+  <script src="../js/shared/i18n.js"></script>
+</head>
+
+<body>
+  <canvas id="overlay-canvas"></canvas>
+
+  <div id="overlay-toolbar" class="overlay-toolbar" role="toolbar" aria-label="Desktop annotation tools">
+    <div id="overlay-drag-handle" class="overlay-drag-handle" title="Drag toolbar" data-i18n-title="board_overlay_drag">
+      <img src="../assets/icons/dots.svg" alt="" class="overlay-icon">
+    </div>
+
+    <button type="button" class="overlay-btn" id="btn-overlay-cursor" data-tool="cursor" title="Interact with desktop" data-i18n-title="board_overlay_cursor">
+      <img src="../assets/icons/hand.svg" alt="" class="overlay-icon">
+      <span data-i18n="board_overlay_cursor_short">Desktop</span>
+    </button>
+
+    <button type="button" class="overlay-btn is-active" id="btn-overlay-pen" data-tool="pen" title="Pen" data-i18n-title="board_overlay_pen">
+      <img src="../assets/icons/pen.svg" alt="" class="overlay-icon">
+    </button>
+
+    <button type="button" class="overlay-btn" id="btn-overlay-highlighter" data-tool="highlighter" title="Highlighter" data-i18n-title="board_overlay_highlighter">
+      <img src="../assets/icons/highlighter.svg" alt="" class="overlay-icon">
+    </button>
+
+    <button type="button" class="overlay-btn" id="btn-overlay-eraser" data-tool="eraser" title="Eraser" data-i18n-title="board_overlay_eraser">
+      <img src="../assets/icons/eraser.svg" alt="" class="overlay-icon">
+    </button>
+
+    <span class="overlay-sep"></span>
+
+    <div class="overlay-colors" id="overlay-colors">
+      <button type="button" class="overlay-swatch is-active" data-color="#1f2937" aria-label="Charcoal"></button>
+      <button type="button" class="overlay-swatch" data-color="#c96b6b" aria-label="Red"></button>
+      <button type="button" class="overlay-swatch" data-color="#5b8fcc" aria-label="Blue"></button>
+      <button type="button" class="overlay-swatch" data-color="#6abf8e" aria-label="Green"></button>
+      <button type="button" class="overlay-swatch" data-color="#e2c96e" aria-label="Yellow"></button>
+    </div>
+
+    <div class="overlay-sizes" id="overlay-sizes">
+      <button type="button" class="overlay-size-btn is-active" data-size="4" title="Thin"><span class="size-dot size-s"></span></button>
+      <button type="button" class="overlay-size-btn" data-size="8" title="Medium"><span class="size-dot size-m"></span></button>
+      <button type="button" class="overlay-size-btn" data-size="14" title="Thick"><span class="size-dot size-l"></span></button>
+    </div>
+
+    <span class="overlay-sep"></span>
+
+    <button type="button" class="overlay-btn" id="btn-overlay-undo" title="Undo" data-i18n-title="board_overlay_undo">
+      <img src="../assets/icons/undo.svg" alt="" class="overlay-icon">
+    </button>
+
+    <button type="button" class="overlay-btn" id="btn-overlay-clear" title="Clear ink" data-i18n-title="board_overlay_clear">
+      <img src="../assets/icons/clear.svg" alt="" class="overlay-icon">
+    </button>
+
+    <button type="button" class="overlay-btn overlay-btn-accent" id="btn-overlay-capture" title="Capture region to Board" data-i18n-title="board_overlay_capture">
+      <img src="../assets/icons/crop.svg" alt="" class="overlay-icon">
+      <span data-i18n="board_overlay_capture_short">Snap</span>
+    </button>
+
+    <button type="button" class="overlay-btn overlay-btn-return" id="btn-overlay-return" title="Return to Board" data-i18n-title="board_overlay_return">
+      <img src="../assets/icons/board.svg" alt="" class="overlay-icon">
+      <span data-i18n="board_overlay_return_short">Board</span>
+    </button>
+  </div>
+
+  <div id="overlay-capture-backdrop" class="overlay-capture-backdrop is-hidden">
+    <div id="overlay-capture-modal" class="overlay-capture-modal" role="dialog" aria-modal="true" aria-labelledby="overlay-capture-title">
+      <div class="overlay-capture-hdr">
+        <div class="overlay-capture-hdr-left">
+          <img src="../assets/icons/crop.svg" alt="" class="overlay-icon">
+          <span id="overlay-capture-title" data-i18n="conCapturePickerTitle">Choose Screen or Window</span>
+        </div>
+        <div class="overlay-capture-hdr-actions">
+          <button type="button" id="overlay-capture-refresh" class="overlay-btn" data-i18n="conCaptureRefresh">Refresh</button>
+          <button type="button" id="overlay-capture-close" class="overlay-btn" aria-label="Close">
+            <img src="../assets/icons/close.svg" alt="" class="overlay-icon">
+          </button>
+        </div>
+      </div>
+      <div id="overlay-capture-body" class="overlay-capture-body"></div>
+    </div>
+  </div>
+
+  <script src="../js/pages/board-overlay.js"></script>
+</body>
+
+</html>

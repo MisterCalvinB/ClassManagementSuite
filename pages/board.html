@@ -98,6 +98,7 @@
   <script src="../js/board/board-ai-pickers.js"></script>
   <script src="../js/board/board-wizards.js"></script>
   <script src="../js/board/board-remote.js"></script>
+  <script src="../js/board/board-screen-capture.js"></script>
 </head>
 <body data-neo-hover-all="1">
   <nav id="app-nav">
@@ -2510,6 +2511,25 @@
     </div>
   </div>
 
+  <!-- Screen & Window Capture Source Picker Modal -->
+  <div id="con-capture-source-overlay" class="con-sp-overlay">
+    <div id="con-capture-source-modal" class="con-capture-source-modal" role="dialog" aria-modal="true" aria-labelledby="con-capture-picker-title">
+      <div class="con-board-ctx-header">
+        <div class="con-board-ctx-header-left">
+          <img src="../assets/icons/crop.svg" class="btn-icon" alt="" />
+          <span class="con-ctx-title" id="con-capture-picker-title" data-i18n="conCapturePickerTitle">Choose Screen or Window</span>
+        </div>
+        <div class="con-capture-picker-hdr-actions">
+          <button type="button" id="con-capture-refresh-btn" class="action-btn btn-grey" data-i18n="conCaptureRefresh">Refresh</button>
+          <button type="button" id="con-capture-close-btn" class="con-board-ctx-close-btn" aria-label="Close" data-i18n-help="close">
+            <img src="../assets/icons/close.svg" class="btn-icon" alt="" />
+          </button>
+        </div>
+      </div>
+      <div id="con-capture-source-body" class="con-capture-source-body"></div>
+    </div>
+  </div>
+
   <!-- Group right-click context menu -->
   <div id="con-group-ctx-menu">
     <div class="con-board-ctx-header">
@@ -3419,6 +3439,10 @@
             <button class="action-btn btn-grey" id="con-manage-media-btn" data-bev-493="1"
               data-hover-help="Attach, insert, remove from board, or delete media"><img src="../assets/icons/media.svg"
                 class="btn-icon" alt="" /> Media</button>
+            <button class="action-btn btn-grey" id="con-tb-screen-capture-btn"
+              data-hover-help="Capture a screen region as WebP and insert it onto the board"
+              data-i18n-help="conScreenCaptureTitle"><img src="../assets/icons/crop.svg" class="btn-icon" alt="" />
+              <span data-i18n="conScreenCaptureBtn">Screen Capture</span></button>
             <span id="con-attachments-summary"
               style="font-size:0.62rem;color:#555;max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px;">No
               attachments</span>
@@ -3430,10 +3454,10 @@
               <span data-i18n="conTbShowcase">Showcase</span></button>
             <button class="action-btn btn-grey" id="con-tb-universal-import-btn" data-bev-496="1"
               data-hover-help="Universal Import from Databases, Classes, Grades & Participation" data-i18n-help="conBtnUniversalImportTitle"><img src="../assets/icons/import.svg" class="btn-icon"
-                alt="" /> <span data-i18n="conBtnUniversalImport">[IMPORT]</span></button>
+                alt="" /> <span data-i18n="conBtnUniversalImport">Universal Import</span></button>
             <button class="action-btn btn-grey" id="con-tb-links-btn" data-bev-495="1"
               data-hover-help="Links & Tags for this board"><img src="../assets/icons/links.svg" class="btn-icon"
-                alt="" /> <span id="con-tb-links-btn-text" data-i18n="conBoardLinks">[LINKS: 0]</span></button>
+                alt="" /> <span id="con-tb-links-btn-text" data-i18n="conBoardLinks">Links (0)</span></button>
           </div>
         </div>
 
@@ -3502,7 +3526,7 @@
             <div class="con-tb-menu-hdr" data-i18n="conMenuSecAnalysis">Learning &amp; Distant Reading</div>
             <button class="action-btn btn-grey" id="con-tb-vocab-games-btn" data-bev-515="1"
               data-hover-help="Vocabulary Games & Quizzes" data-i18n-help="conVocabGamesQuizzesTitle"><img src="../assets/icons/learning-tools.svg" class="btn-icon"
-                alt="" /> <span data-i18n="conBtnGamesQuizzes">[GAMES & QUIZZES]</span></button>
+                alt="" /> <span data-i18n="conBtnGamesQuizzes">Games &amp; Quizzes</span></button>
             <button class="action-btn btn-grey" id="con-tb-character-network-btn" data-bev-516="1"
               data-hover-help="Open Distant Reading Studio (Character Network, Stylistics, Themes, Collocations)" data-i18n-help="btnCharacterNetwork"><img src="../assets/icons/network.svg" class="btn-icon" alt="" />
               <span data-i18n="btnCharacterNetwork">Distant Reading Studio</span></button>
@@ -3526,6 +3550,18 @@
             <button class="action-btn btn-grey" id="con-record-board-btn" data-bev-529="1"
               data-i18n-help="btnRecordBoardTitle" data-hover-help="Record live video and microphone audio of the board"><img
                 src="../assets/icons/record.svg" class="btn-icon" alt="" /> <span data-i18n="btnRecordBoard">Record Board</span></button>
+            <button class="action-btn btn-grey" id="con-tb-ocr-btn" data-dev-feature="boardHandwritingOcr"
+              data-hover-help="Recognise Handwriting (OCR) from selected drawings"
+              data-i18n-help="conDrawingOcrBtn"><img src="../assets/icons/text.svg" class="btn-icon" alt="" />
+              <span data-i18n="conTbOcrBtn">OCR</span></button>
+            <button class="action-btn btn-grey" id="con-tb-tools-capture-btn"
+              data-hover-help="Capture a screen region as WebP and insert it onto the board"
+              data-i18n-help="conScreenCaptureTitle"><img src="../assets/icons/crop.svg" class="btn-icon" alt="" />
+              <span data-i18n="conScreenCaptureBtn">Screen Capture</span></button>
+            <button class="action-btn btn-grey" id="con-tb-tools-overlay-btn"
+              data-hover-help="Annotate over your desktop with a transparent floating toolbar"
+              data-i18n-help="conDesktopOverlayTitle"><img src="../assets/icons/monitor.svg" class="btn-icon" alt="" />
+              <span data-i18n="conDesktopOverlayBtn">Desktop Mode</span></button>
           </div>
         </div>
 
@@ -3559,6 +3595,10 @@
             <button class="action-btn btn-grey" id="con-mirror-btn" data-bev-524="1"
               data-hover-help="Open presentation mode on second monitor"><img src="../assets/icons/presentation.svg"
                 class="btn-icon" alt="" /> Presentation Mode</button>
+            <button class="action-btn btn-grey" id="con-desktop-overlay-btn"
+              data-hover-help="Annotate over your desktop with a transparent floating toolbar"
+              data-i18n-help="conDesktopOverlayTitle"><img src="../assets/icons/monitor.svg"
+                class="btn-icon" alt="" /> <span data-i18n="conDesktopOverlayBtn">Desktop Mode</span></button>
             <button class="action-btn btn-grey" id="con-close-presentation-btn" data-bev-525="1"
               data-hover-help="Close the presentation mode window"><img src="../assets/icons/clear.svg" class="btn-icon" alt="" />
               Close Presentation</button>

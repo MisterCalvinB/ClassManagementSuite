@@ -1408,6 +1408,78 @@
     return { ok: false, error: 'Screen capture API unavailable' };
   }
 
+  async function openDesktopOverlay(request) {
+    const api = getDesktopApi();
+    if (api && typeof api.openDesktopOverlay === 'function') {
+      return await api.openDesktopOverlay(request || {});
+    }
+    return { ok: false, error: 'Desktop overlay unavailable outside Electron.' };
+  }
+
+  async function closeDesktopOverlay() {
+    const api = getDesktopApi();
+    if (api && typeof api.closeDesktopOverlay === 'function') {
+      return await api.closeDesktopOverlay();
+    }
+    return { ok: false };
+  }
+
+  async function setOverlayPassthrough(ignore) {
+    const api = getDesktopApi();
+    if (api && typeof api.setOverlayPassthrough === 'function') {
+      return await api.setOverlayPassthrough({ ignore: Boolean(ignore) });
+    }
+    return { ok: false };
+  }
+
+  async function startScreenRegionCapture(request) {
+    const api = getDesktopApi();
+    if (api && typeof api.startScreenRegionCapture === 'function') {
+      return await api.startScreenRegionCapture(request || {});
+    }
+    return { ok: false, error: 'Region capture API unavailable' };
+  }
+
+  async function getCropperImage() {
+    const api = getDesktopApi();
+    if (api && typeof api.getCropperImage === 'function') {
+      return await api.getCropperImage();
+    }
+    return { ok: false, error: 'Cropper API unavailable' };
+  }
+
+  async function completeScreenRegionCapture(payload) {
+    const api = getDesktopApi();
+    if (api && typeof api.completeScreenRegionCapture === 'function') {
+      return await api.completeScreenRegionCapture(payload || {});
+    }
+    return { ok: false };
+  }
+
+  async function cancelScreenRegionCapture() {
+    const api = getDesktopApi();
+    if (api && typeof api.cancelScreenRegionCapture === 'function') {
+      return await api.cancelScreenRegionCapture();
+    }
+    return { ok: false };
+  }
+
+  function onBoardInsertCapture(callback) {
+    const api = getDesktopApi();
+    if (api && typeof api.onBoardInsertCapture === 'function') {
+      return api.onBoardInsertCapture(callback);
+    }
+    return () => {};
+  }
+
+  function onOverlayCaptureDone(callback) {
+    const api = getDesktopApi();
+    if (api && typeof api.onOverlayCaptureDone === 'function') {
+      return api.onOverlayCaptureDone(callback);
+    }
+    return () => {};
+  }
+
   async function getAppWindows() {
     const api = getDesktopApi();
     if (api && typeof api.getAppWindows === 'function') {
@@ -1642,6 +1714,15 @@
     duplicateByPath,
     exportFiles,
     getScreenSources,
+    openDesktopOverlay,
+    closeDesktopOverlay,
+    setOverlayPassthrough,
+    startScreenRegionCapture,
+    getCropperImage,
+    completeScreenRegionCapture,
+    cancelScreenRegionCapture,
+    onBoardInsertCapture,
+    onOverlayCaptureDone,
     getAppWindows,
     setDisplayCaptureTarget,
     goToLauncher,

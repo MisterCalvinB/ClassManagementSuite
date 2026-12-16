@@ -4734,6 +4734,11 @@ registerOcrIpc({
   ipcMain, fs, fsSync, path, http, https, getWritableRootDir
 });
 
+const { registerDesktopOverlayIpc } = require('./js/main/ipc-desktop-overlay');
+registerDesktopOverlayIpc({
+  BrowserWindow, desktopCapturer, ipcMain, screen, path, ROOT_DIR
+});
+
 app.whenReady().then(async () => {
   startMemoryHeartbeat();
   startLauncherBackgroundCleanup();

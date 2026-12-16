@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; script-src 'self' file:; style-src 'self' file:; img-src 'self' file: data: blob:; font-src 'self' file: data:;">
+  <title>Screen Region Capture</title>
+  <link rel="stylesheet" href="../modules/lexend/lexend.css">
+  <link rel="stylesheet" href="../css/screen-cropper.css">
+  <script src="../electron-bridge.js"></script>
+  <script src="../js/shared/i18n.js"></script>
+</head>
+
+<body>
+  <img id="cropper-bg" alt="" draggable="false" />
+  <div id="cropper-dim" class="cropper-dim"></div>
+  <div id="cropper-selection" class="cropper-selection is-hidden">
+    <div id="cropper-dims" class="cropper-dims">0 x 0</div>
+  </div>
+  <div class="cropper-hint" id="cropper-hint">
+    <img src="../assets/icons/crop.svg" alt="" class="cropper-hint-icon">
+    <span data-i18n="board_capture_hint">Drag to select a region (WebP) · Press Esc to cancel</span>
+  </div>
+
+  <script src="../js/pages/screen-cropper.js"></script>
+</body>
+
+</html>

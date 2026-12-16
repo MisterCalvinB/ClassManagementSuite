@@ -1546,9 +1546,8 @@
           if (typeof conMode !== 'undefined' && conMode === 'delete') {
             e.preventDefault();
             e.stopPropagation();
-            if (typeof _conMaskCtxId !== 'undefined') _conMaskCtxId = mask.id;
             window._conMaskCtxId = mask.id;
-            if (typeof window.conMaskCtxDelete === 'function') window.conMaskCtxDelete();
+            if (typeof window.conMaskCtxDelete === 'function') window.conMaskCtxDelete(mask.id);
             return;
           }
           if (typeof conMode !== 'undefined' && conMode !== 'move') return;

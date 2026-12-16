@@ -101,7 +101,11 @@
           totalLinks += nl.length;
         });
       }
-      btnText.textContent = `[LINKS: ${totalLinks}]`;
+      var linksLabel = (window.i18n && typeof window.i18n.t === 'function')
+        ? (window.i18n.t('conBoardLinksLabel') || 'Links')
+        : 'Links';
+      if (linksLabel === 'conBoardLinksLabel') linksLabel = 'Links';
+      btnText.textContent = `${linksLabel} (${totalLinks})`;
       boardUpdateLinkedLessonBadge();
     };
 

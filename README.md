@@ -348,6 +348,8 @@ When loading a class group in [Class Management](#class-managementhtml) on a dat
 - **Live Draggable Floating Timer**: Timers started in [Class Management](#class-managementhtml) automatically render as a draggable, resizable floating widget on active [Board](#boardhtml) windows.
 - **Board Timer Nodes → Class Management**: Timers initiated from Board timer nodes trigger the countdown in the main Class Management window and synchronize live across secondary presentation windows and board mirrors.
 - **Presentation Mode**: Classroom updates, active group selections, working mode changes, and score animations stream to Board presentation views in real time.
+- **Desktop Annotation Mode (`pages/board-overlay.html`)**: Launch a transparent, always-on-top floating toolbar from Board (**View → Desktop Mode**) to draw, highlight, and erase over any desktop application, with click-through **Desktop** mode and one-click region capture back to Board.
+- **Screen Region Capture (`pages/screen-cropper.html`)**: Drag-select any region on your screen (**Insert → Screen Capture** or from the Desktop Overlay) to insert crisp **WebP** image widgets directly onto the active Board page and mirror display.
 
 ---
 

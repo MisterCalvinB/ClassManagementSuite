@@ -56,6 +56,39 @@ const exposedApi = {
   setDisplayCaptureTarget(request) {
     return invoke('app:set-display-capture-target', request);
   },
+  openDesktopOverlay(request) {
+    return invoke('app:open-desktop-overlay', request);
+  },
+  closeDesktopOverlay() {
+    return invoke('app:close-desktop-overlay');
+  },
+  setOverlayPassthrough(request) {
+    return invoke('app:set-overlay-passthrough', request);
+  },
+  startScreenRegionCapture(request) {
+    return invoke('app:start-screen-region-capture', request);
+  },
+  getCropperImage() {
+    return invoke('app:get-cropper-image');
+  },
+  completeScreenRegionCapture(payload) {
+    return invoke('app:complete-screen-region-capture', payload);
+  },
+  cancelScreenRegionCapture() {
+    return invoke('app:cancel-screen-region-capture');
+  },
+  onBoardInsertCapture(callback) {
+    if (!ipcRenderer || typeof callback !== 'function') return () => {};
+    const sub = (_event, data) => callback(data);
+    ipcRenderer.on('app:board-insert-capture', sub);
+    return () => ipcRenderer.removeListener('app:board-insert-capture', sub);
+  },
+  onOverlayCaptureDone(callback) {
+    if (!ipcRenderer || typeof callback !== 'function') return () => {};
+    const sub = (_event, data) => callback(data);
+    ipcRenderer.on('app:overlay-capture-done', sub);
+    return () => ipcRenderer.removeListener('app:overlay-capture-done', sub);
+  },
   saveFile(request) {
     return invoke('app:save-file', request);
   },

@@ -20,7 +20,7 @@
   var conNotes = global.conNotes = global.conNotes || [];
   var conGroups = global.conGroups = global.conGroups || [];
   var conMasks = global.conMasks = global.conMasks || [];
-  var _conMaskCtxId = global._conMaskCtxId = global._conMaskCtxId || null;
+  // _conMaskCtxId is bound globally in board-state.js; avoid shadowing window._conMaskCtxId.
   var CON_DRAW_COLORS = global.CON_DRAW_COLORS = global.CON_DRAW_COLORS || [];
   window.conShapes = conShapes;
   window._conShapeSelected = _conShapeSelected;
@@ -2076,10 +2076,10 @@
         }
       };
 
-      window.conMaskCtxDelete = function () {
-        if (!_conMaskCtxId) return;
+      window.conMaskCtxDelete = function (explicitMaskId) {
+        const delId = explicitMaskId || (typeof window !== 'undefined' ? window._conMaskCtxId : null) || (typeof _conMaskCtxId !== 'undefined' ? _conMaskCtxId : null);
+        if (!delId) return;
         if (typeof conPushUndo === 'function') conPushUndo();
-        const delId = _conMaskCtxId;
         const mask = (typeof conGetMaskById === 'function') ? conGetMaskById(delId) : null;
         if (mask && mask.el && mask.el.remove) mask.el.remove();
         const list = (typeof window.conGetMasks === 'function') ? window.conGetMasks() : (global.conMasks || conMasks);

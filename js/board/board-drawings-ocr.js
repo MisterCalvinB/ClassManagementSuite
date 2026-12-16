@@ -321,7 +321,14 @@
     if (!_isFeatureEnabled()) return;
     var drawingIds = _resolveTargetDrawingIds(explicitIds);
     if (typeof global.conDrawingCtxClose === 'function') global.conDrawingCtxClose();
-    if (!drawingIds.length) return;
+    if (!drawingIds.length) {
+      if (typeof global.mdbToast === 'function') {
+        global.mdbToast(_t('conDrawingOcrSelectFirst', 'Select a drawing first, or right-click a drawing to recognise handwriting.'), true);
+      } else if (typeof global.showToast === 'function') {
+        global.showToast(_t('conDrawingOcrSelectFirst', 'Select a drawing first, or right-click a drawing to recognise handwriting.'), true);
+      }
+      return;
+    }
 
     var allDraws = (typeof global.conGetDrawings === 'function') ? global.conGetDrawings() : (global.conDrawings || []);
     var targets = drawingIds.map(function (id) {
@@ -382,6 +389,13 @@
       if (ocrBtn && !ocrBtn._ocrWired) {
         ocrBtn._ocrWired = true;
         ocrBtn.addEventListener('click', function () {
+          conDrawingCtxOcr();
+        });
+      }
+      var tbOcrBtn = document.getElementById('con-tb-ocr-btn');
+      if (tbOcrBtn && !tbOcrBtn._ocrWired) {
+        tbOcrBtn._ocrWired = true;
+        tbOcrBtn.addEventListener('click', function () {
           conDrawingCtxOcr();
         });
       }
