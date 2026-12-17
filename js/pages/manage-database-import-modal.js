@@ -81,20 +81,11 @@
     var openOpts = {
       defaultTargetFile: defaultFile,
       onSaved: async function (res) {
-        if (typeof root.typeCache === 'object' && root.typeCache) {
-          delete root.typeCache.wordbanks;
-        }
-        if (root.S && root.S.typeKey === 'wordbanks') {
-          root.S.typeKey = null;
-        }
-        if (typeof root.selectType === 'function') {
-          await root.selectType('wordbanks');
-          if (res && res.filename && root.S && Array.isArray(root.S.files)) {
-            var idx = root.S.files.findIndex(function (f) { return f.filename === res.filename; });
-            if (idx !== -1 && typeof root.toggleFile === 'function') {
-              await root.toggleFile(idx);
-            }
-          }
+        if (typeof root.mdbRefreshDatabaseType === 'function') {
+          await root.mdbRefreshDatabaseType('wordbanks', {
+            activateFilename: res && res.filename,
+            switchToType: true
+          });
         }
       }
     };

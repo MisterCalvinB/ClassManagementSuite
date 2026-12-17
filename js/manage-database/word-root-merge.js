@@ -117,10 +117,26 @@
     return i;
   }
 
-  function detectRootFamilies(files) {
+  function getActiveSourceSet() {
+    const bridge = getBridge();
+    const srcSet = bridge && bridge.S && bridge.S.filters ? bridge.S.filters['_srcMulti'] : null;
+    return (srcSet instanceof Set && srcSet.size > 0) ? srcSet : null;
+  }
+
+  function isFileInActiveSelection(file, activeSet) {
+    if (!file || file.status !== 'loaded' || !Array.isArray(file.records)) return false;
+    if (!activeSet) return true;
+    return activeSet.has(file.name);
+  }
+
+  function detectRootFamilies(files, options = {}) {
+    const bridge = getBridge();
+    const activeSet = options.activeSet !== undefined
+      ? options.activeSet
+      : (bridge && bridge.S && files === bridge.S.files ? getActiveSourceSet() : null);
     const allItems = [];
     (files || []).forEach((file, fi) => {
-      if (!file || file.status !== 'loaded' || !Array.isArray(file.records)) return;
+      if (!isFileInActiveSelection(file, activeSet)) return;
       file.records.forEach((rec, ri) => {
         if (!rec || !rec.word || !String(rec.word).trim()) return;
         allItems.push({
@@ -378,6 +394,33 @@
     }
   }
 
+  const DISMISSED_STORAGE_KEY = 'cmt_mdb_rm_dismissed_families';
+
+  function loadDismissedFamilies() {
+    try {
+      const raw = localStorage.getItem(DISMISSED_STORAGE_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(arr) ? arr.map(String) : []);
+    } catch (_) {
+      return new Set();
+    }
+  }
+
+  function saveDismissedFamilies(set) {
+    try {
+      localStorage.setItem(DISMISSED_STORAGE_KEY, JSON.stringify(Array.from(set)));
+    } catch (_) {}
+  }
+
+  function getFamilyDismissKey(g) {
+    const words = (g.items || [])
+      .map(it => String(it.rec?.word || '').trim().toLowerCase())
+      .filter(Boolean)
+      .sort()
+      .join(',');
+    return (g.isExplicit ? 'root:' : 'stem:') + String(g.stem || '').toLowerCase() + '|' + words;
+  }
+
   function buildScannerCardHtml(g, realIdx) {
     const pills = g.items.map((it, itemIdx) => {
       const w = String(it.rec.word || '');
@@ -387,25 +430,43 @@
     const badge = g.isExplicit
       ? `<span class="mdb-rm-badge mdb-rm-badge-root">${esc(t('mdbRmBadgeRoot', 'Root'))}: ${esc(g.stem)}</span>`
       : `<span class="mdb-rm-badge mdb-rm-badge-stem">${esc(t('mdbRmBadgeStem', 'Stem'))}: ${esc(g.stem)}</span>`;
+    const currentRoot = g.isExplicit ? g.stem : '';
     return `<div class="mdb-rm-family-card">
       <div class="mdb-rm-family-hd">
         <div class="mdb-rm-family-meta">${badge} <span class="mdb-rm-count">${g.items.length} ${esc(t('mdbRmWordsCount', 'words'))}</span></div>
-        <button type="button" class="btn btn-primary btn-sm" data-rm-action="pick-family" data-rm-idx="${realIdx}">
-          <img src="../assets/icons/merge.svg" class="btn-icon btn-icon-xs" alt="" />
-          ${esc(t('mdbRmOpenGroup', 'Merge / Connect'))}
-        </button>
+        <div class="mdb-rm-family-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-rm-action="pick-family" data-rm-idx="${realIdx}">
+            <img src="../assets/icons/merge.svg" class="btn-icon btn-icon-xs" alt="" />
+            ${esc(t('mdbRmOpenGroup', 'Merge / Connect'))}
+          </button>
+          <button type="button" class="mdb-rm-dismiss-btn" data-rm-action="dismiss-family" data-rm-idx="${realIdx}" data-hover-help="${esc(t('mdbRmDismissHelp', 'Dismiss this suggestion (saved in this browser)'))}" aria-label="${esc(t('mdbRmDismiss', 'Dismiss'))}">
+            <img src="../assets/icons/close.svg" class="btn-icon btn-icon-xs" alt="" />
+          </button>
+        </div>
       </div>
       <div class="mdb-rm-family-words">${pills}</div>
+      <div class="mdb-rm-quick-root-row">
+        <label class="mdb-rm-quick-root-lbl" for="rm-qroot-${realIdx}">${esc(t('mdbRmBadgeRoot', 'Root'))}:</label>
+        <input type="text" id="rm-qroot-${realIdx}" class="mdb-rm-quick-root-input" value="${esc(currentRoot)}" placeholder="${esc(t('mdbRmQuickRootPh', 'Type root...'))}" data-rm-qroot-idx="${realIdx}" />
+        <button type="button" class="btn btn-secondary btn-sm mdb-rm-quick-root-btn" data-rm-action="quick-set-root" data-rm-idx="${realIdx}">${esc(t('mdbRmQuickRootApply', 'Apply'))}</button>
+      </div>
     </div>`;
   }
 
-  function renderScannerView(body, footer) {
+  function getFilteredScannerGroups() {
     const q = String(RM.scannerFilter || '').trim().toLowerCase();
-    const filtered = RM.scannerGroups.filter(g => {
+    const dismissed = loadDismissedFamilies();
+    return RM.scannerGroups.filter(g => {
+      if (dismissed.has(getFamilyDismissKey(g))) return false;
       if (!q) return true;
       if (g.stem.toLowerCase().includes(q)) return true;
       return g.items.some(it => String(it.rec.word || '').toLowerCase().includes(q));
     });
+  }
+
+  function renderScannerView(body, footer) {
+    const dismissedCount = loadDismissedFamilies().size;
+    const filtered = getFilteredScannerGroups();
 
     let listHtml = '';
     if (!filtered.length) {
@@ -423,6 +484,7 @@
     `;
 
     footer.innerHTML = `
+      ${dismissedCount > 0 ? `<button type="button" class="btn btn-secondary" style="margin-right:auto;" data-rm-action="restore-dismissed">${esc(tFmt('mdbRmRestoreDismissed', { n: dismissedCount }, `Restore dismissed (${dismissedCount})`))}</button>` : ''}
       <button type="button" class="btn btn-secondary" data-rm-action="close">${esc(t('mdbBtnCancel', 'Cancel'))}</button>
     `;
   }
@@ -472,7 +534,11 @@
       </label>
     ` : '';
 
-    const fieldsHtml = fields.map(field => {
+    const visibleFields = RM.mode === 'connect'
+      ? [fields.find(f => f.key === 'root') || { key: 'root', type: 'text' }]
+      : fields;
+
+    const fieldsHtml = visibleFields.map(field => {
       const key = field.key;
       const id = 'rm-field-' + key;
       const val = RM.fieldValues[key];
@@ -501,17 +567,9 @@
         }
       }
 
-      const syncCheckbox = (RM.mode === 'connect' && key !== 'word') ? `
-        <label class="mdb-rm-sync-chk">
-          <input type="checkbox" data-rm-sync-key="${esc(key)}" ${RM.syncFields.has(key) ? 'checked' : ''} />
-          <span>${esc(t('mdbRmApplyToAll', 'Apply to all'))}</span>
-        </label>
-      ` : '';
-
       return `<div class="mdb-rm-field">
         <div class="mdb-rm-field-hd">
           <label class="form-lbl" for="${esc(id)}">${esc(label)}</label>
-          ${syncCheckbox}
         </div>
         ${inputHtml}
         ${chipsHtml}
@@ -615,8 +673,9 @@
     const stem = computeStem(rec.word || '');
     const explicitRoot = normalizeWord(rec.root || '');
     const related = [{ fi, ri, rec }];
+    const activeSet = getActiveSourceSet();
     bridge.S.files.forEach((file, fIdx) => {
-      if (!file || file.status !== 'loaded' || !Array.isArray(file.records)) return;
+      if (!isFileInActiveSelection(file, activeSet)) return;
       file.records.forEach((cand, rIdx) => {
         if (fIdx === fi && rIdx === ri) return;
         if (!cand || !cand.word) return;
@@ -645,12 +704,13 @@
     }
     const bridge = getBridge();
     const files = bridge?.S?.files || [];
+    const activeSet = getActiveSourceSet();
     const existingSet = new Set(RM.items.map(it => `${it.fi}:${it.ri}`));
     const matches = [];
 
     for (let fi = 0; fi < files.length && matches.length < 12; fi++) {
       const f = files[fi];
-      if (!f || f.status !== 'loaded' || !Array.isArray(f.records)) continue;
+      if (!isFileInActiveSelection(f, activeSet)) continue;
       for (let ri = 0; ri < f.records.length && matches.length < 12; ri++) {
         if (existingSet.has(`${fi}:${ri}`)) continue;
         const rec = f.records[ri];
@@ -762,19 +822,6 @@
         if (!rec) return;
         if (rootVal) rec.root = rootVal;
 
-        fields.forEach(f => {
-          if (f.key === 'word' || f.key === 'root') return;
-          if (!RM.syncFields.has(f.key)) return;
-          const val = RM.fieldValues[f.key];
-          if (f.type === 'array') {
-            if (Array.isArray(val) && val.length > 0) {
-              rec[f.key] = dedupeStrings([...toArray(rec[f.key]), ...val]);
-            }
-          } else if (val !== undefined && val !== null && String(val).trim() !== '') {
-            rec[f.key] = String(val).trim();
-          }
-        });
-
         if (RM.connectCrossLink) {
           const ownLower = String(rec.word || '').trim().toLowerCase();
           const siblings = allWords.filter(w => w.toLowerCase() !== ownLower);
@@ -807,6 +854,40 @@
     }
   }
 
+  async function applyQuickRoot(realIdx) {
+    const bridge = getBridge();
+    if (!bridge || !bridge.S) return;
+    const group = RM.scannerGroups[realIdx];
+    if (!group || !group.items || !group.items.length) return;
+    const inp = $('rm-qroot-' + realIdx);
+    const rootVal = inp ? String(inp.value || '').trim() : '';
+    if (!rootVal) {
+      notify(t('mdbRmQuickRootEmpty', 'Please enter a root first.'), true);
+      if (inp) inp.focus();
+      return;
+    }
+
+    const affectedFiles = new Set();
+    let updatedCount = 0;
+    group.items.forEach(it => {
+      const rec = bridge.S.files[it.fi]?.records?.[it.ri];
+      if (!rec) return;
+      rec.root = rootVal;
+      affectedFiles.add(it.fi);
+      updatedCount++;
+    });
+
+    for (const fi of affectedFiles) {
+      if (!await bridge.saveFile(fi)) return;
+    }
+
+    bridge.S.schema = bridge.buildSchema(bridge.getAllRecords());
+    bridge.renderAll();
+    RM.scannerGroups = detectRootFamilies(bridge.S.files);
+    renderModal();
+    notify(tFmt('mdbRmSuccessQuickRoot', { n: updatedCount, root: rootVal }, `Set root "${rootVal}" on ${updatedCount} words.`));
+  }
+
   function handleModalClick(e) {
     const target = e.target.closest('[data-rm-action]');
     if (!target) {
@@ -816,6 +897,21 @@
     const action = target.getAttribute('data-rm-action');
     if (action === 'close') {
       closeModal();
+    } else if (action === 'quick-set-root') {
+      const idx = Number(target.getAttribute('data-rm-idx'));
+      applyQuickRoot(idx);
+    } else if (action === 'dismiss-family') {
+      const idx = Number(target.getAttribute('data-rm-idx'));
+      const group = RM.scannerGroups[idx];
+      if (group) {
+        const dismissed = loadDismissedFamilies();
+        dismissed.add(getFamilyDismissKey(group));
+        saveDismissedFamilies(dismissed);
+        renderModal();
+      }
+    } else if (action === 'restore-dismissed') {
+      saveDismissedFamilies(new Set());
+      renderModal();
     } else if (action === 'pick-family') {
       const idx = Number(target.getAttribute('data-rm-idx'));
       const group = RM.scannerGroups[idx];
@@ -893,12 +989,7 @@
       RM.scannerFilter = e.target.value || '';
       const listEl = document.querySelector('#root-merge-body .mdb-rm-family-list');
       if (listEl) {
-        const q = RM.scannerFilter.trim().toLowerCase();
-        const filtered = RM.scannerGroups.filter(g => {
-          if (!q) return true;
-          if (g.stem.toLowerCase().includes(q)) return true;
-          return g.items.some(it => String(it.rec.word || '').toLowerCase().includes(q));
-        });
+        const filtered = getFilteredScannerGroups();
         if (!filtered.length) {
           listEl.innerHTML = `<div class="mdb-rm-empty">${esc(t('mdbRmNoFamiliesFound', 'No matching word root families found in the currently loaded wordbank files.'))}</div>`;
         } else {
@@ -927,6 +1018,13 @@
     bg.addEventListener('click', handleModalClick);
     bg.addEventListener('input', handleModalInput);
     bg.addEventListener('change', handleModalChange);
+    bg.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('mdb-rm-quick-root-input')) {
+        e.preventDefault();
+        const idx = Number(e.target.getAttribute('data-rm-qroot-idx'));
+        if (!Number.isNaN(idx)) applyQuickRoot(idx);
+      }
+    });
   }
 
   if (document.readyState === 'loading') {

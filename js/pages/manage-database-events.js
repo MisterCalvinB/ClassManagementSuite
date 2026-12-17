@@ -739,6 +739,12 @@
         case 'speak-row': e.stopPropagation(); mdbSpeakRow(fi, ri); break;
         case 'open-tag-link': e.stopPropagation(); openRecordTagLinkModal(fi, ri); break;
         case 'word-usage': openWordReverseLookup(fi, ri); break;
+        case 'show-word-dbs':
+          e.stopPropagation();
+          if (typeof window.showWordDatabasesPopover === 'function') {
+            window.showWordDatabasesPopover(el, el.getAttribute('data-mdb-word') || '', el.getAttribute('data-mdb-src') || '');
+          }
+          break;
         case 'dup-rec': duplicateRecord(fi, ri); break;
         case 'copy-to': openCopyToModal(fi, ri); break;
         case 'confirm-del': confirmDel(fi, ri); break;

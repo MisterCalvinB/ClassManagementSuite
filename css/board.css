@@ -11930,7 +11930,7 @@ h1#site-title {
   border: 2px solid #111;
   box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.12);
   width: 100%;
-  max-width: 360px;
+  max-width: min(640px, calc(100vw - 24px));
   max-height: 80vh;
   display: flex;
   flex-direction: column;
@@ -11990,9 +11990,13 @@ h1#site-title {
 }
 
 #con-rel-picker-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 6px;
+}
+
+#con-rel-picker-list > .con-def-picker-empty {
+  grid-column: 1 / -1;
 }
 
 .con-rel-picker-item {
@@ -16841,7 +16845,7 @@ body.con-anim-paused .con-media-item[class*="con-anim-"]::before {
       width: min(720px, calc(100vw - 24px));
     }
     #con-rel-picker-modal.is-decomposed {
-      max-width: min(680px, calc(100vw - 24px));
+      max-width: min(760px, calc(100vw - 24px));
     }
 
     .con-picker-decomposed-banner {

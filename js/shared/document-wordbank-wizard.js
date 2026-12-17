@@ -223,13 +223,13 @@
                 '<div class="dwb-dropzone" id="dwb-dropzone">' +
                   '<div class="dwb-drop-icon">' + api.iconHtml('upload.svg', 'dwb-icon-lg') + '</div>' +
                   '<div class="dwb-drop-title">' + esc(tr('docWbDropTitle', 'Drop .epub, .pdf, .txt, or .md file here')) + '</div>' +
-                  '<button type="button" class="btn btn-primary btn-sm" id="dwb-browse-btn">' + esc(tr('importStep2Browse', 'Browse')) + '</button>' +
+                  '<button type="button" class="btn btn-primary btn-sm" id="dwb-browse-btn" data-hover-help="' + esc(tr('hhDocWbBrowseBtn', 'Open your file browser to pick an EPUB, PDF, HTML, TXT, or Markdown document.')) + '">' + esc(tr('importStep2Browse', 'Browse')) + '</button>' +
                   '<div class="dwb-drop-sub">' + esc(tr('docWbSupports', 'Supports EPUB, PDF, TXT, MD')) + '</div>' +
                 '</div>' +
                 '<input type="file" id="dwb-file-input" accept=".epub,.pdf,.html,.htm,.xhtml,.txt,.md,.markdown" style="display:none" />' +
               '</div>' +
               '<div id="dwb-panel-app" class="dwb-lib-wrap" style="' + (state.sourceType === 'app' ? '' : 'display:none') + '">' +
-                '<input type="text" id="dwb-app-search" class="dwb-search-input" placeholder="' + esc(tr('docWbAppLibSearch', 'Search books in custom-data/books & Document Editor...')) + '" value="' + esc(state.appDocSearch) + '" />' +
+                '<input type="text" id="dwb-app-search" class="dwb-search-input" placeholder="' + esc(tr('docWbAppLibSearch', 'Search books in custom-data/books & Document Editor...')) + '" value="' + esc(state.appDocSearch) + '" data-hover-help="' + esc(tr('hhDocWbAppSearch', 'Filter books and documents in your App Library by title or path.')) + '" />' +
                 '<div class="dwb-lib-list" id="dwb-app-list"></div>' +
               '</div>' +
               '<div id="dwb-source-status" class="dwb-status-box" style="display:none;"></div>';
@@ -473,7 +473,7 @@
                     '<div class="dwb-opt-grid dwb-opt-grid-3">' +
                       '<div class="dwb-field">' +
                         '<label>' + esc(tr('importWbFieldSourceLang', 'Source Language')) + '</label>' +
-                        '<select id="dwb-opt-lang">' +
+                        '<select id="dwb-opt-lang" data-hover-help="' + esc(tr('hhDocWbLang', 'Language of the document, used for contraction handling, common-word lists, and inflection folding.')) + '">' +
                           '<option value="en">English (en)</option>' +
                           '<option value="fr">Français (fr)</option>' +
                           '<option value="de">Deutsch (de)</option>' +
@@ -482,7 +482,7 @@
                       '</div>' +
                       '<div class="dwb-field">' +
                         '<label>' + esc(tr('docWbOptCase', 'Case Normalization')) + '</label>' +
-                        '<select id="dwb-opt-case">' +
+                        '<select id="dwb-opt-case" data-hover-help="' + esc(tr('hhDocWbCase', 'Choose whether to merge capitalized and lowercase forms or keep them separate.')) + '">' +
                           '<option value="lower">' + esc(tr('docWbOptCaseLower', 'Lowercase (merge capitalized)')) + '</option>' +
                           '<option value="preserve">' + esc(tr('docWbOptCasePreserve', 'Preserve original casing')) + '</option>' +
                         '</select>' +
@@ -537,35 +537,35 @@
                     '<div class="dwb-opt-grid dwb-opt-grid-3">' +
                       '<div class="dwb-field">' +
                         '<label>' + esc(tr('docWbOptMinLen', 'Minimum Word Length')) + '</label>' +
-                        '<input type="number" id="dwb-opt-minlen" min="1" max="20" value="' + esc(state.minLength) + '" />' +
+                        '<input type="number" id="dwb-opt-minlen" min="1" max="20" value="' + esc(state.minLength) + '" data-hover-help="' + esc(tr('hhDocWbMinLen', 'Ignore words shorter than this number of characters.')) + '" />' +
                       '</div>' +
                       '<div class="dwb-field">' +
                         '<label>' + esc(tr('docWbOptMinOcc', 'Minimum Occurrences')) + '</label>' +
-                        '<input type="number" id="dwb-opt-minocc" min="1" max="1000" value="' + esc(state.minOccurrences) + '" />' +
+                        '<input type="number" id="dwb-opt-minocc" min="1" max="1000" value="' + esc(state.minOccurrences) + '" data-hover-help="' + esc(tr('hhDocWbMinOcc', 'Only keep words that appear at least this many times in the document.')) + '" />' +
                       '</div>' +
                       '<div class="dwb-field">' +
                         '<label>' + esc(tr('docWbOptMaxOcc', 'Max Occurrences (0 = all)')) + '</label>' +
-                        '<input type="number" id="dwb-opt-maxocc" min="0" max="100000" value="' + esc(state.maxOccurrences) + '" />' +
+                        '<input type="number" id="dwb-opt-maxocc" min="0" max="100000" value="' + esc(state.maxOccurrences) + '" data-hover-help="' + esc(tr('hhDocWbMaxOcc', 'Exclude words that appear more than this many times (set to 0 for no upper limit).')) + '" />' +
                       '</div>' +
                       '<div class="dwb-field">' +
                         '<label>' + esc(tr('docWbOptMaxPct', 'Max Frequency % (0 = all)')) + '</label>' +
-                        '<input type="number" id="dwb-opt-maxpct" min="0" max="100" step="0.1" value="' + esc(state.maxPercentage) + '" />' +
+                        '<input type="number" id="dwb-opt-maxpct" min="0" max="100" step="0.1" value="' + esc(state.maxPercentage) + '" data-hover-help="' + esc(tr('hhDocWbMaxPct', 'Exclude words exceeding this percentage of total words (set to 0 for no limit).')) + '" />' +
                       '</div>' +
                       '<div class="dwb-field">' +
                         '<label>' + esc(tr('docWbOptMinPctl', 'Min Percentile (0–100)')) + '</label>' +
-                        '<input type="number" id="dwb-opt-minpctl" min="0" max="100" step="1" value="' + esc(state.minPercentile) + '" />' +
+                        '<input type="number" id="dwb-opt-minpctl" min="0" max="100" step="1" value="' + esc(state.minPercentile) + '" data-hover-help="' + esc(tr('hhDocWbMinPctl', 'Keep only words at or above this frequency percentile (0-100).')) + '" />' +
                       '</div>' +
                       '<div class="dwb-field">' +
                         '<label>' + esc(tr('docWbOptMaxPctl', 'Max Percentile (0–100)')) + '</label>' +
-                        '<input type="number" id="dwb-opt-maxpctl" min="0" max="100" step="1" value="' + esc(state.maxPercentile) + '" />' +
+                        '<input type="number" id="dwb-opt-maxpctl" min="0" max="100" step="1" value="' + esc(state.maxPercentile) + '" data-hover-help="' + esc(tr('hhDocWbMaxPctl', 'Keep only words at or below this frequency percentile (0-100).')) + '" />' +
                       '</div>' +
                       '<div class="dwb-field">' +
                         '<label>' + esc(tr('docWbOptMaxWords', 'Max Words (0 = all)')) + '</label>' +
-                        '<input type="number" id="dwb-opt-maxwords" min="0" max="50000" value="' + esc(state.maxWords) + '" />' +
+                        '<input type="number" id="dwb-opt-maxwords" min="0" max="50000" value="' + esc(state.maxWords) + '" data-hover-help="' + esc(tr('hhDocWbMaxWords', 'Cap the total number of extracted words after sorting (set to 0 for all).')) + '" />' +
                       '</div>' +
                       '<div class="dwb-field">' +
                         '<label>' + esc(tr('docWbOptSort', 'Sort Order')) + '</label>' +
-                        '<select id="dwb-opt-sort">' +
+                        '<select id="dwb-opt-sort" data-hover-help="' + esc(tr('hhDocWbSort', 'Choose how extracted words are ordered in the preview and exported wordbank.')) + '">' +
                           '<option value="frequency_desc">' + esc(tr('docWbSortFreq', 'Most frequent first')) + '</option>' +
                           '<option value="alpha_asc">' + esc(tr('docWbSortAlpha', 'Alphabetical (A-Z)')) + '</option>' +
                           '<option value="appearance">' + esc(tr('docWbSortAppear', 'Order of appearance')) + '</option>' +
@@ -574,14 +574,14 @@
                       '</div>' +
                       '<div class="dwb-field">' +
                         '<label>' + esc(tr('docWbOptTheme', 'Theme / Source Tag')) + '</label>' +
-                        '<input type="text" id="dwb-opt-theme" value="' + esc(state.theme) + '" placeholder="e.g. Chapter 1, Novel..." />' +
+                        '<input type="text" id="dwb-opt-theme" value="' + esc(state.theme) + '" placeholder="e.g. Chapter 1, Novel..." data-hover-help="' + esc(tr('hhDocWbTheme', 'Optional topic or chapter tag saved into each word\'s theme/source field.')) + '" />' +
                       '</div>' +
                     '</div>' +
                   '</div>' +
 
                   '<div class="dwb-checks-row">' +
-                    '<label class="dwb-check-lbl"><input type="checkbox" id="dwb-opt-contractions"' + (state.excludeContractions ? ' checked' : '') + ' /> ' + esc(tr('docWbOptExcludeContractions', 'Exclude contractions (don\'t, it\'s, l\'...)')) + '</label>' +
-                    '<label class="dwb-check-lbl"><input type="checkbox" id="dwb-opt-ex"' + (state.includeExample ? ' checked' : '') + ' /> ' + esc(tr('docWbOptExample', 'Include example sentence from text')) + '</label>' +
+                    '<label class="dwb-check-lbl" data-hover-help="' + esc(tr('hhDocWbExcludeContractions', 'Skip common contractions and elisions such as don\'t, it\'s, or l\'.')) + '"><input type="checkbox" id="dwb-opt-contractions"' + (state.excludeContractions ? ' checked' : '') + ' /> ' + esc(tr('docWbOptExcludeContractions', 'Exclude contractions (don\'t, it\'s, l\'...)')) + '</label>' +
+                    '<label class="dwb-check-lbl" data-hover-help="' + esc(tr('hhDocWbIncludeExample', 'Extract a real sentence from the document as an example for each word.')) + '"><input type="checkbox" id="dwb-opt-ex"' + (state.includeExample ? ' checked' : '') + ' /> ' + esc(tr('docWbOptExample', 'Include example sentence from text')) + '</label>' +
                   '</div>' +
                 '</div>' +
 
@@ -650,7 +650,7 @@
                     '</div>' +
                   '</div>' +
                   '<div class="dwb-preview-toolbar">' +
-                    '<input type="text" id="dwb-preview-search" class="dwb-search-input" placeholder="' + esc(tr('docWbSearchPlaceholder', 'Filter words...')) + '" value="' + esc(state.searchQuery) + '" />' +
+                    '<input type="text" id="dwb-preview-search" class="dwb-search-input" placeholder="' + esc(tr('docWbSearchPlaceholder', 'Filter words...')) + '" value="' + esc(state.searchQuery) + '" data-hover-help="' + esc(tr('hhDocWbPreviewSearch', 'Filter the extracted word table below by typing part of a word.')) + '" />' +
                     '<button type="button" class="btn btn-secondary btn-sm" id="dwb-combine-roots-btn" data-hover-help="' + esc(tr('docWbCombineRootsTitle', 'Combine words sharing the same root (e.g. marry, marrying, married, marriage)')) + '">' + esc(tr('docWbCombineRootsBtn', 'Combine Roots')) + '</button>' +
                     '<button type="button" class="btn btn-secondary btn-sm" id="dwb-sel-all" data-hover-help="' + esc(tr('hhDocWbSelAll', 'Select all currently visible words for export.')) + '">' + esc(tr('mdbBtnSelectAll', 'Select All')) + '</button>' +
                     '<button type="button" class="btn btn-secondary btn-sm" id="dwb-sel-none" data-hover-help="' + esc(tr('hhDocWbSelNone', 'Deselect all currently visible words.')) + '">' + esc(tr('mdbBtnNone', 'None')) + '</button>' +
@@ -811,6 +811,7 @@
                 btn.type = 'button';
                 btn.className = 'dwb-preset-chip' + (activeTokens.has(rule.toLowerCase()) ? ' is-active' : '');
                 btn.textContent = rule;
+                btn.setAttribute('data-hover-help', tr('hhDocWbPresetChip', 'Toggle this quick exclusion pattern rule on or off.'));
                 btn.addEventListener('click', function () {
                   var list = String(rulesInput.value || '').split(/[\n,;]+/).map(function (s) { return s.trim(); }).filter(Boolean);
                   var idx = list.findIndex(function (r) { return r.toLowerCase() === rule.toLowerCase(); });
@@ -1738,32 +1739,32 @@
             wrap.className = 'dwb-step-wrap';
             wrap.innerHTML =
               '<div class="dwb-mode-toggle">' +
-                '<button type="button" class="dwb-mode-btn' + (state.targetMode === 'new' ? ' is-active' : '') + '" id="dwb-mode-new">' + esc(tr('importWbNew', 'Create new file')) + '</button>' +
-                '<button type="button" class="dwb-mode-btn' + (state.targetMode === 'existing' ? ' is-active' : '') + '" id="dwb-mode-existing">' + esc(tr('importWbExisting', 'Add to existing file')) + '</button>' +
+                '<button type="button" class="dwb-mode-btn' + (state.targetMode === 'new' ? ' is-active' : '') + '" id="dwb-mode-new" data-hover-help="' + esc(tr('hhDocWbModeNew', 'Save the extracted words into a brand-new wordbank .js file.')) + '">' + esc(tr('importWbNew', 'Create new file')) + '</button>' +
+                '<button type="button" class="dwb-mode-btn' + (state.targetMode === 'existing' ? ' is-active' : '') + '" id="dwb-mode-existing" data-hover-help="' + esc(tr('hhDocWbModeExisting', 'Append or merge the extracted words into an existing wordbank file.')) + '">' + esc(tr('importWbExisting', 'Add to existing file')) + '</button>' +
               '</div>' +
               '<div id="dwb-target-new" style="' + (state.targetMode === 'new' ? '' : 'display:none') + '">' +
                 '<div class="dwb-field">' +
                   '<label>' + esc(tr('importWbFileName', 'File name *')) + '</label>' +
-                  '<input type="text" id="dwb-new-filename" value="' + esc(state.newFilename) + '" placeholder="e.g. chapter1-vocab" />' +
+                  '<input type="text" id="dwb-new-filename" value="' + esc(state.newFilename) + '" placeholder="e.g. chapter1-vocab" data-hover-help="' + esc(tr('hhDocWbNewFilename', 'Name for the new wordbank file (the .js extension is added automatically).')) + '" />' +
                   '<small class="dwb-hint">' + esc(tr('importWbFileNameHint', '.js will be added automatically')) + '</small>' +
                 '</div>' +
               '</div>' +
               '<div id="dwb-target-existing" style="' + (state.targetMode === 'existing' ? '' : 'display:none') + '">' +
                 '<div class="dwb-field">' +
                   '<label>' + esc(tr('importWbExistingLabel', 'Existing wordbank')) + '</label>' +
-                  '<select id="dwb-existing-select"><option value="">' + esc(tr('loading', 'Loading...')) + '</option></select>' +
+                  '<select id="dwb-existing-select" data-hover-help="' + esc(tr('hhDocWbExistingSelect', 'Choose an existing wordbank file to update with these words.')) + '"><option value="">' + esc(tr('loading', 'Loading...')) + '</option></select>' +
                 '</div>' +
                 '<div class="dwb-field" style="margin-top:10px;">' +
                   '<label>' + esc(tr('docWbConflictLabel', 'When word already exists')) + '</label>' +
-                  '<select id="dwb-conflict-mode">' +
+                  '<select id="dwb-conflict-mode" data-hover-help="' + esc(tr('hhDocWbConflictMode', 'Choose whether duplicate words overwrite existing entries or are skipped.')) + '">' +
                     '<option value="overwrite">' + esc(tr('docWbConflictOverwrite', 'Update / Overwrite with new fields')) + '</option>' +
                     '<option value="skip">' + esc(tr('docWbConflictSkip', 'Skip existing words')) + '</option>' +
                   '</select>' +
                 '</div>' +
               '</div>' +
               '<div class="dwb-field" style="margin-top:12px;padding-top:12px;border-top:1.5px dashed #ccc;">' +
-                '<label class="dwb-check-lbl"><input type="checkbox" id="dwb-link-enable"' + (state.linkToAppDoc ? ' checked' : '') + ' /> ' + esc(tr('docWbLinkToAppDoc', 'Link wordbank to an App Document / Book (Links & Tags)')) + '</label>' +
-                '<select id="dwb-link-select" style="margin-top:6px;' + (state.linkToAppDoc ? '' : 'display:none') + '"><option value="">' + esc(tr('loading', 'Loading...')) + '</option></select>' +
+                '<label class="dwb-check-lbl" data-hover-help="' + esc(tr('hhDocWbLinkEnable', 'Create a Links & Tags connection between the saved wordbank and an App Document or Book.')) + '"><input type="checkbox" id="dwb-link-enable"' + (state.linkToAppDoc ? ' checked' : '') + ' /> ' + esc(tr('docWbLinkToAppDoc', 'Link wordbank to an App Document / Book (Links & Tags)')) + '</label>' +
+                '<select id="dwb-link-select" style="margin-top:6px;' + (state.linkToAppDoc ? '' : 'display:none') + '" data-hover-help="' + esc(tr('hhDocWbLinkSelect', 'Select the App Document or Book to link with this wordbank.')) + '"><option value="">' + esc(tr('loading', 'Loading...')) + '</option></select>' +
               '</div>';
             container.appendChild(wrap);
 

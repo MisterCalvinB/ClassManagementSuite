@@ -2667,7 +2667,7 @@
       'box-shadow:2px 2px 0 #888888;',
       'font-family:"Lexend",system-ui,-apple-system,sans-serif;',
       'font-size:0.72rem;font-weight:500;line-height:1.35;',
-      'z-index:10000005;pointer-events:none;',
+      'z-index:10000050;pointer-events:none;',
       'opacity:0;will-change:opacity;',
       'transform:translate3d(var(--hc-x,0px),var(--hc-y,0px),0);',
       'transition:opacity 0.16s cubic-bezier(0.22,1,0.36,1);',

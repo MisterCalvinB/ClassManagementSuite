@@ -2679,6 +2679,64 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+.mdb-rm-family-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mdb-rm-dismiss-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: #f5f5f0;
+  border: 1.5px solid #333333;
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 #555555;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+.mdb-rm-dismiss-btn:hover {
+  background: #fbeaea;
+  transform: translate(-1px, -1px);
+}
+.mdb-rm-quick-root-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1.5px dashed #cccccc;
+}
+.mdb-rm-quick-root-lbl {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #333333;
+  white-space: nowrap;
+}
+.mdb-rm-quick-root-input {
+  flex: 1;
+  min-width: 120px;
+  max-width: 240px;
+  padding: 4px 8px;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #222222;
+  background: #fafaf7;
+  border: 1.5px solid #333333;
+  border-radius: 6px;
+  outline: none;
+}
+.mdb-rm-quick-root-input:focus {
+  background: #ffffff;
+  box-shadow: 2px 2px 0 #555555;
+}
+.mdb-rm-quick-root-btn {
+  flex-shrink: 0;
+}
 .mdb-rm-word-chip {
   background: #f5f5f0;
   border: 1.5px solid #333333;
@@ -2975,4 +3033,124 @@ td.cell-editable:focus {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* Multi-Database Word Indicator & Popover */
+.mdb-word-cell-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+.mdb-word-cell-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mdb-word-multidb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  background: #edf4fc;
+  color: #1f4e84;
+  border: 1.5px solid #333333;
+  border-radius: 4px;
+  box-shadow: 1.5px 1.5px 0 #555555;
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1.25;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+.mdb-word-multidb-btn:hover {
+  background: #dbeafe;
+  transform: translate(-1px, -1px);
+}
+.mdb-word-dbs-popover {
+  position: fixed;
+  z-index: 10000020;
+  min-width: 230px;
+  max-width: 340px;
+  background: #ffffff;
+  border: 2px solid #333333;
+  border-radius: 8px;
+  box-shadow: 4px 4px 0 #555555;
+  overflow: hidden;
+  font-family: 'Lexend', system-ui, -apple-system, sans-serif;
+}
+.mdb-word-dbs-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  background: #f5f5f0;
+  border-bottom: 1.5px solid #333333;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #222222;
+}
+.mdb-word-dbs-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: #ffffff;
+  border: 1.5px solid #333333;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.mdb-word-dbs-list {
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  gap: 4px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+.mdb-word-dbs-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 6px 8px;
+  text-align: left;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #222222;
+  background: #fafaf7;
+  border: 1.5px solid #333333;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+.mdb-word-dbs-item:hover {
+  background: #fdf6d8;
+  transform: translate(-1px, -1px);
+}
+.mdb-word-dbs-item.is-current {
+  background: #eef8f1;
+}
+.mdb-word-dbs-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mdb-word-dbs-cur {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  background: #6abf8e;
+  color: #111111;
+  border: 1px solid #333333;
+  border-radius: 4px;
 }

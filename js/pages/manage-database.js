@@ -919,6 +919,8 @@
     function init() {
       initHamburger();
       initRowContextMenu();
+      initFilePillContextMenu();
+      initDataChangedSync();
       if (window.applyTranslations) applyTranslations();
       renderSidebar();
       const pgSel = $('page-size-sel');
@@ -1921,7 +1923,7 @@
               : `<span class="pill-cnt">${f.records.length}</span>`;
         const canDl = f.status === 'loaded';
         const canDel = f.status !== 'loading';
-        return `<div class="file-pill${isActive ? ' pill-active' : ''}${f.status === 'loading' ? ' pill-loading' : ''}" data-mdb-action="toggle-source" data-mdb-name="${esc(f.name)}">
+        return `<div class="file-pill${isActive ? ' pill-active' : ''}${f.status === 'loading' ? ' pill-loading' : ''}" data-mdb-action="toggle-source" data-mdb-name="${esc(f.name)}" data-mdb-fi="${fi}">
       <span class="pill-nm">${esc(f.name)}</span>
       ${statusBadge}
       ${canDl ? `<button class="pill-dl" data-mdb-action="download-file" data-mdb-fi="${fi}" title="${t('mdbTitleDownload')}"><img src="../assets/icons/download.svg" class="btn-icon btn-icon-xs" alt="" /></button>` : ''}
@@ -2368,8 +2370,135 @@
         return;
       }
 
+    let _wordDbIndex = new Map();
+
+    function buildWordDbIndex(typeKey) {
+      const map = new Map();
+      if (typeKey !== 'wordbanks') return map;
+      const seenFiles = new Set();
+      const addFileRecords = (fileName, records) => {
+        if (!fileName || !Array.isArray(records)) return;
+        for (let i = 0; i < records.length; i++) {
+          const rec = records[i];
+          if (!rec || !rec.word) continue;
+          const norm = String(rec.word).trim().toLowerCase();
+          if (!norm) continue;
+          let set = map.get(norm);
+          if (!set) {
+            set = new Set();
+            map.set(norm, set);
+          }
+          set.add(fileName);
+        }
+      };
+
+      (S.files || []).forEach(f => {
+        if (f && f.status === 'loaded' && Array.isArray(f.records)) {
+          seenFiles.add(f.name);
+          addFileRecords(f.name, f.records);
+        }
+      });
+
+      const cached = _gsc && _gsc[typeKey];
+      if (cached && typeof cached === 'object') {
+        Object.keys(cached).forEach(fn => {
+          if (seenFiles.has(fn)) return;
+          const entry = cached[fn];
+          if (entry && Array.isArray(entry.records)) {
+            addFileRecords(fn, entry.records);
+          }
+        });
+      }
+
+      const sortedMap = new Map();
+      map.forEach((set, norm) => {
+        sortedMap.set(norm, Array.from(set).sort((a, b) => a.localeCompare(b)));
+      });
+      return sortedMap;
+    }
+
+    let _wordDbsPopoverEl = null;
+
+    function closeWordDatabasesPopover() {
+      if (_wordDbsPopoverEl) {
+        _wordDbsPopoverEl.remove();
+        _wordDbsPopoverEl = null;
+      }
+    }
+
+    function showWordDatabasesPopover(anchorEl, word, currentFile) {
+      closeWordDatabasesPopover();
+      const norm = String(word || '').trim().toLowerCase();
+      if (!norm) return;
+      _wordDbIndex = buildWordDbIndex(S.typeKey);
+      const dbs = _wordDbIndex.get(norm) || [];
+      if (!dbs.length) return;
+
+      const pop = document.createElement('div');
+      pop.className = 'mdb-word-dbs-popover';
+      pop.setAttribute('role', 'dialog');
+
+      const title = tFmt('mdbWordDbsPopoverTitle', { word: word.trim() }) || `Databases containing "${word.trim()}"`;
+      const curLabel = t('mdbWordDbsCurrentBadge', 'current') || 'current';
+      const itemsHtml = dbs.map(fn => {
+        const isCurrent = currentFile && fn === currentFile;
+        return `<button type="button" class="mdb-word-dbs-item${isCurrent ? ' is-current' : ''}" data-mdb-action="jump-word-db" data-mdb-name="${esc(fn)}">
+          <img src="../assets/icons/file-text.svg" class="btn-icon btn-icon-xs" alt="" />
+          <span class="mdb-word-dbs-name">${esc(fn)}</span>
+          ${isCurrent ? `<span class="mdb-word-dbs-cur">${esc(curLabel)}</span>` : ''}
+        </button>`;
+      }).join('');
+
+      pop.innerHTML = `
+        <div class="mdb-word-dbs-hd">
+          <span>${esc(title)}</span>
+          <button type="button" class="mdb-word-dbs-close" aria-label="Close"><img src="../assets/icons/close.svg" class="btn-icon btn-icon-xs" alt="" /></button>
+        </div>
+        <div class="mdb-word-dbs-list">${itemsHtml}</div>
+      `;
+      document.body.appendChild(pop);
+      _wordDbsPopoverEl = pop;
+
+      const rect = anchorEl.getBoundingClientRect();
+      const pw = pop.offsetWidth || 250;
+      const ph = pop.offsetHeight || 160;
+      let left = rect.left;
+      let top = rect.bottom + 6;
+      if (left + pw > window.innerWidth - 10) left = Math.max(10, window.innerWidth - pw - 10);
+      if (top + ph > window.innerHeight - 10) top = Math.max(10, rect.top - ph - 6);
+      pop.style.left = `${Math.round(left)}px`;
+      pop.style.top = `${Math.round(top)}px`;
+
+      pop.querySelector('.mdb-word-dbs-close')?.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        closeWordDatabasesPopover();
+      });
+      pop.addEventListener('click', async (ev) => {
+        const btn = ev.target.closest('[data-mdb-action="jump-word-db"]');
+        if (!btn) return;
+        ev.stopPropagation();
+        const targetName = btn.getAttribute('data-mdb-name');
+        closeWordDatabasesPopover();
+        if (targetName) {
+          if (!(S.filters['_srcMulti'] instanceof Set)) S.filters['_srcMulti'] = new Set();
+          S.filters['_srcMulti'].clear();
+          await toggleSource(targetName);
+        }
+      });
+    }
+    window.showWordDatabasesPopover = showWordDatabasesPopover;
+
+    document.addEventListener('click', (e) => {
+      if (_wordDbsPopoverEl && !_wordDbsPopoverEl.contains(e.target) && !e.target.closest('.mdb-word-multidb-btn')) {
+        closeWordDatabasesPopover();
+      }
+    });
+    window.addEventListener('scroll', closeWordDatabasesPopover, true);
+    window.addEventListener('resize', closeWordDatabasesPopover);
+
       table.classList.remove('hidden');
       applyRowDensityClass();
+      _wordDbIndex = buildWordDbIndex(S.typeKey);
       const tableCols = S.schema.filter(f => f.type !== 'object' || isStructuredObjectField(S.typeKey, f.key));
       const multiFile = S.files.length > 1;
       const isBatchMode = isBatchSupported();
@@ -2395,7 +2524,6 @@
       }).join('')}
     <th class="th-add-col" title="${t('mdbBtnAddColumn')}"><button type="button" class="btn-add-col-th" data-mdb-action="open-add-col" title="${t('mdbBtnAddColumn')}">+</button></th>
     ${multiFile ? `<th class="${S.sortField === '_src' ? (S.sortDir === 'asc' ? 'sort-asc' : 'sort-desc') : ''}" data-mdb-action="set-sort" data-mdb-key="_src">${t('mdbColSource')}</th>` : ''}
-    <th class="th-act">${t('mdbColActions')}</th>
   </tr>`;
         initColResizers();
       } else {
@@ -2416,7 +2544,6 @@
       tbody.innerHTML = rows.map(row => {
         const bk = batchKey(row._fi, row._ri);
         const isSel = S.batchSel.has(bk);
-        const expandable = hasExpandableContent(row, tableCols);
         return `<tr${isSel ? ' class="row-selected"' : ''} data-batch-row="${esc(bk)}" data-fi="${row._fi}" data-ri="${row._ri}">
       ${isBatchMode ? `<td style="width:32px;padding:7px 4px 7px 11px;"><input type="checkbox" class="batch-cb" ${isSel ? 'checked' : ''} data-mdb-change="batch-select" data-mdb-fi="${row._fi}" data-mdb-ri="${row._ri}"></td>` : ''}
       ${tableCols.map(f => {
@@ -2424,22 +2551,12 @@
         const w = colWidths[f.key];
         const wStyle = w ? `style="width:${w}px;min-width:${w}px;max-width:${w}px;"` : '';
         if (isEditable) {
-          return `<td class="cell-editable" tabindex="0" data-fi="${row._fi}" data-ri="${row._ri}" data-key="${esc(f.key)}" data-type="${f.type}" data-long="${f.isLong || f.longArray ? '1' : '0'}" ${wStyle} title="${t('mdbCellEditHint')}">${renderCell(row[f.key], f)}</td>`;
+          return `<td class="cell-editable" tabindex="0" data-fi="${row._fi}" data-ri="${row._ri}" data-key="${esc(f.key)}" data-type="${f.type}" data-long="${f.isLong || f.longArray ? '1' : '0'}" ${wStyle} title="${t('mdbCellEditHint')}">${renderCell(row[f.key], f, row)}</td>`;
         }
-        return `<td ${wStyle}>${renderCell(row[f.key], f)}</td>`;
+        return `<td ${wStyle}>${renderCell(row[f.key], f, row)}</td>`;
       }).join('')}
       <td class="th-add-col-cell" style="width:44px;min-width:44px;"></td>
       ${multiFile ? `<td class="src-cell" title="${esc(row._src)}">${esc(row._src)}</td>` : ''}
-      <td class="act-cell">
-        ${expandable ? `<button type="button" class="btn btn-sm btn-secondary mdb-row-expand-btn" data-mdb-action="toggle-row-expand" aria-expanded="false" title="${t('mdbBtnExpandRow')}"><img src="../assets/icons/chevron-down.svg" class="btn-icon btn-icon-xs" alt="" /></button>` : ''}
-        <button class="btn btn-sm btn-secondary" data-mdb-action="open-edit" data-mdb-fi="${row._fi}" data-mdb-ri="${row._ri}"><img src="../assets/icons/edit-word.svg" class="btn-icon btn-icon-xs" alt="" /> ${t('mdbBtnEdit')}</button>
-        <button class="btn btn-sm btn-secondary" data-mdb-action="speak-row" data-mdb-fi="${row._fi}" data-mdb-ri="${row._ri}" title="${t('ttsReadAloudBtn')}"><img src="../assets/icons/volume.svg" class="btn-icon btn-icon-xs" alt="" /></button>
-        <button class="btn btn-sm btn-secondary" data-mdb-action="open-tag-link" data-mdb-fi="${row._fi}" data-mdb-ri="${row._ri}" title="Links &amp; Tags"><img src="../assets/icons/links.svg" class="btn-icon btn-icon-xs" alt="" /></button>
-        ${(S.typeKey === 'wordbanks') ? `<button class="btn btn-sm btn-secondary" data-mdb-action="word-usage" data-mdb-fi="${row._fi}" data-mdb-ri="${row._ri}" title="Cross-Suite Usage &amp; Reverse-Lookup"><img src="../assets/icons/links.svg" class="btn-icon btn-icon-xs" alt="" /> [USAGE]</button>` : ''}
-        <button class="btn btn-sm btn-secondary" data-mdb-action="dup-rec" data-mdb-fi="${row._fi}" data-mdb-ri="${row._ri}" title="${t('mdbBtnDuplicate')}"><img src="../assets/icons/copy.svg" class="btn-icon btn-icon-xs" alt="" /> ${t('mdbBtnDuplicate')}</button>
-        <button class="btn btn-sm btn-secondary" data-mdb-action="copy-to" data-mdb-fi="${row._fi}" data-mdb-ri="${row._ri}" title="${t('mdbBtnCopyToFile')}"><img src="../assets/icons/file-text.svg" class="btn-icon btn-icon-xs" alt="" /> ${t('mdbBtnCopyToFile')}</button>
-        <button class="btn btn-sm btn-danger" data-mdb-action="confirm-del" data-mdb-fi="${row._fi}" data-mdb-ri="${row._ri}"><img src="../assets/icons/delete.svg" class="btn-icon btn-icon-xs" alt="" /> ${t('mdbBtnDel')}</button>
-      </td>
     </tr>`;
       }).join('');
 
@@ -2492,9 +2609,20 @@
       return false;
     }
 
-    function renderCell(val, field) {
+    function renderCell(val, field, row) {
       if (field.key === 'starred') return val ? '⭐' : '';
       if (val === undefined || val === null || val === '') return '<span class="cell-empty">—</span>';
+      if (S.typeKey === 'wordbanks' && field.key === 'word') {
+        const wordStr = String(val);
+        const norm = wordStr.trim().toLowerCase();
+        const dbs = norm ? _wordDbIndex.get(norm) : null;
+        if (dbs && dbs.length > 1) {
+          const tip = tFmt('mdbWordInMultipleDbsHelp', { n: dbs.length }) || `This word appears in ${dbs.length} databases. Click to see which ones.`;
+          const srcName = row && row._src ? row._src : '';
+          return `<span class="mdb-word-cell-wrap"><span class="mdb-word-cell-text">${esc(wordStr)}</span><button type="button" class="mdb-word-multidb-btn" data-mdb-action="show-word-dbs" data-mdb-word="${esc(wordStr)}" data-mdb-src="${esc(srcName)}" data-hover-help="${esc(tip)}" aria-label="${esc(tip)}"><img src="../assets/icons/links.svg" class="btn-icon btn-icon-xs" alt="" /><span>${dbs.length}</span></button></span>`;
+        }
+        return esc(wordStr);
+      }
       if (S.typeKey === 'wordbanks' && field.key === 'picture') {
         const picSrc = String(val).trim();
         if (!picSrc) return '<span class="cell-empty">—</span>';
@@ -2897,6 +3025,7 @@
     }
 
     function handleCellDblClick(e) {
+      if (e.target && e.target.closest && e.target.closest('.mdb-word-multidb-btn')) return;
       const td = e.target.closest('td.cell-editable');
       if (!td || td.classList.contains('cell-editing')) return;
       if (td.dataset.type === 'boolean') return;
@@ -3180,8 +3309,12 @@
         }
       }
 
+      if (S.typeKey === 'wordbanks' && key === 'word') {
+        _wordDbIndex = buildWordDbIndex('wordbanks');
+      }
       const field = S.schema.find(f => f.key === key) || { key, type, isLong };
-      td.innerHTML = renderCell(newVal, field);
+      const srcName = S.files[fi]?.name || '';
+      td.innerHTML = renderCell(newVal, field, { _src: srcName });
 
       if (advance) {
         const dir = typeof advance === 'string' ? advance : (shift ? 'left' : 'right');
@@ -3208,6 +3341,20 @@
       const menu = $('row-context-menu');
       if (!menu) return;
       _rcmTarget = { fi: Number(fi), ri: Number(ri) };
+
+      const rec = S.files[Number(fi)]?.records?.[Number(ri)];
+      const tableCols = S.schema.filter(f => f.type !== 'object' || isStructuredObjectField(S.typeKey, f.key));
+      const usageItem = $('rcm-word-usage');
+      if (usageItem) usageItem.style.display = S.typeKey === 'wordbanks' ? '' : 'none';
+      const expandItem = $('rcm-toggle-expand');
+      if (expandItem) {
+        const canExpand = rec ? hasExpandableContent(rec, tableCols) : false;
+        expandItem.style.display = canExpand ? '' : 'none';
+        const rowEl = document.querySelector(`tr[data-fi="${Number(fi)}"][data-ri="${Number(ri)}"]`);
+        const isExpanded = rowEl ? rowEl.classList.contains('row-expanded') : false;
+        const lbl = expandItem.querySelector('span');
+        if (lbl) lbl.textContent = isExpanded ? (t('mdbBtnCollapseRow') || 'Collapse Row') : (t('mdbBtnExpandRow') || 'Expand Row');
+      }
 
       menu.classList.remove('hidden');
       menu.style.visibility = 'hidden';
@@ -3253,6 +3400,34 @@
           const { fi, ri } = _rcmTarget;
           closeRowContextMenu();
           openEdit(fi, ri);
+        }
+      });
+
+      $('rcm-speak')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (_rcmTarget) {
+          const { fi, ri } = _rcmTarget;
+          closeRowContextMenu();
+          mdbSpeakRow(fi, ri);
+        }
+      });
+
+      $('rcm-toggle-expand')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (_rcmTarget) {
+          const { fi, ri } = _rcmTarget;
+          closeRowContextMenu();
+          const rowEl = document.querySelector(`tr[data-fi="${fi}"][data-ri="${ri}"]`);
+          if (rowEl) rowEl.classList.toggle('row-expanded');
+        }
+      });
+
+      $('rcm-word-usage')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (_rcmTarget) {
+          const { fi, ri } = _rcmTarget;
+          closeRowContextMenu();
+          openWordReverseLookup(fi, ri);
         }
       });
 
@@ -3313,8 +3488,19 @@
       document.addEventListener('contextmenu', (e) => {
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') {
           closeRowContextMenu();
+          closeFilePillContextMenu();
           return;
         }
+
+        const pillEl = e.target.closest('.file-pill[data-mdb-fi]');
+        if (pillEl && pillEl.dataset.mdbFi !== undefined) {
+          e.preventDefault();
+          e.stopPropagation();
+          closeRowContextMenu();
+          openFilePillContextMenu(e.clientX, e.clientY, pillEl.dataset.mdbFi);
+          return;
+        }
+        closeFilePillContextMenu();
 
         const rowEl = e.target.closest('tr[data-fi], .chip[data-fi]');
         if (rowEl && rowEl.dataset.fi !== undefined && rowEl.dataset.ri !== undefined) {
@@ -3334,6 +3520,87 @@
 
       window.addEventListener('scroll', closeRowContextMenu, true);
       window.addEventListener('resize', closeRowContextMenu);
+    }
+
+    let _fpcmTargetFi = null;
+
+    function openFilePillContextMenu(x, y, fi) {
+      const menu = $('file-pill-context-menu');
+      if (!menu) return;
+      const idx = Number(fi);
+      const file = S.files[idx];
+      if (!file) return;
+      _fpcmTargetFi = idx;
+
+      const dlBtn = $('fpcm-download');
+      if (dlBtn) dlBtn.style.display = file.status === 'loaded' ? '' : 'none';
+      const delBtn = $('fpcm-delete');
+      if (delBtn) delBtn.style.display = file.status !== 'loading' ? '' : 'none';
+
+      menu.classList.remove('hidden');
+      menu.style.visibility = 'hidden';
+      menu.style.left = '0px';
+      menu.style.top = '0px';
+
+      const menuWidth = menu.offsetWidth || 175;
+      const menuHeight = menu.offsetHeight || 115;
+      const pad = 10;
+      let posX = x;
+      let posY = y;
+      if (posX + menuWidth > window.innerWidth - pad) posX = Math.max(pad, window.innerWidth - menuWidth - pad);
+      if (posY + menuHeight > window.innerHeight - pad) posY = Math.max(pad, window.innerHeight - menuHeight - pad);
+
+      menu.style.left = `${posX}px`;
+      menu.style.top = `${posY}px`;
+      menu.style.visibility = 'visible';
+    }
+
+    function closeFilePillContextMenu() {
+      const menu = $('file-pill-context-menu');
+      if (menu) {
+        menu.classList.add('hidden');
+        menu.style.visibility = 'hidden';
+      }
+      _fpcmTargetFi = null;
+    }
+
+    function initFilePillContextMenu() {
+      const menu = $('file-pill-context-menu');
+      if (!menu || menu._initDone) return;
+      menu._initDone = true;
+
+      $('fpcm-rename')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (_fpcmTargetFi !== null) {
+          const fi = _fpcmTargetFi;
+          closeFilePillContextMenu();
+          renameDBFile(fi);
+        }
+      });
+
+      $('fpcm-download')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (_fpcmTargetFi !== null) {
+          const fi = _fpcmTargetFi;
+          closeFilePillContextMenu();
+          downloadFile(fi);
+        }
+      });
+
+      $('fpcm-delete')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (_fpcmTargetFi !== null) {
+          const fi = _fpcmTargetFi;
+          closeFilePillContextMenu();
+          deleteDBFile(fi);
+        }
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!menu.contains(e.target)) closeFilePillContextMenu();
+      });
+      window.addEventListener('scroll', closeFilePillContextMenu, true);
+      window.addEventListener('resize', closeFilePillContextMenu);
     }
 
     function updateCount(shown) {
@@ -7466,6 +7733,177 @@
     }
 
     // ─────────────────────────────────────────────────────────────────────
+    // RENAME DATABASE FILE
+    // ─────────────────────────────────────────────────────────────────────
+    async function renameDBFile(fi) {
+      const file = S.files[fi];
+      if (!file) return;
+      if (S.typeKey === 'criteria' && file.name === 'correction-criteria.js') {
+        showToast(t('mdbErrDefaultCannotRename') || 'Default correction-criteria.js cannot be renamed.', true);
+        return;
+      }
+      if (S.typeKey === 'scales' && file.name === 'grade-scale-models.js') {
+        showToast(t('mdbErrDefaultCannotRename') || 'Default grade-scale-models.js cannot be renamed.', true);
+        return;
+      }
+      if (S.typeKey === 'chips' && file.name === 'correction-criteria.js') {
+        showToast(t('mdbErrDefaultCannotRename') || 'Default correction-criteria.js cannot be renamed.', true);
+        return;
+      }
+
+      const rawInput = await showPrompt(
+        tFmt('mdbPromptRenameFile', { name: file.name }) || `Rename "${file.name}" to:`,
+        file.name
+      );
+      if (rawInput === null) return;
+      let newName = String(rawInput).trim();
+      if (!newName) return;
+
+      const oldExtMatch = file.name.match(/\.(js|json)$/i);
+      if (oldExtMatch && !/\.(js|json)$/i.test(newName)) {
+        newName += oldExtMatch[0].toLowerCase();
+      }
+      if (newName === file.name) return;
+
+      const conflict = S.files.some((f, idx) => idx !== fi && f.name.toLowerCase() === newName.toLowerCase());
+      if (conflict) {
+        showToast(t('mdbErrRenameExists') || 'A file with that name already exists.', true);
+        return;
+      }
+
+      const oldName = file.name;
+      if (typeof Desktop !== 'undefined' && Desktop.isElectron() && typeof Desktop.renameFile === 'function') {
+        try {
+          const def = getTypeDef(S.typeKey);
+          const result = await Desktop.renameFile(def.target, oldName, newName);
+          if (result && result.ok === false) {
+            showToast((t('mdbErrRenameFailed') || 'Rename failed: ') + (result.error || ''), true);
+            return;
+          }
+          if (result && result.filename) newName = result.filename;
+        } catch (err) {
+          showToast((t('mdbErrRenameFailed') || 'Rename failed: ') + (err && err.message ? err.message : String(err)), true);
+          return;
+        }
+      }
+
+      file.name = newName;
+      delete typeCache[S.typeKey];
+      if (_gsc[S.typeKey] && Object.prototype.hasOwnProperty.call(_gsc[S.typeKey], oldName)) {
+        _gsc[S.typeKey][newName] = _gsc[S.typeKey][oldName];
+        delete _gsc[S.typeKey][oldName];
+      }
+      if (S.filters['_srcMulti'] instanceof Set && S.filters['_srcMulti'].has(oldName)) {
+        S.filters['_srcMulti'].delete(oldName);
+        S.filters['_srcMulti'].add(newName);
+      }
+      if (S.activeFile === oldName) S.activeFile = newName;
+
+      renderFilePills();
+      renderFilterBar();
+      renderTable();
+
+      if (S.typeKey === 'criteria' || S.typeKey === 'scales' || S.typeKey === 'chips') {
+        try {
+          if (typeof BroadcastChannel !== 'undefined') {
+            const chName = S.typeKey === 'criteria' ? 'cmt-criteria' : (S.typeKey === 'scales' ? 'cmt-scales' : 'cmt-chips');
+            const evType = S.typeKey === 'criteria' ? 'criteria-updated' : (S.typeKey === 'scales' ? 'scales-updated' : 'chips-updated');
+            const ch = new BroadcastChannel(chName);
+            ch.postMessage({ type: evType, filename: newName, timestamp: Date.now() });
+            ch.close();
+          }
+        } catch (_) {}
+      }
+      showToast(tFmt('mdbToastRenamedFile', { name: newName }) || `Renamed to ${newName}`);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    // LIVE REFRESH / EXTERNAL DATA SYNC
+    // ─────────────────────────────────────────────────────────────────────
+    async function mdbRefreshDatabaseType(typeKey, opts = {}) {
+      const def = getTypeDef(typeKey);
+      if (!def) return;
+      delete typeCache[typeKey];
+      delete _gsc[typeKey];
+
+      if (typeof Desktop === 'undefined' || !Desktop.isElectron()) return;
+
+      if (S.typeKey !== typeKey) {
+        if (opts.switchToType) {
+          await selectType(typeKey);
+          if (opts.activateFilename && S.files.some(f => f.name === opts.activateFilename)) {
+            await toggleSource(opts.activateFilename);
+          }
+          return;
+        }
+        try {
+          const listResult = await Desktop.listFiles(def.target, { extensions: ['.js', '.json'] });
+          const listEntries = _normalizeFileList(listResult);
+          S.counts[typeKey] = listEntries.length;
+          updateSidebarCount(typeKey);
+        } catch (_) {}
+        return;
+      }
+
+      const prevSelected = (S.filters['_srcMulti'] instanceof Set)
+        ? new Set(S.filters['_srcMulti'])
+        : new Set();
+      if (opts.activateFilename) {
+        prevSelected.add(opts.activateFilename);
+      }
+
+      const listResult = await Desktop.listFiles(def.target, { extensions: ['.js', '.json'] });
+      const listEntries = _normalizeFileList(listResult);
+      S.files = listEntries.map(fi => {
+        const name = typeof fi === 'string' ? fi : fi.filename;
+        const size = (typeof fi === 'object' && fi) ? (fi.size || 0) : 0;
+        return { name, varName: null, records: [], status: 'pending', size };
+      });
+      S.counts[typeKey] = S.files.length;
+      updateSidebarCount(typeKey);
+
+      const nextSelected = new Set();
+      prevSelected.forEach(name => {
+        if (S.files.some(f => f.name === name)) nextSelected.add(name);
+      });
+      S.filters['_srcMulti'] = nextSelected;
+
+      const toLoad = [];
+      S.files.forEach((f, idx) => {
+        if (nextSelected.has(f.name)) toLoad.push(loadFileContent(idx, def));
+      });
+      if (toLoad.length) await Promise.all(toLoad);
+
+      S.schema = buildSchema(getAllRecords());
+      renderFilePills();
+      renderFilterBar();
+      renderTable();
+      updateCount(getDisplayRecords().length);
+    }
+    window.mdbRefreshDatabaseType = mdbRefreshDatabaseType;
+
+    function initDataChangedSync() {
+      if (window._mdbDataSyncInit) return;
+      window._mdbDataSyncInit = true;
+      if (typeof Desktop === 'undefined' || typeof Desktop.onDataChanged !== 'function') return;
+      const timers = {};
+      Desktop.onDataChanged((payload) => {
+        if (!payload || !payload.target) return;
+        const def = TYPE_DEFS.find(d => d.target === payload.target);
+        if (!def) return;
+        if (timers[def.key]) clearTimeout(timers[def.key]);
+        timers[def.key] = setTimeout(() => {
+          delete timers[def.key];
+          const shouldActivate = S.typeKey === def.key && payload.filename && payload.action !== 'delete-file';
+          mdbRefreshDatabaseType(def.key, {
+            switchToType: false,
+            activateFilename: shouldActivate ? payload.filename : undefined
+          }).catch(() => {});
+        }, 180);
+      });
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
     // MERGE FILES
     // ─────────────────────────────────────────────────────────────────────
     function openMerge() {
@@ -8699,6 +9137,7 @@ Rules:
                 subWrap.innerHTML = '<label class="cmt-wiz-label">' + ctx.escHtml(t('mdbWizFileTypeLabel') || 'File Type') + '</label>';
                 const sel = document.createElement('select');
                 sel.className = 'cmt-wiz-select';
+                sel.setAttribute('data-hover-help', t('hhMdbWizFileType') || 'Choose the exact file format for your exported database.');
                 opts.forEach(o => {
                   const opt = document.createElement('option');
                   opt.value = o.id;
@@ -8783,6 +9222,7 @@ Rules:
                 availCols.forEach(f => {
                   const lbl = document.createElement('label');
                   lbl.style.cssText = 'display:flex;align-items:center;gap:7px;font-size:0.84rem;font-weight:600;cursor:pointer;';
+                  lbl.setAttribute('data-hover-help', t('hhMdbWizColToggle') || 'Include or exclude this column in the exported file.');
                   const cb = document.createElement('input');
                   cb.type = 'checkbox';
                   cb.value = f.key;
@@ -8802,6 +9242,7 @@ Rules:
                 if (multiFile) {
                   const lbl = document.createElement('label');
                   lbl.style.cssText = 'display:flex;align-items:center;gap:7px;font-size:0.84rem;font-weight:600;cursor:pointer;color:#475569;';
+                  lbl.setAttribute('data-hover-help', t('hhMdbWizSourceFileToggle') || 'Include a column showing which source file each record came from.');
                   const cb = document.createElement('input');
                   cb.type = 'checkbox';
                   cb.value = '_src';
@@ -8834,6 +9275,7 @@ Rules:
                 titleBox.innerHTML = '<label class="cmt-wiz-label">' + ctx.escHtml(t('mdbWizCardHeadingLabel') || 'Main Heading on Each Card') + '</label>';
                 const sel = document.createElement('select');
                 sel.className = 'cmt-wiz-select';
+                sel.setAttribute('data-hover-help', t('hhMdbWizCardHeading') || 'Choose which field is displayed as the main heading on each exported card.');
                 availCols.forEach(f => {
                   const opt = document.createElement('option');
                   opt.value = f.key;
