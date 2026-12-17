@@ -28,7 +28,7 @@
     'sourceLanguage', 'caseMode', 'inflectionMode', 'commonWordTier',
     'minLength', 'minOccurrences', 'maxOccurrences', 'maxPercentage',
     'minPercentile', 'maxPercentile', 'maxWords', 'excludeContractions',
-    'excludeWords', 'excludeRules', 'excludeChars', 'includeExample', 'sortBy'
+    'excludeWords', 'excludeRules', 'excludeChars', 'includeExample', 'maxExamples', 'sortBy'
   ];
 
   function loadSavedPrefs() {
@@ -106,6 +106,7 @@
       excludeBankWordsSet: null,
       existingFilesLoaded: false,
       includeExample: savedPrefs.includeExample !== undefined ? Boolean(savedPrefs.includeExample) : true,
+      maxExamples: (typeof savedPrefs.maxExamples === 'number' && savedPrefs.maxExamples >= 1) ? Math.min(50, Math.round(savedPrefs.maxExamples)) : 1,
       sortBy: initialSort,
       theme: '',
       analysis: null,
@@ -162,8 +163,12 @@
       if (!state.rawText) {
         state.analysis = null;
         state.selectedKeys = null;
+        state.aiSpellIssues = {};
+        state.aiSpellFilterOnly = false;
         return;
       }
+      state.aiSpellIssues = {};
+      state.aiSpellFilterOnly = false;
       var res = root.DocumentWordbankExtractor.analyzeTextToWordbank(state.rawText, {
         passageStart: state.passageStart,
         passageEnd: state.passageEnd,
@@ -185,6 +190,7 @@
         excludeChars: state.excludeChars,
         excludeExistingWordsSet: state.excludeBankWordsSet,
         includeExample: state.includeExample,
+        maxExamples: state.maxExamples,
         sortBy: state.sortBy === 'ai_relevance' ? 'frequency_desc' : state.sortBy,
         theme: state.theme
       });
@@ -581,7 +587,16 @@
 
                   '<div class="dwb-checks-row">' +
                     '<label class="dwb-check-lbl" data-hover-help="' + esc(tr('hhDocWbExcludeContractions', 'Skip common contractions and elisions such as don\'t, it\'s, or l\'.')) + '"><input type="checkbox" id="dwb-opt-contractions"' + (state.excludeContractions ? ' checked' : '') + ' /> ' + esc(tr('docWbOptExcludeContractions', 'Exclude contractions (don\'t, it\'s, l\'...)')) + '</label>' +
-                    '<label class="dwb-check-lbl" data-hover-help="' + esc(tr('hhDocWbIncludeExample', 'Extract a real sentence from the document as an example for each word.')) + '"><input type="checkbox" id="dwb-opt-ex"' + (state.includeExample ? ' checked' : '') + ' /> ' + esc(tr('docWbOptExample', 'Include example sentence from text')) + '</label>' +
+                    '<div class="dwb-ex-opt-group">' +
+                      '<label class="dwb-check-lbl" data-hover-help="' + esc(tr('hhDocWbIncludeExample', 'Extract a real sentence from the document as an example for each word.')) + '"><input type="checkbox" id="dwb-opt-ex"' + (state.includeExample ? ' checked' : '') + ' /> ' + esc(tr('docWbOptExample', 'Include example sentence from text')) + '</label>' +
+                      '<label class="dwb-inline-num-lbl" data-hover-help="' + esc(tr('hhDocWbMaxExamples', 'Maximum number of distinct example sentences extracted per word when a word appears multiple times.')) + '">' +
+                        '<span>' + esc(tr('docWbOptMaxExamples', 'Max / word')) + '</span>' +
+                        '<input type="number" id="dwb-opt-maxex" min="1" max="50" value="' + esc(state.maxExamples) + '"' + (state.includeExample ? '' : ' disabled') + ' />' +
+                      '</label>' +
+                    '</div>' +
+                    '<div class="dwb-inline-warn" id="dwb-opt-maxex-warn"' + (state.includeExample && state.maxExamples > 5 ? '' : ' hidden') + '>' +
+                      esc(tr('docWbWarnMaxExamples', 'Warning: more than 5 examples per word will inflate the database.')) +
+                    '</div>' +
                   '</div>' +
                 '</div>' +
 
@@ -599,6 +614,7 @@
                         '<span>' + esc(tr('docWbAiTitle', 'AI Term Filter & Sorter')) + '</span>' +
                       '</div>' +
                       '<div class="dwb-ai-header-actions">' +
+                        '<button type="button" class="btn btn-secondary btn-xs" id="dwb-ai-check-btn" data-dev-feature="aiDocumentWordbank" data-hover-help="' + esc(tr('hhDocWbAiCheckSpell', 'Use local AI to check selected words for misspellings or truncated stems and suggest corrections.')) + '">' + esc(tr('docWbAiCheckBtn', 'AI Check')) + '</button>' +
                         '<button type="button" class="btn btn-secondary btn-xs" id="dwb-ai-combine-roots-btn" data-hover-help="' + esc(tr('hhDocWbAiCombineRoots', 'Use local AI with similarity clustering to merge root & prefix/suffix families (e.g. happy, unhappy, happiness).')) + '">' + esc(tr('docWbAiCombineRootsBtn', 'Combine Roots (AI)')) + '</button>' +
                         '<button type="button" class="btn btn-secondary btn-xs" id="dwb-ai-model-btn" data-hover-help="' + esc(tr('hhDocWbAiModel', 'Open the Local AI Model Manager to select or download an offline SLM.')) + '">' + esc(tr('docWbAiModelBtn', 'AI Model')) + '</button>' +
                       '</div>' +
@@ -651,6 +667,7 @@
                   '</div>' +
                   '<div class="dwb-preview-toolbar">' +
                     '<input type="text" id="dwb-preview-search" class="dwb-search-input" placeholder="' + esc(tr('docWbSearchPlaceholder', 'Filter words...')) + '" value="' + esc(state.searchQuery) + '" data-hover-help="' + esc(tr('hhDocWbPreviewSearch', 'Filter the extracted word table below by typing part of a word.')) + '" />' +
+                    '<button type="button" class="btn btn-secondary btn-sm" id="dwb-spell-filter-btn" style="display:none;"></button>' +
                     '<button type="button" class="btn btn-secondary btn-sm" id="dwb-combine-roots-btn" data-hover-help="' + esc(tr('docWbCombineRootsTitle', 'Combine words sharing the same root (e.g. marry, marrying, married, marriage)')) + '">' + esc(tr('docWbCombineRootsBtn', 'Combine Roots')) + '</button>' +
                     '<button type="button" class="btn btn-secondary btn-sm" id="dwb-sel-all" data-hover-help="' + esc(tr('hhDocWbSelAll', 'Select all currently visible words for export.')) + '">' + esc(tr('mdbBtnSelectAll', 'Select All')) + '</button>' +
                     '<button type="button" class="btn btn-secondary btn-sm" id="dwb-sel-none" data-hover-help="' + esc(tr('hhDocWbSelNone', 'Deselect all currently visible words.')) + '">' + esc(tr('mdbBtnNone', 'None')) + '</button>' +
@@ -731,6 +748,9 @@
               if (state.aiFilterOnly && state.aiScores) {
                 visible = visible.filter(function (e) { return Boolean(state.aiScores[e.word]); });
               }
+              if (state.aiSpellFilterOnly && state.aiSpellIssues) {
+                visible = visible.filter(function (e) { return Boolean(state.aiSpellIssues[String(e.word || '').toLowerCase()]); });
+              }
               var q = (state.searchQuery || '').trim().toLowerCase();
               if (q) {
                 visible = visible.filter(function (e) { return e.word.toLowerCase().indexOf(q) !== -1; });
@@ -738,11 +758,22 @@
               return visible;
             }
 
+            function isSuspiciousWord(entry, commonDict) {
+              var w = String((entry && entry.word) || '').trim().toLowerCase();
+              if (!w) return false;
+              if (/(.)\1\1/.test(w) || w.length > 26) return true;
+              if (entry._unattestedLemma && !(commonDict && commonDict.has(w))) return true;
+              return false;
+            }
+
             function renderRows() {
               var entries = state.analysis ? state.analysis.entries : [];
               if (!state.selectedKeys) {
                 state.selectedKeys = new Set(entries.map(function (e) { return e.word; }));
               }
+              var commonDict = (root.DocumentWordbankFilters && typeof root.DocumentWordbankFilters.getCommonWordSet === 'function')
+                ? root.DocumentWordbankFilters.getCommonWordSet(state.sourceLanguage || 'en', 'all')
+                : null;
               var visible = getVisibleEntries();
               var limit = 250;
               var slice = visible.slice(0, limit);
@@ -752,22 +783,48 @@
                 var checked = state.selectedKeys.has(e.word) ? ' checked' : '';
                 var aiScore = (state.aiScores && state.aiScores[e.word]) ? state.aiScores[e.word] : 0;
                 var aiBadgeHtml = aiScore ? (' <span class="dwb-ai-badge">' + esc(aiScore) + '%</span>') : '';
+                var spellIssue = (state.aiSpellIssues && state.aiSpellIssues[e.word.toLowerCase()]) ? state.aiSpellIssues[e.word.toLowerCase()] : null;
+                var spellBadgeHtml = spellIssue
+                  ? (' <button type="button" class="dwb-ai-spell-badge" data-ai-spell-word="' + esc(e.word) + '" title="' + esc(spellIssue.reason || tr('docWbAiSpellDefaultReason', 'Possible misspelling')) + '">' + esc(tr('docWbAiSpellFlag', 'Fix?')) + '</button>')
+                  : '';
+                var warnBadgeHtml = (!spellIssue && isSuspiciousWord(e, commonDict))
+                  ? (' <span class="dwb-warn-badge" title="' + esc(tr('docWbCheckWordTip', 'Unusual or unverified word form — check spelling before importing')) + '">' + esc(tr('docWbCheckWordBadge', 'Check?')) + '</span>')
+                  : '';
                 var formsHtml = '';
                 if (Array.isArray(e.otherForms) && e.otherForms.length) {
                   var formsPreview = e.otherForms.slice(0, 3).join(', ') + (e.otherForms.length > 3 ? ', ...' : '');
                   formsHtml = ' <span class="dwb-forms-badge" title="' + esc(e.otherForms.join(', ')) + '">+' + esc(e.otherForms.length) + ': ' + esc(formsPreview) + '</span>';
                 }
+                var exList = Array.isArray(e.exampleSentence)
+                  ? e.exampleSentence
+                  : (e.exampleSentence ? [e.exampleSentence] : []);
+                var exCellHtml = exList.length
+                  ? (esc(exList[0]) + (exList.length > 1 ? ' <span class="dwb-ex-count-badge" title="' + esc(exList.join('\n')) + '">+' + (exList.length - 1) + '</span>' : ''))
+                  : '';
                 html += '<tr>' +
                   '<td><input type="checkbox" class="dwb-row-chk" data-word="' + esc(e.word) + '"' + checked + ' /></td>' +
-                  '<td><strong>' + esc(e.word) + '</strong>' + aiBadgeHtml + formsHtml + '</td>' +
+                  '<td><strong>' + esc(e.word) + '</strong>' + spellBadgeHtml + warnBadgeHtml + aiBadgeHtml + formsHtml + '</td>' +
                   '<td>' + esc(e.occurrences) + '</td>' +
                   '<td>' + esc(e.percentage.toFixed(2)) + '%</td>' +
                   '<td>' + esc(e.percentile.toFixed(1)) + '</td>' +
-                  '<td class="dwb-ex-cell">' + esc(e.exampleSentence || '') + '</td>' +
+                  '<td class="dwb-ex-cell"' + (exList.length > 1 ? ' title="' + esc(exList.join('\n')) + '"' : '') + '>' + exCellHtml + '</td>' +
                   '<td><button type="button" class="dwb-row-exclude-btn" data-exclude-word="' + esc(e.word) + '" title="' + esc(tr('docWbQuickExcludeTitle', 'Add to Exclude Words')) + '"><img src="../assets/icons/close.svg" class="btn-icon btn-icon-xs" alt="" /></button></td>' +
                 '</tr>';
               }
               tbody.innerHTML = html;
+              var spellFilterBtn = wrap.querySelector('#dwb-spell-filter-btn');
+              if (spellFilterBtn) {
+                var spellFlagCount = state.aiSpellIssues ? Object.keys(state.aiSpellIssues).length : 0;
+                if (spellFlagCount > 0) {
+                  spellFilterBtn.style.display = '';
+                  spellFilterBtn.textContent = tr('mdbFlaggedOnlyBtn', 'Flagged only') + ' (' + spellFlagCount + ')';
+                  spellFilterBtn.classList.toggle('btn-primary', Boolean(state.aiSpellFilterOnly));
+                  spellFilterBtn.classList.toggle('btn-secondary', !state.aiSpellFilterOnly);
+                } else {
+                  spellFilterBtn.style.display = 'none';
+                  state.aiSpellFilterOnly = false;
+                }
+              }
               if (tokensEl) tokensEl.textContent = state.analysis ? state.analysis.totalTokens.toLocaleString() : '0';
               if (uniqueEl) uniqueEl.textContent = entries.length.toLocaleString();
               if (filteredEl) filteredEl.textContent = (state.analysis && state.analysis.filteredOutCount != null) ? state.analysis.filteredOutCount.toLocaleString() : '0';
@@ -892,6 +949,16 @@
               state.excludeChars = wrap.querySelector('#dwb-opt-excludechars').value;
               state.excludeContractions = wrap.querySelector('#dwb-opt-contractions').checked;
               state.includeExample = wrap.querySelector('#dwb-opt-ex').checked;
+              var maxExInput = wrap.querySelector('#dwb-opt-maxex');
+              var maxExWarn = wrap.querySelector('#dwb-opt-maxex-warn');
+              if (maxExInput) {
+                var parsedMaxEx = parseInt(maxExInput.value, 10);
+                state.maxExamples = (isNaN(parsedMaxEx) || parsedMaxEx < 1) ? 1 : Math.min(50, parsedMaxEx);
+                maxExInput.disabled = !state.includeExample;
+              }
+              if (maxExWarn) {
+                maxExWarn.hidden = !(state.includeExample && state.maxExamples > 5);
+              }
               if (prevLang !== state.sourceLanguage || document.activeElement === rulesInput) {
                 renderPresetChips();
               }
@@ -1288,8 +1355,17 @@
                   state.analysis.entries.push(copy);
                   byWord.set(copy.word, copy);
                   newlyAdded++;
-                } else if (!existing.exampleSentence && item.exampleSentence) {
-                  existing.exampleSentence = item.exampleSentence;
+                } else if (item.exampleSentence) {
+                  var curArr = Array.isArray(existing.exampleSentence)
+                    ? existing.exampleSentence.slice()
+                    : (existing.exampleSentence ? [existing.exampleSentence] : []);
+                  var addArr = Array.isArray(item.exampleSentence) ? item.exampleSentence : [item.exampleSentence];
+                  var maxExCap = Math.max(1, state.maxExamples || 1);
+                  addArr.forEach(function (s) {
+                    if (s && curArr.indexOf(s) === -1 && curArr.length < maxExCap) curArr.push(s);
+                  });
+                  if (curArr.length === 1) existing.exampleSentence = curArr[0];
+                  else if (curArr.length > 1) existing.exampleSentence = curArr;
                 }
                 if (!state.aiScores[item.word] || score > state.aiScores[item.word]) {
                   state.aiScores[item.word] = score;
@@ -1338,6 +1414,7 @@
                   sourceLanguage: state.sourceLanguage,
                   caseMode: state.caseMode,
                   includeExample: state.includeExample,
+                  maxExamples: state.maxExamples,
                   theme: state.theme
                 });
 
@@ -1395,6 +1472,7 @@
                   sourceLanguage: state.sourceLanguage,
                   caseMode: state.caseMode,
                   includeExample: state.includeExample,
+                  maxExamples: state.maxExamples,
                   theme: state.theme
                 });
 
@@ -1539,6 +1617,10 @@
                 recomputeAnalysis(state);
                 var candidates = state.analysis ? state.analysis.entries.slice() : [];
                 if (!candidates.length) return;
+                // Prioritize higher-frequency words in earlier batches so early results/stop have the best coverage
+                candidates.sort(function (a, b) {
+                  return (b.occurrences || 0) - (a.occurrences || 0);
+                });
 
                 state.aiRunning = true;
                 state.aiScores = {};
@@ -1547,6 +1629,7 @@
                 state.aiStatusText = tr('docWbAiStarting', 'Preparing local AI...');
                 syncAiUI();
 
+                var lastBatchRenderAt = 0;
                 try {
                   var excerpt = (state.analysis && state.analysis.entries && state.rawText) ? state.rawText.slice(0, 400) : '';
                   var res = await root.DocumentWordbankAi.scoreEntries(candidates, {
@@ -1562,13 +1645,18 @@
                       syncAiUI();
                     },
                     onBatchResult: function (batchScores, allScores) {
+                      if (!batchScores || Object.keys(batchScores).length === 0) return;
                       state.aiScores = Object.assign({}, allScores);
-                      if (Object.keys(batchScores).length > 0 && state.sortBy !== 'ai_relevance') {
+                      if (state.sortBy !== 'ai_relevance') {
                         state.sortBy = 'ai_relevance';
                         if (sortSel) sortSel.value = 'ai_relevance';
                       }
-                      applyAiSort(state.analysis.entries, state);
-                      renderRows();
+                      var now = Date.now();
+                      if (now - lastBatchRenderAt >= 350) {
+                        lastBatchRenderAt = now;
+                        applyAiSort(state.analysis.entries, state);
+                        renderRows();
+                      }
                     }
                   });
 
@@ -1597,6 +1685,14 @@
               });
             }
 
+            var aiCheckBtn = wrap.querySelector('#dwb-ai-check-btn');
+            var spellFilterBtnEl = wrap.querySelector('#dwb-spell-filter-btn');
+            if (spellFilterBtnEl) {
+              spellFilterBtnEl.addEventListener('click', function () {
+                state.aiSpellFilterOnly = !state.aiSpellFilterOnly;
+                renderRows();
+              });
+            }
             var aiCombineBtn = wrap.querySelector('#dwb-ai-combine-roots-btn');
             var detCombineBtn = wrap.querySelector('#dwb-combine-roots-btn');
 
@@ -1670,6 +1766,183 @@
                 applyCombinedEntriesResult(nextAll, res.mergedGroups, res.combinedWords);
               });
             }
+
+            if (aiCheckBtn) {
+              aiCheckBtn.addEventListener('click', async function () {
+                if (state.aiRunning || !isAiFeatureEnabled()) return;
+                if (!root.DocumentWordbankAi || typeof root.DocumentWordbankAi.checkWordsSpelling !== 'function') return;
+                var selected = getExportableEntries(state);
+                if (!selected.length) {
+                  if (typeof root.showToast === 'function') root.showToast(tr('docWbErrNoSelected', 'Please select at least one word to save.'), true);
+                  return;
+                }
+                state.aiRunning = true;
+                state.aiAbortController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                state.aiProgress = { done: 0, total: selected.length, matched: 0 };
+                state.aiStatusText = tr('docWbAiStarting', 'Preparing local AI...');
+                syncAiUI();
+
+                try {
+                  var res = await root.DocumentWordbankAi.checkWordsSpelling(selected, {
+                    sourceLanguage: state.sourceLanguage,
+                    signal: state.aiAbortController ? state.aiAbortController.signal : undefined,
+                    onBatchProgress: function (p) {
+                      state.aiProgress = { done: p.evaluated, total: p.total, matched: p.matched };
+                      state.aiStatusText =
+                        tr('docWbAiBatchLabel', 'Batch') + ' ' + p.batchIndex + '/' + p.totalBatches +
+                        ' · ' + p.matched + ' ' + tr('docWbAiSpellFlaggedCount', 'flagged');
+                      syncAiUI();
+                    }
+                  });
+                  if (!res.ok) {
+                    state.aiStatusText = res.error || tr('docWbAiErrFailed', 'AI analysis failed.');
+                    if (typeof root.showToast === 'function') root.showToast(state.aiStatusText, true);
+                  } else {
+                    state.aiSpellIssues = res.issuesByWord || {};
+                    state.aiProgress = { done: selected.length, total: selected.length, matched: res.flaggedCount };
+                    state.aiStatusText = (res.aborted ? tr('docWbAiStopped', 'Stopped') + ' · ' : '') +
+                      res.flaggedCount + ' ' + tr('docWbAiSpellFlaggedCount', 'flagged');
+                    renderRows();
+                    if (typeof root.showToast === 'function') {
+                      root.showToast(res.flaggedCount > 0
+                        ? (res.flaggedCount + ' ' + tr('docWbAiSpellToastFound', 'word(s) flagged for spelling review.'))
+                        : tr('docWbAiSpellToastClean', 'All selected words look good!'), false);
+                    }
+                  }
+                } catch (err) {
+                  state.aiStatusText = (err && err.message) ? err.message : String(err);
+                } finally {
+                  state.aiRunning = false;
+                  state.aiAbortController = null;
+                  syncAiUI();
+                }
+              });
+            }
+
+            var _spellPopEl = null;
+            function closeSpellPopover() {
+              if (_spellPopEl) {
+                _spellPopEl.remove();
+                _spellPopEl = null;
+              }
+            }
+
+            function applySpellCorrection(oldWord, newWord) {
+              if (!state.analysis || !Array.isArray(state.analysis.entries)) return;
+              var oldLow = String(oldWord || '').trim().toLowerCase();
+              var nextWord = String(newWord || '').trim();
+              if (!oldLow || !nextWord) return;
+              var nextLow = nextWord.toLowerCase();
+              var entries = state.analysis.entries;
+              var srcIdx = entries.findIndex(function (e) { return e && String(e.word || '').toLowerCase() === oldLow; });
+              if (srcIdx === -1) return;
+              var srcEntry = entries[srcIdx];
+              var existingIdx = entries.findIndex(function (e, idx) { return idx !== srcIdx && e && String(e.word || '').toLowerCase() === nextLow; });
+
+              if (existingIdx !== -1) {
+                var target = entries[existingIdx];
+                target.occurrences = (Number(target.occurrences) || 0) + (Number(srcEntry.occurrences) || 0);
+                target.percentage = Math.round(((Number(target.percentage) || 0) + (Number(srcEntry.percentage) || 0)) * 10000) / 10000;
+                if (srcEntry.exampleSentence) {
+                  var curEx = Array.isArray(target.exampleSentence) ? target.exampleSentence.slice() : (target.exampleSentence ? [target.exampleSentence] : []);
+                  var addEx = Array.isArray(srcEntry.exampleSentence) ? srcEntry.exampleSentence : [srcEntry.exampleSentence];
+                  addEx.forEach(function (s) { if (s && curEx.indexOf(s) === -1) curEx.push(s); });
+                  target.exampleSentence = curEx.length === 1 ? curEx[0] : (curEx.length > 1 ? curEx : undefined);
+                }
+                entries.splice(srcIdx, 1);
+                if (state.selectedKeys) {
+                  state.selectedKeys.delete(srcEntry.word);
+                  state.selectedKeys.add(target.word);
+                }
+              } else {
+                var prevWord = srcEntry.word;
+                srcEntry.word = nextWord;
+                if (state.selectedKeys && state.selectedKeys.has(prevWord)) {
+                  state.selectedKeys.delete(prevWord);
+                  state.selectedKeys.add(nextWord);
+                }
+                if (state.aiScores && state.aiScores[prevWord]) {
+                  state.aiScores[nextWord] = state.aiScores[prevWord];
+                  delete state.aiScores[prevWord];
+                }
+              }
+              if (state.aiSpellIssues) delete state.aiSpellIssues[oldLow];
+              renderRows();
+            }
+
+            tbody.addEventListener('click', function (ev) {
+              var badge = ev.target.closest('.dwb-ai-spell-badge');
+              if (!badge) return;
+              ev.stopPropagation();
+              var w = badge.getAttribute('data-ai-spell-word') || '';
+              var issue = state.aiSpellIssues ? state.aiSpellIssues[w.toLowerCase()] : null;
+              if (!issue) return;
+              closeSpellPopover();
+
+              var pop = document.createElement('div');
+              pop.className = 'dwb-spell-popover';
+              pop.setAttribute('role', 'dialog');
+
+              var sugsHtml = (issue.suggestions && issue.suggestions.length)
+                ? issue.suggestions.map(function (s) {
+                    return '<button type="button" class="dwb-spell-sug-btn" data-spell-apply="' + esc(s) + '">' + esc(s) + '</button>';
+                  }).join('')
+                : '<span class="dwb-spell-none">' + esc(tr('docWbAiSpellNoSug', 'No suggestions')) + '</span>';
+
+              pop.innerHTML =
+                '<div class="dwb-spell-pop-hd">' +
+                  '<span>' + esc(issue.word) + '</span>' +
+                  '<button type="button" class="dwb-row-exclude-btn" data-spell-close="1" title="' + esc(tr('mdbBtnClose', 'Close')) + '">' + api.iconHtml('close.svg', 'btn-icon btn-icon-xs') + '</button>' +
+                '</div>' +
+                '<div class="dwb-spell-pop-reason">' + esc(issue.reason) + '</div>' +
+                '<div class="dwb-spell-pop-sugs">' + sugsHtml + '</div>' +
+                '<div class="dwb-spell-pop-ft">' +
+                  '<button type="button" class="btn btn-secondary btn-xs" data-spell-dismiss="1">' + esc(tr('docWbAiSpellIgnore', 'Ignore')) + '</button>' +
+                '</div>';
+
+              document.body.appendChild(pop);
+              _spellPopEl = pop;
+              state._closeSpellPop = closeSpellPopover;
+
+              var r = badge.getBoundingClientRect();
+              var pw = pop.offsetWidth || 230;
+              var ph = pop.offsetHeight || 130;
+              var left = r.left;
+              var top = r.bottom + 6;
+              if (left + pw > window.innerWidth - 10) left = Math.max(10, window.innerWidth - pw - 10);
+              if (top + ph > window.innerHeight - 10) top = Math.max(10, r.top - ph - 6);
+              pop.style.left = Math.round(left) + 'px';
+              pop.style.top = Math.round(top) + 'px';
+
+              pop.addEventListener('click', function (pev) {
+                if (pev.target.closest('[data-spell-close]')) {
+                  pev.stopPropagation();
+                  closeSpellPopover();
+                  return;
+                }
+                if (pev.target.closest('[data-spell-dismiss]')) {
+                  pev.stopPropagation();
+                  if (state.aiSpellIssues) delete state.aiSpellIssues[w.toLowerCase()];
+                  closeSpellPopover();
+                  renderRows();
+                  return;
+                }
+                var sugBtn = pev.target.closest('[data-spell-apply]');
+                if (sugBtn) {
+                  pev.stopPropagation();
+                  var chosen = sugBtn.getAttribute('data-spell-apply') || '';
+                  closeSpellPopover();
+                  applySpellCorrection(w, chosen);
+                }
+              });
+            });
+
+            state._spellPopDocClick = function (ev) {
+              if (_spellPopEl && !_spellPopEl.contains(ev.target) && !ev.target.closest('.dwb-ai-spell-badge')) {
+                closeSpellPopover();
+              }
+            };
+            document.addEventListener('click', state._spellPopDocClick);
 
             if (aiCombineBtn) {
               aiCombineBtn.addEventListener('click', async function () {
@@ -1877,6 +2150,14 @@
         if (state && state._aiPopDocClick) {
           document.removeEventListener('click', state._aiPopDocClick);
           state._aiPopDocClick = null;
+        }
+        if (state && state._spellPopDocClick) {
+          document.removeEventListener('click', state._spellPopDocClick);
+          state._spellPopDocClick = null;
+        }
+        if (state && typeof state._closeSpellPop === 'function') {
+          try { state._closeSpellPop(); } catch (_) {}
+          state._closeSpellPop = null;
         }
       },
       onFinish: async function (state) {

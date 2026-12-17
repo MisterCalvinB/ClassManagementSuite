@@ -94,7 +94,11 @@
           <hr class="nav-pop-sep">
           <button type="button" class="nav-pop-item" id="batch-edit-btn" data-mdbev-25="1" style="display:none" disabled><img src="../assets/icons/gear.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnBatchEdit">Batch Edit</span></button>
           <button type="button" class="nav-pop-item" id="batch-autofill-btn" data-mdbev-26="1" style="display:none" disabled><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnBatchAutofill">Batch Autofill</span></button>
+          <button type="button" class="nav-pop-item" id="batch-ai-check-btn" data-mdb-action="batch-ai-check" data-dev-feature="aiDocumentWordbank" style="display:none" disabled><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnBatchAiCheck">AI Check</span></button>
           <button type="button" class="nav-pop-item" id="batch-root-merge-btn" style="display:none" disabled><img src="../assets/icons/merge.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnBatchRootMerge">Merge / Connect by Root…</span></button>
+          <button type="button" class="nav-pop-item" id="batch-send-board-btn" data-mdb-action="batch-send-board" style="display:none" disabled><img src="../assets/icons/board.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnSendToBoard">Send to Board</span></button>
+          <button type="button" class="nav-pop-item" id="batch-send-lt-btn" data-mdb-action="batch-send-lt" style="display:none" disabled><img src="../assets/icons/learning-tools.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnPracticeLt">Practice in Learning Tools</span></button>
+          <button type="button" class="nav-pop-item" id="batch-send-tc-btn" data-mdb-action="batch-send-tc" style="display:none" disabled><img src="../assets/icons/test-creator.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnUseInTest">Use in Test Creator</span></button>
           <button type="button" class="nav-pop-item" id="batch-copy-btn" data-mdbev-27="1" style="display:none" disabled><img src="../assets/icons/copy.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnCopyToFile">Copy to file…</span></button>
           <hr class="nav-pop-sep">
           <button type="button" class="nav-pop-item mdb-pop-danger" id="batch-del-btn" data-mdbev-28="1" style="display:none" disabled><img src="../assets/icons/delete.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnDelSelected">Del Selected</span></button>
@@ -569,56 +573,108 @@
     </div>
   </div>
 
-  <!-- Merge Files Modal -->
-  <div id="merge-bg" class="modal-bg hidden" data-mdbev-70="1">
-    <div class="modal modal-sm">
+  <!-- Merge Files & List Analysis Modal -->
+  <div id="merge-bg" class="modal-bg hidden">
+    <div class="modal lm-modal">
       <div class="modal-hd">
         <span data-i18n="mdbMergeModalTitle">Merge Files</span>
-        <button class="modal-x" data-mdbev-71="1"><img src="../assets/icons/close.svg" class="btn-icon btn-icon-xs" alt="Close" /></button>
+        <button type="button" class="modal-x" data-lm-action="close"><img src="../assets/icons/close.svg" class="btn-icon btn-icon-xs" alt="Close" /></button>
       </div>
-      <div class="modal-bd">
-        <div class="form-field">
-          <label class="form-lbl" data-i18n="mdbMergeFilesLabel">Files to merge</label>
-          <div id="merge-checklist"
-            style="display:flex;flex-direction:column;gap:5px;max-height:180px;overflow-y:auto;border:1.5px solid #ccc;border-radius:5px;padding:8px 10px;background:#fff;">
+      <div class="modal-bd lm-body">
+        <!-- Step 1: Select Lists & Target -->
+        <div id="merge-step-select">
+          <div class="form-field">
+            <div class="lm-field-hd">
+              <label class="form-lbl" data-i18n="mdbMergeFilesLabel">Files to merge</label>
+              <div class="lm-mini-actions">
+                <button type="button" class="btn btn-secondary btn-xs" data-lm-action="select-all" data-i18n="mdbBtnSelectAll">Select All</button>
+                <button type="button" class="btn btn-secondary btn-xs" data-lm-action="select-none" data-i18n="mdbBtnClear">Clear</button>
+              </div>
+            </div>
+            <div id="merge-checklist" class="lm-checklist"></div>
+            <div id="merge-info" class="lm-info"></div>
           </div>
-          <div id="merge-info" style="font-size:0.78rem;color:#888;margin-top:4px;"></div>
+
+          <div class="form-field">
+            <label class="form-lbl" data-i18n="mdbMergeSaveToLabel">Save merged records to</label>
+            <div class="lm-target-stack">
+              <label class="lm-radio-row">
+                <input type="radio" name="merge-target" value="existing" checked>
+                <span data-i18n="mdbMergeExistingFile">Existing file</span>
+              </label>
+              <div id="merge-existing-wrap" class="lm-indent-wrap">
+                <select id="merge-target-file" class="lm-input"></select>
+              </div>
+              <label class="lm-radio-row">
+                <input type="radio" name="merge-target" value="new">
+                <span data-i18n="mdbMergeNewFile">New file</span>
+              </label>
+              <div id="merge-new-wrap" class="hidden lm-indent-wrap">
+                <input type="text" id="merge-new-name" class="lm-input" data-i18n-placeholder="mdbMergeNewPlaceholder"
+                  placeholder="e.g. merged.js">
+              </div>
+            </div>
+          </div>
+
+          <div class="lm-source-opt">
+            <label class="lm-radio-row">
+              <input type="checkbox" id="merge-delete-sources">
+              <span data-i18n="mdbLmDeleteSources">Delete merged source files after saving</span>
+            </label>
+          </div>
         </div>
 
-        <div class="form-field">
-          <label class="form-lbl" data-i18n="mdbMergeSaveToLabel">Save merged records to</label>
-          <div style="display:flex;flex-direction:column;gap:8px;">
-            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:0.85rem;">
-              <input type="radio" name="merge-target" value="existing" data-mdbev-72="1" checked>
-              <span data-i18n="mdbMergeExistingFile">Existing file</span>
-            </label>
-            <div id="merge-existing-wrap" style="padding-left:20px;">
-              <select id="merge-target-file"
-                style="width:100%;border:1.5px solid #ccc;border-radius:5px;padding:5px 8px;font-family:inherit;font-size:0.85rem;background:#fff;"></select>
+        <!-- Step 2: Analysis & Conflict Resolution -->
+        <div id="merge-step-analyze" class="hidden">
+          <div id="lm-kpi-strip" class="lm-kpi-strip"></div>
+
+          <div class="lm-toolbar">
+            <div class="lm-tabs" role="tablist">
+              <button type="button" class="lm-tab is-active" data-lm-tab="conflicts">
+                <span data-i18n="mdbLmTabConflicts">Conflicts &amp; Merges</span>
+                <span id="lm-tab-cnt-conflicts" class="lm-tab-cnt">0</span>
+              </button>
+              <button type="button" class="lm-tab" data-lm-tab="senses">
+                <span data-i18n="mdbLmTabSenses">Different Senses</span>
+                <span id="lm-tab-cnt-senses" class="lm-tab-cnt">0</span>
+              </button>
+              <button type="button" class="lm-tab" data-lm-tab="dupes">
+                <span data-i18n="mdbLmTabDupes">Exact Dupes</span>
+                <span id="lm-tab-cnt-dupes" class="lm-tab-cnt">0</span>
+              </button>
+              <button type="button" class="lm-tab" data-lm-tab="roots">
+                <span data-i18n="mdbLmTabRoots">Root Overlaps</span>
+                <span id="lm-tab-cnt-roots" class="lm-tab-cnt">0</span>
+              </button>
             </div>
-            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:0.85rem;">
-              <input type="radio" name="merge-target" value="new" data-mdbev-73="1">
-              <span data-i18n="mdbMergeNewFile">New file</span>
-            </label>
-            <div id="merge-new-wrap" class="hidden" style="padding-left:20px;">
-              <input type="text" id="merge-new-name" data-i18n-placeholder="mdbMergeNewPlaceholder"
-                placeholder="e.g. merged.js"
-                style="width:100%;border:1.5px solid #ccc;border-radius:5px;padding:5px 8px;font-family:inherit;font-size:0.85rem;">
+            <div class="lm-tools-right">
+              <button type="button" class="btn btn-secondary btn-xs" data-lm-action="auto-merge-complementary" data-i18n="mdbLmAutoMergeComp">Auto-merge Complementary</button>
+              <button type="button" class="btn btn-secondary btn-xs" id="lm-ai-analyze-btn" data-lm-action="ai-analyze">
+                <img src="../assets/icons/sparkles.svg" class="btn-icon btn-icon-xs" alt="" />
+                <span data-i18n="mdbLmAiAnalyzeBtn">Analyze Conflicts with AI</span>
+              </button>
             </div>
           </div>
+
+          <div id="lm-ai-status" class="lm-ai-status"></div>
+          <div id="lm-list-wrap" class="lm-list-wrap"></div>
         </div>
 
-        <div style="padding-top:10px;border-top:1px solid #eee;">
-          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:0.85rem;">
-            <input type="checkbox" id="merge-dedup" checked>
-            <span data-i18n="mdbMergeDedup">Remove duplicate records after merging</span>
-          </label>
-        </div>
         <div id="merge-err" class="form-err" style="margin-top:8px;"></div>
       </div>
-      <div class="modal-ft">
-        <button class="btn btn-secondary" data-mdbev-74="1" data-i18n="mdbBtnCancel">Cancel</button>
-        <button class="btn btn-danger" data-mdbev-75="1" data-i18n="mdbBtnMergeSave"><img src="../assets/icons/merge.svg" class="btn-icon" alt="" /> Merge &amp; Save</button>
+      <div class="modal-ft lm-footer">
+        <button type="button" class="btn btn-secondary hidden" id="merge-back-btn" data-lm-action="back" data-i18n="mdbLmBtnBack">Back</button>
+        <div class="lm-footer-right">
+          <button type="button" class="btn btn-secondary" data-lm-action="close" data-i18n="mdbBtnCancel">Cancel</button>
+          <button type="button" class="btn btn-primary" id="merge-analyze-btn" data-lm-action="analyze">
+            <img src="../assets/icons/search.svg" class="btn-icon" alt="" />
+            <span data-i18n="mdbLmBtnAnalyze">Analyze Lists</span>
+          </button>
+          <button type="button" class="btn btn-primary hidden" id="merge-save-btn" data-lm-action="save">
+            <img src="../assets/icons/merge.svg" class="btn-icon" alt="" />
+            <span data-i18n="mdbBtnMergeSave">Merge &amp; Save</span>
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -1109,6 +1165,8 @@
   <script src="../js/manage-database/word-root-merge.js"></script>
   <script src="../js/manage-database/schema-verifier.js"></script>
   <script src="../js/manage-database/schema-verifier-modal.js"></script>
+  <script src="../js/manage-database/list-merge-analyzer.js"></script>
+  <script src="../js/manage-database/list-merge-modal.js"></script>
   <script src="../js/pages/manage-database-events.js"></script>
   <script src="../js/pages/manage-database-import-modal.js"></script>
 </body>

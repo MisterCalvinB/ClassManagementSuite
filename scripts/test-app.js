@@ -698,7 +698,7 @@ test('WordbankSchema: abbreviation expansion, compaction, round-trip, and safegu
   assert.equal(({}).polluted, undefined);
 });
 
-test('DocumentWordbankFilters & Extractor: common-word tiers, inflection fold/filter, rules, and frequency range', () => {
+test('DocumentWordbankFilters & Extractor: common-word tiers, inflection fold/filter, rules, and frequency range', async () => {
   require(path.join(ROOT, 'js', 'shared', 'document-wordbank-filters.js'));
   require(path.join(ROOT, 'js', 'shared', 'document-wordbank-extractor.js'));
   const Filters = globalThis.DocumentWordbankFilters;
@@ -781,6 +781,61 @@ test('DocumentWordbankFilters & Extractor: common-word tiers, inflection fold/fi
   });
   assert.equal(missingStart.entries.length, 0);
   assert.equal(missingStart.passageInfo.startFound, false);
+
+  // 6. Inflection folding preserves exampleSentence from inflected forms
+  const foldedEx = Extractor.analyzeTextToWordbank('She wrote a letter yesterday. They walked home slowly. Walk now.', {
+    sourceLanguage: 'en',
+    inflectionMode: 'fold',
+    includeExample: true,
+    maxExamples: 2,
+    commonWordTier: 'none'
+  });
+  const writeEntry = foldedEx.entries.find((e) => e.word === 'write');
+  assert.ok(writeEntry, 'Expected irregular "wrote" to fold to "write"');
+  assert.ok(writeEntry.exampleSentence, 'Expected folded lemma to preserve exampleSentence from inflected form');
+  const walkExEntry = foldedEx.entries.find((e) => e.word === 'walk');
+  assert.ok(walkExEntry && Array.isArray(walkExEntry.exampleSentence) && walkExEntry.exampleSentence.length === 2, 'Expected folded "walk" to merge exampleSentences from "walked" and "Walk"');
+
+  // 7. Inflection folding must not mangle adjectives/nouns like "wholehearted" into "wholehearte"
+  const noMangle = Extractor.analyzeTextToWordbank('She gave wholehearted support amid the chaos.', {
+    sourceLanguage: 'en',
+    inflectionMode: 'fold',
+    includeExample: true,
+    commonWordTier: 'none'
+  });
+  const whEntry = noMangle.entries.find((e) => e.word === 'wholehearted');
+  assert.ok(whEntry, 'Expected "wholehearted" to remain intact without becoming "wholehearte"');
+  assert.equal(noMangle.entries.some((e) => e.word === 'wholehearte'), false);
+  assert.ok(noMangle.entries.find((e) => e.word === 'chaos'), 'Expected "chaos" to remain intact');
+
+  // 8. DocumentWordbankAi.checkWordsSpelling filters out self-suggestions & valid-word false positives
+  const prevSlm = globalThis.SlmService;
+  try {
+    globalThis.SlmService = {
+      generateJson: async () => ({
+        ok: true,
+        data: {
+          issues: [
+            { word: 'bridge', reason: 'valid word', suggestions: ['bridge'] },
+            { word: 'walk', reason: 'correct', suggestions: ['walk.'] },
+            { word: 'wholehearte', reason: 'truncated stem', suggestions: ['wholehearte', 'wholehearted'] }
+          ]
+        }
+      })
+    };
+    require(path.join(ROOT, 'js', 'shared', 'document-wordbank-ai.js'));
+    const spellRes = await globalThis.DocumentWordbankAi.checkWordsSpelling(
+      [{ word: 'bridge' }, { word: 'walk' }, { word: 'wholehearte' }],
+      { sourceLanguage: 'en' }
+    );
+    assert.equal(spellRes.ok, true);
+    assert.equal(spellRes.flaggedCount, 1);
+    assert.equal(Boolean(spellRes.issuesByWord.bridge), false);
+    assert.equal(Boolean(spellRes.issuesByWord.walk), false);
+    assert.deepEqual(spellRes.issuesByWord.wholehearte.suggestions, ['wholehearted']);
+  } finally {
+    globalThis.SlmService = prevSlm;
+  }
 });
 
 test('DistantReading modules: integrate DocumentWordbankFilters for themes, collocations, and compare', async () => {
@@ -1277,4 +1332,69 @@ test('MdbSchemaVerifier: parses .js/.json files, auto-detects type/app, validate
   // 4. Multi-type wordbank fields (array or string for translations/theme/pos)
   const arrTrans = V.verifyRecordsAgainstType([{ word: 'apple', french: ['pomme', 'fruit'], theme: ['food', 'nature'] }], 'wordbanks');
   assert.equal(arrTrans.status, 'valid');
+});
+
+test('MdbListMergeAnalyzer: detects exact dupes, complementary/conflicting fields, different senses, root overlaps, and builds merged output', () => {
+  const Analyzer = require('../js/manage-database/list-merge-analyzer.js');
+
+  const files = [
+    {
+      fi: 0,
+      name: 'unit1.js',
+      records: [
+        { w: 'apple', fr: 'pomme', rt: 'pom', syn: ['pome'] },
+        { w: 'bank', sns: 'financial', fr: 'banque', pos: 'noun' },
+        { w: 'bright', fr: 'brillant', lvl: 'A2' },
+        { w: 'act', rt: 'act', fr: 'agir' }
+      ]
+    },
+    {
+      fi: 1,
+      name: 'unit2.js',
+      records: [
+        { w: 'apple', fr: 'pomme', rt: 'pom', syn: ['pome'] }, // exact dupe
+        { w: 'bank', sns: 'river', fr: 'rive', pos: 'noun' }, // same word, different sense
+        { w: 'bright', fr: 'lumineux', def: ['giving out light'] }, // same word+sense, conflict on fr + complementary def
+        { w: 'action', rt: 'act', fr: 'action' }, // root overlap with 'act'
+        { w: 'uniqueWord', fr: 'unique' }
+      ]
+    }
+  ];
+
+  const analysis = Analyzer.analyzeLists(files, 'wordbanks');
+  assert.equal(analysis.stats.totalInputRecords, 9);
+  assert.equal(analysis.stats.exactDupeGroups, 1);
+  assert.equal(analysis.stats.exactDupeRecordsRemoved, 1);
+  assert.equal(analysis.stats.sameWordSameSenseCount, 1);
+  assert.equal(analysis.stats.conflictCount, 1);
+  assert.equal(analysis.stats.sameWordDiffSenseCount, 1);
+  assert.equal(analysis.stats.rootOverlapCount, 1);
+  assert.equal(analysis.stats.uniqueCount, 3); // act, action, uniqueWord
+
+  // Resolve conflict on 'bright' by picking 'lumineux'
+  const brightGrp = analysis.sameWordSameSense[0];
+  const resolutions = {
+    [brightGrp.id]: {
+      action: 'smart_merge',
+      fieldOverrides: { french: 'lumineux' }
+    }
+  };
+
+  const merged = Analyzer.buildMergedRecords(analysis, resolutions, 'wordbanks');
+  // 1 apple + 2 bank senses + 1 bright + 1 act + 1 action + 1 uniqueWord = 7
+  assert.equal(merged.length, 7);
+  const brightRec = merged.find(r => r.w === 'bright');
+  assert.ok(brightRec);
+  assert.equal(brightRec.fr, 'lumineux');
+  assert.equal(brightRec.lvl, 'A2');
+  assert.deepEqual(brightRec.def, ['giving out light']);
+  assert.equal(merged.filter(r => r.w === 'bank').length, 2);
+
+  // AI prompt & parser smoke check
+  const prompt = Analyzer.buildAiConflictPrompt([brightGrp], 'wordbanks');
+  assert.ok(prompt.includes('bright'));
+  const parsedAi = Analyzer.parseAiConflictResponse(
+    JSON.stringify({ recommendations: [{ groupId: brightGrp.id, action: 'smart_merge', reason: 'Same meaning', resolvedFields: { french: 'lumineux' } }] })
+  );
+  assert.equal(parsedAi[brightGrp.id].action, 'smart_merge');
 });

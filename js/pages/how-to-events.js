@@ -1512,6 +1512,11 @@
       el.addEventListener('click', function () { toggleAccordion('acc-pdf-6'); });
     })();
     (function () {
+      var el = document.querySelector('[data-htev-pdf-search]');
+      if (!el) return;
+      el.addEventListener('click', function () { toggleAccordion('acc-pdf-7'); });
+    })();
+    (function () {
       var el = document.querySelector('[data-htev-250]');
       if (!el) return;
       var handler = function (event) { openTool('administrative-groups.html') };

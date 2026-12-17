@@ -218,7 +218,7 @@
         { label: 'Debate & Opinion', val: 'Persuasion, Rhetoric & Debate Vocab' }
       ],
       schemaInstructions: [
-        'Each record uses compact keys: "w", "ipa", "pos", "lvl", "thm", "en", "fr", "de", "it", "def", "ex", "ety", "syn", "ant", "frm", "hyper", "hypo", "kw".',
+        'Each record uses compact keys: "w", "sns", "ipa", "pos", "lvl", "thm", "reg", "rgn", "dom", "en", "fr", "de", "it", "def", "ex", "ety", "syn", "ant", "frm", "hyper", "hypo", "col", "ff", "err", "tn", "kw".',
         '"ex" must be a natural sentence illustrating the word without using the word itself.'
       ]
     },

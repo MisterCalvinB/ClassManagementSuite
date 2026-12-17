@@ -353,7 +353,7 @@
   "ht_db_q8": "Come collego gli elementi tra gli strumenti con i tag universali?",
   "ht_db_a8": "<p>Aggiungi <code>#tag</code> o unità a qualsiasi voce per filtrarla subito in Giochi, Creatore Lezioni e Creatore Verifiche.</p>",
   "ht_db_q9": "Come modifico più righe insieme o lancio prompt IA in blocco?",
-  "ht_db_a9": "<p>Seleziona più righe e apri <strong>Strumenti in blocco</strong> per aggiungere tag, formattare, svuotare campi specifici su tutta la selezione o eseguire un prompt IA offline.</p>",
+  "ht_db_a9": "<p>Seleziona più righe e apri <strong>In blocco</strong> per modificare, svuotare campi, eseguire <strong>Controllo IA</strong> (con filtro <strong>Solo segnalate</strong> e popover di correzione) o inviare le parole a <strong>Lavagna</strong>, <strong>Learning Tools</strong> e <strong>Test Creator</strong>.</p>",
   "ht_db_q10": "Come stampo liste di vocaboli o esporto una banca?",
   "ht_db_a10": "<p>Clicca <strong>Esporta / Stampa</strong> per creare schede per studenti, flashcard o file JSON/CSV/Excel.</p>",
   "ht_de_q4": "Posso scrivere documenti Typst (.typ) per impaginazione avanzata?",
@@ -511,5 +511,7 @@
   "ht_rb_q4": "In quali formati posso esportare un Manuale di riferimento?",
   "ht_rb_a4": "<p>Fai clic su <strong>Esporta</strong> (o <strong>File → Esporta</strong>) per salvare il manuale in <strong>HTML</strong>, <strong>PDF</strong> stampabile, <strong>Markdown</strong> o <strong>ODT</strong>.</p>",
   "ht_rb_q5": "Posso raggiungere un manuale, argomento o modulo dal Selettore Rapido?",
-  "ht_rb_a5": "<p>Sì. Premi <kbd>Ctrl+K</kbd> da qualsiasi strumento per cercare manuali, capitoli e moduli del Costruttore di Manuali e aprirli direttamente.</p>"
+  "ht_rb_a5": "<p>Sì. Premi <kbd>Ctrl+K</kbd> da qualsiasi strumento per cercare manuali, capitoli e moduli del Costruttore di Manuali e aprirli direttamente.</p>",
+  "ht_pdf_q7": "Come posso cercare una parola nel documento aperto?",
+  "ht_pdf_a7": "<p>Digita nella casella <strong>Cerca nel documento...</strong> in alto (o premi <kbd>Ctrl+F</kbd>). Un popover rapido mostra ogni occorrenza con la <strong>parola</strong> trovata, il numero di pagina o capitolo e la <strong>frase</strong> completa. Clicca su un risultato o usa <kbd>Invio</kbd> / <kbd>Maiusc+Invio</kbd> per raggiungerlo.</p>"
 });

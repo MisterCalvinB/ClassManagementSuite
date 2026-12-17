@@ -977,10 +977,226 @@
     body.is-presentation #thumb-sidebar,
     body.is-presentation #empty-state,
     body.is-presentation #search-modal-backdrop,
+    body.is-presentation #docSearchWrap,
+    body.is-presentation #docSearchPopover,
     body.is-presentation .pdf-text-box-del,
     body.is-presentation .tour-spotlight-overlay,
     body.is-presentation .tour-popover {
       display: none !important;
+    }
+
+    /* ── Fast In-Document Search Box & Popover ── */
+    .doc-search-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      background: #2b2b2b;
+      border: 1.5px solid #555555;
+      border-radius: var(--radius-sm);
+      padding: 2px 6px;
+      gap: 4px;
+      height: 30px;
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+    .doc-search-wrap:focus-within {
+      border-color: var(--accent-gold);
+      background: #222222;
+    }
+    .doc-search-icon {
+      width: 14px;
+      height: 14px;
+      filter: invert(1) opacity(0.75);
+      flex-shrink: 0;
+      pointer-events: none;
+    }
+    .doc-search-input {
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      width: 150px;
+      min-width: 90px;
+    }
+    .doc-search-input::placeholder {
+      color: #9ca3af;
+    }
+    .doc-search-input::-webkit-search-cancel-button {
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    .doc-search-count {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: var(--accent-gold);
+      color: var(--charcoal);
+      border-radius: var(--radius-sm);
+      padding: 1px 6px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      line-height: 1.3;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .doc-search-count.is-empty {
+      background: var(--danger-bg);
+      color: var(--danger-text);
+    }
+    .doc-search-nav-btn {
+      background: transparent;
+      border: none;
+      color: #ffffff;
+      width: 22px;
+      height: 22px;
+      border-radius: var(--radius-sm);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+    }
+    .doc-search-nav-btn:hover {
+      background: #3f3f3f;
+    }
+    .doc-search-nav-btn img {
+      width: 12px;
+      height: 12px;
+      filter: invert(1);
+    }
+    .doc-search-popover {
+      display: none;
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      width: 440px;
+      max-width: calc(100vw - 24px);
+      max-height: 430px;
+      background: var(--card-bg);
+      color: var(--charcoal);
+      border: 2px solid var(--border-dark);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      z-index: 1200;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .doc-search-popover.open {
+      display: flex;
+    }
+    .doc-search-popover-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: #fafaf7;
+      border-bottom: 2px solid var(--border-dark);
+      font-size: 0.76rem;
+      font-weight: 800;
+      gap: 8px;
+    }
+    .doc-search-popover-hint {
+      color: #64748b;
+      font-weight: 600;
+      font-size: 0.7rem;
+    }
+    .doc-search-list {
+      overflow-y: auto;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 375px;
+    }
+    .doc-search-item {
+      width: 100%;
+      text-align: left;
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: var(--radius-md);
+      padding: 8px 10px;
+      cursor: pointer;
+      font-family: inherit;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: background 0.1s ease, border-color 0.1s ease, transform 0.08s ease;
+    }
+    .doc-search-item:hover {
+      background: #fafaf7;
+      border-color: var(--border-dark);
+    }
+    .doc-search-item.active {
+      background: #fef9e7;
+      border: 2px solid var(--border-dark);
+      box-shadow: var(--shadow-sm);
+    }
+    .doc-search-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .doc-search-word-pill {
+      display: inline-block;
+      background: var(--accent-gold);
+      color: var(--charcoal);
+      border: 1.5px solid var(--border-dark);
+      border-radius: var(--radius-sm);
+      padding: 1px 7px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      max-width: 310px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .doc-search-page-badge {
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: #475569;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: var(--radius-sm);
+      padding: 1px 6px;
+      flex-shrink: 0;
+    }
+    .doc-search-sentence {
+      font-size: 0.78rem;
+      font-weight: 500;
+      line-height: 1.42;
+      color: var(--charcoal);
+      word-break: break-word;
+    }
+    .doc-search-mark {
+      background: #f7df7c;
+      color: #111111;
+      font-weight: 800;
+      padding: 0 2px;
+      border-radius: 2px;
+    }
+    .doc-search-empty,
+    .doc-search-more {
+      padding: 14px 10px;
+      text-align: center;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #64748b;
+    }
+    .textLayer span.doc-search-pdf-hit {
+      background: rgba(226, 201, 110, 0.75) !important;
+      outline: 2px solid #333333;
+      border-radius: 2px;
+    }
+    mark.doc-search-inline-hit {
+      background: #e2c96e;
+      color: #111111;
+      padding: 0 2px;
+      border-radius: 3px;
+      outline: 2px solid #333333;
     }
 
     body.is-presentation #workspace {
@@ -1378,6 +1594,35 @@
 
     <div class="nav-spacer"></div>
 
+    <!-- Fast In-Document Search Box & Popover -->
+    <div class="doc-search-wrap" id="docSearchWrap" style="display:none;">
+      <img src="../assets/icons/search.svg" class="doc-search-icon" alt="">
+      <input type="search" id="docSearchInput" class="doc-search-input"
+             data-i18n-placeholder="viewerSearchPlaceholder" placeholder="Search in document..."
+             data-i18n-aria-label="viewerSearchPlaceholder" aria-label="Search in document"
+             autocomplete="off" spellcheck="false" />
+      <span class="doc-search-count" id="docSearchCount"></span>
+      <button type="button" class="doc-search-nav-btn" id="docSearchClearBtn" style="display:none;"
+              data-i18n-help="viewerSearchClear" data-hover-help="Clear search" aria-label="Clear search">
+        <img src="../assets/icons/close.svg" alt="">
+      </button>
+      <button type="button" class="doc-search-nav-btn" id="docSearchPrevBtn"
+              data-i18n-help="viewerSearchPrev" data-hover-help="Previous match (Shift+Enter)" aria-label="Previous match">
+        <img src="../assets/icons/arrow-up.svg" alt="">
+      </button>
+      <button type="button" class="doc-search-nav-btn" id="docSearchNextBtn"
+              data-i18n-help="viewerSearchNext" data-hover-help="Next match (Enter)" aria-label="Next match">
+        <img src="../assets/icons/arrow-down.svg" alt="">
+      </button>
+      <div class="doc-search-popover" id="docSearchPopover" role="dialog" aria-label="Search results">
+        <div class="doc-search-popover-head">
+          <span id="docSearchSummary">0 matches</span>
+          <span class="doc-search-popover-hint" data-i18n="viewerSearchHint">Enter: next | Esc: close</span>
+        </div>
+        <div class="doc-search-list" id="docSearchList"></div>
+      </div>
+    </div>
+
     <!-- Page Stepper -->
     <div class="nav-group" id="pageStepperGroup" style="display:none;">
       <button type="button" id="prevPageBtn" data-i18n-help="pdfPrevPage" data-hover-help="Previous Page (PageUp / Left)">◀</button>
@@ -1625,6 +1870,7 @@
   <script src="../modules/katex/dist/katex.min.js"></script>
   <script src="../js/viewer/viewer-formats.js"></script>
   <script src="../js/viewer/viewer-read-aloud.js"></script>
+  <script src="../js/viewer/viewer-search.js"></script>
 
   <script type="module">
     import * as pdfjsLib from '../modules/pdf.min.mjs';
@@ -1684,6 +1930,9 @@
     async function destroyActiveDocument() {
       if (window.ViewerReadAloud && typeof window.ViewerReadAloud.stop === 'function') {
         window.ViewerReadAloud.stop();
+      }
+      if (window.ViewerSearch && typeof window.ViewerSearch.onDocumentDestroyed === 'function') {
+        window.ViewerSearch.onDocumentDestroyed();
       }
       if (state.pdfDoc) {
         try { await state.pdfDoc.destroy(); } catch (_) {}
@@ -2196,6 +2445,14 @@
           t: (k) => (window.i18n && typeof window.i18n.t === 'function') ? window.i18n.t(k) : k
         });
       }
+      if (window.ViewerSearch && typeof window.ViewerSearch.init === 'function') {
+        window.ViewerSearch.init({
+          getState: () => state,
+          jumpToPage: (p) => jumpToPage(p),
+          getViewport: () => viewport,
+          t: (k) => (window.i18n && typeof window.i18n.t === 'function') ? window.i18n.t(k) : k
+        });
+      }
 
       // Cancel programmatic jump lock on manual wheel/pointer interaction
       viewport.addEventListener('wheel', () => { _programmaticJumpUntil = 0; }, { passive: true });
@@ -2579,6 +2836,9 @@
 
       updatePageLabel();
       await renderAllPages();
+      if (window.ViewerSearch && typeof window.ViewerSearch.onDocumentLoaded === 'function') {
+        window.ViewerSearch.onDocumentLoaded();
+      }
       if (!state.isPresentation) {
         buildThumbnails();
       }
@@ -2894,6 +3154,9 @@
 
       if (!state.isPresentation) {
         syncChannel.postMessage(_buildOpenDocMessage());
+      }
+      if (window.ViewerSearch && typeof window.ViewerSearch.onDocumentLoaded === 'function') {
+        window.ViewerSearch.onDocumentLoaded();
       }
     }
 
@@ -5248,6 +5511,14 @@
         e.preventDefault();
         pdfLookupSelectedWord();
         return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'f' || e.key === 'F')) {
+        if (window.ViewerSearch && typeof window.ViewerSearch.focusSearch === 'function' && state.docFormat && state.docFormat !== 'image' && !state.isPresentation) {
+          e.preventDefault();
+          window.ViewerSearch.focusSearch();
+          return;
+        }
       }
 
       if (e.target.matches('input, textarea, [contenteditable="true"]')) return;

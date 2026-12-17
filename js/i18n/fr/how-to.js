@@ -353,9 +353,9 @@
   "ht_db_q7": "Comment ajouter des colonnes ou modifier les cellules directement dans le tableau ?",
   "ht_db_a7": "<p>Double-cliquez sur une cellule pour la modifier sur place, glissez les bords de colonnes pour ajuster la largeur, ou cliquez sur <strong>+ Colonne</strong>.</p>",
   "ht_db_q8": "Comment relier les éléments entre les outils avec des tags universels ?",
-  "ht_db_a8": "<p>Ajoutez des <code>#tags</code> ou noms d'unité à vos fiches pour filtrer et retrouver les mêmes éléments dans Jeux, le Créateur de cours et le Créateur de tests.</p>",
+  "ht_db_a8": "<p>Ajoutez des <code>#tags</code> ou liaisons via <strong>Liens &amp; Tags</strong> (affichés en pastilles sur les lignes de lexique), cliquez sur les puces relationnelles (<code>synonyms</code>, <code>antonyms</code>, <code>root</code>, <code>otherForms</code>) pour prévisualiser ou créer une fiche, ou utilisez la recherche transversale pour ouvrir cartes mentales, tests, leçons, documents et autres banques.</p>",
   "ht_db_q9": "Comment modifier plusieurs fiches en lot ou lancer des requêtes IA groupées ?",
-  "ht_db_a9": "<p>Cochez plusieurs lignes et ouvrez <strong>Outils par lot</strong> pour taguer, formater, vider certains champs sur toute la sélection ou appliquer une requête IA hors ligne.</p>",
+  "ht_db_a9": "<p>Cochez plusieurs lignes et ouvrez <strong>Lot</strong> pour modifier, vider des champs, lancer <strong>Vérif. IA</strong> (avec filtre <strong>Signalés uniquement</strong> et menu de correction), ou envoyer les mots vers le <strong>Tableau</strong>, <strong>Learning Tools</strong> et <strong>Test Creator</strong>.</p>",
   "ht_db_q10": "Comment imprimer des fiches de vocabulaire ou exporter une banque ?",
   "ht_db_a10": "<p>Cliquez sur <strong>Exporter / Imprimer</strong> pour générer des listes imprimables, des cartes mémoire ou des fichiers JSON/CSV/Excel.</p>",
   "ht_de_q4": "Puis-je rédiger des documents Typst (.typ) pour une mise en page académique ?",
@@ -511,5 +511,7 @@
   "ht_rb_q4": "Dans quels formats puis-je exporter un Manuel de référence ?",
   "ht_rb_a4": "<p>Cliquez sur <strong>Exporter</strong> (ou <strong>Fichier → Exporter</strong>) pour enregistrer votre manuel en <strong>HTML</strong>, <strong>PDF</strong> imprimable, <strong>Markdown</strong> ou <strong>ODT</strong>.</p>",
   "ht_rb_q5": "Puis-je accéder directement à un manuel, sujet ou module depuis le Sélecteur rapide ?",
-  "ht_rb_a5": "<p>Oui. Appuyez sur <kbd>Ctrl+K</kbd> depuis n'importe quel outil pour rechercher un manuel, chapitre ou module du Créateur de référentiels et l'ouvrir directement.</p>"
+  "ht_rb_a5": "<p>Oui. Appuyez sur <kbd>Ctrl+K</kbd> depuis n'importe quel outil pour rechercher un manuel, chapitre ou module du Créateur de référentiels et l'ouvrir directement.</p>",
+  "ht_pdf_q7": "Comment rechercher un mot dans le document ouvert ?",
+  "ht_pdf_a7": "<p>Saisissez votre texte dans le champ <strong>Rechercher dans le document...</strong> en haut (ou appuyez sur <kbd>Ctrl+F</kbd>). Une fenêtre contextuelle rapide affiche chaque occurrence avec le <strong>mot</strong> trouvé, le numéro de page ou de chapitre et la <strong>phrase</strong> complète. Cliquez sur un résultat ou utilisez <kbd>Entrée</kbd> / <kbd>Maj+Entrée</kbd> pour y accéder directement.</p>"
 });

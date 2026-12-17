@@ -30,39 +30,66 @@
     return fallback !== undefined ? fallback : key;
   }
 
+  function addNormalizedScore(batchScores, batchLookup, rawWord, rawScore) {
+    var clean = String(rawWord || '').trim().toLowerCase();
+    if (!clean) return;
+    var canonical = batchLookup[clean];
+    if (!canonical) return;
+    var parsedScore = Number(rawScore);
+    if (isNaN(parsedScore)) parsedScore = 75;
+    var clamped = Math.max(0, Math.min(100, Math.round(parsedScore)));
+    if (clamped >= MIN_RELEVANCE_SCORE) {
+      if (!batchScores[canonical] || clamped > batchScores[canonical]) {
+        batchScores[canonical] = clamped;
+      }
+    }
+  }
+
   function normalizeScoresFromPayload(payload, batchLookup) {
+    var batchScores = {};
+    if (!payload) return batchScores;
+
+    // Compact map format: {"scores":{"word":85}} or flat {"word":85}
+    var scoreMap = null;
+    if (typeof payload === 'object' && !Array.isArray(payload)) {
+      if (payload.scores && typeof payload.scores === 'object' && !Array.isArray(payload.scores)) {
+        scoreMap = payload.scores;
+      } else if (!payload.matches && !payload.words && !payload.terms && !payload.results) {
+        scoreMap = payload;
+      }
+    }
+    if (scoreMap) {
+      var mapKeys = Object.keys(scoreMap);
+      for (var m = 0; m < mapKeys.length; m++) {
+        var mk = mapKeys[m];
+        var mv = scoreMap[mk];
+        if (typeof mv === 'number' || (typeof mv === 'string' && mv.trim() !== '' && !isNaN(Number(mv)))) {
+          addNormalizedScore(batchScores, batchLookup, mk, mv);
+        }
+      }
+      if (Object.keys(batchScores).length > 0) return batchScores;
+    }
+
+    // Legacy array formats: [{"w":"word","s":85}] or ["word"]
     var list = [];
     if (Array.isArray(payload)) {
       list = payload;
-    } else if (payload && typeof payload === 'object') {
+    } else if (typeof payload === 'object') {
       if (Array.isArray(payload.matches)) list = payload.matches;
       else if (Array.isArray(payload.words)) list = payload.words;
       else if (Array.isArray(payload.terms)) list = payload.terms;
       else if (Array.isArray(payload.results)) list = payload.results;
     }
 
-    var batchScores = {};
     for (var i = 0; i < list.length; i++) {
       var item = list[i];
       if (!item) continue;
-      var rawWord = '';
-      var rawScore = 75;
       if (typeof item === 'string') {
-        rawWord = item;
+        addNormalizedScore(batchScores, batchLookup, item, 75);
       } else if (typeof item === 'object') {
-        rawWord = item.w || item.word || item.term || '';
-        var parsedScore = Number(item.s !== undefined ? item.s : (item.score !== undefined ? item.score : 75));
-        if (!isNaN(parsedScore)) rawScore = parsedScore;
-      }
-      var clean = String(rawWord || '').trim().toLowerCase();
-      if (!clean) continue;
-      var canonical = batchLookup[clean];
-      if (!canonical) continue;
-      var clamped = Math.max(0, Math.min(100, Math.round(rawScore)));
-      if (clamped >= MIN_RELEVANCE_SCORE) {
-        if (!batchScores[canonical] || clamped > batchScores[canonical]) {
-          batchScores[canonical] = clamped;
-        }
+        var rawWord = item.w || item.word || item.term || '';
+        var rawScore = item.s !== undefined ? item.s : (item.score !== undefined ? item.score : 75);
+        addNormalizedScore(batchScores, batchLookup, rawWord, rawScore);
       }
     }
     return batchScores;
@@ -79,7 +106,7 @@
     }
     lines.push('Candidate words (' + words.length + '): ' + words.join(', '));
     lines.push(
-      'Select ONLY the candidate words from the list above that are important or strongly relevant to the teacher prompt. ' +
+      'Select ONLY the candidate words from the list above that are important or relevant to the teacher prompt. ' +
       'Score each selected word from ' + MIN_RELEVANCE_SCORE + ' to 100 (100 = core match). ' +
       'Ignore generic/unrelated words. Return JSON: {"matches":[{"w":"word","s":85}]}.'
     );
@@ -182,7 +209,7 @@
         temperature: 0.1,
         doSample: false,
         signal: opts.signal,
-        promptDownloadIfMissing: false
+        promptDownloadIfMissing: opts.promptDownloadIfMissing !== undefined ? Boolean(opts.promptDownloadIfMissing) : true
       });
 
       if (res && res.aborted) {
@@ -425,7 +452,7 @@
         temperature: 0.1,
         doSample: false,
         signal: opts.signal,
-        promptDownloadIfMissing: false
+        promptDownloadIfMissing: opts.promptDownloadIfMissing !== undefined ? Boolean(opts.promptDownloadIfMissing) : true
       });
 
       if (res && res.aborted) {
@@ -664,12 +691,144 @@
     return { ok: true, aborted: false, words: words, suggestions: suggestions };
   }
 
+  async function checkWordsSpelling(entries, options) {
+    var opts = options || {};
+    if (!root.SlmService || typeof root.SlmService.generateJson !== 'function') {
+      return { ok: false, issuesByWord: {}, flaggedCount: 0, error: tr('docWbAiUnavailable', 'Local AI service unavailable.') };
+    }
+    var list = Array.isArray(entries) ? entries.filter(function (e) { return e && e.word; }) : [];
+    if (!list.length) {
+      return { ok: true, aborted: false, issuesByWord: {}, flaggedCount: 0 };
+    }
+
+    var langMap = { en: 'English', fr: 'French', de: 'German', it: 'Italian' };
+    var langName = langMap[String(opts.sourceLanguage || 'en').toLowerCase()] || 'English';
+    var batchSize = Math.max(8, Math.min(25, Number(opts.batchSize) || 16));
+    var batches = [];
+    for (var i = 0; i < list.length; i += batchSize) {
+      batches.push(list.slice(i, i + batchSize));
+    }
+
+    var issuesByWord = {};
+    var flaggedCount = 0;
+    var evaluatedCount = 0;
+
+    var sysPrompt = [
+      'You are an expert ' + langName + ' lexicographer and proofreader.',
+      'Inspect the given list of words for misspellings, OCR typos, or mangled/truncated stems (e.g. "wholehearte" instead of "wholehearted", "sprinte" instead of "sprint", "recieve" instead of "receive").',
+      'Do NOT flag valid standard ' + langName + ' words, proper nouns, or valid inflected forms.',
+      'Return ONLY a JSON object with this exact shape:',
+      '{"issues": [{"word": "<exact word from input>", "reason": "<short reason>", "suggestions": ["<correction1>", "<correction2>"]}]}',
+      'If all words in the batch are valid, return {"issues": []}.'
+    ].join('\n');
+
+    for (var b = 0; b < batches.length; b++) {
+      if (opts.signal && opts.signal.aborted) {
+        return { ok: true, aborted: true, issuesByWord: issuesByWord, flaggedCount: flaggedCount };
+      }
+      var chunk = batches[b];
+      var byLower = {};
+      var wordList = [];
+      for (var k = 0; k < chunk.length; k++) {
+        var wStr = String(chunk[k].word || '').trim();
+        var lw = wStr.toLowerCase();
+        if (!lw || byLower[lw]) continue;
+        byLower[lw] = wStr;
+        wordList.push(wStr);
+      }
+
+      var userPrompt = 'Language: ' + langName + '\nWords to check:\n' + JSON.stringify(wordList);
+      var res = await root.SlmService.generateJson({
+        systemPrompt: sysPrompt,
+        userPrompt: userPrompt,
+        expectObject: true,
+        maxNewTokens: 520,
+        temperature: 0.1,
+        doSample: false,
+        onToken: typeof opts.onToken === 'function' ? opts.onToken : undefined,
+        signal: opts.signal,
+        promptDownloadIfMissing: opts.promptDownloadIfMissing !== undefined ? Boolean(opts.promptDownloadIfMissing) : true
+      });
+
+      if (res && res.aborted) {
+        return { ok: true, aborted: true, issuesByWord: issuesByWord, flaggedCount: flaggedCount };
+      }
+
+      evaluatedCount += chunk.length;
+      var rawData = (res && res.ok) ? res.data : null;
+      var rawIssues = [];
+      if (Array.isArray(rawData)) {
+        rawIssues = rawData;
+      } else if (rawData && typeof rawData === 'object') {
+        var arrCand = rawData.issues || rawData.misspelled || rawData.corrections || rawData.errors || rawData.flagged || rawData.words;
+        if (Array.isArray(arrCand)) {
+          rawIssues = arrCand;
+        } else {
+          Object.keys(rawData).forEach(function (rk) {
+            var rLow = String(rk).trim().toLowerCase();
+            if (byLower[rLow]) {
+              var rv = rawData[rk];
+              rawIssues.push({
+                word: rk,
+                suggestions: Array.isArray(rv) ? rv : (typeof rv === 'string' ? [rv] : [])
+              });
+            }
+          });
+        }
+      }
+
+      for (var j = 0; j < rawIssues.length; j++) {
+        var iss = rawIssues[j];
+        if (!iss || typeof iss !== 'object') continue;
+        var issWord = iss.word || iss.term || iss.original || iss.input;
+        if (!issWord) continue;
+        var key = String(issWord).trim().toLowerCase();
+        if (!byLower[key] || issuesByWord[key]) continue;
+        var rawSug = Array.isArray(iss.suggestions)
+          ? iss.suggestions
+          : (Array.isArray(iss.corrections) ? iss.corrections : (iss.correction || iss.suggestion || iss.fixed ? [iss.correction || iss.suggestion || iss.fixed] : []));
+        var sugs = [];
+        var seenSug = new Set([key]);
+        for (var s = 0; s < rawSug.length; s++) {
+          var cand = String(rawSug[s] || '').replace(/^["'`\s]+|["'`.,!?;:\s]+$/g, '').trim();
+          var candLow = cand.toLowerCase();
+          if (!cand || seenSug.has(candLow)) continue;
+          seenSug.add(candLow);
+          sugs.push(cand);
+          if (sugs.length >= 4) break;
+        }
+        var reasonTxt = String(iss.reason || iss.note || iss.type || '').trim();
+        if (!sugs.length) continue;
+        if (reasonTxt && /^(?:valid|correct|none|ok|no\s+error|spelled\s+correctly)\b/i.test(reasonTxt)) continue;
+        issuesByWord[key] = {
+          word: byLower[key],
+          reason: reasonTxt || tr('docWbAiSpellDefaultReason', 'Possible misspelling'),
+          suggestions: sugs
+        };
+        flaggedCount++;
+      }
+
+      if (typeof opts.onBatchProgress === 'function') {
+        opts.onBatchProgress({
+          batchIndex: b + 1,
+          totalBatches: batches.length,
+          evaluated: evaluatedCount,
+          total: list.length,
+          matched: flaggedCount
+        });
+      }
+    }
+
+    return { ok: true, aborted: false, issuesByWord: issuesByWord, flaggedCount: flaggedCount };
+  }
+
   root.DocumentWordbankAi = {
     scoreEntries: scoreEntries,
     groupByRoot: groupByRoot,
     buildSimilarityBatches: buildSimilarityBatches,
     generateTopicWordList: generateTopicWordList,
     refineTopicWordList: refineTopicWordList,
+    checkWordsSpelling: checkWordsSpelling,
     MIN_RELEVANCE_SCORE: MIN_RELEVANCE_SCORE
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -224,44 +224,57 @@
     var irr = IRREGULAR_LEMMAS[l];
     if (irr && irr[w]) return irr[w];
 
-    function pickCandidate(candidates) {
-      if (knownWordsSet && knownWordsSet.size) {
+    var commonDict = getCommonWordSet(l, 'all');
+    var hasKnown = Boolean(knownWordsSet && knownWordsSet.size);
+
+    function pickCandidate(candidates, allowBlindFallback) {
+      if (hasKnown) {
         for (var i = 0; i < candidates.length; i++) {
           if (candidates[i] && candidates[i].length >= 2 && knownWordsSet.has(candidates[i])) {
             return candidates[i];
           }
         }
       }
+      if (commonDict && commonDict.size) {
+        for (var j = 0; j < candidates.length; j++) {
+          if (candidates[j] && candidates[j].length >= 2 && commonDict.has(candidates[j])) {
+            return candidates[j];
+          }
+        }
+      }
+      if (hasKnown && !allowBlindFallback) {
+        return w;
+      }
       return candidates[0] || w;
     }
 
     if (l === 'en') {
-      if (w.length > 4 && w.endsWith('ies')) return w.slice(0, -3) + 'y';
-      if (w.length > 4 && w.endsWith('ied')) return w.slice(0, -3) + 'y';
+      if (w.length > 4 && w.endsWith('ies')) return pickCandidate([w.slice(0, -3) + 'y', w], !hasKnown);
+      if (w.length > 4 && w.endsWith('ied')) return pickCandidate([w.slice(0, -3) + 'y', w], !hasKnown);
       if (w.length > 5 && w.endsWith('ing')) {
         var rIng = w.slice(0, -3);
         if (rIng.length >= 3 && rIng[rIng.length - 1] === rIng[rIng.length - 2]) {
-          return pickCandidate([rIng.slice(0, -1), rIng]);
+          return pickCandidate([rIng.slice(0, -1), rIng], false);
         }
-        return pickCandidate([rIng + 'e', rIng]);
+        return pickCandidate([rIng, rIng + 'e'], false);
       }
       if (w.length > 4 && w.endsWith('ed')) {
         var rEd = w.slice(0, -2);
         if (rEd.length >= 3 && rEd[rEd.length - 1] === rEd[rEd.length - 2]) {
-          return pickCandidate([rEd.slice(0, -1), rEd]);
+          return pickCandidate([rEd.slice(0, -1), rEd], false);
         }
-        return pickCandidate([w.slice(0, -1), rEd]);
+        return pickCandidate([rEd, w.slice(0, -1)], false);
       }
       if (w.length > 4 && w.endsWith('es')) {
         var rEs = w.slice(0, -2);
         var last2 = rEs.slice(-2);
         var last1 = rEs[rEs.length - 1];
         if (last2 === 'ch' || last2 === 'sh' || last2 === 'ss' || last1 === 'x' || last1 === 'z') {
-          return rEs;
+          return pickCandidate([rEs, w], !hasKnown);
         }
-        return pickCandidate([w.slice(0, -1), rEs]);
+        return pickCandidate([w.slice(0, -1), rEs], false);
       }
-      if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') && !w.endsWith('us') && !w.endsWith('is')) {
+      if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') && !w.endsWith('us') && !w.endsWith('is') && !w.endsWith('os')) {
         return w.slice(0, -1);
       }
       return w;
@@ -492,7 +505,19 @@
     var totalOcc = 0;
     var totalPct = 0;
     var maxPctl = primary.percentile || 0;
-    var example = primary.exampleSentence || '';
+    var examples = [];
+    var seenEx = new Set();
+    function pushExamples(val) {
+      if (!val) return;
+      var arr = Array.isArray(val) ? val : [val];
+      for (var ei = 0; ei < arr.length; ei++) {
+        var s = String(arr[ei] || '').trim();
+        if (!s || seenEx.has(s)) continue;
+        seenEx.add(s);
+        examples.push(s);
+      }
+    }
+    pushExamples(primary.exampleSentence);
     var seenForms = new Set([String(primary.word || '').toLowerCase()]);
     var otherForms = [];
 
@@ -513,7 +538,7 @@
       totalOcc += Number(item.occurrences) || 0;
       totalPct += Number(item.percentage) || 0;
       if ((Number(item.percentile) || 0) > maxPctl) maxPctl = Number(item.percentile) || 0;
-      if (!example && item.exampleSentence) example = item.exampleSentence;
+      pushExamples(item.exampleSentence);
       if (i > 0) pushForm(item.word);
       if (Array.isArray(item.otherForms)) item.otherForms.forEach(pushForm);
     }
@@ -521,7 +546,8 @@
     primary.occurrences = totalOcc;
     primary.percentage = Math.round(totalPct * 10000) / 10000;
     primary.percentile = maxPctl;
-    if (example) primary.exampleSentence = example;
+    if (examples.length === 1) primary.exampleSentence = examples[0];
+    else if (examples.length > 1) primary.exampleSentence = examples;
     primary.root = explicitRoot || primary.root || primary.word;
     if (otherForms.length) primary.otherForms = otherForms;
     return primary;

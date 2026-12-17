@@ -426,6 +426,20 @@
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '');
     }
+    function ensureWordbankRecordId(rec, prevRec) {
+      if (!rec || typeof rec !== 'object') return rec;
+      const existing = String(rec.id || (prevRec && prevRec.id) || '').trim();
+      if (existing) {
+        rec.id = existing;
+        return rec;
+      }
+      if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+        rec.id = 'wb_' + crypto.randomUUID();
+      } else {
+        rec.id = 'wb_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+      }
+      return rec;
+    }
     function indexRecord(rec) {
       if (!rec || typeof rec !== 'object') return;
       const primary = rec.word || rec.term || rec.sentence || rec.quote || rec.correct || rec.title || rec.category || rec.name || '';
@@ -937,6 +951,14 @@
       var initialWord = params.get('word');
       var initialFile = params.get('file');
       var initialRecord = params.get('record') || params.get('recordId') || params.get('rec');
+      var initialAction = params.get('action');
+      var initialLevel = params.get('level') || '';
+      var initialTheme = params.get('theme') || '';
+      var initialClassId = params.get('classId') || '';
+      var initialPlannerId = params.get('plannerEntryId') || params.get('entryId') || '';
+      if (!initialType && (initialAction === 'new' || initialAction === 'add' || initialWord)) {
+        initialType = 'wordbanks';
+      }
       if (initialType === 'descriptors') initialType = 'competences';
       if (initialType && TYPE_DEFS.some(d => d.key === initialType)) {
         selectType(initialType).then(async () => {
@@ -966,7 +988,7 @@
                 }
               }
             }
-          } else if (initialWord && initialType === 'wordbanks') {
+          } else if (initialWord && initialType === 'wordbanks' && initialAction !== 'new' && initialAction !== 'add') {
             const targetWord = initialWord.trim().toLowerCase();
             let found = false;
             for (let fi = 0; fi < S.files.length; fi++) {
@@ -990,6 +1012,35 @@
               if (searchInp) searchInp.value = initialWord;
               renderTable();
             }
+          }
+
+          if (initialAction !== 'new' && initialAction !== 'add') {
+            let appliedFilter = false;
+            if (initialLevel && S.schema.some(f => f.key === 'level')) {
+              S.filters['level'] = new Set([initialLevel]);
+              appliedFilter = true;
+            }
+            if (initialTheme && S.schema.some(f => f.key === 'theme')) {
+              S.filters['theme'] = new Set([initialTheme]);
+              appliedFilter = true;
+            }
+            if (appliedFilter) {
+              renderFilterBar();
+              renderTable();
+            }
+          } else {
+            if (S.files.length > 0 && S.files[0].status === 'pending') {
+              await loadFileContent(0, def);
+              S.schema = buildSchema(getAllRecords());
+            }
+            const targetUrn = initialPlannerId
+              ? ('cmt:planner:' + initialPlannerId)
+              : (initialClassId ? ('cmt:class:' + initialClassId) : '');
+            S._incomingLinkContext = targetUrn ? { targetUrn, classId: initialClassId, plannerEntryId: initialPlannerId } : null;
+            openAdd();
+            if (initialWord && $('ff-word')) $('ff-word').value = initialWord;
+            if (initialLevel && $('ff-level')) $('ff-level').value = initialLevel;
+            if (initialTheme && $('ff-theme')) $('ff-theme').value = initialTheme;
           }
         });
       }
@@ -1273,7 +1324,7 @@
         else keyOrder.push('etymology');
       }
 
-      const ALWAYS_LONG_ARRAYS = ['definition', 'exampleSentence'];
+      const ALWAYS_LONG_ARRAYS = ['definition', 'exampleSentence', 'commonMistakes'];
 
       return keyOrder.map(key => {
         const customDef = customCols.find(c => c.key === key);
@@ -1311,7 +1362,7 @@
             customLabel: customDef.label || cap(key)
           };
         }
-        if (!vals.length) return { key, type: 'string', isLong: (S.typeKey === 'wordbanks' && key === 'etymology'), longArray: false, uniqueVals: [], useSelect: false, isCustom: Boolean(customDef), customLabel: customDef?.label };
+        if (!vals.length) return { key, type: 'string', isLong: (S.typeKey === 'wordbanks' && (key === 'etymology' || key === 'teachingNotes')), longArray: false, uniqueVals: [], useSelect: false, isCustom: Boolean(customDef), customLabel: customDef?.label };
         if (ALWAYS_LONG_ARRAYS.includes(key)) return { key, type: 'array', isLong: false, longArray: true, uniqueVals: [], useSelect: false, isCustom: Boolean(customDef), customLabel: customDef?.label };
 
         let type = customDef ? customDef.type : 'string';
@@ -1323,8 +1374,9 @@
         }
 
         const isWordbankPicField = (S.typeKey === 'wordbanks' && key === 'picture');
-        const isWordbankEtyField = (S.typeKey === 'wordbanks' && key === 'etymology');
-        const isLong = isWordbankPicField ? false : (isWordbankEtyField ? true : (customDef ? Boolean(customDef.isLong) : (type === 'string' && vals.some(v => String(v).length > 65))));
+        const isWordbankLongField = (S.typeKey === 'wordbanks' && (key === 'etymology' || key === 'teachingNotes'));
+        const isWordbankIdField = (S.typeKey === 'wordbanks' && key === 'id');
+        const isLong = isWordbankPicField ? false : (isWordbankLongField ? true : (customDef ? Boolean(customDef.isLong) : (type === 'string' && vals.some(v => String(v).length > 65))));
         let longArray = false;
         if (type === 'array') {
           if (customDef && customDef.longArray !== undefined) {
@@ -1343,7 +1395,7 @@
         const isModeTextField = (S.typeKey === 'modebanks' && ['icon', 'name', 'shortcutKey', 'title', 'subtitle', 'pictureSrc', 'soundFile', 'soundVol'].includes(key));
         const isRoleTextField = (S.typeKey === 'rolebanks' && ['role', 'explanation'].includes(key));
         const isCriteriaType = (S.typeKey === 'criteria');
-        if (!isWordbankPicField && !isWordbankEtyField && !isBadgeTextField && !isModeTextField && !isRoleTextField && !isCriteriaType && (type === 'string' || type === 'number')) {
+        if (!isWordbankPicField && !isWordbankLongField && !isWordbankIdField && !isBadgeTextField && !isModeTextField && !isRoleTextField && !isCriteriaType && (type === 'string' || type === 'number')) {
           const valSet = new Set();
           for (let i = 0; i < records.length; i++) {
             const v = records[i]?.[key];
@@ -1371,12 +1423,17 @@
       const addObj = (key, extra = {}) => schema.push({ key, type: 'object', isLong: false, longArray: false, uniqueVals: [], useSelect: false, ...extra });
 
       if (typeKey === 'wordbanks') {
+        addStr('id');
         addStr('word');
+        addStr('sense');
         addStr('root');
         addStr('ipa');
         addStr('partOfSpeech');
         addStr('level');
         addStr('theme');
+        addStr('register');
+        addStr('region');
+        addStr('domain');
         addStr('english');
         addStr('french');
         addStr('german');
@@ -1389,6 +1446,10 @@
         addArr('otherForms');
         addArr('hypernym');
         addArr('hyponym');
+        addArr('collocations');
+        addArr('falseFriends');
+        addArr('commonMistakes', { longArray: true });
+        addStr('teachingNotes', { isLong: true });
         addArr('keywords');
         addStr('picture');
       } else if (typeKey === 'quotebanks') {
@@ -1813,6 +1874,7 @@
         if (!val) continue;
         if (key === '_src' || key === '_srcMulti' || key === '_scope') continue;
         if (key === '_starred') { rows = rows.filter(r => r.starred === true); continue; }
+        if (key === '_flaggedOnly') { rows = rows.filter(r => S.aiSpellIssues && S.aiSpellIssues[`${r._fi}:${r._ri}`]); continue; }
         if (key === '_all') {
           const fQuery = foldString(val).trim();
           if (!fQuery) continue;
@@ -2092,6 +2154,13 @@
     </label></div>`;
       }
 
+      const flaggedCount = (S.typeKey === 'wordbanks' && S.aiSpellIssues) ? Object.keys(S.aiSpellIssues).length : 0;
+      if (flaggedCount > 0) {
+        const flaggedActive = !!S.filters['_flaggedOnly'];
+        html += `<div class="fc" style="align-self:flex-end">
+      <button type="button" class="btn btn-sm ${flaggedActive ? 'btn-primary' : 'btn-secondary'}" data-mdb-action="toggle-flagged-only">${esc(t('mdbFlaggedOnlyBtn', 'Flagged only'))} (${flaggedCount})</button></div>`;
+      }
+
       html += `<div class="fc" style="align-self:flex-end">
     <button class="btn btn-secondary btn-sm" data-mdb-action="reset-filters"><img src="../assets/icons/refresh.svg" class="btn-icon" alt="" /> ${t('mdbFilterReset')}</button></div>`;
 
@@ -2298,78 +2367,6 @@
       renderAll();
     }
 
-    function renderTable() {
-      const allRows = getDisplayRecords();
-      const table = $('data-table');
-      const thead = $('t-head');
-      const tbody = $('t-body');
-      const emptyRows = $('empty-rows');
-      const pg = $('pagination');
-
-      updateCount(allRows.length);
-
-      const noSel = $('no-selection');
-      const anyLoaded = S.files.some(f => f.status === 'loaded');
-      const loadedCount = S.files.filter(f => f.status === 'loaded').length;
-      $('dedup-btn').style.display = anyLoaded ? '' : 'none';
-      const rootFamBtn = $('root-families-btn');
-      if (rootFamBtn) rootFamBtn.style.display = (anyLoaded && S.typeKey === 'wordbanks') ? '' : 'none';
-      $('merge-btn').style.display = loadedCount > 1 ? '' : 'none';
-      const expDropdown = $('export-dropdown');
-      if (expDropdown) expDropdown.style.display = anyLoaded ? 'inline-block' : 'none';
-      updateBatchUI();
-
-      if (!anyLoaded) {
-        table.classList.add('hidden');
-        $('chips-container').classList.add('hidden');
-        emptyRows.classList.add('hidden');
-        pg.classList.add('hidden');
-        updateViewToggleBtn();
-        applyRowDensityClass();
-        if (noSel) noSel.classList.remove('hidden');
-        return;
-      }
-      if (noSel) noSel.classList.add('hidden');
-
-      if (!allRows.length) {
-        table.classList.add('hidden');
-        $('chips-container').classList.add('hidden');
-        emptyRows.classList.remove('hidden');
-        pg.classList.add('hidden');
-        updateViewToggleBtn();
-        applyRowDensityClass();
-        return;
-      }
-      table.classList.add('hidden');
-      $('chips-container').classList.add('hidden');
-      emptyRows.classList.add('hidden');
-      updateViewToggleBtn();
-
-      const isAll = !isFinite(S.pageSize);
-      const effectiveSize = isAll ? allRows.length : S.pageSize;
-      const totalPages = Math.ceil(allRows.length / effectiveSize) || 1;
-      S.page = Math.max(0, Math.min(S.page, totalPages - 1));
-      const start = S.page * effectiveSize;
-      const rows = allRows.slice(start, start + effectiveSize);
-
-      // Always show pagination bar (per-page selector should always be accessible)
-      pg.classList.remove('hidden');
-      if (!isAll && totalPages > 1) {
-        const end = Math.min(start + effectiveSize, allRows.length);
-        $('pg-info').textContent = tFmt('mdbShowing', { start: start + 1, end, total: allRows.length });
-      } else {
-        $('pg-info').textContent = allRows.length === 1 ? t('mdbRecord1') : tFmt('mdbRecordN', { n: allRows.length });
-      }
-      $('pg-prev').disabled = isAll || S.page === 0;
-      $('pg-next').disabled = isAll || S.page >= totalPages - 1;
-
-      if (S.viewMode === 'chips') {
-        $('chips-container').classList.remove('hidden');
-        applyRowDensityClass();
-        renderChips(rows);
-        return;
-      }
-
     let _wordDbIndex = new Map();
 
     function buildWordDbIndex(typeKey) {
@@ -2415,6 +2412,41 @@
         sortedMap.set(norm, Array.from(set).sort((a, b) => a.localeCompare(b)));
       });
       return sortedMap;
+    }
+
+    function findWordMatchesAcrossWordbanks(word) {
+      const norm = String(word || '').trim().toLowerCase();
+      const matches = [];
+      if (!norm) return matches;
+      const seen = new Set();
+
+      (S.files || []).forEach((f, fi) => {
+        if (!f || f.status !== 'loaded' || !Array.isArray(f.records)) return;
+        f.records.forEach((rec, ri) => {
+          if (!rec || !rec.word) return;
+          if (String(rec.word).trim().toLowerCase() === norm) {
+            seen.add(`${f.name}::${ri}`);
+            matches.push({ fi, ri, fileName: f.name, rec });
+          }
+        });
+      });
+
+      const cached = _gsc && _gsc['wordbanks'];
+      if (cached && typeof cached === 'object') {
+        Object.keys(cached).forEach(fn => {
+          const entry = cached[fn];
+          if (!entry || !Array.isArray(entry.records)) return;
+          const fi = (S.files || []).findIndex(f => f && f.name === fn);
+          entry.records.forEach((rec, ri) => {
+            if (!rec || !rec.word) return;
+            if (String(rec.word).trim().toLowerCase() === norm && !seen.has(`${fn}::${ri}`)) {
+              seen.add(`${fn}::${ri}`);
+              matches.push({ fi, ri, fileName: fn, rec });
+            }
+          });
+        });
+      }
+      return matches;
     }
 
     let _wordDbsPopoverEl = null;
@@ -2489,12 +2521,235 @@
     window.showWordDatabasesPopover = showWordDatabasesPopover;
 
     document.addEventListener('click', (e) => {
-      if (_wordDbsPopoverEl && !_wordDbsPopoverEl.contains(e.target) && !e.target.closest('.mdb-word-multidb-btn')) {
+      if (_wordDbsPopoverEl && !_wordDbsPopoverEl.contains(e.target) && !e.target.closest('.mdb-word-multidb-btn, .mdb-rel-chip, .mdb-ai-spell-badge')) {
         closeWordDatabasesPopover();
       }
     });
     window.addEventListener('scroll', closeWordDatabasesPopover, true);
     window.addEventListener('resize', closeWordDatabasesPopover);
+
+    async function showRelationalWordPopover(anchorEl, word, relField, srcFile, sourceFi, sourceRi) {
+      closeWordDatabasesPopover();
+      const cleanWord = String(word || '').trim();
+      if (!cleanWord) return;
+      _wordDbIndex = buildWordDbIndex(S.typeKey);
+      const matches = findWordMatchesAcrossWordbanks(cleanWord);
+
+      const pop = document.createElement('div');
+      pop.className = 'mdb-word-dbs-popover mdb-rel-popover';
+      pop.setAttribute('role', 'dialog');
+
+      const title = tFmt('mdbRelPopoverTitle', { word: cleanWord }) || `Related word: "${cleanWord}"`;
+      let bodyHtml = '';
+
+      if (matches.length > 0) {
+        bodyHtml = matches.map((m, idx) => {
+          const r = m.rec || {};
+          const pos = Array.isArray(r.partOfSpeech) ? r.partOfSpeech.join(', ') : (r.partOfSpeech || r.pos || '');
+          const lvl = r.level || r.lvl || '';
+          const ipa = r.ipa ? `[${r.ipa}]` : '';
+          const metaParts = [pos, lvl, ipa].filter(Boolean).join(' · ');
+          const def = Array.isArray(r.definition) ? r.definition[0] : (r.definition || '');
+          const tr = [r.english, r.french, r.german, r.italian].find(v => v && String(v).trim());
+          const snippet = def || (Array.isArray(tr) ? tr[0] : tr) || '';
+          return `<button type="button" class="mdb-word-dbs-item mdb-rel-match-item" data-mdb-action="rel-jump" data-mdb-idx="${idx}">
+            <div class="mdb-rel-match-top">
+              <span class="mdb-rel-match-file">${esc(m.fileName)}</span>
+              ${metaParts ? `<span class="mdb-rel-match-meta">${esc(metaParts)}</span>` : ''}
+            </div>
+            ${snippet ? `<div class="mdb-rel-match-snippet">${esc(String(snippet).slice(0, 110))}</div>` : ''}
+          </button>`;
+        }).join('');
+        bodyHtml += `<button type="button" class="mdb-word-dbs-item mdb-rel-filter-btn" data-mdb-action="rel-filter-word">
+          <img src="../assets/icons/search.svg" class="btn-icon btn-icon-xs" alt="" />
+          <span>${esc(t('mdbRelFilterTable', 'Filter table for this word'))}</span>
+        </button>`;
+      } else {
+        bodyHtml = `
+          <div class="mdb-rel-empty-msg">${esc(t('mdbRelNotFound', 'Not in any loaded wordbank yet.'))}</div>
+          <button type="button" class="mdb-word-dbs-item mdb-rel-stub-btn" data-mdb-action="create-word-stub">
+            <img src="../assets/icons/plus.svg" class="btn-icon btn-icon-xs" alt="" />
+            <span>${esc(tFmt('mdbRelCreateStub', { word: cleanWord }) || `Create stub for "${cleanWord}"`)}</span>
+          </button>
+        `;
+      }
+
+      pop.innerHTML = `
+        <div class="mdb-word-dbs-hd">
+          <span>${esc(title)}</span>
+          <button type="button" class="mdb-word-dbs-close" aria-label="Close"><img src="../assets/icons/close.svg" class="btn-icon btn-icon-xs" alt="" /></button>
+        </div>
+        <div class="mdb-word-dbs-list">${bodyHtml}</div>
+      `;
+      document.body.appendChild(pop);
+      _wordDbsPopoverEl = pop;
+
+      const rect = anchorEl.getBoundingClientRect();
+      const pw = pop.offsetWidth || 270;
+      const ph = pop.offsetHeight || 170;
+      let left = rect.left;
+      let top = rect.bottom + 6;
+      if (left + pw > window.innerWidth - 10) left = Math.max(10, window.innerWidth - pw - 10);
+      if (top + ph > window.innerHeight - 10) top = Math.max(10, rect.top - ph - 6);
+      pop.style.left = `${Math.round(left)}px`;
+      pop.style.top = `${Math.round(top)}px`;
+
+      pop.querySelector('.mdb-word-dbs-close')?.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        closeWordDatabasesPopover();
+      });
+
+      pop.addEventListener('click', async (ev) => {
+        const jumpBtn = ev.target.closest('[data-mdb-action="rel-jump"]');
+        if (jumpBtn) {
+          ev.stopPropagation();
+          const m = matches[Number(jumpBtn.getAttribute('data-mdb-idx'))];
+          closeWordDatabasesPopover();
+          if (!m) return;
+          let targetFi = m.fi;
+          if (targetFi === -1) {
+            targetFi = (S.files || []).findIndex(f => f && f.name === m.fileName);
+          }
+          if (targetFi !== -1) {
+            if (S.files[targetFi].status === 'pending') {
+              await loadFileContent(targetFi, getTypeDef('wordbanks'));
+              S.schema = buildSchema(getAllRecords());
+            }
+            if (!(S.filters['_srcMulti'] instanceof Set)) S.filters['_srcMulti'] = new Set();
+            S.filters['_srcMulti'].add(S.files[targetFi].name);
+            renderFilePills();
+            renderTable();
+            if (m.ri >= 0 && m.ri < S.files[targetFi].records.length) {
+              openEdit(targetFi, m.ri);
+            }
+          }
+          return;
+        }
+
+        const filterBtn = ev.target.closest('[data-mdb-action="rel-filter-word"]');
+        if (filterBtn) {
+          ev.stopPropagation();
+          closeWordDatabasesPopover();
+          S.filters['q'] = cleanWord;
+          const searchInp = $('search-input');
+          if (searchInp) searchInp.value = cleanWord;
+          renderTable();
+          return;
+        }
+
+        const stubBtn = ev.target.closest('[data-mdb-action="create-word-stub"]');
+        if (stubBtn) {
+          ev.stopPropagation();
+          closeWordDatabasesPopover();
+          let targetFi = (sourceFi !== '' && sourceFi !== null && sourceFi !== undefined && !Number.isNaN(Number(sourceFi)))
+            ? Number(sourceFi)
+            : (S.files || []).findIndex(f => f && f.name === srcFile);
+          if (targetFi < 0 || !S.files[targetFi] || S.files[targetFi].status !== 'loaded') {
+            targetFi = (S.files || []).findIndex(f => f && f.status === 'loaded');
+          }
+          if (targetFi < 0) {
+            showToast(t('mdbNoLoadedFileForStub', 'Load a wordbank file first to create a stub.'), true);
+            return;
+          }
+          const srcRec = (sourceRi !== '' && sourceRi !== null && sourceRi !== undefined && !Number.isNaN(Number(sourceRi)))
+            ? S.files[targetFi]?.records?.[Number(sourceRi)]
+            : null;
+          const newRec = ensureWordbankRecordId({ word: cleanWord });
+          if (relField === 'root') {
+            newRec.root = cleanWord;
+          } else if (srcRec) {
+            if (srcRec.root) newRec.root = srcRec.root;
+            if (srcRec.level) newRec.level = srcRec.level;
+            if (srcRec.theme) newRec.theme = srcRec.theme;
+          }
+          indexRecord(newRec);
+          S.files[targetFi].records.push(newRec);
+          const newRi = S.files[targetFi].records.length - 1;
+          if (!await saveFile(targetFi)) {
+            S.files[targetFi].records.pop();
+            return;
+          }
+          _wordDbIndex = buildWordDbIndex('wordbanks');
+          S.schema = buildSchema(getAllRecords());
+          renderAll();
+          showToast(tFmt('mdbRelStubCreated', { word: cleanWord }) || `Created stub for "${cleanWord}"`);
+          openEdit(targetFi, newRi);
+        }
+      });
+    }
+    window.showRelationalWordPopover = showRelationalWordPopover;
+
+    function renderTable() {
+      const allRows = getDisplayRecords();
+      const table = $('data-table');
+      const thead = $('t-head');
+      const tbody = $('t-body');
+      const emptyRows = $('empty-rows');
+      const pg = $('pagination');
+
+      updateCount(allRows.length);
+
+      const noSel = $('no-selection');
+      const anyLoaded = S.files.some(f => f.status === 'loaded');
+      const loadedCount = S.files.filter(f => f.status === 'loaded').length;
+      $('dedup-btn').style.display = anyLoaded ? '' : 'none';
+      const rootFamBtn = $('root-families-btn');
+      if (rootFamBtn) rootFamBtn.style.display = (anyLoaded && S.typeKey === 'wordbanks') ? '' : 'none';
+      $('merge-btn').style.display = loadedCount > 1 ? '' : 'none';
+      const expDropdown = $('export-dropdown');
+      if (expDropdown) expDropdown.style.display = anyLoaded ? 'inline-block' : 'none';
+      updateBatchUI();
+
+      if (!anyLoaded) {
+        table.classList.add('hidden');
+        $('chips-container').classList.add('hidden');
+        emptyRows.classList.add('hidden');
+        pg.classList.add('hidden');
+        updateViewToggleBtn();
+        applyRowDensityClass();
+        if (noSel) noSel.classList.remove('hidden');
+        return;
+      }
+      if (noSel) noSel.classList.add('hidden');
+
+      if (!allRows.length) {
+        table.classList.add('hidden');
+        $('chips-container').classList.add('hidden');
+        emptyRows.classList.remove('hidden');
+        pg.classList.add('hidden');
+        updateViewToggleBtn();
+        applyRowDensityClass();
+        return;
+      }
+      table.classList.add('hidden');
+      $('chips-container').classList.add('hidden');
+      emptyRows.classList.add('hidden');
+      updateViewToggleBtn();
+
+      const isAll = !isFinite(S.pageSize);
+      const effectiveSize = isAll ? allRows.length : S.pageSize;
+      const totalPages = Math.ceil(allRows.length / effectiveSize) || 1;
+      S.page = Math.max(0, Math.min(S.page, totalPages - 1));
+      const start = S.page * effectiveSize;
+      const rows = allRows.slice(start, start + effectiveSize);
+
+      // Always show pagination bar (per-page selector should always be accessible)
+      pg.classList.remove('hidden');
+      if (!isAll && totalPages > 1) {
+        const end = Math.min(start + effectiveSize, allRows.length);
+        $('pg-info').textContent = tFmt('mdbShowing', { start: start + 1, end, total: allRows.length });
+      } else {
+        $('pg-info').textContent = allRows.length === 1 ? t('mdbRecord1') : tFmt('mdbRecordN', { n: allRows.length });
+      }
+      $('pg-prev').disabled = isAll || S.page === 0;
+      $('pg-next').disabled = isAll || S.page >= totalPages - 1;
+
+      if (S.viewMode === 'chips') {
+        $('chips-container').classList.remove('hidden');
+        applyRowDensityClass();
+        renderChips(rows);
+        return;
+      }
 
       table.classList.remove('hidden');
       applyRowDensityClass();
@@ -2616,10 +2871,24 @@
         const wordStr = String(val);
         const norm = wordStr.trim().toLowerCase();
         const dbs = norm ? _wordDbIndex.get(norm) : null;
-        if (dbs && dbs.length > 1) {
-          const tip = tFmt('mdbWordInMultipleDbsHelp', { n: dbs.length }) || `This word appears in ${dbs.length} databases. Click to see which ones.`;
-          const srcName = row && row._src ? row._src : '';
-          return `<span class="mdb-word-cell-wrap"><span class="mdb-word-cell-text">${esc(wordStr)}</span><button type="button" class="mdb-word-multidb-btn" data-mdb-action="show-word-dbs" data-mdb-word="${esc(wordStr)}" data-mdb-src="${esc(srcName)}" data-hover-help="${esc(tip)}" aria-label="${esc(tip)}"><img src="../assets/icons/links.svg" class="btn-icon btn-icon-xs" alt="" /><span>${dbs.length}</span></button></span>`;
+        const issueKey = (row && row._fi !== undefined && row._ri !== undefined) ? `${row._fi}:${row._ri}` : '';
+        const spellIssue = (issueKey && S.aiSpellIssues) ? S.aiSpellIssues[issueKey] : null;
+        const spellBadge = spellIssue
+          ? `<button type="button" class="mdb-ai-spell-badge" data-mdb-action="ai-spell-pop" data-mdb-fi="${esc(row._fi)}" data-mdb-ri="${esc(row._ri)}" title="${esc(spellIssue.reason || t('docWbAiSpellDefaultReason', 'Possible misspelling'))}">${esc(t('docWbAiSpellFlag', 'Fix?'))}</button>`
+          : '';
+        const rowLinksCount = (row && row._fi !== undefined && row._ri !== undefined) ? getRowLinksAndTagsCount(row._fi, row._ri) : 0;
+        const linksPill = rowLinksCount > 0
+          ? `<button type="button" class="mdb-row-links-pill" data-mdb-action="open-tag-link" data-mdb-fi="${esc(row._fi)}" data-mdb-ri="${esc(row._ri)}" title="${esc(tFmt('mdbRowLinksHelp', { n: rowLinksCount }) || `${rowLinksCount} link(s) & tag(s)`)}"><img src="../assets/icons/links.svg" class="btn-icon btn-icon-xs" alt="" /><span>${rowLinksCount}</span></button>`
+          : '';
+        const multiBtn = (dbs && dbs.length > 1)
+          ? (() => {
+              const tip = tFmt('mdbWordInMultipleDbsHelp', { n: dbs.length }) || `This word appears in ${dbs.length} databases. Click to see which ones.`;
+              const srcName = row && row._src ? row._src : '';
+              return `<button type="button" class="mdb-word-multidb-btn" data-mdb-action="show-word-dbs" data-mdb-word="${esc(wordStr)}" data-mdb-src="${esc(srcName)}" data-hover-help="${esc(tip)}" aria-label="${esc(tip)}"><img src="../assets/icons/book.svg" class="btn-icon btn-icon-xs" alt="" /><span>${dbs.length}</span></button>`;
+            })()
+          : '';
+        if (spellBadge || linksPill || multiBtn) {
+          return `<span class="mdb-word-cell-wrap"><span class="mdb-word-cell-text">${esc(wordStr)}</span>${spellBadge}${linksPill}${multiBtn}</span>`;
         }
         return esc(wordStr);
       }
@@ -2666,6 +2935,23 @@
           if (!lines.length) return '<span class="cell-empty">—</span>';
           return '<ul class="desc-bullet-list">' + lines.map(l => '<li>' + esc(l.replace(/^[-*•]\s*/, '')) + '</li>').join('') + '</ul>';
         }
+        if (S.typeKey === 'wordbanks' && (field.key === 'synonyms' || field.key === 'antonyms' || field.key === 'hypernym' || field.key === 'hyponym' || field.key === 'otherForms')) {
+          const srcName = row && row._src ? row._src : '';
+          const rowFi = row && row._fi !== undefined ? row._fi : '';
+          const rowRi = row && row._ri !== undefined ? row._ri : '';
+          const items = arr.slice(0, 4).map(tVal => {
+            const itemStr = String(tVal).trim();
+            if (!itemStr) return '';
+            const norm = itemStr.toLowerCase();
+            const exists = _wordDbIndex.has(norm);
+            const tip = exists
+              ? (tFmt('mdbRelChipFoundHelp', { word: itemStr }) || `Click to preview or jump to "${itemStr}"`)
+              : (tFmt('mdbRelChipMissingHelp', { word: itemStr }) || `"${itemStr}" not in loaded banks — click to create stub`);
+            return `<button type="button" class="tag mdb-rel-chip ${exists ? 'is-found' : 'is-missing'}" data-mdb-action="rel-chip" data-mdb-word="${esc(itemStr)}" data-mdb-rel="${esc(field.key)}" data-mdb-src="${esc(srcName)}" data-mdb-fi="${esc(rowFi)}" data-mdb-ri="${esc(rowRi)}" title="${esc(tip)}">${esc(itemStr)}</button>`;
+          }).filter(Boolean).join('');
+          const more = arr.length > 4 ? `<span class="tag-more">+${arr.length - 4}</span>` : '';
+          return items ? `<span class="tags">${items}${more}</span>` : '<span class="cell-empty">—</span>';
+        }
         const items = arr.slice(0, 4).map(t => `<span class="tag" title="${esc(String(t))}">${esc(String(t))}</span>`).join('');
         const more = arr.length > 4 ? `<span class="tag-more">+${arr.length - 4}</span>` : '';
         return `<span class="tags">${items}${more}</span>`;
@@ -2708,6 +2994,18 @@
       }
       const str = String(val);
       if (str === '[object Object]' || str.toLowerCase() === 'object object' || str.toLowerCase().includes('object object')) return '<span class="cell-empty">—</span>';
+      if (S.typeKey === 'wordbanks' && field.key === 'root') {
+        const rootStr = str.trim();
+        if (!rootStr) return '<span class="cell-empty">—</span>';
+        const srcName = row && row._src ? row._src : '';
+        const rowFi = row && row._fi !== undefined ? row._fi : '';
+        const rowRi = row && row._ri !== undefined ? row._ri : '';
+        const exists = _wordDbIndex.has(rootStr.toLowerCase());
+        const tip = exists
+          ? (tFmt('mdbRelChipFoundHelp', { word: rootStr }) || `Click to preview or jump to "${rootStr}"`)
+          : (tFmt('mdbRelChipMissingHelp', { word: rootStr }) || `"${rootStr}" not in loaded banks — click to create stub`);
+        return `<button type="button" class="tag mdb-rel-chip mdb-rel-root ${exists ? 'is-found' : 'is-missing'}" data-mdb-action="rel-chip" data-mdb-word="${esc(rootStr)}" data-mdb-rel="root" data-mdb-src="${esc(srcName)}" data-mdb-fi="${esc(rowFi)}" data-mdb-ri="${esc(rowRi)}" title="${esc(tip)}">${esc(rootStr)}</button>`;
+      }
       if (isColorField(field, val) || isValidHexColor(str)) {
         const isCssColor = str.trim() && ((window.UnifiedColorPicker && window.UnifiedColorPicker.isValidColor(str)) || isValidHexColor(str));
         const dotColor = isCssColor ? str.trim() : '#16a34a';
@@ -5124,7 +5422,7 @@
               continue;
             }
             if (skipDup) seen.add(norm);
-            const rec = { word: w };
+            const rec = ensureWordbankRecordId({ word: w });
             indexRecord(rec);
             newRecords.push(rec);
           }
@@ -5166,6 +5464,7 @@
             return;
           }
           normalizeRecords(records, S.typeKey);
+          if (S.typeKey === 'wordbanks') records.forEach(r => ensureWordbankRecordId(r));
           S.files[fi].records.push(...records);
           if (!await saveFile(fi)) { S.files[fi].records.splice(-records.length, records.length); return; }
           closeEdit();
@@ -5218,6 +5517,7 @@
           }
         }
 
+        if (S.typeKey === 'wordbanks') ensureWordbankRecordId(values);
         indexRecord(values);
         S.files[fi].records.push(values);
         if (!await saveFile(fi)) return;
@@ -5277,6 +5577,7 @@
           }
         }
 
+        if (S.typeKey === 'wordbanks') ensureWordbankRecordId(values, S.files[fi].records[ri]);
         S.files[fi].records[ri] = { ...S.files[fi].records[ri], ...values };
         indexRecord(S.files[fi].records[ri]);
         if (!await saveFile(fi)) return;
@@ -5337,17 +5638,36 @@
         }
       }
 
-      // Broadcast changes for vocabulary records to update other open tools dynamically
-      if (S.typeKey === 'wordbanks') {
-        try {
-          const fi = S.editMode === 'add' ? (Number($('ff-_target')?.value) || 0) : S.editFI;
-          const savedRec = S.editMode === 'add'
-            ? S.files[fi].records[S.files[fi].records.length - 1]
-            : S.files[fi].records[S.editRI];
+      // Broadcast changes & register entity links for saved record
+      try {
+        const fi = S.editMode === 'add' ? (Number($('ff-_target')?.value) || 0) : S.editFI;
+        const ri = S.editMode === 'add' ? (S.files[fi]?.records?.length - 1) : S.editRI;
+        const savedRec = (fi !== null && ri !== null && ri >= 0) ? S.files[fi]?.records?.[ri] : null;
+        if (savedRec && typeof LinksService !== 'undefined') {
+          const meta = getRecordUrnAndMeta(fi, ri);
+          if (meta && meta.urn) {
+            if (typeof LinksService.registerEntity === 'function') {
+              await LinksService.registerEntity(meta.urn, {
+                title: meta.title,
+                label: meta.title,
+                subtitle: meta.subtitle,
+                type: meta.type,
+                classId: savedRec.classId,
+                level: savedRec.level,
+                theme: savedRec.theme
+              });
+            }
+            if (S._incomingLinkContext && S._incomingLinkContext.targetUrn && typeof LinksService.addLink === 'function') {
+              await LinksService.addLink(meta.urn, S._incomingLinkContext.targetUrn, { label: meta.title });
+              S._incomingLinkContext = null;
+            }
+          }
+        }
+        if (S.typeKey === 'wordbanks') {
           const _chan = new BroadcastChannel('cmt_data_sync');
           _chan.postMessage({ file: 'vocab.json', type: 'vocab', action: 'updated', word: savedRec?.word });
-        } catch (_) {}
-      }
+        }
+      } catch (_) {}
 
       closeEdit();
       S.schema = buildSchema(getAllRecords());
@@ -6035,14 +6355,20 @@
       const filename = file.name;
 
       let urn = '';
+      let conceptUrn = '';
       let title = '';
       let type = typeDef.key;
 
       if (S.typeKey === 'wordbanks') {
         const w = (rec.word || rec.english || rec.term || '').trim();
-        urn = 'cmt:vocab:' + encodeURIComponent(w.toLowerCase());
+        conceptUrn = w ? ('cmt:vocab:' + encodeURIComponent(w.toLowerCase())) : '';
+        if (rec.id && typeof LinksService !== 'undefined' && typeof LinksService.makeUrn === 'function') {
+          urn = LinksService.makeUrn('wordbank', filename, String(rec.id).trim());
+        } else {
+          urn = conceptUrn || (`cmt:wordbank:${filename}#rec_${ri}`);
+        }
         title = w || 'Vocabulary';
-        type = 'vocab';
+        type = 'wordbank';
       } else if (S.typeKey === 'criteria') {
         const critId = String(rec.id || rec.name || ('crit_' + ri)).trim();
         urn = 'cmt:criterion:' + encodeURIComponent(critId);
@@ -6064,7 +6390,31 @@
       const typeLabel = typeDef.labelKey ? t(typeDef.labelKey) : S.typeKey;
       const subtitle = `${typeLabel} • ${filename}`;
 
-      return { urn, title, subtitle, type, filename, fi, ri, rec };
+      return { urn, conceptUrn, title, subtitle, type, filename, fi, ri, rec };
+    }
+
+    function getRowLinksAndTagsCount(fi, ri) {
+      if (typeof LinksService === 'undefined') return 0;
+      const meta = getRecordUrnAndMeta(fi, ri);
+      if (!meta || !meta.urn) return 0;
+      try {
+        const seenLinks = new Set();
+        const seenTags = new Set();
+        const urns = [meta.urn];
+        if (meta.conceptUrn && meta.conceptUrn !== meta.urn) urns.push(meta.conceptUrn);
+        urns.forEach(u => {
+          const ls = LinksService.getLinksForSync ? LinksService.getLinksForSync(u) : [];
+          const ts = LinksService.getTagsForSync ? LinksService.getTagsForSync(u) : [];
+          if (Array.isArray(ls)) ls.forEach(l => { if (l && l.otherUrn) seenLinks.add(l.otherUrn); });
+          if (Array.isArray(ts)) ts.forEach(tg => {
+            const s = typeof tg === 'string' ? tg : (tg && (tg.label || tg.tag || tg.name));
+            if (s) seenTags.add(s);
+          });
+        });
+        return seenLinks.size + seenTags.size;
+      } catch (_) {
+        return 0;
+      }
     }
 
     window.mdbGetActiveCandidates = function () {
@@ -6169,6 +6519,19 @@
       return openRecordTagLinkModal(fi, ri);
     };
 
+    function containsWholeWord(haystack, needle) {
+      if (!haystack || !needle) return false;
+      const escaped = String(needle).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (!escaped) return false;
+      try {
+        const re = new RegExp('(?:^|[^\\p{L}\\p{N}_])' + escaped + '(?:$|[^\\p{L}\\p{N}_])', 'iu');
+        return re.test(String(haystack));
+      } catch (_) {
+        const reFallback = new RegExp('(?:^|\\W)' + escaped + '(?:$|\\W)', 'i');
+        return reFallback.test(String(haystack));
+      }
+    }
+
     window.openWordReverseLookup = async function (fi, ri) {
       const rec = S.files[fi]?.records[ri];
       if (!rec) return;
@@ -6180,29 +6543,61 @@
       const bodyEl = document.getElementById('word-usage-body');
       if (!modal || !titleEl || !bodyEl) return;
 
-      titleEl.innerHTML = `<img src="../assets/icons/links.svg" class="btn-icon" alt="" style="width:18px;height:18px;vertical-align:-3px;margin-right:6px;" /> WHERE TAUGHT / CROSS-SUITE USAGE: "${escHtml(word.toUpperCase())}"`;
+      titleEl.innerHTML = `<img src="../assets/icons/links.svg" class="btn-icon" alt="" style="width:18px;height:18px;vertical-align:-3px;margin-right:6px;" /> ${escHtml(t('mdbUsageModalTitle', 'Cross-Suite Usage'))}: &ldquo;${escHtml(word.toUpperCase())}&rdquo;`;
       modal.classList.remove('hidden');
       bodyEl.innerHTML = `
-        <div style="padding:24px;text-align:center;color:#64748b;font-weight:700;">
-          <div style="font-size:1.1rem;margin-bottom:8px;">Scanning Class Management Tools suite…</div>
-          <div style="font-size:0.85rem;">Searching Mindmaps, Test Creator files, and Lesson Plans for "<strong>${escHtml(word)}</strong>"</div>
+        <div style="padding:24px;text-align:center;color:#555555;font-weight:700;">
+          <div style="font-size:1.05rem;margin-bottom:8px;">${escHtml(t('mdbUsageScanning', 'Scanning Class Management Tools suite...'))}</div>
+          <div style="font-size:0.85rem;">${escHtml(tFmt('mdbUsageScanningSub', { word }) || `Searching Links, Mindmaps, Tests, Lessons, Documents, and Banks for "${word}"`)}</div>
         </div>
       `;
 
       const wordLower = word.toLowerCase();
+      const fileName = S.files[fi]?.name || '';
       const results = {
+        directLinks: [],
+        directTags: [],
         mindmaps: [],
         tests: [],
         lessons: [],
-        directLinks: []
+        documents: [],
+        otherBanks: []
       };
 
-      // 1. Direct LinksService query
+      // 1. Direct LinksService query (word-level + file/record-level URNs)
       if (typeof LinksService !== 'undefined') {
         try {
-          const links = await LinksService.getLinksFor('cmt:vocab:' + encodeURIComponent(wordLower));
-          const tags = await LinksService.getTagsFor('cmt:vocab:' + encodeURIComponent(wordLower));
-          results.directLinks = { links, tags };
+          const urnsToQuery = new Set(['cmt:vocab:' + encodeURIComponent(wordLower)]);
+          if (LinksService.canonicalizeUrn) {
+            urnsToQuery.add(LinksService.canonicalizeUrn('cmt:vocab:' + encodeURIComponent(wordLower)));
+          }
+          if (fileName) {
+            const recId = String(rec.id || wordLower).trim();
+            const fileUrn = LinksService.makeUrn
+              ? LinksService.makeUrn('wordbank', fileName, recId)
+              : `cmt:wordbank:${fileName}#${encodeURIComponent(recId)}`;
+            urnsToQuery.add(fileUrn);
+            if (LinksService.canonicalizeUrn) urnsToQuery.add(LinksService.canonicalizeUrn(fileUrn));
+          }
+          const seenLinks = new Set();
+          const seenTags = new Set();
+          for (const u of urnsToQuery) {
+            const links = await LinksService.getLinksFor(u);
+            const tags = await LinksService.getTagsFor(u);
+            (Array.isArray(links) ? links : []).forEach(l => {
+              if (l && l.otherUrn && !seenLinks.has(l.otherUrn)) {
+                seenLinks.add(l.otherUrn);
+                results.directLinks.push(l);
+              }
+            });
+            (Array.isArray(tags) ? tags : []).forEach(tg => {
+              const tagStr = typeof tg === 'string' ? tg : (tg && (tg.label || tg.tag || tg.name));
+              if (tagStr && !seenTags.has(tagStr)) {
+                seenTags.add(tagStr);
+                results.directTags.push(tagStr);
+              }
+            });
+          }
         } catch (_) {}
       }
 
@@ -6239,8 +6634,9 @@
             let firstNodeId = null;
             const checkNode = (n) => {
               if (!n) return;
-              const w = String(n.baseWord || (n.text) || '').trim().toLowerCase();
-              if (w === wordLower || w.includes(wordLower)) {
+              const base = String(n.baseWord || '').trim().toLowerCase();
+              const txt = String(n.text || '').trim();
+              if (base === wordLower || containsWholeWord(txt, word)) {
                 matchCount++;
                 if (!firstNodeId && n.id) firstNodeId = n.id;
               }
@@ -6263,7 +6659,7 @@
         } catch (_) {}
       }
 
-      // 3. Scan Tests
+      // 3. Scan Tests (whole-word matching)
       if (window.Desktop && typeof Desktop.listFiles === 'function') {
         try {
           const res = await Desktop.listFiles('tests', { extensions: ['.json'] });
@@ -6278,8 +6674,7 @@
               if (!tData || !Array.isArray(tData.exercises)) continue;
               const matchingExs = [];
               tData.exercises.forEach((ex, idx) => {
-                const exStr = JSON.stringify(ex).toLowerCase();
-                if (exStr.includes(wordLower)) {
+                if (containsWholeWord(JSON.stringify(ex), word)) {
                   matchingExs.push(idx + 1);
                 }
               });
@@ -6295,7 +6690,7 @@
         } catch (_) {}
       }
 
-      // 4. Scan Lessons
+      // 4. Scan Lessons (whole-word matching)
       if (window.Desktop && typeof Desktop.listFiles === 'function') {
         try {
           const res = await Desktop.listFiles('lessons', { extensions: ['.json'] });
@@ -6308,8 +6703,7 @@
             try {
               const lData = JSON.parse(r.content);
               if (!lData) continue;
-              const lStr = JSON.stringify(lData).toLowerCase();
-              if (lStr.includes(wordLower)) {
+              if (containsWholeWord(JSON.stringify(lData), word)) {
                 results.lessons.push({
                   filename: fn,
                   title: lData.title || fn.replace(/\.json$/i, ''),
@@ -6321,50 +6715,135 @@
         } catch (_) {}
       }
 
+      // 5. Scan Document Editor files (docEditorDocs)
+      if (window.Desktop && (typeof Desktop.listByPath === 'function' || typeof Desktop.listFiles === 'function')) {
+        try {
+          const res = typeof Desktop.listByPath === 'function'
+            ? await Desktop.listByPath('docEditorDocs', '', {
+                extensions: ['.md', '.txt', '.html', '.json'],
+                recursive: true,
+                excludeDirs: ['history', 'archived', '.git']
+              })
+            : await Desktop.listFiles('docEditorDocs', { extensions: ['.md', '.txt', '.html', '.json'] });
+          const flist = Array.isArray(res) ? res : ((res && Array.isArray(res.files)) ? res.files : []);
+          for (const item of flist.slice(0, 120)) {
+            const fn = typeof item === 'string' ? item : (item && (item.relativePath || item.filename || item.name));
+            if (!fn) continue;
+            const r = typeof Desktop.readByPath === 'function'
+              ? await Desktop.readByPath('docEditorDocs', fn)
+              : await Desktop.readText('docEditorDocs', fn);
+            if (!r || !r.ok || !r.content) continue;
+            if (containsWholeWord(r.content, word)) {
+              results.documents.push({
+                relPath: String(fn).replace(/\\/g, '/'),
+                title: String(fn).replace(/\\/g, '/').split('/').pop()
+              });
+            }
+          }
+        } catch (_) {}
+      }
+
+      // 6. Scan Other Cached Database Types (quotebanks, storybanks, dictations, grammarbanks, gapfillbanks, errorbanks, sentencebanks, quizzes)
+      const crossBankTypes = ['quotebanks', 'storybanks', 'dictations', 'grammarbanks', 'gapfillbanks', 'errorbanks', 'sentencebanks', 'quizzes'];
+      for (const bType of crossBankTypes) {
+        const cachedFiles = _gsc && _gsc[bType] ? _gsc[bType] : null;
+        if (!cachedFiles || typeof cachedFiles !== 'object') continue;
+        const typeDef = getTypeDef(bType);
+        const typeLabel = typeDef && typeDef.labelKey ? t(typeDef.labelKey) : bType;
+        for (const [bFile, entry] of Object.entries(cachedFiles)) {
+          const recs = entry && Array.isArray(entry.records) ? entry.records : [];
+          for (let idx = 0; idx < recs.length; idx++) {
+            const r = recs[idx];
+            if (!r || typeof r !== 'object') continue;
+            if (containsWholeWord(JSON.stringify(r), word)) {
+              const snippet = r.quote || r.sentence || r.title || r.topic || r.correct || r.question || r.text || (`#${idx + 1}`);
+              results.otherBanks.push({
+                typeKey: bType,
+                typeLabel,
+                file: bFile,
+                recordIndex: idx,
+                snippet: String(snippet).slice(0, 90)
+              });
+              if (results.otherBanks.length >= 25) break;
+            }
+          }
+          if (results.otherBanks.length >= 25) break;
+        }
+      }
+
       // Render Results
-      const totalMatches = results.mindmaps.length + results.tests.length + results.lessons.length;
+      const totalMatches = results.directLinks.length + results.mindmaps.length + results.tests.length + results.lessons.length + results.documents.length + results.otherBanks.length;
+      const posVal = rec.partOfSpeech || rec.pos || '';
+      const defVal = Array.isArray(rec.definition) ? rec.definition[0] : (rec.definition || '');
       let outHtml = `
-        <div style="background:#f8fafc;border:2px solid #000;border-radius:6px;padding:12px 14px;box-shadow:3px 3px 0px #000;margin-bottom:16px;">
+        <div style="background:#f5f5f0;border:2px solid #333333;border-radius:8px;padding:12px 14px;box-shadow:3px 3px 0 #555555;margin-bottom:16px;">
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
             <div>
-              <div style="font-weight:900;font-size:1.1rem;color:#0f172a;">${escHtml(word)}</div>
-              <div style="font-size:0.8rem;color:#64748b;margin-top:2px;">
-                ${rec.pos ? `<strong>${escHtml(rec.pos)}</strong> • ` : ''}
-                ${rec.ipa ? `[${escHtml(rec.ipa)}] • ` : ''}
-                Found in <strong>${totalMatches}</strong> total suite item${totalMatches === 1 ? '' : 's'}
+              <div style="font-weight:900;font-size:1.1rem;color:#222222;">${escHtml(word)}${rec.sense ? ` <span style="font-weight:600;font-size:0.85rem;color:#555555;">(${escHtml(rec.sense)})</span>` : ''}</div>
+              <div style="font-size:0.8rem;color:#555555;margin-top:2px;">
+                ${posVal ? `<strong>${escHtml(Array.isArray(posVal) ? posVal.join(', ') : posVal)}</strong> · ` : ''}
+                ${rec.ipa ? `[${escHtml(rec.ipa)}] · ` : ''}
+                ${escHtml(tFmt('mdbUsageTotalCount', { count: totalMatches }) || `Found in ${totalMatches} suite item${totalMatches === 1 ? '' : 's'}`)}
               </div>
             </div>
-            <button class="btn btn-secondary btn-sm" data-mdb-action="word-tag-link" data-mdb-word="${escHtml(word)}" style="display:inline-flex;align-items:center;gap:6px;">
+            <button type="button" class="btn btn-secondary btn-sm" data-mdb-action="word-tag-link" data-mdb-word="${escHtml(word)}" style="display:inline-flex;align-items:center;gap:6px;">
               <img src="../assets/icons/links.svg" class="btn-icon btn-icon-xs" alt="" />
-              <span>[MANAGE LINKS &amp; TAGS]</span>
+              <span>${escHtml(t('mdbManageLinksTags', 'Manage Links & Tags'))}</span>
             </button>
           </div>
-          ${rec.definition ? `<div style="font-size:0.82rem;color:#334155;margin-top:8px;line-height:1.4;border-top:1px dashed #cbd5e1;padding-top:6px;"><strong>Definition:</strong> ${escHtml(rec.definition)}</div>` : ''}
+          ${defVal ? `<div style="font-size:0.82rem;color:#333333;margin-top:8px;line-height:1.4;border-top:1px dashed #888888;padding-top:6px;"><strong>${escHtml(t('mdbFieldDefinition', 'Definition'))}:</strong> ${escHtml(defVal)}</div>` : ''}
+          ${results.directTags.length > 0 ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;">${results.directTags.map(tg => `<span class="tag">${escHtml(tg)}</span>`).join('')}</div>` : ''}
         </div>
       `;
 
-      if (totalMatches === 0 && (!results.directLinks || !results.directLinks.links || results.directLinks.links.length === 0)) {
+      if (totalMatches === 0 && results.directTags.length === 0) {
         outHtml += `
-          <div style="text-align:center;padding:32px 16px;color:#94a3b8;font-weight:700;">
-            <div style="font-size:1rem;margin-bottom:6px;">No occurrences found yet across Mindmaps, Tests, or Lessons.</div>
-            <div style="font-size:0.82rem;color:#64748b;">You can connect this word to any resource or syllabus item using [MANAGE LINKS &amp; TAGS].</div>
+          <div style="text-align:center;padding:32px 16px;color:#555555;font-weight:700;">
+            <div style="font-size:1rem;margin-bottom:6px;">${escHtml(t('mdbUsageNoneFound', 'No occurrences found yet across the suite.'))}</div>
+            <div style="font-size:0.82rem;color:#666666;">${escHtml(t('mdbUsageNoneHint', 'Connect this word to any class, lesson, or resource using Manage Links & Tags.'))}</div>
           </div>
         `;
       } else {
+        // Direct LinksService Links
+        if (results.directLinks.length > 0) {
+          outHtml += `
+            <div class="usage-section-hd"><img src="../assets/icons/links.svg" class="btn-icon btn-icon-xs" alt="" /> ${escHtml(t('mdbUsageDirectLinks', 'DIRECT SUITE LINKS'))} (${results.directLinks.length})</div>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
+              ${results.directLinks.map(l => {
+                const parsed = (typeof LinksService !== 'undefined' && LinksService.parseUrn) ? LinksService.parseUrn(l.otherUrn) : null;
+                const label = l.title || l.label || (parsed ? `${parsed.type}: ${decodeURIComponent(parsed.id || '')}` : l.otherUrn);
+                const sub = l.subtitle || (parsed ? parsed.type.toUpperCase() : l.otherUrn);
+                return `
+                  <div class="usage-card-item">
+                    <div>
+                      <div style="font-weight:800;font-size:0.9rem;">${escHtml(label)}</div>
+                      <div style="font-size:0.75rem;color:#555555;">${escHtml(sub)}</div>
+                    </div>
+                    <button type="button" class="btn btn-primary btn-sm" data-mdb-action="jump-urn" data-mdb-urn="${escHtml(l.otherUrn)}" style="display:inline-flex;align-items:center;gap:4px;">
+                      <img src="../assets/icons/external-link.svg" class="btn-icon btn-icon-xs" alt="" />
+                      <span>${escHtml(t('mdbBtnOpen', 'Open'))}</span>
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+        }
+
         // Mindmaps
         if (results.mindmaps.length > 0) {
           outHtml += `
-            <div class="usage-section-hd"><img src="../assets/icons/board.svg" class="btn-icon btn-icon-xs" alt="" /> MINDMAPS &amp; BOARDS (${results.mindmaps.length})</div>
-            <div style="display:flex;flex-direction:column;gap:8px;">
+            <div class="usage-section-hd"><img src="../assets/icons/board.svg" class="btn-icon btn-icon-xs" alt="" /> ${escHtml(t('mdbUsageMindmaps', 'MINDMAPS & BOARDS'))} (${results.mindmaps.length})</div>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
               ${results.mindmaps.map(m => `
                 <div class="usage-card-item">
                   <div>
                     <div style="font-weight:800;font-size:0.9rem;">${escHtml(m.title)}</div>
-                    <div style="font-size:0.75rem;color:#64748b;">Appears on <strong>${m.count}</strong> node${m.count === 1 ? '' : 's'} • ${escHtml(m.filename)}</div>
+                    <div style="font-size:0.75rem;color:#555555;">${escHtml(tFmt('mdbUsageBoardNodes', { count: m.count, file: m.filename }) || `Appears on ${m.count} node(s) · ${m.filename}`)}</div>
                   </div>
-                  <button class="btn btn-primary btn-sm" data-mdb-action="jump-board" data-mdb-file="${escHtml(m.filename)}" data-mdb-node="${escHtml(m.nodeId || '')}" style="display:inline-flex;align-items:center;gap:4px;">
+                  <button type="button" class="btn btn-primary btn-sm" data-mdb-action="jump-board" data-mdb-file="${escHtml(m.filename)}" data-mdb-node="${escHtml(m.nodeId || '')}" style="display:inline-flex;align-items:center;gap:4px;">
                     <img src="../assets/icons/board.svg" class="btn-icon btn-icon-xs" alt="" />
-                    <span>[OPEN BOARD]</span>
+                    <span>${escHtml(t('mdbUsageOpenBoard', 'Open Board'))}</span>
                   </button>
                 </div>
               `).join('')}
@@ -6375,17 +6854,17 @@
         // Tests
         if (results.tests.length > 0) {
           outHtml += `
-            <div class="usage-section-hd"><img src="../assets/icons/test-creator.svg" class="btn-icon btn-icon-xs" alt="" /> TEST CREATOR ASSESSMENTS (${results.tests.length})</div>
-            <div style="display:flex;flex-direction:column;gap:8px;">
-              ${results.tests.map(t => `
+            <div class="usage-section-hd"><img src="../assets/icons/test-creator.svg" class="btn-icon btn-icon-xs" alt="" /> ${escHtml(t('mdbUsageTests', 'TEST CREATOR ASSESSMENTS'))} (${results.tests.length})</div>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
+              ${results.tests.map(tItem => `
                 <div class="usage-card-item">
                   <div>
-                    <div style="font-weight:800;font-size:0.9rem;">${escHtml(t.title)}</div>
-                    <div style="font-size:0.75rem;color:#64748b;">Targeted in Exercise${t.exerciseIndices.length === 1 ? '' : 's'}: <strong>${t.exerciseIndices.map(i => '#' + i).join(', ')}</strong></div>
+                    <div style="font-weight:800;font-size:0.9rem;">${escHtml(tItem.title)}</div>
+                    <div style="font-size:0.75rem;color:#555555;">${escHtml(t('mdbUsageTestExercises', 'Exercises'))}: <strong>${tItem.exerciseIndices.map(i => '#' + i).join(', ')}</strong></div>
                   </div>
-                  <button class="btn btn-primary btn-sm" data-mdb-action="jump-test" data-mdb-file="${escHtml(t.filename)}" data-mdb-ex="${t.exerciseIndices[0]}" style="display:inline-flex;align-items:center;gap:4px;">
+                  <button type="button" class="btn btn-primary btn-sm" data-mdb-action="jump-test" data-mdb-file="${escHtml(tItem.filename)}" data-mdb-ex="${tItem.exerciseIndices[0]}" style="display:inline-flex;align-items:center;gap:4px;">
                     <img src="../assets/icons/test-creator.svg" class="btn-icon btn-icon-xs" alt="" />
-                    <span>[OPEN TEST EX: #${t.exerciseIndices[0]}]</span>
+                    <span>${escHtml(tFmt('mdbUsageOpenTestEx', { num: tItem.exerciseIndices[0] }) || `Open Ex #${tItem.exerciseIndices[0]}`)}</span>
                   </button>
                 </div>
               `).join('')}
@@ -6396,17 +6875,59 @@
         // Lessons
         if (results.lessons.length > 0) {
           outHtml += `
-            <div class="usage-section-hd"><img src="../assets/icons/lesson-creator.svg" class="btn-icon btn-icon-xs" alt="" /> LESSON PLANS (${results.lessons.length})</div>
-            <div style="display:flex;flex-direction:column;gap:8px;">
+            <div class="usage-section-hd"><img src="../assets/icons/lesson-creator.svg" class="btn-icon btn-icon-xs" alt="" /> ${escHtml(t('mdbUsageLessons', 'LESSON PLANS'))} (${results.lessons.length})</div>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
               ${results.lessons.map(l => `
                 <div class="usage-card-item">
                   <div>
                     <div style="font-weight:800;font-size:0.9rem;">${escHtml(l.title)}</div>
-                    <div style="font-size:0.75rem;color:#64748b;">${l.date ? `Scheduled for: <strong>${escHtml(l.date)}</strong> • ` : ''}${escHtml(l.filename)}</div>
+                    <div style="font-size:0.75rem;color:#555555;">${l.date ? `${escHtml(l.date)} · ` : ''}${escHtml(l.filename)}</div>
                   </div>
-                  <button class="btn btn-primary btn-sm" data-mdb-action="jump-lesson" data-mdb-file="${escHtml(l.filename)}" style="display:inline-flex;align-items:center;gap:4px;">
+                  <button type="button" class="btn btn-primary btn-sm" data-mdb-action="jump-lesson" data-mdb-file="${escHtml(l.filename)}" style="display:inline-flex;align-items:center;gap:4px;">
                     <img src="../assets/icons/lesson-creator.svg" class="btn-icon btn-icon-xs" alt="" />
-                    <span>[OPEN LESSON]</span>
+                    <span>${escHtml(t('mdbUsageOpenLesson', 'Open Lesson'))}</span>
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+          `;
+        }
+
+        // Documents
+        if (results.documents.length > 0) {
+          outHtml += `
+            <div class="usage-section-hd"><img src="../assets/icons/document-editor.svg" class="btn-icon btn-icon-xs" alt="" /> ${escHtml(t('mdbUsageDocuments', 'DOCUMENTS'))} (${results.documents.length})</div>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
+              ${results.documents.map(doc => `
+                <div class="usage-card-item">
+                  <div>
+                    <div style="font-weight:800;font-size:0.9rem;">${escHtml(doc.title)}</div>
+                    <div style="font-size:0.75rem;color:#555555;">${escHtml(doc.relPath)}</div>
+                  </div>
+                  <button type="button" class="btn btn-primary btn-sm" data-mdb-action="jump-doc" data-mdb-file="${escHtml(doc.relPath)}" style="display:inline-flex;align-items:center;gap:4px;">
+                    <img src="../assets/icons/document-editor.svg" class="btn-icon btn-icon-xs" alt="" />
+                    <span>${escHtml(t('mdbUsageOpenDocument', 'Open Document'))}</span>
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+          `;
+        }
+
+        // Other Databases
+        if (results.otherBanks.length > 0) {
+          outHtml += `
+            <div class="usage-section-hd"><img src="../assets/icons/book.svg" class="btn-icon btn-icon-xs" alt="" /> ${escHtml(t('mdbUsageOtherBanks', 'OTHER DATABASES'))} (${results.otherBanks.length})</div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${results.otherBanks.map(ob => `
+                <div class="usage-card-item">
+                  <div>
+                    <div style="font-weight:800;font-size:0.9rem;">${escHtml(ob.typeLabel)} · ${escHtml(ob.file)}</div>
+                    <div style="font-size:0.75rem;color:#555555;">${escHtml(ob.snippet)}</div>
+                  </div>
+                  <button type="button" class="btn btn-primary btn-sm" data-mdb-action="jump-bank-rec" data-mdb-type="${escHtml(ob.typeKey)}" data-mdb-file="${escHtml(ob.file)}" data-mdb-ri="${ob.recordIndex}" style="display:inline-flex;align-items:center;gap:4px;">
+                    <img src="../assets/icons/external-link.svg" class="btn-icon btn-icon-xs" alt="" />
+                    <span>${escHtml(t('mdbUsageOpenRecord', 'Open Record'))}</span>
                   </button>
                 </div>
               `).join('')}
@@ -6416,6 +6937,44 @@
       }
 
       bodyEl.innerHTML = outHtml;
+    };
+
+    window.jumpToLinkedUrn = function (urn) {
+      if (!urn) return;
+      if (typeof LinksService !== 'undefined' && typeof LinksService.openUrn === 'function') {
+        LinksService.openUrn(urn);
+      }
+    };
+
+    window.jumpToDocumentWord = function (relPath) {
+      if (!relPath) return;
+      if (window.Desktop && typeof Desktop.openTool === 'function') {
+        Desktop.openTool('document-editor.html', { query: { editTarget: 'docEditorDocs', editRelPath: relPath } });
+      } else {
+        window.open(`document-editor.html?editTarget=docEditorDocs&editRelPath=${encodeURIComponent(relPath)}`, '_blank');
+      }
+    };
+
+    window.jumpToDatabaseRecord = async function (typeKey, fileName, recordIdx) {
+      if (!typeKey) return;
+      closeWordUsageModal();
+      await selectType(typeKey);
+      if (fileName) {
+        const fi = S.files.findIndex(f => f.name === fileName);
+        if (fi !== -1) {
+          if (S.files[fi].status === 'pending') {
+            await loadFileContent(fi, getTypeDef(typeKey));
+            S.schema = buildSchema(getAllRecords());
+          }
+          S.filters['_srcMulti'] = new Set([S.files[fi].name]);
+          renderFilePills();
+          renderTable();
+          const ri = Number(recordIdx);
+          if (Number.isInteger(ri) && ri >= 0 && ri < S.files[fi].records.length) {
+            openEdit(fi, ri);
+          }
+        }
+      }
     };
 
     window.closeWordUsageModal = function () {
@@ -7252,8 +7811,12 @@
     async function doDel() {
       const { delFI: fi, delRI: ri } = S;
       if (fi === null || ri === null) return;
-      S.files[fi].records.splice(ri, 1);
-      if (!await saveFile(fi)) { S.files[fi].records.splice(ri, 0, {}); return; } // crude undo
+      const meta = getRecordUrnAndMeta(fi, ri);
+      const removed = S.files[fi].records.splice(ri, 1);
+      if (!await saveFile(fi)) { S.files[fi].records.splice(ri, 0, ...(removed.length ? removed : [{}])); return; }
+      if (meta && meta.urn && typeof LinksService !== 'undefined' && typeof LinksService.removeLinksFor === 'function') {
+        try { await LinksService.removeLinksFor(meta.urn); } catch (_) {}
+      }
       closeDel();
       S.schema = buildSchema(getAllRecords());
       renderAll();
@@ -7904,117 +8467,59 @@
     }
 
     // ─────────────────────────────────────────────────────────────────────
-    // MERGE FILES
+    // MERGE FILES (delegates to MdbListMergeModal + MdbListMergeAnalyzer)
     // ─────────────────────────────────────────────────────────────────────
     function openMerge() {
-      const loaded = S.files.filter(f => f.status === 'loaded');
-      if (loaded.length < 2) { showToast(t('mdbAlertLoad2Files')); return; }
-
-      $('merge-checklist').innerHTML = loaded.map(f => {
-        const fi = S.files.indexOf(f);
-        return `<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:0.85rem;">
-      <input type="checkbox" class="merge-file-cb" value="${fi}" checked data-mdb-change="merge-info">
-      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(f.name)}">${esc(f.name)}</span>
-      <span style="font-size:0.75rem;color:#999;flex-shrink:0;">${f.records.length}</span>
-    </label>`;
-      }).join('');
-
-      $('merge-target-file').innerHTML = loaded.map(f => {
-        const fi = S.files.indexOf(f);
-        return `<option value="${fi}">${esc(f.name)} (${f.records.length})</option>`;
-      }).join('');
-
-      $('merge-new-name').value = '';
-      $('merge-err').textContent = '';
-      document.querySelector('input[name="merge-target"][value="existing"]').checked = true;
-      updateMergeTarget();
-      updateMergeInfo();
-      $('merge-bg').classList.remove('hidden');
+      if (window.MdbListMergeModal && typeof window.MdbListMergeModal.open === 'function') {
+        window.MdbListMergeModal.open();
+      }
     }
 
-    function updateMergeInfo() {
-      const checked = [...document.querySelectorAll('.merge-file-cb:checked')];
-      const total = checked.reduce((s, cb) => s + (S.files[Number(cb.value)]?.records.length || 0), 0);
-      $('merge-info').textContent = checked.length
-        ? tFmt(checked.length === 1 ? 'mdbMergeInfo1' : 'mdbMergeInfoN', { n: checked.length, total })
-        : t('mdbMergeInfoSelect');
-
-      // Sync the "existing file" dropdown to only show checked files
-      const sel = $('merge-target-file');
-      const prevVal = sel.value;
-      sel.innerHTML = checked.map(cb => {
-        const fi = Number(cb.value);
-        const f = S.files[fi];
-        return `<option value="${fi}">${esc(f.name)} (${f.records.length})</option>`;
-      }).join('');
-      if ([...sel.options].some(o => o.value === prevVal)) sel.value = prevVal;
-    }
-
-    function closeMerge() { $('merge-bg').classList.add('hidden'); }
-
-    function updateMergeTarget() {
-      const isNew = document.querySelector('input[name="merge-target"]:checked')?.value === 'new';
-      $('merge-existing-wrap').classList.toggle('hidden', isNew);
-      $('merge-new-wrap').classList.toggle('hidden', !isNew);
-    }
-
-    async function doMerge() {
-      const isNew = document.querySelector('input[name="merge-target"]:checked')?.value === 'new';
-      const dedup = $('merge-dedup').checked;
-      const checkedFis = [...document.querySelectorAll('.merge-file-cb:checked')].map(cb => Number(cb.value));
-      const err = $('merge-err');
-      const def = getTypeDef(S.typeKey);
-
-      if (checkedFis.length < 2) { err.textContent = t('mdbErrSelect2Files'); return; }
-      const loaded = checkedFis.map(fi => S.files[fi]);
-
-      let targetFi, targetName, targetVarName;
-      if (isNew) {
-        let name = $('merge-new-name').value.trim();
-        if (!name) { err.textContent = t('mdbErrEnterFileName'); return; }
-        if (!name.endsWith('.js')) name += '.js';
-        if (S.files.find(f => f.name === name)) { err.textContent = t('mdbErrMergeFileExists'); return; }
-        targetFi = -1;
-        targetName = name;
-        targetVarName = VAR_NAME_DEFAULTS[S.typeKey] || 'customData';
+    function closeMerge() {
+      if (window.MdbListMergeModal && typeof window.MdbListMergeModal.close === 'function') {
+        window.MdbListMergeModal.close();
       } else {
-        targetFi = Number($('merge-target-file').value);
-        targetName = S.files[targetFi].name;
-        targetVarName = S.files[targetFi].varName || VAR_NAME_DEFAULTS[S.typeKey] || 'customData';
+        $('merge-bg').classList.add('hidden');
       }
+    }
 
-      let combined = loaded.flatMap(f => f.records.map(r => ({ ...r })));
-      if (dedup) {
-        const seen = new Set();
-        combined = combined.filter(r => {
-          const k = JSON.stringify(Object.keys(r).sort().reduce((o, key) => { o[key] = r[key]; return o; }, {}));
-          return seen.has(k) ? false : (seen.add(k), true);
-        });
-      }
+    async function commitMergeResult(payload) {
+      const { isNew, targetFi, targetName, targetVarName, combined, loadedFiles, deleteSourceFiles } = payload || {};
+      const def = getTypeDef(S.typeKey);
 
       if (typeof Desktop !== 'undefined' && Desktop.isElectron()) {
         const saveResult = await Desktop.saveText(def.target, targetName, buildJsContent(targetVarName, combined, S.typeKey));
-        if (!saveResult?.ok) { err.textContent = t('mdbErrMergeSaveFailed') + (saveResult?.error || ''); return; }
+        if (!saveResult?.ok) {
+          return { ok: false, error: t('mdbErrMergeSaveFailed') + (saveResult?.error || '') };
+        }
 
-        const toDelete = isNew ? loaded : loaded.filter(f => S.files.indexOf(f) !== targetFi);
-        for (const f of toDelete) {
-          await Desktop.deleteFile(def.target, f.name);
+        if (deleteSourceFiles) {
+          const toDelete = isNew ? loadedFiles : loadedFiles.filter(f => S.files.indexOf(f) !== targetFi);
+          for (const f of toDelete) {
+            await Desktop.deleteFile(def.target, f.name);
+          }
         }
       }
 
-      // Rebuild state: merged file + any files that weren't part of this merge
-      const surviving = S.files.filter(f => !loaded.includes(f) || (f === S.files[targetFi] && !isNew));
       const mergedFile = { name: targetName, varName: targetVarName, records: combined, status: 'loaded' };
-      S.files = [mergedFile, ...surviving.filter(f => f !== S.files[targetFi])];
+      if (deleteSourceFiles) {
+        const surviving = S.files.filter(f => !loadedFiles.includes(f) || (f === S.files[targetFi] && !isNew));
+        S.files = [mergedFile, ...surviving.filter(f => f !== S.files[targetFi])];
+      } else if (isNew) {
+        S.files = [mergedFile, ...S.files];
+      } else if (S.files[targetFi]) {
+        S.files[targetFi] = mergedFile;
+      }
+
       if (S.filters['_srcMulti'] instanceof Set) S.filters['_srcMulti'].clear();
       S.batchSel = new Set();
       S.schema = buildSchema(getAllRecords());
       S.counts[S.typeKey] = S.files.length;
       updateSidebarCount(S.typeKey);
       delete typeCache[S.typeKey];
-      delete _gsc[S.typeKey]; // will be re-populated by next search or background reload
-      closeMerge();
+      delete _gsc[S.typeKey];
       renderAll();
+      return { ok: true };
     }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -12369,16 +12874,31 @@ Rules:
       });
       const editBtn = $('batch-edit-btn');
       const autofillBtn = $('batch-autofill-btn');
+      const aiCheckBtn = $('batch-ai-check-btn');
       const rootMergeBtn = $('batch-root-merge-btn');
+      const sendBoardBtn = $('batch-send-board-btn');
+      const sendLtBtn = $('batch-send-lt-btn');
+      const sendTcBtn = $('batch-send-tc-btn');
       const copyBtn = $('batch-copy-btn');
       const delBtn = $('batch-del-btn');
       if (editBtn) { editBtn.style.display = show ? '' : 'none'; editBtn.disabled = count === 0; }
       if (autofillBtn) { autofillBtn.style.display = show ? '' : 'none'; autofillBtn.disabled = (count === 0 && allRows.length === 0); }
+      if (aiCheckBtn) {
+        const devOn = !(window.DevFeatures && typeof window.DevFeatures.isEnabled === 'function') || window.DevFeatures.isEnabled('aiDocumentWordbank');
+        const showAiChk = show && S.typeKey === 'wordbanks' && devOn;
+        aiCheckBtn.style.display = showAiChk ? '' : 'none';
+        aiCheckBtn.disabled = (count === 0 && allRows.length === 0);
+      }
       if (rootMergeBtn) {
         const showRm = show && S.typeKey === 'wordbanks';
         rootMergeBtn.style.display = showRm ? '' : 'none';
         rootMergeBtn.disabled = count < 2;
       }
+      const hasAnyWbRows = count > 0 || allRows.length > 0;
+      const showWbBridges = show && S.typeKey === 'wordbanks';
+      if (sendBoardBtn) { sendBoardBtn.style.display = showWbBridges ? '' : 'none'; sendBoardBtn.disabled = !hasAnyWbRows; }
+      if (sendLtBtn) { sendLtBtn.style.display = showWbBridges ? '' : 'none'; sendLtBtn.disabled = !hasAnyWbRows; }
+      if (sendTcBtn) { sendTcBtn.style.display = showWbBridges ? '' : 'none'; sendTcBtn.disabled = !hasAnyWbRows; }
       if (copyBtn) { copyBtn.style.display = show ? '' : 'none'; copyBtn.disabled = count === 0; }
       if (delBtn) { delBtn.style.display = show ? '' : 'none'; delBtn.disabled = count === 0; }
       const countEl = $('batch-count');
@@ -12387,6 +12907,306 @@ Rules:
       if (panelBadge) panelBadge.textContent = tFmt('mdbNSelected', { n: count });
       if (!show) closeBatchPanel();
     }
+
+    async function runBatchAiSpellCheck() {
+      if (window.DevFeatures && typeof window.DevFeatures.isEnabled === 'function' && !window.DevFeatures.isEnabled('aiDocumentWordbank')) return;
+      if (S.typeKey !== 'wordbanks') return;
+      if (!window.DocumentWordbankAi || typeof window.DocumentWordbankAi.checkWordsSpelling !== 'function') {
+        showToast(t('docWbAiUnavailable', 'Local AI service unavailable.'), true);
+        return;
+      }
+
+      const targets = [];
+      if (S.batchSel && S.batchSel.size > 0) {
+        S.batchSel.forEach(k => {
+          const [fiStr, riStr] = String(k).split(':');
+          const fi = Number(fiStr);
+          const ri = Number(riStr);
+          const rec = S.files[fi]?.records?.[ri];
+          if (rec && rec.word) {
+            targets.push({ fi, ri, word: String(rec.word).trim(), sourceLanguage: rec.sourceLanguage || 'en' });
+          }
+        });
+      } else {
+        const displayRows = (typeof getDisplayRecords === 'function') ? getDisplayRecords() : [];
+        displayRows.slice(0, 200).forEach(r => {
+          if (r && r.word && r._fi !== undefined && r._ri !== undefined) {
+            targets.push({ fi: r._fi, ri: r._ri, word: String(r.word).trim(), sourceLanguage: r.sourceLanguage || 'en' });
+          }
+        });
+      }
+
+      if (!targets.length) {
+        showToast(t('mdbNoWordsToCheck', 'No words selected or visible to check.'), true);
+        return;
+      }
+
+      const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const aiPop = window.MdbAi || {};
+      if (typeof aiPop.openProgressPopover === 'function') {
+        aiPop.openProgressPopover({
+          title: t('mdbBtnBatchAiCheck', 'AI Check'),
+          status: t('docWbAiStarting', 'Preparing local AI...'),
+          meta: `${targets.length} ${t('mdbWordsLabel', 'words')}`,
+          indeterminate: false,
+          percent: 0,
+          onCancel: () => {
+            if (ac) ac.abort();
+            if (window.SlmService && typeof window.SlmService.abort === 'function') {
+              try { window.SlmService.abort(); } catch (_) {}
+            }
+          }
+        });
+      }
+
+      try {
+        const res = await window.DocumentWordbankAi.checkWordsSpelling(targets, {
+          sourceLanguage: targets[0].sourceLanguage || 'en',
+          promptDownloadIfMissing: true,
+          signal: ac ? ac.signal : undefined,
+          onToken: (_tok, partialText) => {
+            if (typeof aiPop.updateProgressPopover === 'function') {
+              aiPop.updateProgressPopover({ incrementToken: true, partialText: partialText || '' });
+            }
+          },
+          onBatchProgress: (p) => {
+            if (typeof aiPop.updateProgressPopover === 'function') {
+              const pct = p.total ? Math.round((p.evaluated / p.total) * 100) : 0;
+              aiPop.updateProgressPopover({
+                status: `${t('docWbAiBatchLabel', 'Batch')} ${p.batchIndex}/${p.totalBatches}`,
+                meta: `${p.evaluated}/${p.total} · ${p.matched} ${t('docWbAiSpellFlaggedCount', 'flagged')}`,
+                percent: pct
+              });
+            }
+          }
+        });
+
+        if (!res || !res.ok) {
+          const errMsg = (res && res.error) || t('docWbAiErrFailed', 'AI analysis failed.');
+          if (typeof aiPop.finishProgressPopover === 'function') {
+            aiPop.finishProgressPopover({ isError: true, status: errMsg });
+          }
+          showToast(errMsg, true);
+          return;
+        }
+
+        const issuesMap = {};
+        const flaggedWordsList = [];
+        targets.forEach(tgt => {
+          const iss = res.issuesByWord ? res.issuesByWord[tgt.word.toLowerCase()] : null;
+          if (iss) {
+            issuesMap[`${tgt.fi}:${tgt.ri}`] = iss;
+            flaggedWordsList.push(`${tgt.word} -> ${(iss.suggestions && iss.suggestions.length) ? iss.suggestions[0] : iss.reason}`);
+          }
+        });
+        const flagged = flaggedWordsList.length;
+        S.aiSpellIssues = issuesMap;
+        if (flagged === 0) delete S.filters['_flaggedOnly'];
+        renderFilterBar();
+        renderTable();
+
+        if (flagged > 0) {
+          const firstBadge = document.querySelector('.mdb-ai-spell-badge');
+          if (firstBadge && typeof firstBadge.scrollIntoView === 'function') {
+            firstBadge.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }
+
+        const doneMsg = flagged > 0
+          ? `${flagged} ${t('docWbAiSpellToastFound', 'word(s) flagged for spelling review.')}`
+          : t('docWbAiSpellToastClean', 'All selected words look good!');
+        if (typeof aiPop.finishProgressPopover === 'function') {
+          aiPop.finishProgressPopover({
+            status: doneMsg,
+            meta: res.aborted ? t('docWbAiStopped', 'Stopped') : `${targets.length} ${t('mdbWordsLabel', 'words')}`,
+            autoHideMs: 0
+          });
+        }
+        const streamEl = $('mdb-ai-pop-stream');
+        if (streamEl) {
+          streamEl.textContent = flagged > 0
+            ? flaggedWordsList.join('\n')
+            : doneMsg;
+        }
+        showToast(doneMsg, 5000);
+      } catch (err) {
+        const errMsg = (err && err.message) ? err.message : String(err);
+        if (typeof aiPop.finishProgressPopover === 'function') {
+          aiPop.finishProgressPopover({ isError: true, status: errMsg });
+        }
+        showToast(errMsg, true);
+      }
+    }
+    window.runBatchAiSpellCheck = runBatchAiSpellCheck;
+
+    function showMdbSpellPopover(anchorEl, fi, ri) {
+      closeWordDatabasesPopover();
+      const key = `${fi}:${ri}`;
+      const issue = S.aiSpellIssues ? S.aiSpellIssues[key] : null;
+      const rec = S.files[Number(fi)]?.records?.[Number(ri)];
+      if (!issue || !rec) return;
+
+      const pop = document.createElement('div');
+      pop.className = 'mdb-word-dbs-popover mdb-rel-popover';
+      pop.setAttribute('role', 'dialog');
+
+      const sugsHtml = (issue.suggestions && issue.suggestions.length)
+        ? issue.suggestions.map(s => `<button type="button" class="mdb-spell-sug-btn" data-mdb-spell-apply="${esc(s)}">${esc(s)}</button>`).join('')
+        : `<span class="mdb-spell-none">${esc(t('docWbAiSpellNoSug', 'No suggestions'))}</span>`;
+
+      pop.innerHTML = `
+        <div class="mdb-word-dbs-hd">
+          <span>${esc(rec.word || issue.word)}</span>
+          <button type="button" class="mdb-word-dbs-close" aria-label="Close"><img src="../assets/icons/close.svg" class="btn-icon btn-icon-xs" alt="" /></button>
+        </div>
+        <div class="mdb-spell-pop-reason">${esc(issue.reason)}</div>
+        <div class="mdb-spell-pop-sugs">${sugsHtml}</div>
+        <div class="mdb-spell-pop-ft">
+          <button type="button" class="btn btn-secondary btn-xs" data-mdb-spell-dismiss="1">${esc(t('docWbAiSpellIgnore', 'Ignore'))}</button>
+        </div>
+      `;
+      document.body.appendChild(pop);
+      _wordDbsPopoverEl = pop;
+
+      const rect = anchorEl.getBoundingClientRect();
+      const pw = pop.offsetWidth || 240;
+      const ph = pop.offsetHeight || 140;
+      let left = rect.left;
+      let top = rect.bottom + 6;
+      if (left + pw > window.innerWidth - 10) left = Math.max(10, window.innerWidth - pw - 10);
+      if (top + ph > window.innerHeight - 10) top = Math.max(10, rect.top - ph - 6);
+      pop.style.left = `${Math.round(left)}px`;
+      pop.style.top = `${Math.round(top)}px`;
+
+      pop.querySelector('.mdb-word-dbs-close')?.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        closeWordDatabasesPopover();
+      });
+
+      pop.addEventListener('click', async (ev) => {
+        const dismissBtn = ev.target.closest('[data-mdb-spell-dismiss]');
+        if (dismissBtn) {
+          ev.stopPropagation();
+          if (S.aiSpellIssues) delete S.aiSpellIssues[key];
+          if (!S.aiSpellIssues || Object.keys(S.aiSpellIssues).length === 0) delete S.filters['_flaggedOnly'];
+          closeWordDatabasesPopover();
+          renderFilterBar();
+          renderTable();
+          return;
+        }
+        const sugBtn = ev.target.closest('[data-mdb-spell-apply]');
+        if (sugBtn) {
+          ev.stopPropagation();
+          const newWord = sugBtn.getAttribute('data-mdb-spell-apply') || '';
+          closeWordDatabasesPopover();
+          if (!newWord) return;
+          rec.word = newWord;
+          indexRecord(rec);
+          if (S.aiSpellIssues) delete S.aiSpellIssues[key];
+          if (!S.aiSpellIssues || Object.keys(S.aiSpellIssues).length === 0) delete S.filters['_flaggedOnly'];
+          await saveFile(Number(fi));
+          _wordDbIndex = buildWordDbIndex('wordbanks');
+          renderFilterBar();
+          renderTable();
+          showToast(tFmt('mdbSpellCorrectedToast', { word: newWord }) || `Updated word to "${newWord}"`);
+        }
+      });
+    }
+    window.showMdbSpellPopover = showMdbSpellPopover;
+
+    function toggleFlaggedOnlyFilter() {
+      if (S.filters['_flaggedOnly']) delete S.filters['_flaggedOnly'];
+      else S.filters['_flaggedOnly'] = true;
+      S.page = 0;
+      renderFilterBar();
+      renderTable();
+    }
+    window.toggleFlaggedOnlyFilter = toggleFlaggedOnlyFilter;
+
+    function getSelectedOrVisibleWordbankRecords(limit) {
+      const max = limit || 80;
+      const out = [];
+      if (S.batchSel && S.batchSel.size > 0) {
+        S.batchSel.forEach(k => {
+          if (out.length >= max) return;
+          const [fiStr, riStr] = String(k).split(':');
+          const rec = S.files[Number(fiStr)]?.records?.[Number(riStr)];
+          if (rec && rec.word) out.push(rec);
+        });
+      } else {
+        const displayRows = (typeof getDisplayRecords === 'function') ? getDisplayRecords() : [];
+        for (let i = 0; i < displayRows.length && out.length < max; i++) {
+          if (displayRows[i] && displayRows[i].word) out.push(displayRows[i]);
+        }
+      }
+      return out;
+    }
+
+    function sendWordbankSelectionToBoard() {
+      const recs = getSelectedOrVisibleWordbankRecords(60);
+      if (!recs.length) { showToast(t('mdbNoWordsToCheck', 'No words selected or visible to check.'), true); return; }
+      try {
+        localStorage.setItem('cmt_board_wordbank_import', JSON.stringify(recs.map(r => ({
+          word: r.word,
+          root: r.root || '',
+          partOfSpeech: r.partOfSpeech || '',
+          level: r.level || '',
+          theme: r.theme || '',
+          definition: r.definition || '',
+          exampleSentence: r.exampleSentence || '',
+          synonyms: r.synonyms || [],
+          antonyms: r.antonyms || []
+        }))));
+      } catch (_) {}
+      const q = { importWordbank: '1', words: recs.slice(0, 20).map(r => r.word).join(',') };
+      if (window.Desktop && typeof Desktop.openTool === 'function') {
+        Desktop.openTool('board.html', { query: q });
+      } else {
+        window.open('board.html?' + new URLSearchParams(q).toString(), '_blank');
+      }
+    }
+    window.sendWordbankSelectionToBoard = sendWordbankSelectionToBoard;
+
+    function sendWordbankSelectionToLearningTools() {
+      const recs = getSelectedOrVisibleWordbankRecords(60);
+      if (!recs.length) { showToast(t('mdbNoWordsToCheck', 'No words selected or visible to check.'), true); return; }
+      const words = recs.map(r => r.word).filter(Boolean).join(',');
+      const firstTheme = Array.isArray(recs[0].theme) ? recs[0].theme[0] : (recs[0].theme || '');
+      const firstLevel = recs[0].level || '';
+      const q = { section: 'vocab-section', words, theme: firstTheme, level: firstLevel };
+      if (window.Desktop && typeof Desktop.openTool === 'function') {
+        Desktop.openTool('learning-tools.html', { query: q });
+      } else {
+        window.open('learning-tools.html?' + new URLSearchParams(q).toString(), '_blank');
+      }
+    }
+    window.sendWordbankSelectionToLearningTools = sendWordbankSelectionToLearningTools;
+
+    function sendWordbankSelectionToTestCreator() {
+      const recs = getSelectedOrVisibleWordbankRecords(60);
+      if (!recs.length) { showToast(t('mdbNoWordsToCheck', 'No words selected or visible to check.'), true); return; }
+      const words = recs.map(r => r.word).filter(Boolean).join(',');
+      const activeFile = (S.files || []).find(f => f && f.status === 'loaded')?.name || '';
+      const q = { wordbank: activeFile, words };
+      if (window.Desktop && typeof Desktop.openTool === 'function') {
+        Desktop.openTool('test-creator.html', { query: q });
+      } else {
+        window.open('test-creator.html?' + new URLSearchParams(q).toString(), '_blank');
+      }
+    }
+    window.sendWordbankSelectionToTestCreator = sendWordbankSelectionToTestCreator;
+
+    let _linksSyncTimer = null;
+    window.addEventListener('cmt-links-changed', () => {
+      if (_linksSyncTimer) clearTimeout(_linksSyncTimer);
+      _linksSyncTimer = setTimeout(() => {
+        if (typeof updateFileLinksBadge === 'function') updateFileLinksBadge();
+        if (S.editMode === 'edit' && S.editFI !== null && S.editRI !== null && typeof updateEditModalLinksBadge === 'function') {
+          updateEditModalLinksBadge(S.editFI, S.editRI);
+        }
+        if (S.typeKey === 'wordbanks') renderTable();
+      }, 150);
+    });
 
     function getBatchFieldLabel(f) {
       return f.customLabel
@@ -13282,4 +14102,16 @@ Rules:
       renderAll,
       openEdit,
       getCustomColumns
+    };
+
+    window.MdbListMergeBridge = {
+      S,
+      VAR_NAME_DEFAULTS,
+      getTypeDef,
+      buildJsContent,
+      Desktop: typeof Desktop !== 'undefined' ? Desktop : null,
+      t,
+      tFmt,
+      showToast,
+      commitMergeResult
     };

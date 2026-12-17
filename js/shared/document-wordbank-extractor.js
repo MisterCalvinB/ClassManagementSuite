@@ -446,6 +446,41 @@
     };
   }
 
+  /**
+   * Index up to `maxExamples` distinct sentences per lowercase word.
+   */
+  function buildSentenceWordsMap(sentences, wordRegex, maxExamples) {
+    var map = Object.create(null);
+    if (!maxExamples || maxExamples <= 0 || !sentences || !sentences.length) return map;
+    for (var si = 0; si < sentences.length; si++) {
+      var sent = sentences[si];
+      var mList = sent.match(wordRegex);
+      if (!mList) continue;
+      var seenInSent = new Set();
+      for (var mi = 0; mi < mList.length; mi++) {
+        var keyLower = mList[mi].toLowerCase();
+        if (seenInSent.has(keyLower)) continue;
+        seenInSent.add(keyLower);
+        var arr = map[keyLower];
+        if (!arr) {
+          map[keyLower] = [sent];
+        } else if (arr.length < maxExamples) {
+          arr.push(sent);
+        }
+      }
+    }
+    return map;
+  }
+
+  function formatExampleValue(val) {
+    if (!val) return '';
+    if (Array.isArray(val)) {
+      if (!val.length) return '';
+      return val.length === 1 ? val[0] : val;
+    }
+    return val;
+  }
+
   function analyzeTextToWordbank(rawText, options) {
     var opts = Object.assign({
       passageStart: '',
@@ -471,6 +506,7 @@
       sourceLanguage: 'en',
       theme: '',
       includeExample: true,
+      maxExamples: 1,
       sortBy: 'frequency_desc'
     }, options || {});
 
@@ -518,23 +554,10 @@
     var excludeCharsStr = String(opts.excludeChars || '').replace(/\s+/g, '');
     var excludeCharSet = excludeCharsStr ? new Set(Array.from(excludeCharsStr)) : null;
 
+    var maxEx = opts.includeExample ? Math.max(1, Math.min(50, parseInt(opts.maxExamples, 10) || 1)) : 0;
     var wordRegex = /[\p{L}]+(?:['’\-][\p{L}]+)*/gu;
-    var sentences = opts.includeExample ? buildSentenceIndex(text) : [];
-    var sentenceWordsMap = {};
-
-    if (opts.includeExample && sentences.length) {
-      for (var si = 0; si < sentences.length; si++) {
-        var sent = sentences[si];
-        var mList = sent.match(wordRegex);
-        if (!mList) continue;
-        for (var mi = 0; mi < mList.length; mi++) {
-          var keyLower = mList[mi].toLowerCase();
-          if (sentenceWordsMap[keyLower] === undefined) {
-            sentenceWordsMap[keyLower] = sent;
-          }
-        }
-      }
-    }
+    var sentences = maxEx > 0 ? buildSentenceIndex(text) : [];
+    var sentenceWordsMap = buildSentenceWordsMap(sentences, wordRegex, maxEx);
 
     function isExcludedWord(lowerWord) {
       if (stopSet && stopSet.has(lowerWord)) return true;
@@ -597,6 +620,17 @@
           var foldedKey = opts.caseMode === 'preserve'
             ? (rawFirstForm.has(lemma) ? rawFirstForm.get(lemma) : (lemma === lw ? rawFirstForm.get(key) : lemma))
             : lemma;
+          var foldedLower = foldedKey.toLowerCase();
+          if (maxEx > 0 && lw !== foldedLower && sentenceWordsMap[lw] && sentenceWordsMap[lw].length) {
+            if (!sentenceWordsMap[foldedLower]) sentenceWordsMap[foldedLower] = [];
+            var targetEx = sentenceWordsMap[foldedLower];
+            for (var si = 0; si < sentenceWordsMap[lw].length && targetEx.length < maxEx; si++) {
+              var sTxt = sentenceWordsMap[lw][si];
+              if (sTxt && targetEx.indexOf(sTxt) === -1) {
+                targetEx.push(sTxt);
+              }
+            }
+          }
           if (!counts.has(foldedKey)) {
             counts.set(foldedKey, cnt);
             firstForm.set(foldedKey, foldedKey);
@@ -672,7 +706,7 @@
         rec.theme = String(opts.theme).trim();
       }
       if (opts.includeExample) {
-        var ex = sentenceWordsMap[item.word.toLowerCase()];
+        var ex = formatExampleValue(sentenceWordsMap[item.word.toLowerCase()]);
         if (ex) rec.exampleSentence = ex;
       }
       rec._order = item.order;
@@ -716,7 +750,7 @@
         e.percentage != null ? e.percentage : 0,
         e.percentile != null ? e.percentile : 0,
         e.theme || '',
-        e.exampleSentence || ''
+        Array.isArray(e.exampleSentence) ? e.exampleSentence.join(' | ') : (e.exampleSentence || '')
       ];
     });
     return {
@@ -813,28 +847,15 @@
     var lang = String(opts.sourceLanguage || 'en').toLowerCase();
     var matchInflections = opts.matchInflections !== false;
     var includeExample = opts.includeExample !== false;
+    var maxEx = includeExample ? Math.max(1, Math.min(50, parseInt(opts.maxExamples, 10) || 1)) : 0;
     var filters = root.DocumentWordbankFilters || null;
     var stemFn = (matchInflections && filters && typeof filters.computeWordStem === 'function')
       ? filters.computeWordStem
       : null;
 
     var wordRegex = /[\p{L}]+(?:['’\-][\p{L}]+)*/gu;
-    var sentences = includeExample ? buildSentenceIndex(text) : [];
-    var sentenceWordsMap = Object.create(null);
-
-    if (includeExample && sentences.length) {
-      for (var si = 0; si < sentences.length; si++) {
-        var sent = sentences[si];
-        var mList = sent.match(wordRegex);
-        if (!mList) continue;
-        for (var mi = 0; mi < mList.length; mi++) {
-          var keyLower = mList[mi].toLowerCase();
-          if (sentenceWordsMap[keyLower] === undefined) {
-            sentenceWordsMap[keyLower] = sent;
-          }
-        }
-      }
-    }
+    var sentences = maxEx > 0 ? buildSentenceIndex(text) : [];
+    var sentenceWordsMap = buildSentenceWordsMap(sentences, wordRegex, maxEx);
 
     var countsMap = new Map();
     var stemMap = new Map();
@@ -900,13 +921,17 @@
         var pCount = pMatches ? pMatches.length : 0;
         if (pCount > 0 && !seenOut.has(targetLower)) {
           seenOut.add(targetLower);
-          var pEx = '';
-          if (includeExample && sentences.length) {
+          var pExList = [];
+          if (maxEx > 0 && sentences.length) {
             var sentRe = new RegExp(escPhrase, 'i');
             for (var sj = 0; sj < sentences.length; sj++) {
-              if (sentRe.test(sentences[sj])) { pEx = sentences[sj]; break; }
+              if (sentRe.test(sentences[sj])) {
+                pExList.push(sentences[sj]);
+                if (pExList.length >= maxEx) break;
+              }
             }
           }
+          var pEx = formatExampleValue(pExList);
           var pRec = {
             word: opts.caseMode === 'preserve' ? rawTarget : targetLower,
             sourceLanguage: lang,
@@ -939,7 +964,8 @@
           };
           if (opts.theme && String(opts.theme).trim()) eRec.theme = String(opts.theme).trim();
           if (includeExample && sentenceWordsMap[targetLower]) {
-            eRec.exampleSentence = sentenceWordsMap[targetLower];
+            var eEx = formatExampleValue(sentenceWordsMap[targetLower]);
+            if (eEx) eRec.exampleSentence = eEx;
           }
           entries.push(eRec);
           foundWords.push(rawTarget);
@@ -976,7 +1002,8 @@
           };
           if (opts.theme && String(opts.theme).trim()) sRec.theme = String(opts.theme).trim();
           if (includeExample && sentenceWordsMap[matchedForm]) {
-            sRec.exampleSentence = sentenceWordsMap[matchedForm];
+            var sEx = formatExampleValue(sentenceWordsMap[matchedForm]);
+            if (sEx) sRec.exampleSentence = sEx;
           }
           entries.push(sRec);
           foundWords.push(matchedForm);

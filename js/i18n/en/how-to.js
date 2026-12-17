@@ -353,9 +353,9 @@
   "ht_db_q7": "How do I add custom columns or edit cells directly in the table?",
   "ht_db_a7": "<p>Double-click any cell to edit it inline, drag column borders to resize, or click <strong>+ Column</strong> to add custom fields (like textbook page or pronunciation notes).</p>",
   "ht_db_q8": "How do I link database items across tools with universal tags?",
-  "ht_db_a8": "<p>Add <code>#tags</code> or unit labels to any database record so you can filter and pull matching items in Games, Lesson Creator, and Test Creator.</p>",
+  "ht_db_a8": "<p>Add <code>#tags</code> or unit labels via <strong>Links &amp; Tags</strong> (visible as inline pills on wordbank rows), click relational chips (<code>synonyms</code>, <code>antonyms</code>, <code>root</code>, <code>otherForms</code>) to preview or create stubs, or use <strong>Where Taught / Usage</strong> to jump across Mindmaps, Tests, Lessons, Documents, and other banks.</p>",
   "ht_db_q9": "How do I run batch edits or AI prompts on multiple entries at once?",
-  "ht_db_a9": "<p>Select multiple rows using the checkboxes and open <strong>Batch Tools</strong> to tag, move, format, clear specific fields across all selected records, or run an offline AI prompt together.</p>",
+  "ht_db_a9": "<p>Select multiple rows using the checkboxes and open <strong>Batch</strong> to edit, clear fields, run <strong>AI Check</strong> (with a <strong>Flagged only</strong> filter and correction popover), or send words directly to <strong>Board</strong>, <strong>Learning Tools</strong>, and <strong>Test Creator</strong>.</p>",
   "ht_db_q10": "How do I print vocabulary sheets or export a bank?",
   "ht_db_a10": "<p>Click <strong>Export / Print</strong> to generate clean student vocabulary sheets, flashcards, or shareable JSON/CSV/Excel files.</p>",
   "ht_de_q4": "Can I write Typst (.typ) documents for academic typesetting?",
@@ -511,5 +511,7 @@
   "ht_rb_q4": "What formats can I export a Reference Manual to?",
   "ht_rb_a4": "<p>Click <strong>Export</strong> (or <strong>File → Export</strong>) to save your manual as <strong>HTML</strong>, printable <strong>PDF</strong>, <strong>Markdown</strong>, or <strong>ODT</strong>.</p>",
   "ht_rb_q5": "Can I jump to a manual, topic, or module from Quick Switcher?",
-  "ht_rb_a5": "<p>Yes. Press <kbd>Ctrl+K</kbd> from any tool to search Reference Builder manuals, chapters, and modules by name and jump straight to them.</p>"
+  "ht_rb_a5": "<p>Yes. Press <kbd>Ctrl+K</kbd> from any tool to search Reference Builder manuals, chapters, and modules by name and jump straight to them.</p>",
+  "ht_pdf_q7": "How do I search for a word inside an open document?",
+  "ht_pdf_a7": "<p>Type into the top-bar <strong>Search in document...</strong> box (or press <kbd>Ctrl+F</kbd>). A fast popover lists every occurrence with its matched <strong>word</strong>, page or chapter badge, and surrounding <strong>sentence</strong>. Click any result or press <kbd>Enter</kbd> / <kbd>Shift+Enter</kbd> to jump directly to that match.</p>"
 });

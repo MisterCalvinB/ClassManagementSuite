@@ -7,10 +7,10 @@
   const LONG_ARRAY_FIELDS = new Set(['definition', 'exampleSentence']);
   const DEFAULT_CONNECT_SYNC_FIELDS = new Set(['root', 'etymology', 'theme', 'level']);
   const STANDARD_WORDBANK_ORDER = [
-    'word', 'root', 'ipa', 'partOfSpeech', 'level', 'theme', 'sourceLanguage',
+    'id', 'word', 'sense', 'root', 'ipa', 'partOfSpeech', 'level', 'theme', 'register', 'region', 'domain', 'sourceLanguage',
     'english', 'french', 'german', 'italian',
     'etymology', 'definition', 'exampleSentence',
-    'otherForms', 'synonyms', 'antonyms', 'hypernym', 'hyponym', 'keywords', 'picture'
+    'otherForms', 'synonyms', 'antonyms', 'hypernym', 'hyponym', 'collocations', 'falseFriends', 'commonMistakes', 'teachingNotes', 'keywords', 'picture'
   ];
 
   const RM = {

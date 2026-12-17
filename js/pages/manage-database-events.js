@@ -745,6 +745,23 @@
             window.showWordDatabasesPopover(el, el.getAttribute('data-mdb-word') || '', el.getAttribute('data-mdb-src') || '');
           }
           break;
+        case 'rel-chip':
+          e.stopPropagation();
+          if (typeof window.showRelationalWordPopover === 'function') {
+            const td = el.closest('td');
+            const tr = el.closest('tr');
+            const srcFi = el.getAttribute('data-mdb-fi') || td?.getAttribute('data-fi') || tr?.getAttribute('data-fi') || '';
+            const srcRi = el.getAttribute('data-mdb-ri') || td?.getAttribute('data-ri') || tr?.getAttribute('data-ri') || '';
+            window.showRelationalWordPopover(
+              el,
+              el.getAttribute('data-mdb-word') || '',
+              el.getAttribute('data-mdb-rel') || '',
+              el.getAttribute('data-mdb-src') || '',
+              srcFi,
+              srcRi
+            );
+          }
+          break;
         case 'dup-rec': duplicateRecord(fi, ri); break;
         case 'copy-to': openCopyToModal(fi, ri); break;
         case 'confirm-del': confirmDel(fi, ri); break;
@@ -773,9 +790,12 @@
         case 'switch-add-tab': switchAddTab(el.getAttribute('data-mdb-tab') || 'single'); break;
         case 'remove-comp-chip': removeFormCompChip(el.getAttribute('data-mdb-cid') || ''); break;
         case 'word-tag-link': openWordTagLinkModal(el.getAttribute('data-mdb-word') || ''); break;
+        case 'jump-urn': jumpToLinkedUrn(el.getAttribute('data-mdb-urn') || ''); break;
         case 'jump-board': jumpToBoardWord(el.getAttribute('data-mdb-file') || '', el.getAttribute('data-mdb-node') || ''); break;
         case 'jump-test': jumpToTestExercise(el.getAttribute('data-mdb-file') || '', el.getAttribute('data-mdb-ex') || ''); break;
         case 'jump-lesson': jumpToLessonPlan(el.getAttribute('data-mdb-file') || ''); break;
+        case 'jump-doc': jumpToDocumentWord(el.getAttribute('data-mdb-file') || ''); break;
+        case 'jump-bank-rec': jumpToDatabaseRecord(el.getAttribute('data-mdb-type') || '', el.getAttribute('data-mdb-file') || '', el.getAttribute('data-mdb-ri') || ''); break;
         case 'close-batch': closeBatchPanel(); break;
         case 'close-batch-backdrop': if (e.target === el) closeBatchPanel(); break;
         case 'apply-batch': applyBatchEdit(); break;
@@ -784,6 +804,27 @@
           break;
         case 'clear-fields-none':
           document.querySelectorAll('#batch-panel input[data-batch-clear-field]').forEach(function (cb) { cb.checked = false; });
+          break;
+        case 'batch-ai-check':
+          if (typeof window.runBatchAiSpellCheck === 'function') window.runBatchAiSpellCheck();
+          break;
+        case 'toggle-flagged-only':
+          if (typeof window.toggleFlaggedOnlyFilter === 'function') window.toggleFlaggedOnlyFilter();
+          break;
+        case 'batch-send-board':
+          if (typeof window.sendWordbankSelectionToBoard === 'function') window.sendWordbankSelectionToBoard();
+          break;
+        case 'batch-send-lt':
+          if (typeof window.sendWordbankSelectionToLearningTools === 'function') window.sendWordbankSelectionToLearningTools();
+          break;
+        case 'batch-send-tc':
+          if (typeof window.sendWordbankSelectionToTestCreator === 'function') window.sendWordbankSelectionToTestCreator();
+          break;
+        case 'ai-spell-pop':
+          e.stopPropagation();
+          if (typeof window.showMdbSpellPopover === 'function') {
+            window.showMdbSpellPopover(el, el.getAttribute('data-mdb-fi'), el.getAttribute('data-mdb-ri'));
+          }
           break;
         case 'batch-autofill':
           closeBatchPanel();

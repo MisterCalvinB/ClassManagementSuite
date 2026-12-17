@@ -353,7 +353,7 @@
   "ht_db_q8": "Wie verknüpfe ich Einträge toolübergreifend mit Tags?",
   "ht_db_a8": "<p>Fügen Sie <code>#tags</code> oder Einheiten hinzu, um passende Einträge in Spielen, Stunden- und Test-Editor sofort zu filtern.</p>",
   "ht_db_q9": "Wie führe ich Stapelbearbeitungen oder KI-Prompts auf mehrere Zeilen aus?",
-  "ht_db_a9": "<p>Markieren Sie mehrere Zeilen und öffnen Sie <strong>Stapel-Tools</strong>, um gemeinsam zu taggen, zu formatieren, bestimmte Felder zu leeren oder KI-Prompts auszuführen.</p>",
+  "ht_db_a9": "<p>Markieren Sie mehrere Zeilen und öffnen Sie <strong>Stapel</strong>, um gemeinsam zu bearbeiten, Felder zu leeren, <strong>KI-Prüfung</strong> (mit Filter <strong>Nur markierte</strong> und Korrektur-Popover) auszuführen oder Wörter direkt an <strong>Board</strong>, <strong>Learning Tools</strong> und <strong>Test Creator</strong> zu senden.</p>",
   "ht_db_q10": "Wie drucke ich Vokabellisten oder exportiere eine Bank?",
   "ht_db_a10": "<p>Über <strong>Export / Drucken</strong> erzeugen Sie saubere Schülerlisten, Lernkarten oder JSON/CSV/Excel-Dateien.</p>",
   "ht_de_q4": "Kann ich Typst-Dokumente (.typ) für professionellen Satz schreiben?",
@@ -511,5 +511,7 @@
   "ht_rb_q4": "In welche Formate kann ich ein Referenzhandbuch exportieren?",
   "ht_rb_a4": "<p>Klicken Sie auf <strong>Exportieren</strong> (oder <strong>Datei → Exportieren</strong>), um das Handbuch als <strong>HTML</strong>, druckbares <strong>PDF</strong>, <strong>Markdown</strong> oder <strong>ODT</strong> zu speichern.</p>",
   "ht_rb_q5": "Kann ich über den Schnellwechsler direkt zu einem Handbuch, Thema oder Modul springen?",
-  "ht_rb_a5": "<p>Ja. Drücken Sie <kbd>Strg+K</kbd> in einem beliebigen Tool, um Handbücher, Kapitel und Module aus dem Referenz-Builder zu suchen und direkt zu öffnen.</p>"
+  "ht_rb_a5": "<p>Ja. Drücken Sie <kbd>Strg+K</kbd> in einem beliebigen Tool, um Handbücher, Kapitel und Module aus dem Referenz-Builder zu suchen und direkt zu öffnen.</p>",
+  "ht_pdf_q7": "Wie suche ich nach einem Wort im geöffneten Dokument?",
+  "ht_pdf_a7": "<p>Tippen Sie in das Suchfeld <strong>Im Dokument suchen...</strong> in der oberen Leiste (oder drücken Sie <kbd>Strg+F</kbd>). Ein schnelles Popover zeigt jeden Treffer mit dem gefundenen <strong>Wort</strong>, der Seiten-/Kapitelnummer und dem umgebenden <strong>Satz</strong>. Klicken Sie auf einen Treffer oder nutzen Sie <kbd>Eingabe</kbd> / <kbd>Umschalt+Eingabe</kbd>.</p>"
 });
