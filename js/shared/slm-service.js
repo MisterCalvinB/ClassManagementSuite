@@ -1023,6 +1023,16 @@
           return { id: String(p.id || ('pill-' + i)), label: p.label, text: p.text };
         })
       : DEFAULT_PROMPT_PILLS.map(function (p) { return Object.assign({}, p); });
+    var presetGroups = Array.isArray(cfg.presetGroups)
+      ? cfg.presetGroups.filter(function (g) { return g && typeof g.id === 'string' && typeof g.name === 'string' && g.name.trim(); }).map(function (g) {
+          return {
+            id: String(g.id),
+            name: g.name.trim(),
+            commonPrompt: typeof g.commonPrompt === 'string' ? g.commonPrompt.trim() : '',
+            collapsed: Boolean(g.collapsed)
+          };
+        })
+      : [];
     return {
       systemPrompt: typeof cfg.systemPrompt === 'string' ? cfg.systemPrompt : '',
       systemPrompts: Array.isArray(cfg.systemPrompts) ? cfg.systemPrompts : [],
@@ -1031,6 +1041,7 @@
       variationMode: (cfg.variationMode === 'focused' || cfg.variationMode === 'balanced' || cfg.variationMode === 'creative') ? cfg.variationMode : 'balanced',
       enableThinking: Boolean(cfg.enableThinking),
       customPresets: Array.isArray(cfg.customPresets) ? cfg.customPresets : [],
+      presetGroups: presetGroups,
       promptPills: pills,
       toolOverrides: (cfg.toolOverrides && typeof cfg.toolOverrides === 'object') ? cfg.toolOverrides : {},
       history: Array.isArray(cfg.history) ? cfg.history : []
@@ -1106,6 +1117,17 @@
       if (globalProfile && typeof globalProfile.prompt === 'string') return globalProfile.prompt.trim();
     }
     return String(cfg.systemPrompt || '').trim();
+  }
+
+  function composePresetPrompt(preset, groups) {
+    if (!preset) return '';
+    var own = String(preset.prompt || '').trim();
+    var groupId = preset.groupId || '';
+    if (!groupId || !Array.isArray(groups)) return own;
+    var grp = groups.find(function (g) { return g && g.id === groupId; });
+    var common = grp && typeof grp.commonPrompt === 'string' ? grp.commonPrompt.trim() : '';
+    if (!common) return own;
+    return own ? (common + '\n\n' + own) : common;
   }
 
   function resolveGenerationProfile(options) {
@@ -1266,6 +1288,7 @@
     getStudioConfig: getStudioConfig,
     saveStudioConfig: saveStudioConfig,
     onStudioConfigChange: onStudioConfigChange,
+    composePresetPrompt: composePresetPrompt,
     resolveSystemPrompt: resolveSystemPrompt,
     resolveGenerationProfile: resolveGenerationProfile,
     trimToCompleteSentence: trimToCompleteSentence

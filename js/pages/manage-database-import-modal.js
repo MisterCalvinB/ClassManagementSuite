@@ -63,6 +63,9 @@
       mergeCard.disabled = !hasActiveType;
       mergeCard.style.opacity = hasActiveType ? '1' : '0.55';
     }
+    if (root.DevFeatures && typeof root.DevFeatures.applyVisibility === 'function') {
+      root.DevFeatures.applyVisibility(bg);
+    }
     bg.classList.remove('hidden');
   }
 
@@ -71,11 +74,11 @@
     if (bg) bg.classList.add('hidden');
   }
 
-  function launchDocumentWordbankWizard() {
+  function launchDocumentWordbankWizard(extraOpts) {
     closeCompleteImportModal();
     if (!root.DocumentWordbankWizard) return;
     var defaultFile = (root.S && root.S.typeKey === 'wordbanks' && root.S.activeFile) ? root.S.activeFile : '';
-    root.DocumentWordbankWizard.open({
+    var openOpts = {
       defaultTargetFile: defaultFile,
       onSaved: async function (res) {
         if (typeof root.typeCache === 'object' && root.typeCache) {
@@ -94,7 +97,11 @@
           }
         }
       }
-    });
+    };
+    if (extraOpts && typeof extraOpts === 'object') {
+      Object.assign(openOpts, extraOpts);
+    }
+    root.DocumentWordbankWizard.open(openOpts);
   }
 
   function bindImportModalEvents() {
@@ -112,7 +119,14 @@
     if (cancelBtn) cancelBtn.addEventListener('click', closeCompleteImportModal);
 
     var docCard = document.getElementById('mdb-imp-card-doc-wizard');
-    if (docCard) docCard.addEventListener('click', launchDocumentWordbankWizard);
+    if (docCard) docCard.addEventListener('click', function () { launchDocumentWordbankWizard(); });
+
+    var aiBookCard = document.getElementById('mdb-imp-card-ai-book-finder');
+    if (aiBookCard) {
+      aiBookCard.addEventListener('click', function () {
+        launchDocumentWordbankWizard({ initialAiMode: 'discover' });
+      });
+    }
 
     var toolCard = document.getElementById('mdb-imp-card-full-tool');
     if (toolCard) {

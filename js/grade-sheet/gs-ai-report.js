@@ -137,8 +137,28 @@
         };
 
     var passThreshold = _getPassThreshold(config);
+    var scaleMax = (config && config.maxGrade != null && !isNaN(Number(config.maxGrade)))
+      ? Number(config.maxGrade)
+      : (classObj && classObj.scaleMax != null && !isNaN(Number(classObj.scaleMax)) ? Number(classObj.scaleMax) : 6);
     var passCount = validGrades.filter(function (g) { return g >= passThreshold; }).length;
     var passRate = validGrades.length ? Math.round((passCount / validGrades.length) * 100) : null;
+
+    var sortedGrades = validGrades.slice().sort(function (a, b) { return a - b; });
+    var _pctAt = function (p) {
+      if (!sortedGrades.length) return null;
+      var idx = (sortedGrades.length - 1) * p;
+      var lo = Math.floor(idx);
+      var hi = Math.ceil(idx);
+      if (lo === hi) return sortedGrades[lo];
+      return sortedGrades[lo] + (sortedGrades[hi] - sortedGrades[lo]) * (idx - lo);
+    };
+    var q1 = _pctAt(0.25);
+    var q3 = _pctAt(0.75);
+    var iqr = (q1 != null && q3 != null) ? Number(_fmt(q3 - q1)) : null;
+    var strongCutoff = passThreshold + (scaleMax - passThreshold) * 0.5;
+    var belowPassCount = validGrades.filter(function (g) { return g < passThreshold; }).length;
+    var midPassCount = validGrades.filter(function (g) { return g >= passThreshold && g < strongCutoff; }).length;
+    var strongPassCount = validGrades.filter(function (g) { return g >= strongCutoff; }).length;
 
     var exStats = typeof calcTestExerciseClassStats === 'function'
       ? calcTestExerciseClassStats(classObj, sem, testIndex, config)
@@ -194,11 +214,20 @@
       totalStudents: students.length,
       gradedCount: validGrades.length,
       absentOrUngraded: absentOrUngraded,
+      scaleMax: scaleMax,
       passThreshold: passThreshold,
       passCount: passCount,
       passRate: passRate,
       mean: compStats.mean,
       median: compStats.median,
+      q1: q1,
+      q3: q3,
+      iqr: iqr,
+      distributionBuckets: {
+        belowPass: belowPassCount,
+        solidPass: midPassCount,
+        highAchieving: strongPassCount
+      },
       min: compStats.min,
       max: compStats.max,
       criteria: criteriaList,
@@ -215,8 +244,12 @@
    * Builds an analytical bullet-point Markdown report interpreting the numbers
    * (used as instant summary or when no AI model is loaded).
    */
-  function buildFallbackBulletReport(payload, lang) {
+  function buildFallbackBulletReport(payload, lang, opts) {
     if (!payload) return '';
+    var focusIds = (opts && Array.isArray(opts.focusIds) && opts.focusIds.length)
+      ? opts.focusIds
+      : ['performance', 'criteria', 'observations', 'recommendations'];
+    var hasFocus = function (id) { return focusIds.indexOf(id) !== -1; };
     var L = {
       en: {
         title: 'Test Analysis Report',
@@ -359,101 +392,117 @@
     lines.push('- **' + payload.className + '** (' + payload.semester + (payload.testDate ? ', ' + payload.testDate : '') + ')');
     lines.push('');
 
-    lines.push('## ' + L.perfTitle);
-    if (payload.gradedCount > 0) {
-      if (payload.passRate >= 80) {
-        lines.push('- ' + L.masteryHigh + ' (' + payload.passRate + '% pass, avg ' + _fmt(payload.mean) + ').');
-      } else if (payload.passRate >= 55) {
-        lines.push('- ' + L.masteryMid + ' (' + payload.passRate + '% pass, avg ' + _fmt(payload.mean) + ').');
+    if (hasFocus('performance')) {
+      lines.push('## ' + L.perfTitle);
+      if (payload.gradedCount > 0) {
+        if (payload.passRate >= 80) {
+          lines.push('- ' + L.masteryHigh + ' (' + payload.passRate + '% pass, avg ' + _fmt(payload.mean) + '/' + _fmt(payload.scaleMax) + ').');
+        } else if (payload.passRate >= 55) {
+          lines.push('- ' + L.masteryMid + ' (' + payload.passRate + '% pass, avg ' + _fmt(payload.mean) + '/' + _fmt(payload.scaleMax) + ').');
+        } else {
+          lines.push('- ' + L.masteryLow + ' (' + payload.passRate + '% pass, avg ' + _fmt(payload.mean) + '/' + _fmt(payload.scaleMax) + ').');
+        }
+
+        if (payload.mean != null && payload.median != null) {
+          var diff = payload.mean - payload.median;
+          if (diff <= -0.25) {
+            lines.push('- ' + L.skewLow + ' (' + _fmt(payload.mean) + ' vs ' + _fmt(payload.median) + ').');
+          } else if (diff >= 0.25) {
+            lines.push('- ' + L.skewHigh + ' (' + _fmt(payload.mean) + ' vs ' + _fmt(payload.median) + ').');
+          } else {
+            lines.push('- ' + L.skewBalanced + ' (' + _fmt(payload.mean) + ' vs ' + _fmt(payload.median) + ').');
+          }
+        }
+
+        var coreSpread = payload.iqr != null ? payload.iqr : (payload.min != null && payload.max != null ? (payload.max - payload.min) : null);
+        if (coreSpread != null) {
+          var wideThreshold = payload.iqr != null
+            ? (payload.passThreshold >= 5 ? 1.75 : 1.0)
+            : (payload.passThreshold >= 5 ? 3.5 : 2.0);
+          var spreadLabel = payload.iqr != null
+            ? ('IQR ' + _fmt(payload.q1) + '–' + _fmt(payload.q3) + ', range ' + _fmt(payload.min) + '–' + _fmt(payload.max))
+            : (_fmt(payload.min) + '–' + _fmt(payload.max));
+          if (coreSpread >= wideThreshold) {
+            lines.push('- ' + L.spreadWide + ' (' + spreadLabel + ').');
+          } else {
+            lines.push('- ' + L.spreadTight + ' (' + spreadLabel + ').');
+          }
+        }
+        if (payload.absentOrUngraded > 0) {
+          lines.push('- ' + L.ungradedNote + ' (' + payload.absentOrUngraded + '/' + payload.totalStudents + ').');
+        }
       } else {
-        lines.push('- ' + L.masteryLow + ' (' + payload.passRate + '% pass, avg ' + _fmt(payload.mean) + ').');
+        lines.push('- ' + L.noGrades);
       }
+      lines.push('');
+    }
 
-      if (payload.mean != null && payload.median != null) {
-        var diff = payload.mean - payload.median;
-        if (diff <= -0.25) {
-          lines.push('- ' + L.skewLow + ' (' + _fmt(payload.mean) + ' vs ' + _fmt(payload.median) + ').');
-        } else if (diff >= 0.25) {
-          lines.push('- ' + L.skewHigh + ' (' + _fmt(payload.mean) + ' vs ' + _fmt(payload.median) + ').');
-        } else {
-          lines.push('- ' + L.skewBalanced + ' (' + _fmt(payload.mean) + ' vs ' + _fmt(payload.median) + ').');
+    if (hasFocus('criteria')) {
+      lines.push('## ' + L.critTitle);
+      if (payload.criteria.length > 0) {
+        var topC = payload.strongestCriteria[0];
+        var botC = payload.weakestCriteria[0];
+        if (topC && botC && (topC.pct - botC.pct) >= 18) {
+          lines.push('- ' + L.critGapWide + ' **' + topC.name + '** (' + topC.pct + '%) ' + L.critGapVs + ' **' + botC.name + '** (' + botC.pct + '%).');
+        } else if (topC && botC) {
+          lines.push('- ' + L.critGapBalanced + ' (' + botC.pct + '%–' + topC.pct + '%).');
         }
-      }
-
-      if (payload.min != null && payload.max != null) {
-        var spread = payload.max - payload.min;
-        var wideThreshold = payload.passThreshold >= 5 ? 3.5 : 2.0;
-        if (spread >= wideThreshold) {
-          lines.push('- ' + L.spreadWide + ' (' + _fmt(payload.min) + '–' + _fmt(payload.max) + ').');
-        } else {
-          lines.push('- ' + L.spreadTight + ' (' + _fmt(payload.min) + '–' + _fmt(payload.max) + ').');
+        var weakList = payload.criteria.filter(function (c) { return !c.isBonus && c.pct != null && c.pct < 65; });
+        if (weakList.length > 0) {
+          lines.push('- **' + L.critReteach + ':** ' + weakList.map(function (c) { return c.name + ' (' + c.pct + '%)'; }).join(', ') + '.');
         }
+        var strongList = payload.criteria.filter(function (c) { return !c.isBonus && c.pct != null && c.pct >= 75; });
+        if (strongList.length > 0) {
+          lines.push('- **' + L.critSolid + ':** ' + strongList.map(function (c) { return c.name + ' (' + c.pct + '%)'; }).join(', ') + '.');
+        }
+      } else {
+        lines.push('- ' + L.noCrit);
       }
-      if (payload.absentOrUngraded > 0) {
-        lines.push('- ' + L.ungradedNote + ' (' + payload.absentOrUngraded + '/' + payload.totalStudents + ').');
-      }
-    } else {
-      lines.push('- ' + L.noGrades);
+      lines.push('');
     }
-    lines.push('');
 
-    lines.push('## ' + L.critTitle);
-    if (payload.criteria.length > 0) {
-      var topC = payload.strongestCriteria[0];
-      var botC = payload.weakestCriteria[0];
-      if (topC && botC && (topC.pct - botC.pct) >= 18) {
-        lines.push('- ' + L.critGapWide + ' **' + topC.name + '** (' + topC.pct + '%) ' + L.critGapVs + ' **' + botC.name + '** (' + botC.pct + '%).');
-      } else if (topC && botC) {
-        lines.push('- ' + L.critGapBalanced + ' (' + botC.pct + '%–' + topC.pct + '%).');
+    if (hasFocus('observations')) {
+      lines.push('## ' + L.chipsTitle);
+      if (payload.allTopChips.length > 0) {
+        var wideImp = payload.improveChips.filter(function (c) { return c.percentage >= 35; });
+        var localImp = payload.improveChips.filter(function (c) { return c.percentage < 35; });
+        if (wideImp.length > 0) {
+          lines.push('- **' + L.chipWideImprove + ':** ' + wideImp.map(function (c) { return c.name + ' (' + c.percentage + '%)'; }).join('; ') + '.');
+        }
+        if (localImp.length > 0) {
+          lines.push('- **' + L.chipLocalImprove + ':** ' + localImp.map(function (c) { return c.name + ' (' + c.percentage + '%)'; }).join('; ') + '.');
+        }
+        if (payload.strengthChips.length > 0) {
+          lines.push('- **' + L.chipStrengths + ':** ' + payload.strengthChips.slice(0, 4).map(function (c) { return c.name + ' (' + c.percentage + '%)'; }).join('; ') + '.');
+        }
+        if (payload.otherChips.length > 0 && !wideImp.length && !localImp.length && !payload.strengthChips.length) {
+          lines.push('- **' + L.chipOther + ':** ' + payload.otherChips.slice(0, 4).map(function (c) { return c.name + ' (' + c.percentage + '%)'; }).join('; ') + '.');
+        }
+      } else {
+        lines.push('- ' + L.noChips);
       }
-      var weakList = payload.criteria.filter(function (c) { return !c.isBonus && c.pct != null && c.pct < 65; });
-      if (weakList.length > 0) {
-        lines.push('- **' + L.critReteach + ':** ' + weakList.map(function (c) { return c.name + ' (' + c.pct + '%)'; }).join(', ') + '.');
-      }
-      var strongList = payload.criteria.filter(function (c) { return !c.isBonus && c.pct != null && c.pct >= 75; });
-      if (strongList.length > 0) {
-        lines.push('- **' + L.critSolid + ':** ' + strongList.map(function (c) { return c.name + ' (' + c.pct + '%)'; }).join(', ') + '.');
-      }
-    } else {
-      lines.push('- ' + L.noCrit);
+      lines.push('');
     }
-    lines.push('');
 
-    lines.push('## ' + L.chipsTitle);
-    if (payload.allTopChips.length > 0) {
-      var wideImp = payload.improveChips.filter(function (c) { return c.percentage >= 35; });
-      var localImp = payload.improveChips.filter(function (c) { return c.percentage < 35; });
-      if (wideImp.length > 0) {
-        lines.push('- **' + L.chipWideImprove + ':** ' + wideImp.map(function (c) { return c.name + ' (' + c.percentage + '%)'; }).join('; ') + '.');
+    if (hasFocus('recommendations')) {
+      lines.push('## ' + L.recTitle);
+      var reteachTargets = payload.weakestCriteria.filter(function (c) { return c.pct < 70; });
+      if (reteachTargets.length > 0) {
+        lines.push('- ' + L.recReteach + ' **' + reteachTargets.map(function (c) { return c.name; }).join(', ') + '**.');
       }
-      if (localImp.length > 0) {
-        lines.push('- **' + L.chipLocalImprove + ':** ' + localImp.map(function (c) { return c.name + ' (' + c.percentage + '%)'; }).join('; ') + '.');
+      if (payload.improveChips.length > 0) {
+        lines.push('- ' + L.recChips + ' ' + payload.improveChips.slice(0, 3).map(function (c) { return c.name; }).join(', ') + '.');
       }
-      if (payload.strengthChips.length > 0) {
-        lines.push('- **' + L.chipStrengths + ':** ' + payload.strengthChips.slice(0, 4).map(function (c) { return c.name + ' (' + c.percentage + '%)'; }).join('; ') + '.');
+      var isWide = payload.iqr != null
+        ? (payload.iqr >= (payload.passThreshold >= 5 ? 1.75 : 1.0))
+        : (payload.min != null && payload.max != null && (payload.max - payload.min) >= (payload.passThreshold >= 5 ? 3.5 : 2.0));
+      if (isWide) {
+        lines.push('- ' + L.recPolarized);
+      } else if (payload.passRate != null && payload.passRate < 75) {
+        lines.push('- ' + L.recTargeted);
+      } else {
+        lines.push('- ' + L.recAdvance);
       }
-      if (payload.otherChips.length > 0 && !wideImp.length && !localImp.length && !payload.strengthChips.length) {
-        lines.push('- **' + L.chipOther + ':** ' + payload.otherChips.slice(0, 4).map(function (c) { return c.name + ' (' + c.percentage + '%)'; }).join('; ') + '.');
-      }
-    } else {
-      lines.push('- ' + L.noChips);
-    }
-    lines.push('');
-
-    lines.push('## ' + L.recTitle);
-    var reteachTargets = payload.weakestCriteria.filter(function (c) { return c.pct < 70; });
-    if (reteachTargets.length > 0) {
-      lines.push('- ' + L.recReteach + ' **' + reteachTargets.map(function (c) { return c.name; }).join(', ') + '**.');
-    }
-    if (payload.improveChips.length > 0) {
-      lines.push('- ' + L.recChips + ' ' + payload.improveChips.slice(0, 3).map(function (c) { return c.name; }).join(', ') + '.');
-    }
-    if (payload.min != null && payload.max != null && (payload.max - payload.min) >= (payload.passThreshold >= 5 ? 3.5 : 2.0)) {
-      lines.push('- ' + L.recPolarized);
-    } else if (payload.passRate != null && payload.passRate < 75) {
-      lines.push('- ' + L.recTargeted);
-    } else {
-      lines.push('- ' + L.recAdvance);
     }
 
     return lines.join('\n');
@@ -493,11 +542,16 @@
           if (v != null && !isNaN(Number(v))) vals.push(Number(v));
         });
         if (vals.length) {
-          var tMean = vals.reduce(function (a, b) { return a + b; }, 0) / vals.length;
+          var tStats = typeof calcComprehensiveStats === 'function' ? calcComprehensiveStats(vals) : null;
+          var tMean = tStats ? tStats.mean : (vals.reduce(function (a, b) { return a + b; }, 0) / vals.length);
+          var tPassThresh = _getPassThreshold(cfg);
+          var tPassRate = Math.round((vals.filter(function (v) { return v >= tPassThresh; }).length / vals.length) * 100);
           testProgression.push({
             semester: sem === 'sem1' ? 'S1' : 'S2',
             testName: (cfg && cfg.testName) ? cfg.testName : ('T' + (i + 1)),
             mean: Number(_fmt(tMean)),
+            median: tStats && tStats.median != null ? Number(_fmt(tStats.median)) : null,
+            passRatePct: tPassRate,
             graded: vals.length
           });
         }
@@ -514,6 +568,7 @@
       level: classObj.level || '',
       year: classObj.year || '',
       totalStudents: students.length,
+      scaleMax: classObj.scaleMax != null ? Number(classObj.scaleMax) : 6,
       passThreshold: passThreshold,
       yearMean: yearStats.mean,
       yearMedian: yearStats.median,
@@ -645,12 +700,17 @@
         absentOrUngraded: payload.absentOrUngraded,
         average: payload.mean != null ? Number(_fmt(payload.mean)) : null,
         median: payload.median != null ? Number(_fmt(payload.median)) : null,
+        q1: payload.q1 != null ? Number(_fmt(payload.q1)) : null,
+        q3: payload.q3 != null ? Number(_fmt(payload.q3)) : null,
+        iqr: payload.iqr != null ? Number(_fmt(payload.iqr)) : null,
         meanMinusMedian: skew,
         min: payload.min != null ? Number(_fmt(payload.min)) : null,
         max: payload.max != null ? Number(_fmt(payload.max)) : null,
         spread: spread,
+        scaleMax: payload.scaleMax,
         passRatePct: payload.passRate,
         passThreshold: payload.passThreshold,
+        distributionBuckets: payload.distributionBuckets,
         criteria: payload.criteria.map(function (c) {
           return { name: c.name, pct: c.pct, avg: c.avgPts != null ? Number(_fmt(c.avgPts)) : null, max: c.maxPts, bonus: c.isBonus || undefined };
         }),
@@ -806,7 +866,7 @@
     var mode = (_activeCtx && _activeCtx.mode) || 'test';
     if (mode === 'classSummary') return _buildClassSummaryFallbackReport(payload, lang, opts);
     if (mode === 'compareClasses') return _buildCompareFallbackReport(payload, lang, opts);
-    var md = buildFallbackBulletReport(payload, lang);
+    var md = buildFallbackBulletReport(payload, lang, opts);
     if (opts && opts.customQuestion) {
       md = '> **' + _t('aiOptQuestionFallbackNotice', 'Local AI is not loaded; showing relevant test metrics for your question:') + '** ' + opts.customQuestion + '\n\n' + md;
     }
@@ -883,7 +943,7 @@
       var res = await global.SlmService.generateText({
         userPrompt: prompts.userPrompt,
         systemPrompt: prompts.systemPrompt,
-        maxNewTokens: 550,
+        maxNewTokens: 750,
         temperature: 0.35,
         promptDownloadIfMissing: false,
         onToken: function (token, fullText) {
@@ -1256,14 +1316,18 @@
         toolId: 'grade-sheet',
         popoverId: 'gs-ai-popover',
         resolveContext: function () {
-          var payload = (_activeCtx)
-            ? collectTestAiReportPayload(_activeCtx.classObj, _activeCtx.sem, _activeCtx.testIndex)
-            : (global.appState && global.appState.activeTest && typeof getActiveClass === 'function'
-                ? collectTestAiReportPayload(getActiveClass(), global.appState.activeTest.semester, global.appState.activeTest.testIndex)
-                : null);
+          var payload = _buildActivePayload();
+          if (!payload && global.appState && global.appState.activeTest && typeof getActiveClass === 'function') {
+            payload = collectTestAiReportPayload(getActiveClass(), global.appState.activeTest.semester, global.appState.activeTest.testIndex);
+          }
           if (!payload) return { pills: [], primaryWords: [], textContext: '', hasContext: false };
+          var lbl = payload.mode === 'compareClasses'
+            ? (_t('gsAiCompareTitle', 'Class Comparison') + ' (' + (payload.classCount || 0) + ')')
+            : payload.mode === 'classSummary'
+              ? (payload.className + ' — ' + _t('gsAiClassSummaryTitle', 'Class Summary'))
+              : (payload.className + ' — ' + payload.testName);
           return {
-            pills: [{ label: payload.className + ' — ' + payload.testName, isNote: true }],
+            pills: [{ label: lbl, isNote: true }],
             primaryWords: [],
             textContext: JSON.stringify(payload),
             hasContext: true

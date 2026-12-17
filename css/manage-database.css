@@ -2688,6 +2688,19 @@
   font-weight: 600;
 }
 
+.mdb-rm-word-chip-btn {
+  font-family: inherit;
+  color: #222222;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+
+.mdb-rm-word-chip-btn:hover {
+  background: #e2c96e;
+  transform: translate(-1px, -1px);
+  box-shadow: 2px 2px 0 #555555;
+}
+
 td.cell-editable:focus {
   outline: 2px solid #5b8fcc;
   outline-offset: -2px;

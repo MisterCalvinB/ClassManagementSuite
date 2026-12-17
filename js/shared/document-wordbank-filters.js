@@ -442,6 +442,149 @@
     };
   }
 
+  function computeWordStem(word) {
+    var w = String(word || '').replace(/\([^)]*\)/g, '').trim().toLowerCase()
+      .replace(/[^a-z0-9\u00c0-\u024f-]/g, '');
+    if (w.length < 4) return w;
+    var suffixes = [
+      'ingly', 'edly', 'ation', 'ition', 'ments', 'ment', 'ness', 'ables', 'ible',
+      'able', 'less', 'fully', 'ful', 'ings', 'ing', 'ages', 'age', 'ied', 'ies',
+      'ed', 'es', 'ly', 'ers', 'er', 'ors', 'or', 's'
+    ];
+    for (var i = 0; i < suffixes.length; i++) {
+      var suf = suffixes[i];
+      if (w.length - suf.length >= 4 && w.endsWith(suf)) {
+        w = w.slice(0, w.length - suf.length);
+        if (w.length >= 5 && w[w.length - 1] === w[w.length - 2] && !/[aeiou]/.test(w[w.length - 1])) {
+          w = w.slice(0, -1);
+        }
+        break;
+      }
+    }
+    if (w.length >= 5 && (w.endsWith('y') || w.endsWith('i'))) {
+      w = w.slice(0, -1);
+    }
+    return w;
+  }
+
+  function commonPrefixLen(a, b) {
+    var len = Math.min(a.length, b.length);
+    var i = 0;
+    while (i < len && a[i] === b[i]) i++;
+    return i;
+  }
+
+  function mergeRootGroup(groupEntries, explicitRoot) {
+    if (!Array.isArray(groupEntries) || !groupEntries.length) return null;
+    if (groupEntries.length === 1) {
+      var single = Object.assign({}, groupEntries[0]);
+      if (explicitRoot && !single.root) single.root = explicitRoot;
+      return single;
+    }
+    var sorted = groupEntries.slice().sort(function (a, b) {
+      var la = String(a.word || '').length;
+      var lb = String(b.word || '').length;
+      if (la !== lb) return la - lb;
+      if ((b.occurrences || 0) !== (a.occurrences || 0)) return (b.occurrences || 0) - (a.occurrences || 0);
+      return String(a.word || '').localeCompare(String(b.word || ''));
+    });
+    var primary = Object.assign({}, sorted[0]);
+    var totalOcc = 0;
+    var totalPct = 0;
+    var maxPctl = primary.percentile || 0;
+    var example = primary.exampleSentence || '';
+    var seenForms = new Set([String(primary.word || '').toLowerCase()]);
+    var otherForms = [];
+
+    function pushForm(f) {
+      var s = String(f || '').trim();
+      var low = s.toLowerCase();
+      if (!s || seenForms.has(low)) return;
+      seenForms.add(low);
+      otherForms.push(s);
+    }
+
+    if (Array.isArray(primary.otherForms)) {
+      primary.otherForms.forEach(pushForm);
+    }
+
+    for (var i = 0; i < sorted.length; i++) {
+      var item = sorted[i];
+      totalOcc += Number(item.occurrences) || 0;
+      totalPct += Number(item.percentage) || 0;
+      if ((Number(item.percentile) || 0) > maxPctl) maxPctl = Number(item.percentile) || 0;
+      if (!example && item.exampleSentence) example = item.exampleSentence;
+      if (i > 0) pushForm(item.word);
+      if (Array.isArray(item.otherForms)) item.otherForms.forEach(pushForm);
+    }
+
+    primary.occurrences = totalOcc;
+    primary.percentage = Math.round(totalPct * 10000) / 10000;
+    primary.percentile = maxPctl;
+    if (example) primary.exampleSentence = example;
+    primary.root = explicitRoot || primary.root || primary.word;
+    if (otherForms.length) primary.otherForms = otherForms;
+    return primary;
+  }
+
+  function combineEntriesByRoot(entries) {
+    var list = Array.isArray(entries) ? entries : [];
+    if (list.length <= 1) return { entries: list.slice(), mergedGroups: 0, combinedWords: 0 };
+
+    var stemBuckets = new Map();
+    var passthrough = [];
+
+    for (var i = 0; i < list.length; i++) {
+      var entry = list[i];
+      var stem = computeWordStem(entry.word);
+      if (!stem || stem.length < 4) {
+        passthrough.push(entry);
+        continue;
+      }
+      if (!stemBuckets.has(stem)) stemBuckets.set(stem, []);
+      stemBuckets.get(stem).push(entry);
+    }
+
+    var stems = Array.from(stemBuckets.keys()).sort();
+    var mergedStems = new Map();
+    for (var si = 0; si < stems.length; si++) {
+      var st = stems[si];
+      var targetKey = null;
+      var existingKeys = Array.from(mergedStems.keys());
+      for (var ei = 0; ei < existingKeys.length; ei++) {
+        var ek = existingKeys[ei];
+        var pref = commonPrefixLen(st, ek);
+        var minLen = Math.min(st.length, ek.length);
+        if (pref >= 4 && pref / minLen >= 0.75) {
+          targetKey = ek;
+          break;
+        }
+      }
+      if (!targetKey) {
+        mergedStems.set(st, stemBuckets.get(st).slice());
+      } else {
+        Array.prototype.push.apply(mergedStems.get(targetKey), stemBuckets.get(st));
+      }
+    }
+
+    var combined = passthrough.slice();
+    var mergedGroups = 0;
+    var combinedWords = 0;
+    mergedStems.forEach(function (group) {
+      if (group.length > 1) {
+        mergedGroups++;
+        combinedWords += group.length - 1;
+      }
+      combined.push(mergeRootGroup(group));
+    });
+
+    return {
+      entries: combined,
+      mergedGroups: mergedGroups,
+      combinedWords: combinedWords
+    };
+  }
+
   root.DocumentWordbankFilters = {
     BASIC_STOPWORDS: BASIC_STOPWORDS,
     IRREGULAR_LEMMAS: IRREGULAR_LEMMAS,
@@ -450,6 +593,9 @@
     compileExcludeRules: compileExcludeRules,
     compileAffixFilter: compileAffixFilter,
     getPresetRules: getPresetRules,
-    createTokenFilter: createTokenFilter
+    createTokenFilter: createTokenFilter,
+    computeWordStem: computeWordStem,
+    mergeRootGroup: mergeRootGroup,
+    combineEntriesByRoot: combineEntriesByRoot
   };
 })(typeof window !== 'undefined' ? window : globalThis);

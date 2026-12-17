@@ -1202,21 +1202,21 @@
             const td = document.createElement("td");
             td.classList.add("num");
             const v = s ? s[key] : null;
-            // colour test-grade columns (not averages)
+            // colour both test-grade columns and average columns
             const sem1TestRange = showSem1 ? [0, n1] : [0, 0];
             const sem2StatStart = showSem1 ? n1 + 1 : 0;
             const sem2TestRange = showSem2 ? [sem2StatStart, sem2StatStart + n2] : [sem2StatStart, sem2StatStart];
             const isTestCol = (ci >= sem1TestRange[0] && ci < sem1TestRange[1]) ||
                               (ci >= sem2TestRange[0] && ci < sem2TestRange[1]);
             td.textContent = v != null ? (isTestCol ? fmt(v) : fmtAvg(v)) : "—";
-            if (v != null && isTestCol) {
+            if (v != null) {
               let testCfg = null;
               if (ci >= sem1TestRange[0] && ci < sem1TestRange[1]) {
                 testCfg = getTestConfig(classObj, "sem1", ci - sem1TestRange[0]);
               } else if (ci >= sem2TestRange[0] && ci < sem2TestRange[1]) {
                 testCfg = getTestConfig(classObj, "sem2", ci - sem2TestRange[0]);
               }
-              applyGradeColor(td, v, testCfg, { classObj, isSummary: true });
+              applyGradeColor(td, v, testCfg, { classObj, isSummary: true, isAverage: !isTestCol });
             }
             str.appendChild(td);
           });

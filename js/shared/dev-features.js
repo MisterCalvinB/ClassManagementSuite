@@ -24,6 +24,7 @@
     'aiTestCreator',
     'aiReferenceBuilder',
     'aiCssStudio',
+    'aiDocumentWordbank',
     'boardHandwritingOcr'
   ];
 

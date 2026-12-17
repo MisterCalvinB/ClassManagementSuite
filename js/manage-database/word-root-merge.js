@@ -378,6 +378,27 @@
     }
   }
 
+  function buildScannerCardHtml(g, realIdx) {
+    const pills = g.items.map((it, itemIdx) => {
+      const w = String(it.rec.word || '');
+      const tip = tFmt('mdbRmQuickMergeChipHelp', { word: w }, `Click to merge this family directly into "${w}"`);
+      return `<button type="button" class="mdb-rm-word-chip mdb-rm-word-chip-btn" data-rm-action="quick-merge-chip" data-rm-idx="${realIdx}" data-rm-item-idx="${itemIdx}" data-hover-help="${esc(tip)}">${esc(w)}</button>`;
+    }).join('');
+    const badge = g.isExplicit
+      ? `<span class="mdb-rm-badge mdb-rm-badge-root">${esc(t('mdbRmBadgeRoot', 'Root'))}: ${esc(g.stem)}</span>`
+      : `<span class="mdb-rm-badge mdb-rm-badge-stem">${esc(t('mdbRmBadgeStem', 'Stem'))}: ${esc(g.stem)}</span>`;
+    return `<div class="mdb-rm-family-card">
+      <div class="mdb-rm-family-hd">
+        <div class="mdb-rm-family-meta">${badge} <span class="mdb-rm-count">${g.items.length} ${esc(t('mdbRmWordsCount', 'words'))}</span></div>
+        <button type="button" class="btn btn-primary btn-sm" data-rm-action="pick-family" data-rm-idx="${realIdx}">
+          <img src="../assets/icons/merge.svg" class="btn-icon btn-icon-xs" alt="" />
+          ${esc(t('mdbRmOpenGroup', 'Merge / Connect'))}
+        </button>
+      </div>
+      <div class="mdb-rm-family-words">${pills}</div>
+    </div>`;
+  }
+
   function renderScannerView(body, footer) {
     const q = String(RM.scannerFilter || '').trim().toLowerCase();
     const filtered = RM.scannerGroups.filter(g => {
@@ -390,23 +411,7 @@
     if (!filtered.length) {
       listHtml = `<div class="mdb-rm-empty">${esc(t('mdbRmNoFamiliesFound', 'No matching word root families found in the currently loaded wordbank files.'))}</div>`;
     } else {
-      listHtml = filtered.map((g, idx) => {
-        const realIdx = RM.scannerGroups.indexOf(g);
-        const pills = g.items.map(it => `<span class="mdb-rm-word-chip">${esc(it.rec.word)}</span>`).join('');
-        const badge = g.isExplicit
-          ? `<span class="mdb-rm-badge mdb-rm-badge-root">${esc(t('mdbRmBadgeRoot', 'Root'))}: ${esc(g.stem)}</span>`
-          : `<span class="mdb-rm-badge mdb-rm-badge-stem">${esc(t('mdbRmBadgeStem', 'Stem'))}: ${esc(g.stem)}</span>`;
-        return `<div class="mdb-rm-family-card">
-          <div class="mdb-rm-family-hd">
-            <div class="mdb-rm-family-meta">${badge} <span class="mdb-rm-count">${g.items.length} ${esc(t('mdbRmWordsCount', 'words'))}</span></div>
-            <button type="button" class="btn btn-primary btn-sm" data-rm-action="pick-family" data-rm-idx="${realIdx}">
-              <img src="../assets/icons/merge.svg" class="btn-icon btn-icon-xs" alt="" />
-              ${esc(t('mdbRmOpenGroup', 'Merge / Connect'))}
-            </button>
-          </div>
-          <div class="mdb-rm-family-words">${pills}</div>
-        </div>`;
-      }).join('');
+      listHtml = filtered.map(g => buildScannerCardHtml(g, RM.scannerGroups.indexOf(g))).join('');
     }
 
     body.innerHTML = `
@@ -730,10 +735,22 @@
         if (!await bridge.saveFile(fi)) return;
       }
 
+      function finishAfterApply() {
+        if (RM.scannerGroups && RM.scannerGroups.length > 0) {
+          RM.scannerGroups = detectRootFamilies(bridge.S.files);
+          if (RM.scannerGroups.length > 0) {
+            RM.view = 'scanner';
+            renderModal();
+            return;
+          }
+        }
+        closeModal();
+      }
+
       bridge.S.batchSel.clear();
       bridge.S.schema = bridge.buildSchema(bridge.getAllRecords());
       bridge.renderAll();
-      closeModal();
+      finishAfterApply();
       notify(tFmt('mdbRmSuccessMerged', { n: RM.items.length, word: wordVal }, `Merged ${RM.items.length} words into "${wordVal}".`));
     } else {
       // Connect as word family
@@ -775,7 +792,17 @@
       bridge.S.batchSel.clear();
       bridge.S.schema = bridge.buildSchema(bridge.getAllRecords());
       bridge.renderAll();
-      closeModal();
+      if (RM.scannerGroups && RM.scannerGroups.length > 0) {
+        RM.scannerGroups = detectRootFamilies(bridge.S.files);
+        if (RM.scannerGroups.length > 0) {
+          RM.view = 'scanner';
+          renderModal();
+        } else {
+          closeModal();
+        }
+      } else {
+        closeModal();
+      }
       notify(tFmt('mdbRmSuccessConnected', { n: RM.items.length, root: rootVal || allWords[0] || '' }, `Connected ${RM.items.length} words in word family "${rootVal || allWords[0] || ''}".`));
     }
   }
@@ -794,6 +821,17 @@
       const group = RM.scannerGroups[idx];
       if (group && group.items.length >= 2) {
         openEditorWithItems(group.items.map(it => ({ fi: it.fi, ri: it.ri, rec: it.rec })), { keepScannerGroups: true });
+      }
+    } else if (action === 'quick-merge-chip') {
+      const idx = Number(target.getAttribute('data-rm-idx'));
+      const itemIdx = Number(target.getAttribute('data-rm-item-idx'));
+      const group = RM.scannerGroups[idx];
+      if (group && group.items.length >= 2 && itemIdx >= 0 && itemIdx < group.items.length) {
+        RM.items = group.items.map(it => ({ fi: it.fi, ri: it.ri, rec: it.rec }));
+        RM.primaryIndex = itemIdx;
+        RM.mode = 'merge';
+        RM.fieldValues = computeInitialFieldValues(RM.items, itemIdx, 'merge');
+        applyRootMerge();
       }
     } else if (action === 'back-scanner') {
       RM.view = 'scanner';
@@ -864,23 +902,7 @@
         if (!filtered.length) {
           listEl.innerHTML = `<div class="mdb-rm-empty">${esc(t('mdbRmNoFamiliesFound', 'No matching word root families found in the currently loaded wordbank files.'))}</div>`;
         } else {
-          listEl.innerHTML = filtered.map(g => {
-            const realIdx = RM.scannerGroups.indexOf(g);
-            const pills = g.items.map(it => `<span class="mdb-rm-word-chip">${esc(it.rec.word)}</span>`).join('');
-            const badge = g.isExplicit
-              ? `<span class="mdb-rm-badge mdb-rm-badge-root">${esc(t('mdbRmBadgeRoot', 'Root'))}: ${esc(g.stem)}</span>`
-              : `<span class="mdb-rm-badge mdb-rm-badge-stem">${esc(t('mdbRmBadgeStem', 'Stem'))}: ${esc(g.stem)}</span>`;
-            return `<div class="mdb-rm-family-card">
-              <div class="mdb-rm-family-hd">
-                <div class="mdb-rm-family-meta">${badge} <span class="mdb-rm-count">${g.items.length} ${esc(t('mdbRmWordsCount', 'words'))}</span></div>
-                <button type="button" class="btn btn-primary btn-sm" data-rm-action="pick-family" data-rm-idx="${realIdx}">
-                  <img src="../assets/icons/merge.svg" class="btn-icon btn-icon-xs" alt="" />
-                  ${esc(t('mdbRmOpenGroup', 'Merge / Connect'))}
-                </button>
-              </div>
-              <div class="mdb-rm-family-words">${pills}</div>
-            </div>`;
-          }).join('');
+          listEl.innerHTML = filtered.map(g => buildScannerCardHtml(g, RM.scannerGroups.indexOf(g))).join('');
         }
       }
     } else if (e.target.id === 'rm-add-word-input') {

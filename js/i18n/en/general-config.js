@@ -100,6 +100,7 @@
   "gcDevFeatAiTestCreator": "AI Generator (Test Creator)",
   "gcDevFeatAiReferenceBuilder": "AI Generator (Reference Builder)",
   "gcDevFeatAiCssStudio": "AI CSS Generator (CSS Studio)",
+  "gcDevFeatAiDocumentWordbank": "AI Term Filter & Sorter (Wordbank Import)",
   "gcFirstRunTitle": "First Launch — No Data Folder Found",
   "gcFirstRunText": "This appears to be the first time the app is launched here. If you already have data from a previous installation, select that folder now. Otherwise, start fresh with the default location shown below.",
   "gcFirstRunPickBtn": "Select Existing Folder",

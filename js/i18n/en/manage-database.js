@@ -678,6 +678,7 @@
   "mdbBtnEditRootMerge": "Merge / Connect…",
   "mdbRmModalTitle": "Merge / Connect Words by Root",
   "mdbRmScannerTitle": "Find Word Root Families",
+  "mdbRmQuickMergeChipHelp": "Click to merge this family directly into \"{word}\"",
   "mdbRmScannerHint": "Groups detected by shared root or common word stem across loaded wordbank files.",
   "mdbRmScannerSearchPlaceholder": "Filter root families or words…",
   "mdbRmNoFamiliesFound": "No matching word root families found in the currently loaded wordbank files.",

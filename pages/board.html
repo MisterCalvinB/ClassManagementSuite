@@ -48,6 +48,7 @@
   <script src="../js/board/distant-reading-themes.js"></script>
   <script src="../js/board/distant-reading-collocations.js"></script>
   <script src="../js/board/distant-reading-compare.js"></script>
+  <script src="../js/shared/ai-report-helpers.js"></script>
   <script src="../js/shared/ai-report-options.js"></script>
   <script src="../js/board/distant-reading-ui.js"></script>
   <script src="../js/board/board-recorder.js"></script>
@@ -2482,15 +2483,25 @@
         </div>
         <div id="con-ocr-status" class="con-ocr-status" role="status" aria-live="polite"></div>
         <textarea id="con-ocr-textarea" class="con-ocr-textarea" rows="4" data-i18n-placeholder="conDrawingOcrPlaceholder" placeholder="Recognised text will appear here..."></textarea>
+        <div id="con-ocr-suggestions" class="con-ocr-suggestions" hidden></div>
         <div class="con-ocr-options-row">
           <label class="con-ocr-check-label">
             <input type="checkbox" id="con-ocr-replace-chk" checked />
             <span data-i18n="conDrawingOcrReplace">Replace original drawing(s)</span>
           </label>
-          <button type="button" id="con-ocr-ai-cleanup-btn" class="action-btn btn-grey" style="display:none;">
-            <img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" />
-            <span data-i18n="conDrawingOcrAiCleanup">Clean up with AI</span>
-          </button>
+          <div class="con-ocr-actions-right">
+            <select id="con-ocr-mode-select" class="con-ocr-mode-select" aria-label="Recognition mode">
+              <option value="auto" data-i18n="conDrawingOcrModeAuto">Mode: Auto</option>
+              <option value="line" data-i18n="conDrawingOcrModeLine">Single Line</option>
+              <option value="word" data-i18n="conDrawingOcrModeWord">Single Word</option>
+              <option value="char" data-i18n="conDrawingOcrModeChar">Single Letter</option>
+              <option value="block" data-i18n="conDrawingOcrModeBlock">Text Block</option>
+            </select>
+            <button type="button" id="con-ocr-ai-cleanup-btn" class="action-btn btn-grey" style="display:none;">
+              <img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" />
+              <span data-i18n="conDrawingOcrAiCleanup">Clean up with AI</span>
+            </button>
+          </div>
         </div>
       </div>
       <div class="con-ocr-footer">

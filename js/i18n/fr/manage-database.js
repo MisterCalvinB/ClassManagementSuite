@@ -678,6 +678,7 @@
   "mdbBtnEditRootMerge": "Fusionner / Relier…",
   "mdbRmModalTitle": "Fusionner / Relier des mots par racine",
   "mdbRmScannerTitle": "Rechercher des familles de mots",
+  "mdbRmQuickMergeChipHelp": "Cliquer pour fusionner directement cette famille dans « {word} »",
   "mdbRmScannerHint": "Groupes détectés par racine partagée ou radical commun dans les banques de mots chargées.",
   "mdbRmScannerSearchPlaceholder": "Filtrer les familles ou les mots…",
   "mdbRmNoFamiliesFound": "Aucune famille de mots correspondante trouvée dans les fichiers chargés.",

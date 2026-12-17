@@ -802,6 +802,205 @@
     return { ok: true, filename: filename, added: added, updated: updated, skipped: skipped, total: outputRecords.length, webDownload: true };
   }
 
+  /**
+   * Fast deterministic scan of rawText for an AI-generated (or user-provided) list of target words/phrases.
+   * Returns standard wordbank entries with occurrences, percentage, percentile, and real example sentences.
+   */
+  function scanTextForTargetWords(rawText, targetWords, options) {
+    var opts = options || {};
+    var passage = sliceTextPassage(rawText, opts.passageStart, opts.passageEnd);
+    var text = passage.text || '';
+    var lang = String(opts.sourceLanguage || 'en').toLowerCase();
+    var matchInflections = opts.matchInflections !== false;
+    var includeExample = opts.includeExample !== false;
+    var filters = root.DocumentWordbankFilters || null;
+    var stemFn = (matchInflections && filters && typeof filters.computeWordStem === 'function')
+      ? filters.computeWordStem
+      : null;
+
+    var wordRegex = /[\p{L}]+(?:['’\-][\p{L}]+)*/gu;
+    var sentences = includeExample ? buildSentenceIndex(text) : [];
+    var sentenceWordsMap = Object.create(null);
+
+    if (includeExample && sentences.length) {
+      for (var si = 0; si < sentences.length; si++) {
+        var sent = sentences[si];
+        var mList = sent.match(wordRegex);
+        if (!mList) continue;
+        for (var mi = 0; mi < mList.length; mi++) {
+          var keyLower = mList[mi].toLowerCase();
+          if (sentenceWordsMap[keyLower] === undefined) {
+            sentenceWordsMap[keyLower] = sent;
+          }
+        }
+      }
+    }
+
+    var countsMap = new Map();
+    var stemMap = new Map();
+    var totalTokens = 0;
+    var match;
+    while ((match = wordRegex.exec(text)) !== null) {
+      var rawToken = match[0].replace(/^['’\-]+|['’\-]+$/g, '');
+      if (!rawToken) continue;
+      totalTokens++;
+      var lower = rawToken.toLowerCase();
+      countsMap.set(lower, (countsMap.get(lower) || 0) + 1);
+      if (stemFn) {
+        var st = stemFn(lower);
+        if (st && st.length >= 4) {
+          if (!stemMap.has(st)) stemMap.set(st, new Map());
+          var sub = stemMap.get(st);
+          sub.set(lower, (sub.get(lower) || 0) + 1);
+        }
+      }
+    }
+
+    // Compute rank percentile lookup across all unique book words
+    var allCounts = Array.from(countsMap.values()).sort(function (a, b) { return a - b; });
+    var totalUnique = allCounts.length;
+    var lowerMap = {};
+    var equalMap = {};
+    for (var ci = 0; ci < allCounts.length; ci++) {
+      var v = allCounts[ci];
+      if (lowerMap[v] === undefined) lowerMap[v] = ci;
+      equalMap[v] = (equalMap[v] || 0) + 1;
+    }
+
+    function calcPercentile(occ) {
+      if (!totalUnique) return 100;
+      if (lowerMap[occ] !== undefined) {
+        var below = lowerMap[occ] || 0;
+        var eq = equalMap[occ] || 1;
+        return Math.round(((below + 0.5 * eq) / totalUnique) * 1000) / 10;
+      }
+      var less = 0;
+      for (var k = 0; k < allCounts.length; k++) {
+        if (allCounts[k] < occ) less++;
+      }
+      return Math.round(((less + 0.5) / Math.max(1, totalUnique)) * 1000) / 10;
+    }
+
+    var targets = Array.isArray(targetWords) ? targetWords : [];
+    var seenOut = new Set();
+    var entries = [];
+    var foundWords = [];
+    var notFoundWords = [];
+
+    for (var ti = 0; ti < targets.length; ti++) {
+      var rawTarget = String(targets[ti] || '').trim();
+      if (!rawTarget) continue;
+      var targetLower = rawTarget.toLowerCase();
+      var isPhrase = /\s/.test(targetLower);
+
+      if (isPhrase) {
+        var escPhrase = targetLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+        var phraseRe = new RegExp('(^|[^\\p{L}])(' + escPhrase + ')(?=[^\\p{L}]|$)', 'giu');
+        var pMatches = text.match(phraseRe);
+        var pCount = pMatches ? pMatches.length : 0;
+        if (pCount > 0 && !seenOut.has(targetLower)) {
+          seenOut.add(targetLower);
+          var pEx = '';
+          if (includeExample && sentences.length) {
+            var sentRe = new RegExp(escPhrase, 'i');
+            for (var sj = 0; sj < sentences.length; sj++) {
+              if (sentRe.test(sentences[sj])) { pEx = sentences[sj]; break; }
+            }
+          }
+          var pRec = {
+            word: opts.caseMode === 'preserve' ? rawTarget : targetLower,
+            sourceLanguage: lang,
+            occurrences: pCount,
+            percentage: totalTokens > 0 ? Math.round((pCount / totalTokens) * 1000000) / 10000 : 0,
+            percentile: calcPercentile(pCount),
+            _matchScore: 100
+          };
+          if (opts.theme && String(opts.theme).trim()) pRec.theme = String(opts.theme).trim();
+          if (pEx) pRec.exampleSentence = pEx;
+          entries.push(pRec);
+          foundWords.push(rawTarget);
+        } else if (pCount === 0) {
+          notFoundWords.push(rawTarget);
+        }
+        continue;
+      }
+
+      var exactCount = countsMap.get(targetLower) || 0;
+      if (exactCount > 0) {
+        if (!seenOut.has(targetLower)) {
+          seenOut.add(targetLower);
+          var eRec = {
+            word: opts.caseMode === 'preserve' ? rawTarget : targetLower,
+            sourceLanguage: lang,
+            occurrences: exactCount,
+            percentage: totalTokens > 0 ? Math.round((exactCount / totalTokens) * 1000000) / 10000 : 0,
+            percentile: calcPercentile(exactCount),
+            _matchScore: 100
+          };
+          if (opts.theme && String(opts.theme).trim()) eRec.theme = String(opts.theme).trim();
+          if (includeExample && sentenceWordsMap[targetLower]) {
+            eRec.exampleSentence = sentenceWordsMap[targetLower];
+          }
+          entries.push(eRec);
+          foundWords.push(rawTarget);
+        }
+        continue;
+      }
+
+      // Fallback: morphological / stem match (e.g. target "haunt" finds "haunted" in book)
+      var matchedForm = '';
+      var matchedCount = 0;
+      if (stemFn) {
+        var tStem = stemFn(targetLower);
+        if (tStem && tStem.length >= 4 && stemMap.has(tStem)) {
+          var formMap = stemMap.get(tStem);
+          formMap.forEach(function (cnt, form) {
+            if (cnt > matchedCount) {
+              matchedCount = cnt;
+              matchedForm = form;
+            }
+          });
+        }
+      }
+
+      if (matchedForm && matchedCount > 0) {
+        if (!seenOut.has(matchedForm)) {
+          seenOut.add(matchedForm);
+          var sRec = {
+            word: matchedForm,
+            sourceLanguage: lang,
+            occurrences: matchedCount,
+            percentage: totalTokens > 0 ? Math.round((matchedCount / totalTokens) * 1000000) / 10000 : 0,
+            percentile: calcPercentile(matchedCount),
+            _matchScore: 85
+          };
+          if (opts.theme && String(opts.theme).trim()) sRec.theme = String(opts.theme).trim();
+          if (includeExample && sentenceWordsMap[matchedForm]) {
+            sRec.exampleSentence = sentenceWordsMap[matchedForm];
+          }
+          entries.push(sRec);
+          foundWords.push(matchedForm);
+        }
+      } else {
+        notFoundWords.push(rawTarget);
+      }
+    }
+
+    entries.sort(function (a, b) {
+      if ((b._matchScore || 0) !== (a._matchScore || 0)) return (b._matchScore || 0) - (a._matchScore || 0);
+      if (b.occurrences !== a.occurrences) return b.occurrences - a.occurrences;
+      return a.word.localeCompare(b.word);
+    });
+
+    return {
+      entries: entries,
+      foundWords: foundWords,
+      notFoundWords: notFoundWords,
+      totalTokens: totalTokens,
+      passageInfo: passage
+    };
+  }
+
   root.DocumentWordbankExtractor = {
     extractRawTextFromFile: extractRawTextFromFile,
     extractRawTextFromAppTarget: extractRawTextFromAppTarget,
@@ -810,6 +1009,7 @@
     loadExistingWordbankWords: loadExistingWordbankWords,
     sliceTextPassage: sliceTextPassage,
     analyzeTextToWordbank: analyzeTextToWordbank,
+    scanTextForTargetWords: scanTextForTargetWords,
     toTableRows: toTableRows,
     saveWordbankRecords: saveWordbankRecords
   };

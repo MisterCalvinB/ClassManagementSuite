@@ -189,6 +189,9 @@
     if (!_isFeatureEnabled()) return;
     if (_wizEl && document.body.contains(_wizEl)) {
       _wizEl.style.display = 'flex';
+      if (typeof _wizEl._refreshOnOpen === 'function') {
+        _wizEl._refreshOnOpen();
+      }
       return;
     }
 
@@ -299,7 +302,10 @@
       if (st.ip === '127.0.0.1' && st.mode !== 'external') {
         if (wifiMsg) wifiMsg.textContent = _tr('remoteWizNoWifi', 'No Wi-Fi network detected (localhost only). Connect your PC to Wi-Fi and click New Code.');
       } else {
-        if (wifiMsg) wifiMsg.textContent = _tr('remoteWizWifiOk', 'Ready on Wi-Fi') + ' (' + (st.ip || 'External') + ')';
+        const endpointLabel = st.mode === 'external'
+          ? (st.httpUrl || st.serverUrl || 'External')
+          : (st.ip || 'External');
+        if (wifiMsg) wifiMsg.textContent = _tr('remoteWizWifiOk', 'Ready on Wi-Fi') + ' (' + endpointLabel + ')';
       }
 
       currentUrl = _buildRemoteUrl(st);
@@ -320,6 +326,31 @@
       }
     }
 
+    async function _readRemoteConfig() {
+      if (!global.Desktop || typeof global.Desktop.remoteConfigRead !== 'function') return {};
+      const r = await global.Desktop.remoteConfigRead().catch(function () { return null; });
+      return (r && r.config && typeof r.config === 'object') ? r.config : {};
+    }
+
+    async function syncAdvancedFromConfig(forceAll) {
+      const cfg = await _readRemoteConfig();
+      const modeEl = overlay.querySelector('#rh-adv-mode');
+      const portEl = overlay.querySelector('#rh-adv-port');
+      const urlEl = overlay.querySelector('#rh-adv-url');
+      const secretEl = overlay.querySelector('#rh-adv-secret');
+      if (forceAll) {
+        if (modeEl) modeEl.value = cfg.mode === 'external' ? 'external' : 'local';
+        if (portEl) portEl.value = String(Number(cfg.port) || 8787);
+        if (urlEl) urlEl.value = cfg.serverUrl || '';
+        if (secretEl) secretEl.value = cfg.hostSecret || '';
+      } else {
+        if (urlEl && !urlEl.value.trim() && cfg.serverUrl) urlEl.value = cfg.serverUrl;
+        if (secretEl && !secretEl.value.trim() && cfg.hostSecret) secretEl.value = cfg.hostSecret;
+        if (portEl && !portEl.value.trim() && cfg.port) portEl.value = String(Number(cfg.port) || 8787);
+      }
+      return cfg;
+    }
+
     async function ensureStarted(forceOpts) {
       if (!global.Desktop || !global.Desktop.isElectron || !global.Desktop.isElectron()) {
         const liveMsg = overlay.querySelector('#rh-wiz-live-msg');
@@ -331,11 +362,7 @@
         renderStatus(cur);
         return;
       }
-      let cfg = {};
-      if (typeof global.Desktop.remoteConfigRead === 'function') {
-        const r = await global.Desktop.remoteConfigRead().catch(function () { return null; });
-        cfg = (r && r.config) || {};
-      }
+      const cfg = await _readRemoteConfig();
       const opts = forceOpts || (cfg.mode === 'external' && cfg.serverUrl && cfg.hostSecret
         ? { mode: 'external', serverUrl: cfg.serverUrl, hostSecret: cfg.hostSecret }
         : { mode: 'local', port: Number(cfg.port) || 8787 });
@@ -388,18 +415,47 @@
       renderStatus({ running: false });
       unsubWiz();
     });
+    overlay.querySelector('#rh-adv-mode').addEventListener('change', function () {
+      if (this.value === 'external') {
+        syncAdvancedFromConfig(false);
+      }
+    });
     overlay.querySelector('#rh-adv-apply').addEventListener('click', async function () {
-      const mode = overlay.querySelector('#rh-adv-mode').value;
-      const port = Number(overlay.querySelector('#rh-adv-port').value) || 8787;
-      const serverUrl = overlay.querySelector('#rh-adv-url').value.trim();
-      const hostSecret = overlay.querySelector('#rh-adv-secret').value.trim();
+      const modeEl = overlay.querySelector('#rh-adv-mode');
+      const portEl = overlay.querySelector('#rh-adv-port');
+      const urlEl = overlay.querySelector('#rh-adv-url');
+      const secretEl = overlay.querySelector('#rh-adv-secret');
+      const mode = modeEl.value;
+      const port = Number(portEl.value) || 8787;
+      let serverUrl = urlEl.value.trim();
+      let hostSecret = secretEl.value.trim();
+      if (mode === 'external' && (!serverUrl || !hostSecret)) {
+        const cfg = await _readRemoteConfig();
+        if (!serverUrl && cfg.serverUrl) {
+          serverUrl = String(cfg.serverUrl).trim();
+          urlEl.value = serverUrl;
+        }
+        if (!hostSecret && cfg.hostSecret) {
+          hostSecret = String(cfg.hostSecret).trim();
+          secretEl.value = hostSecret;
+        }
+      }
       if (global.Desktop && global.Desktop.remoteConfigSave) {
-        await global.Desktop.remoteConfigSave({ mode, port, serverUrl, hostSecret }).catch(function () {});
+        const toSave = mode === 'external'
+          ? { mode, port, serverUrl, hostSecret }
+          : { mode, port };
+        if (mode === 'local' && serverUrl) toSave.serverUrl = serverUrl;
+        if (mode === 'local' && hostSecret) toSave.hostSecret = hostSecret;
+        await global.Desktop.remoteConfigSave(toSave).catch(function () {});
       }
       ensureStarted(mode === 'external' ? { mode, serverUrl, hostSecret } : { mode: 'local', port });
     });
 
-    ensureStarted();
+    overlay._refreshOnOpen = async function () {
+      await syncAdvancedFromConfig(true);
+      await ensureStarted();
+    };
+    overlay._refreshOnOpen();
   }
 
   function onStatus(cb) {

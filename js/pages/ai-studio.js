@@ -11,6 +11,7 @@
     systemPrompt: '',
     variationMode: 'balanced',
     customPresets: [],
+    presetGroups: [],
     toolOverrides: {},
     history: []
   };
@@ -33,6 +34,7 @@
   }
   var _activePresetId = null;
   var _editingPresetId = null;
+  var _editingGroupId = null;
   var _genStartTime = 0;
   var _timerInterval = null;
   var _channel = null;
@@ -290,31 +292,129 @@
     } catch (_) {}
   }
 
+  var _presetFilter = '';
+
+  function _syncPresetGroupSelect(selectedId) {
+    var sel = document.getElementById('ais-preset-group-select');
+    if (!sel) return;
+    var groups = Array.isArray(_studioConfig.presetGroups) ? _studioConfig.presetGroups : [];
+    var currentVal = selectedId !== undefined ? String(selectedId || '') : sel.value;
+    var html = ['<option value="">' + _escapeHtml(_t('aisGroupUngrouped', 'Ungrouped')) + '</option>'];
+    groups.forEach(function (g) {
+      html.push('<option value="' + _escapeHtml(g.id) + '">' + _escapeHtml(g.name) + '</option>');
+    });
+    sel.innerHTML = html.join('');
+    sel.value = groups.some(function (g) { return g.id === currentVal; }) ? currentVal : '';
+  }
+
+  function _renderPresetItemHtml(p) {
+    var scopeBadge = (p.scope && p.scope !== 'all') ? p.scope : _t('aisCustomBadge', 'Custom');
+    return '<div class="ais-preset-item' + (_activePresetId === p.id ? ' active' : '') + '" data-preset-id="' + _escapeHtml(p.id) + '" data-preset-custom="1" draggable="true">' +
+      '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + _escapeHtml(p.label) + '</span>' +
+      '<span class="ais-preset-meta">' + _escapeHtml(scopeBadge) + '</span>' +
+      '<span class="ais-preset-actions">' +
+        '<button type="button" class="ais-mini-btn" data-edit-preset="' + _escapeHtml(p.id) + '" title="' + _escapeHtml(_t('aisEditBtn', 'Edit')) + '"><img src="../assets/icons/edit.svg" style="width:11px;height:11px;" alt="" /></button>' +
+        '<button type="button" class="ais-mini-btn danger" data-del-preset="' + _escapeHtml(p.id) + '" title="' + _escapeHtml(_t('aisDeleteBtn', 'Delete')) + '"><img src="../assets/icons/close.svg" style="width:11px;height:11px;" alt="" /></button>' +
+      '</span>' +
+    '</div>';
+  }
+
   function _renderPresets() {
     var listEl = document.getElementById('ais-presets-list');
+    _syncPresetGroupSelect();
     if (!listEl) return;
     var custom = Array.isArray(_studioConfig.customPresets) ? _studioConfig.customPresets : [];
-    if (custom.length === 0) {
+    var groups = Array.isArray(_studioConfig.presetGroups) ? _studioConfig.presetGroups : [];
+    var q = String(_presetFilter || '').trim().toLowerCase();
+    var filtered = q
+      ? custom.filter(function (p) {
+          return String(p.label || '').toLowerCase().indexOf(q) !== -1 ||
+            String(p.prompt || '').toLowerCase().indexOf(q) !== -1;
+        })
+      : custom;
+
+    if (custom.length === 0 && groups.length === 0) {
       listEl.innerHTML = '<div style="font-size:0.76rem;color:#777;padding:4px 2px;">' +
         _escapeHtml(_t('aisNoPresets', 'No saved prompt presets yet. Click New to create one.')) +
         '</div>';
       return;
     }
 
+    if (filtered.length === 0 && q) {
+      listEl.innerHTML = '<div style="font-size:0.76rem;color:#777;padding:4px 2px;">' +
+        _escapeHtml(_t('aisNoMatchingPresets', 'No presets match your filter.')) +
+        '</div>';
+      return;
+    }
+
+    if (groups.length === 0) {
+      listEl.innerHTML = filtered.map(_renderPresetItemHtml).join('');
+      return;
+    }
+
+    var groupMap = {};
+    var validGroupIds = {};
+    groups.forEach(function (g) {
+      groupMap[g.id] = [];
+      validGroupIds[g.id] = true;
+    });
+    var ungrouped = [];
+    filtered.forEach(function (p) {
+      if (p.groupId && validGroupIds[p.groupId]) {
+        groupMap[p.groupId].push(p);
+      } else {
+        ungrouped.push(p);
+      }
+    });
+
     var html = [];
-    custom.forEach(function (p) {
-      var scopeBadge = (p.scope && p.scope !== 'all') ? p.scope : _t('aisCustomBadge', 'Custom');
+    var renameLbl = _escapeHtml(_t('aisRenameBtn', 'Rename'));
+    var delLbl = _escapeHtml(_t('aisDeleteBtn', 'Delete'));
+    groups.forEach(function (g) {
+      var items = groupMap[g.id] || [];
+      if (q && items.length === 0) return;
+      var isCollapsed = !q && Boolean(g.collapsed);
       html.push(
-        '<div class="ais-preset-item' + (_activePresetId === p.id ? ' active' : '') + '" data-preset-id="' + _escapeHtml(p.id) + '" data-preset-custom="1">' +
-          '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + _escapeHtml(p.label) + '</span>' +
-          '<span class="ais-preset-meta">' + _escapeHtml(scopeBadge) + '</span>' +
-          '<span class="ais-preset-actions">' +
-            '<button type="button" class="ais-mini-btn" data-edit-preset="' + _escapeHtml(p.id) + '" title="' + _escapeHtml(_t('aisEditBtn', 'Edit')) + '"><img src="../assets/icons/edit.svg" style="width:11px;height:11px;" alt="" /></button>' +
-            '<button type="button" class="ais-mini-btn danger" data-del-preset="' + _escapeHtml(p.id) + '" title="' + _escapeHtml(_t('aisDeleteBtn', 'Delete')) + '"><img src="../assets/icons/close.svg" style="width:11px;height:11px;" alt="" /></button>' +
-          '</span>' +
+        '<div class="ais-preset-group' + (isCollapsed ? ' is-collapsed' : '') + '" data-group-id="' + _escapeHtml(g.id) + '">' +
+          '<div class="ais-preset-group-head" data-toggle-group="' + _escapeHtml(g.id) + '">' +
+            '<span class="ais-preset-group-title">' +
+              '<img src="../assets/icons/chevron-down.svg" class="ais-preset-group-chevron" alt="" />' +
+              '<img src="../assets/icons/folder.svg" style="width:12px;height:12px;flex-shrink:0;" alt="" />' +
+              '<span class="ais-preset-group-name">' + _escapeHtml(g.name) + '</span>' +
+            '</span>' +
+            (g.commonPrompt ? '<span class="ais-preset-group-prompt-badge" title="' + _escapeHtml(g.commonPrompt) + '">' + _escapeHtml(_t('aisGroupHasCommonPrompt', '+Prompt')) + '</span>' : '') +
+            '<span class="ais-preset-group-count">' + items.length + '</span>' +
+            '<span class="ais-preset-actions">' +
+              '<button type="button" class="ais-mini-btn" data-rename-group="' + _escapeHtml(g.id) + '" title="' + renameLbl + '"><img src="../assets/icons/edit.svg" style="width:11px;height:11px;" alt="" /></button>' +
+              '<button type="button" class="ais-mini-btn danger" data-del-group="' + _escapeHtml(g.id) + '" title="' + delLbl + '"><img src="../assets/icons/close.svg" style="width:11px;height:11px;" alt="" /></button>' +
+            '</span>' +
+          '</div>' +
+          '<div class="ais-preset-group-body">' +
+            (items.length
+              ? items.map(_renderPresetItemHtml).join('')
+              : '<div style="font-size:0.72rem;color:#777;padding:2px 4px;">' + _escapeHtml(_t('aisEmptyGroupHint', 'No presets in this group yet.')) + '</div>') +
+          '</div>' +
         '</div>'
       );
     });
+
+    if (ungrouped.length > 0) {
+      html.push(
+        '<div class="ais-preset-group" data-group-id="__ungrouped__">' +
+          '<div class="ais-preset-group-head is-ungrouped" data-toggle-group="__ungrouped__">' +
+            '<span class="ais-preset-group-title">' +
+              '<img src="../assets/icons/chevron-down.svg" class="ais-preset-group-chevron" alt="" />' +
+              '<span class="ais-preset-group-name">' + _escapeHtml(_t('aisGroupUngrouped', 'Ungrouped')) + '</span>' +
+            '</span>' +
+            '<span class="ais-preset-group-count">' + ungrouped.length + '</span>' +
+          '</div>' +
+          '<div class="ais-preset-group-body">' +
+            ungrouped.map(_renderPresetItemHtml).join('') +
+          '</div>' +
+        '</div>'
+      );
+    }
+
     listEl.innerHTML = html.join('');
   }
 
@@ -384,11 +484,13 @@
     var nameIn = document.getElementById('ais-preset-name-input');
     var promptIn = document.getElementById('ais-preset-prompt-input');
     var scopeSel = document.getElementById('ais-preset-scope-select');
+    var groupSel = document.getElementById('ais-preset-group-select');
     var lengthSel = document.getElementById('ais-preset-length-select');
     var reasoningSel = document.getElementById('ais-preset-reasoning-select');
     var wordChk = document.getElementById('ais-preset-word-limit-chk');
     var wordNum = document.getElementById('ais-preset-word-limit-num');
     if (!form) return;
+    _closeGroupForm();
     _editingPresetId = presetId || null;
     if (presetId) {
       var found = (_studioConfig.customPresets || []).find(function (p) { return p.id === presetId; });
@@ -396,6 +498,7 @@
         if (nameIn) nameIn.value = found.label || '';
         if (promptIn) promptIn.value = found.prompt || '';
         if (scopeSel) scopeSel.value = found.scope || 'all';
+        _syncPresetGroupSelect(found.groupId || '');
         if (lengthSel) lengthSel.value = found.answerLength || '';
         if (reasoningSel) {
           reasoningSel.value = typeof found.enableThinking === 'boolean'
@@ -413,6 +516,7 @@
       if (nameIn) nameIn.value = '';
       if (promptIn) promptIn.value = '';
       if (scopeSel) scopeSel.value = 'all';
+      _syncPresetGroupSelect('');
       if (lengthSel) lengthSel.value = '';
       if (reasoningSel) reasoningSel.value = '';
       if (wordChk) wordChk.checked = false;
@@ -436,6 +540,7 @@
     var nameIn = document.getElementById('ais-preset-name-input');
     var promptIn = document.getElementById('ais-preset-prompt-input');
     var scopeSel = document.getElementById('ais-preset-scope-select');
+    var groupSel = document.getElementById('ais-preset-group-select');
     var lengthSel = document.getElementById('ais-preset-length-select');
     var reasoningSel = document.getElementById('ais-preset-reasoning-select');
     var wordChk = document.getElementById('ais-preset-word-limit-chk');
@@ -443,6 +548,7 @@
     var label = nameIn ? nameIn.value.trim() : '';
     var prompt = promptIn ? promptIn.value.trim() : '';
     var scope = scopeSel ? scopeSel.value : 'all';
+    var groupId = groupSel ? groupSel.value : '';
     var answerLength = lengthSel ? lengthSel.value : '';
     var reasoningVal = reasoningSel ? reasoningSel.value : '';
     var enableThinking = reasoningVal === 'on' ? true : (reasoningVal === 'off' ? false : null);
@@ -463,6 +569,7 @@
       label: label,
       prompt: prompt,
       scope: scope,
+      groupId: groupId,
       answerLength: answerLength,
       enableThinking: enableThinking,
       wordLimitEnabled: wordLimitEnabled,
@@ -491,6 +598,212 @@
     _renderPresets();
   }
 
+  function _openGroupForm(groupId) {
+    var form = document.getElementById('ais-group-form');
+    var nameIn = document.getElementById('ais-group-name-input');
+    var commonIn = document.getElementById('ais-group-common-prompt-input');
+    if (!form) return;
+    _closePresetForm();
+    _editingGroupId = groupId || null;
+    if (groupId) {
+      var found = (_studioConfig.presetGroups || []).find(function (g) { return g.id === groupId; });
+      if (found) {
+        if (nameIn) nameIn.value = found.name || '';
+        if (commonIn) commonIn.value = found.commonPrompt || '';
+      }
+    } else {
+      if (nameIn) nameIn.value = '';
+      if (commonIn) commonIn.value = '';
+    }
+    form.classList.add('visible');
+    if (nameIn) nameIn.focus();
+  }
+
+  function _closeGroupForm() {
+    var form = document.getElementById('ais-group-form');
+    if (form) form.classList.remove('visible');
+    _editingGroupId = null;
+  }
+
+  async function _saveGroupFromForm() {
+    var nameIn = document.getElementById('ais-group-name-input');
+    var commonIn = document.getElementById('ais-group-common-prompt-input');
+    var name = nameIn ? nameIn.value.trim() : '';
+    var commonPrompt = commonIn ? commonIn.value.trim() : '';
+    if (!name) {
+      if (typeof global.showToast === 'function') {
+        global.showToast(_t('aisGroupNameValidation', 'Please enter a group name.'), true);
+      }
+      return;
+    }
+    _studioConfig.presetGroups = Array.isArray(_studioConfig.presetGroups) ? _studioConfig.presetGroups : [];
+    var targetId = _editingGroupId;
+    if (_editingGroupId) {
+      var existing = _studioConfig.presetGroups.find(function (g) { return g.id === _editingGroupId; });
+      if (existing) {
+        existing.name = name;
+        existing.commonPrompt = commonPrompt;
+      }
+    } else {
+      targetId = 'grp-' + Date.now().toString(36);
+      _studioConfig.presetGroups.push({
+        id: targetId,
+        name: name,
+        commonPrompt: commonPrompt,
+        collapsed: false
+      });
+    }
+    await _saveConfig();
+    _closeGroupForm();
+    _renderPresets();
+    var presetForm = document.getElementById('ais-preset-form');
+    if (presetForm && presetForm.classList.contains('visible') && targetId) {
+      _syncPresetGroupSelect(targetId);
+    }
+  }
+
+  async function _deletePresetGroup(groupId) {
+    var groups = Array.isArray(_studioConfig.presetGroups) ? _studioConfig.presetGroups : [];
+    var found = groups.find(function (g) { return g.id === groupId; });
+    if (!found) return;
+    if (typeof global.showConfirm === 'function') {
+      var msg = _t('aisDeleteGroupConfirm', 'Delete group "{name}"? Presets inside it will move to Ungrouped.').replace('{name}', found.name);
+      var ok = await global.showConfirm(msg);
+      if (!ok) return;
+    }
+    _studioConfig.presetGroups = groups.filter(function (g) { return g.id !== groupId; });
+    (_studioConfig.customPresets || []).forEach(function (p) {
+      if (p && p.groupId === groupId) p.groupId = '';
+    });
+    await _saveConfig();
+    _renderPresets();
+  }
+
+  async function _togglePresetGroupCollapse(groupId) {
+    if (groupId === '__ungrouped__') {
+      var el = document.querySelector('.ais-preset-group[data-group-id="__ungrouped__"]');
+      if (el) el.classList.toggle('is-collapsed');
+      return;
+    }
+    var groups = Array.isArray(_studioConfig.presetGroups) ? _studioConfig.presetGroups : [];
+    var found = groups.find(function (g) { return g.id === groupId; });
+    if (!found) return;
+    found.collapsed = !found.collapsed;
+    await _saveConfig();
+    _renderPresets();
+  }
+
+  async function _duplicatePreset(presetId) {
+    var presets = Array.isArray(_studioConfig.customPresets) ? _studioConfig.customPresets : [];
+    var idx = presets.findIndex(function (p) { return p && p.id === presetId; });
+    if (idx === -1) return;
+    var src = presets[idx];
+    var copy = Object.assign({}, src, {
+      id: 'custom-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 5),
+      label: String(src.label || '') + _t('aisCopySuffix', ' (Copy)')
+    });
+    presets.splice(idx + 1, 0, copy);
+    await _saveConfig();
+    _renderPresets();
+  }
+
+  var _ctxMenuEl = null;
+  var _ctxMenuPresetId = null;
+
+  function _closePresetContextMenu() {
+    if (_ctxMenuEl) _ctxMenuEl.hidden = true;
+    _ctxMenuPresetId = null;
+  }
+
+  function _ensurePresetContextMenu() {
+    if (_ctxMenuEl) return _ctxMenuEl;
+    var menu = document.createElement('div');
+    menu.id = 'ais-preset-ctx-menu';
+    menu.className = 'ais-ctx-menu';
+    menu.setAttribute('role', 'menu');
+    menu.hidden = true;
+    menu.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-ctx-action]');
+      if (!btn || !_ctxMenuPresetId) return;
+      var pid = _ctxMenuPresetId;
+      var action = btn.getAttribute('data-ctx-action');
+      if (action === 'edit') {
+        _closePresetContextMenu();
+        _openPresetForm(pid);
+      } else if (action === 'duplicate') {
+        _closePresetContextMenu();
+        _duplicatePreset(pid);
+      } else if (action === 'move') {
+        var gid = btn.getAttribute('data-ctx-group-id') || '';
+        _closePresetContextMenu();
+        _movePresetToGroup(pid, gid);
+      }
+    });
+    document.body.appendChild(menu);
+    _ctxMenuEl = menu;
+    return menu;
+  }
+
+  function _openPresetContextMenu(presetId, clientX, clientY) {
+    var presets = Array.isArray(_studioConfig.customPresets) ? _studioConfig.customPresets : [];
+    var preset = presets.find(function (p) { return p && p.id === presetId; });
+    if (!preset) return;
+    var menu = _ensurePresetContextMenu();
+    _ctxMenuPresetId = presetId;
+    var groups = Array.isArray(_studioConfig.presetGroups) ? _studioConfig.presetGroups : [];
+    var currentGroupId = (preset.groupId && groups.some(function (g) { return g && g.id === preset.groupId; })) ? preset.groupId : '';
+
+    var html = [
+      '<button type="button" class="ais-ctx-item" data-ctx-action="edit"><img src="../assets/icons/edit.svg" alt="" /><span>' + _escapeHtml(_t('aisEditBtn', 'Edit')) + '</span></button>',
+      '<button type="button" class="ais-ctx-item" data-ctx-action="duplicate"><img src="../assets/icons/copy.svg" alt="" /><span>' + _escapeHtml(_t('aisDuplicateBtn', 'Duplicate')) + '</span></button>',
+      '<div class="ais-ctx-sep"></div>',
+      '<div class="ais-ctx-sublabel"><img src="../assets/icons/folder.svg" style="width:11px;height:11px;" alt="" /><span>' + _escapeHtml(_t('aisMoveToGroupBtn', 'Move to group')) + '</span></div>',
+      '<div class="ais-ctx-sublist">'
+    ];
+    groups.forEach(function (g) {
+      if (!g) return;
+      var isCur = currentGroupId === g.id;
+      html.push(
+        '<button type="button" class="ais-ctx-item' + (isCur ? ' is-current' : '') + '" data-ctx-action="move" data-ctx-group-id="' + _escapeHtml(g.id) + '">' +
+          '<img src="../assets/icons/folder.svg" alt="" />' +
+          '<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + _escapeHtml(g.name) + '</span>' +
+        '</button>'
+      );
+    });
+    html.push(
+      '<button type="button" class="ais-ctx-item' + (currentGroupId === '' ? ' is-current' : '') + '" data-ctx-action="move" data-ctx-group-id="__ungrouped__">' +
+        '<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + _escapeHtml(_t('aisGroupUngrouped', 'Ungrouped')) + '</span>' +
+      '</button>'
+    );
+    html.push('</div>');
+    menu.innerHTML = html.join('');
+    menu.hidden = false;
+
+    var rect = menu.getBoundingClientRect();
+    var vw = window.innerWidth || document.documentElement.clientWidth || 1024;
+    var vh = window.innerHeight || document.documentElement.clientHeight || 768;
+    var left = Math.max(8, Math.min(clientX, vw - rect.width - 8));
+    var top = Math.max(8, Math.min(clientY, vh - rect.height - 8));
+    menu.style.left = left + 'px';
+    menu.style.top = top + 'px';
+  }
+
+  async function _movePresetToGroup(presetId, groupId) {
+    var presets = Array.isArray(_studioConfig.customPresets) ? _studioConfig.customPresets : [];
+    var preset = presets.find(function (p) { return p && p.id === presetId; });
+    if (!preset) return;
+    var nextGroupId = (groupId && groupId !== '__ungrouped__') ? String(groupId) : '';
+    if ((preset.groupId || '') === nextGroupId) return;
+    preset.groupId = nextGroupId;
+    if (nextGroupId) {
+      var groups = Array.isArray(_studioConfig.presetGroups) ? _studioConfig.presetGroups : [];
+      var targetGrp = groups.find(function (g) { return g && g.id === nextGroupId; });
+      if (targetGrp && targetGrp.collapsed) targetGrp.collapsed = false;
+    }
+    await _saveConfig();
+    _renderPresets();
+  }
+
   function _applyPreset(presetId) {
     var all = Array.isArray(_studioConfig.customPresets) ? _studioConfig.customPresets : [];
     var found = all.find(function (p) { return p.id === presetId; });
@@ -498,7 +811,9 @@
     _activePresetId = found.id;
     var qIn = document.getElementById('ais-question-input');
     var ctxIn = document.getElementById('ais-context-input');
-    var promptText = found.prompt || '';
+    var promptText = (global.SlmService && typeof global.SlmService.composePresetPrompt === 'function')
+      ? global.SlmService.composePresetPrompt(found, _studioConfig.presetGroups)
+      : (found.prompt || '');
     if (promptText.indexOf('{word}') !== -1 && ctxIn && ctxIn.value.trim()) {
       promptText = promptText.replace(/\{word\}/g, '"' + ctxIn.value.trim() + '"');
     }
@@ -1384,7 +1699,22 @@
     closePresetForm: _closePresetForm,
     savePresetFromForm: _savePresetFromForm,
     deletePreset: _deletePreset,
+    duplicatePreset: _duplicatePreset,
+    openPresetContextMenu: _openPresetContextMenu,
+    closePresetContextMenu: _closePresetContextMenu,
     applyPreset: _applyPreset,
+    openGroupForm: _openGroupForm,
+    closeGroupForm: _closeGroupForm,
+    saveGroupFromForm: _saveGroupFromForm,
+    createPresetGroup: function () { _openGroupForm(null); },
+    renamePresetGroup: function (groupId) { _openGroupForm(groupId); },
+    deletePresetGroup: _deletePresetGroup,
+    togglePresetGroupCollapse: _togglePresetGroupCollapse,
+    movePresetToGroup: _movePresetToGroup,
+    filterPresets: function (q) {
+      _presetFilter = String(q || '');
+      _renderPresets();
+    },
     syncSysPromptField: _syncSysPromptField,
     refreshModelChip: _refreshModelChip,
     getConfig: function () { return _studioConfig; },

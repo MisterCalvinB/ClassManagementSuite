@@ -53,6 +53,7 @@ function registerAiHostIpc(ctx) {
       variationMode: 'balanced',
       enableThinking: false,
       customPresets: [],
+      presetGroups: [],
       toolOverrides: {},
       history: []
     };

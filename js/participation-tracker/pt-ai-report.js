@@ -54,11 +54,18 @@
     return Number(num).toFixed(d).replace(/\.00$/, '');
   }
 
-  function _median(nums) {
+  function _percentile(nums, p) {
     if (!Array.isArray(nums) || !nums.length) return null;
     var sorted = nums.slice().sort(function (a, b) { return a - b; });
-    var mid = Math.floor(sorted.length / 2);
-    return sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+    var idx = (sorted.length - 1) * p;
+    var lo = Math.floor(idx);
+    var hi = Math.ceil(idx);
+    if (lo === hi) return sorted[lo];
+    return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo);
+  }
+
+  function _median(nums) {
+    return _percentile(nums, 0.5);
   }
 
   function _getReportLang() {
@@ -229,12 +236,35 @@
     var picksList = rows.map(function (r) { return r.picks || 0; });
     var negOrZeroCount = nets.filter(function (n) { return n <= 0; }).length;
     var medNet = _median(nets);
+    var q1Net = _percentile(nets, 0.25);
+    var q3Net = _percentile(nets, 0.75);
     var minNet = nets.length ? Math.min.apply(null, nets) : null;
     var maxNet = nets.length ? Math.max.apply(null, nets) : null;
+    var q1Picks = _percentile(picksList, 0.25);
+    var q3Picks = _percentile(picksList, 0.75);
     var minPicks = picksList.length ? Math.min.apply(null, picksList) : null;
     var maxPicks = picksList.length ? Math.max.apply(null, picksList) : null;
     var uncalledCount = picksList.filter(function (p) { return p === 0; }).length;
+    var avgPicksNum = summary && summary.averages ? Number(summary.averages.picks || 0) : 0;
+    var lowPickCount = avgPicksNum > 0
+      ? picksList.filter(function (p) { return p > 0 && p < avgPicksNum * 0.5; }).length
+      : 0;
     var badges = _collectTopBadges(rows, rows.length);
+
+    var tagCounts = {};
+    sessions.forEach(function (s) {
+      if (!s) return;
+      var tags = Array.isArray(s.tags) ? s.tags : (s.tag ? [s.tag] : []);
+      if (s.topic && !tags.length) tags = [s.topic];
+      tags.forEach(function (tg) {
+        var name = String(tg || '').trim();
+        if (!name) return;
+        tagCounts[name] = (tagCounts[name] || 0) + 1;
+      });
+    });
+    var topSessionTags = Object.keys(tagCounts).map(function (k) {
+      return { tag: k, sessions: tagCounts[k] };
+    }).sort(function (a, b) { return b.sessions - a.sessions; }).slice(0, 6);
 
     return {
       scope: 'group',
@@ -247,13 +277,18 @@
       examSessionsCount: examSessionsCount,
       avgNet: summary ? summary.averages.net : null,
       medNet: medNet,
+      q1Net: q1Net != null ? Number(_fmt(q1Net)) : null,
+      q3Net: q3Net != null ? Number(_fmt(q3Net)) : null,
       minNet: minNet,
       maxNet: maxNet,
       negOrZeroPct: rows.length ? Math.round((negOrZeroCount / rows.length) * 100) : 0,
       avgPicks: summary ? summary.averages.picks : null,
+      q1Picks: q1Picks != null ? Number(_fmt(q1Picks, 1)) : null,
+      q3Picks: q3Picks != null ? Number(_fmt(q3Picks, 1)) : null,
       minPicks: minPicks,
       maxPicks: maxPicks,
       uncalledCount: uncalledCount,
+      lowPickCount: lowPickCount,
       avgAbsent: summary ? summary.averages.absent : null,
       totalPluses: summary ? summary.totals.pluses : 0,
       totalMinuses: summary ? summary.totals.minuses : 0,
@@ -263,6 +298,7 @@
       totalBadgeNeg: summary ? summary.totals.badgeNegative : 0,
       avgProvisionalGrade: summary ? summary.averages.provisionalGrade : null,
       momentum: momentum,
+      topSessionTags: topSessionTags,
       topPositiveBadges: badges.positive,
       topNegativeBadges: badges.negative
     };
@@ -271,8 +307,12 @@
   /**
    * Builds an analytical bullet-point Markdown report interpreting the numbers.
    */
-  function buildPtFallbackBulletReport(payload, lang) {
+  function buildPtFallbackBulletReport(payload, lang, opts) {
     if (!payload) return '';
+    var focusIds = (opts && Array.isArray(opts.focusIds) && opts.focusIds.length)
+      ? opts.focusIds
+      : ['engagement', 'equity', 'badges', 'recommendations'];
+    var hasFocus = function (id) { return focusIds.indexOf(id) !== -1; };
     var L = {
       en: {
         groupTitle: 'Participation Analysis Report',
@@ -453,51 +493,59 @@
       lines.push('- **' + payload.groupName + '** (' + payload.attendedSessions + '/' + payload.sessionCount + ' sessions)');
       lines.push('');
 
-      lines.push('## ' + L.secEng);
       if (payload.sessionCount === 0) {
         lines.push('- ' + L.noData);
         return lines.join('\n');
       }
-      if (payload.classMedNet != null && payload.net >= payload.classMedNet + 1) {
-        lines.push('- ' + L.stuAbove + ' (net ' + _fmt(payload.net) + ' vs median ' + _fmt(payload.classMedNet) + ').');
-      } else if (payload.classMedNet != null && payload.net <= payload.classMedNet - 1) {
-        lines.push('- ' + L.stuBelow + ' (net ' + _fmt(payload.net) + ' vs median ' + _fmt(payload.classMedNet) + ').');
-      } else {
-        lines.push('- ' + L.stuAligned + ' (net ' + _fmt(payload.net) + ').');
+      if (hasFocus('engagement')) {
+        lines.push('## ' + L.secEng);
+        if (payload.classMedNet != null && payload.net >= payload.classMedNet + 1) {
+          lines.push('- ' + L.stuAbove + ' (net ' + _fmt(payload.net) + ' vs median ' + _fmt(payload.classMedNet) + ').');
+        } else if (payload.classMedNet != null && payload.net <= payload.classMedNet - 1) {
+          lines.push('- ' + L.stuBelow + ' (net ' + _fmt(payload.net) + ' vs median ' + _fmt(payload.classMedNet) + ').');
+        } else {
+          lines.push('- ' + L.stuAligned + ' (net ' + _fmt(payload.net) + ').');
+        }
+        if (payload.trendDir === 'up') lines.push('- ' + L.stuTrendUp + '.');
+        else if (payload.trendDir === 'down') lines.push('- ' + L.stuTrendDown + '.');
+        else lines.push('- ' + L.stuTrendFlat + '.');
+        lines.push('');
       }
-      if (payload.trendDir === 'up') lines.push('- ' + L.stuTrendUp + '.');
-      else if (payload.trendDir === 'down') lines.push('- ' + L.stuTrendDown + '.');
-      else lines.push('- ' + L.stuTrendFlat + '.');
-      lines.push('');
 
-      lines.push('## ' + L.secEq);
-      if (payload.picks < payload.classAvgPicks * 0.7) {
-        lines.push('- ' + L.stuPicksLow + ' (' + payload.picks + ' vs avg ' + _fmt(payload.classAvgPicks, 1) + ').');
-      } else {
-        lines.push('- ' + L.stuPicksHigh + ' (' + payload.picks + ' vs avg ' + _fmt(payload.classAvgPicks, 1) + ').');
+      if (hasFocus('equity')) {
+        lines.push('## ' + L.secEq);
+        if (payload.picks < payload.classAvgPicks * 0.7) {
+          lines.push('- ' + L.stuPicksLow + ' (' + payload.picks + ' vs avg ' + _fmt(payload.classAvgPicks, 1) + ').');
+        } else {
+          lines.push('- ' + L.stuPicksHigh + ' (' + payload.picks + ' vs avg ' + _fmt(payload.classAvgPicks, 1) + ').');
+        }
+        if (payload.absentCount >= 2) {
+          lines.push('- ' + L.stuAbs + ' (' + payload.absentCount + ' absences).');
+        }
+        lines.push('');
       }
-      if (payload.absentCount >= 2) {
-        lines.push('- ' + L.stuAbs + ' (' + payload.absentCount + ' absences).');
-      }
-      lines.push('');
 
-      lines.push('## ' + L.secBadges);
-      if (payload.topPositiveBadges.length) {
-        lines.push('- **' + L.badgePos + ':** ' + payload.topPositiveBadges.map(function (b) { return b.name + ' (' + b.occurrences + 'x)'; }).join(', ') + '.');
+      if (hasFocus('badges')) {
+        lines.push('## ' + L.secBadges);
+        if (payload.topPositiveBadges.length) {
+          lines.push('- **' + L.badgePos + ':** ' + payload.topPositiveBadges.map(function (b) { return b.name + ' (' + b.occurrences + 'x)'; }).join(', ') + '.');
+        }
+        if (payload.topNegativeBadges.length) {
+          lines.push('- **' + L.badgeNeg + ':** ' + payload.topNegativeBadges.map(function (b) { return b.name + ' (' + b.occurrences + 'x)'; }).join(', ') + '.');
+        }
+        if (!payload.topPositiveBadges.length && !payload.topNegativeBadges.length) {
+          lines.push('- ' + L.badgeNone);
+        }
+        lines.push('');
       }
-      if (payload.topNegativeBadges.length) {
-        lines.push('- **' + L.badgeNeg + ':** ' + payload.topNegativeBadges.map(function (b) { return b.name + ' (' + b.occurrences + 'x)'; }).join(', ') + '.');
-      }
-      if (!payload.topPositiveBadges.length && !payload.topNegativeBadges.length) {
-        lines.push('- ' + L.badgeNone);
-      }
-      lines.push('');
 
-      lines.push('## ' + L.secRec);
-      if (payload.classMedNet != null && payload.net < payload.classMedNet) {
-        lines.push('- ' + L.stuRecSupport);
-      } else {
-        lines.push('- ' + L.stuRecKeep);
+      if (hasFocus('recommendations')) {
+        lines.push('## ' + L.secRec);
+        if (payload.classMedNet != null && payload.net < payload.classMedNet) {
+          lines.push('- ' + L.stuRecSupport);
+        } else {
+          lines.push('- ' + L.stuRecKeep);
+        }
       }
       return lines.join('\n');
     }
@@ -507,79 +555,96 @@
     lines.push('- **' + payload.groupName + '**' + (payload.halfGroup ? (' (Half ' + payload.halfGroup + ')') : '') + ' · ' + payload.sessionCount + ' sessions, ' + payload.studentCount + ' students');
     lines.push('');
 
-    lines.push('## ' + L.secEng);
     if (payload.sessionCount === 0 || payload.studentCount === 0) {
+      lines.push('## ' + L.secEng);
       lines.push('- ' + L.noData);
       return lines.join('\n');
     }
 
-    if (payload.avgNet > 0 && payload.negOrZeroPct < 25) {
-      lines.push('- ' + L.engPositive + ' (avg net ' + _fmt(payload.avgNet) + ').');
-    } else if (payload.avgNet >= 0) {
-      lines.push('- ' + L.engMixed + ' (' + payload.negOrZeroPct + '% at or below 0).');
-    } else {
-      lines.push('- ' + L.engNegative + ' (avg net ' + _fmt(payload.avgNet) + ').');
-    }
-
-    if (payload.avgNet != null && payload.medNet != null) {
-      var skew = payload.avgNet - payload.medNet;
-      if (skew >= 0.75) {
-        lines.push('- ' + L.skewHigh + ' (' + _fmt(payload.avgNet) + ' vs ' + _fmt(payload.medNet) + ').');
-      } else if (skew <= -0.75) {
-        lines.push('- ' + L.skewLow + ' (' + _fmt(payload.avgNet) + ' vs ' + _fmt(payload.medNet) + ').');
+    if (hasFocus('engagement')) {
+      lines.push('## ' + L.secEng);
+      if (payload.avgNet > 0 && payload.negOrZeroPct < 25) {
+        lines.push('- ' + L.engPositive + ' (avg net ' + _fmt(payload.avgNet) + ').');
+      } else if (payload.avgNet >= 0) {
+        lines.push('- ' + L.engMixed + ' (' + payload.negOrZeroPct + '% at or below 0).');
       } else {
-        lines.push('- ' + L.skewBalanced + ' (' + _fmt(payload.avgNet) + ' vs ' + _fmt(payload.medNet) + ').');
+        lines.push('- ' + L.engNegative + ' (avg net ' + _fmt(payload.avgNet) + ').');
       }
+
+      if (payload.avgNet != null && payload.medNet != null) {
+        var skew = payload.avgNet - payload.medNet;
+        if (skew >= 0.75) {
+          lines.push('- ' + L.skewHigh + ' (' + _fmt(payload.avgNet) + ' vs ' + _fmt(payload.medNet) + ').');
+        } else if (skew <= -0.75) {
+          lines.push('- ' + L.skewLow + ' (' + _fmt(payload.avgNet) + ' vs ' + _fmt(payload.medNet) + ').');
+        } else {
+          lines.push('- ' + L.skewBalanced + ' (' + _fmt(payload.avgNet) + ' vs ' + _fmt(payload.medNet) + ').');
+        }
+      }
+
+      if (payload.momentum === 'improving') lines.push('- ' + L.momUp + '.');
+      else if (payload.momentum === 'declining') lines.push('- ' + L.momDown + '.');
+      else lines.push('- ' + L.momSteady + '.');
+      lines.push('');
     }
 
-    if (payload.momentum === 'improving') lines.push('- ' + L.momUp + '.');
-    else if (payload.momentum === 'declining') lines.push('- ' + L.momDown + '.');
-    else lines.push('- ' + L.momSteady + '.');
-    lines.push('');
+    if (hasFocus('equity')) {
+      lines.push('## ' + L.secEq);
+      var pickIqr = (payload.q1Picks != null && payload.q3Picks != null) ? (payload.q3Picks - payload.q1Picks) : null;
+      var widePicks = pickIqr != null
+        ? (pickIqr >= Math.max(2, (payload.avgPicks || 0) * 0.6))
+        : (payload.minPicks != null && payload.maxPicks != null && (payload.maxPicks - payload.minPicks) >= Math.max(3, payload.avgPicks * 1.2));
+      if (widePicks) {
+        var pRange = pickIqr != null ? ('IQR ' + payload.q1Picks + '–' + payload.q3Picks + ', range ' + payload.minPicks + '–' + payload.maxPicks) : (payload.minPicks + '–' + payload.maxPicks + ' picks');
+        lines.push('- ' + L.picksWide + ' (' + pRange + ').');
+      } else {
+        lines.push('- ' + L.picksEven + ' (avg ' + _fmt(payload.avgPicks, 1) + ' picks/student).');
+      }
+      if (payload.uncalledCount > 0) {
+        lines.push('- ' + L.uncalledNote + ' (' + payload.uncalledCount + '/' + payload.studentCount + ').');
+      }
+      if (payload.avgAbsent >= 1.5) {
+        lines.push('- ' + L.absNote + ' (avg ' + _fmt(payload.avgAbsent, 1) + '/student).');
+      }
+      if (payload.examSessionsCount > 0) {
+        lines.push('- ' + L.examNote + ' (' + payload.examSessionsCount + ' exam sessions).');
+      }
+      lines.push('');
+    }
 
-    lines.push('## ' + L.secEq);
-    if (payload.minPicks != null && payload.maxPicks != null && (payload.maxPicks - payload.minPicks) >= Math.max(3, payload.avgPicks * 1.2)) {
-      lines.push('- ' + L.picksWide + ' (' + payload.minPicks + '–' + payload.maxPicks + ' picks).');
-    } else {
-      lines.push('- ' + L.picksEven + ' (avg ' + _fmt(payload.avgPicks, 1) + ' picks/student).');
+    if (hasFocus('badges')) {
+      lines.push('## ' + L.secBadges);
+      if (payload.topPositiveBadges.length) {
+        lines.push('- **' + L.badgePos + ':** ' + payload.topPositiveBadges.slice(0, 4).map(function (b) { return b.name + ' (' + b.percentage + '%)'; }).join('; ') + '.');
+      }
+      if (payload.topNegativeBadges.length) {
+        lines.push('- **' + L.badgeNeg + ':** ' + payload.topNegativeBadges.slice(0, 4).map(function (b) { return b.name + ' (' + b.percentage + '%)'; }).join('; ') + '.');
+      }
+      if (!payload.topPositiveBadges.length && !payload.topNegativeBadges.length) {
+        lines.push('- ' + L.badgeNone);
+      }
+      if (Array.isArray(payload.topSessionTags) && payload.topSessionTags.length) {
+        lines.push('- **Session tags:** ' + payload.topSessionTags.slice(0, 4).map(function (t) { return t.tag + ' (' + t.sessions + ')'; }).join(', ') + '.');
+      }
+      if ((payload.totalTeamPluses + payload.totalTeamMinuses) > 0) {
+        lines.push('- ' + L.teamActive + ' (+' + payload.totalTeamPluses + ' / -' + payload.totalTeamMinuses + ').');
+      }
+      lines.push('');
     }
-    if (payload.uncalledCount > 0) {
-      lines.push('- ' + L.uncalledNote + ' (' + payload.uncalledCount + '/' + payload.studentCount + ').');
-    }
-    if (payload.avgAbsent >= 1.5) {
-      lines.push('- ' + L.absNote + ' (avg ' + _fmt(payload.avgAbsent, 1) + '/student).');
-    }
-    if (payload.examSessionsCount > 0) {
-      lines.push('- ' + L.examNote + ' (' + payload.examSessionsCount + ' exam sessions).');
-    }
-    lines.push('');
 
-    lines.push('## ' + L.secBadges);
-    if (payload.topPositiveBadges.length) {
-      lines.push('- **' + L.badgePos + ':** ' + payload.topPositiveBadges.slice(0, 4).map(function (b) { return b.name + ' (' + b.percentage + '%)'; }).join('; ') + '.');
-    }
-    if (payload.topNegativeBadges.length) {
-      lines.push('- **' + L.badgeNeg + ':** ' + payload.topNegativeBadges.slice(0, 4).map(function (b) { return b.name + ' (' + b.percentage + '%)'; }).join('; ') + '.');
-    }
-    if (!payload.topPositiveBadges.length && !payload.topNegativeBadges.length) {
-      lines.push('- ' + L.badgeNone);
-    }
-    if ((payload.totalTeamPluses + payload.totalTeamMinuses) > 0) {
-      lines.push('- ' + L.teamActive + ' (+' + payload.totalTeamPluses + ' / -' + payload.totalTeamMinuses + ').');
-    }
-    lines.push('');
-
-    lines.push('## ' + L.secRec);
-    if (payload.uncalledCount > 0 || (payload.maxPicks - payload.minPicks) >= 4) {
-      lines.push('- ' + L.recBalance);
-    }
-    if (payload.topNegativeBadges.length) {
-      lines.push('- ' + L.recBadges + ' ' + payload.topNegativeBadges.slice(0, 3).map(function (b) { return b.name; }).join(', ') + '.');
-    }
-    if (payload.momentum === 'declining' || payload.negOrZeroPct >= 30) {
-      lines.push('- ' + L.recMomentum);
-    } else {
-      lines.push('- ' + L.recMaintain);
+    if (hasFocus('recommendations')) {
+      lines.push('## ' + L.secRec);
+      if (payload.uncalledCount > 0 || payload.lowPickCount > 0 || (payload.maxPicks - payload.minPicks) >= 4) {
+        lines.push('- ' + L.recBalance);
+      }
+      if (payload.topNegativeBadges.length) {
+        lines.push('- ' + L.recBadges + ' ' + payload.topNegativeBadges.slice(0, 3).map(function (b) { return b.name; }).join(', ') + '.');
+      }
+      if (payload.momentum === 'declining' || payload.negOrZeroPct >= 30) {
+        lines.push('- ' + L.recMomentum);
+      } else {
+        lines.push('- ' + L.recMaintain);
+      }
     }
 
     return lines.join('\n');
@@ -619,7 +684,7 @@
   }
 
   function _buildPtFallbackWithOpts(payload, lang, opts) {
-    var md = buildPtFallbackBulletReport(payload, lang);
+    var md = buildPtFallbackBulletReport(payload, lang, opts);
     if (opts && opts.customQuestion) {
       md = '> **' + _t('aiOptQuestionFallbackNotice', 'Local AI is not loaded; showing relevant participation metrics for your question:') + '** ' + opts.customQuestion + '\n\n' + md;
     }
@@ -803,7 +868,7 @@
       var res = await global.SlmService.generateText({
         userPrompt: prompts.userPrompt,
         systemPrompt: prompts.systemPrompt,
-        maxNewTokens: 550,
+        maxNewTokens: 750,
         temperature: 0.35,
         promptDownloadIfMissing: false,
         onToken: function (token, fullText) {
@@ -909,6 +974,9 @@
   }
 
   function buildPtSemanticReportHtml(md, titleText) {
+    if (global.AiReportHelpers && typeof global.AiReportHelpers.buildSemanticReportHtml === 'function') {
+      return global.AiReportHelpers.buildSemanticReportHtml(md, titleText || 'AI Participation Report', _getReportLang());
+    }
     var bodyHtml = _renderMarkdownToHtml(md);
     return '<!DOCTYPE html>\n<html lang="' + _esc(_getReportLang()) + '">\n<head>\n' +
       '  <meta charset="UTF-8" />\n' +
@@ -1079,7 +1147,8 @@
         toolId: 'participation-tracker',
         popoverId: 'pt-ai-popover',
         resolveContext: function () {
-          var payload = collectPtAiReportPayload(_activeScope);
+          var effectiveScope = (typeof currentStudentName !== 'undefined' && currentStudentName) ? 'student' : _activeScope;
+          var payload = collectPtAiReportPayload(effectiveScope);
           if (!payload) return { pills: [], primaryWords: [], textContext: '', hasContext: false };
           return {
             pills: [{ label: payload.groupName + (payload.studentName ? (' — ' + payload.studentName) : ''), isNote: true }],

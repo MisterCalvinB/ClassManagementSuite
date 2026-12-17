@@ -678,6 +678,7 @@
   "mdbBtnEditRootMerge": "Unisci / Collega…",
   "mdbRmModalTitle": "Unisci / Collega parole per radice",
   "mdbRmScannerTitle": "Trova famiglie di parole",
+  "mdbRmQuickMergeChipHelp": "Clicca per unire direttamente questa famiglia in \"{word}\"",
   "mdbRmScannerHint": "Gruppi rilevati tramite radice condivisa o tema comune nei file caricati.",
   "mdbRmScannerSearchPlaceholder": "Filtra famiglie o parole…",
   "mdbRmNoFamiliesFound": "Nessuna famiglia di parole trovata nei file caricati.",

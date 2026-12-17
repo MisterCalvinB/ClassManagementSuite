@@ -21,6 +21,7 @@
   <script src="../js/shared/wizard.js"></script>
   <script src="../js/shared/document-wordbank-filters.js"></script>
   <script src="../js/shared/document-wordbank-extractor.js"></script>
+  <script src="../js/shared/document-wordbank-ai.js"></script>
   <script src="../js/shared/document-wordbank-wizard.js"></script>
   <script src="../js/shared/color-picker.js"></script>
   <script src="../js/shared/shortcuts-modal.js"></script>
@@ -33,6 +34,7 @@
   <script src="../js/shared/role-sets-service.js"></script>
   <script src="../js/shared/tag-link-modal.js"></script>
   <link rel="stylesheet" href="../css/tag-link-modal.css">
+  <script src="../js/shared/dev-features.js"></script>
   <script src="../js/shared/slm-service.js"></script>
   <script src="../js/shared/slm-model-modal.js"></script>
   <script src="../js/shared/ai-warning-banner.js"></script>
@@ -890,7 +892,7 @@
       </div>
       <div class="modal-bd">
         <div class="mdb-import-grid">
-          <button type="button" class="mdb-import-card is-featured" id="mdb-imp-card-doc-wizard">
+          <button type="button" class="mdb-import-card is-featured" id="mdb-imp-card-doc-wizard" data-i18n-help="hhMdbImpDocWiz" data-hover-help="Extract words, counts, percentages, percentiles, and example sentences from EPUB, PDF, HTML, TXT, or Markdown files.">
             <div class="mdb-import-card-top">
               <span class="mdb-import-card-icon"><img src="../assets/icons/book.svg" alt="" /></span>
               <span class="mdb-import-card-title" data-i18n="mdbImpDocWizTitle">Document to Wordbank Wizard (.epub, .pdf, .txt, .md)</span>
@@ -898,7 +900,7 @@
             <div class="mdb-import-card-desc" data-i18n="mdbImpDocWizDesc">Extract every word from a book, article, or document into a wordbank .js file with occurrence count, percentage, percentile, and example sentences.</div>
           </button>
 
-          <button type="button" class="mdb-import-card" id="mdb-imp-card-full-tool">
+          <button type="button" class="mdb-import-card" id="mdb-imp-card-full-tool" data-i18n-help="hhMdbImpFullTool" data-hover-help="Open the full column-mapping Import Tool for CSV, XLSX, JSON, and document files across all database types.">
             <div class="mdb-import-card-top">
               <span class="mdb-import-card-icon is-blue"><img src="../assets/icons/import-tool.svg" alt="" /></span>
               <span class="mdb-import-card-title" data-i18n="mdbImpFullToolTitle">Open Import Tool</span>
@@ -906,18 +908,26 @@
             <div class="mdb-import-card-desc" data-i18n="mdbImpFullToolDesc">Column-mapping wizard for CSV, XLSX, JSON, PDF, EPUB, TXT, and MD files across all database types.</div>
           </button>
 
-          <button type="button" class="mdb-import-card" id="mdb-imp-card-merge">
+          <button type="button" class="mdb-import-card" id="mdb-imp-card-merge" data-i18n-help="hhMdbImpMerge" data-hover-help="Combine records from another database file of the same type into the currently open file.">
             <div class="mdb-import-card-top">
               <span class="mdb-import-card-icon is-green"><img src="../assets/icons/merge.svg" alt="" /></span>
               <span class="mdb-import-card-title" data-i18n="mdbBtnMergeFiles">Merge Files</span>
             </div>
             <div class="mdb-import-card-desc" data-i18n="mdbImpMergeDesc">Merge records from another existing database file into the currently open database.</div>
           </button>
+
+          <button type="button" class="mdb-import-card" id="mdb-imp-card-ai-book-finder" data-dev-feature="aiDocumentWordbank" data-i18n-help="hhMdbImpAiBookFinder" data-hover-help="Describe themes or vocabulary you want; local AI generates a target list and scans the book for matches and real example sentences.">
+            <div class="mdb-import-card-top">
+              <span class="mdb-import-card-icon is-purple"><img src="../assets/icons/sparkles.svg" alt="" /></span>
+              <span class="mdb-import-card-title" data-i18n="mdbImpAiBookFinderTitle">AI Book Word Finder (.epub, .html, .pdf)</span>
+            </div>
+            <div class="mdb-import-card-desc" data-i18n="mdbImpAiBookFinderDesc">Describe the themes or words you want, let AI build a list, and scan the book for matches and example sentences.</div>
+          </button>
         </div>
 
         <div class="mdb-import-context">
           <span id="mdb-import-context-text"></span>
-          <button type="button" class="btn btn-secondary btn-sm" id="mdb-imp-open-studio">
+          <button type="button" class="btn btn-secondary btn-sm" id="mdb-imp-open-studio" data-i18n-help="hhMdbImpStudio" data-hover-help="Open Data Studio to convert or transform spreadsheets and database files.">
             <img src="../assets/icons/table.svg" class="btn-icon btn-icon-xs" alt="" />
             <span data-i18n="mdbImpOpenDataStudio">Data Studio</span>
           </button>

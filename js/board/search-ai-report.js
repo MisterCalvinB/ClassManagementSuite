@@ -48,6 +48,76 @@
     }
   }
 
+  function _getReportLang() {
+    if (global.ExportLangService && typeof global.ExportLangService.getLang === 'function') {
+      var l = global.ExportLangService.getLang('boardSearch');
+      if (l) return String(l).toLowerCase().slice(0, 2);
+    }
+    if (global.i18n && typeof global.i18n.getLang === 'function') {
+      return String(global.i18n.getLang() || 'en').toLowerCase().slice(0, 2);
+    }
+    return 'en';
+  }
+
+  function _getLangName(lang) {
+    if (lang === 'fr') return 'French';
+    if (lang === 'de') return 'German';
+    if (lang === 'it') return 'Italian';
+    return 'English';
+  }
+
+  function _renderMarkdown(md) {
+    var text = String(md || '').trim();
+    if (!text) return '';
+    if (global.AiReportHelpers && typeof global.AiReportHelpers.renderMarkdownToHtml === 'function') {
+      return global.AiReportHelpers.renderMarkdownToHtml(text);
+    }
+    return '<p>' + _esc(text).replace(/\r?\n/g, '<br>') + '</p>';
+  }
+
+  var _rafPending = false;
+  var _pendingStreamText = '';
+  function _scheduleBodyRender(bodyEl, text) {
+    _pendingStreamText = text || '';
+    if (!bodyEl || _rafPending) return;
+    _rafPending = true;
+    requestAnimationFrame(function () {
+      _rafPending = false;
+      if (bodyEl) bodyEl.innerHTML = _renderMarkdown(_pendingStreamText);
+    });
+  }
+
+  function _buildSearchFallbackReport(query, stats, samples, focusIds, customQ) {
+    var hasFocus = function (id) { return !focusIds || !focusIds.length || focusIds.indexOf(id) !== -1; };
+    var lines = [];
+    if (customQ) {
+      lines.push('> **' + _t('aiOptQuestionFallbackNotice', 'Local AI is not loaded; showing relevant search metrics for your question:') + '** ' + customQ);
+      lines.push('');
+    }
+    if (hasFocus('frequency')) {
+      lines.push('## Frequency & Distribution');
+      lines.push('- **"' + query + '"**: **' + stats.totalMatches + '** match(es) across **' + Math.max(1, stats.bookCount) + '** text(s).');
+      lines.push('- Positional spread: Early **' + stats.earlyCount + '**, Middle **' + stats.middleCount + '**, Late **' + stats.lateCount + '**.');
+      if (stats.books && stats.books.length) {
+        lines.push('- Matched texts: ' + stats.books.slice(0, 6).join(', ') + '.');
+      }
+      lines.push('');
+    }
+    if (hasFocus('senses') || hasFocus('patterns')) {
+      lines.push('## Representative Excerpts');
+      (samples || []).slice(0, 5).forEach(function (item, idx) {
+        var tag = item.bookTitle ? ('**[' + item.bookTitle + ']** ') : '';
+        lines.push('- ' + (idx + 1) + '. ' + tag + _trimExcerpt(item.contextText, 180));
+      });
+      lines.push('');
+    }
+    if (hasFocus('teaching')) {
+      lines.push('## Classroom Teaching Suggestions');
+      lines.push('- Load a local AI model in **AI Studio** to synthesize contextual senses, collocations, and discussion prompts from these excerpts.');
+    }
+    return lines.join('\n').trim();
+  }
+
   function _isAllowed() {
     if (global.DevFeatures && typeof global.DevFeatures.isEnabled === 'function') {
       return global.DevFeatures.isEnabled('aiBoard');
@@ -140,7 +210,7 @@
         toolKey: 'boardSearch',
         focusOptions: _SEARCH_FOCUS_OPTIONS,
         onGenerate: function (focusIds) {
-          runReport({ focusIds: focusIds });
+          runReport({ focusIds: focusIds, resetSingle: true });
         },
         onAskQuestion: function (questionText, focusIds) {
           runReport({ focusIds: focusIds, customQuestion: questionText });
@@ -196,6 +266,7 @@
   async function runReport(opts) {
     if (!_isAllowed()) return;
     if (_state.isRunning) return;
+    if (opts && opts.resetSingle) _state.isSingleExcerpt = false;
 
     var snapshot = (typeof global.getVocabSearchResults === 'function')
       ? global.getVocabSearchResults()
@@ -205,10 +276,6 @@
 
     if (!results.length && !_state.sampledExcerpts.length) {
       _toast(_t('searchAiNoResults', 'Run a search with at least one result first.'), true);
-      return;
-    }
-    if (!global.SlmService || typeof global.SlmService.generateText !== 'function') {
-      _toast(_t('drAiUnavailable', 'Local AI (SlmService) is not available.'), true);
       return;
     }
 
@@ -229,6 +296,26 @@
 
     var statsToUse = _state.stats || { totalMatches: _state.sampledExcerpts.length, bookCount: 0, books: [], earlyCount: 0, middleCount: 0, lateCount: 0 };
     var samples = _state.sampledExcerpts;
+    var customQ = (opts && opts.customQuestion) ? String(opts.customQuestion).trim() : '';
+    var focusIds = (opts && Array.isArray(opts.focusIds) && opts.focusIds.length)
+      ? opts.focusIds
+      : _SEARCH_FOCUS_OPTIONS.map(function (o) { return o.id; });
+    var lang = _getReportLang();
+    var langName = _getLangName(lang);
+
+    var canUseSlm = Boolean(global.SlmService && typeof global.SlmService.generateText === 'function');
+    if (canUseSlm && typeof global.SlmService.ensureReady === 'function') {
+      var readyRes = await global.SlmService.ensureReady({ promptDownloadIfMissing: false });
+      if (!readyRes || !readyRes.ok) canUseSlm = false;
+    }
+    if (!canUseSlm) {
+      var fbMd = _buildSearchFallbackReport(_state.query, statsToUse, samples, focusIds, customQ);
+      _state.reportText = fbMd;
+      if (panel) panel.style.display = 'block';
+      if (body) body.innerHTML = _renderMarkdown(fbMd);
+      return;
+    }
+
     _state.reportText = '';
     _setBusy(true);
 
@@ -247,15 +334,10 @@
         ? ('Books matched (' + statsToUse.bookCount + '): ' + statsToUse.books.slice(0, 6).join(', '))
         : ('Source: ' + ((snapshot && snapshot.bookStatus) || 'Loaded book'));
 
-      var customQ = (opts && opts.customQuestion) ? String(opts.customQuestion).trim() : '';
-      var focusIds = (opts && Array.isArray(opts.focusIds) && opts.focusIds.length)
-        ? opts.focusIds
-        : _SEARCH_FOCUS_OPTIONS.map(function (o) { return o.id; });
-
       var sysPrompt;
       var userPrompt;
       if (customQ) {
-        sysPrompt = 'You are a concise literary & vocabulary analyst. Answer the teacher\'s specific question directly and concisely, ' +
+        sysPrompt = 'You are a concise literary & vocabulary analyst. Answer the teacher\'s specific question in ' + langName + ' directly and concisely using Markdown, ' +
           'basing every claim strictly on the provided counts and excerpts. Do not invent facts outside the excerpts.';
         userPrompt = 'Search term: "' + _state.query + '"\n' +
           'Total matches: ' + statsToUse.totalMatches + ' (Early: ' + statsToUse.earlyCount + ', Middle: ' + statsToUse.middleCount + ', Late: ' + statsToUse.lateCount + ')\n' +
@@ -264,14 +346,17 @@
         var selectedSections = _SEARCH_FOCUS_OPTIONS
           .filter(function (o) { return focusIds.indexOf(o.id) !== -1; })
           .map(function (o, idx) { return '(' + (idx + 1) + ') ' + o.section; });
-        sysPrompt = 'You are a concise literary & vocabulary analyst. Provide a focused micro-analysis of the search results covering ONLY these sections: ' +
+        sysPrompt = 'You are a concise literary & vocabulary analyst. Write a focused Markdown micro-analysis in ' + langName + ' covering ONLY these ## sections: ' +
           selectedSections.join(', ') + '. Base every claim strictly on the provided counts and excerpts. Do not invent facts outside the excerpts.';
         userPrompt = 'Search term: "' + _state.query + '"\n' +
           'Scope: ' + _state.scope + '\n' +
           'Total matches: ' + statsToUse.totalMatches + ' (Early: ' + statsToUse.earlyCount + ', Middle: ' + statsToUse.middleCount + ', Late: ' + statsToUse.lateCount + ')\n' +
           bookSummary + '\n\n' +
           'Representative excerpts:\n' + excerptLines + '\n\n' +
-          'Write a clear micro-analysis summary for a teacher.';
+          'Write a clear micro-analysis summary in ' + langName + ' for a teacher.';
+      }
+      if (global.AiReportHelpers && typeof global.AiReportHelpers.resolveSystemPromptForTool === 'function') {
+        sysPrompt = global.AiReportHelpers.resolveSystemPromptForTool('board-search', sysPrompt);
       }
 
       var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
@@ -282,21 +367,24 @@
         temperature: 0.15,
         topK: 20,
         repetitionPenalty: 1.15,
-        maxNewTokens: 320,
+        maxNewTokens: 480,
         signal: ctrl ? ctrl.signal : undefined,
         onToken: function (_tok, partial) {
           if (ctrl && ctrl.signal.aborted) return;
-          if (body && partial) body.textContent = partial;
+          if (body && partial) _scheduleBodyRender(body, partial);
         }
       });
       if (ctrl && ctrl.signal.aborted) return;
 
       var finalText = (result && result.text) ? result.text.trim() : '';
+      if (!finalText) finalText = _buildSearchFallbackReport(_state.query, statsToUse, samples, focusIds, customQ);
       _state.reportText = finalText;
-      if (body) body.textContent = finalText || _t('drAiNoOutput', 'No response generated.');
+      if (body) body.innerHTML = _renderMarkdown(finalText);
     } catch (err) {
       if (_state.abortController && _state.abortController.signal.aborted) return;
-      if (body) body.textContent = (err && err.message) ? err.message : 'Local AI generation failed.';
+      var fbErr = _buildSearchFallbackReport(_state.query, statsToUse, samples, focusIds, customQ);
+      _state.reportText = fbErr;
+      if (body) body.innerHTML = _renderMarkdown(fbErr);
     } finally {
       _state.abortController = null;
       _setBusy(false);
@@ -359,17 +447,21 @@
     if (btn) btn.disabled = true;
 
     try {
-      var sysPrompt = 'You are a concise literary & linguistic analyst. Analyse the single provided excerpt in 3 short points: ' +
+      var langName = _getLangName(_getReportLang());
+      var sysPrompt = 'You are a concise literary & linguistic analyst. Analyse the single provided excerpt in ' + langName + ' in 3 short Markdown bullet points: ' +
         '(1) Contextual meaning and grammatical/semantic role of the target word, ' +
         '(2) Tone, register, or stylistic features in this passage, ' +
         '(3) Key collocations or clues in the surrounding text. ' +
         'Base every claim strictly on the provided excerpt.';
+      if (global.AiReportHelpers && typeof global.AiReportHelpers.resolveSystemPromptForTool === 'function') {
+        sysPrompt = global.AiReportHelpers.resolveSystemPromptForTool('board-search', sysPrompt);
+      }
 
       var userPrompt = 'Target word: "' + query + '"\n' +
         (item.bookTitle ? ('Book: ' + item.bookTitle + '\n') : '') +
         (pct !== null ? ('Position in text: ' + pct + '%\n') : '') +
         'Excerpt:\n"' + _trimExcerpt(item.contextText, 900) + '"\n\n' +
-        'Provide a concise excerpt analysis for a teacher.';
+        'Provide a concise excerpt analysis in ' + langName + ' for a teacher.';
 
       var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
       _state.abortController = ctrl;
@@ -379,18 +471,18 @@
         temperature: 0.15,
         topK: 20,
         repetitionPenalty: 1.15,
-        maxNewTokens: 280,
+        maxNewTokens: 360,
         signal: ctrl ? ctrl.signal : undefined,
         onToken: function (_tok, partial) {
           if (ctrl && ctrl.signal.aborted) return;
-          if (body && partial) body.textContent = partial;
+          if (body && partial) _scheduleBodyRender(body, partial);
         }
       });
       if (ctrl && ctrl.signal.aborted) return;
 
       var finalText = (result && result.text) ? result.text.trim() : '';
       _state.reportText = finalText;
-      if (body) body.textContent = finalText || _t('drAiNoOutput', 'No response generated.');
+      if (body) body.innerHTML = _renderMarkdown(finalText || _t('drAiNoOutput', 'No response generated.'));
     } catch (err) {
       if (_state.abortController && _state.abortController.signal.aborted) return;
       if (body) body.textContent = (err && err.message) ? err.message : 'Local AI generation failed.';
@@ -426,10 +518,7 @@
         '## AI Micro-Analysis\n\n' + _state.reportText + '\n\n' +
         '## Sampled Excerpts\n\n' + mdExcerpts + '\n';
     } else {
-      var paragraphsHtml = _state.reportText
-        .split(/\r?\n\r?\n+/)
-        .map(function (p) { return '<p>' + _esc(p.trim()).replace(/\r?\n/g, '<br>') + '</p>'; })
-        .join('');
+      var paragraphsHtml = _renderMarkdown(_state.reportText);
       var excerptsHtml = _state.sampledExcerpts.map(function (item) {
         var tag = item.bookTitle ? ('<span class="sr-book-tag">' + _esc(item.bookTitle) + '</span> ') : '';
         return '<li>' + tag + _esc(_trimExcerpt(item.contextText, 240)) + '</li>';

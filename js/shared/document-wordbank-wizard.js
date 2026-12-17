@@ -23,6 +23,37 @@
       .replace(/"/g, '&quot;');
   }
 
+  var PREFS_STORAGE_KEY = 'cmt_doc_wb_wizard_prefs_v1';
+  var PREF_KEYS = [
+    'sourceLanguage', 'caseMode', 'inflectionMode', 'commonWordTier',
+    'minLength', 'minOccurrences', 'maxOccurrences', 'maxPercentage',
+    'minPercentile', 'maxPercentile', 'maxWords', 'excludeContractions',
+    'excludeWords', 'excludeRules', 'excludeChars', 'includeExample', 'sortBy'
+  ];
+
+  function loadSavedPrefs() {
+    try {
+      var raw = localStorage.getItem(PREFS_STORAGE_KEY);
+      if (!raw) return {};
+      var parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object') ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function savePrefs(state) {
+    if (!state) return;
+    try {
+      var out = {};
+      for (var i = 0; i < PREF_KEYS.length; i++) {
+        var k = PREF_KEYS[i];
+        if (state[k] !== undefined) out[k] = state[k];
+      }
+      localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(out));
+    } catch (_) {}
+  }
+
   function open(options) {
     var opts = options || {};
     if (!root.CmtWizard || !root.DocumentWordbankExtractor) {
@@ -31,6 +62,13 @@
       }
       return null;
     }
+
+    var savedPrefs = loadSavedPrefs();
+    var initialSort = savedPrefs.sortBy || 'frequency_desc';
+    if (initialSort === 'ai_relevance' && !(root.DevFeatures && typeof root.DevFeatures.isEnabled === 'function' && root.DevFeatures.isEnabled('aiDocumentWordbank'))) {
+      initialSort = 'frequency_desc';
+    }
+    var initialTier = savedPrefs.commonWordTier || 'none';
 
     var initialState = {
       sourceType: 'upload',
@@ -46,29 +84,29 @@
       appSource: null,
       linkToAppDoc: true,
       linkTargetKey: '',
-      sourceLanguage: opts.sourceLanguage || 'en',
-      caseMode: 'lower',
-      inflectionMode: 'off',
-      commonWordTier: 'none',
-      minLength: 2,
-      minOccurrences: 1,
-      maxOccurrences: 0,
-      maxPercentage: 0,
-      minPercentile: 0,
-      maxPercentile: 100,
-      maxWords: 0,
-      excludeStopwords: false,
-      excludeContractions: false,
-      excludeWords: '',
+      sourceLanguage: opts.sourceLanguage || savedPrefs.sourceLanguage || 'en',
+      caseMode: savedPrefs.caseMode || 'lower',
+      inflectionMode: savedPrefs.inflectionMode || 'off',
+      commonWordTier: initialTier,
+      minLength: typeof savedPrefs.minLength === 'number' ? savedPrefs.minLength : 2,
+      minOccurrences: typeof savedPrefs.minOccurrences === 'number' ? savedPrefs.minOccurrences : 1,
+      maxOccurrences: typeof savedPrefs.maxOccurrences === 'number' ? savedPrefs.maxOccurrences : 0,
+      maxPercentage: typeof savedPrefs.maxPercentage === 'number' ? savedPrefs.maxPercentage : 0,
+      minPercentile: typeof savedPrefs.minPercentile === 'number' ? savedPrefs.minPercentile : 0,
+      maxPercentile: typeof savedPrefs.maxPercentile === 'number' ? savedPrefs.maxPercentile : 100,
+      maxWords: typeof savedPrefs.maxWords === 'number' ? savedPrefs.maxWords : 0,
+      excludeStopwords: initialTier !== 'none',
+      excludeContractions: Boolean(savedPrefs.excludeContractions),
+      excludeWords: typeof savedPrefs.excludeWords === 'string' ? savedPrefs.excludeWords : '',
       passageStart: '',
       passageEnd: '',
-      excludeRules: '',
-      excludeChars: '',
+      excludeRules: typeof savedPrefs.excludeRules === 'string' ? savedPrefs.excludeRules : '',
+      excludeChars: typeof savedPrefs.excludeChars === 'string' ? savedPrefs.excludeChars : '',
       excludeBankFile: '',
       excludeBankWordsSet: null,
       existingFilesLoaded: false,
-      includeExample: true,
-      sortBy: 'frequency_desc',
+      includeExample: savedPrefs.includeExample !== undefined ? Boolean(savedPrefs.includeExample) : true,
+      sortBy: initialSort,
       theme: '',
       analysis: null,
       selectedKeys: null,
@@ -78,8 +116,47 @@
       newFilename: '',
       existingFilename: opts.defaultTargetFile || '',
       conflictMode: 'overwrite',
-      existingFiles: []
+      existingFiles: [],
+      aiPrompt: '',
+      aiMode: opts.initialAiMode === 'discover' ? 'discover' : 'score',
+      aiScores: null,
+      aiFilterOnly: false,
+      aiRunning: false,
+      aiAbortController: null,
+      aiStatusText: '',
+      aiProgress: { done: 0, total: 0, matched: 0 },
+      aiFoundWords: [],
+      aiNotFoundWords: [],
+      aiSuggestions: [],
+      aiFollowup: ''
     };
+
+    function isAiFeatureEnabled() {
+      if (root.DevFeatures && typeof root.DevFeatures.isEnabled === 'function') {
+        return root.DevFeatures.isEnabled('aiDocumentWordbank');
+      }
+      return false;
+    }
+
+    function getExportableEntries(state) {
+      var entries = state.analysis ? state.analysis.entries : [];
+      return entries.filter(function (e) {
+        if (state.aiFilterOnly && state.aiScores && !state.aiScores[e.word]) return false;
+        return state.selectedKeys && state.selectedKeys.has(e.word);
+      });
+    }
+
+    function applyAiSort(entries, state) {
+      if (!Array.isArray(entries) || !state.aiScores || state.sortBy !== 'ai_relevance') return;
+      var scores = state.aiScores;
+      entries.sort(function (a, b) {
+        var sa = scores[a.word] || 0;
+        var sb = scores[b.word] || 0;
+        if (sb !== sa) return sb - sa;
+        if (b.occurrences !== a.occurrences) return b.occurrences - a.occurrences;
+        return a.word.localeCompare(b.word);
+      });
+    }
 
     function recomputeAnalysis(state) {
       if (!state.rawText) {
@@ -108,9 +185,10 @@
         excludeChars: state.excludeChars,
         excludeExistingWordsSet: state.excludeBankWordsSet,
         includeExample: state.includeExample,
-        sortBy: state.sortBy,
+        sortBy: state.sortBy === 'ai_relevance' ? 'frequency_desc' : state.sortBy,
         theme: state.theme
       });
+      applyAiSort(res.entries, state);
       state.analysis = res;
       if (!state.deselectedKeys) state.deselectedKeys = new Set();
       state.selectedKeys = new Set(
@@ -138,8 +216,8 @@
             wrap.innerHTML =
               '<p class="dwb-lead">' + esc(tr('docWbStepSourceDesc', 'Upload an EPUB, PDF, TXT, or Markdown file to extract every word and compute frequency, percentage, and percentile.')) + '</p>' +
               '<div class="dwb-mode-toggle">' +
-                '<button type="button" class="dwb-mode-btn' + (state.sourceType === 'upload' ? ' is-active' : '') + '" id="dwb-src-upload">' + esc(tr('docWbSrcUpload', 'Upload File')) + '</button>' +
-                '<button type="button" class="dwb-mode-btn' + (state.sourceType === 'app' ? ' is-active' : '') + '" id="dwb-src-app">' + esc(tr('docWbSrcAppLib', 'App Library (Books & Docs)')) + '</button>' +
+                '<button type="button" class="dwb-mode-btn' + (state.sourceType === 'upload' ? ' is-active' : '') + '" id="dwb-src-upload" data-hover-help="' + esc(tr('hhDocWbSrcUpload', 'Upload an EPUB, PDF, HTML, TXT, or Markdown file from your computer.')) + '">' + esc(tr('docWbSrcUpload', 'Upload File')) + '</button>' +
+                '<button type="button" class="dwb-mode-btn' + (state.sourceType === 'app' ? ' is-active' : '') + '" id="dwb-src-app" data-hover-help="' + esc(tr('hhDocWbSrcApp', 'Pick an existing book or document from your App Library (custom-data/books or Document Editor).')) + '">' + esc(tr('docWbSrcAppLib', 'App Library (Books & Docs)')) + '</button>' +
               '</div>' +
               '<div id="dwb-panel-upload" style="' + (state.sourceType === 'upload' ? '' : 'display:none') + '">' +
                 '<div class="dwb-dropzone" id="dwb-dropzone">' +
@@ -148,7 +226,7 @@
                   '<button type="button" class="btn btn-primary btn-sm" id="dwb-browse-btn">' + esc(tr('importStep2Browse', 'Browse')) + '</button>' +
                   '<div class="dwb-drop-sub">' + esc(tr('docWbSupports', 'Supports EPUB, PDF, TXT, MD')) + '</div>' +
                 '</div>' +
-                '<input type="file" id="dwb-file-input" accept=".epub,.pdf,.txt,.md,.markdown" style="display:none" />' +
+                '<input type="file" id="dwb-file-input" accept=".epub,.pdf,.html,.htm,.xhtml,.txt,.md,.markdown" style="display:none" />' +
               '</div>' +
               '<div id="dwb-panel-app" class="dwb-lib-wrap" style="' + (state.sourceType === 'app' ? '' : 'display:none') + '">' +
                 '<input type="text" id="dwb-app-search" class="dwb-search-input" placeholder="' + esc(tr('docWbAppLibSearch', 'Search books in custom-data/books & Document Editor...')) + '" value="' + esc(state.appDocSearch) + '" />' +
@@ -368,7 +446,7 @@
         {
           id: 'options',
           label: tr('docWbStepOptionsPreview', 'Options & Preview'),
-          render: function (container, state) {
+          render: function (container, state, api) {
             if (!state.analysis) recomputeAnalysis(state);
             var wrap = document.createElement('div');
             wrap.className = 'dwb-step-wrap';
@@ -380,11 +458,11 @@
                     '<div class="dwb-opt-grid">' +
                       '<div class="dwb-field">' +
                         '<label>' + esc(tr('docWbOptPassageStart', 'Passage Starts With')) + '</label>' +
-                        '<input type="text" id="dwb-opt-passagestart" value="' + esc(state.passageStart) + '" placeholder="' + esc(tr('docWbOptPassageStartPh', 'e.g. Chapter 1')) + '" />' +
+                        '<input type="text" id="dwb-opt-passagestart" value="' + esc(state.passageStart) + '" placeholder="' + esc(tr('docWbOptPassageStartPh', 'e.g. Chapter 1')) + '" data-hover-help="' + esc(tr('hhDocWbPassageStart', 'Optional text marker where extraction should begin (e.g. Chapter 1).')) + '" />' +
                       '</div>' +
                       '<div class="dwb-field">' +
                         '<label>' + esc(tr('docWbOptPassageEnd', 'Passage Ends With')) + '</label>' +
-                        '<input type="text" id="dwb-opt-passageend" value="' + esc(state.passageEnd) + '" placeholder="' + esc(tr('docWbOptPassageEndPh', 'e.g. Chapter 2')) + '" />' +
+                        '<input type="text" id="dwb-opt-passageend" value="' + esc(state.passageEnd) + '" placeholder="' + esc(tr('docWbOptPassageEndPh', 'e.g. Chapter 2')) + '" data-hover-help="' + esc(tr('hhDocWbPassageEnd', 'Optional text marker where extraction should stop.')) + '" />' +
                       '</div>' +
                     '</div>' +
                     '<div class="dwb-passage-status" id="dwb-passage-status"></div>' +
@@ -411,7 +489,7 @@
                       '</div>' +
                       '<div class="dwb-field">' +
                         '<label>' + esc(tr('docWbOptInflections', 'Plurals & Conjugated Verbs')) + '</label>' +
-                        '<select id="dwb-opt-inflect">' +
+                        '<select id="dwb-opt-inflect" data-hover-help="' + esc(tr('hhDocWbInflect', 'Merge inflected forms into their base word or drop them completely.')) + '">' +
                           '<option value="off">' + esc(tr('docWbInflectOff', 'Keep all forms')) + '</option>' +
                           '<option value="fold">' + esc(tr('docWbInflectFold', 'Merge into base form')) + '</option>' +
                           '<option value="filter">' + esc(tr('docWbInflectFilter', 'Drop inflected forms')) + '</option>' +
@@ -425,7 +503,7 @@
                     '<div class="dwb-opt-grid">' +
                       '<div class="dwb-field">' +
                         '<label>' + esc(tr('docWbOptCommonTier', 'Preexisting Common-Word List')) + '</label>' +
-                        '<select id="dwb-opt-tier">' +
+                        '<select id="dwb-opt-tier" data-hover-help="' + esc(tr('hhDocWbTier', 'Filter out high-frequency stopwords and common everyday vocabulary.')) + '">' +
                           '<option value="none">' + esc(tr('docWbTierNone', 'None (keep all)')) + '</option>' +
                           '<option value="basic">' + esc(tr('docWbTierBasic', 'Basic stopwords (~100)')) + '</option>' +
                           '<option value="common">' + esc(tr('docWbTierCommon', 'Common words & verbs (~400)')) + '</option>' +
@@ -434,21 +512,21 @@
                       '</div>' +
                       '<div class="dwb-field">' +
                         '<label>' + esc(tr('docWbOptExcludeBank', 'Exclude Words Already in Wordbank')) + '</label>' +
-                        '<select id="dwb-opt-excludebank">' +
+                        '<select id="dwb-opt-excludebank" data-hover-help="' + esc(tr('hhDocWbExcludeBank', 'Skip words that already exist in a chosen wordbank file.')) + '">' +
                           '<option value="">' + esc(tr('docWbLinkNone', '— None —')) + '</option>' +
                         '</select>' +
                       '</div>' +
                       '<div class="dwb-field">' +
                         '<label>' + esc(tr('docWbOptExcludeWords', 'Exclude Specific Words')) + '</label>' +
-                        '<input type="text" id="dwb-opt-excludewords" value="' + esc(state.excludeWords) + '" placeholder="' + esc(tr('docWbOptExcludeWordsPh', 'e.g. chapter, page, isbn')) + '" />' +
+                        '<input type="text" id="dwb-opt-excludewords" value="' + esc(state.excludeWords) + '" placeholder="' + esc(tr('docWbOptExcludeWordsPh', 'e.g. chapter, page, isbn')) + '" data-hover-help="' + esc(tr('hhDocWbExcludeWords', 'Comma-separated words to always exclude from extraction.')) + '" />' +
                       '</div>' +
                       '<div class="dwb-field">' +
                         '<label>' + esc(tr('docWbOptExcludeChars', 'Exclude Words Containing Characters')) + '</label>' +
-                        '<input type="text" id="dwb-opt-excludechars" value="' + esc(state.excludeChars) + '" placeholder="' + esc(tr('docWbOptExcludeCharsPh', 'e.g. - _ ’')) + '" />' +
+                        '<input type="text" id="dwb-opt-excludechars" value="' + esc(state.excludeChars) + '" placeholder="' + esc(tr('docWbOptExcludeCharsPh', 'e.g. - _ ’')) + '" data-hover-help="' + esc(tr('hhDocWbExcludeChars', 'Drop any word containing one of these characters.')) + '" />' +
                       '</div>' +
                       '<div class="dwb-field dwb-col-span-2">' +
                         '<label>' + esc(tr('docWbOptExcludeRules', 'Exclude Pattern Rules (*suffix, prefix*, /regex/)')) + '</label>' +
-                        '<input type="text" id="dwb-opt-excluderules" value="' + esc(state.excludeRules) + '" placeholder="' + esc(tr('docWbOptExcludeRulesPh', 'e.g. *ing, *ed, un*, /^tmp/i')) + '" />' +
+                        '<input type="text" id="dwb-opt-excluderules" value="' + esc(state.excludeRules) + '" placeholder="' + esc(tr('docWbOptExcludeRulesPh', 'e.g. *ing, *ed, un*, /^tmp/i')) + '" data-hover-help="' + esc(tr('hhDocWbExcludeRules', 'Use *suffix, prefix*, or /regex/ patterns to exclude matching words.')) + '" />' +
                         '<div class="dwb-preset-chips" id="dwb-rule-presets"></div>' +
                       '</div>' +
                     '</div>' +
@@ -491,6 +569,7 @@
                           '<option value="frequency_desc">' + esc(tr('docWbSortFreq', 'Most frequent first')) + '</option>' +
                           '<option value="alpha_asc">' + esc(tr('docWbSortAlpha', 'Alphabetical (A-Z)')) + '</option>' +
                           '<option value="appearance">' + esc(tr('docWbSortAppear', 'Order of appearance')) + '</option>' +
+                          '<option value="ai_relevance" data-dev-feature="aiDocumentWordbank">' + esc(tr('docWbSortAiRelevance', 'AI Relevance (highest first)')) + '</option>' +
                         '</select>' +
                       '</div>' +
                       '<div class="dwb-field">' +
@@ -513,10 +592,68 @@
                     '<div class="dwb-stat"><span class="dwb-stat-val" id="dwb-stat-filtered">0</span><span class="dwb-stat-lbl">' + esc(tr('docWbStatFiltered', 'Filtered Out')) + '</span></div>' +
                     '<div class="dwb-stat"><span class="dwb-stat-val" id="dwb-selected-count">0</span><span class="dwb-stat-lbl">' + esc(tr('docWbStatSelected', 'Selected')) + '</span></div>' +
                   '</div>' +
+                  '<div class="dwb-ai-panel" id="dwb-ai-panel" data-dev-feature="aiDocumentWordbank">' +
+                    '<div class="dwb-ai-header">' +
+                      '<div class="dwb-ai-title-wrap">' +
+                        api.iconHtml('sparkles.svg', 'btn-icon btn-icon-xs') +
+                        '<span>' + esc(tr('docWbAiTitle', 'AI Term Filter & Sorter')) + '</span>' +
+                      '</div>' +
+                      '<div class="dwb-ai-header-actions">' +
+                        '<button type="button" class="btn btn-secondary btn-xs" id="dwb-ai-combine-roots-btn" data-hover-help="' + esc(tr('hhDocWbAiCombineRoots', 'Use local AI with similarity clustering to merge root & prefix/suffix families (e.g. happy, unhappy, happiness).')) + '">' + esc(tr('docWbAiCombineRootsBtn', 'Combine Roots (AI)')) + '</button>' +
+                        '<button type="button" class="btn btn-secondary btn-xs" id="dwb-ai-model-btn" data-hover-help="' + esc(tr('hhDocWbAiModel', 'Open the Local AI Model Manager to select or download an offline SLM.')) + '">' + esc(tr('docWbAiModelBtn', 'AI Model')) + '</button>' +
+                      '</div>' +
+                    '</div>' +
+                    '<div class="dwb-ai-mode-tabs">' +
+                      '<button type="button" class="dwb-ai-mode-tab' + (state.aiMode === 'discover' ? ' is-active' : '') + '" id="dwb-ai-tab-discover" data-hover-help="' + esc(tr('hhDocWbAiTabDiscover', 'Describe themes or vocabulary; AI generates a target list and scans the book for matches and real example sentences.')) + '">' + esc(tr('docWbAiModeDiscover', 'Find by Topic (AI)')) + '</button>' +
+                      '<button type="button" class="dwb-ai-mode-tab' + (state.aiMode === 'score' ? ' is-active' : '') + '" id="dwb-ai-tab-score" data-hover-help="' + esc(tr('hhDocWbAiTabScore', 'Score and rank the already-extracted book words in batches based on your prompt.')) + '">' + esc(tr('docWbAiModeScore', 'Rank Book Words (AI)')) + '</button>' +
+                    '</div>' +
+                    '<div class="dwb-ai-input-row">' +
+                      '<input type="text" id="dwb-ai-prompt" class="dwb-search-input" value="' + esc(state.aiPrompt) + '" placeholder="' + esc(state.aiMode === 'discover' ? tr('docWbAiDiscoverPromptPh', 'Describe words to find (e.g. gothic atmosphere, marine life, C1 verbs)...') : tr('docWbAiPromptPh', 'Theme, keyword, or phrase (e.g. marine biology, emotions, B2 verbs)...')) + '" data-hover-help="' + esc(tr('hhDocWbAiPrompt', 'Enter a theme, topic, grammar focus, or keywords to guide the AI.')) + '" />' +
+                      '<button type="button" class="btn btn-primary btn-sm" id="dwb-ai-run-btn" data-hover-help="' + esc(tr('hhDocWbAiRun', 'Run the AI search or ranking against your document.')) + '">' + esc(state.aiMode === 'discover' ? tr('docWbAiDiscoverBtn', 'Find in Book') : tr('docWbAiRunBtn', 'Analyze & Rank')) + '</button>' +
+                      '<button type="button" class="btn btn-secondary btn-sm" id="dwb-ai-stop-btn" style="display:none;" data-hover-help="' + esc(tr('hhDocWbAiStop', 'Stop the running AI request while keeping results collected so far.')) + '">' + esc(tr('docWbAiStopBtn', 'Stop')) + '</button>' +
+                      '<button type="button" class="btn btn-secondary btn-sm" id="dwb-ai-clear-btn" style="display:none;" data-hover-help="' + esc(tr('hhDocWbAiReset', 'Clear AI results, prompt, and filters to restore the default word list.')) + '">' + esc(tr('docWbAiResetBtn', 'Reset')) + '</button>' +
+                    '</div>' +
+                    '<div class="dwb-ai-progress-wrap" id="dwb-ai-progress-wrap" style="display:none;">' +
+                      '<div class="dwb-ai-progress-track"><div class="dwb-ai-progress-fill" id="dwb-ai-progress-fill"></div></div>' +
+                      '<div class="dwb-ai-status-row">' +
+                        '<div class="dwb-ai-status-text" id="dwb-ai-status-text"></div>' +
+                        '<button type="button" class="btn btn-secondary btn-xs" id="dwb-ai-view-list-btn" style="display:none;" data-hover-help="' + esc(tr('hhDocWbAiViewList', 'Inspect all AI-selected words, including terms not found in the book (which you can still add).')) + '">' + esc(tr('docWbAiViewListBtn', 'View list')) + '</button>' +
+                      '</div>' +
+                      '<div class="dwb-ai-words-popover" id="dwb-ai-words-popover" style="display:none;">' +
+                        '<div class="dwb-ai-pop-hd">' +
+                          '<span id="dwb-ai-pop-title">' + esc(tr('docWbAiPopoverTitle', 'AI Preselected Words')) + '</span>' +
+                          '<button type="button" class="dwb-row-exclude-btn" id="dwb-ai-pop-close" title="' + esc(tr('mdbBtnClose', 'Close')) + '">' + api.iconHtml('close.svg', 'btn-icon btn-icon-xs') + '</button>' +
+                        '</div>' +
+                        '<div class="dwb-ai-pop-body" id="dwb-ai-pop-body"></div>' +
+                      '</div>' +
+                    '</div>' +
+                    '<div class="dwb-ai-refine-box" id="dwb-ai-refine-box" style="display:none;">' +
+                      '<div class="dwb-ai-refine-hd">' +
+                        '<span class="dwb-ai-refine-title">' + esc(tr('docWbAiRefineTitle', 'Pass 2: Complete & Refine List')) + '</span>' +
+                        '<div class="dwb-ai-header-actions">' +
+                          '<button type="button" class="btn btn-secondary btn-xs" id="dwb-ai-search-more-btn" data-hover-help="' + esc(tr('hhDocWbAiSearchMore', 'Generate more words on the same theme and expand your existing list without duplicates.')) + '">' + esc(tr('docWbAiSearchMoreBtn', 'Search More (Same Theme)')) + '</button>' +
+                          '<button type="button" class="btn btn-secondary btn-xs" id="dwb-ai-expand-btn" data-hover-help="' + esc(tr('hhDocWbAiExpand', 'Run a second AI pass to complete the list with synonyms, collocations, and new search suggestions.')) + '">' + esc(tr('docWbAiExpandBtn', 'Complete List (Pass 2)')) + '</button>' +
+                        '</div>' +
+                      '</div>' +
+                      '<div class="dwb-ai-suggest-wrap" id="dwb-ai-suggest-wrap" style="display:none;">' +
+                        '<span class="dwb-ai-suggest-lbl">' + esc(tr('docWbAiSuggestionsLbl', 'Try searching:')) + '</span>' +
+                        '<div class="dwb-ai-suggest-chips" id="dwb-ai-suggest-chips"></div>' +
+                      '</div>' +
+                      '<div class="dwb-ai-followup-row">' +
+                        '<input type="text" id="dwb-ai-followup-input" class="dwb-search-input" value="' + esc(state.aiFollowup) + '" placeholder="' + esc(tr('docWbAiFollowupPh', 'Follow-up instruction (e.g. also include adjectives & idioms)...')) + '" data-hover-help="' + esc(tr('hhDocWbAiFollowupInput', 'Type a follow-up instruction or angle to append more matching words from the book.')) + '" />' +
+                        '<button type="button" class="btn btn-secondary btn-xs" id="dwb-ai-followup-btn" data-hover-help="' + esc(tr('hhDocWbAiFollowupBtn', 'Search the book using your follow-up instruction and merge new matches.')) + '">' + esc(tr('docWbAiFollowupBtn', 'Add More')) + '</button>' +
+                      '</div>' +
+                    '</div>' +
+                    '<div class="dwb-ai-actions-row" id="dwb-ai-actions-row" style="display:none;">' +
+                      '<label class="dwb-check-lbl" data-hover-help="' + esc(tr('hhDocWbAiFilterOnly', 'Show only AI-matched words in the preview and export only those when saving.')) + '"><input type="checkbox" id="dwb-ai-filter-chk"' + (state.aiFilterOnly ? ' checked' : '') + ' /> ' + esc(tr('docWbAiFilterOnly', 'Show only AI matches')) + '</label>' +
+                      '<button type="button" class="btn btn-secondary btn-xs" id="dwb-ai-sel-only-btn" data-hover-help="' + esc(tr('hhDocWbAiSelectOnly', 'Check only AI-matched words and uncheck all other words.')) + '">' + esc(tr('docWbAiSelectOnlyBtn', 'Select AI matches only')) + '</button>' +
+                    '</div>' +
+                  '</div>' +
                   '<div class="dwb-preview-toolbar">' +
                     '<input type="text" id="dwb-preview-search" class="dwb-search-input" placeholder="' + esc(tr('docWbSearchPlaceholder', 'Filter words...')) + '" value="' + esc(state.searchQuery) + '" />' +
-                    '<button type="button" class="btn btn-secondary btn-sm" id="dwb-sel-all">' + esc(tr('mdbBtnSelectAll', 'Select All')) + '</button>' +
-                    '<button type="button" class="btn btn-secondary btn-sm" id="dwb-sel-none">' + esc(tr('mdbBtnNone', 'None')) + '</button>' +
+                    '<button type="button" class="btn btn-secondary btn-sm" id="dwb-combine-roots-btn" data-hover-help="' + esc(tr('docWbCombineRootsTitle', 'Combine words sharing the same root (e.g. marry, marrying, married, marriage)')) + '">' + esc(tr('docWbCombineRootsBtn', 'Combine Roots')) + '</button>' +
+                    '<button type="button" class="btn btn-secondary btn-sm" id="dwb-sel-all" data-hover-help="' + esc(tr('hhDocWbSelAll', 'Select all currently visible words for export.')) + '">' + esc(tr('mdbBtnSelectAll', 'Select All')) + '</button>' +
+                    '<button type="button" class="btn btn-secondary btn-sm" id="dwb-sel-none" data-hover-help="' + esc(tr('hhDocWbSelNone', 'Deselect all currently visible words.')) + '">' + esc(tr('mdbBtnNone', 'None')) + '</button>' +
                   '</div>' +
                   '<div class="dwb-table-wrap">' +
                     '<table class="dwb-table">' +
@@ -588,22 +725,41 @@
               passageStatusEl.textContent = tr('docWbPassageSelected', 'Passage selected:') + ' ' + info.passageLength.toLocaleString() + ' / ' + info.totalLength.toLocaleString() + ' ' + tr('docWbCharsUnit', 'chars');
             }
 
+            function getVisibleEntries() {
+              var entries = state.analysis ? state.analysis.entries : [];
+              var visible = entries;
+              if (state.aiFilterOnly && state.aiScores) {
+                visible = visible.filter(function (e) { return Boolean(state.aiScores[e.word]); });
+              }
+              var q = (state.searchQuery || '').trim().toLowerCase();
+              if (q) {
+                visible = visible.filter(function (e) { return e.word.toLowerCase().indexOf(q) !== -1; });
+              }
+              return visible;
+            }
+
             function renderRows() {
               var entries = state.analysis ? state.analysis.entries : [];
               if (!state.selectedKeys) {
                 state.selectedKeys = new Set(entries.map(function (e) { return e.word; }));
               }
-              var q = (state.searchQuery || '').trim().toLowerCase();
-              var visible = q ? entries.filter(function (e) { return e.word.toLowerCase().indexOf(q) !== -1; }) : entries;
+              var visible = getVisibleEntries();
               var limit = 250;
               var slice = visible.slice(0, limit);
               var html = '';
               for (var i = 0; i < slice.length; i++) {
                 var e = slice[i];
                 var checked = state.selectedKeys.has(e.word) ? ' checked' : '';
+                var aiScore = (state.aiScores && state.aiScores[e.word]) ? state.aiScores[e.word] : 0;
+                var aiBadgeHtml = aiScore ? (' <span class="dwb-ai-badge">' + esc(aiScore) + '%</span>') : '';
+                var formsHtml = '';
+                if (Array.isArray(e.otherForms) && e.otherForms.length) {
+                  var formsPreview = e.otherForms.slice(0, 3).join(', ') + (e.otherForms.length > 3 ? ', ...' : '');
+                  formsHtml = ' <span class="dwb-forms-badge" title="' + esc(e.otherForms.join(', ')) + '">+' + esc(e.otherForms.length) + ': ' + esc(formsPreview) + '</span>';
+                }
                 html += '<tr>' +
                   '<td><input type="checkbox" class="dwb-row-chk" data-word="' + esc(e.word) + '"' + checked + ' /></td>' +
-                  '<td><strong>' + esc(e.word) + '</strong></td>' +
+                  '<td><strong>' + esc(e.word) + '</strong>' + aiBadgeHtml + formsHtml + '</td>' +
                   '<td>' + esc(e.occurrences) + '</td>' +
                   '<td>' + esc(e.percentage.toFixed(2)) + '%</td>' +
                   '<td>' + esc(e.percentile.toFixed(1)) + '</td>' +
@@ -615,7 +771,7 @@
               if (tokensEl) tokensEl.textContent = state.analysis ? state.analysis.totalTokens.toLocaleString() : '0';
               if (uniqueEl) uniqueEl.textContent = entries.length.toLocaleString();
               if (filteredEl) filteredEl.textContent = (state.analysis && state.analysis.filteredOutCount != null) ? state.analysis.filteredOutCount.toLocaleString() : '0';
-              if (countEl) countEl.textContent = state.selectedKeys.size.toLocaleString();
+              if (countEl) countEl.textContent = getExportableEntries(state).length.toLocaleString();
               if (!entries.length) {
                 noteEl.textContent = tr('docWbErrNoWordsAfterFilter', 'No words matched your filter settings. Try lowering minimum length or occurrences.');
               } else if (visible.length > limit) {
@@ -662,6 +818,7 @@
                   else list.push(rule);
                   rulesInput.value = list.join(', ');
                   state.excludeRules = rulesInput.value;
+                  savePrefs(state);
                   renderPresetChips();
                   refreshLivePreview();
                 });
@@ -737,6 +894,7 @@
               if (prevLang !== state.sourceLanguage || document.activeElement === rulesInput) {
                 renderPresetChips();
               }
+              savePrefs(state);
             }
 
             optCol.addEventListener('change', function (ev) {
@@ -760,6 +918,7 @@
                 list.push(exWord.toLowerCase());
                 state.excludeWords = list.join(', ');
                 if (excludeWordsInput) excludeWordsInput.value = state.excludeWords;
+                savePrefs(state);
               }
               if (state.deselectedKeys) state.deselectedKeys.delete(exWord);
               refreshLivePreview();
@@ -777,7 +936,7 @@
                 state.deselectedKeys.add(w);
                 state.selectedKeys.delete(w);
               }
-              if (countEl) countEl.textContent = state.selectedKeys.size.toLocaleString();
+              if (countEl) countEl.textContent = getExportableEntries(state).length.toLocaleString();
             });
 
             searchEl.addEventListener('input', function () {
@@ -786,7 +945,7 @@
             });
 
             wrap.querySelector('#dwb-sel-all').addEventListener('click', function () {
-              var entries = state.analysis ? state.analysis.entries : [];
+              var entries = getVisibleEntries();
               if (!state.deselectedKeys) state.deselectedKeys = new Set();
               entries.forEach(function (e) {
                 state.deselectedKeys.delete(e.word);
@@ -796,23 +955,776 @@
             });
 
             wrap.querySelector('#dwb-sel-none').addEventListener('click', function () {
-              var entries = state.analysis ? state.analysis.entries : [];
+              var entries = getVisibleEntries();
               if (!state.deselectedKeys) state.deselectedKeys = new Set();
-              entries.forEach(function (e) { state.deselectedKeys.add(e.word); });
-              state.selectedKeys.clear();
+              entries.forEach(function (e) {
+                state.deselectedKeys.add(e.word);
+                state.selectedKeys.delete(e.word);
+              });
               renderRows();
             });
 
             renderPresetChips();
             renderRows();
             updatePassageStatus();
+
+            // AI Helper wiring (gated by DevFeatures 'aiDocumentWordbank')
+            var aiPromptEl = wrap.querySelector('#dwb-ai-prompt');
+            var aiRunBtn = wrap.querySelector('#dwb-ai-run-btn');
+            var aiStopBtn = wrap.querySelector('#dwb-ai-stop-btn');
+            var aiClearBtn = wrap.querySelector('#dwb-ai-clear-btn');
+            var aiModelBtn = wrap.querySelector('#dwb-ai-model-btn');
+            var aiProgWrap = wrap.querySelector('#dwb-ai-progress-wrap');
+            var aiProgFill = wrap.querySelector('#dwb-ai-progress-fill');
+            var aiStatusEl = wrap.querySelector('#dwb-ai-status-text');
+            var aiActionsRow = wrap.querySelector('#dwb-ai-actions-row');
+            var aiFilterChk = wrap.querySelector('#dwb-ai-filter-chk');
+            var aiSelOnlyBtn = wrap.querySelector('#dwb-ai-sel-only-btn');
+
+            var aiTabDiscover = wrap.querySelector('#dwb-ai-tab-discover');
+            var aiTabScore = wrap.querySelector('#dwb-ai-tab-score');
+            var aiRefineBox = wrap.querySelector('#dwb-ai-refine-box');
+            var aiExpandBtn = wrap.querySelector('#dwb-ai-expand-btn');
+            var aiSearchMoreBtn = wrap.querySelector('#dwb-ai-search-more-btn');
+            var aiSuggestWrap = wrap.querySelector('#dwb-ai-suggest-wrap');
+            var aiSuggestChips = wrap.querySelector('#dwb-ai-suggest-chips');
+            var aiFollowupInput = wrap.querySelector('#dwb-ai-followup-input');
+            var aiFollowupBtn = wrap.querySelector('#dwb-ai-followup-btn');
+            var aiViewListBtn = wrap.querySelector('#dwb-ai-view-list-btn');
+            var aiWordsPop = wrap.querySelector('#dwb-ai-words-popover');
+            var aiPopBody = wrap.querySelector('#dwb-ai-pop-body');
+            var aiPopClose = wrap.querySelector('#dwb-ai-pop-close');
+
+            function renderAiWordsPopover() {
+              if (!aiPopBody) return;
+              var html = '';
+              var found = Array.isArray(state.aiFoundWords) ? state.aiFoundWords : [];
+              var notFound = Array.isArray(state.aiNotFoundWords) ? state.aiNotFoundWords : [];
+              if (state.aiMode === 'discover' && (found.length || notFound.length)) {
+                if (found.length) {
+                  html += '<div class="dwb-ai-pop-sec">' +
+                    '<div class="dwb-ai-pop-sec-title">' + esc(tr('docWbAiPopoverFound', 'Found in book')) + ' (' + found.length + ')</div>' +
+                    '<div class="dwb-ai-pop-chips">' +
+                    found.map(function (w) {
+                      var sc = (state.aiScores && state.aiScores[w]) ? (' · ' + state.aiScores[w] + '%') : '';
+                      return '<span class="dwb-ai-pop-chip is-found">' + esc(w + sc) + '</span>';
+                    }).join('') +
+                    '</div></div>';
+                }
+                if (notFound.length) {
+                  html += '<div class="dwb-ai-pop-sec">' +
+                    '<div class="dwb-ai-pop-sec-hd">' +
+                      '<span class="dwb-ai-pop-sec-title">' + esc(tr('docWbAiPopoverNotFound', 'Not in text')) + ' (' + notFound.length + ')</span>' +
+                      '<button type="button" class="btn btn-secondary btn-xs" id="dwb-ai-add-all-missing-btn">' + esc(tr('docWbAiAddAllMissing', 'Add all')) + '</button>' +
+                    '</div>' +
+                    '<div class="dwb-ai-pop-chips">' +
+                    notFound.map(function (w) {
+                      return '<button type="button" class="dwb-ai-pop-chip is-missing is-addable" data-add-word="' + esc(w) + '" title="' + esc(tr('docWbAiAddMissingTitle', 'Add word to list even though it is not in the book')) + '">+ ' + esc(w) + '</button>';
+                    }).join('') +
+                    '</div></div>';
+                }
+              } else if (state.aiScores) {
+                var matched = Object.keys(state.aiScores)
+                  .filter(function (w) { return state.aiScores[w] > 0; })
+                  .sort(function (a, b) { return (state.aiScores[b] || 0) - (state.aiScores[a] || 0); });
+                html += '<div class="dwb-ai-pop-sec">' +
+                  '<div class="dwb-ai-pop-sec-title">' + esc(tr('docWbAiPopoverMatched', 'AI-selected terms')) + ' (' + matched.length + ')</div>' +
+                  '<div class="dwb-ai-pop-chips">' +
+                  matched.map(function (w) {
+                    return '<span class="dwb-ai-pop-chip is-found">' + esc(w + ' · ' + state.aiScores[w] + '%') + '</span>';
+                  }).join('') +
+                  '</div></div>';
+              }
+              aiPopBody.innerHTML = html;
+            }
+
+            function closeAiWordsPopover() {
+              if (aiWordsPop) aiWordsPop.style.display = 'none';
+            }
+
+            function addMissingWordsToAnalysis(wordsToAdd) {
+              if (!Array.isArray(wordsToAdd) || !wordsToAdd.length) return;
+              if (!state.analysis) recomputeAnalysis(state);
+              if (!state.analysis) return;
+              if (!state.aiScores) state.aiScores = {};
+              if (!state.selectedKeys) state.selectedKeys = new Set();
+              if (!state.deselectedKeys) state.deselectedKeys = new Set();
+
+              var byWord = new Map();
+              state.analysis.entries.forEach(function (e) { byWord.set(e.word.toLowerCase(), e); });
+              var removeSet = new Set();
+
+              wordsToAdd.forEach(function (rawW) {
+                var clean = String(rawW || '').trim();
+                if (!clean) return;
+                removeSet.add(clean.toLowerCase());
+                var w = state.caseMode === 'preserve' ? clean : clean.toLowerCase();
+                var existing = byWord.get(w.toLowerCase());
+                if (!existing) {
+                  var rec = {
+                    word: w,
+                    sourceLanguage: state.sourceLanguage || 'en',
+                    occurrences: 0,
+                    percentage: 0,
+                    percentile: 0
+                  };
+                  if (state.theme && String(state.theme).trim()) {
+                    rec.theme = String(state.theme).trim();
+                  }
+                  state.analysis.entries.push(rec);
+                  byWord.set(w.toLowerCase(), rec);
+                } else {
+                  w = existing.word;
+                }
+                if (!state.aiScores[w]) state.aiScores[w] = 70;
+                state.selectedKeys.add(w);
+                state.deselectedKeys.delete(w);
+                if (Array.isArray(state.aiFoundWords) && state.aiFoundWords.indexOf(w) === -1) {
+                  state.aiFoundWords.push(w);
+                }
+              });
+
+              if (Array.isArray(state.aiNotFoundWords)) {
+                state.aiNotFoundWords = state.aiNotFoundWords.filter(function (w) {
+                  return !removeSet.has(String(w || '').toLowerCase());
+                });
+              }
+
+              applyAiSort(state.analysis.entries, state);
+              renderRows();
+              syncAiUI();
+            }
+
+            if (aiPopBody) {
+              aiPopBody.addEventListener('click', function (ev) {
+                ev.stopPropagation();
+                var addAllBtn = ev.target.closest('#dwb-ai-add-all-missing-btn');
+                if (addAllBtn) {
+                  addMissingWordsToAnalysis((state.aiNotFoundWords || []).slice());
+                  return;
+                }
+                var chipBtn = ev.target.closest('.dwb-ai-pop-chip.is-addable');
+                if (chipBtn) {
+                  var word = chipBtn.getAttribute('data-add-word');
+                  if (word) addMissingWordsToAnalysis([word]);
+                }
+              });
+            }
+
+            if (aiViewListBtn && aiWordsPop) {
+              aiViewListBtn.addEventListener('click', function (ev) {
+                ev.stopPropagation();
+                var isOpen = aiWordsPop.style.display !== 'none';
+                if (isOpen) {
+                  closeAiWordsPopover();
+                } else {
+                  renderAiWordsPopover();
+                  aiWordsPop.style.display = '';
+                }
+              });
+            }
+            if (aiPopClose) {
+              aiPopClose.addEventListener('click', function (ev) {
+                ev.stopPropagation();
+                closeAiWordsPopover();
+              });
+            }
+            if (state._aiPopDocClick) {
+              document.removeEventListener('click', state._aiPopDocClick);
+            }
+            state._aiPopDocClick = function (ev) {
+              if (!aiWordsPop || aiWordsPop.style.display === 'none') return;
+              if (aiWordsPop.contains(ev.target) || (aiViewListBtn && aiViewListBtn.contains(ev.target))) return;
+              closeAiWordsPopover();
+            };
+            document.addEventListener('click', state._aiPopDocClick);
+
+            function renderAiSuggestions() {
+              if (!aiSuggestWrap || !aiSuggestChips) return;
+              var list = Array.isArray(state.aiSuggestions) ? state.aiSuggestions : [];
+              if (!list.length) {
+                aiSuggestWrap.style.display = 'none';
+                aiSuggestChips.innerHTML = '';
+                return;
+              }
+              aiSuggestWrap.style.display = '';
+              aiSuggestChips.innerHTML = '';
+              list.forEach(function (sug) {
+                var chip = document.createElement('button');
+                chip.type = 'button';
+                chip.className = 'dwb-preset-chip';
+                chip.textContent = sug;
+                chip.disabled = state.aiRunning;
+                chip.addEventListener('click', function () {
+                  runDiscoverRefinement(sug);
+                });
+                aiSuggestChips.appendChild(chip);
+              });
+            }
+
+            function syncAiUI() {
+              var hasScores = Boolean(state.aiScores && Object.keys(state.aiScores).length > 0);
+              var hasDiscoverData = Boolean((state.aiFoundWords && state.aiFoundWords.length) || (state.aiNotFoundWords && state.aiNotFoundWords.length));
+              if (aiTabDiscover) aiTabDiscover.classList.toggle('is-active', state.aiMode === 'discover');
+              if (aiTabScore) aiTabScore.classList.toggle('is-active', state.aiMode === 'score');
+              if (aiPromptEl) {
+                aiPromptEl.placeholder = state.aiMode === 'discover'
+                  ? tr('docWbAiDiscoverPromptPh', 'Describe words to find (e.g. gothic atmosphere, marine life, C1 verbs)...')
+                  : tr('docWbAiPromptPh', 'Theme, keyword, or phrase (e.g. marine biology, emotions, B2 verbs)...');
+              }
+              if (aiRunBtn) {
+                aiRunBtn.textContent = state.aiMode === 'discover'
+                  ? tr('docWbAiDiscoverBtn', 'Find in Book')
+                  : tr('docWbAiRunBtn', 'Analyze & Rank');
+                aiRunBtn.style.display = state.aiRunning ? 'none' : '';
+              }
+              var hasPromptOrStatus = Boolean((state.aiPrompt && state.aiPrompt.trim()) || (state.aiFollowup && state.aiFollowup.trim()) || state.aiStatusText);
+              if (aiStopBtn) aiStopBtn.style.display = state.aiRunning ? '' : 'none';
+              if (aiClearBtn) aiClearBtn.style.display = (!state.aiRunning && (state.aiScores || hasDiscoverData || hasPromptOrStatus)) ? '' : 'none';
+              if (aiProgWrap) aiProgWrap.style.display = (state.aiRunning || state.aiStatusText) ? '' : 'none';
+              if (aiActionsRow) aiActionsRow.style.display = hasScores ? '' : 'none';
+              if (aiRefineBox) aiRefineBox.style.display = (state.aiMode === 'discover' && hasDiscoverData) ? '' : 'none';
+              if (aiExpandBtn) aiExpandBtn.disabled = state.aiRunning;
+              if (aiSearchMoreBtn) aiSearchMoreBtn.disabled = state.aiRunning;
+              if (aiFollowupBtn) aiFollowupBtn.disabled = state.aiRunning;
+              if (aiFilterChk) aiFilterChk.checked = Boolean(state.aiFilterOnly);
+              if (aiProgFill && state.aiProgress) {
+                var ratio = state.aiProgress.total > 0 ? Math.min(1, state.aiProgress.done / state.aiProgress.total) : 0;
+                aiProgFill.style.transform = 'scaleX(' + ratio.toFixed(4) + ')';
+              }
+              if (aiStatusEl) aiStatusEl.textContent = state.aiStatusText || '';
+              var totalListCount = (state.aiMode === 'discover' && (hasDiscoverData))
+                ? ((state.aiFoundWords ? state.aiFoundWords.length : 0) + (state.aiNotFoundWords ? state.aiNotFoundWords.length : 0))
+                : (state.aiScores ? Object.keys(state.aiScores).filter(function (k) { return state.aiScores[k] > 0; }).length : 0);
+              if (aiViewListBtn) {
+                aiViewListBtn.style.display = totalListCount > 0 ? '' : 'none';
+                aiViewListBtn.textContent = tr('docWbAiViewListBtn', 'View list') + ' (' + totalListCount + ')';
+              }
+              if (aiWordsPop && aiWordsPop.style.display !== 'none') {
+                if (totalListCount > 0) renderAiWordsPopover();
+                else closeAiWordsPopover();
+              }
+              renderAiSuggestions();
+            }
+
+            function applyAiDevVisibility() {
+              if (root.DevFeatures && typeof root.DevFeatures.applyVisibility === 'function') {
+                root.DevFeatures.applyVisibility(wrap);
+              } else {
+                var panel = wrap.querySelector('#dwb-ai-panel');
+                if (panel) panel.style.display = isAiFeatureEnabled() ? '' : 'none';
+              }
+            }
+
+            applyAiDevVisibility();
+            if (root.DevFeatures && typeof root.DevFeatures.onChange === 'function') {
+              if (state._devFeatUnsub) {
+                try { state._devFeatUnsub(); } catch (_) {}
+              }
+              state._devFeatUnsub = root.DevFeatures.onChange(applyAiDevVisibility);
+            }
+
+            if (aiPromptEl) {
+              aiPromptEl.addEventListener('input', function () {
+                state.aiPrompt = aiPromptEl.value;
+                syncAiUI();
+              });
+            }
+
+            if (aiModelBtn) {
+              aiModelBtn.addEventListener('click', function () {
+                if (typeof root.openSlmModelManager === 'function') {
+                  root.openSlmModelManager();
+                }
+              });
+            }
+
+            if (aiStopBtn) {
+              aiStopBtn.addEventListener('click', function () {
+                if (state.aiAbortController) {
+                  try { state.aiAbortController.abort(); } catch (_) {}
+                }
+              });
+            }
+
+            if (aiTabDiscover) {
+              aiTabDiscover.addEventListener('click', function () {
+                if (state.aiRunning) return;
+                state.aiMode = 'discover';
+                syncAiUI();
+              });
+            }
+            if (aiTabScore) {
+              aiTabScore.addEventListener('click', function () {
+                if (state.aiRunning) return;
+                state.aiMode = 'score';
+                syncAiUI();
+              });
+            }
+            if (aiFollowupInput) {
+              aiFollowupInput.addEventListener('input', function () {
+                state.aiFollowup = aiFollowupInput.value;
+              });
+            }
+
+            function mergeDiscoveredEntriesIntoAnalysis(scanRes) {
+              if (!state.analysis) recomputeAnalysis(state);
+              if (!state.analysis) return 0;
+              if (!state.aiScores) state.aiScores = {};
+              if (!state.selectedKeys) state.selectedKeys = new Set();
+              if (!state.deselectedKeys) state.deselectedKeys = new Set();
+
+              var byWord = new Map();
+              state.analysis.entries.forEach(function (e) { byWord.set(e.word, e); });
+              var newlyAdded = 0;
+
+              (scanRes.entries || []).forEach(function (item) {
+                var score = item._matchScore || 100;
+                var existing = byWord.get(item.word);
+                if (!existing) {
+                  var copy = Object.assign({}, item);
+                  delete copy._matchScore;
+                  state.analysis.entries.push(copy);
+                  byWord.set(copy.word, copy);
+                  newlyAdded++;
+                } else if (!existing.exampleSentence && item.exampleSentence) {
+                  existing.exampleSentence = item.exampleSentence;
+                }
+                if (!state.aiScores[item.word] || score > state.aiScores[item.word]) {
+                  state.aiScores[item.word] = score;
+                }
+                state.selectedKeys.add(item.word);
+                state.deselectedKeys.delete(item.word);
+              });
+
+              state.aiFilterOnly = true;
+              state.sortBy = 'ai_relevance';
+              if (sortSel) sortSel.value = 'ai_relevance';
+              applyAiSort(state.analysis.entries, state);
+              return newlyAdded;
+            }
+
+            async function runDiscoverPass(prompt) {
+              if (!root.DocumentWordbankAi || !root.DocumentWordbankExtractor) return;
+              state.aiRunning = true;
+              state.aiScores = {};
+              state.aiFoundWords = [];
+              state.aiNotFoundWords = [];
+              state.aiSuggestions = [];
+              state.aiAbortController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+              state.aiProgress = { done: 1, total: 2, matched: 0 };
+              state.aiStatusText = tr('docWbAiGeneratingList', 'Generating target word list from prompt...');
+              syncAiUI();
+
+              try {
+                var excerpt = state.rawText ? state.rawText.slice(0, 400) : '';
+                var aiRes = await root.DocumentWordbankAi.generateTopicWordList({
+                  prompt: prompt,
+                  sourceLanguage: state.sourceLanguage,
+                  bookTitle: state.fileName,
+                  excerpt: excerpt,
+                  signal: state.aiAbortController ? state.aiAbortController.signal : undefined
+                });
+                if (!aiRes.ok) {
+                  state.aiStatusText = aiRes.error || tr('docWbAiErrFailed', 'AI analysis failed.');
+                  if (typeof root.showToast === 'function' && !aiRes.aborted) root.showToast(state.aiStatusText, true);
+                  return;
+                }
+
+                var scanRes = root.DocumentWordbankExtractor.scanTextForTargetWords(state.rawText, aiRes.words, {
+                  passageStart: state.passageStart,
+                  passageEnd: state.passageEnd,
+                  sourceLanguage: state.sourceLanguage,
+                  caseMode: state.caseMode,
+                  includeExample: state.includeExample,
+                  theme: state.theme
+                });
+
+                state.aiFoundWords = scanRes.foundWords || [];
+                state.aiNotFoundWords = scanRes.notFoundWords || [];
+                state.aiSuggestions = aiRes.suggestions || [];
+                mergeDiscoveredEntriesIntoAnalysis(scanRes);
+
+                state.aiProgress = { done: 2, total: 2, matched: state.aiFoundWords.length };
+                state.aiStatusText = state.aiFoundWords.length
+                  ? (state.aiFoundWords.length + ' ' + tr('docWbAiDiscoverSummary', 'found in book') + ' · ' + state.aiNotFoundWords.length + ' ' + tr('docWbAiDiscoverNotInText', 'not in text'))
+                  : tr('docWbAiDiscoverNoneFound', 'None of the generated words appeared in the book. Try Pass 2 or another angle.');
+                renderRows();
+              } catch (err) {
+                state.aiStatusText = (err && err.message) ? err.message : String(err);
+              } finally {
+                state.aiRunning = false;
+                state.aiAbortController = null;
+                syncAiUI();
+              }
+            }
+
+            async function runDiscoverRefinement(followUpText) {
+              if (state.aiRunning || !isAiFeatureEnabled()) return;
+              if (!root.DocumentWordbankAi || !root.DocumentWordbankExtractor) return;
+
+              var followUp = String(followUpText !== undefined ? followUpText : (aiFollowupInput ? aiFollowupInput.value : state.aiFollowup)).trim();
+              state.aiRunning = true;
+              state.aiAbortController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+              state.aiProgress = { done: 1, total: 2, matched: state.aiFoundWords.length };
+              state.aiStatusText = tr('docWbAiGeneratingList', 'Generating target word list from prompt...');
+              syncAiUI();
+
+              try {
+                var excerpt = state.rawText ? state.rawText.slice(0, 400) : '';
+                var aiRes = await root.DocumentWordbankAi.refineTopicWordList({
+                  prompt: state.aiPrompt,
+                  followUp: followUp,
+                  foundWords: state.aiFoundWords,
+                  notFoundWords: state.aiNotFoundWords,
+                  sourceLanguage: state.sourceLanguage,
+                  bookTitle: state.fileName,
+                  excerpt: excerpt,
+                  signal: state.aiAbortController ? state.aiAbortController.signal : undefined
+                });
+                if (!aiRes.ok) {
+                  state.aiStatusText = aiRes.error || tr('docWbAiErrFailed', 'AI analysis failed.');
+                  if (typeof root.showToast === 'function' && !aiRes.aborted) root.showToast(state.aiStatusText, true);
+                  return;
+                }
+
+                var scanRes = root.DocumentWordbankExtractor.scanTextForTargetWords(state.rawText, aiRes.words, {
+                  passageStart: state.passageStart,
+                  passageEnd: state.passageEnd,
+                  sourceLanguage: state.sourceLanguage,
+                  caseMode: state.caseMode,
+                  includeExample: state.includeExample,
+                  theme: state.theme
+                });
+
+                var added = mergeDiscoveredEntriesIntoAnalysis(scanRes);
+                state.aiFoundWords = state.aiFoundWords.concat(scanRes.foundWords || []);
+                state.aiNotFoundWords = state.aiNotFoundWords.concat(scanRes.notFoundWords || []);
+                if (aiRes.suggestions && aiRes.suggestions.length) {
+                  state.aiSuggestions = aiRes.suggestions;
+                }
+                state.aiProgress = { done: 2, total: 2, matched: state.aiFoundWords.length };
+                state.aiStatusText = '+' + added + ' ' + tr('docWbAiRefineAdded', 'new matches added') + ' (' + state.aiFoundWords.length + ' ' + tr('docWbAiDiscoverSummary', 'found in book') + ')';
+                renderRows();
+              } catch (err) {
+                state.aiStatusText = (err && err.message) ? err.message : String(err);
+              } finally {
+                state.aiRunning = false;
+                state.aiAbortController = null;
+                syncAiUI();
+              }
+            }
+
+            async function searchMoreOnSameTheme() {
+              if (state.aiRunning || !isAiFeatureEnabled()) return;
+              var basePrompt = String((aiPromptEl ? aiPromptEl.value : state.aiPrompt) || state.theme || '').trim();
+              if (!basePrompt) {
+                if (typeof root.showToast === 'function') {
+                  root.showToast(tr('docWbAiErrNoPrompt', 'Please enter a theme, keyword, or phrase first.'), true);
+                }
+                if (aiPromptEl) aiPromptEl.focus();
+                return;
+              }
+              state.aiPrompt = basePrompt;
+              var existingWords = new Set();
+              (state.aiFoundWords || []).forEach(function (w) { existingWords.add(w); });
+              if (state.aiScores) {
+                Object.keys(state.aiScores).forEach(function (w) {
+                  if (state.aiScores[w] > 0) existingWords.add(w);
+                });
+              }
+              if (state.excludeBankWordsSet && typeof state.excludeBankWordsSet.forEach === 'function') {
+                state.excludeBankWordsSet.forEach(function (w) { existingWords.add(w); });
+              }
+              var prevFound = state.aiFoundWords;
+              state.aiFoundWords = Array.from(existingWords);
+              try {
+                await runDiscoverRefinement(
+                  'Search more words on the exact same theme "' + basePrompt + '" to develop and expand the already-existing list with new vocabulary, synonyms, collocations, and related terms.'
+                );
+              } finally {
+                if (!state.aiFoundWords.length && prevFound && prevFound.length) {
+                  state.aiFoundWords = prevFound;
+                }
+              }
+            }
+
+            if (aiSearchMoreBtn) {
+              aiSearchMoreBtn.addEventListener('click', searchMoreOnSameTheme);
+            }
+            if (aiExpandBtn) {
+              aiExpandBtn.addEventListener('click', function () {
+                runDiscoverRefinement('');
+              });
+            }
+            if (aiFollowupBtn) {
+              aiFollowupBtn.addEventListener('click', function () {
+                runDiscoverRefinement(aiFollowupInput ? aiFollowupInput.value : state.aiFollowup);
+              });
+            }
+
+            function resetAiSearch() {
+              if (state.aiAbortController) {
+                try { state.aiAbortController.abort(); } catch (_) {}
+                state.aiAbortController = null;
+              }
+              state.aiRunning = false;
+              state.aiPrompt = '';
+              state.aiFollowup = '';
+              state.aiScores = null;
+              state.aiFilterOnly = false;
+              state.aiFoundWords = [];
+              state.aiNotFoundWords = [];
+              state.aiSuggestions = [];
+              state.aiStatusText = '';
+              state.aiProgress = { done: 0, total: 0, matched: 0 };
+              if (aiPromptEl) aiPromptEl.value = '';
+              if (aiFollowupInput) aiFollowupInput.value = '';
+              closeAiWordsPopover();
+              if (state.sortBy === 'ai_relevance') {
+                state.sortBy = 'frequency_desc';
+                if (sortSel) sortSel.value = 'frequency_desc';
+              }
+              refreshLivePreview();
+              syncAiUI();
+            }
+
+            if (aiClearBtn) {
+              aiClearBtn.addEventListener('click', resetAiSearch);
+            }
+
+            if (aiFilterChk) {
+              aiFilterChk.addEventListener('change', function () {
+                state.aiFilterOnly = aiFilterChk.checked;
+                renderRows();
+              });
+            }
+
+            if (aiSelOnlyBtn) {
+              aiSelOnlyBtn.addEventListener('click', function () {
+                if (!state.aiScores) return;
+                var entries = state.analysis ? state.analysis.entries : [];
+                if (!state.deselectedKeys) state.deselectedKeys = new Set();
+                state.selectedKeys.clear();
+                entries.forEach(function (e) {
+                  if (state.aiScores[e.word]) {
+                    state.deselectedKeys.delete(e.word);
+                    state.selectedKeys.add(e.word);
+                  } else {
+                    state.deselectedKeys.add(e.word);
+                  }
+                });
+                renderRows();
+              });
+            }
+
+            if (aiRunBtn) {
+              aiRunBtn.addEventListener('click', async function () {
+                if (state.aiRunning || !isAiFeatureEnabled()) return;
+                if (!root.DocumentWordbankAi || typeof root.DocumentWordbankAi.scoreEntries !== 'function') return;
+                var prompt = String(aiPromptEl ? aiPromptEl.value : state.aiPrompt).trim();
+                if (!prompt) {
+                  if (typeof root.showToast === 'function') {
+                    root.showToast(tr('docWbAiErrNoPrompt', 'Please enter a theme, keyword, or phrase first.'), true);
+                  }
+                  if (aiPromptEl) aiPromptEl.focus();
+                  return;
+                }
+                state.aiPrompt = prompt;
+                if (state.aiMode === 'discover') {
+                  await runDiscoverPass(prompt);
+                  return;
+                }
+                recomputeAnalysis(state);
+                var candidates = state.analysis ? state.analysis.entries.slice() : [];
+                if (!candidates.length) return;
+
+                state.aiRunning = true;
+                state.aiScores = {};
+                state.aiAbortController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                state.aiProgress = { done: 0, total: candidates.length, matched: 0 };
+                state.aiStatusText = tr('docWbAiStarting', 'Preparing local AI...');
+                syncAiUI();
+
+                try {
+                  var excerpt = (state.analysis && state.analysis.entries && state.rawText) ? state.rawText.slice(0, 400) : '';
+                  var res = await root.DocumentWordbankAi.scoreEntries(candidates, {
+                    prompt: prompt,
+                    sourceLanguage: state.sourceLanguage,
+                    excerpt: excerpt,
+                    signal: state.aiAbortController ? state.aiAbortController.signal : undefined,
+                    onBatchProgress: function (p) {
+                      state.aiProgress = { done: p.evaluated, total: p.total, matched: p.matched };
+                      state.aiStatusText =
+                        tr('docWbAiBatchLabel', 'Batch') + ' ' + p.batchIndex + '/' + p.totalBatches +
+                        ' · ' + p.matched + ' ' + tr('docWbAiMatchesUnit', 'matches');
+                      syncAiUI();
+                    },
+                    onBatchResult: function (batchScores, allScores) {
+                      state.aiScores = Object.assign({}, allScores);
+                      if (Object.keys(batchScores).length > 0 && state.sortBy !== 'ai_relevance') {
+                        state.sortBy = 'ai_relevance';
+                        if (sortSel) sortSel.value = 'ai_relevance';
+                      }
+                      applyAiSort(state.analysis.entries, state);
+                      renderRows();
+                    }
+                  });
+
+                  if (!res.ok) {
+                    state.aiStatusText = res.error || tr('docWbAiErrFailed', 'AI analysis failed.');
+                    if (typeof root.showToast === 'function') root.showToast(state.aiStatusText, true);
+                  } else {
+                    state.aiScores = res.scoresMap || {};
+                    if (res.matchedCount > 0) {
+                      state.sortBy = 'ai_relevance';
+                      if (sortSel) sortSel.value = 'ai_relevance';
+                      applyAiSort(state.analysis.entries, state);
+                    }
+                    state.aiProgress = { done: res.evaluatedCount, total: candidates.length, matched: res.matchedCount };
+                    state.aiStatusText = (res.aborted ? tr('docWbAiStopped', 'Stopped') + ' · ' : '') +
+                      res.matchedCount + ' ' + tr('docWbAiMatchesFound', 'relevant terms found');
+                    renderRows();
+                  }
+                } catch (err) {
+                  state.aiStatusText = (err && err.message) ? err.message : String(err);
+                } finally {
+                  state.aiRunning = false;
+                  state.aiAbortController = null;
+                  syncAiUI();
+                }
+              });
+            }
+
+            var aiCombineBtn = wrap.querySelector('#dwb-ai-combine-roots-btn');
+            var detCombineBtn = wrap.querySelector('#dwb-combine-roots-btn');
+
+            function applyCombinedEntriesResult(combinedEntries, mergedGroups, combinedWords) {
+              if (!state.analysis) return;
+              // Re-map AI scores & selection across merged primary + otherForms
+              if (state.aiScores) {
+                var nextScores = {};
+                combinedEntries.forEach(function (entry) {
+                  var best = state.aiScores[entry.word] || 0;
+                  if (Array.isArray(entry.otherForms)) {
+                    entry.otherForms.forEach(function (f) {
+                      var s = state.aiScores[f] || 0;
+                      if (s > best) best = s;
+                    });
+                  }
+                  if (best > 0) nextScores[entry.word] = best;
+                });
+                state.aiScores = nextScores;
+              }
+              if (state.selectedKeys) {
+                var nextSel = new Set();
+                var nextDesel = new Set();
+                combinedEntries.forEach(function (entry) {
+                  var anySel = state.selectedKeys.has(entry.word) ||
+                    (Array.isArray(entry.otherForms) && entry.otherForms.some(function (f) { return state.selectedKeys.has(f); }));
+                  if (anySel) nextSel.add(entry.word);
+                  else nextDesel.add(entry.word);
+                });
+                state.selectedKeys = nextSel;
+                state.deselectedKeys = nextDesel;
+              }
+              if (state.sortBy === 'ai_relevance' && state.aiScores) {
+                applyAiSort(combinedEntries, state);
+              } else if (state.sortBy === 'alpha_asc') {
+                combinedEntries.sort(function (a, b) { return a.word.localeCompare(b.word); });
+              } else if (state.sortBy === 'appearance') {
+                combinedEntries.sort(function (a, b) { return (a._order || 0) - (b._order || 0); });
+              } else {
+                combinedEntries.sort(function (a, b) {
+                  if (b.occurrences !== a.occurrences) return b.occurrences - a.occurrences;
+                  return a.word.localeCompare(b.word);
+                });
+              }
+              state.analysis.entries = combinedEntries;
+              renderRows();
+              if (typeof root.showToast === 'function') {
+                var msg = mergedGroups > 0
+                  ? (tr('docWbCombineRootsDone', 'Combined') + ' ' + mergedGroups + ' ' + tr('docWbCombineRootsGroups', 'root groups') + ' (' + combinedWords + ' ' + tr('docWbCombineRootsMerged', 'variants merged') + ')')
+                  : tr('docWbCombineRootsNone', 'No related root variants found to combine.');
+                root.showToast(msg, false);
+              }
+            }
+
+            function mergeVisibleCombinedSubset(visibleBefore, combinedSubset) {
+              var all = state.analysis ? state.analysis.entries : [];
+              if (visibleBefore.length === all.length) return combinedSubset;
+              var visibleSet = new Set(visibleBefore.map(function (e) { return e.word; }));
+              var preserved = all.filter(function (e) { return !visibleSet.has(e.word); });
+              return preserved.concat(combinedSubset);
+            }
+
+            if (detCombineBtn) {
+              detCombineBtn.addEventListener('click', function () {
+                if (!state.analysis || !Array.isArray(state.analysis.entries)) return;
+                if (!root.DocumentWordbankFilters || typeof root.DocumentWordbankFilters.combineEntriesByRoot !== 'function') return;
+                var visibleBefore = getVisibleEntries();
+                if (!visibleBefore.length) return;
+                var res = root.DocumentWordbankFilters.combineEntriesByRoot(visibleBefore);
+                var nextAll = mergeVisibleCombinedSubset(visibleBefore, res.entries);
+                applyCombinedEntriesResult(nextAll, res.mergedGroups, res.combinedWords);
+              });
+            }
+
+            if (aiCombineBtn) {
+              aiCombineBtn.addEventListener('click', async function () {
+                if (state.aiRunning || !isAiFeatureEnabled()) return;
+                if (!state.analysis || !Array.isArray(state.analysis.entries) || !state.analysis.entries.length) return;
+                if (!root.DocumentWordbankAi || typeof root.DocumentWordbankAi.groupByRoot !== 'function') return;
+
+                var visibleBefore = getVisibleEntries();
+                if (!visibleBefore.length) return;
+                var candidates = visibleBefore.slice();
+                state.aiRunning = true;
+                state.aiAbortController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                state.aiProgress = { done: 0, total: candidates.length, matched: 0 };
+                state.aiStatusText = tr('docWbAiStarting', 'Preparing local AI...');
+                syncAiUI();
+
+                try {
+                  var res = await root.DocumentWordbankAi.groupByRoot(candidates, {
+                    sourceLanguage: state.sourceLanguage,
+                    signal: state.aiAbortController ? state.aiAbortController.signal : undefined,
+                    onBatchProgress: function (p) {
+                      state.aiProgress = { done: p.evaluated, total: p.total, matched: p.matched };
+                      state.aiStatusText =
+                        tr('docWbAiBatchLabel', 'Batch') + ' ' + p.batchIndex + '/' + p.totalBatches +
+                        ' · ' + p.matched + ' ' + tr('docWbCombineRootsGroups', 'root groups');
+                      syncAiUI();
+                    }
+                  });
+                  if (!res.ok) {
+                    state.aiStatusText = res.error || tr('docWbAiErrFailed', 'AI analysis failed.');
+                    if (typeof root.showToast === 'function') root.showToast(state.aiStatusText, true);
+                  } else {
+                    state.aiProgress = { done: candidates.length, total: candidates.length, matched: res.mergedGroups };
+                    state.aiStatusText = (res.aborted ? tr('docWbAiStopped', 'Stopped') + ' · ' : '') +
+                      res.mergedGroups + ' ' + tr('docWbCombineRootsGroups', 'root groups') + ' (' + res.combinedWords + ' ' + tr('docWbCombineRootsMerged', 'variants merged') + ')';
+                    var nextAll = mergeVisibleCombinedSubset(visibleBefore, res.entries);
+                    applyCombinedEntriesResult(nextAll, res.mergedGroups, res.combinedWords);
+                  }
+                } catch (err) {
+                  state.aiStatusText = (err && err.message) ? err.message : String(err);
+                } finally {
+                  state.aiRunning = false;
+                  state.aiAbortController = null;
+                  syncAiUI();
+                }
+              });
+            }
+
+            syncAiUI();
           },
           validate: function (state) {
-            recomputeAnalysis(state);
+            if (!state.analysis) recomputeAnalysis(state);
             if (!state.analysis || !state.analysis.entries.length) {
               return tr('docWbErrNoWordsAfterFilter', 'No words matched your filter settings. Try lowering minimum length or occurrences.');
             }
-            if (!state.selectedKeys || state.selectedKeys.size === 0) {
+            if (!getExportableEntries(state).length) {
               return tr('docWbErrNoSelected', 'Please select at least one word to save.');
             }
             return true;
@@ -952,10 +1864,22 @@
           }
         }
       ],
+      onClose: function (state) {
+        if (state && state.aiAbortController) {
+          try { state.aiAbortController.abort(); } catch (_) {}
+          state.aiAbortController = null;
+        }
+        if (state && typeof state._devFeatUnsub === 'function') {
+          try { state._devFeatUnsub(); } catch (_) {}
+          state._devFeatUnsub = null;
+        }
+        if (state && state._aiPopDocClick) {
+          document.removeEventListener('click', state._aiPopDocClick);
+          state._aiPopDocClick = null;
+        }
+      },
       onFinish: async function (state) {
-        var entries = (state.analysis ? state.analysis.entries : []).filter(function (e) {
-          return state.selectedKeys && state.selectedKeys.has(e.word);
-        });
+        var entries = getExportableEntries(state);
         var filename = state.targetMode === 'new' ? state.newFilename : state.existingFilename;
         var res = await root.DocumentWordbankExtractor.saveWordbankRecords(entries, {
           filename: filename,

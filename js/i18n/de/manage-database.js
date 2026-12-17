@@ -678,6 +678,7 @@
   "mdbBtnEditRootMerge": "Zusammenführen / Verknüpfen…",
   "mdbRmModalTitle": "Wörter nach Wurzel zusammenführen / verknüpfen",
   "mdbRmScannerTitle": "Wortfamilien finden",
+  "mdbRmQuickMergeChipHelp": "Klicken, um diese Wortfamilie direkt in „{word}“ zusammenzuführen",
   "mdbRmScannerHint": "Gruppen, die anhand gemeinsamer Wurzel oder Wortstamm in geladenen Wortbanken erkannt wurden.",
   "mdbRmScannerSearchPlaceholder": "Wortfamilien oder Wörter filtern…",
   "mdbRmNoFamiliesFound": "Keine passenden Wortfamilien in den geladenen Wortbanken gefunden.",

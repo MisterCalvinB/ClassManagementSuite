@@ -49,6 +49,7 @@
     var allNodes = (typeof window.conGetNodes === 'function' ? window.conGetNodes() : (window.conNodes || [])) || [];
     var allNotes = (typeof window.conGetNotes === 'function' ? window.conGetNotes() : (window.conNotes || [])) || [];
     var allGroups = (typeof window.conGetGroups === 'function' ? window.conGetGroups() : (window.conGroups || [])) || [];
+    var allEdges = (typeof window.conGetEdges === 'function' ? window.conGetEdges() : (window.conEdges || [])) || [];
 
     var nodeLabelMap = new Map();
     allNodes.forEach(function (n) {
@@ -73,7 +74,7 @@
       return true;
     }
 
-    _pushLine('Board content (' + allNodes.length + ' nodes, ' + allNotes.length + ' notes):');
+    _pushLine('Board content (' + allNodes.length + ' nodes, ' + allEdges.length + ' connections, ' + allNotes.length + ' notes):');
 
     var groupedNodeIds = new Set();
     if (allGroups.length > 0) {
@@ -106,6 +107,28 @@
     });
     if (ungroupedLabels.length > 0) {
       _pushLine((groupedNodeIds.size > 0 ? 'Other nodes: ' : 'Nodes: ') + ungroupedLabels.join(', '));
+    }
+
+    if (allEdges.length > 0) {
+      var noteLabelMap = new Map();
+      allNotes.forEach(function (nt, idx) {
+        if (!nt) return;
+        var rawTxt = (nt.text || _stripHtml(nt.html) || '').trim();
+        noteLabelMap.set(String(nt.id), rawTxt ? ('Note "' + _trimAtWordBoundary(rawTxt, 32) + '"') : ('Note ' + (idx + 1)));
+      });
+      var edgeParts = [];
+      allEdges.slice(0, 30).forEach(function (e) {
+        if (!e) return;
+        var lblA = nodeLabelMap.get(String(e.a)) || noteLabelMap.get(String(e.a));
+        var lblB = nodeLabelMap.get(String(e.b)) || noteLabelMap.get(String(e.b));
+        if (!lblA || !lblB) return;
+        var arrow = e.type === 'bidirectional' ? ' <-> ' : (e.type === 'undirected' ? ' -- ' : ' -> ');
+        var eLbl = e.label ? (' [' + String(e.label).replace(/\s+/g, ' ').trim() + ']') : '';
+        edgeParts.push('"' + lblA + '"' + arrow + '"' + lblB + '"' + eLbl);
+      });
+      if (edgeParts.length > 0) {
+        _pushLine('Connections: ' + edgeParts.join('; '));
+      }
     }
 
     if (allNotes.length > 0) {

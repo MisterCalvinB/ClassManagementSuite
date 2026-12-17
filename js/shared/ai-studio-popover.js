@@ -71,6 +71,10 @@
       '.cai-ctx-clear { background: #ffffff; border: 1.5px solid #333333; border-radius: 4px; padding: 2px 6px; font-size: 0.68rem; font-weight: 700; cursor: pointer; font-family: inherit; }',
       '.cai-ctx-clear:hover { background: #f2dede; }',
       '.cai-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }',
+      '.cai-group-tabs { display: flex; flex-wrap: wrap; gap: 4px; }',
+      '.cai-group-tab { padding: 2px 7px; background: #f5f5f0; border: 1.5px solid #333333; border-radius: 4px; font-family: inherit; font-size: 0.66rem; font-weight: 700; color: #555555; cursor: pointer; }',
+      '.cai-group-tab:hover { background: #e2c96e; color: #1e1e1e; }',
+      '.cai-group-tab.active { background: #e2c96e; color: #1e1e1e; box-shadow: 1.5px 1.5px 0 #555555; }',
       '.cai-quick-prompts { display: flex; flex-wrap: wrap; gap: 5px; }',
       '.cai-quick-pill { padding: 3px 8px; background: #ffffff; border: 1.5px solid #333333; border-radius: 4px; box-shadow: 1.5px 1.5px 0 #555555; font-family: inherit; font-size: 0.7rem; font-weight: 700; color: #1e1e1e; cursor: pointer; }',
       '.cai-quick-pill:hover { background: #e2c96e; }',
@@ -185,7 +189,8 @@
     var _promptEditorOpen = false;
     var _variationMode = 'balanced';
     var _questionLinkedKey = null;
-    var _studioConfig = { systemPrompt: '', variationMode: 'balanced', customPresets: [], toolOverrides: {} };
+    var _activeGroupTab = 'all';
+    var _studioConfig = { systemPrompt: '', variationMode: 'balanced', customPresets: [], presetGroups: [], toolOverrides: {} };
     var _genStartTime = 0;
     var _timerInterval = null;
     var _lastChipModelId = '';
@@ -267,15 +272,66 @@
 
     function _renderQuickPills() {
       var wrap = _el('quick-prompts');
+      var tabsWrap = _el('group-tabs');
       if (!wrap) return;
       var list = _getQuickList();
-      var html = list.map(function (q) {
-        var lbl = typeof q.label === 'function' ? q.label() : (q.label || q.key);
-        return '<button type="button" class="cai-quick-pill" data-prompt-key="' + _escapeHtml(q.key) + '">' + _escapeHtml(lbl) + '</button>';
-      });
       var custom = Array.isArray(_studioConfig.customPresets) ? _studioConfig.customPresets : [];
-      custom.forEach(function (p) {
-        if (p.scope && p.scope !== 'all' && p.scope !== toolId) return;
+      var scopedCustom = custom.filter(function (p) {
+        return p && (!p.scope || p.scope === 'all' || p.scope === toolId);
+      });
+      var groups = Array.isArray(_studioConfig.presetGroups) ? _studioConfig.presetGroups : [];
+      var validGroupIds = {};
+      groups.forEach(function (g) { if (g && g.id) validGroupIds[g.id] = true; });
+      var groupCounts = {};
+      var hasUngrouped = false;
+      scopedCustom.forEach(function (p) {
+        if (p.groupId && validGroupIds[p.groupId]) {
+          groupCounts[p.groupId] = (groupCounts[p.groupId] || 0) + 1;
+        } else {
+          hasUngrouped = true;
+        }
+      });
+      var activeGroups = groups.filter(function (g) { return g && groupCounts[g.id] > 0; });
+
+      if (tabsWrap) {
+        if (activeGroups.length > 0) {
+          var validTabs = { all: true };
+          if (list.length > 0) validTabs.builtin = true;
+          activeGroups.forEach(function (g) { validTabs[g.id] = true; });
+          if (hasUngrouped) validTabs.ungrouped = true;
+          if (!validTabs[_activeGroupTab]) _activeGroupTab = 'all';
+
+          var tabHtml = [
+            '<button type="button" class="cai-group-tab' + (_activeGroupTab === 'all' ? ' active' : '') + '" data-group-tab="all">' + _escapeHtml(_t('aisAllGroupsTab', 'All')) + '</button>'
+          ];
+          if (list.length > 0) {
+            tabHtml.push('<button type="button" class="cai-group-tab' + (_activeGroupTab === 'builtin' ? ' active' : '') + '" data-group-tab="builtin">' + _escapeHtml(_t('aisBuiltInTab', 'Built-in')) + '</button>');
+          }
+          activeGroups.forEach(function (g) {
+            tabHtml.push('<button type="button" class="cai-group-tab' + (_activeGroupTab === g.id ? ' active' : '') + '" data-group-tab="' + _escapeHtml(g.id) + '">' + _escapeHtml(g.name) + '</button>');
+          });
+          if (hasUngrouped) {
+            tabHtml.push('<button type="button" class="cai-group-tab' + (_activeGroupTab === 'ungrouped' ? ' active' : '') + '" data-group-tab="ungrouped">' + _escapeHtml(_t('aisGroupUngrouped', 'Ungrouped')) + '</button>');
+          }
+          tabsWrap.innerHTML = tabHtml.join('');
+          tabsWrap.style.display = 'flex';
+        } else {
+          _activeGroupTab = 'all';
+          tabsWrap.innerHTML = '';
+          tabsWrap.style.display = 'none';
+        }
+      }
+
+      var html = [];
+      if (_activeGroupTab === 'all' || _activeGroupTab === 'builtin') {
+        list.forEach(function (q) {
+          var lbl = typeof q.label === 'function' ? q.label() : (q.label || q.key);
+          html.push('<button type="button" class="cai-quick-pill" data-prompt-key="' + _escapeHtml(q.key) + '">' + _escapeHtml(lbl) + '</button>');
+        });
+      }
+      scopedCustom.forEach(function (p) {
+        var pGroup = (p.groupId && validGroupIds[p.groupId]) ? p.groupId : 'ungrouped';
+        if (_activeGroupTab !== 'all' && _activeGroupTab !== pGroup) return;
         html.push('<button type="button" class="cai-quick-pill is-custom" data-custom-id="' + _escapeHtml(p.id) + '">' + _escapeHtml(p.label) + '</button>');
       });
       wrap.innerHTML = html.join('');
@@ -433,6 +489,7 @@
         '<div class="cai-context-bar" data-cai="context-bar"><div class="cai-context-pills" data-cai="context-pills"></div><button type="button" class="cai-ctx-clear" data-cai="clear-ctx-btn">' + _escapeHtml(_t('boardAiClearBtn', 'Clear')) + '</button></div>',
         '<div class="cai-body">',
         '  <div class="cai-warn-host" data-cai="warn-host"></div>',
+        '  <div class="cai-group-tabs" data-cai="group-tabs" style="display:none;"></div>',
         '  <div class="cai-quick-prompts" data-cai="quick-prompts"></div>',
         '  <textarea class="cai-textarea" data-cai="question-input" rows="2" placeholder="' + _escapeHtml(_t('boardAiAskPlaceholder', 'Ask a question…')) + '"></textarea>',
         '  <div class="cai-footer">',
@@ -542,6 +599,14 @@
       _el('variation-select').addEventListener('change', function () {
         _variationMode = this.value;
       });
+      if (_el('group-tabs')) {
+        _el('group-tabs').addEventListener('click', function (e) {
+          var tab = e.target.closest('[data-group-tab]');
+          if (!tab) return;
+          _activeGroupTab = tab.getAttribute('data-group-tab') || 'all';
+          _renderQuickPills();
+        });
+      }
       _el('quick-prompts').addEventListener('click', function (e) {
         var btn = e.target.closest('.cai-quick-pill');
         if (!btn || _isGenerating) return;
@@ -550,7 +615,11 @@
         var promptText = '';
         if (customId) {
           var found = (_studioConfig.customPresets || []).find(function (p) { return p.id === customId; });
-          promptText = found ? found.prompt : '';
+          promptText = found
+            ? ((global.SlmService && typeof global.SlmService.composePresetPrompt === 'function')
+                ? global.SlmService.composePresetPrompt(found, _studioConfig.presetGroups)
+                : (found.prompt || ''))
+            : '';
           _questionLinkedKey = customId;
         } else if (key) {
           var qList = _getQuickList();

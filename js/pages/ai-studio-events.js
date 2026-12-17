@@ -55,8 +55,24 @@
       });
     }
 
+    var newGroupBtn = document.getElementById('ais-new-group-btn');
+    if (newGroupBtn) newGroupBtn.addEventListener('click', function () { app.openGroupForm(null); });
+
+    var cancelGroupBtn = document.getElementById('ais-cancel-group-btn');
+    if (cancelGroupBtn) cancelGroupBtn.addEventListener('click', function () { app.closeGroupForm(); });
+
+    var saveGroupBtn = document.getElementById('ais-save-group-btn');
+    if (saveGroupBtn) saveGroupBtn.addEventListener('click', function () { app.saveGroupFromForm(); });
+
     var newPresetBtn = document.getElementById('ais-new-preset-btn');
     if (newPresetBtn) newPresetBtn.addEventListener('click', function () { app.openPresetForm(null); });
+
+    var presetSearch = document.getElementById('ais-preset-search');
+    if (presetSearch) {
+      presetSearch.addEventListener('input', function () {
+        if (typeof app.filterPresets === 'function') app.filterPresets(presetSearch.value);
+      });
+    }
 
     var cancelPresetBtn = document.getElementById('ais-cancel-preset-btn');
     if (cancelPresetBtn) cancelPresetBtn.addEventListener('click', function () { app.closePresetForm(); });
@@ -67,6 +83,23 @@
     var presetsList = document.getElementById('ais-presets-list');
     if (presetsList) {
       presetsList.addEventListener('click', function (e) {
+        var renameGrpBtn = e.target.closest('[data-rename-group]');
+        if (renameGrpBtn) {
+          e.stopPropagation();
+          app.renamePresetGroup(renameGrpBtn.getAttribute('data-rename-group'));
+          return;
+        }
+        var delGrpBtn = e.target.closest('[data-del-group]');
+        if (delGrpBtn) {
+          e.stopPropagation();
+          app.deletePresetGroup(delGrpBtn.getAttribute('data-del-group'));
+          return;
+        }
+        var toggleGrpEl = e.target.closest('[data-toggle-group]');
+        if (toggleGrpEl) {
+          app.togglePresetGroupCollapse(toggleGrpEl.getAttribute('data-toggle-group'));
+          return;
+        }
         var editBtn = e.target.closest('[data-edit-preset]');
         if (editBtn) {
           e.stopPropagation();
@@ -83,6 +116,90 @@
         if (item) {
           app.applyPreset(item.getAttribute('data-preset-id'));
         }
+      });
+
+      presetsList.addEventListener('contextmenu', function (e) {
+        var item = e.target.closest('.ais-preset-item[data-preset-id]');
+        if (!item) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof app.openPresetContextMenu === 'function') {
+          app.openPresetContextMenu(item.getAttribute('data-preset-id'), e.clientX, e.clientY);
+        }
+      });
+
+      presetsList.addEventListener('scroll', function () {
+        if (typeof app.closePresetContextMenu === 'function') app.closePresetContextMenu();
+      });
+
+      document.addEventListener('pointerdown', function (e) {
+        var menu = document.getElementById('ais-preset-ctx-menu');
+        if (menu && !menu.hidden && !menu.contains(e.target)) {
+          if (typeof app.closePresetContextMenu === 'function') app.closePresetContextMenu();
+        }
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && typeof app.closePresetContextMenu === 'function') {
+          app.closePresetContextMenu();
+        }
+      });
+
+      var _draggingPresetId = null;
+      function _clearDragHighlights() {
+        var targets = presetsList.querySelectorAll('.ais-preset-group.is-drop-target');
+        for (var i = 0; i < targets.length; i++) targets[i].classList.remove('is-drop-target');
+      }
+
+      presetsList.addEventListener('dragstart', function (e) {
+        var item = e.target.closest('.ais-preset-item[data-preset-id]');
+        if (!item) return;
+        _draggingPresetId = item.getAttribute('data-preset-id');
+        if (!_draggingPresetId) return;
+        item.classList.add('is-dragging');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'move';
+          try { e.dataTransfer.setData('text/plain', _draggingPresetId); } catch (_) {}
+        }
+      });
+
+      presetsList.addEventListener('dragover', function (e) {
+        if (!_draggingPresetId) return;
+        var grp = e.target.closest('.ais-preset-group[data-group-id]');
+        if (!grp) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+        if (!grp.classList.contains('is-drop-target')) {
+          _clearDragHighlights();
+          grp.classList.add('is-drop-target');
+        }
+      });
+
+      presetsList.addEventListener('dragleave', function (e) {
+        var grp = e.target.closest('.ais-preset-group[data-group-id]');
+        if (grp && (!e.relatedTarget || !grp.contains(e.relatedTarget))) {
+          grp.classList.remove('is-drop-target');
+        }
+      });
+
+      presetsList.addEventListener('drop', function (e) {
+        var grp = e.target.closest('.ais-preset-group[data-group-id]');
+        var presetId = _draggingPresetId || (e.dataTransfer ? e.dataTransfer.getData('text/plain') : '');
+        _clearDragHighlights();
+        _draggingPresetId = null;
+        if (!grp || !presetId) return;
+        e.preventDefault();
+        var targetGroupId = grp.getAttribute('data-group-id') || '';
+        if (typeof app.movePresetToGroup === 'function') {
+          app.movePresetToGroup(presetId, targetGroupId);
+        }
+      });
+
+      presetsList.addEventListener('dragend', function () {
+        _draggingPresetId = null;
+        _clearDragHighlights();
+        var dragging = presetsList.querySelectorAll('.ais-preset-item.is-dragging');
+        for (var i = 0; i < dragging.length; i++) dragging[i].classList.remove('is-dragging');
       });
     }
 

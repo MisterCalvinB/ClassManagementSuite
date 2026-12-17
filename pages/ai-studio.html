@@ -53,10 +53,24 @@
       <section class="ais-card" id="ais-presets-card">
         <div class="ais-card-head">
           <span data-i18n="aisPresetsHeading">Prompt Presets</span>
-          <button type="button" id="ais-new-preset-btn" class="ais-btn ais-btn-sm ais-btn-primary">
-            <img src="../assets/icons/plus.svg" style="width:12px;height:12px;" alt="" />
-            <span data-i18n="aisNewPresetBtn">New</span>
-          </button>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button type="button" id="ais-new-group-btn" class="ais-btn ais-btn-sm" data-i18n-help="aisNewGroupHelp" data-hover-help="Create a preset group">
+              <img src="../assets/icons/folder.svg" style="width:12px;height:12px;" alt="" />
+              <span data-i18n="aisNewGroupBtn">Group</span>
+            </button>
+            <button type="button" id="ais-new-preset-btn" class="ais-btn ais-btn-sm ais-btn-primary">
+              <img src="../assets/icons/plus.svg" style="width:12px;height:12px;" alt="" />
+              <span data-i18n="aisNewPresetBtn">New</span>
+            </button>
+          </div>
+        </div>
+        <div class="ais-preset-form" id="ais-group-form">
+          <input type="text" id="ais-group-name-input" class="ais-input" data-i18n-placeholder="aisGroupNamePlaceholder" placeholder="Group name (e.g. CEFR Writing)…" />
+          <textarea id="ais-group-common-prompt-input" class="ais-textarea" rows="2" data-i18n-placeholder="aisGroupCommonPromptPlaceholder" placeholder="Optional common prompt prepended to every preset in this group…"></textarea>
+          <div class="ais-row" style="justify-content:flex-end;gap:6px;">
+            <button type="button" id="ais-cancel-group-btn" class="ais-btn ais-btn-sm" data-i18n="aisCancelBtn">Cancel</button>
+            <button type="button" id="ais-save-group-btn" class="ais-btn ais-btn-sm ais-btn-green" data-i18n="aisSaveBtn">Save</button>
+          </div>
         </div>
         <div class="ais-preset-form" id="ais-preset-form">
           <input type="text" id="ais-preset-name-input" class="ais-input" data-i18n-placeholder="aisPresetNamePlaceholder" placeholder="Preset name (e.g. B1 Rewrite)…" />
@@ -89,17 +103,25 @@
             </label>
           </div>
           <div class="ais-row">
+            <select id="ais-preset-group-select" class="ais-select" title="Group">
+              <option value="" data-i18n="aisGroupUngrouped">Ungrouped</option>
+            </select>
             <select id="ais-preset-scope-select" class="ais-select">
               <option value="all" data-i18n="aisScopeAllTools">All tools</option>
               <option value="ai-studio" data-i18n="aisTitle">AI Studio</option>
               <option value="board" data-i18n="aisScopeBoard">Board</option>
               <option value="document-editor" data-i18n="aisScopeDocEditor">Document Editor</option>
+              <option value="grade-sheet" data-i18n="aisScopeGradeSheet">Grade Sheet</option>
+              <option value="participation-tracker" data-i18n="aisScopeParticipationTracker">Participation Tracker</option>
             </select>
             <div style="display:flex;gap:6px;">
               <button type="button" id="ais-cancel-preset-btn" class="ais-btn ais-btn-sm" data-i18n="aisCancelBtn">Cancel</button>
               <button type="button" id="ais-save-preset-btn" class="ais-btn ais-btn-sm ais-btn-green" data-i18n="aisSaveBtn">Save</button>
             </div>
           </div>
+        </div>
+        <div class="ais-history-search-wrap">
+          <input type="text" id="ais-preset-search" class="ais-input ais-history-search" data-i18n-placeholder="aisPresetSearchPlaceholder" placeholder="Filter presets…" autocomplete="off" />
         </div>
         <div class="ais-sidebar-body" id="ais-presets-list"></div>
       </section>
