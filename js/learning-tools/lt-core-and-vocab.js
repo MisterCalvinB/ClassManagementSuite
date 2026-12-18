@@ -115,7 +115,8 @@
       return _coreBanksLoadPromise;
     }
 
-    async function ensureWordDbLoaded() {
+    async function ensureWordDbLoaded(force = false) {
+      if (force) _wordDbLoadPromise = null;
       if (_wordDbLoadPromise) return _wordDbLoadPromise;
 
       _wordDbLoadPromise = (async () => {

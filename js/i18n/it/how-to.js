@@ -351,7 +351,7 @@
   "ht_db_q7": "Come aggiungo colonne personalizzate o modifico le celle direttamente?",
   "ht_db_a7": "<p>Fai doppio clic su una cella per modificarla sul posto, trascina i bordi delle colonne o clicca <strong>+ Colonna</strong>.</p>",
   "ht_db_q8": "Come collego gli elementi tra gli strumenti con i tag universali?",
-  "ht_db_a8": "<p>Aggiungi <code>#tag</code> o unità a qualsiasi voce per filtrarla subito in Giochi, Creatore Lezioni e Creatore Verifiche.</p>",
+  "ht_db_a8": "<p>Aggiungi <code>#tag</code> o unità a qualsiasi voce per filtrarla subito in Giochi, Creatore Lezioni e Creatore Verifiche, oppure usa <strong>Strumenti &rarr; Scanner sinonimi e collegamenti</strong> e i chip relazionali per vedere collegamenti inversi e sinonimi a 2 salti.</p>",
   "ht_db_q9": "Come modifico più righe insieme o lancio prompt IA in blocco?",
   "ht_db_a9": "<p>Seleziona più righe e apri <strong>In blocco</strong> per modificare, svuotare campi, eseguire <strong>Controllo IA</strong> (con filtro <strong>Solo segnalate</strong> e popover di correzione) o inviare le parole a <strong>Lavagna</strong>, <strong>Learning Tools</strong> e <strong>Test Creator</strong>.</p>",
   "ht_db_q10": "Come stampo liste di vocaboli o esporto una banca?",

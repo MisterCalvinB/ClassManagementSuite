@@ -3855,3 +3855,67 @@ window.tcAttachScaleToTarget = function (scaleId, bankId) {
   }
 };
 
+
+// ── Manage Database Deep-Link & Live Autorefresh ─────────────────────────────
+document.addEventListener('DOMContentLoaded', function () {
+  var params = new URLSearchParams(window.location.search || '');
+  var reqWordbank = params.get('wordbank');
+  var reqWords = params.get('words');
+  if (reqWordbank || reqWords) {
+    setTimeout(async function () {
+      if (typeof window.tcSwitchDrawerTab === 'function') {
+        window.tcSwitchDrawerTab('learningdb');
+      }
+      var srcSel = document.getElementById('learningDbSource');
+      if (srcSel) srcSel.value = 'wordbanks';
+      if (typeof window.tcLoadLearningDbSource === 'function') {
+        await window.tcLoadLearningDbSource();
+      }
+      if (reqWordbank) {
+        var wbSrcSel = document.getElementById('wbSourceFilter');
+        if (wbSrcSel) {
+          var opt = Array.from(wbSrcSel.options || []).find(function (o) {
+            return o.value === reqWordbank || o.textContent === reqWordbank;
+          });
+          if (opt) wbSrcSel.value = opt.value;
+        }
+      }
+      if (reqWords) {
+        var wordList = reqWords.split(',').map(function (w) { return w.trim().toLowerCase(); }).filter(Boolean);
+        if (wordList.length === 1) {
+          var searchEl = document.getElementById('drawerLearningDbSearch');
+          if (searchEl) searchEl.value = wordList[0];
+          if (typeof tcFilterLearningDb === 'function') tcFilterLearningDb();
+        } else if (wordList.length > 1 && Array.isArray(_cachedLearningItems) && _cachedLearningItems.length) {
+          var wordSet = new Set(wordList);
+          var matched = _cachedLearningItems.filter(function (it) {
+            return it && it.word && wordSet.has(String(it.word).trim().toLowerCase());
+          });
+          if (matched.length && typeof tcRenderLearningDbList === 'function') {
+            tcRenderLearningDbList(matched, 'wordbanks');
+          } else if (typeof tcFilterLearningDb === 'function') {
+            tcFilterLearningDb();
+          }
+        }
+      } else if (typeof tcFilterLearningDb === 'function') {
+        tcFilterLearningDb();
+      }
+    }, 350);
+  }
+
+  if (typeof BroadcastChannel !== 'undefined' && !window._tcDbSyncInit) {
+    window._tcDbSyncInit = true;
+    try {
+      var tcDbCh = new BroadcastChannel('cmt-databases');
+      var _tcDbTimer = null;
+      tcDbCh.onmessage = function (ev) {
+        if (!ev || !ev.data || ev.data.type !== 'database-updated') return;
+        if (_tcDbTimer) clearTimeout(_tcDbTimer);
+        _tcDbTimer = setTimeout(function () {
+          _tcDbTimer = null;
+          if (typeof tcLoadDrawerContent === 'function') tcLoadDrawerContent();
+        }, 250);
+      };
+    } catch (_) {}
+  }
+});

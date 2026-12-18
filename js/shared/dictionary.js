@@ -621,6 +621,21 @@
       };
     } catch (_) {}
 
+    try {
+      var wbBc = new BroadcastChannel('cmt-wordbanks');
+      var _wbRefreshTimer = null;
+      wbBc.onmessage = function (ev) {
+        if (!ev || !ev.data || ev.data.type !== 'wordbanks-updated') return;
+        if (_wbRefreshTimer) clearTimeout(_wbRefreshTimer);
+        _wbRefreshTimer = setTimeout(function () {
+          _wbRefreshTimer = null;
+          loadBanks().then(function () {
+            if (el.input && el.input.value.trim()) runSearch();
+          });
+        }, 250);
+      };
+    } catch (_) {}
+
     if (api && typeof api.onDictionaryLookup === 'function') {
       api.onDictionaryLookup(function (word) {
         handleExternalQuery(word);

@@ -2368,8 +2368,35 @@
     }
 
     let _wordDbIndex = new Map();
+    let _lexicalGraphCache = null;
+
+    function getLexicalGraph(forceRebuild) {
+      if (!window.LexicalGraph) return null;
+      if (_lexicalGraphCache && !forceRebuild) return _lexicalGraphCache;
+      const sources = [];
+      const seenFiles = new Set();
+      (S.files || []).forEach((f, fi) => {
+        if (f && f.status === 'loaded' && Array.isArray(f.records)) {
+          seenFiles.add(f.name);
+          sources.push({ fileName: f.name, fi, records: f.records });
+        }
+      });
+      const cached = _gsc && _gsc['wordbanks'];
+      if (cached && typeof cached === 'object') {
+        Object.keys(cached).forEach(fn => {
+          if (seenFiles.has(fn)) return;
+          const entry = cached[fn];
+          if (entry && Array.isArray(entry.records)) {
+            sources.push({ fileName: fn, fi: -1, records: entry.records });
+          }
+        });
+      }
+      _lexicalGraphCache = window.LexicalGraph.buildLexicalGraph(sources);
+      return _lexicalGraphCache;
+    }
 
     function buildWordDbIndex(typeKey) {
+      _lexicalGraphCache = null;
       const map = new Map();
       if (typeKey !== 'wordbanks') return map;
       const seenFiles = new Set();
@@ -2525,7 +2552,11 @@
         closeWordDatabasesPopover();
       }
     });
-    window.addEventListener('scroll', closeWordDatabasesPopover, true);
+    window.addEventListener('scroll', (e) => {
+      if (!_wordDbsPopoverEl) return;
+      if (e.target instanceof Node && (_wordDbsPopoverEl === e.target || _wordDbsPopoverEl.contains(e.target))) return;
+      closeWordDatabasesPopover();
+    }, true);
     window.addEventListener('resize', closeWordDatabasesPopover);
 
     async function showRelationalWordPopover(anchorEl, word, relField, srcFile, sourceFi, sourceRi) {
@@ -2572,6 +2603,46 @@
             <span>${esc(tFmt('mdbRelCreateStub', { word: cleanWord }) || `Create stub for "${cleanWord}"`)}</span>
           </button>
         `;
+      }
+
+      const lexGraph = getLexicalGraph();
+      const hood = (lexGraph && window.LexicalGraph) ? window.LexicalGraph.getNeighborhood(lexGraph, cleanWord, { maxTwoHop: 10 }) : null;
+      if (hood) {
+        const revEntries = [];
+        ['synonyms', 'antonyms', 'hypernym', 'hyponym', 'otherForms', 'root'].forEach(rKey => {
+          (hood.reverse[rKey] || []).forEach(w => revEntries.push({ word: w, rel: rKey }));
+        });
+        if (revEntries.length > 0) {
+          const revChips = revEntries.slice(0, 10).map(item =>
+            `<button type="button" class="mdb-rel-mini-chip" data-mdb-action="rel-jump-word" data-mdb-word="${esc(item.word)}" title="${esc(item.rel)}">${esc(item.word)} <span class="mdb-rel-mini-tag">${esc(item.rel)}</span></button>`
+          ).join('');
+          bodyHtml += `
+            <div class="mdb-rel-section">
+              <div class="mdb-rel-section-hd">${esc(t('mdbRelMentionedBy', 'Mentioned by (reverse links)'))}</div>
+              <div class="mdb-rel-mini-wrap">${revChips}</div>
+            </div>
+          `;
+        }
+        if (hood.twoHopSynonyms && hood.twoHopSynonyms.length > 0) {
+          const hop2Chips = hood.twoHopSynonyms.map(item => {
+            const viaLabel = tFmt('mdbRelViaBridge', { via: item.via.slice(0, 2).join(', ') }) || `via ${item.via.slice(0, 2).join(', ')}`;
+            return `<button type="button" class="mdb-rel-mini-chip is-hop2" data-mdb-action="rel-jump-word" data-mdb-word="${esc(item.word)}" title="${esc(viaLabel)}">${esc(item.word)} <span class="mdb-rel-mini-tag">${esc(viaLabel)}</span></button>`;
+          }).join('');
+          bodyHtml += `
+            <div class="mdb-rel-section">
+              <div class="mdb-rel-section-hd">${esc(t('mdbRelTwoHopSynonyms', 'Indirectly related (2-hop synonyms)'))}</div>
+              <div class="mdb-rel-mini-wrap">${hop2Chips}</div>
+            </div>
+          `;
+        }
+        if (matches.length > 0 && (revEntries.length > 0 || (hood.twoHopSynonyms && hood.twoHopSynonyms.length > 0) || (hood.directForward.synonyms && hood.directForward.synonyms.length > 0))) {
+          bodyHtml += `
+            <button type="button" class="mdb-word-dbs-item mdb-rel-board-btn" data-mdb-action="rel-send-cluster">
+              <img src="../assets/icons/board.svg" class="btn-icon btn-icon-xs" alt="" />
+              <span>${esc(t('mdbRelSendClusterBoard', 'Send 2-hop cluster to Board'))}</span>
+            </button>
+          `;
+        }
       }
 
       pop.innerHTML = `
@@ -2657,6 +2728,18 @@
           const newRec = ensureWordbankRecordId({ word: cleanWord });
           if (relField === 'root') {
             newRec.root = cleanWord;
+          } else if (relField === 'french' || relField === 'english' || relField === 'german' || relField === 'italian') {
+            const langCodeMap = { french: 'fr', english: 'en', german: 'de', italian: 'it' };
+            newRec.sourceLanguage = langCodeMap[relField];
+            if (srcRec) {
+              if (srcRec.level) newRec.level = srcRec.level;
+              if (srcRec.theme) newRec.theme = srcRec.theme;
+            }
+          } else if (relField === 'falseFriends') {
+            if (srcRec) {
+              if (srcRec.level) newRec.level = srcRec.level;
+              if (srcRec.theme) newRec.theme = srcRec.theme;
+            }
           } else if (srcRec) {
             if (srcRec.root) newRec.root = srcRec.root;
             if (srcRec.level) newRec.level = srcRec.level;
@@ -2674,6 +2757,47 @@
           renderAll();
           showToast(tFmt('mdbRelStubCreated', { word: cleanWord }) || `Created stub for "${cleanWord}"`);
           openEdit(targetFi, newRi);
+          return;
+        }
+
+        const jumpWordBtn = ev.target.closest('[data-mdb-action="rel-jump-word"]');
+        if (jumpWordBtn) {
+          ev.stopPropagation();
+          const targetWord = jumpWordBtn.getAttribute('data-mdb-word') || '';
+          closeWordDatabasesPopover();
+          if (!targetWord) return;
+          const targetMatches = findWordMatchesAcrossWordbanks(targetWord);
+          if (targetMatches.length > 0) {
+            const tm = targetMatches[0];
+            let targetFi = tm.fi;
+            if (targetFi === -1) targetFi = (S.files || []).findIndex(f => f && f.name === tm.fileName);
+            if (targetFi !== -1) {
+              if (S.files[targetFi].status === 'pending') {
+                await loadFileContent(targetFi, getTypeDef('wordbanks'));
+                S.schema = buildSchema(getAllRecords());
+              }
+              if (!(S.filters['_srcMulti'] instanceof Set)) S.filters['_srcMulti'] = new Set();
+              S.filters['_srcMulti'].add(S.files[targetFi].name);
+              renderFilePills();
+              renderTable();
+              if (tm.ri >= 0 && tm.ri < S.files[targetFi].records.length) openEdit(targetFi, tm.ri);
+              return;
+            }
+          }
+          S.filters['q'] = targetWord;
+          const searchInp = $('search-input');
+          if (searchInp) searchInp.value = targetWord;
+          renderTable();
+          return;
+        }
+
+        const clusterBtn = ev.target.closest('[data-mdb-action="rel-send-cluster"]');
+        if (clusterBtn) {
+          ev.stopPropagation();
+          closeWordDatabasesPopover();
+          if (matches.length > 0) {
+            sendWordbankSelectionToBoard(2, [matches[0].rec]);
+          }
         }
       });
     }
@@ -2695,6 +2819,8 @@
       $('dedup-btn').style.display = anyLoaded ? '' : 'none';
       const rootFamBtn = $('root-families-btn');
       if (rootFamBtn) rootFamBtn.style.display = (anyLoaded && S.typeKey === 'wordbanks') ? '' : 'none';
+      const lexScanBtn = $('lex-graph-scanner-btn');
+      if (lexScanBtn) lexScanBtn.style.display = (anyLoaded && S.typeKey === 'wordbanks') ? '' : 'none';
       $('merge-btn').style.display = loadedCount > 1 ? '' : 'none';
       const expDropdown = $('export-dropdown');
       if (expDropdown) expDropdown.style.display = anyLoaded ? 'inline-block' : 'none';
@@ -2864,6 +2990,37 @@
       return false;
     }
 
+    function renderThemeChipsHtml(itemsArr) {
+      const activeSet = S.filters['theme'] instanceof Set ? S.filters['theme'] : new Set();
+      const items = itemsArr.slice(0, 4).map(tVal => {
+        const themeStr = String(tVal).trim();
+        if (!themeStr) return '';
+        const isActive = activeSet.has(themeStr);
+        const tip = tFmt('mdbThemeChipFilterHelp', { theme: themeStr }) || `Click to filter by theme "${themeStr}"`;
+        return `<button type="button" class="tag mdb-theme-chip${isActive ? ' is-active' : ''}" data-mdb-action="filter-theme-chip" data-mdb-theme="${esc(themeStr)}" title="${esc(tip)}">${esc(themeStr)}</button>`;
+      }).filter(Boolean).join('');
+      const more = itemsArr.length > 4 ? `<span class="tag-more">+${itemsArr.length - 4}</span>` : '';
+      return items ? `<span class="tags">${items}${more}</span>` : '<span class="cell-empty">—</span>';
+    }
+
+    function renderWordbankRelChipsHtml(arr, fieldKey, row) {
+      const srcName = row && row._src ? row._src : '';
+      const rowFi = row && row._fi !== undefined ? row._fi : '';
+      const rowRi = row && row._ri !== undefined ? row._ri : '';
+      const items = arr.slice(0, 4).map(tVal => {
+        const itemStr = String(tVal).trim();
+        if (!itemStr) return '';
+        const norm = itemStr.toLowerCase();
+        const exists = _wordDbIndex.has(norm);
+        const tip = exists
+          ? (tFmt('mdbRelChipFoundHelp', { word: itemStr }) || `Click to preview or jump to "${itemStr}"`)
+          : (tFmt('mdbRelChipMissingHelp', { word: itemStr }) || `"${itemStr}" not in loaded banks — click to create stub`);
+        return `<button type="button" class="tag mdb-rel-chip ${exists ? 'is-found' : 'is-missing'}" data-mdb-action="rel-chip" data-mdb-word="${esc(itemStr)}" data-mdb-rel="${esc(fieldKey)}" data-mdb-src="${esc(srcName)}" data-mdb-fi="${esc(rowFi)}" data-mdb-ri="${esc(rowRi)}" title="${esc(tip)}">${esc(itemStr)}</button>`;
+      }).filter(Boolean).join('');
+      const more = arr.length > 4 ? `<span class="tag-more">+${arr.length - 4}</span>` : '';
+      return items ? `<span class="tags">${items}${more}</span>` : '<span class="cell-empty">—</span>';
+    }
+
     function renderCell(val, field, row) {
       if (field.key === 'starred') return val ? '⭐' : '';
       if (val === undefined || val === null || val === '') return '<span class="cell-empty">—</span>';
@@ -2935,22 +3092,11 @@
           if (!lines.length) return '<span class="cell-empty">—</span>';
           return '<ul class="desc-bullet-list">' + lines.map(l => '<li>' + esc(l.replace(/^[-*•]\s*/, '')) + '</li>').join('') + '</ul>';
         }
-        if (S.typeKey === 'wordbanks' && (field.key === 'synonyms' || field.key === 'antonyms' || field.key === 'hypernym' || field.key === 'hyponym' || field.key === 'otherForms')) {
-          const srcName = row && row._src ? row._src : '';
-          const rowFi = row && row._fi !== undefined ? row._fi : '';
-          const rowRi = row && row._ri !== undefined ? row._ri : '';
-          const items = arr.slice(0, 4).map(tVal => {
-            const itemStr = String(tVal).trim();
-            if (!itemStr) return '';
-            const norm = itemStr.toLowerCase();
-            const exists = _wordDbIndex.has(norm);
-            const tip = exists
-              ? (tFmt('mdbRelChipFoundHelp', { word: itemStr }) || `Click to preview or jump to "${itemStr}"`)
-              : (tFmt('mdbRelChipMissingHelp', { word: itemStr }) || `"${itemStr}" not in loaded banks — click to create stub`);
-            return `<button type="button" class="tag mdb-rel-chip ${exists ? 'is-found' : 'is-missing'}" data-mdb-action="rel-chip" data-mdb-word="${esc(itemStr)}" data-mdb-rel="${esc(field.key)}" data-mdb-src="${esc(srcName)}" data-mdb-fi="${esc(rowFi)}" data-mdb-ri="${esc(rowRi)}" title="${esc(tip)}">${esc(itemStr)}</button>`;
-          }).filter(Boolean).join('');
-          const more = arr.length > 4 ? `<span class="tag-more">+${arr.length - 4}</span>` : '';
-          return items ? `<span class="tags">${items}${more}</span>` : '<span class="cell-empty">—</span>';
+        if (field.key === 'theme') {
+          return renderThemeChipsHtml(arr);
+        }
+        if (S.typeKey === 'wordbanks' && (field.key === 'synonyms' || field.key === 'antonyms' || field.key === 'hypernym' || field.key === 'hyponym' || field.key === 'otherForms' || field.key === 'falseFriends' || field.key === 'french' || field.key === 'english' || field.key === 'german' || field.key === 'italian')) {
+          return renderWordbankRelChipsHtml(arr, field.key, row);
         }
         const items = arr.slice(0, 4).map(t => `<span class="tag" title="${esc(String(t))}">${esc(String(t))}</span>`).join('');
         const more = arr.length > 4 ? `<span class="tag-more">+${arr.length - 4}</span>` : '';
@@ -2960,6 +3106,22 @@
         if (typeof val === 'object' && val !== null) {
           const entries = Object.entries(val).filter(([k, v]) => v !== undefined && v !== null && String(v).trim() !== '' && !String(v).toLowerCase().includes('object object'));
           if (!entries.length) return '<span class="cell-empty">—</span>';
+          if (field.key === 'theme') {
+            const objVals = [];
+            entries.forEach(([, v]) => {
+              if (Array.isArray(v)) objVals.push(...v);
+              else objVals.push(v);
+            });
+            return renderThemeChipsHtml(objVals);
+          }
+          if (S.typeKey === 'wordbanks' && (field.key === 'synonyms' || field.key === 'antonyms' || field.key === 'hypernym' || field.key === 'hyponym' || field.key === 'otherForms' || field.key === 'falseFriends' || field.key === 'french' || field.key === 'english' || field.key === 'german' || field.key === 'italian')) {
+            const objVals = [];
+            entries.forEach(([, v]) => {
+              if (Array.isArray(v)) objVals.push(...v);
+              else objVals.push(v);
+            });
+            return renderWordbankRelChipsHtml(objVals, field.key, row);
+          }
           const fullText = entries.map(([k, v]) => `${k}: ${String(v).trim()}`).join('\n');
 
           if (field.key === 'colors') {
@@ -2994,6 +3156,14 @@
       }
       const str = String(val);
       if (str === '[object Object]' || str.toLowerCase() === 'object object' || str.toLowerCase().includes('object object')) return '<span class="cell-empty">—</span>';
+      if (field.key === 'theme') {
+        const parts = str.split(/[;,]/).map(s => s.trim()).filter(Boolean);
+        return parts.length ? renderThemeChipsHtml(parts) : '<span class="cell-empty">—</span>';
+      }
+      if (S.typeKey === 'wordbanks' && (field.key === 'french' || field.key === 'english' || field.key === 'german' || field.key === 'italian' || field.key === 'falseFriends')) {
+        const parts = str.split(/[;,]/).map(s => s.trim()).filter(Boolean);
+        return parts.length ? renderWordbankRelChipsHtml(parts, field.key, row) : '<span class="cell-empty">—</span>';
+      }
       if (S.typeKey === 'wordbanks' && field.key === 'root') {
         const rootStr = str.trim();
         if (!rootStr) return '<span class="cell-empty">—</span>';
@@ -4504,7 +4674,17 @@
       const val = rec[field.key];
       const helpKey = `mdbHelp_${S.typeKey}_${field.key.replace(/\s+/g, '_')}`;
       const helpText = t(helpKey);
-      const hasHelp = helpText !== helpKey;
+      let hasHelp = helpText !== helpKey;
+      let effectiveHelp = hasHelp ? helpText : '';
+      if (!effectiveHelp && S.typeKey === 'wordbanks') {
+        const typeLabel = field.type === 'array'
+          ? t('mdbTypeListFormat', 'comma-separated list')
+          : (field.type === 'number'
+            ? t('mdbTypeNumberFormat', 'numeric value')
+            : (field.isLong ? t('mdbTypeMultilineFormat', 'multiline text') : t('mdbTypeTextFormat', 'plain text')));
+        effectiveHelp = tFmt('mdbHelp_wordbanks_generic', { field: cap(field.key), format: typeLabel })
+          || `${cap(field.key)} field (${typeLabel}).`;
+      }
 
       let typeBadge = '';
       if (S.typeKey === 'competences' || S.typeKey === 'descriptors' || S.typeKey === 'phases') {
@@ -4789,7 +4969,7 @@
         input = `<input type="text" id="${id}" value="${esc(String(val ?? ''))}" ${placeholder ? `placeholder="${esc(placeholder)}"` : ''}>`;
       }
 
-      const helpDescription = hasHelp
+      const helpDescription = (!effectiveHelp && hasHelp)
         ? `<div class="form-hint" style="color:#4b5563;margin-top:3px;font-size:0.75rem;line-height:1.35;">${escHtml(helpText)}</div>`
         : '';
 
@@ -4847,10 +5027,17 @@
       else if (S.typeKey === 'rolebanks' && field.key === 'role') fieldLabel = t('mdbColRoleTitle', 'Role Title');
       else if (S.typeKey === 'rolebanks' && field.key === 'explanation') fieldLabel = t('mdbColRoleExplanation', 'Explanation / Expectations');
 
+      const hoverAttrs = effectiveHelp
+        ? ` data-hover-help="${esc(effectiveHelp)}"`
+        : '';
+      const helpBadge = effectiveHelp
+        ? `<span class="mdb-lbl-help-dot"${hoverAttrs}>?</span>`
+        : '';
+
       return `<div class="form-field" style="margin-bottom:12px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
-      <label class="form-lbl" for="${id}" style="margin-bottom:0;display:flex;align-items:center;">
-        <span>${fieldLabel}</span>${typeBadge}
+      <label class="form-lbl${effectiveHelp ? ' has-hover-help' : ''}" for="${id}" style="margin-bottom:0;display:flex;align-items:center;"${hoverAttrs}>
+        <span>${fieldLabel}</span>${typeBadge}${helpBadge}
       </label>
       ${actionBtn}
     </div>
@@ -7915,39 +8102,7 @@
       closeNF();
       renderAll();
 
-      if (S.typeKey === 'criteria') {
-        try {
-          if (typeof BroadcastChannel !== 'undefined') {
-            const ch = new BroadcastChannel('cmt-criteria');
-            ch.postMessage({ type: 'criteria-updated', filename: name, timestamp: Date.now() });
-            ch.close();
-          }
-        } catch (_) {}
-      } else if (S.typeKey === 'badgebanks') {
-        try {
-          if (typeof BroadcastChannel !== 'undefined') {
-            const ch = new BroadcastChannel('cmt-badgebanks');
-            ch.postMessage({ type: 'badgebanks-updated', filename: name, timestamp: Date.now() });
-            ch.close();
-          }
-        } catch (_) {}
-      } else if (S.typeKey === 'modebanks') {
-        try {
-          if (typeof BroadcastChannel !== 'undefined') {
-            const ch = new BroadcastChannel('cmt-modebanks');
-            ch.postMessage({ type: 'modebanks-updated', filename: name, timestamp: Date.now() });
-            ch.close();
-          }
-        } catch (_) {}
-      } else if (S.typeKey === 'rolebanks') {
-        try {
-          if (typeof BroadcastChannel !== 'undefined') {
-            const ch = new BroadcastChannel('cmt-rolebanks');
-            ch.postMessage({ type: 'rolebanks-updated', filename: name, timestamp: Date.now() });
-            ch.close();
-          }
-        } catch (_) {}
-      }
+      broadcastDatabaseChange(S.typeKey, name, 'create');
     }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -8268,31 +8423,7 @@
       S.schema = buildSchema(getAllRecords());
       renderAll();
 
-      if (S.typeKey === 'criteria') {
-        try {
-          if (typeof BroadcastChannel !== 'undefined') {
-            const ch = new BroadcastChannel('cmt-criteria');
-            ch.postMessage({ type: 'criteria-updated', filename: file.name, timestamp: Date.now() });
-            ch.close();
-          }
-        } catch (_) {}
-      } else if (S.typeKey === 'scales') {
-        try {
-          if (typeof BroadcastChannel !== 'undefined') {
-            const ch = new BroadcastChannel('cmt-scales');
-            ch.postMessage({ type: 'scales-updated', filename: file.name, timestamp: Date.now() });
-            ch.close();
-          }
-        } catch (_) {}
-      } else if (S.typeKey === 'chips') {
-        try {
-          if (typeof BroadcastChannel !== 'undefined') {
-            const ch = new BroadcastChannel('cmt-chips');
-            ch.postMessage({ type: 'chips-updated', filename: file.name, timestamp: Date.now() });
-            ch.close();
-          }
-        } catch (_) {}
-      }
+      broadcastDatabaseChange(S.typeKey, file.name, 'delete');
     }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -8366,17 +8497,7 @@
       renderFilterBar();
       renderTable();
 
-      if (S.typeKey === 'criteria' || S.typeKey === 'scales' || S.typeKey === 'chips') {
-        try {
-          if (typeof BroadcastChannel !== 'undefined') {
-            const chName = S.typeKey === 'criteria' ? 'cmt-criteria' : (S.typeKey === 'scales' ? 'cmt-scales' : 'cmt-chips');
-            const evType = S.typeKey === 'criteria' ? 'criteria-updated' : (S.typeKey === 'scales' ? 'scales-updated' : 'chips-updated');
-            const ch = new BroadcastChannel(chName);
-            ch.postMessage({ type: evType, filename: newName, timestamp: Date.now() });
-            ch.close();
-          }
-        } catch (_) {}
-      }
+      broadcastDatabaseChange(S.typeKey, newName, 'rename');
       showToast(tFmt('mdbToastRenamedFile', { name: newName }) || `Renamed to ${newName}`);
     }
 
@@ -8519,7 +8640,51 @@
       delete typeCache[S.typeKey];
       delete _gsc[S.typeKey];
       renderAll();
+      broadcastDatabaseChange(S.typeKey, targetName, 'merge');
       return { ok: true };
+    }
+
+    function broadcastDatabaseChange(typeKey, filename, action) {
+      if (typeof BroadcastChannel === 'undefined') return;
+      const ts = Date.now();
+      const post = (channelName, payload) => {
+        try {
+          const ch = new BroadcastChannel(channelName);
+          ch.postMessage(payload);
+          ch.close();
+        } catch (_) {}
+      };
+      if (typeKey === 'competences' || typeKey === 'descriptors') {
+        post('cmt-competences', { type: 'competences-updated', filename, action, timestamp: ts });
+      } else if (typeKey === 'phases') {
+        post('cmt-phases', { type: 'phases-updated', filename, action, timestamp: ts });
+      } else if (typeKey === 'criteria') {
+        post('cmt-criteria', { type: 'criteria-updated', filename, action, timestamp: ts });
+      } else if (typeKey === 'scales') {
+        post('cmt-scales', { type: 'scales-updated', filename, action, timestamp: ts });
+        post('cmt-criteria', { type: 'scales-updated', filename, action, timestamp: ts });
+      } else if (typeKey === 'chips') {
+        post('cmt-chips', { type: 'chips-updated', filename, action, timestamp: ts });
+        post('cmt-criteria', { type: 'chips-updated', filename, action, timestamp: ts });
+      } else if (typeKey === 'badgebanks') {
+        if (typeof BadgeSets !== 'undefined' && typeof BadgeSets.clearCache === 'function' && filename) {
+          BadgeSets.clearCache(filename.replace(/\.(js|json)$/i, ''));
+        }
+        post('cmt-badgebanks', { type: 'badgebanks-updated', filename, action, timestamp: ts });
+      } else if (typeKey === 'modebanks') {
+        if (typeof ModeSets !== 'undefined' && typeof ModeSets.clearCache === 'function' && filename) {
+          ModeSets.clearCache(filename.replace(/\.(js|json)$/i, ''));
+        }
+        post('cmt-modebanks', { type: 'modebanks-updated', filename, action, timestamp: ts });
+      } else if (typeKey === 'rolebanks') {
+        if (typeof RoleSets !== 'undefined' && typeof RoleSets.clearCache === 'function' && filename) {
+          RoleSets.clearCache(filename.replace(/\.(js|json)$/i, ''));
+        }
+        post('cmt-rolebanks', { type: 'rolebanks-updated', filename, action, timestamp: ts });
+      } else if (typeKey === 'wordbanks') {
+        post('cmt-wordbanks', { type: 'wordbanks-updated', filename, action, timestamp: ts });
+      }
+      post('cmt-databases', { type: 'database-updated', typeKey, filename, action, timestamp: ts });
     }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -8642,13 +8807,6 @@
             await Desktop.saveText('user', 'lesson-competences.json', JSON.stringify(file.records, null, 2));
           }
         } catch (_) {}
-        try {
-          if (typeof BroadcastChannel !== 'undefined') {
-            const ch = new BroadcastChannel('cmt-competences');
-            ch.postMessage({ type: 'competences-updated', timestamp: Date.now() });
-            ch.close();
-          }
-        } catch (_) {}
       } else if (S.typeKey === 'phases') {
         try {
           localStorage.setItem('cmt-lesson-phases', JSON.stringify(file.records));
@@ -8656,80 +8814,8 @@
             await Desktop.saveText('user', 'lesson-phases.json', JSON.stringify(file.records, null, 2));
           }
         } catch (_) {}
-        try {
-          if (typeof BroadcastChannel !== 'undefined') {
-            const ch = new BroadcastChannel('cmt-phases');
-            ch.postMessage({ type: 'phases-updated', timestamp: Date.now() });
-            ch.close();
-          }
-        } catch (_) {}
-      } else if (S.typeKey === 'criteria') {
-        try {
-          if (typeof BroadcastChannel !== 'undefined') {
-            const ch = new BroadcastChannel('cmt-criteria');
-            ch.postMessage({ type: 'criteria-updated', filename: file.name, timestamp: Date.now() });
-            ch.close();
-          }
-        } catch (_) {}
-      } else if (S.typeKey === 'scales') {
-        try {
-          if (typeof BroadcastChannel !== 'undefined') {
-            const ch = new BroadcastChannel('cmt-scales');
-            ch.postMessage({ type: 'scales-updated', filename: file.name, timestamp: Date.now() });
-            ch.close();
-            const chCrit = new BroadcastChannel('cmt-criteria');
-            chCrit.postMessage({ type: 'scales-updated', filename: file.name, timestamp: Date.now() });
-            chCrit.close();
-          }
-        } catch (_) {}
-      } else if (S.typeKey === 'chips') {
-        try {
-          if (typeof BroadcastChannel !== 'undefined') {
-            const ch = new BroadcastChannel('cmt-chips');
-            ch.postMessage({ type: 'chips-updated', filename: file.name, timestamp: Date.now() });
-            ch.close();
-            const chCrit = new BroadcastChannel('cmt-criteria');
-            chCrit.postMessage({ type: 'chips-updated', filename: file.name, timestamp: Date.now() });
-            chCrit.close();
-          }
-        } catch (_) {}
-      } else if (S.typeKey === 'badgebanks') {
-        try {
-          if (typeof BadgeSets !== 'undefined' && typeof BadgeSets.clearCache === 'function') {
-            const setId = file.name.replace(/\.(js|json)$/i, '');
-            BadgeSets.clearCache(setId);
-          }
-          if (typeof BroadcastChannel !== 'undefined') {
-            const ch = new BroadcastChannel('cmt-badgebanks');
-            ch.postMessage({ type: 'badgebanks-updated', filename: file.name, timestamp: Date.now() });
-            ch.close();
-          }
-        } catch (_) {}
-      } else if (S.typeKey === 'modebanks') {
-        try {
-          if (typeof ModeSets !== 'undefined' && typeof ModeSets.clearCache === 'function') {
-            const setId = file.name.replace(/\.(js|json)$/i, '');
-            ModeSets.clearCache(setId);
-          }
-          if (typeof BroadcastChannel !== 'undefined') {
-            const ch = new BroadcastChannel('cmt-modebanks');
-            ch.postMessage({ type: 'modebanks-updated', filename: file.name, timestamp: Date.now() });
-            ch.close();
-          }
-        } catch (_) {}
-      } else if (S.typeKey === 'rolebanks') {
-        try {
-          if (typeof RoleSets !== 'undefined' && typeof RoleSets.clearCache === 'function') {
-            const setId = file.name.replace(/\.(js|json)$/i, '');
-            RoleSets.clearCache(setId);
-          }
-          if (typeof BroadcastChannel !== 'undefined') {
-            const ch = new BroadcastChannel('cmt-rolebanks');
-            ch.postMessage({ type: 'rolebanks-updated', filename: file.name, timestamp: Date.now() });
-            ch.close();
-          }
-        } catch (_) {}
       }
+      broadcastDatabaseChange(S.typeKey, file.name, 'save');
       return true;
     }
 
@@ -12896,7 +12982,9 @@ Rules:
       }
       const hasAnyWbRows = count > 0 || allRows.length > 0;
       const showWbBridges = show && S.typeKey === 'wordbanks';
+      const sendBoardClusterBtn = $('batch-send-board-cluster-btn');
       if (sendBoardBtn) { sendBoardBtn.style.display = showWbBridges ? '' : 'none'; sendBoardBtn.disabled = !hasAnyWbRows; }
+      if (sendBoardClusterBtn) { sendBoardClusterBtn.style.display = showWbBridges ? '' : 'none'; sendBoardClusterBtn.disabled = !hasAnyWbRows; }
       if (sendLtBtn) { sendLtBtn.style.display = showWbBridges ? '' : 'none'; sendLtBtn.disabled = !hasAnyWbRows; }
       if (sendTcBtn) { sendTcBtn.style.display = showWbBridges ? '' : 'none'; sendTcBtn.disabled = !hasAnyWbRows; }
       if (copyBtn) { copyBtn.style.display = show ? '' : 'none'; copyBtn.disabled = count === 0; }
@@ -13142,22 +13230,38 @@ Rules:
       return out;
     }
 
-    function sendWordbankSelectionToBoard() {
-      const recs = getSelectedOrVisibleWordbankRecords(60);
+    function sendWordbankSelectionToBoard(clusterHops, customSeeds) {
+      let recs = Array.isArray(customSeeds) && customSeeds.length
+        ? customSeeds
+        : getSelectedOrVisibleWordbankRecords(60);
       if (!recs.length) { showToast(t('mdbNoWordsToCheck', 'No words selected or visible to check.'), true); return; }
+      if (clusterHops && window.LexicalGraph) {
+        const g = getLexicalGraph();
+        if (g) {
+          recs = window.LexicalGraph.collectBoardCluster(g, recs, { hops: clusterHops, maxNodes: 60 });
+        }
+      }
+      const payload = recs.map(r => ({
+        word: r.word,
+        root: r.root || '',
+        partOfSpeech: r.partOfSpeech || '',
+        level: r.level || '',
+        theme: r.theme || '',
+        definition: r.definition || '',
+        exampleSentence: r.exampleSentence || '',
+        synonyms: r.synonyms || [],
+        antonyms: r.antonyms || []
+      }));
       try {
-        localStorage.setItem('cmt_board_wordbank_import', JSON.stringify(recs.map(r => ({
-          word: r.word,
-          root: r.root || '',
-          partOfSpeech: r.partOfSpeech || '',
-          level: r.level || '',
-          theme: r.theme || '',
-          definition: r.definition || '',
-          exampleSentence: r.exampleSentence || '',
-          synonyms: r.synonyms || [],
-          antonyms: r.antonyms || []
-        }))));
+        localStorage.setItem('cmt_board_wordbank_import', JSON.stringify(payload));
       } catch (_) {}
+      if (typeof BroadcastChannel !== 'undefined') {
+        try {
+          const bc = new BroadcastChannel('cmt-board-wordbank-import');
+          bc.postMessage({ records: payload });
+          bc.close();
+        } catch (_) {}
+      }
       const q = { importWordbank: '1', words: recs.slice(0, 20).map(r => r.word).join(',') };
       if (window.Desktop && typeof Desktop.openTool === 'function') {
         Desktop.openTool('board.html', { query: q });
@@ -14090,6 +14194,20 @@ Rules:
       batchKey,
       closeBatchPanel,
       getCustomColumns
+    };
+
+    window.MdbLexicalGraphBridge = {
+      S,
+      saveFile,
+      buildSchema,
+      getAllRecords,
+      renderAll,
+      getLexicalGraph,
+      loadFileContent,
+      getTypeDef,
+      t,
+      tFmt,
+      showToast
     };
 
     window.MdbSchemaBridge = {

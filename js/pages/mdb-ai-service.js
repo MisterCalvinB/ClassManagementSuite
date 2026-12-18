@@ -1039,20 +1039,37 @@
     'level', 'cefr', 'partofspeech', 'pos', 'theme', 'category', 'type', 'difficulty', 'section', 'sourcelanguage'
   ]);
 
+  var CONTEXT_PRIORITY_KEYS = [
+    'word', 'sense', 'partOfSpeech', 'pos', 'definition',
+    'french', 'english', 'german', 'italian', 'exampleSentence',
+    'level', 'cefr', 'theme', 'domain', 'register', 'region', 'root'
+  ];
+
   function _buildSingleFieldPlainPrompt(rec, typeKey, fieldKey, fieldDef) {
     var primaryKey = mdbGetPrimaryFieldKey(typeKey);
     var primaryVal = rec[primaryKey] || rec.word || rec.title || rec.english || rec.name || rec.sentence || rec.quote || rec.rule || rec.question || rec.code || rec.label || '';
     var itemLabel = primaryVal ? ('"' + primaryVal + '"') : 'the item';
 
-    var filledEntries = [];
-    Object.keys(rec || {}).forEach(function (k) {
-      if (k.startsWith('_') || k === fieldKey) return;
+    var rawKeys = Object.keys(rec || {}).filter(function (k) {
+      if (k.startsWith('_') || k === fieldKey || k === 'id') return false;
       var v = rec[k];
-      if (v === undefined || v === null || v === '') return;
-      if (Array.isArray(v) && v.length === 0) return;
-      filledEntries.push(k + ': ' + (typeof v === 'object' ? JSON.stringify(v) : String(v)));
+      if (v === undefined || v === null || v === '') return false;
+      if (Array.isArray(v) && v.length === 0) return false;
+      return true;
     });
-    var contextBlock = filledEntries.length > 0 ? ('Context:\n' + filledEntries.slice(0, 6).join('\n') + '\n\n') : '';
+    rawKeys.sort(function (a, b) {
+      var ia = CONTEXT_PRIORITY_KEYS.indexOf(a);
+      var ib = CONTEXT_PRIORITY_KEYS.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return 0;
+    });
+    var filledEntries = rawKeys.slice(0, 8).map(function (k) {
+      var v = rec[k];
+      return k + ': ' + (typeof v === 'object' ? JSON.stringify(v) : String(v));
+    });
+    var contextBlock = filledEntries.length > 0 ? ('Context:\n' + filledEntries.join('\n') + '\n\n') : '';
 
     var systemPrompt = 'You are a concise educational linguistics assistant. Reply with ONLY the requested value on a single line. Do not include quotes, JSON, labels, preambles, or explanations.';
     var userPrompt = '';
@@ -1068,13 +1085,13 @@
       userPrompt = contextBlock + 'Translate ' + itemLabel + ' into ' + langTitle + '.';
     } else if (fieldKey === 'synonyms') {
       systemPrompt = 'You are a precise thesaurus assistant. Reply with ONLY 2 to 4 English synonyms separated by commas. Do NOT output themes, categories, or explanations.';
-      userPrompt = 'Give 2 to 4 English synonyms of ' + itemLabel + '.';
+      userPrompt = contextBlock + 'Give 2 to 4 English synonyms of ' + itemLabel + '.';
     } else if (fieldKey === 'antonyms') {
       systemPrompt = 'You are a precise thesaurus assistant. Reply with ONLY 2 to 4 English antonyms separated by commas. Do NOT output themes, categories, or explanations.';
-      userPrompt = 'Give 2 to 4 English antonyms of ' + itemLabel + '.';
+      userPrompt = contextBlock + 'Give 2 to 4 English antonyms of ' + itemLabel + '.';
     } else if (fieldKey === 'otherForms') {
       systemPrompt = 'You are a precise linguistics assistant. Reply with ONLY related morphological word forms (noun, verb, adjective, adverb) separated by commas. Do NOT output CEFR levels.';
-      userPrompt = 'Give related morphological word forms of ' + itemLabel + '.';
+      userPrompt = contextBlock + 'Give related morphological word forms of ' + itemLabel + '.';
     } else if (fieldKey === 'sourceLanguage') {
       systemPrompt = 'Reply with ONLY the 2-letter ISO 639-1 language code (e.g. en, fr, de, it).';
       userPrompt = 'What is the language code of ' + itemLabel + '?';

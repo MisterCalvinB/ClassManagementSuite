@@ -762,6 +762,22 @@
             );
           }
           break;
+        case 'filter-theme-chip':
+          e.stopPropagation();
+          {
+            const themeVal = el.getAttribute('data-mdb-theme') || '';
+            if (themeVal && typeof S !== 'undefined') {
+              const cur = S.filters['theme'] instanceof Set ? S.filters['theme'] : new Set();
+              if (cur.size === 1 && cur.has(themeVal)) {
+                S.filters['theme'] = new Set();
+              } else {
+                S.filters['theme'] = new Set([themeVal]);
+              }
+              if (typeof renderFilterBar === 'function') renderFilterBar();
+              if (typeof renderTable === 'function') renderTable();
+            }
+          }
+          break;
         case 'dup-rec': duplicateRecord(fi, ri); break;
         case 'copy-to': openCopyToModal(fi, ri); break;
         case 'confirm-del': confirmDel(fi, ri); break;
@@ -812,7 +828,12 @@
           if (typeof window.toggleFlaggedOnlyFilter === 'function') window.toggleFlaggedOnlyFilter();
           break;
         case 'batch-send-board':
+          if (typeof closeBatchPanel === 'function') closeBatchPanel();
           if (typeof window.sendWordbankSelectionToBoard === 'function') window.sendWordbankSelectionToBoard();
+          break;
+        case 'batch-send-board-cluster':
+          if (typeof closeBatchPanel === 'function') closeBatchPanel();
+          if (typeof window.sendWordbankSelectionToBoard === 'function') window.sendWordbankSelectionToBoard(2);
           break;
         case 'batch-send-lt':
           if (typeof window.sendWordbankSelectionToLearningTools === 'function') window.sendWordbankSelectionToLearningTools();
@@ -964,6 +985,14 @@
       rootFamiliesBtn.addEventListener('click', function () {
         if (window.MdbRootMerge && typeof window.MdbRootMerge.openRootFamilyScanner === 'function') {
           window.MdbRootMerge.openRootFamilyScanner();
+        }
+      });
+    }
+    var lexScanBtn = document.getElementById('lex-graph-scanner-btn');
+    if (lexScanBtn) {
+      lexScanBtn.addEventListener('click', function () {
+        if (window.MdbLexicalGraph && typeof window.MdbLexicalGraph.openModal === 'function') {
+          window.MdbLexicalGraph.openModal();
         }
       });
     }

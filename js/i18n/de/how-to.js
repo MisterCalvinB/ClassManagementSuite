@@ -351,7 +351,7 @@
   "ht_db_q7": "Wie füge ich eigene Spalten hinzu oder bearbeite Zellen direkt?",
   "ht_db_a7": "<p>Doppelklicken Sie auf eine Zelle zur direkten Bearbeitung, ziehen Sie Spaltenränder oder klicken Sie auf <strong>+ Spalte</strong>.</p>",
   "ht_db_q8": "Wie verknüpfe ich Einträge toolübergreifend mit Tags?",
-  "ht_db_a8": "<p>Fügen Sie <code>#tags</code> oder Einheiten hinzu, um passende Einträge in Spielen, Stunden- und Test-Editor sofort zu filtern.</p>",
+  "ht_db_a8": "<p>Fügen Sie <code>#tags</code> oder Einheiten hinzu, um passende Einträge in Spielen, Stunden- und Test-Editor sofort zu filtern, oder nutzen Sie <strong>Werkzeuge &rarr; Synonym- &amp; Link-Scanner</strong> sowie die Beziehungs-Chips für Rückverweise und 2-Sprung-Synonyme.</p>",
   "ht_db_q9": "Wie führe ich Stapelbearbeitungen oder KI-Prompts auf mehrere Zeilen aus?",
   "ht_db_a9": "<p>Markieren Sie mehrere Zeilen und öffnen Sie <strong>Stapel</strong>, um gemeinsam zu bearbeiten, Felder zu leeren, <strong>KI-Prüfung</strong> (mit Filter <strong>Nur markierte</strong> und Korrektur-Popover) auszuführen oder Wörter direkt an <strong>Board</strong>, <strong>Learning Tools</strong> und <strong>Test Creator</strong> zu senden.</p>",
   "ht_db_q10": "Wie drucke ich Vokabellisten oder exportiere eine Bank?",

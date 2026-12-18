@@ -222,7 +222,8 @@
       awLoadCustomErrors();
     }
 
-    function scheduleCustomDatabasesInit() {
+    function scheduleCustomDatabasesInit(force = false) {
+      if (force) _customDbInitPromise = null;
       if (_customDbInitPromise) return _customDbInitPromise;
       _customDbInitPromise = (async () => {
         await initCustomDatabases();
@@ -1290,6 +1291,26 @@
       setTimeout(() => {
         scheduleCustomDatabasesInit();
       }, 0);
+
+      // Auto-refresh when Manage Database updates any bank
+      if (typeof BroadcastChannel !== 'undefined' && !window._ltDbSyncInit) {
+        window._ltDbSyncInit = true;
+        try {
+          const ltDbCh = new BroadcastChannel('cmt-databases');
+          let _ltDbRefreshTimer = null;
+          ltDbCh.onmessage = function (ev) {
+            if (!ev || !ev.data || ev.data.type !== 'database-updated') return;
+            if (_ltDbRefreshTimer) clearTimeout(_ltDbRefreshTimer);
+            _ltDbRefreshTimer = setTimeout(async () => {
+              _ltDbRefreshTimer = null;
+              if (ev.data.typeKey === 'wordbanks' && typeof ensureWordDbLoaded === 'function') {
+                await ensureWordDbLoaded(true);
+              }
+              await scheduleCustomDatabasesInit(true);
+            }, 250);
+          };
+        } catch (_) {}
+      }
 
       // Small delay to let vocabBank and pickers initialise first
       setTimeout(() => {
