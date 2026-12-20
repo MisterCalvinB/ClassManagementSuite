@@ -1127,12 +1127,20 @@
     async function boot() {
       initHamburger();
       if (window.applyTranslations) applyTranslations();
+      // Start reading structured grade files immediately in parallel with user bootstrap & reference data
+      const gradesPrefetchPromise = (window.Desktop && Desktop.isElectron())
+        ? loadGradesStructured().catch(err => {
+            console.error('Structured prefetch failed:', err);
+            return null;
+          })
+        : null;
       await Promise.all([
         initializeReferenceData(),
         loadReportOptionsConfigFile(),
-        loadDeletedClassIdsBackupIfNeeded()
+        loadDeletedClassIdsBackupIfNeeded(),
+        gradesPrefetchPromise
       ]);
-      await loadState();
+      await loadState(gradesPrefetchPromise);
       if (syncFromClassGroups()) saveState();
 
       const urlParams = new URLSearchParams(window.location.search);
@@ -1150,7 +1158,7 @@
       } catch (e) {}
       const hasNavTarget = Object.keys(initialParams).length > 0 || !!storedNavParams;
 
-      const backgroundInitPromise = Promise.allSettled([
+      const startBackgroundInit = () => Promise.allSettled([
         syncTestsFromPlanner().then(changed => {
           if (changed && appState.currentScreen === 'classes') renderClasses();
           return changed;
@@ -1163,12 +1171,16 @@
       ]);
 
       if (hasNavTarget) {
-        await backgroundInitPromise;
+        await startBackgroundInit();
       }
 
       wireEvents();
       renderClasses();
       showScreen("classes");
+
+      if (!hasNavTarget) {
+        setTimeout(() => { startBackgroundInit(); }, 0);
+      }
 
       function navigateToTarget(params) {
         if (!params || typeof params !== 'object' || !Array.isArray(appState.classes) || !appState.classes.length) return false;

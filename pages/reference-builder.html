@@ -221,7 +221,7 @@
       <div class="rb-modal-body">
         <div id="rb-custom-types-list" class="rb-custom-types-list"></div>
         <hr class="rb-sep">
-        <h4 data-i18n="rbCreateCustomTypeTitle">Create New Module Type</h4>
+        <h4 id="rb-ctype-form-title" data-i18n="rbCreateCustomTypeTitle">Create New Module Type</h4>
         <label class="rb-label" data-i18n="rbTypeNameLbl">Module Type Name</label>
         <input type="text" id="rb-ctype-name" class="rb-input" placeholder="e.g. Conjugation Box, Lab Safety, Historical Quote" />
         <label class="rb-label" data-i18n="rbAccentColorLbl">Accent Color</label>
@@ -231,8 +231,9 @@
         <button type="button" class="rb-btn rb-btn-sm" data-rb-action="add-ctype-field" data-i18n="rbAddFieldBtn">+ Add Field</button>
       </div>
       <div class="rb-modal-foot">
+        <button type="button" class="rb-btn is-hidden" id="rb-ctype-cancel-edit" data-rb-action="cancel-edit-ctype" data-i18n="rbCancelEditBtn">Cancel Edit</button>
         <button type="button" class="rb-btn" data-rb-action="close-modals" data-i18n="btnClose">Close</button>
-        <button type="button" class="rb-btn rb-btn-sage" data-rb-action="save-custom-type" data-i18n="rbSaveCustomTypeBtn">Save Module Type</button>
+        <button type="button" class="rb-btn rb-btn-sage" id="rb-ctype-save-btn" data-rb-action="save-custom-type" data-i18n="rbSaveCustomTypeBtn">Save Module Type</button>
       </div>
     </div>
   </div>

@@ -2309,10 +2309,16 @@
         unknown.length + ' word' + (unknown.length !== 1 ? 's' : '') +
         ' not in database (out of ' + total + ' unique word' + (total !== 1 ? 's' : '') + ' on the board)';
       document.getElementById('unknown-words-text').value = unknown.join('\n');
+      if (window.BoardAiSuggestions && typeof window.BoardAiSuggestions.syncUnknownWordsModal === 'function') {
+        window.BoardAiSuggestions.syncUnknownWordsModal(section, unknown);
+      }
       document.getElementById('unknown-words-overlay').classList.add('active');
     }
 
     function unknownWordsClose() {
+      if (window.BoardAiSuggestions && typeof window.BoardAiSuggestions.cancelBatch === 'function') {
+        window.BoardAiSuggestions.cancelBatch();
+      }
       document.getElementById('unknown-words-overlay').classList.remove('active');
     }
 

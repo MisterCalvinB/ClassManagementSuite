@@ -97,6 +97,7 @@
   <script src="../js/shared/ai-studio-popover.js"></script>
   <script src="../js/board/board-ai.js"></script>
   <script src="../js/board/board-ai-pickers.js"></script>
+  <script src="../js/board/board-ai-suggestions.js"></script>
   <script src="../js/board/board-wizards.js"></script>
   <script src="../js/board/board-remote.js"></script>
   <script src="../js/board/board-screen-capture.js"></script>
@@ -682,7 +683,18 @@
       <div id="unknown-words-body">
         <p id="unknown-words-info"></p>
         <textarea id="unknown-words-text" readonly spellcheck="false"></textarea>
+        <div id="unknown-words-ai-panel" class="unknown-words-ai-panel" data-dev-feature="aiBoard" style="display:none;">
+          <div class="unknown-words-ai-bar">
+            <span id="unknown-words-ai-status" class="board-ai-suggest-status"></span>
+            <button type="button" class="action-btn btn-sm btn-grey" id="unknown-words-ai-cancel-btn" data-i18n="boardAiSuggestCancel" style="display:none;">Cancel</button>
+          </div>
+          <div id="unknown-words-ai-list" class="unknown-words-ai-list"></div>
+        </div>
         <div id="unknown-words-footer">
+          <button type="button" class="action-btn board-ai-suggest-btn" id="unknown-words-ai-suggest-btn" data-dev-feature="aiBoard" data-i18n-help="boardAiSuggestBtnHelp" data-hover-help="Suggest spelling corrections with AI" style="display:none;">
+            <img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" />
+            <span data-i18n="boardAiSuggestBtn">AI Suggestion</span>
+          </button>
           <button class="action-btn" data-bev-104="1"> Copy</button>
           <button class="action-btn btn-grey" data-bev-105="1">Close</button>
         </div>
@@ -1378,6 +1390,15 @@
           <span id="con-ctx-baseword-tag" class="con-ctx-baseword-tag"></span>
         </div>
         <div id="con-ctx-addbaseword-btn" data-bev-155="1" style="display:inline-flex; align-items:center; gap:4px;"><img src="../assets/icons/plus.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /> <span data-i18n="conCtxAddBaseWord">Add base word</span></div>
+      </div>
+      <!-- AI Suggestion row (shown when node word is not in database & aiBoard is enabled) -->
+      <div id="con-ctx-ai-suggest-wrap" class="board-ai-suggest-wrap" data-dev-feature="aiBoard" style="display:none;">
+        <button type="button" class="board-ai-suggest-btn" id="con-ctx-ai-suggest-btn" data-i18n-help="boardAiSuggestBtnHelp" data-hover-help="Suggest spelling corrections with AI">
+          <img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" />
+          <span data-i18n="boardAiSuggestBtn">AI Suggestion</span>
+        </button>
+        <span id="con-ctx-ai-suggest-status" class="board-ai-suggest-status" style="display:none;"></span>
+        <div id="con-ctx-ai-suggest-chips" class="board-ai-suggest-chips"></div>
       </div>
       <!-- Extract PDF Page Row (shown when node is linked to a PDF file) -->
       <div id="con-ctx-extract-pdf-row" style="display:none; padding:4px 10px 6px; border-bottom:1.5px solid #000; background:#fee2e2;">
@@ -4216,10 +4237,20 @@
           <div id="wn-sp-wordmeta" style="display:none;">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:5px;">
               <div class="wn-sp-wordmeta-head" id="wn-sp-wordmeta-word" style="margin-bottom:0;"></div>
-              <button type="button" class="action-btn btn-sm btn-yellow" id="wn-sp-dict-meta-btn" data-bev-598="1" data-hover-help="Dictionary lookup" data-i18n-help="conLookUpDictionary" style="padding:2px 7px; font-size:0.65rem; font-weight:800; display:inline-flex; align-items:center; gap:4px; text-transform:none; letter-spacing:0; cursor:pointer;">
-                <img src="../assets/icons/dictionary.svg" style="width:13px;height:13px;" alt="" />
-                <span data-i18n="quickDictionary">Dictionary</span>
-              </button>
+              <div style="display:inline-flex; align-items:center; gap:4px;">
+                <button type="button" class="board-ai-suggest-btn board-ai-suggest-btn-sm" id="wn-sp-ai-suggest-btn" data-dev-feature="aiBoard" data-i18n-help="boardAiSuggestBtnHelp" data-hover-help="Suggest spelling corrections with AI" style="display:none;">
+                  <img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" />
+                  <span data-i18n="boardAiSuggestBtn">AI Suggestion</span>
+                </button>
+                <button type="button" class="action-btn btn-sm btn-yellow" id="wn-sp-dict-meta-btn" data-bev-598="1" data-hover-help="Dictionary lookup" data-i18n-help="conLookUpDictionary" style="padding:2px 7px; font-size:0.65rem; font-weight:800; display:inline-flex; align-items:center; gap:4px; text-transform:none; letter-spacing:0; cursor:pointer;">
+                  <img src="../assets/icons/dictionary.svg" style="width:13px;height:13px;" alt="" />
+                  <span data-i18n="quickDictionary">Dictionary</span>
+                </button>
+              </div>
+            </div>
+            <div id="wn-sp-ai-suggest-row" class="board-ai-suggest-row" data-dev-feature="aiBoard" style="display:none;">
+              <span id="wn-sp-ai-suggest-status" class="board-ai-suggest-status" style="display:none;"></span>
+              <div id="wn-sp-ai-suggest-chips" class="board-ai-suggest-chips"></div>
             </div>
             <div class="wn-sp-wordmeta-row" id="wn-sp-wordmeta-ipa-row"><span class="wn-sp-wordmeta-k">IPA</span><span id="wn-sp-wordmeta-ipa"></span>
             </div>

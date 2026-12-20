@@ -39,7 +39,8 @@
     pendingStreamText: null,
     startTime: 0,
     onCancel: null,
-    tokCount: 0
+    tokCount: 0,
+    minimized: false
   };
 
   function _aiPopEls() {
@@ -55,8 +56,32 @@
       stream: document.getElementById('mdb-ai-pop-stream'),
       tok: document.getElementById('mdb-ai-pop-tok'),
       cancelBtn: document.getElementById('mdb-ai-pop-cancel-btn'),
-      closeBtn: document.getElementById('mdb-ai-pop-close-btn')
+      closeBtn: document.getElementById('mdb-ai-pop-close-btn'),
+      minBtn: document.getElementById('mdb-ai-pop-min-btn'),
+      minIcon: document.getElementById('mdb-ai-pop-min-icon')
     };
+  }
+
+  function mdbSetAiProgressPopoverMinimized(minimized) {
+    var els = _aiPopEls();
+    _aiPopState.minimized = Boolean(minimized);
+    if (!els) return;
+    els.root.classList.toggle('is-minimized', _aiPopState.minimized);
+    var label = _aiPopState.minimized
+      ? _t('mdbAiPopRestore', 'Restore')
+      : _t('mdbAiPopMinimize', 'Minimize');
+    if (els.minBtn) {
+      els.minBtn.setAttribute('title', label);
+      els.minBtn.setAttribute('aria-label', label);
+      els.minBtn.setAttribute('aria-expanded', _aiPopState.minimized ? 'false' : 'true');
+    }
+    if (els.minIcon) {
+      els.minIcon.setAttribute('src', _aiPopState.minimized ? '../assets/icons/maximize.svg' : '../assets/icons/minimize.svg');
+    }
+  }
+
+  function mdbToggleAiProgressPopoverMinimized() {
+    mdbSetAiProgressPopoverMinimized(!_aiPopState.minimized);
   }
 
   function _aiPopStopTimers() {
@@ -86,6 +111,7 @@
 
     els.root.classList.remove('hidden', 'is-done', 'is-error');
     els.root.classList.toggle('is-indeterminate', opts.indeterminate !== false);
+    mdbSetAiProgressPopoverMinimized(false);
     if (els.title) els.title.textContent = opts.title || _t('mdbAiPopTitle', 'AI Autofill');
     if (els.status) els.status.textContent = opts.status || _t('mdbAiGenerating', 'Generating...');
     if (els.meta) els.meta.textContent = opts.meta || '';
@@ -938,8 +964,20 @@
       return undefined;
     }
 
-    var strVal = Array.isArray(val) ? val.filter(Boolean).join(', ') : (typeof val === 'object' ? JSON.stringify(val) : String(val));
+    var forceSingle = Boolean(fieldDef && fieldDef._forceSingleString);
+    var strVal;
+    if (Array.isArray(val)) {
+      var nonEmpty = val.map(function (x) { return String(x == null ? '' : x).trim(); }).filter(function (item) { return item && !_isPlaceholderEcho(item); });
+      strVal = forceSingle ? (nonEmpty[0] || '') : nonEmpty.join(', ');
+    } else if (typeof val === 'object') {
+      strVal = JSON.stringify(val);
+    } else {
+      strVal = String(val);
+    }
     strVal = strVal.trim();
+    if (forceSingle && (fieldKey === 'synonyms' || fieldKey === 'antonyms' || fieldKey === 'otherForms')) {
+      strVal = strVal.split(/,\s*|\r?\n/)[0].trim();
+    }
     if (_isPlaceholderEcho(strVal)) return undefined;
     if (fieldKey === 'partOfSpeech' || fieldKey === 'pos') strVal = strVal.toLowerCase();
     return strVal;
@@ -988,7 +1026,7 @@
         fieldInstructions.push('"' + key + '": Translate ' + (primaryVal ? ('"' + primaryVal + '"') : 'the term') + ' into ' + langTitle);
         keySpecs.push('"' + key + '" (string)');
       } else if (key === 'definition') {
-        fieldInstructions.push('"' + key + '": Write a concise 1-sentence pedagogical definition' + (primaryVal ? (' of "' + primaryVal + '"') : ''));
+        fieldInstructions.push('"' + key + '": Write a concise 1-sentence pedagogical definition' + (primaryVal ? (' of "' + primaryVal + '"') : '') + '. Do NOT include the actual word itself in the definition; replace it with "it" or "they" instead');
         keySpecs.push('"' + key + '" (' + (typeDesc === 'array' ? 'array of strings' : 'string') + ')');
       } else if (key === 'exampleSentence') {
         fieldInstructions.push('"' + key + '": Write one natural illustrative sentence using "' + (primaryVal || 'the term') + '"');
@@ -1075,28 +1113,49 @@
     var userPrompt = '';
     var assistantPrefix = '';
 
+    var wantsArray = Boolean(fieldDef && fieldDef.type === 'array');
     if (fieldKey === 'ipa') {
       systemPrompt = 'You are a precise linguistics assistant. Output ONLY the standard English IPA phonetic transcription between slashes, nothing else.';
       userPrompt = contextBlock + 'Give the standard English IPA phonetic transcription of ' + itemLabel + '.';
       assistantPrefix = '/';
     } else if (fieldKey === 'french' || fieldKey === 'german' || fieldKey === 'italian') {
       var langTitle = fieldKey.charAt(0).toUpperCase() + fieldKey.slice(1);
-      systemPrompt = 'You are a precise bilingual dictionary assistant. Reply with ONLY the ' + langTitle + ' translation, nothing else.';
-      userPrompt = contextBlock + 'Translate ' + itemLabel + ' into ' + langTitle + '.';
+      if (wantsArray) {
+        systemPrompt = 'You are a precise bilingual dictionary assistant. Reply with ONLY 1 to 3 ' + langTitle + ' translations separated by commas, nothing else.';
+        userPrompt = contextBlock + 'Translate ' + itemLabel + ' into ' + langTitle + '. Give 1 to 3 accurate equivalents separated by commas.';
+      } else {
+        systemPrompt = 'You are a precise bilingual dictionary assistant. Reply with ONLY the single best ' + langTitle + ' translation, nothing else.';
+        userPrompt = contextBlock + 'Translate ' + itemLabel + ' into ' + langTitle + '.';
+      }
     } else if (fieldKey === 'synonyms') {
-      systemPrompt = 'You are a precise thesaurus assistant. Reply with ONLY 2 to 4 English synonyms separated by commas. Do NOT output themes, categories, or explanations.';
-      userPrompt = contextBlock + 'Give 2 to 4 English synonyms of ' + itemLabel + '.';
+      if (wantsArray) {
+        systemPrompt = 'You are a precise thesaurus assistant. Reply with ONLY 2 to 4 English synonyms separated by commas. Do NOT output themes, categories, or explanations.';
+        userPrompt = contextBlock + 'Give 2 to 4 English synonyms of ' + itemLabel + '.';
+      } else {
+        systemPrompt = 'You are a precise thesaurus assistant. Reply with ONLY 1 single best English synonym. Do NOT output themes, categories, commas, or explanations.';
+        userPrompt = contextBlock + 'Give 1 single best English synonym of ' + itemLabel + '.';
+      }
     } else if (fieldKey === 'antonyms') {
-      systemPrompt = 'You are a precise thesaurus assistant. Reply with ONLY 2 to 4 English antonyms separated by commas. Do NOT output themes, categories, or explanations.';
-      userPrompt = contextBlock + 'Give 2 to 4 English antonyms of ' + itemLabel + '.';
+      if (wantsArray) {
+        systemPrompt = 'You are a precise thesaurus assistant. Reply with ONLY 2 to 4 English antonyms separated by commas. Do NOT output themes, categories, or explanations.';
+        userPrompt = contextBlock + 'Give 2 to 4 English antonyms of ' + itemLabel + '.';
+      } else {
+        systemPrompt = 'You are a precise thesaurus assistant. Reply with ONLY 1 single best English antonym. Do NOT output themes, categories, commas, or explanations.';
+        userPrompt = contextBlock + 'Give 1 single best English antonym of ' + itemLabel + '.';
+      }
     } else if (fieldKey === 'otherForms') {
-      systemPrompt = 'You are a precise linguistics assistant. Reply with ONLY related morphological word forms (noun, verb, adjective, adverb) separated by commas. Do NOT output CEFR levels.';
-      userPrompt = contextBlock + 'Give related morphological word forms of ' + itemLabel + '.';
+      if (wantsArray) {
+        systemPrompt = 'You are a precise linguistics assistant. Reply with ONLY related morphological word forms (noun, verb, adjective, adverb) separated by commas. Do NOT output CEFR levels.';
+        userPrompt = contextBlock + 'Give related morphological word forms of ' + itemLabel + '.';
+      } else {
+        systemPrompt = 'You are a precise linguistics assistant. Reply with ONLY 1 single related morphological word form (noun, verb, adjective, or adverb). Do NOT output CEFR levels or commas.';
+        userPrompt = contextBlock + 'Give 1 related morphological word form of ' + itemLabel + '.';
+      }
     } else if (fieldKey === 'sourceLanguage') {
       systemPrompt = 'Reply with ONLY the 2-letter ISO 639-1 language code (e.g. en, fr, de, it).';
       userPrompt = 'What is the language code of ' + itemLabel + '?';
     } else if (fieldKey === 'definition') {
-      userPrompt = contextBlock + 'Write 1 concise sentence defining ' + itemLabel + '. Start directly with the definition; do NOT write "The definition of...".';
+      userPrompt = contextBlock + 'Write 1 concise sentence defining ' + itemLabel + '. Start directly with the definition; do NOT write "The definition of...". Do NOT include the actual word ' + itemLabel + ' in the definition — replace it with "it" or "they" instead.';
     } else if (fieldKey === 'exampleSentence') {
       userPrompt = contextBlock + 'Write 1 natural sentence using ' + itemLabel + '. Output ONLY the sentence itself; do NOT write "This is an example...".';
     } else if (fieldKey === 'etymology') {
@@ -1112,7 +1171,8 @@
       var extra = allowChoices
         ? (' (Allowed choices: ' + fieldDef.uniqueVals.slice(0, 8).join(', ') + ')')
         : '';
-      userPrompt = contextBlock + 'Provide the "' + fieldKey + '" for ' + itemLabel + extra + '.';
+      var arrHint = wantsArray ? ' If multiple values apply, list them separated by commas.' : '';
+      userPrompt = contextBlock + 'Provide the "' + fieldKey + '" for ' + itemLabel + extra + '.' + arrHint;
     }
 
     return {
@@ -1212,7 +1272,11 @@
             return { ok: false, aborted: true };
           }
           var fKey = scalarAndArrayKeys[fi];
-          var fDef = schema.find(function (f) { return f && f.key === fKey; }) || { key: fKey, type: 'string' };
+          var rawDef = schema.find(function (f) { return f && f.key === fKey; }) || { key: fKey, type: 'string' };
+          var fmtOverride = (options.fieldFormatModes && options.fieldFormatModes[fKey]) || null;
+          var fDef = fmtOverride
+            ? Object.assign({}, rawDef, { type: fmtOverride === 'array' ? 'array' : 'string', _forceSingleString: fmtOverride === 'string' })
+            : rawDef;
           if (typeof options.onFieldProgress === 'function') {
             try {
               options.onFieldProgress({
@@ -1308,7 +1372,11 @@
     var cleanedResult = {};
     requestedFieldKeys.forEach(function (k) {
       if (data[k] !== undefined && data[k] !== null && data[k] !== '') {
-        var fieldDef = schema.find(function (f) { return f && f.key === k; });
+        var rawFieldDef = schema.find(function (f) { return f && f.key === k; }) || { key: k, type: 'string' };
+        var fmtOverride = (options.fieldFormatModes && options.fieldFormatModes[k]) || null;
+        var fieldDef = fmtOverride
+          ? Object.assign({}, rawFieldDef, { type: fmtOverride === 'array' ? 'array' : 'string', _forceSingleString: fmtOverride === 'string' })
+          : rawFieldDef;
         var coerced = _coerceFieldValue(data[k], k, fieldDef);
         if (coerced !== undefined) {
           cleanedResult[k] = coerced;
@@ -1997,6 +2065,7 @@
     var onProgress = options.onProgress || function () {};
     var overwriteMode = options.overwriteMode || 'empty'; // 'empty' | 'all'
     var arrayStrategy = options.arrayStrategy || 'merge'; // 'merge' | 'replace' | 'empty_only'
+    var fieldFormatModes = options.fieldFormatModes || null;
     var schema = (window.S && window.S.schema) || [];
     var typeKey = (window.S && window.S.typeKey) || 'wordbanks';
     var primaryKey = mdbGetPrimaryFieldKey(typeKey);
@@ -2119,6 +2188,7 @@
               var aiRes = await mdbGenerateAiFields(rec, typeKey, remainingForAi, schema, {
                 signal: _batchAbortController ? _batchAbortController.signal : null,
                 promptDownloadIfMissing: i === 0,
+                fieldFormatModes: fieldFormatModes,
                 onToken: function (_tok, partial) {
                   mdbUpdateAiProgressPopover({ incrementToken: true, partialText: partial });
                 }
@@ -3278,7 +3348,10 @@
     updateProgressPopover: mdbUpdateAiProgressPopover,
     finishProgressPopover: mdbFinishAiProgressPopover,
     closeProgressPopover: mdbCloseAiProgressPopover,
-    cancelProgressPopover: mdbCancelAiProgressPopover
+    cancelProgressPopover: mdbCancelAiProgressPopover,
+    setProgressPopoverMinimized: mdbSetAiProgressPopoverMinimized,
+    toggleProgressPopoverMinimized: mdbToggleAiProgressPopoverMinimized,
+    isProgressPopoverMinimized: function () { return Boolean(_aiPopState.minimized); }
   };
 
   global.mdbTriggerFormAiAutofill = mdbTriggerFormAiAutofill;

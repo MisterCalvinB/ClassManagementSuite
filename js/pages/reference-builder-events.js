@@ -214,6 +214,17 @@
       return;
     }
 
+    var ctxModHeader = ev.target.closest('[data-rb-ctx-mod-header]');
+    if (ctxModHeader) {
+      app.closeTopicContextMenu();
+      var mHdr = _findMod(ctxModHeader.getAttribute('data-rb-ctx-mod-header'));
+      if (mHdr) {
+        mHdr.showHeader = mHdr.showHeader === false ? true : false;
+        app.renderChapterWorkspace();
+        app.schedulePreviewUpdate();
+      }
+      return;
+    }
     var ctxModBadge = ev.target.closest('[data-rb-ctx-mod-badge]');
     if (ctxModBadge) {
       var mBg = _findMod(ctxModBadge.getAttribute('data-rb-ctx-mod-badge'));
@@ -519,21 +530,32 @@
         app.state.activeChapterId = newCh.id;
         app.renderEditorAll();
       } else if (act === 'add-ctype-field') {
-        app.state.ctypeFields.push({ key: 'field_' + app.state.ctypeFields.length, defaultLabel: 'New Field', kind: 'richtext' });
+        var uniqKey = 'field_' + Date.now().toString(36).slice(-4) + '_' + app.state.ctypeFields.length;
+        app.state.ctypeFields.push({ key: uniqKey, defaultLabel: 'New Field', kind: 'richtext' });
         app.renderCtypeFields();
+      } else if (act === 'cancel-edit-ctype') {
+        app.resetCtypeForm();
+        app.openTypeBuilderModal(true);
       } else if (act === 'save-custom-type') {
         var cName = document.getElementById('rb-ctype-name').value.trim();
         if (!cName) return;
+        var editId = app.state.editingCtypeId || '';
         var cObj = root.RbModuleTypes.createCustomTypeObj({
+          id: editId || undefined,
           name: cName,
           color: app.state.ctypeColor,
           fields: app.state.ctypeFields
         });
-        app.state.index.customModuleTypes.push(cObj);
+        if (editId) {
+          var existingIdx = app.state.index.customModuleTypes.findIndex(function (c) { return c.id === editId; });
+          if (existingIdx >= 0) app.state.index.customModuleTypes[existingIdx] = cObj;
+          else app.state.index.customModuleTypes.push(cObj);
+        } else {
+          app.state.index.customModuleTypes.push(cObj);
+        }
         await root.RbStore.saveIndex(app.state.index);
-        document.getElementById('rb-ctype-name').value = '';
-        app.state.ctypeFields = [{ key: 'body', defaultLabel: 'Content', kind: 'richtext' }];
-        app.openTypeBuilderModal();
+        app.resetCtypeForm();
+        app.openTypeBuilderModal(true);
         if (app.state.activeManual) app.renderEditorAll();
       }
       return;
@@ -684,7 +706,7 @@
       ch.modules.push({
         id: newModId,
         typeId: tDef.id,
-        title: tDef.defaultName,
+        title: '',
         data: root.RbModuleTypes.createDefaultDataForType(tDef)
       });
       app.renderOutline();
@@ -714,10 +736,20 @@
       app.state.expandedFieldOpts = app.state.expandedFieldOpts || {};
       var nextFOpen = !app.state.expandedFieldOpts[fKeyId];
       app.state.expandedFieldOpts[fKeyId] = nextFOpen;
-      toggleFieldOptsEl.classList.toggle('rb-btn-amber', nextFOpen);
       var fBlock = toggleFieldOptsEl.closest('.rb-field-block');
       var fBar = fBlock && fBlock.querySelector('.rb-field-cust-bar');
       if (fBar) fBar.classList.toggle('is-hidden', !nextFOpen);
+      var fHead = fBlock && fBlock.querySelector('.rb-field-head');
+      var fParts = fKeyId.split('|');
+      var fMod = _findMod(fParts[0]);
+      var fovCur = (fMod && fMod.fieldOverrides && fMod.fieldOverrides[fParts[1]]) || {};
+      var hasFov = !!(fovCur.hidden || (fovCur.style && fovCur.style !== 'default') || fovCur.label || fovCur.customClass);
+      toggleFieldOptsEl.classList.toggle('rb-btn-amber', nextFOpen || hasFov);
+      if (fHead) {
+        var modCardEl = fBlock.closest('.rb-mod-card');
+        var isSingle = modCardEl && modCardEl.querySelectorAll('.rb-field-block').length === 1;
+        fHead.classList.toggle('is-single-field-quiet', !!(isSingle && !nextFOpen && !hasFov));
+      }
       return;
     }
 
@@ -796,6 +828,27 @@
       else app.state.ctypeColor = cParts[1];
       pickColorEl.parentElement.querySelectorAll('.rb-color-swatch').forEach(function (s) { s.classList.remove('is-selected'); });
       pickColorEl.classList.add('is-selected');
+      var customPicker = pickColorEl.parentElement.querySelector('.rb-color-picker');
+      if (customPicker) {
+        customPicker.value = cParts[1];
+        customPicker.classList.remove('is-selected');
+      }
+      return;
+    }
+
+    var editCtypeEl = ev.target.closest('[data-rb-edit-ctype]');
+    if (editCtypeEl) {
+      app.loadCustomTypeForEdit(editCtypeEl.getAttribute('data-rb-edit-ctype'));
+      return;
+    }
+
+    var delCtypeFieldEl = ev.target.closest('[data-rb-ctype-fdel]');
+    if (delCtypeFieldEl) {
+      var fIdxDel = parseInt(delCtypeFieldEl.getAttribute('data-rb-ctype-fdel'), 10);
+      if (app.state.ctypeFields.length > 1 && fIdxDel >= 0) {
+        app.state.ctypeFields.splice(fIdxDel, 1);
+        app.renderCtypeFields();
+      }
       return;
     }
 
@@ -804,7 +857,9 @@
       var cid = delCtypeEl.getAttribute('data-rb-del-ctype');
       app.state.index.customModuleTypes = app.state.index.customModuleTypes.filter(function (c) { return c.id !== cid; });
       await root.RbStore.saveIndex(app.state.index);
-      app.openTypeBuilderModal();
+      if (app.state.editingCtypeId === cid) app.resetCtypeForm();
+      app.openTypeBuilderModal(Boolean(app.state.editingCtypeId));
+      if (app.state.activeManual) app.renderEditorAll();
       return;
     }
 
@@ -1233,9 +1288,26 @@
       if (mSc) { mSc.customClass = t.value; app.schedulePreviewUpdate(); }
       return;
     }
+    if (t.hasAttribute('data-rb-custom-color')) {
+      var ccKind = t.getAttribute('data-rb-custom-color');
+      var ccVal = t.value;
+      if (ccKind === 'subj') app.state.subjColor = ccVal;
+      else app.state.ctypeColor = ccVal;
+      if (t.parentElement) {
+        t.parentElement.querySelectorAll('.rb-color-swatch').forEach(function (s) { s.classList.remove('is-selected'); });
+        t.classList.add('is-selected');
+      }
+      return;
+    }
+
     if (t.hasAttribute('data-rb-mod-style-color')) {
       var mScol = _findMod(t.getAttribute('data-rb-mod-style-color'));
-      if (mScol) { mScol.accentColor = t.value; app.schedulePreviewUpdate(); }
+      if (mScol) {
+        mScol.accentColor = t.value;
+        var scolCard = t.closest('.rb-mod-card');
+        if (scolCard) scolCard.style.borderLeftColor = t.value;
+        app.schedulePreviewUpdate();
+      }
       return;
     }
     if (t.hasAttribute('data-rb-css-name') && app.state.activeManual && app.state.activeManual.customCssList) {
@@ -1259,6 +1331,12 @@
         mFl.fieldOverrides = mFl.fieldOverrides || {};
         mFl.fieldOverrides[flp[1]] = mFl.fieldOverrides[flp[1]] || {};
         mFl.fieldOverrides[flp[1]].label = t.value;
+        var flBlock = t.closest('.rb-field-block');
+        var flName = flBlock && flBlock.querySelector('.rb-field-name');
+        if (flName) {
+          var defLbl = flName.getAttribute('data-rb-default-label') || flp[1];
+          flName.textContent = t.value || defLbl;
+        }
         app.schedulePreviewUpdate();
       }
       return;
@@ -1436,6 +1514,36 @@
       if (mSl) { mSl.layoutStyle = t.value; app.schedulePreviewUpdate(); }
       return;
     }
+    if (t.hasAttribute('data-rb-mod-style-showheader')) {
+      var mSh = _findMod(t.getAttribute('data-rb-mod-style-showheader'));
+      if (mSh) {
+        var nextShowHdr = !!t.checked;
+        mSh.showHeader = nextShowHdr;
+        var shCard = t.closest('.rb-mod-card');
+        if (shCard) {
+          shCard.classList.toggle('is-header-hidden', !nextShowHdr);
+          var noHdrTag = shCard.querySelector('.rb-mod-noheader-tag');
+          if (noHdrTag) noHdrTag.classList.toggle('is-hidden', nextShowHdr);
+        }
+        var shBar = t.closest('.rb-mod-style-bar');
+        if (shBar) {
+          var subOpts = shBar.querySelectorAll('.rb-mod-header-subopt');
+          for (var soi = 0; soi < subOpts.length; soi++) {
+            subOpts[soi].classList.toggle('is-hidden', !nextShowHdr);
+            var subCb = subOpts[soi].querySelector('input');
+            if (subCb) subCb.disabled = !nextShowHdr;
+          }
+          var shBadgeInp = shBar.querySelector('.rb-mod-badge-input');
+          if (shBadgeInp) {
+            var showB = nextShowHdr && mSh.showTypeBadge !== false;
+            shBadgeInp.disabled = !showB;
+            shBadgeInp.classList.toggle('is-hidden', !showB);
+          }
+        }
+        app.schedulePreviewUpdate();
+      }
+      return;
+    }
     if (t.hasAttribute('data-rb-mod-style-showtitle')) {
       var mSt = _findMod(t.getAttribute('data-rb-mod-style-showtitle'));
       if (mSt) { mSt.showTitle = !!t.checked; app.schedulePreviewUpdate(); }
@@ -1443,7 +1551,17 @@
     }
     if (t.hasAttribute('data-rb-mod-style-showbadge')) {
       var mSbg = _findMod(t.getAttribute('data-rb-mod-style-showbadge'));
-      if (mSbg) { mSbg.showTypeBadge = !!t.checked; app.schedulePreviewUpdate(); }
+      if (mSbg) {
+        mSbg.showTypeBadge = !!t.checked;
+        var sbBar = t.closest('.rb-mod-style-bar');
+        var sbInp = sbBar && sbBar.querySelector('.rb-mod-badge-input');
+        if (sbInp) {
+          var showBadgeEff = mSbg.showHeader !== false && mSbg.showTypeBadge;
+          sbInp.disabled = !showBadgeEff;
+          sbInp.classList.toggle('is-hidden', !showBadgeEff);
+        }
+        app.schedulePreviewUpdate();
+      }
       return;
     }
     if (t.hasAttribute('data-rb-css-toggle') && app.state.activeManual && app.state.activeManual.customCssList) {
@@ -1483,6 +1601,12 @@
         mFh.fieldOverrides = mFh.fieldOverrides || {};
         mFh.fieldOverrides[fhp[1]] = mFh.fieldOverrides[fhp[1]] || {};
         mFh.fieldOverrides[fhp[1]].hidden = !!t.checked;
+        var fhBlock = t.closest('.rb-field-block');
+        if (fhBlock) {
+          fhBlock.classList.toggle('is-field-hidden', !!t.checked);
+          var fhTag = fhBlock.querySelector('.rb-field-hidden-tag');
+          if (fhTag) fhTag.classList.toggle('is-hidden', !t.checked);
+        }
         app.schedulePreviewUpdate();
       }
       return;

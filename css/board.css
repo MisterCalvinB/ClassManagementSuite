@@ -19715,6 +19715,157 @@ body.con-anim-paused .con-media-item[class*="con-anim-"]::before {
   display: flex;
   gap: 8px;
   justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+/* --- AI Suggestions for Unknown Words (Light Neobrutalist) --- */
+.board-ai-suggest-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  background: #f5f5f0;
+  border: 2px solid #333333;
+  border-radius: 6px;
+}
+
+.board-ai-suggest-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  margin: 4px 0 6px;
+  background: #f5f5f0;
+  border: 2px solid #333333;
+  border-radius: 6px;
+}
+
+.board-ai-suggest-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 4px 9px;
+  background: #e2c96e;
+  color: #333333;
+  border: 2px solid #333333;
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 #555555;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.board-ai-suggest-btn .btn-icon {
+  width: 13px;
+  height: 13px;
+  margin: 0;
+}
+
+.board-ai-suggest-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+}
+
+.board-ai-suggest-btn:active:not(:disabled) {
+  transform: translate(1px, 1px);
+}
+
+.board-ai-suggest-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.board-ai-suggest-btn-sm {
+  padding: 2px 7px;
+  font-size: 0.65rem;
+  border-radius: 4px;
+  box-shadow: 2px 2px 0 #555555;
+}
+
+.board-ai-suggest-status {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #555555;
+}
+
+.board-ai-suggest-status.is-error {
+  color: #a64444;
+}
+
+.board-ai-suggest-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.board-ai-suggest-chip {
+  padding: 3px 8px;
+  background: #ffffff;
+  color: #333333;
+  border: 2px solid #333333;
+  border-radius: 4px;
+  box-shadow: 2px 2px 0 #555555;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.board-ai-suggest-chip:hover {
+  background: #e2c96e;
+  transform: translate(-1px, -1px);
+}
+
+.board-ai-suggest-chip:active {
+  transform: translate(1px, 1px);
+}
+
+.unknown-words-ai-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+  background: #f5f5f0;
+  border: 2px solid #333333;
+  border-radius: 6px;
+}
+
+.unknown-words-ai-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.unknown-words-ai-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.unknown-ai-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: #ffffff;
+  border: 2px solid #333333;
+  border-radius: 6px;
+}
+
+.unknown-ai-word {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #c96b6b;
+  min-width: 90px;
 }
 
 

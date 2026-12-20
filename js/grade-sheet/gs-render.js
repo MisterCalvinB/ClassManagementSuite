@@ -68,7 +68,7 @@
       updateNavTabs(name);
       const navActions = document.getElementById("gs-nav-actions");
       if (navActions) navActions.classList.toggle("hidden", name !== "classes");
-      if (name === "classes" && typeof renderAllTestsStats === "function") {
+      if (name === "classes" && typeof renderAllTestsStats === "function" && window._gsAllTestsStatsDirty !== false) {
         renderAllTestsStats();
       }
       const savedScroll = _gsScreenScroll[name] || 0;

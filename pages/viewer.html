@@ -1111,28 +1111,45 @@
       gap: 5px;
       max-height: 375px;
     }
-    .doc-search-item {
+    #docSearchPopover .doc-search-item {
       width: 100%;
       text-align: left;
-      background: #ffffff;
-      border: 1.5px solid #cbd5e1;
+      background: var(--card-bg);
+      color: var(--charcoal);
+      border: 1.5px solid var(--border-dark);
       border-radius: var(--radius-md);
       padding: 8px 10px;
       cursor: pointer;
       font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 500;
+      line-height: 1.4;
       display: flex;
       flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-start;
       gap: 4px;
-      transition: background 0.1s ease, border-color 0.1s ease, transform 0.08s ease;
+      box-shadow: none;
+      transition: background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease, transform 0.12s ease;
     }
-    .doc-search-item:hover {
+    #docSearchPopover .doc-search-item:hover {
       background: #fafaf7;
+      color: var(--charcoal);
       border-color: var(--border-dark);
+      box-shadow: var(--shadow-sm);
+      transform: translate(-1px, -1px);
     }
-    .doc-search-item.active {
+    #docSearchPopover .doc-search-item:active {
+      transform: translate(1px, 1px);
+      box-shadow: 1px 1px 0 #888888;
+    }
+    #docSearchPopover .doc-search-item.active,
+    #docSearchPopover .doc-search-item.active:hover {
       background: #fef9e7;
+      color: var(--charcoal);
       border: 2px solid var(--border-dark);
       box-shadow: var(--shadow-sm);
+      transform: none;
     }
     .doc-search-item-top {
       display: flex;

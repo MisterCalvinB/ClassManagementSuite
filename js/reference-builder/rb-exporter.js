@@ -307,8 +307,9 @@
           dynamicCssRules.push('#' + modDomId + ' { border-left-color: ' + effectiveColor + '; }');
         }
 
-        var showTitle = mod.showTitle !== false;
-        var showBadge = mod.showTypeBadge !== undefined ? mod.showTypeBadge : (manual.showTypeBadges !== false);
+        var showHeader = mod.showHeader !== false;
+        var showTitle = showHeader && mod.showTitle !== false;
+        var showBadge = showHeader && (mod.showTypeBadge !== undefined ? mod.showTypeBadge : (manual.showTypeBadges !== false));
         var badgeText = (mod.customTypeLabel != null && mod.customTypeLabel !== '') ? mod.customTypeLabel : tDef.defaultName;
         var data = mod.data || {};
         var bodyParts = [];
@@ -425,7 +426,7 @@
           }
         });
 
-        var headerHtml = (showTitle || showBadge)
+        var headerHtml = (showHeader && (showTitle || showBadge))
           ? ('  <div class="rb-module-header">' +
               (showTitle ? '<h3 class="rb-module-title">' + _escHtml(mod.title || tDef.defaultName) + '</h3>' : '<span></span>') +
               (showBadge ? '<span class="rb-module-type">' + _escHtml(badgeText) + '</span>' : '') +

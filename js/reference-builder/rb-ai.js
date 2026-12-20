@@ -6,7 +6,32 @@
 (function (global) {
   'use strict';
 
-  var AI_MODULE_TYPES = ['definition', 'rule', 'example', 'tip', 'warning', 'procedure', 'table', 'summary'];
+  var AI_MODULE_TYPES = ['definition', 'rule', 'example', 'tip', 'warning', 'procedure', 'table', 'summary', 'custom_block'];
+
+  function _getCustomTypes() {
+    var app = global.RbApp;
+    return (app && app.state && app.state.index && Array.isArray(app.state.index.customModuleTypes))
+      ? app.state.index.customModuleTypes
+      : [];
+  }
+
+  function _describeFieldSchema(f) {
+    if (!f) return 'string';
+    if (f.kind === 'list') return '[string]';
+    if (f.kind === 'keyvalue') return '[{left,right}]';
+    if (f.kind === 'table') return '{headers:[],rows:[[]]}';
+    if (f.kind === 'select' && Array.isArray(f.options) && f.options.length) {
+      return f.options.map(function (o) { return '"' + o + '"'; }).join('|');
+    }
+    return 'string';
+  }
+
+  function _formatTypeSchemaHint(typeDef) {
+    if (!typeDef || !Array.isArray(typeDef.fields) || !typeDef.fields.length) return '';
+    return typeDef.id + ':{' + typeDef.fields.map(function (f) {
+      return '"' + f.key + '":' + _describeFieldSchema(f);
+    }).join(', ') + '}';
+  }
 
   function _t(key, fallback) {
     if (global.i18n && typeof global.i18n.t === 'function') {
@@ -26,8 +51,21 @@
 
   function _normalizeTypeId(raw, allTypes) {
     var val = String(raw || '').trim().toLowerCase();
+    var slug = val.replace(/[\s-]+/g, '_');
     var ids = allTypes.map(function (t) { return t.id; });
     if (ids.indexOf(val) !== -1) return val;
+    if (ids.indexOf(slug) !== -1) return slug;
+    // Match custom module types by display name
+    for (var i = 0; i < allTypes.length; i++) {
+      var t = allTypes[i];
+      if (t && t.isCustom && t.defaultName) {
+        var nameLow = String(t.defaultName).trim().toLowerCase();
+        if (nameLow && (val === nameLow || slug === nameLow.replace(/[\s-]+/g, '_'))) {
+          return t.id;
+        }
+      }
+    }
+    if (val.indexOf('custom') !== -1 || val.indexOf('html') !== -1 || val.indexOf('block') !== -1) return 'custom_block';
     if (val.indexOf('def') !== -1) return 'definition';
     if (val.indexOf('rul') !== -1 || val.indexOf('form') !== -1) return 'rule';
     if (val.indexOf('ex') !== -1) return 'example';
@@ -71,6 +109,15 @@
       });
       if (!data.body && src.content && typeof src.content === 'string') {
         data.body = src.content;
+      }
+      if (typeDef.id === 'custom_block') {
+        var modeVal = String(data.mode || '').trim().toLowerCase();
+        if (modeVal !== 'html' && modeVal !== 'markdown') {
+          data.mode = /<\s*[a-z][\s\S]*>/i.test(String(data.body || '')) ? 'html' : 'markdown';
+        } else {
+          data.mode = modeVal;
+        }
+        if (data.css == null) data.css = '';
       }
     }
 
@@ -142,7 +189,7 @@
     }
     var targetChapterId = targetChapter ? targetChapter.id : (opts.targetChapterId || '');
     var isTargetingExisting = Boolean(targetModule || targetChapter);
-    var customTypes = (app && app.state && app.state.index && app.state.index.customModuleTypes) || [];
+    var customTypes = _getCustomTypes();
     var allTypes = global.RbModuleTypes.getAllTypes(customTypes);
     var typeOptions = allTypes
       .filter(function (t) { return AI_MODULE_TYPES.indexOf(t.id) !== -1 || t.isCustom; })
@@ -275,13 +322,14 @@
         var truncNotice = rawSource.length > 1400 ? _t('aiGenSourceTrimmed', 'Source text trimmed to 1400 chars') : '';
 
         if (mode === 'block') {
+          var liveCustomTypes = _getCustomTypes();
           var mType = values.moduleType || 'definition';
-          var mDef = global.RbModuleTypes.getTypeById(mType, customTypes || []);
+          var mDef = global.RbModuleTypes.getTypeById(mType, liveCustomTypes);
           var customSchemaHint = '';
-          if (mDef && mDef.isCustom && Array.isArray(mDef.fields) && mDef.fields.length) {
-            customSchemaHint = ' Custom type "' + mType + '" data keys: {' + mDef.fields.map(function (f) {
-              return '"' + f.key + '": ' + (f.kind === 'list' ? '[string]' : f.kind === 'keyvalue' ? '[{left,right}]' : f.kind === 'table' ? '{headers:[],rows:[[]]}' : 'string');
-            }).join(', ') + '}.';
+          if (mDef && mDef.isCustom) {
+            customSchemaHint = ' Custom type "' + mType + '" (' + (mDef.defaultName || mType) + ') data keys: ' + _formatTypeSchemaHint(mDef) + '.';
+          } else if (mType === 'custom_block') {
+            customSchemaHint = ' For "custom_block", set data.mode to "markdown" or "html", put the content in data.body, and optional scoped styles in data.css.';
           }
           var userPromptBlock = [
             'Generate 1 reference module of typeId "' + mType + '" in ' + langName + ' on topic: "' + (values.topic || 'Concept') + '".',
@@ -290,16 +338,22 @@
             trimmedSource ? ('Notes:\n' + trimmedSource) : '',
             isStructure
               ? 'STRUCTURE ONLY: Return JSON object { "typeId": "' + mType + '", "title": string }. Leave data empty.'
-              : 'Return JSON object { "typeId": "' + mType + '", "title": string, "data": object } where data matches the type (e.g. definition:{term,body}, rule:{body,exceptions:[]}, example:{body,pairs:[{left,right}]}, procedure:{steps:[],body}, table:{table:{headers:[],rows:[[]]},caption}, tip/warning/summary:{body}).' + customSchemaHint
+              : 'Return JSON object { "typeId": "' + mType + '", "title": string, "data": object } where data matches the type (e.g. definition:{term,body}, rule:{body,exceptions:[]}, example:{body,pairs:[{left,right}]}, procedure:{steps:[],body}, table:{table:{headers:[],rows:[[]]},caption}, tip/warning/summary:{body}, custom_block:{mode:"markdown"|"html",body,css}).' + customSchemaHint
           ].filter(Boolean).join('\n');
           return { systemPrompt: systemPrompt, userPrompt: userPromptBlock, expectObject: true, maxNewTokens: isStructure ? 200 : 750, truncationNotice: truncNotice };
         }
 
+        var fullCustomTypes = _getCustomTypes();
+        var fullCustomHints = fullCustomTypes.map(function (ct) {
+          return (ct.defaultName || ct.id) + ' -> ' + _formatTypeSchemaHint(ct);
+        });
+        fullCustomHints.push('custom_block -> custom_block:{mode:"markdown"|"html",body,css}');
         var modCnt = Math.max(2, Math.min(10, Number(values.moduleCount) || 5));
         var userPromptFull = [
           'Generate a reference ' + (fromLibrary ? 'manual' : 'topic chapter') + ' in ' + langName + ' on: "' + (values.topic || 'Reference') + '".',
           values.level ? ('Target level: ' + values.level) : '',
           'Include ' + modCnt + ' well-structured modules using typeId from: ' + validTypes + '.',
+          (!isStructure && fullCustomHints.length) ? ('Custom module data schemas: ' + fullCustomHints.join('; ') + '.') : '',
           ctxLines.length ? ('Context:\n' + ctxLines.join('\n')) : '',
           trimmedSource ? ('Notes:\n' + trimmedSource) : '',
           isStructure
@@ -346,6 +400,18 @@
           html.push('<div class="cmt-aigen-preview-row"><span>' + (idx + 1) + '. ' + _esc(m.title) + '</span><span class="cmt-aigen-preview-meta">' + _esc(m.typeId) + '</span></div>');
           if (depth !== 'structure' && m.data) {
             var snippet = m.data.term || m.data.body || (Array.isArray(m.data.steps) && m.data.steps[0]) || '';
+            if (!snippet) {
+              var keys = Object.keys(m.data);
+              for (var ki = 0; ki < keys.length; ki++) {
+                var kv = m.data[keys[ki]];
+                if (keys[ki] === 'mode' || keys[ki] === 'css') continue;
+                if (typeof kv === 'string' && kv.trim()) { snippet = kv; break; }
+                if (Array.isArray(kv) && kv.length) {
+                  snippet = typeof kv[0] === 'object' && kv[0] !== null ? (kv[0].left || kv[0].text || '') : String(kv[0]);
+                  if (snippet) break;
+                }
+              }
+            }
             if (snippet) html.push('<div class="cmt-aigen-preview-text">' + _esc(String(snippet).slice(0, 140)) + '</div>');
           } else if (depth === 'structure') {
             html.push('<div class="cmt-aigen-preview-hint">' + _esc(_t('rbAiSkeletonHint', 'Outline only — fill in module content after inserting.')) + '</div>');

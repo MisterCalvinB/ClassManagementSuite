@@ -1271,6 +1271,17 @@
 
     function parseGradeFile(content) {
       try {
+        if (typeof content === 'string') {
+          const trimmed = content.trim();
+          const match = trimmed.match(/^(?:\/\/[^\r\n]*[\r\n]+)*\s*window\.(GRADE_TEST_DATA|GRADE_CLASS)\s*=\s*([\s\S]*?);?\s*$/);
+          if (match) {
+            try {
+              return JSON.parse(match[2]);
+            } catch (_) {
+              // Fall back to JS evaluation for non-strict JSON / legacy files
+            }
+          }
+        }
         const sandbox = {};
         const fn = new Function('window', content);
         fn(sandbox);
@@ -1436,13 +1447,23 @@
 
       const classMap = new Map(); // classId -> class structure
       const foundMaxTestIndex = new Map(); // classId -> { sem1: -1, sem2: -1 }
+      const testFiles = listResult.files.filter(f => f.filename !== '_class.js');
 
-      const classResults = await Promise.all(
-        classFiles.map(cf => Desktop.readByPath('grades', cf.relativePath).then(
-          res => ({ cf, res }),
-          err => ({ cf, err })
-        ))
-      );
+      // Read class metadata and test files in a single parallel IPC batch
+      const [classResults, testResults] = await Promise.all([
+        Promise.all(
+          classFiles.map(cf => Desktop.readByPath('grades', cf.relativePath).then(
+            res => ({ cf, res }),
+            err => ({ cf, err })
+          ))
+        ),
+        Promise.all(
+          testFiles.map(tf => Desktop.readByPath('grades', tf.relativePath).then(
+            res => ({ tf, res }),
+            err => ({ tf, err })
+          ))
+        )
+      ]);
 
       for (const { cf, res, err } of classResults) {
         if (err) {
@@ -1513,13 +1534,15 @@
 
       if (!classMap.size) return null;
 
-      const testFiles = listResult.files.filter(f => f.filename !== '_class.js');
-      const testResults = await Promise.all(
-        testFiles.map(tf => Desktop.readByPath('grades', tf.relativePath).then(
-          res => ({ tf, res }),
-          err => ({ tf, err })
-        ))
-      );
+      const studentMapsByClassId = new Map();
+      const getStudentByIdMap = (cls) => {
+        let map = studentMapsByClassId.get(cls.id);
+        if (!map) {
+          map = new Map(cls.students.map(s => [s.id, s]));
+          studentMapsByClassId.set(cls.id, map);
+        }
+        return map;
+      };
       for (const { tf, res, err } of testResults) {
         if (err) {
           console.warn('loadGradesStructured: failed to read test file', tf.relativePath, err);
@@ -1551,7 +1574,7 @@
           if (testData.testConfig) {
             cls.testConfigs[sem][idx] = testData.testConfig;
           }
-          const studentById = new Map(cls.students.map(s => [s.id, s]));
+          const studentById = getStudentByIdMap(cls);
           for (const result of (testData.results || [])) {
             let student = studentById.get(result.studentId);
             if (!student && result.name) {
@@ -1753,7 +1776,27 @@
       return result;
     }
 
+    let _gsStorageMirrorVersion = 0;
+    function _scheduleLocalStorageMirror() {
+      const ver = ++_gsStorageMirrorVersion;
+      const run = () => {
+        if (ver !== _gsStorageMirrorVersion) return;
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ classes: appState.classes }));
+        } catch (err) {
+          console.warn('Deferred localStorage cache write failed:', err);
+        }
+      };
+      if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(run, { timeout: 2000 });
+      } else {
+        setTimeout(run, 1500);
+      }
+    }
+
     function saveState(targetClassId = null, targetSem = null, targetTestIndex = null) {
+      _gsStorageMirrorVersion++;
+      window._gsAllTestsStatsDirty = true;
       if (window._gsNavDirty) {
         window._gsNavDirty.classes = true;
         window._gsNavDirty.summary = true;
@@ -1866,14 +1909,14 @@
       return { classes };
     }
 
-    async function loadState() {
+    async function loadState(prefetchedStructuredPromise = null) {
       // Try Electron persistence first
       if (window.Desktop && Desktop.isElectron()) {
         try {
-          const structured = await loadGradesStructured();
+          const structured = await (prefetchedStructuredPromise || loadGradesStructured());
           if (structured) {
             appState.classes = deduplicateClasses(filterDeletedClasses(structured.classes));
-            localStorage.setItem(STORAGE_KEY, JSON.stringify({ classes: appState.classes }));
+            _scheduleLocalStorageMirror();
             return;
           }
         } catch (err) {

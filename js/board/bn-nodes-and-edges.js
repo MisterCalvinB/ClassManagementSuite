@@ -4224,6 +4224,9 @@
 
         if (cardBtn) cardBtn.style.display = entries.length > 0 ? '' : 'none';
         conSyncCtxStarBtn(dbWord);
+        if (window.BoardAiSuggestions && typeof window.BoardAiSuggestions.syncNodeCtxUi === 'function') {
+          window.BoardAiSuggestions.syncNodeCtxUi(node, entries.length === 0);
+        }
         return dbWord;
       }
 
@@ -5160,6 +5163,7 @@
       window.conEdgeCtxClose = global.conEdgeCtxClose = conEdgeCtxClose;
       window.conPlaceBoardCtxMenu = global.conPlaceBoardCtxMenu = conPlaceBoardCtxMenu;
       window.conApplyNodeTextEdit = global.conApplyNodeTextEdit = conApplyNodeTextEdit;
+      window.conSyncCtxMenuWordUi = global.conSyncCtxMenuWordUi = conSyncCtxMenuWordUi;
 
     })();
 

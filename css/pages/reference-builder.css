@@ -428,13 +428,29 @@ body {
   align-items: center;
   gap: 8px;
 }
-.rb-mod-badge {
-  font-size: 0.72rem;
-  font-weight: 800;
-  padding: 2px 7px;
-  border: 1.5px solid var(--rb-border);
-  border-radius: 4px;
-  background: var(--rb-bg);
+.rb-mod-card.is-header-hidden .rb-mod-head {
+  opacity: 0.65;
+}
+.rb-mod-card.is-header-hidden .rb-mod-title-input {
+  text-decoration: line-through;
+}
+.rb-mod-card.is-header-hidden:hover .rb-mod-head,
+.rb-mod-card.is-header-hidden:focus-within .rb-mod-head {
+  opacity: 1;
+}
+.rb-mod-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.rb-mod-action-subtle {
+  opacity: 0.35;
+  transition: opacity 0.15s ease;
+}
+.rb-mod-card:hover .rb-mod-action-subtle,
+.rb-mod-card:focus-within .rb-mod-action-subtle {
+  opacity: 1;
 }
 .rb-mod-type-select {
   width: auto;
@@ -548,6 +564,28 @@ body {
   gap: 6px;
   min-height: 24px;
 }
+.rb-field-head.is-single-field-quiet {
+  min-height: 0;
+  height: 0;
+  overflow: visible;
+  justify-content: flex-end;
+}
+.rb-field-head.is-single-field-quiet .rb-field-name,
+.rb-field-head.is-single-field-quiet .rb-field-meta-tag {
+  display: none;
+}
+.rb-field-head.is-single-field-quiet .rb-field-head-actions {
+  position: relative;
+  top: 2px;
+  right: 2px;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.rb-mod-card:hover .rb-field-head.is-single-field-quiet .rb-field-head-actions,
+.rb-field-block:focus-within .rb-field-head.is-single-field-quiet .rb-field-head-actions {
+  opacity: 0.85;
+}
 .rb-field-name {
   font-size: 0.78rem;
   font-weight: 800;
@@ -570,9 +608,16 @@ body {
   gap: 4px;
 }
 .rb-field-opt-btn {
-  padding: 2px 7px;
+  padding: 3px 5px;
   font-size: 0.7rem;
   box-shadow: none;
+  opacity: 0.55;
+  transition: opacity 0.15s ease;
+}
+.rb-field-block:hover .rb-field-opt-btn,
+.rb-field-block:focus-within .rb-field-opt-btn,
+.rb-field-opt-btn.rb-btn-amber {
+  opacity: 1;
 }
 .rb-field-block.is-field-hidden {
   opacity: 0.55;
@@ -715,7 +760,7 @@ body {
 .rb-modal-head h3 { margin: 0; font-size: 1rem; }
 .rb-modal-body { padding: 14px 16px; overflow-y: auto; }
 
-.rb-color-row { display: flex; gap: 8px; margin: 6px 0; }
+.rb-color-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
 .rb-color-swatch {
   width: 26px;
   height: 26px;
@@ -724,6 +769,16 @@ body {
   cursor: pointer;
 }
 .rb-color-swatch.is-selected { box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #222222; }
+.rb-color-picker {
+  width: 32px;
+  height: 26px;
+  padding: 0;
+  border: 2px solid var(--rb-border);
+  border-radius: 6px;
+  background: #ffffff;
+  cursor: pointer;
+}
+.rb-color-picker.is-selected { box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #222222; }
 
 .rb-export-grid {
   display: grid;

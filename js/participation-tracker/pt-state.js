@@ -248,7 +248,8 @@ function savePtColumnsConfig() {
     }, 400);
 }
 
-async function loadPtColumnsConfigFile() {
+async function loadPtColumnsConfigFile(options = {}) {
+    const skipRender = !!(options && options.skipRender);
     if (window.Desktop && typeof Desktop.readJson === 'function') {
         try {
             let parsed = null;
@@ -265,10 +266,12 @@ async function loadPtColumnsConfigFile() {
             if (parsed) {
                 window.PARTICIPATION_TRACKER_CONFIG = parsed;
                 _initPtColumnsState();
-                renderTableHeader('historyTable');
-                renderTableHeader('classOverviewTable');
-                renderTableHeader('studentTable');
-                if (classOverviewData && classOverviewData.length) renderClassOverviewRows();
+                if (!skipRender) {
+                    renderTableHeader('historyTable');
+                    renderTableHeader('classOverviewTable');
+                    renderTableHeader('studentTable');
+                    if (classOverviewData && classOverviewData.length) renderClassOverviewRows();
+                }
             }
         } catch (_) {}
     }
@@ -886,18 +889,94 @@ function getPtStudentDisplayName(rawName) {
 }
 
 
+// Helper: run async mapper with bounded concurrency
+async function _ptMapWithConcurrency(items, concurrency, mapper) {
+    const results = new Array(items.length);
+    if (!items.length) return results;
+    let nextIndex = 0;
+    const workerCount = Math.min(concurrency, items.length);
+    const workers = new Array(workerCount).fill(null).map(async () => {
+        while (nextIndex < items.length) {
+            const idx = nextIndex++;
+            results[idx] = await mapper(items[idx], idx);
+        }
+    });
+    await Promise.all(workers);
+    return results;
+}
+
 // Initialize app
 async function initializeApp() {
     initHamburger();
     if (typeof applyTranslations === 'function') applyTranslations();
+
+    // Check if electron is available early so we can overlap IPC reads with bootstrap
+    ELECTRON_AVAILABLE = !!(window.electronApi && window.electronApi.isElectron);
+
+    // Kick off independent Electron reads immediately in parallel with user bootstrap
+    const colConfigPromise = loadPtColumnsConfigFile({ skipRender: true }).catch(function () {});
+    let listPromise = null;
+    let tombPromise = null;
+    let notesPromise = null;
+    let rulesPromise = null;
+    let presetsPromise = null;
+
+    if (ELECTRON_AVAILABLE && window.Desktop) {
+        listPromise = window.Desktop.listByPath('groupParticipation', '.', {
+            extensions: ['.js'],
+            excludeDirs: ['archived']
+        }).catch(() => null);
+        tombPromise = Desktop.readText('groupParticipation', 'pt-deleted.js').catch(() => null);
+        notesPromise = Desktop.readText('groupParticipation', 'pt-notes.js').catch(() => null);
+        rulesPromise = Desktop.readText('groupParticipation', 'pt-rules.js').catch(() => null);
+        presetsPromise = Desktop.readText('groupParticipation', 'pt-presets.js').catch(() => null);
+    }
+
     await Promise.resolve(window.__ptUserBootstrapPromise).catch(function () {});
+
+    if (typeof CLASS_GROUPS_META === 'undefined' || !CLASS_GROUPS_META || Object.keys(CLASS_GROUPS_META).length === 0 || typeof CLASS_GROUPS_DATA === 'undefined' || !CLASS_GROUPS_DATA) {
+        // Fallback: load from user data folder (class-groups.js is not bundled in the packaged app).
+        if (window.Desktop && typeof Desktop.readText === 'function') {
+            try {
+                const gr = await Desktop.readText('user', 'class-groups.js');
+                if (gr?.ok && gr.content) {
+                    const fn = new Function(gr.content + '; return typeof CLASS_GROUPS_DATA !== "undefined" ? CLASS_GROUPS_DATA : {};');
+                    const parsed = fn();
+                    if (parsed) {
+                        window.CLASS_GROUPS_DATA = parsed;
+                        if (parsed.classGroupsMeta) window.CLASS_GROUPS_META = parsed.classGroupsMeta;
+                    }
+                }
+            } catch (e) { /* ignore */ }
+        }
+    }
+
+    if (typeof PLANNER_CONFIG === 'undefined' || !PLANNER_CONFIG) {
+        if (window.Desktop && typeof Desktop.readText === 'function') {
+            try {
+                const pr = await Desktop.readText('user', 'planner-config.js');
+                if (pr?.ok && pr.content) {
+                    const fn = new Function('window', pr.content + '; return window.PLANNER_CONFIG || null;');
+                    const pcfg = fn({});
+                    if (pcfg) window.PLANNER_CONFIG = pcfg;
+                }
+            } catch (e) { /* ignore */ }
+        }
+    }
+
+    // Paint known class buttons immediately before waiting on session history I/O
+    const hasInitialMeta = (typeof CLASS_GROUPS_META !== 'undefined' && CLASS_GROUPS_META && Object.keys(CLASS_GROUPS_META).length > 0);
+    if (hasInitialMeta) {
+        populateGroups();
+        _initActiveContext();
+    }
+
+    // Wait for column config once so headers render cleanly a single time
+    await colConfigPromise;
     _initPtColumnsState();
     renderTableHeader('historyTable');
     renderTableHeader('classOverviewTable');
     renderTableHeader('studentTable');
-    await loadPtColumnsConfigFile().catch(function () {});
-    // Check if electron is available
-    ELECTRON_AVAILABLE = !!(window.electronApi && window.electronApi.isElectron);
 
     // In a regular browser or file:// launch, cms-db.js is preloaded above.
     // In Electron, load per-class files from class subfolders (new format),
@@ -905,60 +984,69 @@ async function initializeApp() {
     if (ELECTRON_AVAILABLE && window.Desktop) {
         let loaded = false;
         try {
-            const listResult = await window.Desktop.listByPath('groupParticipation', '.', { extensions: ['.js'] });
+            const listResult = await listPromise;
             const subFiles = (listResult?.files || []).filter(f =>
                 f.relativePath &&
                 f.relativePath.includes('/') &&
                 !f.relativePath.toLowerCase().startsWith('archived/')
             );
             if (subFiles.length > 0) {
-                const allSessions = [];
-                const seenIds = new Set();
-                for (const fileInfo of subFiles) {
+                const fileContents = await _ptMapWithConcurrency(subFiles, 16, async (fileInfo) => {
                     try {
                         const result = await window.Desktop.readByPath('groupParticipation', fileInfo.relativePath);
                         if (result && result.ok && result.content) {
-                            const sessions = extractSessionsFromContent(result.content);
-                            for (const s of sessions) {
-                                if (!s || !s.id) continue;
-                                if (seenIds.has(s.id)) {
-                                    const existingSess = allSessions.find(item => item.id === s.id);
-                                    const isSameClass = existingSess && existingSess.activeGroup === s.activeGroup;
-                                    if (isSameClass && typeof areEqualByData === 'function' && areEqualByData(existingSess, s)) {
-                                        continue;
-                                    }
-                                    // Collision on different session or class! Auto-heal with unique timestamp
-                                    let ms = new Date(s.id).getTime();
-                                    if (Number.isNaN(ms)) ms = Date.now();
-                                    let cand = new Date(ms).toISOString();
-                                    while (seenIds.has(cand)) {
-                                        ms += 1;
-                                        cand = new Date(ms).toISOString();
-                                    }
-                                    s.id = cand;
-                                }
-                                // Ensure student IDs within the session are unique
-                                if (s.groups && typeof s.groups === 'object') {
-                                    Object.keys(s.groups).forEach(gName => {
-                                        const grp = s.groups[gName];
-                                        if (Array.isArray(grp)) {
-                                            const stSeen = new Set();
-                                            grp.forEach(st => {
-                                                if (st.id == null || stSeen.has(st.id)) {
-                                                    let nid = Date.now() + Math.random();
-                                                    while (stSeen.has(nid)) nid = Date.now() + Math.random();
-                                                    st.id = nid;
-                                                }
-                                                stSeen.add(st.id);
-                                            });
-                                        }
-                                    });
-                                }
-                                seenIds.add(s.id);
-                                allSessions.push(s);
-                            }
+                            return result.content;
                         }
                     } catch (e) { /* skip unreadable file */ }
+                    return null;
+                });
+
+                const allSessions = [];
+                const seenById = new Map();
+                for (let i = 0; i < fileContents.length; i++) {
+                    const content = fileContents[i];
+                    if (!content) continue;
+                    try {
+                        const sessions = extractSessionsFromContent(content);
+                        for (const s of sessions) {
+                            if (!s || !s.id) continue;
+                            if (seenById.has(s.id)) {
+                                const existingSess = seenById.get(s.id);
+                                const isSameClass = existingSess && existingSess.activeGroup === s.activeGroup;
+                                if (isSameClass && typeof areEqualByData === 'function' && areEqualByData(existingSess, s)) {
+                                    continue;
+                                }
+                                // Collision on different session or class! Auto-heal with unique timestamp
+                                let ms = new Date(s.id).getTime();
+                                if (Number.isNaN(ms)) ms = Date.now();
+                                let cand = new Date(ms).toISOString();
+                                while (seenById.has(cand)) {
+                                    ms += 1;
+                                    cand = new Date(ms).toISOString();
+                                }
+                                s.id = cand;
+                            }
+                            // Ensure student IDs within the session are unique
+                            if (s.groups && typeof s.groups === 'object') {
+                                Object.keys(s.groups).forEach(gName => {
+                                    const grp = s.groups[gName];
+                                    if (Array.isArray(grp)) {
+                                        const stSeen = new Set();
+                                        grp.forEach(st => {
+                                            if (st.id == null || stSeen.has(st.id)) {
+                                                let nid = Date.now() + Math.random();
+                                                while (stSeen.has(nid)) nid = Date.now() + Math.random();
+                                                st.id = nid;
+                                            }
+                                            stSeen.add(st.id);
+                                        });
+                                    }
+                                });
+                            }
+                            seenById.set(s.id, s);
+                            allSessions.push(s);
+                        }
+                    } catch (e) { /* skip unparseable file */ }
                 }
                 if (allSessions.length > 0) {
                     DB_EXPORT.splice(0, DB_EXPORT.length, ...allSessions);
@@ -991,10 +1079,10 @@ async function initializeApp() {
 
     applySessionNormalization('startup');
 
-    // Apply tombstone (deleted sessions) and notes overlay
+    // Apply tombstone (deleted sessions), notes overlay, rules & presets (already fetched in parallel)
     if (ELECTRON_AVAILABLE && window.Desktop) {
+        const [tomb, np, rp, pp] = await Promise.all([tombPromise, notesPromise, rulesPromise, presetsPromise]);
         try {
-            const tomb = await Desktop.readText('groupParticipation', 'pt-deleted.js');
             if (tomb?.ok && tomb.content) {
                 const m = tomb.content.match(/window\.CMS_DELETED_SESSIONS\s*=\s*(\[[\s\S]*?\]);?/);
                 if (m) {
@@ -1008,7 +1096,6 @@ async function initializeApp() {
             }
         } catch (e) {}
         try {
-            const np = await Desktop.readText('groupParticipation', 'pt-notes.js');
             if (np?.ok && np.content) {
                 const m = np.content.match(/window\.CMS_NOTES_PATCH\s*=\s*(\{[\s\S]*\});?\s*$/);
                 if (m) {
@@ -1029,7 +1116,6 @@ async function initializeApp() {
         } catch (e) {}
         try {
             window.CMS_PARTICIPATION_RULES = {};
-            const rp = await Desktop.readText('groupParticipation', 'pt-rules.js');
             if (rp?.ok && rp.content) {
                 const m = rp.content.match(/window\.CMS_PARTICIPATION_RULES\s*=\s*(\{[\s\S]*\});?\s*$/);
                 if (m) {
@@ -1041,7 +1127,6 @@ async function initializeApp() {
         }
         try {
             window.CMS_PARTICIPATION_PRESETS = [];
-            const pp = await Desktop.readText('groupParticipation', 'pt-presets.js');
             if (pp?.ok && pp.content) {
                 const m2 = pp.content.match(/window\.CMS_PARTICIPATION_PRESETS\s*=\s*(\[[\s\S]*\]);?\s*$/);
                 if (m2) {
@@ -1071,46 +1156,22 @@ async function initializeApp() {
         }
     }
 
-
     setupImportHandlers();
     setupEventListeners();
-
-    if (typeof CLASS_GROUPS_META === 'undefined' || !CLASS_GROUPS_META || Object.keys(CLASS_GROUPS_META).length === 0 || typeof CLASS_GROUPS_DATA === 'undefined' || !CLASS_GROUPS_DATA) {
-        // Try loading from user data folder (class-groups.js is not bundled in the packaged app).
-        if (window.Desktop && typeof Desktop.readText === 'function') {
-            try {
-                const gr = await Desktop.readText('user', 'class-groups.js');
-                if (gr?.ok && gr.content) {
-                    const fn = new Function(gr.content + '; return typeof CLASS_GROUPS_DATA !== "undefined" ? CLASS_GROUPS_DATA : {};');
-                    const parsed = fn();
-                    if (parsed) {
-                        window.CLASS_GROUPS_DATA = parsed;
-                        if (parsed.classGroupsMeta) window.CLASS_GROUPS_META = parsed.classGroupsMeta;
-                    }
-                }
-            } catch (e) { /* ignore */ }
-        }
-    }
-
-    if (typeof PLANNER_CONFIG === 'undefined' || !PLANNER_CONFIG) {
-        if (window.Desktop && typeof Desktop.readText === 'function') {
-            try {
-                const pr = await Desktop.readText('user', 'planner-config.js');
-                if (pr?.ok && pr.content) {
-                    const fn = new Function('window', pr.content + '; return window.PLANNER_CONFIG || null;');
-                    const pcfg = fn({});
-                    if (pcfg) window.PLANNER_CONFIG = pcfg;
-                }
-            } catch (e) { /* ignore */ }
-        }
-    }
 
     if (typeof CLASS_GROUPS_META === 'undefined' || !CLASS_GROUPS_META || Object.keys(CLASS_GROUPS_META).length === 0) {
         showMessage(t('ptMsgNoGroups'), 'error');
         return;
     }
 
-    populateGroups();
+    // Re-populate only if session data introduced orphaned/extra groups not in initial CLASS_GROUPS_META
+    const initialButtons = document.querySelectorAll('#groupButtons .group-btn[data-group]');
+    const finalGroups = extractGroupsFromData();
+    const groupsChanged = initialButtons.length !== finalGroups.length ||
+        finalGroups.some((g, idx) => !initialButtons[idx] || initialButtons[idx].dataset.group !== g);
+    if (!hasInitialMeta || groupsChanged) {
+        populateGroups();
+    }
     const urlParams = new URLSearchParams(window.location.search);
     const targetGroup = urlParams.get('group') || urlParams.get('class') || urlParams.get('classId') || urlParams.get('className');
     const targetGroupName = urlParams.get('className');

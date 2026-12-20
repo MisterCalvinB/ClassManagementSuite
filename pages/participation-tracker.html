@@ -54,24 +54,45 @@
                 });
             }
 
-            async function loadUserScript(relPath) {
+            async function readUserScriptContent(relPath) {
                 if (window.Desktop && Desktop.isElectron() && typeof Desktop.readText === 'function') {
                     var result = await Desktop.readText('user', relPath);
                     if (!result || !result.ok) {
                         throw new Error((result && result.error) || ('Missing user/' + relPath));
                     }
-                    injectClassicScript(result.content || '', 'user/' + relPath);
-                    return;
+                    return result.content || '';
                 }
-                await loadScriptBySrc('user/' + relPath);
+                return null;
             }
 
             window.__ptUserBootstrapPromise = (async function () {
-                try { await loadUserScript('class-groups.js'); } catch (e) { console.warn('Failed to load user/class-groups.js:', e); }
-                try { await loadUserScript('config.js'); } catch (e) { console.warn('Failed to load user/config.js:', e); }
-                try { await loadUserScript('planner-config.js'); } catch (e) { /* planner-config may not exist yet */ }
-                try { await loadUserScript('participation-tracker-config.js'); } catch (e) { /* config may not exist yet */ }
-                try { await loadUserScript('students.js'); } catch (e) { /* students.js may not exist yet */ }
+                var scripts = [
+                    { path: 'class-groups.js', warn: true },
+                    { path: 'config.js', warn: true },
+                    { path: 'planner-config.js', warn: false },
+                    { path: 'students.js', warn: false }
+                ];
+                if (window.Desktop && Desktop.isElectron() && typeof Desktop.readText === 'function') {
+                    var results = await Promise.all(scripts.map(function (item) {
+                        return readUserScriptContent(item.path).then(
+                            function (content) { return { item: item, ok: true, content: content }; },
+                            function (err) { return { item: item, ok: false, err: err }; }
+                        );
+                    }));
+                    results.forEach(function (res) {
+                        if (res.ok) {
+                            injectClassicScript(res.content, 'user/' + res.item.path);
+                        } else if (res.item.warn) {
+                            console.warn('Failed to load user/' + res.item.path + ':', res.err);
+                        }
+                    });
+                    return;
+                }
+                await Promise.all(scripts.map(function (item) {
+                    return loadScriptBySrc('user/' + item.path).catch(function (e) {
+                        if (item.warn) console.warn('Failed to load user/' + item.path + ':', e);
+                    });
+                }));
             })();
         })();
         </script>

@@ -231,7 +231,7 @@
           '<div class="rb-list-row">' +
             '<strong>Q' + (qi + 1) + ' (' + _esc(q.kind || 'mcq') + ')</strong>' +
             '<span style="flex:1"></span>' +
-            '<button type="button" class="rb-btn rb-btn-sm rb-btn-rose" data-rb-q-del="' + _esc(modId) + '|' + _esc(fieldKey) + '|' + qi + '">×</button>' +
+            '<button type="button" class="rb-btn rb-btn-sm rb-btn-rose" data-rb-q-del="' + _esc(modId) + '|' + _esc(fieldKey) + '|' + qi + '" title="' + _esc(_t('rbCtxDelQuestion', 'Delete Question')) + '"><img src="../assets/icons/close.svg" class="rb-btn-icon" alt="" /></button>' +
           '</div>' +
           '<input type="text" class="rb-input" placeholder="Question prompt" value="' + _esc(q.prompt || '') + '" data-rb-q-prompt="' + _esc(modId) + '|' + _esc(fieldKey) + '|' + qi + '" />' +
           optsHtml +
@@ -241,21 +241,17 @@
     }).join('');
 
     return (
-      '<div class="rb-field-block">' +
-        qCards +
-        '<div class="rb-list-row">' +
-          '<button type="button" class="rb-btn rb-btn-sm" data-rb-q-add="' + _esc(modId) + '|' + _esc(fieldKey) + '|mcq">+ MCQ</button>' +
-          '<button type="button" class="rb-btn rb-btn-sm" data-rb-q-add="' + _esc(modId) + '|' + _esc(fieldKey) + '|tf">+ True/False</button>' +
-          '<button type="button" class="rb-btn rb-btn-sm" data-rb-q-add="' + _esc(modId) + '|' + _esc(fieldKey) + '|short">+ Short Answer</button>' +
-          '<button type="button" class="rb-btn rb-btn-sm rb-btn-amber" data-rb-q-import="' + _esc(modId) + '|' + _esc(fieldKey) + '">Import CMT Quiz Bank…</button>' +
-        '</div>' +
+      qCards +
+      '<div class="rb-list-row">' +
+        '<button type="button" class="rb-btn rb-btn-sm" data-rb-q-add="' + _esc(modId) + '|' + _esc(fieldKey) + '|mcq">+ MCQ</button>' +
+        '<button type="button" class="rb-btn rb-btn-sm" data-rb-q-add="' + _esc(modId) + '|' + _esc(fieldKey) + '|tf">+ True/False</button>' +
+        '<button type="button" class="rb-btn rb-btn-sm" data-rb-q-add="' + _esc(modId) + '|' + _esc(fieldKey) + '|short">+ Short Answer</button>' +
+        '<button type="button" class="rb-btn rb-btn-sm rb-btn-amber" data-rb-q-import="' + _esc(modId) + '|' + _esc(fieldKey) + '">Import CMT Quiz Bank…</button>' +
       '</div>'
     );
   }
 
-  function _renderModuleField(mod, field, modIdx, totalMods) {
-    var hasPrevMod = typeof modIdx === 'number' && modIdx > 0;
-    var hasNextMod = typeof modIdx === 'number' && typeof totalMods === 'number' && modIdx < totalMods - 1;
+  function _renderModuleField(mod, field, isSingleField) {
     var val = (mod.data && mod.data[field.key] != null) ? mod.data[field.key] : '';
     var fov = (mod.fieldOverrides && mod.fieldOverrides[field.key]) || {};
     var defLabel = _t(field.labelKey, field.defaultLabel || field.key);
@@ -264,35 +260,44 @@
     var curStyle = fov.style || 'default';
     var fieldKeyId = mod.id + '|' + field.key;
     var isOptsOpen = !!(state.expandedFieldOpts && state.expandedFieldOpts[fieldKeyId]);
+    var hasOverride = !!(fov.hidden || curStyle !== 'default' || fov.label || fov.customClass);
+    var isSingleQuiet = !!isSingleField && !hasOverride && !isOptsOpen;
+    var supportsPhrases = field.kind === 'text' || field.kind === 'richtext' || field.kind === 'code_richtext';
     var metaTags =
-      (fov.hidden ? '<span class="rb-field-meta-tag">' + _esc(_t('rbHiddenTag', 'Hidden')) + '</span>' : '') +
-      (curStyle !== 'default' ? '<span class="rb-field-meta-tag">' + _esc(curStyle) + '</span>' : '');
+      '<span class="rb-field-meta-tag rb-field-hidden-tag' + (fov.hidden ? '' : ' is-hidden') + '">' + _esc(_t('rbHiddenTag', 'Hidden')) + '</span>' +
+      (curStyle !== 'default' ? '<span class="rb-field-meta-tag rb-field-style-tag">' + _esc(curStyle) + '</span>' : '');
     var fieldHead =
-      '<div class="rb-field-head">' +
-        '<span class="rb-field-name">' + _esc(curLabel) + '</span>' +
+      '<div class="rb-field-head' + (isSingleQuiet ? ' is-single-field-quiet' : '') + '">' +
+        '<span class="rb-field-name" data-rb-default-label="' + _esc(defLabel) + '">' + _esc(curLabel) + '</span>' +
         metaTags +
         '<span class="rb-field-head-actions">' +
-          '<button type="button" class="rb-btn rb-btn-sm rb-field-opt-btn' + (isOptsOpen ? ' rb-btn-amber' : '') + '" data-rb-toggle-field-opts="' + _esc(fieldKeyId) + '" title="' + _esc(_t('rbFieldOptsTitle', 'Field label, style & phrases')) + '">' + _esc(_t('rbFieldOptsBtn', 'Options')) + '</button>' +
+          '<button type="button" class="rb-btn rb-btn-sm rb-field-opt-btn' + ((isOptsOpen || hasOverride) ? ' rb-btn-amber' : '') + '" data-rb-toggle-field-opts="' + _esc(fieldKeyId) + '" title="' + _esc(_t('rbFieldOptsTitle', 'Field label, style & phrases')) + '"><img src="../assets/icons/settings.svg" class="rb-btn-icon" alt="" /></button>' +
         '</span>' +
       '</div>';
+    var phraseLabelBtns = supportsPhrases
+      ? '<button type="button" class="rb-btn rb-btn-sm" data-rb-phrase-save="' + _esc(fieldKeyId) + '|label" title="' + _esc(_t('rbSaveLabelPhraseTitle', 'Save label phrase')) + '">+Lbl</button>' +
+        '<button type="button" class="rb-btn rb-btn-sm rb-btn-amber" data-rb-phrase-pick="' + _esc(fieldKeyId) + '|label" title="' + _esc(_t('rbReuseLabelPhraseTitle', 'Reuse saved label')) + '"><img src="../assets/icons/chevron-down.svg" class="rb-btn-icon" alt="" /></button>'
+      : '';
+    var phraseValueBtns = supportsPhrases
+      ? '<button type="button" class="rb-btn rb-btn-sm" data-rb-phrase-save="' + _esc(fieldKeyId) + '|value" title="' + _esc(_t('rbSavePhraseTitle', 'Save phrase from this field')) + '">+Phrase</button>' +
+        '<button type="button" class="rb-btn rb-btn-sm rb-btn-sage" data-rb-phrase-pick="' + _esc(fieldKeyId) + '|value" title="' + _esc(_t('rbInsertPhraseTitle', 'Insert saved phrase')) + '">' + _esc(_t('rbPhrasesBtn', 'Phrases')) + '</button>'
+      : '';
     var fieldHeader =
       fieldHead +
       '<div class="rb-field-cust-bar' + (isOptsOpen ? '' : ' is-hidden') + '">' +
-        '<input type="text" class="rb-input rb-field-lbl-input" value="' + _esc(curLabel) + '" placeholder="' + _esc(defLabel) + '" data-rb-fov-label="' + _esc(mod.id) + '|' + _esc(field.key) + '" />' +
-        '<button type="button" class="rb-btn rb-btn-sm" data-rb-phrase-save="' + _esc(mod.id) + '|' + _esc(field.key) + '|label" title="Save label phrase">+Lbl</button>' +
-        '<button type="button" class="rb-btn rb-btn-sm rb-btn-amber" data-rb-phrase-pick="' + _esc(mod.id) + '|' + _esc(field.key) + '|label" title="Reuse saved label">▾</button>' +
-        '<select class="rb-input rb-field-style-sel" data-rb-fov-style="' + _esc(mod.id) + '|' + _esc(field.key) + '">' +
-          '<option value="default" ' + (curStyle === 'default' ? 'selected' : '') + '>Style: Default</option>' +
-          '<option value="highlight" ' + (curStyle === 'highlight' ? 'selected' : '') + '>Style: Highlight</option>' +
-          '<option value="badge" ' + (curStyle === 'badge' ? 'selected' : '') + '>Style: Badge</option>' +
-          '<option value="boxed" ' + (curStyle === 'boxed' ? 'selected' : '') + '>Style: Boxed</option>' +
-          '<option value="muted" ' + (curStyle === 'muted' ? 'selected' : '') + '>Style: Muted</option>' +
+        '<input type="text" class="rb-input rb-field-lbl-input" value="' + _esc(curLabel) + '" placeholder="' + _esc(defLabel) + '" data-rb-fov-label="' + _esc(fieldKeyId) + '" />' +
+        phraseLabelBtns +
+        '<select class="rb-input rb-field-style-sel" data-rb-fov-style="' + _esc(fieldKeyId) + '">' +
+          '<option value="default" ' + (curStyle === 'default' ? 'selected' : '') + '>' + _esc(_t('rbStyleDefault', 'Style: Default')) + '</option>' +
+          '<option value="highlight" ' + (curStyle === 'highlight' ? 'selected' : '') + '>' + _esc(_t('rbStyleHighlight', 'Style: Highlight')) + '</option>' +
+          '<option value="badge" ' + (curStyle === 'badge' ? 'selected' : '') + '>' + _esc(_t('rbStyleBadge', 'Style: Badge')) + '</option>' +
+          '<option value="boxed" ' + (curStyle === 'boxed' ? 'selected' : '') + '>' + _esc(_t('rbStyleBoxed', 'Style: Boxed')) + '</option>' +
+          '<option value="muted" ' + (curStyle === 'muted' ? 'selected' : '') + '>' + _esc(_t('rbStyleMuted', 'Style: Muted')) + '</option>' +
         '</select>' +
-        '<input type="text" class="rb-input rb-field-cls-input" value="' + _esc(fov.customClass || '') + '" placeholder="CSS class" data-rb-fov-cls="' + _esc(mod.id) + '|' + _esc(field.key) + '" />' +
-        '<label class="rb-inline-check"><input type="checkbox" ' + (showLbl ? 'checked' : '') + ' data-rb-fov-showlbl="' + _esc(mod.id) + '|' + _esc(field.key) + '" /> Label</label>' +
-        '<label class="rb-inline-check"><input type="checkbox" ' + (fov.hidden ? 'checked' : '') + ' data-rb-fov-hide="' + _esc(mod.id) + '|' + _esc(field.key) + '" /> Hide</label>' +
-        '<button type="button" class="rb-btn rb-btn-sm" data-rb-phrase-save="' + _esc(mod.id) + '|' + _esc(field.key) + '|value" title="Save phrase from this field">+Phrase</button>' +
-        '<button type="button" class="rb-btn rb-btn-sm rb-btn-sage" data-rb-phrase-pick="' + _esc(mod.id) + '|' + _esc(field.key) + '|value" title="Insert saved phrase">Phrases ▾</button>' +
+        '<input type="text" class="rb-input rb-field-cls-input" value="' + _esc(fov.customClass || '') + '" placeholder="' + _esc(_t('rbCssClassPh', 'CSS class')) + '" data-rb-fov-cls="' + _esc(fieldKeyId) + '" />' +
+        '<label class="rb-inline-check"><input type="checkbox" ' + (showLbl ? 'checked' : '') + ' data-rb-fov-showlbl="' + _esc(fieldKeyId) + '" /> ' + _esc(_t('rbFieldShowLabelLbl', 'Label')) + '</label>' +
+        '<label class="rb-inline-check"><input type="checkbox" ' + (fov.hidden ? 'checked' : '') + ' data-rb-fov-hide="' + _esc(fieldKeyId) + '" /> ' + _esc(_t('rbFieldHideLbl', 'Hide')) + '</label>' +
+        phraseValueBtns +
       '</div>';
     var label = fieldHeader;
     var blockCls = 'rb-field-block' + (fov.hidden ? ' is-field-hidden' : '');
@@ -301,21 +306,21 @@
     if (field.kind === 'select') {
       var opts = Array.isArray(field.options) ? field.options : ['markdown', 'html'];
       innerHtml =
-        '<select class="rb-input" data-rb-field="' + _esc(mod.id) + '|' + _esc(field.key) + '">' +
+        '<select class="rb-input" data-rb-field="' + _esc(fieldKeyId) + '">' +
           opts.map(function (o) {
             var lbl = o === 'html' ? 'Raw HTML' : (o === 'markdown' ? 'Markdown / KaTeX' : o);
             return '<option value="' + _esc(o) + '" ' + (val === o ? 'selected' : '') + '>' + _esc(lbl) + '</option>';
           }).join('') +
         '</select>';
     } else if (field.kind === 'text') {
-      innerHtml = '<input type="text" class="rb-input" value="' + _esc(val) + '" data-rb-field="' + _esc(mod.id) + '|' + _esc(field.key) + '" />';
+      innerHtml = '<input type="text" class="rb-input" value="' + _esc(val) + '" data-rb-field="' + _esc(fieldKeyId) + '" />';
     } else if (field.kind === 'richtext') {
-      innerHtml = '<textarea class="rb-input rb-textarea" data-rb-field="' + _esc(mod.id) + '|' + _esc(field.key) + '">' + _esc(val) + '</textarea>';
+      innerHtml = '<textarea class="rb-input rb-textarea" data-rb-field="' + _esc(fieldKeyId) + '">' + _esc(val) + '</textarea>';
     } else if (field.kind === 'code_richtext' || field.kind === 'code_css') {
       var ph = field.kind === 'code_css'
         ? '/* .custom-box { background: #fef08a; padding: 10px; } */'
         : '<div>...</div> or **Markdown**';
-      innerHtml = '<textarea class="rb-input rb-textarea rb-code-textarea" placeholder="' + _esc(ph) + '" data-rb-field="' + _esc(mod.id) + '|' + _esc(field.key) + '">' + _esc(val) + '</textarea>';
+      innerHtml = '<textarea class="rb-input rb-textarea rb-code-textarea" placeholder="' + _esc(ph) + '" data-rb-field="' + _esc(fieldKeyId) + '">' + _esc(val) + '</textarea>';
     } else if (field.kind === 'list') {
       var arr = Array.isArray(val) ? val : [''];
       innerHtml =
@@ -323,41 +328,37 @@
           var itemText = typeof rawItem === 'object' && rawItem !== null ? (rawItem.text || '') : (rawItem || '');
           var itemIndent = (typeof rawItem === 'object' && rawItem !== null && typeof rawItem.indent === 'number') ? Math.max(0, Math.min(8, rawItem.indent)) : 0;
           return '<div class="rb-list-row" style="padding-left:' + (itemIndent * 22) + 'px">' +
-            '<button type="button" class="rb-btn rb-btn-sm rb-outline-btn" data-rb-list-outdent="' + _esc(mod.id) + '|' + _esc(field.key) + '|' + idx + '" title="Outdent (Shift+Tab)">←</button>' +
-            '<button type="button" class="rb-btn rb-btn-sm rb-outline-btn" data-rb-list-indent="' + _esc(mod.id) + '|' + _esc(field.key) + '|' + idx + '" title="Indent (Tab)">→</button>' +
-            '<input type="text" class="rb-input" value="' + _esc(itemText) + '" data-rb-list-item="' + _esc(mod.id) + '|' + _esc(field.key) + '|' + idx + '" />' +
-            (hasPrevMod ? '<button type="button" class="rb-btn rb-btn-sm rb-outline-btn" data-rb-list-move-mod="' + _esc(mod.id) + '|' + _esc(field.key) + '|' + idx + '|-1" title="' + _esc(_t('rbMoveItemPrevMod', 'Move item to previous module')) + '">↑M</button>' : '') +
-            (hasNextMod ? '<button type="button" class="rb-btn rb-btn-sm rb-outline-btn" data-rb-list-move-mod="' + _esc(mod.id) + '|' + _esc(field.key) + '|' + idx + '|1" title="' + _esc(_t('rbMoveItemNextMod', 'Move item to next module')) + '">↓M</button>' : '') +
-            '<button type="button" class="rb-btn rb-btn-sm rb-btn-rose" data-rb-list-del="' + _esc(mod.id) + '|' + _esc(field.key) + '|' + idx + '">×</button>' +
+            '<button type="button" class="rb-btn rb-btn-sm rb-outline-btn" data-rb-list-outdent="' + _esc(fieldKeyId) + '|' + idx + '" title="Outdent (Shift+Tab)"><img src="../assets/icons/arrow-left.svg" class="rb-btn-icon" alt="" /></button>' +
+            '<button type="button" class="rb-btn rb-btn-sm rb-outline-btn" data-rb-list-indent="' + _esc(fieldKeyId) + '|' + idx + '" title="Indent (Tab)"><img src="../assets/icons/arrow-right.svg" class="rb-btn-icon" alt="" /></button>' +
+            '<input type="text" class="rb-input" value="' + _esc(itemText) + '" data-rb-list-item="' + _esc(fieldKeyId) + '|' + idx + '" />' +
+            '<button type="button" class="rb-btn rb-btn-sm rb-btn-rose" data-rb-list-del="' + _esc(fieldKeyId) + '|' + idx + '" title="' + _esc(_t('rbCtxDelItem', 'Delete Item')) + '"><img src="../assets/icons/close.svg" class="rb-btn-icon" alt="" /></button>' +
           '</div>';
         }).join('') +
-        '<button type="button" class="rb-btn rb-btn-sm" data-rb-list-add="' + _esc(mod.id) + '|' + _esc(field.key) + '">+ Item</button>';
+        '<button type="button" class="rb-btn rb-btn-sm" data-rb-list-add="' + _esc(fieldKeyId) + '">+ Item</button>';
     } else if (field.kind === 'keyvalue') {
       var pairs = Array.isArray(val) ? val : [{ left: '', right: '' }];
       innerHtml =
         pairs.map(function (p, idx) {
           return '<div class="rb-kv-row">' +
-            '<input type="text" class="rb-input" placeholder="Key / Prompt" value="' + _esc(p.left || '') + '" data-rb-kv="' + _esc(mod.id) + '|' + _esc(field.key) + '|' + idx + '|left" />' +
-            '<input type="text" class="rb-input" placeholder="Value / Analysis" value="' + _esc(p.right || '') + '" data-rb-kv="' + _esc(mod.id) + '|' + _esc(field.key) + '|' + idx + '|right" />' +
-            (hasPrevMod ? '<button type="button" class="rb-btn rb-btn-sm rb-outline-btn" data-rb-kv-move-mod="' + _esc(mod.id) + '|' + _esc(field.key) + '|' + idx + '|-1" title="' + _esc(_t('rbMoveItemPrevMod', 'Move item to previous module')) + '">↑M</button>' : '') +
-            (hasNextMod ? '<button type="button" class="rb-btn rb-btn-sm rb-outline-btn" data-rb-kv-move-mod="' + _esc(mod.id) + '|' + _esc(field.key) + '|' + idx + '|1" title="' + _esc(_t('rbMoveItemNextMod', 'Move item to next module')) + '">↓M</button>' : '') +
-            '<button type="button" class="rb-btn rb-btn-sm rb-btn-rose" data-rb-kv-del="' + _esc(mod.id) + '|' + _esc(field.key) + '|' + idx + '">×</button>' +
+            '<input type="text" class="rb-input" placeholder="Key / Prompt" value="' + _esc(p.left || '') + '" data-rb-kv="' + _esc(fieldKeyId) + '|' + idx + '|left" />' +
+            '<input type="text" class="rb-input" placeholder="Value / Analysis" value="' + _esc(p.right || '') + '" data-rb-kv="' + _esc(fieldKeyId) + '|' + idx + '|right" />' +
+            '<button type="button" class="rb-btn rb-btn-sm rb-btn-rose" data-rb-kv-del="' + _esc(fieldKeyId) + '|' + idx + '" title="' + _esc(_t('rbCtxDelRow', 'Delete Row')) + '"><img src="../assets/icons/close.svg" class="rb-btn-icon" alt="" /></button>' +
           '</div>';
         }).join('') +
-        '<button type="button" class="rb-btn rb-btn-sm" data-rb-kv-add="' + _esc(mod.id) + '|' + _esc(field.key) + '">+ Row</button>';
+        '<button type="button" class="rb-btn rb-btn-sm" data-rb-kv-add="' + _esc(fieldKeyId) + '">+ Row</button>';
     } else if (field.kind === 'table') {
       var tbl = (val && Array.isArray(val.headers)) ? val : { headers: ['Col 1', 'Col 2'], rows: [['', '']] };
       innerHtml =
         '<div class="rb-list-row">' +
-          '<input type="text" class="rb-input" value="' + _esc(tbl.headers.join(' | ')) + '" data-rb-tbl-headers="' + _esc(mod.id) + '|' + _esc(field.key) + '" placeholder="Headers separated by |" />' +
+          '<input type="text" class="rb-input" value="' + _esc(tbl.headers.join(' | ')) + '" data-rb-tbl-headers="' + _esc(fieldKeyId) + '" placeholder="Headers separated by |" />' +
         '</div>' +
         (tbl.rows || []).map(function (r, ri) {
           return '<div class="rb-list-row">' +
-            '<input type="text" class="rb-input" value="' + _esc((r || []).join(' | ')) + '" data-rb-tbl-row="' + _esc(mod.id) + '|' + _esc(field.key) + '|' + ri + '" placeholder="Cells separated by |" />' +
-            '<button type="button" class="rb-btn rb-btn-sm rb-btn-rose" data-rb-tbl-del="' + _esc(mod.id) + '|' + _esc(field.key) + '|' + ri + '">×</button>' +
+            '<input type="text" class="rb-input" value="' + _esc((r || []).join(' | ')) + '" data-rb-tbl-row="' + _esc(fieldKeyId) + '|' + ri + '" placeholder="Cells separated by |" />' +
+            '<button type="button" class="rb-btn rb-btn-sm rb-btn-rose" data-rb-tbl-del="' + _esc(fieldKeyId) + '|' + ri + '" title="' + _esc(_t('rbCtxDelRow', 'Delete Row')) + '"><img src="../assets/icons/close.svg" class="rb-btn-icon" alt="" /></button>' +
           '</div>';
         }).join('') +
-        '<button type="button" class="rb-btn rb-btn-sm" data-rb-tbl-add="' + _esc(mod.id) + '|' + _esc(field.key) + '">+ Row</button>';
+        '<button type="button" class="rb-btn rb-btn-sm" data-rb-tbl-add="' + _esc(fieldKeyId) + '">+ Row</button>';
     } else if (field.kind === 'media') {
       var mObj = (val && typeof val === 'object') ? val : { src: '' };
       var preview = '';
@@ -368,8 +369,8 @@
       }
       innerHtml =
         '<div class="rb-list-row">' +
-          '<input type="text" class="rb-input" placeholder="URL or local file" value="' + _esc(mObj.fileName || mObj.src || '') + '" data-rb-media-src="' + _esc(mod.id) + '|' + _esc(field.key) + '" />' +
-          '<button type="button" class="rb-btn rb-btn-sm rb-btn-amber" data-rb-media-pick="' + _esc(mod.id) + '|' + _esc(field.key) + '|' + _esc(field.mediaKind || 'image') + '">Browse…</button>' +
+          '<input type="text" class="rb-input" placeholder="URL or local file" value="' + _esc(mObj.fileName || mObj.src || '') + '" data-rb-media-src="' + _esc(fieldKeyId) + '" />' +
+          '<button type="button" class="rb-btn rb-btn-sm rb-btn-amber" data-rb-media-pick="' + _esc(fieldKeyId) + '|' + _esc(field.mediaKind || 'image') + '">Browse…</button>' +
         '</div>' + preview;
     } else if (field.kind === 'quiz') {
       innerHtml = _renderQuizFieldHtml(mod.id, field.key, val);
@@ -380,12 +381,12 @@
           links.map(function (lnk, li) {
             return '<span class="rb-chip">' +
               '<a href="#" data-rb-open-urn="' + _esc(lnk.urn) + '">' + _esc(lnk.label || lnk.urn) + '</a> ' +
-              '<button type="button" class="rb-btn rb-btn-sm" data-rb-link-del="' + _esc(mod.id) + '|' + _esc(field.key) + '|' + li + '">×</button>' +
+              '<button type="button" class="rb-btn rb-btn-sm" data-rb-link-del="' + _esc(fieldKeyId) + '|' + li + '" title="' + _esc(_t('rbCtxDelItem', 'Delete Item')) + '"><img src="../assets/icons/close.svg" class="rb-btn-icon" alt="" /></button>' +
             '</span>';
           }).join('') +
         '</div>' +
         '<div class="rb-list-row">' +
-          '<button type="button" class="rb-btn rb-btn-sm rb-btn-slate" data-rb-link-pick="' + _esc(mod.id) + '|' + _esc(field.key) + '">+ Link CMT Tool / Resource</button>' +
+          '<button type="button" class="rb-btn rb-btn-sm rb-btn-slate" data-rb-link-pick="' + _esc(fieldKeyId) + '">+ Link CMT Tool / Resource</button>' +
         '</div>';
     }
     return innerHtml ? ('<div class="' + blockCls + '">' + label + innerHtml + '</div>') : '';
@@ -417,12 +418,18 @@
     var chIdx = chapters.findIndex(function (c) { return c.id === ch.id; });
     listEl.innerHTML = mods.map(function (mod, idx) {
       var tDef = root.RbModuleTypes.getTypeById(mod.typeId, customTypes);
-      var fieldsHtml = (tDef.fields || []).map(function (f) {
-        return _renderModuleField(mod, f, idx, mods.length);
+      var modFields = Array.isArray(tDef.fields) ? tDef.fields : [];
+      var isSingleField = modFields.length === 1;
+      var fieldsHtml = modFields.map(function (f) {
+        return _renderModuleField(mod, f, isSingleField);
       }).join('');
       var modLayout = mod.layoutStyle || tDef.styleVariant || 'callout';
       var modColor = mod.accentColor || tDef.color || '#5b8fcc';
       var isModStyleOpen = !!(state.expandedModStyles && state.expandedModStyles[mod.id]);
+      var showHeader = mod.showHeader !== false;
+      var showBadge = mod.showTypeBadge !== false;
+      var showHeaderSub = showHeader;
+      var typeName = _t(tDef.nameKey, tDef.defaultName);
       var typeOptionsHtml = allTypes.map(function (t) {
         var sel = t.id === mod.typeId ? 'selected' : '';
         return '<option value="' + _esc(t.id) + '" ' + sel + '>' + _esc(_t(t.nameKey, t.defaultName)) + '</option>';
@@ -432,33 +439,37 @@
         (chIdx > 0 ? '<option value="__move_prev_chapter__">' + _esc(_t('rbMoveToPrevTopic', '← Move to Previous Topic')) + '</option>' : '') +
         (chIdx >= 0 && chIdx < chapters.length - 1 ? '<option value="__move_next_chapter__">' + _esc(_t('rbMoveToNextTopic', '→ Move to Next Topic')) + '</option>' : '');
       return (
-        '<section class="rb-mod-card" id="rb-editor-mod-' + _esc(mod.id) + '" style="border-left:6px solid ' + _esc(modColor) + '">' +
+        '<section class="rb-mod-card' + (showHeader ? '' : ' is-header-hidden') + '" id="rb-editor-mod-' + _esc(mod.id) + '" style="border-left:6px solid ' + _esc(modColor) + '">' +
           '<div class="rb-mod-head">' +
             '<select class="rb-input rb-mod-type-select" data-rb-mod-type-change="' + _esc(mod.id) + '" title="' + _esc(_t('rbChangeModuleTypeTitle', 'Change module type or hierarchy')) + '">' +
               '<optgroup label="' + _esc(_t('rbOptGroupTypes', 'Module Type')) + '">' + typeOptionsHtml + '</optgroup>' +
               '<optgroup label="' + _esc(_t('rbOptGroupHierarchy', 'Hierarchy')) + '">' + hierOptionsHtml + '</optgroup>' +
             '</select>' +
-            '<input type="text" class="rb-input rb-mod-title-input" value="' + _esc(mod.title || '') + '" placeholder="Module title" data-rb-mod-title="' + _esc(mod.id) + '" />' +
-            '<button type="button" class="rb-btn rb-btn-sm rb-btn-amber" data-rb-mod-ai="' + _esc(mod.id) + '" data-dev-feature="aiReferenceBuilder" title="' + _esc(_t('rbAiFillModuleBtnTitle', 'Fill module with AI')) + '"><img src="../assets/icons/sparkles.svg" class="rb-btn-icon" alt="" /></button>' +
-            '<button type="button" class="rb-btn rb-btn-sm' + (isModStyleOpen ? ' rb-btn-amber' : '') + '" data-rb-toggle-mod-style="' + _esc(mod.id) + '" title="' + _esc(_t('rbModStyleToggleTitle', 'Module layout & style options')) + '"><img src="../assets/icons/palette.svg" class="rb-btn-icon" alt="" /></button>' +
-            '<button type="button" class="rb-btn rb-btn-sm" data-rb-mod-dup="' + idx + '" title="' + _esc(_t('rbDuplicateModuleTitle', 'Duplicate module')) + '"><img src="../assets/icons/copy.svg" class="rb-btn-icon" alt="" /></button>' +
-            '<button type="button" class="rb-btn rb-btn-sm" data-rb-mod-up="' + idx + '" title="Move up">↑</button>' +
-            '<button type="button" class="rb-btn rb-btn-sm" data-rb-mod-down="' + idx + '" title="Move down">↓</button>' +
-            '<button type="button" class="rb-btn rb-btn-sm rb-btn-rose" data-rb-mod-del="' + idx + '" title="Delete">×</button>' +
+            '<input type="text" class="rb-input rb-mod-title-input" value="' + _esc(mod.title || '') + '" placeholder="' + _esc(typeName) + '" data-rb-mod-title="' + _esc(mod.id) + '" />' +
+            '<span class="rb-field-meta-tag rb-mod-noheader-tag' + (showHeader ? ' is-hidden' : '') + '">' + _esc(_t('rbNoHeaderTag', 'No Header')) + '</span>' +
+            '<div class="rb-mod-head-actions">' +
+              '<button type="button" class="rb-btn rb-btn-sm rb-btn-amber rb-mod-action-subtle" data-rb-mod-ai="' + _esc(mod.id) + '" data-dev-feature="aiReferenceBuilder" title="' + _esc(_t('rbAiFillModuleBtnTitle', 'Fill module with AI')) + '"><img src="../assets/icons/sparkles.svg" class="rb-btn-icon" alt="" /></button>' +
+              '<button type="button" class="rb-btn rb-btn-sm' + (isModStyleOpen ? ' rb-btn-amber' : ' rb-mod-action-subtle') + '" data-rb-toggle-mod-style="' + _esc(mod.id) + '" title="' + _esc(_t('rbModStyleToggleTitle', 'Module layout & style options')) + '"><img src="../assets/icons/palette.svg" class="rb-btn-icon" alt="" /></button>' +
+              '<button type="button" class="rb-btn rb-btn-sm rb-mod-action-subtle" data-rb-mod-dup="' + idx + '" title="' + _esc(_t('rbDuplicateModuleTitle', 'Duplicate module')) + '"><img src="../assets/icons/copy.svg" class="rb-btn-icon" alt="" /></button>' +
+              '<button type="button" class="rb-btn rb-btn-sm rb-mod-action-subtle" data-rb-mod-up="' + idx + '" title="' + _esc(_t('rbCtxMoveUp', 'Move Up')) + '"><img src="../assets/icons/arrow-up.svg" class="rb-btn-icon" alt="" /></button>' +
+              '<button type="button" class="rb-btn rb-btn-sm rb-mod-action-subtle" data-rb-mod-down="' + idx + '" title="' + _esc(_t('rbCtxMoveDown', 'Move Down')) + '"><img src="../assets/icons/arrow-down.svg" class="rb-btn-icon" alt="" /></button>' +
+              '<button type="button" class="rb-btn rb-btn-sm rb-btn-rose rb-mod-action-subtle" data-rb-mod-del="' + idx + '" title="' + _esc(_t('rbCtxDelModule', 'Delete Module')) + '"><img src="../assets/icons/close.svg" class="rb-btn-icon" alt="" /></button>' +
+            '</div>' +
           '</div>' +
           '<div class="rb-mod-style-bar' + (isModStyleOpen ? '' : ' is-hidden') + '">' +
-            '<input type="text" class="rb-input" value="' + _esc(mod.customTypeLabel || '') + '" placeholder="Custom badge label" data-rb-mod-style-badge="' + _esc(mod.id) + '" />' +
+            '<input type="text" class="rb-input rb-mod-badge-input' + ((showHeaderSub && showBadge) ? '' : ' is-hidden') + '" value="' + _esc(mod.customTypeLabel || '') + '" placeholder="' + _esc(_t('rbCustomBadgePh', 'Custom badge label')) + '" data-rb-mod-style-badge="' + _esc(mod.id) + '"' + ((showHeaderSub && showBadge) ? '' : ' disabled') + ' />' +
             '<select class="rb-input" data-rb-mod-style-layout="' + _esc(mod.id) + '">' +
-              '<option value="callout" ' + (modLayout === 'callout' ? 'selected' : '') + '>Layout: Callout</option>' +
-              '<option value="card" ' + (modLayout === 'card' ? 'selected' : '') + '>Layout: Card</option>' +
-              '<option value="banner" ' + (modLayout === 'banner' ? 'selected' : '') + '>Layout: Banner</option>' +
-              '<option value="minimal" ' + (modLayout === 'minimal' ? 'selected' : '') + '>Layout: Minimal</option>' +
-              '<option value="plain" ' + (modLayout === 'plain' ? 'selected' : '') + '>Layout: Plain</option>' +
+              '<option value="callout" ' + (modLayout === 'callout' ? 'selected' : '') + '>' + _esc(_t('rbLayoutCallout', 'Layout: Callout')) + '</option>' +
+              '<option value="card" ' + (modLayout === 'card' ? 'selected' : '') + '>' + _esc(_t('rbLayoutCard', 'Layout: Card')) + '</option>' +
+              '<option value="banner" ' + (modLayout === 'banner' ? 'selected' : '') + '>' + _esc(_t('rbLayoutBanner', 'Layout: Banner')) + '</option>' +
+              '<option value="minimal" ' + (modLayout === 'minimal' ? 'selected' : '') + '>' + _esc(_t('rbLayoutMinimal', 'Layout: Minimal')) + '</option>' +
+              '<option value="plain" ' + (modLayout === 'plain' ? 'selected' : '') + '>' + _esc(_t('rbLayoutPlain', 'Layout: Plain')) + '</option>' +
             '</select>' +
-            '<input type="text" class="rb-input" value="' + _esc(mod.customClass || '') + '" placeholder="CSS class" data-rb-mod-style-cls="' + _esc(mod.id) + '" />' +
-            '<input type="color" value="' + _esc(modColor) + '" title="Accent color" data-rb-mod-style-color="' + _esc(mod.id) + '" />' +
-            '<label class="rb-inline-check"><input type="checkbox" ' + (mod.showTitle !== false ? 'checked' : '') + ' data-rb-mod-style-showtitle="' + _esc(mod.id) + '" /> Title</label>' +
-            '<label class="rb-inline-check"><input type="checkbox" ' + (mod.showTypeBadge !== false ? 'checked' : '') + ' data-rb-mod-style-showbadge="' + _esc(mod.id) + '" /> Badge</label>' +
+            '<input type="text" class="rb-input" value="' + _esc(mod.customClass || '') + '" placeholder="' + _esc(_t('rbCssClassPh', 'CSS class')) + '" data-rb-mod-style-cls="' + _esc(mod.id) + '" />' +
+            '<input type="color" value="' + _esc(modColor) + '" title="' + _esc(_t('rbAccentColorTitle', 'Accent color')) + '" data-rb-mod-style-color="' + _esc(mod.id) + '" />' +
+            '<label class="rb-inline-check"><input type="checkbox" ' + (showHeader ? 'checked' : '') + ' data-rb-mod-style-showheader="' + _esc(mod.id) + '" /> ' + _esc(_t('rbShowHeaderLbl', 'Header')) + '</label>' +
+            '<label class="rb-inline-check rb-mod-header-subopt' + (showHeaderSub ? '' : ' is-hidden') + '"><input type="checkbox" ' + (mod.showTitle !== false ? 'checked' : '') + ' data-rb-mod-style-showtitle="' + _esc(mod.id) + '"' + (showHeaderSub ? '' : ' disabled') + ' /> ' + _esc(_t('rbShowTitleLbl', 'Title')) + '</label>' +
+            '<label class="rb-inline-check rb-mod-header-subopt' + (showHeaderSub ? '' : ' is-hidden') + '"><input type="checkbox" ' + (showBadge ? 'checked' : '') + ' data-rb-mod-style-showbadge="' + _esc(mod.id) + '"' + (showHeaderSub ? '' : ' disabled') + ' /> ' + _esc(_t('rbShowBadgeLbl', 'Badge')) + '</label>' +
           '</div>' +
           fieldsHtml +
         '</section>'
@@ -640,10 +651,13 @@
   function _renderColorRow(containerId, selected, kind) {
     var wrap = _el(containerId);
     if (!wrap) return;
+    var normSel = String(selected || '#5b8fcc').toLowerCase();
+    var inPalette = root.RbModuleTypes.ACCENT_PALETTE.some(function (c) { return c.toLowerCase() === normSel; });
     wrap.innerHTML = root.RbModuleTypes.ACCENT_PALETTE.map(function (c) {
-      var cls = c === selected ? 'rb-color-swatch is-selected' : 'rb-color-swatch';
-      return '<button type="button" class="' + cls + '" style="background:' + c + '" data-rb-pick-color="' + kind + '|' + c + '"></button>';
-    }).join('');
+      var cls = c.toLowerCase() === normSel ? 'rb-color-swatch is-selected' : 'rb-color-swatch';
+      return '<button type="button" class="' + cls + '" style="background:' + c + '" data-rb-pick-color="' + kind + '|' + c + '" title="' + _esc(c) + '"></button>';
+    }).join('') +
+      '<input type="color" class="rb-color-picker' + (inPalette ? '' : ' is-selected') + '" value="' + _esc(/^#[0-9a-f]{6}$/i.test(normSel) ? normSel : '#5b8fcc') + '" data-rb-custom-color="' + _esc(kind) + '" title="' + _esc(_t('rbAccentColorTitle', 'Accent color')) + '" />';
     if (root.DevFeatures && typeof root.DevFeatures.applyVisibility === 'function') {
       root.DevFeatures.applyVisibility(wrap);
     }
@@ -668,15 +682,60 @@
     _el('rb-manual-modal').classList.remove('is-hidden');
   }
 
-  function openTypeBuilderModal() {
+  function resetCtypeForm() {
+    state.editingCtypeId = '';
+    state.ctypeColor = '#e2c96e';
+    state.ctypeFields = [{ key: 'body', defaultLabel: 'Content', kind: 'richtext' }];
+    var nameEl = _el('rb-ctype-name');
+    if (nameEl) nameEl.value = '';
+  }
+
+  function loadCustomTypeForEdit(ctypeId) {
+    var customs = (state.index && state.index.customModuleTypes) || [];
+    var ct = customs.find(function (c) { return c.id === ctypeId; });
+    if (!ct) return;
+    state.editingCtypeId = ct.id;
+    state.ctypeColor = ct.color || '#e2c96e';
+    state.ctypeFields = Array.isArray(ct.fields) && ct.fields.length
+      ? ct.fields.map(function (f) {
+          return { key: f.key, defaultLabel: f.defaultLabel || f.key, kind: f.kind || 'richtext', mediaKind: f.mediaKind || undefined };
+        })
+      : [{ key: 'body', defaultLabel: 'Content', kind: 'richtext' }];
+    var nameEl = _el('rb-ctype-name');
+    if (nameEl) nameEl.value = ct.defaultName || '';
+    openTypeBuilderModal(true);
+    if (nameEl) nameEl.focus();
+  }
+
+  function openTypeBuilderModal(preserveEdit) {
+    if (!preserveEdit) resetCtypeForm();
     var list = _el('rb-custom-types-list');
     var customs = (state.index && state.index.customModuleTypes) || [];
+    var isEditing = Boolean(state.editingCtypeId);
     list.innerHTML = customs.length
       ? customs.map(function (ct) {
-          return '<div class="rb-list-row"><span class="rb-chip" style="border-left:5px solid ' + _esc(ct.color) + '">' + _esc(ct.defaultName) + '</span>' +
-            '<button type="button" class="rb-btn rb-btn-sm rb-btn-rose" data-rb-del-ctype="' + _esc(ct.id) + '">×</button></div>';
+          var activeCls = state.editingCtypeId === ct.id ? ' rb-btn-amber' : '';
+          return '<div class="rb-list-row">' +
+            '<span class="rb-chip" style="border-left:5px solid ' + _esc(ct.color) + ';flex:1;">' + _esc(ct.defaultName) + '</span>' +
+            '<button type="button" class="rb-btn rb-btn-sm' + activeCls + '" data-rb-edit-ctype="' + _esc(ct.id) + '" title="' + _esc(_t('rbEditBtnTitle', 'Edit')) + '"><img src="../assets/icons/edit.svg" class="rb-btn-icon" alt="" /></button>' +
+            '<button type="button" class="rb-btn rb-btn-sm rb-btn-rose" data-rb-del-ctype="' + _esc(ct.id) + '" title="' + _esc(_t('rbCtxDelModule', 'Delete')) + '"><img src="../assets/icons/close.svg" class="rb-btn-icon" alt="" /></button>' +
+          '</div>';
         }).join('')
       : '<p class="rb-ref-card-sub">' + _esc(_t('rbNoCustomTypes', 'No custom module types created yet.')) + '</p>';
+    var formTitle = _el('rb-ctype-form-title');
+    if (formTitle) {
+      formTitle.textContent = isEditing
+        ? _t('rbEditCustomTypeTitle', 'Edit Module Type')
+        : _t('rbCreateCustomTypeTitle', 'Create New Module Type');
+    }
+    var saveBtn = _el('rb-ctype-save-btn');
+    if (saveBtn) {
+      saveBtn.textContent = isEditing
+        ? _t('rbUpdateCustomTypeBtn', 'Update Module Type')
+        : _t('rbSaveCustomTypeBtn', 'Save Module Type');
+    }
+    var cancelBtn = _el('rb-ctype-cancel-edit');
+    if (cancelBtn) cancelBtn.classList.toggle('is-hidden', !isEditing);
     _renderColorRow('rb-ctype-colors', state.ctypeColor, 'ctype');
     renderCtypeFields();
     _el('rb-type-modal').classList.remove('is-hidden');
@@ -685,6 +744,7 @@
   function renderCtypeFields() {
     var wrap = _el('rb-ctype-fields');
     if (!wrap) return;
+    var canDel = state.ctypeFields.length > 1;
     wrap.innerHTML = state.ctypeFields.map(function (f, i) {
       return (
         '<div class="rb-list-row">' +
@@ -696,6 +756,7 @@
             '<option value="keyvalue" ' + (f.kind === 'keyvalue' ? 'selected' : '') + '>Key-Value Pairs</option>' +
             '<option value="table" ' + (f.kind === 'table' ? 'selected' : '') + '>Table</option>' +
           '</select>' +
+          (canDel ? '<button type="button" class="rb-btn rb-btn-sm rb-btn-rose" data-rb-ctype-fdel="' + i + '" title="' + _esc(_t('rbCtxDelItem', 'Delete')) + '"><img src="../assets/icons/close.svg" class="rb-btn-icon" alt="" /></button>' : '') +
         '</div>'
       );
     }).join('');
@@ -831,6 +892,7 @@
         '<div class="rb-context-submenu">' + typeItems + '</div>' +
       '</div>' +
       '<button type="button" class="rb-context-item" data-rb-ctx-mod-style="' + _esc(mod.id) + '">' + _esc(_t('rbModStyleToggleTitle', 'Module layout & style options')) + '</button>' +
+      '<button type="button" class="rb-context-item" data-rb-ctx-mod-header="' + _esc(mod.id) + '">' + _esc(_t('rbCtxToggleHeader', 'Toggle Module Header')) + '</button>' +
       '<button type="button" class="rb-context-item" data-rb-ctx-mod-badge="' + _esc(mod.id) + '">' + _esc(_t('rbCtxToggleBadge', 'Toggle Type Badge')) + '</button>' +
       '<hr class="rb-context-sep" />' +
       (modIdx > 0 ? '<button type="button" class="rb-context-item" data-rb-ctx-mod-up="' + modIdx + '">' + _esc(_t('rbCtxMoveUp', 'Move Up')) + '</button>' : '') +
@@ -1016,6 +1078,8 @@
     openSubjectModal: openSubjectModal,
     openNewManualModal: openNewManualModal,
     openTypeBuilderModal: openTypeBuilderModal,
+    loadCustomTypeForEdit: loadCustomTypeForEdit,
+    resetCtypeForm: resetCtypeForm,
     renderCtypeFields: renderCtypeFields,
     openCssModal: openCssModal,
     renderCssSheetsList: renderCssSheetsList,

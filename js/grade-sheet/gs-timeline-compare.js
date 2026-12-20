@@ -270,6 +270,7 @@
     function renderAllTestsStats() {
       const panel = document.getElementById("all-tests-stats-panel");
       if (!panel) return;
+      window._gsAllTestsStatsDirty = false;
       const hasAnyTests = (appState.classes || []).some(c => {
         const tc = c.testCounts || { sem1: 0, sem2: 0 };
         return (tc.sem1 || 0) + (tc.sem2 || 0) > 0;

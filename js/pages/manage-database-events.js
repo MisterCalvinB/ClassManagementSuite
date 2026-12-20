@@ -270,7 +270,15 @@
     (function () {
       var el = document.querySelector('[data-mdbev-42]');
       if (!el) return;
-      var handler = function (event) { if(event.target===this)closeBatchAutofillModal() };
+      var handler = function (event) {
+        if (event.target === this) {
+          if (window.MdbAi && typeof window.MdbAi.isBatchRunning === 'function' && window.MdbAi.isBatchRunning()) {
+            if (typeof window.minimizeBatchAutofillModal === 'function') window.minimizeBatchAutofillModal();
+          } else {
+            closeBatchAutofillModal();
+          }
+        }
+      };
       el.addEventListener('click', handler);
     })();
     (function () {
@@ -853,6 +861,9 @@
           break;
         case 'close-ai-pop': if (window.MdbAi && typeof window.MdbAi.closeProgressPopover === 'function') window.MdbAi.closeProgressPopover(); break;
         case 'cancel-ai-pop': if (window.MdbAi && typeof window.MdbAi.cancelProgressPopover === 'function') window.MdbAi.cancelProgressPopover(); break;
+        case 'toggle-min-ai-pop': if (window.MdbAi && typeof window.MdbAi.toggleProgressPopoverMinimized === 'function') window.MdbAi.toggleProgressPopoverMinimized(); break;
+        case 'minimize-batch-autofill': if (typeof window.minimizeBatchAutofillModal === 'function') window.minimizeBatchAutofillModal(); break;
+        case 'restore-batch-autofill': if (typeof window.restoreBatchAutofillModal === 'function') window.restoreBatchAutofillModal(); break;
         case 'global-result': openGlobalResult(el.dataset.typeKey, el.dataset.filename, +el.dataset.recordIndex); break;
       }
     });
@@ -902,6 +913,9 @@
       else if (act === 'batch-select') toggleBatchSelect(fi, ri);
       else if (act === 'word-pic-file') mdbHandleWordPictureFile(id, el);
       else if (act === 'baf-preview') updateBatchAutofillPreview();
+      else if (act === 'baf-field-format') {
+        el.classList.toggle('is-array', el.value === 'array');
+      }
       else if (act === 'merge-info') updateMergeInfo();
     });
 

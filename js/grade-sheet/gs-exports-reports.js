@@ -4029,6 +4029,10 @@
     }
 
     async function loadReportOptionsConfigFile() {
+      // Wait for user script bootstrap so report-options.js can satisfy step 1 without redundant IPC reads
+      if (typeof window !== 'undefined' && window.__gsUserBootstrapPromise) {
+        try { await Promise.resolve(window.__gsUserBootstrapPromise); } catch (_) {}
+      }
       // 1. If already set via user script bootstrap
       if (window.GRADE_SHEET_REPORT_OPTIONS && typeof window.GRADE_SHEET_REPORT_OPTIONS === 'object') {
         applyReportOptions(window.GRADE_SHEET_REPORT_OPTIONS);

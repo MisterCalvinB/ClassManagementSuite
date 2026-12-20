@@ -12,6 +12,7 @@
       { key: 'storybanks', labelKey: 'mdbTypeStories', icon: 'book.svg', target: 'customStorybanks', defaultView: 'table' },
       { key: 'quizzes', labelKey: 'mdbTypeQuizzes', icon: 'quiz.svg', target: 'customQuizzes', defaultView: 'table' },
       { key: 'references', labelKey: 'mdbTypeReferences', icon: 'reference-builder.svg', target: 'referenceManuals', defaultView: 'table' },
+      { key: 'books', labelKey: 'mdbTypeBooks', icon: 'library.svg', target: 'customBooks', defaultView: 'books', isFileLibrary: true },
       { key: 'testbanks', labelKey: 'mdbTypeTestBanks', icon: 'award.svg', target: 'customExercises', defaultView: 'table' },
       { key: 'competences', labelKey: 'mdbTypeCompetences', icon: 'file-text.svg', target: 'customCompetences', defaultView: 'table' },
       { key: 'phases', labelKey: 'mdbTypePhases', icon: 'zap.svg', target: 'customPhases', defaultView: 'table' },
@@ -28,7 +29,7 @@
       {
         id: 'learningContent',
         labelKey: 'mdbSectionLearningContent',
-        types: ['wordbanks', 'quotebanks', 'dictations', 'grammarbanks', 'gapfillbanks', 'errorbanks', 'sentencebanks', 'storybanks', 'quizzes', 'references']
+        types: ['wordbanks', 'quotebanks', 'dictations', 'grammarbanks', 'gapfillbanks', 'errorbanks', 'sentencebanks', 'storybanks', 'quizzes', 'references', 'books']
       },
       {
         id: 'assessmentCurriculum',
@@ -884,6 +885,16 @@
       // Pass 1: Quick directory scan to display counts and badges immediately
       for (const def of TYPE_DEFS) {
         try {
+          if (def.isFileLibrary) {
+            if (def.key === 'books' && window.MdbBooksManager && typeof window.MdbBooksManager.countBooks === 'function') {
+              S.counts[def.key] = await window.MdbBooksManager.countBooks();
+            } else {
+              S.counts[def.key] = 0;
+            }
+            updateSidebarCount(def.key);
+            pendingLists[def.key] = [];
+            continue;
+          }
           const list = await Desktop.listFiles(def.target, { extensions: ['.js', '.json'] });
           let fileEntries = _normalizeFileList(list);
           if (def.key === 'criteria' || def.key === 'chips') {
@@ -910,6 +921,7 @@
 
       // Pass 2: Cooperative cache warming with small yields between files so UI thread stays 60fps responsive
       for (const def of TYPE_DEFS) {
+        if (def.isFileLibrary) continue;
         const fileEntries = pendingLists[def.key] || [];
         if (!fileEntries.length) continue;
         const typeFiles = _gsc[def.key] || {};
@@ -1125,6 +1137,7 @@
       const sec = getSectionForType(key);
       if (sec) updateSectionCount(sec.id);
     }
+    window.updateSidebarCount = updateSidebarCount;
 
     function updateSectionCount(secId) {
       const sec = DATABASE_SECTIONS.find(s => s.id === secId);
@@ -1201,6 +1214,15 @@
       if (aiStudioBtn) aiStudioBtn.style.display = '';
 
       const def = getTypeDef(key);
+      if (def && def.isFileLibrary && key === 'books') {
+        if (window.MdbBooksManager && typeof window.MdbBooksManager.open === 'function') {
+          await window.MdbBooksManager.open();
+        }
+        return;
+      }
+      if (window.MdbBooksManager && typeof window.MdbBooksManager.hide === 'function') {
+        window.MdbBooksManager.hide();
+      }
       if (key === 'criteria') {
         loadAllAvailableCompetences().catch(() => {});
       }
@@ -7647,7 +7669,44 @@
       return items;
     }
 
+    let _batchAutofillMinimized = false;
+
+    function _setBatchAutofillRestoreBtnVisible(visible) {
+      const btn = $('mdb-ai-pop-restore-batch-btn');
+      if (btn) btn.classList.toggle('hidden', !visible);
+    }
+
+    function minimizeBatchAutofillModal() {
+      const bg = $('batch-autofill-bg');
+      if (!bg) return;
+      _batchAutofillMinimized = true;
+      bg.classList.add('hidden');
+      const isRunning = (typeof MdbAi !== 'undefined' && typeof MdbAi.isBatchRunning === 'function' && MdbAi.isBatchRunning());
+      _setBatchAutofillRestoreBtnVisible(isRunning);
+      if (isRunning) {
+        const pop = $('mdb-ai-progress-popover');
+        if (pop) pop.classList.remove('hidden');
+      }
+    }
+
+    function restoreBatchAutofillModal() {
+      const bg = $('batch-autofill-bg');
+      if (!bg) return;
+      _batchAutofillMinimized = false;
+      _setBatchAutofillRestoreBtnVisible(false);
+      bg.classList.remove('hidden');
+    }
+
+    window.minimizeBatchAutofillModal = minimizeBatchAutofillModal;
+    window.restoreBatchAutofillModal = restoreBatchAutofillModal;
+
     function openBatchAutofillModal() {
+      if (typeof MdbAi !== 'undefined' && typeof MdbAi.isBatchRunning === 'function' && MdbAi.isBatchRunning()) {
+        restoreBatchAutofillModal();
+        return;
+      }
+      _batchAutofillMinimized = false;
+      _setBatchAutofillRestoreBtnVisible(false);
       const selCount = S.batchSel.size;
       const allRows = getDisplayRecords();
       const allCount = allRows.length;
@@ -7685,12 +7744,29 @@
           return true;
         });
 
+        const nonFormatKeys = new Set(['level', 'cefr', 'sourceLanguage']);
+        const lblString = t('mdbBafFormatString') || 'String';
+        const lblArray = t('mdbBafFormatArray') || 'Array';
+        const lblFmtTip = t('mdbBafFormatTooltip') || 'Choose whether AI outputs an array or a single string for this field';
+
         listEl.innerHTML = eligibleFields.map(f => {
           const label = f.customLabel || cap(f.key);
-          return `<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:0.8rem;padding:4px 7px;border-radius:4px;border:1.5px solid #333;background:#fff;box-shadow:1px 1px 0 #333;font-weight:600;">
-            <input type="checkbox" class="baf-field-cb" value="${esc(f.key)}" checked data-mdb-change="baf-preview" style="accent-color:#111;">
-            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(label)}">${esc(label)}</span>
-          </label>`;
+          const fType = f.type || 'string';
+          const canToggleFormat = (fType === 'string' || fType === 'array') && !nonFormatKeys.has(f.key);
+          const defaultFmt = fType === 'array' ? 'array' : 'string';
+          const fmtHtml = canToggleFormat
+            ? `<select class="baf-field-format-select${defaultFmt === 'array' ? ' is-array' : ''}" data-field="${esc(f.key)}" data-mdb-change="baf-field-format" title="${esc(lblFmtTip)}" aria-label="${esc(label)}: ${esc(lblFmtTip)}">
+                <option value="string"${defaultFmt === 'string' ? ' selected' : ''}>${esc(lblString)}</option>
+                <option value="array"${defaultFmt === 'array' ? ' selected' : ''}>${esc(lblArray)}</option>
+              </select>`
+            : '';
+          return `<div class="baf-field-item">
+            <label class="baf-field-label">
+              <input type="checkbox" class="baf-field-cb" value="${esc(f.key)}" checked data-mdb-change="baf-preview">
+              <span class="baf-field-name" title="${esc(label)}">${esc(label)}</span>
+            </label>
+            ${fmtHtml}
+          </div>`;
         }).join('');
       }
 
@@ -7702,6 +7778,8 @@
       if (typeof MdbAi !== 'undefined' && typeof MdbAi.isBatchRunning === 'function' && MdbAi.isBatchRunning()) {
         MdbAi.cancelBatchAutofill();
       }
+      _batchAutofillMinimized = false;
+      _setBatchAutofillRestoreBtnVisible(false);
       $('batch-autofill-bg').classList.add('hidden');
     }
 
@@ -7718,6 +7796,11 @@
       const arrayStrategy = $('baf-array-strategy')?.value || 'merge';
       const selectedFieldCbs = document.querySelectorAll('.baf-field-cb:checked');
       const requestedFields = Array.from(selectedFieldCbs).map(cb => cb.value);
+      const fieldFormatModes = {};
+      document.querySelectorAll('.baf-field-format-select').forEach(sel => {
+        const fKey = sel.getAttribute('data-field');
+        if (fKey) fieldFormatModes[fKey] = sel.value === 'array' ? 'array' : 'string';
+      });
 
       const previewText = $('baf-preview-text');
       const applyBtn = $('baf-apply-btn');
@@ -7838,6 +7921,11 @@
       const arrayStrategy = $('baf-array-strategy')?.value || 'merge';
       const selectedFieldCbs = document.querySelectorAll('.baf-field-cb:checked');
       const requestedFields = Array.from(selectedFieldCbs).map(cb => cb.value);
+      const fieldFormatModes = {};
+      document.querySelectorAll('.baf-field-format-select').forEach(sel => {
+        const fKey = sel.getAttribute('data-field');
+        if (fKey) fieldFormatModes[fKey] = sel.value === 'array' ? 'array' : 'string';
+      });
 
       if (!requestedFields.length) {
         showToast(t('mdbAlertSelectColumn') || 'Please select at least one field.', true);
@@ -7864,6 +7952,7 @@
           const result = await MdbAi.runBatchAutofill(targetItems, requestedFields, engineMode, {
             overwriteMode,
             arrayStrategy,
+            fieldFormatModes,
             onProgress: function (prog) {
               if (previewText) {
                 previewText.textContent = `[${prog.current} / ${prog.total}] ${prog.percent}% — ${prog.status}`;
@@ -7888,6 +7977,7 @@
         } catch (err) {
           showToast('Batch autofill: ' + (err && err.message ? err.message : String(err)), true);
         } finally {
+          _setBatchAutofillRestoreBtnVisible(false);
           if (applyBtn) {
             applyBtn.innerHTML = originalHtml;
           }
@@ -14045,7 +14135,11 @@ Rules:
           return;
         }
         if ($('batch-autofill-bg') && !$('batch-autofill-bg').classList.contains('hidden')) {
-          closeBatchAutofillModal();
+          if (typeof MdbAi !== 'undefined' && typeof MdbAi.isBatchRunning === 'function' && MdbAi.isBatchRunning()) {
+            minimizeBatchAutofillModal();
+          } else {
+            closeBatchAutofillModal();
+          }
           e.preventDefault();
           e.stopPropagation();
           if (e.stopImmediatePropagation) e.stopImmediatePropagation();

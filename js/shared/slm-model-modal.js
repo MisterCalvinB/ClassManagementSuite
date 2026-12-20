@@ -12,6 +12,10 @@
   var _activeDownloadModelId = null;
   var _inspectedHfRepo = null;
   var _cachedModelsMap = {};
+  var _slmSearchQuery = '';
+  var _slmSizeFilter = 'all';
+  var _slmDownloadedOnly = false;
+  var _slmFilterRaf = null;
 
   function _escapeHtml(str) {
     return String(str == null ? '' : str)
@@ -539,6 +543,146 @@
       '.slm-badge.badge-onnx {',
       '  background: #f0f0ea;',
       '  color: #444444;',
+      '}',
+      '.slm-filter-bar {',
+      '  padding: 10px 18px;',
+      '  background: #fafaf6;',
+      '  border-bottom: 2px solid #333333;',
+      '  display: flex;',
+      '  align-items: center;',
+      '  gap: 10px;',
+      '  flex-wrap: wrap;',
+      '  flex-shrink: 0;',
+      '}',
+      '.slm-search-wrap {',
+      '  position: relative;',
+      '  flex: 1;',
+      '  min-width: 190px;',
+      '  display: flex;',
+      '  align-items: center;',
+      '}',
+      '.slm-search-icon {',
+      '  position: absolute;',
+      '  left: 10px;',
+      '  width: 14px;',
+      '  height: 14px;',
+      '  pointer-events: none;',
+      '  opacity: 0.7;',
+      '}',
+      '.slm-search-input {',
+      '  width: 100%;',
+      '  padding: 7px 30px 7px 32px;',
+      '  font-size: 0.8rem;',
+      '  font-weight: 600;',
+      '  font-family: inherit;',
+      '  color: #222222;',
+      '  background: #ffffff;',
+      '  border: 2px solid #333333;',
+      '  border-radius: 6px;',
+      '  box-sizing: border-box;',
+      '}',
+      '.slm-search-input:focus {',
+      '  outline: none;',
+      '  border-color: #5b8fcc;',
+      '}',
+      '.slm-search-clear {',
+      '  position: absolute;',
+      '  right: 6px;',
+      '  background: transparent;',
+      '  border: none;',
+      '  border-radius: 4px;',
+      '  padding: 4px;',
+      '  cursor: pointer;',
+      '  display: none;',
+      '  align-items: center;',
+      '  justify-content: center;',
+      '}',
+      '.slm-search-clear.is-visible {',
+      '  display: inline-flex;',
+      '}',
+      '.slm-search-clear:hover {',
+      '  background: #e5e5dc;',
+      '}',
+      '.slm-search-clear img {',
+      '  width: 12px;',
+      '  height: 12px;',
+      '  opacity: 0.7;',
+      '}',
+      '.slm-size-filter-wrap {',
+      '  display: flex;',
+      '  align-items: center;',
+      '  gap: 6px;',
+      '  flex-shrink: 0;',
+      '}',
+      '.slm-size-filter-icon {',
+      '  width: 14px;',
+      '  height: 14px;',
+      '  opacity: 0.75;',
+      '}',
+      '.slm-size-select {',
+      '  padding: 7px 10px;',
+      '  font-size: 0.8rem;',
+      '  font-weight: 600;',
+      '  font-family: inherit;',
+      '  color: #222222;',
+      '  background: #ffffff;',
+      '  border: 2px solid #333333;',
+      '  border-radius: 6px;',
+      '  box-sizing: border-box;',
+      '  cursor: pointer;',
+      '}',
+      '.slm-size-select:focus {',
+      '  outline: none;',
+      '  border-color: #5b8fcc;',
+      '}',
+      '.slm-downloaded-toggle {',
+      '  display: inline-flex;',
+      '  align-items: center;',
+      '  gap: 6px;',
+      '  padding: 6px 10px;',
+      '  background: #ffffff;',
+      '  border: 2px solid #333333;',
+      '  border-radius: 6px;',
+      '  font-size: 0.78rem;',
+      '  font-weight: 600;',
+      '  color: #222222;',
+      '  cursor: pointer;',
+      '  user-select: none;',
+      '  white-space: nowrap;',
+      '  flex-shrink: 0;',
+      '}',
+      '.slm-downloaded-toggle input {',
+      '  accent-color: #5b8fcc;',
+      '  cursor: pointer;',
+      '  margin: 0;',
+      '}',
+      '.slm-filter-count {',
+      '  font-size: 0.74rem;',
+      '  font-weight: 700;',
+      '  color: #555555;',
+      '  white-space: nowrap;',
+      '  display: none;',
+      '}',
+      '.slm-filter-count.is-visible {',
+      '  display: inline;',
+      '}',
+      '.slm-empty-filter {',
+      '  display: none;',
+      '  flex-direction: column;',
+      '  align-items: center;',
+      '  justify-content: center;',
+      '  gap: 10px;',
+      '  padding: 26px 18px;',
+      '  text-align: center;',
+      '  background: #ffffff;',
+      '  border: 2px dashed #888888;',
+      '  border-radius: 10px;',
+      '  color: #555555;',
+      '  font-size: 0.84rem;',
+      '  font-weight: 600;',
+      '}',
+      '.slm-empty-filter.is-visible {',
+      '  display: flex;',
       '}'
     ].join('\n');
     document.head.appendChild(styleEl);
@@ -637,6 +781,29 @@
       '      </div>',
       '    </div>',
       '  </div>',
+      '  <div class="slm-filter-bar" id="slm-filter-bar">',
+      '    <div class="slm-search-wrap">',
+      '      <img src="' + _resolveIconPath('search.svg') + '" class="slm-search-icon" alt="" />',
+      '      <input type="text" class="slm-search-input" id="slm-search-input" data-i18n-placeholder="slmSearchPlaceholder" placeholder="' + _escapeHtml(_t('slmSearchPlaceholder', 'Search models...')) + '" aria-label="' + _escapeHtml(_t('slmSearchPlaceholder', 'Search models...')) + '" />',
+      '      <button type="button" class="slm-search-clear" id="slm-search-clear" data-slm-action="clear-search" aria-label="' + _escapeHtml(_t('slmClearSearch', 'Clear search')) + '" title="' + _escapeHtml(_t('slmClearSearch', 'Clear search')) + '">',
+      '        <img src="' + _resolveIconPath('close.svg') + '" alt="" />',
+      '      </button>',
+      '    </div>',
+      '    <div class="slm-size-filter-wrap">',
+      '      <img src="' + _resolveIconPath('filter.svg') + '" class="slm-size-filter-icon" alt="" />',
+      '      <select class="slm-size-select" id="slm-size-filter" aria-label="' + _escapeHtml(_t('slmFilterSizeLabel', 'Filter by size')) + '">',
+      '        <option value="all" data-i18n="slmSizeAll">' + _escapeHtml(_t('slmSizeAll', 'All sizes')) + '</option>',
+      '        <option value="small" data-i18n="slmSizeSmall">' + _escapeHtml(_t('slmSizeSmall', 'Small (< 600 MB)')) + '</option>',
+      '        <option value="medium" data-i18n="slmSizeMedium">' + _escapeHtml(_t('slmSizeMedium', 'Medium (600 MB - 1.5 GB)')) + '</option>',
+      '        <option value="large" data-i18n="slmSizeLarge">' + _escapeHtml(_t('slmSizeLarge', 'Large (> 1.5 GB)')) + '</option>',
+      '      </select>',
+      '    </div>',
+      '    <label class="slm-downloaded-toggle" id="slm-downloaded-toggle">',
+      '      <input type="checkbox" id="slm-downloaded-only" />',
+      '      <span data-i18n="slmFilterDownloadedOnly">' + _escapeHtml(_t('slmFilterDownloadedOnly', 'Already downloaded')) + '</span>',
+      '    </label>',
+      '    <span class="slm-filter-count" id="slm-filter-count"></span>',
+      '  </div>',
       '  <div class="slm-modal-body" id="slm-models-list"></div>',
       '  <div class="slm-modal-footer">',
       '    <p class="slm-footer-note">',
@@ -677,6 +844,25 @@
         }
       } else if (act === 'refresh') {
         _renderModelsList();
+      } else if (act === 'clear-search') {
+        _slmSearchQuery = '';
+        var sInput = document.getElementById('slm-search-input');
+        if (sInput) {
+          sInput.value = '';
+          sInput.focus();
+        }
+        _applyModelFilters();
+      } else if (act === 'clear-filters') {
+        _slmSearchQuery = '';
+        _slmSizeFilter = 'all';
+        _slmDownloadedOnly = false;
+        var searchEl = document.getElementById('slm-search-input');
+        if (searchEl) searchEl.value = '';
+        var sizeEl = document.getElementById('slm-size-filter');
+        if (sizeEl) sizeEl.value = 'all';
+        var dlOnlyEl = document.getElementById('slm-downloaded-only');
+        if (dlOnlyEl) dlOnlyEl.checked = false;
+        _applyModelFilters();
       } else if (act === 'hf-toggle') {
         _toggleHfImportPanel();
       } else if (act === 'hf-inspect') {
@@ -699,6 +885,34 @@
     });
 
     document.body.appendChild(overlay);
+
+    var searchInput = document.getElementById('slm-search-input');
+    if (searchInput) {
+      searchInput.addEventListener('input', function () {
+        _slmSearchQuery = searchInput.value || '';
+        if (_slmFilterRaf) return;
+        _slmFilterRaf = requestAnimationFrame(function () {
+          _slmFilterRaf = null;
+          _applyModelFilters();
+        });
+      });
+    }
+
+    var sizeSelect = document.getElementById('slm-size-filter');
+    if (sizeSelect) {
+      sizeSelect.addEventListener('change', function () {
+        _slmSizeFilter = sizeSelect.value || 'all';
+        _applyModelFilters();
+      });
+    }
+
+    var downloadedCheckbox = document.getElementById('slm-downloaded-only');
+    if (downloadedCheckbox) {
+      downloadedCheckbox.addEventListener('change', function () {
+        _slmDownloadedOnly = Boolean(downloadedCheckbox.checked);
+        _applyModelFilters();
+      });
+    }
 
     var cpuCheckbox = document.getElementById('slm-llama-cpu-checkbox');
     if (cpuCheckbox) {
@@ -855,6 +1069,19 @@
         }
       }
 
+      var mSizeMB = _parseModelSizeMB(m);
+      var searchHaystack = [
+        m.name || '',
+        m.id || '',
+        descText || '',
+        m.backend === 'llama.cpp' ? 'llama.cpp gguf' : 'onnx',
+        m.diskSize || '',
+        m.isCustom ? 'custom' : ''
+      ].join(' ').toLowerCase();
+      card.setAttribute('data-slm-search', searchHaystack);
+      card.setAttribute('data-slm-size-mb', mSizeMB === null ? '' : String(mSizeMB));
+      card.setAttribute('data-slm-installed', m.isInstalled ? '1' : '0');
+
       card.innerHTML = [
         '<div class="slm-card-top">',
         '  <div class="slm-card-name">',
@@ -895,6 +1122,103 @@
 
       container.appendChild(card);
     });
+
+    var emptyState = document.createElement('div');
+    emptyState.id = 'slm-empty-filter-state';
+    emptyState.className = 'slm-empty-filter';
+    emptyState.innerHTML = [
+      '<span>' + _escapeHtml(_t('slmNoMatchingModels', 'No models match your search or size filter.')) + '</span>',
+      '<button type="button" class="slm-btn" data-slm-action="clear-filters">',
+      '  <span>' + _escapeHtml(_t('slmClearFiltersBtn', 'Clear filters')) + '</span>',
+      '</button>'
+    ].join('\n');
+    container.appendChild(emptyState);
+
+    _applyModelFilters();
+  }
+
+  function _parseModelSizeMB(model) {
+    if (!model) return null;
+    if (typeof model.sizeBytes === 'number' && model.sizeBytes > 0) {
+      return model.sizeBytes / (1024 * 1024);
+    }
+    if (typeof model.downloadSizeBytes === 'number' && model.downloadSizeBytes > 0) {
+      return model.downloadSizeBytes / (1024 * 1024);
+    }
+    var raw = String(model.diskSize || '').trim();
+    if (!raw) return null;
+    var match = raw.match(/([\d.,]+)\s*(gb|go|mb|mo|kb|ko)/i);
+    if (!match) return null;
+    var val = parseFloat(match[1].replace(',', '.'));
+    if (!isFinite(val) || val <= 0) return null;
+    var unit = match[2].toLowerCase();
+    if (unit === 'gb' || unit === 'go') return val * 1024;
+    if (unit === 'kb' || unit === 'ko') return val / 1024;
+    return val;
+  }
+
+  function _applyModelFilters() {
+    var query = String(_slmSearchQuery || '').trim().toLowerCase();
+    var sizeFilter = String(_slmSizeFilter || 'all');
+    var clearBtn = document.getElementById('slm-search-clear');
+    if (clearBtn) {
+      clearBtn.classList.toggle('is-visible', query.length > 0);
+    }
+
+    var container = document.getElementById('slm-models-list');
+    if (!container) return;
+    var cards = container.querySelectorAll('.slm-model-card');
+    var total = cards.length;
+    var shown = 0;
+
+    for (var i = 0; i < cards.length; i++) {
+      var card = cards[i];
+      var matchSearch = true;
+      if (query) {
+        var hay = card.getAttribute('data-slm-search') || '';
+        matchSearch = hay.indexOf(query) !== -1;
+      }
+
+      var matchSize = true;
+      if (sizeFilter !== 'all') {
+        var sizeAttr = card.getAttribute('data-slm-size-mb');
+        var sizeMB = sizeAttr ? parseFloat(sizeAttr) : NaN;
+        if (!isFinite(sizeMB)) {
+          matchSize = false;
+        } else if (sizeFilter === 'small') {
+          matchSize = sizeMB < 600;
+        } else if (sizeFilter === 'medium') {
+          matchSize = sizeMB >= 600 && sizeMB <= 1536;
+        } else if (sizeFilter === 'large') {
+          matchSize = sizeMB > 1536;
+        }
+      }
+
+      var matchDownloaded = !_slmDownloadedOnly || card.getAttribute('data-slm-installed') === '1';
+
+      var visible = matchSearch && matchSize && matchDownloaded;
+      card.style.display = visible ? '' : 'none';
+      if (visible) shown++;
+    }
+
+    var isFiltered = query.length > 0 || sizeFilter !== 'all' || _slmDownloadedOnly;
+    var countEl = document.getElementById('slm-filter-count');
+    if (countEl) {
+      if (isFiltered && total > 0) {
+        countEl.textContent = _t('slmFilterMatchCount', '{shown} / {total} models')
+          .replace('{shown}', String(shown))
+          .replace('{total}', String(total));
+        countEl.classList.add('is-visible');
+      } else {
+        countEl.textContent = '';
+        countEl.classList.remove('is-visible');
+      }
+    }
+
+    var emptyState = document.getElementById('slm-empty-filter-state');
+    if (emptyState) {
+      emptyState.classList.toggle('is-visible', isFiltered && total > 0 && shown === 0);
+    }
   }
 
   function _setHfStatus(msg, isError) {

@@ -183,6 +183,7 @@
           </table>
           <div id="chips-container" class="hidden"></div>
         </div>
+        <div id="books-library-panel" class="hidden"></div>
         <div id="pagination" class="hidden">
           <span class="pg-info" id="pg-info"></span>
           <button class="pg-btn" id="pg-prev" data-mdbev-29="1" data-i18n="mdbPagPrev"><img src="../assets/icons/arrow-left.svg" class="btn-icon" alt="" /> Prev</button>
@@ -305,7 +306,12 @@
     <div class="modal" style="max-width:620px;">
       <div class="modal-hd">
         <span id="batch-autofill-title" data-i18n="mdbBatchAutofillModalTitle">Batch Autofill Settings &amp; Options</span>
-        <button class="modal-x" data-mdbev-43="1"><img src="../assets/icons/close.svg" class="btn-icon btn-icon-xs" alt="Close" /></button>
+        <div class="mdb-modal-hd-actions">
+          <button type="button" class="modal-x modal-x-min" id="batch-autofill-min-btn" data-mdb-action="minimize-batch-autofill" data-i18n-title="mdbAiPopMinimize" title="Minimize" aria-label="Minimize">
+            <img src="../assets/icons/minimize.svg" class="btn-icon btn-icon-xs" alt="" />
+          </button>
+          <button class="modal-x" data-mdbev-43="1"><img src="../assets/icons/close.svg" class="btn-icon btn-icon-xs" alt="Close" /></button>
+        </div>
       </div>
       <div class="modal-bd" id="batch-autofill-body">
         <!-- Autofill Source Engine -->
@@ -351,7 +357,7 @@
               <button type="button" class="btn btn-secondary btn-sm" data-mdbev-50="1" style="padding:2px 7px;font-size:0.75rem;" data-i18n="mdbBtnNone">None</button>
             </div>
           </div>
-          <div id="baf-fields-list" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(170px, 1fr));gap:6px;max-height:160px;overflow-y:auto;border:1.5px solid #333;border-radius:6px;padding:8px 10px;background:#fafafa;">
+          <div id="baf-fields-list" class="baf-fields-list">
           </div>
         </div>
 
@@ -542,7 +548,13 @@
       </div>
       <div class="mdb-ai-pop-hd-right">
         <span id="mdb-ai-pop-timer" class="mdb-ai-pop-timer">0.0s</span>
-        <button type="button" class="modal-x" id="mdb-ai-pop-close-btn" data-mdb-action="close-ai-pop" title="Close" aria-label="Close">
+        <button type="button" class="modal-x mdb-ai-pop-btn modal-x-min hidden" id="mdb-ai-pop-restore-batch-btn" data-mdb-action="restore-batch-autofill" data-i18n-title="mdbBatchAutofillRestore" title="Show batch options" aria-label="Show batch options">
+          <img src="../assets/icons/maximize.svg" class="btn-icon btn-icon-xs" alt="" />
+        </button>
+        <button type="button" class="modal-x mdb-ai-pop-btn modal-x-min" id="mdb-ai-pop-min-btn" data-mdb-action="toggle-min-ai-pop" data-i18n-title="mdbAiPopMinimize" title="Minimize" aria-label="Minimize" aria-expanded="true">
+          <img id="mdb-ai-pop-min-icon" src="../assets/icons/minimize.svg" class="btn-icon btn-icon-xs" alt="" />
+        </button>
+        <button type="button" class="modal-x mdb-ai-pop-btn" id="mdb-ai-pop-close-btn" data-mdb-action="close-ai-pop" title="Close" aria-label="Close">
           <img src="../assets/icons/close.svg" class="btn-icon btn-icon-xs" alt="Close" />
         </button>
       </div>
@@ -1169,7 +1181,152 @@
     </div>
   </div>
 
+  <!-- EPUB Chapter Creator Modal -->
+  <div id="epub-chapter-modal-bg" class="modal-bg hidden">
+    <div class="modal epub-ch-modal">
+      <div class="modal-hd">
+        <span id="epub-ch-modal-title" data-i18n="mdbEpubModalTitle">EPUB Chapter Creator</span>
+        <button type="button" class="modal-x" id="epub-ch-close-btn"><img src="../assets/icons/close.svg" class="btn-icon btn-icon-xs" alt="Close" /></button>
+      </div>
+      <div class="modal-bd epub-ch-body">
+        <div id="epub-ch-stepper" class="epub-ch-stepper" role="tablist">
+          <button type="button" class="epub-step-pill active" data-epub-step="1">
+            <span class="epub-step-num">1</span>
+            <span data-i18n="mdbEpubStep1">Detect Chapters</span>
+          </button>
+          <button type="button" class="epub-step-pill" data-epub-step="2">
+            <span class="epub-step-num">2</span>
+            <span data-i18n="mdbEpubStep2">Search &amp; Edit</span>
+          </button>
+          <button type="button" class="epub-step-pill" data-epub-step="3">
+            <span class="epub-step-num">3</span>
+            <span data-i18n="mdbEpubStep3">Save EPUB</span>
+          </button>
+        </div>
+
+        <div id="epub-step-1" class="epub-step-panel">
+          <div class="epub-ch-field">
+            <label class="form-lbl" data-i18n="mdbEpubModeLbl" data-i18n-help="hhMdbEpubMode" data-hover-help="Choose how chapters are detected: from the EPUB's built-in table of contents, by text patterns/numbers, or manually.">Chapter Detection Mode</label>
+            <div class="epub-ch-mode-row">
+              <label class="epub-ch-radio" data-i18n-help="hhMdbEpubModeToc" data-hover-help="Split using the EPUB's built-in Table of Contents and spine files."><input type="radio" name="epub-ch-mode" value="toc" checked /> <span data-i18n="mdbEpubModeToc">EPUB TOC / Spine</span></label>
+              <label class="epub-ch-radio" data-i18n-help="hhMdbEpubModePattern" data-hover-help="Auto-detect chapters using keywords (Chapter 1), standalone numbers, or a custom regex."><input type="radio" name="epub-ch-mode" value="pattern" /> <span data-i18n="mdbEpubModePattern">Chapter + Number / Heading</span></label>
+              <label class="epub-ch-radio" data-i18n-help="hhMdbEpubModeManual" data-hover-help="Keep or merge chapters and split them manually at any cursor position in Step 2."><input type="radio" name="epub-ch-mode" value="manual" /> <span data-i18n="mdbEpubModeManual">Manual Split</span></label>
+            </div>
+          </div>
+
+          <div id="epub-ch-pattern-box" class="epub-ch-pattern-box hidden">
+            <div class="epub-ch-pattern-row">
+              <input type="text" id="epub-ch-pattern-input" class="epub-ch-input" data-i18n-placeholder="mdbEpubPatternPh" data-i18n-help="hhMdbEpubPatternInput" data-hover-help="Optional keyword (e.g. Part) or regex (e.g. ^\\d+\\.) to split chapters." placeholder="Optional custom keyword or /regex/ (overrides presets below)" />
+              <button type="button" class="btn btn-secondary btn-sm" id="epub-ch-rescan-btn" data-i18n-help="hhMdbEpubRescan" data-hover-help="Re-scan the entire EPUB using the selected presets or custom pattern.">
+                <img src="../assets/icons/refresh.svg" class="btn-icon btn-icon-xs" alt="" /> <span data-i18n="mdbEpubRescan">Detect Chapters</span>
+              </button>
+            </div>
+            <div class="epub-ch-presets-row">
+              <label class="epub-ch-chk-lbl" data-i18n-help="hhMdbEpubPresetKw" data-hover-help="Matches lines like 'Chapter 1', 'Chapitre II', 'Kapitel 3', or 'Capitolo 4'."><input type="checkbox" id="epub-ch-kw-chk" checked /> <span data-i18n="mdbEpubPresetKw">Chapter + number (Chapter 1, Chapitre 2…)</span></label>
+              <label class="epub-ch-chk-lbl" data-i18n-help="hhMdbEpubPresetNumOnly" data-hover-help="Matches standalone numbers or Roman numerals on their own line surrounded by blank lines."><input type="checkbox" id="epub-ch-num-only-chk" /> <span data-i18n="mdbEpubPresetNumOnly">Number + line break (1, 2, IV…)</span></label>
+              <label class="epub-ch-chk-lbl" data-i18n-help="hhMdbEpubPresetNumSpace" data-hover-help="Matches lines starting with a number followed by spaces and a short chapter title."><input type="checkbox" id="epub-ch-num-space-chk" /> <span data-i18n="mdbEpubPresetNumSpace">Number + space + title (1 Title, 2. Title…)</span></label>
+              <label class="epub-ch-chk-lbl" data-i18n-help="hhMdbEpubHeadings" data-hover-help="Matches Markdown # and ## heading lines."><input type="checkbox" id="epub-ch-headings-chk" /> <span data-i18n="mdbEpubIncludeHeadings"># / ## headings</span></label>
+              <label class="epub-ch-chk-lbl" data-i18n-help="hhMdbEpubCase" data-hover-help="Require exact uppercase/lowercase matching."><input type="checkbox" id="epub-ch-case-chk" /> <span data-i18n="mdbEpubCaseSensitive">Case sensitive</span></label>
+            </div>
+          </div>
+
+          <div class="epub-step1-preview">
+            <div class="epub-ch-list-hd">
+              <span><img src="../assets/icons/book.svg" class="btn-icon btn-icon-xs" alt="" /> <span id="epub-ch-step1-summary">0 chapters</span></span>
+            </div>
+            <div class="epub-step1-preview-grid">
+              <div id="epub-ch-step1-list" class="epub-step1-list"></div>
+              <pre id="epub-ch-step1-text" class="epub-step1-text"></pre>
+            </div>
+          </div>
+        </div>
+
+        <div id="epub-step-2" class="epub-step-panel hidden">
+          <div class="epub-ch-search-bar">
+            <div class="epub-ch-search-wrap" data-i18n-help="hhMdbEpubSearch" data-hover-help="Search across all chapters by plain text or /regex/flags. Press Enter to jump to the next match.">
+              <img src="../assets/icons/search.svg" class="btn-icon btn-icon-xs" alt="" />
+              <input type="text" id="epub-ch-search-input" class="epub-ch-search-input" data-i18n-placeholder="mdbEpubSearchPh" placeholder="Search across EPUB (text or /regex/)…" />
+            </div>
+            <label class="epub-ch-chk-lbl" data-i18n-help="hhMdbEpubSearchRegex" data-hover-help="Interpret the search query as a regular expression."><input type="checkbox" id="epub-ch-search-regex-chk" /> <span data-i18n="mdbEpubSearchRegex">Regex</span></label>
+            <span id="epub-ch-search-count" class="epub-ch-search-count"></span>
+            <button type="button" class="btn btn-secondary btn-xs" id="epub-ch-search-prev" disabled data-i18n-help="hhMdbEpubSearchPrev" data-hover-help="Jump to previous match (Shift+Enter).">
+              <img src="../assets/icons/arrow-left.svg" class="btn-icon btn-icon-xs" alt="" />
+            </button>
+            <button type="button" class="btn btn-secondary btn-xs" id="epub-ch-search-next" disabled data-i18n-help="hhMdbEpubSearchNext" data-hover-help="Jump to next match (Enter).">
+              <img src="../assets/icons/arrow-right.svg" class="btn-icon btn-icon-xs" alt="" />
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" id="epub-ch-ai-regex-btn" data-i18n-help="hhMdbEpubAiRegex" data-hover-help="Use local AI to generate a regex from a plain-language description.">
+              <img src="../assets/icons/sparkles.svg" class="btn-icon btn-icon-xs" alt="" /> <span data-i18n="mdbEpubAiRegexBtn">AI Regex</span>
+            </button>
+          </div>
+
+          <div id="epub-ch-ai-bar" class="epub-ch-ai-bar hidden">
+            <input type="text" id="epub-ch-ai-input" class="epub-ch-input" data-i18n-placeholder="mdbEpubAiPromptPh" placeholder="Describe what to find (e.g. lines starting with PART and a Roman numeral)…" />
+            <button type="button" class="btn btn-primary btn-sm" id="epub-ch-ai-gen-btn" data-i18n-help="hhMdbEpubAiGen" data-hover-help="Generate a regex and immediately highlight matches across the EPUB.">
+              <img src="../assets/icons/sparkles.svg" class="btn-icon btn-icon-xs" alt="" /> <span data-i18n="mdbEpubAiGenBtn">Generate</span>
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm hidden" id="epub-ch-ai-apply-split-btn" data-i18n-help="hhMdbEpubAiSplit" data-hover-help="Apply the generated regex to split chapters automatically.">
+              <img src="../assets/icons/split.svg" class="btn-icon btn-icon-xs" alt="" /> <span data-i18n="mdbEpubAiUseSplitBtn">Use for Chapter Split</span>
+            </button>
+          </div>
+
+          <div class="epub-ch-split-view">
+            <div class="epub-ch-list-pane">
+              <div class="epub-ch-list-hd">
+                <span id="epub-ch-summary">0 chapters</span>
+                <div class="epub-ch-sel-btns">
+                  <button type="button" class="btn btn-secondary btn-xs" id="epub-ch-sel-all-btn" data-i18n="mdbBtnSelectAll">Select All</button>
+                  <button type="button" class="btn btn-secondary btn-xs" id="epub-ch-sel-none-btn" data-i18n="mdbBtnClear">Clear</button>
+                </div>
+              </div>
+              <div id="epub-ch-list" class="epub-ch-list"></div>
+            </div>
+            <div class="epub-ch-editor-pane">
+              <div class="epub-ch-editor-bar">
+                <input type="text" id="epub-ch-edit-title" class="epub-ch-input" data-i18n-placeholder="mdbEpubChTitlePh" data-i18n-help="hhMdbEpubChTitle" data-hover-help="Edit the chapter title shown in the EPUB Table of Contents." placeholder="Chapter title" />
+                <button type="button" class="btn btn-secondary btn-sm" id="epub-ch-split-btn" data-i18n-help="hhMdbEpubSplit" data-hover-help="Split the active chapter into two at the cursor position.">
+                  <img src="../assets/icons/split.svg" class="btn-icon btn-icon-xs" alt="" /> <span data-i18n="mdbEpubBtnSplit">Split at Cursor</span>
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" id="epub-ch-merge-btn" data-i18n-help="hhMdbEpubMerge" data-hover-help="Merge this chapter with the next chapter.">
+                  <img src="../assets/icons/merge.svg" class="btn-icon btn-icon-xs" alt="" /> <span data-i18n="mdbEpubBtnMerge">Merge Next</span>
+                </button>
+              </div>
+              <div class="epub-ch-editor-wrap">
+                <div id="epub-ch-highlight-backdrop" class="epub-ch-highlight-backdrop" aria-hidden="true"></div>
+                <textarea id="epub-ch-edit-text" class="epub-ch-textarea" spellcheck="false"></textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="epub-step-3" class="epub-step-panel hidden">
+          <div class="epub-step3-card">
+            <div class="epub-ch-field">
+              <label class="form-lbl" for="epub-ch-filename" data-i18n="mdbEpubFilenameLbl" data-i18n-help="hhMdbEpubFilename" data-hover-help="Filename used when saving a new copy in user/custom-data/books/.">Copy Filename (.epub in custom-data/books/)</label>
+              <input type="text" id="epub-ch-filename" class="epub-ch-input" placeholder="Book (Chapters).epub" />
+            </div>
+            <div id="epub-ch-step3-summary" class="epub-step3-summary"></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-ft">
+        <button type="button" class="btn btn-secondary" id="epub-ch-cancel-btn" data-i18n="mdbBtnCancel">Cancel</button>
+        <button type="button" class="btn btn-secondary hidden" id="epub-ch-prev-step-btn" style="margin-right:auto;" data-i18n="mdbEpubBtnBack">Back</button>
+        <button type="button" class="btn btn-primary" id="epub-ch-next-step-btn" data-i18n="mdbEpubBtnNext">Next</button>
+        <button type="button" class="btn btn-danger hidden" id="epub-ch-replace-btn" data-i18n-help="hhMdbEpubReplace" data-hover-help="Overwrite the original EPUB file with these chapters and updated Table of Contents.">
+          <img src="../assets/icons/save.svg" class="btn-icon btn-icon-xs" alt="" /> <span data-i18n="mdbEpubBtnReplace">Replace Original EPUB</span>
+        </button>
+        <button type="button" class="btn btn-primary hidden" id="epub-ch-save-copy-btn" data-i18n-help="hhMdbEpubSaveCopy" data-hover-help="Save a new .epub copy with these chapters, keeping the original file untouched.">
+          <img src="../assets/icons/save.svg" class="btn-icon btn-icon-xs" alt="" /> <span data-i18n="mdbEpubBtnSaveCopy">Save Copy (.epub)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script src="../js/pages/manage-database.js"></script>
+  <script src="../js/manage-database/epub-writer.js"></script>
+  <script src="../js/manage-database/epub-chapter-creator.js"></script>
+  <script src="../js/manage-database/books-manager.js"></script>
   <script src="../js/manage-database/standalone-game-catalog.js"></script>
   <script src="../js/manage-database/standalone-game-css.js"></script>
   <script src="../js/manage-database/standalone-game-i18n.js"></script>

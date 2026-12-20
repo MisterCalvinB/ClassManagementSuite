@@ -1338,6 +1338,9 @@
       }
 
       box.style.display = '';
+      if (window.BoardAiSuggestions && typeof window.BoardAiSuggestions.syncNoteWordMetaUi === 'function') {
+        window.BoardAiSuggestions.syncNoteWordMetaUi(meta, _wnActiveNote, _wnSavedSelectionRange);
+      }
     }
 
     function wnBuildWordMetaTarget() {
