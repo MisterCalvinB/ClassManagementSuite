@@ -452,9 +452,87 @@
     };
   }
 
+  function _setYamlLoadedUi(visible, infoText) {
+    const badge = document.getElementById('dr-yaml-loaded-badge');
+    const reBtn = document.getElementById('dr-yaml-reanalyze-btn');
+    if (badge) {
+      badge.style.display = visible ? 'inline-flex' : 'none';
+      if (visible) {
+        badge.textContent = infoText || _t('drYamlLoadedBadge', 'YAML Loaded');
+      }
+    }
+    if (reBtn) {
+      reBtn.style.display = visible ? 'inline-flex' : 'none';
+      if (visible && !reBtn.dataset.boundYaml) {
+        reBtn.dataset.boundYaml = '1';
+        reBtn.addEventListener('click', () => {
+          state.loadedFromYaml = false;
+          _setYamlLoadedUi(false);
+          runAllAnalyses();
+        });
+      }
+    }
+  }
+
+  function _hydrateFromEmbeddedYaml(data) {
+    if (!data || typeof data !== 'object') return false;
+    if (data.book && data.book.lang) state.lang = String(data.book.lang);
+    if (Array.isArray(data.characters)) {
+      state.detectedCharacters = data.characters.map(c => ({
+        id: String(c.id || ''),
+        name: String(c.name || c.label || ''),
+        count: Number(c.count || 0),
+        enabled: c.enabled !== false,
+        aliases: Array.isArray(c.aliases) ? c.aliases.slice() : [],
+        community: Number(c.community || 0),
+        degree: Number(c.degree || 0),
+        weightedDegree: Number(c.weightedDegree || 0),
+        betweenness: Number(c.centrality || 0)
+      }));
+    }
+    if (Array.isArray(data.edges) || Array.isArray(data.characters)) {
+      state.lastMetrics = {
+        nodes: state.detectedCharacters.slice(),
+        edges: Array.isArray(data.edges) ? data.edges.slice() : []
+      };
+    }
+    if (data.pairExcerpts && typeof data.pairExcerpts === 'object') {
+      state.pairExcerpts = data.pairExcerpts;
+    }
+    if (data.stylistics && data.stylistics.readability) {
+      state.stylistics = {
+        readability: data.stylistics.readability,
+        lexical: data.stylistics.lexical || {},
+        pacingCurve: Array.isArray(data.stylistics.pacingCurve) ? data.stylistics.pacingCurve : []
+      };
+    }
+    if (data.themes) {
+      state.themes = {
+        fields: Array.isArray(data.themes.fields) ? data.themes.fields : [],
+        arc: Array.isArray(data.themes.arc) ? data.themes.arc : [],
+        keyphrases: Array.isArray(data.themes.keyphrases) ? data.themes.keyphrases : []
+      };
+      if (Array.isArray(data.themes.customThemes)) {
+        state.customThemes = data.themes.customThemes;
+      }
+    }
+    if (data.collocations) {
+      state.collocations = Array.isArray(data.collocations.top) ? data.collocations.top : [];
+      state.idiomsResult = Array.isArray(data.collocations.idioms) ? data.collocations.idioms : [];
+    }
+    state.loadedFromYaml = true;
+    try { renderCharactersTable(); } catch (_) {}
+    try { if (state.stylistics) renderStylistics(state.stylistics); } catch (_) {}
+    try { if (state.themes) renderThemes(state.themes); } catch (_) {}
+    try { if (state.collocations) renderCollocations(state.collocations, state.idiomsResult); } catch (_) {}
+    return true;
+  }
+
   async function onBookChange() {
     const bookSelect = document.getElementById('char-net-book-select');
     const bookStatus = document.getElementById('char-net-book-status');
+    _setYamlLoadedUi(false);
+    state.loadedFromYaml = false;
     if (!bookSelect || !bookSelect.value) {
       _setSourceText('', '');
       if (bookStatus) bookStatus.textContent = '';
@@ -480,6 +558,28 @@
     try {
       if (bookStatus) bookStatus.textContent = _t('drLoadingText', 'Loading...');
       const target = match.target || (match.path.startsWith('books/') ? 'data' : 'customBooks');
+      const isEpub = /\.epub$/i.test(match.path || '');
+
+      // Fast path: check for embedded cmt-distant-reading.yaml inside EPUB
+      if (isEpub && global.EpubYamlService && typeof global.EpubYamlService.readEpubBufferFromDesktop === 'function') {
+        try {
+          const ab = await global.EpubYamlService.readEpubBufferFromDesktop(target, match.path);
+          const embedded = await global.EpubYamlService.readDistantReadingYaml(ab);
+          if (embedded && embedded.found && embedded.data && embedded.data.schema === global.EpubYamlService.SCHEMA_VERSION) {
+            const struct = await global.EpubYamlService.extractEpubStructure(ab);
+            _setSourceText(struct.fullText || '', match.label || match.fileName || struct.bookTitle || '');
+            _resetCachedAnalyses({ clearCharacters: true });
+            _hydrateFromEmbeddedYaml(embedded.data);
+            _updateCorpusStats();
+            const genDate = embedded.data.generatedAt ? String(embedded.data.generatedAt).slice(0, 10) : '';
+            _setYamlLoadedUi(true, _t('drYamlLoadedBadge', 'YAML Loaded') + (genDate ? ' · ' + genDate : ''));
+            if (bookStatus) bookStatus.textContent = Math.round((struct.fullText || '').length / 1024) + ' KB';
+            _toast(_t('drYamlLoadedToast', 'Loaded precomputed distant reading YAML from EPUB.'), false);
+            return;
+          }
+        } catch (_) {}
+      }
+
       const text = await global.searchReadShortcutBook(match.path, target);
       if (!text) throw new Error('File produced no readable text.');
 

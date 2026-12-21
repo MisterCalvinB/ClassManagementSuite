@@ -1,65 +1,134 @@
 /**
  * js/pages/ai-host.js
  * Hidden shared AI host renderer process.
- * Hosts a single slm-worker.js instance and relays commands/events via electronApi.
+ * Hosts one or more slm-worker.js instances keyed by modelId so different
+ * ONNX models can run concurrently without terminating each other.
  */
 (function () {
   'use strict';
 
-  var worker = null;
-  var currentWorkerModelId = '';
+  var workers = {}; // modelId -> Worker
+  var requestModels = {}; // requestId -> modelId
+  var lastActiveModelId = '';
 
-  function ensureWorker() {
-    if (worker) return worker;
-    worker = new Worker('../js/workers/slm-worker.js');
-    worker.onmessage = function (e) {
-      if (e.data && e.data.type === 'model-ready' && e.data.modelId) {
-        currentWorkerModelId = e.data.modelId;
+  function emitPayload(modelId, data) {
+    var payload = data && typeof data === 'object' ? Object.assign({}, data) : { type: 'worker-error', error: 'Invalid worker payload' };
+    if (modelId && !payload.modelId) {
+      payload.modelId = modelId;
+    }
+    if (payload.type === 'generate-result' || payload.type === 'generate-aborted' || payload.type === 'generate-error') {
+      if (payload.requestId) delete requestModels[payload.requestId];
+    }
+    if (window.electronApi && typeof window.electronApi.slmHostEmit === 'function') {
+      window.electronApi.slmHostEmit(payload);
+    }
+  }
+
+  function ensureWorkerForModel(modelId) {
+    var key = modelId || '__default__';
+    if (workers[key]) return workers[key];
+    var w = new Worker('../js/workers/slm-worker.js');
+    w.onmessage = function (e) {
+      var data = e.data;
+      if (data && data.type === 'model-ready' && data.modelId) {
+        lastActiveModelId = data.modelId;
       }
-      if (window.electronApi && typeof window.electronApi.slmHostEmit === 'function') {
-        window.electronApi.slmHostEmit(e.data);
-      }
+      emitPayload(data && data.modelId ? data.modelId : (key === '__default__' ? '' : key), data);
     };
-    worker.onerror = function (err) {
-      if (window.electronApi && typeof window.electronApi.slmHostEmit === 'function') {
-        window.electronApi.slmHostEmit({
-          type: 'worker-error',
-          error: (err && err.message) ? err.message : 'SLM worker error'
-        });
-      }
+    w.onerror = function (err) {
+      emitPayload(key === '__default__' ? '' : key, {
+        type: 'worker-error',
+        error: (err && err.message) ? err.message : 'SLM worker error'
+      });
     };
-    return worker;
+    workers[key] = w;
+    if (key !== '__default__') lastActiveModelId = key;
+    return w;
+  }
+
+  function terminateWorker(modelId) {
+    if (!modelId) {
+      var keys = Object.keys(workers);
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        try { workers[k].terminate(); } catch (_) {}
+        delete workers[k];
+        if (k !== '__default__') {
+          emitPayload(k, { type: 'disposed', modelId: k, reason: 'terminated' });
+        }
+      }
+      requestModels = {};
+      lastActiveModelId = '';
+      return;
+    }
+    var w = workers[modelId];
+    if (w) {
+      try { w.terminate(); } catch (_) {}
+      delete workers[modelId];
+      Object.keys(requestModels).forEach(function (rid) {
+        if (requestModels[rid] === modelId) delete requestModels[rid];
+      });
+      if (lastActiveModelId === modelId) {
+        var remaining = Object.keys(workers);
+        lastActiveModelId = remaining.length > 0 ? remaining[remaining.length - 1] : '';
+      }
+      emitPayload(modelId, { type: 'disposed', modelId: modelId, reason: 'terminated' });
+    }
   }
 
   if (window.electronApi && typeof window.electronApi.onSlmHostCommand === 'function') {
     window.electronApi.onSlmHostCommand(function (cmd) {
       if (!cmd || !cmd.type) return;
+
       if (cmd.type === 'terminate') {
-        if (worker) {
-          try { worker.terminate(); } catch (_) {}
-          worker = null;
-          currentWorkerModelId = '';
+        terminateWorker(cmd.modelId || '');
+        return;
+      }
+
+      if (cmd.type === 'dispose') {
+        var disposeId = cmd.modelId || '';
+        if (!disposeId) {
+          Object.keys(workers).forEach(function (k) {
+            workers[k].postMessage({ type: 'dispose', modelId: k });
+          });
+        } else if (workers[disposeId]) {
+          workers[disposeId].postMessage({ type: 'dispose', modelId: disposeId });
         }
         return;
       }
-      if (cmd.type === 'switch-model' && worker && cmd.modelId && cmd.modelId !== currentWorkerModelId) {
-        // Terminate old worker to immediately release ONNX WASM linear memory back to the OS.
-        try { worker.terminate(); } catch (_) {}
-        worker = null;
-        currentWorkerModelId = cmd.modelId;
-        var fresh = ensureWorker();
-        fresh.postMessage({
-          type: 'init',
-          modelId: cmd.modelId,
-          basePath: cmd.basePath || '',
-          modelMeta: cmd.modelMeta || null
-        });
+
+      if (cmd.type === 'abort') {
+        var reqId = cmd.requestId || '';
+        if (reqId && requestModels[reqId]) {
+          var targetW = workers[requestModels[reqId]];
+          if (targetW) targetW.postMessage(cmd);
+        } else if (cmd.modelId && workers[cmd.modelId]) {
+          workers[cmd.modelId].postMessage(cmd);
+        } else {
+          Object.keys(workers).forEach(function (k) {
+            workers[k].postMessage(cmd);
+          });
+        }
         return;
       }
-      if ((cmd.type === 'init' || cmd.type === 'switch-model') && cmd.modelId) {
-        currentWorkerModelId = cmd.modelId;
+
+      var targetModelId = cmd.modelId || lastActiveModelId || '';
+      if (cmd.type === 'switch-model' && cmd.keepExisting === false && targetModelId) {
+        // Explicit replace mode: terminate other workers to release ONNX WASM memory.
+        var existingKeys = Object.keys(workers);
+        for (var i = 0; i < existingKeys.length; i++) {
+          if (existingKeys[i] !== targetModelId) {
+            terminateWorker(existingKeys[i]);
+          }
+        }
       }
-      var w = ensureWorker();
+
+      if (cmd.type === 'generate' && cmd.requestId && targetModelId) {
+        requestModels[cmd.requestId] = targetModelId;
+      }
+      if (targetModelId) lastActiveModelId = targetModelId;
+
+      var w = ensureWorkerForModel(targetModelId);
       w.postMessage(cmd);
     });
   }

@@ -414,12 +414,43 @@
         return value;
       }, 2);
     }
-    function buildJsContent(varName, data, typeKey = S.typeKey) {
+    function _extractLastModifiedMs(content) {
+      if (!content || typeof content !== 'string') return 0;
+      const m = content.match(/^\/\/\s*lastModified:\s*([^\r\n]+)/m);
+      if (!m) return 0;
+      const parsed = Date.parse(m[1].trim());
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    }
+    function formatFileMtime(ms) {
+      const n = Number(ms);
+      if (!Number.isFinite(n) || n <= 0) return '';
+      try {
+        const d = new Date(n);
+        const now = new Date();
+        const sameYear = d.getFullYear() === now.getFullYear();
+        return d.toLocaleDateString(undefined, sameYear
+          ? { day: '2-digit', month: 'short' }
+          : { day: '2-digit', month: 'short', year: '2-digit' });
+      } catch (_) {
+        return '';
+      }
+    }
+    function formatFileMtimeFull(ms) {
+      const n = Number(ms);
+      if (!Number.isFinite(n) || n <= 0) return '';
+      try {
+        return new Date(n).toLocaleString();
+      } catch (_) {
+        return '';
+      }
+    }
+    function buildJsContent(varName, data, typeKey = S.typeKey, modifiedMs = Date.now()) {
       let outData = data;
       if (typeKey === 'wordbanks' && typeof WordbankSchema !== 'undefined' && Array.isArray(data)) {
         outData = WordbankSchema.compactWordbankArray(data);
       }
-      return `// ${varName}\nconst ${varName} = ${serializeDatabaseRecords(outData)};\n`;
+      const iso = new Date(Number.isFinite(Number(modifiedMs)) && Number(modifiedMs) > 0 ? Number(modifiedMs) : Date.now()).toISOString();
+      return `// ${varName}\n// lastModified: ${iso}\nconst ${varName} = ${serializeDatabaseRecords(outData)};\n`;
     }
     function foldString(val) {
       return String(val == null ? '' : val)
@@ -873,7 +904,8 @@
 
       if (records) {
         normalizeRecords(records, typeKey);
-        return { records, varName };
+        const mtimeMs = _extractLastModifiedMs(content) || Number(rawResult?.mtimeMs) || 0;
+        return { records, varName, mtimeMs };
       }
       return null;
     }
@@ -1234,7 +1266,8 @@
         // but loadFileContent will satisfy them from cache with no IPC.
         S.files = Object.keys(_gsc[key]).map(name => {
           const prev = prevLoaded.find(f => f.name === name && f.status === 'loaded');
-          return prev || { name, varName: null, records: [], status: 'pending', size: 0 };
+          const cached = _gsc[key][name];
+          return prev || { name, varName: null, records: [], status: 'pending', size: 0, mtimeMs: Number(cached?.mtimeMs) || 0 };
         });
       } else {
         // Cache not yet warm — fall back to listFiles IPC
@@ -1262,7 +1295,8 @@
         const freshFiles = listEntries.map(fi => {
           const name = typeof fi === 'string' ? fi : fi.filename;
           const size = (typeof fi === 'object' && fi) ? (fi.size || 0) : 0;
-          return { name, varName: null, records: [], status: 'pending', size };
+          const mtimeMs = (typeof fi === 'object' && fi) ? (Number(fi.mtimeMs) || 0) : 0;
+          return { name, varName: null, records: [], status: 'pending', size, mtimeMs };
         });
         S.files = freshFiles.map(ff => prevLoaded.find(cf => cf.name === ff.name && cf.status === 'loaded') || ff);
       }
@@ -1293,6 +1327,7 @@
       if (gscEntry) {
         file.varName = gscEntry.varName;
         file.records = gscEntry.records;
+        if (gscEntry.mtimeMs) file.mtimeMs = gscEntry.mtimeMs;
         file.status = 'loaded';
         return;
       }
@@ -1304,9 +1339,10 @@
         if (!result) throw new Error('Could not parse file');
         file.varName = result.varName;
         file.records = result.records;
+        if (result.mtimeMs) file.mtimeMs = result.mtimeMs;
         file.status = 'loaded';
         if (!_gsc[S.typeKey]) _gsc[S.typeKey] = {};
-        _gsc[S.typeKey][file.name] = { records: file.records, varName: file.varName };
+        _gsc[S.typeKey][file.name] = { records: file.records, varName: file.varName, mtimeMs: file.mtimeMs || 0 };
       } catch (err) {
         file.status = 'error';
         console.warn('Failed to load', file.name, err);
@@ -1318,37 +1354,39 @@
     // ─────────────────────────────────────────────────────────────────────
     function buildSchema(records) {
       const customCols = getCustomColumns(S.typeKey);
+      const defaultSchema = getDefaultSchema(S.typeKey);
+      const defaultByKey = new Map(defaultSchema.map(f => [f.key, f]));
       if (!records || !records.length) {
-        return customCols.map(c => ({
-          key: c.key,
-          type: c.type || 'string',
-          isLong: Boolean(c.isLong),
-          longArray: Boolean(c.longArray),
-          uniqueVals: [],
-          useSelect: false,
-          isCustom: true,
-          customLabel: c.label || cap(c.key)
-        }));
+        return defaultSchema;
       }
       const keyOrder = [];
+      const keySet = new Set();
+      for (const f of defaultSchema) {
+        if (!keySet.has(f.key)) {
+          keySet.add(f.key);
+          keyOrder.push(f.key);
+        }
+      }
       for (const rec of records) {
         if (!rec || typeof rec !== 'object') continue;
         for (const k of Object.keys(rec)) {
-          if (!keyOrder.includes(k) && !k.startsWith('_')) keyOrder.push(k);
+          if (!keySet.has(k) && !k.startsWith('_')) {
+            keySet.add(k);
+            keyOrder.push(k);
+          }
         }
       }
       for (const c of customCols) {
-        if (!keyOrder.includes(c.key)) keyOrder.push(c.key);
-      }
-      if (S.typeKey === 'wordbanks' && !keyOrder.includes('etymology')) {
-        const afterIdx = keyOrder.indexOf('exampleSentence');
-        if (afterIdx !== -1) keyOrder.splice(afterIdx + 1, 0, 'etymology');
-        else keyOrder.push('etymology');
+        if (!keySet.has(c.key)) {
+          keySet.add(c.key);
+          keyOrder.push(c.key);
+        }
       }
 
       const ALWAYS_LONG_ARRAYS = ['definition', 'exampleSentence', 'commonMistakes'];
 
       return keyOrder.map(key => {
+        const defaultDef = defaultByKey.get(key);
         const customDef = customCols.find(c => c.key === key);
         if (isStructuredObjectField(S.typeKey, key)) {
           return {
@@ -1384,6 +1422,14 @@
             customLabel: customDef.label || cap(key)
           };
         }
+        if (!vals.length && defaultDef) {
+          return {
+            ...defaultDef,
+            uniqueVals: Array.isArray(defaultDef.uniqueVals) ? defaultDef.uniqueVals.slice() : [],
+            isCustom: Boolean(customDef),
+            customLabel: customDef?.label || defaultDef.customLabel
+          };
+        }
         if (!vals.length) return { key, type: 'string', isLong: (S.typeKey === 'wordbanks' && (key === 'etymology' || key === 'teachingNotes')), longArray: false, uniqueVals: [], useSelect: false, isCustom: Boolean(customDef), customLabel: customDef?.label };
         if (ALWAYS_LONG_ARRAYS.includes(key)) return { key, type: 'array', isLong: false, longArray: true, uniqueVals: [], useSelect: false, isCustom: Boolean(customDef), customLabel: customDef?.label };
 
@@ -1398,11 +1444,13 @@
         const isWordbankPicField = (S.typeKey === 'wordbanks' && key === 'picture');
         const isWordbankLongField = (S.typeKey === 'wordbanks' && (key === 'etymology' || key === 'teachingNotes'));
         const isWordbankIdField = (S.typeKey === 'wordbanks' && key === 'id');
-        const isLong = isWordbankPicField ? false : (isWordbankLongField ? true : (customDef ? Boolean(customDef.isLong) : (type === 'string' && vals.some(v => String(v).length > 65))));
+        const isLong = isWordbankPicField ? false : (isWordbankLongField ? true : (customDef ? Boolean(customDef.isLong) : (type === 'string' && (Boolean(defaultDef?.isLong) || vals.some(v => String(v).length > 65)))));
         let longArray = false;
         if (type === 'array') {
           if (customDef && customDef.longArray !== undefined) {
             longArray = Boolean(customDef.longArray);
+          } else if (defaultDef && defaultDef.longArray) {
+            longArray = true;
           } else {
             const flat = vals.flatMap(v => v);
             const avgLen = flat.length ? flat.reduce((s, el) => s + String(el).length, 0) / flat.length : 0;
@@ -1449,6 +1497,7 @@
         addStr('word');
         addStr('sense');
         addStr('root');
+        addStr('sourceLanguage');
         addStr('ipa');
         addStr('partOfSpeech');
         addStr('level');
@@ -1474,6 +1523,9 @@
         addStr('teachingNotes', { isLong: true });
         addArr('keywords');
         addStr('picture');
+        addNum('occurrences');
+        addNum('percentage');
+        addNum('percentile');
       } else if (typeKey === 'quotebanks') {
         addStr('quote', { isLong: true });
         addStr('author');
@@ -2007,9 +2059,13 @@
               : `<span class="pill-cnt">${f.records.length}</span>`;
         const canDl = f.status === 'loaded';
         const canDel = f.status !== 'loading';
-        return `<div class="file-pill${isActive ? ' pill-active' : ''}${f.status === 'loading' ? ' pill-loading' : ''}" data-mdb-action="toggle-source" data-mdb-name="${esc(f.name)}" data-mdb-fi="${fi}">
+        const mtimeShort = formatFileMtime(f.mtimeMs);
+        const mtimeFull = formatFileMtimeFull(f.mtimeMs);
+        const mtimeLabel = mtimeFull ? `${t('mdbLastModified', 'Last modified')}: ${mtimeFull}` : '';
+        return `<div class="file-pill${isActive ? ' pill-active' : ''}${f.status === 'loading' ? ' pill-loading' : ''}" data-mdb-action="toggle-source" data-mdb-name="${esc(f.name)}" data-mdb-fi="${fi}"${mtimeLabel ? ` title="${esc(mtimeLabel)}"` : ''}>
       <span class="pill-nm">${esc(f.name)}</span>
       ${statusBadge}
+      ${mtimeShort ? `<span class="pill-mtime">${esc(mtimeShort)}</span>` : ''}
       ${canDl ? `<button class="pill-dl" data-mdb-action="download-file" data-mdb-fi="${fi}" title="${t('mdbTitleDownload')}"><img src="../assets/icons/download.svg" class="btn-icon btn-icon-xs" alt="" /></button>` : ''}
       ${canDel ? `<button class="pill-del" data-mdb-action="delete-file" data-mdb-fi="${fi}" title="${t('mdbTitleDeleteFile')}"><img src="../assets/icons/delete.svg" class="btn-icon btn-icon-xs" alt="" /></button>` : ''}
     </div>`;
@@ -2843,6 +2899,8 @@
       if (rootFamBtn) rootFamBtn.style.display = (anyLoaded && S.typeKey === 'wordbanks') ? '' : 'none';
       const lexScanBtn = $('lex-graph-scanner-btn');
       if (lexScanBtn) lexScanBtn.style.display = (anyLoaded && S.typeKey === 'wordbanks') ? '' : 'none';
+      const qwlBtn = $('quick-word-list-btn');
+      if (qwlBtn) qwlBtn.classList.toggle('hidden', S.typeKey !== 'wordbanks');
       $('merge-btn').style.display = loadedCount > 1 ? '' : 'none';
       const expDropdown = $('export-dropdown');
       if (expDropdown) expDropdown.style.display = anyLoaded ? 'inline-block' : 'none';
@@ -3822,20 +3880,73 @@
       }
     });
 
+    async function mdbApplyCellAiValue(fi, ri, key, newVal, td) {
+      const rec = S.files[fi]?.records?.[ri];
+      if (!rec) return;
+
+      rec[key] = newVal;
+      if (S.typeKey === 'modebanks') {
+        syncModeRecordField(rec, key, newVal, ri);
+      }
+      indexRecord(rec);
+
+      const cellEl = (td && document.body.contains(td))
+        ? td
+        : document.querySelector(`td.cell-editable[data-fi="${fi}"][data-ri="${ri}"][data-key="${CSS.escape ? CSS.escape(key) : key}"]`);
+
+      if (cellEl) {
+        const field = S.schema.find(f => f.key === key) || { key, type: cellEl.dataset.type, isLong: cellEl.dataset.long === '1' };
+        const srcName = S.files[fi]?.name || '';
+        cellEl.innerHTML = renderCell(newVal, field, Object.assign({}, rec, { _src: srcName }));
+        cellEl.classList.add('cell-saved-flash');
+        setTimeout(() => cellEl.classList.remove('cell-saved-flash'), 500);
+      }
+
+      await saveFile(fi);
+      if (_gsc[S.typeKey]?.[S.files[fi]?.name]) {
+        _gsc[S.typeKey][S.files[fi].name].records = S.files[fi].records;
+      }
+      if (S.typeKey === 'wordbanks' && key === 'word') {
+        _wordDbIndex = buildWordDbIndex('wordbanks');
+      }
+    }
+    window.mdbApplyCellAiValue = mdbApplyCellAiValue;
+
     // ─────────────────────────────────────────────────────────────────────
     // ROW CONTEXT MENU (Right Click)
     // ─────────────────────────────────────────────────────────────────────
-    let _rcmTarget = null; // { fi, ri }
+    let _rcmTarget = null; // { fi, ri, fieldKey?, td? }
 
-    function openRowContextMenu(x, y, fi, ri) {
+    function openRowContextMenu(x, y, fi, ri, cellInfo = null) {
       const menu = $('row-context-menu');
       if (!menu) return;
-      _rcmTarget = { fi: Number(fi), ri: Number(ri) };
+      const numFi = Number(fi);
+      const numRi = Number(ri);
+      const fieldKey = (cellInfo && cellInfo.fieldKey) ? String(cellInfo.fieldKey) : '';
+      const cellTd = (cellInfo && cellInfo.td) ? cellInfo.td : null;
+      _rcmTarget = { fi: numFi, ri: numRi, fieldKey, td: cellTd };
 
-      const rec = S.files[Number(fi)]?.records?.[Number(ri)];
+      const rec = S.files[numFi]?.records?.[numRi];
       const tableCols = S.schema.filter(f => f.type !== 'object' || isStructuredObjectField(S.typeKey, f.key));
       const usageItem = $('rcm-word-usage');
       if (usageItem) usageItem.style.display = S.typeKey === 'wordbanks' ? '' : 'none';
+
+      const aiCellItem = $('rcm-ai-autofill-cell');
+      if (aiCellItem) {
+        const canAiCell = Boolean(
+          fieldKey
+          && rec
+          && !(S.typeKey === 'wordbanks' && fieldKey === 'picture')
+          && (!cellTd || cellTd.dataset.type !== 'boolean')
+        );
+        aiCellItem.classList.toggle('hidden', !canAiCell);
+        if (canAiCell) {
+          const fieldDef = S.schema.find(f => f.key === fieldKey);
+          const fieldLabel = fieldDef ? (fieldDef.customLabel || fieldDef.label || cap(fieldKey)) : cap(fieldKey);
+          const lbl = aiCellItem.querySelector('span');
+          if (lbl) lbl.textContent = tFmt('mdbCtxAiAutofillCellName', { field: fieldLabel }) || `AI Autofill "${fieldLabel}"`;
+        }
+      }
       const expandItem = $('rcm-toggle-expand');
       if (expandItem) {
         const canExpand = rec ? hasExpandableContent(rec, tableCols) : false;
@@ -3948,6 +4059,17 @@
         }
       });
 
+      $('rcm-ai-autofill-cell')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (_rcmTarget && _rcmTarget.fieldKey) {
+          const { fi, ri, fieldKey, td } = _rcmTarget;
+          closeRowContextMenu();
+          if (window.MdbAi && typeof window.MdbAi.triggerCellAiAutofill === 'function') {
+            window.MdbAi.triggerCellAiAutofill(fi, ri, fieldKey, td);
+          }
+        }
+      });
+
       $('rcm-copy')?.addEventListener('click', (e) => {
         e.stopPropagation();
         if (_rcmTarget) {
@@ -3996,7 +4118,11 @@
         if (rowEl && rowEl.dataset.fi !== undefined && rowEl.dataset.ri !== undefined) {
           e.preventDefault();
           e.stopPropagation();
-          openRowContextMenu(e.clientX, e.clientY, rowEl.dataset.fi, rowEl.dataset.ri);
+          const cellEl = e.target.closest('td.cell-editable');
+          const cellInfo = (cellEl && rowEl.contains(cellEl) && cellEl.dataset.key)
+            ? { fieldKey: cellEl.dataset.key, td: cellEl }
+            : null;
+          openRowContextMenu(e.clientX, e.clientY, rowEl.dataset.fi, rowEl.dataset.ri, cellInfo);
         } else {
           closeRowContextMenu();
         }
@@ -4112,6 +4238,7 @@
 
     function updateViewToggleBtn() {
       const btn = $('view-toggle-btn');
+      if (!btn) return;
       if (!S.typeKey) { btn.style.display = 'none'; return; }
       btn.style.display = '';
       const iconName = S.viewMode === 'chips' ? 'table.svg' : 'compact.svg';
@@ -5730,6 +5857,18 @@
         indexRecord(values);
         S.files[fi].records.push(values);
         if (!await saveFile(fi)) return;
+        if (window.MdbDatabaseVerifier && typeof window.MdbDatabaseVerifier.verifySingleRecord === 'function') {
+          const newIdx = S.files[fi].records.length - 1;
+          window.MdbDatabaseVerifier.verifySingleRecord(values, S.typeKey, S.files[fi].name, {
+            existingRecords: S.files[fi].records,
+            recordIndex: newIdx,
+            source: 'create'
+          }).then(function (vres) {
+            if (vres && vres.added > 0) {
+              showToast(t('mdbDbvFoundOnSave', 'Recorded {n} verification issue(s).').replace('{n}', String(vres.added)), true);
+            }
+          }).catch(() => {});
+        }
       } else {
         const rawEl = $('ff-_raw');
         let values;
@@ -5788,6 +5927,14 @@
 
         if (S.typeKey === 'wordbanks') ensureWordbankRecordId(values, S.files[fi].records[ri]);
         S.files[fi].records[ri] = { ...S.files[fi].records[ri], ...values };
+        if (window.MdbDatabaseVerifier && typeof window.MdbDatabaseVerifier.verifySingleRecord === 'function') {
+          const updatedRec = S.files[fi].records[ri];
+          window.MdbDatabaseVerifier.verifySingleRecord(updatedRec, S.typeKey, S.files[fi].name, {
+            existingRecords: S.files[fi].records,
+            recordIndex: ri,
+            source: 'edit'
+          }).catch(() => {});
+        }
         indexRecord(S.files[fi].records[ri]);
         if (!await saveFile(fi)) return;
       }
@@ -7697,8 +7844,68 @@
       bg.classList.remove('hidden');
     }
 
+    function renderBafResumeBanner(jobState) {
+      const banner = $('baf-resume-banner');
+      if (!banner) return;
+      if (!jobState || jobState.status !== 'paused' || !Array.isArray(jobState.items) || !jobState.items.length) {
+        banner.classList.add('hidden');
+        return;
+      }
+      const total = jobState.items.length;
+      const done = Math.max(0, Math.min(total, Number(jobState.nextIndex) || 0));
+      const metaEl = $('baf-resume-meta');
+      if (metaEl) {
+        metaEl.textContent = tFmt('mdbBatchAutofillResumeMeta', {
+          type: jobState.typeKey || '',
+          done: done,
+          total: total,
+          n: Number(jobState.updatedCount) || 0
+        });
+      }
+      banner.classList.remove('hidden');
+    }
+
+    function pauseBatchAutofillFromUi() {
+      if (typeof MdbAi !== 'undefined' && typeof MdbAi.pauseBatchAutofill === 'function' && MdbAi.isBatchRunning()) {
+        MdbAi.pauseBatchAutofill();
+        const pauseBtn = $('baf-pause-btn');
+        if (pauseBtn) pauseBtn.disabled = true;
+        showToast(t('mdbAiPopPausing') || 'Pausing...');
+      }
+    }
+
+    async function resumeSavedBatchAutofill() {
+      if (typeof MdbAi !== 'undefined' && typeof MdbAi.isBatchRunning === 'function' && MdbAi.isBatchRunning()) {
+        restoreBatchAutofillModal();
+        return;
+      }
+      const store = window.MdbBatchAutofillStore;
+      if (!store || typeof store.load !== 'function') return;
+      const job = await store.load();
+      if (!job || job.status !== 'paused') {
+        renderBafResumeBanner(null);
+        return;
+      }
+      await executeBatchAutofill(job);
+    }
+
+    async function discardSavedBatchAutofill() {
+      const store = window.MdbBatchAutofillStore;
+      if (store && typeof store.clear === 'function') {
+        await store.clear();
+      }
+      renderBafResumeBanner(null);
+      if (typeof MdbAi !== 'undefined' && typeof MdbAi.closeProgressPopover === 'function') {
+        MdbAi.closeProgressPopover();
+      }
+      showToast(t('mdbBatchAutofillDiscarded') || 'Paused batch autofill discarded.');
+    }
+
     window.minimizeBatchAutofillModal = minimizeBatchAutofillModal;
     window.restoreBatchAutofillModal = restoreBatchAutofillModal;
+    window.pauseBatchAutofillFromUi = pauseBatchAutofillFromUi;
+    window.resumeSavedBatchAutofill = resumeSavedBatchAutofill;
+    window.discardSavedBatchAutofill = discardSavedBatchAutofill;
 
     function openBatchAutofillModal() {
       if (typeof MdbAi !== 'undefined' && typeof MdbAi.isBatchRunning === 'function' && MdbAi.isBatchRunning()) {
@@ -7716,12 +7923,34 @@
         return;
       }
 
+      const savedBaf = (window.MdbAiPrefs && typeof window.MdbAiPrefs.getBatchAutofillOptions === 'function')
+        ? window.MdbAiPrefs.getBatchAutofillOptions()
+        : null;
+
+      if (savedBaf) {
+        const engRadio = document.querySelector(`input[name="baf-engine"][value="${savedBaf.engine}"]`);
+        if (engRadio) engRadio.checked = true;
+        const ovRadio = document.querySelector(`input[name="baf-overwrite"][value="${savedBaf.overwrite}"]`);
+        if (ovRadio) ovRadio.checked = true;
+        const arrSel = $('baf-array-strategy');
+        if (arrSel) arrSel.value = savedBaf.arrayStrategy;
+      }
+
+      const bafModelSel = $('baf-ai-model-select');
+      if (bafModelSel && window.MdbAiPrefs && typeof window.MdbAiPrefs.populateModelSelect === 'function') {
+        window.MdbAiPrefs.populateModelSelect(bafModelSel, 'autofill');
+      }
+
       const radioSelected = $('baf-scope-selected');
       const radioAll = $('baf-scope-all');
       if (radioSelected && radioAll) {
         if (selCount > 0) {
-          radioSelected.checked = true;
           radioSelected.disabled = false;
+          if (savedBaf && savedBaf.scope === 'all') {
+            radioAll.checked = true;
+          } else {
+            radioSelected.checked = true;
+          }
         } else {
           radioAll.checked = true;
           radioSelected.disabled = true;
@@ -7749,11 +7978,18 @@
         const lblArray = t('mdbBafFormatArray') || 'Array';
         const lblFmtTip = t('mdbBafFormatTooltip') || 'Choose whether AI outputs an array or a single string for this field';
 
+        const savedFieldsForType = (savedBaf && savedBaf.fieldsByType && Array.isArray(savedBaf.fieldsByType[S.typeKey]))
+          ? new Set(savedBaf.fieldsByType[S.typeKey])
+          : null;
+        const savedFormatsForType = (savedBaf && savedBaf.fieldFormatsByType && savedBaf.fieldFormatsByType[S.typeKey]) || {};
+
         listEl.innerHTML = eligibleFields.map(f => {
           const label = f.customLabel || cap(f.key);
           const fType = f.type || 'string';
           const canToggleFormat = (fType === 'string' || fType === 'array') && !nonFormatKeys.has(f.key);
-          const defaultFmt = fType === 'array' ? 'array' : 'string';
+          const savedFmt = savedFormatsForType[f.key];
+          const defaultFmt = (savedFmt === 'array' || savedFmt === 'string') ? savedFmt : (fType === 'array' ? 'array' : 'string');
+          const isChecked = savedFieldsForType ? savedFieldsForType.has(f.key) : true;
           const fmtHtml = canToggleFormat
             ? `<select class="baf-field-format-select${defaultFmt === 'array' ? ' is-array' : ''}" data-field="${esc(f.key)}" data-mdb-change="baf-field-format" title="${esc(lblFmtTip)}" aria-label="${esc(label)}: ${esc(lblFmtTip)}">
                 <option value="string"${defaultFmt === 'string' ? ' selected' : ''}>${esc(lblString)}</option>
@@ -7762,13 +7998,18 @@
             : '';
           return `<div class="baf-field-item">
             <label class="baf-field-label">
-              <input type="checkbox" class="baf-field-cb" value="${esc(f.key)}" checked data-mdb-change="baf-preview">
+              <input type="checkbox" class="baf-field-cb" value="${esc(f.key)}"${isChecked ? ' checked' : ''} data-mdb-change="baf-preview">
               <span class="baf-field-name" title="${esc(label)}">${esc(label)}</span>
             </label>
             ${fmtHtml}
           </div>`;
         }).join('');
       }
+
+      const savedPausedJob = (window.MdbBatchAutofillStore && typeof window.MdbBatchAutofillStore.getCached === 'function')
+        ? window.MdbBatchAutofillStore.getCached()
+        : null;
+      renderBafResumeBanner(savedPausedJob);
 
       $('batch-autofill-bg').classList.remove('hidden');
       updateBatchAutofillPreview();
@@ -7820,6 +8061,19 @@
       }
 
       const engineMode = document.querySelector('input[name="baf-engine"]:checked')?.value || 'hybrid';
+      const bafModelWrap = $('baf-ai-model-wrap');
+      if (bafModelWrap) bafModelWrap.classList.toggle('hidden', engineMode === 'local');
+      if (window.MdbAiPrefs && typeof window.MdbAiPrefs.saveBatchAutofillOptions === 'function') {
+        window.MdbAiPrefs.saveBatchAutofillOptions({
+          engine: engineMode,
+          scope,
+          overwrite: overwriteMode,
+          arrayStrategy,
+          typeKey: S.typeKey,
+          fields: requestedFields,
+          fieldFormats: fieldFormatModes
+        });
+      }
       if (engineMode === 'hybrid' || engineMode === 'ai_only') {
         let recordsToFill = 0;
         let fieldsToFill = 0;
@@ -7909,50 +8163,113 @@
       }
     }
 
-    async function executeBatchAutofill() {
+    async function executeBatchAutofill(resumeJob) {
       if (typeof MdbAi !== 'undefined' && typeof MdbAi.isBatchRunning === 'function' && MdbAi.isBatchRunning()) {
         MdbAi.cancelBatchAutofill();
         showToast('Cancelling batch autofill...');
         return;
       }
 
-      const scope = document.querySelector('input[name="baf-scope"]:checked')?.value || 'selected';
-      const overwriteMode = document.querySelector('input[name="baf-overwrite"]:checked')?.value || 'empty';
-      const arrayStrategy = $('baf-array-strategy')?.value || 'merge';
-      const selectedFieldCbs = document.querySelectorAll('.baf-field-cb:checked');
-      const requestedFields = Array.from(selectedFieldCbs).map(cb => cb.value);
-      const fieldFormatModes = {};
-      document.querySelectorAll('.baf-field-format-select').forEach(sel => {
-        const fKey = sel.getAttribute('data-field');
-        if (fKey) fieldFormatModes[fKey] = sel.value === 'array' ? 'array' : 'string';
-      });
+      const isResume = Boolean(resumeJob && resumeJob.status === 'paused' && Array.isArray(resumeJob.items));
+      let scope;
+      let overwriteMode;
+      let arrayStrategy;
+      let requestedFields;
+      let fieldFormatModes;
+      let targetItems;
+      let engineMode;
+      let bafModelId;
 
-      if (!requestedFields.length) {
-        showToast(t('mdbAlertSelectColumn') || 'Please select at least one field.', true);
-        return;
+      if (isResume) {
+        if (resumeJob.typeKey && S.typeKey !== resumeJob.typeKey) {
+          await selectType(resumeJob.typeKey);
+        }
+        scope = resumeJob.scope || 'selected';
+        overwriteMode = resumeJob.overwriteMode || 'empty';
+        arrayStrategy = resumeJob.arrayStrategy || 'merge';
+        requestedFields = resumeJob.requestedFields.slice();
+        fieldFormatModes = resumeJob.fieldFormatModes || {};
+        engineMode = resumeJob.engineMode || 'hybrid';
+        bafModelId = resumeJob.modelId || '';
+        const resolved = window.MdbBatchAutofillStore.resolveTargetItems(resumeJob.items, S.files, null);
+        targetItems = resolved.items;
+        if (!targetItems.some(Boolean)) {
+          await window.MdbBatchAutofillStore.clear();
+          renderBafResumeBanner(null);
+          if (typeof MdbAi !== 'undefined' && typeof MdbAi.closeProgressPopover === 'function') MdbAi.closeProgressPopover();
+          showToast(t('mdbAlertNoRecords') || 'No matching records remain for this paused batch.', true);
+          return;
+        }
+      } else {
+        scope = document.querySelector('input[name="baf-scope"]:checked')?.value || 'selected';
+        overwriteMode = document.querySelector('input[name="baf-overwrite"]:checked')?.value || 'empty';
+        arrayStrategy = $('baf-array-strategy')?.value || 'merge';
+        const selectedFieldCbs = document.querySelectorAll('.baf-field-cb:checked');
+        requestedFields = Array.from(selectedFieldCbs).map(cb => cb.value);
+        fieldFormatModes = {};
+        document.querySelectorAll('.baf-field-format-select').forEach(sel => {
+          const fKey = sel.getAttribute('data-field');
+          if (fKey) fieldFormatModes[fKey] = sel.value === 'array' ? 'array' : 'string';
+        });
+
+        if (!requestedFields.length) {
+          showToast(t('mdbAlertSelectColumn') || 'Please select at least one field.', true);
+          return;
+        }
+
+        targetItems = getBatchAutofillTargetRecords(scope);
+        if (!targetItems.length) {
+          showToast(t('mdbAlertNoRecords'), true);
+          return;
+        }
+
+        engineMode = document.querySelector('input[name="baf-engine"]:checked')?.value || 'hybrid';
+        bafModelId = ($('baf-ai-model-select') && $('baf-ai-model-select').value)
+          || (window.MdbAiPrefs ? window.MdbAiPrefs.getModel('autofill') : '')
+          || '';
+        if (window.MdbAiPrefs && typeof window.MdbAiPrefs.saveBatchAutofillOptions === 'function') {
+          window.MdbAiPrefs.saveBatchAutofillOptions({
+            engine: engineMode,
+            scope,
+            overwrite: overwriteMode,
+            arrayStrategy,
+            typeKey: S.typeKey,
+            fields: requestedFields,
+            fieldFormats: fieldFormatModes
+          });
+        }
       }
 
-      const targetItems = getBatchAutofillTargetRecords(scope);
-      if (!targetItems.length) {
-        showToast(t('mdbAlertNoRecords'), true);
-        return;
-      }
-
-      const engineMode = document.querySelector('input[name="baf-engine"]:checked')?.value || 'hybrid';
       if (engineMode === 'hybrid' || engineMode === 'ai_only') {
         const previewText = $('baf-preview-text');
         const applyBtn = $('baf-apply-btn');
+        const pauseBtn = $('baf-pause-btn');
         const originalHtml = applyBtn ? applyBtn.innerHTML : '';
 
+        renderBafResumeBanner(null);
         if (applyBtn) {
           applyBtn.textContent = (t('btnCancel') || 'Cancel');
+        }
+        if (pauseBtn) {
+          pauseBtn.classList.remove('hidden');
+          pauseBtn.disabled = false;
         }
 
         try {
           const result = await MdbAi.runBatchAutofill(targetItems, requestedFields, engineMode, {
+            typeKey: isResume ? resumeJob.typeKey : S.typeKey,
+            scope,
             overwriteMode,
             arrayStrategy,
             fieldFormatModes,
+            modelId: bafModelId || undefined,
+            startIndex: isResume ? resumeJob.nextIndex : 0,
+            initialUpdatedCount: isResume ? resumeJob.updatedCount : 0,
+            initialSkippedCount: isResume ? resumeJob.skippedCount : 0,
+            initialFailedCount: isResume ? resumeJob.failedCount : 0,
+            initialElapsedMs: isResume ? resumeJob.elapsedMs : 0,
+            createdAt: isResume ? resumeJob.createdAt : undefined,
+            serializedItems: isResume ? resumeJob.items : undefined,
             onProgress: function (prog) {
               if (previewText) {
                 previewText.textContent = `[${prog.current} / ${prog.total}] ${prog.percent}% — ${prog.status}`;
@@ -7962,10 +8279,22 @@
 
           if (!result || result.alreadyRunning) return;
 
-          closeBatchAutofillModal();
           S.schema = buildSchema(getAllRecords());
           renderFilePills();
           renderTable();
+
+          if (result.paused) {
+            renderBafResumeBanner(result.jobState || null);
+            showToast(tFmt('mdbBatchAutofillPausedToast', {
+              done: result.nextIndex,
+              total: result.total,
+              n: result.updatedCount
+            }));
+            return;
+          }
+
+          renderBafResumeBanner(null);
+          closeBatchAutofillModal();
           if (result.cancelled) {
             showToast(`Batch autofill cancelled. Saved ${result.updatedCount} updated record(s).`);
           } else if (result.updatedCount === 0) {
@@ -7978,6 +8307,10 @@
           showToast('Batch autofill: ' + (err && err.message ? err.message : String(err)), true);
         } finally {
           _setBatchAutofillRestoreBtnVisible(false);
+          if (pauseBtn) {
+            pauseBtn.classList.add('hidden');
+            pauseBtn.disabled = false;
+          }
           if (applyBtn) {
             applyBtn.innerHTML = originalHtml;
           }
@@ -8735,6 +9068,19 @@
     }
 
     function broadcastDatabaseChange(typeKey, filename, action) {
+      if ((action === 'create' || action === 'merge') && window.MdbDatabaseVerifier && typeof window.MdbDatabaseVerifier.verifyFileImport === 'function') {
+        const fObj = Array.isArray(S.files) ? S.files.find(f => f && f.name === filename) : null;
+        if (fObj && Array.isArray(fObj.records) && fObj.records.length) {
+          window.MdbDatabaseVerifier.verifyFileImport(fObj.records, typeKey, filename, {
+            varName: fObj.varName || null,
+            source: 'import'
+          }).then(function (vres) {
+            if (vres && vres.added > 0) {
+              showToast(t('mdbDbvFoundOnImport', 'Import check recorded {n} issue(s).').replace('{n}', String(vres.added)), true);
+            }
+          }).catch(() => {});
+        }
+      }
       if (typeof BroadcastChannel === 'undefined') return;
       const ts = Date.now();
       const post = (channelName, payload) => {
@@ -8783,6 +9129,7 @@
     async function saveFile(fi) {
       const file = S.files[fi];
       const def = getTypeDef(S.typeKey);
+      const savedAt = Date.now();
       let result = null;
 
       if (S.typeKey === 'criteria' && file.name === 'correction-criteria.js') {
@@ -8883,11 +9230,29 @@
           localStorage.setItem('gradeSheetReferenceScoringDecisions.v1', serializeDatabaseRecords(scoringDecisions));
         } catch (_) {}
       } else {
-        result = await Desktop.saveText(def.target, file.name, buildJsContent(file.varName, file.records, S.typeKey));
+        result = await Desktop.saveText(def.target, file.name, buildJsContent(file.varName, file.records, S.typeKey, savedAt));
       }
 
       if (!result?.ok) { showToast(t('mdbErrSaveFailed') + (result?.error || ''), true); return false; }
-      if (_gsc[S.typeKey]) _gsc[S.typeKey][file.name] = { records: file.records.slice(), varName: file.varName };
+      file.mtimeMs = Number(result.mtimeMs) || savedAt;
+      if (_gsc[S.typeKey]) _gsc[S.typeKey][file.name] = { records: file.records.slice(), varName: file.varName, mtimeMs: file.mtimeMs };
+      try {
+        const pillEl = document.querySelector(`.file-pill[data-mdb-fi="${fi}"]`);
+        if (pillEl) {
+          const full = formatFileMtimeFull(file.mtimeMs);
+          if (full) pillEl.setAttribute('title', `${t('mdbLastModified', 'Last modified')}: ${full}`);
+          const shortTxt = formatFileMtime(file.mtimeMs);
+          let mtEl = pillEl.querySelector('.pill-mtime');
+          if (!mtEl && shortTxt) {
+            mtEl = document.createElement('span');
+            mtEl.className = 'pill-mtime';
+            const cntEl = pillEl.querySelector('.pill-cnt');
+            if (cntEl && cntEl.nextSibling) pillEl.insertBefore(mtEl, cntEl.nextSibling);
+            else pillEl.appendChild(mtEl);
+          }
+          if (mtEl) mtEl.textContent = shortTxt;
+        }
+      } catch (_) {}
 
       if (S.typeKey === 'competences' || S.typeKey === 'descriptors') {
         try {
@@ -13041,8 +13406,9 @@ Rules:
     function updateBatchUI() {
       const count = S.batchSel.size;
       const show = isBatchSupported();
-      const batchGroup = $('batch-menu-group');
-      if (batchGroup) batchGroup.style.display = show ? '' : 'none';
+      document.querySelectorAll('#mdb-data-menu .mdb-batch-only').forEach(el => {
+        el.style.display = show ? '' : 'none';
+      });
       const allRows = (typeof getDisplayRecords === 'function') ? getDisplayRecords() : [];
       ['batch-select-all-btn', 'batch-clear-btn', 'batch-count'].forEach(id => {
         const el = $(id);
@@ -13072,6 +13438,10 @@ Rules:
       }
       const hasAnyWbRows = count > 0 || allRows.length > 0;
       const showWbBridges = show && S.typeKey === 'wordbanks';
+      const sendAppSep = $('export-send-app-sep');
+      const sendAppHd = $('export-send-app-hd');
+      if (sendAppSep) sendAppSep.style.display = showWbBridges ? '' : 'none';
+      if (sendAppHd) sendAppHd.style.display = showWbBridges ? '' : 'none';
       const sendBoardClusterBtn = $('batch-send-board-cluster-btn');
       if (sendBoardBtn) { sendBoardBtn.style.display = showWbBridges ? '' : 'none'; sendBoardBtn.disabled = !hasAnyWbRows; }
       if (sendBoardClusterBtn) { sendBoardClusterBtn.style.display = showWbBridges ? '' : 'none'; sendBoardClusterBtn.disabled = !hasAnyWbRows; }
@@ -13106,11 +13476,14 @@ Rules:
           }
         });
       } else {
-        const displayRows = (typeof getDisplayRecords === 'function') ? getDisplayRecords() : [];
-        displayRows.slice(0, 200).forEach(r => {
-          if (r && r.word && r._fi !== undefined && r._ri !== undefined) {
-            targets.push({ fi: r._fi, ri: r._ri, word: String(r.word).trim(), sourceLanguage: r.sourceLanguage || 'en' });
-          }
+        const files = Array.isArray(S.files) ? S.files : [];
+        files.forEach((f, fi) => {
+          if (!f || f.status !== 'loaded' || !Array.isArray(f.records)) return;
+          f.records.forEach((r, ri) => {
+            if (r && r.word) {
+              targets.push({ fi, ri, fileName: f.name, word: String(r.word).trim(), sourceLanguage: r.sourceLanguage || 'en' });
+            }
+          });
         });
       }
 
@@ -13137,8 +13510,12 @@ Rules:
         });
       }
 
+      const checkModelId = (window.MdbAiPrefs && typeof window.MdbAiPrefs.getModel === 'function')
+        ? window.MdbAiPrefs.getModel('check')
+        : '';
       try {
         const res = await window.DocumentWordbankAi.checkWordsSpelling(targets, {
+          modelId: checkModelId || undefined,
           sourceLanguage: targets[0].sourceLanguage || 'en',
           promptDownloadIfMissing: true,
           signal: ac ? ac.signal : undefined,
@@ -13179,6 +13556,9 @@ Rules:
         });
         const flagged = flaggedWordsList.length;
         S.aiSpellIssues = issuesMap;
+        if (window.MdbDatabaseVerifier && typeof window.MdbDatabaseVerifier.recordAiSpellIssues === 'function') {
+          window.MdbDatabaseVerifier.recordAiSpellIssues(targets, res.issuesByWord || {}, { isFullScan: false }).catch(() => {});
+        }
         if (flagged === 0) delete S.filters['_flaggedOnly'];
         renderFilterBar();
         renderTable();
@@ -14226,6 +14606,13 @@ Rules:
     });
     document.addEventListener('DOMContentLoaded', function () {
       init();
+      if (window.MdbBatchAutofillStore && typeof window.MdbBatchAutofillStore.load === 'function') {
+        window.MdbBatchAutofillStore.load().then(function (job) {
+          if (job && job.status === 'paused' && window.MdbAi && typeof window.MdbAi.showPausedBatchPopover === 'function') {
+            window.MdbAi.showPausedBatchPopover(job);
+          }
+        }).catch(function () {});
+      }
       try {
         const tourKey = 'cmt_tour_seen_manage_database';
         if (!localStorage.getItem(tourKey)) {
@@ -14326,4 +14713,20 @@ Rules:
       tFmt,
       showToast,
       commitMergeResult
+    };
+
+    window.MdbQuickWordListBridge = {
+      S,
+      VAR_NAME_DEFAULTS,
+      _gsc,
+      getTypeDef,
+      buildJsContent,
+      saveFile,
+      Desktop: typeof Desktop !== 'undefined' ? Desktop : null,
+      renderAll,
+      updateSidebarCount,
+      broadcastDatabaseChange,
+      t,
+      tFmt,
+      showToast
     };

@@ -445,6 +445,7 @@
         'Group words sharing the same root/lemma. Return JSON: {"groups":[{"root":"base","words":["w1","w2"]}]}.';
 
       var res = await root.SlmService.generateJson({
+        modelId: opts.modelId || undefined,
         systemPrompt: sysPrompt,
         userPrompt: userPrompt,
         expectObject: true,
@@ -739,6 +740,7 @@
 
       var userPrompt = 'Language: ' + langName + '\nWords to check:\n' + JSON.stringify(wordList);
       var res = await root.SlmService.generateJson({
+        modelId: opts.modelId || undefined,
         systemPrompt: sysPrompt,
         userPrompt: userPrompt,
         expectObject: true,

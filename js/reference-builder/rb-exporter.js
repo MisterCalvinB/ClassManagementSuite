@@ -27,10 +27,16 @@
   }
 
   function _getTypeDef(typeId, customTypes) {
-    if (root.RbModuleTypes && typeof root.RbModuleTypes.getTypeById === 'function') {
-      return root.RbModuleTypes.getTypeById(typeId, customTypes);
+    if (root.RbItemTypes && typeof root.RbItemTypes.getTypeById === 'function') {
+      return root.RbItemTypes.getTypeById(typeId, customTypes);
     }
-    return { id: typeId || 'definition', defaultName: 'Module', styleVariant: 'card', fields: [{ key: 'body', kind: 'richtext' }] };
+    return { id: typeId || 'definition', defaultName: 'Item', styleVariant: 'card', fields: [{ key: 'body', kind: 'richtext' }] };
+  }
+
+  function _unitFallbackTitle() {
+    return (root.RbTerminology && typeof root.RbTerminology.getTerms === 'function')
+      ? root.RbTerminology.getTerms().Unit
+      : 'Unit';
   }
 
   function compileMarkdown(manual, subject, customTypes) {
@@ -53,16 +59,16 @@
     lines.push('');
 
     var answerKey = [];
-    var chapters = Array.isArray(manual.chapters) ? manual.chapters : [];
-    chapters.forEach(function (ch, cIdx) {
-      lines.push('## ' + (cIdx + 1) + '. ' + (ch.title || 'Topic'));
-      var chMeta = (ch.showBadges === false) ? [] : [ch.level, ch.year, ch.subDiscipline].filter(Boolean);
+    var units = Array.isArray(manual.units) ? manual.units : (Array.isArray(manual.chapters) ? manual.chapters : []);
+    units.forEach(function (unit, cIdx) {
+      lines.push('## ' + (cIdx + 1) + '. ' + (unit.title || _unitFallbackTitle()));
+      var chMeta = (unit.showBadges === false) ? [] : [unit.level, unit.year, unit.subDiscipline].filter(Boolean);
       if (chMeta.length) lines.push('', '_' + chMeta.join(' · ') + '_');
-      if (ch.summary) lines.push('', ch.summary);
+      if (unit.summary) lines.push('', unit.summary);
       lines.push('');
 
-      var mods = Array.isArray(ch.modules) ? ch.modules : [];
-      mods.forEach(function (mod) {
+      var items = Array.isArray(unit.items) ? unit.items : (Array.isArray(unit.modules) ? unit.modules : []);
+      items.forEach(function (mod) {
         var tDef = _getTypeDef(mod.typeId, customTypes);
         var label = mod.title || tDef.defaultName;
         lines.push('### [' + tDef.defaultName + '] ' + label);
@@ -165,7 +171,7 @@
       showCover: es.showCover !== false,
       showToc: es.showToc !== undefined ? es.showToc : (manual && manual.showToc !== false),
       includeAnswerKey: es.includeAnswerKey !== false,
-      pageBreakChapters: !!es.pageBreakChapters
+      pageBreakUnits: !!(es.pageBreakUnits !== undefined ? es.pageBreakUnits : es.pageBreakChapters)
     };
   }
 
@@ -180,7 +186,7 @@
   function _baseReportCss(layout, forPdf) {
     var pageRule = '@page { size: ' + layout.pageSize + ' ' + layout.orientation + '; margin: ' + layout.margin + '; }';
     var fontRule = layout.fontSize ? ('body { font-size: ' + layout.fontSize + '; }') : '';
-    var breakRule = layout.pageBreakChapters ? '.rb-chapter + .rb-chapter { page-break-before: always; break-before: page; }' : '';
+    var breakRule = layout.pageBreakUnits ? '.rb-chapter + .rb-chapter { page-break-before: always; break-before: page; }' : '';
     var dim = _PAPER_DIMS[layout.pageSize] || _PAPER_DIMS.A4;
     var sheetW = layout.isLandscape ? dim.h : dim.w;
     var sheetH = layout.isLandscape ? dim.w : dim.h;
@@ -262,7 +268,7 @@
     var opts = options || {};
     var layout = _resolveExportLayout(manual);
     var interactive = opts.interactive !== false && !opts.forPdf;
-    var chapters = Array.isArray(manual.chapters) ? manual.chapters : [];
+    var chapters = Array.isArray(manual.units) ? manual.units : (Array.isArray(manual.chapters) ? manual.chapters : []);
     var answerKey = [];
     var dynamicCssRules = [];
 
@@ -271,7 +277,7 @@
       var prefix = ch.prefix !== undefined ? ch.prefix : (manual.chapterPrefix || '');
       var numPart = showNum ? (idx + 1) + '. ' : '';
       var prefPart = prefix ? (prefix + ' ') : '';
-      return prefPart + numPart + (ch.title || 'Topic');
+      return prefPart + numPart + (ch.title || _unitFallbackTitle());
     }
 
     var tocHtml = chapters.map(function (ch, idx) {
@@ -294,7 +300,7 @@
         return '<span class="rb-badge">' + _escHtml(x) + '</span>';
       }).join('');
 
-      var modsHtml = (ch.modules || []).map(function (mod) {
+      var modsHtml = (ch.items || ch.modules || []).map(function (mod) {
         var tDef = _getTypeDef(mod.typeId, customTypes);
         var modDomId = 'mod-' + _escHtml(mod.id);
         var effectiveLayout = mod.layoutStyle || tDef.styleVariant || 'callout';

@@ -71,8 +71,8 @@
       return '\n\u0002BLOCK' + idx + '\u0002\n';
     }
 
-    // 1. Extract <think>...</think> (including unclosed while streaming)
-    src = src.replace(/<think>([\s\S]*?)(?:<\/think>|$)/gi, function (_m, inner) {
+    // 1. Extract <think>/<thinking>/<reasoning>/<thought> blocks (including unclosed while streaming)
+    src = src.replace(/<(think|thinking|reasoning|thought)>([\s\S]*?)(?:<\/\1>|$)/gi, function (_m, _tag, inner) {
       var trimmed = String(inner || '').trim();
       if (!trimmed) return '';
       var label = escapeHtml(_t('aisThinkingBlockLabel', 'Reasoning'));

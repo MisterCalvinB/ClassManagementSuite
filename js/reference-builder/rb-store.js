@@ -58,15 +58,42 @@
     return null;
   }
 
+  function _normalizeUnit(rawUnit) {
+    var u = (rawUnit && typeof rawUnit === 'object') ? Object.assign({}, rawUnit) : {};
+    if (!Array.isArray(u.items)) {
+      u.items = Array.isArray(u.modules) ? u.modules : [];
+    }
+    delete u.modules;
+    return u;
+  }
+
+  function _normalizeManual(manual) {
+    if (!manual || typeof manual !== 'object') return manual;
+    var rawUnits = Array.isArray(manual.units)
+      ? manual.units
+      : (Array.isArray(manual.chapters) ? manual.chapters : []);
+    manual.units = rawUnits.map(_normalizeUnit);
+    delete manual.chapters;
+    manual.tags = Array.isArray(manual.tags) ? manual.tags : [];
+    if (manual.exportSettings && typeof manual.exportSettings === 'object') {
+      if (manual.exportSettings.pageBreakUnits === undefined && manual.exportSettings.pageBreakChapters !== undefined) {
+        manual.exportSettings.pageBreakUnits = !!manual.exportSettings.pageBreakChapters;
+      }
+      delete manual.exportSettings.pageBreakChapters;
+    }
+    return manual;
+  }
+
   function _defaultIndex() {
     return {
-      version: 1,
+      version: 2,
+      terminology: 'unit_item',
       subjects: [],
       manualSummaries: [],
       manualIds: [],
-      customModuleTypes: [],
+      customItemTypes: [],
       savedPhrases: [],
-      savedTopics: []
+      savedUnits: []
     };
   }
 
@@ -80,11 +107,30 @@
     }
     if (!idx || typeof idx !== 'object') idx = _defaultIndex();
     idx.subjects = Array.isArray(idx.subjects) ? idx.subjects : [];
-    idx.manualSummaries = Array.isArray(idx.manualSummaries) ? idx.manualSummaries : [];
+    idx.manualSummaries = (Array.isArray(idx.manualSummaries) ? idx.manualSummaries : []).map(function (s) {
+      if (!s || typeof s !== 'object') return s;
+      if (s.unitCount === undefined && s.chapterCount !== undefined) s.unitCount = s.chapterCount;
+      if (s.itemCount === undefined && s.moduleCount !== undefined) s.itemCount = s.moduleCount;
+      delete s.chapterCount;
+      delete s.moduleCount;
+      return s;
+    });
     idx.manualIds = Array.isArray(idx.manualIds) ? idx.manualIds : [];
-    idx.customModuleTypes = Array.isArray(idx.customModuleTypes) ? idx.customModuleTypes : [];
+    idx.customItemTypes = Array.isArray(idx.customItemTypes)
+      ? idx.customItemTypes
+      : (Array.isArray(idx.customModuleTypes) ? idx.customModuleTypes : []);
+    delete idx.customModuleTypes;
     idx.savedPhrases = Array.isArray(idx.savedPhrases) ? idx.savedPhrases : [];
-    idx.savedTopics = Array.isArray(idx.savedTopics) ? idx.savedTopics : [];
+    var rawSavedUnits = Array.isArray(idx.savedUnits)
+      ? idx.savedUnits
+      : (Array.isArray(idx.savedTopics) ? idx.savedTopics : []);
+    idx.savedUnits = rawSavedUnits.map(_normalizeUnit);
+    delete idx.savedTopics;
+    if (idx.terminology && root.RbTerminology && typeof root.RbTerminology.setCurrentId === 'function') {
+      root.RbTerminology.setCurrentId(idx.terminology);
+    } else if (root.RbTerminology && typeof root.RbTerminology.getCurrentId === 'function') {
+      idx.terminology = root.RbTerminology.getCurrentId();
+    }
     return idx;
   }
 
@@ -118,7 +164,13 @@
 
   function createManualObj(input) {
     var now = new Date().toISOString();
-    var chId = uuid();
+    var unitId = uuid();
+    var unitLabel = (root.RbTerminology && typeof root.RbTerminology.getTerms === 'function')
+      ? root.RbTerminology.getTerms().Unit
+      : 'Unit';
+    var rawUnits = Array.isArray(input && input.units) && input.units.length
+      ? input.units
+      : (Array.isArray(input && input.chapters) && input.chapters.length ? input.chapters : null);
     return {
       id: (input && input.id) || uuid(),
       subjectId: (input && input.subjectId) || '',
@@ -130,15 +182,15 @@
       subDiscipline: String((input && input.subDiscipline) || '').trim(),
       tags: Array.isArray(input && input.tags) ? input.tags : [],
       coverColor: (input && input.coverColor) || '#e2c96e',
-      chapters: Array.isArray(input && input.chapters) && input.chapters.length ? input.chapters : [
+      units: rawUnits ? rawUnits.map(_normalizeUnit) : [
         {
-          id: chId,
-          title: 'Topic 1',
+          id: unitId,
+          title: unitLabel + ' 1',
           level: String((input && input.level) || '').trim(),
           year: String((input && input.year) || '').trim(),
           subDiscipline: String((input && input.subDiscipline) || '').trim(),
           summary: '',
-          modules: []
+          items: []
         }
       ],
       createdAt: (input && input.createdAt) || now,
@@ -147,10 +199,11 @@
   }
 
   function summarizeManual(manual) {
-    var moduleCount = 0;
-    var chapters = Array.isArray(manual.chapters) ? manual.chapters : [];
-    chapters.forEach(function (ch) {
-      if (ch && Array.isArray(ch.modules)) moduleCount += ch.modules.length;
+    var itemCount = 0;
+    var units = Array.isArray(manual.units) ? manual.units : (Array.isArray(manual.chapters) ? manual.chapters : []);
+    units.forEach(function (u) {
+      var list = u && (Array.isArray(u.items) ? u.items : (Array.isArray(u.modules) ? u.modules : null));
+      if (list) itemCount += list.length;
     });
     return {
       id: manual.id,
@@ -162,8 +215,8 @@
       subDiscipline: manual.subDiscipline || '',
       tags: Array.isArray(manual.tags) ? manual.tags : [],
       coverColor: manual.coverColor || '#e2c96e',
-      chapterCount: chapters.length,
-      moduleCount: moduleCount,
+      unitCount: units.length,
+      itemCount: itemCount,
       updatedAt: manual.updatedAt || new Date().toISOString()
     };
   }
@@ -178,9 +231,7 @@
       } catch (_) {}
     }
     if (!manual) return null;
-    manual.chapters = Array.isArray(manual.chapters) ? manual.chapters : [];
-    manual.tags = Array.isArray(manual.tags) ? manual.tags : [];
-    return manual;
+    return _normalizeManual(manual);
   }
 
   async function saveManual(manual, indexObj) {
@@ -260,53 +311,53 @@
     });
   }
 
-  async function _syncSavedTopicsBankFile(savedTopics) {
+  async function _syncSavedUnitsBankFile(savedUnits) {
     var payload = {
-      id: 'saved-topics-bank',
-      title: 'Saved Topics Database',
-      chapters: Array.isArray(savedTopics) ? savedTopics : []
+      id: 'saved-units-bank',
+      title: 'Saved Units Database',
+      units: Array.isArray(savedUnits) ? savedUnits : []
     };
-    await _saveTargetJson('references', 'manuals/saved-topics-bank.json', payload);
+    await _saveTargetJson('references', 'manuals/saved-units-bank.json', payload);
   }
 
-  async function saveTopicToDatabase(chapter, manual, indexObj) {
-    if (!chapter) return indexObj;
+  async function saveUnitToDatabase(unit, manual, indexObj) {
+    if (!unit) return indexObj;
     var idx = indexObj || await loadIndex();
-    idx.savedTopics = Array.isArray(idx.savedTopics) ? idx.savedTopics : [];
-    var clone = JSON.parse(JSON.stringify(chapter));
+    idx.savedUnits = Array.isArray(idx.savedUnits) ? idx.savedUnits : [];
+    var clone = _normalizeUnit(JSON.parse(JSON.stringify(unit)));
     clone.id = uuid();
     clone.sourceManualTitle = (manual && manual.title) ? String(manual.title) : '';
     clone.savedAt = new Date().toISOString();
-    if (Array.isArray(clone.modules)) {
-      clone.modules = clone.modules.map(function (m) {
+    if (Array.isArray(clone.items)) {
+      clone.items = clone.items.map(function (m) {
         var mc = JSON.parse(JSON.stringify(m));
         mc.id = uuid();
         return mc;
       });
     } else {
-      clone.modules = [];
+      clone.items = [];
     }
-    var existingIdx = idx.savedTopics.findIndex(function (t) {
+    var existingIdx = idx.savedUnits.findIndex(function (t) {
       return t && t.title === clone.title && t.sourceManualTitle === clone.sourceManualTitle;
     });
     if (existingIdx >= 0) {
-      clone.id = idx.savedTopics[existingIdx].id || clone.id;
-      idx.savedTopics[existingIdx] = clone;
+      clone.id = idx.savedUnits[existingIdx].id || clone.id;
+      idx.savedUnits[existingIdx] = clone;
     } else {
-      idx.savedTopics.unshift(clone);
+      idx.savedUnits.unshift(clone);
     }
     var savedIdx = await saveIndex(idx);
-    await _syncSavedTopicsBankFile(savedIdx.savedTopics);
+    await _syncSavedUnitsBankFile(savedIdx.savedUnits);
     return savedIdx;
   }
 
-  async function deleteSavedTopic(topicId, indexObj) {
+  async function deleteSavedUnit(unitId, indexObj) {
     var idx = indexObj || await loadIndex();
-    idx.savedTopics = (Array.isArray(idx.savedTopics) ? idx.savedTopics : []).filter(function (t) {
-      return t && t.id !== topicId;
+    idx.savedUnits = (Array.isArray(idx.savedUnits) ? idx.savedUnits : []).filter(function (t) {
+      return t && t.id !== unitId;
     });
     var savedIdx = await saveIndex(idx);
-    await _syncSavedTopicsBankFile(savedIdx.savedTopics);
+    await _syncSavedUnitsBankFile(savedIdx.savedUnits);
     return savedIdx;
   }
 
@@ -322,7 +373,7 @@
     deleteManual: deleteManual,
     saveMediaBlob: saveMediaBlob,
     filterSummaries: filterSummaries,
-    saveTopicToDatabase: saveTopicToDatabase,
-    deleteSavedTopic: deleteSavedTopic
+    saveUnitToDatabase: saveUnitToDatabase,
+    deleteSavedUnit: deleteSavedUnit
   };
 })(typeof window !== 'undefined' ? window : globalThis);

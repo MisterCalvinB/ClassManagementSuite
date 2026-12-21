@@ -9,6 +9,7 @@
   'use strict';
 
   var _batchCancelRequested = false;
+  var _batchPauseRequested = false;
   var _isBatchRunning = false;
   var _batchAbortController = null;
   var _isStudioGenerating = false;
@@ -39,6 +40,9 @@
     pendingStreamText: null,
     startTime: 0,
     onCancel: null,
+    onPause: null,
+    onResume: null,
+    onDiscard: null,
     tokCount: 0,
     minimized: false
   };
@@ -55,6 +59,8 @@
       bar: document.getElementById('mdb-ai-pop-bar'),
       stream: document.getElementById('mdb-ai-pop-stream'),
       tok: document.getElementById('mdb-ai-pop-tok'),
+      pauseBtn: document.getElementById('mdb-ai-pop-pause-btn'),
+      resumeBtn: document.getElementById('mdb-ai-pop-resume-btn'),
       cancelBtn: document.getElementById('mdb-ai-pop-cancel-btn'),
       closeBtn: document.getElementById('mdb-ai-pop-close-btn'),
       minBtn: document.getElementById('mdb-ai-pop-min-btn'),
@@ -104,12 +110,15 @@
     if (!els) return;
     opts = opts || {};
     _aiPopStopTimers();
-    _aiPopState.startTime = Date.now();
+    _aiPopState.startTime = Date.now() - Math.max(0, Number(opts.initialElapsedMs) || 0);
     _aiPopState.onCancel = typeof opts.onCancel === 'function' ? opts.onCancel : null;
+    _aiPopState.onPause = typeof opts.onPause === 'function' ? opts.onPause : null;
+    _aiPopState.onResume = typeof opts.onResume === 'function' ? opts.onResume : null;
+    _aiPopState.onDiscard = typeof opts.onDiscard === 'function' ? opts.onDiscard : null;
     _aiPopState.tokCount = 0;
     _aiPopState.pendingStreamText = null;
 
-    els.root.classList.remove('hidden', 'is-done', 'is-error');
+    els.root.classList.remove('hidden', 'is-done', 'is-error', 'is-paused');
     els.root.classList.toggle('is-indeterminate', opts.indeterminate !== false);
     mdbSetAiProgressPopoverMinimized(false);
     if (els.title) els.title.textContent = opts.title || _t('mdbAiPopTitle', 'AI Autofill');
@@ -118,11 +127,19 @@
     if (els.bar) els.bar.style.width = opts.indeterminate === false ? (Number(opts.percent || 0) + '%') : '';
     if (els.stream) els.stream.textContent = '';
     if (els.tok) els.tok.textContent = '';
-    if (els.timer) els.timer.textContent = '0.0s';
+    if (els.timer) els.timer.textContent = (((Date.now() - _aiPopState.startTime) / 1000)).toFixed(1) + 's';
+    if (els.pauseBtn) {
+      els.pauseBtn.classList.toggle('hidden', !_aiPopState.onPause);
+      els.pauseBtn.disabled = false;
+    }
+    if (els.resumeBtn) {
+      els.resumeBtn.classList.add('hidden');
+      els.resumeBtn.disabled = false;
+    }
     if (els.cancelBtn) {
       els.cancelBtn.style.display = _aiPopState.onCancel ? '' : 'none';
       els.cancelBtn.disabled = false;
-      els.cancelBtn.textContent = _t('mdbBtnCancel', 'Cancel');
+      els.cancelBtn.textContent = opts.cancelLabel || _t('mdbBtnCancel', 'Cancel');
     }
 
     _aiPopState.timerId = setInterval(function () {
@@ -182,14 +199,19 @@
       _aiPopState.rafId = 0;
     }
     _aiPopState.onCancel = null;
+    _aiPopState.onPause = null;
+    _aiPopState.onResume = null;
+    _aiPopState.onDiscard = null;
     var elapsed = ((Date.now() - _aiPopState.startTime) / 1000).toFixed(1);
     if (els.timer) els.timer.textContent = elapsed + 's';
-    els.root.classList.remove('is-indeterminate');
+    els.root.classList.remove('is-indeterminate', 'is-paused');
     els.root.classList.toggle('is-error', Boolean(opts.isError));
     els.root.classList.toggle('is-done', !opts.isError);
     if (els.bar) els.bar.style.width = '100%';
     if (opts.status !== undefined && els.status) els.status.textContent = opts.status;
     if (opts.meta !== undefined && els.meta) els.meta.textContent = opts.meta;
+    if (els.pauseBtn) els.pauseBtn.classList.add('hidden');
+    if (els.resumeBtn) els.resumeBtn.classList.add('hidden');
     if (els.cancelBtn) {
       els.cancelBtn.style.display = 'none';
     }
@@ -204,15 +226,88 @@
   function mdbCloseAiProgressPopover() {
     _aiPopStopTimers();
     _aiPopState.onCancel = null;
+    _aiPopState.onPause = null;
+    _aiPopState.onResume = null;
+    _aiPopState.onDiscard = null;
     var root = document.getElementById('mdb-ai-progress-popover');
-    if (root) root.classList.add('hidden');
+    if (root) {
+      root.classList.remove('is-paused', 'is-done', 'is-error', 'is-indeterminate');
+      root.classList.add('hidden');
+    }
+  }
+
+  function mdbPauseAiProgressPopover() {
+    var cb = _aiPopState.onPause;
+    var els = _aiPopEls();
+    if (els && els.status) els.status.textContent = _t('mdbAiPopPausing', 'Pausing…');
+    if (els && els.pauseBtn) els.pauseBtn.disabled = true;
+    if (typeof cb === 'function') {
+      try { cb(); } catch (_) {}
+    } else {
+      mdbPauseBatchAutofill();
+    }
+  }
+
+  function mdbShowPausedBatchPopover(jobState) {
+    var els = _aiPopEls();
+    if (!els || !jobState) return;
+    _aiPopStopTimers();
+    _aiPopState.onPause = null;
+    _aiPopState.onCancel = null;
+    _aiPopState.onResume = typeof window.resumeSavedBatchAutofill === 'function' ? window.resumeSavedBatchAutofill : null;
+    _aiPopState.onDiscard = typeof window.discardSavedBatchAutofill === 'function' ? window.discardSavedBatchAutofill : null;
+
+    var total = Array.isArray(jobState.items) ? jobState.items.length : 0;
+    var done = Math.max(0, Math.min(total, Number(jobState.nextIndex) || 0));
+    var pct = total > 0 ? Math.round((done / total) * 100) : 0;
+    var elapsedSec = ((Number(jobState.elapsedMs) || 0) / 1000).toFixed(1);
+
+    els.root.classList.remove('hidden', 'is-done', 'is-error', 'is-indeterminate');
+    els.root.classList.add('is-paused');
+    mdbSetAiProgressPopoverMinimized(false);
+    if (els.title) els.title.textContent = _t('mdbAiPopBatchTitle', 'Batch AI Autofill');
+    if (els.timer) els.timer.textContent = elapsedSec + 's';
+    if (els.status) {
+      els.status.textContent = _t('mdbAiPopPaused', 'Paused at {done} / {total} ({n} saved)')
+        .replace('{done}', done)
+        .replace('{total}', total)
+        .replace('{n}', Number(jobState.updatedCount) || 0);
+    }
+    if (els.meta) {
+      els.meta.textContent = (jobState.typeKey || '') + (Array.isArray(jobState.requestedFields) && jobState.requestedFields.length ? ' — ' + jobState.requestedFields.join(', ') : '');
+    }
+    if (els.bar) els.bar.style.width = pct + '%';
+    if (els.stream) els.stream.textContent = '';
+    if (els.tok) els.tok.textContent = pct + '%';
+    if (els.pauseBtn) els.pauseBtn.classList.add('hidden');
+    if (els.resumeBtn) {
+      els.resumeBtn.classList.remove('hidden');
+      els.resumeBtn.disabled = false;
+    }
+    if (els.cancelBtn) {
+      els.cancelBtn.style.display = '';
+      els.cancelBtn.disabled = false;
+      els.cancelBtn.textContent = _t('mdbBtnDiscard', 'Discard');
+    }
   }
 
   function mdbCancelAiProgressPopover() {
-    var cb = _aiPopState.onCancel;
     var els = _aiPopEls();
+    if (els && els.root && els.root.classList.contains('is-paused')) {
+      var discardCb = _aiPopState.onDiscard;
+      if (typeof discardCb === 'function') {
+        try { discardCb(); } catch (_) {}
+      } else if (typeof window.discardSavedBatchAutofill === 'function') {
+        try { window.discardSavedBatchAutofill(); } catch (_) {}
+      } else {
+        mdbCloseAiProgressPopover();
+      }
+      return;
+    }
+    var cb = _aiPopState.onCancel;
     if (els && els.status) els.status.textContent = _t('mdbAiPopCancelling', 'Cancelling...');
     if (els && els.cancelBtn) els.cancelBtn.disabled = true;
+    if (els && els.pauseBtn) els.pauseBtn.disabled = true;
     if (typeof cb === 'function') {
       try { cb(); } catch (_) {}
     } else if (window.SlmService && typeof window.SlmService.abort === 'function') {
@@ -1246,6 +1341,17 @@
   /**
    * Generate AI predictions for missing fields in a single record
    */
+  function _resolveAutofillModelId(explicitId) {
+    if (explicitId) return String(explicitId).trim();
+    try {
+      if (global.MdbAiPrefs && typeof global.MdbAiPrefs.getModel === 'function') {
+        var saved = global.MdbAiPrefs.getModel('autofill');
+        if (saved) return saved;
+      }
+    } catch (_) {}
+    return undefined;
+  }
+
   async function mdbGenerateAiFields(rec, typeKey, requestedFieldKeys, schema, options) {
     if (!window.SlmService) {
       throw new Error('AI Service is unavailable.');
@@ -1291,6 +1397,7 @@
             ? 16
             : ((fKey === 'definition' || fKey === 'exampleSentence' || fKey === 'etymology') ? 80 : 56);
           var plainRes = await window.SlmService.generateText({
+            modelId: _resolveAutofillModelId(options.modelId),
             systemPrompt: plainPrompt.systemPrompt,
             userPrompt: plainPrompt.userPrompt,
             assistantPrefix: plainPrompt.assistantPrefix || '',
@@ -1338,6 +1445,7 @@
     var scaledTokens = Math.min(1024, Math.max(128, (requestedFieldKeys ? requestedFieldKeys.length : 1) * 72));
 
     var res = await window.SlmService.generateJson({
+      modelId: _resolveAutofillModelId(options.modelId),
       systemPrompt: promptData.systemPrompt,
       userPrompt: promptData.userPrompt,
       assistantPrefix: '{',
@@ -1532,6 +1640,109 @@
   }
 
   /**
+   * Direct single-cell AI autofill from table right-click context menu (no modal).
+   * Streams progress into the persistent AI popover and updates the cell in-place.
+   */
+  async function mdbTriggerCellAiAutofill(fi, ri, fieldKey, td) {
+    if (_isFieldGenerating) {
+      if (typeof window.showToast === 'function') {
+        window.showToast(_t('mdbAiGenerating', 'Generating...'), true);
+      }
+      return;
+    }
+    var fileObj = window.S && window.S.files && window.S.files[Number(fi)];
+    var rec = fileObj && fileObj.records && fileObj.records[Number(ri)];
+    if (!rec || !fieldKey) return;
+
+    var typeKey = (window.S && window.S.typeKey) || 'wordbanks';
+    if (typeKey === 'wordbanks' && fieldKey === 'picture') return;
+
+    var schema = (window.S && window.S.schema) || [];
+    var fieldDef = schema.find(function (f) { return f && f.key === fieldKey; }) || { key: fieldKey };
+    var fieldLabel = _formatFieldLabel(fieldDef) || fieldKey;
+
+    var primaryKey = mdbGetPrimaryFieldKey(typeKey);
+    var rawPrimary = rec[primaryKey] != null ? rec[primaryKey]
+      : (rec.word != null ? rec.word
+      : (rec.title != null ? rec.title
+      : (rec.name != null ? rec.name
+      : (rec.sentence != null ? rec.sentence
+      : (rec.quote != null ? rec.quote
+      : (rec.rule != null ? rec.rule
+      : (rec.question != null ? rec.question : '')))))));
+    var primaryVal = Array.isArray(rawPrimary) ? rawPrimary.join(', ').trim() : String(rawPrimary || '').trim();
+
+    if (!primaryVal && fieldKey !== primaryKey) {
+      if (typeof window.showToast === 'function') {
+        window.showToast(_t('mdbAiSeedRequired', 'Please enter a word or title first.'), true);
+      }
+      return;
+    }
+
+    var cellEl = td && document.body.contains(td)
+      ? td
+      : document.querySelector('td.cell-editable[data-fi="' + Number(fi) + '"][data-ri="' + Number(ri) + '"][data-key="' + fieldKey + '"]');
+
+    _isFieldGenerating = true;
+    if (cellEl) cellEl.classList.add('cell-ai-generating');
+
+    var cellAbortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    mdbOpenAiProgressPopover({
+      title: _t('mdbAiPopTitle', 'AI Autofill'),
+      status: _t('mdbAiPopFieldStatus', 'Generating "{field}"…').replace('{field}', fieldLabel),
+      meta: primaryVal ? (_t('mdbAiPopRecordMeta', 'Record: {term}').replace('{term}', primaryVal)) : '',
+      indeterminate: true,
+      onCancel: function () {
+        if (cellAbortCtrl) try { cellAbortCtrl.abort(); } catch (_) {}
+        if (window.SlmService && typeof window.SlmService.abort === 'function') window.SlmService.abort();
+      }
+    });
+
+    try {
+      var res = await mdbGenerateAiFields(rec, typeKey, [fieldKey], schema, {
+        signal: cellAbortCtrl ? cellAbortCtrl.signal : null,
+        onToken: function (_tok, partial) {
+          mdbUpdateAiProgressPopover({ incrementToken: true, partialText: partial });
+        }
+      });
+      if (res && res.aborted) {
+        mdbFinishAiProgressPopover({ status: _t('mdbAiPopCancelled', 'Autofill cancelled.'), isError: false, autoHideMs: 1800 });
+        return;
+      }
+      if (!res || !res.ok) {
+        throw new Error((res && res.error) || 'Could not parse AI response');
+      }
+      var genVal = (res.data && res.data[fieldKey] !== undefined) ? res.data[fieldKey] : null;
+      if (genVal !== null && genVal !== undefined) {
+        if (typeof window.mdbApplyCellAiValue === 'function') {
+          await window.mdbApplyCellAiValue(Number(fi), Number(ri), fieldKey, genVal, cellEl);
+        } else {
+          rec[fieldKey] = genVal;
+        }
+        mdbFinishAiProgressPopover({ status: _t('mdbAutofillApplied', 'Field completed by AI.'), isError: false });
+        if (typeof window.showToast === 'function') {
+          window.showToast(_t('mdbAutofillApplied', 'Field completed by AI.'));
+        }
+      } else {
+        mdbFinishAiProgressPopover({ status: 'AI could not determine a value for ' + fieldLabel, isError: true });
+        if (typeof window.showToast === 'function') {
+          window.showToast('AI could not determine a value for ' + fieldLabel, true);
+        }
+      }
+    } catch (err) {
+      console.warn('[MdbAiService] Cell autofill error:', err);
+      var errMsg = (err && err.message ? err.message : String(err));
+      mdbFinishAiProgressPopover({ status: 'AI Autofill: ' + errMsg, isError: true });
+      if (typeof window.showToast === 'function') {
+        window.showToast('AI Autofill: ' + errMsg, true);
+      }
+    } finally {
+      _isFieldGenerating = false;
+      if (cellEl) cellEl.classList.remove('cell-ai-generating');
+    }
+  }
+
+  /**
    * Ask the user which fields they want to autocomplete before running AI / local lookup.
    * Resolves with an array of selected field keys, or null if cancelled.
    */
@@ -1582,11 +1793,22 @@
 
     if (seedEl) seedEl.textContent = seedTerm;
 
+    var typeKey = (window.S && window.S.typeKey) || 'wordbanks';
+    var modelSel = document.getElementById('ai-fp-model-select');
+    if (modelSel && global.MdbAiPrefs && typeof global.MdbAiPrefs.populateModelSelect === 'function') {
+      global.MdbAiPrefs.populateModelSelect(modelSel, 'autofill');
+    }
+    var savedFields = (global.MdbAiPrefs && typeof global.MdbAiPrefs.getFieldPickerFields === 'function')
+      ? global.MdbAiPrefs.getFieldPickerFields(typeKey)
+      : null;
+    var savedFieldSet = Array.isArray(savedFields) && savedFields.length > 0 ? new Set(savedFields) : null;
+
     var emptyBadgeText = _t('mdbAiFieldEmptyBadge', 'empty');
     var filledBadgeText = _t('mdbAiFieldFilledBadge', 'filled');
 
     listEl.innerHTML = schema.map(function (f) {
       var isEmpty = emptySet.has(f.key);
+      var isChecked = savedFieldSet ? savedFieldSet.has(f.key) : isEmpty;
       var label = _formatFieldLabel(f);
       var badgeStyle = isEmpty
         ? 'background:#dcfce7;color:#166534;border:1px solid #166534;'
@@ -1595,7 +1817,7 @@
       return [
         '<label style="display:flex;align-items:center;justify-content:space-between;gap:6px;cursor:pointer;font-size:0.8rem;padding:6px 8px;border-radius:6px;border:1.5px solid #333333;background:#ffffff;box-shadow:2px 2px 0 #555555;font-weight:600;">',
         '  <span style="display:flex;align-items:center;gap:6px;min-width:0;">',
-        '    <input type="checkbox" class="ai-fp-cb" data-field="' + _escapeHtml(f.key) + '" data-empty="' + (isEmpty ? '1' : '0') + '" ' + (isEmpty ? 'checked' : '') + ' style="accent-color:#222222;flex-shrink:0;" />',
+        '    <input type="checkbox" class="ai-fp-cb" data-field="' + _escapeHtml(f.key) + '" data-empty="' + (isEmpty ? '1' : '0') + '" ' + (isChecked ? 'checked' : '') + ' style="accent-color:#222222;flex-shrink:0;" />',
         '    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + _escapeHtml(label) + '">' + _escapeHtml(label) + '</span>',
         '  </span>',
         '  <span style="font-size:0.65rem;font-weight:800;padding:1px 5px;border-radius:4px;flex-shrink:0;' + badgeStyle + '">' + _escapeHtml(badgeLabel) + '</span>',
@@ -1645,6 +1867,9 @@
             var k = cb.getAttribute('data-field');
             if (k) chosen.push(k);
           });
+          if (chosen.length && global.MdbAiPrefs && typeof global.MdbAiPrefs.saveFieldPickerFields === 'function') {
+            global.MdbAiPrefs.saveFieldPickerFields(typeKey, chosen);
+          }
           mdbCloseAiFieldPicker(chosen.length ? chosen : null);
         };
       }
@@ -2050,6 +2275,21 @@
     return val;
   }
 
+  async function _flushBatchModifiedFiles(filesToSave, typeKey) {
+    for (var fiIdx of filesToSave) {
+      if (typeof window.saveFile === 'function') {
+        var savedOk = await window.saveFile(fiIdx);
+        if (savedOk && window._gsc && window.S && window.S.files && window.S.files[fiIdx]) {
+          var savedFile = window.S.files[fiIdx];
+          if (window._gsc[typeKey] && window._gsc[typeKey][savedFile.name]) {
+            window._gsc[typeKey][savedFile.name].records = savedFile.records;
+          }
+        }
+      }
+    }
+    filesToSave.clear();
+  }
+
   /**
    * Execute Batch Autofill across selected records
    */
@@ -2059,6 +2299,7 @@
     }
     _isBatchRunning = true;
     _batchCancelRequested = false;
+    _batchPauseRequested = false;
     _batchAbortController = typeof AbortController !== 'undefined' ? new AbortController() : null;
 
     options = options || {};
@@ -2067,29 +2308,74 @@
     var arrayStrategy = options.arrayStrategy || 'merge'; // 'merge' | 'replace' | 'empty_only'
     var fieldFormatModes = options.fieldFormatModes || null;
     var schema = (window.S && window.S.schema) || [];
-    var typeKey = (window.S && window.S.typeKey) || 'wordbanks';
+    var typeKey = options.typeKey || (window.S && window.S.typeKey) || 'wordbanks';
     var primaryKey = mdbGetPrimaryFieldKey(typeKey);
 
     var total = Array.isArray(targetItems) ? targetItems.length : 0;
-    var updatedRecordCount = 0;
-    var skippedCount = 0;
-    var failedCount = 0;
+    var startIndex = Math.max(0, Math.min(total, Math.floor(Number(options.startIndex) || 0)));
+    var updatedRecordCount = Math.max(0, Math.floor(Number(options.initialUpdatedCount) || 0));
+    var skippedCount = Math.max(0, Math.floor(Number(options.initialSkippedCount) || 0));
+    var failedCount = Math.max(0, Math.floor(Number(options.initialFailedCount) || 0));
+    var initialElapsedMs = Math.max(0, Math.floor(Number(options.initialElapsedMs) || 0));
+    var runStartedAt = Date.now();
+    var createdAt = options.createdAt || new Date().toISOString();
+    var serializedItems = Array.isArray(options.serializedItems)
+      ? options.serializedItems
+      : ((window.MdbBatchAutofillStore && typeof window.MdbBatchAutofillStore.serializeTargetItems === 'function')
+        ? window.MdbBatchAutofillStore.serializeTargetItems(targetItems, primaryKey)
+        : []);
+
     var filesToSave = new Set();
+    var updatesSinceCheckpoint = 0;
+    var CHECKPOINT_INTERVAL = 5;
+    var pausedAtIndex = -1;
     var usesAi = (engineMode === 'hybrid' || engineMode === 'ai_only');
 
+    function buildJobState(status, nextIdx) {
+      return {
+        version: 1,
+        status: status,
+        typeKey: typeKey,
+        engineMode: engineMode,
+        scope: options.scope === 'all' ? 'all' : 'selected',
+        overwriteMode: overwriteMode,
+        arrayStrategy: arrayStrategy,
+        requestedFields: requestedFields.slice(),
+        fieldFormatModes: fieldFormatModes ? Object.assign({}, fieldFormatModes) : {},
+        modelId: options.modelId || '',
+        items: serializedItems,
+        nextIndex: Math.max(0, Math.min(total, nextIdx)),
+        updatedCount: updatedRecordCount,
+        skippedCount: skippedCount,
+        failedCount: failedCount,
+        elapsedMs: initialElapsedMs + Math.max(0, Date.now() - runStartedAt),
+        createdAt: createdAt,
+        updatedAt: new Date().toISOString()
+      };
+    }
+
     if (usesAi) {
+      var initialPct = total > 0 ? Math.round((startIndex / total) * 100) : 0;
       mdbOpenAiProgressPopover({
         title: _t('mdbAiPopBatchTitle', 'Batch AI Autofill'),
-        status: _t('mdbAiPopBatchInit', 'Starting batch autofill…'),
+        status: startIndex > 0
+          ? (_t('mdbAiPopBatchResume', 'Resuming batch autofill at {done} / {total}…').replace('{done}', startIndex).replace('{total}', total))
+          : _t('mdbAiPopBatchInit', 'Starting batch autofill…'),
         meta: total + ' ' + _t('mdbAiPopRecordsUnit', 'record(s)'),
         indeterminate: false,
-        percent: 0,
+        percent: initialPct,
+        initialElapsedMs: initialElapsedMs,
+        onPause: mdbPauseBatchAutofill,
         onCancel: mdbCancelBatchAutofill
       });
     }
 
     try {
-      for (var i = 0; i < total; i++) {
+      for (var i = startIndex; i < total; i++) {
+        if (_batchPauseRequested) {
+          pausedAtIndex = i;
+          break;
+        }
         if (_batchCancelRequested) break;
 
         var item = targetItems[i];
@@ -2186,15 +2472,20 @@
           } else {
             try {
               var aiRes = await mdbGenerateAiFields(rec, typeKey, remainingForAi, schema, {
+                modelId: options.modelId,
                 signal: _batchAbortController ? _batchAbortController.signal : null,
-                promptDownloadIfMissing: i === 0,
+                promptDownloadIfMissing: i === startIndex,
                 fieldFormatModes: fieldFormatModes,
                 onToken: function (_tok, partial) {
                   mdbUpdateAiProgressPopover({ incrementToken: true, partialText: partial });
                 }
               });
               if (aiRes && aiRes.aborted) {
-                _batchCancelRequested = true;
+                if (_batchPauseRequested) {
+                  pausedAtIndex = i;
+                } else {
+                  _batchCancelRequested = true;
+                }
                 break;
               }
               if (aiRes && !aiRes.ok && aiRes.error === 'no-model-installed') {
@@ -2208,6 +2499,10 @@
                 failedCount++;
               }
             } catch (aiErr) {
+              if (_batchPauseRequested) {
+                pausedAtIndex = i;
+                break;
+              }
               console.warn('[MdbAiBatch] Record AI generation skipped:', aiErr);
               failedCount++;
               if (aiErr && /no offline ai model/i.test(aiErr.message || '')) {
@@ -2215,6 +2510,11 @@
               }
             }
           }
+        }
+
+        if (_batchPauseRequested) {
+          pausedAtIndex = i;
+          break;
         }
 
         var didUpdate = false;
@@ -2245,20 +2545,44 @@
 
         if (didUpdate) {
           updatedRecordCount++;
+          updatesSinceCheckpoint++;
           filesToSave.add(fi);
-        }
-      }
-
-      for (var fiIdx of filesToSave) {
-        if (typeof window.saveFile === 'function') {
-          var savedOk = await window.saveFile(fiIdx);
-          if (savedOk && window._gsc && window.S && window.S.files && window.S.files[fiIdx]) {
-            var savedFile = window.S.files[fiIdx];
-            if (window._gsc[typeKey] && window._gsc[typeKey][savedFile.name]) {
-              window._gsc[typeKey][savedFile.name].records = savedFile.records;
+          if (usesAi && updatesSinceCheckpoint >= CHECKPOINT_INTERVAL) {
+            updatesSinceCheckpoint = 0;
+            await _flushBatchModifiedFiles(filesToSave, typeKey);
+            if (window.MdbBatchAutofillStore && typeof window.MdbBatchAutofillStore.save === 'function') {
+              await window.MdbBatchAutofillStore.save(buildJobState('paused', i + 1));
             }
           }
         }
+      }
+
+      await _flushBatchModifiedFiles(filesToSave, typeKey);
+
+      if (_batchPauseRequested) {
+        var safePausedIdx = pausedAtIndex >= 0 ? pausedAtIndex : startIndex;
+        var pausedJobState = buildJobState('paused', safePausedIdx);
+        if (window.MdbBatchAutofillStore && typeof window.MdbBatchAutofillStore.save === 'function') {
+          await window.MdbBatchAutofillStore.save(pausedJobState);
+        }
+        if (usesAi) {
+          mdbShowPausedBatchPopover(pausedJobState);
+        }
+        return {
+          ok: true,
+          paused: true,
+          cancelled: false,
+          nextIndex: safePausedIdx,
+          total: total,
+          updatedCount: updatedRecordCount,
+          skippedCount: skippedCount,
+          failedCount: failedCount,
+          jobState: pausedJobState
+        };
+      }
+
+      if (window.MdbBatchAutofillStore && typeof window.MdbBatchAutofillStore.clear === 'function') {
+        await window.MdbBatchAutofillStore.clear();
       }
 
       if (usesAi) {
@@ -2279,12 +2603,14 @@
 
       return {
         ok: true,
+        paused: false,
         updatedCount: updatedRecordCount,
         skippedCount: skippedCount,
         failedCount: failedCount,
         cancelled: _batchCancelRequested
       };
     } catch (batchErr) {
+      await _flushBatchModifiedFiles(filesToSave, typeKey);
       if (usesAi) {
         mdbFinishAiProgressPopover({
           status: 'Batch autofill: ' + (batchErr && batchErr.message ? batchErr.message : String(batchErr)),
@@ -2294,11 +2620,24 @@
       throw batchErr;
     } finally {
       _isBatchRunning = false;
+      _batchPauseRequested = false;
       _batchAbortController = null;
     }
   }
 
+  function mdbPauseBatchAutofill() {
+    if (!_isBatchRunning) return;
+    _batchPauseRequested = true;
+    if (_batchAbortController) {
+      try { _batchAbortController.abort(); } catch (_) {}
+    }
+    if (window.SlmService && typeof window.SlmService.abort === 'function') {
+      window.SlmService.abort();
+    }
+  }
+
   function mdbCancelBatchAutofill() {
+    _batchPauseRequested = false;
     _batchCancelRequested = true;
     if (_batchAbortController) {
       try { _batchAbortController.abort(); } catch (_) {}
@@ -2441,6 +2780,7 @@
 
     try {
       var res = await window.SlmService.generateJson({
+        modelId: _resolveAutofillModelId(options.modelId),
         systemPrompt: promptData.systemPrompt,
         userPrompt: promptData.userPrompt,
         assistantPrefix: '[',
@@ -3320,6 +3660,7 @@
     generateAiFields: mdbGenerateAiFields,
     generateSingleField: mdbGenerateSingleField,
     triggerFieldAiAutofill: mdbTriggerFieldAiAutofill,
+    triggerCellAiAutofill: mdbTriggerCellAiAutofill,
     triggerFormAiAutofill: mdbTriggerFormAiAutofill,
     triggerRecordAutofill: mdbTriggerRecordAutofill,
     closeAiFieldPicker: mdbCloseAiFieldPicker,
@@ -3337,8 +3678,11 @@
     insertStudioRecords: mdbInsertStudioRecords,
     copyPromptTemplate: mdbCopyPromptTemplate,
     runBatchAutofill: mdbRunBatchAutofill,
+    pauseBatchAutofill: mdbPauseBatchAutofill,
     cancelBatchAutofill: mdbCancelBatchAutofill,
     isBatchRunning: function () { return _isBatchRunning; },
+    isBatchPauseRequested: function () { return _batchPauseRequested; },
+    showPausedBatchPopover: mdbShowPausedBatchPopover,
     isStudioGenerating: function () { return _isStudioGenerating; },
     renderAddAiTabContent: mdbRenderAddAiTabContent,
     runAddModalAiGeneration: mdbRunAddModalAiGeneration,
@@ -3348,6 +3692,7 @@
     updateProgressPopover: mdbUpdateAiProgressPopover,
     finishProgressPopover: mdbFinishAiProgressPopover,
     closeProgressPopover: mdbCloseAiProgressPopover,
+    pauseProgressPopover: mdbPauseAiProgressPopover,
     cancelProgressPopover: mdbCancelAiProgressPopover,
     setProgressPopoverMinimized: mdbSetAiProgressPopoverMinimized,
     toggleProgressPopoverMinimized: mdbToggleAiProgressPopoverMinimized,
@@ -3356,6 +3701,7 @@
 
   global.mdbTriggerFormAiAutofill = mdbTriggerFormAiAutofill;
   global.mdbTriggerFieldAiAutofill = mdbTriggerFieldAiAutofill;
+  global.mdbTriggerCellAiAutofill = mdbTriggerCellAiAutofill;
   global.mdbTriggerRecordAutofill = mdbTriggerRecordAutofill;
   global.closeAiFieldPicker = mdbCloseAiFieldPicker;
   global.openMdbAiStudio = mdbOpenAiStudio;

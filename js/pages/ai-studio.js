@@ -962,7 +962,19 @@
   function _setBubbleHtml(bubble, html) {
     if (!bubble) return;
     var body = bubble.querySelector('.ais-msg-body');
-    (body || bubble).innerHTML = html;
+    var target = body || bubble;
+    var openStates = [];
+    var prevDetails = target.querySelectorAll('.ais-think-box');
+    for (var i = 0; i < prevDetails.length; i++) {
+      openStates.push(prevDetails[i].open);
+    }
+    target.innerHTML = html;
+    if (openStates.length) {
+      var nextDetails = target.querySelectorAll('.ais-think-box');
+      for (var j = 0; j < nextDetails.length && j < openStates.length; j++) {
+        if (openStates[j]) nextDetails[j].open = true;
+      }
+    }
   }
 
   function _setGenerating(running, statusMsg) {

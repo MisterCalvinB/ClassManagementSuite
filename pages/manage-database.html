@@ -36,11 +36,14 @@
   <script src="../js/shared/tag-link-modal.js"></script>
   <link rel="stylesheet" href="../css/tag-link-modal.css">
   <script src="../js/shared/dev-features.js"></script>
+  <script src="../js/shared/slm-concurrent-modal.js"></script>
   <script src="../js/shared/slm-service.js"></script>
   <script src="../js/shared/slm-model-modal.js"></script>
   <script src="../js/shared/ai-warning-banner.js"></script>
   <script src="../js/shared/tts-service.js"></script>
   <script src="../js/shared/tts-model-modal.js"></script>
+  <script src="../js/manage-database/mdb-ai-prefs.js"></script>
+  <script src="../js/manage-database/mdb-batch-autofill-store.js"></script>
   <script src="../js/pages/mdb-ai-service.js"></script>
   <script src="../js/pages/manage-database-bootstrap.js"></script>
   <link rel="stylesheet" href="../css/manage-database.css">
@@ -60,7 +63,6 @@
       <div class="nav-group-popup">
         <button type="button" class="nav-pop-item mdb-type-only" id="new-file-btn" data-mdbev-6="1"><img src="../assets/icons/plus.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnNewFile">New File</span></button>
         <button type="button" class="nav-pop-item" data-mdbev-1="1"><img src="../assets/icons/import.svg" class="btn-icon" alt="" /> <span data-i18n="importShortcutBtn">Import</span></button>
-        <button type="button" class="nav-pop-item" id="verify-schema-file-btn" data-mdbev-sv-file="1" data-i18n-help="hhMdbVerifySchema" data-hover-help="Verify that a database file matches the schema of the app it is used for."><img src="../assets/icons/check-circle.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnVerifySchema">Verify Schema…</span></button>
         <hr class="nav-pop-sep mdb-type-only">
         <button type="button" class="nav-pop-item mdb-type-only" id="merge-btn" data-mdbev-12="1" style="display:none" data-i18n-help="hhMdbMerge" data-hover-help="Merge records from another database file into this one."><img src="../assets/icons/merge.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnMergeFiles">Merge Files</span></button>
         <button type="button" class="nav-pop-item mdb-type-only" id="file-links-btn" data-mdbev-13="1" style="display:none" data-i18n-help="hhMdbLinks" data-hover-help="Attach external links, tags, or curriculum units to this database file."><img src="../assets/icons/links.svg" class="btn-icon" alt="" /> <span id="file-links-btn-text">[LINKS &amp; TAGS]</span></button>
@@ -69,42 +71,41 @@
 
     <div id="actions-row" class="hidden">
       <button type="button" class="btn btn-primary btn-sm" data-mdbev-5="1" data-i18n="mdbBtnAddRecord"><img src="../assets/icons/plus.svg" class="btn-icon" alt="" /> Add Record</button>
+      <button type="button" class="btn btn-secondary btn-sm hidden" id="quick-word-list-btn" data-mdb-action="open-quick-word-list"><img src="../assets/icons/file-text.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnQuickWordList">Quick Word List</span></button>
 
-      <!-- Tools menu -->
-      <div class="nav-group" id="mdb-tools-menu">
-        <button type="button" class="nav-btn" data-i18n="menuTools">Tools</button>
+      <!-- Data menu (selection, editing, hygiene & verification) -->
+      <div class="nav-group" id="mdb-data-menu">
+        <button type="button" class="nav-btn" data-i18n="mdbMenuData">Data</button>
         <div class="nav-group-popup">
+          <div class="nav-pop-hd mdb-batch-only" data-i18n="mdbMenuSectionSelection">Selection</div>
+          <button type="button" class="nav-pop-item mdb-batch-only" id="batch-select-all-btn" data-mdbev-23="1" style="display:none"><img src="../assets/icons/check.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnSelectAll">Select All</span></button>
+          <button type="button" class="nav-pop-item mdb-batch-only" id="batch-clear-btn" data-mdbev-24="1" style="display:none"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnClear">Clear</span></button>
+          <hr class="nav-pop-sep mdb-batch-only">
+          <div class="nav-pop-hd" data-i18n="mdbMenuSectionEdit">Edit</div>
           <button type="button" class="nav-pop-item" id="add-col-btn" data-mdbev-7="1" data-i18n-help="hhMdbAddCol" data-hover-help="Add a custom metadata or translation column to this database."><img src="../assets/icons/plus.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnAddColumn">Add Column</span></button>
-          <button type="button" class="nav-pop-item" id="view-toggle-btn" data-mdbev-10="1" style="display:none" data-i18n-help="hhMdbViewToggle" data-hover-help="Switch between table view and card view."></button>
+          <button type="button" class="nav-pop-item mdb-batch-only" id="batch-edit-btn" data-mdbev-25="1" style="display:none" disabled><img src="../assets/icons/gear.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnBatchEdit">Batch Edit</span></button>
+          <button type="button" class="nav-pop-item mdb-batch-only" id="batch-copy-btn" data-mdbev-27="1" style="display:none" disabled><img src="../assets/icons/copy.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnCopyToFile">Copy to file…</span></button>
+          <button type="button" class="nav-pop-item mdb-pop-danger mdb-batch-only" id="batch-del-btn" data-mdbev-28="1" style="display:none" disabled><img src="../assets/icons/delete.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnDelSelected">Del Selected</span></button>
           <hr class="nav-pop-sep">
+          <div class="nav-pop-hd" data-i18n="mdbMenuSectionCleanVerify">Clean &amp; Verify</div>
+          <button type="button" class="nav-pop-item" id="verify-schema-btn" data-mdbev-sv-tools="1" data-i18n-help="hhMdbVerifyDatabase" data-hover-help="Verify database schema, wordbank content, typos, and duplicates."><img src="../assets/icons/check-circle.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnVerifyDatabase">Verify Database…</span></button>
           <button type="button" class="nav-pop-item" id="dedup-btn" data-mdbev-11="1" style="display:none" data-i18n-help="hhMdbDedup" data-hover-help="Find and remove duplicate entries in the active database."><img src="../assets/icons/clear.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnRemoveDupes">Remove Dupes</span></button>
           <button type="button" class="nav-pop-item" id="root-families-btn" style="display:none" data-i18n-help="hhMdbRootFamilies" data-hover-help="Find and merge or connect words sharing the same root."><img src="../assets/icons/merge.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnRootFamilies">Find Root Families</span></button>
+          <button type="button" class="nav-pop-item" id="batch-root-merge-btn" style="display:none" disabled><img src="../assets/icons/merge.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnBatchRootMerge">Merge / Connect by Root…</span></button>
           <button type="button" class="nav-pop-item" id="lex-graph-scanner-btn" style="display:none" data-i18n-help="hhMdbLexGraphScan" data-hover-help="Scan wordbanks for asymmetric links and shared-synonym candidates."><img src="../assets/icons/links.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnLexGraphScan">Synonym &amp; Link Scanner</span></button>
-          <button type="button" class="nav-pop-item mdb-pop-ai" id="ai-studio-btn" data-mdbev-8="1" style="display:none" data-hover-help="Open AI Generation Studio"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnAiStudio">AI Studio</span></button>
-          <button type="button" class="nav-pop-item" id="ai-prompt-btn" data-mdbev-9="1" style="display:none" data-i18n-help="hhMdbAiPrompt" data-hover-help="Copy a ready-to-paste AI prompt formatted for this database's columns."><img src="../assets/icons/copy.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnAiPrompt">AI Prompt</span></button>
-          <button type="button" class="nav-pop-item" id="mdb-tts-voices-btn" data-hover-help="Manage Text-to-Speech Voices" data-i18n-help="ttsManageVoicesBtn"><img src="../assets/icons/volume.svg" class="btn-icon" alt="" /> <span data-i18n="ttsVoicesBtn">TTS Voices</span></button>
-          <button type="button" class="nav-pop-item" id="verify-schema-btn" data-mdbev-sv-tools="1" data-i18n-help="hhMdbVerifySchema" data-hover-help="Verify that a database file matches the schema of the app it is used for."><img src="../assets/icons/check-circle.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnVerifySchema">Verify Schema…</span></button>
         </div>
       </div>
 
-      <!-- Batch menu -->
-      <div class="nav-group" id="batch-menu-group">
-        <button type="button" class="nav-btn" data-i18n="mdbMenuBatch">Batch</button>
+      <!-- AI & Speech menu -->
+      <div class="nav-group" id="mdb-ai-menu">
+        <button type="button" class="nav-btn" data-i18n="mdbMenuAi">AI</button>
         <div class="nav-group-popup">
-          <button type="button" class="nav-pop-item" id="batch-select-all-btn" data-mdbev-23="1" style="display:none"><img src="../assets/icons/check.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnSelectAll">Select All</span></button>
-          <button type="button" class="nav-pop-item" id="batch-clear-btn" data-mdbev-24="1" style="display:none"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnClear">Clear</span></button>
-          <hr class="nav-pop-sep">
-          <button type="button" class="nav-pop-item" id="batch-edit-btn" data-mdbev-25="1" style="display:none" disabled><img src="../assets/icons/gear.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnBatchEdit">Batch Edit</span></button>
+          <button type="button" class="nav-pop-item mdb-pop-ai" id="ai-studio-btn" data-mdbev-8="1" style="display:none" data-hover-help="Open AI Generation Studio"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnAiStudio">AI Studio</span></button>
           <button type="button" class="nav-pop-item" id="batch-autofill-btn" data-mdbev-26="1" style="display:none" disabled><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnBatchAutofill">Batch Autofill</span></button>
           <button type="button" class="nav-pop-item" id="batch-ai-check-btn" data-mdb-action="batch-ai-check" data-dev-feature="aiDocumentWordbank" style="display:none" disabled><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnBatchAiCheck">AI Check</span></button>
-          <button type="button" class="nav-pop-item" id="batch-root-merge-btn" style="display:none" disabled><img src="../assets/icons/merge.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnBatchRootMerge">Merge / Connect by Root…</span></button>
-          <button type="button" class="nav-pop-item" id="batch-send-board-btn" data-mdb-action="batch-send-board" style="display:none" disabled><img src="../assets/icons/board.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnSendToBoard">Send to Board</span></button>
-          <button type="button" class="nav-pop-item" id="batch-send-board-cluster-btn" data-mdb-action="batch-send-board-cluster" style="display:none" disabled><img src="../assets/icons/links.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnSendClusterToBoard">Send Cluster to Board (2-hop)</span></button>
-          <button type="button" class="nav-pop-item" id="batch-send-lt-btn" data-mdb-action="batch-send-lt" style="display:none" disabled><img src="../assets/icons/learning-tools.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnPracticeLt">Practice in Learning Tools</span></button>
-          <button type="button" class="nav-pop-item" id="batch-send-tc-btn" data-mdb-action="batch-send-tc" style="display:none" disabled><img src="../assets/icons/test-creator.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnUseInTest">Use in Test Creator</span></button>
-          <button type="button" class="nav-pop-item" id="batch-copy-btn" data-mdbev-27="1" style="display:none" disabled><img src="../assets/icons/copy.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnCopyToFile">Copy to file…</span></button>
+          <button type="button" class="nav-pop-item" id="ai-prompt-btn" data-mdbev-9="1" style="display:none" data-i18n-help="hhMdbAiPrompt" data-hover-help="Copy a ready-to-paste AI prompt formatted for this database's columns."><img src="../assets/icons/copy.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnAiPrompt">AI Prompt</span></button>
           <hr class="nav-pop-sep">
-          <button type="button" class="nav-pop-item mdb-pop-danger" id="batch-del-btn" data-mdbev-28="1" style="display:none" disabled><img src="../assets/icons/delete.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnDelSelected">Del Selected</span></button>
+          <button type="button" class="nav-pop-item" id="mdb-tts-voices-btn" data-hover-help="Manage Text-to-Speech Voices" data-i18n-help="ttsManageVoicesBtn"><img src="../assets/icons/volume.svg" class="btn-icon" alt="" /> <span data-i18n="ttsVoicesBtn">TTS Voices</span></button>
         </div>
       </div>
 
@@ -114,6 +115,7 @@
           <img src="../assets/icons/export.svg" class="btn-icon" alt="" /> <span data-i18n="menuExport">Export</span>
         </button>
         <div class="nav-group-popup" id="export-menu">
+          <div class="nav-pop-hd" data-i18n="mdbMenuSectionDownload">Download &amp; Print</div>
           <button type="button" class="nav-pop-item" data-mdbev-15="1"><img src="../assets/icons/download.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnExportCsv">CSV</span></button>
           <button type="button" class="nav-pop-item" data-mdbev-16="1"><img src="../assets/icons/printer.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnPrintPdf">Print PDF</span></button>
           <button type="button" class="nav-pop-item" data-mdbev-17="1"><img src="../assets/icons/file-text.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnExportHtml">Export HTML (Editable)</span></button>
@@ -124,6 +126,12 @@
           <button type="button" class="nav-pop-item" data-mdbev-22="1"><img src="../assets/icons/document-editor.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnExportDocx">Export DOCX</span></button>
           <hr class="nav-pop-sep">
           <button type="button" class="nav-pop-item" data-mdbev-32="1"><img src="../assets/icons/play.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnExportPlayableGames">Export Playable Games (HTML)</span></button>
+          <hr class="nav-pop-sep" id="export-send-app-sep" style="display:none">
+          <div class="nav-pop-hd" id="export-send-app-hd" style="display:none" data-i18n="mdbMenuSendToApp">Send to App</div>
+          <button type="button" class="nav-pop-item" id="batch-send-board-btn" data-mdb-action="batch-send-board" style="display:none" disabled><img src="../assets/icons/board.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnSendToBoard">Send to Board</span></button>
+          <button type="button" class="nav-pop-item" id="batch-send-board-cluster-btn" data-mdb-action="batch-send-board-cluster" style="display:none" disabled><img src="../assets/icons/links.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnSendClusterToBoard">Send Cluster to Board (2-hop)</span></button>
+          <button type="button" class="nav-pop-item" id="batch-send-lt-btn" data-mdb-action="batch-send-lt" style="display:none" disabled><img src="../assets/icons/learning-tools.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnPracticeLt">Practice in Learning Tools</span></button>
+          <button type="button" class="nav-pop-item" id="batch-send-tc-btn" data-mdb-action="batch-send-tc" style="display:none" disabled><img src="../assets/icons/test-creator.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnUseInTest">Use in Test Creator</span></button>
         </div>
       </div>
     </div>
@@ -167,6 +175,7 @@
               <button type="button" class="mdb-density-btn" data-mdb-action="set-density" data-mdb-density="comfortable" data-i18n="mdbDensityComfortable">Comfortable</button>
               <button type="button" class="mdb-density-btn" data-mdb-action="set-density" data-mdb-density="full" data-i18n="mdbDensityFull">Full</button>
             </div>
+            <button type="button" class="mdb-view-toggle-btn" id="view-toggle-btn" data-mdbev-10="1" style="display:none" data-i18n-help="hhMdbViewToggle" data-hover-help="Switch between table view and card view."></button>
           </div>
           <div id="pills-row"></div>
         </div>
@@ -260,6 +269,10 @@
             <button type="button" class="btn btn-secondary btn-sm" id="ai-fp-none-btn" style="padding:2px 7px;font-size:0.74rem;" data-i18n="mdbBtnNone">None</button>
           </div>
         </div>
+        <div class="mdb-ai-model-row" style="margin-bottom:10px;">
+          <label class="form-lbl mdb-ai-model-lbl" for="ai-fp-model-select" data-i18n="mdbAiModelAutofillLabel">AI Autofill Model</label>
+          <select id="ai-fp-model-select" class="mdb-ai-model-select"></select>
+        </div>
         <div id="ai-fp-fields-list" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(195px, 1fr));gap:7px;max-height:300px;overflow-y:auto;padding:8px;border:1.5px solid #333333;border-radius:6px;background:#fafaf7;"></div>
       </div>
       <div class="modal-ft">
@@ -314,6 +327,22 @@
         </div>
       </div>
       <div class="modal-bd" id="batch-autofill-body">
+        <!-- Paused Batch Resume Banner -->
+        <div id="baf-resume-banner" class="baf-resume-banner hidden" role="region" aria-live="polite">
+          <div class="baf-resume-banner-info">
+            <strong id="baf-resume-title" data-i18n="mdbBatchAutofillResumeTitle">Paused batch autofill found</strong>
+            <span id="baf-resume-meta" class="baf-resume-meta"></span>
+          </div>
+          <div class="baf-resume-banner-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="baf-resume-btn" data-mdb-action="baf-resume">
+              <img src="../assets/icons/play.svg" class="btn-icon btn-icon-xs" alt="" /> <span data-i18n="mdbBatchAutofillResumeBtn">Resume Batch</span>
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" id="baf-discard-btn" data-mdb-action="baf-discard">
+              <img src="../assets/icons/close.svg" class="btn-icon btn-icon-xs" alt="" /> <span data-i18n="mdbBtnDiscard">Discard</span>
+            </button>
+          </div>
+        </div>
+
         <!-- Autofill Source Engine -->
         <div class="form-field" style="margin-bottom:12px;background:#f5f5f0;border:1.5px solid #333;border-radius:6px;padding:8px 10px;box-shadow:2px 2px 0 #555;">
           <label class="form-lbl" style="font-weight:800;margin-bottom:6px;" data-i18n="mdbBatchAutofillSourceEngine">Autofill Source Engine</label>
@@ -330,6 +359,10 @@
               <input type="radio" name="baf-engine" id="baf-engine-ai" value="ai_only" data-mdbev-46="1" style="accent-color:#111;">
               <span data-i18n="mdbBatchEngineAi">✨ AI Generate All Missing</span>
             </label>
+          </div>
+          <div id="baf-ai-model-wrap" class="mdb-ai-model-row" style="margin-top:8px;">
+            <label class="form-lbl mdb-ai-model-lbl" for="baf-ai-model-select" data-i18n="mdbAiModelAutofillLabel">AI Autofill Model</label>
+            <select id="baf-ai-model-select" class="mdb-ai-model-select"></select>
           </div>
         </div>
 
@@ -394,6 +427,9 @@
       </div>
       <div class="modal-ft">
         <button class="btn btn-secondary" data-mdbev-54="1" data-i18n="mdbBtnCancel">Cancel</button>
+        <button type="button" class="btn btn-secondary hidden" id="baf-pause-btn" data-mdb-action="baf-pause">
+          <img src="../assets/icons/pause.svg" class="btn-icon btn-icon-xs" alt="" /> <span data-i18n="mdbBtnPause">Pause</span>
+        </button>
         <button class="btn btn-primary" id="baf-apply-btn" data-mdbev-55="1" data-i18n="mdbBatchAutofillApply">
           <img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBatchAutofillApply">Apply Batch Autofill</span>
         </button>
@@ -569,7 +605,15 @@
     </div>
     <div class="mdb-ai-pop-ft">
       <span id="mdb-ai-pop-tok" class="mdb-ai-pop-tok"></span>
-      <button type="button" class="btn btn-secondary btn-sm" id="mdb-ai-pop-cancel-btn" data-mdb-action="cancel-ai-pop" data-i18n="mdbBtnCancel">Cancel</button>
+      <div class="mdb-ai-pop-ft-actions">
+        <button type="button" class="btn btn-secondary btn-sm hidden" id="mdb-ai-pop-pause-btn" data-mdb-action="pause-ai-pop">
+          <img src="../assets/icons/pause.svg" class="btn-icon btn-icon-xs" alt="" /> <span data-i18n="mdbBtnPause">Pause</span>
+        </button>
+        <button type="button" class="btn btn-primary btn-sm hidden" id="mdb-ai-pop-resume-btn" data-mdb-action="resume-ai-pop">
+          <img src="../assets/icons/play.svg" class="btn-icon btn-icon-xs" alt="" /> <span data-i18n="mdbBtnResume">Resume</span>
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" id="mdb-ai-pop-cancel-btn" data-mdb-action="cancel-ai-pop" data-i18n="mdbBtnCancel">Cancel</button>
+      </div>
     </div>
   </div>
 
@@ -936,6 +980,10 @@
       <img src="../assets/icons/sparkles.svg" class="btn-icon btn-icon-xs" alt="" />
       <span data-i18n="mdbCtxAutofill">Autofill</span>
     </div>
+    <div class="row-context-menu-item hidden" id="rcm-ai-autofill-cell">
+      <img src="../assets/icons/sparkles.svg" class="btn-icon btn-icon-xs" alt="" />
+      <span data-i18n="mdbCtxAiAutofillCell">AI Autofill Cell</span>
+    </div>
     <div class="row-context-menu-item" id="rcm-copy">
       <img src="../assets/icons/copy.svg" class="btn-icon btn-icon-xs" alt="" />
       <span data-i18n="mdbCtxCopyToFile">Copy to other file</span>
@@ -1181,6 +1229,84 @@
     </div>
   </div>
 
+  <!-- Verify Database Workbench Modal -->
+  <div id="db-verifier-bg" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="dbv-modal-title">
+    <div class="modal dbv-modal">
+      <div class="modal-hd">
+        <span id="dbv-modal-title" data-i18n="mdbDbvModalTitle">Verify Database</span>
+        <button type="button" class="modal-x" id="dbv-modal-close" aria-label="Close"><img src="../assets/icons/close.svg" class="btn-icon btn-icon-xs" alt="Close" /></button>
+      </div>
+      <div class="modal-bd dbv-body">
+        <div class="sv-tabs">
+          <button type="button" class="sv-tab is-active" id="dbv-tab-issues" data-i18n="mdbDbvTabIssues">Problems Log</button>
+          <button type="button" class="sv-tab" id="dbv-tab-external" data-i18n="mdbDbvTabExternal">Scan External File</button>
+        </div>
+
+        <div id="dbv-issues-panel">
+          <div id="dbv-kpi-strip" class="dbv-kpi-strip"></div>
+          <div class="dbv-toolbar">
+            <select id="dbv-filter-status">
+              <option value="pending" data-i18n="mdbDbvPending">Pending</option>
+              <option value="fixed" data-i18n="mdbDbvFixed">Fixed</option>
+              <option value="ignored" data-i18n="mdbDbvIgnored">Ignored</option>
+              <option value="all" data-i18n="mdbDbvAllStatuses">All statuses</option>
+            </select>
+            <select id="dbv-filter-severity">
+              <option value="all" data-i18n="mdbDbvAllSeverities">All severities</option>
+              <option value="error">Error</option>
+              <option value="warning">Warning</option>
+              <option value="info">Info</option>
+            </select>
+            <select id="dbv-filter-category">
+              <option value="all" data-i18n="mdbDbvAllCategories">All categories</option>
+              <option value="schema">Schema</option>
+              <option value="content">Content</option>
+              <option value="typo">Typo</option>
+              <option value="duplicate">Duplicate</option>
+            </select>
+            <select id="dbv-filter-type"></select>
+            <select id="dbv-filter-file"></select>
+            <input type="text" id="dbv-filter-search" data-i18n-placeholder="mdbDbvSearchPh" placeholder="Search issues..." />
+            <span id="dbv-filtered-count" class="dbv-count-pill"></span>
+          </div>
+          <div id="dbv-issues-list" class="dbv-issues-list"></div>
+        </div>
+
+        <div id="dbv-external-panel" class="hidden">
+          <div class="sv-ext-grid">
+            <div>
+              <label class="form-lbl" for="dbv-ext-file-input" data-i18n="mdbSvChooseFile">Choose Database File</label>
+              <div class="sv-file-row">
+                <input type="file" id="dbv-ext-file-input" accept=".js,.json" />
+                <span id="dbv-ext-file-name" class="sv-file-name"></span>
+              </div>
+            </div>
+            <div>
+              <label class="form-lbl" for="dbv-ext-type-select" data-i18n="mdbSvTargetSchema">Target Database / App Schema</label>
+              <div class="sv-type-row">
+                <select id="dbv-ext-type-select"></select>
+                <button type="button" class="btn btn-primary btn-sm" id="dbv-ext-scan-btn" data-i18n="mdbDbvScanFile">Scan File</button>
+              </div>
+            </div>
+          </div>
+          <div id="dbv-ext-status" class="dbv-ext-status"></div>
+        </div>
+      </div>
+      <div class="modal-ft sv-footer">
+        <div class="sv-footer-left">
+          <button type="button" class="btn btn-primary btn-sm" id="dbv-scan-btn" data-i18n="mdbDbvScanActive">Scan Active Type</button>
+          <button type="button" class="btn btn-secondary btn-sm hidden" id="dbv-ai-check-btn" data-dev-feature="aiDocumentWordbank"><img src="../assets/icons/sparkles.svg" class="btn-icon btn-icon-xs" alt="" /> <span data-i18n="mdbDbvRunAiCheck">Run AI Check</span></button>
+          <select id="dbv-ai-model-select" class="mdb-ai-model-select mdb-ai-model-select-sm hidden" data-dev-feature="aiDocumentWordbank" data-i18n-title="mdbAiModelCheckLabel" title="AI Check Model" aria-label="AI Check Model"></select>
+          <label class="dbv-ai-opt hidden" id="dbv-include-ai-wrap" data-dev-feature="aiDocumentWordbank"><input type="checkbox" id="dbv-include-ai-cb" /> <span data-i18n="mdbDbvIncludeAi">Include AI Check</span></label>
+          <button type="button" class="btn btn-secondary btn-sm" id="dbv-fix-all-btn" data-i18n="mdbDbvFixAllSafe">Fix All Safe</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="dbv-clear-resolved-btn" data-i18n="mdbDbvClearResolved">Clear Resolved</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="dbv-export-btn" data-i18n="mdbDbvExportReport">Export Report</button>
+        </div>
+        <button type="button" class="btn btn-secondary" id="dbv-close-btn" data-i18n="mdbBtnClose">Close</button>
+      </div>
+    </div>
+  </div>
+
   <!-- EPUB Chapter Creator Modal -->
   <div id="epub-chapter-modal-bg" class="modal-bg hidden">
     <div class="modal epub-ch-modal">
@@ -1323,7 +1449,256 @@
     </div>
   </div>
 
+  <!-- Distant Reading Modal (Manage Database / Books) -->
+  <div id="mdb-dr-modal-bg" class="modal-bg hidden">
+    <div class="modal mdb-dr-modal">
+      <div class="modal-hd">
+        <span class="mdb-dr-hd-title">
+          <img src="../assets/icons/links.svg" class="btn-icon btn-icon-sm" alt="" />
+          <span data-i18n="mdbDrModalTitle">Distant Reading</span>
+          <span id="mdb-dr-book-title" class="mdb-dr-book-title"></span>
+          <span id="mdb-dr-lang-badge" class="mdb-dr-lang-badge">EN</span>
+          <span id="mdb-dr-yaml-status" class="mdb-dr-status-badge" data-i18n="mdbDrStatusEmpty">No embedded YAML</span>
+        </span>
+        <button type="button" class="modal-x" id="mdb-dr-close-btn" aria-label="Close">
+          <img src="../assets/icons/close.svg" class="btn-icon btn-icon-xs" alt="" />
+        </button>
+      </div>
+      <div class="modal-bd mdb-dr-body">
+        <div class="mdb-dr-toolbar">
+          <select id="mdb-dr-lang-select" class="mdb-dr-select" aria-label="Language">
+            <option value="auto" data-i18n="mdbDrLangAuto">Lang: Auto</option>
+            <option value="en">EN</option>
+            <option value="fr">FR</option>
+            <option value="de">DE</option>
+            <option value="it">IT</option>
+          </select>
+          <span id="mdb-dr-corpus-stats" class="mdb-dr-muted"></span>
+          <div class="mdb-dr-toolbar-right">
+            <button type="button" class="btn btn-primary btn-sm" id="mdb-dr-run-all-btn">
+              <img src="../assets/icons/search.svg" class="btn-icon btn-icon-xs" alt="" />
+              <span data-i18n="mdbDrRunAllBtn">Run All Analyses</span>
+            </button>
+          </div>
+        </div>
+        <div id="mdb-dr-progress-wrap" class="mdb-dr-progress-wrap hidden">
+          <div id="mdb-dr-progress-fill" class="mdb-dr-progress-fill"></div>
+        </div>
+        <div id="mdb-dr-tabs" class="mdb-dr-tabs" role="tablist">
+          <button type="button" class="mdb-dr-tab-btn active" data-dr-tab="characters" data-i18n="mdbDrTabCharacters">Characters</button>
+          <button type="button" class="mdb-dr-tab-btn" data-dr-tab="stylistics" data-i18n="mdbDrTabStylistics">Stylistics</button>
+          <button type="button" class="mdb-dr-tab-btn" data-dr-tab="themes" data-i18n="mdbDrTabThemes">Themes &amp; Arc</button>
+          <button type="button" class="mdb-dr-tab-btn" data-dr-tab="collocations" data-i18n="mdbDrTabCollocations">Collocations</button>
+          <button type="button" class="mdb-dr-tab-btn" data-dr-tab="yaml" data-i18n="mdbDrTabYaml">YAML Preview</button>
+        </div>
+
+        <div id="mdb-dr-panel-characters" class="mdb-dr-tab-panel">
+          <div class="mdb-dr-panel-actions">
+            <button type="button" class="btn btn-secondary btn-xs" id="mdb-dr-scan-chars-btn" data-i18n="mdbDrScanCharsBtn">Scan Characters</button>
+            <button type="button" class="btn btn-secondary btn-xs" id="mdb-dr-merge-btn" disabled data-i18n="mdbDrMergeBtn">Merge Selected</button>
+            <input type="text" id="mdb-dr-add-char-input" class="mdb-dr-input" data-i18n-placeholder="mdbDrAddCharPh" placeholder="Add character name..." />
+            <button type="button" class="btn btn-secondary btn-xs" id="mdb-dr-add-char-btn" data-i18n="mdbDrAddBtn">Add</button>
+          </div>
+          <div class="mdb-dr-split">
+            <div class="mdb-dr-table-wrap">
+              <table class="mdb-dr-table">
+                <thead>
+                  <tr>
+                    <th></th>
+                    <th data-i18n="mdbDrColName">Character</th>
+                    <th data-i18n="mdbDrColCount">Mentions</th>
+                    <th data-i18n="mdbDrColDegree">Degree</th>
+                    <th data-i18n="mdbDrColCentrality">Centrality</th>
+                  </tr>
+                </thead>
+                <tbody id="mdb-dr-chars-tbody"></tbody>
+              </table>
+            </div>
+            <div class="mdb-dr-side-card">
+              <div class="mdb-dr-subhd" data-i18n="mdbDrEdgesTitle">Top Co-occurrences</div>
+              <div id="mdb-dr-edges-list" class="mdb-dr-edges-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="mdb-dr-panel-stylistics" class="mdb-dr-tab-panel hidden">
+          <div id="mdb-dr-stylistics-kpis" class="mdb-dr-kpi-grid"></div>
+          <div class="mdb-dr-subhd" data-i18n="mdbDrPacingTitle">Readability Pacing Curve (FK Grade)</div>
+          <div id="mdb-dr-pacing-curve" class="mdb-dr-bars"></div>
+        </div>
+
+        <div id="mdb-dr-panel-themes" class="mdb-dr-tab-panel hidden">
+          <div class="mdb-dr-panel-actions">
+            <input type="text" id="mdb-dr-theme-label-input" class="mdb-dr-input" data-i18n-placeholder="mdbDrThemeLabelPh" placeholder="Theme label..." />
+            <input type="text" id="mdb-dr-theme-terms-input" class="mdb-dr-input mdb-dr-input-grow" data-i18n-placeholder="mdbDrThemeTermsPh" placeholder="Comma-separated terms..." />
+            <button type="button" class="btn btn-secondary btn-xs" id="mdb-dr-add-theme-btn" data-i18n="mdbDrAddThemeBtn">Add Theme</button>
+          </div>
+          <div id="mdb-dr-themes-list" class="mdb-dr-themes-list"></div>
+          <div class="mdb-dr-subhd" data-i18n="mdbDrArcTitle">Narrative Sentiment Arc</div>
+          <div id="mdb-dr-arc-bars" class="mdb-dr-bars"></div>
+          <div class="mdb-dr-subhd" data-i18n="mdbDrKeyphrasesTitle">Top Keyphrases</div>
+          <div id="mdb-dr-keyphrases-list" class="mdb-dr-chips"></div>
+        </div>
+
+        <div id="mdb-dr-panel-collocations" class="mdb-dr-tab-panel hidden">
+          <div class="mdb-dr-split">
+            <div class="mdb-dr-table-wrap">
+              <table class="mdb-dr-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="mdbDrColPhrase">Phrase</th>
+                    <th data-i18n="mdbDrColFreq">Freq</th>
+                    <th>PMI</th>
+                  </tr>
+                </thead>
+                <tbody id="mdb-dr-collocations-tbody"></tbody>
+              </table>
+            </div>
+            <div class="mdb-dr-side-card">
+              <div class="mdb-dr-subhd" data-i18n="mdbDrIdiomsTitle">Idioms &amp; Expressions</div>
+              <div id="mdb-dr-idioms-list" class="mdb-dr-chips"></div>
+              <div class="mdb-dr-subhd" data-i18n="mdbDrKwicTitle">KWIC Concordance</div>
+              <div class="mdb-dr-panel-actions">
+                <input type="text" id="mdb-dr-kwic-input" class="mdb-dr-input mdb-dr-input-grow" data-i18n-placeholder="mdbDrKwicPh" placeholder="Search word or phrase..." />
+                <button type="button" class="btn btn-secondary btn-xs" id="mdb-dr-kwic-btn" data-i18n="mdbDrSearchBtn">Search</button>
+              </div>
+              <div id="mdb-dr-kwic-results" class="mdb-dr-kwic-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="mdb-dr-panel-yaml" class="mdb-dr-tab-panel hidden">
+          <div class="mdb-dr-panel-actions">
+            <span id="mdb-dr-yaml-size" class="mdb-dr-muted"></span>
+            <button type="button" class="btn btn-secondary btn-xs" id="mdb-dr-copy-yaml-btn" style="margin-left:auto;" data-i18n="mdbDrCopyYamlBtn">Copy YAML</button>
+          </div>
+          <pre id="mdb-dr-yaml-preview" class="mdb-dr-yaml-pre"></pre>
+        </div>
+      </div>
+      <div class="modal-ft">
+        <button type="button" class="btn btn-secondary" id="mdb-dr-cancel-btn" data-i18n="mdbBtnCancel">Cancel</button>
+        <button type="button" class="btn btn-secondary" id="mdb-dr-export-yaml-btn" style="margin-right:auto;" data-i18n="mdbDrExportYamlBtn">Export .yaml</button>
+        <button type="button" class="btn btn-secondary" id="mdb-dr-save-copy-btn">
+          <img src="../assets/icons/save.svg" class="btn-icon btn-icon-xs" alt="" /> <span data-i18n="mdbDrSaveCopyBtn">Save Copy (.epub)</span>
+        </button>
+        <button type="button" class="btn btn-primary" id="mdb-dr-save-replace-btn">
+          <img src="../assets/icons/save.svg" class="btn-icon btn-icon-xs" alt="" /> <span data-i18n="mdbDrSaveReplaceBtn">Save YAML to EPUB</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Word List Creator Modal -->
+  <div id="qwl-modal-bg" class="modal-bg hidden" style="z-index:1110;" role="dialog" aria-modal="true" aria-labelledby="qwl-modal-title">
+    <div class="modal qwl-modal">
+      <div class="modal-hd">
+        <span id="qwl-modal-title" style="display:inline-flex;align-items:center;gap:6px;">
+          <img src="../assets/icons/file-text.svg" class="btn-icon" alt="" />
+          <span data-i18n="mdbQwlTitle">Quick Word List Creator</span>
+        </span>
+        <button type="button" class="modal-x" id="qwl-close-btn" aria-label="Close">
+          <img src="../assets/icons/close.svg" class="btn-icon btn-icon-xs" alt="Close" />
+        </button>
+      </div>
+      <div class="modal-bd qwl-body">
+        <div class="qwl-target-box">
+          <div class="qwl-target-modes">
+            <label class="qwl-radio-lbl">
+              <input type="radio" name="qwl-target-mode" id="qwl-mode-new" value="new" checked />
+              <span data-i18n="mdbQwlTargetNew">Create new wordbank file</span>
+            </label>
+            <label class="qwl-radio-lbl">
+              <input type="radio" name="qwl-target-mode" id="qwl-mode-existing" value="existing" />
+              <span data-i18n="mdbQwlTargetExisting">Append to existing file</span>
+            </label>
+          </div>
+          <div id="qwl-new-file-wrap" class="form-field qwl-target-field">
+            <label class="form-lbl" for="qwl-new-file-name" data-i18n="mdbQwlNewFileName">New file name</label>
+            <input type="text" id="qwl-new-file-name" data-i18n-placeholder="mdbQwlNewFilePlaceholder" placeholder="e.g. unit-4-travel.js" />
+          </div>
+          <div id="qwl-existing-file-wrap" class="form-field qwl-target-field hidden">
+            <label class="form-lbl" for="qwl-existing-file" data-i18n="mdbQwlExistingFile">Target file</label>
+            <select id="qwl-existing-file"></select>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <div class="qwl-words-hd">
+            <label class="form-lbl" for="qwl-words-input" style="margin-bottom:0;" data-i18n="mdbQwlWordsLabel">Words / Phrases</label>
+            <span id="qwl-preview-count" class="qwl-count-pill"></span>
+          </div>
+          <textarea id="qwl-words-input" rows="5" data-i18n-placeholder="mdbQwlWordsPlaceholder" placeholder="Paste or type words separated by newlines, commas, or semicolons..."></textarea>
+          <div class="qwl-hint" data-i18n="mdbQwlWordsHint">Leading bullets and numbering are stripped automatically.</div>
+          <div id="qwl-preview-chips" class="qwl-preview-chips"></div>
+        </div>
+
+        <div class="qwl-meta-grid">
+          <div class="form-field">
+            <label class="form-lbl" for="qwl-source-lang" data-i18n="mdbQwlSourceLang">Language</label>
+            <select id="qwl-source-lang">
+              <option value="en">EN</option>
+              <option value="fr">FR</option>
+              <option value="de">DE</option>
+              <option value="it">IT</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label class="form-lbl" for="qwl-level" data-i18n="mdbQwlLevel">CEFR Level</label>
+            <select id="qwl-level">
+              <option value="">-</option>
+              <option value="A1">A1</option>
+              <option value="A2">A2</option>
+              <option value="B1">B1</option>
+              <option value="B2">B2</option>
+              <option value="C1">C1</option>
+              <option value="C2">C2</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label class="form-lbl" for="qwl-theme" data-i18n="mdbQwlTheme">Theme(s)</label>
+            <input type="text" id="qwl-theme" placeholder="Travel, Environment" />
+          </div>
+          <div class="form-field">
+            <label class="form-lbl" for="qwl-keywords" data-i18n="mdbQwlKeywords">Keywords</label>
+            <input type="text" id="qwl-keywords" placeholder="unit4, quiz" />
+          </div>
+        </div>
+
+        <div class="qwl-options-row">
+          <label class="qwl-check-lbl">
+            <input type="checkbox" id="qwl-skip-dupes-cb" checked />
+            <span data-i18n="mdbQwlSkipDupes">Skip duplicate words</span>
+          </label>
+          <label class="qwl-check-lbl" id="qwl-run-ai-label" data-dev-feature="aiDocumentWordbank">
+            <input type="checkbox" id="qwl-run-ai-cb" />
+            <span data-i18n="mdbQwlRunAiAfter">Run AI Autofill after creating</span>
+          </label>
+        </div>
+
+        <div id="qwl-ai-options-wrap" class="mdb-ai-model-row hidden" data-dev-feature="aiDocumentWordbank">
+          <label class="form-lbl mdb-ai-model-lbl" for="qwl-ai-model-select" data-i18n="mdbAiModelAutofillLabel">AI Autofill Model</label>
+          <select id="qwl-ai-model-select" class="mdb-ai-model-select"></select>
+        </div>
+
+        <div id="qwl-err" class="form-err"></div>
+      </div>
+      <div class="modal-ft">
+        <button type="button" class="btn btn-secondary" id="qwl-cancel-btn" data-i18n="mdbBtnCancel">Cancel</button>
+        <button type="button" class="btn btn-primary" id="qwl-submit-btn">
+          <img src="../assets/icons/plus.svg" class="btn-icon" alt="" />
+          <span id="qwl-submit-btn-label" data-i18n="mdbQwlCreateBtn">Create Word List</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script src="../js/pages/manage-database.js"></script>
+  <script src="../js/shared/epub-yaml-service.js"></script>
+  <script src="../js/board/character-network-service.js"></script>
+  <script src="../js/board/distant-reading-stylistics.js"></script>
+  <script src="../js/board/distant-reading-themes.js"></script>
+  <script src="../js/board/distant-reading-collocations.js"></script>
+  <script src="../js/manage-database/distant-reading-modal.js"></script>
   <script src="../js/manage-database/epub-writer.js"></script>
   <script src="../js/manage-database/epub-chapter-creator.js"></script>
   <script src="../js/manage-database/books-manager.js"></script>
@@ -1338,8 +1713,13 @@
   <script src="../js/manage-database/lexical-graph-modal.js"></script>
   <script src="../js/manage-database/schema-verifier.js"></script>
   <script src="../js/manage-database/schema-verifier-modal.js"></script>
+  <script src="../js/manage-database/db-verifier-store.js"></script>
+  <script src="../js/manage-database/db-verifier-content.js"></script>
+  <script src="../js/manage-database/db-verifier-engine.js"></script>
+  <script src="../js/manage-database/db-verifier-modal.js"></script>
   <script src="../js/manage-database/list-merge-analyzer.js"></script>
   <script src="../js/manage-database/list-merge-modal.js"></script>
+  <script src="../js/manage-database/quick-word-list-modal.js"></script>
   <script src="../js/pages/manage-database-events.js"></script>
   <script src="../js/pages/manage-database-import-modal.js"></script>
 </body>

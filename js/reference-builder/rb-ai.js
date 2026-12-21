@@ -6,12 +6,12 @@
 (function (global) {
   'use strict';
 
-  var AI_MODULE_TYPES = ['definition', 'rule', 'example', 'tip', 'warning', 'procedure', 'table', 'summary', 'custom_block'];
+  var AI_ITEM_TYPES = ['definition', 'rule', 'example', 'tip', 'warning', 'procedure', 'table', 'summary', 'custom_block'];
 
   function _getCustomTypes() {
     var app = global.RbApp;
-    return (app && app.state && app.state.index && Array.isArray(app.state.index.customModuleTypes))
-      ? app.state.index.customModuleTypes
+    return (app && app.state && app.state.index && Array.isArray(app.state.index.customItemTypes))
+      ? app.state.index.customItemTypes
       : [];
   }
 
@@ -34,6 +34,9 @@
   }
 
   function _t(key, fallback) {
+    if (global.RbTerminology && typeof global.RbTerminology.t === 'function') {
+      return global.RbTerminology.t(key, fallback);
+    }
     if (global.i18n && typeof global.i18n.t === 'function') {
       var val = global.i18n.t(key);
       if (val && val !== key) return val;
@@ -77,12 +80,12 @@
     return 'definition';
   }
 
-  function _buildModuleFromAi(raw, depth, customTypes) {
-    var allTypes = global.RbModuleTypes.getAllTypes(customTypes || []);
+  function _buildItemFromAi(raw, depth, customTypes) {
+    var allTypes = global.RbItemTypes.getAllTypes(customTypes || []);
     var typeId = _normalizeTypeId(raw && (raw.typeId || raw.type), allTypes);
-    var typeDef = global.RbModuleTypes.getTypeById(typeId, customTypes || []);
-    var data = global.RbModuleTypes.createDefaultDataForType(typeDef);
-    var modTitle = String((raw && raw.title) || typeDef.defaultName || 'Module').trim();
+    var typeDef = global.RbItemTypes.getTypeById(typeId, customTypes || []);
+    var data = global.RbItemTypes.createDefaultDataForType(typeDef);
+    var itemTitle = String((raw && raw.title) || typeDef.defaultName || 'Item').trim();
 
     if (depth !== 'structure') {
       var src = (raw && raw.data && typeof raw.data === 'object') ? raw.data : (raw || {});
@@ -124,25 +127,25 @@
     return {
       id: global.RbStore.uuid(),
       typeId: typeDef.id,
-      title: modTitle,
+      title: itemTitle,
       accentColor: typeDef.color || '#5b8fcc',
       layoutStyle: typeDef.styleVariant || 'callout',
       data: data
     };
   }
 
-  function _getContext(targetChapterId) {
+  function _getContext(targetUnitId) {
     var app = global.RbApp;
     if (!app || !app.state) return {};
     var st = app.state;
     var subj = st.activeSubjectId && typeof app._getSubjectById === 'function' ? app._getSubjectById(st.activeSubjectId) : null;
     var man = st.activeManual;
-    var ch = null;
-    if (man && targetChapterId && Array.isArray(man.chapters)) {
-      ch = man.chapters.find(function (c) { return c.id === targetChapterId; }) || null;
+    var unit = null;
+    if (man && targetUnitId && Array.isArray(man.units)) {
+      unit = man.units.find(function (c) { return c.id === targetUnitId; }) || null;
     }
-    if (!ch && man && typeof app._getActiveChapter === 'function') {
-      ch = app._getActiveChapter();
+    if (!unit && man && typeof app._getActiveUnit === 'function') {
+      unit = app._getActiveUnit();
     }
     return {
       inEditor: Boolean(man),
@@ -152,8 +155,8 @@
       level: man ? man.level : '',
       year: man ? man.year : '',
       subDiscipline: man ? man.subDiscipline : '',
-      chapterTitle: ch ? ch.title : '',
-      existingModules: (ch && Array.isArray(ch.modules)) ? ch.modules.map(function (m) {
+      unitTitle: unit ? unit.title : '',
+      existingItems: (unit && Array.isArray(unit.items)) ? unit.items.map(function (m) {
         return { typeId: m.typeId, title: m.title };
       }) : []
     };
@@ -169,76 +172,81 @@
     }
 
     opts = opts || {};
-    var ctx = _getContext(opts.targetChapterId);
+    var reqUnitId = opts.targetUnitId || opts.targetChapterId || '';
+    var reqItemId = opts.targetItemId || opts.targetModuleId || '';
+    var ctx = _getContext(reqUnitId);
     var fromLibrary = Boolean(opts.fromLibrary || !ctx.inEditor);
     var app = global.RbApp;
     var man = app && app.state && app.state.activeManual;
-    var targetChapter = null;
-    var targetModule = null;
-    if (!fromLibrary && man && Array.isArray(man.chapters)) {
-      if (opts.targetChapterId) {
-        targetChapter = man.chapters.find(function (c) { return c.id === opts.targetChapterId; }) || null;
+    var targetUnit = null;
+    var targetItem = null;
+    if (!fromLibrary && man && Array.isArray(man.units)) {
+      if (reqUnitId) {
+        targetUnit = man.units.find(function (c) { return c.id === reqUnitId; }) || null;
       }
-      if (opts.targetModuleId) {
-        var activeCh = typeof app._getActiveChapter === 'function' ? app._getActiveChapter() : null;
-        if (activeCh && Array.isArray(activeCh.modules)) {
-          targetModule = activeCh.modules.find(function (m) { return m.id === opts.targetModuleId; }) || null;
-          if (targetModule) targetChapter = activeCh;
+      if (reqItemId) {
+        var activeUnit = typeof app._getActiveUnit === 'function' ? app._getActiveUnit() : null;
+        if (activeUnit && Array.isArray(activeUnit.items)) {
+          targetItem = activeUnit.items.find(function (m) { return m.id === reqItemId; }) || null;
+          if (targetItem) targetUnit = activeUnit;
         }
       }
     }
-    var targetChapterId = targetChapter ? targetChapter.id : (opts.targetChapterId || '');
-    var isTargetingExisting = Boolean(targetModule || targetChapter);
+    var targetUnitId = targetUnit ? targetUnit.id : reqUnitId;
+    var isTargetingExisting = Boolean(targetItem || targetUnit);
     var customTypes = _getCustomTypes();
-    var allTypes = global.RbModuleTypes.getAllTypes(customTypes);
+    var allTypes = global.RbItemTypes.getAllTypes(customTypes);
     var typeOptions = allTypes
-      .filter(function (t) { return AI_MODULE_TYPES.indexOf(t.id) !== -1 || t.isCustom; })
+      .filter(function (t) { return AI_ITEM_TYPES.indexOf(t.id) !== -1 || t.isCustom; })
       .map(function (t) { return { value: t.id, label: _t(t.nameKey, t.defaultName) }; });
 
     var modes = fromLibrary
       ? [{ id: 'full', label: _t('rbAiModeManual', 'Full Reference Manual') }]
       : [
-          { id: 'full', label: _t('rbAiModeTopic', 'Full Topic / Chapter') },
-          { id: 'block', label: _t('rbAiModeModule', 'Single Module') }
+          { id: 'full', label: _t('rbAiModeUnit', 'Full {Unit}') },
+          { id: 'block', label: _t('rbAiModeItem', 'Single {Item}') }
         ];
 
     var modalTitle = _t('rbAiModalTitle', 'AI Reference Generator');
-    if (targetModule) modalTitle = _t('rbAiFillModuleModalTitle', 'Fill Module with AI');
-    else if (targetChapter) modalTitle = _t('rbAiFillTopicModalTitle', 'Fill Topic with AI');
+    if (targetItem) modalTitle = _t('rbAiFillItemModalTitle', 'Fill {Item} with AI');
+    else if (targetUnit) modalTitle = _t('rbAiFillUnitModalTitle', 'Fill {Unit} with AI');
 
-    var initialTopic = fromLibrary ? '' : (ctx.chapterTitle || ctx.manualTitle || '');
-    if (targetModule) initialTopic = targetModule.title || (targetChapter && targetChapter.title) || ctx.manualTitle || '';
-    else if (targetChapter) initialTopic = targetChapter.title || ctx.manualTitle || '';
+    var initialTopic = fromLibrary ? '' : (ctx.unitTitle || ctx.manualTitle || '');
+    if (targetItem) initialTopic = targetItem.title || (targetUnit && targetUnit.title) || ctx.manualTitle || '';
+    else if (targetUnit) initialTopic = targetUnit.title || ctx.manualTitle || '';
 
     global.AiGeneratorModal.open({
       toolId: 'reference-builder',
       title: modalTitle,
-      initialMode: (!fromLibrary && (initialMode === 'block' || targetModule)) ? 'block' : 'full',
+      initialMode: (!fromLibrary && (initialMode === 'block' || targetItem)) ? 'block' : 'full',
       modes: modes,
       lockMode: isTargetingExisting,
       hideAppend: isTargetingExisting,
       allowReplace: !fromLibrary,
-      allowReplaceInBlock: Boolean(targetModule),
+      allowReplaceInBlock: Boolean(targetItem),
       replaceLabel: function () {
-        if (targetModule) return _t('rbAiFillModuleApply', 'Fill This Module');
-        if (targetChapter) return _t('rbAiFillTopicApply', 'Fill This Topic');
+        if (targetItem) return _t('rbAiFillItemApply', 'Fill This {Item}');
+        if (targetUnit) return _t('rbAiFillUnitApply', 'Fill This {Unit}');
         return _t('aiGenModalReplace', 'Replace Current');
       },
       initialValues: {
         topic: initialTopic,
-        level: (targetChapter && targetChapter.level) || ctx.level || '',
+        level: (targetUnit && targetUnit.level) || ctx.level || '',
         language: (global.i18n && global.i18n.getCurrentLanguage) ? global.i18n.getCurrentLanguage() : 'en',
-        moduleCount: 5,
-        moduleType: (targetModule && targetModule.typeId) || 'definition',
-        sourceText: (targetChapter && !targetModule && targetChapter.summary) ? targetChapter.summary : ''
+        itemCount: 5,
+        itemType: (targetItem && targetItem.typeId) || 'definition',
+        sourceText: (targetUnit && !targetItem && targetUnit.summary) ? targetUnit.summary : ''
       },
       getContextSummary: function () {
-        var c = _getContext(targetChapterId);
+        var c = _getContext(targetUnitId);
         var pills = [];
         if (c.subjectName) pills.push('Subject: ' + c.subjectName);
         if (c.manualTitle) pills.push('Manual: ' + c.manualTitle);
         if (c.level) pills.push('Level: ' + c.level);
-        if (c.existingModules && c.existingModules.length) pills.push('Modules: ' + c.existingModules.length);
+        if (c.existingItems && c.existingItems.length) {
+          var itemsLbl = (global.RbTerminology ? global.RbTerminology.getTerms().Items : 'Items');
+          pills.push(itemsLbl + ': ' + c.existingItems.length);
+        }
         return { pills: pills, hasContext: pills.length > 0 };
       },
       fields: [
@@ -267,8 +275,8 @@
           ]
         },
         {
-          id: 'moduleCount',
-          label: _t('rbAiModCountLabel', 'Number of Modules'),
+          id: 'itemCount',
+          label: _t('rbAiItemCountLabel', 'Number of {Items}'),
           type: 'number',
           min: 2,
           max: 10,
@@ -276,8 +284,8 @@
           showWhen: function (st) { return st.mode === 'full'; }
         },
         {
-          id: 'moduleType',
-          label: _t('rbAiModTypeLabel', 'Module Type'),
+          id: 'itemType',
+          label: _t('rbAiItemTypeLabel', '{Item} Type'),
           type: 'select',
           options: typeOptions,
           showWhen: function (st) { return st.mode === 'block'; }
@@ -286,7 +294,7 @@
           id: 'sourceText',
           label: _t('rbAiSourceLabel', 'Notes / Definitions / Reference Text (optional)'),
           type: 'textarea',
-          placeholder: _t('rbAiSourcePh', 'Paste notes, rules, or examples to structure into reference modules...')
+          placeholder: _t('rbAiSourcePh', 'Paste notes, rules, or examples to structure into reference {items}...')
         }
       ],
       validate: function (values) {
@@ -296,7 +304,7 @@
         return null;
       },
       buildPrompt: function (values, mode, depth, useContext) {
-        var c = useContext ? _getContext(targetChapterId) : {};
+        var c = useContext ? _getContext(targetUnitId) : {};
         var isStructure = depth === 'structure';
         var langNames = { en: 'English', fr: 'French', de: 'German', it: 'Italian' };
         var langName = langNames[values.language] || 'English';
@@ -307,8 +315,8 @@
           if (c.subjectName) ctxLines.push('Subject: ' + c.subjectName);
           if (c.manualTitle) ctxLines.push('Manual: ' + c.manualTitle);
           if (c.subDiscipline) ctxLines.push('Sub-discipline: ' + c.subDiscipline);
-          if (c.existingModules && c.existingModules.length) {
-            ctxLines.push('Existing modules in chapter: ' + c.existingModules.map(function (m) { return m.title + ' (' + m.typeId + ')'; }).join(', '));
+          if (c.existingItems && c.existingItems.length) {
+            ctxLines.push('Existing items in unit: ' + c.existingItems.map(function (m) { return m.title + ' (' + m.typeId + ')'; }).join(', '));
           }
         }
 
@@ -323,22 +331,22 @@
 
         if (mode === 'block') {
           var liveCustomTypes = _getCustomTypes();
-          var mType = values.moduleType || 'definition';
-          var mDef = global.RbModuleTypes.getTypeById(mType, liveCustomTypes);
+          var iType = values.itemType || 'definition';
+          var iDef = global.RbItemTypes.getTypeById(iType, liveCustomTypes);
           var customSchemaHint = '';
-          if (mDef && mDef.isCustom) {
-            customSchemaHint = ' Custom type "' + mType + '" (' + (mDef.defaultName || mType) + ') data keys: ' + _formatTypeSchemaHint(mDef) + '.';
-          } else if (mType === 'custom_block') {
+          if (iDef && iDef.isCustom) {
+            customSchemaHint = ' Custom type "' + iType + '" (' + (iDef.defaultName || iType) + ') data keys: ' + _formatTypeSchemaHint(iDef) + '.';
+          } else if (iType === 'custom_block') {
             customSchemaHint = ' For "custom_block", set data.mode to "markdown" or "html", put the content in data.body, and optional scoped styles in data.css.';
           }
           var userPromptBlock = [
-            'Generate 1 reference module of typeId "' + mType + '" in ' + langName + ' on topic: "' + (values.topic || 'Concept') + '".',
+            'Generate 1 reference item of typeId "' + iType + '" in ' + langName + ' on topic: "' + (values.topic || 'Concept') + '".',
             values.level ? ('Target level: ' + values.level) : '',
             ctxLines.length ? ('Context:\n' + ctxLines.join('\n')) : '',
             trimmedSource ? ('Notes:\n' + trimmedSource) : '',
             isStructure
-              ? 'STRUCTURE ONLY: Return JSON object { "typeId": "' + mType + '", "title": string }. Leave data empty.'
-              : 'Return JSON object { "typeId": "' + mType + '", "title": string, "data": object } where data matches the type (e.g. definition:{term,body}, rule:{body,exceptions:[]}, example:{body,pairs:[{left,right}]}, procedure:{steps:[],body}, table:{table:{headers:[],rows:[[]]},caption}, tip/warning/summary:{body}, custom_block:{mode:"markdown"|"html",body,css}).' + customSchemaHint
+              ? 'STRUCTURE ONLY: Return JSON object { "typeId": "' + iType + '", "title": string }. Leave data empty.'
+              : 'Return JSON object { "typeId": "' + iType + '", "title": string, "data": object } where data matches the type (e.g. definition:{term,body}, rule:{body,exceptions:[]}, example:{body,pairs:[{left,right}]}, procedure:{steps:[],body}, table:{table:{headers:[],rows:[[]]},caption}, tip/warning/summary:{body}, custom_block:{mode:"markdown"|"html",body,css}).' + customSchemaHint
           ].filter(Boolean).join('\n');
           return { systemPrompt: systemPrompt, userPrompt: userPromptBlock, expectObject: true, maxNewTokens: isStructure ? 200 : 750, truncationNotice: truncNotice };
         }
@@ -348,17 +356,17 @@
           return (ct.defaultName || ct.id) + ' -> ' + _formatTypeSchemaHint(ct);
         });
         fullCustomHints.push('custom_block -> custom_block:{mode:"markdown"|"html",body,css}');
-        var modCnt = Math.max(2, Math.min(10, Number(values.moduleCount) || 5));
+        var itemCnt = Math.max(2, Math.min(10, Number(values.itemCount) || 5));
         var userPromptFull = [
-          'Generate a reference ' + (fromLibrary ? 'manual' : 'topic chapter') + ' in ' + langName + ' on: "' + (values.topic || 'Reference') + '".',
+          'Generate a reference ' + (fromLibrary ? 'manual' : 'unit') + ' in ' + langName + ' on: "' + (values.topic || 'Reference') + '".',
           values.level ? ('Target level: ' + values.level) : '',
-          'Include ' + modCnt + ' well-structured modules using typeId from: ' + validTypes + '.',
-          (!isStructure && fullCustomHints.length) ? ('Custom module data schemas: ' + fullCustomHints.join('; ') + '.') : '',
+          'Include ' + itemCnt + ' well-structured items using typeId from: ' + validTypes + '.',
+          (!isStructure && fullCustomHints.length) ? ('Custom item data schemas: ' + fullCustomHints.join('; ') + '.') : '',
           ctxLines.length ? ('Context:\n' + ctxLines.join('\n')) : '',
           trimmedSource ? ('Notes:\n' + trimmedSource) : '',
           isStructure
-            ? 'STRUCTURE ONLY: Return JSON object { "title": string, "subtitle": string, "summary": string, "modules": [ { "typeId": string, "title": string } ] }. Do NOT fill module body or data.'
-            : 'Return JSON object { "title": string, "subtitle": string, "summary": string, "modules": [ { "typeId": string, "title": string, "data": object } ] }.'
+            ? 'STRUCTURE ONLY: Return JSON object { "title": string, "subtitle": string, "summary": string, "items": [ { "typeId": string, "title": string } ] }. Do NOT fill item body or data.'
+            : 'Return JSON object { "title": string, "subtitle": string, "summary": string, "items": [ { "typeId": string, "title": string, "data": object } ] }.'
         ].filter(Boolean).join('\n');
 
         return { systemPrompt: systemPrompt, userPrompt: userPromptFull, expectObject: true, maxNewTokens: isStructure ? 550 : 1500, truncationNotice: truncNotice };
@@ -366,16 +374,19 @@
       normalizeResult: function (data, values, mode, depth) {
         if (!data || typeof data !== 'object') return null;
         if (mode === 'block') {
-          var rawMod = Array.isArray(data.modules) ? data.modules[0] : data;
-          if (!rawMod || typeof rawMod !== 'object') return null;
-          if (values.moduleType && !rawMod.typeId && !rawMod.type) rawMod.typeId = values.moduleType;
-          return { mode: 'block', depth: depth, modules: [_buildModuleFromAi(rawMod, depth, customTypes)] };
+          var rawItem = Array.isArray(data.items) ? data.items[0] : (Array.isArray(data.modules) ? data.modules[0] : data);
+          if (!rawItem || typeof rawItem !== 'object') return null;
+          if (values.itemType && !rawItem.typeId && !rawItem.type) rawItem.typeId = values.itemType;
+          return { mode: 'block', depth: depth, items: [_buildItemFromAi(rawItem, depth, customTypes)] };
         }
-        var rawMods = Array.isArray(data.modules) ? data.modules : [];
-        if (!rawMods.length && Array.isArray(data.chapters) && data.chapters[0] && Array.isArray(data.chapters[0].modules)) {
-          rawMods = data.chapters[0].modules;
+        var rawItems = Array.isArray(data.items) ? data.items : (Array.isArray(data.modules) ? data.modules : []);
+        if (!rawItems.length && Array.isArray(data.units) && data.units[0] && Array.isArray(data.units[0].items)) {
+          rawItems = data.units[0].items;
         }
-        if (!rawMods.length) return null;
+        if (!rawItems.length && Array.isArray(data.chapters) && data.chapters[0] && Array.isArray(data.chapters[0].modules)) {
+          rawItems = data.chapters[0].modules;
+        }
+        if (!rawItems.length) return null;
         return {
           mode: 'full',
           depth: depth,
@@ -384,7 +395,7 @@
           subtitle: String(data.subtitle || '').trim(),
           summary: String(data.summary || '').trim(),
           level: String(values.level || '').trim(),
-          modules: rawMods.map(function (m) { return _buildModuleFromAi(m, depth, customTypes); })
+          items: rawItems.map(function (m) { return _buildItemFromAi(m, depth, customTypes); })
         };
       },
       renderPreview: function (norm, container, mode, depth) {
@@ -395,7 +406,7 @@
             html.push('<div class="cmt-aigen-preview-sub">' + _esc(norm.subtitle || norm.summary) + '</div>');
           }
         }
-        norm.modules.forEach(function (m, idx) {
+        norm.items.forEach(function (m, idx) {
           html.push('<div class="cmt-aigen-preview-card">');
           html.push('<div class="cmt-aigen-preview-row"><span>' + (idx + 1) + '. ' + _esc(m.title) + '</span><span class="cmt-aigen-preview-meta">' + _esc(m.typeId) + '</span></div>');
           if (depth !== 'structure' && m.data) {
@@ -414,7 +425,7 @@
             }
             if (snippet) html.push('<div class="cmt-aigen-preview-text">' + _esc(String(snippet).slice(0, 140)) + '</div>');
           } else if (depth === 'structure') {
-            html.push('<div class="cmt-aigen-preview-hint">' + _esc(_t('rbAiSkeletonHint', 'Outline only — fill in module content after inserting.')) + '</div>');
+            html.push('<div class="cmt-aigen-preview-hint">' + _esc(_t('rbAiSkeletonHint', 'Outline only — fill in {item} content after inserting.')) + '</div>');
           }
           html.push('</div>');
         });
@@ -423,10 +434,10 @@
       onApply: async function (norm, applyMode) {
         if (!app || !app.state) return false;
         if (!norm.fromLibrary) {
-          var activeCh = (app.state.activeManual && typeof app._getActiveChapter === 'function') ? app._getActiveChapter() : null;
-          var willOverwrite = Boolean(targetModule) || (applyMode === 'replace' && norm.mode === 'full' && activeCh && Array.isArray(activeCh.modules) && activeCh.modules.length > 0);
+          var activeUnit = (app.state.activeManual && typeof app._getActiveUnit === 'function') ? app._getActiveUnit() : null;
+          var willOverwrite = Boolean(targetItem) || (applyMode === 'replace' && norm.mode === 'full' && activeUnit && Array.isArray(activeUnit.items) && activeUnit.items.length > 0);
           if (willOverwrite && typeof global.showConfirm === 'function') {
-            var ok = await global.showConfirm(_t('rbAiConfirmReplace', 'Replace existing module/chapter content with the generated AI content?'));
+            var ok = await global.showConfirm(_t('rbAiConfirmReplace', 'Replace existing {item}/{unit} content with the generated AI content?'));
             if (!ok) return false;
           }
         }
@@ -436,7 +447,7 @@
             title: norm.title,
             subtitle: norm.subtitle,
             level: norm.level,
-            chapters: [
+            units: [
               {
                 id: global.RbStore.uuid(),
                 title: norm.title,
@@ -444,7 +455,7 @@
                 year: '',
                 subDiscipline: '',
                 summary: norm.summary || '',
-                modules: norm.modules.slice()
+                items: norm.items.slice()
               }
             ]
           });
@@ -459,22 +470,22 @@
         }
 
         var man = app.state.activeManual;
-        var ch = targetChapter || (typeof app._getActiveChapter === 'function' ? app._getActiveChapter() : null);
-        if (!man || !ch) return false;
+        var unit = targetUnit || (typeof app._getActiveUnit === 'function' ? app._getActiveUnit() : null);
+        if (!man || !unit) return false;
 
-        if (targetModule && norm.modules && norm.modules[0]) {
-          var genMod = norm.modules[0];
-          targetModule.typeId = genMod.typeId || targetModule.typeId;
-          if (genMod.title) targetModule.title = genMod.title;
-          targetModule.data = genMod.data || {};
+        if (targetItem && norm.items && norm.items[0]) {
+          var genItem = norm.items[0];
+          targetItem.typeId = genItem.typeId || targetItem.typeId;
+          if (genItem.title) targetItem.title = genItem.title;
+          targetItem.data = genItem.data || {};
         } else if (applyMode === 'replace' && norm.mode === 'full') {
-          if (norm.title) ch.title = norm.title;
-          if (norm.summary) ch.summary = norm.summary;
-          ch.modules = norm.modules.slice();
-          if (targetChapter) app.state.activeChapterId = targetChapter.id;
+          if (norm.title) unit.title = norm.title;
+          if (norm.summary) unit.summary = norm.summary;
+          unit.items = norm.items.slice();
+          if (targetUnit) app.state.activeUnitId = targetUnit.id;
         } else {
-          if (!Array.isArray(ch.modules)) ch.modules = [];
-          norm.modules.forEach(function (m) { ch.modules.push(m); });
+          if (!Array.isArray(unit.items)) unit.items = [];
+          norm.items.forEach(function (m) { unit.items.push(m); });
         }
         app.state.dirty = true;
         app.renderEditorAll();

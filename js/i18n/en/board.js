@@ -1348,5 +1348,8 @@
   "conCaptureEmpty": "No screens or windows found.",
   "conCaptureScreens": "Screens",
   "conCaptureWindows": "Windows",
-  "conBoardLinksLabel": "Links"
+  "conBoardLinksLabel": "Links",
+  "drYamlLoadedBadge": "YAML Loaded",
+  "drYamlReanalyzeBtn": "Re-analyze",
+  "drYamlLoadedToast": "Loaded precomputed distant reading YAML from EPUB."
 });

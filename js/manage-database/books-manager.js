@@ -284,11 +284,17 @@
             '<img src="../assets/icons/' + (f.ext === '.md' ? 'file-text.svg' : 'book.svg') + '" class="btn-icon btn-icon-xs" alt="" /> ' +
             '<span class="books-file-name">' + esc(f.name) + '</span>' +
           '</td>' +
-          '<td class="books-col-fmt"><span class="books-ext-badge ' + badgeCls + '">' + esc(f.ext.replace('.', '').toUpperCase()) + '</span></td>' +
+          '<td class="books-col-fmt"><span class="books-ext-badge ' + badgeCls + '">' + esc(f.ext.replace('.', '').toUpperCase()) + '</span>' +
+            (isEpub ? ' <span class="books-dr-badge hidden" data-dr-badge-path="' + esc(f.relPath) + '" title="' + esc(tr('mdbBooksDrBadgeTitle', 'Contains embedded Distant Reading YAML')) + '">DR</span>' : '') +
+          '</td>' +
           '<td class="books-col-size">' + esc(formatBytes(f.size)) + '</td>' +
           '<td class="books-col-actions">' +
             (isEpub
-              ? '<button type="button" class="btn btn-primary btn-xs" data-book-act="chapters" data-book-path="' + esc(f.relPath) + '" data-hover-help="' + esc(tr('hhMdbBooksRowChapters', 'Open the Chapter Creator wizard for this EPUB.')) + '">' +
+              ? '<button type="button" class="btn btn-secondary btn-xs" data-book-act="distant-reading" data-book-path="' + esc(f.relPath) + '" data-hover-help="' + esc(tr('hhMdbBooksRowDr', 'Open Distant Reading analysis for this EPUB and save results as YAML inside the book.')) + '">' +
+                  '<img src="../assets/icons/links.svg" class="btn-icon btn-icon-xs" alt="" /> ' +
+                  '<span>' + esc(tr('mdbBooksBtnDistantReading', 'Distant Reading')) + '</span>' +
+                '</button>' +
+                '<button type="button" class="btn btn-primary btn-xs" data-book-act="chapters" data-book-path="' + esc(f.relPath) + '" data-hover-help="' + esc(tr('hhMdbBooksRowChapters', 'Open the Chapter Creator wizard for this EPUB.')) + '">' +
                   '<img src="../assets/icons/split.svg" class="btn-icon btn-icon-xs" alt="" /> ' +
                   '<span>' + esc(tr('mdbBooksBtnChapters', 'Create Chapters')) + '</span>' +
                 '</button>'
@@ -367,6 +373,29 @@
         '</thead>' +
         '<tbody>' + rowsHtml + '</tbody>' +
       '</table>';
+
+    updateDrBadgesAsync(filtered);
+  }
+
+  var _drBadgeSeq = 0;
+  async function updateDrBadgesAsync(files) {
+    if (!root.EpubYamlService || !root.Desktop || typeof root.Desktop.isElectron !== 'function' || !root.Desktop.isElectron()) {
+      return;
+    }
+    var seq = ++_drBadgeSeq;
+    var epubs = (files || []).filter(function (f) { return f.ext === '.epub'; }).slice(0, 60);
+    for (var i = 0; i < epubs.length; i++) {
+      if (seq !== _drBadgeSeq) return;
+      var ep = epubs[i];
+      try {
+        var ab = await root.EpubYamlService.readEpubBufferFromDesktop('customBooks', ep.relPath);
+        if (seq !== _drBadgeSeq) return;
+        if (root.EpubYamlService.hasDistantReadingYaml(ab)) {
+          var badge = document.querySelector('.books-dr-badge[data-dr-badge-path="' + ep.relPath.replace(/"/g, '\\"') + '"]');
+          if (badge) badge.classList.remove('hidden');
+        }
+      } catch (_) {}
+    }
   }
 
   async function handleListClick(e) {
@@ -433,6 +462,7 @@
       var isMd = lower.endsWith('.md');
       items.push({ act: 'open', relPath: relPath, icon: isMd ? 'document-editor.svg' : 'viewer.svg', label: tr('mdbBooksBtnOpen', 'Open') });
       if (isEpub) {
+        items.push({ act: 'distant-reading', relPath: relPath, icon: 'links.svg', label: tr('mdbBooksBtnDistantReading', 'Distant Reading') });
         items.push({ act: 'chapters', relPath: relPath, icon: 'split.svg', label: tr('mdbBooksBtnChapters', 'Create Chapters') });
       }
       if (root.Desktop && typeof root.Desktop.renameByPath === 'function') {
@@ -540,6 +570,15 @@
           root.showToast(tr('mdbBooksRenamedToast', 'Renamed to "{name}".', { name: cleanName }));
         }
         await refresh();
+      }
+      return;
+    }
+
+    if (act === 'distant-reading') {
+      if (root.MdbDistantReadingModal) {
+        await root.MdbDistantReadingModal.openFromBook(relPath, async function () {
+          await refresh();
+        });
       }
       return;
     }

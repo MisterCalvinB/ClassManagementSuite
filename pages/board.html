@@ -50,6 +50,7 @@
   <script src="../js/board/distant-reading-compare.js"></script>
   <script src="../js/shared/ai-report-helpers.js"></script>
   <script src="../js/shared/ai-report-options.js"></script>
+  <script src="../js/shared/epub-yaml-service.js"></script>
   <script src="../js/board/distant-reading-ui.js"></script>
   <script src="../js/board/board-recorder.js"></script>
   <script src="../js/board/board-ipa-keyboard.js"></script>
@@ -59,6 +60,7 @@
   <script src="../modules/wavesurfer/wavesurfer.regions.min.js"></script>
   <script src="../js/shared/speech-transcriber.js"></script>
   <script src="../js/shared/whisper-model-modal.js"></script>
+  <script src="../js/shared/slm-concurrent-modal.js"></script>
   <script src="../js/shared/slm-service.js"></script>
   <script src="../js/shared/slm-model-modal.js"></script>
   <script src="../js/shared/ai-warning-banner.js"></script>
@@ -957,6 +959,8 @@
           <option value="it">IT</option>
         </select>
         <span id="char-net-book-status" style="font-size:0.75rem; font-weight:700; color:#555;"></span>
+        <span id="dr-yaml-loaded-badge" class="char-net-badge" style="display:none; background:#d8f0e2; color:#1f4d32; border-color:#333; font-size:0.72rem;" data-i18n="drYamlLoadedBadge">YAML Loaded</span>
+        <button type="button" class="action-btn btn-grey btn-sm" id="dr-yaml-reanalyze-btn" style="display:none;" data-i18n="drYamlReanalyzeBtn">Re-analyze</button>
         <button type="button" class="action-btn btn-grey btn-sm" id="dr-import-passage-btn" data-i18n="drImportPassageBtn">Select Passage…</button>
         <button type="button" class="action-btn btn-grey btn-sm" id="dr-scope-toggle-btn" data-i18n="drScopeToggleBtn">Sections</button>
         <span id="dr-scope-summary" class="char-net-badge" style="font-size:0.72rem;">Full text</span>

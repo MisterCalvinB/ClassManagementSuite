@@ -25,10 +25,20 @@
   };
 
   function _t(key, fallback) {
+    if (root.RbTerminology && typeof root.RbTerminology.t === 'function') {
+      return root.RbTerminology.t(key, fallback);
+    }
     if (root.i18n && typeof root.i18n.t === 'function') {
       return root.i18n.t(key, fallback);
     }
     return fallback || key;
+  }
+
+  function _terms() {
+    if (root.RbTerminology && typeof root.RbTerminology.getTerms === 'function') {
+      return root.RbTerminology.getTerms();
+    }
+    return { Unit: 'Unit', unit: 'unit', Units: 'Units', units: 'units', Item: 'Item', item: 'item', Items: 'Items', items: 'items' };
   }
 
   function _esc(str) {
@@ -42,13 +52,13 @@
   function _el(id) { return document.getElementById(id); }
 
   function _getActiveChapter() {
-    if (!state.activeManual || !Array.isArray(state.activeManual.chapters)) return null;
-    for (var i = 0; i < state.activeManual.chapters.length; i++) {
-      if (state.activeManual.chapters[i].id === state.activeChapterId) {
-        return state.activeManual.chapters[i];
+    if (!state.activeManual || !Array.isArray(state.activeManual.units)) return null;
+    for (var i = 0; i < state.activeManual.units.length; i++) {
+      if (state.activeManual.units[i].id === state.activeChapterId) {
+        return state.activeManual.units[i];
       }
     }
-    return state.activeManual.chapters[0] || null;
+    return state.activeManual.units[0] || null;
   }
 
   function _getSubjectById(subjId) {
@@ -60,7 +70,7 @@
   }
 
   function _allTypes() {
-    return root.RbModuleTypes.getAllTypes((state.index && state.index.customModuleTypes) || []);
+    return root.RbItemTypes.getAllTypes((state.index && state.index.customItemTypes) || []);
   }
 
   // ── Library Rendering ────────────────────────────────────────────────────
@@ -124,7 +134,7 @@
           '<div class="rb-ref-card-strip" style="background:' + _esc((subj && subj.color) || m.coverColor || '#e2c96e') + '"></div>' +
           '<h3 class="rb-ref-card-title">' + _esc(m.title) + '</h3>' +
           (m.subtitle ? '<p class="rb-ref-card-sub">' + _esc(m.subtitle) + '</p>' : '') +
-          '<div class="rb-chip-row">' + chips + '<span class="rb-chip">' + (m.chapterCount || 0) + ' topics · ' + (m.moduleCount || 0) + ' modules</span></div>' +
+          '<div class="rb-chip-row">' + chips + '<span class="rb-chip">' + (m.unitCount || 0) + ' ' + _esc(_terms().units) + ' · ' + (m.itemCount || 0) + ' ' + _esc(_terms().items) + '</span></div>' +
           '<div class="rb-ref-card-actions">' +
             '<button type="button" class="rb-btn rb-btn-sm rb-btn-rose" data-rb-delete-manual="' + _esc(m.id) + '">' + _esc(_t('btnDelete', 'Delete')) + '</button>' +
             '<button type="button" class="rb-btn rb-btn-sm rb-btn-amber" data-rb-open-manual="' + _esc(m.id) + '">' + _esc(_t('rbOpenBtn', 'Open')) + '</button>' +
@@ -184,22 +194,23 @@
     _el('rb-manual-tags').value = (m.tags || []).join(', ');
 
     var list = _el('rb-outline-list');
-    var totalChs = (m.chapters || []).length;
-    list.innerHTML = (m.chapters || []).map(function (ch, idx) {
+    var totalChs = (m.units || []).length;
+    var terms = _terms();
+    list.innerHTML = (m.units || []).map(function (ch, idx) {
       var active = ch.id === state.activeChapterId ? 'is-active' : '';
       var demoteBtn = totalChs > 1
-        ? '<button type="button" class="rb-btn rb-btn-sm rb-outline-btn" data-rb-ch-demote="' + idx + '" title="' + _esc(_t('rbDemoteTopicTitle', 'Demote topic into adjacent topic as modules')) + '">↓M</button>'
+        ? '<button type="button" class="rb-btn rb-btn-sm rb-outline-btn" data-rb-ch-demote="' + idx + '" title="' + _esc(_t('rbDemoteTopicTitle', 'Demote {unit} into adjacent {unit} as {items}')) + '">↓M</button>'
         : '';
       return (
         '<div class="rb-outline-item ' + active + '" data-rb-select-chapter="' + _esc(ch.id) + '" draggable="true" data-rb-ch-idx="' + idx + '">' +
-          '<span class="rb-outline-label">' + (idx + 1) + '. ' + _esc(ch.title || 'Topic') + '</span>' +
+          '<span class="rb-outline-label">' + (idx + 1) + '. ' + _esc(ch.title || terms.Unit) + '</span>' +
           '<span class="rb-outline-actions">' +
-            '<span class="rb-chip">' + (ch.modules ? ch.modules.length : 0) + '</span>' +
-            '<button type="button" class="rb-btn rb-btn-sm rb-outline-btn rb-btn-amber" data-rb-ch-ai="' + _esc(ch.id) + '" data-dev-feature="aiReferenceBuilder" title="' + _esc(_t('rbAiFillTopicBtnTitle', 'Fill topic with AI')) + '"><img src="../assets/icons/sparkles.svg" class="rb-btn-icon" alt="" /></button>' +
+            '<span class="rb-chip">' + (ch.items ? ch.items.length : 0) + '</span>' +
+            '<button type="button" class="rb-btn rb-btn-sm rb-outline-btn rb-btn-amber" data-rb-ch-ai="' + _esc(ch.id) + '" data-dev-feature="aiReferenceBuilder" title="' + _esc(_t('rbAiFillTopicBtnTitle', 'Fill {unit} with AI')) + '"><img src="../assets/icons/sparkles.svg" class="rb-btn-icon" alt="" /></button>' +
             demoteBtn +
-            '<button type="button" class="rb-btn rb-btn-sm rb-outline-btn" data-rb-ch-up="' + idx + '" title="Move topic up">↑</button>' +
-            '<button type="button" class="rb-btn rb-btn-sm rb-outline-btn" data-rb-ch-down="' + idx + '" title="Move topic down">↓</button>' +
-            '<button type="button" class="rb-btn rb-btn-sm rb-btn-rose rb-outline-btn" data-rb-ch-del="' + idx + '" title="Delete topic">×</button>' +
+            '<button type="button" class="rb-btn rb-btn-sm rb-outline-btn" data-rb-ch-up="' + idx + '" title="Move ' + _esc(terms.unit) + ' up">↑</button>' +
+            '<button type="button" class="rb-btn rb-btn-sm rb-outline-btn" data-rb-ch-down="' + idx + '" title="Move ' + _esc(terms.unit) + ' down">↓</button>' +
+            '<button type="button" class="rb-btn rb-btn-sm rb-btn-rose rb-outline-btn" data-rb-ch-del="' + idx + '" title="Delete ' + _esc(terms.unit) + '">×</button>' +
           '</span>' +
         '</div>'
       );
@@ -406,18 +417,18 @@
     _el('rb-chapter-year').value = ch.year || '';
     _el('rb-chapter-subdisc').value = ch.subDiscipline || '';
 
-    var mods = Array.isArray(ch.modules) ? ch.modules : [];
+    var mods = Array.isArray(ch.items) ? ch.items : [];
     if (!mods.length) {
-      listEl.innerHTML = '<div class="rb-empty-state">' + _esc(_t('rbNoModulesYet', 'Click a module type above to add content, pictures, videos, quizzes, or CMT tool links.')) + '</div>';
+      listEl.innerHTML = '<div class="rb-empty-state">' + _esc(_t('rbNoModulesYet', 'Click an {item} type above to add content, pictures, videos, quizzes, or CMT tool links.')) + '</div>';
       return;
     }
 
-    var customTypes = (state.index && state.index.customModuleTypes) || [];
+    var customTypes = (state.index && state.index.customItemTypes) || [];
     var allTypes = _allTypes();
-    var chapters = (state.activeManual && state.activeManual.chapters) || [];
+    var chapters = (state.activeManual && state.activeManual.units) || [];
     var chIdx = chapters.findIndex(function (c) { return c.id === ch.id; });
     listEl.innerHTML = mods.map(function (mod, idx) {
-      var tDef = root.RbModuleTypes.getTypeById(mod.typeId, customTypes);
+      var tDef = root.RbItemTypes.getTypeById(mod.typeId, customTypes);
       var modFields = Array.isArray(tDef.fields) ? tDef.fields : [];
       var isSingleField = modFields.length === 1;
       var fieldsHtml = modFields.map(function (f) {
@@ -487,13 +498,13 @@
       return await root.RbExporter.buildPdfHtml(
         state.activeManual,
         subj,
-        (state.index && state.index.customModuleTypes) || []
+        (state.index && state.index.customItemTypes) || []
       );
     }
     return root.RbExporter.compileHtml(
       state.activeManual,
       subj,
-      (state.index && state.index.customModuleTypes) || [],
+      (state.index && state.index.customItemTypes) || [],
       { interactive: false, forPdf: true }
     );
   }
@@ -574,7 +585,7 @@
       var html = root.RbExporter.compileHtml(
         state.activeManual,
         subj,
-        (state.index && state.index.customModuleTypes) || [],
+        (state.index && state.index.customItemTypes) || [],
         { interactive: true, forPdf: false }
       );
       if (root.ExportStylesService) {
@@ -619,7 +630,7 @@
       return;
     }
     state.activeManual = manual;
-    state.activeChapterId = targetChapterId || (manual.chapters[0] && manual.chapters[0].id) || '';
+    state.activeChapterId = targetChapterId || (manual.units[0] && manual.units[0].id) || '';
     showEditorView();
     if (targetModuleId) {
       var modEl = _el('rb-editor-mod-' + targetModuleId);
@@ -652,8 +663,8 @@
     var wrap = _el(containerId);
     if (!wrap) return;
     var normSel = String(selected || '#5b8fcc').toLowerCase();
-    var inPalette = root.RbModuleTypes.ACCENT_PALETTE.some(function (c) { return c.toLowerCase() === normSel; });
-    wrap.innerHTML = root.RbModuleTypes.ACCENT_PALETTE.map(function (c) {
+    var inPalette = root.RbItemTypes.ACCENT_PALETTE.some(function (c) { return c.toLowerCase() === normSel; });
+    wrap.innerHTML = root.RbItemTypes.ACCENT_PALETTE.map(function (c) {
       var cls = c.toLowerCase() === normSel ? 'rb-color-swatch is-selected' : 'rb-color-swatch';
       return '<button type="button" class="' + cls + '" style="background:' + c + '" data-rb-pick-color="' + kind + '|' + c + '" title="' + _esc(c) + '"></button>';
     }).join('') +
@@ -691,7 +702,7 @@
   }
 
   function loadCustomTypeForEdit(ctypeId) {
-    var customs = (state.index && state.index.customModuleTypes) || [];
+    var customs = (state.index && state.index.customItemTypes) || [];
     var ct = customs.find(function (c) { return c.id === ctypeId; });
     if (!ct) return;
     state.editingCtypeId = ct.id;
@@ -710,7 +721,7 @@
   function openTypeBuilderModal(preserveEdit) {
     if (!preserveEdit) resetCtypeForm();
     var list = _el('rb-custom-types-list');
-    var customs = (state.index && state.index.customModuleTypes) || [];
+    var customs = (state.index && state.index.customItemTypes) || [];
     var isEditing = Boolean(state.editingCtypeId);
     list.innerHTML = customs.length
       ? customs.map(function (ct) {
@@ -791,7 +802,7 @@
     _el('rb-exp-cover').checked = es.showCover !== false;
     _el('rb-exp-toc').checked = es.showToc !== undefined ? es.showToc : (state.activeManual.showToc !== false);
     _el('rb-exp-anskey').checked = es.includeAnswerKey !== false;
-    _el('rb-exp-pagebreak').checked = !!es.pageBreakChapters;
+    _el('rb-exp-pagebreak').checked = !!(es.pageBreakUnits !== undefined ? es.pageBreakUnits : es.pageBreakChapters);
     _el('rb-export-modal').classList.remove('is-hidden');
   }
 
@@ -857,7 +868,7 @@
   }
 
   function openTopicContextMenu(x, y, chIdx) {
-    var chs = state.activeManual && state.activeManual.chapters;
+    var chs = state.activeManual && state.activeManual.units;
     if (!chs || chIdx < 0 || chIdx >= chs.length) return;
     var canRemove = chs.length > 1;
     var aiEnabled = !(root.DevFeatures && typeof root.DevFeatures.isEnabled === 'function' && !root.DevFeatures.isEnabled('aiReferenceBuilder'));
@@ -874,11 +885,11 @@
 
   function openModuleContextMenu(x, y, modId, modIdx) {
     var ch = _getActiveChapter();
-    var chs = (state.activeManual && state.activeManual.chapters) || [];
+    var chs = (state.activeManual && state.activeManual.units) || [];
     var chIdx = ch ? chs.indexOf(ch) : -1;
-    if (!ch || !Array.isArray(ch.modules) || !ch.modules[modIdx]) return;
-    var mod = ch.modules[modIdx];
-    var totalMods = ch.modules.length;
+    if (!ch || !Array.isArray(ch.items) || !ch.items[modIdx]) return;
+    var mod = ch.items[modIdx];
+    var totalMods = ch.items.length;
     var typeItems = _allTypes().map(function (t) {
       var active = t.id === mod.typeId ? ' is-active-opt' : '';
       return '<button type="button" class="rb-context-item' + active + '" data-rb-ctx-mod-type="' + _esc(mod.id) + '|' + _esc(t.id) + '">' + _esc(_t(t.nameKey, t.defaultName)) + '</button>';
@@ -908,7 +919,7 @@
   function openElementContextMenu(x, y, info) {
     if (!info) return;
     var ch = _getActiveChapter();
-    var mods = (ch && ch.modules) || [];
+    var mods = (ch && ch.items) || [];
     var modIdx = mods.findIndex(function (m) { return m.id === info.modId; });
     var hasPrevMod = modIdx > 0;
     var hasNextMod = modIdx >= 0 && modIdx < mods.length - 1;
@@ -943,7 +954,7 @@
 
   function openTypeButtonContextMenu(x, y, typeId) {
     var ch = _getActiveChapter();
-    var hasLastMod = ch && Array.isArray(ch.modules) && ch.modules.length > 0;
+    var hasLastMod = ch && Array.isArray(ch.items) && ch.items.length > 0;
     _showContextMenuAt(x, y,
       '<button type="button" class="rb-context-item" data-rb-ctx-palette-add="' + _esc(typeId) + '">' + _esc(_t('rbCtxAddModuleHere', 'Add Module to Topic')) + '</button>' +
       '<button type="button" class="rb-context-item" data-rb-ctx-palette-add-topic="' + _esc(typeId) + '">' + _esc(_t('rbCtxAddAsNewTopic', 'Add as New Topic')) + '</button>' +
@@ -954,18 +965,19 @@
   function renderSavedTopicsList() {
     var listEl = _el('rb-saved-topics-list');
     if (!listEl || !state.index) return;
-    var topics = Array.isArray(state.index.savedTopics) ? state.index.savedTopics : [];
+    var terms = _terms();
+    var topics = Array.isArray(state.index.savedUnits) ? state.index.savedUnits : [];
     if (!topics.length) {
-      listEl.innerHTML = '<p class="rb-ref-card-sub">' + _esc(_t('rbNoSavedTopics', 'No topics saved to database yet. Right-click any topic in the outline to save it.')) + '</p>';
+      listEl.innerHTML = '<p class="rb-ref-card-sub">' + _esc(_t('rbNoSavedTopics', 'No {units} saved to database yet. Right-click any {unit} in the outline to save it.')) + '</p>';
       return;
     }
     listEl.innerHTML = topics.map(function (tp, idx) {
-      var modCount = Array.isArray(tp.modules) ? tp.modules.length : 0;
-      var meta = [tp.sourceManualTitle, tp.level, tp.year, modCount + ' modules'].filter(Boolean).join(' · ');
+      var modCount = Array.isArray(tp.items) ? tp.items.length : 0;
+      var meta = [tp.sourceManualTitle, tp.level, tp.year, modCount + ' ' + terms.items].filter(Boolean).join(' · ');
       return (
         '<div class="rb-list-row">' +
           '<div style="flex:1;min-width:0;">' +
-            '<div style="font-weight:800;">' + _esc(tp.title || 'Topic') + '</div>' +
+            '<div style="font-weight:800;">' + _esc(tp.title || terms.Unit) + '</div>' +
             '<div class="rb-ref-card-sub">' + _esc(meta) + '</div>' +
           '</div>' +
           '<button type="button" class="rb-btn rb-btn-sm rb-btn-sage" data-rb-insert-saved-topic="' + idx + '">' + _esc(_t('rbInsertTopicBtn', 'Insert')) + '</button>' +
@@ -975,6 +987,52 @@
     }).join('');
     if (root.DevFeatures && typeof root.DevFeatures.applyVisibility === 'function') {
       root.DevFeatures.applyVisibility(listEl);
+    }
+  }
+
+  function renderTerminologyList() {
+    var listEl = _el('rb-terminology-list');
+    if (!listEl || !root.RbTerminology) return;
+    var currentId = root.RbTerminology.getCurrentId();
+    listEl.innerHTML = root.RbTerminology.PRESETS.map(function (preset) {
+      var active = preset.id === currentId;
+      var terms = root.RbTerminology.getTerms(preset.id);
+      var label = _t(preset.labelKey, preset.defaultLabel);
+      var desc = _t(preset.descKey, preset.defaultDesc);
+      return (
+        '<label class="rb-terminology-option' + (active ? ' is-active' : '') + '" data-rb-term-preset="' + _esc(preset.id) + '">' +
+          '<input type="radio" name="rb-terminology-preset" value="' + _esc(preset.id) + '"' + (active ? ' checked' : '') + ' />' +
+          '<div class="rb-terminology-option-body">' +
+            '<div class="rb-terminology-option-title">' + _esc(label) + '</div>' +
+            '<div class="rb-terminology-option-desc">' + _esc(desc) + '</div>' +
+            '<div class="rb-terminology-hierarchy">Subject → Manual → ' + _esc(terms.Unit) + ' → ' + _esc(terms.Item) + ' → Field</div>' +
+          '</div>' +
+        '</label>'
+      );
+    }).join('');
+  }
+
+  function openTerminologyModal() {
+    renderTerminologyList();
+    var modal = _el('rb-terminology-modal');
+    if (modal) modal.classList.remove('is-hidden');
+  }
+
+  async function setTerminologyPreset(presetId) {
+    if (!root.RbTerminology) return;
+    var nextId = root.RbTerminology.setCurrentId(presetId);
+    if (state.index) {
+      state.index.terminology = nextId;
+      try {
+        await root.RbStore.saveIndex(state.index);
+      } catch (_) {}
+    }
+    root.RbTerminology.applyToDom(document, nextId);
+    renderTerminologyList();
+    renderReferenceCards();
+    if (state.activeManual) {
+      renderEditorAll();
+      schedulePreviewUpdate();
     }
   }
 
@@ -1037,10 +1095,13 @@
 
   async function init() {
     state.index = await root.RbStore.loadIndex();
+    if (root.RbTerminology && typeof root.RbTerminology.applyToDom === 'function') {
+      root.RbTerminology.applyToDom(document);
+    }
     var params = new URLSearchParams(location.search || '');
     var manualId = params.get('manual');
-    var chapterId = params.get('chapter');
-    var moduleId = params.get('module');
+    var chapterId = params.get('unit') || params.get('chapter');
+    var moduleId = params.get('item') || params.get('module');
     if (manualId) {
       await openManual(manualId, chapterId, moduleId);
     } else {
@@ -1058,9 +1119,12 @@
   root.RbApp = {
     state: state,
     init: init,
+    _getActiveUnit: _getActiveChapter,
     _getActiveChapter: _getActiveChapter,
     _getSubjectById: _getSubjectById,
     _allTypes: _allTypes,
+    openTerminologyModal: openTerminologyModal,
+    setTerminologyPreset: setTerminologyPreset,
     renderSubjectsSidebar: renderSubjectsSidebar,
     renderReferenceCards: renderReferenceCards,
     showLibraryView: showLibraryView,

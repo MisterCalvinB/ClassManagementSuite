@@ -42,10 +42,11 @@
       <div class="gc-sidebar">
         <div class="gc-sidebar-item active" data-tab="general" data-i18n="gcTabGeneral">General</div>
         <div class="gc-sidebar-item" data-tab="startup" data-i18n="gcTabStartup">Startup</div>
+        <div class="gc-sidebar-item" data-tab="exports" data-i18n="gcTabExports">Exports</div>
         <div class="gc-sidebar-item" data-tab="storage" data-i18n="gcTabDataBackups">Data &amp; Backups</div>
         <div class="gc-sidebar-item" data-tab="sync" data-i18n="gcTabSync">Sync</div>
-        <div class="gc-sidebar-item" data-tab="ai" data-i18n="gcTabAiModels">AI Models</div>
-        <div class="gc-sidebar-item" data-tab="remote" data-i18n="gcTabRemoteDiagnostics">Remote &amp; Diagnostics</div>
+        <div class="gc-sidebar-item" data-tab="ai-remote" data-i18n="gcTabAiRemote">AI &amp; Remote</div>
+        <div class="gc-sidebar-item" data-tab="system" data-i18n="gcTabSystemBeta">System &amp; Beta</div>
       </div>
       <div class="gc-content">
         <div class="gc-collapse-controls">
@@ -141,101 +142,6 @@
             </div>
           </section>
 
-          <!-- ── Export Settings (PDF & CSS Themes) ─────────── -->
-          <section class="config-section" id="gcExportCssSection">
-            <h2 data-i18n="gcSecPdfExport">Export Settings (PDF &amp; CSS Themes)</h2>
-            <p class="section-desc" data-i18n="gcSecPdfExportDesc">Configure default PDF page layout (size, margins, orientation) and export CSS themes from CSS Studio across all tools.</p>
-
-            <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;">
-              <div class="field" style="flex:1;min-width:160px;">
-                <label class="field-label" for="pdfPageSizeSelect" data-i18n="gcFieldPdfPageSize">Page Size</label>
-                <select id="pdfPageSizeSelect"
-                  style="width:100%;padding:9px 12px;border-radius:6px;border:1.5px solid var(--border-color,#ccc);font-size:0.88rem;background:var(--card-bg,#fff);color:var(--text-color,#111);">
-                  <option value="A4">A4</option>
-                  <option value="Letter">Letter</option>
-                  <option value="A5">A5</option>
-                  <option value="Legal">Legal</option>
-                  <option value="A3">A3</option>
-                </select>
-                <p class="field-hint" data-i18n="gcPdfPageSizeHint">Paper format (A4, Letter, A5...)</p>
-              </div>
-              <div class="field" style="flex:1;min-width:160px;">
-                <label class="field-label" for="pdfMarginInput" data-i18n="gcFieldPdfMargin">Margin Space</label>
-                <input type="text" id="pdfMarginInput" placeholder="16mm 14mm">
-                <p class="field-hint" data-i18n="gcPdfMarginHint">e.g. 15mm or 16mm 14mm (CSS margin syntax)</p>
-              </div>
-              <div class="field" style="flex:1;min-width:160px;">
-                <label class="field-label" for="pdfOrientationSelect" data-i18n="gcFieldPdfOrientation">Page
-                  Orientation</label>
-                <select id="pdfOrientationSelect"
-                  style="width:100%;padding:9px 12px;border-radius:6px;border:1.5px solid var(--border-color,#ccc);font-size:0.88rem;background:var(--card-bg,#fff);color:var(--text-color,#111);">
-                  <option value="portrait" data-i18n="gcPdfPortrait">Portrait</option>
-                  <option value="landscape" data-i18n="gcPdfLandscape">Landscape</option>
-                </select>
-                <p class="field-hint" data-i18n="gcPdfOrientationHint">Default page layout for PDF exports</p>
-              </div>
-            </div>
-            <p class="field-hint" style="margin-top:8px;">
-              <span class="save-status" id="pdfExportSaveStatus" data-i18n="saved">Saved</span>
-            </p>
-
-            <div class="field" style="margin-top:16px;padding-top:14px;border-top:1.5px solid #e5e5e0;">
-              <label class="field-label" for="gcDefaultExportCssSelect" data-i18n="gcFieldDefaultExportCss">Default Export CSS</label>
-              <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-                <select id="gcDefaultExportCssSelect"
-                  style="flex:1;min-width:220px;max-width:360px;padding:8px 12px;border-radius:6px;border:1.5px solid var(--border-color,#333333);font-size:0.86rem;background:var(--card-bg,#fff);color:var(--text-color,#111);">
-                </select>
-                <button type="button" class="neo-btn neo-btn-sm neo-btn-primary" id="gcApplyCssAllBtn"
-                  style="display:inline-flex;align-items:center;gap:6px;">
-                  <img src="../assets/icons/check.svg" style="width:14px;height:14px;" alt="" />
-                  <span data-i18n="gcApplyCssToAllBtn">Apply to All Exports</span>
-                </button>
-                <button type="button" class="neo-btn neo-btn-sm" id="gcOpenCssStudioBtn"
-                  style="display:inline-flex;align-items:center;gap:6px;">
-                  <img src="../assets/icons/palette.svg" style="width:14px;height:14px;" alt="" />
-                  <span data-i18n="gcOpenCssStudioBtn">Open CSS Studio</span>
-                </button>
-              </div>
-              <p class="field-hint" data-i18n="gcDefaultExportCssHint">Setting the default applies to apps without a custom override. Click "Apply to All Exports" to overwrite all per-app selections.</p>
-            </div>
-
-            <div class="field" style="margin-top:16px;padding-top:14px;border-top:1.5px solid #e5e5e0;">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
-                <div>
-                  <label class="field-label" style="margin-bottom:2px;" data-i18n="gcPerAppExportCss">Per-App Export CSS</label>
-                  <p class="field-hint" style="margin:0;" data-i18n="gcPerAppExportCssDesc">Optionally assign a specific stylesheet per app. Changes made in an app's export dialog also update this setting.</p>
-                </div>
-                <button type="button" class="neo-btn neo-btn-sm" id="gcResetPerAppCssBtn"
-                  style="display:inline-flex;align-items:center;gap:5px;">
-                  <img src="../assets/icons/refresh.svg" style="width:13px;height:13px;" alt="" />
-                  <span data-i18n="gcResetPerAppCssBtn">Reset All to Default</span>
-                </button>
-              </div>
-              <div id="gcPerAppExportCssGrid"
-                style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px;margin-top:10px;">
-              </div>
-            </div>
-
-            <p class="field-hint" style="margin-top:10px;">
-              <span class="save-status" id="exportCssSaveStatus" data-i18n="saved">Saved</span>
-            </p>
-          </section>
-
-          <!-- ── Export Root Folders ────────────────────────── -->
-          <section class="config-section" id="gcExportRootsSection">
-            <h2 data-i18n="gcSecExportRoots">Export Root Folders</h2>
-            <p class="section-desc" data-i18n="gcSecExportRootsDesc">Manage quick-save root folders (modeled after user/to-print) available in export dialogs, Quick Switcher, and Viewer.</p>
-            <div style="display:flex;justify-content:flex-end;margin-top:10px;">
-              <button type="button" class="neo-btn neo-btn-sm neo-btn-primary" id="gcAddExportRootBtn" style="display:inline-flex;align-items:center;gap:6px;">
-                <img src="../assets/icons/plus.svg" style="width:14px;height:14px;" alt="">
-                <span data-i18n="exportNewRootFolder">New Root Folder...</span>
-              </button>
-            </div>
-            <div id="gcExportRootsList" style="display:flex;flex-direction:column;gap:8px;margin-top:12px;"></div>
-            <p class="field-hint" style="margin-top:8px;">
-              <span class="save-status" id="exportRootsSaveStatus" data-i18n="saved">Saved</span>
-            </p>
-          </section>
         </div>
 
         <!-- Tab pane: Startup -->
@@ -349,59 +255,105 @@
                 class="save-status" id="startupSaveStatus" data-i18n="saved">Saved</span>
             </p>
           </section>
+        </div>
 
-          <!-- ── Developer & Beta Features ────────────────────── -->
-          <section class="config-section">
-            <h2 data-i18n="gcSecDevFeatures">Developer &amp; Beta Features</h2>
-            <p class="section-desc" data-i18n="gcSecDevFeaturesDesc">Enable experimental tools and remote sync providers
-              that are still in development.</p>
-            <div class="field">
-              <label
-                style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:0.88rem;font-weight:700;">
-                <input type="checkbox" id="showDevFeaturesToggle"
-                  style="width:15px;height:15px;cursor:pointer;accent-color:#000;">
-                <span data-i18n="gcShowDevFeatures">Show features in development</span>
-                <span class="save-status" id="devFeaturesSaveStatus" data-i18n="saved">Saved</span>
-              </label>
-              <p class="field-hint" data-i18n="gcShowDevFeaturesHint">When off, hides all beta tools, remote sync providers, and AI features in development.</p>
-            </div>
-            <div id="devFeaturesChecklistWrap" style="display:none;margin-top:12px;padding:12px 14px;background:#ffffff;border:2px solid #333333;border-radius:8px;box-shadow:2px 2px 0 #555555;">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-                <strong style="font-size:0.86rem;color:#111;" data-i18n="gcDevFeaturesCustomizeTitle">Include / exclude individual features</strong>
-                <div style="display:flex;gap:6px;">
-                  <button type="button" class="btn btn-outline" id="devFeaturesSelectAllBtn" style="padding:3px 9px;font-size:0.78rem;" data-i18n="gcDevFeaturesSelectAll">Select All</button>
-                  <button type="button" class="btn btn-outline" id="devFeaturesDeselectAllBtn" style="padding:3px 9px;font-size:0.78rem;" data-i18n="gcDevFeaturesDeselectAll">Deselect All</button>
-                </div>
+        <!-- Tab pane: Exports -->
+        <div class="gc-tab-pane" data-pane="exports">
+
+          <!-- ── Export Settings (PDF & CSS Themes) ─────────── -->
+          <section class="config-section" id="gcExportCssSection">
+            <h2 data-i18n="gcSecPdfExport">Export Settings (PDF &amp; CSS Themes)</h2>
+            <p class="section-desc" data-i18n="gcSecPdfExportDesc">Configure default PDF page layout (size, margins, orientation) and export CSS themes from CSS Studio across all tools.</p>
+
+            <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;">
+              <div class="field" style="flex:1;min-width:160px;">
+                <label class="field-label" for="pdfPageSizeSelect" data-i18n="gcFieldPdfPageSize">Page Size</label>
+                <select id="pdfPageSizeSelect"
+                  style="width:100%;padding:9px 12px;border-radius:6px;border:1.5px solid var(--border-color,#ccc);font-size:0.88rem;background:var(--card-bg,#fff);color:var(--text-color,#111);">
+                  <option value="A4">A4</option>
+                  <option value="Letter">Letter</option>
+                  <option value="A5">A5</option>
+                  <option value="Legal">Legal</option>
+                  <option value="A3">A3</option>
+                </select>
+                <p class="field-hint" data-i18n="gcPdfPageSizeHint">Paper format (A4, Letter, A5...)</p>
               </div>
-              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;">
-                <div>
-                  <div style="font-size:0.78rem;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;color:#555;margin-bottom:6px;" data-i18n="gcDevGroupBetaRemote">Beta &amp; Remote Tools</div>
-                  <div style="display:flex;flex-direction:column;gap:6px;font-size:0.84rem;">
-                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="ftpSync" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatFtpSync">FTP / FTPS Sync</span></label>
-                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="gdriveSync" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatGdriveSync">Google Drive Sync</span></label>
-                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="webdavSync" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatWebdavSync">WebDAV Sync</span></label>
-                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="phoneRemote" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatPhoneRemote">Phone Remote (Class Management, Board &amp; Games)</span></label>
-                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="studentInputNote" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatStudentInputNote">Student Input Note (Board)</span></label>
-                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="multiplayerHost" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatMultiplayerHost">Multiplayer Quiz Host (Learning Tools)</span></label>
-                  </div>
-                </div>
-                <div>
-                  <div style="font-size:0.78rem;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;color:#555;margin-bottom:6px;" data-i18n="gcDevGroupAi">AI Features (Development)</div>
-                  <div style="display:flex;flex-direction:column;gap:6px;font-size:0.84rem;">
-                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiBoard" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiBoard">AI Studio &amp; Summaries (Board)</span></label>
-                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiDocumentEditor" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiDocumentEditor">AI Studio (Document Editor)</span></label>
-                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiGradeSheet" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiGradeSheet">AI Report &amp; Studio (Grade Sheet)</span></label>
-                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiParticipationTracker" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiParticipationTracker">AI Report &amp; Studio (Participation Tracker)</span></label>
-                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiLessonCreator" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiLessonCreator">AI Generator (Lesson Creator)</span></label>
-                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiTestCreator" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiTestCreator">AI Generator (Test Creator)</span></label>
-                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiReferenceBuilder" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiReferenceBuilder">AI Generator (Reference Builder)</span></label>
-                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiCssStudio" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiCssStudio">AI CSS Generator (CSS Studio)</span></label>
-                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiDocumentWordbank" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiDocumentWordbank">AI Term Filter &amp; Sorter (Wordbank Import)</span></label>
-                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="boardHandwritingOcr" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatBoardOcr">Handwriting-to-Text OCR (Board)</span></label>
-                  </div>
-                </div>
+              <div class="field" style="flex:1;min-width:160px;">
+                <label class="field-label" for="pdfMarginInput" data-i18n="gcFieldPdfMargin">Margin Space</label>
+                <input type="text" id="pdfMarginInput" placeholder="16mm 14mm">
+                <p class="field-hint" data-i18n="gcPdfMarginHint">e.g. 15mm or 16mm 14mm (CSS margin syntax)</p>
+              </div>
+              <div class="field" style="flex:1;min-width:160px;">
+                <label class="field-label" for="pdfOrientationSelect" data-i18n="gcFieldPdfOrientation">Page
+                  Orientation</label>
+                <select id="pdfOrientationSelect"
+                  style="width:100%;padding:9px 12px;border-radius:6px;border:1.5px solid var(--border-color,#ccc);font-size:0.88rem;background:var(--card-bg,#fff);color:var(--text-color,#111);">
+                  <option value="portrait" data-i18n="gcPdfPortrait">Portrait</option>
+                  <option value="landscape" data-i18n="gcPdfLandscape">Landscape</option>
+                </select>
+                <p class="field-hint" data-i18n="gcPdfOrientationHint">Default page layout for PDF exports</p>
               </div>
             </div>
+            <p class="field-hint" style="margin-top:8px;">
+              <span class="save-status" id="pdfExportSaveStatus" data-i18n="saved">Saved</span>
+            </p>
+
+            <div class="field" style="margin-top:16px;padding-top:14px;border-top:1.5px solid #e5e5e0;">
+              <label class="field-label" for="gcDefaultExportCssSelect" data-i18n="gcFieldDefaultExportCss">Default Export CSS</label>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+                <select id="gcDefaultExportCssSelect"
+                  style="flex:1;min-width:220px;max-width:360px;padding:8px 12px;border-radius:6px;border:1.5px solid var(--border-color,#333333);font-size:0.86rem;background:var(--card-bg,#fff);color:var(--text-color,#111);">
+                </select>
+                <button type="button" class="neo-btn neo-btn-sm neo-btn-primary" id="gcApplyCssAllBtn"
+                  style="display:inline-flex;align-items:center;gap:6px;">
+                  <img src="../assets/icons/check.svg" style="width:14px;height:14px;" alt="" />
+                  <span data-i18n="gcApplyCssToAllBtn">Apply to All Exports</span>
+                </button>
+                <button type="button" class="neo-btn neo-btn-sm" id="gcOpenCssStudioBtn"
+                  style="display:inline-flex;align-items:center;gap:6px;">
+                  <img src="../assets/icons/palette.svg" style="width:14px;height:14px;" alt="" />
+                  <span data-i18n="gcOpenCssStudioBtn">Open CSS Studio</span>
+                </button>
+              </div>
+              <p class="field-hint" data-i18n="gcDefaultExportCssHint">Setting the default applies to apps without a custom override. Click "Apply to All Exports" to overwrite all per-app selections.</p>
+            </div>
+
+            <div class="field" style="margin-top:16px;padding-top:14px;border-top:1.5px solid #e5e5e0;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+                <div>
+                  <label class="field-label" style="margin-bottom:2px;" data-i18n="gcPerAppExportCss">Per-App Export CSS</label>
+                  <p class="field-hint" style="margin:0;" data-i18n="gcPerAppExportCssDesc">Optionally assign a specific stylesheet per app. Changes made in an app's export dialog also update this setting.</p>
+                </div>
+                <button type="button" class="neo-btn neo-btn-sm" id="gcResetPerAppCssBtn"
+                  style="display:inline-flex;align-items:center;gap:5px;">
+                  <img src="../assets/icons/refresh.svg" style="width:13px;height:13px;" alt="" />
+                  <span data-i18n="gcResetPerAppCssBtn">Reset All to Default</span>
+                </button>
+              </div>
+              <div id="gcPerAppExportCssGrid"
+                style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px;margin-top:10px;">
+              </div>
+            </div>
+
+            <p class="field-hint" style="margin-top:10px;">
+              <span class="save-status" id="exportCssSaveStatus" data-i18n="saved">Saved</span>
+            </p>
+          </section>
+
+          <!-- ── Export Root Folders ────────────────────────── -->
+          <section class="config-section" id="gcExportRootsSection">
+            <h2 data-i18n="gcSecExportRoots">Export Root Folders</h2>
+            <p class="section-desc" data-i18n="gcSecExportRootsDesc">Manage quick-save root folders (modeled after user/to-print) available in export dialogs, Quick Switcher, and Viewer.</p>
+            <div style="display:flex;justify-content:flex-end;margin-top:10px;">
+              <button type="button" class="neo-btn neo-btn-sm neo-btn-primary" id="gcAddExportRootBtn" style="display:inline-flex;align-items:center;gap:6px;">
+                <img src="../assets/icons/plus.svg" style="width:14px;height:14px;" alt="">
+                <span data-i18n="exportNewRootFolder">New Root Folder...</span>
+              </button>
+            </div>
+            <div id="gcExportRootsList" style="display:flex;flex-direction:column;gap:8px;margin-top:12px;"></div>
+            <p class="field-hint" style="margin-top:8px;">
+              <span class="save-status" id="exportRootsSaveStatus" data-i18n="saved">Saved</span>
+            </p>
           </section>
         </div>
 
@@ -497,6 +449,8 @@
               <button class="btn btn-outline" id="pickBackupBtn" type="button" data-i18n="gcChooseFolder">Choose
                 Folder</button>
               <button class="btn" id="runBackupBtn" type="button" disabled data-i18n="gcBackupNow">Backup Now</button>
+              <button class="btn btn-outline" type="button" id="openBakManagerBtn" data-i18n="gcBakManagerBtn">Manage backup
+                files…</button>
             </div>
             <div class="status" style="margin-top:8px;" id="backupStatus"></div>
             <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
@@ -528,15 +482,6 @@
 
           </section>
 
-          <section class="config-section">
-            <h2 data-i18n="gcBakManagerTitle">Backup Files</h2>
-            <p class="setting-desc" style="margin-bottom:10px;">
-              <span data-i18n="gcBakManagerBtn">Manage backup files…</span>
-            </p>
-            <button class="btn" type="button" id="openBakManagerBtn" data-i18n="gcBakManagerBtn">Manage backup
-              files…</button>
-          </section>
-
           <!-- ── Year-End & Term Archiving ────────────────────── -->
           <section class="config-section">
             <h2 data-i18n="gcArchiveSectionTitle">Year-End &amp; Term Archiving</h2>
@@ -546,15 +491,6 @@
             <div style="display:flex;gap:10px;flex-wrap:wrap;">
               <button class="btn" type="button" id="openArchivingWizardBtn" data-i18n="gcArchiveWizardBtn">Open
                 Archiving Wizard…</button>
-            </div>
-          </section>
-
-          <!-- ── Reset App ───────────────────────────────────── -->
-          <section class="config-section" style="border-color:#c00;">
-            <h2 style="color:#c00;">Reset App</h2>
-            <p class="section-desc">Permanently erase selected app data folders. A backup ZIP will be offered first.</p>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;">
-              <button class="btn-danger" id="resetAppBtn" type="button">Reset App…</button>
             </div>
           </section>
         </div>
@@ -881,8 +817,8 @@
           </section>
         </div>
 
-        <!-- Tab pane: AI Models -->
-        <div class="gc-tab-pane" data-pane="ai">
+        <!-- Tab pane: AI & Remote -->
+        <div class="gc-tab-pane" data-pane="ai-remote">
           <!-- ── Speech Recognition Models (Whisper AI) ──────── -->
           <section class="config-section">
             <h2 data-i18n="whisperModelManagerTitle">Speech Recognition Models (Whisper AI)</h2>
@@ -956,87 +892,9 @@
               </button>
             </div>
           </section>
-        </div>
 
-        <!-- ── Backup file manager modal ─────────────────────────── -->
-        <div class="overlay" id="bakManagerOverlay" role="dialog" aria-modal="true">
-          <div class="modal modal-wide">
-            <h2 data-i18n="gcBakManagerTitle">Backup Files</h2>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-              <button type="button" class="btn" id="bakDeleteSelectedBtn" data-i18n="gcBakManagerDeleteSelected"
-                disabled>Delete selected</button>
-              <button type="button" class="btn btn-danger" id="bakDeleteAllBtn" data-i18n="gcBakManagerDeleteAll">Delete
-                all</button>
-            </div>
-            <div id="bakManagerStatus" class="status" style="margin-bottom:8px;"></div>
-            <div id="bakManagerBody" style="overflow-y:auto;max-height:60vh;"></div>
-            <div class="modal-footer">
-              <button type="button" class="btn-cancel" id="bakManagerClose" data-i18n="gcCancel">Close</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- ── Reset App Modal ───────────────────────────────────── -->
-        <div id="resetOverlay" class="reset-overlay" style="display:none;" role="dialog" aria-modal="true">
-          <div class="reset-modal">
-            <div id="resetStep1">
-              <h2>Reset App</h2>
-              <p class="reset-modal-desc">This will permanently erase selected folders. <strong>This cannot be
-                  undone.</strong><br>We strongly recommend saving a backup ZIP first.</p>
-              <div class="btn-row" style="display:flex;gap:10px;flex-wrap:wrap;">
-                <button class="btn" id="resetBackupBtn" type="button">Save Backup ZIP</button>
-                <div id="resetBackupStatus"
-                  style="font-size:0.83rem;font-weight:600;align-self:center;min-height:1.2em;"></div>
-              </div>
-              <div class="btn-row" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
-                <button class="btn-outline" id="resetToStep2Btn" type="button">Skip, choose folders →</button>
-                <button class="btn-outline" id="resetCancelStep1Btn" type="button">Cancel</button>
-              </div>
-            </div>
-
-            <div id="resetStep2" style="display:none;">
-              <h2>Choose folders to erase</h2>
-              <p class="reset-modal-desc">Check the folders you want to delete. Unchecked folders will be kept.</p>
-              <div class="reset-folder-list" id="resetFolderList"></div>
-              <hr class="reset-divider">
-              <div class="reset-folder-list">
-                <label class="reset-folder-item everything" id="resetEverythingItem">
-                  <input type="checkbox" id="resetEverythingCb">
-                  <div class="reset-folder-item-body">
-                    <div class="reset-folder-label">Everything</div>
-                    <div class="reset-folder-desc">All app data — settings, class rosters, and all folders above</div>
-                  </div>
-                </label>
-              </div>
-              <div class="btn-row" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;">
-                <button class="btn-danger" id="resetToStep3Btn" type="button" disabled>Erase Selected →</button>
-                <button class="btn-outline neo-btn neo-back-btn" id="resetBackStep2Btn" type="button"><img
-                    src="../assets/icons/arrow-left.svg" class="btn-icon" alt="" /> <span>Back</span></button>
-              </div>
-            </div>
-
-            <div id="resetStep3" style="display:none;">
-              <h2>Confirm erasure</h2>
-              <p class="reset-modal-desc">You are about to permanently erase:</p>
-              <div class="reset-selected-list" id="resetSelectedList"></div>
-              <p class="reset-modal-desc" style="margin-bottom:10px;">Type <strong>ERASE</strong> to confirm:</p>
-              <input type="text" class="reset-confirm-input" id="resetConfirmInput" placeholder="ERASE"
-                autocomplete="off" spellcheck="false">
-              <div class="btn-row" style="display:flex;gap:10px;flex-wrap:wrap;">
-                <button class="btn-danger" id="resetExecuteBtn" type="button" disabled>Erase Now</button>
-                <button class="btn-outline neo-btn neo-back-btn" id="resetBackStep3Btn" type="button"><img
-                    src="../assets/icons/arrow-left.svg" class="btn-icon" alt="" /> <span>Back</span></button>
-              </div>
-              <div id="resetExecStatus" style="font-size:0.85rem;font-weight:600;margin-top:8px;min-height:1.2em;">
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Tab pane: Remote & Diagnostics -->
-        <div class="gc-tab-pane" data-pane="remote">
           <!-- ── Remote Classroom Server ──────────────────────── -->
-          <section class="config-section">
+          <section class="config-section" id="gcRemoteServerSection">
             <h2 data-i18n="gcSecRemoteServer">Remote Classroom Server</h2>
             <p class="section-desc" data-i18n="gcSecRemoteServerDesc">The URL of your hosted classroom server. Set it
               here once — Phone Remote, Multiplayer Quiz and Student Notes will use it automatically.</p>
@@ -1056,9 +914,12 @@
               <span class="save-status" id="remoteServerSaveStatus"></span>
             </div>
           </section>
+        </div>
 
+        <!-- Tab pane: System & Beta -->
+        <div class="gc-tab-pane" data-pane="system">
           <!-- ── Updates & Diagnostics ────────────────────────── -->
-          <section class="config-section">
+          <section class="config-section" id="gcDiagnosticsSection">
             <h2 data-i18n="gcSecDiagnostics">Updates &amp; Diagnostics</h2>
             <p class="section-desc" data-i18n="gcSecDiagnosticsDesc">Check for application updates, inspect crash logs,
               or enable background audit logging.</p>
@@ -1080,10 +941,147 @@
                 logs from app startup in the background.</p>
             </div>
           </section>
+
+          <!-- ── Developer & Beta Features ────────────────────── -->
+          <section class="config-section" id="gcDevFeaturesSection">
+            <h2 data-i18n="gcSecDevFeatures">Developer &amp; Beta Features</h2>
+            <p class="section-desc" data-i18n="gcSecDevFeaturesDesc">Enable experimental tools and remote sync providers
+              that are still in development.</p>
+            <div class="field">
+              <label
+                style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:0.88rem;font-weight:700;">
+                <input type="checkbox" id="showDevFeaturesToggle"
+                  style="width:15px;height:15px;cursor:pointer;accent-color:#000;">
+                <span data-i18n="gcShowDevFeatures">Show features in development</span>
+                <span class="save-status" id="devFeaturesSaveStatus" data-i18n="saved">Saved</span>
+              </label>
+              <p class="field-hint" data-i18n="gcShowDevFeaturesHint">When off, hides all beta tools, remote sync providers, and AI features in development.</p>
+            </div>
+            <div id="devFeaturesChecklistWrap" style="display:none;margin-top:12px;padding:12px 14px;background:#ffffff;border:2px solid #333333;border-radius:8px;box-shadow:2px 2px 0 #555555;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                <strong style="font-size:0.86rem;color:#111;" data-i18n="gcDevFeaturesCustomizeTitle">Include / exclude individual features</strong>
+                <div style="display:flex;gap:6px;">
+                  <button type="button" class="btn btn-outline" id="devFeaturesSelectAllBtn" style="padding:3px 9px;font-size:0.78rem;" data-i18n="gcDevFeaturesSelectAll">Select All</button>
+                  <button type="button" class="btn btn-outline" id="devFeaturesDeselectAllBtn" style="padding:3px 9px;font-size:0.78rem;" data-i18n="gcDevFeaturesDeselectAll">Deselect All</button>
+                </div>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;">
+                <div>
+                  <div style="font-size:0.78rem;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;color:#555;margin-bottom:6px;" data-i18n="gcDevGroupBetaRemote">Beta &amp; Remote Tools</div>
+                  <div style="display:flex;flex-direction:column;gap:6px;font-size:0.84rem;">
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="ftpSync" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatFtpSync">FTP / FTPS Sync</span></label>
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="gdriveSync" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatGdriveSync">Google Drive Sync</span></label>
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="webdavSync" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatWebdavSync">WebDAV Sync</span></label>
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="phoneRemote" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatPhoneRemote">Phone Remote (Class Management, Board &amp; Games)</span></label>
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="studentInputNote" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatStudentInputNote">Student Input Note (Board)</span></label>
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="multiplayerHost" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatMultiplayerHost">Multiplayer Quiz Host (Learning Tools)</span></label>
+                  </div>
+                </div>
+                <div>
+                  <div style="font-size:0.78rem;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;color:#555;margin-bottom:6px;" data-i18n="gcDevGroupAi">AI Features (Development)</div>
+                  <div style="display:flex;flex-direction:column;gap:6px;font-size:0.84rem;">
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiBoard" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiBoard">AI Studio &amp; Summaries (Board)</span></label>
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiDocumentEditor" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiDocumentEditor">AI Studio (Document Editor)</span></label>
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiGradeSheet" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiGradeSheet">AI Report &amp; Studio (Grade Sheet)</span></label>
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiParticipationTracker" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiParticipationTracker">AI Report &amp; Studio (Participation Tracker)</span></label>
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiLessonCreator" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiLessonCreator">AI Generator (Lesson Creator)</span></label>
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiTestCreator" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiTestCreator">AI Generator (Test Creator)</span></label>
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiReferenceBuilder" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiReferenceBuilder">AI Generator (Reference Builder)</span></label>
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiCssStudio" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiCssStudio">AI CSS Generator (CSS Studio)</span></label>
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiDocumentWordbank" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiDocumentWordbank">AI Term Filter &amp; Sorter (Wordbank Import)</span></label>
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="boardHandwritingOcr" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatBoardOcr">Handwriting-to-Text OCR (Board)</span></label>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ── Danger Zone: Reset App ───────────────────────── -->
+          <section class="config-section" id="gcResetAppSection" style="border-color:#c00;">
+            <h2 style="color:#c00;" data-i18n="gcSecResetApp">Reset App</h2>
+            <p class="section-desc" data-i18n="gcSecResetAppDesc">Permanently erase selected app data folders. A backup ZIP will be offered first.</p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button class="btn-danger" id="resetAppBtn" type="button" data-i18n="gcResetAppBtn">Reset App…</button>
+            </div>
+          </section>
         </div>
       </div>
     </div>
 
+  </div>
+
+  <!-- ── Backup file manager modal ─────────────────────────── -->
+  <div class="overlay" id="bakManagerOverlay" role="dialog" aria-modal="true">
+    <div class="modal modal-wide">
+      <h2 data-i18n="gcBakManagerTitle">Backup Files</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <button type="button" class="btn" id="bakDeleteSelectedBtn" data-i18n="gcBakManagerDeleteSelected"
+          disabled>Delete selected</button>
+        <button type="button" class="btn btn-danger" id="bakDeleteAllBtn" data-i18n="gcBakManagerDeleteAll">Delete
+          all</button>
+      </div>
+      <div id="bakManagerStatus" class="status" style="margin-bottom:8px;"></div>
+      <div id="bakManagerBody" style="overflow-y:auto;max-height:60vh;"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn-cancel" id="bakManagerClose" data-i18n="gcCancel">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Reset App Modal ───────────────────────────────────── -->
+  <div id="resetOverlay" class="reset-overlay" style="display:none;" role="dialog" aria-modal="true">
+    <div class="reset-modal">
+      <div id="resetStep1">
+        <h2 data-i18n="gcResetModalTitle">Reset App</h2>
+        <p class="reset-modal-desc" data-i18n="gcResetModalStep1Desc">This will permanently erase selected folders. This cannot be undone. We strongly recommend saving a backup ZIP first.</p>
+        <div class="btn-row" style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn" id="resetBackupBtn" type="button" data-i18n="gcResetSaveBackupZip">Save Backup ZIP</button>
+          <div id="resetBackupStatus"
+            style="font-size:0.83rem;font-weight:600;align-self:center;min-height:1.2em;"></div>
+        </div>
+        <div class="btn-row" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
+          <button class="btn-outline" id="resetToStep2Btn" type="button" data-i18n="gcResetSkipToFolders">Skip, choose folders</button>
+          <button class="btn-outline" id="resetCancelStep1Btn" type="button" data-i18n="gcCancel">Cancel</button>
+        </div>
+      </div>
+
+      <div id="resetStep2" style="display:none;">
+        <h2 data-i18n="gcResetChooseFoldersTitle">Choose folders to erase</h2>
+        <p class="reset-modal-desc" data-i18n="gcResetChooseFoldersDesc">Check the folders you want to delete. Unchecked folders will be kept.</p>
+        <div class="reset-folder-list" id="resetFolderList"></div>
+        <hr class="reset-divider">
+        <div class="reset-folder-list">
+          <label class="reset-folder-item everything" id="resetEverythingItem">
+            <input type="checkbox" id="resetEverythingCb">
+            <div class="reset-folder-item-body">
+              <div class="reset-folder-label" data-i18n="gcResetEverythingLabel">Everything</div>
+              <div class="reset-folder-desc" data-i18n="gcResetEverythingDesc">All app data — settings, class rosters, and all folders above</div>
+            </div>
+          </label>
+        </div>
+        <div class="btn-row" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;">
+          <button class="btn-danger" id="resetToStep3Btn" type="button" disabled data-i18n="gcResetEraseSelected">Erase Selected</button>
+          <button class="btn-outline neo-btn neo-back-btn" id="resetBackStep2Btn" type="button"><img
+              src="../assets/icons/arrow-left.svg" class="btn-icon" alt="" /> <span data-i18n="back">Back</span></button>
+        </div>
+      </div>
+
+      <div id="resetStep3" style="display:none;">
+        <h2 data-i18n="gcResetConfirmTitle">Confirm erasure</h2>
+        <p class="reset-modal-desc" data-i18n="gcResetConfirmDesc">You are about to permanently erase:</p>
+        <div class="reset-selected-list" id="resetSelectedList"></div>
+        <p class="reset-modal-desc" style="margin-bottom:10px;" data-i18n="gcResetConfirmTypeHint">Type ERASE to confirm:</p>
+        <input type="text" class="reset-confirm-input" id="resetConfirmInput" placeholder="ERASE"
+          autocomplete="off" spellcheck="false">
+        <div class="btn-row" style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn-danger" id="resetExecuteBtn" type="button" disabled data-i18n="gcResetEraseNow">Erase Now</button>
+          <button class="btn-outline neo-btn neo-back-btn" id="resetBackStep3Btn" type="button"><img
+              src="../assets/icons/arrow-left.svg" class="btn-icon" alt="" /> <span data-i18n="back">Back</span></button>
+        </div>
+        <div id="resetExecStatus" style="font-size:0.85rem;font-weight:600;margin-top:8px;min-height:1.2em;">
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- ── merge modal ──────────────────────────────────── -->
@@ -2831,9 +2829,16 @@
     };
 
     function initGeneralConfigCollapsible() {
-      // Collapse sections by default
+      // Collapse only optional dev cloud sync providers by default so main tabs stay scannable
+      var collapsedByDefault = {
+        ftpSyncSection: true,
+        gdriveSyncSection: true,
+        webdavSyncSection: true
+      };
       document.querySelectorAll('.config-section').forEach(function (sec) {
-        sec.classList.add('collapsed');
+        if (sec.id && collapsedByDefault[sec.id]) {
+          sec.classList.add('collapsed');
+        }
       });
       // Attach click handlers to section headers (h2)
       document.querySelectorAll('.config-section h2').forEach(function (h2) {
@@ -3072,9 +3077,25 @@
       var paramTab = urlParams.get('tab');
       var paramSec = urlParams.get('section');
 
-      var activeSec = targetSec || paramSec || (hash === 'sync' ? 'sync' : null);
-      var activeTab = (activeSec === 'sync') ? 'sync' : (targetTab || paramTab || (hash === 'storage' ? 'storage' : (hash === 'startup' ? 'startup' : (hash === 'ai' ? 'ai' : (hash === 'remote' ? 'remote' : null)))));
+      var hashTabMap = {
+        sync: 'sync',
+        storage: 'storage',
+        startup: 'startup',
+        exports: 'exports',
+        'export': 'exports',
+        ai: 'ai-remote',
+        'ai-remote': 'ai-remote',
+        remote: 'ai-remote',
+        system: 'system',
+        beta: 'system',
+        diagnostics: 'system'
+      };
+      var activeSec = targetSec || paramSec || (hash === 'sync' ? 'sync' : (hash === 'remote' ? 'remote' : null));
+      var activeTab = (activeSec === 'sync') ? 'sync' : (targetTab || paramTab || hashTabMap[hash] || null);
       if (activeTab === 'notes') activeTab = 'general';
+      else if (activeTab === 'ai' || activeTab === 'remote') activeTab = 'ai-remote';
+      else if (activeTab === 'export') activeTab = 'exports';
+      else if (activeTab === 'beta' || activeTab === 'diagnostics') activeTab = 'system';
 
       if (activeTab && typeof gcSetTab === 'function') {
         gcSetTab(activeTab);
@@ -3085,6 +3106,14 @@
           syncSec.classList.remove('collapsed');
           setTimeout(function () {
             syncSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 100);
+        }
+      } else if (activeSec === 'remote') {
+        var remoteSec = document.getElementById('gcRemoteServerSection');
+        if (remoteSec) {
+          remoteSec.classList.remove('collapsed');
+          setTimeout(function () {
+            remoteSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
           }, 100);
         }
       }
@@ -3160,7 +3189,7 @@
         {
           selector: '.gc-sidebar',
           title: tr('tutGcNavTitle', 'Settings Categories'),
-          text: tr('tutGcNavText', 'Switch between General, Startup, Data & Backups, Sync, AI Models, and Remote & Diagnostics.'),
+          text: tr('tutGcNavText', 'Switch between General, Startup, Exports, Data & Backups, Sync, AI & Remote, and System & Beta.'),
           onShow: function () { openTab('general'); }
         },
         {
@@ -3170,16 +3199,16 @@
           onShow: function () { openTab('general', 'gcSecIdentitySection'); }
         },
         {
-          selector: '#gcExportRootsSection',
-          title: tr('tutGcExportTitle', 'Export Folders'),
-          text: tr('tutGcExportText', 'Set custom default output folders for exported documents, grade reports, and backups.'),
-          onShow: function () { openTab('general', 'gcExportRootsSection'); }
-        },
-        {
           selector: '#layoutGrid',
           title: tr('tutGc2Title', 'Launcher Layout & Visible Tools'),
           text: tr('tutGc2Text', 'Choose your default startup tool, launcher layout, and toggle which tools appear on the home screen.'),
           onShow: function () { openTab('startup', 'gcSecStartupSection'); }
+        },
+        {
+          selector: '#gcExportRootsSection',
+          title: tr('tutGcExportTitle', 'Exports & Themes'),
+          text: tr('tutGcExportText', 'Configure default PDF layout, export CSS themes, and custom output folders.'),
+          onShow: function () { openTab('exports', 'gcExportRootsSection'); }
         },
         {
           selector: '#dataPathBox',
@@ -3195,15 +3224,15 @@
         },
         {
           selector: '#gcManageWhisperBtn',
-          title: tr('tutGcAiTitle', 'Offline AI Models'),
-          text: tr('tutGcAiText', 'Download and manage local Whisper speech-to-text and offline language models with zero cloud dependency.'),
-          onShow: function () { openTab('ai'); }
+          title: tr('tutGcAiTitle', 'AI Models & Remote Server'),
+          text: tr('tutGcAiText', 'Manage offline Whisper, SLM, and Piper TTS models, plus your hosted classroom server.'),
+          onShow: function () { openTab('ai-remote'); }
         },
         {
           selector: '#openAuditConsoleBtn',
-          title: tr('tutGcRemoteTitle', 'Remote & Diagnostics'),
-          text: tr('tutGcRemoteText', 'Configure mobile remote access, inspect crash dumps, or open the live Audit Console.'),
-          onShow: function () { openTab('remote'); }
+          title: tr('tutGcRemoteTitle', 'System & Beta'),
+          text: tr('tutGcRemoteText', 'Check for updates, open crash logs or the Audit Console, toggle beta features, or reset app data.'),
+          onShow: function () { openTab('system'); }
         }
       ].filter(function (s) {
         if (!s || !s.selector) return false;
@@ -3353,12 +3382,6 @@
           if (e.target === creditsOverlay && typeof closeCreditsModal === 'function') closeCreditsModal();
         });
       }
-      try {
-        if (!localStorage.getItem('cmt-tour-seen-general-config')) {
-          localStorage.setItem('cmt-tour-seen-general-config', '1');
-          setTimeout(startGcTutorial, 600);
-        }
-      } catch (e) { }
     });
   </script>
   <script src="../js/pages/general-config-export-css.js"></script>

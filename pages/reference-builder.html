@@ -51,8 +51,10 @@
       <div class="nav-group">
         <button type="button" class="nav-btn" data-i18n="rbCustomizeMenu">Customize</button>
         <div class="nav-group-popup">
-          <button type="button" class="nav-pop-item" data-rb-action="open-type-builder" data-i18n="rbCustomTypesBtn">Custom Module Types…</button>
+          <button type="button" class="nav-pop-item" data-rb-action="open-type-builder" data-i18n="rbCustomTypesBtn">Custom {Item} Types…</button>
           <button type="button" class="nav-pop-item" data-rb-action="open-css-modal" data-i18n="rbCustomCssBtn">Custom CSS Sheets…</button>
+          <button type="button" class="nav-pop-item" data-rb-action="open-terminology-modal" data-i18n="rbTerminologyBtn">Terminology…</button>
+          <hr class="nav-pop-sep">
           <button type="button" class="nav-pop-item" data-rb-action="toggle-preview" data-i18n="rbTogglePreview">Toggle Live Preview</button>
         </div>
       </div>
@@ -76,7 +78,7 @@
 
       <section class="rb-library-main">
         <div class="rb-library-toolbar">
-          <input type="search" id="rb-search-input" class="rb-input rb-search-input" data-i18n-placeholder="rbSearchPlaceholder" placeholder="Search references, topics, levels, tags…" />
+          <input type="search" id="rb-search-input" class="rb-input rb-search-input" data-i18n-placeholder="rbSearchPlaceholder" placeholder="Search references, units, levels, tags…" />
           <input type="text" id="rb-filter-level" class="rb-input rb-filter-sm" data-i18n-placeholder="rbFilterLevel" placeholder="Level (e.g. B1)" />
           <input type="text" id="rb-filter-year" class="rb-input rb-filter-sm" data-i18n-placeholder="rbFilterYear" placeholder="Year / Grade" />
           <input type="text" id="rb-filter-subdisc" class="rb-input rb-filter-sm" data-i18n-placeholder="rbFilterSubDisc" placeholder="Sub-discipline" />
@@ -90,11 +92,11 @@
 
     <!-- ── VIEW 2: MANUAL EDITOR + LIVE PREVIEW ─────────────────────────── -->
     <main id="rb-editor-view" class="rb-editor-view is-hidden">
-      <!-- Left: Topics / Outline -->
+      <!-- Left: Units / Outline -->
       <aside class="rb-outline-pane">
         <div class="rb-outline-header">
           <button type="button" class="rb-btn rb-btn-sm" data-rb-action="show-library" data-i18n="rbBackToLibrary">← Library</button>
-          <button type="button" class="rb-btn rb-btn-amber rb-btn-sm" data-rb-action="add-chapter" data-i18n="rbAddTopicBtn">+ Topic</button>
+          <button type="button" class="rb-btn rb-btn-amber rb-btn-sm" data-rb-action="add-chapter" data-i18n="rbAddUnitBtn">+ Unit</button>
         </div>
 
         <div class="rb-manual-meta-card">
@@ -111,11 +113,11 @@
         <div id="rb-outline-list" class="rb-outline-list"></div>
       </aside>
 
-      <!-- Center: Active Topic & Modules -->
+      <!-- Center: Active Unit & Items -->
       <section class="rb-workspace-pane">
         <div class="rb-workspace-bar">
           <div class="rb-topic-meta-bar">
-            <input type="text" id="rb-chapter-title" class="rb-input rb-input-topic" data-i18n-placeholder="rbTopicTitlePh" placeholder="Topic / Chapter Title" />
+            <input type="text" id="rb-chapter-title" class="rb-input rb-input-topic" data-i18n-placeholder="rbUnitTitlePh" placeholder="Unit Title" />
             <input type="text" id="rb-chapter-prefix" class="rb-input rb-filter-xs" data-i18n-placeholder="rbPrefixPh" placeholder="Prefix (e.g. Unit)" />
             <select id="rb-chapter-title-style" class="rb-input rb-filter-sm">
               <option value="default">Title: Underline</option>
@@ -129,8 +131,8 @@
             <input type="text" id="rb-chapter-subdisc" class="rb-input rb-filter-sm" data-i18n-placeholder="rbSubDiscPh" placeholder="Sub-discipline" />
           </div>
           <div class="rb-workspace-actions">
-            <button type="button" class="rb-btn rb-btn-amber rb-btn-sm" data-rb-action="ai-generate-topic" data-dev-feature="aiReferenceBuilder"><img src="../assets/icons/sparkles.svg" alt="" style="width:12px;height:12px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="rbAiGenerateTopicBtn">AI Topic…</span></button>
-            <button type="button" class="rb-btn rb-btn-sm" data-rb-action="ai-generate-module" data-dev-feature="aiReferenceBuilder"><img src="../assets/icons/sparkles.svg" alt="" style="width:12px;height:12px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="rbAiGenerateModuleBtn">+ AI Module…</span></button>
+            <button type="button" class="rb-btn rb-btn-amber rb-btn-sm" data-rb-action="ai-generate-topic" data-dev-feature="aiReferenceBuilder"><img src="../assets/icons/sparkles.svg" alt="" style="width:12px;height:12px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="rbAiGenerateUnitBtn">AI {Unit}…</span></button>
+            <button type="button" class="rb-btn rb-btn-sm" data-rb-action="ai-generate-module" data-dev-feature="aiReferenceBuilder"><img src="../assets/icons/sparkles.svg" alt="" style="width:12px;height:12px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="rbAiGenerateItemBtn">+ AI {Item}…</span></button>
             <button type="button" class="rb-btn rb-btn-sm" data-rb-action="save-manual" data-i18n="rbSaveBtn">Save</button>
             <button type="button" class="rb-btn rb-btn-amber rb-btn-sm" data-rb-action="open-export-modal" data-i18n="rbExportBtn">Export</button>
             <button type="button" class="rb-btn rb-btn-sm" data-rb-action="toggle-preview" data-i18n="rbPreviewBtn">Preview</button>
@@ -211,18 +213,18 @@
     </div>
   </div>
 
-  <!-- ── MODAL: CUSTOM MODULE TYPE BUILDER ──────────────────────────────── -->
+  <!-- ── MODAL: CUSTOM ITEM TYPE BUILDER ────────────────────────────────── -->
   <div id="rb-type-modal" class="rb-modal-backdrop is-hidden">
     <div class="rb-modal rb-modal-lg">
       <div class="rb-modal-head">
-        <h3 data-i18n="rbTypeBuilderTitle">Custom Module Type Builder</h3>
+        <h3 data-i18n="rbTypeBuilderTitle">Custom {Item} Type Builder</h3>
         <button type="button" class="rb-btn rb-btn-sm" data-rb-action="close-modals">×</button>
       </div>
       <div class="rb-modal-body">
         <div id="rb-custom-types-list" class="rb-custom-types-list"></div>
         <hr class="rb-sep">
-        <h4 id="rb-ctype-form-title" data-i18n="rbCreateCustomTypeTitle">Create New Module Type</h4>
-        <label class="rb-label" data-i18n="rbTypeNameLbl">Module Type Name</label>
+        <h4 id="rb-ctype-form-title" data-i18n="rbCreateCustomTypeTitle">Create New {Item} Type</h4>
+        <label class="rb-label" data-i18n="rbTypeNameLbl">{Item} Type Name</label>
         <input type="text" id="rb-ctype-name" class="rb-input" placeholder="e.g. Conjugation Box, Lab Safety, Historical Quote" />
         <label class="rb-label" data-i18n="rbAccentColorLbl">Accent Color</label>
         <div id="rb-ctype-colors" class="rb-color-row"></div>
@@ -233,7 +235,7 @@
       <div class="rb-modal-foot">
         <button type="button" class="rb-btn is-hidden" id="rb-ctype-cancel-edit" data-rb-action="cancel-edit-ctype" data-i18n="rbCancelEditBtn">Cancel Edit</button>
         <button type="button" class="rb-btn" data-rb-action="close-modals" data-i18n="btnClose">Close</button>
-        <button type="button" class="rb-btn rb-btn-sage" id="rb-ctype-save-btn" data-rb-action="save-custom-type" data-i18n="rbSaveCustomTypeBtn">Save Module Type</button>
+        <button type="button" class="rb-btn rb-btn-sage" id="rb-ctype-save-btn" data-rb-action="save-custom-type" data-i18n="rbSaveCustomTypeBtn">Save {Item} Type</button>
       </div>
     </div>
   </div>
@@ -300,7 +302,7 @@
           <label class="rb-inline-check"><input type="checkbox" id="rb-exp-cover" checked /> <span data-i18n="rbExpCoverLbl">Cover Header</span></label>
           <label class="rb-inline-check"><input type="checkbox" id="rb-exp-toc" checked /> <span data-i18n="rbExpTocLbl">Table of Contents</span></label>
           <label class="rb-inline-check"><input type="checkbox" id="rb-exp-anskey" checked /> <span data-i18n="rbExpAnsKeyLbl">Answer Key</span></label>
-          <label class="rb-inline-check"><input type="checkbox" id="rb-exp-pagebreak" /> <span data-i18n="rbExpPageBreakLbl">Page Break per Topic</span></label>
+          <label class="rb-inline-check"><input type="checkbox" id="rb-exp-pagebreak" /> <span data-i18n="rbExpPageBreakLbl">Page Break per {Unit}</span></label>
         </div>
         <div class="rb-export-grid">
           <button type="button" class="rb-btn rb-btn-amber" data-rb-export="html">HTML (.html)</button>
@@ -358,11 +360,28 @@
     </div>
   </div>
 
-  <!-- ── MODAL: SAVED TOPICS DATABASE ─────────────────────────────────────── -->
+  <!-- ── MODAL: TERMINOLOGY PRESETS ──────────────────────────────────────── -->
+  <div id="rb-terminology-modal" class="rb-modal-backdrop is-hidden">
+    <div class="rb-modal">
+      <div class="rb-modal-head">
+        <h3 data-i18n="rbTerminologyModalTitle">Hierarchy Terminology</h3>
+        <button type="button" class="rb-btn rb-btn-sm" data-rb-action="close-modals">×</button>
+      </div>
+      <div class="rb-modal-body">
+        <p class="rb-terminology-desc" data-i18n="rbTerminologyModalDesc">Choose the labels used for the two levels inside a Reference Manual.</p>
+        <div id="rb-terminology-list" class="rb-terminology-list"></div>
+      </div>
+      <div class="rb-modal-foot">
+        <button type="button" class="rb-btn rb-btn-sage" data-rb-action="close-modals" data-i18n="btnClose">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── MODAL: SAVED UNITS DATABASE ─────────────────────────────────────── -->
   <div id="rb-saved-topics-modal" class="rb-modal-backdrop is-hidden">
     <div class="rb-modal rb-modal-lg">
       <div class="rb-modal-head">
-        <h3 data-i18n="rbSavedTopicsModalTitle">Saved Topics Database</h3>
+        <h3 data-i18n="rbSavedUnitsModalTitle">Saved {Units} Database</h3>
         <button type="button" class="rb-btn rb-btn-sm" data-rb-action="close-modals">×</button>
       </div>
       <div class="rb-modal-body">
@@ -374,11 +393,12 @@
   <!-- ── POPOVER: SAVED PHRASES ─────────────────────────────────────────── -->
   <div id="rb-phrase-popover" class="rb-phrase-popover is-hidden"></div>
 
-  <!-- ── CONTEXT MENU: TOPIC OUTLINE ────────────────────────────────────── -->
+  <!-- ── CONTEXT MENU: UNIT OUTLINE ─────────────────────────────────────── -->
   <div id="rb-topic-context-menu" class="rb-context-menu is-hidden"></div>
 
+  <script src="../js/reference-builder/rb-terminology.js"></script>
   <script src="../js/reference-builder/rb-store.js"></script>
-  <script src="../js/reference-builder/rb-module-types.js"></script>
+  <script src="../js/reference-builder/rb-item-types.js"></script>
   <script src="../js/reference-builder/rb-quiz-media.js"></script>
   <script src="../js/reference-builder/rb-exporter.js"></script>
   <script src="../js/reference-builder/rb-ai.js"></script>

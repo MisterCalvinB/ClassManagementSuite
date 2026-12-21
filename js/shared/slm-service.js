@@ -23,6 +23,114 @@
   var studioConfigListeners = [];
   var studioConfigCache = null;
   var modelMetaMap = {};
+  var loadedModelsMap = {}; // modelId -> { modelId, backend, isReady, isLoading, progress, activeGenerations }
+
+  function _syncLoadedModels(list) {
+    if (!Array.isArray(list)) return;
+    var next = {};
+    for (var i = 0; i < list.length; i++) {
+      var item = list[i];
+      if (!item || !item.modelId) continue;
+      next[item.modelId] = Object.assign({}, item);
+    }
+    loadedModelsMap = next;
+  }
+
+  function _isModelReadyById(modelId) {
+    if (!modelId) return isModelReady;
+    var entry = loadedModelsMap[modelId];
+    if (entry) return Boolean(entry.isReady);
+    return Boolean(isModelReady && activeModelId === modelId);
+  }
+
+  function _isModelLoadingById(modelId) {
+    if (!modelId) return isModelLoading;
+    var entry = loadedModelsMap[modelId];
+    if (entry) return Boolean(entry.isLoading);
+    return Boolean(isModelLoading && activeModelId === modelId);
+  }
+
+  function _getLoadedModels() {
+    return Object.keys(loadedModelsMap).map(function (k) { return Object.assign({}, loadedModelsMap[k]); });
+  }
+
+  function _ensureConcurrentModalScript() {
+    if (global.SlmConcurrentModal) return Promise.resolve(global.SlmConcurrentModal);
+    if (typeof document === 'undefined' || !document.head) return Promise.resolve(null);
+    return new Promise(function (resolve) {
+      var existing = document.getElementById('slm-concurrent-modal-script');
+      if (existing) {
+        existing.addEventListener('load', function () { resolve(global.SlmConcurrentModal || null); }, { once: true });
+        existing.addEventListener('error', function () { resolve(null); }, { once: true });
+        return;
+      }
+      var prefix = '';
+      try {
+        var pathName = global.location && global.location.pathname ? global.location.pathname : '';
+        if (pathName.indexOf('/pages/') !== -1 || pathName.indexOf('\\pages\\') !== -1) prefix = '../';
+      } catch (_) {}
+      var s = document.createElement('script');
+      s.id = 'slm-concurrent-modal-script';
+      s.src = prefix + 'js/shared/slm-concurrent-modal.js';
+      s.onload = function () { resolve(global.SlmConcurrentModal || null); };
+      s.onerror = function () { resolve(null); };
+      document.head.appendChild(s);
+    });
+  }
+
+  async function _checkConcurrentModelPrompt(targetModelId, options) {
+    options = options || {};
+    if (options.skipConcurrentPrompt || !_useElectronHost() || typeof global.Desktop.slmHostGetState !== 'function') {
+      return 'concurrent';
+    }
+    if (!targetModelId) return 'concurrent';
+    var st = null;
+    try {
+      st = await global.Desktop.slmHostGetState();
+    } catch (_) {}
+    if (!st || !st.ok || !Array.isArray(st.loadedModels)) return 'concurrent';
+    _syncLoadedModels(st.loadedModels);
+
+    // If the target model is already loaded or loading, no new model is being added.
+    var alreadyLoaded = st.loadedModels.some(function (m) {
+      return m && m.modelId === targetModelId && (m.isReady || m.isLoading);
+    });
+    if (alreadyLoaded) return 'concurrent';
+
+    var others = st.loadedModels.filter(function (m) {
+      return m && m.modelId && m.modelId !== targetModelId && (m.isReady || m.isLoading || m.activeGenerations > 0);
+    });
+    if (others.length === 0) return 'concurrent';
+
+    var runningDecorated = others.map(function (m) {
+      var info = getModelInfo(m.modelId);
+      return Object.assign({}, m, {
+        name: (info && info.name) ? info.name : m.modelId,
+        backend: m.backend || (info && info.backend) || 'onnx'
+      });
+    });
+    var reqInfo = getModelInfo(targetModelId);
+    var requestedDecorated = {
+      modelId: targetModelId,
+      name: (reqInfo && reqInfo.name) ? reqInfo.name : targetModelId,
+      backend: (reqInfo && reqInfo.backend) ? reqInfo.backend : 'onnx'
+    };
+
+    var modal = await _ensureConcurrentModalScript();
+    if (modal && typeof modal.confirm === 'function') {
+      return await modal.confirm({
+        runningModels: runningDecorated,
+        requestedModel: requestedDecorated
+      });
+    }
+    if (typeof global.showConfirm === 'function') {
+      var ok = await global.showConfirm(
+        _t('slmConcurrentFallbackConfirm', 'Another local AI model is already active. Run both at the same time? This increases RAM/VRAM usage and may slow generation.')
+      );
+      return ok ? 'concurrent' : 'cancel';
+    }
+    return 'concurrent';
+  }
 
   try {
     var storedModel = localStorage.getItem('cmt-active-slm-model');
@@ -67,6 +175,10 @@
 
   function _handleWorkerEvent(data) {
     if (!data || !data.type) return;
+
+    if (Array.isArray(data.loadedModels)) {
+      _syncLoadedModels(data.loadedModels);
+    }
 
     if (data.type === 'worker-log') {
       console.log('[SlmWorker]', data.message);
@@ -188,6 +300,7 @@
       global.Desktop.slmHostGetState().then(function (st) {
         if (!st || !st.ok) return;
         if (st.activeModelId) activeModelId = st.activeModelId;
+        if (Array.isArray(st.loadedModels)) _syncLoadedModels(st.loadedModels);
         isModelReady = Boolean(st.isReady);
         isModelLoading = Boolean(st.isLoading);
         loadStartedAt = st.loadStartedAt || 0;
@@ -441,11 +554,14 @@
       }
 
       var targetModelId = options.modelId || activeModelId;
-      if (!isModelReady || isModelLoading || targetModelId !== activeModelId) {
-        var wuRes = await warmUp(targetModelId);
+      if (!_isModelReadyById(targetModelId) || _isModelLoadingById(targetModelId)) {
+        var wuRes = await warmUp(targetModelId, {
+          skipConcurrentPrompt: Boolean(options.skipConcurrentPrompt)
+        });
         if (!wuRes || !wuRes.ok) {
           return {
             ok: false,
+            aborted: Boolean(wuRes && wuRes.aborted),
             error: (wuRes && wuRes.error) || 'SLM model failed to warm up'
           };
         }
@@ -907,13 +1023,12 @@
     return onStatusChange(paint);
   }
 
-  var _warmUpPromise = null;
-  var _warmUpTargetId = '';
+  var _warmUpPromises = {}; // modelId -> Promise
 
   function _waitForModelReadyEvent(targetId, timeoutMs) {
     return new Promise(function (resolve) {
-      if (isModelReady && (!targetId || activeModelId === targetId)) {
-        return resolve({ ok: true, modelId: activeModelId });
+      if (_isModelReadyById(targetId)) {
+        return resolve({ ok: true, modelId: targetId || activeModelId });
       }
       var settled = false;
       var unsub = null;
@@ -921,7 +1036,8 @@
         if (settled) return;
         settled = true;
         if (typeof unsub === 'function') unsub();
-        resolve({ ok: isModelReady, modelId: activeModelId, error: isModelReady ? '' : 'Model warmup timed out' });
+        var okNow = _isModelReadyById(targetId);
+        resolve({ ok: okNow, modelId: targetId || activeModelId, error: okNow ? '' : 'Model warmup timed out' });
       }, timeoutMs || 120000);
       unsub = onStatusChange(function (st) {
         if (settled || !st) return;
@@ -929,8 +1045,8 @@
           settled = true;
           clearTimeout(timer);
           if (typeof unsub === 'function') unsub();
-          resolve({ ok: true, modelId: st.modelId || activeModelId });
-        } else if (st.state === 'error') {
+          resolve({ ok: true, modelId: st.modelId || targetId || activeModelId });
+        } else if (st.state === 'error' && (!targetId || !st.modelId || st.modelId === targetId)) {
           settled = true;
           clearTimeout(timer);
           if (typeof unsub === 'function') unsub();
@@ -940,15 +1056,16 @@
     });
   }
 
-  async function warmUp(modelId) {
+  async function warmUp(modelId, options) {
+    options = options || {};
     var reqId = modelId || activeModelId || '';
-    if (isModelReady && (!reqId || reqId === activeModelId)) {
-      return { ok: true, modelId: activeModelId };
+    if (_isModelReadyById(reqId) && !options.unloadOthers) {
+      return { ok: true, modelId: reqId || activeModelId };
     }
-    if (_warmUpPromise && (!reqId || reqId === _warmUpTargetId)) {
-      return _warmUpPromise;
+    var promiseKey = reqId || '__default__';
+    if (_warmUpPromises[promiseKey]) {
+      return _warmUpPromises[promiseKey];
     }
-    _warmUpTargetId = reqId;
     var p = (async function () {
       try {
         var ready = await ensureReady({ promptDownloadIfMissing: false });
@@ -959,28 +1076,45 @@
         if (!modelMetaMap[targetId]) {
           try { await listAvailableModels(); } catch (_) {}
         }
+
+        var unloadOthers = Boolean(options.unloadOthers);
+        if (!unloadOthers) {
+          var choice = await _checkConcurrentModelPrompt(targetId, options);
+          if (choice === 'cancel') {
+            return { ok: false, aborted: true, error: 'Cancelled by user' };
+          }
+          if (choice === 'replace') {
+            unloadOthers = true;
+          }
+        }
+
         if (_useElectronHost() && typeof global.Desktop.slmHostWarmUp === 'function') {
           _ensureElectronHostSync();
-          var waitEvPromise = isModelLoading ? _waitForModelReadyEvent(targetId, 120000) : null;
+          var waitEvPromise = _isModelLoadingById(targetId) ? _waitForModelReadyEvent(targetId, 120000) : null;
           var hostRes = await global.Desktop.slmHostWarmUp({
             modelId: targetId,
             basePath: activeModelBasePath,
-            modelMeta: modelMetaMap[targetId] || null
+            modelMeta: modelMetaMap[targetId] || null,
+            unloadOthers: unloadOthers
           });
           if (!hostRes || hostRes.ok === false) {
             return { ok: false, error: (hostRes && hostRes.error) || 'Failed to warm up model' };
           }
+          if (Array.isArray(hostRes.loadedModels)) {
+            _syncLoadedModels(hostRes.loadedModels);
+          }
           if (hostRes.alreadyReady) {
-            activeModelId = hostRes.modelId || targetId;
-            isModelReady = true;
-            isModelLoading = false;
-            _notifyStatus({ state: 'ready', modelId: activeModelId });
-            return { ok: true, modelId: activeModelId };
+            if (targetId === activeModelId) {
+              isModelReady = true;
+              isModelLoading = false;
+            }
+            _notifyStatus({ state: 'ready', modelId: targetId });
+            return { ok: true, modelId: targetId };
           }
           if (hostRes.alreadyLoading && waitEvPromise) {
             return await waitEvPromise;
           }
-          if (!isModelReady) {
+          if (!_isModelReadyById(targetId)) {
             return await _waitForModelReadyEvent(targetId, 120000);
           }
           return { ok: true, modelId: targetId };
@@ -999,11 +1133,10 @@
         return { ok: false, error: (err && err.message) ? err.message : String(err || 'Warmup failed') };
       }
     })();
-    _warmUpPromise = p;
+    _warmUpPromises[promiseKey] = p;
     p.then(function () {
-      if (_warmUpPromise === p) {
-        _warmUpPromise = null;
-        _warmUpTargetId = '';
+      if (_warmUpPromises[promiseKey] === p) {
+        delete _warmUpPromises[promiseKey];
       }
     });
     return p;
@@ -1266,8 +1399,9 @@
     getActiveModel: function () { return activeModelId; },
     getModelInfo: getModelInfo,
     parseParamsBillions: parseParamsBillions,
-    isReady: function () { return isModelReady; },
-    isLoading: function () { return isModelLoading; },
+    isReady: function (modelId) { return modelId ? _isModelReadyById(modelId) : isModelReady; },
+    isLoading: function (modelId) { return modelId ? _isModelLoadingById(modelId) : isModelLoading; },
+    getLoadedModels: _getLoadedModels,
     getLoadTiming: function () { return { loadStartedAt: loadStartedAt, lastLoadDurationMs: lastLoadDurationMs }; },
     setActiveModel: setActiveModel,
     downloadModel: downloadModel,

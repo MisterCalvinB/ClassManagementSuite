@@ -1,0 +1,244 @@
+/* Light Neobrutalist confirmation popover for running multiple local LLMs concurrently */
+.slm-cc-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 99990;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(51, 51, 51, 0.35);
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+.slm-cc-backdrop.is-open {
+  opacity: 1;
+}
+
+.slm-cc-card {
+  width: 100%;
+  max-width: 460px;
+  background: #ffffff;
+  color: #2b2b2b;
+  border: 2px solid #333333;
+  border-radius: 10px;
+  box-shadow: 5px 5px 0 #555555;
+  overflow: hidden;
+  font-family: 'Lexend', system-ui, -apple-system, sans-serif;
+  transform: translateY(8px);
+  transition: transform 0.16s ease;
+}
+
+.slm-cc-backdrop.is-open .slm-cc-card {
+  transform: translateY(0);
+}
+
+.slm-cc-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: #e2c96e;
+  border-bottom: 2px solid #333333;
+}
+
+.slm-cc-header-icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.slm-cc-title {
+  margin: 0;
+  flex: 1;
+  font-size: 0.98rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #2b2b2b;
+}
+
+.slm-cc-close {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  border: 2px solid #333333;
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 #555555;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.slm-cc-close:hover {
+  transform: translate(-1px, -1px);
+}
+
+.slm-cc-close:active {
+  transform: translate(1px, 1px);
+}
+
+.slm-cc-close img {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.slm-cc-body {
+  padding: 14px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.slm-cc-lead {
+  margin: 0;
+  color: #333333;
+}
+
+.slm-cc-models {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #f5f5f0;
+  border: 2px solid #333333;
+  border-radius: 8px;
+}
+
+.slm-cc-model-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.slm-cc-model-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #555555;
+}
+
+.slm-cc-model-name {
+  font-weight: 700;
+  color: #2b2b2b;
+  word-break: break-word;
+}
+
+.slm-cc-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.slm-cc-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  border: 1.5px solid #333333;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #2b2b2b;
+  text-transform: uppercase;
+}
+
+.slm-cc-badge-backend {
+  background: #d8e5f5;
+}
+
+.slm-cc-badge-generating {
+  background: #f0d0d0;
+}
+
+.slm-cc-badge-ready {
+  background: #d3ebdc;
+}
+
+.slm-cc-badge-loading {
+  background: #f5e9bd;
+}
+
+.slm-cc-risks {
+  margin: 0;
+  padding: 10px 12px 10px 26px;
+  background: #fafaf7;
+  border: 1.5px solid #333333;
+  border-radius: 6px;
+  color: #333333;
+  font-size: 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.slm-cc-remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: #444444;
+  cursor: pointer;
+  user-select: none;
+}
+
+.slm-cc-remember input {
+  width: 16px;
+  height: 16px;
+  accent-color: #333333;
+  cursor: pointer;
+}
+
+.slm-cc-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 16px 14px;
+  border-top: 2px solid #333333;
+  background: #f5f5f0;
+}
+
+.slm-cc-btn {
+  padding: 8px 13px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #2b2b2b;
+  background: #ffffff;
+  border: 2px solid #333333;
+  border-radius: 6px;
+  box-shadow: 3px 3px 0 #555555;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.slm-cc-btn:hover {
+  transform: translate(-1px, -1px);
+}
+
+.slm-cc-btn:active {
+  transform: translate(1px, 1px);
+}
+
+.slm-cc-btn-replace {
+  background: #f5e9bd;
+}
+
+.slm-cc-btn-primary {
+  background: #6abf8e;
+  color: #1d2d23;
+}
+
+.slm-cc-btn-cancel {
+  background: #ffffff;
+}

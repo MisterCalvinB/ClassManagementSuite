@@ -832,6 +832,11 @@
         case 'batch-ai-check':
           if (typeof window.runBatchAiSpellCheck === 'function') window.runBatchAiSpellCheck();
           break;
+        case 'open-quick-word-list':
+          if (window.MdbQuickWordList && typeof window.MdbQuickWordList.open === 'function') {
+            window.MdbQuickWordList.open();
+          }
+          break;
         case 'toggle-flagged-only':
           if (typeof window.toggleFlaggedOnlyFilter === 'function') window.toggleFlaggedOnlyFilter();
           break;
@@ -860,10 +865,15 @@
           openBatchAutofillModal();
           break;
         case 'close-ai-pop': if (window.MdbAi && typeof window.MdbAi.closeProgressPopover === 'function') window.MdbAi.closeProgressPopover(); break;
+        case 'pause-ai-pop': if (window.MdbAi && typeof window.MdbAi.pauseProgressPopover === 'function') window.MdbAi.pauseProgressPopover(); break;
+        case 'resume-ai-pop': if (typeof window.resumeSavedBatchAutofill === 'function') window.resumeSavedBatchAutofill(); break;
         case 'cancel-ai-pop': if (window.MdbAi && typeof window.MdbAi.cancelProgressPopover === 'function') window.MdbAi.cancelProgressPopover(); break;
         case 'toggle-min-ai-pop': if (window.MdbAi && typeof window.MdbAi.toggleProgressPopoverMinimized === 'function') window.MdbAi.toggleProgressPopoverMinimized(); break;
         case 'minimize-batch-autofill': if (typeof window.minimizeBatchAutofillModal === 'function') window.minimizeBatchAutofillModal(); break;
         case 'restore-batch-autofill': if (typeof window.restoreBatchAutofillModal === 'function') window.restoreBatchAutofillModal(); break;
+        case 'baf-pause': if (typeof window.pauseBatchAutofillFromUi === 'function') window.pauseBatchAutofillFromUi(); break;
+        case 'baf-resume': if (typeof window.resumeSavedBatchAutofill === 'function') window.resumeSavedBatchAutofill(); break;
+        case 'baf-discard': if (typeof window.discardSavedBatchAutofill === 'function') window.discardSavedBatchAutofill(); break;
         case 'global-result': openGlobalResult(el.dataset.typeKey, el.dataset.filename, +el.dataset.recordIndex); break;
       }
     });
@@ -1038,16 +1048,11 @@
         if (typeof window.openTtsModelModal === 'function') window.openTtsModelModal();
       });
     }
-    var verifyFileBtn = document.getElementById('verify-schema-file-btn');
-    if (verifyFileBtn) {
-      verifyFileBtn.addEventListener('click', function () {
-        if (typeof window.openSchemaVerifierModal === 'function') window.openSchemaVerifierModal();
-      });
-    }
     var verifyToolsBtn = document.getElementById('verify-schema-btn');
     if (verifyToolsBtn) {
       verifyToolsBtn.addEventListener('click', function () {
-        if (typeof window.openSchemaVerifierModal === 'function') window.openSchemaVerifierModal('loaded');
+        if (typeof window.openDatabaseVerifierModal === 'function') window.openDatabaseVerifierModal('issues');
+        else if (typeof window.openSchemaVerifierModal === 'function') window.openSchemaVerifierModal('loaded');
       });
     }
   }

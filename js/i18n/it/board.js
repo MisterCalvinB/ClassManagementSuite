@@ -1348,5 +1348,8 @@
   "conCaptureEmpty": "Nessuno schermo o finestra trovata.",
   "conCaptureScreens": "Schermi",
   "conCaptureWindows": "Finestre",
-  "conBoardLinksLabel": "Collegamenti"
+  "conBoardLinksLabel": "Collegamenti",
+  "drYamlLoadedBadge": "YAML caricato",
+  "drYamlReanalyzeBtn": "Rianalizza",
+  "drYamlLoadedToast": "YAML di lettura distante precalcolato caricato dall'EPUB."
 });

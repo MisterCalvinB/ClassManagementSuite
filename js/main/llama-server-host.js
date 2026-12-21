@@ -892,18 +892,26 @@ function createLlamaServerHost(ctx) {
                   : (choice && choice.message && typeof choice.message.content === 'string' ? choice.message.content : '');
                 const reasoningDelta = (deltaObj && typeof deltaObj.reasoning_content === 'string')
                   ? deltaObj.reasoning_content
-                  : '';
-                if (reasoningDelta) {
+                  : (choice && choice.message && typeof choice.message.reasoning_content === 'string' ? choice.message.reasoning_content : '');
+                if (reasoningDelta && enableThinking) {
                   reasoningText += reasoningDelta;
-                  if (enableThinking && !delta) {
-                    delta = reasoningDelta;
+                  if (delta) {
+                    const open = hasStreamedReasoning ? '' : '<think>';
+                    delta = open + reasoningDelta + '</think>\n\n' + delta;
+                    hasStreamedReasoning = true;
+                    hasStreamedContent = true;
+                  } else {
+                    delta = hasStreamedReasoning ? reasoningDelta : ('<think>' + reasoningDelta);
                     hasStreamedReasoning = true;
                   }
-                } else if (delta) {
-                  if (enableThinking && hasStreamedReasoning && !hasStreamedContent) {
-                    delta = '\n\n' + delta;
+                } else {
+                  if (reasoningDelta) reasoningText += reasoningDelta;
+                  if (delta) {
+                    if (enableThinking && hasStreamedReasoning && !hasStreamedContent) {
+                      delta = '</think>\n\n' + delta;
+                    }
+                    hasStreamedContent = true;
                   }
-                  hasStreamedContent = true;
                 }
                 if (!delta) continue;
 
@@ -991,6 +999,9 @@ function createLlamaServerHost(ctx) {
         return;
       }
 
+      if (enableThinking && hasStreamedReasoning && !hasStreamedContent && !/<\/think>/i.test(partialText)) {
+        partialText += '\n</think>';
+      }
       let finalText = String(partialText || '').trim();
       if (!finalText && reasoningText) {
         finalText = String(reasoningText).trim();

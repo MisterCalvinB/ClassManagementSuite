@@ -1,6 +1,6 @@
 /**
- * js/reference-builder/rb-module-types.js
- * Built-in starter module types and Custom Module Type Builder registry.
+ * js/reference-builder/rb-item-types.js
+ * Built-in starter item types and Custom Item Type Builder registry.
  */
 (function (root) {
   'use strict';
@@ -253,7 +253,7 @@
     return {
       id: (input && input.id) || ('custom-' + uuid().slice(0, 8)),
       isCustom: true,
-      defaultName: String((input && input.name) || 'Custom Module').trim(),
+      defaultName: String((input && input.name) || 'Custom Item').trim(),
       icon: (input && input.icon) || 'reference-builder.svg',
       color: (input && input.color) || '#e2c96e',
       styleVariant: (input && input.styleVariant) || 'card',
@@ -268,11 +268,11 @@
     };
   }
 
-  function convertModuleType(mod, targetTypeId, customTypes) {
-    if (!mod) return mod;
-    var oldType = getTypeById(mod.typeId, customTypes);
+  function convertItemType(item, targetTypeId, customTypes) {
+    if (!item) return item;
+    var oldType = getTypeById(item.typeId, customTypes);
     var newType = getTypeById(targetTypeId, customTypes);
-    var oldData = (mod.data && typeof mod.data === 'object') ? JSON.parse(JSON.stringify(mod.data)) : {};
+    var oldData = (item.data && typeof item.data === 'object') ? JSON.parse(JSON.stringify(item.data)) : {};
     var nextData = createDefaultDataForType(newType);
 
     Object.keys(nextData).forEach(function (k) {
@@ -303,21 +303,21 @@
       nextData[firstNewText.key] = String(oldData[firstOldText.key]);
     }
 
-    mod.typeId = newType.id;
-    mod.data = nextData;
-    if (!mod.title || mod.title === oldType.defaultName) {
-      mod.title = newType.defaultName;
+    item.typeId = newType.id;
+    item.data = nextData;
+    if (!item.title || item.title === oldType.defaultName) {
+      item.title = newType.defaultName;
     }
-    if (mod.accentColor === oldType.color) {
-      mod.accentColor = newType.color;
+    if (item.accentColor === oldType.color) {
+      item.accentColor = newType.color;
     }
-    if (mod.layoutStyle === oldType.styleVariant) {
-      mod.layoutStyle = newType.styleVariant;
+    if (item.layoutStyle === oldType.styleVariant) {
+      item.layoutStyle = newType.styleVariant;
     }
-    return mod;
+    return item;
   }
 
-  root.RbModuleTypes = {
+  root.RbItemTypes = {
     AVAILABLE_ICONS: AVAILABLE_ICONS,
     ACCENT_PALETTE: ACCENT_PALETTE,
     BUILTIN_TYPES: BUILTIN_TYPES,
@@ -325,6 +325,6 @@
     getTypeById: getTypeById,
     createDefaultDataForType: createDefaultDataForType,
     createCustomTypeObj: createCustomTypeObj,
-    convertModuleType: convertModuleType
+    convertItemType: convertItemType
   };
 })(typeof window !== 'undefined' ? window : globalThis);

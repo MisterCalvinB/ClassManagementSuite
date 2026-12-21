@@ -7,16 +7,16 @@
 
   function _findMod(modId) {
     var ch = root.RbApp._getActiveChapter();
-    if (!ch || !Array.isArray(ch.modules)) return null;
-    for (var i = 0; i < ch.modules.length; i++) {
-      if (ch.modules[i].id === modId) return ch.modules[i];
+    if (!ch || !Array.isArray(ch.items)) return null;
+    for (var i = 0; i < ch.items.length; i++) {
+      if (ch.items[i].id === modId) return ch.items[i];
     }
     return null;
   }
 
   function _appendItemToModule(targetMod, payload, sourceKind, customTypes) {
     if (!targetMod) return false;
-    var tDef = root.RbModuleTypes.getTypeById(targetMod.typeId, customTypes);
+    var tDef = root.RbItemTypes.getTypeById(targetMod.typeId, customTypes);
     var fields = Array.isArray(tDef.fields) ? tDef.fields : [];
     targetMod.data = targetMod.data || {};
     var textStr = sourceKind === 'keyvalue'
@@ -91,7 +91,7 @@
     var ctxTopicAi = ev.target.closest('[data-rb-ctx-topic-ai]');
     if (ctxTopicAi) {
       var idxTai = parseInt(ctxTopicAi.getAttribute('data-rb-ctx-topic-ai'), 10);
-      var chTai = app.state.activeManual && app.state.activeManual.chapters && app.state.activeManual.chapters[idxTai];
+      var chTai = app.state.activeManual && app.state.activeManual.units && app.state.activeManual.units[idxTai];
       if (chTai && typeof root.rbOpenAiGenerator === 'function') {
         root.rbOpenAiGenerator('full', { targetChapterId: chTai.id });
       }
@@ -110,9 +110,9 @@
     var ctxSaveTopic = ev.target.closest('[data-rb-ctx-save-topic]');
     if (ctxSaveTopic) {
       var idxSt = parseInt(ctxSaveTopic.getAttribute('data-rb-ctx-save-topic'), 10);
-      var chSt = app.state.activeManual && app.state.activeManual.chapters && app.state.activeManual.chapters[idxSt];
+      var chSt = app.state.activeManual && app.state.activeManual.units && app.state.activeManual.units[idxSt];
       if (chSt) {
-        app.state.index = await root.RbStore.saveTopicToDatabase(chSt, app.state.activeManual, app.state.index);
+        app.state.index = await root.RbStore.saveUnitToDatabase(chSt, app.state.activeManual, app.state.index);
         if (typeof root.showToast === 'function') {
           root.showToast((root.i18n && root.i18n.t('rbTopicSavedDbToast')) || 'Topic saved to database.');
         }
@@ -129,13 +129,13 @@
     var ctxDupTopic = ev.target.closest('[data-rb-ctx-dup-topic]');
     if (ctxDupTopic) {
       var idxDt = parseInt(ctxDupTopic.getAttribute('data-rb-ctx-dup-topic'), 10);
-      var chsDt = app.state.activeManual && app.state.activeManual.chapters;
+      var chsDt = app.state.activeManual && app.state.activeManual.units;
       if (chsDt && chsDt[idxDt]) {
         var dupCh = JSON.parse(JSON.stringify(chsDt[idxDt]));
         dupCh.id = root.RbStore.uuid();
         if (dupCh.title) dupCh.title = dupCh.title + ' (Copy)';
-        if (Array.isArray(dupCh.modules)) {
-          dupCh.modules.forEach(function (m) { m.id = root.RbStore.uuid(); });
+        if (Array.isArray(dupCh.items)) {
+          dupCh.items.forEach(function (m) { m.id = root.RbStore.uuid(); });
         }
         chsDt.splice(idxDt + 1, 0, dupCh);
         app.state.activeChapterId = dupCh.id;
@@ -163,7 +163,7 @@
     var insertSavedEl = ev.target.closest('[data-rb-insert-saved-topic]');
     if (insertSavedEl) {
       var sIdx = parseInt(insertSavedEl.getAttribute('data-rb-insert-saved-topic'), 10);
-      var savedList = app.state.index && app.state.index.savedTopics;
+      var savedList = app.state.index && app.state.index.savedUnits;
       var srcTp = savedList && savedList[sIdx];
       if (srcTp && app.state.activeManual) {
         var clonedTp = JSON.parse(JSON.stringify(srcTp));
@@ -171,7 +171,7 @@
         if (Array.isArray(clonedTp.modules)) {
           clonedTp.modules.forEach(function (m) { m.id = root.RbStore.uuid(); });
         }
-        app.state.activeManual.chapters.push(clonedTp);
+        app.state.activeManual.units.push(clonedTp);
         app.state.activeChapterId = clonedTp.id;
         app.closeAllModals();
         app.renderEditorAll();
@@ -182,7 +182,7 @@
     var delSavedEl = ev.target.closest('[data-rb-del-saved-topic]');
     if (delSavedEl) {
       var delTpId = delSavedEl.getAttribute('data-rb-del-saved-topic');
-      app.state.index = await root.RbStore.deleteSavedTopic(delTpId, app.state.index);
+      app.state.index = await root.RbStore.deleteSavedUnit(delTpId, app.state.index);
       app.renderSavedTopicsList();
       return;
     }
@@ -192,7 +192,7 @@
       var mtp = ctxModType.getAttribute('data-rb-ctx-mod-type').split('|');
       var mCt = _findMod(mtp[0]);
       if (mCt) {
-        root.RbModuleTypes.convertModuleType(mCt, mtp[1], (app.state.index && app.state.index.customModuleTypes) || []);
+        root.RbItemTypes.convertItemType(mCt, mtp[1], (app.state.index && app.state.index.customItemTypes) || []);
         app.renderOutline();
         app.renderChapterWorkspace();
         app.schedulePreviewUpdate();
@@ -400,12 +400,12 @@
       var tIdPt = ctxPalAddTopic.getAttribute('data-rb-ctx-palette-add-topic');
       var manPt = app.state.activeManual;
       if (manPt) {
-        var tDefPt = root.RbModuleTypes.getTypeById(tIdPt, (app.state.index && app.state.index.customModuleTypes) || []);
+        var tDefPt = root.RbItemTypes.getTypeById(tIdPt, (app.state.index && app.state.index.customItemTypes) || []);
         var newModPt = {
           id: root.RbStore.uuid(),
           typeId: tDefPt.id,
           title: tDefPt.defaultName,
-          data: root.RbModuleTypes.createDefaultDataForType(tDefPt)
+          data: root.RbItemTypes.createDefaultDataForType(tDefPt)
         };
         var newChPt = {
           id: root.RbStore.uuid(),
@@ -428,7 +428,7 @@
       var chPc = app._getActiveChapter();
       if (chPc && Array.isArray(chPc.modules) && chPc.modules.length) {
         var lastMod = chPc.modules[chPc.modules.length - 1];
-        root.RbModuleTypes.convertModuleType(lastMod, ctxPalConvert.getAttribute('data-rb-ctx-palette-convert'), (app.state.index && app.state.index.customModuleTypes) || []);
+        root.RbItemTypes.convertItemType(lastMod, ctxPalConvert.getAttribute('data-rb-ctx-palette-convert'), (app.state.index && app.state.index.customItemTypes) || []);
         app.renderOutline();
         app.renderChapterWorkspace();
         app.schedulePreviewUpdate();
@@ -515,18 +515,23 @@
         app.state.index = saved.index;
         app.closeAllModals();
         await app.openManual(mObj.id);
+      } else if (act === 'open-terminology-modal') {
+        app.openTerminologyModal();
       } else if (act === 'add-chapter') {
         if (!app.state.activeManual) return;
+        var unitLbl = (root.RbTerminology && typeof root.RbTerminology.getTerms === 'function')
+          ? root.RbTerminology.getTerms().Unit
+          : 'Unit';
         var newCh = {
           id: root.RbStore.uuid(),
-          title: 'Topic ' + (app.state.activeManual.chapters.length + 1),
+          title: unitLbl + ' ' + (app.state.activeManual.units.length + 1),
           level: app.state.activeManual.level || '',
           year: app.state.activeManual.year || '',
           subDiscipline: app.state.activeManual.subDiscipline || '',
           summary: '',
-          modules: []
+          items: []
         };
-        app.state.activeManual.chapters.push(newCh);
+        app.state.activeManual.units.push(newCh);
         app.state.activeChapterId = newCh.id;
         app.renderEditorAll();
       } else if (act === 'add-ctype-field') {
@@ -540,18 +545,18 @@
         var cName = document.getElementById('rb-ctype-name').value.trim();
         if (!cName) return;
         var editId = app.state.editingCtypeId || '';
-        var cObj = root.RbModuleTypes.createCustomTypeObj({
+        var cObj = root.RbItemTypes.createCustomTypeObj({
           id: editId || undefined,
           name: cName,
           color: app.state.ctypeColor,
           fields: app.state.ctypeFields
         });
         if (editId) {
-          var existingIdx = app.state.index.customModuleTypes.findIndex(function (c) { return c.id === editId; });
-          if (existingIdx >= 0) app.state.index.customModuleTypes[existingIdx] = cObj;
-          else app.state.index.customModuleTypes.push(cObj);
+          var existingIdx = app.state.index.customItemTypes.findIndex(function (c) { return c.id === editId; });
+          if (existingIdx >= 0) app.state.index.customItemTypes[existingIdx] = cObj;
+          else app.state.index.customItemTypes.push(cObj);
         } else {
-          app.state.index.customModuleTypes.push(cObj);
+          app.state.index.customItemTypes.push(cObj);
         }
         await root.RbStore.saveIndex(app.state.index);
         app.resetCtypeForm();
@@ -599,7 +604,7 @@
     if (chUpEl) {
       ev.stopPropagation();
       var idxCu = parseInt(chUpEl.getAttribute('data-rb-ch-up'), 10);
-      var chsU = app.state.activeManual && app.state.activeManual.chapters;
+      var chsU = app.state.activeManual && app.state.activeManual.units;
       if (chsU && idxCu > 0) {
         var tmpCu = chsU[idxCu - 1];
         chsU[idxCu - 1] = chsU[idxCu];
@@ -614,7 +619,7 @@
     if (chDownEl) {
       ev.stopPropagation();
       var idxCd = parseInt(chDownEl.getAttribute('data-rb-ch-down'), 10);
-      var chsD = app.state.activeManual && app.state.activeManual.chapters;
+      var chsD = app.state.activeManual && app.state.activeManual.units;
       if (chsD && idxCd < chsD.length - 1) {
         var tmpCd = chsD[idxCd + 1];
         chsD[idxCd + 1] = chsD[idxCd];
@@ -629,22 +634,22 @@
     if (chDemEl) {
       ev.stopPropagation();
       var idxDem = parseInt(chDemEl.getAttribute('data-rb-ch-demote'), 10);
-      var chsDem = app.state.activeManual && app.state.activeManual.chapters;
+      var chsDem = app.state.activeManual && app.state.activeManual.units;
       if (!chsDem || chsDem.length <= 1 || idxDem < 0 || idxDem >= chsDem.length) return;
       var targetChIdx = idxDem > 0 ? idxDem - 1 : 1;
       var srcCh = chsDem[idxDem];
       var dstCh = chsDem[targetChIdx];
-      dstCh.modules = Array.isArray(dstCh.modules) ? dstCh.modules : [];
-      if (Array.isArray(srcCh.modules) && srcCh.modules.length) {
-        srcCh.modules.forEach(function (mItem) { dstCh.modules.push(mItem); });
+      dstCh.items = Array.isArray(dstCh.items) ? dstCh.items : [];
+      if (Array.isArray(srcCh.items) && srcCh.items.length) {
+        srcCh.items.forEach(function (mItem) { dstCh.items.push(mItem); });
       } else {
-        var cTypes = (app.state.index && app.state.index.customModuleTypes) || [];
-        var defType = root.RbModuleTypes.getTypeById('definition', cTypes);
-        dstCh.modules.push({
+        var cTypes = (app.state.index && app.state.index.customItemTypes) || [];
+        var defType = root.RbItemTypes.getTypeById('definition', cTypes);
+        dstCh.items.push({
           id: root.RbStore.uuid(),
           typeId: defType.id,
           title: srcCh.title || defType.defaultName,
-          data: root.RbModuleTypes.createDefaultDataForType(defType)
+          data: root.RbItemTypes.createDefaultDataForType(defType)
         });
       }
       chsDem.splice(idxDem, 1);
@@ -657,7 +662,7 @@
     if (chDelEl) {
       ev.stopPropagation();
       var idxCdel = parseInt(chDelEl.getAttribute('data-rb-ch-del'), 10);
-      var chsDel = app.state.activeManual && app.state.activeManual.chapters;
+      var chsDel = app.state.activeManual && app.state.activeManual.units;
       if (!chsDel || idxCdel < 0 || idxCdel >= chsDel.length) return;
       if (chsDel.length <= 1) {
         if (typeof root.showToast === 'function') root.showToast('A manual must keep at least one topic.', true);
@@ -701,13 +706,13 @@
       var ch = app._getActiveChapter();
       if (!ch) return;
       var tId = addModEl.getAttribute('data-rb-add-module');
-      var tDef = root.RbModuleTypes.getTypeById(tId, app.state.index.customModuleTypes);
+      var tDef = root.RbItemTypes.getTypeById(tId, app.state.index.customItemTypes);
       var newModId = root.RbStore.uuid();
-      ch.modules.push({
+      ch.items.push({
         id: newModId,
         typeId: tDef.id,
         title: '',
-        data: root.RbModuleTypes.createDefaultDataForType(tDef)
+        data: root.RbItemTypes.createDefaultDataForType(tDef)
       });
       app.renderOutline();
       app.renderChapterWorkspace();
@@ -855,7 +860,7 @@
     var delCtypeEl = ev.target.closest('[data-rb-del-ctype]');
     if (delCtypeEl) {
       var cid = delCtypeEl.getAttribute('data-rb-del-ctype');
-      app.state.index.customModuleTypes = app.state.index.customModuleTypes.filter(function (c) { return c.id !== cid; });
+      app.state.index.customItemTypes = app.state.index.customItemTypes.filter(function (c) { return c.id !== cid; });
       await root.RbStore.saveIndex(app.state.index);
       if (app.state.editingCtypeId === cid) app.resetCtypeForm();
       app.openTypeBuilderModal(Boolean(app.state.editingCtypeId));
@@ -876,7 +881,7 @@
       var fmt = expEl.getAttribute('data-rb-export');
       app.closeAllModals();
       var subj = app._getSubjectById(app.state.activeManual.subjectId);
-      await root.RbExporter.exportReference(app.state.activeManual, subj, app.state.index.customModuleTypes, fmt);
+      await root.RbExporter.exportReference(app.state.activeManual, subj, app.state.index.customItemTypes, fmt);
       return;
     }
 
@@ -937,7 +942,7 @@
       if (chLm && mLm && Array.isArray(mLm.data[lmp[1]]) && mLm.data[lmp[1]][lmi] !== undefined) {
         var srcModIdx = chLm.modules.indexOf(mLm);
         var dstMod = chLm.modules[srcModIdx + lmDir];
-        var customTypesLm = (app.state.index && app.state.index.customModuleTypes) || [];
+        var customTypesLm = (app.state.index && app.state.index.customItemTypes) || [];
         if (dstMod && _appendItemToModule(dstMod, mLm.data[lmp[1]][lmi], 'list', customTypesLm)) {
           mLm.data[lmp[1]].splice(lmi, 1);
           app.renderChapterWorkspace();
@@ -981,7 +986,7 @@
       if (chKm && mKm && Array.isArray(mKm.data[kmp[1]]) && mKm.data[kmp[1]][kmi] !== undefined) {
         var srcKmIdx = chKm.modules.indexOf(mKm);
         var dstKm = chKm.modules[srcKmIdx + kmDir];
-        var customTypesKm = (app.state.index && app.state.index.customModuleTypes) || [];
+        var customTypesKm = (app.state.index && app.state.index.customItemTypes) || [];
         if (dstKm && _appendItemToModule(dstKm, mKm.data[kmp[1]][kmi], 'keyvalue', customTypesKm)) {
           mKm.data[kmp[1]].splice(kmi, 1);
           app.renderChapterWorkspace();
@@ -1256,7 +1261,7 @@
       if (t.id === 'rb-exp-cover') es.showCover = !!t.checked;
       if (t.id === 'rb-exp-toc') es.showToc = !!t.checked;
       if (t.id === 'rb-exp-anskey') es.includeAnswerKey = !!t.checked;
-      if (t.id === 'rb-exp-pagebreak') es.pageBreakChapters = !!t.checked;
+      if (t.id === 'rb-exp-pagebreak') es.pageBreakUnits = !!t.checked;
       app.schedulePreviewUpdate();
       return;
     }
@@ -1447,6 +1452,10 @@
     var app = root.RbApp;
     if (!app) return;
     var t = ev.target;
+    if (t.name === 'rb-terminology-preset' && t.value) {
+      app.setTerminologyPreset(t.value);
+      return;
+    }
     if (t.id === 'rb-exp-pagesize' || t.id === 'rb-exp-orientation' || t.id === 'rb-exp-cover' || t.id === 'rb-exp-toc' || t.id === 'rb-exp-anskey' || t.id === 'rb-exp-pagebreak') {
       if (!app.state.activeManual) return;
       app.state.activeManual.exportSettings = app.state.activeManual.exportSettings || {};
@@ -1456,7 +1465,7 @@
       if (t.id === 'rb-exp-cover') es.showCover = !!t.checked;
       if (t.id === 'rb-exp-toc') es.showToc = !!t.checked;
       if (t.id === 'rb-exp-anskey') es.includeAnswerKey = !!t.checked;
-      if (t.id === 'rb-exp-pagebreak') es.pageBreakChapters = !!t.checked;
+      if (t.id === 'rb-exp-pagebreak') es.pageBreakUnits = !!t.checked;
       app.schedulePreviewUpdate();
       return;
     }
@@ -1471,7 +1480,7 @@
       var modTc = _findMod(t.getAttribute('data-rb-mod-type-change'));
       var chTc = app._getActiveChapter();
       var manTc = app.state.activeManual;
-      var customTypesTc = (app.state.index && app.state.index.customModuleTypes) || [];
+      var customTypesTc = (app.state.index && app.state.index.customItemTypes) || [];
       if (!modTc || !chTc || !manTc) return;
       var valTc = t.value;
       var chsTc = manTc.chapters || [];
@@ -1479,7 +1488,7 @@
       var modIdxTc = chTc.modules.indexOf(modTc);
       if (valTc === '__promote_to_chapter__') {
         chTc.modules.splice(modIdxTc, 1);
-        var tDefTc = root.RbModuleTypes.getTypeById(modTc.typeId, customTypesTc);
+        var tDefTc = root.RbItemTypes.getTypeById(modTc.typeId, customTypesTc);
         var newChTc = {
           id: root.RbStore.uuid(),
           title: modTc.title || tDefTc.defaultName || 'Topic',
@@ -1502,7 +1511,7 @@
           app.renderEditorAll();
         }
       } else {
-        root.RbModuleTypes.convertModuleType(modTc, valTc, customTypesTc);
+        root.RbItemTypes.convertItemType(modTc, valTc, customTypesTc);
         app.renderOutline();
         app.renderChapterWorkspace();
         app.schedulePreviewUpdate();
@@ -1643,7 +1652,7 @@
     ev.preventDefault();
     var toIdx = parseInt(item.getAttribute('data-rb-ch-idx'), 10);
     var app = root.RbApp;
-    var chs = app && app.state.activeManual && app.state.activeManual.chapters;
+    var chs = app && app.state.activeManual && app.state.activeManual.units;
     if (chs && _dragChIdx !== toIdx && toIdx >= 0 && toIdx < chs.length) {
       var moved = chs.splice(_dragChIdx, 1)[0];
       chs.splice(toIdx, 0, moved);
@@ -1738,7 +1747,7 @@
     if (modCard) {
       var modId = modCard.id ? modCard.id.replace(/^rb-editor-mod-/, '') : '';
       var ch = app._getActiveChapter();
-      var modIdx = (ch && Array.isArray(ch.modules)) ? ch.modules.findIndex(function (m) { return m.id === modId; }) : -1;
+      var modIdx = (ch && Array.isArray(ch.items)) ? ch.items.findIndex(function (m) { return m.id === modId; }) : -1;
 
       // Check inner elements first (list row, kv row, quiz card, field block) unless right-clicking module header
       if (!ev.target.closest('.rb-mod-head') && !ev.target.closest('.rb-mod-style-bar')) {
