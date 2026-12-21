@@ -1323,3 +1323,33 @@ let deOutlineExportState = {
   layout: 'radial'
 };
 
+// ── Save-in-Database Context Menu for Preview Pane ──────────
+(function initDePreviewSaveToDbMenu() {
+  function attach() {
+    var previewEl = document.getElementById('preview-content');
+    if (!previewEl || !window.SaveToDatabase || typeof window.SaveToDatabase.attachContextMenu !== 'function') return;
+    window.SaveToDatabase.attachContextMenu(previewEl, {
+      extraActions: [
+        {
+          icon: 'volume.svg',
+          label: (window.i18n && typeof window.i18n.t === 'function' && window.i18n.t('viewerReadAloud') !== 'viewerReadAloud')
+            ? window.i18n.t('viewerReadAloud')
+            : 'Read Aloud',
+          onClick: function (selectedText) {
+            if (window.TtsMiniPlayer && typeof window.TtsMiniPlayer.speak === 'function') {
+              window.TtsMiniPlayer.speak(selectedText);
+            } else if (window.TtsService && typeof window.TtsService.speak === 'function') {
+              window.TtsService.speak(selectedText);
+            }
+          }
+        }
+      ]
+    });
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', attach);
+  } else {
+    attach();
+  }
+})();
+

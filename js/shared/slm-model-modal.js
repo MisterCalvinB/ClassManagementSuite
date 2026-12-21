@@ -16,6 +16,8 @@
   var _slmSizeFilter = 'all';
   var _slmDownloadedOnly = false;
   var _slmFilterRaf = null;
+  var _cachedSpeedStats = null;
+  var _speedStatsUnsub = null;
 
   function _escapeHtml(str) {
     return String(str == null ? '' : str)
@@ -274,6 +276,17 @@
       '.slm-spec-chip span.label {',
       '  color: #666666;',
       '  font-weight: 600;',
+      '}',
+      '.slm-spec-chip.is-measured {',
+      '  background: #e8f3ec;',
+      '  border-color: #337a4e;',
+      '  color: #1f5c38;',
+      '}',
+      '.slm-spec-chip.is-measured span.label {',
+      '  color: #2f6b47;',
+      '}',
+      '.slm-spec-chip.is-hidden {',
+      '  display: none;',
       '}',
       '.slm-progress-wrap {',
       '  display: none;',
@@ -811,6 +824,10 @@
       '      <span data-i18n="slmOfflinePrivacyNote">' + _t('slmOfflinePrivacyNote', '100% Offline AI. All text generation and database autofill run locally on your computer.') + '</span>',
       '    </p>',
       '    <div class="slm-footer-actions">',
+      '      <button type="button" class="slm-btn" id="slm-reset-speed-btn" data-slm-action="reset-speed-stats" style="display:none;" title="' + _escapeHtml(_t('slmResetSpeedStatsTitle', 'Clear recorded tokens/second speed averages')) + '">',
+      '        <img src="' + _resolveIconPath('trash.svg') + '" alt="" />',
+      '        <span data-i18n="slmResetSpeedStatsBtn">' + _escapeHtml(_t('slmResetSpeedStatsBtn', 'Reset stats')) + '</span>',
+      '      </button>',
       '      <button type="button" class="slm-btn" data-slm-action="open-folder" title="' + _t('slmOpenModelsFolder', 'Open Models Folder') + '">',
       '        <img src="' + _resolveIconPath('folder-open.svg') + '" alt="" />',
       '        <span data-i18n="slmOpenModelsFolder">' + _t('slmOpenModelsFolder', 'Models Folder') + '</span>',
@@ -844,6 +861,8 @@
         }
       } else if (act === 'refresh') {
         _renderModelsList();
+      } else if (act === 'reset-speed-stats') {
+        _handleResetSpeedStats();
       } else if (act === 'clear-search') {
         _slmSearchQuery = '';
         var sInput = document.getElementById('slm-search-input');
@@ -930,8 +949,82 @@
     }
   }
 
+  function _formatSpeedChip(entry, maxSamples) {
+    if (!entry || !entry.count || !isFinite(entry.avg) || entry.avg <= 0) return null;
+    var limit = maxSamples || 20;
+    var unit = _t('slmTokPerSecUnit', 'tok/s');
+    var valueText = entry.avg.toFixed(1) + ' ' + unit + ' (' + entry.count + ')';
+    var tooltipTpl = _t('slmMeasuredSpeedTooltip', 'Average: {avg} {unit} | Min: {min} | Max: {max} | Last: {last} ({count}/{maxSamples} runs)');
+    var tooltip = tooltipTpl
+      .replace('{avg}', entry.avg.toFixed(1))
+      .replace('{unit}', unit)
+      .replace('{min}', (entry.min || 0).toFixed(1))
+      .replace('{max}', (entry.max || 0).toFixed(1))
+      .replace('{last}', (entry.last || 0).toFixed(1))
+      .replace('{count}', String(entry.count))
+      .replace('{maxSamples}', String(limit));
+    return { valueText: valueText, tooltip: tooltip };
+  }
+
+  function _updateSpeedChipsInPlace(stats) {
+    _cachedSpeedStats = stats || { version: 1, maxSamples: 20, minTokens: 5, models: {} };
+    var modelsMap = (_cachedSpeedStats && _cachedSpeedStats.models) ? _cachedSpeedStats.models : {};
+    var maxSamples = (_cachedSpeedStats && _cachedSpeedStats.maxSamples) || 20;
+    var hasAny = Object.keys(modelsMap).length > 0;
+
+    var resetBtn = document.getElementById('slm-reset-speed-btn');
+    if (resetBtn) {
+      resetBtn.style.display = hasAny ? 'inline-flex' : 'none';
+    }
+
+    var chips = document.querySelectorAll('#slm-models-list [data-speed-model-id]');
+    for (var i = 0; i < chips.length; i++) {
+      var chip = chips[i];
+      var mId = chip.getAttribute('data-speed-model-id') || '';
+      var formatted = _formatSpeedChip(modelsMap[mId], maxSamples);
+      var valEl = chip.querySelector('.slm-measured-val');
+      if (formatted) {
+        chip.classList.remove('is-hidden');
+        chip.setAttribute('title', formatted.tooltip);
+        if (valEl) valEl.textContent = formatted.valueText;
+      } else {
+        chip.classList.add('is-hidden');
+        chip.removeAttribute('title');
+        if (valEl) valEl.textContent = '';
+      }
+    }
+  }
+
+  async function _handleResetSpeedStats() {
+    var ok = true;
+    if (typeof global.showConfirm === 'function') {
+      ok = await global.showConfirm(_t('slmResetSpeedStatsConfirm', 'Reset all recorded tokens/second speed averages?'));
+    }
+    if (!ok) return;
+    var nextStats = { version: 1, maxSamples: 20, minTokens: 5, models: {} };
+    if (global.SlmService && typeof global.SlmService.resetSpeedStats === 'function') {
+      try {
+        nextStats = await global.SlmService.resetSpeedStats('');
+      } catch (_) {}
+    }
+    _updateSpeedChipsInPlace(nextStats);
+    if (typeof global.showToast === 'function') {
+      global.showToast(_t('slmResetSpeedStatsDone', 'AI speed stats reset.'));
+    }
+  }
+
+  function _bindSpeedStatsListener() {
+    if (_speedStatsUnsub) return;
+    if (global.SlmService && typeof global.SlmService.onSpeedStatsChange === 'function') {
+      _speedStatsUnsub = global.SlmService.onSpeedStatsChange(function (stats) {
+        _updateSpeedChipsInPlace(stats);
+      });
+    }
+  }
+
   async function _renderModelsList() {
     _refreshLlamaEngineBar();
+    _bindSpeedStatsListener();
     var container = document.getElementById('slm-models-list');
     if (!container) return;
 
@@ -942,6 +1035,12 @@
       result = await global.Desktop.slmListModels();
     } else {
       result = { ok: true, activeModel: '', models: [] };
+    }
+
+    if (global.SlmService && typeof global.SlmService.getSpeedStats === 'function') {
+      try {
+        _cachedSpeedStats = await global.SlmService.getSpeedStats();
+      } catch (_) {}
     }
 
     var models = (result && result.models) || [];
@@ -1082,6 +1181,13 @@
       card.setAttribute('data-slm-size-mb', mSizeMB === null ? '' : String(mSizeMB));
       card.setAttribute('data-slm-installed', m.isInstalled ? '1' : '0');
 
+      var speedModelsMap = (_cachedSpeedStats && _cachedSpeedStats.models) ? _cachedSpeedStats.models : {};
+      var speedMaxSamples = (_cachedSpeedStats && _cachedSpeedStats.maxSamples) || 20;
+      var formattedMeasured = _formatSpeedChip(speedModelsMap[m.id], speedMaxSamples);
+      var measuredHiddenClass = formattedMeasured ? '' : ' is-hidden';
+      var measuredTitleAttr = formattedMeasured ? ' title="' + _escapeHtml(formattedMeasured.tooltip) + '"' : '';
+      var measuredValueText = formattedMeasured ? _escapeHtml(formattedMeasured.valueText) : '';
+
       card.innerHTML = [
         '<div class="slm-card-top">',
         '  <div class="slm-card-name">',
@@ -1095,6 +1201,11 @@
         '    <img src="' + _resolveIconPath('zap.svg') + '" alt="" />',
         '    <span class="label">' + _t('slmRelativeSpeed', 'Speed') + ':</span>',
         '    <span>' + _escapeHtml(m.speedRating || '2/3') + ' (' + _escapeHtml(m.relativeSpeed || '1.0x') + ')</span>',
+        '  </div>',
+        '  <div class="slm-spec-chip is-measured' + measuredHiddenClass + '" data-speed-model-id="' + safeId + '"' + measuredTitleAttr + '>',
+        '    <img src="' + _resolveIconPath('clock.svg') + '" alt="" />',
+        '    <span class="label">' + _escapeHtml(_t('slmMeasuredSpeedLabel', 'Measured')) + ':</span>',
+        '    <span class="slm-measured-val">' + measuredValueText + '</span>',
         '  </div>',
         '  <div class="slm-spec-chip">',
         '    <span class="label">' + _t('slmRamEstimate', 'RAM') + ':</span>',
@@ -1134,6 +1245,7 @@
     ].join('\n');
     container.appendChild(emptyState);
 
+    _updateSpeedChipsInPlace(_cachedSpeedStats);
     _applyModelFilters();
   }
 

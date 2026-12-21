@@ -817,6 +817,12 @@ const exposedApi = {
   slmHostGetState() {
     return invoke('slm:host-get-state');
   },
+  slmGetSpeedStats() {
+    return invoke('slm:get-speed-stats');
+  },
+  slmResetSpeedStats(modelId) {
+    return invoke('slm:reset-speed-stats', { modelId: modelId || '' });
+  },
   ocrEnsureLang(request) {
     return invoke('ocr:ensure-lang', request);
   },

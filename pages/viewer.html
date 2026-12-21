@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="../modules/katex/dist/katex.min.css">
   <link rel="stylesheet" href="../css/neo-ui.css">
   <link rel="stylesheet" href="../css/menus.css">
+  <link rel="stylesheet" href="../css/save-to-database.css">
   <style>
     :root {
       --canvas-bg: #f5f5f0;
@@ -1878,6 +1879,9 @@
   <script src="../electron-bridge.js"></script>
   <script src="../js/shared/i18n.js"></script>
   <script src="../js/shared/dialogs.js"></script>
+  <script src="../js/shared/save-to-database.js"></script>
+  <script src="../js/shared/slm-service.js"></script>
+  <script src="../js/shared/slm-model-modal.js"></script>
   <script src="../js/shared/color-picker.js"></script>
   <script src="../js/shared/menus.js"></script>
   <script src="../js/shared/tutorial.js"></script>
@@ -2461,6 +2465,25 @@
           getViewport: () => viewport,
           showToast: (msg, isErr) => { if (typeof showToast === 'function') showToast(msg, isErr); },
           t: (k) => (window.i18n && typeof window.i18n.t === 'function') ? window.i18n.t(k) : k
+        });
+      }
+      if (window.SaveToDatabase && typeof window.SaveToDatabase.attachContextMenu === 'function' && viewport) {
+        window.SaveToDatabase.attachContextMenu(viewport, {
+          extraActions: [
+            {
+              icon: 'volume.svg',
+              label: (window.i18n && typeof window.i18n.t === 'function' && window.i18n.t('viewerReadAloud') !== 'viewerReadAloud')
+                ? window.i18n.t('viewerReadAloud')
+                : 'Read Aloud',
+              onClick: (selectedText) => {
+                if (window.TtsMiniPlayer && typeof window.TtsMiniPlayer.speak === 'function') {
+                  window.TtsMiniPlayer.speak(selectedText);
+                } else if (window.TtsService && typeof window.TtsService.speak === 'function') {
+                  window.TtsService.speak(selectedText);
+                }
+              }
+            }
+          ]
         });
       }
       if (window.ViewerSearch && typeof window.ViewerSearch.init === 'function') {

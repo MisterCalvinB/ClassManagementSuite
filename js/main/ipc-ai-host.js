@@ -2,6 +2,7 @@
 'use strict';
 
 const { createLlamaServerHost, findGgufFileInDir } = require('./llama-server-host');
+const { createAiSpeedStatsStore } = require('./ai-speed-stats');
 
 function registerAiHostIpc(ctx) {
   const {
@@ -34,6 +35,7 @@ function registerAiHostIpc(ctx) {
   const requestModels = new Map(); // requestId -> modelId
   const llamaHosts = new Map(); // modelId -> llamaServerHost instance
   const modelStates = new Map(); // modelId -> per-model status object
+  const speedStatsStore = createAiSpeedStatsStore({ fs, fsSync, path, getWritableRootDir });
 
   let hostState = {
     isReady: false,
@@ -617,6 +619,10 @@ function registerAiHostIpc(ctx) {
             }
           }
         );
+        const updatedStats = speedStatsStore.recordSample(reqModel, payload.tokenCount, payload.tokensPerSec);
+        if (updatedStats) {
+          broadcastToToolWindows({ type: 'speed-stats-updated', stats: updatedStats, modelId: reqModel });
+        }
       } else if (payload.type === 'generate-aborted') {
         _logAi('ai', 'ai-host', `SLM generation aborted (${payload.requestId || 'unknown'})`);
       } else {
@@ -800,6 +806,25 @@ function registerAiHostIpc(ctx) {
       const saved = await writeStudioConfig(nextConfig);
       broadcastToToolWindows({ type: 'studio-config-updated', config: saved });
       return { ok: true, config: saved };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : String(err) };
+    }
+  });
+
+  ipcMain.handle('slm:get-speed-stats', async () => {
+    try {
+      return { ok: true, stats: speedStatsStore.getStats() };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : String(err) };
+    }
+  });
+
+  ipcMain.handle('slm:reset-speed-stats', async (_event, request = {}) => {
+    try {
+      const modelId = (request && typeof request.modelId === 'string') ? request.modelId.trim() : '';
+      const stats = await speedStatsStore.resetStats(modelId);
+      broadcastToToolWindows({ type: 'speed-stats-updated', stats, modelId });
+      return { ok: true, stats };
     } catch (err) {
       return { ok: false, error: err && err.message ? err.message : String(err) };
     }

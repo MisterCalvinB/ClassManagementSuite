@@ -45,6 +45,9 @@
   }
 
   function close() {
+    if (global.SaveToDatabase && typeof global.SaveToDatabase.hideSubmenuNow === 'function') {
+      global.SaveToDatabase.hideSubmenuNow();
+    }
     if (_menuEl) _menuEl.hidden = true;
     _selectedText = '';
   }
@@ -134,9 +137,17 @@
       '<button type="button" class="ais-ctx-item" data-chat-ctx-action="example"><img src="../assets/icons/sparkles.svg" alt="" /><span>' + _esc(_t('aisSelExample', 'Example sentence')) + '</span></button>',
       '<button type="button" class="ais-ctx-item" data-chat-ctx-action="explain"><img src="../assets/icons/lightbulb.svg" alt="" /><span>' + _esc(_t('aisSelExplain', 'Explain simply')) + '</span></button>',
       '<div class="ais-ctx-sep"></div>',
+      (global.SaveToDatabase && typeof global.SaveToDatabase.buildTriggerButtonHtml === 'function')
+        ? global.SaveToDatabase.buildTriggerButtonHtml('ais-ctx-item') + '<div class="ais-ctx-sep"></div>'
+        : '',
       '<button type="button" class="ais-ctx-item" data-chat-ctx-action="copy"><img src="../assets/icons/copy.svg" alt="" /><span>' + _esc(_t('boardAiCopyAnswer', 'Copy')) + '</span></button>'
     ];
     menu.innerHTML = html.join('');
+    if (global.SaveToDatabase && typeof global.SaveToDatabase.wireTriggerButton === 'function') {
+      global.SaveToDatabase.wireTriggerButton(menu, function () { return _selectedText; }, {
+        onSelectType: function () { close(); }
+      });
+    }
     menu.hidden = false;
 
     var rect = menu.getBoundingClientRect();
@@ -165,7 +176,8 @@
     answerEl.addEventListener('scroll', close, { passive: true });
 
     document.addEventListener('pointerdown', function (e) {
-      if (_menuEl && !_menuEl.hidden && !_menuEl.contains(e.target)) {
+      var inSub = global.SaveToDatabase && typeof global.SaveToDatabase.isInsideSubmenu === 'function' && global.SaveToDatabase.isInsideSubmenu(e.target);
+      if (_menuEl && !_menuEl.hidden && !_menuEl.contains(e.target) && !inSub) {
         close();
       }
     });

@@ -2193,6 +2193,16 @@
       var api = getDesktopApi();
       return (api && typeof api.slmHostGetState === 'function') ? api.slmHostGetState() : { ok: false, error: 'unavailable' };
     },
+    async slmGetSpeedStats() {
+      if (!isElectron()) return { ok: false, error: 'web-fallback' };
+      var api = getDesktopApi();
+      return (api && typeof api.slmGetSpeedStats === 'function') ? api.slmGetSpeedStats() : { ok: false, error: 'unavailable' };
+    },
+    async slmResetSpeedStats(modelId) {
+      if (!isElectron()) return { ok: false, error: 'web-fallback' };
+      var api = getDesktopApi();
+      return (api && typeof api.slmResetSpeedStats === 'function') ? api.slmResetSpeedStats(modelId || '') : { ok: false, error: 'unavailable' };
+    },
     onSlmHostEvent(callback) {
       if (!isElectron()) return () => {};
       var api = getDesktopApi();

@@ -22,6 +22,11 @@
   var statusListeners = [];
   var studioConfigListeners = [];
   var studioConfigCache = null;
+  var speedStatsListeners = [];
+  var speedStatsCache = null;
+  var SPEED_STATS_STORAGE_KEY = 'cmt-ai-speed-stats';
+  var SPEED_STATS_MAX_SAMPLES = 20;
+  var SPEED_STATS_MIN_TOKENS = 5;
   var modelMetaMap = {};
   var loadedModelsMap = {}; // modelId -> { modelId, backend, isReady, isLoading, progress, activeGenerations }
 
@@ -187,6 +192,9 @@
       for (var sci = 0; sci < studioConfigListeners.length; sci++) {
         try { studioConfigListeners[sci](studioConfigCache); } catch (_) {}
       }
+    } else if (data.type === 'speed-stats-updated') {
+      speedStatsCache = data.stats || null;
+      _notifySpeedStats(speedStatsCache);
     } else if (data.type === 'model-loading') {
       isModelReady = false;
       isModelLoading = true;
@@ -254,12 +262,16 @@
       });
     } else if (data.type === 'generate-result') {
       var doneReq = pendingRequests[data.requestId];
+      var resModelId = data.modelId || activeModelId;
+      if (!_useElectronHost()) {
+        _recordLocalSpeedSample(resModelId, data.tokenCount || 0, data.tokensPerSec || 0);
+      }
       if (doneReq) {
         delete pendingRequests[data.requestId];
         doneReq.resolve({
           ok: true,
           text: data.text || '',
-          modelId: data.modelId || activeModelId,
+          modelId: resModelId,
           aborted: false,
           tokenCount: data.tokenCount || 0,
           tokensPerSec: data.tokensPerSec || 0,
@@ -1415,6 +1427,123 @@
     };
   }
 
+  function _roundSpeed1(val) {
+    return Math.round(val * 10) / 10;
+  }
+
+  function _notifySpeedStats(stats) {
+    for (var i = 0; i < speedStatsListeners.length; i++) {
+      try { speedStatsListeners[i](stats); } catch (_) {}
+    }
+  }
+
+  function _readLocalSpeedStats() {
+    var empty = { version: 1, maxSamples: SPEED_STATS_MAX_SAMPLES, minTokens: SPEED_STATS_MIN_TOKENS, models: {} };
+    try {
+      var raw = localStorage.getItem(SPEED_STATS_STORAGE_KEY);
+      if (!raw) return empty;
+      var parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && parsed.models && typeof parsed.models === 'object') {
+        return {
+          version: 1,
+          maxSamples: SPEED_STATS_MAX_SAMPLES,
+          minTokens: SPEED_STATS_MIN_TOKENS,
+          models: parsed.models
+        };
+      }
+    } catch (_) {}
+    return empty;
+  }
+
+  function _computeLocalSummary(samples, updatedAt) {
+    var clean = Array.isArray(samples)
+      ? samples.map(Number).filter(function (v) { return isFinite(v) && v > 0; }).slice(-SPEED_STATS_MAX_SAMPLES)
+      : [];
+    if (clean.length === 0) return null;
+    var sum = 0;
+    var min = clean[0];
+    var max = clean[0];
+    for (var i = 0; i < clean.length; i++) {
+      sum += clean[i];
+      if (clean[i] < min) min = clean[i];
+      if (clean[i] > max) max = clean[i];
+    }
+    return {
+      samples: clean,
+      avg: _roundSpeed1(sum / clean.length),
+      min: _roundSpeed1(min),
+      max: _roundSpeed1(max),
+      last: _roundSpeed1(clean[clean.length - 1]),
+      count: clean.length,
+      updatedAt: updatedAt || Date.now()
+    };
+  }
+
+  function _recordLocalSpeedSample(modelId, tokenCount, tokensPerSec) {
+    var id = String(modelId || '').trim();
+    var count = Number(tokenCount) || 0;
+    var speed = Number(tokensPerSec) || 0;
+    if (!id || count < SPEED_STATS_MIN_TOKENS || !isFinite(speed) || speed <= 0) return null;
+    var stats = _readLocalSpeedStats();
+    var existing = stats.models[id];
+    var nextSamples = existing && Array.isArray(existing.samples) ? existing.samples.slice() : [];
+    nextSamples.push(_roundSpeed1(speed));
+    var summary = _computeLocalSummary(nextSamples, Date.now());
+    if (!summary) return null;
+    stats.models[id] = summary;
+    try { localStorage.setItem(SPEED_STATS_STORAGE_KEY, JSON.stringify(stats)); } catch (_) {}
+    speedStatsCache = stats;
+    _notifySpeedStats(stats);
+    return stats;
+  }
+
+  async function getSpeedStats() {
+    if (_useElectronHost() && typeof global.Desktop.slmGetSpeedStats === 'function') {
+      try {
+        var res = await global.Desktop.slmGetSpeedStats();
+        if (res && res.ok && res.stats) {
+          speedStatsCache = res.stats;
+          return res.stats;
+        }
+      } catch (_) {}
+    }
+    var local = _readLocalSpeedStats();
+    speedStatsCache = local;
+    return local;
+  }
+
+  async function resetSpeedStats(modelId) {
+    var id = String(modelId || '').trim();
+    if (_useElectronHost() && typeof global.Desktop.slmResetSpeedStats === 'function') {
+      try {
+        var res = await global.Desktop.slmResetSpeedStats(id);
+        if (res && res.ok && res.stats) {
+          speedStatsCache = res.stats;
+          return res.stats;
+        }
+      } catch (_) {}
+    }
+    var local = _readLocalSpeedStats();
+    if (id) {
+      delete local.models[id];
+    } else {
+      local.models = {};
+    }
+    try { localStorage.setItem(SPEED_STATS_STORAGE_KEY, JSON.stringify(local)); } catch (_) {}
+    speedStatsCache = local;
+    _notifySpeedStats(local);
+    return local;
+  }
+
+  function onSpeedStatsChange(cb) {
+    if (typeof cb !== 'function') return function () {};
+    speedStatsListeners.push(cb);
+    return function () {
+      var idx = speedStatsListeners.indexOf(cb);
+      if (idx !== -1) speedStatsListeners.splice(idx, 1);
+    };
+  }
+
   global.SlmService = {
     listAvailableModels: listAvailableModels,
     getStatus: getStatus,
@@ -1444,6 +1573,9 @@
     getStudioConfig: getStudioConfig,
     saveStudioConfig: saveStudioConfig,
     onStudioConfigChange: onStudioConfigChange,
+    getSpeedStats: getSpeedStats,
+    resetSpeedStats: resetSpeedStats,
+    onSpeedStatsChange: onSpeedStatsChange,
     composePresetPrompt: composePresetPrompt,
     resolveSystemPrompt: resolveSystemPrompt,
     resolveGenerationProfile: resolveGenerationProfile,
