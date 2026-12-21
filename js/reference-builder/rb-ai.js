@@ -320,7 +320,7 @@
           }
         }
 
-        var systemPrompt = 'You are an expert textbook and reference guide author. Output strictly valid JSON in ' + langName + '.';
+        var systemPrompt = 'You are an expert textbook and reference guide author. Output strictly valid JSON in ' + langName + '. Keep all JSON keys in English exactly as specified. Use only facts supported by the topic or provided notes; do not invent citations or references.';
         if (global.SlmService && typeof global.SlmService.resolveSystemPrompt === 'function') {
           var customSys = String(global.SlmService.resolveSystemPrompt('reference-builder') || '').trim();
           if (customSys) systemPrompt += '\n\nAdditional teacher instructions:\n' + customSys;
@@ -343,7 +343,7 @@
             'Generate 1 reference item of typeId "' + iType + '" in ' + langName + ' on topic: "' + (values.topic || 'Concept') + '".',
             values.level ? ('Target level: ' + values.level) : '',
             ctxLines.length ? ('Context:\n' + ctxLines.join('\n')) : '',
-            trimmedSource ? ('Notes:\n' + trimmedSource) : '',
+            trimmedSource ? ('Notes (ground content strictly in these notes):\n"""\n' + trimmedSource + '\n"""') : '',
             isStructure
               ? 'STRUCTURE ONLY: Return JSON object { "typeId": "' + iType + '", "title": string }. Leave data empty.'
               : 'Return JSON object { "typeId": "' + iType + '", "title": string, "data": object } where data matches the type (e.g. definition:{term,body}, rule:{body,exceptions:[]}, example:{body,pairs:[{left,right}]}, procedure:{steps:[],body}, table:{table:{headers:[],rows:[[]]},caption}, tip/warning/summary:{body}, custom_block:{mode:"markdown"|"html",body,css}).' + customSchemaHint
@@ -363,10 +363,10 @@
           'Include ' + itemCnt + ' well-structured items using typeId from: ' + validTypes + '.',
           (!isStructure && fullCustomHints.length) ? ('Custom item data schemas: ' + fullCustomHints.join('; ') + '.') : '',
           ctxLines.length ? ('Context:\n' + ctxLines.join('\n')) : '',
-          trimmedSource ? ('Notes:\n' + trimmedSource) : '',
+          trimmedSource ? ('Notes (ground content strictly in these notes):\n"""\n' + trimmedSource + '\n"""') : '',
           isStructure
             ? 'STRUCTURE ONLY: Return JSON object { "title": string, "subtitle": string, "summary": string, "items": [ { "typeId": string, "title": string } ] }. Do NOT fill item body or data.'
-            : 'Return JSON object { "title": string, "subtitle": string, "summary": string, "items": [ { "typeId": string, "title": string, "data": object } ] }.'
+            : 'Return JSON object { "title": string, "subtitle": string, "summary": string, "items": [ { "typeId": string, "title": string, "data": object } ] } where data matches typeId (definition:{term,body}, rule:{body,exceptions:[]}, example:{body,pairs:[{left,right}]}, procedure:{steps:[],body}, table:{table:{headers:[],rows:[[]]},caption}, tip/warning/summary:{body}, custom_block:{mode:"markdown"|"html",body,css}).'
         ].filter(Boolean).join('\n');
 
         return { systemPrompt: systemPrompt, userPrompt: userPromptFull, expectObject: true, maxNewTokens: isStructure ? 550 : 1500, truncationNotice: truncNotice };

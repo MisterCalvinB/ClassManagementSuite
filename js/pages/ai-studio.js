@@ -16,7 +16,6 @@
     history: []
   };
   var _isGenerating = false;
-  var _answerLength = 'brief';
   var _lastAnswerText = '';
   var _lastSysPrompt = '';
   var _lastUserPrompt = '';
@@ -61,6 +60,44 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+  function _countWords(text, stripThinking) {
+    var s = String(text == null ? '' : text);
+    if (stripThinking) {
+      s = s.replace(/<think>[\s\S]*?<\/think>/gi, ' ').replace(/<think>[\s\S]*$/gi, ' ');
+    }
+    s = s.trim();
+    if (!s) return 0;
+    return s.split(/\s+/).length;
+  }
+
+  function _formatWordCount(count) {
+    var key = count === 1 ? 'aisWordCountOne' : 'aisWordCountMany';
+    var fb = count === 1 ? '{count} word' : '{count} words';
+    return _t(key, fb).replace('{count}', String(count));
+  }
+
+  function _updateInputWordCount() {
+    var el = document.getElementById('ais-input-word-count');
+    if (!el) return;
+    var qIn = document.getElementById('ais-question-input');
+    var ctxIn = document.getElementById('ais-context-input');
+    var promptWords = _countWords(qIn ? qIn.value : '', false);
+    var ctxWords = _countWords(ctxIn ? ctxIn.value : '', false);
+    var text = _formatWordCount(promptWords);
+    if (ctxWords > 0) {
+      text += ' ' + _t('aisWordCountCtxSuffix', '(+{count} context)').replace('{count}', String(ctxWords));
+    }
+    if (el.textContent !== text) el.textContent = text;
+  }
+
+  function _updateOutputWordCount() {
+    var el = document.getElementById('ais-output-word-count');
+    if (!el) return;
+    var outWords = _countWords(_lastAnswerText, true);
+    var text = _formatWordCount(outWords);
+    if (el.textContent !== text) el.textContent = text;
   }
 
   function _formatAnswerHtml(rawText) {
@@ -220,7 +257,7 @@
   }
 
   // Preset preferences are applied on top of the user's own settings and undone on the next preset,
-  // so an earlier preset's word limit / reasoning / warmth / length can no longer leak into later answers.
+  // so an earlier preset's word limit / reasoning / warmth can no longer leak into later answers.
   var _presetBaseline = null;
 
   function _captureBaseline() {
@@ -229,7 +266,6 @@
     var num = document.getElementById('ais-word-limit-num');
     var varSel = document.getElementById('ais-variation-select');
     _presetBaseline = {
-      length: _answerLength,
       warmth: varSel ? varSel.value : 'balanced',
       wordChk: chk ? chk.checked : false,
       wordNum: num ? num.value : '60',
@@ -237,20 +273,9 @@
     };
   }
 
-  function _setLengthUi(len) {
-    _answerLength = len === 'long' ? 'long' : 'brief';
-    document.querySelectorAll('#ais-length-toggle .ais-toggle-btn').forEach(function (b) {
-      b.classList.toggle('active', b.getAttribute('data-length') === _answerLength);
-    });
-    if (_warnBanner && typeof _warnBanner.update === 'function') {
-      _warnBanner.update({ minParamsB: _answerLength === 'long' ? 1.5 : 1.0 });
-    }
-  }
-
   function _restoreBaseline() {
     var b = _presetBaseline;
     if (!b) return;
-    _setLengthUi(b.length);
     var varSel = document.getElementById('ais-variation-select');
     if (varSel) varSel.value = b.warmth;
     var chk = document.getElementById('ais-word-limit-chk');
@@ -264,9 +289,6 @@
 
   document.addEventListener('change', function (e) {
     if (e.isTrusted && e.target && /^ais-(variation-select|word-limit-chk|word-limit-num|reasoning-chk)$/.test(e.target.id || '')) _presetBaseline = null;
-  });
-  document.addEventListener('click', function (e) {
-    if (e.isTrusted && e.target && e.target.closest && e.target.closest('#ais-length-toggle')) _presetBaseline = null;
   });
 
   async function _refreshModelChip() {
@@ -485,7 +507,6 @@
     var promptIn = document.getElementById('ais-preset-prompt-input');
     var scopeSel = document.getElementById('ais-preset-scope-select');
     var groupSel = document.getElementById('ais-preset-group-select');
-    var lengthSel = document.getElementById('ais-preset-length-select');
     var reasoningSel = document.getElementById('ais-preset-reasoning-select');
     var wordChk = document.getElementById('ais-preset-word-limit-chk');
     var wordNum = document.getElementById('ais-preset-word-limit-num');
@@ -499,7 +520,6 @@
         if (promptIn) promptIn.value = found.prompt || '';
         if (scopeSel) scopeSel.value = found.scope || 'all';
         _syncPresetGroupSelect(found.groupId || '');
-        if (lengthSel) lengthSel.value = found.answerLength || '';
         if (reasoningSel) {
           reasoningSel.value = typeof found.enableThinking === 'boolean'
             ? (found.enableThinking ? 'on' : 'off')
@@ -517,7 +537,6 @@
       if (promptIn) promptIn.value = '';
       if (scopeSel) scopeSel.value = 'all';
       _syncPresetGroupSelect('');
-      if (lengthSel) lengthSel.value = '';
       if (reasoningSel) reasoningSel.value = '';
       if (wordChk) wordChk.checked = false;
       var warmthSel0 = document.getElementById('ais-preset-warmth-select');
@@ -541,7 +560,6 @@
     var promptIn = document.getElementById('ais-preset-prompt-input');
     var scopeSel = document.getElementById('ais-preset-scope-select');
     var groupSel = document.getElementById('ais-preset-group-select');
-    var lengthSel = document.getElementById('ais-preset-length-select');
     var reasoningSel = document.getElementById('ais-preset-reasoning-select');
     var wordChk = document.getElementById('ais-preset-word-limit-chk');
     var wordNum = document.getElementById('ais-preset-word-limit-num');
@@ -549,7 +567,6 @@
     var prompt = promptIn ? promptIn.value.trim() : '';
     var scope = scopeSel ? scopeSel.value : 'all';
     var groupId = groupSel ? groupSel.value : '';
-    var answerLength = lengthSel ? lengthSel.value : '';
     var reasoningVal = reasoningSel ? reasoningSel.value : '';
     var enableThinking = reasoningVal === 'on' ? true : (reasoningVal === 'off' ? false : null);
     var wordLimitEnabled = wordChk ? wordChk.checked : false;
@@ -570,7 +587,6 @@
       prompt: prompt,
       scope: scope,
       groupId: groupId,
-      answerLength: answerLength,
       enableThinking: enableThinking,
       wordLimitEnabled: wordLimitEnabled,
       warmth: warmth,
@@ -821,11 +837,9 @@
       qIn.value = promptText;
       qIn.focus();
     }
+    _updateInputWordCount();
     _captureBaseline();
     _restoreBaseline();
-    if (found.answerLength === 'brief' || found.answerLength === 'long') {
-      _setLengthUi(found.answerLength);
-    }
     if (typeof found.enableThinking === 'boolean') {
       _studioConfig.enableThinking = found.enableThinking;
       var reasoningChk = document.getElementById('ais-reasoning-chk');
@@ -1080,7 +1094,7 @@
     _activeThreadHistoryIdx = -1;
 
     var ctxText = ctxIn ? ctxIn.value.trim() : '';
-    var userPrompt = ctxText ? ('Context:\n' + ctxText + '\n\nTask: ' + question) : question;
+    var userPrompt = ctxText ? ('Context:\n"""\n' + ctxText + '\n"""\n\nTask: ' + question) : question;
     var enableThinking = Boolean(_studioConfig.enableThinking);
     var limitWords = 0;
     var chk = document.getElementById('ais-word-limit-chk');
@@ -1092,11 +1106,12 @@
     var baseSys = global.SlmService.resolveSystemPrompt('ai-studio', _studioConfig);
     var varSel = document.getElementById('ais-variation-select');
     var profile = global.SlmService.resolveGenerationProfile({
-      answerLength: _answerLength,
+      answerLength: 'long',
       enableThinking: enableThinking,
       limitWords: limitWords,
       variationMode: (varSel && varSel.value) || _studioConfig.variationMode || 'balanced',
-      baseSystemPrompt: baseSys
+      baseSystemPrompt: baseSys,
+      userPrompt: question
     });
     var sysPrompt = profile.systemPrompt;
     var maxTokens = profile.maxNewTokens;
@@ -1106,6 +1121,7 @@
     if (timeEl) timeEl.textContent = '';
 
     _lastAnswerText = '';
+    _updateOutputWordCount();
     _lastSysPrompt = sysPrompt;
     _lastUserPrompt = userPrompt;
     var ctxLabel = ctxText ? (_ctxSourceName || _t('aisContextLabel', 'Context')) : '';
@@ -1140,6 +1156,7 @@
     var rafPending = false;
     function flushAnswer() {
       rafPending = false;
+      _updateOutputWordCount();
       if (!activeBubble) return;
       _setBubbleHtml(activeBubble, _formatAnswerHtml(_lastAnswerText || '…'));
       _scrollAnswerToBottom(answerEl);
@@ -1211,14 +1228,13 @@
   async function continueGeneration() {
     if (_isGenerating || !_lastAnswerText || !global.SlmService) return;
     var baseText = _lastAnswerText;
-    var isLong = _answerLength === 'long';
-    var sampling = _getSamplingParams(isLong);
     var answerEl = document.getElementById('ais-answer-content');
     var bubbles = answerEl ? answerEl.querySelectorAll('.ais-msg-assistant') : [];
     var activeBubble = bubbles.length ? bubbles[bubbles.length - 1] : null;
     var rafPending = false;
     function flushCont() {
       rafPending = false;
+      _updateOutputWordCount();
       if (activeBubble) {
         _setBubbleHtml(activeBubble, _formatAnswerHtml(_lastAnswerText || '…'));
       } else if (answerEl) {
@@ -1241,7 +1257,7 @@
     }
     var varSelCont = document.getElementById('ais-variation-select');
     var contProfile = global.SlmService.resolveGenerationProfile({
-      answerLength: _answerLength,
+      answerLength: 'long',
       enableThinking: Boolean(_studioConfig.enableThinking),
       variationMode: (varSelCont && varSelCont.value) || _studioConfig.variationMode || 'balanced',
       skipLengthHint: true
@@ -1289,23 +1305,25 @@
     }
   }
 
-  async function sendFollowUp() {
+  async function sendFollowUp(overrideText) {
     if (_isGenerating || !global.SlmService) return;
     var followIn = document.getElementById('ais-followup-input');
-    var followText = followIn ? followIn.value.trim() : '';
+    var hasOverride = typeof overrideText === 'string' && overrideText.trim().length > 0;
+    var followText = hasOverride ? overrideText.trim() : (followIn ? followIn.value.trim() : '');
     if (!followText) {
       if (followIn) followIn.focus();
       return;
     }
-    if (followIn) followIn.value = '';
+    if (!hasOverride && followIn) followIn.value = '';
 
     var enableThinking = Boolean(_studioConfig.enableThinking);
     var varSelFu = document.getElementById('ais-variation-select');
     var fuProfile = global.SlmService.resolveGenerationProfile({
-      answerLength: _answerLength,
+      answerLength: 'long',
       enableThinking: enableThinking,
       variationMode: (varSelFu && varSelFu.value) || _studioConfig.variationMode || 'balanced',
-      baseSystemPrompt: _lastSysPrompt || global.SlmService.resolveSystemPrompt('ai-studio', _studioConfig)
+      baseSystemPrompt: _lastSysPrompt || global.SlmService.resolveSystemPrompt('ai-studio', _studioConfig),
+      userPrompt: followText
     });
     var maxTokens = fuProfile.maxNewTokens;
     var sysPrompt = fuProfile.systemPrompt;
@@ -1321,6 +1339,7 @@
     if (timeEl) timeEl.textContent = '';
 
     _lastAnswerText = '';
+    _updateOutputWordCount();
     _startTimer();
     var fuReady = Boolean(global.SlmService.isReady && global.SlmService.isReady());
     _setGenerating(true, fuReady ? _t('slmStatusGenerating', 'Generating…') : _t('slmStatusWarmingUp', 'Warming up AI model…'));
@@ -1336,6 +1355,7 @@
     var rafPending = false;
     function flushFollow() {
       rafPending = false;
+      _updateOutputWordCount();
       if (!activeBubble) return;
       _setBubbleHtml(activeBubble, _formatAnswerHtml(_lastAnswerText || '…'));
       _scrollAnswerToBottom(answerEl);
@@ -1414,6 +1434,7 @@
     _chatMessages = [];
     _lastAnswerText = '';
     _lastUserPrompt = '';
+    _updateOutputWordCount();
     _renderChatThread();
     var timeEl = document.getElementById('ais-answer-time');
     if (timeEl) timeEl.textContent = '';
@@ -1563,7 +1584,7 @@
     if (warnHost && global.AiWarningBanner && typeof global.AiWarningBanner.mount === 'function') {
       _warnBanner = global.AiWarningBanner.mount(warnHost, {
         taskId: 'ai-studio',
-        minParamsB: _answerLength === 'long' ? 1.5 : 1.0
+        minParamsB: 1.0
       });
     }
     if (global.AiStudioPills && typeof global.AiStudioPills.init === 'function') {
@@ -1595,6 +1616,8 @@
         }
       }
     } catch (_) {}
+    _updateInputWordCount();
+    _updateOutputWordCount();
 
     if (_channel) {
       _channel.onmessage = function (e) {
@@ -1614,6 +1637,7 @@
               runGeneration();
             }
           }
+          _updateInputWordCount();
         }
       };
     }
@@ -1639,6 +1663,7 @@
         qIn.value = '';
         qIn.focus();
       }
+      _updateInputWordCount();
     },
     setContextFromSource: function (text, name, truncated, maxChars) {
       var ctxBox = document.getElementById('ais-context-box');
@@ -1657,6 +1682,7 @@
           badge.hidden = true;
         }
       }
+      _updateInputWordCount();
       if (typeof global.showToast === 'function' && name) {
         var msg = truncated
           ? _t('aisCtxTruncatedToast', 'Loaded {name} (truncated to {max} chars)').replace('{name}', name).replace('{max}', String(maxChars || 60000))
@@ -1668,7 +1694,10 @@
       _ctxSourceName = '';
       var badge = document.getElementById('ais-ctx-source-badge');
       if (badge) { badge.textContent = ''; badge.hidden = true; }
+      _updateInputWordCount();
     },
+    updateInputWordCount: _updateInputWordCount,
+    updateOutputWordCount: _updateOutputWordCount,
     copyAnswer: copyAnswer,
     copyMessage: copyMessage,
     copyRawText: _copyTextToClipboard,
@@ -1731,7 +1760,6 @@
     refreshModelChip: _refreshModelChip,
     getConfig: function () { return _studioConfig; },
     saveConfig: _saveConfig,
-    setAnswerLength: function (len) { _setLengthUi(len); },
     restoreHistory: function (idx) {
       var item = (_studioConfig.history || [])[idx];
       if (!item) return;
@@ -1779,6 +1807,8 @@
         ];
       }
       _renderChatThread();
+      _updateInputWordCount();
+      _updateOutputWordCount();
       _setGenerating(false);
     },
     deleteHistoryItem: async function (idx) {

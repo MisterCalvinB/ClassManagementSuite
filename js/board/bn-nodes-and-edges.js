@@ -3233,6 +3233,15 @@
 
         if (typeof conBindCtxHeaderWordInput === 'function') conBindCtxHeaderWordInput();
         const dbWord = (typeof conSyncCtxMenuWordUi === 'function') ? conSyncCtxMenuWordUi(node) : null;
+        if (!dbWord && node && typeof window.scheduleCustomDatabasesInit === 'function') {
+          Promise.resolve(window.scheduleCustomDatabasesInit())
+            .then(() => {
+              if (window.conCtxNodeId === id && menu && menu.classList.contains('visible') && typeof conSyncCtxMenuWordUi === 'function') {
+                conSyncCtxMenuWordUi(node);
+              }
+            })
+            .catch(() => {});
+        }
         if (wordInp) {
           const baseText = node ? (node.baseWord || (node.el && (node.el.dataset.baseWord || node.el.textContent.trim())) || '') : '';
           const fullVal = node ? (baseText + (node.pageNum != null ? ' ((' + node.pageNum + '))' : '')) : '';
@@ -4229,6 +4238,7 @@
         }
         return dbWord;
       }
+      window.conSyncCtxMenuWordUi = global.conSyncCtxMenuWordUi = conSyncCtxMenuWordUi;
 
       async function conApplyNodeTextEdit(node, rawTextInput, options) {
         if (!node || !node.el) return false;

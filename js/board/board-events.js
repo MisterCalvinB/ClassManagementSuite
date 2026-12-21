@@ -4472,6 +4472,13 @@
           window.TtsService.stop();
           return;
         }
+        var selectedText = (typeof window.wnGetSelectedTextInsideActiveNote === 'function')
+          ? window.wnGetSelectedTextInsideActiveNote()
+          : '';
+        if (selectedText) {
+          _boardSpeakText(selectedText);
+          return;
+        }
         var noteObj = window._conNoteCtxData || window._wnActiveNote || null;
         var text = _boardExtractNoteText(noteObj);
         if (!text && typeof window.boardAiResolveSelection === 'function') {

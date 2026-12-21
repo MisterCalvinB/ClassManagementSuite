@@ -20,6 +20,45 @@
   window.conNotes = conNotes;
   window.conNoteSelected = conNoteSelected;
 
+  var _boardTtsTargetNoteId = null;
+  var _boardTtsUnsubscribe = null;
+
+  function _boardTtsUpdateSpeakButton(btn, noteId, ttsState) {
+    if (!btn) return;
+    const isTarget = _boardTtsTargetNoteId !== null && String(_boardTtsTargetNoteId) === String(noteId);
+    const isSpeaking = isTarget && (ttsState === 'speaking' || ttsState === 'synthesizing');
+    const isPaused = isTarget && ttsState === 'paused';
+    btn.classList.toggle('active', isSpeaking || isPaused);
+    btn.classList.toggle('is-paused', isPaused);
+    const img = btn.querySelector('img');
+    if (isSpeaking) {
+      if (img) img.src = '../assets/icons/pause.svg';
+      btn.title = (window.i18n && typeof i18n.t === 'function' ? i18n.t('aisTtsPauseBtn') : 'Pause');
+    } else if (isPaused) {
+      if (img) img.src = '../assets/icons/play.svg';
+      btn.title = (window.i18n && typeof i18n.t === 'function' ? i18n.t('aisTtsResumeBtn') : 'Resume');
+    } else {
+      if (img) img.src = '../assets/icons/volume.svg';
+      btn.title = (window.i18n && typeof i18n.t === 'function' ? i18n.t('ttsReadAloudBtn') : 'Read aloud');
+    }
+  }
+
+  function _boardTtsSyncNoteButtons(ttsState) {
+    if (ttsState === 'idle') {
+      _boardTtsTargetNoteId = null;
+    }
+    document.querySelectorAll('.wn-note-mini-btn[data-action="speak"]').forEach(function (btn) {
+      _boardTtsUpdateSpeakButton(btn, btn.getAttribute('data-note-id'), ttsState);
+    });
+  }
+
+  function _boardTtsEnsureListener() {
+    if (_boardTtsUnsubscribe || !window.TtsService || typeof window.TtsService.onStateChange !== 'function') return;
+    _boardTtsUnsubscribe = window.TtsService.onStateChange(function (nextState) {
+      _boardTtsSyncNoteButtons(nextState);
+    });
+  }
+
   var boardEscapeHtml = global.boardEscapeHtml = window.boardEscapeHtml || function (text) {
     return String(text || '')
       .replace(/&/g, '&amp;')
@@ -740,6 +779,10 @@
         if (_wnCtxNoteData && _wnCtxNoteData.id === nd.id) wnCtxClose();
         if (typeof _boardSttTargetNote !== 'undefined' && _boardSttTargetNote && _boardSttTargetNote.id === nd.id) {
           if (typeof boardStopDictation === 'function') boardStopDictation();
+        }
+        if (typeof _boardTtsTargetNoteId !== 'undefined' && _boardTtsTargetNoteId && String(_boardTtsTargetNoteId) === String(nd.id)) {
+          _boardTtsTargetNoteId = null;
+          if (window.TtsService && typeof window.TtsService.stop === 'function') window.TtsService.stop();
         }
         const noteEl = wnGetNoteElementById(nd.id);
         if (noteEl) noteEl.remove();
@@ -5543,13 +5586,6 @@
             const defNum = arr.length > 1 ? `Def ${idx + 1}` : 'Definition';
             addChoice('definition', def, `${prefix}${defNum}`);
           });
-
-        const french = Array.isArray(dbEntry.french)
-          ? dbEntry.french.filter(Boolean).join(' · ')
-          : String(dbEntry.french || dbEntry.translation || '').trim();
-        if (french) {
-          addChoice('translation', '(' + french + ')', `${prefix}Translation`);
-        }
       });
 
       return choices;
@@ -5598,7 +5634,7 @@
         ? meta.decomposedTerms
         : groups.map(g => g.term);
 
-      const overlay = document.getElementById('con-def-picker-overlay');
+      const overlay = document.getElementById('con-def-picker-overlay') || document.getElementById('con-vocab-hub-overlay');
       const title = document.getElementById('con-def-picker-title');
       const badge = document.getElementById('con-def-picker-word-badge');
       const hint = document.getElementById('con-def-picker-hint');
@@ -5632,7 +5668,7 @@
       if (!_conDefPickerChoices.length) {
         const empty = document.createElement('div');
         empty.className = 'con-def-picker-empty';
-        empty.textContent = 'No definition or translation is saved for this word yet.';
+        empty.textContent = 'No definition is saved for this word yet.';
         list.appendChild(empty);
       } else if (isDecomposed && groups.length && typeof window.conRenderPickerColumns === 'function') {
         window.conRenderPickerColumns(list, groups, (colList, choice, idx) => {
@@ -5690,7 +5726,11 @@
         });
       }
 
-      overlay.classList.add('active');
+      if (window.BoardVocabHub && typeof window.BoardVocabHub.activate === 'function') {
+        window.BoardVocabHub.activate('definition', node, word);
+      } else {
+        overlay.classList.add('active');
+      }
     }
 
     window.conDefPickerClose = function () {
@@ -5701,6 +5741,9 @@
       _conDefPickerChoices = [];
       const overlay = document.getElementById('con-def-picker-overlay');
       if (overlay) overlay.classList.remove('active');
+      if (window.BoardVocabHub && !window.BoardVocabHub.isSwitching()) {
+        window.BoardVocabHub.close();
+      }
     };
 
     window.conDefPickerSelectAll = function () {
@@ -6626,27 +6669,58 @@
       });
       miniActions.appendChild(dictateQuickBtn);
 
-      // Read aloud button
+      // Read aloud button (click to read / pause / resume)
+      _boardTtsEnsureListener();
       const speakQuickBtn = document.createElement('button');
       speakQuickBtn.className = 'wn-note-mini-btn';
       speakQuickBtn.setAttribute('data-action', 'speak');
-      speakQuickBtn.title = (window.i18n && typeof i18n.t === 'function' ? i18n.t('ttsReadAloudBtn') : 'Read aloud');
-      speakQuickBtn.innerHTML = '<img src="../assets/icons/volume.svg" class="btn-icon" alt="" />';
-      speakQuickBtn.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); });
+      speakQuickBtn.setAttribute('data-note-id', String(noteData.id));
+      const speakIcon = document.createElement('img');
+      speakIcon.src = '../assets/icons/volume.svg';
+      speakIcon.className = 'btn-icon';
+      speakIcon.alt = '';
+      speakQuickBtn.appendChild(speakIcon);
+      _boardTtsUpdateSpeakButton(speakQuickBtn, noteData.id, window.TtsService && typeof window.TtsService.getState === 'function' ? window.TtsService.getState() : 'idle');
+      let _pendingSpeakSelection = '';
+      speakQuickBtn.addEventListener('mousedown', e => {
+        _pendingSpeakSelection = (typeof wnGetSelectedTextInsideEditor === 'function')
+          ? wnGetSelectedTextInsideEditor(ta)
+          : '';
+        e.preventDefault();
+        e.stopPropagation();
+      });
       speakQuickBtn.addEventListener('click', e => {
         e.preventDefault();
         e.stopPropagation();
         if (!window.TtsService) return;
-        if (window.TtsService.isSpeaking()) {
-          window.TtsService.stop();
-          return;
+        _boardTtsEnsureListener();
+        const st = typeof window.TtsService.getState === 'function' ? window.TtsService.getState() : 'idle';
+        const isThisNote = _boardTtsTargetNoteId !== null && String(_boardTtsTargetNoteId) === String(noteData.id);
+        if (isThisNote) {
+          if (st === 'speaking' && typeof window.TtsService.pause === 'function') {
+            window.TtsService.pause();
+            return;
+          }
+          if (st === 'paused' && typeof window.TtsService.resume === 'function') {
+            window.TtsService.resume();
+            return;
+          }
+          if (st === 'synthesizing' && typeof window.TtsService.stop === 'function') {
+            window.TtsService.stop();
+            return;
+          }
         }
-        const txt = String((noteData && noteData.text) || (ta && (ta.innerText || ta.textContent)) || '').trim();
+        const selectedTxt = _pendingSpeakSelection || (typeof wnGetSelectedTextInsideEditor === 'function' ? wnGetSelectedTextInsideEditor(ta) : '');
+        _pendingSpeakSelection = '';
+        const txt = selectedTxt || String((noteData && noteData.text) || (ta && (ta.innerText || ta.textContent)) || '').trim();
         if (!txt) {
           if (typeof window.showToast === 'function') window.showToast('No text to read aloud.', true);
           return;
         }
-        window.TtsService.speak(txt).then(res => {
+        const speakPromise = window.TtsService.speak(txt);
+        _boardTtsTargetNoteId = noteData.id;
+        _boardTtsSyncNoteButtons(typeof window.TtsService.getState === 'function' ? window.TtsService.getState() : 'synthesizing');
+        speakPromise.then(res => {
           if (res && !res.ok && res.error && typeof window.showToast === 'function') {
             window.showToast(res.error, true);
           }

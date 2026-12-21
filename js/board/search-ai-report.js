@@ -95,16 +95,23 @@
       lines.push('');
     }
     if (hasFocus('frequency')) {
-      lines.push('## Frequency & Distribution');
-      lines.push('- **"' + query + '"**: **' + stats.totalMatches + '** match(es) across **' + Math.max(1, stats.bookCount) + '** text(s).');
-      lines.push('- Positional spread: Early **' + stats.earlyCount + '**, Middle **' + stats.middleCount + '**, Late **' + stats.lateCount + '**.');
+      lines.push('## ' + _t('searchAiFallbackFreqHeading', 'Frequency & Distribution'));
+      lines.push('- ' + _t('searchAiFallbackFreqLine', '"{query}": {count} match(es) across {books} text(s).')
+        .replace('{query}', '**' + query + '**')
+        .replace('{count}', '**' + stats.totalMatches + '**')
+        .replace('{books}', '**' + Math.max(0, stats.bookCount || 0) + '**'));
+      lines.push('- ' + _t('searchAiFallbackSpreadLine', 'Positional spread: Early {early}, Middle {middle}, Late {late}.')
+        .replace('{early}', '**' + stats.earlyCount + '**')
+        .replace('{middle}', '**' + stats.middleCount + '**')
+        .replace('{late}', '**' + stats.lateCount + '**'));
       if (stats.books && stats.books.length) {
-        lines.push('- Matched texts: ' + stats.books.slice(0, 6).join(', ') + '.');
+        lines.push('- ' + _t('searchAiFallbackMatchedTexts', 'Matched texts: {texts}.')
+          .replace('{texts}', stats.books.slice(0, 6).join(', ')));
       }
       lines.push('');
     }
     if (hasFocus('senses') || hasFocus('patterns')) {
-      lines.push('## Representative Excerpts');
+      lines.push('## ' + _t('searchAiFallbackExcerptsHeading', 'Representative Excerpts'));
       (samples || []).slice(0, 5).forEach(function (item, idx) {
         var tag = item.bookTitle ? ('**[' + item.bookTitle + ']** ') : '';
         lines.push('- ' + (idx + 1) + '. ' + tag + _trimExcerpt(item.contextText, 180));
@@ -112,8 +119,8 @@
       lines.push('');
     }
     if (hasFocus('teaching')) {
-      lines.push('## Classroom Teaching Suggestions');
-      lines.push('- Load a local AI model in **AI Studio** to synthesize contextual senses, collocations, and discussion prompts from these excerpts.');
+      lines.push('## ' + _t('searchAiFallbackTeachingHeading', 'Classroom Teaching Suggestions'));
+      lines.push('- ' + _t('searchAiFallbackTeachingTip', 'Load a local AI model in AI Studio to synthesize contextual senses, collocations, and discussion prompts from these excerpts.'));
     }
     return lines.join('\n').trim();
   }
@@ -338,21 +345,21 @@
       var userPrompt;
       if (customQ) {
         sysPrompt = 'You are a concise literary & vocabulary analyst. Answer the teacher\'s specific question in ' + langName + ' directly and concisely using Markdown, ' +
-          'basing every claim strictly on the provided counts and excerpts. Do not invent facts outside the excerpts.';
-        userPrompt = 'Search term: "' + _state.query + '"\n' +
+          'basing every claim strictly on the provided counts and excerpts. Do not invent facts outside the excerpts. Do not extrapolate percentages from the sampled excerpts to the whole book. If the excerpts are insufficient, say so clearly.';
+        userPrompt = 'Answer in ' + langName + '.\nSearch term: "' + _state.query + '"\n' +
           'Total matches: ' + statsToUse.totalMatches + ' (Early: ' + statsToUse.earlyCount + ', Middle: ' + statsToUse.middleCount + ', Late: ' + statsToUse.lateCount + ')\n' +
-          bookSummary + '\n\nExcerpts:\n' + excerptLines + '\n\nTeacher question: "' + customQ + '"';
+          bookSummary + '\n\nSampled Excerpts (subset only):\n"""\n' + excerptLines + '\n"""\n\nTeacher question:\n"""\n' + customQ + '\n"""';
       } else {
         var selectedSections = _SEARCH_FOCUS_OPTIONS
           .filter(function (o) { return focusIds.indexOf(o.id) !== -1; })
           .map(function (o, idx) { return '(' + (idx + 1) + ') ' + o.section; });
-        sysPrompt = 'You are a concise literary & vocabulary analyst. Write a focused Markdown micro-analysis in ' + langName + ' covering ONLY these ## sections: ' +
-          selectedSections.join(', ') + '. Base every claim strictly on the provided counts and excerpts. Do not invent facts outside the excerpts.';
+        sysPrompt = 'You are a concise literary & vocabulary analyst. Write a focused Markdown micro-analysis in ' + langName + ' covering ONLY these ## sections (translate headings into ' + langName + '): ' +
+          selectedSections.join(', ') + '. Base every claim strictly on the provided counts and excerpts. Do not invent facts outside the excerpts or extrapolate sample ratios to the whole corpus. If excerpts are too short to show clear patterns, state that clearly.';
         userPrompt = 'Search term: "' + _state.query + '"\n' +
           'Scope: ' + _state.scope + '\n' +
           'Total matches: ' + statsToUse.totalMatches + ' (Early: ' + statsToUse.earlyCount + ', Middle: ' + statsToUse.middleCount + ', Late: ' + statsToUse.lateCount + ')\n' +
           bookSummary + '\n\n' +
-          'Representative excerpts:\n' + excerptLines + '\n\n' +
+          'Representative excerpts (subset only):\n"""\n' + excerptLines + '\n"""\n\n' +
           'Write a clear micro-analysis summary in ' + langName + ' for a teacher.';
       }
       if (global.AiReportHelpers && typeof global.AiReportHelpers.resolveSystemPromptForTool === 'function') {
@@ -367,7 +374,8 @@
         temperature: 0.15,
         topK: 20,
         repetitionPenalty: 1.15,
-        maxNewTokens: 480,
+        enableThinking: false,
+        maxNewTokens: 640,
         signal: ctrl ? ctrl.signal : undefined,
         onToken: function (_tok, partial) {
           if (ctrl && ctrl.signal.aborted) return;
@@ -452,7 +460,7 @@
         '(1) Contextual meaning and grammatical/semantic role of the target word, ' +
         '(2) Tone, register, or stylistic features in this passage, ' +
         '(3) Key collocations or clues in the surrounding text. ' +
-        'Base every claim strictly on the provided excerpt.';
+        'Base every claim strictly on the provided excerpt. Do not invent facts outside the excerpt.';
       if (global.AiReportHelpers && typeof global.AiReportHelpers.resolveSystemPromptForTool === 'function') {
         sysPrompt = global.AiReportHelpers.resolveSystemPromptForTool('board-search', sysPrompt);
       }
@@ -460,7 +468,7 @@
       var userPrompt = 'Target word: "' + query + '"\n' +
         (item.bookTitle ? ('Book: ' + item.bookTitle + '\n') : '') +
         (pct !== null ? ('Position in text: ' + pct + '%\n') : '') +
-        'Excerpt:\n"' + _trimExcerpt(item.contextText, 900) + '"\n\n' +
+        'Excerpt:\n"""\n' + _trimExcerpt(item.contextText, 900) + '\n"""\n\n' +
         'Provide a concise excerpt analysis in ' + langName + ' for a teacher.';
 
       var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
@@ -471,7 +479,8 @@
         temperature: 0.15,
         topK: 20,
         repetitionPenalty: 1.15,
-        maxNewTokens: 360,
+        enableThinking: false,
+        maxNewTokens: 420,
         signal: ctrl ? ctrl.signal : undefined,
         onToken: function (_tok, partial) {
           if (ctrl && ctrl.signal.aborted) return;
@@ -511,20 +520,38 @@
         return (idx + 1) + '. ' + _trimExcerpt(item.contextText, 240) + tag;
       }).join('\n');
 
-      content = '# Vocab Search AI Micro-Analysis: "' + _state.query + '"\n\n' +
-        '- **Total Matches**: ' + stats.totalMatches + '\n' +
-        '- **Distribution**: Early ' + stats.earlyCount + ' | Middle ' + stats.middleCount + ' | Late ' + stats.lateCount + '\n' +
-        '- **Scope**: ' + _state.scope + '\n\n' +
-        '## AI Micro-Analysis\n\n' + _state.reportText + '\n\n' +
-        '## Sampled Excerpts\n\n' + mdExcerpts + '\n';
+      var expLang = _getReportLang();
+      var expTitle = _t('searchAiExportTitle', 'Vocab Search AI Micro-Analysis');
+      var expMatches = _t('searchAiExportMatches', 'Matches');
+      var expEarly = _t('searchAiExportEarly', 'Early');
+      var expMiddle = _t('searchAiExportMiddle', 'Middle');
+      var expLate = _t('searchAiExportLate', 'Late');
+      var expScope = _t('searchAiExportScope', 'Scope');
+      var expAnalysisH = _t('searchAiExportAnalysisHeading', 'AI Micro-Analysis');
+      var expExcerptsH = _t('searchAiExportExcerptsHeading', 'Sampled Excerpts');
+
+      content = '# ' + expTitle + ': "' + _state.query + '"\n\n' +
+        '- **' + expMatches + '**: ' + stats.totalMatches + '\n' +
+        '- **' + expEarly + ' / ' + expMiddle + ' / ' + expLate + '**: ' + stats.earlyCount + ' | ' + stats.middleCount + ' | ' + stats.lateCount + '\n' +
+        '- **' + expScope + '**: ' + _state.scope + '\n\n' +
+        '## ' + expAnalysisH + '\n\n' + _state.reportText + '\n\n' +
+        '## ' + expExcerptsH + '\n\n' + mdExcerpts + '\n';
     } else {
+      var expLangHtml = _getReportLang();
+      var expTitleHtml = _t('searchAiExportTitle', 'Vocab Search AI Micro-Analysis');
+      var expMatchesHtml = _t('searchAiExportMatches', 'Matches');
+      var expEarlyHtml = _t('searchAiExportEarly', 'Early');
+      var expMiddleHtml = _t('searchAiExportMiddle', 'Middle');
+      var expLateHtml = _t('searchAiExportLate', 'Late');
+      var expAnalysisHHtml = _t('searchAiExportAnalysisHeading', 'AI Micro-Analysis');
+      var expExcerptsHHtml = _t('searchAiExportExcerptsHeading', 'Sampled Excerpts');
       var paragraphsHtml = _renderMarkdown(_state.reportText);
       var excerptsHtml = _state.sampledExcerpts.map(function (item) {
         var tag = item.bookTitle ? ('<span class="sr-book-tag">' + _esc(item.bookTitle) + '</span> ') : '';
         return '<li>' + tag + _esc(_trimExcerpt(item.contextText, 240)) + '</li>';
       }).join('');
 
-      content = '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Vocab Search AI Report: ' +
+      content = '<!DOCTYPE html><html lang="' + _esc(expLangHtml) + '"><head><meta charset="UTF-8"><title>' + _esc(expTitleHtml) + ': ' +
         _esc(_state.query) + '</title><style>' +
         'body{font-family:Lexend,Segoe UI,Arial,sans-serif;background:#f5f5f0;color:#111;max-width:860px;margin:28px auto;padding:0 16px;line-height:1.55;}' +
         '.sr-rep-card{background:#fff;border:2px solid #333;border-radius:10px;box-shadow:4px 4px 0 #555;padding:18px;margin-bottom:16px;}' +
@@ -533,15 +560,15 @@
         '.sr-rep-pill{background:#f5f5f0;border:1.5px solid #333;border-radius:6px;padding:4px 10px;font-weight:700;}' +
         '.sr-book-tag{display:inline-block;background:#e2c96e;border:1px solid #333;border-radius:4px;padding:1px 6px;font-size:0.78rem;font-weight:700;margin-right:4px;}' +
         '</style></head><body>' +
-        '<div class="sr-rep-card"><h1>Vocab Search AI Micro-Analysis: &ldquo;' + _esc(_state.query) + '&rdquo;</h1>' +
+        '<div class="sr-rep-card"><h1>' + _esc(expTitleHtml) + ': &ldquo;' + _esc(_state.query) + '&rdquo;</h1>' +
         '<div class="sr-rep-meta">' +
-        '<span class="sr-rep-pill">Matches: ' + _esc(stats.totalMatches) + '</span>' +
-        '<span class="sr-rep-pill">Early: ' + _esc(stats.earlyCount) + '</span>' +
-        '<span class="sr-rep-pill">Middle: ' + _esc(stats.middleCount) + '</span>' +
-        '<span class="sr-rep-pill">Late: ' + _esc(stats.lateCount) + '</span>' +
+        '<span class="sr-rep-pill">' + _esc(expMatchesHtml) + ': ' + _esc(stats.totalMatches) + '</span>' +
+        '<span class="sr-rep-pill">' + _esc(expEarlyHtml) + ': ' + _esc(stats.earlyCount) + '</span>' +
+        '<span class="sr-rep-pill">' + _esc(expMiddleHtml) + ': ' + _esc(stats.middleCount) + '</span>' +
+        '<span class="sr-rep-pill">' + _esc(expLateHtml) + ': ' + _esc(stats.lateCount) + '</span>' +
         '</div></div>' +
-        '<div class="sr-rep-card sr-rep-ai"><h2>AI Micro-Analysis</h2>' + paragraphsHtml + '</div>' +
-        '<div class="sr-rep-card"><h2>Sampled Excerpts</h2><ol>' + excerptsHtml + '</ol></div>' +
+        '<div class="sr-rep-card sr-rep-ai"><h2>' + _esc(expAnalysisHHtml) + '</h2>' + paragraphsHtml + '</div>' +
+        '<div class="sr-rep-card"><h2>' + _esc(expExcerptsHHtml) + '</h2><ol>' + excerptsHtml + '</ol></div>' +
         '</body></html>';
     }
 

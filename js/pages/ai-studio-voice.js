@@ -251,10 +251,20 @@
     if (rateBtn) {
       rateBtn.addEventListener('click', async function () {
         if (!global.TtsService) return;
+        var sorted = RATE_STEPS.slice().sort(function (a, b) { return a - b; });
         var idx = RATE_STEPS.indexOf(_currentRate);
-        var nextRate = RATE_STEPS[(idx + 1) % RATE_STEPS.length];
+        var nextRate;
+        if (idx !== -1) {
+          nextRate = RATE_STEPS[(idx + 1) % RATE_STEPS.length];
+        } else {
+          nextRate = sorted.find(function (r) { return r > _currentRate + 0.001; }) || sorted[0];
+        }
         _syncRateLabel(nextRate);
-        await global.TtsService.setConfig({ rate: nextRate });
+        if (typeof global.TtsService.setRate === 'function') {
+          await global.TtsService.setRate(nextRate);
+        } else {
+          await global.TtsService.setConfig({ rate: nextRate });
+        }
       });
     }
 
@@ -263,6 +273,9 @@
         global.TtsService.getConfig(false).then(function (cfg) {
           if (cfg && typeof cfg.rate === 'number') _syncRateLabel(cfg.rate);
         }).catch(function () {});
+      }
+      if (typeof global.TtsService.onRateChange === 'function') {
+        global.TtsService.onRateChange(_syncRateLabel);
       }
       if (typeof global.TtsService.onStateChange === 'function') {
         global.TtsService.onStateChange(_syncTtsControls);

@@ -21,6 +21,7 @@ function registerTtsIpc(ctx) {
   const {
     app,
     ipcMain,
+    Menu,
     fs,
     fsSync,
     path,
@@ -44,6 +45,43 @@ function registerTtsIpc(ctx) {
     app.on('before-quit', () => {
       try { piperHost.abort(); } catch (_) {}
     });
+    if (Menu && typeof Menu.buildFromTemplate === 'function') {
+      app.on('web-contents-created', (_ev, contents) => {
+        if (!contents || typeof contents.on !== 'function') return;
+        contents.on('context-menu', (_menuEvent, params) => {
+          try {
+            if (!params || !contents || contents.isDestroyed()) return;
+            const selected = String(params.selectionText || '').trim();
+            if (!selected) return;
+            const isEditable = Boolean(params.isEditable);
+            const editFlags = params.editFlags || {};
+            const template = [
+              {
+                label: 'Read Aloud',
+                click: () => {
+                  try {
+                    if (!contents.isDestroyed()) {
+                      contents.send('tts:speak-selection', { text: selected });
+                    }
+                  } catch (_) {}
+                }
+              },
+              { type: 'separator' }
+            ];
+            if (isEditable) {
+              template.push({ role: 'cut', enabled: Boolean(editFlags.canCut) });
+            }
+            template.push({ role: 'copy', enabled: editFlags.canCopy !== false });
+            if (isEditable) {
+              template.push({ role: 'paste', enabled: Boolean(editFlags.canPaste) });
+            }
+            template.push({ role: 'selectAll', enabled: editFlags.canSelectAll !== false });
+            const menu = Menu.buildFromTemplate(template);
+            menu.popup({});
+          } catch (_) {}
+        });
+      });
+    }
   }
 
   function _sendProgress(sender, payload) {

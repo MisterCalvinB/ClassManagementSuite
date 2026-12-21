@@ -526,7 +526,9 @@
     var yearStats = typeof calcComprehensiveStats === 'function' ? calcComprehensiveStats(yearAvgs) : { mean: null, median: null, min: null, max: null };
     var s1Stats = typeof calcComprehensiveStats === 'function' ? calcComprehensiveStats(s1Avgs) : { mean: null, median: null };
     var s2Stats = typeof calcComprehensiveStats === 'function' ? calcComprehensiveStats(s2Avgs) : { mean: null, median: null };
-    var passThreshold = (classObj.scaleMax >= 10) ? (classObj.scaleMax / 2) : 4;
+    var passThreshold = (typeof _getPassThreshold === 'function' && classObj.scaleConfig)
+      ? _getPassThreshold(classObj.scaleConfig)
+      : ((classObj.scaleMax >= 10) ? (classObj.scaleMax / 2) : 4);
     var passCount = yearAvgs.filter(function (v) { return v >= passThreshold; }).length;
     var passRate = yearAvgs.length ? Math.round((passCount / yearAvgs.length) * 100) : null;
 
@@ -599,9 +601,12 @@
     if (hasFocus('semesterTrends')) {
       lines.push('## ' + _t('gsAiPillSemesterTrends', 'Semester Trends'));
       if (payload.s1Mean != null || payload.s2Mean != null) {
-        lines.push('- S1 mean: **' + _fmt(payload.s1Mean) + '** | S2 mean: **' + _fmt(payload.s2Mean) + '** | Year mean: **' + _fmt(payload.yearMean) + '**.');
+        lines.push('- ' + _t('gsAiFbSemLine', 'S1 mean: {s1} | S2 mean: {s2} | Year mean: {year}.')
+          .replace('{s1}', '**' + _fmt(payload.s1Mean) + '**')
+          .replace('{s2}', '**' + _fmt(payload.s2Mean) + '**')
+          .replace('{year}', '**' + _fmt(payload.yearMean) + '**'));
       } else {
-        lines.push('- No semester averages available yet.');
+        lines.push('- ' + _t('gsAiFbNoSem', 'No semester averages available yet.'));
       }
       lines.push('');
     }
@@ -609,24 +614,35 @@
       lines.push('## ' + _t('gsAiPillTestProgression', 'Test Progression'));
       if (payload.tests.length) {
         payload.tests.forEach(function (tItem) {
-          lines.push('- **' + tItem.semester + ' ' + tItem.testName + '**: mean ' + _fmt(tItem.mean) + ' (' + tItem.graded + '/' + payload.totalStudents + ' graded).');
+          lines.push('- ' + _t('gsAiFbTestLine', '{sem} {name}: mean {mean} ({graded}/{total} graded).')
+            .replace('{sem}', '**' + tItem.semester)
+            .replace('{name}', tItem.testName + '**')
+            .replace('{mean}', _fmt(tItem.mean))
+            .replace('{graded}', String(tItem.graded))
+            .replace('{total}', String(payload.totalStudents)));
         });
       } else {
-        lines.push('- No graded tests recorded yet.');
+        lines.push('- ' + _t('gsAiFbNoTests', 'No graded tests recorded yet.'));
       }
       lines.push('');
     }
     if (hasFocus('distribution')) {
       lines.push('## ' + _t('gsAiPillDistribution', 'Spread & Pass Rate'));
-      lines.push('- Pass rate: **' + (payload.passRate != null ? payload.passRate + '%' : '-') + '** (threshold ' + _fmt(payload.passThreshold) + '), median **' + _fmt(payload.yearMedian) + '**, range **' + _fmt(payload.yearMin) + '–' + _fmt(payload.yearMax) + '**.');
+      lines.push('- ' + _t('gsAiFbDistLine', 'Pass rate: {pass} (threshold {thresh}), median {median}, range {min}–{max}.')
+        .replace('{pass}', '**' + (payload.passRate != null ? payload.passRate + '%' : '-') + '**')
+        .replace('{thresh}', _fmt(payload.passThreshold))
+        .replace('{median}', '**' + _fmt(payload.yearMedian) + '**')
+        .replace('{min}', '**' + _fmt(payload.yearMin))
+        .replace('{max}', _fmt(payload.yearMax) + '**'));
       lines.push('');
     }
     if (hasFocus('recommendations')) {
       lines.push('## ' + _t('gsAiPillRecs', 'Teaching Next Steps'));
       if (payload.passRate != null && payload.passRate < 75) {
-        lines.push('- Prioritize targeted support for students below the pass threshold (' + _fmt(payload.passThreshold) + ').');
+        lines.push('- ' + _t('gsAiFbRecSupport', 'Prioritize targeted support for students below the pass threshold ({thresh}).')
+          .replace('{thresh}', _fmt(payload.passThreshold)));
       } else {
-        lines.push('- Maintain current pacing and reinforce skills from weaker tests.');
+        lines.push('- ' + _t('gsAiFbRecMaintain', 'Maintain current pacing and reinforce skills from weaker tests.'));
       }
     }
     return lines.join('\n');
@@ -648,14 +664,24 @@
     if (hasFocus('ranking')) {
       lines.push('## ' + _t('gsAiPillRanking', 'Class Ranking & Gaps'));
       sorted.forEach(function (c, i) {
-        lines.push('- **#' + (i + 1) + ' ' + c.className + '**: mean ' + _fmt(c.mean) + ', median ' + _fmt(c.median) + ' (' + c.gradedCount + '/' + c.studentCount + ' graded).');
+        lines.push('- ' + _t('gsAiFbRankLine', '#{rank} {name}: mean {mean}, median {median} ({graded}/{total} graded).')
+          .replace('{rank}', '**' + (i + 1))
+          .replace('{name}', c.className + '**')
+          .replace('{mean}', _fmt(c.mean))
+          .replace('{median}', _fmt(c.median))
+          .replace('{graded}', String(c.gradedCount))
+          .replace('{total}', String(c.studentCount)));
       });
       lines.push('');
     }
     if (hasFocus('equity')) {
       lines.push('## ' + _t('gsAiPillEquity', 'Spread & Pass Equity'));
       sorted.forEach(function (c) {
-        lines.push('- **' + c.className + '**: pass rate ' + (c.passRate != null ? c.passRate + '%' : '-') + ', range ' + _fmt(c.min) + '–' + _fmt(c.max) + '.');
+        lines.push('- ' + _t('gsAiFbEquityLine', '{name}: pass rate {pass}, range {min}–{max}.')
+          .replace('{name}', '**' + c.className + '**')
+          .replace('{pass}', c.passRate != null ? c.passRate + '%' : '-')
+          .replace('{min}', _fmt(c.min))
+          .replace('{max}', _fmt(c.max)));
       });
       lines.push('');
     }
@@ -671,9 +697,11 @@
     if (hasFocus('recommendations')) {
       lines.push('## ' + _t('gsAiPillRecs', 'Teaching Next Steps'));
       if (sorted.length >= 2 && sorted[0].mean != null && sorted[sorted.length - 1].mean != null) {
-        lines.push('- Compare instructional pacing between **' + sorted[0].className + '** and **' + sorted[sorted.length - 1].className + '** to align support.');
+        lines.push('- ' + _t('gsAiFbCompareRec', 'Compare instructional pacing between {top} and {bottom} to align support.')
+          .replace('{top}', '**' + sorted[0].className + '**')
+          .replace('{bottom}', '**' + sorted[sorted.length - 1].className + '**'));
       } else {
-        lines.push('- Review class-by-class pass rates and focus remediation where spread is widest.');
+        lines.push('- ' + _t('gsAiFbCompareRecDefault', 'Review class-by-class pass rates and focus remediation where spread is widest.'));
       }
     }
     return lines.join('\n');
@@ -718,15 +746,38 @@
         topImproveChips: payload.improveChips.map(function (c) { return c.name + ' (' + c.percentage + '%)'; }),
         otherChips: payload.otherChips.map(function (c) { return c.name + ' (' + c.percentage + '%)'; })
       };
+    } else if (mode === 'classSummary') {
+      summary = Object.assign({}, payload, {
+        s1ToS2Delta: (payload.s1Mean != null && payload.s2Mean != null) ? Number(_fmt(payload.s2Mean - payload.s1Mean)) : null,
+        yearSpread: (payload.yearMin != null && payload.yearMax != null) ? Number(_fmt(payload.yearMax - payload.yearMin)) : null
+      });
+    } else if (mode === 'compareClasses' && Array.isArray(payload.classes)) {
+      var sortedCmp = payload.classes.slice().sort(function (a, b) {
+        return (b.mean != null ? b.mean : -999) - (a.mean != null ? a.mean : -999);
+      });
+      var topMean = sortedCmp.length && sortedCmp[0].mean != null ? sortedCmp[0].mean : null;
+      var botMean = sortedCmp.length && sortedCmp[sortedCmp.length - 1].mean != null ? sortedCmp[sortedCmp.length - 1].mean : null;
+      var passVals = sortedCmp.map(function (c) { return c.passRate; }).filter(function (v) { return v != null; });
+      summary = Object.assign({}, payload, {
+        meanGapTopToBottom: (topMean != null && botMean != null) ? Number(_fmt(topMean - botMean)) : null,
+        avgPassRatePct: passVals.length ? Math.round(passVals.reduce(function (a, b) { return a + b; }, 0) / passVals.length) : null,
+        classes: sortedCmp.map(function (c, idx) {
+          return Object.assign({}, c, {
+            rank: idx + 1,
+            gapFromTop: (topMean != null && c.mean != null) ? Number(_fmt(c.mean - topMean)) : null,
+            spread: (c.min != null && c.max != null) ? Number(_fmt(c.max - c.min)) : null
+          });
+        })
+      });
     }
 
     if (customQ) {
       var qSysPrompt = 'You are an experienced pedagogical analyst. Answer the teacher\'s specific question in ' + langName + ' concisely and directly, ' +
-        'strictly grounded in the provided JSON data. Interpret what the numbers mean rather than listing raw statistics. Never invent data or student names.';
+        'strictly grounded in the provided JSON data. Interpret what the numbers mean rather than listing raw statistics. Never invent data or student names. If the data is empty or insufficient to answer, state that clearly.';
       if (global.AiReportHelpers && typeof global.AiReportHelpers.resolveSystemPromptForTool === 'function') {
         qSysPrompt = global.AiReportHelpers.resolveSystemPromptForTool('grade-sheet', qSysPrompt);
       }
-      var qUserPrompt = 'Teacher question: "' + customQ + '"\n\nData:\n' + JSON.stringify(summary);
+      var qUserPrompt = 'Answer in ' + langName + '.\nTeacher question:\n"""\n' + customQ + '\n"""\n\nData:\n' + JSON.stringify(summary);
       return { systemPrompt: qSysPrompt, userPrompt: qUserPrompt };
     }
 
@@ -736,8 +787,8 @@
 
     var systemPrompt = 'You are an experienced pedagogical analyst. Write a concise, insightful bullet-point analysis in ' + langName + '. ' +
       'IMPORTANT: Focus on INTERPRETING what the numbers mean, NOT listing raw statistics. Never write bullets that merely recite a number. ' +
-      'Cite numbers only briefly in parentheses as evidence. Never invent data or student names. ' +
-      'Include ONLY these Markdown ## sections: ' + selectedSections.join(', ') + '.';
+      'Cite numbers only briefly in parentheses as evidence. Never invent data or student names. If the data is empty or insufficient, state that clearly. ' +
+      'Include ONLY these Markdown ## sections (translate section headings into ' + langName + '): ' + selectedSections.join(', ') + '.';
     if (global.AiReportHelpers && typeof global.AiReportHelpers.resolveSystemPromptForTool === 'function') {
       systemPrompt = global.AiReportHelpers.resolveSystemPromptForTool('grade-sheet', systemPrompt);
     }
@@ -945,6 +996,9 @@
         systemPrompt: prompts.systemPrompt,
         maxNewTokens: 750,
         temperature: 0.35,
+        topK: 30,
+        repetitionPenalty: 1.1,
+        enableThinking: false,
         promptDownloadIfMissing: false,
         onToken: function (token, fullText) {
           if (reqId !== _activeReqId) return;
@@ -1383,11 +1437,11 @@
     bind('gs-ai-report-close', closeTestAiReportModal);
     bind('gs-ai-report-close-footer', closeTestAiReportModal);
     bind('gs-ai-report-regen', function () {
-      if (_lastGenOpts && _lastGenOpts.customQuestion) delete _lastGenOpts.customQuestion;
+      if (_lastGenOpts && _lastGenOpts.customQuestion) _lastGenOpts = Object.assign({}, _lastGenOpts, { customQuestion: '' });
       _runGeneration(false, _lastGenOpts);
     });
     bind('gs-ai-report-template', function () {
-      if (_lastGenOpts && _lastGenOpts.customQuestion) delete _lastGenOpts.customQuestion;
+      if (_lastGenOpts && _lastGenOpts.customQuestion) _lastGenOpts = Object.assign({}, _lastGenOpts, { customQuestion: '' });
       _runGeneration(true, _lastGenOpts);
     });
     bind('gs-ai-report-stop', function () {

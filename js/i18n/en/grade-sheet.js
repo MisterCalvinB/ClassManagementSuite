@@ -1275,5 +1275,16 @@
   "gsAiPillDistribution": "Spread & Pass Rate",
   "gsAiPillRanking": "Class Ranking & Gaps",
   "gsAiPillEquity": "Spread & Pass Equity",
-  "gsAiPillPatterns": "Observation Patterns"
+  "gsAiPillPatterns": "Observation Patterns",
+  "gsAiFbSemLine": "S1 mean: {s1} | S2 mean: {s2} | Year mean: {year}.",
+  "gsAiFbNoSem": "No semester averages available yet.",
+  "gsAiFbTestLine": "{sem} {name}: mean {mean} ({graded}/{total} graded).",
+  "gsAiFbNoTests": "No graded tests recorded yet.",
+  "gsAiFbDistLine": "Pass rate: {pass} (threshold {thresh}), median {median}, range {min}–{max}.",
+  "gsAiFbRecSupport": "Prioritize targeted support for students below the pass threshold ({thresh}).",
+  "gsAiFbRecMaintain": "Maintain current pacing and reinforce skills from weaker tests.",
+  "gsAiFbRankLine": "#{rank} {name}: mean {mean}, median {median} ({graded}/{total} graded).",
+  "gsAiFbEquityLine": "{name}: pass rate {pass}, range {min}–{max}.",
+  "gsAiFbCompareRec": "Compare instructional pacing between {top} and {bottom} to align support.",
+  "gsAiFbCompareRecDefault": "Review class-by-class pass rates and focus remediation where spread is widest."
 });

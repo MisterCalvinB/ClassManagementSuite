@@ -76,11 +76,6 @@
           <input type="text" id="ais-preset-name-input" class="ais-input" data-i18n-placeholder="aisPresetNamePlaceholder" placeholder="Preset name (e.g. B1 Rewrite)…" />
           <textarea id="ais-preset-prompt-input" class="ais-textarea" rows="3" data-i18n-placeholder="aisPresetPromptPlaceholder" placeholder="Prompt template (optional {word} placeholder)…"></textarea>
           <div class="ais-row" style="flex-wrap:wrap;gap:6px;">
-            <select id="ais-preset-length-select" class="ais-select" title="Answer length">
-              <option value="" data-i18n="aisPresetPrefDefault">Length: Default</option>
-              <option value="brief" data-i18n="boardAiLengthBrief">Brief</option>
-              <option value="long" data-i18n="boardAiLengthLong">Long</option>
-            </select>
             <select id="ais-preset-reasoning-select" class="ais-select" title="Reasoning">
               <option value="" data-i18n="aisPresetReasoningDefault">Reasoning: Default</option>
               <option value="on" data-i18n="aisPresetReasoningOn">Reasoning: On</option>
@@ -223,14 +218,11 @@
           <div class="ais-mic-meter" id="ais-mic-meter" hidden>
             <div class="ais-mic-meter-fill" id="ais-mic-meter-fill"></div>
           </div>
+          <div class="ais-word-count" id="ais-input-word-count" aria-live="polite">0 words</div>
 
           <div class="ais-row">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <select id="ais-model-select" class="ais-select" title="Model"></select>
-              <div class="ais-toggle-group" id="ais-length-toggle">
-                <button type="button" class="ais-toggle-btn active" data-length="brief" data-i18n="boardAiLengthBrief">Brief</button>
-                <button type="button" class="ais-toggle-btn" data-length="long" data-i18n="boardAiLengthLong">Long</button>
-              </div>
               <select id="ais-variation-select" class="ais-select" title="Variation">
                 <option value="focused" data-i18n="boardAiVarFocused">Focused</option>
                 <option value="balanced" selected data-i18n="boardAiVarBalanced">Balanced</option>
@@ -285,6 +277,7 @@
         <div class="ais-answer-content" id="ais-answer-content" aria-live="polite">
           <span class="ais-answer-placeholder" data-i18n="aisAnswerPlaceholder">Generated output will appear here once ready.</span>
         </div>
+        <div class="ais-word-count ais-output-word-count" id="ais-output-word-count" aria-live="polite">0 words</div>
         <div class="ais-followup-bar" id="ais-followup-bar" hidden>
           <textarea rows="1" class="ais-input ais-followup-input" id="ais-followup-input" data-i18n-placeholder="aisFollowUpPlaceholder" placeholder="Ask a follow-up question..." autocomplete="off"></textarea>
           <button type="button" id="ais-followup-mic-btn" class="ais-mic-btn ais-mic-btn-sm" data-i18n-help="aisMicDictateTitle" data-hover-help="Dictate follow-up (Microphone)" aria-pressed="false" aria-label="Dictate follow-up">
@@ -352,6 +345,7 @@
   <script src="../js/shared/slm-model-modal.js"></script>
   <script src="../js/shared/ai-warning-banner.js"></script>
   <script src="../js/shared/tts-service.js"></script>
+  <script src="../js/shared/tts-mini-player.js"></script>
   <script src="../js/shared/tts-model-modal.js"></script>
   <script src="../js/shared/speech-transcriber.js"></script>
   <script src="../js/shared/ai-system-prompt-modal.js"></script>
@@ -361,6 +355,7 @@
   <script src="../js/pages/ai-studio-markdown.js"></script>
   <script src="../js/pages/ai-studio-voice.js"></script>
   <script src="../js/pages/ai-studio-pills.js"></script>
+  <script src="../js/pages/ai-studio-chat-menu.js"></script>
   <script src="../js/pages/ai-studio.js"></script>
   <script src="../js/pages/ai-studio-events.js"></script>
 </body>

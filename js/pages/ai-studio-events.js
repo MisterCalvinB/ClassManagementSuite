@@ -309,6 +309,12 @@
         ctxIn.value = '';
         ctxBox.classList.remove('visible');
         if (typeof app.clearContextSource === 'function') app.clearContextSource();
+        if (typeof app.updateInputWordCount === 'function') app.updateInputWordCount();
+      });
+    }
+    if (ctxIn) {
+      ctxIn.addEventListener('input', function () {
+        if (typeof app.updateInputWordCount === 'function') app.updateInputWordCount();
       });
     }
 
@@ -386,19 +392,6 @@
       });
     }
 
-    var lenToggle = document.getElementById('ais-length-toggle');
-    if (lenToggle) {
-      lenToggle.addEventListener('click', function (e) {
-        var btn = e.target.closest('.ais-toggle-btn');
-        if (!btn) return;
-        var len = btn.getAttribute('data-length') === 'long' ? 'long' : 'brief';
-        app.setAnswerLength(len);
-        Array.from(lenToggle.querySelectorAll('.ais-toggle-btn')).forEach(function (b) {
-          b.classList.toggle('active', b.getAttribute('data-length') === len);
-        });
-      });
-    }
-
     var varSel = document.getElementById('ais-variation-select');
     if (varSel) {
       varSel.addEventListener('change', function () {
@@ -419,6 +412,9 @@
 
     var qIn = document.getElementById('ais-question-input');
     if (qIn) {
+      qIn.addEventListener('input', function () {
+        if (typeof app.updateInputWordCount === 'function') app.updateInputWordCount();
+      });
       qIn.addEventListener('keydown', function (e) {
         if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
           e.preventDefault();
@@ -568,6 +564,10 @@
       ttsVoicesBtn.addEventListener('click', function () {
         if (typeof global.openTtsModelModal === 'function') global.openTtsModelModal();
       });
+    }
+
+    if (global.AiStudioChatMenu && typeof global.AiStudioChatMenu.init === 'function') {
+      global.AiStudioChatMenu.init();
     }
   }
 

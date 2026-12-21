@@ -659,11 +659,11 @@
 
     if (customQ) {
       var qSysPrompt = 'You are an experienced pedagogical analyst. Answer the teacher\'s specific question in ' + langName + ' concisely and directly, ' +
-        'strictly grounded in the provided classroom participation JSON data. Interpret what the numbers mean rather than reciting raw numbers. Never invent data.';
+        'strictly grounded in the provided classroom participation JSON data. Interpret what the numbers mean rather than reciting raw numbers. Never invent data or student names. If the data is empty or insufficient to answer, state that clearly.';
       if (global.AiReportHelpers && typeof global.AiReportHelpers.resolveSystemPromptForTool === 'function') {
         qSysPrompt = global.AiReportHelpers.resolveSystemPromptForTool('participation-tracker', qSysPrompt);
       }
-      var qUserPrompt = 'Teacher question: "' + customQ + '"\n\nData:\n' + JSON.stringify(payload);
+      var qUserPrompt = 'Answer in ' + langName + '.\nTeacher question:\n"""\n' + customQ + '\n"""\n\nData:\n' + JSON.stringify(payload);
       return { systemPrompt: qSysPrompt, userPrompt: qUserPrompt };
     }
 
@@ -673,8 +673,8 @@
 
     var systemPrompt = 'You are an experienced pedagogical analyst. Write a concise, insightful bullet-point participation analysis in ' + langName + '. ' +
       'IMPORTANT: Focus on INTERPRETING what the numbers mean, NOT listing raw statistics. Never write bullets that merely recite a number (like "Total Pluses: 12"). ' +
-      'Cite numbers only briefly in parentheses as evidence. Never invent data. ' +
-      'Include ONLY these Markdown ## sections: ' + selectedSections.join(', ') + '.';
+      'Cite numbers only briefly in parentheses as evidence. Never invent data or student names. If there are no sessions or insufficient data, state that clearly. ' +
+      'Include ONLY these Markdown ## sections (translate section headings into ' + langName + '): ' + selectedSections.join(', ') + '.';
     if (global.AiReportHelpers && typeof global.AiReportHelpers.resolveSystemPromptForTool === 'function') {
       systemPrompt = global.AiReportHelpers.resolveSystemPromptForTool('participation-tracker', systemPrompt);
     }
@@ -870,6 +870,9 @@
         systemPrompt: prompts.systemPrompt,
         maxNewTokens: 750,
         temperature: 0.35,
+        topK: 30,
+        repetitionPenalty: 1.1,
+        enableThinking: false,
         promptDownloadIfMissing: false,
         onToken: function (token, fullText) {
           if (reqId !== _activeReqId) return;
@@ -1205,11 +1208,11 @@
     bind('pt-ai-report-close', closePtAiReportModal);
     bind('pt-ai-report-close-footer', closePtAiReportModal);
     bind('pt-ai-report-regen', function () {
-      if (_lastGenOpts && _lastGenOpts.customQuestion) delete _lastGenOpts.customQuestion;
+      if (_lastGenOpts && _lastGenOpts.customQuestion) _lastGenOpts = Object.assign({}, _lastGenOpts, { customQuestion: '' });
       _runGeneration(false, _lastGenOpts);
     });
     bind('pt-ai-report-template', function () {
-      if (_lastGenOpts && _lastGenOpts.customQuestion) delete _lastGenOpts.customQuestion;
+      if (_lastGenOpts && _lastGenOpts.customQuestion) _lastGenOpts = Object.assign({}, _lastGenOpts, { customQuestion: '' });
       _runGeneration(true, _lastGenOpts);
     });
     bind('pt-ai-report-stop', function () {
@@ -1229,14 +1232,14 @@
       if (_activeScope === 'group') return;
       _activeScope = 'group';
       _syncScopeButtons();
-      if (_lastGenOpts && _lastGenOpts.customQuestion) delete _lastGenOpts.customQuestion;
+      if (_lastGenOpts && _lastGenOpts.customQuestion) _lastGenOpts = Object.assign({}, _lastGenOpts, { customQuestion: '' });
       _runGeneration(false, _lastGenOpts);
     });
     bind('pt-ai-report-scope-student', function () {
       if (_activeScope === 'student' || !currentStudentName) return;
       _activeScope = 'student';
       _syncScopeButtons();
-      if (_lastGenOpts && _lastGenOpts.customQuestion) delete _lastGenOpts.customQuestion;
+      if (_lastGenOpts && _lastGenOpts.customQuestion) _lastGenOpts = Object.assign({}, _lastGenOpts, { customQuestion: '' });
       _runGeneration(false, _lastGenOpts);
     });
 

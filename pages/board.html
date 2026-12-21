@@ -66,6 +66,7 @@
   <script src="../js/shared/slm-model-modal.js"></script>
   <script src="../js/shared/ai-warning-banner.js"></script>
   <script src="../js/shared/tts-service.js"></script>
+  <script src="../js/shared/tts-mini-player.js"></script>
   <script src="../js/shared/tts-model-modal.js"></script>
   <script src="../js/board/board-state.js"></script>
   <script src="../js/board/board-lines.js"></script>
@@ -6188,107 +6189,140 @@
       </div>
     </div>
   </div>
-  <!-- Constellation: Definition picker -->
-  <div id="con-def-picker-overlay" data-bev-889="1">
-    <div id="con-def-picker-modal">
-      <div id="con-def-picker-header">
-        <h3 id="con-def-picker-title" data-i18n="conAddDefTitle">Add Definition</h3>
-        <button id="con-def-picker-close-btn" data-bev-890="1" data-hover-help="Close"
-          data-i18n-help="btnClose"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
-      </div>
-      <div id="con-def-picker-body">
-        <div id="con-def-picker-word-badge"></div>
-        <div id="con-def-picker-hint" data-i18n="conAddDefHint">Choose which meanings to add to the note.</div>
-        <div id="con-def-picker-list"></div>
-      </div>
-      <div id="con-def-picker-footer">
-        <button class="cwdb-btn-outline" data-bev-891="1" data-i18n="conSelectAll">Select
-          all</button>
-        <button class="cwdb-btn-outline" data-bev-892="1" data-i18n="btnClearAll">Clear all</button>
-        <button class="cwdb-btn" id="con-def-picker-confirm-btn" data-bev-893="1"
-          data-i18n="conAddSelected">Add Selected</button>
-        <button class="cwdb-btn-outline" data-bev-894="1" data-i18n="btnCancel">Cancel</button>
-      </div>
-    </div>
-  </div>
-  <!-- Constellation: Translation picker -->
-  <div id="con-trans-picker-overlay" data-bev-895="1">
-    <div id="con-trans-picker-modal">
-      <div id="con-trans-picker-header">
-        <h3 data-i18n="conTransTitle">( ) Translation</h3>
-        <button id="con-trans-picker-close-btn" data-bev-896="1" data-hover-help="Close"
-          data-i18n-help="btnClose"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
-      </div>
-      <div id="con-trans-picker-body">
-        <div id="con-trans-picker-word-badge"></div>
-        <div id="con-trans-picker-hint" data-i18n="conTransHint">Choose which translation(s) to show below the word.
-        </div>
-        <div id="con-trans-picker-list"></div>
-      </div>
-      <div id="con-trans-picker-footer">
-        <button class="cwdb-btn-outline" data-bev-897="1" data-i18n="conSelectAll">Select
-          all</button>
-        <button class="cwdb-btn-outline" data-bev-898="1" data-i18n="btnClearAll">Clear all</button>
-        <button class="cwdb-btn" id="con-trans-picker-confirm-btn" data-bev-899="1"
-          data-i18n="conShowSelected">Show
-          Selected</button>
-        <button class="cwdb-btn-outline" data-bev-900="1" data-i18n="btnCancel">Cancel</button>
-      </div>
-    </div>
-  </div>
-  <!-- Constellation: Related-word picker -->
   <!-- ============================================================ -->
-  <!-- WORD NETWORK MODAL -->
+  <!-- UNIFIED VOCABULARY & RELATIONS HUB MODAL -->
   <!-- ============================================================ -->
-  <div id="con-network-overlay" data-bev-901="1">
-    <div id="con-network-modal">
-      <div id="con-network-header">
-        <div style="display:flex;flex-direction:column;gap:2px;">
-          <span style="font-size:0.65rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#888;"
-            data-i18n="conNetworkTitle">Word
-            Network</span>
-          <span id="con-network-word-badge" style="font-size:1rem;font-weight:800;color:#111;"></span>
-        </div>
-        <button id="con-network-close-btn" data-bev-902="1" data-hover-help="Close"
-          data-i18n-help="btnClose"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
-      </div>
-      <div id="con-network-body">
-        <div id="con-network-categories"></div>
-        <div id="con-network-depth-row">
-          <span class="con-network-depth-label" data-i18n="conNetworkLevels">Levels</span>
-          <div id="con-network-depth-btns">
-            <button class="con-network-depth-btn active" data-depth="1" data-bev-903="1">1</button>
-            <button class="con-network-depth-btn" data-depth="2" data-bev-904="1">2</button>
-            <button class="con-network-depth-btn" data-depth="3" data-bev-905="1">3</button>
+  <div id="con-vocab-hub-overlay">
+    <div id="con-vocab-hub-modal" role="dialog" aria-modal="true" aria-labelledby="con-vocab-hub-title">
+      <div id="con-vocab-hub-header">
+        <div id="con-vocab-hub-header-left">
+          <img src="../assets/icons/nodes.svg" class="btn-icon" alt="" />
+          <div id="con-vocab-hub-title-wrap">
+            <h3 id="con-vocab-hub-title" data-i18n="conCtxVocabTitle">Vocabulary & Relations</h3>
+            <span id="con-vocab-hub-word-badge"></span>
           </div>
-          <span id="con-network-depth-warning" style="display:none;font-size:0.7rem;color:#b45309;"> many nodes
-            possible</span>
+        </div>
+        <button id="con-vocab-hub-close-btn" type="button" data-hover-help="Close" data-i18n-help="btnClose">
+          <img src="../assets/icons/close.svg" class="btn-icon" alt="" />
+        </button>
+      </div>
+      <div id="con-vocab-hub-tabs" role="tablist">
+        <button type="button" class="con-vocab-hub-tab" data-hub-tab="synonyms" role="tab" aria-selected="false">
+          <img src="../assets/icons/syn.svg" class="btn-icon" alt="" />
+          <span data-i18n="conVocabTabSynonyms">Synonyms</span>
+          <span class="con-vocab-hub-tab-count is-zero">0</span>
+        </button>
+        <button type="button" class="con-vocab-hub-tab" data-hub-tab="antonyms" role="tab" aria-selected="false">
+          <img src="../assets/icons/ant.svg" class="btn-icon" alt="" />
+          <span data-i18n="conVocabTabAntonyms">Antonyms</span>
+          <span class="con-vocab-hub-tab-count is-zero">0</span>
+        </button>
+        <button type="button" class="con-vocab-hub-tab" data-hub-tab="definition" role="tab" aria-selected="false">
+          <img src="../assets/icons/book.svg" class="btn-icon" alt="" />
+          <span data-i18n="conVocabTabDefinition">Definition</span>
+          <span class="con-vocab-hub-tab-count is-zero">0</span>
+        </button>
+        <button type="button" class="con-vocab-hub-tab" data-hub-tab="etymology" role="tab" aria-selected="false">
+          <img src="../assets/icons/history.svg" class="btn-icon" alt="" />
+          <span data-i18n="conVocabTabEtymology">Etymology</span>
+          <span class="con-vocab-hub-tab-count is-zero">0</span>
+        </button>
+        <button type="button" class="con-vocab-hub-tab" data-hub-tab="translation" role="tab" aria-selected="false">
+          <img src="../assets/icons/globe.svg" class="btn-icon" alt="" />
+          <span data-i18n="conVocabTabTranslation">Translation</span>
+          <span class="con-vocab-hub-tab-count is-zero">0</span>
+        </button>
+        <button type="button" class="con-vocab-hub-tab" data-hub-tab="ipa" role="tab" aria-selected="false">
+          <img src="../assets/icons/volume.svg" class="btn-icon" alt="" />
+          <span data-i18n="conVocabTabIpa">IPA</span>
+          <span class="con-vocab-hub-tab-count is-zero">0</span>
+        </button>
+        <button type="button" class="con-vocab-hub-tab" data-hub-tab="network" role="tab" aria-selected="false">
+          <img src="../assets/icons/nodes.svg" class="btn-icon" alt="" />
+          <span data-i18n="conVocabTabNetwork">Network</span>
+          <span class="con-vocab-hub-tab-count is-zero">0</span>
+        </button>
+      </div>
+      <div id="con-vocab-hub-panels">
+        <!-- Definition panel -->
+        <div id="con-def-picker-modal" class="con-vocab-hub-panel" data-hub-panel="def" role="tabpanel">
+          <div id="con-def-picker-header" class="con-vocab-hub-hidden-meta">
+            <h3 id="con-def-picker-title" data-i18n="conAddDefTitle">Add Definition</h3>
+            <button id="con-def-picker-close-btn" data-bev-890="1" type="button"></button>
+          </div>
+          <div id="con-def-picker-body">
+            <div id="con-def-picker-word-badge" class="con-vocab-hub-hidden-meta"></div>
+            <div id="con-def-picker-hint" data-i18n="conAddDefHint">Choose which meanings to add to the note.</div>
+            <div id="con-def-picker-list"></div>
+          </div>
+        </div>
+        <!-- Translation / Etymology / IPA panel -->
+        <div id="con-trans-picker-modal" class="con-vocab-hub-panel" data-hub-panel="trans" role="tabpanel">
+          <div id="con-trans-picker-header" class="con-vocab-hub-hidden-meta">
+            <h3 data-i18n="conTransTitle">( ) Translation</h3>
+            <button id="con-trans-picker-close-btn" data-bev-896="1" type="button"></button>
+          </div>
+          <div id="con-trans-picker-body">
+            <div id="con-trans-picker-word-badge" class="con-vocab-hub-hidden-meta"></div>
+            <div id="con-trans-picker-hint" data-i18n="conTransHint">Choose which translation(s) to show below the word.</div>
+            <div id="con-trans-picker-list"></div>
+          </div>
+        </div>
+        <!-- Word Network panel -->
+        <div id="con-network-modal" class="con-vocab-hub-panel" data-hub-panel="network" role="tabpanel">
+          <div id="con-network-header" class="con-vocab-hub-hidden-meta">
+            <span data-i18n="conNetworkTitle">Word Network</span>
+            <span id="con-network-word-badge"></span>
+            <button id="con-network-close-btn" data-bev-902="1" type="button"></button>
+          </div>
+          <div id="con-network-body">
+            <div id="con-network-categories"></div>
+            <div id="con-network-depth-row">
+              <span class="con-network-depth-label" data-i18n="conNetworkLevels">Levels</span>
+              <div id="con-network-depth-btns">
+                <button class="con-network-depth-btn active" data-depth="1" data-bev-903="1">1</button>
+                <button class="con-network-depth-btn" data-depth="2" data-bev-904="1">2</button>
+                <button class="con-network-depth-btn" data-depth="3" data-bev-905="1">3</button>
+              </div>
+              <span id="con-network-depth-warning" style="display:none;font-size:0.7rem;color:#b45309;">many nodes possible</span>
+            </div>
+          </div>
+        </div>
+        <!-- Synonyms / Antonyms panel -->
+        <div id="con-rel-picker-modal" class="con-vocab-hub-panel" data-hub-panel="rel" role="tabpanel">
+          <div id="con-rel-picker-header" class="con-vocab-hub-hidden-meta">
+            <h3 id="con-rel-picker-title" data-i18n="conAddSynonymsTitle">Add Synonyms</h3>
+            <button id="con-rel-picker-close-btn" data-bev-909="1" type="button"></button>
+          </div>
+          <div id="con-rel-picker-body">
+            <div id="con-rel-picker-word-badge" class="con-vocab-hub-hidden-meta"></div>
+            <div id="con-rel-picker-list"></div>
+          </div>
         </div>
       </div>
-      <div id="con-network-footer">
-        <button class="cwdb-btn" data-bev-906="1" data-i18n="conNetworkSpawnBtn">Spawn Network</button>
-        <button class="cwdb-btn-outline" data-bev-907="1" data-i18n="btnCancel">Cancel</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="con-rel-picker-overlay" data-bev-908="1">
-    <div id="con-rel-picker-modal">
-      <div id="con-rel-picker-header">
-        <h3 id="con-rel-picker-title" data-i18n="conAddSynonymsTitle">Add Synonyms</h3>
-        <button id="con-rel-picker-close-btn" data-bev-909="1" data-hover-help="Close"
-          data-i18n-help="btnClose"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
-      </div>
-      <div id="con-rel-picker-body">
-        <div id="con-rel-picker-word-badge"></div>
-        <div id="con-rel-picker-list"></div>
-      </div>
-      <div id="con-rel-picker-footer">
-        <button class="cwdb-btn-outline" data-bev-910="1" data-i18n="conSelectAll">Select
-          all</button>
-        <button class="cwdb-btn-outline" data-bev-911="1" data-i18n="btnClearAll">Clear all</button>
-        <button class="cwdb-btn" data-bev-912="1" data-i18n="conAddSelected">Add Selected</button>
-        <button class="cwdb-btn-outline" data-bev-913="1" data-i18n="btnCancel">Cancel</button>
+      <div id="con-vocab-hub-footer">
+        <div id="con-def-picker-footer" class="con-vocab-hub-footer-slot" data-hub-footer="def">
+          <button class="cwdb-btn-outline" data-bev-891="1" data-i18n="conSelectAll">Select all</button>
+          <button class="cwdb-btn-outline" data-bev-892="1" data-i18n="btnClearAll">Clear all</button>
+          <button class="cwdb-btn" id="con-def-picker-confirm-btn" data-bev-893="1" data-i18n="conAddSelected">Add Selected</button>
+          <button class="cwdb-btn-outline" data-bev-894="1" data-i18n="btnCancel">Cancel</button>
+        </div>
+        <div id="con-trans-picker-footer" class="con-vocab-hub-footer-slot" data-hub-footer="trans">
+          <button class="cwdb-btn-outline" data-bev-897="1" data-i18n="conSelectAll">Select all</button>
+          <button class="cwdb-btn-outline" data-bev-898="1" data-i18n="btnClearAll">Clear all</button>
+          <button class="cwdb-btn" id="con-trans-picker-confirm-btn" data-bev-899="1" data-i18n="conShowSelected">Show Selected</button>
+          <button class="cwdb-btn-outline" data-bev-900="1" data-i18n="btnCancel">Cancel</button>
+        </div>
+        <div id="con-network-footer" class="con-vocab-hub-footer-slot" data-hub-footer="network">
+          <button class="cwdb-btn" data-bev-906="1" data-i18n="conNetworkSpawnBtn">Spawn Network</button>
+          <button class="cwdb-btn-outline" data-bev-907="1" data-i18n="btnCancel">Cancel</button>
+        </div>
+        <div id="con-rel-picker-footer" class="con-vocab-hub-footer-slot" data-hub-footer="rel">
+          <button class="cwdb-btn-outline" data-bev-910="1" data-i18n="conSelectAll">Select all</button>
+          <button class="cwdb-btn-outline" data-bev-911="1" data-i18n="btnClearAll">Clear all</button>
+          <button class="cwdb-btn" data-bev-912="1" data-i18n="conAddSelected">Add Selected</button>
+          <button class="cwdb-btn-outline" data-bev-913="1" data-i18n="btnCancel">Cancel</button>
+        </div>
       </div>
     </div>
   </div>
@@ -7109,6 +7143,7 @@
   </div>
   <script src="../js/board/board-premade-library.js"></script>
   <script src="../js/board/board-welcome-showcase.js"></script>
+  <script src="../js/board/board-vocab-hub.js"></script>
   <script src="../js/board/board-main.js"></script>
   <script src="../js/board/board-events.js"></script>
   <script src="../js/board/board-wordbank-import.js"></script>

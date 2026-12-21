@@ -134,6 +134,9 @@
       }
     }
     _syncActiveStates();
+    if (global.AiStudioApp && typeof global.AiStudioApp.updateInputWordCount === 'function') {
+      global.AiStudioApp.updateInputWordCount();
+    }
     qIn.focus();
   }
 

@@ -528,11 +528,12 @@
         const prompt = Analyzer.buildAiConflictPrompt(chunk, b.S?.typeKey);
         const res = await global.SlmService.generateJson({
           prompt,
-          maxTokens: 600,
+          expectObject: true,
+          maxNewTokens: 600,
           temperature: 0.1
         });
         if (res && res.ok) {
-          const parsed = Analyzer.parseAiConflictResponse(res.json || res.text);
+          const parsed = Analyzer.parseAiConflictResponse(res.data || res.rawText);
           Object.keys(parsed).forEach(gid => {
             STATE.aiSuggestions[gid] = parsed[gid];
             analyzedCount++;

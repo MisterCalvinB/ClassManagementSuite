@@ -317,7 +317,8 @@
       { value: 'table_completion', label: _t('tcTypeTable', 'Table Completion') },
       { value: 'odd_one_out', label: _t('tcTypeOddOneOut', 'Odd One Out') },
       { value: 'reading_comprehension', label: _t('tcTypeReading', 'Reading Comprehension') },
-      { value: 'composition', label: _t('tcTypeComposition', 'Composition / Essay') }
+      { value: 'composition', label: _t('tcTypeComposition', 'Composition / Essay') },
+      { value: 'picture_description', label: _t('tcTypePictureDesc', 'Picture Description') }
     ];
 
     global.AiGeneratorModal.open({
@@ -450,16 +451,16 @@
           cloze: '{items:[{text:"word [blank]"}]}',
           open_question: '{items:[{prompt,sampleAnswer,points}]}',
           matching: '{pairs:[{left,right}]}',
-          transformation: '{items:[{source,keyword,target,sampleAnswer}]}',
-          translation: '{items:[{source,sampleAnswer,points}]}',
+          transformation: '{items:[{original,keyword,targetPrefix,targetSuffix,solution}]}',
+          translation: '{items:[{sourceText,modelTranslation,allocatedLines}]}',
           table_completion: '{headers:[],rows:[[]]}',
           odd_one_out: '{items:[{words:[],intruder,justificationKey}]}',
           reading_comprehension: '{passageTitle,passageText,subQuestions:[{prompt,solution,points}]}',
-          composition: '{prompt,minWords,maxWords,sampleAnswer}',
+          composition: '{prompt,targetWordCount}',
           picture_description: '{items:[{prompt,imageCaption,lineCount,points}]}'
         };
 
-        var systemPrompt = 'You are an expert educational assessment designer. Output strictly valid JSON in ' + langName + '.';
+        var systemPrompt = 'You are an expert educational assessment designer. Output strictly valid JSON in ' + langName + '. Keep all JSON keys in English exactly as specified. Base comprehension questions ONLY on the provided source material; do not invent facts.';
         if (global.SlmService && typeof global.SlmService.resolveSystemPrompt === 'function') {
           var customSys = String(global.SlmService.resolveSystemPrompt('test-creator') || '').trim();
           if (customSys) systemPrompt += '\n\nAdditional teacher instructions:\n' + customSys;
@@ -472,7 +473,7 @@
             'Generate 1 test exercise of type "' + exType + '" in ' + langName + ' on topic: "' + (values.topic || 'Assessment') + '".',
             values.level ? ('Target level: ' + values.level) : '',
             ctxLines.length ? ('Context:\n' + ctxLines.join('\n')) : '',
-            trimmedSource ? ('Source material:\n' + trimmedSource) : '',
+            trimmedSource ? ('Source material (base questions only on this text):\n"""\n' + trimmedSource + '\n"""') : '',
             isStructure
               ? 'STRUCTURE ONLY: Return JSON object { "type": "' + exType + '", "title": string, "instructions": string, "points": number }. Do NOT generate questions or items.'
               : 'Include ' + itemCnt + ' items inside "content" matching "' + exType + '": ' + typeSchema + '. Return JSON { "type": "' + exType + '", "title": string, "instructions": string, "points": number, "content": object }.'
@@ -488,10 +489,10 @@
           'Create ' + exCnt + ' varied exercises whose points sum to ' + ptsTotal + '.',
           'Allowed exercise types: ' + SUPPORTED_TYPES.join(', ') + '.',
           ctxLines.length ? ('Context:\n' + ctxLines.join('\n')) : '',
-          trimmedSource ? ('Source material:\n' + trimmedSource) : '',
+          trimmedSource ? ('Source material (base questions only on this text):\n"""\n' + trimmedSource + '\n"""') : '',
           isStructure
             ? 'STRUCTURE ONLY: Return JSON object { "title": string, "scope": string, "exercises": [ { "type": string, "title": string, "instructions": string, "points": number } ] }. Do NOT generate individual questions or items.'
-            : 'Return JSON object { "title": string, "scope": string, "exercises": [ { "type": string, "title": string, "instructions": string, "points": number, "content": object } ] } with 2-4 items per exercise. Content schemas: mcq:{questions:[{prompt,options,correctIndices,points}]}, cloze:{items:[{text}]}, open_question:{items:[{prompt,sampleAnswer}]}, matching:{pairs:[{left,right}]}, transformation:{items:[{source,keyword,target}]}, translation:{items:[{source,sampleAnswer}]}, odd_one_out:{items:[{words,intruder}]}, reading_comprehension:{passageTitle,passageText,subQuestions:[{prompt,solution}]}.'
+            : 'Return JSON object { "title": string, "scope": string, "exercises": [ { "type": string, "title": string, "instructions": string, "points": number, "content": object } ] } with 2-4 items per exercise. Content schemas: mcq:{questions:[{prompt,options,correctIndices,points}]}, cloze:{items:[{text}]}, open_question:{items:[{prompt,sampleAnswer}]}, matching:{pairs:[{left,right}]}, transformation:{items:[{original,keyword,targetPrefix,targetSuffix,solution}]}, translation:{items:[{sourceText,modelTranslation,allocatedLines}]}, table_completion:{headers:[],rows:[[]]}, odd_one_out:{items:[{words,intruder,justificationKey}]}, reading_comprehension:{passageTitle,passageText,subQuestions:[{prompt,solution,points}]}, composition:{prompt,targetWordCount}, picture_description:{items:[{prompt,imageCaption,lineCount,points}]}.'
         ].filter(Boolean).join('\n');
 
         return { systemPrompt: systemPrompt, userPrompt: userPromptFull, expectObject: true, maxNewTokens: isStructure ? 600 : 1500, truncationNotice: truncNotice };

@@ -1309,28 +1309,7 @@
 
     if (_state.activeIdx !== match.chIdx) {
       _state.activeIdx = match.chIdx;
-      var step1ListEl = document.getElementById('epub-ch-step1-list');
-    if (step1ListEl) {
-      step1ListEl.addEventListener('click', function (e) {
-        var item = e.target.closest('.epub-ch-item[data-step1-ch-idx]');
-        if (!item) return;
-        var idx = Number(item.getAttribute('data-step1-ch-idx'));
-        if (isNaN(idx) || !_state.chapters[idx]) return;
-        _state.activeIdx = idx;
-        var prev = step1ListEl.querySelector('.epub-ch-item.active');
-        if (prev) prev.classList.remove('active');
-        item.classList.add('active');
-        if (els.list) {
-          var prev2 = els.list.querySelector('.epub-ch-item.active');
-          if (prev2) prev2.classList.remove('active');
-          var next2 = els.list.querySelector('.epub-ch-item[data-ch-idx="' + idx + '"]');
-          if (next2) next2.classList.add('active');
-        }
-        updateSummaryAndEditor();
-      });
-    }
-
-    if (els.list) {
+      if (els.list) {
         var prev = els.list.querySelector('.epub-ch-item.active');
         if (prev) prev.classList.remove('active');
         var next = els.list.querySelector('.epub-ch-item[data-ch-idx="' + match.chIdx + '"]');
@@ -1390,7 +1369,7 @@
     try {
       var res = await root.SlmService.generateText({
         systemPrompt: 'You are a JavaScript RegExp generator. Output ONLY a single valid JavaScript regex literal like /pattern/flags (for example /^(?:PART|Part)\\s+[IVXLCDM]+/im). No explanation, no markdown, no extra text.',
-        userPrompt: 'Create a JavaScript regex to match: ' + desc,
+        userPrompt: 'Create a JavaScript regex to match:\n"""\n' + desc + '\n"""',
         temperature: 0.1,
         doSample: false,
         maxNewTokens: 96,
@@ -1401,6 +1380,11 @@
       }
       var literal = extractRegexLiteral(res.text);
       if (!literal) throw new Error('Could not parse regex from AI output');
+      // Guard against obvious catastrophic backtracking (nested quantifiers like (a+)+ or (.*)*)
+      var bodyOnly = literal.replace(/^\/|\/[gimsuy]*$/g, '');
+      if (bodyOnly.length > 180 || /\([^)]*[+*][^)]*\)[+*]|\([^)]*\|[^)]*\)[+*]{2,}/.test(bodyOnly)) {
+        throw new Error('AI regex rejected as potentially unsafe (nested quantifiers or too long).');
+      }
       buildSearchRegex(literal, true); // validate
 
       _state.lastAiRegex = literal;

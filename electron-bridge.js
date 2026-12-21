@@ -2265,6 +2265,11 @@
       var api = getDesktopApi();
       return (api && typeof api.onTtsDownloadProgress === 'function') ? api.onTtsDownloadProgress(callback) : () => {};
     },
+    onTtsSpeakSelection(callback) {
+      if (!isElectron()) return () => {};
+      var api = getDesktopApi();
+      return (api && typeof api.onTtsSpeakSelection === 'function') ? api.onTtsSpeakSelection(callback) : () => {};
+    },
     async slmGetStudioConfig() {
       if (!isElectron()) {
         try {

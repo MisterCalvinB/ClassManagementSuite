@@ -886,6 +886,16 @@ const exposedApi = {
       try { ipcRenderer.removeListener('tts:download-progress', listener); } catch (_) {}
     };
   },
+  onTtsSpeakSelection(callback) {
+    if (!ipcRenderer || typeof ipcRenderer.on !== 'function') return () => {};
+    const listener = (_event, data) => {
+      try { callback(data); } catch (e) { console.error('TTS speak selection listener error:', e); }
+    };
+    ipcRenderer.on('tts:speak-selection', listener);
+    return () => {
+      try { ipcRenderer.removeListener('tts:speak-selection', listener); } catch (_) {}
+    };
+  },
   llamaGetStatus() {
     return invoke('llama:get-status');
   },

@@ -960,7 +960,12 @@
           });
         }
 
-        document.getElementById('con-rel-picker-overlay').classList.add('active');
+        if (window.BoardVocabHub && typeof window.BoardVocabHub.activate === 'function') {
+          window.BoardVocabHub.activate(relation === 'antonyms' ? 'antonyms' : 'synonyms', node, wordStr);
+        } else {
+          const relOverlay = document.getElementById('con-rel-picker-overlay');
+          if (relOverlay) relOverlay.classList.add('active');
+        }
       }
 
       window.conRelPickerClose = function () {
@@ -971,7 +976,11 @@
         _conRelPickerRelation = null;
         _conRelPickerWords = [];
         _conRelPickerAiSet = new Set();
-        document.getElementById('con-rel-picker-overlay').classList.remove('active');
+        const relOverlay = document.getElementById('con-rel-picker-overlay');
+        if (relOverlay) relOverlay.classList.remove('active');
+        if (window.BoardVocabHub && !window.BoardVocabHub.isSwitching()) {
+          window.BoardVocabHub.close();
+        }
       };
 
       window.conRelPickerConfirm = function () {
@@ -1023,11 +1032,8 @@
           el.style.left = nx + 'px';
           el.style.top = ny + 'px';
           conApplyDefaultWordFontSize(el);
-          if (relation === 'synonyms') {
-            el.style.borderColor = '#4a9e4a';
-          } else {
-            el.style.borderColor = '#b94040';
-          }
+          const relColor = relation === 'synonyms' ? '#4a9e4a' : '#b94040';
+          el.style.borderColor = relColor;
           brd.appendChild(el);
           conNodes.push({
             id, el, x: nx, y: ny,
@@ -1036,7 +1042,7 @@
             sourceWord: node.baseWord || (node.el && node.el.textContent.trim()) || '', relation
           });
           conAttachNodeEvents(id, el);
-          conAddEdge(node.id, id);
+          conAddEdge(node.id, id, 'none', relColor);
         });
       };
 
@@ -1258,16 +1264,25 @@
           container.appendChild(row);
         });
 
-        document.getElementById('con-network-overlay').classList.add('active');
+        if (window.BoardVocabHub && typeof window.BoardVocabHub.activate === 'function') {
+          window.BoardVocabHub.activate('network', node, wordStr);
+        } else {
+          const netOverlay = document.getElementById('con-network-overlay');
+          if (netOverlay) netOverlay.classList.add('active');
+        }
       };
 
       window.conNetworkClose = function () {
         if (window.BoardAiPickers && typeof window.BoardAiPickers.abortActive === 'function') {
           window.BoardAiPickers.abortActive();
         }
-        document.getElementById('con-network-overlay').classList.remove('active');
+        const netOverlay = document.getElementById('con-network-overlay');
+        if (netOverlay) netOverlay.classList.remove('active');
         _conNetworkNodeId = null;
         _conNetworkSourceTarget = null;
+        if (window.BoardVocabHub && !window.BoardVocabHub.isSwitching()) {
+          window.BoardVocabHub.close();
+        }
       };
 
       window.conNetworkSetDepth = function (d) {
@@ -1412,6 +1427,7 @@
             el.id = newId;
             el.style.left = nx + 'px';
             el.style.top = ny + 'px';
+            if (item.cat && item.cat.color) el.style.borderColor = item.cat.color;
             conApplyDefaultWordFontSize(el);
             if (window._bcNodeFontFamily) el.style.fontFamily = window._bcNodeFontFamily;
             brd.appendChild(el);
@@ -1459,15 +1475,25 @@
       function conGetTranslationChoices(dbEntries) {
         const choices = [];
         const seen = new Set();
+        const langDefs = [
+          { field: 'french', label: 'FR', get: e => e.french || e.translation },
+          { field: 'german', label: 'DE', get: e => e.german },
+          { field: 'italian', label: 'IT', get: e => e.italian }
+        ];
         dbEntries.forEach(e => {
-          const raw = e.french || e.translation;
-          if (!raw) return;
-          const items = Array.isArray(raw) ? raw : [raw];
-          items.forEach(item => {
-            const val = String(item).trim();
-            if (!val || seen.has(val.toLowerCase())) return;
-            seen.add(val.toLowerCase());
-            choices.push({ text: val, label: 'FR' });
+          if (!e) return;
+          langDefs.forEach(({ field, label, get }) => {
+            const raw = get(e);
+            if (!raw) return;
+            const items = Array.isArray(raw) ? raw : [raw];
+            items.forEach(item => {
+              const val = String(item || '').trim();
+              if (!val) return;
+              const dedupeKey = field + ':' + val.toLowerCase();
+              if (seen.has(dedupeKey)) return;
+              seen.add(dedupeKey);
+              choices.push({ text: val, label, field });
+            });
           });
         });
         return choices;
@@ -1561,7 +1587,7 @@
           conNodes.push(child);
           conRenderNodeLabel(child);
           conAttachNodeEvents(id, el);
-          conAddEdge(node.id, id);
+          conAddEdge(node.id, id, 'none', stroke);
           created++;
         });
 
@@ -1612,7 +1638,7 @@
           ? meta.decomposedTerms
           : groups.map(g => g.term);
 
-        const overlay = document.getElementById('con-trans-picker-overlay');
+        const overlay = document.getElementById('con-trans-picker-overlay') || document.getElementById('con-vocab-hub-overlay');
         const titleEl = document.querySelector('#con-trans-picker-header h3');
         const badge = document.getElementById('con-trans-picker-word-badge');
         const hint = document.getElementById('con-trans-picker-hint');
@@ -1705,7 +1731,11 @@
           });
         }
 
-        overlay.classList.add('active');
+        if (window.BoardVocabHub && typeof window.BoardVocabHub.activate === 'function') {
+          window.BoardVocabHub.activate(_conTransPickerMode, node, word);
+        } else {
+          overlay.classList.add('active');
+        }
       }
 
       window.conTransPickerClose = function () {
@@ -1717,6 +1747,9 @@
         _conTransPickerMode = 'translation';
         const overlay = document.getElementById('con-trans-picker-overlay');
         if (overlay) overlay.classList.remove('active');
+        if (window.BoardVocabHub && !window.BoardVocabHub.isSwitching()) {
+          window.BoardVocabHub.close();
+        }
       };
 
       window.conTransPickerSelectAll = function () {
@@ -3301,6 +3334,10 @@
 
           // 5. Close transient sub-popups
           if (typeof window.conCloseNoteConvertModal === 'function') window.conCloseNoteConvertModal();
+          if (window.BoardVocabHub && typeof window.BoardVocabHub.isOpen === 'function' && window.BoardVocabHub.isOpen()) {
+            window.BoardVocabHub.close();
+            return;
+          }
           if (typeof window.conRelPickerClose === 'function') window.conRelPickerClose();
           if (typeof window.conDefPickerClose === 'function') window.conDefPickerClose();
           if (typeof window.conTransPickerClose === 'function') window.conTransPickerClose();

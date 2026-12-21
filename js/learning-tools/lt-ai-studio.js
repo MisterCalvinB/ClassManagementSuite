@@ -46,8 +46,8 @@
     if (global.i18n && typeof global.i18n.getLang === 'function') {
       lang = global.i18n.getLang() || 'en';
     }
-    var map = { en: 'English', fr: 'French', de: 'German', it: 'Italian' };
-    return map[lang] || 'English';
+    var map = { en: 'French', fr: 'French', de: 'German', it: 'Italian' };
+    return map[lang] || 'French';
   }
 
   function _getActiveFilteredWords(limit) {
@@ -401,7 +401,8 @@
           { role: 'system', content: spec.system },
           { role: 'user', content: spec.user }
         ],
-        temperature: 0.35,
+        temperature: 0.2,
+        enableThinking: false,
         maxNewTokens: spec.maxTokens || 512,
         stopOnJsonComplete: true,
         signal: _abortController ? _abortController.signal : undefined,

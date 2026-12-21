@@ -216,10 +216,33 @@
 
         if (source) {
           var loaded = (new Function(source + '\n; return (typeof vocabBank !== "undefined" ? vocabBank : []);'))();
-          global.vocabBank = Array.isArray(loaded) ? loaded : [];
+          var baseEntries = Array.isArray(loaded) ? loaded : [];
           if (global.WordbankSchema && typeof global.WordbankSchema.normalizeWordbankArray === 'function') {
-            global.WordbankSchema.normalizeWordbankArray(global.vocabBank, { inPlace: true });
+            global.WordbankSchema.normalizeWordbankArray(baseEntries, { inPlace: true });
           }
+          // Preserve any custom/local entries that were already pushed into global.vocabBank
+          var prevEntries = Array.isArray(global.vocabBank) ? global.vocabBank : [];
+          if (prevEntries.length) {
+            var baseKeySet = new Set();
+            for (var bi = 0; bi < baseEntries.length; bi++) {
+              var be = baseEntries[bi];
+              if (!be) continue;
+              if (!be._source) be._source = 'worddb';
+              if (!Array.isArray(be._sources)) be._sources = [be._source];
+              if (be.word) baseKeySet.add(String(be.word).toLowerCase());
+            }
+            for (var pi = 0; pi < prevEntries.length; pi++) {
+              var pe = prevEntries[pi];
+              if (!pe || !pe.word) continue;
+              var isNonWordDb = (pe._source && pe._source !== 'worddb') ||
+                (Array.isArray(pe._sources) && pe._sources.some(function (s) { return s && s !== 'worddb'; }));
+              if (isNonWordDb || !baseKeySet.has(String(pe.word).toLowerCase())) {
+                baseEntries.push(pe);
+                baseKeySet.add(String(pe.word).toLowerCase());
+              }
+            }
+          }
+          global.vocabBank = baseEntries;
         } else if (!Array.isArray(global.vocabBank)) {
           global.vocabBank = [];
         }

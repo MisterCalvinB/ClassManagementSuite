@@ -52,6 +52,14 @@
     if (!Array.isArray(window.vocabBank)) window.vocabBank = [];
 
     async function ensureWordDbLoaded() {
+      // Delegate to board-bootstrap.js single source of truth so concurrent loaders
+      // cannot race and overwrite custom databases merged into window.vocabBank.
+      if (global.Board && global.Board.bootstrap && typeof global.Board.bootstrap.ensureWordDbLoaded === 'function') {
+        return global.Board.bootstrap.ensureWordDbLoaded();
+      }
+      if (typeof window.ensureWordDbLoaded === 'function' && window.ensureWordDbLoaded !== ensureWordDbLoaded) {
+        return window.ensureWordDbLoaded();
+      }
       if (_wordDbLoadPromise) return _wordDbLoadPromise;
 
       _wordDbLoadPromise = (async () => {
@@ -3277,6 +3285,8 @@
           if (w.level && !existing.level) existing.level = w.level;
           if (w.translation && !existing.translation) existing.translation = w.translation;
           if (w.french && !existing.french) existing.french = w.french;
+          if (w.german && !existing.german) existing.german = w.german;
+          if (w.italian && !existing.italian) existing.italian = w.italian;
         } else {
           vocabBank.push(w);
         }
@@ -3286,6 +3296,14 @@
     let _customDbInitPromise = null;
 
     async function initCustomDatabases() {
+      // Wait for main wordDb.js load before indexing/merging so it cannot overwrite custom entries.
+      try {
+        if (global.Board && global.Board.bootstrap && typeof global.Board.bootstrap.ensureWordDbLoaded === 'function') {
+          await global.Board.bootstrap.ensureWordDbLoaded();
+        } else if (typeof window.ensureWordDbLoaded === 'function') {
+          await window.ensureWordDbLoaded();
+        }
+      } catch (_) {}
       const wordIndex = new Map();
       vocabBank.forEach((w, idx) => {
         if (!w._source) w._source = 'worddb';
@@ -3303,9 +3321,9 @@
           const content = await Desktop.readByPath('customWordbanks', file.relativePath);
           if (!content || !content.ok || !content.content) continue;
           try {
-            const varMatch = content.content.match(/\b(?:const|let|var)\s+(\w+)\s*=\s*\[/);
+            const varMatch = content.content.match(/(?:\b(?:const|let|var)\s+(\w+)|window\.(\w+))\s*=\s*\[/);
             if (!varMatch) continue;
-            const exportVar = varMatch[1];
+            const exportVar = varMatch[1] || varMatch[2];
             let words = null;
             // Attempt fast JSON.parse first
             const s = content.content.indexOf('['), e2 = content.content.lastIndexOf(']');
@@ -3360,6 +3378,8 @@
                 if (w.theme && !existing.theme) existing.theme = w.theme;
                 if (w.translation && !existing.translation) existing.translation = w.translation;
                 if (w.french && !existing.french) existing.french = w.french;
+                if (w.german && !existing.german) existing.german = w.german;
+                if (w.italian && !existing.italian) existing.italian = w.italian;
 
                 // Check if w has distinct definitions or distinct POS
                 const getPosStr = (x) => Array.isArray(x.partOfSpeech || x.pos) ? (x.partOfSpeech || x.pos).join(',') : String(x.partOfSpeech || x.pos || '');
@@ -3414,6 +3434,22 @@
         if (typeof dictPopulateThemeFilter === 'function') dictPopulateThemeFilter();
         if (typeof conImportPopulateThemes === 'function') conImportPopulateThemes();
         if (typeof conImportPopulateSources === 'function') conImportPopulateSources();
+        if (typeof window.conRefreshAllNodeStarBtns === 'function') window.conRefreshAllNodeStarBtns();
+        if (typeof conNodes !== 'undefined' && Array.isArray(conNodes) && typeof conGetNodeDbEntry === 'function') {
+          conNodes.forEach(n => {
+            if (!n || !n.el) return;
+            const match = conGetNodeDbEntry(n);
+            if (match) {
+              n.dbWord = match.word;
+              n.el.classList.add('con-node-matched');
+            }
+          });
+        }
+        const ctxMenu = document.getElementById('con-ctx-menu');
+        if (ctxMenu && ctxMenu.classList.contains('visible') && window.conCtxNodeId && typeof window.conSyncCtxMenuWordUi === 'function') {
+          const openNode = (typeof conNodes !== 'undefined' ? conNodes : []).find(n => n && n.id === window.conCtxNodeId);
+          if (openNode) window.conSyncCtxMenuWordUi(openNode);
+        }
       })();
       return _customDbInitPromise;
     }

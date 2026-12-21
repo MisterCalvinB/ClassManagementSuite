@@ -190,7 +190,7 @@
       if (e.target === ov) closeSystemPromptManager();
     });
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && _overlay && _overlay.classList.contains('open')) {
+      if (e.key === 'Escape' && _overlay && _overlay.classList.contains('visible')) {
         closeSystemPromptManager();
       }
     });

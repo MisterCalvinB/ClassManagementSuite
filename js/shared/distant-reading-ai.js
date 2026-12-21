@@ -206,17 +206,18 @@
       ? opts.sections.slice(0, 16).map(function (s) { return s.title; }).filter(Boolean)
       : [];
 
-    var systemPrompt = 'You are a literary analyst. Output ONLY a valid JSON array with no markdown commentary or extra text.';
+    var systemPrompt = 'You are a literary analyst. Output ONLY a valid JSON array with no markdown commentary or extra text. Keep all JSON keys in English. Base themes strictly on the provided titles, keyphrases, and excerpts.';
     var userPrompt =
-      'Identify exactly ' + maxThemes + ' specific literary themes or motifs in this book ("' + bookTitle + '"). ' +
+      'Identify up to ' + maxThemes + ' literary themes or motifs grounded in the provided excerpts and keyphrases' + (bookTitle ? (' from ' + JSON.stringify(bookTitle)) : '') + '. ' +
       'Write theme labels and short descriptions in ' + langName(lang) + '. ' +
-      'For each theme, provide 6 to 10 single-word lowercase terms IN ' + langName(lang).toUpperCase() + ' that actually appear in this kind of text so we can count exact occurrences.\n' +
+      'For each theme, provide 6 to 10 single-word lowercase terms IN ' + langName(lang).toUpperCase() + ' drawn from or directly matching the provided excerpts and keyphrases so we can count exact occurrences. Do not invent plot details not present in the excerpts.\n' +
       'Return ONLY a JSON array of objects matching this schema:\n' +
       '[{"label":"Theme name","description":"One concise sentence.","terms":["word1","word2","word3"]}]\n\n' +
       (titles.length ? 'Chapter/Section titles: ' + titles.join(' | ') + '\n' : '') +
       (kpTerms.length ? 'Top statistical keyphrases: ' + kpTerms.join(', ') + '\n' : '') +
-      'Representative excerpts:\n' +
-      excerpts.map(function (ex, idx) { return '[' + (idx + 1) + '] ' + ex; }).join('\n');
+      'Representative excerpts:\n"""\n' +
+      excerpts.map(function (ex, idx) { return '[' + (idx + 1) + '] ' + ex; }).join('\n') +
+      '\n"""';
 
     onProgress(35, 'Discovering themes with local AI...');
     var response = await root.SlmService.generateText({
@@ -330,16 +331,17 @@
       onProgress(pct, 'Analyzing arc segment ' + (i + 1) + '/' + segments.length + '...');
 
       var snippet = compactSegmentSnippet(seg.text, 900);
+      var moodExample = lang === 'en' ? ' (e.g. wistful, tense, tender, bitter, hopeful)' : '';
       var prompt =
-        'Analyze segment ' + (i + 1) + ' of ' + segments.length + ' ("' + seg.label + '") from "' + bookTitle + '". ' +
-        'Write mood and summary in ' + langName(lang) + '.\n' +
+        'Analyze segment ' + (i + 1) + ' of ' + segments.length + ' (' + JSON.stringify(seg.label) + ')' + (bookTitle ? (' from ' + JSON.stringify(bookTitle)) : '') + '. ' +
+        'Write mood and summary in ' + langName(lang) + '. Keep all JSON keys in English. Do not invent plot events not present in this excerpt.\n' +
         'Return ONLY a JSON object with these keys:\n' +
         '- valence: float from -1.0 (bleak/sad/hostile) to +1.0 (warm/hopeful/joyful). Avoid 0.0 if the passage has a clear tone (e.g. melancholy = -0.35, comfort/relief = +0.35).\n' +
         '- tension: float from 0.0 (calm/reflective) to 1.0 (urgent conflict/climax).\n' +
-        '- mood: one concrete emotion adjective (e.g. wistful, tense, tender, bitter, hopeful).\n' +
+        '- mood: one concrete emotion adjective in ' + langName(lang) + moodExample + '.\n' +
         '- summary: one specific sentence about what happens or shifts in THIS excerpt only.\n' +
         '- isTurningPoint: true only if a major realization, reveal, or shift occurs.\n\n' +
-        'Excerpt:\n' + snippet;
+        'Excerpt:\n"""\n' + snippet + '\n"""';
 
       var entry = {
         index: i,
@@ -361,7 +363,7 @@
           systemPrompt: systemPrompt,
           userPrompt: prompt,
           temperature: 0.2,
-          maxNewTokens: 240,
+          maxNewTokens: 300,
           stopOnJsonComplete: true,
           enableThinking: false,
           promptDownloadIfMissing: Boolean(opts.promptDownloadIfMissing)
@@ -384,7 +386,7 @@
           var rawMood = String(obj.mood || '').trim().slice(0, 32);
           entry.mood = /^(word|mood|adjective)$/i.test(rawMood) ? '' : rawMood;
           var rawSumm = String(obj.summary || '').trim().slice(0, 220);
-          entry.summary = /one short sentence describing what shifts here/i.test(rawSumm) ? '' : rawSumm;
+          entry.summary = /one (?:short|specific) sentence (?:describing|about) what (?:happens or )?shifts/i.test(rawSumm) ? '' : rawSumm;
           entry.isTurningPoint = Boolean(obj.isTurningPoint);
         }
       } catch (err) {

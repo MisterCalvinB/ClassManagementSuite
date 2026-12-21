@@ -340,7 +340,7 @@
       ],
       schemaInstructions: [
         'Each record uses compact keys: "w", "sns", "ipa", "pos", "lvl", "thm", "reg", "rgn", "dom", "en", "fr", "de", "it", "def", "ex", "ety", "syn", "ant", "frm", "hyper", "hypo", "col", "ff", "err", "tn", "kw".',
-        '"ex" must be a natural sentence illustrating the word without using the word itself.'
+        '"ex" must be a natural sentence illustrating and using the word itself.'
       ]
     },
     quotebanks: {
@@ -363,7 +363,8 @@
         { label: 'Romantic Poetry', val: 'Wordsworth & Keats: Nature & Emotion' }
       ],
       schemaInstructions: [
-        'Each record MUST include: "quote", "author", "work", "year", "character", "theme", "context", "analysisPrompt", "tags".'
+        'Each record MUST include: "quote", "author", "theme", "explanation", "keywords".',
+        '"keywords" must be an array of short lowercase tag strings.'
       ]
     },
     dictations: {
@@ -386,8 +387,8 @@
         { label: 'Secret Garden', val: 'Discovering an Old Forgotten Garden' }
       ],
       schemaInstructions: [
-        'Each record MUST include: "title", "level", "difficulty", "text", "segments", "phoneticFocus", "grammarPoints", "wordCount".',
-        '"segments" must be an array of short audio-pause phrases (4-8 words each).'
+        'Each record MUST include: "id", "title", "level", "theme", "text".',
+        '"level" should be a CEFR level (A1-C2).'
       ]
     },
     grammarbanks: {
@@ -410,8 +411,8 @@
         { label: 'Gerund vs Infinitive', val: 'Verbs followed by Gerund vs Infinitive with meaning change' }
       ],
       schemaInstructions: [
-        'Each record MUST include: "rule", "formula", "level", "explanation", "examples", "commonMistakes", "notes".',
-        '"examples" must be an array of positive, negative, and question example sentences.'
+        'Each record MUST include: "id", "level", "topic", "category", "common_mistake", "syntax".',
+        '"syntax" must be an object containing at least "formula" (and optional "examples").'
       ]
     },
     gapfillbanks: {
@@ -434,8 +435,8 @@
         { label: 'Past Tenses', val: 'Past Simple vs Past Continuous vs Past Perfect' }
       ],
       schemaInstructions: [
-        'Each record MUST include: "sentence", "targetWord", "options", "hint", "level", "grammarTopic".',
-        'In "sentence", replace the target word with [___].'
+        'Each record MUST include: "sentence", "removedWord", "acceptedAnswers", "infinitive", "grammarType", "level".',
+        'Write "sentence" COMPLETE (do NOT insert blanks); "removedWord" must appear verbatim in "sentence".'
       ]
     },
     errorbanks: {
@@ -458,8 +459,8 @@
         { label: 'Preposition Errors', val: 'Common Misused Prepositions (discuss about, explain me)' }
       ],
       schemaInstructions: [
-        'Each record MUST include: "sentence", "correction", "errorType", "explanation", "level".',
-        '"sentence" must contain the realistic error; "correction" must be the fully corrected sentence.'
+        'Each record MUST include: "correct", "erroneous", "explanation", "category".',
+        '"erroneous" must contain the realistic error; "correct" must be the fully corrected sentence.'
       ]
     },
     sentencebanks: {
@@ -482,7 +483,8 @@
         { label: 'Cause & Effect', val: 'Complex Cause, Effect & Consequence Constructions' }
       ],
       schemaInstructions: [
-        'Each record MUST include: "sentence", "pattern", "level", "function", "tags", "translation".'
+        'Each record MUST include: "title", "part1", "part2", and optionally "part3".."part8".',
+        'Each "partN" is a sequential chunk of the sentence to reassemble in order.'
       ]
     },
     storybanks: {
@@ -505,8 +507,8 @@
         { label: 'Island Adventure', val: 'Stranded on a Deserted Scottish Island' }
       ],
       schemaInstructions: [
-        'Each record MUST include: "title", "content", "level", "genre", "wordCount", "vocabulary", "comprehensionQuestions".',
-        '"comprehensionQuestions" must be an array of 3-4 text-based questions.'
+        'Each record MUST include: "id", "title", "theme", "level", "coverEmoji", "synopsis", "stages".',
+        '"stages" must be an object mapping stage IDs (starting with "start") to stage nodes with text and choices.'
       ]
     },
     quizzes: {
@@ -529,8 +531,8 @@
         { label: 'History Milestones', val: 'Major Inventions & Historical Revolutions' }
       ],
       schemaInstructions: [
-        'Each record MUST include: "question", "options", "answerIndex", "explanation", "points", "category".',
-        '"options" must be an array of exactly 4 strings; "answerIndex" must be 0, 1, 2, or 3.'
+        'Each record MUST include: "question", "answer 1", "answer 2", "answer 3", "answer 4", "correctAnswer", "theme", "keyword".',
+        '"correctAnswer" must exactly match the text of one of "answer 1".."answer 4".'
       ]
     },
     testbanks: {
@@ -624,7 +626,7 @@
         { label: 'Exit Tickets', val: 'Formative Exit Ticket Assessment & Reflection Routines' }
       ],
       schemaInstructions: [
-        'Each record MUST include: "name", "type", "duration", "description", "pedagogicalGoal", "materials".',
+        'Each record MUST include: "id", "title", "duration", "activityTypeId", "interactionTypeId", "category", "objective", "teacherAction", "studentAction", "resources", "tags".',
         '"duration" must be an integer number of minutes (e.g. 5, 10, 15).'
       ]
     },
@@ -649,8 +651,9 @@
       ],
       schemaInstructions: [
         'Each record MUST include: "name", "minPoints", "maxPoints", "interval", "grades", "comments".',
-        '"grades" must be an array of tier labels (e.g. ["Insufficient", "Developing", "Satisfactory", "Exemplary"]).',
-        '"comments" must be an array of matching descriptive expectations for each tier.'
+        '"minPoints" must be strictly less than "maxPoints", and "interval" must be > 0.',
+        '"grades" must be an array of score levels (e.g. ["0", "1", "2", "3", "4"]).',
+        '"comments" must be an object mapping each grade level string to its descriptor text.'
       ]
     },
     scales: {
@@ -698,7 +701,7 @@
       ],
       schemaInstructions: [
         'Each record MUST include: "section", "type", "items".',
-        '"section" should be "Teacher Observations".',
+        '"section" should be "General Observations".',
         '"type" is the category name (e.g. "Oral Skills", "Effort & Behavior").',
         '"items" must be an array of 4-8 concise observation phrase strings (2-6 words each).'
       ]
@@ -712,7 +715,7 @@
       topicPlaceholder: 'e.g., Positive Learning Habits, Team Spirit & Kindness, Critical Thinking & Curiosity...',
       textLabel: 'Classroom Expectations or Reward System Rules',
       textPlaceholder: 'Paste class reward guidelines or values to convert into gamified award badges...',
-      focusPlaceholder: 'e.g., Varied positive emojis (🌟, 💡, 🤝, 🚀), balanced coefficients (+1, +2, +3), motivating labels...',
+      focusPlaceholder: 'e.g., Clear icon tokens (STAR, BOLT, HEART, SHIELD), balanced coefficients (+1, +2, +3), motivating labels...',
       defaultCount: 5,
       showCefr: false,
       defaultCefr: 'Any',
@@ -724,7 +727,7 @@
       ],
       schemaInstructions: [
         'Each record MUST include: "icon", "label", "tone", "meaning", "coefficient", "scope".',
-        '"icon" must be a single emoji or max 8 chars (e.g. "🌟", "💡", "🤝").',
+        '"icon" must be a short uppercase ASCII icon key or max 8 chars (e.g. "STAR", "IDEA", "TEAM").',
         '"tone" must be "positive" or "negative".',
         '"coefficient" must be an integer (e.g. 1, 2, 3, -1).',
         '"scope" must be "individual", "team", or "both".'
@@ -751,7 +754,7 @@
       ],
       schemaInstructions: [
         'Each record MUST include: "name", "icon", "shortcutKey", "title", "subtitle", "pictureType", "pictureAnim", "soundType", "soundVol".',
-        '"icon" must be a single emoji or valid icon name (e.g. "🤫", "💬", "👥", "🔬", "🎯").',
+        '"icon" must be a valid SVG icon key name (e.g. "volume-off", "message", "users", "flask", "target"). Do NOT output emojis.',
         '"pictureType" must be one of: "emoji", "speech_bubbles", "group_icons", "custom_url", "custom_file".',
         '"pictureAnim" must be one of: "none", "pulse", "bounce", "rotate", "shush", "bubbles".',
         '"soundType" must be one of: "none", "whitenoise", "binaural", "custom_audio".',
@@ -1208,10 +1211,14 @@
     var userPrompt = '';
     var assistantPrefix = '';
 
+    var _srcLangMap = { en: 'English', fr: 'French', de: 'German', it: 'Italian', es: 'Spanish', pt: 'Portuguese' };
+    var _srcLangCode = String((rec && (rec.sourceLanguage || rec.language || rec.lang)) || '').trim().toLowerCase().slice(0, 2);
+    var _srcLangName = _srcLangMap[_srcLangCode] || 'the same language as the word';
+
     var wantsArray = Boolean(fieldDef && fieldDef.type === 'array');
     if (fieldKey === 'ipa') {
-      systemPrompt = 'You are a precise linguistics assistant. Output ONLY the standard English IPA phonetic transcription between slashes, nothing else.';
-      userPrompt = contextBlock + 'Give the standard English IPA phonetic transcription of ' + itemLabel + '.';
+      systemPrompt = 'You are a precise linguistics assistant. Output ONLY the standard IPA phonetic transcription between slashes for ' + _srcLangName + ', or an empty string if unsure.';
+      userPrompt = contextBlock + 'Give the standard IPA phonetic transcription (' + _srcLangName + ') of ' + itemLabel + '. Do not invent phonetics if unsure.';
       assistantPrefix = '/';
     } else if (fieldKey === 'french' || fieldKey === 'german' || fieldKey === 'italian') {
       var langTitle = fieldKey.charAt(0).toUpperCase() + fieldKey.slice(1);
@@ -1224,19 +1231,19 @@
       }
     } else if (fieldKey === 'synonyms') {
       if (wantsArray) {
-        systemPrompt = 'You are a precise thesaurus assistant. Reply with ONLY 2 to 4 English synonyms separated by commas. Do NOT output themes, categories, or explanations.';
-        userPrompt = contextBlock + 'Give 2 to 4 English synonyms of ' + itemLabel + '.';
+        systemPrompt = 'You are a precise thesaurus assistant. Reply with ONLY 2 to 4 synonyms in ' + _srcLangName + ' separated by commas. Do NOT output themes, categories, or explanations.';
+        userPrompt = contextBlock + 'Give 2 to 4 synonyms in ' + _srcLangName + ' of ' + itemLabel + '.';
       } else {
-        systemPrompt = 'You are a precise thesaurus assistant. Reply with ONLY 1 single best English synonym. Do NOT output themes, categories, commas, or explanations.';
-        userPrompt = contextBlock + 'Give 1 single best English synonym of ' + itemLabel + '.';
+        systemPrompt = 'You are a precise thesaurus assistant. Reply with ONLY 1 single best synonym in ' + _srcLangName + '. Do NOT output themes, categories, commas, or explanations.';
+        userPrompt = contextBlock + 'Give 1 single best synonym in ' + _srcLangName + ' of ' + itemLabel + '.';
       }
     } else if (fieldKey === 'antonyms') {
       if (wantsArray) {
-        systemPrompt = 'You are a precise thesaurus assistant. Reply with ONLY 2 to 4 English antonyms separated by commas. Do NOT output themes, categories, or explanations.';
-        userPrompt = contextBlock + 'Give 2 to 4 English antonyms of ' + itemLabel + '.';
+        systemPrompt = 'You are a precise thesaurus assistant. Reply with ONLY 2 to 4 antonyms in ' + _srcLangName + ' separated by commas. Do NOT output themes, categories, or explanations.';
+        userPrompt = contextBlock + 'Give 2 to 4 antonyms in ' + _srcLangName + ' of ' + itemLabel + '.';
       } else {
-        systemPrompt = 'You are a precise thesaurus assistant. Reply with ONLY 1 single best English antonym. Do NOT output themes, categories, commas, or explanations.';
-        userPrompt = contextBlock + 'Give 1 single best English antonym of ' + itemLabel + '.';
+        systemPrompt = 'You are a precise thesaurus assistant. Reply with ONLY 1 single best antonym in ' + _srcLangName + '. Do NOT output themes, categories, commas, or explanations.';
+        userPrompt = contextBlock + 'Give 1 single best antonym in ' + _srcLangName + ' of ' + itemLabel + '.';
       }
     } else if (fieldKey === 'otherForms') {
       if (wantsArray) {
@@ -1254,7 +1261,7 @@
     } else if (fieldKey === 'exampleSentence') {
       userPrompt = contextBlock + 'Write 1 natural sentence using ' + itemLabel + '. Output ONLY the sentence itself; do NOT write "This is an example...".';
     } else if (fieldKey === 'etymology') {
-      userPrompt = contextBlock + 'Explain the linguistic origin (Latin, Old French, Greek, etc.) of ' + itemLabel + ' in 1 concise sentence. Start directly with the origin; do NOT write "The etymology of...".';
+      userPrompt = contextBlock + 'Explain the linguistic origin (Latin, Old French, Greek, etc.) of ' + itemLabel + ' in 1 concise sentence. If you are not sure of the origin, reply "Unknown". Start directly with the origin; do NOT write "The etymology of...".';
     } else if (fieldKey === 'level' || fieldKey === 'cefr') {
       systemPrompt = 'Reply with ONLY one CEFR level code: A1, A2, B1, B2, C1, or C2.';
       userPrompt = contextBlock + 'What is the CEFR level of ' + itemLabel + '?';
@@ -2693,7 +2700,7 @@
         '    "ipa": "əˈfek.ʃən",',
         '    "pos": "noun",',
         '    "lvl": "' + (useCefr ? cefrLevel : 'B1') + '",',
-        '    "thm": "' + (promptText || 'Topic') + '",',
+        '    "thm": ' + JSON.stringify(promptText || 'Topic') + ',',
         '    "en": "affection",',
         '    "fr": "affection",',
         '    "de": "Zuneigung",',
@@ -2713,12 +2720,12 @@
         'Rules:',
         '- Generate ' + count + ' DIFFERENT vocabulary words related to "' + (promptText || 'the topic') + '" (never use the topic itself as "w").',
         '- Never use field names or language names as values.',
-        '- "ex" must not use the target word.'
+        '- "ex" must be a natural example sentence using the target word.'
       ].join('\n');
     } else if (promptTemplate) {
       // Clean up human prompt instructions if present (e.g. "Give me a JSON array of vocabulary entries for: [PASTE WORDS HERE].")
       var cleanedTemplate = promptTemplate
-        .replace(/Give me a JSON array of [^\n]+\n?/i, '')
+        .replace(/(?:Give me|Generate) (?:a )?JSON (?:array of|for) [^\n]+\n?/i, '')
         .replace(/Return ONLY valid JSON[^\n]+\n?/i, '')
         .replace(/\[PASTE WORDS HERE\]/gi, promptText)
         .trim();
@@ -2832,7 +2839,7 @@
       var schema = options.schema || (window.S ? window.S.schema : []) || [];
       var primaryKey = mdbGetPrimaryFieldKey(typeKey);
       var LANGUAGE_NAMES = new Set(['english', 'french', 'german', 'italian', 'spanish', 'portuguese', 'russian', 'chinese', 'japanese', 'latin']);
-      var promptLower = (promptData.promptText || options.prompt || '').toLowerCase().trim();
+      var promptLower = (options.prompt || '').toLowerCase().trim();
 
       var cleanedRecords = recordsArray.filter(function (r) {
         if (!r || typeof r !== 'object' || Array.isArray(r)) return false;

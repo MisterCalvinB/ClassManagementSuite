@@ -976,10 +976,26 @@ function createLlamaServerHost(ctx) {
         await sendCompletionRequest(bodyObj);
       } catch (reqErr) {
         const sc = reqErr && reqErr.statusCode;
-        if (!abortedRequests.has(requestId) && (sc === 400 || sc === 422 || sc === 500) && (bodyObj.chat_template_kwargs || bodyObj.response_format)) {
+        if (!abortedRequests.has(requestId) && (sc === 400 || sc === 422 || sc === 500) && (bodyObj.chat_template_kwargs || bodyObj.response_format || (bodyObj.messages && bodyObj.messages.some(m => m && m.role === 'system')))) {
           const fallbackBody = Object.assign({}, bodyObj);
           delete fallbackBody.chat_template_kwargs;
           delete fallbackBody.response_format;
+          if (Array.isArray(fallbackBody.messages) && fallbackBody.messages.some(m => m && m.role === 'system')) {
+            const sysParts = [];
+            const folded = [];
+            for (const m of fallbackBody.messages) {
+              if (!m) continue;
+              if (m.role === 'system') {
+                if (m.content) sysParts.push(String(m.content).trim());
+              } else {
+                folded.push({ role: m.role, content: m.content });
+              }
+            }
+            if (sysParts.length > 0 && folded.length > 0 && folded[0].role === 'user') {
+              folded[0].content = sysParts.join('\n') + '\n\n' + String(folded[0].content || '');
+            }
+            fallbackBody.messages = folded;
+          }
           partialText = '';
           reasoningText = '';
           hasStreamedReasoning = false;

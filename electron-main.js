@@ -4793,7 +4793,7 @@ registerMediaAiIpc({
 
 const { registerTtsIpc } = require('./js/main/ipc-tts');
 registerTtsIpc({
-  app, ipcMain, fs, fsSync, path, http, https, spawn,
+  app, ipcMain, Menu, fs, fsSync, path, http, https, spawn,
   ROOT_DIR, getWritableRootDir
 });
 

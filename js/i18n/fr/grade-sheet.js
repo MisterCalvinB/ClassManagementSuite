@@ -1275,5 +1275,16 @@
   "gsAiPillDistribution": "Dispersion & réussite",
   "gsAiPillRanking": "Classement & écarts",
   "gsAiPillEquity": "Dispersion & réussite",
-  "gsAiPillPatterns": "Tendances d'observation"
+  "gsAiPillPatterns": "Tendances d'observation",
+  "gsAiFbSemLine": "Moyenne S1 : {s1} | Moyenne S2 : {s2} | Moyenne annuelle : {year}.",
+  "gsAiFbNoSem": "Aucune moyenne semestrielle disponible pour le moment.",
+  "gsAiFbTestLine": "{sem} {name} : moyenne {mean} ({graded}/{total} évalués).",
+  "gsAiFbNoTests": "Aucune évaluation notée enregistrée pour le moment.",
+  "gsAiFbDistLine": "Taux de réussite : {pass} (seuil {thresh}), médiane {median}, étendue {min}–{max}.",
+  "gsAiFbRecSupport": "Prioriser un accompagnement ciblé pour les élèves sous le seuil de réussite ({thresh}).",
+  "gsAiFbRecMaintain": "Maintenir le rythme actuel et renforcer les compétences des évaluations plus faibles.",
+  "gsAiFbRankLine": "#{rank} {name} : moyenne {mean}, médiane {median} ({graded}/{total} évalués).",
+  "gsAiFbEquityLine": "{name} : taux de réussite {pass}, étendue {min}–{max}.",
+  "gsAiFbCompareRec": "Comparer le rythme pédagogique entre {top} et {bottom} afin d'harmoniser le soutien.",
+  "gsAiFbCompareRecDefault": "Examiner les taux de réussite par classe et cibler la remédiation là où l'écart est le plus large."
 });

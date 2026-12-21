@@ -644,6 +644,31 @@ function deOpenContextMenu(items, clientX, clientY, returnFocusEl) {
   deCloseContextMenu();
   if (!Array.isArray(items) || items.length === 0) return null;
 
+  var menuItems = items.slice();
+  var selectedTxt = '';
+  try {
+    var sel = window.getSelection ? window.getSelection() : null;
+    selectedTxt = sel ? String(sel.toString() || '').trim() : '';
+  } catch (_) {}
+  if (selectedTxt && (window.TtsMiniPlayer || window.TtsService)) {
+    var readLabel = (window.i18n && typeof window.i18n.t === 'function')
+      ? window.i18n.t('viewerReadAloud')
+      : 'Read Aloud';
+    if (!readLabel || readLabel === 'viewerReadAloud') readLabel = 'Read Aloud';
+    menuItems.unshift({ sep: true });
+    menuItems.unshift({
+      label: readLabel,
+      icon: 'volume.svg',
+      handler: function () {
+        if (window.TtsMiniPlayer && typeof window.TtsMiniPlayer.speak === 'function') {
+          window.TtsMiniPlayer.speak(selectedTxt);
+        } else if (window.TtsService && typeof window.TtsService.speak === 'function') {
+          window.TtsService.speak(selectedTxt);
+        }
+      }
+    });
+  }
+
   _deCtxReturnFocus = returnFocusEl || document.activeElement || null;
 
   const menu = document.createElement('div');
@@ -652,7 +677,7 @@ function deOpenContextMenu(items, clientX, clientY, returnFocusEl) {
   menu.setAttribute('role', 'menu');
 
   const itemBtns = [];
-  items.forEach((item) => {
+  menuItems.forEach((item) => {
     if (!item) return;
     if (item.sep) {
       const sep = document.createElement('hr');

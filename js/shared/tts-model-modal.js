@@ -155,7 +155,7 @@
       </div>
       <div class="tts-row" style="margin-top:10px;padding-top:10px;border-top:1.5px solid #e5e5df;">
         <strong style="font-size:0.86rem;">${_t('ttsSpeedLabel', 'Default Speed')}: <span id="tts-rate-val">${(cfg.rate || 1.0).toFixed(2)}x</span></strong>
-        <input type="range" id="tts-rate-slider" min="0.6" max="1.5" step="0.05" value="${cfg.rate || 1.0}" style="width:180px;accent-color:#333333;cursor:pointer;" />
+        <input type="range" id="tts-rate-slider" min="0.5" max="2.0" step="0.05" value="${cfg.rate || 1.0}" style="width:180px;accent-color:#333333;cursor:pointer;" />
       </div>
     `;
     body.appendChild(settingsCard);
@@ -168,7 +168,11 @@
     var slider = settingsCard.querySelector('#tts-rate-slider');
     var rateLabel = settingsCard.querySelector('#tts-rate-val');
     slider.addEventListener('input', function () {
-      rateLabel.textContent = Number(slider.value).toFixed(2) + 'x';
+      var val = Number(slider.value);
+      rateLabel.textContent = val.toFixed(2) + 'x';
+      if (typeof global.TtsService.setRate === 'function') {
+        global.TtsService.setRate(val, { persist: false });
+      }
     });
     slider.addEventListener('change', async function () {
       await global.TtsService.setConfig({ rate: Number(slider.value) });

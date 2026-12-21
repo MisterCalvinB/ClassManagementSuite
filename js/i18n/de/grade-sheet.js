@@ -1275,5 +1275,16 @@
   "gsAiPillDistribution": "Streuung & Bestehensquote",
   "gsAiPillRanking": "Klassenranking & Abstände",
   "gsAiPillEquity": "Streuung & Bestehensquote",
-  "gsAiPillPatterns": "Beobachtungsmuster"
+  "gsAiPillPatterns": "Beobachtungsmuster",
+  "gsAiFbSemLine": "S1-Schnitt: {s1} | S2-Schnitt: {s2} | Jahresschnitt: {year}.",
+  "gsAiFbNoSem": "Noch keine Semesterdurchschnitte verfügbar.",
+  "gsAiFbTestLine": "{sem} {name}: Schnitt {mean} ({graded}/{total} bewertet).",
+  "gsAiFbNoTests": "Noch keine bewerteten Tests erfasst.",
+  "gsAiFbDistLine": "Bestehensquote: {pass} (Grenze {thresh}), Median {median}, Spannweite {min}–{max}.",
+  "gsAiFbRecSupport": "Gezielte Förderung für Lernende unterhalb der Bestehensgrenze ({thresh}) priorisieren.",
+  "gsAiFbRecMaintain": "Aktuelles Tempo beibehalten und Kompetenzen aus schwächeren Tests festigen.",
+  "gsAiFbRankLine": "#{rank} {name}: Schnitt {mean}, Median {median} ({graded}/{total} bewertet).",
+  "gsAiFbEquityLine": "{name}: Bestehensquote {pass}, Spannweite {min}–{max}.",
+  "gsAiFbCompareRec": "Unterrichtstempo zwischen {top} und {bottom} vergleichen, um die Förderung abzugleichen.",
+  "gsAiFbCompareRecDefault": "Bestehensquoten je Klasse prüfen und Förderung dort ansetzen, wo die Streuung am größten ist."
 });

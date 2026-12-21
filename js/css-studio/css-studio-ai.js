@@ -110,8 +110,12 @@
     if (!s) return '';
     // Strip markdown code fences if present
     s = s.replace(/^```(?:css)?\s*/i, '').replace(/\s*```$/i, '').trim();
-    // Remove dangerous patterns
-    s = s.replace(/<\/?style[^>]*>/gi, '').replace(/javascript:/gi, '').replace(/expression\s*\(/gi, '');
+    // Remove dangerous patterns and external network fetches (offline-first suite)
+    s = s.replace(/<\/?style[^>]*>/gi, '')
+      .replace(/javascript:/gi, '')
+      .replace(/expression\s*\(/gi, '')
+      .replace(/@import\b[^;]*;?/gi, '')
+      .replace(/url\s*\(\s*['"]?\s*(?:https?:)?\/\/[^)]*\)/gi, 'none');
     // Verify balanced braces roughly
     var opens = (s.match(/\{/g) || []).length;
     var closes = (s.match(/\}/g) || []).length;
@@ -192,7 +196,12 @@
     if (!s) return '';
     var fence = s.match(/```(?:css)?\s*([\s\S]*?)```/i);
     if (fence && fence[1]) s = fence[1].trim();
-    s = s.replace(/<\/?style[^>]*>/gi, '').replace(/javascript:/gi, '').replace(/expression\s*\(/gi, '').trim();
+    s = s.replace(/<\/?style[^>]*>/gi, '')
+      .replace(/javascript:/gi, '')
+      .replace(/expression\s*\(/gi, '')
+      .replace(/@import\b[^;]*;?/gi, '')
+      .replace(/url\s*\(\s*['"]?\s*(?:https?:)?\/\/[^)]*\)/gi, 'none')
+      .trim();
     var opens = (s.match(/\{/g) || []).length;
     var closes = (s.match(/\}/g) || []).length;
     if (opens === 0 || opens !== closes) return '';
@@ -223,7 +232,11 @@
         '    "--exp-border-color": "#333333",',
         '    "--exp-border-width": "1.5px",',
         '    "--exp-border-radius": "6px",',
+        '    "--exp-border-radius-sm": "4px",',
         '    "--exp-shadow": "3px 3px 0 #555555",',
+        '    "--exp-shadow-sm": "2px 2px 0 #555555",',
+        '    "--exp-table-shadow": "2px 2px 0 #555555",',
+        '    "--exp-table-border-collapse": "collapse",',
         '    "--exp-accent-yellow": "#e2c96e",',
         '    "--exp-accent-green": "#6abf8e",',
         '    "--exp-accent-blue": "#5b8fcc",',
@@ -248,7 +261,7 @@
     var rootSnippet = '';
     if (global.CssStudioParser) {
       var vars = global.CssStudioParser.parseExistingRootVars(currentCss);
-      var keys = Object.keys(vars).slice(0, 12);
+      var keys = Object.keys(vars);
       if (keys.length) {
         rootSnippet = keys.map(function (k) { return k + ': ' + vars[k] + ';'; }).join(' ');
       }
@@ -256,9 +269,9 @@
     var modSys = [
       'You are a CSS assistant for Class Management Tools.',
       'Respond ONLY with valid CSS rules (no markdown prose, no explanations outside CSS comments).',
-      'Prefer using existing CSS variables (--exp-text-color, --exp-bg-surface, --exp-border-color, --exp-accent-green, etc.) when appropriate.'
+      'Use only the provided :root CSS variables; do NOT invent nonexistent --exp-* variable names or use @import or external URLs.'
     ].join('\n');
-    var modUsr = 'Write CSS rules to accomplish: ' + promptText;
+    var modUsr = 'Write CSS rules to accomplish:\n"""\n' + promptText + '\n"""';
     if (_useSampleCtx) {
       modUsr += '\nRelevant selectors for ' + sample.label + ': ' + sample.selectors;
     }

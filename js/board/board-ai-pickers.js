@@ -76,8 +76,10 @@
     var neighborIds = new Set();
     allEdges.forEach(function (e) {
       if (!e) return;
-      if (String(e.from) === nodeIdStr) neighborIds.add(String(e.to));
-      else if (String(e.to) === nodeIdStr) neighborIds.add(String(e.from));
+      var fromId = e.a != null ? e.a : e.from;
+      var toId = e.b != null ? e.b : e.to;
+      if (String(fromId) === nodeIdStr) neighborIds.add(String(toId));
+      else if (String(toId) === nodeIdStr) neighborIds.add(String(fromId));
     });
     if (neighborIds.size > 0) {
       var neighbors = [];
@@ -266,6 +268,7 @@
     langSelect.className = 'con-ai-lang-select';
     langSelect.title = _t('conAiTargetLangTitle', 'Target language');
     var langOpts = [
+      { value: 'english', label: 'EN' },
       { value: 'french', label: 'FR' },
       { value: 'german', label: 'DE' },
       { value: 'italian', label: 'IT' },
@@ -539,7 +542,7 @@
         'Provide the standard IPA phonetic transcription(s) for "' + word + '" enclosed in slashes like /.../.\n' +
         'Return ONLY a JSON array of objects: [{"label":"IPA","text":"/.../"}].';
       var ipaData = await runBarGeneration(bar, {
-        systemPrompt: 'You are an expert phonetician. Output only valid JSON.',
+        systemPrompt: 'You are an expert phonetician. Output only valid JSON. If unsure, return [] rather than inventing phonetics.',
         userPrompt: ipaPrompt,
         expectObject: false,
         maxNewTokens: 140
@@ -570,7 +573,7 @@
         out.push({ label: 'Etymology · AI', text: etyTxt, isAi: true, field: 'etymology' });
       }
     } else {
-      var langMap = { french: 'French', german: 'German', italian: 'Italian' };
+      var langMap = { english: 'English', french: 'French', german: 'German', italian: 'Italian' };
       var requestedLangs = targetLang === 'all' ? ['french', 'german', 'italian'] : [langMap[targetLang] ? targetLang : 'french'];
       var langNames = requestedLangs.map(function (k) { return langMap[k]; }).join(', ');
       var keysHint = requestedLangs.map(function (k) { return '"' + k + '": "..."'; }).join(', ');
@@ -595,7 +598,7 @@
           var txt = String(v || '').trim();
           if (!txt || existingTexts.indexOf(txt.toLowerCase()) !== -1) return;
           existingTexts.push(txt.toLowerCase());
-          var shortTag = k === 'french' ? 'FR' : (k === 'german' ? 'DE' : 'IT');
+          var shortTag = k === 'english' ? 'EN' : (k === 'french' ? 'FR' : (k === 'german' ? 'DE' : 'IT'));
           out.push({ label: shortTag + ' · AI', text: txt, isAi: true, field: k });
         });
       });
@@ -635,12 +638,12 @@
       'Keep arrays to 3-5 concise items each.';
 
     var data = await runBarGeneration(bar, {
-      systemPrompt: 'You are an expert lexicographer. Output only valid JSON.',
+      systemPrompt: 'You are an expert lexicographer. Output only valid JSON. Leave fields empty ("") or [] if unsure rather than inventing facts.',
       userPrompt: prompt,
       expectObject: true,
-      maxNewTokens: 480
+      maxNewTokens: 640
     });
-    if (!data || typeof data !== 'object') return null;
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
 
     var result = {};
     var addedTotal = 0;

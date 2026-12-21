@@ -111,14 +111,14 @@
   function _detectListItemCap(question, linkedKey, isLong) {
     if (isLong) return 0;
     var q = String(question || '');
-    var isSynAnt = linkedKey === 'synonyms' || linkedKey === 'antonyms' || /\b(synonym|antonym)s?\b/i.test(q);
+    var isSynAnt = linkedKey === 'synonyms' || linkedKey === 'antonyms' || /\b(synonym|synonyme|sinonim|antonym|antonyme|antonim)\w*\b/i.test(q);
     if (!isSynAnt) return 0;
     var rangeMatch = q.match(/(\d+)\s*[-–]\s*(\d+)/);
     if (rangeMatch) {
       var hi = parseInt(rangeMatch[2], 10);
       if (hi >= 1 && hi <= 20) return hi;
     }
-    var countMatch = q.match(/\b(\d+)\s+(?:common\s+)?(?:synonym|antonym|word)s?\b/i);
+    var countMatch = q.match(/\b(\d+)\s+(?:common\s+|courants?\s+|h[äa]ufige?\s+|comuni?\s+)?(?:synonym|synonyme|sinonim|antonym|antonyme|antonim|word|mot|wort|parol)\w*\b/i);
     if (countMatch) {
       var n = parseInt(countMatch[1], 10);
       if (n >= 1 && n <= 20) return n;
@@ -202,7 +202,7 @@
     var DEFAULT_QUICK = [
       { key: 'meaning', label: function () { return _t('boardAiQuickMeaning', 'Meaning'); }, prompt: function () { return _t('boardAiQuickMeaningPrompt', 'Give a clear, simple definition of this word:'); } },
       { key: 'explain', label: function () { return _t('boardAiQuickExplain', 'Explain'); }, prompt: function () { return _t('boardAiQuickExplainPrompt', 'Explain this concept clearly in simple terms:'); } },
-      { key: 'translate', label: function () { return _t('boardAiQuickTranslate', 'Translate'); }, prompt: function () { return _t('boardAiQuickTranslatePrompt', 'Translate this into French (or English if already French) and note its part of speech:'); } },
+      { key: 'translate', label: function () { return _t('boardAiQuickTranslate', 'Translate'); }, prompt: function () { return _t('boardAiQuickTranslatePrompt', 'Translate this clearly and note its part of speech:'); } },
       { key: 'example', label: function () { return _t('boardAiQuickExample', 'Example'); }, prompt: function () { return _t('boardAiQuickExamplePrompt', 'Write 2 short, natural example sentences that each include the target word:'); } },
       { key: 'synonyms', label: function () { return _t('boardAiQuickSynonyms', 'Synonyms'); }, prompt: function () { return _t('boardAiQuickSynonymsPrompt', 'List 4-5 common synonyms for this word:'); } },
       { key: 'antonyms', label: function () { return _t('boardAiQuickAntonyms', 'Antonyms'); }, prompt: function () { return _t('boardAiQuickAntonymsPrompt', 'List 4-5 common antonyms for this word:'); } }
@@ -982,18 +982,10 @@
       var sampling = profile;
       var ctxStr = _hasCtx() && _activeCtx.textContext ? _activeCtx.textContext : '';
       var cleanQ = question.replace(/[:：\s]+$/, '');
-      var userPrompt = ctxStr ? (ctxStr + '\n\nTask: ' + cleanQ) : question;
+      var userPrompt = ctxStr ? ('Context:\n"""\n' + ctxStr + '\n"""\n\nTask: ' + cleanQ) : question;
       _lastSysPrompt = sysPrompt;
       _lastUserPrompt = userPrompt;
 
-      var contProfile = (global.SlmService && typeof global.SlmService.resolveGenerationProfile === 'function')
-        ? global.SlmService.resolveGenerationProfile({
-          answerLength: _answerLength,
-          enableThinking: Boolean(_studioConfig && _studioConfig.enableThinking),
-          variationMode: _variationMode,
-          skipLengthHint: true
-        })
-        : Object.assign({ maxNewTokens: isLong ? 680 : 240 }, sampling);
       var rafPending = false;
       function flushAnswer() {
         rafPending = false;

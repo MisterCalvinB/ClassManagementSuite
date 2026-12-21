@@ -234,7 +234,7 @@
           }
         }
 
-        var systemPrompt = 'You are an expert pedagogical lesson planner. Output strictly valid JSON in ' + langName + '.';
+        var systemPrompt = 'You are an expert pedagogical lesson planner. Output strictly valid JSON in ' + langName + '. Keep all JSON keys in English exactly as specified. Do not invent facts or citations not supported by the prompt or reference material.';
         if (global.SlmService && typeof global.SlmService.resolveSystemPrompt === 'function') {
           var customSys = String(global.SlmService.resolveSystemPrompt('lesson-creator') || '').trim();
           if (customSys) systemPrompt += '\n\nAdditional teacher instructions:\n' + customSys;
@@ -252,7 +252,7 @@
             'activityTypeId must be ' + actHint + '.',
             'interactionTypeId must be one of: ' + validInts + '.',
             ctxLines.length ? ('Context:\n' + ctxLines.join('\n')) : '',
-            rawSource ? ('Reference material:\n' + rawSource.slice(0, 1200)) : '',
+            rawSource ? ('Reference material (use only facts supported here):\n"""\n' + rawSource.slice(0, 1200) + '\n"""') : '',
             isStructure
               ? 'STRUCTURE ONLY: Return JSON object with keys: title, duration (number), activityTypeId, interactionTypeId, objective (1 short sentence). Leave teacherAction, studentAction, resources, assessmentStrategy, differentiation as empty strings "".'
               : 'Return JSON object with keys: title, duration (number), activityTypeId, interactionTypeId, objective, teacherAction, studentAction, resources, assessmentStrategy, differentiation.'
@@ -270,7 +270,7 @@
           'Each phase activityTypeId must be one of: ' + validActs + '.',
           'Each phase interactionTypeId must be one of: ' + validInts + '.',
           ctxLines.length ? ('Context:\n' + ctxLines.join('\n')) : '',
-          rawSource ? ('Reference material:\n' + rawSource.slice(0, 1400)) : '',
+          rawSource ? ('Reference material (use only facts supported here):\n"""\n' + rawSource.slice(0, 1400) + '\n"""') : '',
           isStructure
             ? 'STRUCTURE ONLY: Return JSON object { "title": string, "unitTopic": string, "bigIdea": string, "learningObjectives": [string], "sections": [ { "title": string, "duration": number, "activityTypeId": string, "interactionTypeId": string, "objective": string } ] }. Do NOT fill teacherAction, studentAction, resources, or differentiation.'
             : 'Return JSON object { "title": string, "unitTopic": string, "bigIdea": string, "learningObjectives": [string], "materials": [string], "homework": string, "senAccommodations": string, "sections": [ { "title": string, "duration": number, "activityTypeId": string, "interactionTypeId": string, "objective": string, "teacherAction": string, "studentAction": string, "resources": string, "assessmentStrategy": string, "differentiation": string } ] }.'
@@ -335,7 +335,7 @@
       },
       onApply: async function (norm, applyMode) {
         if (typeof global.lcApplyAiPlan === 'function') {
-          var willOverwrite = Boolean(targetSec) || (applyMode === 'replace' && norm.mode === 'full' && c.existingPhases && c.existingPhases.length > 0);
+          var willOverwrite = Boolean(targetSec) || (applyMode === 'replace' && norm.mode === 'full' && ctx.existingPhases && ctx.existingPhases.length > 0);
           if (willOverwrite && typeof global.showConfirm === 'function') {
             var ok = await global.showConfirm(_t('lcAiConfirmReplace', 'Replace existing phase/lesson content with the generated AI content?'));
             if (!ok) return false;

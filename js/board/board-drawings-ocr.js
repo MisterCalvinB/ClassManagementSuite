@@ -266,7 +266,7 @@
   function _isAiAvailable() {
     if (!global.SlmService) return false;
     if (typeof global.SlmService.generateJson !== 'function' && typeof global.SlmService.generateText !== 'function') return false;
-    if (global.DevFeatures && typeof global.DevFeatures.isEnabled === 'function' && !global.DevFeatures.isEnabled('aiFeatures')) return false;
+    if (global.DevFeatures && typeof global.DevFeatures.isEnabled === 'function' && !global.DevFeatures.isEnabled('aiBoard')) return false;
     return true;
   }
 
@@ -411,7 +411,7 @@
     var out = [];
     var origLower = String(originalText || '').trim().toLowerCase();
     (rawList || []).forEach(function (entry) {
-      var s = String(entry || '').replace(/^[-*•\d.)\s]+/, '').replace(/^["'`]+|["'`]+$/g, '').trim();
+      var s = String(entry || '').replace(/^[-*•\d.)\s]+/, '').replace(/^[\[\]"'`]+|[\[\]"'`]+$/g, '').trim();
       if (!s) return;
       var key = s.toLowerCase();
       if (seen.has(key)) return;
@@ -442,8 +442,8 @@
       var langName = _getUiLangName();
       var systemPrompt = 'You fix noisy handwriting OCR output in ' + langName + '. ' +
         'Common OCR errors include confusing l/i/1, rn/m, cl/d, c/e, o/a, u/v, missing letters, or broken spaces. ' +
-        'Return ONLY a JSON array of 3 to 5 most likely intended words or short phrases, ordered from most likely to least likely.';
-      var userPrompt = 'OCR output: "' + rawText + '"\nSuggest 3 to 5 likely intended words or corrections as a JSON array of strings:';
+        'Return ONLY a JSON array of up to 5 most likely intended words or short phrases, ordered from most likely to least likely. If the text is already correct or unreadable, return [].';
+      var userPrompt = 'OCR output:\n"""\n' + rawText + '\n"""\nSuggest likely intended words or corrections as a JSON array of strings:';
 
       var suggestions = [];
       if (typeof global.SlmService.generateJson === 'function') {
@@ -459,7 +459,9 @@
         if (jsonRes && jsonRes.ok && Array.isArray(jsonRes.data)) {
           suggestions = _normalizeSuggestionsList(jsonRes.data, rawText);
         } else if (jsonRes && jsonRes.rawText) {
-          suggestions = _normalizeSuggestionsList(jsonRes.rawText.split(/[\r\n,;]+/), rawText);
+          var arrMatch = String(jsonRes.rawText).match(/\[([\s\S]*?)\]/);
+          var fallbackSrc = arrMatch ? arrMatch[1] : jsonRes.rawText;
+          suggestions = _normalizeSuggestionsList(fallbackSrc.split(/[\r\n,;]+/), rawText);
         }
       } else if (typeof global.SlmService.generateText === 'function') {
         var textRes = await global.SlmService.generateText({

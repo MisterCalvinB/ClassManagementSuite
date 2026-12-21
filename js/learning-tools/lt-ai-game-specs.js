@@ -96,7 +96,7 @@
     if (spec.kind === 'dictations') {
       var dl = o.dictLen || 3;
       out.user = 'Create ' + count + ' dictation passages of ' + dl + ' short clear sentences each, ' + level + ', ' + topic + '.\n'
-        + 'Return JSON array: [{"title":"Passage title","text":"Sentence one. Sentence two.","level":"A2","theme":"' + _str(o.topic || 'daily life') + '"}]';
+        + 'Return JSON array: [{"title":"Passage title","text":"Sentence one. Sentence two.","level":"A2","theme":' + JSON.stringify(_str(o.topic || 'daily life')) + '}]';
       out.maxTokens = Math.min(1400, 70 * dl * count + 100);
       return out;
     }

@@ -11,11 +11,42 @@
   var activeAudio = null;
   var activeAudioUrl = '';
   var activeAudioResolve = null;
+  var activeAudioSynthRate = 1.0;
+  var activeSleepCancel = null;
   var activeRequestId = '';
   var activeUtterance = null;
+  var activeRate = 1.0;
   var listeners = [];
+  var rateListeners = [];
   var cachedConfig = null;
   var cachedCatalog = null;
+
+  function _clampRate(value, fallback) {
+    var num = Number(value);
+    if (!isFinite(num) || num <= 0) return fallback || 1.0;
+    return Math.max(0.5, Math.min(2.0, num));
+  }
+
+  function _notifyRate(nextRate) {
+    for (var i = 0; i < rateListeners.length; i++) {
+      try { rateListeners[i](nextRate); } catch (_) {}
+    }
+  }
+
+  function _applyLiveRate(nextRate) {
+    var clamped = _clampRate(nextRate, 1.0);
+    activeRate = clamped;
+    if (activeStream) {
+      activeStream.rate = clamped;
+    }
+    if (activeAudio) {
+      var base = (activeAudioSynthRate > 0 && isFinite(activeAudioSynthRate)) ? activeAudioSynthRate : 1.0;
+      try {
+        activeAudio.playbackRate = Math.max(0.5, Math.min(2.0, clamped / base));
+      } catch (_) {}
+    }
+    _notifyRate(clamped);
+  }
 
   var LOCALE_MAP = {
     en: 'en-GB',
@@ -84,11 +115,16 @@
     var current = await getConfig(false);
     var next = {
       engine: (patch && patch.engine) || current.engine || 'auto',
-      rate: (patch && typeof patch.rate === 'number') ? Math.max(0.5, Math.min(2.0, patch.rate)) : (current.rate || 1.0),
+      rate: (patch && patch.rate !== undefined && isFinite(Number(patch.rate)))
+        ? _clampRate(patch.rate, current.rate || 1.0)
+        : _clampRate(current.rate, 1.0),
       voicesByLang: Object.assign({}, current.voicesByLang || {}, (patch && patch.voicesByLang) || {})
     };
     cachedConfig = next;
     _writeLocalConfig(next);
+    if (patch && patch.rate !== undefined && isFinite(Number(patch.rate))) {
+      _applyLiveRate(next.rate);
+    }
     if (global.electronApi && typeof global.electronApi.ttsSetConfig === 'function') {
       try {
         var res = await global.electronApi.ttsSetConfig(next);
@@ -99,6 +135,16 @@
       } catch (_) {}
     }
     return cachedConfig;
+  }
+
+  function setRate(rate, options) {
+    var opts = options || {};
+    var clamped = _clampRate(rate, activeRate || 1.0);
+    _applyLiveRate(clamped);
+    if (opts.persist === false) {
+      return Promise.resolve(cachedConfig || { rate: clamped });
+    }
+    return setConfig({ rate: clamped });
   }
 
   async function listModels(forceRefresh) {
@@ -136,10 +182,15 @@
   function sanitizeText(raw) {
     if (!raw) return '';
     var text = String(raw);
-    // Remove HTML tags
-    text = text.replace(/<[^>]+>/g, ' ');
+    // Normalize line endings before stripping markup
+    text = text.replace(/\r\n?/g, '\n');
     // Remove fenced code blocks
     text = text.replace(/```[\s\S]*?```/g, ' ');
+    // Preserve breaks from block-level HTML tags and <br>
+    text = text.replace(/<br\s*\/?>/gi, '\n');
+    text = text.replace(/<\/(?:p|div|li|h[1-6]|blockquote|tr|section|article)>/gi, '\n');
+    // Remove remaining HTML tags
+    text = text.replace(/<[^>]+>/g, ' ');
     // Inline code backticks -> keep inner text
     text = text.replace(/`([^`]+)`/g, '$1');
     // Images ![alt](url) -> alt
@@ -154,18 +205,23 @@
     text = text.replace(/^>\s?/gm, '');
     text = text.replace(/^[-*+]\s+/gm, '');
     text = text.replace(/(\*\*|__|\*|_|~~)/g, '');
-    // Collapse whitespace
-    text = text.replace(/\s+/g, ' ').trim();
-    return text;
+    // Collapse horizontal whitespace while preserving line/paragraph breaks
+    text = text.replace(/[ \t\f\v]+/g, ' ');
+    text = text.replace(/ *\n */g, '\n');
+    text = text.replace(/\n{3,}/g, '\n\n');
+    return text.trim();
   }
 
-  function splitIntoChunks(text, maxLen) {
+  var LINE_BREAK_PAUSE_MS = 300;
+  var PARAGRAPH_BREAK_PAUSE_MS = 550;
+
+  function _splitLongTextIntoSegments(text, maxLen) {
     var limit = maxLen || 240;
     var clean = String(text || '').trim();
     if (!clean) return [];
     if (clean.length <= limit) return [clean];
 
-    var sentences = clean.split(/(?<=[.!?;\n])\s+/);
+    var sentences = clean.split(/(?<=[.!?;])\s+/);
     var chunks = [];
     var buf = '';
     for (var i = 0; i < sentences.length; i++) {
@@ -193,6 +249,43 @@
     }
     if (buf) chunks.push(buf);
     return chunks;
+  }
+
+  function splitIntoChunkItems(text, maxLen) {
+    var limit = maxLen || 240;
+    var raw = String(text || '').replace(/\r\n?/g, '\n').trim();
+    if (!raw) return [];
+
+    var lines = raw.split(/\n/);
+    var items = [];
+    var blankCount = 0;
+
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].trim();
+      if (!line) {
+        blankCount += 1;
+        continue;
+      }
+      if (items.length > 0) {
+        var prev = items[items.length - 1];
+        prev.pauseAfterMs = Math.max(
+          prev.pauseAfterMs || 0,
+          blankCount > 0 ? PARAGRAPH_BREAK_PAUSE_MS : LINE_BREAK_PAUSE_MS
+        );
+      }
+      blankCount = 0;
+      var segments = _splitLongTextIntoSegments(line, limit);
+      for (var s = 0; s < segments.length; s++) {
+        items.push({ text: segments[s], pauseAfterMs: 0 });
+      }
+    }
+    return items;
+  }
+
+  function splitIntoChunks(text, maxLen) {
+    return splitIntoChunkItems(text, maxLen).map(function (item) {
+      return item.text;
+    });
   }
 
   function detectLanguage(text) {
@@ -267,14 +360,57 @@
       } catch (_) {}
       activeAudio = null;
     }
+    activeAudioSynthRate = 1.0;
     if (activeAudioUrl) {
       try { global.URL.revokeObjectURL(activeAudioUrl); } catch (_) {}
       activeAudioUrl = '';
     }
   }
 
+  function _sleepWithPause(ms, runId) {
+    var waitMs = Math.max(0, Number(ms) || 0);
+    if (waitMs <= 0 || runId !== activeRunId) return Promise.resolve();
+    var speedFactor = Math.max(0.75, Math.min(1.5, activeRate || 1.0));
+    var remaining = Math.round(waitMs / speedFactor);
+    return new Promise(function (resolve) {
+      var step = 40;
+      var timer = null;
+      var cancel = function () {
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+        if (activeSleepCancel === cancel) activeSleepCancel = null;
+        resolve();
+      };
+      activeSleepCancel = cancel;
+      var tick = function () {
+        if (runId !== activeRunId) {
+          cancel();
+          return;
+        }
+        if (state === 'paused') {
+          timer = setTimeout(tick, step);
+          return;
+        }
+        if (remaining <= 0) {
+          cancel();
+          return;
+        }
+        var d = Math.min(step, remaining);
+        remaining -= d;
+        timer = setTimeout(tick, d);
+      };
+      timer = setTimeout(tick, Math.min(step, remaining));
+    });
+  }
+
   function stop() {
     activeRunId += 1;
+    if (activeSleepCancel) {
+      try { activeSleepCancel(); } catch (_) {}
+      activeSleepCancel = null;
+    }
     if (activeStream) {
       if (activeStream._wake) {
         try { activeStream._wake(); } catch (_) {}
@@ -373,14 +509,19 @@
     });
   }
 
-  function _playWavBlob(blob, runId) {
+  function _playWavBlob(blob, runId, synthRate) {
     return new Promise(function (resolve, reject) {
       if (runId !== activeRunId) { resolve(); return; }
       _cleanupAudio();
       activeAudioResolve = resolve;
+      var baseRate = (synthRate > 0 && isFinite(synthRate)) ? synthRate : 1.0;
+      activeAudioSynthRate = baseRate;
       var url = global.URL.createObjectURL(blob);
       activeAudioUrl = url;
       var audio = new global.Audio(url);
+      try {
+        audio.playbackRate = Math.max(0.5, Math.min(2.0, (activeRate || 1.0) / baseRate));
+      } catch (_) {}
       activeAudio = audio;
       audio.onplay = function () {
         if (runId === activeRunId) _notifyState('speaking');
@@ -456,43 +597,57 @@
     _notifyState('synthesizing');
     var cfg = await getConfig(false);
     var lang = (opts.lang && opts.lang !== 'auto') ? String(opts.lang).slice(0, 2).toLowerCase() : detectLanguage(clean);
-    var rate = (typeof opts.rate === 'number') ? opts.rate : (cfg.rate || 1.0);
-    var chunks = splitIntoChunks(clean, 240);
+    activeRate = (typeof opts.rate === 'number' && isFinite(opts.rate)) ? _clampRate(opts.rate, 1.0) : _clampRate(cfg.rate, 1.0);
+    var chunkItems = splitIntoChunkItems(clean, 240);
+    if (!chunkItems.length) {
+      _notifyState('idle');
+      return { ok: false, error: 'Empty text' };
+    }
 
     try {
       if (typeof opts.onStart === 'function') opts.onStart();
       var piperVoiceId = await _canUsePiper(lang, opts.voiceId);
 
       if (piperVoiceId) {
-        var nextPromise = _synthesizePiperChunk(chunks[0], lang, piperVoiceId, rate, 'tts-' + runId + '-0');
-        for (var i = 0; i < chunks.length; i++) {
+        var curSynthRate = activeRate;
+        var nextPromise = _synthesizePiperChunk(chunkItems[0].text, lang, piperVoiceId, curSynthRate, 'tts-' + runId + '-0');
+        for (var i = 0; i < chunkItems.length; i++) {
           if (runId !== activeRunId) break;
           if (state !== 'speaking' && state !== 'paused') _notifyState('synthesizing');
+          var synthRate = curSynthRate;
           var res = await nextPromise;
           if (runId !== activeRunId) break;
 
-          // Prefetch next chunk in parallel while current chunk plays
-          if (i + 1 < chunks.length) {
-            nextPromise = _synthesizePiperChunk(chunks[i + 1], lang, piperVoiceId, rate, 'tts-' + runId + '-' + (i + 1));
+          // Prefetch next chunk in parallel while current chunk plays using latest live rate
+          if (i + 1 < chunkItems.length) {
+            curSynthRate = activeRate;
+            nextPromise = _synthesizePiperChunk(chunkItems[i + 1].text, lang, piperVoiceId, curSynthRate, 'tts-' + runId + '-' + (i + 1));
           } else {
             nextPromise = null;
           }
 
           if (res && res.ok && res.wavBase64) {
-            await _playWavBlob(_base64ToWavBlob(res.wavBase64), runId);
+            await _playWavBlob(_base64ToWavBlob(res.wavBase64), runId, synthRate);
           } else if (cfg.engine === 'auto') {
-            await _speakWebSpeechChunk(chunks[i], lang, rate, runId);
+            await _speakWebSpeechChunk(chunkItems[i].text, lang, activeRate, runId);
           } else {
             throw new Error((res && res.error) || 'Piper synthesis failed');
+          }
+
+          if (i + 1 < chunkItems.length && chunkItems[i].pauseAfterMs > 0) {
+            await _sleepWithPause(chunkItems[i].pauseAfterMs, runId);
           }
         }
       } else {
         if (cfg.engine === 'piper') {
           throw new Error('Piper engine or voice for "' + lang + '" is not installed');
         }
-        for (var j = 0; j < chunks.length; j++) {
+        for (var j = 0; j < chunkItems.length; j++) {
           if (runId !== activeRunId) break;
-          await _speakWebSpeechChunk(chunks[j], lang, rate, runId);
+          await _speakWebSpeechChunk(chunkItems[j].text, lang, activeRate, runId);
+          if (j + 1 < chunkItems.length && chunkItems[j].pauseAfterMs > 0) {
+            await _sleepWithPause(chunkItems[j].pauseAfterMs, runId);
+          }
         }
       }
 
@@ -536,7 +691,12 @@
     streamObj.donePromise = new Promise(function (resolve) { streamObj.doneResolve = resolve; });
     streamObj.initPromise = (async function () {
       streamObj.cfg = await getConfig(false);
-      if (streamObj.rate === null) streamObj.rate = streamObj.cfg.rate || 1.0;
+      if (streamObj.rate === null) {
+        streamObj.rate = _clampRate(streamObj.cfg.rate, 1.0);
+      } else {
+        streamObj.rate = _clampRate(streamObj.rate, 1.0);
+      }
+      activeRate = streamObj.rate;
     })();
     activeStream = streamObj;
     if (typeof opts.onStart === 'function') opts.onStart();
@@ -565,11 +725,12 @@
           if (usePiper) {
             if (state !== 'speaking' && state !== 'paused') _notifyState('synthesizing');
             if (!item.synthPromise) {
+              item.synthRate = activeRate || streamObj.rate || 1.0;
               item.synthPromise = _synthesizePiperChunk(
                 item.text,
                 streamObj.lang,
                 streamObj.piperVoiceId,
-                streamObj.rate,
+                item.synthRate,
                 'tts-s-' + streamObj.runId + '-' + (streamObj.chunkIdx++)
               );
             }
@@ -578,15 +739,19 @@
             // Prefetch next item if already queued
             if (streamObj.queue.length && !streamObj.queue[0].synthPromise) {
               var nxt = streamObj.queue[0];
-              nxt.synthPromise = _synthesizePiperChunk(nxt.text, streamObj.lang, streamObj.piperVoiceId, streamObj.rate, 'tts-s-' + streamObj.runId + '-' + (streamObj.chunkIdx++));
+              nxt.synthRate = activeRate || streamObj.rate || 1.0;
+              nxt.synthPromise = _synthesizePiperChunk(nxt.text, streamObj.lang, streamObj.piperVoiceId, nxt.synthRate, 'tts-s-' + streamObj.runId + '-' + (streamObj.chunkIdx++));
             }
             if (res && res.ok && res.wavBase64) {
-              await _playWavBlob(_base64ToWavBlob(res.wavBase64), streamObj.runId);
+              await _playWavBlob(_base64ToWavBlob(res.wavBase64), streamObj.runId, item.synthRate);
             } else if (streamObj.cfg.engine === 'auto') {
-              await _speakWebSpeechChunk(item.text, streamObj.lang, streamObj.rate, streamObj.runId);
+              await _speakWebSpeechChunk(item.text, streamObj.lang, activeRate || streamObj.rate, streamObj.runId);
             }
           } else {
-            await _speakWebSpeechChunk(item.text, streamObj.lang, streamObj.rate, streamObj.runId);
+            await _speakWebSpeechChunk(item.text, streamObj.lang, activeRate || streamObj.rate, streamObj.runId);
+          }
+          if (item.pauseAfterMs > 0 && (streamObj.queue.length > 0 || !streamObj.ended)) {
+            await _sleepWithPause(item.pauseAfterMs, streamObj.runId);
           }
         } catch (itemErr) {
           if (streamObj.runId !== activeRunId) break;
@@ -615,11 +780,12 @@
     var clean = sanitizeText(rawText);
     if (!clean) return;
     var streamObj = activeStream;
-    var parts = splitIntoChunks(clean, 240);
-    parts.forEach(function (part) {
-      var item = { text: part, synthPromise: null };
+    var parts = splitIntoChunkItems(clean, 240);
+    parts.forEach(function (partItem) {
+      var item = { text: partItem.text, pauseAfterMs: partItem.pauseAfterMs || 0, synthPromise: null, synthRate: activeRate || streamObj.rate || 1.0 };
       if (streamObj.piperVoiceId && streamObj.queue.length === 0) {
-        item.synthPromise = _synthesizePiperChunk(part, streamObj.lang || detectLanguage(part), streamObj.piperVoiceId, streamObj.rate || 1.0, 'tts-s-' + streamObj.runId + '-' + (streamObj.chunkIdx++));
+        item.synthRate = activeRate || streamObj.rate || 1.0;
+        item.synthPromise = _synthesizePiperChunk(partItem.text, streamObj.lang || detectLanguage(partItem.text), streamObj.piperVoiceId, item.synthRate, 'tts-s-' + streamObj.runId + '-' + (streamObj.chunkIdx++));
       }
       streamObj.queue.push(item);
     });
@@ -630,12 +796,13 @@
     }
     if (!streamObj.running) {
       streamObj.initPromise.then(function () {
-        if (!streamObj.lang && parts.length) streamObj.lang = detectLanguage(parts[0]);
+        if (!streamObj.lang && parts.length) streamObj.lang = detectLanguage(parts[0].text);
         if (streamObj.piperVoiceId === null && streamObj.cfg.engine !== 'system') {
           return _canUsePiper(streamObj.lang, streamObj.opts.voiceId).then(function (v) {
             streamObj.piperVoiceId = v || '';
             if (streamObj.piperVoiceId && streamObj.queue.length && !streamObj.queue[0].synthPromise) {
-              streamObj.queue[0].synthPromise = _synthesizePiperChunk(streamObj.queue[0].text, streamObj.lang, streamObj.piperVoiceId, streamObj.rate, 'tts-s-' + streamObj.runId + '-' + (streamObj.chunkIdx++));
+              streamObj.queue[0].synthRate = activeRate || streamObj.rate || 1.0;
+              streamObj.queue[0].synthPromise = _synthesizePiperChunk(streamObj.queue[0].text, streamObj.lang, streamObj.piperVoiceId, streamObj.queue[0].synthRate, 'tts-s-' + streamObj.runId + '-' + (streamObj.chunkIdx++));
             }
           });
         }
@@ -692,9 +859,12 @@
   var api = {
     getConfig: getConfig,
     setConfig: setConfig,
+    setRate: setRate,
+    getRate: function () { return activeRate || 1.0; },
     listModels: listModels,
     invalidateCache: invalidateCache,
     sanitizeText: sanitizeText,
+    splitIntoChunkItems: splitIntoChunkItems,
     splitIntoChunks: splitIntoChunks,
     detectLanguage: detectLanguage,
     speak: speak,
@@ -712,6 +882,13 @@
       listeners.push(cb);
       return function () {
         listeners = listeners.filter(function (fn) { return fn !== cb; });
+      };
+    },
+    onRateChange: function (cb) {
+      if (typeof cb !== 'function') return function () {};
+      rateListeners.push(cb);
+      return function () {
+        rateListeners = rateListeners.filter(function (fn) { return fn !== cb; });
       };
     }
   };

@@ -5519,11 +5519,8 @@
         const pageBadge = (node.pageNum != null)
           ? `<span class="con-node-page">(${node.pageNum})</span>`
           : '';
-        const relationBadge = node.relation === 'translation'
-          ? '<span class="con-node-rel-badge con-node-rel-badge-fr">FR</span>'
-          : (node.relation === 'ipa'
-            ? '<span class="con-node-rel-badge con-node-rel-badge-ipa">IPA</span>'
-            : '');
+        // Relation type is indicated via node border and edge colour rather than inline badges
+        const relationBadge = '';
 
         function conApplyWordFmt(textStr) {
           let res = textStr;

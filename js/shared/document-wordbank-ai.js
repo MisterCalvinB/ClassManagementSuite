@@ -203,11 +203,12 @@
 
       var res = await root.SlmService.generateJson({
         systemPrompt: sysPrompt,
-        userPrompt: buildBatchPrompt(words, prompt, opts.sourceLanguage, b === 0 ? excerpt : ''),
+        userPrompt: buildBatchPrompt(words, prompt, opts.sourceLanguage, b === 0 ? excerpt : excerpt.slice(0, 600)),
         expectObject: true,
-        maxNewTokens: 420,
+        maxNewTokens: 560,
         temperature: 0.1,
         doSample: false,
+        enableThinking: false,
         signal: opts.signal,
         promptDownloadIfMissing: opts.promptDownloadIfMissing !== undefined ? Boolean(opts.promptDownloadIfMissing) : true
       });
@@ -452,6 +453,7 @@
         maxNewTokens: 520,
         temperature: 0.1,
         doSample: false,
+        enableThinking: false,
         signal: opts.signal,
         promptDownloadIfMissing: opts.promptDownloadIfMissing !== undefined ? Boolean(opts.promptDownloadIfMissing) : true
       });
@@ -592,9 +594,10 @@
       systemPrompt: sysPrompt,
       userPrompt: lines.join('\n'),
       expectObject: true,
-      maxNewTokens: 700,
+      maxNewTokens: 850,
       temperature: 0.35,
       doSample: true,
+      enableThinking: false,
       signal: opts.signal,
       promptDownloadIfMissing: false
     });
@@ -664,9 +667,10 @@
       systemPrompt: sysPrompt,
       userPrompt: lines.join('\n'),
       expectObject: true,
-      maxNewTokens: 700,
+      maxNewTokens: 850,
       temperature: 0.4,
       doSample: true,
+      enableThinking: false,
       signal: opts.signal,
       promptDownloadIfMissing: false
     });
@@ -702,8 +706,7 @@
       return { ok: true, aborted: false, issuesByWord: {}, flaggedCount: 0 };
     }
 
-    var langMap = { en: 'English', fr: 'French', de: 'German', it: 'Italian' };
-    var langName = langMap[String(opts.sourceLanguage || 'en').toLowerCase()] || 'English';
+    var langName = LANG_NAMES[String(opts.sourceLanguage || 'en').toLowerCase()] || 'English';
     var batchSize = Math.max(8, Math.min(25, Number(opts.batchSize) || 16));
     var batches = [];
     for (var i = 0; i < list.length; i += batchSize) {
@@ -719,7 +722,7 @@
       'Inspect the given list of words for misspellings, OCR typos, or mangled/truncated stems (e.g. "wholehearte" instead of "wholehearted", "sprinte" instead of "sprint", "recieve" instead of "receive").',
       'Do NOT flag valid standard ' + langName + ' words, proper nouns, or valid inflected forms.',
       'Return ONLY a JSON object with this exact shape:',
-      '{"issues": [{"word": "<exact word from input>", "reason": "<short reason>", "suggestions": ["<correction1>", "<correction2>"]}]}',
+      '{"issues": [{"word": "<exact word from input>", "reason": "<short reason in ' + langName + '>", "suggestions": ["<correction1>", "<correction2>"]}]}',
       'If all words in the batch are valid, return {"issues": []}.'
     ].join('\n');
 
@@ -747,6 +750,7 @@
         maxNewTokens: 520,
         temperature: 0.1,
         doSample: false,
+        enableThinking: false,
         onToken: typeof opts.onToken === 'function' ? opts.onToken : undefined,
         signal: opts.signal,
         promptDownloadIfMissing: opts.promptDownloadIfMissing !== undefined ? Boolean(opts.promptDownloadIfMissing) : true

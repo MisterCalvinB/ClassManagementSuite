@@ -107,6 +107,11 @@
           _insertText(msg.text, msg.text, null, false, null);
         }
       });
+      if (typeof global.addEventListener === 'function') {
+        global.addEventListener('beforeunload', function () {
+          try { ch.close(); } catch (_) {}
+        }, { once: true });
+      }
     }
   } catch (_) {}
 

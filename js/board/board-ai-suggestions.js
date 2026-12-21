@@ -125,16 +125,19 @@
     if (!isEnabled()) return { ok: false, suggestions: [], reason: 'disabled' };
     if (!_isAiAvailable()) return { ok: false, suggestions: [], reason: 'no-model' };
 
-    var cacheKey = word.toLowerCase();
+    var langName = _getUiLangName();
+    var cleanWord = String(word || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 80);
+    if (!cleanWord) return { ok: true, suggestions: [] };
+
+    var cacheKey = langName + ':' + cleanWord.toLowerCase();
     if (!opts.skipCache && _cache.has(cacheKey)) {
       return { ok: true, suggestions: _cache.get(cacheKey).slice(), cached: true };
     }
 
-    var langName = _getUiLangName();
     var systemPrompt = 'You are a concise spelling correction assistant for ' + langName + ' vocabulary. ' +
-      'Given a word that may be misspelled or mistyped, return ONLY a JSON array of 3 to 5 most likely intended valid words, ' +
-      'ordered from most likely to least likely. Do not include explanations.';
-    var userPrompt = 'Word: "' + word + '"\nSuggest 3 to 5 likely spelling corrections as a JSON array of strings:';
+      'Given a word that may be misspelled or mistyped, return ONLY a JSON array of up to 5 most likely intended valid words, ' +
+      'ordered from most likely to least likely. If the word is already valid or unrecognizable, return []. Do not include explanations.';
+    var userPrompt = 'Word:\n"""\n' + cleanWord + '\n"""\nSuggest likely spelling corrections as a JSON array of strings:';
 
     var suggestions = [];
     if (typeof global.SlmService.generateJson === 'function') {

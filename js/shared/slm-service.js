@@ -609,7 +609,8 @@
           enableThinking: Boolean(options.enableThinking),
           assistantPrefix: options.assistantPrefix || '',
           stopOnJsonComplete: Boolean(options.stopOnJsonComplete),
-          stopSequences: Array.isArray(options.stopSequences) ? options.stopSequences : null
+          stopSequences: Array.isArray(options.stopSequences) ? options.stopSequences : null,
+          jsonSchema: (options.jsonSchema && typeof options.jsonSchema === 'object') ? options.jsonSchema : null
         });
       });
     })();
@@ -683,8 +684,11 @@
         return JSON.parse(quotedKeys);
       } catch (_) {}
 
-      // Repair single quotes: e.g. {'word': 'concept'} -> {"word": "concept"}
-      var doubleQuoted = quotedKeys.replace(/'([^'\\]*(?:\\.[^'\\]*)*)'/g, '"$1"');
+      // Repair single-quoted JSON keys/values only if double quotes are absent
+      // so contractions/apostrophes (e.g. "It's", "l'élève") are never corrupted.
+      var doubleQuoted = quotedKeys.indexOf('"') !== -1
+        ? quotedKeys
+        : quotedKeys.replace(/'([^'\\]*(?:\\.[^'\\]*)*)'/g, '"$1"');
       try {
         return JSON.parse(doubleQuoted);
       } catch (_) {}
@@ -848,6 +852,8 @@
       repetitionPenalty: options.repetitionPenalty,
       stopOnJsonComplete: options.stopOnJsonComplete !== false,
       stopSequences: options.stopSequences || null,
+      jsonSchema: options.jsonSchema || null,
+      enableThinking: Boolean(options.enableThinking),
       onToken: options.onToken,
       signal: options.signal,
       assistantPrefix: prefix,
@@ -1283,23 +1289,39 @@
       ? (enableThinking ? 1024 : 680)
       : (enableThinking ? 512 : 240);
 
+    // Detect explicit word count requested inside the user prompt (EN/FR/DE/IT)
+    // so the hidden Brief system hint does not contradict it and token budget fits.
+    var promptWordTarget = 0;
+    if (opts.userPrompt) {
+      var wm = String(opts.userPrompt).match(/\b(\d{1,4})\s*(?:words?|mots?|w[öo]rter|worte?|parole|parola)\b/i);
+      if (wm) {
+        var parsedTarget = parseInt(wm[1], 10);
+        if (parsedTarget >= 5 && parsedTarget <= 2000) promptWordTarget = parsedTarget;
+      }
+    }
+
     if (limitWords > 0) {
       maxTokens = Math.max(80, Math.ceil(limitWords * 2.4) + 40) + (enableThinking ? 256 : 0);
+    } else if (promptWordTarget > 0) {
+      var targetTokens = Math.max(120, Math.ceil(promptWordTarget * 2.4) + 60) + (enableThinking ? 256 : 0);
+      if (targetTokens > maxTokens) maxTokens = targetTokens;
     }
 
     var sysPrompt = String(opts.baseSystemPrompt || '').trim();
     if (limitWords > 0) {
       if (sysPrompt.indexOf(limitWords + ' words') === -1) {
         sysPrompt = (sysPrompt ? sysPrompt + ' ' : '') +
-          'Strict limit: at most ' + limitWords + ' words. Always finish your final sentence.';
+          'Keep your response under ' + limitWords + ' words.';
       }
+    } else if (promptWordTarget > 0) {
+      // User already specified a word count in the prompt; don't inject the conflicting Brief hint.
     } else if (!isLong && !opts.skipLengthHint) {
-      if (sysPrompt.indexOf('complete sentences') === -1) {
+      if (sysPrompt.indexOf('under ~85 words') === -1) {
         sysPrompt = (sysPrompt ? sysPrompt + ' ' : '') +
-          'Be concise: answer in 2-4 complete sentences (under ~85 words) and always finish your final sentence.';
+          'Be concise (2-4 short sentences, under ~85 words).';
       }
     }
-    if (enableThinking && !isLong && sysPrompt.indexOf('reasoning very brief') === -1) {
+    if (enableThinking && !isLong && !promptWordTarget && sysPrompt.indexOf('reasoning very brief') === -1) {
       sysPrompt = (sysPrompt ? sysPrompt + ' ' : '') + 'Keep your reasoning very brief.';
     }
 

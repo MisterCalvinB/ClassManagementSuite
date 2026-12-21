@@ -1275,5 +1275,16 @@
   "gsAiPillDistribution": "Dispersione e sufficienze",
   "gsAiPillRanking": "Classifica e divari",
   "gsAiPillEquity": "Dispersione e sufficienze",
-  "gsAiPillPatterns": "Pattern di osservazione"
+  "gsAiPillPatterns": "Pattern di osservazione",
+  "gsAiFbSemLine": "Media S1: {s1} | Media S2: {s2} | Media annuale: {year}.",
+  "gsAiFbNoSem": "Nessuna media semestrale ancora disponibile.",
+  "gsAiFbTestLine": "{sem} {name}: media {mean} ({graded}/{total} valutati).",
+  "gsAiFbNoTests": "Nessuna verifica valutata registrata.",
+  "gsAiFbDistLine": "Tasso di sufficienza: {pass} (soglia {thresh}), mediana {median}, intervallo {min}–{max}.",
+  "gsAiFbRecSupport": "Dare priorità a un supporto mirato per gli studenti sotto la soglia di sufficienza ({thresh}).",
+  "gsAiFbRecMaintain": "Mantenere il ritmo attuale e consolidare le competenze delle verifiche più deboli.",
+  "gsAiFbRankLine": "#{rank} {name}: media {mean}, mediana {median} ({graded}/{total} valutati).",
+  "gsAiFbEquityLine": "{name}: tasso di sufficienza {pass}, intervallo {min}–{max}.",
+  "gsAiFbCompareRec": "Confrontare il ritmo didattico tra {top} e {bottom} per allineare il supporto.",
+  "gsAiFbCompareRecDefault": "Esaminare i tassi di sufficienza per classe e concentrare il recupero dove la dispersione è maggiore."
 });

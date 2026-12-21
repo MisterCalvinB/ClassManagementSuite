@@ -44,7 +44,20 @@
       for (var i = 0; i < unwanted.length; i++) {
         unwanted[i].remove();
       }
-      return (doc.body.textContent || '').replace(/\s+/g, ' ').trim();
+      var brs = doc.body.querySelectorAll('br');
+      for (var b = 0; b < brs.length; b++) {
+        brs[b].replaceWith('\n');
+      }
+      var blocks = doc.body.querySelectorAll('p, div, li, h1, h2, h3, h4, h5, h6, blockquote, tr, section, article');
+      for (var k = 0; k < blocks.length; k++) {
+        blocks[k].appendChild(doc.createTextNode('\n'));
+      }
+      return (doc.body.textContent || '')
+        .replace(/\r\n?/g, '\n')
+        .replace(/[ \t\f\v]+/g, ' ')
+        .replace(/ *\n */g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
     } catch (_) {
       return '';
     }
@@ -229,6 +242,9 @@
     _sessionRunId += 1;
     var runId = _sessionRunId;
     _isContinuousReading = false;
+    if (global.TtsMiniPlayer && typeof global.TtsMiniPlayer.show === 'function') {
+      global.TtsMiniPlayer.show();
+    }
     await _speakText(selected, runId);
   }
 

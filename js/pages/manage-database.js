@@ -9428,7 +9428,7 @@ Rules:
 - British spelling.
 - "lvl": A1, A2, B1, B2, C1, or C2.
 - "pos": lowercase (noun, verb, adjective, adverb, etc.).
-- "ex": one natural context sentence without using the target word.
+- "ex": one natural context sentence using the target word.
 - "hyper": broader categories; "hypo": narrower examples.
 - Omit unknown/empty fields or use "" / [].`,
 

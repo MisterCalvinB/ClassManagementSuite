@@ -81,6 +81,10 @@
           })(),
         ]);
       }
+      // Ensure main wordDb.js finishes loading before merging custom words from localStorage
+      if (typeof window.ensureWordDbLoaded === 'function') {
+        try { await window.ensureWordDbLoaded(); } catch (_) { }
+      }
       // Merge custom words from localStorage into vocabBank
       if (typeof window.awLoadCustomWords === 'function') window.awLoadCustomWords();
       if (typeof window.historyInit === 'function') window.historyInit();

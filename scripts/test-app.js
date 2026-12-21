@@ -1129,8 +1129,13 @@ test('Piper TTS host catalog & TtsService text utilities', () => {
 
   assert.equal(
     sandbox.TtsService.sanitizeText('# Title\n**Hello** [world](https://example.com) $x^2$!'),
-    'Title Hello world x^2!'
+    'Title\nHello world x^2!'
   );
+  const lineItems = sandbox.TtsService.splitIntoChunkItems('Line one\nLine two\n\nParagraph two', 240);
+  assert.equal(lineItems.length, 3);
+  assert.ok(lineItems[0].pauseAfterMs > 0);
+  assert.ok(lineItems[1].pauseAfterMs > lineItems[0].pauseAfterMs);
+  assert.equal(lineItems[2].pauseAfterMs, 0);
   const chunks = sandbox.TtsService.splitIntoChunks('First sentence. Second sentence! Third sentence?', 25);
   assert.ok(chunks.length >= 2);
   assert.equal(sandbox.TtsService.detectLanguage('Bonjour, comment allez-vous ?'), 'fr');
