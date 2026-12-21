@@ -458,19 +458,54 @@
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '');
     }
-    function ensureWordbankRecordId(rec, prevRec) {
+    const RECORD_ID_PREFIXES = {
+      wordbanks: 'wb_',
+      dictations: 'dic_',
+      grammarbanks: 'gram_',
+      storybanks: 'story_',
+      references: 'ref_',
+      testbanks: 'test_',
+      competences: 'comp_',
+      phases: 'phase-',
+      reporttemplates: 'rtpl_'
+    };
+    function supportsRecordId(typeKey) {
+      return Boolean(typeKey && Object.prototype.hasOwnProperty.call(RECORD_ID_PREFIXES, typeKey));
+    }
+    function generateRecordId(typeKey, usedIds) {
+      const prefix = RECORD_ID_PREFIXES[typeKey] || ((typeKey ? String(typeKey).slice(0, 6) : 'rec') + '_');
+      let candidate = '';
+      do {
+        if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+          candidate = prefix + crypto.randomUUID();
+        } else {
+          candidate = prefix + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+        }
+      } while (usedIds && usedIds.has(candidate));
+      if (usedIds) usedIds.add(candidate);
+      return candidate;
+    }
+    function ensureRecordId(typeKey, rec, prevRec, usedIds) {
       if (!rec || typeof rec !== 'object') return rec;
       const existing = String(rec.id || (prevRec && prevRec.id) || '').trim();
       if (existing) {
         rec.id = existing;
+        if (usedIds) usedIds.add(existing);
         return rec;
       }
-      if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-        rec.id = 'wb_' + crypto.randomUUID();
-      } else {
-        rec.id = 'wb_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
-      }
+      rec.id = generateRecordId(typeKey, usedIds);
       return rec;
+    }
+    function ensureWordbankRecordId(rec, prevRec) {
+      return ensureRecordId('wordbanks', rec, prevRec);
+    }
+
+    function stripIpa(val) {
+      if (typeof val !== 'string') return val;
+      if (typeof WordbankSchema !== 'undefined' && typeof WordbankSchema.stripIpaSlashes === 'function') {
+        return WordbankSchema.stripIpaSlashes(val);
+      }
+      return val.replace(/\//g, '').trim();
     }
     function indexRecord(rec) {
       if (!rec || typeof rec !== 'object') return;
@@ -1493,39 +1528,39 @@
       const addObj = (key, extra = {}) => schema.push({ key, type: 'object', isLong: false, longArray: false, uniqueVals: [], useSelect: false, ...extra });
 
       if (typeKey === 'wordbanks') {
-        addStr('id');
         addStr('word');
+        addStr('partOfSpeech');
+        addStr('ipa');
+        addArr('definition', { longArray: true });
+        addArr('exampleSentence', { longArray: true });
+        addArr('synonyms');
+        addArr('antonyms');
+        addStr('english');
+        addStr('french');
+        addStr('german');
+        addStr('italian');
+        addArr('otherForms');
         addStr('sense');
         addStr('root');
-        addStr('sourceLanguage');
-        addStr('ipa');
-        addStr('partOfSpeech');
+        addArr('collocations');
+        addArr('hypernym');
+        addArr('hyponym');
+        addArr('falseFriends');
+        addArr('commonMistakes', { longArray: true });
+        addStr('etymology', { isLong: true });
         addStr('level');
         addStr('theme');
         addStr('register');
         addStr('region');
         addStr('domain');
-        addStr('english');
-        addStr('french');
-        addStr('german');
-        addStr('italian');
-        addArr('definition', { longArray: true });
-        addArr('exampleSentence', { longArray: true });
-        addStr('etymology', { isLong: true });
-        addArr('synonyms');
-        addArr('antonyms');
-        addArr('otherForms');
-        addArr('hypernym');
-        addArr('hyponym');
-        addArr('collocations');
-        addArr('falseFriends');
-        addArr('commonMistakes', { longArray: true });
+        addStr('sourceLanguage');
         addStr('teachingNotes', { isLong: true });
         addArr('keywords');
         addStr('picture');
         addNum('occurrences');
         addNum('percentage');
         addNum('percentile');
+        addStr('id');
       } else if (typeKey === 'quotebanks') {
         addStr('quote', { isLong: true });
         addStr('author');
@@ -2895,6 +2930,8 @@
       const anyLoaded = S.files.some(f => f.status === 'loaded');
       const loadedCount = S.files.filter(f => f.status === 'loaded').length;
       $('dedup-btn').style.display = anyLoaded ? '' : 'none';
+      const assignIdsBtn = $('assign-ids-btn');
+      if (assignIdsBtn) assignIdsBtn.style.display = (anyLoaded && supportsRecordId(S.typeKey)) ? '' : 'none';
       const rootFamBtn = $('root-families-btn');
       if (rootFamBtn) rootFamBtn.style.display = (anyLoaded && S.typeKey === 'wordbanks') ? '' : 'none';
       const lexScanBtn = $('lex-graph-scanner-btn');
@@ -3104,6 +3141,10 @@
     function renderCell(val, field, row) {
       if (field.key === 'starred') return val ? '⭐' : '';
       if (val === undefined || val === null || val === '') return '<span class="cell-empty">—</span>';
+      if (S.typeKey === 'wordbanks' && field.key === 'ipa') {
+        const cleanedIpa = stripIpa(String(val));
+        return cleanedIpa ? esc(cleanedIpa) : '<span class="cell-empty">—</span>';
+      }
       if (S.typeKey === 'wordbanks' && field.key === 'word') {
         const wordStr = String(val);
         const norm = wordStr.trim().toLowerCase();
@@ -3836,6 +3877,10 @@
         }
       }
 
+      if (S.typeKey === 'wordbanks' && key === 'ipa' && typeof newVal === 'string') {
+        newVal = stripIpa(newVal);
+      }
+
       td.classList.remove('cell-editing');
       if (_activeEditingTd === td) _activeEditingTd = null;
 
@@ -4561,6 +4606,74 @@
       S.schema = buildSchema(getAllRecords());
       renderAll();
     }
+
+    async function assignMissingIds() {
+      if (!supportsRecordId(S.typeKey)) {
+        showToast(t('mdbAssignIdsUnsupported', 'This database type does not use record IDs.'), true);
+        return;
+      }
+      const loadedFiles = S.files
+        .map((file, fi) => ({ file, fi }))
+        .filter(({ file }) => file && file.status === 'loaded' && Array.isArray(file.records));
+      if (!loadedFiles.length) return;
+
+      const usedIds = new Set();
+      let totalMissing = 0;
+      const toSave = [];
+
+      for (const { file, fi } of loadedFiles) {
+        let missingInFile = 0;
+        for (let ri = 0; ri < file.records.length; ri++) {
+          const rec = file.records[ri];
+          if (!rec || typeof rec !== 'object') continue;
+          const existing = String(rec.id || '').trim();
+          if (existing) {
+            usedIds.add(existing);
+          } else {
+            missingInFile++;
+          }
+        }
+        if (missingInFile > 0) {
+          totalMissing += missingInFile;
+          toSave.push({ file, fi, missingInFile });
+        }
+      }
+
+      if (!totalMissing) {
+        showToast(t('mdbAssignIdsNone', 'All records in the loaded files already have IDs.'));
+        return;
+      }
+
+      const confirmMsg = tFmt('mdbAssignIdsConfirm', {
+        n: totalMissing,
+        entry: totalMissing === 1 ? t('mdbEntry') : t('mdbEntries'),
+        m: toSave.length,
+        file: toSave.length === 1 ? t('mdbDupeFile') : t('mdbDupeFiles'),
+      });
+      if (!await showConfirm(confirmMsg)) return;
+
+      let assignedCount = 0;
+      for (const { file, fi } of toSave) {
+        for (let ri = 0; ri < file.records.length; ri++) {
+          const rec = file.records[ri];
+          if (!rec || typeof rec !== 'object') continue;
+          if (!String(rec.id || '').trim()) {
+            ensureRecordId(S.typeKey, rec, null, usedIds);
+            indexRecord(rec);
+            assignedCount++;
+          }
+        }
+        if (!await saveFile(fi)) return;
+      }
+
+      S.schema = buildSchema(getAllRecords());
+      renderAll();
+      showToast(tFmt('mdbAssignIdsDone', {
+        n: assignedCount,
+        m: toSave.length,
+      }));
+    }
+    window.assignMissingIds = assignMissingIds;
 
     function getChipFields() {
       const strFields = S.schema.filter(f => f.type === 'string' || f.type === 'number');
@@ -5853,7 +5966,10 @@
           }
         }
 
-        if (S.typeKey === 'wordbanks') ensureWordbankRecordId(values);
+        if (S.typeKey === 'wordbanks') {
+          if (typeof values.ipa === 'string') values.ipa = stripIpa(values.ipa);
+          ensureWordbankRecordId(values);
+        }
         indexRecord(values);
         S.files[fi].records.push(values);
         if (!await saveFile(fi)) return;
@@ -5925,7 +6041,10 @@
           }
         }
 
-        if (S.typeKey === 'wordbanks') ensureWordbankRecordId(values, S.files[fi].records[ri]);
+        if (S.typeKey === 'wordbanks') {
+          if (typeof values.ipa === 'string') values.ipa = stripIpa(values.ipa);
+          ensureWordbankRecordId(values, S.files[fi].records[ri]);
+        }
         S.files[fi].records[ri] = { ...S.files[fi].records[ri], ...values };
         if (window.MdbDatabaseVerifier && typeof window.MdbDatabaseVerifier.verifySingleRecord === 'function') {
           const updatedRec = S.files[fi].records[ri];

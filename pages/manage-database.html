@@ -90,6 +90,7 @@
           <div class="nav-pop-hd" data-i18n="mdbMenuSectionCleanVerify">Clean &amp; Verify</div>
           <button type="button" class="nav-pop-item" id="verify-schema-btn" data-mdbev-sv-tools="1" data-i18n-help="hhMdbVerifyDatabase" data-hover-help="Verify database schema, wordbank content, typos, and duplicates."><img src="../assets/icons/check-circle.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnVerifyDatabase">Verify Database…</span></button>
           <button type="button" class="nav-pop-item" id="dedup-btn" data-mdbev-11="1" style="display:none" data-i18n-help="hhMdbDedup" data-hover-help="Find and remove duplicate entries in the active database."><img src="../assets/icons/clear.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnRemoveDupes">Remove Dupes</span></button>
+          <button type="button" class="nav-pop-item" id="assign-ids-btn" style="display:none" data-i18n-help="hhMdbAssignIds" data-hover-help="Generate unique IDs for all records missing an id field in loaded files."><img src="../assets/icons/check-circle.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnAssignIds">Assign Missing IDs</span></button>
           <button type="button" class="nav-pop-item" id="root-families-btn" style="display:none" data-i18n-help="hhMdbRootFamilies" data-hover-help="Find and merge or connect words sharing the same root."><img src="../assets/icons/merge.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnRootFamilies">Find Root Families</span></button>
           <button type="button" class="nav-pop-item" id="batch-root-merge-btn" style="display:none" disabled><img src="../assets/icons/merge.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnBatchRootMerge">Merge / Connect by Root…</span></button>
           <button type="button" class="nav-pop-item" id="lex-graph-scanner-btn" style="display:none" data-i18n-help="hhMdbLexGraphScan" data-hover-help="Scan wordbanks for asymmetric links and shared-synonym candidates."><img src="../assets/icons/links.svg" class="btn-icon" alt="" /> <span data-i18n="mdbBtnLexGraphScan">Synonym &amp; Link Scanner</span></button>
@@ -1496,6 +1497,7 @@
           <div class="mdb-dr-panel-actions">
             <button type="button" class="btn btn-secondary btn-xs" id="mdb-dr-scan-chars-btn" data-i18n="mdbDrScanCharsBtn">Scan Characters</button>
             <button type="button" class="btn btn-secondary btn-xs" id="mdb-dr-merge-btn" disabled data-i18n="mdbDrMergeBtn">Merge Selected</button>
+            <button type="button" class="btn btn-danger btn-xs" id="mdb-dr-remove-btn" disabled data-i18n="mdbDrRemoveSelectedBtn">Remove Selected</button>
             <input type="text" id="mdb-dr-add-char-input" class="mdb-dr-input" data-i18n-placeholder="mdbDrAddCharPh" placeholder="Add character name..." />
             <button type="button" class="btn btn-secondary btn-xs" id="mdb-dr-add-char-btn" data-i18n="mdbDrAddBtn">Add</button>
           </div>
@@ -1509,6 +1511,7 @@
                     <th data-i18n="mdbDrColCount">Mentions</th>
                     <th data-i18n="mdbDrColDegree">Degree</th>
                     <th data-i18n="mdbDrColCentrality">Centrality</th>
+                    <th class="mdb-dr-col-act"></th>
                   </tr>
                 </thead>
                 <tbody id="mdb-dr-chars-tbody"></tbody>
@@ -1532,10 +1535,12 @@
             <input type="text" id="mdb-dr-theme-label-input" class="mdb-dr-input" data-i18n-placeholder="mdbDrThemeLabelPh" placeholder="Theme label..." />
             <input type="text" id="mdb-dr-theme-terms-input" class="mdb-dr-input mdb-dr-input-grow" data-i18n-placeholder="mdbDrThemeTermsPh" placeholder="Comma-separated terms..." />
             <button type="button" class="btn btn-secondary btn-xs" id="mdb-dr-add-theme-btn" data-i18n="mdbDrAddThemeBtn">Add Theme</button>
+            <button type="button" class="btn btn-primary btn-xs" id="mdb-dr-ai-themes-arc-btn" data-dev-feature="aiDistantReading" data-i18n="mdbDrAiThemesArcBtn">AI Themes &amp; Arc</button>
           </div>
           <div id="mdb-dr-themes-list" class="mdb-dr-themes-list"></div>
           <div class="mdb-dr-subhd" data-i18n="mdbDrArcTitle">Narrative Sentiment Arc</div>
           <div id="mdb-dr-arc-bars" class="mdb-dr-bars"></div>
+          <div id="mdb-dr-arc-details" class="mdb-dr-arc-details hidden"></div>
           <div class="mdb-dr-subhd" data-i18n="mdbDrKeyphrasesTitle">Top Keyphrases</div>
           <div id="mdb-dr-keyphrases-list" class="mdb-dr-chips"></div>
         </div>
@@ -1570,14 +1575,14 @@
         <div id="mdb-dr-panel-yaml" class="mdb-dr-tab-panel hidden">
           <div class="mdb-dr-panel-actions">
             <span id="mdb-dr-yaml-size" class="mdb-dr-muted"></span>
-            <button type="button" class="btn btn-secondary btn-xs" id="mdb-dr-copy-yaml-btn" style="margin-left:auto;" data-i18n="mdbDrCopyYamlBtn">Copy YAML</button>
+            <button type="button" class="btn btn-secondary btn-xs mdb-dr-ml-auto" id="mdb-dr-copy-yaml-btn" data-i18n="mdbDrCopyYamlBtn">Copy YAML</button>
           </div>
           <pre id="mdb-dr-yaml-preview" class="mdb-dr-yaml-pre"></pre>
         </div>
       </div>
       <div class="modal-ft">
         <button type="button" class="btn btn-secondary" id="mdb-dr-cancel-btn" data-i18n="mdbBtnCancel">Cancel</button>
-        <button type="button" class="btn btn-secondary" id="mdb-dr-export-yaml-btn" style="margin-right:auto;" data-i18n="mdbDrExportYamlBtn">Export .yaml</button>
+        <button type="button" class="btn btn-secondary mdb-dr-mr-auto" id="mdb-dr-export-yaml-btn" data-i18n="mdbDrExportYamlBtn">Export .yaml</button>
         <button type="button" class="btn btn-secondary" id="mdb-dr-save-copy-btn">
           <img src="../assets/icons/save.svg" class="btn-icon btn-icon-xs" alt="" /> <span data-i18n="mdbDrSaveCopyBtn">Save Copy (.epub)</span>
         </button>
@@ -1698,6 +1703,7 @@
   <script src="../js/board/distant-reading-stylistics.js"></script>
   <script src="../js/board/distant-reading-themes.js"></script>
   <script src="../js/board/distant-reading-collocations.js"></script>
+  <script src="../js/shared/distant-reading-ai.js"></script>
   <script src="../js/manage-database/distant-reading-modal.js"></script>
   <script src="../js/manage-database/epub-writer.js"></script>
   <script src="../js/manage-database/epub-chapter-creator.js"></script>

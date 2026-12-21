@@ -64,6 +64,7 @@
   "gcDevFeatAiReferenceBuilder": "Generatore IA (Creatore di schede)",
   "gcDevFeatAiCssStudio": "Generatore CSS IA (CSS Studio)",
   "gcDevFeatAiDocumentWordbank": "Filtro e ordinamento IA dei termini (Importa banca parole)",
+  "gcDevFeatAiDistantReading": "Temi e arco narrativo IA (Lettura distante)",
   "gcSyncLocation": "Sincronizzazione locale",
   "gcSyncDesc": "Sincronizza la cartella dati corrente con un'altra posizione salvata.",
   "gcSyncNow": "Sincronizza ora",

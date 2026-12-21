@@ -123,6 +123,11 @@
     'keywords'
   ]);
 
+  function stripIpaSlashes(val) {
+    if (typeof val !== 'string') return val;
+    return val.replace(/\//g, '').trim();
+  }
+
   function isNonEmptyValue(val) {
     if (val === undefined || val === null) return false;
     if (typeof val === 'string') return val.trim().length > 0;
@@ -170,6 +175,9 @@
 
     if (typeof out.word === 'string') {
       out.word = out.word.trim();
+    }
+    if (typeof out.ipa === 'string') {
+      out.ipa = stripIpaSlashes(out.ipa);
     }
 
     return out;
@@ -226,6 +234,11 @@
         val = cleaned;
       }
 
+      if (targetKey === 'ipa' && typeof val === 'string') {
+        val = stripIpaSlashes(val);
+        if (!keepEmpty && val === '') continue;
+      }
+
       // If both a canonical key and an alias existed on the input, canonical wins
       if (Object.prototype.hasOwnProperty.call(out, targetKey) && k !== canon) {
         continue;
@@ -248,6 +261,7 @@
   return {
     CANONICAL_TO_SHORT,
     ALIAS_TO_CANONICAL,
+    stripIpaSlashes,
     isNonEmptyValue,
     normalizeWordbankRecord,
     normalizeWordbankArray,

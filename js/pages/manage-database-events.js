@@ -1020,6 +1020,14 @@
         }
       });
     }
+    var assignIdsBtn = document.getElementById('assign-ids-btn');
+    if (assignIdsBtn) {
+      assignIdsBtn.addEventListener('click', function () {
+        if (typeof window.assignMissingIds === 'function') {
+          window.assignMissingIds();
+        }
+      });
+    }
     var batchRootMergeBtn = document.getElementById('batch-root-merge-btn');
     if (batchRootMergeBtn) {
       batchRootMergeBtn.addEventListener('click', function () {

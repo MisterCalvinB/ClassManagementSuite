@@ -600,7 +600,7 @@
         count: Number(c.count || mn.count || 0),
         enabled: c.enabled !== false,
         aliases: Array.isArray(c.aliases) ? c.aliases.map(String).slice(0, 12) : [],
-        community: Number(mn.community != null ? mn.community : (c.community || 0)),
+        community: Number(mn.community != null ? mn.community : (mn.communityId != null ? mn.communityId : (c.community || 0))),
         degree: Number(mn.degree || c.degree || 0),
         weightedDegree: Number(mn.weightedDegree || mn.strength || c.weightedDegree || 0),
         centrality: round2(mn.betweenness != null ? mn.betweenness : (mn.centrality != null ? mn.centrality : (c.centrality || 0)))
@@ -648,7 +648,7 @@
         lexical: {
           ttr: round2(lex.ttr),
           mattr: round2(lex.mattr),
-          hapaxPct: round2(lex.hapaxPct != null ? lex.hapaxPct : lex.hapaxPercentage),
+          hapaxPct: round2(lex.hapaxPct != null ? lex.hapaxPct : (lex.hapaxPercentage != null ? lex.hapaxPercentage : lex.hapaxRatio)),
           yulesK: round2(lex.yulesK)
         },
         pacingCurve: curve
@@ -658,29 +658,42 @@
     var themesOut = null;
     if (st.themes) {
       var fields = Array.isArray(st.themes.fields) ? st.themes.fields.slice(0, 40).map(function (f) {
-        return {
+        var entry = {
           id: String(f.id || ''),
           label: String(f.label || f.name || ''),
           count: Number(f.count || f.hits || 0),
-          density: round2(f.density || f.per1000 || 0)
+          density: round2(f.density || f.per1000 || f.per10k || 0)
         };
+        if (f.description) entry.description = String(f.description).slice(0, 260);
+        if (f.aiGenerated) entry.aiGenerated = true;
+        if (Array.isArray(f.terms) && f.terms.length) entry.terms = f.terms.map(String).slice(0, 15);
+        return entry;
       }) : [];
       var arcRaw = st.themes.arc;
       var arcList = Array.isArray(arcRaw) ? arcRaw : (arcRaw && Array.isArray(arcRaw.segments) ? arcRaw.segments : []);
       var arcOut = arcList.slice(0, 32).map(function (a, i) {
-        return {
+        var seg = {
           index: i,
           label: String(a.label || ('S' + (i + 1))),
-          score: round2(a.score != null ? a.score : (a.sentiment != null ? a.sentiment : a.valence))
+          score: round2(a.score != null ? a.score : (a.sentiment != null ? a.sentiment : (a.valence != null ? a.valence : (a.smoothedValence != null ? a.smoothedValence : a.netValence))))
         };
+        if (a.tension != null) seg.tension = round2(a.tension);
+        if (a.mood) seg.mood = String(a.mood).slice(0, 40);
+        if (a.summary) seg.summary = String(a.summary).slice(0, 260);
+        if (a.isTurningPoint) seg.isTurningPoint = true;
+        if (a.aiGenerated) seg.aiGenerated = true;
+        return seg;
       });
-      var keyphrases = Array.isArray(st.themes.keyphrases) ? st.themes.keyphrases.slice(0, 30).map(function (kp) {
+      var kpRaw = Array.isArray(st.themes.keyphrases)
+        ? st.themes.keyphrases
+        : (st.themes.keyphrases && Array.isArray(st.themes.keyphrases.keyphrases) ? st.themes.keyphrases.keyphrases : []);
+      var keyphrases = kpRaw.slice(0, 30).map(function (kp) {
         return {
           term: String(kp.term || kp.phrase || kp.word || ''),
           count: Number(kp.count || kp.freq || 0),
           score: round2(kp.score || 0)
         };
-      }) : [];
+      });
       themesOut = {
         fields: fields,
         arc: arcOut,
@@ -695,9 +708,24 @@
     }
 
     var collocationsOut = [];
-    var colRaw = Array.isArray(st.collocations)
-      ? st.collocations
-      : (st.collocations && Array.isArray(st.collocations.items) ? st.collocations.items : (st.collocations && Array.isArray(st.collocations.collocations) ? st.collocations.collocations : []));
+    var colRaw = [];
+    if (Array.isArray(st.collocations)) {
+      colRaw = st.collocations;
+    } else if (st.collocations && typeof st.collocations === 'object') {
+      if (Array.isArray(st.collocations.items)) {
+        colRaw = st.collocations.items;
+      } else if (Array.isArray(st.collocations.collocations)) {
+        colRaw = st.collocations.collocations;
+      } else if (Array.isArray(st.collocations.bigrams) || Array.isArray(st.collocations.trigrams)) {
+        colRaw = [].concat(
+          Array.isArray(st.collocations.bigrams) ? st.collocations.bigrams : [],
+          Array.isArray(st.collocations.trigrams) ? st.collocations.trigrams : []
+        ).sort(function (a, b) {
+          return (Number(b.count || b.freq || 0) - Number(a.count || a.freq || 0)) ||
+                 (Number(b.pmi || b.score || 0) - Number(a.pmi || a.score || 0));
+        });
+      }
+    }
     collocationsOut = colRaw.slice(0, 50).map(function (c) {
       return {
         phrase: String(c.phrase || c.bigram || c.ngram || ((c.word1 || '') + ' ' + (c.word2 || '')).trim()),

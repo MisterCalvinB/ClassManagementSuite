@@ -628,6 +628,7 @@ test('WordbankSchema: abbreviation expansion, compaction, round-trip, and safegu
   assert.equal(expanded.french, 'résilient');
   assert.equal(expanded.german, 'belastbar');
   assert.equal(expanded.italian, 'resiliente');
+  assert.equal(expanded.ipa, 'rɪˈzɪliənt');
   assert.equal(expanded.partOfSpeech, 'adjective');
   assert.equal(expanded.level, 'B2');
   assert.equal(expanded.theme, 'character');

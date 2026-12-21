@@ -378,6 +378,7 @@
   }
 
   var _drBadgeSeq = 0;
+  var _drBadgeCache = {}; // relPath -> { size, hasYaml }
   async function updateDrBadgesAsync(files) {
     if (!root.EpubYamlService || !root.Desktop || typeof root.Desktop.isElectron !== 'function' || !root.Desktop.isElectron()) {
       return;
@@ -387,10 +388,20 @@
     for (var i = 0; i < epubs.length; i++) {
       if (seq !== _drBadgeSeq) return;
       var ep = epubs[i];
+      var cached = _drBadgeCache[ep.relPath];
+      if (cached && cached.size === ep.size) {
+        if (cached.hasYaml) {
+          var cachedBadge = document.querySelector('.books-dr-badge[data-dr-badge-path="' + ep.relPath.replace(/"/g, '\\"') + '"]');
+          if (cachedBadge) cachedBadge.classList.remove('hidden');
+        }
+        continue;
+      }
       try {
         var ab = await root.EpubYamlService.readEpubBufferFromDesktop('customBooks', ep.relPath);
         if (seq !== _drBadgeSeq) return;
-        if (root.EpubYamlService.hasDistantReadingYaml(ab)) {
+        var hasYaml = root.EpubYamlService.hasDistantReadingYaml(ab);
+        _drBadgeCache[ep.relPath] = { size: ep.size, hasYaml: hasYaml };
+        if (hasYaml) {
           var badge = document.querySelector('.books-dr-badge[data-dr-badge-path="' + ep.relPath.replace(/"/g, '\\"') + '"]');
           if (badge) badge.classList.remove('hidden');
         }

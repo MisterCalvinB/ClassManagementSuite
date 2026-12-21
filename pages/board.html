@@ -51,6 +51,7 @@
   <script src="../js/shared/ai-report-helpers.js"></script>
   <script src="../js/shared/ai-report-options.js"></script>
   <script src="../js/shared/epub-yaml-service.js"></script>
+  <script src="../js/shared/distant-reading-ai.js"></script>
   <script src="../js/board/distant-reading-ui.js"></script>
   <script src="../js/board/board-recorder.js"></script>
   <script src="../js/board/board-ipa-keyboard.js"></script>
@@ -1177,7 +1178,10 @@
         <!-- PANE 3: THEMES & NARRATIVE ARC -->
         <div class="dr-tab-pane" data-dr-pane="themes" style="display:none; flex-direction:column; gap:12px;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="action-btn" id="dr-run-themes-btn" style="background:#e2c96e; font-weight:800;" data-i18n="drRunThemesBtn">Analyze Themes & Arc</button>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="action-btn" id="dr-run-themes-btn" style="background:#e2c96e; font-weight:800;" data-i18n="drRunThemesBtn">Analyze Themes & Arc</button>
+              <button type="button" class="action-btn" id="dr-ai-themes-arc-btn" data-dev-feature="aiDistantReading" style="background:#8b7cc2; color:#fff; font-weight:800;" data-i18n="drAiThemesArcBtn">AI Themes &amp; Arc</button>
+            </div>
             <div style="display:flex; gap:6px; align-items:center;">
               <input type="text" id="dr-custom-theme-label" class="char-net-alias-input" style="width:130px;" placeholder="Custom theme" />
               <input type="text" id="dr-custom-theme-terms" class="char-net-alias-input" style="width:180px;" placeholder="word1, word2, ..." />

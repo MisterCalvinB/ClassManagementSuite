@@ -484,10 +484,12 @@
         count: Number(c.count || 0),
         enabled: c.enabled !== false,
         aliases: Array.isArray(c.aliases) ? c.aliases.slice() : [],
-        community: Number(c.community || 0),
+        community: Number(c.community != null ? c.community : (c.communityId || 0)),
+        communityId: Number(c.communityId != null ? c.communityId : (c.community || 0)),
         degree: Number(c.degree || 0),
-        weightedDegree: Number(c.weightedDegree || 0),
-        betweenness: Number(c.centrality || 0)
+        weightedDegree: Number(c.weightedDegree != null ? c.weightedDegree : (c.strength || 0)),
+        strength: Number(c.strength != null ? c.strength : (c.weightedDegree || 0)),
+        betweenness: Number(c.centrality != null ? c.centrality : (c.betweenness || 0))
       }));
     }
     if (Array.isArray(data.edges) || Array.isArray(data.characters)) {
@@ -500,31 +502,157 @@
       state.pairExcerpts = data.pairExcerpts;
     }
     if (data.stylistics && data.stylistics.readability) {
+      const lexRaw = data.stylistics.lexical || {};
+      const hapaxRatio = lexRaw.hapaxRatio != null
+        ? Number(lexRaw.hapaxRatio)
+        : (lexRaw.hapaxPct != null ? Number(lexRaw.hapaxPct) : (lexRaw.hapaxPercentage != null ? Number(lexRaw.hapaxPercentage) : 0));
+      const curveRaw = Array.isArray(data.stylistics.curve)
+        ? data.stylistics.curve
+        : (Array.isArray(data.stylistics.pacingCurve) ? data.stylistics.pacingCurve : []);
+      const curve = curveRaw.map(pt => ({
+        label: String(pt.label || ''),
+        fleschKincaidGrade: Number(pt.fleschKincaidGrade != null ? pt.fleschKincaidGrade : (pt.fk || 0)),
+        lix: Number(pt.lix || 0),
+        avgSentenceLength: Number(pt.avgSentenceLength || 0)
+      }));
+      const synRaw = data.stylistics.syntax || {};
       state.stylistics = {
         readability: data.stylistics.readability,
-        lexical: data.stylistics.lexical || {},
-        pacingCurve: Array.isArray(data.stylistics.pacingCurve) ? data.stylistics.pacingCurve : []
+        lexical: {
+          uniqueWords: Number(lexRaw.uniqueWords || 0),
+          ttr: Number(lexRaw.ttr || 0),
+          mattr: Number(lexRaw.mattr || 0),
+          hapaxCount: Number(lexRaw.hapaxCount || 0),
+          hapaxRatio: hapaxRatio,
+          yulesK: Number(lexRaw.yulesK || 0)
+        },
+        syntax: {
+          dialogueRatio: Number(synRaw.dialogueRatio || 0),
+          stdDevSentenceLength: Number(synRaw.stdDevSentenceLength || 0),
+          sentenceLengthHistogram: Array.isArray(synRaw.sentenceLengthHistogram) ? synRaw.sentenceLengthHistogram : []
+        },
+        curve: curve,
+        pacingCurve: curve
       };
     }
     if (data.themes) {
+      const rawFields = Array.isArray(data.themes.fields) ? data.themes.fields : [];
+      const palette = ['#5b8fcc', '#6abf8e', '#e2c96e', '#8b7cc2', '#c96b6b', '#5ea6a6'];
+      const fields = rawFields.map((f, idx) => ({
+        id: String(f.id || ('theme_' + idx)),
+        labelKey: f.labelKey || '',
+        label: String(f.label || f.name || f.id || ''),
+        description: f.description ? String(f.description) : '',
+        terms: Array.isArray(f.terms) ? f.terms.map(String) : undefined,
+        aiGenerated: Boolean(f.aiGenerated),
+        color: f.color || palette[idx % palette.length],
+        hits: Number(f.hits != null ? f.hits : (f.count || 0)),
+        per10k: Number(f.per10k != null ? f.per10k : (f.density || 0))
+      }));
+
+      const rawArc = Array.isArray(data.themes.arc) ? data.themes.arc : [];
+      const arc = rawArc.map((a, idx) => {
+        const val = Number(
+          a.netValence != null ? a.netValence
+            : (a.score != null ? a.score : (a.sentiment != null ? a.sentiment : (a.valence || 0)))
+        );
+        const smoothed = Number(a.smoothedValence != null ? a.smoothedValence : val);
+        return {
+          segment: Number(a.segment != null ? a.segment : (idx + 1)),
+          label: String(a.label || ('S' + (idx + 1))),
+          netValence: val,
+          smoothedValence: smoothed,
+          tension: a.tension != null ? Number(a.tension) : undefined,
+          mood: a.mood ? String(a.mood) : '',
+          summary: a.summary ? String(a.summary) : '',
+          isTurningPoint: Boolean(a.isTurningPoint),
+          aiGenerated: Boolean(a.aiGenerated)
+        };
+      });
+
+      const kpRaw = data.themes.keyphrases;
+      let keyphrasesObj;
+      if (kpRaw && typeof kpRaw === 'object' && !Array.isArray(kpRaw)) {
+        keyphrasesObj = {
+          keyphrases: Array.isArray(kpRaw.keyphrases) ? kpRaw.keyphrases : [],
+          keywords: Array.isArray(kpRaw.keywords) ? kpRaw.keywords : []
+        };
+      } else {
+        const list = Array.isArray(kpRaw) ? kpRaw : [];
+        const phrases = [];
+        const words = [];
+        list.forEach(item => {
+          const text = String(item.phrase || item.term || item.word || '').trim();
+          if (!text) return;
+          const entry = {
+            phrase: text,
+            term: text,
+            count: Number(item.count || item.freq || 0),
+            score: Number(item.score || 0)
+          };
+          if (text.indexOf(' ') !== -1) phrases.push(entry);
+          else words.push(entry);
+        });
+        keyphrasesObj = { keyphrases: phrases, keywords: words };
+      }
+
       state.themes = {
-        fields: Array.isArray(data.themes.fields) ? data.themes.fields : [],
-        arc: Array.isArray(data.themes.arc) ? data.themes.arc : [],
-        keyphrases: Array.isArray(data.themes.keyphrases) ? data.themes.keyphrases : []
+        fields: fields,
+        arc: arc,
+        keyphrases: keyphrasesObj,
+        charTheme: data.themes.charTheme || null
       };
       if (Array.isArray(data.themes.customThemes)) {
         state.customThemes = data.themes.customThemes;
       }
     }
     if (data.collocations) {
-      state.collocations = Array.isArray(data.collocations.top) ? data.collocations.top : [];
-      state.idiomsResult = Array.isArray(data.collocations.idioms) ? data.collocations.idioms : [];
+      const colRaw = data.collocations;
+      if (Array.isArray(colRaw.bigrams) || Array.isArray(colRaw.trigrams)) {
+        state.collocations = {
+          bigrams: Array.isArray(colRaw.bigrams) ? colRaw.bigrams : [],
+          trigrams: Array.isArray(colRaw.trigrams) ? colRaw.trigrams : []
+        };
+      } else {
+        const top = Array.isArray(colRaw.top) ? colRaw.top : (Array.isArray(colRaw) ? colRaw : []);
+        const bigrams = [];
+        const trigrams = [];
+        top.forEach(item => {
+          const phrase = String(item.phrase || '').trim();
+          if (!phrase) return;
+          const count = Number(item.count || item.freq || 0);
+          const pmi = Number(item.pmi || item.score || 0);
+          const g2 = item.g2 != null ? Number(item.g2) : Math.round(count * Math.max(1, pmi) * 10) / 10;
+          const entry = { phrase, count, pmi, g2 };
+          if (phrase.split(/\s+/).length >= 3) trigrams.push(entry);
+          else bigrams.push(entry);
+        });
+        state.collocations = { bigrams, trigrams };
+      }
+
+      const idmRaw = colRaw.idioms;
+      if (idmRaw && typeof idmRaw === 'object' && !Array.isArray(idmRaw)) {
+        state.idiomsResult = {
+          idioms: Array.isArray(idmRaw.idioms) ? idmRaw.idioms : [],
+          mwes: Array.isArray(idmRaw.mwes) ? idmRaw.mwes : []
+        };
+      } else {
+        const idmList = Array.isArray(idmRaw) ? idmRaw : [];
+        state.idiomsResult = {
+          idioms: idmList.map(item => ({
+            phrase: String(item.phrase || item.expression || item.text || ''),
+            count: Number(item.count || item.freq || 0),
+            type: 'idiom'
+          })).filter(i => i.phrase),
+          mwes: []
+        };
+      }
     }
     state.loadedFromYaml = true;
-    try { renderCharactersTable(); } catch (_) {}
-    try { if (state.stylistics) renderStylistics(state.stylistics); } catch (_) {}
-    try { if (state.themes) renderThemes(state.themes); } catch (_) {}
-    try { if (state.collocations) renderCollocations(state.collocations, state.idiomsResult); } catch (_) {}
+    try { renderCharactersTable(); } catch (err) { console.warn('[DR] YAML renderCharactersTable failed:', err); }
+    try { if (state.stylistics) renderStylistics(state.stylistics); } catch (err) { console.warn('[DR] YAML renderStylistics failed:', err); }
+    try { if (state.themes) renderThemes(state.themes); } catch (err) { console.warn('[DR] YAML renderThemes failed:', err); }
+    try { if (state.collocations) renderCollocations(state.collocations, state.idiomsResult); } catch (err) { console.warn('[DR] YAML renderCollocations failed:', err); }
     return true;
   }
 
@@ -577,7 +705,9 @@
             _toast(_t('drYamlLoadedToast', 'Loaded precomputed distant reading YAML from EPUB.'), false);
             return;
           }
-        } catch (_) {}
+        } catch (yamlErr) {
+          console.warn('[DR] Could not read embedded YAML from EPUB:', yamlErr);
+        }
       }
 
       const text = await global.searchReadShortcutBook(match.path, target);
@@ -1253,6 +1383,48 @@
     runThemes();
   }
 
+  async function runAiThemesAndArc() {
+    if (global.DevFeatures && typeof global.DevFeatures.isEnabled === 'function' && !global.DevFeatures.isEnabled('aiDistantReading')) {
+      return;
+    }
+    if (!global.DistantReadingAi) {
+      _toast('DistantReadingAi module is unavailable.', true);
+      return;
+    }
+    if (!state.rawText || !state.rawText.trim()) {
+      _toast(_t('charNetNoBookError', 'Please select or load a novel first.'), true);
+      return;
+    }
+    const btn = document.getElementById('dr-ai-themes-arc-btn');
+    if (btn) btn.disabled = true;
+    _setProgress(5, true);
+    try {
+      const res = await global.DistantReadingAi.analyzeThemesAndArc(state.rawText, {
+        lang: state.lang,
+        bookTitle: state.bookLabel || 'Untitled',
+        keyphrases: state.themes ? state.themes.keyphrases : null,
+        segmentCount: 8,
+        onProgress: (pct) => _setProgress(pct, true)
+      });
+      const existingKp = state.themes && state.themes.keyphrases ? state.themes.keyphrases : { keyphrases: [], keywords: [] };
+      const existingCt = state.themes ? state.themes.charTheme : null;
+      state.themes = {
+        fields: res.fields || [],
+        arc: res.arc || [],
+        keyphrases: existingKp,
+        charTheme: existingCt
+      };
+      renderThemes(state.themes);
+      _setProgress(100, false);
+      _toast(_t('drAiThemesArcDone', 'AI Themes & Narrative Arc complete.'), false);
+    } catch (err) {
+      _setProgress(0, false);
+      _toast((err && err.message) ? err.message : 'AI Themes & Arc failed.', true);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
   function renderThemes(data) {
     const fieldsEl = document.getElementById('dr-theme-fields-list');
     const kwEl = document.getElementById('dr-theme-keywords');
@@ -1265,9 +1437,12 @@
       fieldsEl.innerHTML = data.fields.map(f => {
         const pct = Math.round((f.hits / maxHits) * 100);
         const lbl = f.labelKey ? _t(f.labelKey, f.label) : f.label;
+        const aiTag = f.aiGenerated ? ' <span class="char-net-badge" style="font-size:0.62rem;padding:0 4px;background:#e2c96e;color:#222;">AI</span>' : '';
+        const desc = f.description ? '<div style="font-size:0.74rem;color:#555;margin-top:2px;">' + _esc(f.description) + '</div>' : '';
         return '<div class="dr-bar-row dr-clickable-theme" data-dr-theme-id="' + _esc(f.id) + '" title="' + _esc(_t('drClickForExamples', 'Click to see matching sentences')) + '">' +
-          '<div class="dr-bar-meta"><span>' + _esc(lbl) + '</span><span>' + f.hits + ' (' + f.per10k + '/10k)</span></div>' +
+          '<div class="dr-bar-meta"><span>' + _esc(lbl) + aiTag + '</span><span>' + f.hits + ' (' + f.per10k + '/10k)</span></div>' +
           '<div class="dr-bar-track"><div class="dr-bar-fill" style="width:' + pct + '%; background:' + _esc(f.color) + ';"></div></div>' +
+          desc +
         '</div>';
       }).join('');
     }
@@ -1293,16 +1468,62 @@
           const y = midY - (val / maxAbs) * (midY - pad);
           return `${Math.round(x)},${Math.round(y)}`;
         }).join(' ');
+        const hasTension = arc.some(a => typeof a.tension === 'number');
+        let tensionLine = '';
+        if (hasTension) {
+          const tPts = arc.map((a, i) => {
+            const tv = typeof a.tension === 'number' ? a.tension : 0.5;
+            const x = pad + (i / (arc.length - 1)) * (w - pad * 2);
+            const y = (h - pad) - tv * (h - pad * 2);
+            return `${Math.round(x)},${Math.round(y)}`;
+          }).join(' ');
+          tensionLine = `<polyline fill="none" stroke="#c96b6b" stroke-width="2" stroke-dasharray="5 3" points="${tPts}" />`;
+        }
         const dots = arc.map((a, i) => {
           const val = typeof a.smoothedValence === 'number' ? a.smoothedValence : a.netValence;
           const x = Math.round(pad + (i / (arc.length - 1)) * (w - pad * 2));
           const y = Math.round(midY - (val / maxAbs) * (midY - pad));
-          const col = val >= 0 ? '#6abf8e' : '#c96b6b';
-          return `<circle cx="${x}" cy="${y}" r="3.5" fill="${col}" stroke="#333" stroke-width="1.5"><title>${_esc(a.label)}: ${val} (raw ${a.netValence})</title></circle>`;
+          const col = a.isTurningPoint ? '#e2c96e' : (val >= 0 ? '#6abf8e' : '#c96b6b');
+          const rad = a.isTurningPoint ? '5' : '3.5';
+          const tipParts = [`${a.label}: ${val} (raw ${a.netValence})`];
+          if (typeof a.tension === 'number') tipParts.push(`Tension ${Math.round(a.tension * 100)}%`);
+          if (a.mood) tipParts.push(a.mood);
+          if (a.isTurningPoint) tipParts.push(_t('drTurningPoint', 'Turning Point'));
+          if (a.summary) tipParts.push(a.summary);
+          return `<circle cx="${x}" cy="${y}" r="${rad}" fill="${col}" stroke="#333" stroke-width="${a.isTurningPoint ? '2' : '1.5'}"><title>${_esc(tipParts.join(' · '))}</title></circle>`;
         }).join('');
-        arcEl.innerHTML = `<svg viewBox="0 0 ${w} ${h}" class="dr-svg-chart">` +
+        const aiSegs = arc.filter(a => a && (a.summary || (a.mood && a.mood.toLowerCase() !== 'word') || a.isTurningPoint));
+        const legendHtml =
+          '<div style="display:flex;flex-wrap:wrap;gap:10px;font-size:0.7rem;font-weight:700;color:#555;margin-bottom:4px;">' +
+            '<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:8px;height:8px;border-radius:50%;background:#6abf8e;border:1px solid #333;display:inline-block;"></span>Positive</span>' +
+            '<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:8px;height:8px;border-radius:50%;background:#c96b6b;border:1px solid #333;display:inline-block;"></span>Negative</span>' +
+            (hasTension ? '<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:12px;border-top:2px dashed #c96b6b;display:inline-block;"></span>Tension</span>' : '') +
+            (arc.some(a => a.isTurningPoint) ? '<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:8px;height:8px;border-radius:50%;background:#e2c96e;border:1px solid #333;display:inline-block;"></span>' + _esc(_t('drTurningPoint', 'Turning Point')) + '</span>' : '') +
+          '</div>';
+        const cardsHtml = aiSegs.length
+          ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:6px;margin-top:8px;">' +
+              aiSegs.map(a => {
+                const v = typeof a.smoothedValence === 'number' ? a.smoothedValence : a.netValence;
+                const bCol = v > 0.05 ? '#6abf8e' : (v < -0.05 ? '#c96b6b' : '#888');
+                const mood = (a.mood && a.mood.toLowerCase() !== 'word') ? a.mood : '';
+                const summ = (a.summary && !/one short sentence describing what shifts here/i.test(a.summary)) ? a.summary : '';
+                const tens = typeof a.tension === 'number' ? Math.round(a.tension * 100) : null;
+                return '<div style="border:1.5px solid #333;border-left:4px solid ' + bCol + ';border-radius:6px;background:#fafaf7;padding:6px 8px;font-size:0.72rem;">' +
+                  '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-bottom:3px;"><strong>' + _esc(a.label) + '</strong>' +
+                    (mood ? '<span class="char-net-badge" style="font-size:0.65rem;padding:0 5px;">' + _esc(mood) + '</span>' : '') +
+                    (tens != null ? '<span style="color:#666;font-size:0.65rem;font-weight:700;">T ' + tens + '%</span>' : '') +
+                  '</div>' +
+                  (summ ? '<div style="color:#444;line-height:1.3;">' + _esc(summ) + '</div>' : '') +
+                '</div>';
+              }).join('') +
+            '</div>'
+          : '';
+        arcEl.innerHTML = legendHtml +
+          `<svg viewBox="0 0 ${w} ${h}" class="dr-svg-chart">` +
           `<line x1="${pad}" y1="${midY}" x2="${w - pad}" y2="${midY}" stroke="#aaa" stroke-dasharray="4 3" />` +
-          `<polyline fill="none" stroke="#333" stroke-width="2.5" points="${pts}" />${dots}</svg>`;
+          tensionLine +
+          `<polyline fill="none" stroke="#333" stroke-width="2.5" points="${pts}" />${dots}</svg>` +
+          cardsHtml;
       }
     }
 
@@ -2586,6 +2807,7 @@
     runStylistics,
     projectStylisticsToBoard,
     runThemes,
+    runAiThemesAndArc,
     addCustomTheme,
     projectThemesToBoard,
     runCollocations,
@@ -2612,6 +2834,13 @@
   };
 
   global.DistantReadingUI = DistantReadingUI;
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('click', function (ev) {
+      const aiBtn = ev.target && ev.target.closest ? ev.target.closest('#dr-ai-themes-arc-btn') : null;
+      if (aiBtn) runAiThemesAndArc();
+    });
+  }
 
   // Backward-compatible global aliases
   global.characterNetworkOpenModal = openModal;
