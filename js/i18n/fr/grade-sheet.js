@@ -1286,5 +1286,11 @@
   "gsAiFbRankLine": "#{rank} {name} : moyenne {mean}, médiane {median} ({graded}/{total} évalués).",
   "gsAiFbEquityLine": "{name} : taux de réussite {pass}, étendue {min}–{max}.",
   "gsAiFbCompareRec": "Comparer le rythme pédagogique entre {top} et {bottom} afin d'harmoniser le soutien.",
-  "gsAiFbCompareRecDefault": "Examiner les taux de réussite par classe et cibler la remédiation là où l'écart est le plus large."
+  "gsAiFbCompareRecDefault": "Examiner les taux de réussite par classe et cibler la remédiation là où l'écart est le plus large.",
+  "gsTooltipTypeLabel": "Type",
+  "gsTooltipScopeLabel": "Contenu",
+  "gsTooltipPassRateLabel": "Taux de réussite",
+  "gsTooltipNoGradesYet": "Aucune note pour l'instant",
+  "gsTooltipScoredLabel": "Corrigés",
+  "gsTooltipStatusCompleted": "Terminé"
 });

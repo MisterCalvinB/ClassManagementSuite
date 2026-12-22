@@ -225,6 +225,7 @@
   "rbAiSourcePh": "Notizen, Regeln oder Beispiele einfügen...",
   "rbAiNeedTopic": "Bitte geben Sie ein Thema oder Referenznotizen ein.",
   "rbAiSkeletonHint": "Nur Gliederung — Inhalt ({Item}) nach dem Einfügen ausfüllen.",
+  "rbAiEmptyPreviewHint": "Kein Text für dieses Element ({Item}) generiert.",
   "rbAiAppliedToast": "KI-Referenzinhalt eingefügt.",
   "rbAiFillModuleModalTitle": "{Item} mit KI füllen",
   "rbAiFillItemModalTitle": "{Item} mit KI füllen",

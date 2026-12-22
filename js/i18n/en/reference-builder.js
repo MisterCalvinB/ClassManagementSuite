@@ -225,6 +225,7 @@
   "rbAiSourcePh": "Paste notes, rules, or examples to structure into reference {items}...",
   "rbAiNeedTopic": "Please enter a topic or reference notes.",
   "rbAiSkeletonHint": "Outline only — fill in {item} content after inserting.",
+  "rbAiEmptyPreviewHint": "No text generated for this {item}.",
   "rbAiAppliedToast": "AI reference content inserted.",
   "rbAiFillModuleModalTitle": "Fill {Item} with AI",
   "rbAiFillItemModalTitle": "Fill {Item} with AI",

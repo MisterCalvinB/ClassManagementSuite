@@ -233,6 +233,7 @@ async function runZipBackup({ sourceDir, destFile, rootPrefix = 'user', includeM
     eocd.writeUInt16LE(0, 20);
     await fh.write(eocd);
 
+    const totalSize = cdStartOffset + cdBuffer.length + 22;
     await fh.close();
     fh = null;
 
@@ -244,7 +245,8 @@ async function runZipBackup({ sourceDir, destFile, rootPrefix = 'user', includeM
       copied: copiedCount,
       count: centralDirs.length,
       errors,
-      path: destFile
+      path: destFile,
+      size: totalSize
     };
   } catch (err) {
     if (fh) {
@@ -339,7 +341,10 @@ async function runTarGzBackup({ sourceDir, destFile, rootPrefix = 'user', level 
     try { await fsp.unlink(destFile); } catch { }
     await fsp.rename(tmpFile, destFile);
 
-    return { ok: true, copied: copiedCount, errors, path: destFile };
+    let size = 0;
+    try { size = (await fsp.stat(destFile)).size; } catch { }
+
+    return { ok: true, copied: copiedCount, errors, path: destFile, size };
   } catch (err) {
     try { gzip.destroy(); } catch { }
     try { outStream.destroy(); } catch { }
@@ -451,6 +456,7 @@ async function runZipEntriesBackup({ entries = [], destFile, level = 1 }) {
 
 async function runFolderBackup({ sourceDir, destDir, excludeRedownloadable = false }) {
   let copied = 0;
+  let size = 0;
   const errors = [];
 
   async function copyTree(src, dst) {
@@ -477,6 +483,7 @@ async function runFolderBackup({ sourceDir, destDir, excludeRedownloadable = fal
           const stats = await fsp.stat(srcPath);
           await fsp.utimes(dstPath, stats.atime, stats.mtime).catch(() => { });
           copied++;
+          size += Number(stats.size) || 0;
         } catch (err) {
           errors.push({ path: srcPath, error: String(err?.message || err) });
         }
@@ -485,7 +492,7 @@ async function runFolderBackup({ sourceDir, destDir, excludeRedownloadable = fal
   }
 
   await copyTree(sourceDir, destDir);
-  return { ok: true, copied, errors };
+  return { ok: true, copied, errors, size };
 }
 
 async function executeTask(task, sendResult) {

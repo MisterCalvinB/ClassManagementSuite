@@ -2435,7 +2435,14 @@
           const backupRes = await window.electronApi.runBackup({ format: 'zip' });
           if (backupRes && backupRes.ok) {
             const successMsg = typeof window.t === 'function' ? window.t('scheduledBackupSuccessToast') : 'Scheduled ZIP backup successfully created!';
-            if (sb) sb.finish({ status: 'success', message: successMsg });
+            if (sb) {
+              sb.finish({
+                status: 'success',
+                message: successMsg,
+                location: backupRes.backupLocation || '',
+                size: backupRes.size
+              });
+            }
             else if (typeof showToast === 'function') showToast(successMsg, 4000);
           } else {
             const errText = (backupRes && backupRes.error) || (typeof window.t === 'function' ? window.t('gcBackupFailed') : 'Backup failed');

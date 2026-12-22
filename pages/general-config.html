@@ -2493,7 +2493,14 @@
             ? tFmt('gcCopiedFilesErrors', { copied: res.copied, errors: errCount })
             : tFmt('gcBackupComplete', { copied: res.copied, location: res.backupLocation });
           setBackupStatus(doneMsg, errCount ? 'err' : 'ok');
-          if (sb) sb.finish({ status: errCount ? 'error' : 'success', message: doneMsg });
+          if (sb) {
+            sb.finish({
+              status: errCount ? 'error' : 'success',
+              message: doneMsg,
+              location: res.backupLocation || '',
+              size: res.size
+            });
+          }
           await refreshBackupPath();
         }
       } catch (err) {

@@ -1286,5 +1286,11 @@
   "gsAiFbRankLine": "#{rank} {name}: Schnitt {mean}, Median {median} ({graded}/{total} bewertet).",
   "gsAiFbEquityLine": "{name}: Bestehensquote {pass}, Spannweite {min}–{max}.",
   "gsAiFbCompareRec": "Unterrichtstempo zwischen {top} und {bottom} vergleichen, um die Förderung abzugleichen.",
-  "gsAiFbCompareRecDefault": "Bestehensquoten je Klasse prüfen und Förderung dort ansetzen, wo die Streuung am größten ist."
+  "gsAiFbCompareRecDefault": "Bestehensquoten je Klasse prüfen und Förderung dort ansetzen, wo die Streuung am größten ist.",
+  "gsTooltipTypeLabel": "Typ",
+  "gsTooltipScopeLabel": "Inhalt",
+  "gsTooltipPassRateLabel": "Bestehensquote",
+  "gsTooltipNoGradesYet": "Noch keine Noten",
+  "gsTooltipScoredLabel": "Korrigiert",
+  "gsTooltipStatusCompleted": "Abgeschlossen"
 });

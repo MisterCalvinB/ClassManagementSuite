@@ -13,6 +13,8 @@
     status: 'idle',     // 'idle' | 'running' | 'success' | 'error' | 'conflicts'
     minimized: false,
     visible: false,
+    location: '',
+    size: null,
     onReviewConflicts: null
   };
 
@@ -37,6 +39,25 @@
 
   function iconPath(name) {
     return getAssetsPrefix() + name;
+  }
+
+  function formatBytes(bytes) {
+    var b = Number(bytes);
+    if (!Number.isFinite(b) || b < 0) return '';
+    if (b < 1024) return b + ' B';
+    if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+    if (b < 1073741824) return (b / 1048576).toFixed(1) + ' MB';
+    return (b / 1073741824).toFixed(2) + ' GB';
+  }
+
+  function openLocation(targetPath) {
+    var p = targetPath || _state.location;
+    if (!p) return;
+    if (global.electronApi && typeof global.electronApi.showInFolder === 'function') {
+      global.electronApi.showInFolder({ absolutePath: p }).catch(function () {});
+    } else if (global.electronApi && typeof global.electronApi.openNative === 'function') {
+      global.electronApi.openNative({ absolutePath: p }).catch(function () {});
+    }
   }
 
   function injectStyles() {
@@ -71,6 +92,7 @@
       '.cmt-sb-msg.is-error { color: #a83b3b; }',
       '.cmt-sb-msg.is-success { color: #2b6e4a; }',
       '.cmt-sb-msg.is-conflicts { color: #7a5c00; }',
+      '.cmt-sb-size { margin: 0; font-size: 0.82rem; font-weight: 600; color: #555555; }',
       '.cmt-sb-ftr { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 10px 14px; background: #f5f5f0; border-top: 2px solid #333333; flex-wrap: wrap; }',
       '.cmt-sb-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; font-family: inherit; font-size: 0.84rem; font-weight: 600; border: 2px solid #333333; border-radius: 6px; box-shadow: 2px 2px 0 #555555; cursor: pointer; background: #ffffff; color: #222222; transition: transform 0.12s ease; }',
       '.cmt-sb-btn:hover { transform: translate(-1px, -1px); }',
@@ -86,11 +108,13 @@
       '.cmt-sb-popover.status-conflicts { background: #fdf9ea; }',
       '.cmt-sb-pop-icon { width: 18px; height: 18px; flex-shrink: 0; }',
       '.cmt-sb-pop-icon.spinning { animation: cmtSbSpin 1.1s linear infinite; }',
-      '.cmt-sb-pop-text { font-size: 0.84rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }',
+      '.cmt-sb-pop-info { display: flex; flex-direction: column; flex: 1; min-width: 0; }',
+      '.cmt-sb-pop-text { font-size: 0.84rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
+      '.cmt-sb-pop-size { font-size: 0.74rem; font-weight: 500; color: #555555; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
       '.cmt-sb-pop-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }',
       '.cmt-sb-pop-btn { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; background: #f5f5f0; border: 1.5px solid #333333; border-radius: 4px; cursor: pointer; }',
       '.cmt-sb-pop-btn img { width: 12px; height: 12px; pointer-events: none; }',
-      '.cmt-sb-btn[hidden], .cmt-sb-icon-btn[hidden], .cmt-sb-pop-btn[hidden], .cmt-sb-detail[hidden] { display: none !important; }'
+      '.cmt-sb-btn[hidden], .cmt-sb-icon-btn[hidden], .cmt-sb-pop-btn[hidden], .cmt-sb-detail[hidden], .cmt-sb-size[hidden], .cmt-sb-pop-size[hidden] { display: none !important; }'
     ].join('\n');
 
     var style = document.createElement('style');
@@ -131,11 +155,16 @@
       '    <p class="cmt-sb-detail" id="cmtSbDetail"></p>',
       '    <div class="cmt-sb-track"><div class="cmt-sb-bar" id="cmtSbBar"></div></div>',
       '    <p class="cmt-sb-msg" id="cmtSbMsg"></p>',
+      '    <p class="cmt-sb-size" id="cmtSbSize" hidden></p>',
       '  </div>',
       '  <div class="cmt-sb-ftr">',
       '    <button type="button" class="cmt-sb-btn" id="cmtSbMinBtn">',
       '      <img src="' + iconPath('minimize.svg') + '" alt="" />',
       '      <span id="cmtSbMinBtnText"></span>',
+      '    </button>',
+      '    <button type="button" class="cmt-sb-btn" id="cmtSbOpenLocBtn" hidden>',
+      '      <img src="' + iconPath('folder-open.svg') + '" alt="" />',
+      '      <span id="cmtSbOpenLocBtnText"></span>',
       '    </button>',
       '    <button type="button" class="cmt-sb-btn cmt-sb-btn-warn" id="cmtSbConflictsBtn" hidden>',
       '      <img src="' + iconPath('warning.svg') + '" alt="" />',
@@ -154,8 +183,14 @@
 
     popover.innerHTML = [
       '<img class="cmt-sb-pop-icon" id="cmtSbPopIcon" src="" alt="" />',
-      '<span class="cmt-sb-pop-text" id="cmtSbPopText"></span>',
+      '<div class="cmt-sb-pop-info">',
+      '  <span class="cmt-sb-pop-text" id="cmtSbPopText"></span>',
+      '  <span class="cmt-sb-pop-size" id="cmtSbPopSize" hidden></span>',
+      '</div>',
       '<div class="cmt-sb-pop-actions">',
+      '  <button type="button" class="cmt-sb-pop-btn" id="cmtSbPopOpenLocBtn" title="" aria-label="" hidden>',
+      '    <img src="' + iconPath('folder-open.svg') + '" alt="" />',
+      '  </button>',
       '  <button type="button" class="cmt-sb-pop-btn" id="cmtSbPopExpandBtn" title="" aria-label="">',
       '    <img src="' + iconPath('maximize.svg') + '" alt="" />',
       '  </button>',
@@ -177,14 +212,19 @@
       detail: overlay.querySelector('#cmtSbDetail'),
       bar: overlay.querySelector('#cmtSbBar'),
       msg: overlay.querySelector('#cmtSbMsg'),
+      size: overlay.querySelector('#cmtSbSize'),
       minBtn: overlay.querySelector('#cmtSbMinBtn'),
       minBtnText: overlay.querySelector('#cmtSbMinBtnText'),
+      openLocBtn: overlay.querySelector('#cmtSbOpenLocBtn'),
+      openLocBtnText: overlay.querySelector('#cmtSbOpenLocBtnText'),
       conflictsBtn: overlay.querySelector('#cmtSbConflictsBtn'),
       conflictsBtnText: overlay.querySelector('#cmtSbConflictsBtnText'),
       closeBtn: overlay.querySelector('#cmtSbCloseBtn'),
       popover: popover,
       popIcon: popover.querySelector('#cmtSbPopIcon'),
       popText: popover.querySelector('#cmtSbPopText'),
+      popSize: popover.querySelector('#cmtSbPopSize'),
+      popOpenLocBtn: popover.querySelector('#cmtSbPopOpenLocBtn'),
       popExpandBtn: popover.querySelector('#cmtSbPopExpandBtn'),
       popDismissBtn: popover.querySelector('#cmtSbPopDismissBtn')
     };
@@ -201,6 +241,8 @@
     });
     _els.closeBtn.addEventListener('click', function () { close(); });
 
+    _els.openLocBtn.addEventListener('click', function () { openLocation(); });
+
     _els.conflictsBtn.addEventListener('click', function () {
       var cb = _state.onReviewConflicts;
       close();
@@ -215,8 +257,13 @@
     });
 
     popover.addEventListener('click', function (e) {
-      if (e.target.closest && e.target.closest('#cmtSbPopDismissBtn')) return;
+      if (e.target.closest && (e.target.closest('#cmtSbPopDismissBtn') || e.target.closest('#cmtSbPopOpenLocBtn'))) return;
       restore();
+    });
+
+    _els.popOpenLocBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      openLocation();
     });
 
     _els.popExpandBtn.addEventListener('click', function (e) {
@@ -275,14 +322,34 @@
     var minWorkLabel = tr('sbModalMinimizeWork', 'Minimize & continue working');
     var closeLabel = tr('sbModalClose', 'Close');
     var restoreLabel = tr('sbModalRestore', 'Show details');
+    var openLocLabel = tr('sbModalOpenLocation', 'Open location');
+    var sizeLabel = tr('sbModalSize', 'Size');
+
+    var formattedSize = (_state.size !== null && _state.size !== undefined) ? formatBytes(_state.size) : '';
+    if (formattedSize && !isRunning) {
+      _els.size.textContent = sizeLabel + ': ' + formattedSize;
+      _els.size.hidden = false;
+      _els.popSize.textContent = formattedSize;
+      _els.popSize.hidden = false;
+    } else {
+      _els.size.textContent = '';
+      _els.size.hidden = true;
+      _els.popSize.textContent = '';
+      _els.popSize.hidden = true;
+    }
+
+    var canOpenLoc = !!_state.location && !isRunning;
 
     _els.minIconBtn.title = minLabel;
     _els.minIconBtn.setAttribute('aria-label', minLabel);
     _els.closeIconBtn.title = isRunning ? minLabel : closeLabel;
     _els.closeIconBtn.setAttribute('aria-label', isRunning ? minLabel : closeLabel);
     _els.minBtnText.textContent = minWorkLabel;
+    _els.openLocBtnText.textContent = openLocLabel;
     _els.closeBtn.textContent = closeLabel;
     _els.conflictsBtnText.textContent = tr('sbModalReviewConflicts', 'Review Conflicts');
+    _els.popOpenLocBtn.title = openLocLabel;
+    _els.popOpenLocBtn.setAttribute('aria-label', openLocLabel);
     _els.popExpandBtn.title = restoreLabel;
     _els.popExpandBtn.setAttribute('aria-label', restoreLabel);
     _els.popDismissBtn.title = closeLabel;
@@ -290,8 +357,10 @@
 
     _els.minBtn.hidden = !isRunning;
     _els.minIconBtn.hidden = !isRunning;
+    _els.openLocBtn.hidden = !canOpenLoc;
     _els.closeBtn.hidden = isRunning;
     _els.conflictsBtn.hidden = !(_state.status === 'conflicts' && typeof _state.onReviewConflicts === 'function');
+    _els.popOpenLocBtn.hidden = !canOpenLoc;
     _els.popDismissBtn.hidden = isRunning;
 
     _els.popover.classList.remove('status-success', 'status-error', 'status-conflicts');
@@ -312,6 +381,8 @@
     _state.status = 'running';
     _state.minimized = !!opts.startMinimized;
     _state.visible = true;
+    _state.location = '';
+    _state.size = null;
     _state.onReviewConflicts = null;
 
     var defaultTitle = _state.kind === 'backup'
@@ -343,6 +414,10 @@
     opts = opts || {};
     var status = opts.status || 'success';
     _state.status = status;
+    _state.location = String(opts.location || opts.backupLocation || '').trim();
+    _state.size = (opts.size !== undefined && opts.size !== null && Number.isFinite(Number(opts.size)))
+      ? Number(opts.size)
+      : null;
     _state.onReviewConflicts = typeof opts.onReviewConflicts === 'function' ? opts.onReviewConflicts : null;
 
     var fallbackTitle = status === 'error'
@@ -363,6 +438,8 @@
     _state.visible = false;
     _state.minimized = false;
     _state.status = 'idle';
+    _state.location = '';
+    _state.size = null;
     _state.onReviewConflicts = null;
     syncVisibility();
   }

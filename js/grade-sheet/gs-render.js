@@ -452,13 +452,13 @@
           // Check if test was already taken and has unscored students, or if all non-absent students are marked
           const todayStr = new Date().toISOString().slice(0, 10);
           let remClusterHtml = '';
-          let chipTooltip = t('gsDragToReorder');
+          let pendingMeta = null;
           const progress = computeScoringProgress(c, sem, i, cfg);
           const isAutoCompleted = !!(progress && progress.totalCount > 0 && progress.remainingCount === 0);
+          const isCompleted = !!((cfg && cfg.markingCompleted) || isAutoCompleted);
 
-          if ((cfg && cfg.markingCompleted) || isAutoCompleted) {
+          if (isCompleted) {
             chip.classList.add("test-marking-completed");
-            chipTooltip = `${name} · ${t('gsMarkingCompletedTooltip')}`;
           } else if (date && date <= todayStr) {
             if (progress && progress.remainingCount > 0) {
               const estMinutes = (progress.hasEta && progress.avgMin > 0)
@@ -511,30 +511,110 @@
                 </span>
               `;
 
-              const baseDlDesc = dlText || (dlDate || '—');
-              chipTooltip = tFmt('gsAllTestsTakenPendingTooltip', {
-                testDate: date,
-                n: progress.remainingCount,
-                time: estTimeStr,
-                dl: baseDlDesc
-              });
-
-              if (window.ScoringMotivators && ScoringMotivators.isEnabled()) {
-                const motiv = ScoringMotivators.pick({
-                  deadlineStatus: progress.deadlineStatus || (isOverdue ? 'overdue' : (isDueToday ? 'behind' : 'on-track')),
-                  remaining: progress.remainingCount,
-                  total: progress.totalCount,
-                  pct: progress.pct,
-                  scored: progress.scoredCount
-                });
-                if (motiv && motiv.text) {
-                  chipTooltip += ` · ✨ ${motiv.text}`;
-                }
-              }
+              pendingMeta = {
+                isOverdue,
+                isDueToday,
+                remCountText,
+                etaText,
+                dlText
+              };
             }
           }
 
-          chip.setAttribute("title", chipTooltip);
+          // Build rich hover-help tooltip card attributes
+          const metaLines = [];
+          const hasFixedWeight = cfg && typeof cfg.fixedWeight === "number";
+          const coeffLabel = hasFixedWeight ? t('gsCoeffLabelFixed') : t('gsCoeffLabelCoeff');
+          const coeffVal = hasFixedWeight
+            ? tFmt('gsCoeffFixedDisplay', { val: fmtN(cfg.fixedWeight) })
+            : String((cfg && cfg.coefficient != null) ? cfg.coefficient : 1);
+          metaLines.push(`**${coeffLabel}:** ${coeffVal}`);
+
+          const grading = cfg && cfg.grading ? cfg.grading : null;
+          let passGrade = 4;
+          if (grading) {
+            if (grading.passGrade != null && Number.isFinite(Number(grading.passGrade))) {
+              passGrade = Number(grading.passGrade);
+            }
+            const scaleDesc = grading.mode === "equation"
+              ? (t('gsToptModeEquation') || "Equation")
+              : (grading.mode === "manual"
+                ? (grading.manualInputMode === "points" ? t('gsGradingModeManualPts') : t('gsGradingModeManual'))
+                : `${fmt(grading.passPercentGrade4)}% -> ${passGrade}`);
+            const hasRange = grading.minGrade != null && grading.maxGrade != null;
+            const rangeSuffix = hasRange ? ` (${grading.minGrade}-${grading.maxGrade})` : '';
+            metaLines.push(`**${t('gsGradingTitle')}:** ${scaleDesc}${rangeSuffix}`);
+          }
+          if (cfg && cfg.type) {
+            metaLines.push(`**${t('gsTooltipTypeLabel')}:** ${cfg.type}`);
+          }
+          if (cfg && cfg.scope) {
+            metaLines.push(`**${t('gsTooltipScopeLabel')}:** ${cfg.scope}`);
+          }
+          const critCount = (cfg && Array.isArray(cfg.criteria)) ? cfg.criteria.length : 0;
+          metaLines.push(`**${tFmt('gsCriteriaCountLabel', { n: critCount })}**`);
+
+          // Grade stats (excluding absent / excluded students)
+          const excludedSet = new Set([
+            ...((cfg && Array.isArray(cfg.excludedStudentIds)) ? cfg.excludedStudentIds : []),
+            ...((cfg && Array.isArray(cfg.absentStudentIds)) ? cfg.absentStudentIds : [])
+          ]);
+          const testGrades = (c.students || [])
+            .filter(st => !excludedSet.has(st.id))
+            .map(st => {
+              const arr = sem === "sem1" ? st.sem1Tests : st.sem2Tests;
+              const raw = Array.isArray(arr) ? arr[i] : null;
+              return raw != null && raw !== '' && Number.isFinite(Number(raw)) ? Number(raw) : null;
+            })
+            .filter(v => v != null);
+          const testStats = calcStats(testGrades);
+          const statLines = [];
+          if (!testStats) {
+            statLines.push(`{muted:${t('gsTooltipNoGradesYet')}}`);
+          } else {
+            const passCount = testGrades.filter(v => v >= passGrade).length;
+            const passPct = Math.round((passCount / testGrades.length) * 100);
+            statLines.push(`**${t('gsStatMean')}:** ${fmtN(testStats.mean)} | **${t('gsStatMedian')}:** ${fmtN(testStats.median)}`);
+            statLines.push(`**${t('gsStatMin')}-${t('gsStatMax')}:** ${fmtN(testStats.min)} - ${fmtN(testStats.max)}`);
+            statLines.push(`**${t('gsTooltipPassRateLabel')}:** ${passPct}% (${passCount}/${testGrades.length})`);
+          }
+
+          // Marking status
+          const statusLines = [];
+          let tooltipAccent = 'blue';
+          if (isCompleted) {
+            tooltipAccent = 'green';
+            const doneCount = (progress && progress.totalCount > 0) ? ` (${progress.scoredCount}/${progress.totalCount})` : '';
+            statusLines.push(`{green:**${t('gsTooltipStatusCompleted')}**}${doneCount}`);
+          } else if (pendingMeta) {
+            tooltipAccent = pendingMeta.isOverdue ? 'red' : 'amber';
+            if (progress && progress.totalCount > 0) {
+              statusLines.push(`**${t('gsTooltipScoredLabel')}:** ${progress.scoredCount}/${progress.totalCount}`);
+            }
+            const pendingParts = [pendingMeta.remCountText, pendingMeta.etaText];
+            if (pendingMeta.dlText) {
+              if (pendingMeta.isOverdue) {
+                pendingParts.push(`{red:${pendingMeta.dlText}}`);
+              } else if (pendingMeta.isDueToday) {
+                pendingParts.push(`{amber:${pendingMeta.dlText}}`);
+              } else {
+                pendingParts.push(pendingMeta.dlText);
+              }
+            }
+            statusLines.push(pendingParts.join(' · '));
+          } else if (progress && progress.totalCount > 0) {
+            statusLines.push(`**${t('gsTooltipScoredLabel')}:** ${progress.scoredCount}/${progress.totalCount}`);
+          }
+
+          const tooltipTitle = date ? `${badge} · ${name} (${date})` : `${badge} · ${name}`;
+          const tooltipBody = [metaLines.join('\n'), statLines.join('\n'), statusLines.join('\n')]
+            .filter(Boolean)
+            .join('\n\n');
+
+          chip.removeAttribute("title");
+          chip.setAttribute("data-hover-help-title", tooltipTitle);
+          chip.setAttribute("data-hover-help", tooltipBody);
+          chip.setAttribute("data-hover-help-accent", tooltipAccent);
           chip.innerHTML = `<span class="all-test-badge">${escapeHtml(badge)}</span><span class="all-test-name">${escapeHtml(name)}</span>${date ? `<span class="all-test-date">${escapeHtml(date)}</span>` : ''}${remClusterHtml}`;
 
           chip.addEventListener("dragstart", (e) => {

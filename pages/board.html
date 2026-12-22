@@ -148,48 +148,50 @@
 
   <!-- Live Voice Dictation (Speech to Text) Floating Pill -->
   <div id="board-stt-live-pill" class="board-stt-floating-pill" style="display:none;" aria-live="polite">
-    <div class="board-stt-pill-drag-handle" data-hover-help="Drag to reposition">⋮⋮</div>
-    <div class="board-stt-status-badge">
-      <span class="board-stt-pulse-dot"></span>
-      <span id="board-stt-status-text" data-i18n="sttPillListening">Listening...</span>
-    </div>
-    <div class="board-stt-mic-box" data-hover-help="Microphone Level">
-      <img src="../assets/icons/mic.svg" class="btn-icon" alt="" />
-      <div class="board-stt-meter-track"><div id="board-stt-meter-fill" class="board-stt-meter-fill" style="width:0%;"></div></div>
-    </div>
-    <div class="board-stt-lang-select-wrap">
-      <select id="board-stt-lang-select" class="board-stt-lang-select" data-bev-15="1" data-hover-help="Dictation Language">
-        <option value="auto">Auto</option>
-        <option value="fr">FR</option>
-        <option value="en">EN</option>
-        <option value="de">DE</option>
-        <option value="it">IT</option>
-      </select>
-    </div>
-    <div class="board-stt-model-select-wrap">
-      <button type="button" id="board-stt-model-chip-btn" class="board-stt-model-chip" data-bev-16="1" data-hover-help="Change Whisper Speech Model" data-i18n-help="whisperManageModels">
-        <span id="board-stt-model-name">Tiny</span> <span class="neo-caret" aria-hidden="true"></span>
-      </button>
+    <div class="board-stt-top-row">
+      <div class="board-stt-pill-drag-handle" data-hover-help="Drag to reposition">⋮⋮</div>
+      <div class="board-stt-status-badge">
+        <span class="board-stt-pulse-dot"></span>
+        <span id="board-stt-status-text" data-i18n="sttPillListening">Listening...</span>
+      </div>
+      <div class="board-stt-mic-box" data-hover-help="Microphone Level">
+        <img src="../assets/icons/mic.svg" class="btn-icon" alt="" />
+        <div class="board-stt-meter-track"><div id="board-stt-meter-fill" class="board-stt-meter-fill"></div></div>
+      </div>
+      <div class="board-stt-lang-select-wrap">
+        <select id="board-stt-lang-select" class="board-stt-lang-select" data-bev-15="1" data-hover-help="Dictation Language">
+          <option value="auto">Auto</option>
+          <option value="fr">FR</option>
+          <option value="en">EN</option>
+          <option value="de">DE</option>
+          <option value="it">IT</option>
+        </select>
+      </div>
+      <div class="board-stt-model-select-wrap">
+        <button type="button" id="board-stt-model-chip-btn" class="board-stt-model-chip" data-bev-16="1" data-hover-help="Change Whisper Speech Model" data-i18n-help="whisperManageModels">
+          <span id="board-stt-model-name">Tiny</span> <span class="neo-caret" aria-hidden="true"></span>
+        </button>
+      </div>
+      <div class="board-stt-actions">
+        <button type="button" class="action-btn btn-green board-stt-btn" data-bev-17="1" data-hover-help="Insert as new note on board">
+          <img src="../assets/icons/plus.svg" class="btn-icon" alt="" /> <span data-i18n="sttPillInsertNote">+ Note</span>
+        </button>
+        <button type="button" class="action-btn btn-grey board-stt-btn" data-bev-18="1" data-hover-help="Search board with this text">
+          <img src="../assets/icons/search.svg" class="btn-icon" alt="" /> <span data-i18n="sttPillSearch">Search</span>
+        </button>
+        <button type="button" class="action-btn btn-grey board-stt-btn" data-bev-19="1" data-hover-help="Copy text to clipboard">
+          <img src="../assets/icons/copy.svg" class="btn-icon" alt="" />
+        </button>
+        <button type="button" class="action-btn btn-grey board-stt-btn" data-bev-20="1" data-hover-help="Clear text">
+          <img src="../assets/icons/clear.svg" class="btn-icon" alt="" />
+        </button>
+        <button type="button" class="action-btn btn-orange board-stt-btn" data-bev-21="1" data-hover-help="Stop dictation">
+          <img src="../assets/icons/close.svg" class="btn-icon" alt="" />
+        </button>
+      </div>
     </div>
     <div class="board-stt-transcript-box" id="board-stt-transcript-box" data-hover-help="Live transcribed text">
-      <span id="board-stt-transcript-text" class="board-stt-transcript-text" data-i18n="sttPillSpeakPrompt">Speak now...</span>
-    </div>
-    <div class="board-stt-actions">
-      <button type="button" class="action-btn btn-green board-stt-btn" data-bev-17="1" data-hover-help="Insert as new note on board">
-        <img src="../assets/icons/plus.svg" class="btn-icon" alt="" /> <span data-i18n="sttPillInsertNote">+ Note</span>
-      </button>
-      <button type="button" class="action-btn btn-grey board-stt-btn" data-bev-18="1" data-hover-help="Search board with this text">
-        <img src="../assets/icons/search.svg" class="btn-icon" alt="" /> <span data-i18n="sttPillSearch">Search</span>
-      </button>
-      <button type="button" class="action-btn btn-grey board-stt-btn" data-bev-19="1" data-hover-help="Copy text to clipboard">
-        <img src="../assets/icons/copy.svg" class="btn-icon" alt="" />
-      </button>
-      <button type="button" class="action-btn btn-grey board-stt-btn" data-bev-20="1" data-hover-help="Clear text">
-        <img src="../assets/icons/clear.svg" class="btn-icon" alt="" />
-      </button>
-      <button type="button" class="action-btn btn-orange board-stt-btn" data-bev-21="1" data-hover-help="Stop dictation">
-        <img src="../assets/icons/close.svg" class="btn-icon" alt="" />
-      </button>
+      <textarea id="board-stt-transcript-text" class="board-stt-transcript-text" rows="3" spellcheck="true" data-i18n-placeholder="sttPillSpeakPrompt" placeholder="Speak now..."></textarea>
     </div>
   </div>
 

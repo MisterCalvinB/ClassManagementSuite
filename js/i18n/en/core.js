@@ -4661,6 +4661,8 @@
   "sbModalReviewConflicts": "Review Conflicts",
   "sbPopoverSyncing": "Syncing...",
   "sbPopoverBackingUp": "Backing up...",
+  "sbModalSize": "Size",
+  "sbModalOpenLocation": "Open location",
   "remoteWizTitle": "Phone Remote — Easy Connect",
   "remoteWizStep1": "Step 1: Check Wi-Fi",
   "remoteWizWifiChecking": "Checking your classroom Wi-Fi connection...",

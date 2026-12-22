@@ -21,6 +21,9 @@
   var isSpeaking = false;
   var audioBufferQueue = [];
   var queuedSamples = 0;
+  var preRollQueue = [];
+  var preRollSamples = 0;
+  var PRE_ROLL_MAX_SAMPLES = Math.floor(audioSampleRate * 0.32); // ~320ms pre-roll ring buffer
   var lastProcessTime = Date.now();
 
   var transcriber = null;
@@ -28,7 +31,10 @@
   var isProcessingAudio = false;
   var pendingProcess = false;
   var idleUnloadTimer = null;
-  var IDLE_UNLOAD_MS = 5 * 60 * 1000;
+  var IDLE_UNLOAD_MS = 20 * 60 * 1000;
+  var cachedWasmPaths = null;
+  var cachedWasmBasePath = '';
+  var forceSingleThreadWasm = false;
 
   var LANG_MAP = {
     'fr': 'french',
@@ -51,25 +57,37 @@
 
   /**
    * Resolve ONNX Runtime WASM/MJS paths.
-   * Packaged builds exclude `.asyncify.*` to save space, so fall back to the
-   * standard `ort-wasm-simd-threaded.{mjs,wasm}` pair when `.asyncify.mjs` is absent.
+   * Prefer the standard `ort-wasm-simd-threaded.{mjs,wasm}` pair (13.6 MB) over
+   * `.asyncify.*` (25.6 MB) for faster load/compile and lower runtime overhead,
+   * and cache the result so subsequent loads avoid HEAD requests.
    */
   async function resolveWasmPaths(wasmBasePath) {
+    if (cachedWasmPaths && cachedWasmBasePath === wasmBasePath) {
+      return cachedWasmPaths;
+    }
+    var stdMjs = wasmBasePath + 'ort-wasm-simd-threaded.mjs';
+    var stdWasm = wasmBasePath + 'ort-wasm-simd-threaded.wasm';
+    try {
+      var stdResp = await fetch(stdMjs, { method: 'HEAD' });
+      if (stdResp && stdResp.ok) {
+        cachedWasmBasePath = wasmBasePath;
+        cachedWasmPaths = { mjs: stdMjs, wasm: stdWasm };
+        return cachedWasmPaths;
+      }
+    } catch (_) {}
     var asyncifyMjs = wasmBasePath + 'ort-wasm-simd-threaded.asyncify.mjs';
     var asyncifyWasm = wasmBasePath + 'ort-wasm-simd-threaded.asyncify.wasm';
     try {
       var resp = await fetch(asyncifyMjs, { method: 'HEAD' });
       if (resp && resp.ok) {
-        return {
-          mjs: asyncifyMjs,
-          wasm: asyncifyWasm
-        };
+        cachedWasmBasePath = wasmBasePath;
+        cachedWasmPaths = { mjs: asyncifyMjs, wasm: asyncifyWasm };
+        return cachedWasmPaths;
       }
     } catch (_) {}
-    return {
-      mjs: wasmBasePath + 'ort-wasm-simd-threaded.mjs',
-      wasm: wasmBasePath + 'ort-wasm-simd-threaded.wasm'
-    };
+    cachedWasmBasePath = wasmBasePath;
+    cachedWasmPaths = { mjs: stdMjs, wasm: stdWasm };
+    return cachedWasmPaths;
   }
 
   var pipelinePromise = null;
@@ -186,15 +204,30 @@
           env.localModelPath = modelBasePath;
           if (env.backends && env.backends.onnx && env.backends.onnx.wasm) {
             env.backends.onnx.wasm.wasmPaths = await resolveWasmPaths(wasmBasePath);
-            var canMultiThread = Boolean(self.crossOriginIsolated);
+            var hasSab = (typeof SharedArrayBuffer !== 'undefined');
+            var canMultiThread = !forceSingleThreadWasm && Boolean(self.crossOriginIsolated || hasSab);
             var cores = (self.navigator && self.navigator.hardwareConcurrency) ? self.navigator.hardwareConcurrency : 2;
             env.backends.onnx.wasm.numThreads = canMultiThread ? Math.min(4, Math.max(2, cores)) : 1;
           }
 
-          transcriber = await tf.pipeline('automatic-speech-recognition', modelId, {
-            dtype: 'q8',
-            local_files_only: true
-          });
+          try {
+            transcriber = await tf.pipeline('automatic-speech-recognition', modelId, {
+              dtype: 'q8',
+              local_files_only: true
+            });
+          } catch (pipeErr) {
+            if (!forceSingleThreadWasm && env.backends && env.backends.onnx && env.backends.onnx.wasm && env.backends.onnx.wasm.numThreads > 1) {
+              postMessage({ type: 'worker-log', message: 'Multi-threaded WASM unavailable, retrying with numThreads=1...' });
+              forceSingleThreadWasm = true;
+              env.backends.onnx.wasm.numThreads = 1;
+              transcriber = await tf.pipeline('automatic-speech-recognition', modelId, {
+                dtype: 'q8',
+                local_files_only: true
+              });
+            } else {
+              throw pipeErr;
+            }
+          }
 
           currentModelId = modelId;
           currentBasePath = modelBasePath;
@@ -272,18 +305,28 @@
       // 120ms of sustained audio triggers speaking state
       if (!isSpeaking && speechSamples >= audioSampleRate * 0.12) {
         isSpeaking = true;
+        lastProcessTime = Date.now();
+        // Flush pre-roll buffer into active speech buffer so the first syllable is preserved
+        if (preRollQueue.length > 0) {
+          for (var p = 0; p < preRollQueue.length; p++) {
+            audioBufferQueue.push(preRollQueue[p]);
+            queuedSamples += preRollQueue[p].length;
+          }
+          preRollQueue = [];
+          preRollSamples = 0;
+        }
         postMessage({ type: 'vad-state', isSpeaking: true, energy: energy });
       }
 
-      // Auto process if speaking continuously for > 5 seconds
-      if (Date.now() - lastProcessTime > 5000) {
+      // Auto process if speaking continuously for > 4.5 seconds
+      if (isSpeaking && (Date.now() - lastProcessTime > 4500)) {
         processAudioBuffer();
       }
     } else {
       silenceSamples += float32Array.length;
 
-      // 650ms of sustained silence after speaking marks end of utterance
-      if (isSpeaking && silenceSamples >= audioSampleRate * 0.65) {
+      // 500ms of sustained silence after speaking marks end of utterance
+      if (isSpeaking && silenceSamples >= audioSampleRate * 0.50) {
         isSpeaking = false;
         speechSamples = 0;
         silenceSamples = 0;
@@ -363,9 +406,7 @@
         var lang = LANG_MAP[activeLanguage] || null;
         var opts = {
           task: 'transcribe',
-          return_timestamps: false,
-          no_repeat_ngram_size: 3,
-          repetition_penalty: 1.1
+          return_timestamps: false
         };
         if (lang) opts.language = lang;
 
@@ -574,23 +615,27 @@
       case 'audio-chunk':
         if (!data.chunk) return;
         var pcm = data.chunk;
-        var energy = processVad(pcm);
-        audioBufferQueue.push(pcm);
-        queuedSamples += pcm.length;
-        // Prevent unbounded queue growth while inference is running (cap ~8s = 128000 samples)
-        var maxQueuedSamples = audioSampleRate * 8;
-        if (isProcessingAudio && queuedSamples > maxQueuedSamples) {
-          while (audioBufferQueue.length > 1 && queuedSamples > maxQueuedSamples) {
-            var dropped = audioBufferQueue.shift();
-            queuedSamples -= dropped.length;
+        processVad(pcm);
+        if (isSpeaking) {
+          audioBufferQueue.push(pcm);
+          queuedSamples += pcm.length;
+          // Prevent unbounded queue growth while inference is running (cap ~8s = 128000 samples)
+          var maxQueuedSamples = audioSampleRate * 8;
+          if (isProcessingAudio && queuedSamples > maxQueuedSamples) {
+            while (audioBufferQueue.length > 1 && queuedSamples > maxQueuedSamples) {
+              var dropped = audioBufferQueue.shift();
+              queuedSamples -= dropped.length;
+            }
+          }
+        } else {
+          // Keep only a short ~320ms pre-roll ring buffer during silence
+          preRollQueue.push(pcm);
+          preRollSamples += pcm.length;
+          while (preRollQueue.length > 1 && preRollSamples > PRE_ROLL_MAX_SAMPLES) {
+            var oldPre = preRollQueue.shift();
+            preRollSamples -= oldPre.length;
           }
         }
-
-        postMessage({
-          type: 'mic-level',
-          level: Math.min(1, energy * 8),
-          isSpeaking: isSpeaking
-        });
         break;
 
       case 'set-vad-threshold':
@@ -611,6 +656,8 @@
       case 'reset':
         audioBufferQueue = [];
         queuedSamples = 0;
+        preRollQueue = [];
+        preRollSamples = 0;
         pendingProcess = false;
         isSpeaking = false;
         speechSamples = 0;

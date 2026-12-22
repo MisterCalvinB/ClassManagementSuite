@@ -399,31 +399,93 @@
         };
       },
       renderPreview: function (norm, container, mode, depth) {
+        var liveCustomTypes = _getCustomTypes();
+        function _renderFieldValue(val, kind) {
+          if (val == null) return '';
+          if (kind === 'list' || (Array.isArray(val) && (val.length === 0 || typeof val[0] === 'string'))) {
+            var listItems = Array.isArray(val) ? val.filter(function (x) { return String(x == null ? '' : x).trim(); }) : [];
+            if (!listItems.length) return '';
+            return '<ul class="cmt-aigen-preview-list rb-ai-prev-list">' + listItems.map(function (it) {
+              var txt = typeof it === 'object' && it !== null ? (it.text || JSON.stringify(it)) : String(it);
+              return '<li>' + _esc(txt) + '</li>';
+            }).join('') + '</ul>';
+          }
+          if (kind === 'keyvalue' || (Array.isArray(val) && val[0] && typeof val[0] === 'object' && ('left' in val[0] || 'right' in val[0]))) {
+            var pairs = Array.isArray(val) ? val.filter(function (p) { return p && (String(p.left || '').trim() || String(p.right || '').trim()); }) : [];
+            if (!pairs.length) return '';
+            return '<div class="rb-ai-prev-pairs">' + pairs.map(function (p) {
+              return '<div class="rb-ai-prev-pair"><span class="rb-ai-prev-pair-left">' + _esc(p.left || '') + '</span><span class="rb-ai-prev-pair-right">' + _esc(p.right || '') + '</span></div>';
+            }).join('') + '</div>';
+          }
+          if (kind === 'table' || (val && typeof val === 'object' && Array.isArray(val.headers) && Array.isArray(val.rows))) {
+            var headers = Array.isArray(val.headers) ? val.headers : [];
+            var rows = Array.isArray(val.rows) ? val.rows : [];
+            if (!headers.length && !rows.length) return '';
+            var tHtml = ['<table class="rb-ai-prev-table">'];
+            if (headers.length) {
+              tHtml.push('<thead><tr>' + headers.map(function (h) { return '<th>' + _esc(h) + '</th>'; }).join('') + '</tr></thead>');
+            }
+            if (rows.length) {
+              tHtml.push('<tbody>' + rows.map(function (r) {
+                var cells = Array.isArray(r) ? r : [r];
+                return '<tr>' + cells.map(function (c) { return '<td>' + _esc(c) + '</td>'; }).join('') + '</tr>';
+              }).join('') + '</tbody>');
+            }
+            tHtml.push('</table>');
+            return tHtml.join('');
+          }
+          if (typeof val === 'string') {
+            return val.trim() ? ('<div class="cmt-aigen-preview-text rb-ai-prev-text">' + _esc(val) + '</div>') : '';
+          }
+          if (typeof val === 'object') {
+            var rawJson = JSON.stringify(val, null, 2);
+            return rawJson ? ('<pre class="rb-ai-prev-pre">' + _esc(rawJson) + '</pre>') : '';
+          }
+          return '<div class="cmt-aigen-preview-text rb-ai-prev-text">' + _esc(String(val)) + '</div>';
+        }
+
         var html = [];
         if (norm.mode === 'full') {
           html.push('<div class="cmt-aigen-preview-title">' + _esc(norm.title) + '</div>');
-          if (norm.subtitle || norm.summary) {
-            html.push('<div class="cmt-aigen-preview-sub">' + _esc(norm.subtitle || norm.summary) + '</div>');
+          if (norm.subtitle) {
+            html.push('<div class="cmt-aigen-preview-sub">' + _esc(norm.subtitle) + '</div>');
+          }
+          if (norm.summary && norm.summary !== norm.subtitle) {
+            html.push('<div class="cmt-aigen-preview-text rb-ai-prev-text">' + _esc(norm.summary) + '</div>');
           }
         }
         norm.items.forEach(function (m, idx) {
-          html.push('<div class="cmt-aigen-preview-card">');
-          html.push('<div class="cmt-aigen-preview-row"><span>' + (idx + 1) + '. ' + _esc(m.title) + '</span><span class="cmt-aigen-preview-meta">' + _esc(m.typeId) + '</span></div>');
+          var tDef = global.RbItemTypes ? global.RbItemTypes.getTypeById(m.typeId, liveCustomTypes) : null;
+          var typeLabel = tDef ? _t(tDef.nameKey, tDef.defaultName) : m.typeId;
+          html.push('<div class="cmt-aigen-preview-card rb-ai-prev-card">');
+          html.push('<div class="cmt-aigen-preview-row"><span>' + (idx + 1) + '. ' + _esc(m.title) + '</span><span class="cmt-aigen-preview-meta">' + _esc(typeLabel) + '</span></div>');
           if (depth !== 'structure' && m.data) {
-            var snippet = m.data.term || m.data.body || (Array.isArray(m.data.steps) && m.data.steps[0]) || '';
-            if (!snippet) {
-              var keys = Object.keys(m.data);
-              for (var ki = 0; ki < keys.length; ki++) {
-                var kv = m.data[keys[ki]];
-                if (keys[ki] === 'mode' || keys[ki] === 'css') continue;
-                if (typeof kv === 'string' && kv.trim()) { snippet = kv; break; }
-                if (Array.isArray(kv) && kv.length) {
-                  snippet = typeof kv[0] === 'object' && kv[0] !== null ? (kv[0].left || kv[0].text || '') : String(kv[0]);
-                  if (snippet) break;
-                }
+            var renderedKeys = {};
+            var fieldBlocks = [];
+            var fields = (tDef && Array.isArray(tDef.fields)) ? tDef.fields : [];
+            fields.forEach(function (f) {
+              if (!f || !f.key) return;
+              renderedKeys[f.key] = true;
+              if (f.key === 'mode' && m.typeId === 'custom_block') return;
+              var valHtml = _renderFieldValue(m.data[f.key], f.kind);
+              if (!valHtml) return;
+              var fLabel = f.defaultLabel || f.key;
+              if (f.key === 'css' && m.typeId === 'custom_block') {
+                valHtml = '<pre class="rb-ai-prev-pre">' + _esc(String(m.data[f.key] || '')) + '</pre>';
               }
+              fieldBlocks.push('<div class="rb-ai-prev-field"><div class="rb-ai-prev-field-label">' + _esc(fLabel) + '</div>' + valHtml + '</div>');
+            });
+            Object.keys(m.data).forEach(function (k) {
+              if (renderedKeys[k] || (k === 'mode' && m.typeId === 'custom_block')) return;
+              var valHtml = _renderFieldValue(m.data[k], '');
+              if (!valHtml) return;
+              fieldBlocks.push('<div class="rb-ai-prev-field"><div class="rb-ai-prev-field-label">' + _esc(k) + '</div>' + valHtml + '</div>');
+            });
+            if (fieldBlocks.length) {
+              html.push('<div class="rb-ai-prev-fields">' + fieldBlocks.join('') + '</div>');
+            } else {
+              html.push('<div class="cmt-aigen-preview-hint">' + _esc(_t('rbAiEmptyPreviewHint', 'No text generated for this item.')) + '</div>');
             }
-            if (snippet) html.push('<div class="cmt-aigen-preview-text">' + _esc(String(snippet).slice(0, 140)) + '</div>');
           } else if (depth === 'structure') {
             html.push('<div class="cmt-aigen-preview-hint">' + _esc(_t('rbAiSkeletonHint', 'Outline only — fill in {item} content after inserting.')) + '</div>');
           }

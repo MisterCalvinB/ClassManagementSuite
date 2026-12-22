@@ -4662,6 +4662,8 @@
   "sbModalReviewConflicts": "Konflikte prüfen",
   "sbPopoverSyncing": "Synchronisiere...",
   "sbPopoverBackingUp": "Sicherung läuft...",
+  "sbModalSize": "Größe",
+  "sbModalOpenLocation": "Speicherort öffnen",
   "remoteWizTitle": "Phone Remote — Einfache Verbindung",
   "remoteWizStep1": "Schritt 1: WLAN prüfen",
   "remoteWizWifiChecking": "WLAN-Verbindung wird geprüft...",

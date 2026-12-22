@@ -4662,6 +4662,8 @@
   "sbModalReviewConflicts": "Examiner les conflits",
   "sbPopoverSyncing": "Synchronisation...",
   "sbPopoverBackingUp": "Sauvegarde...",
+  "sbModalSize": "Taille",
+  "sbModalOpenLocation": "Ouvrir l'emplacement",
   "remoteWizTitle": "Télécommande mobile — Connexion facile",
   "remoteWizStep1": "Étape 1 : Vérifier le Wi-Fi",
   "remoteWizWifiChecking": "Vérification de votre connexion Wi-Fi...",

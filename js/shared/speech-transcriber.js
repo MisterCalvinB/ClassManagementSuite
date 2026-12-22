@@ -19,6 +19,8 @@
   var currentTranscript = '';
   var interimTranscript = '';
   var silenceTimer = null;
+  var micLevelRaf = null;
+  var pendingMicLevel = 0;
   var fileTranscriptionCallbacks = {};
   var activeModelId = 'whisper-tiny';
   var activeModelBasePath = '';
@@ -349,11 +351,23 @@
     if (state === 'listening' || state === 'processing') return true;
 
     options = options || {};
-    if (options.language) activeLanguage = options.language;
+    if (options.language) {
+      activeLanguage = options.language;
+    } else if (activeLanguage === 'auto') {
+      // Default to active app UI language to avoid per-chunk language detection overhead
+      var detectedTag = resolveLanguageTag('auto');
+      var shortAppLang = detectedTag ? detectedTag.slice(0, 2).toLowerCase() : 'auto';
+      if (shortAppLang === 'fr' || shortAppLang === 'en' || shortAppLang === 'de' || shortAppLang === 'it') {
+        activeLanguage = shortAppLang;
+      }
+    }
     currentTranscript = '';
     interimTranscript = '';
 
     initWorker();
+    if (worker) {
+      worker.postMessage({ type: 'set-language', language: activeLanguage });
+    }
 
     try {
       // 1. Request microphone stream
@@ -410,15 +424,20 @@
           }
         }
 
-        // Calculate RMS for live meter
+        // Calculate RMS for live meter (throttled via requestAnimationFrame)
         var sum = 0;
         for (var j = 0; j < inputData.length; j += 4) {
           sum += inputData[j] * inputData[j];
         }
-        var rms = Math.sqrt(sum / (inputData.length / 4));
-        var level = Math.min(1, rms * 6);
-        if (typeof callbacks.onMicLevel === 'function') {
-          callbacks.onMicLevel(level);
+        var rms = Math.sqrt(sum / Math.max(1, inputData.length / 4));
+        pendingMicLevel = Math.min(1, rms * 6);
+        if (typeof callbacks.onMicLevel === 'function' && !micLevelRaf) {
+          micLevelRaf = requestAnimationFrame(function () {
+            micLevelRaf = null;
+            if (typeof callbacks.onMicLevel === 'function') {
+              callbacks.onMicLevel(pendingMicLevel);
+            }
+          });
         }
 
         // Send PCM chunk to worker
@@ -430,7 +449,7 @@
       var workletLoaded = false;
       if (audioCtx.audioWorklet && typeof audioCtx.audioWorklet.addModule === 'function') {
         try {
-          var workletCode = "class SpeechAudioProcessor extends AudioWorkletProcessor { process(inputs) { const input = inputs[0]; if (input && input[0]) { this.port.postMessage(input[0]); } return true; } } registerProcessor('speech-audio-processor', SpeechAudioProcessor);";
+          var workletCode = "class SpeechAudioProcessor extends AudioWorkletProcessor { constructor() { super(); this._buf = new Float32Array(2048); this._off = 0; } process(inputs) { const input = inputs[0]; if (input && input[0]) { const ch = input[0]; let i = 0; while (i < ch.length) { const take = Math.min(ch.length - i, this._buf.length - this._off); this._buf.set(ch.subarray(i, i + take), this._off); this._off += take; i += take; if (this._off >= this._buf.length) { const out = this._buf; this._buf = new Float32Array(2048); this._off = 0; this.port.postMessage(out, [out.buffer]); } } } return true; } } registerProcessor('speech-audio-processor', SpeechAudioProcessor);";
           var blob = new Blob([workletCode], { type: 'application/javascript' });
           var workletUrl = URL.createObjectURL(blob);
           await audioCtx.audioWorklet.addModule(workletUrl);
@@ -528,6 +547,12 @@
     if (worker) {
       worker.postMessage({ type: 'flush' });
     }
+
+    if (micLevelRaf) {
+      cancelAnimationFrame(micLevelRaf);
+      micLevelRaf = null;
+    }
+    pendingMicLevel = 0;
 
     if (typeof callbacks.onMicLevel === 'function') {
       callbacks.onMicLevel(0);
@@ -906,12 +931,20 @@
   }
 
   /**
+   * Warm up the speech worker and active Whisper model in the background
+   */
+  function preload() {
+    initWorker();
+  }
+
+  /**
    * Public API
    */
   global.SpeechTranscriber = {
     start: start,
     stop: stop,
     reset: reset,
+    preload: preload,
     setLanguage: setLanguage,
     on: on,
     getState: function () { return state; },

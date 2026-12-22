@@ -225,6 +225,7 @@
   "rbAiSourcePh": "Incolla note, regole o esempi da strutturare in {items}...",
   "rbAiNeedTopic": "Inserisci un argomento o delle note di riferimento.",
   "rbAiSkeletonHint": "Solo schema — compila il contenuto ({item}) dopo l'inserimento.",
+  "rbAiEmptyPreviewHint": "Nessun testo generato per questo elemento ({item}).",
   "rbAiAppliedToast": "Contenuto di riferimento IA inserito.",
   "rbAiFillModuleModalTitle": "Compila ({item}) con IA",
   "rbAiFillItemModalTitle": "Compila ({item}) con IA",

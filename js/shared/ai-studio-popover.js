@@ -679,34 +679,33 @@
           if (global.TtsService && global.TtsService.isSpeaking()) global.TtsService.stop();
           _popMicActive = true;
           micBtn.classList.add('is-recording');
-          if (!_speechListenersBound) {
-            _speechListenersBound = true;
-            global.SpeechTranscriber.on('onStateChange', function (st) {
-              if (st === 'idle' || st === 'error') {
-                _popMicActive = false;
-                var btn = _el('mic-btn');
-                if (btn) btn.classList.remove('is-recording');
-              }
-            });
-            global.SpeechTranscriber.on('onMicLevel', null);
-            global.SpeechTranscriber.on('onInterimResult', null);
-            global.SpeechTranscriber.on('onFinalResult', function (fullText, finalChunk) {
-              var text = String(finalChunk || fullText || '').trim();
-              if (!text) return;
-              var qIn = _el('question-input');
-              if (qIn) {
-                var prev = qIn.value.trim();
-                qIn.value = prev ? (prev + ' ' + text) : text;
-                qIn.focus();
-              }
-            });
-            global.SpeechTranscriber.on('onError', function (msg) {
+          // Always rebind singleton SpeechTranscriber callbacks for the active recording target
+          // so Board dictation and the AI popover never clobber each other's listeners.
+          global.SpeechTranscriber.on('onStateChange', function (st) {
+            if (st === 'idle' || st === 'error') {
               _popMicActive = false;
               var btn = _el('mic-btn');
               if (btn) btn.classList.remove('is-recording');
-              if (msg && typeof adapter.toast === 'function') adapter.toast(msg, true);
-            });
-          }
+            }
+          });
+          global.SpeechTranscriber.on('onMicLevel', null);
+          global.SpeechTranscriber.on('onInterimResult', null);
+          global.SpeechTranscriber.on('onFinalResult', function (fullText, finalChunk) {
+            var text = String(finalChunk || fullText || '').trim();
+            if (!text) return;
+            var qIn = _el('question-input');
+            if (qIn) {
+              var prev = qIn.value.trim();
+              qIn.value = prev ? (prev + ' ' + text) : text;
+              qIn.focus();
+            }
+          });
+          global.SpeechTranscriber.on('onError', function (msg) {
+            _popMicActive = false;
+            var btn = _el('mic-btn');
+            if (btn) btn.classList.remove('is-recording');
+            if (msg && typeof adapter.toast === 'function') adapter.toast(msg, true);
+          });
           var ok = await global.SpeechTranscriber.start({});
           if (!ok) {
             _popMicActive = false;

@@ -1286,5 +1286,11 @@
   "gsAiFbRankLine": "#{rank} {name}: media {mean}, mediana {median} ({graded}/{total} valutati).",
   "gsAiFbEquityLine": "{name}: tasso di sufficienza {pass}, intervallo {min}–{max}.",
   "gsAiFbCompareRec": "Confrontare il ritmo didattico tra {top} e {bottom} per allineare il supporto.",
-  "gsAiFbCompareRecDefault": "Esaminare i tassi di sufficienza per classe e concentrare il recupero dove la dispersione è maggiore."
+  "gsAiFbCompareRecDefault": "Esaminare i tassi di sufficienza per classe e concentrare il recupero dove la dispersione è maggiore.",
+  "gsTooltipTypeLabel": "Tipo",
+  "gsTooltipScopeLabel": "Argomento",
+  "gsTooltipPassRateLabel": "Tasso di sufficienza",
+  "gsTooltipNoGradesYet": "Nessun voto ancora",
+  "gsTooltipScoredLabel": "Corretti",
+  "gsTooltipStatusCompleted": "Completato"
 });

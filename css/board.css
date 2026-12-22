@@ -12796,14 +12796,24 @@ body.con-anim-paused .con-media-item[class*="con-anim-"]::before {
       border: 2px solid #333333;
       border-radius: 10px;
       box-shadow: 4px 4px 0 #555555;
-      padding: 6px 12px;
+      padding: 8px 12px;
       display: flex;
-      align-items: center;
-      gap: 10px;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+      width: min(740px, 94vw);
+      max-width: 94vw;
+      box-sizing: border-box;
       color: #111827;
       font-family: inherit;
-      max-width: 90vw;
       transition: border-color 0.15s ease;
+    }
+    .board-stt-top-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: nowrap;
+      min-width: 0;
     }
     .board-stt-floating-pill.listening {
       border-color: #3b82f6;
@@ -12830,10 +12840,22 @@ body.con-anim-paused .con-media-item[class*="con-anim-"]::before {
       font-size: 0.74rem;
       font-weight: 700;
       white-space: nowrap;
+      width: 148px;
+      flex-shrink: 0;
+      box-sizing: border-box;
+      overflow: hidden;
+    }
+    #board-stt-status-text {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .board-stt-pulse-dot {
       width: 8px;
       height: 8px;
+      flex-shrink: 0;
       background: #ef4444;
       border-radius: 50%;
       animation: boardSttPulse 1.2s infinite ease-in-out;
@@ -12857,9 +12879,12 @@ body.con-anim-paused .con-media-item[class*="con-anim-"]::before {
     }
     .board-stt-meter-fill {
       height: 100%;
+      width: 100%;
       background: #10b981;
-      width: 0%;
-      transition: width 0.08s ease;
+      transform-origin: left center;
+      transform: scaleX(0);
+      transition: transform 0.06s linear;
+      will-change: transform;
     }
     .board-stt-lang-select {
       background: #f8fafc;
@@ -12872,26 +12897,47 @@ body.con-anim-paused .con-media-item[class*="con-anim-"]::before {
       color: #1e293b;
     }
     .board-stt-transcript-box {
-      min-width: 140px;
-      max-width: 380px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 6px;
-      padding: 4px 8px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: #334155;
+      width: 100%;
+      min-width: 0;
+      display: flex;
+      background: transparent;
+      border: none;
+      padding: 0;
     }
     .board-stt-transcript-text {
-      display: inline-block;
+      width: 100%;
+      box-sizing: border-box;
+      min-height: 76px;
+      max-height: 240px;
+      resize: vertical;
+      overflow-y: auto;
+      overflow-x: hidden;
+      background: #f8fafc;
+      border: 2px solid #333333;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      line-height: 1.45;
+      color: #1e293b;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      outline: none;
+    }
+    .board-stt-transcript-text:focus {
+      border-color: #5b8fcc;
+      background: #ffffff;
+    }
+    .board-stt-transcript-text::placeholder {
+      color: #64748b;
+      font-weight: 500;
     }
     .board-stt-actions {
       display: flex;
       align-items: center;
       gap: 6px;
+      margin-left: auto;
     }
     .board-stt-btn {
       padding: 3px 8px !important;

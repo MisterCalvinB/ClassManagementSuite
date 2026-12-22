@@ -19,6 +19,8 @@
     previewMode: 'html',
     previewPdfUrl: '',
     previewRaf: 0,
+    previewFocusTarget: '',
+    previewScrollPending: false,
     dirty: false,
     expandedModStyles: {},
     expandedFieldOpts: {}
@@ -573,7 +575,55 @@
     }
   }
 
-  function schedulePreviewUpdate() {
+  function _getPreviewFrame() {
+    return state.previewMode === 'pdf' ? _el('rb-preview-pdf-frame') : _el('rb-preview-frame');
+  }
+
+  function _scrollIframeToElement(frame, targetId, options) {
+    if (!frame || !targetId) return false;
+    var opts = options || {};
+    var doc = null;
+    var win = null;
+    try {
+      doc = frame.contentDocument;
+      win = frame.contentWindow;
+    } catch (_) {
+      return false;
+    }
+    if (!doc || !win) return false;
+    var targetEl = doc.getElementById(targetId);
+    if (!targetEl) return false;
+    var rect = targetEl.getBoundingClientRect();
+    var viewH = win.innerHeight || (doc.documentElement && doc.documentElement.clientHeight) || 0;
+    if (opts.onlyIfOutOfView && viewH > 0) {
+      var fullyOrMostlyVisible = rect.top >= 0 && rect.top < viewH * 0.85 && rect.bottom > viewH * 0.1;
+      if (fullyOrMostlyVisible) return true;
+    }
+    try {
+      targetEl.scrollIntoView({
+        behavior: opts.instant ? 'auto' : 'smooth',
+        block: opts.block || 'nearest'
+      });
+    } catch (_) {
+      targetEl.scrollIntoView(true);
+    }
+    return true;
+  }
+
+  function scrollPreviewToTarget(targetId, options) {
+    if (!targetId) return;
+    state.previewFocusTarget = targetId;
+    if (!state.previewVisible || !state.activeManual) return;
+    var frame = _getPreviewFrame();
+    if (!frame) return;
+    _scrollIframeToElement(frame, targetId, options);
+  }
+
+  function schedulePreviewUpdate(targetId, scrollOptions) {
+    if (targetId) {
+      state.previewFocusTarget = targetId;
+      state.previewScrollPending = true;
+    }
     if (!state.previewVisible || !state.activeManual) return;
     if (state.previewMode === 'pdf') return;
     if (state.previewRaf) cancelAnimationFrame(state.previewRaf);
@@ -581,6 +631,10 @@
       state.previewRaf = 0;
       var frame = _el('rb-preview-frame');
       if (!frame) return;
+      var prevScrollY = 0;
+      try {
+        if (frame.contentWindow) prevScrollY = frame.contentWindow.scrollY || 0;
+      } catch (_) {}
       var subj = _getSubjectById(state.activeManual.subjectId);
       var html = root.RbExporter.compileHtml(
         state.activeManual,
@@ -596,6 +650,25 @@
       if (html.indexOf('</head>') !== -1) {
         html = html.replace('</head>', htmlPreserve + '\n</head>');
       }
+      var focusTarget = state.previewFocusTarget;
+      var shouldForceScroll = state.previewScrollPending;
+      state.previewScrollPending = false;
+      var sOpts = scrollOptions || {};
+      frame.onload = function () {
+        frame.onload = null;
+        try {
+          if (frame.contentWindow && prevScrollY > 0) {
+            frame.contentWindow.scrollTo(0, prevScrollY);
+          }
+        } catch (_) {}
+        if (focusTarget) {
+          _scrollIframeToElement(frame, focusTarget, {
+            instant: true,
+            block: sOpts.block || 'nearest',
+            onlyIfOutOfView: !shouldForceScroll
+          });
+        }
+      };
       frame.srcdoc = html;
     });
   }
@@ -1136,6 +1209,7 @@
     openExportPreviewModal: openExportPreviewModal,
     openPreviewInExternalBrowser: openPreviewInExternalBrowser,
     printExportPreviewIframe: printExportPreviewIframe,
+    scrollPreviewToTarget: scrollPreviewToTarget,
     schedulePreviewUpdate: schedulePreviewUpdate,
     openManual: openManual,
     saveCurrentManual: saveCurrentManual,

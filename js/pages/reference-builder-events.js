@@ -14,6 +14,19 @@
     return null;
   }
 
+  function _getPreviewTargetForEl(el) {
+    if (!el || typeof el.closest !== 'function') return '';
+    var modCard = el.closest('#rb-modules-list .rb-mod-card');
+    if (modCard && modCard.id) {
+      return 'mod-' + modCard.id.replace(/^rb-editor-mod-/, '');
+    }
+    if (el.id && el.id.indexOf('rb-chapter-') === 0) {
+      var ch = root.RbApp && root.RbApp._getActiveChapter();
+      if (ch && ch.id) return 'ch-' + ch.id;
+    }
+    return '';
+  }
+
   function _appendItemToModule(targetMod, payload, sourceKind, customTypes) {
     if (!targetMod) return false;
     var tDef = root.RbItemTypes.getTypeById(targetMod.typeId, customTypes);
@@ -168,8 +181,8 @@
       if (srcTp && app.state.activeManual) {
         var clonedTp = JSON.parse(JSON.stringify(srcTp));
         clonedTp.id = root.RbStore.uuid();
-        if (Array.isArray(clonedTp.modules)) {
-          clonedTp.modules.forEach(function (m) { m.id = root.RbStore.uuid(); });
+        if (Array.isArray(clonedTp.items)) {
+          clonedTp.items.forEach(function (m) { m.id = root.RbStore.uuid(); });
         }
         app.state.activeManual.units.push(clonedTp);
         app.state.activeChapterId = clonedTp.id;
@@ -414,9 +427,9 @@
           year: manPt.year || '',
           subDiscipline: manPt.subDiscipline || '',
           summary: '',
-          modules: [newModPt]
+          items: [newModPt]
         };
-        manPt.chapters.push(newChPt);
+        manPt.units.push(newChPt);
         app.state.activeChapterId = newChPt.id;
         app.renderEditorAll();
       }
@@ -426,8 +439,8 @@
     var ctxPalConvert = ev.target.closest('[data-rb-ctx-palette-convert]');
     if (ctxPalConvert) {
       var chPc = app._getActiveChapter();
-      if (chPc && Array.isArray(chPc.modules) && chPc.modules.length) {
-        var lastMod = chPc.modules[chPc.modules.length - 1];
+      if (chPc && Array.isArray(chPc.items) && chPc.items.length) {
+        var lastMod = chPc.items[chPc.items.length - 1];
         root.RbItemTypes.convertItemType(lastMod, ctxPalConvert.getAttribute('data-rb-ctx-palette-convert'), (app.state.index && app.state.index.customItemTypes) || []);
         app.renderOutline();
         app.renderChapterWorkspace();
@@ -698,6 +711,7 @@
       app.state.activeChapterId = selChEl.getAttribute('data-rb-select-chapter');
       app.renderOutline();
       app.renderChapterWorkspace();
+      app.scrollPreviewToTarget('ch-' + app.state.activeChapterId, { block: 'start' });
       return;
     }
 
@@ -716,7 +730,7 @@
       });
       app.renderOutline();
       app.renderChapterWorkspace();
-      app.schedulePreviewUpdate();
+      app.schedulePreviewUpdate('mod-' + newModId);
       var newModCard = document.getElementById('rb-editor-mod-' + newModId);
       if (newModCard) newModCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       return;
@@ -771,14 +785,14 @@
     if (dupModEl) {
       var chDup = app._getActiveChapter();
       var idxDup = parseInt(dupModEl.getAttribute('data-rb-mod-dup'), 10);
-      if (chDup && Array.isArray(chDup.modules) && chDup.modules[idxDup]) {
-        var dupMod = JSON.parse(JSON.stringify(chDup.modules[idxDup]));
+      if (chDup && Array.isArray(chDup.items) && chDup.items[idxDup]) {
+        var dupMod = JSON.parse(JSON.stringify(chDup.items[idxDup]));
         dupMod.id = root.RbStore.uuid();
         if (dupMod.title) dupMod.title = dupMod.title + ' (Copy)';
-        chDup.modules.splice(idxDup + 1, 0, dupMod);
+        chDup.items.splice(idxDup + 1, 0, dupMod);
         app.renderOutline();
         app.renderChapterWorkspace();
-        app.schedulePreviewUpdate();
+        app.schedulePreviewUpdate('mod-' + dupMod.id);
         var dupCard = document.getElementById('rb-editor-mod-' + dupMod.id);
         if (dupCard) dupCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
@@ -789,12 +803,12 @@
     if (upEl) {
       var chU = app._getActiveChapter();
       var idxU = parseInt(upEl.getAttribute('data-rb-mod-up'), 10);
-      if (chU && idxU > 0) {
-        var tmpU = chU.modules[idxU - 1];
-        chU.modules[idxU - 1] = chU.modules[idxU];
-        chU.modules[idxU] = tmpU;
+      if (chU && Array.isArray(chU.items) && idxU > 0) {
+        var tmpU = chU.items[idxU - 1];
+        chU.items[idxU - 1] = chU.items[idxU];
+        chU.items[idxU] = tmpU;
         app.renderChapterWorkspace();
-        app.schedulePreviewUpdate();
+        app.schedulePreviewUpdate(chU.items[idxU - 1] && chU.items[idxU - 1].id ? 'mod-' + chU.items[idxU - 1].id : '');
       }
       return;
     }
@@ -803,12 +817,12 @@
     if (downEl) {
       var chD = app._getActiveChapter();
       var idxD = parseInt(downEl.getAttribute('data-rb-mod-down'), 10);
-      if (chD && idxD < chD.modules.length - 1) {
-        var tmpD = chD.modules[idxD + 1];
-        chD.modules[idxD + 1] = chD.modules[idxD];
-        chD.modules[idxD] = tmpD;
+      if (chD && Array.isArray(chD.items) && idxD < chD.items.length - 1) {
+        var tmpD = chD.items[idxD + 1];
+        chD.items[idxD + 1] = chD.items[idxD];
+        chD.items[idxD] = tmpD;
         app.renderChapterWorkspace();
-        app.schedulePreviewUpdate();
+        app.schedulePreviewUpdate(chD.items[idxD + 1] && chD.items[idxD + 1].id ? 'mod-' + chD.items[idxD + 1].id : '');
       }
       return;
     }
@@ -817,8 +831,8 @@
     if (delModEl) {
       var chDel = app._getActiveChapter();
       var idxDel = parseInt(delModEl.getAttribute('data-rb-mod-del'), 10);
-      if (chDel) {
-        chDel.modules.splice(idxDel, 1);
+      if (chDel && Array.isArray(chDel.items)) {
+        chDel.items.splice(idxDel, 1);
         app.renderOutline();
         app.renderChapterWorkspace();
         app.schedulePreviewUpdate();
@@ -939,9 +953,9 @@
       var mLm = _findMod(lmp[0]);
       var lmi = parseInt(lmp[2], 10);
       var lmDir = parseInt(lmp[3], 10);
-      if (chLm && mLm && Array.isArray(mLm.data[lmp[1]]) && mLm.data[lmp[1]][lmi] !== undefined) {
-        var srcModIdx = chLm.modules.indexOf(mLm);
-        var dstMod = chLm.modules[srcModIdx + lmDir];
+      if (chLm && mLm && Array.isArray(chLm.items) && Array.isArray(mLm.data[lmp[1]]) && mLm.data[lmp[1]][lmi] !== undefined) {
+        var srcModIdx = chLm.items.indexOf(mLm);
+        var dstMod = chLm.items[srcModIdx + lmDir];
         var customTypesLm = (app.state.index && app.state.index.customItemTypes) || [];
         if (dstMod && _appendItemToModule(dstMod, mLm.data[lmp[1]][lmi], 'list', customTypesLm)) {
           mLm.data[lmp[1]].splice(lmi, 1);
@@ -983,9 +997,9 @@
       var mKm = _findMod(kmp[0]);
       var kmi = parseInt(kmp[2], 10);
       var kmDir = parseInt(kmp[3], 10);
-      if (chKm && mKm && Array.isArray(mKm.data[kmp[1]]) && mKm.data[kmp[1]][kmi] !== undefined) {
-        var srcKmIdx = chKm.modules.indexOf(mKm);
-        var dstKm = chKm.modules[srcKmIdx + kmDir];
+      if (chKm && mKm && Array.isArray(chKm.items) && Array.isArray(mKm.data[kmp[1]]) && mKm.data[kmp[1]][kmi] !== undefined) {
+        var srcKmIdx = chKm.items.indexOf(mKm);
+        var dstKm = chKm.items[srcKmIdx + kmDir];
         var customTypesKm = (app.state.index && app.state.index.customItemTypes) || [];
         if (dstKm && _appendItemToModule(dstKm, mKm.data[kmp[1]][kmi], 'keyvalue', customTypesKm)) {
           mKm.data[kmp[1]].splice(kmi, 1);
@@ -1241,6 +1255,9 @@
 
     if (!app.state.activeManual) return;
 
+    var inputPreviewTarget = _getPreviewTargetForEl(t);
+    if (inputPreviewTarget) app.state.previewFocusTarget = inputPreviewTarget;
+
     if (t.id === 'rb-manual-title') { app.state.activeManual.title = t.value; app.schedulePreviewUpdate(); return; }
     if (t.id === 'rb-manual-subtitle') { app.state.activeManual.subtitle = t.value; app.schedulePreviewUpdate(); return; }
     if (t.id === 'rb-manual-level') { app.state.activeManual.level = t.value; app.schedulePreviewUpdate(); return; }
@@ -1456,6 +1473,8 @@
       app.setTerminologyPreset(t.value);
       return;
     }
+    var changePreviewTarget = _getPreviewTargetForEl(t);
+    if (changePreviewTarget) app.state.previewFocusTarget = changePreviewTarget;
     if (t.id === 'rb-exp-pagesize' || t.id === 'rb-exp-orientation' || t.id === 'rb-exp-cover' || t.id === 'rb-exp-toc' || t.id === 'rb-exp-anskey' || t.id === 'rb-exp-pagebreak') {
       if (!app.state.activeManual) return;
       app.state.activeManual.exportSettings = app.state.activeManual.exportSettings || {};
@@ -1483,11 +1502,11 @@
       var customTypesTc = (app.state.index && app.state.index.customItemTypes) || [];
       if (!modTc || !chTc || !manTc) return;
       var valTc = t.value;
-      var chsTc = manTc.chapters || [];
+      var chsTc = manTc.units || [];
       var curChIdx = chsTc.indexOf(chTc);
-      var modIdxTc = chTc.modules.indexOf(modTc);
+      var modIdxTc = chTc.items.indexOf(modTc);
       if (valTc === '__promote_to_chapter__') {
-        chTc.modules.splice(modIdxTc, 1);
+        chTc.items.splice(modIdxTc, 1);
         var tDefTc = root.RbItemTypes.getTypeById(modTc.typeId, customTypesTc);
         var newChTc = {
           id: root.RbStore.uuid(),
@@ -1496,7 +1515,7 @@
           year: chTc.year || '',
           subDiscipline: chTc.subDiscipline || '',
           summary: '',
-          modules: [modTc]
+          items: [modTc]
         };
         chsTc.splice(curChIdx + 1, 0, newChTc);
         app.state.activeChapterId = newChTc.id;
@@ -1504,9 +1523,9 @@
       } else if (valTc === '__move_prev_chapter__' || valTc === '__move_next_chapter__') {
         var dstChIdx = curChIdx + (valTc === '__move_prev_chapter__' ? -1 : 1);
         if (dstChIdx >= 0 && dstChIdx < chsTc.length) {
-          chTc.modules.splice(modIdxTc, 1);
-          chsTc[dstChIdx].modules = Array.isArray(chsTc[dstChIdx].modules) ? chsTc[dstChIdx].modules : [];
-          chsTc[dstChIdx].modules.push(modTc);
+          chTc.items.splice(modIdxTc, 1);
+          chsTc[dstChIdx].items = Array.isArray(chsTc[dstChIdx].items) ? chsTc[dstChIdx].items : [];
+          chsTc[dstChIdx].items.push(modTc);
           app.state.activeChapterId = chsTc[dstChIdx].id;
           app.renderEditorAll();
         }
@@ -1632,6 +1651,15 @@
     if (t.hasAttribute('data-rb-ctype-fkind')) {
       var fi = parseInt(t.getAttribute('data-rb-ctype-fkind'), 10);
       if (app.state.ctypeFields[fi]) app.state.ctypeFields[fi].kind = t.value;
+    }
+  });
+
+  document.addEventListener('focusin', function (ev) {
+    var app = root.RbApp;
+    if (!app || !app.state.activeManual || !app.state.previewVisible) return;
+    var target = _getPreviewTargetForEl(ev.target);
+    if (target) {
+      app.scrollPreviewToTarget(target, { onlyIfOutOfView: true });
     }
   });
 

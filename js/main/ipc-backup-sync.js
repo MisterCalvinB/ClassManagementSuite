@@ -1751,27 +1751,29 @@ function registerBackupSyncIpc(ctx) {
     if (format === 'zip') {
       const targetFile = path.join(backupLocation, `backup_${timestamp}.zip`);
       const result = await createZipBackup(userDir, targetFile);
-      response = { ok: result.ok, copied: result.copied, errors: result.errors, backupLocation: targetFile };
+      response = { ok: result.ok, copied: result.copied, errors: result.errors, backupLocation: targetFile, size: result.size };
     } else if (format === 'targz') {
       const targetFile = path.join(backupLocation, `backup_${timestamp}.tar.gz`);
       const result = await createTarGzBackup(userDir, targetFile);
-      response = { ok: result.ok, copied: result.copied, errors: result.errors, backupLocation: targetFile };
+      response = { ok: result.ok, copied: result.copied, errors: result.errors, backupLocation: targetFile, size: result.size };
     } else {
       const sources = [
         { dir: userDir, prefix: 'user' }
       ];
       const destRoot = path.join(backupLocation, timestamp);
       let totalCopied = 0;
+      let totalSize = 0;
       const allErrors = [];
 
       for (const { dir, prefix } of sources) {
         const destDir = path.join(destRoot, prefix);
         const result = await copyTreeForBackup(dir, destDir, { excludeRedownloadable: true });
         totalCopied += result.copied;
+        totalSize += Number(result.size) || 0;
         allErrors.push(...result.errors);
       }
 
-      response = { ok: true, copied: totalCopied, errors: allErrors, backupLocation: destRoot };
+      response = { ok: true, copied: totalCopied, errors: allErrors, backupLocation: destRoot, size: totalSize };
     }
 
     if (response && response.ok) {

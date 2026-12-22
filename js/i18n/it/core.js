@@ -4662,6 +4662,8 @@
   "sbModalReviewConflicts": "Esamina conflitti",
   "sbPopoverSyncing": "Sincronizzazione...",
   "sbPopoverBackingUp": "Backup in corso...",
+  "sbModalSize": "Dimensione",
+  "sbModalOpenLocation": "Apri posizione",
   "remoteWizTitle": "Telecomando mobile — Connessione facile",
   "remoteWizStep1": "Passo 1: Controlla il Wi-Fi",
   "remoteWizWifiChecking": "Verifica della connessione Wi-Fi in corso...",

@@ -1286,5 +1286,11 @@
   "gsAiFbRankLine": "#{rank} {name}: mean {mean}, median {median} ({graded}/{total} graded).",
   "gsAiFbEquityLine": "{name}: pass rate {pass}, range {min}–{max}.",
   "gsAiFbCompareRec": "Compare instructional pacing between {top} and {bottom} to align support.",
-  "gsAiFbCompareRecDefault": "Review class-by-class pass rates and focus remediation where spread is widest."
+  "gsAiFbCompareRecDefault": "Review class-by-class pass rates and focus remediation where spread is widest.",
+  "gsTooltipTypeLabel": "Type",
+  "gsTooltipScopeLabel": "Scope",
+  "gsTooltipPassRateLabel": "Pass rate",
+  "gsTooltipNoGradesYet": "No grades yet",
+  "gsTooltipScoredLabel": "Scored",
+  "gsTooltipStatusCompleted": "Completed"
 });

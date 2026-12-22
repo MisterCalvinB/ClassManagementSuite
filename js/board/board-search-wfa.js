@@ -333,6 +333,35 @@
       }
     }
 
+    function _boardSttSetTranscriptBox(text, forceScroll) {
+      var box = document.getElementById('board-stt-transcript-text');
+      if (!box) return;
+      var val = String(text || '');
+      if (box.tagName === 'TEXTAREA' || box.tagName === 'INPUT') {
+        var nearBottom = forceScroll || (box.scrollHeight - box.scrollTop - box.clientHeight) < 40;
+        if (box.value !== val) {
+          box.value = val;
+        }
+        if (nearBottom) {
+          box.scrollTop = box.scrollHeight;
+        }
+      } else {
+        box.textContent = val || (window.i18n ? i18n.t('sttPillSpeakPrompt') : 'Speak now...');
+      }
+    }
+
+    function _boardSttBindTranscriptBox() {
+      var box = document.getElementById('board-stt-transcript-text');
+      if (!box || box.dataset.sttBound) return;
+      box.dataset.sttBound = '1';
+      box.addEventListener('input', function () {
+        _boardSttLastTranscript = box.value;
+      });
+      box.addEventListener('keydown', function (e) {
+        e.stopPropagation();
+      });
+    }
+
     function boardToggleDictation() {
       if (_boardSttActive) {
         boardStopDictation();
@@ -347,8 +376,8 @@
       var pill = document.getElementById('board-stt-live-pill');
       var btn = document.getElementById('con-dictate-btn');
       var statusText = document.getElementById('board-stt-status-text');
-      var transcriptText = document.getElementById('board-stt-transcript-text');
       var meterFill = document.getElementById('board-stt-meter-fill');
+      _boardSttBindTranscriptBox();
 
       if (isNoteTarget && _boardSttTargetNoteBtn) {
         _boardSttTargetNoteBtn.classList.add('active');
@@ -365,8 +394,8 @@
       }
       if (btn) btn.classList.add('con-panel-active');
       if (statusText) statusText.textContent = (window.i18n ? i18n.t('sttPillListening') : 'Listening...');
-      if (transcriptText) transcriptText.textContent = (window.i18n ? i18n.t('sttPillSpeakPrompt') : 'Speak now...');
-      if (meterFill) meterFill.style.width = '0%';
+      _boardSttSetTranscriptBox('', true);
+      if (meterFill) meterFill.style.transform = 'scaleX(0)';
 
       _boardSttLastTranscript = '';
       _boardSttActive = true;
@@ -383,14 +412,16 @@
       window.SpeechTranscriber.on('onMicLevel', function (level) {
         if (!_boardSttActive) return;
         var fill = document.getElementById('board-stt-meter-fill');
-        if (fill) fill.style.width = Math.min(100, Math.round(level * 100)) + '%';
+        if (fill) {
+          var clamped = Math.max(0, Math.min(1, Number(level) || 0));
+          fill.style.transform = 'scaleX(' + clamped.toFixed(3) + ')';
+        }
       });
 
       window.SpeechTranscriber.on('onInterimResult', function (fullPreview, interim) {
         if (!_boardSttActive) return;
         _boardSttLastTranscript = fullPreview;
-        var box = document.getElementById('board-stt-transcript-text');
-        if (box) box.textContent = fullPreview || (window.i18n ? i18n.t('sttPillSpeakPrompt') : 'Speak now...');
+        _boardSttSetTranscriptBox(fullPreview, false);
 
         if (_boardSttTargetSearch) {
           var sInp = document.getElementById('con-search-input');
@@ -408,8 +439,7 @@
       window.SpeechTranscriber.on('onFinalResult', function (fullText, finalChunk) {
         if (!_boardSttActive) return;
         _boardSttLastTranscript = fullText;
-        var box = document.getElementById('board-stt-transcript-text');
-        if (box) box.textContent = fullText;
+        _boardSttSetTranscriptBox(fullText, true);
 
         if (_boardSttTargetNote && _boardSttTargetEditor) {
           var chunk = (finalChunk || fullText || '').trim();
@@ -455,6 +485,12 @@
       });
 
       var langSel = document.getElementById('board-stt-lang-select');
+      if (langSel && !langSel.dataset.userSet && langSel.value === 'auto' && window.i18n && typeof i18n.getLanguage === 'function') {
+        var uiLang = String(i18n.getLanguage() || '').slice(0, 2).toLowerCase();
+        if (uiLang === 'fr' || uiLang === 'en' || uiLang === 'de' || uiLang === 'it') {
+          langSel.value = uiLang;
+        }
+      }
       var langVal = (langSel && langSel.value) ? langSel.value : 'auto';
       var success = await window.SpeechTranscriber.start({ language: langVal });
       if (!success) {
@@ -483,7 +519,7 @@
       var meterFill = document.getElementById('board-stt-meter-fill');
       if (pill) pill.style.display = 'none';
       if (btn) btn.classList.remove('con-panel-active');
-      if (meterFill) meterFill.style.width = '0%';
+      if (meterFill) meterFill.style.transform = 'scaleX(0)';
 
       if (typeof _conMirrorSend === 'function') {
         _conMirrorSend({ type: 'stt-caption', text: '', active: false });
@@ -491,6 +527,8 @@
     }
 
     function boardSttChangeLanguage(lang) {
+      var langSel = document.getElementById('board-stt-lang-select');
+      if (langSel) langSel.dataset.userSet = '1';
       if (window.SpeechTranscriber) {
         window.SpeechTranscriber.setLanguage(lang);
       }
@@ -558,8 +596,7 @@
       if (window.SpeechTranscriber && typeof window.SpeechTranscriber.reset === 'function') {
         window.SpeechTranscriber.reset();
       }
-      var box = document.getElementById('board-stt-transcript-text');
-      if (box) box.textContent = (window.i18n ? i18n.t('sttPillSpeakPrompt') : 'Speak now...');
+      _boardSttSetTranscriptBox('', true);
     }
 
     function boardSttTriggerSearchMic() {

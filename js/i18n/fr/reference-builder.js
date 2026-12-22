@@ -225,6 +225,7 @@
   "rbAiSourcePh": "Collez des notes, règles ou exemples à structurer en {items}...",
   "rbAiNeedTopic": "Veuillez saisir un sujet ou des notes de référence.",
   "rbAiSkeletonHint": "Plan uniquement — complétez le contenu ({item}) après insertion.",
+  "rbAiEmptyPreviewHint": "Aucun texte généré pour cet élément ({item}).",
   "rbAiAppliedToast": "Contenu de référence IA inséré.",
   "rbAiFillModuleModalTitle": "Remplir ({item}) avec l'IA",
   "rbAiFillItemModalTitle": "Remplir ({item}) avec l'IA",
