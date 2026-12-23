@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' file: blob:; style-src 'self' 'unsafe-inline' file: data:; connect-src 'self' ws://127.0.0.1:* http://127.0.0.1:* file: data: blob:; font-src 'self' file: data:; img-src 'self' file: data: blob:; media-src 'self' file: data: blob:; worker-src 'self' file: blob:;">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' file: data: blob:; style-src 'self' 'unsafe-inline' file: data:; connect-src 'self' ws://127.0.0.1:* http://127.0.0.1:* file: data: blob:; font-src 'self' file: data:; img-src 'self' file: data: blob:; media-src 'self' file: data: blob:; worker-src 'self' file: blob:;">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Administrative Group Management</title>
   <link rel="stylesheet" href="../modules/lexend/lexend.css">
@@ -24,11 +24,20 @@
   <script src="../js/shared/links-service.js"></script>
   <script src="../js/shared/tag-link-modal.js"></script>
   <script src="../js/shared/import-utils.js"></script>
+  <script src="../js/shared/pdf-table-mapper.js"></script>
+  <script src="../js/shared/dev-features.js"></script>
+  <script src="../js/shared/slm-service.js"></script>
+  <script src="../js/shared/slm-model-modal.js"></script>
+  <script src="../js/shared/ai-warning-banner.js"></script>
+  <script src="../js/shared/import-ai.js"></script>
+  <script src="../js/shared/import-ai-ui.js"></script>
   <script src="../js/import-modules/admin-groups.js"></script>
   <script src="../js/pages/admin-groups-defaults.js"></script>
   <script src="../js/pages/admin-reports.js"></script>
   <script src="../js/shared/administrative-groups.js"></script>
   <link rel="stylesheet" href="../css/administrative-groups.css">
+  <link rel="stylesheet" href="../css/pdf-table-mapper.css">
+  <link rel="stylesheet" href="../css/import-ai.css">
   <script src="../js/shared/tutorial.js"></script>
 </head>
 <body data-neo-hover-all="1">
@@ -58,6 +67,10 @@
         <button type="button" class="btn btn-outline-primary" data-agev-6="1" data-i18n-help="agBtnImportFileTitle" data-hover-help="Import student data to feed columns of Administrative Groups (PDF, XLSX, CSV, JSON)">
           <img src="../assets/icons/import.svg" class="btn-icon" alt="" data-agev-7="1" />
           <span data-i18n="agBtnImportFile">Import Student Data (PDF / File)</span>
+        </button>
+        <button type="button" class="iai-btn iai-btn-accent" id="btnAgAiExtract" data-dev-feature="aiImportStudio" style="display:none;">
+          <img src="../assets/icons/sparkles.svg" alt="" />
+          <span data-i18n="agAiExtractBtn">AI Extract Student Data</span>
         </button>
         <button type="button" class="btn btn-primary" data-agev-8="1">
           <img src="../assets/icons/export.svg" class="btn-icon" alt="" data-agev-9="1" />
@@ -573,7 +586,7 @@
 
   <!-- ── MODAL: Import Options & Period Confirmation ── -->
   <div class="ag-modal-overlay" id="agImportConfirmModal">
-    <div class="ag-modal-box" style="max-width:560px;">
+    <div class="ag-modal-box" style="max-width:680px;">
       <div class="ag-modal-hd">
         <div class="ag-modal-title">
           <img src="../assets/icons/import.svg" class="btn-icon" alt="" data-agev-121="1" />
@@ -586,11 +599,63 @@
           Detected 0 student rows in file.
         </div>
 
+        <div class="iai-toolbar is-compact" data-dev-feature="aiImportStudio" style="display:none;">
+          <span class="iai-toolbar-label">
+            <img src="../assets/icons/sparkles.svg" alt="" />
+            <span data-i18n="agAiToolbarLabel">AI Tools:</span>
+          </span>
+          <div class="iai-toolbar-actions">
+            <button type="button" class="iai-btn iai-btn-sm iai-btn-accent" id="btnAgAiSmartMap">
+              <img src="../assets/icons/sparkles.svg" alt="" />
+              <span data-i18n="importAiSmartMapBtn">AI Smart Map</span>
+            </button>
+            <button type="button" class="iai-btn iai-btn-sm iai-btn-warn" id="btnAgAiCleanEnrich">
+              <img src="../assets/icons/brain.svg" alt="" />
+              <span data-i18n="importAiCleanEnrichBtn">AI Clean &amp; Enrich</span>
+            </button>
+            <button type="button" class="iai-btn iai-btn-sm" id="btnAgAiDuplicateCheck">
+              <img src="../assets/icons/user-check.svg" alt="" />
+              <span data-i18n="importAiDuplicateCheckBtn">AI Duplicate Check</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Visual PDF Table Mapper trigger (shown only for PDF files) -->
+        <div class="pdf-mapper-bar" id="agPdfVisualMapperBar" style="margin-bottom:14px;">
+          <div class="pdf-mapper-bar-info">
+            <img src="../assets/icons/table.svg" alt="">
+            <span data-i18n="importPdfMapVisualHint">Table columns misaligned or extra headers/footers detected? Draw table bounds and dividers directly on the PDF.</span>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="btnAgOpenPdfMapper">
+            <img src="../assets/icons/crop.svg" class="btn-icon" alt="" style="width:14px;height:14px;" />
+            <span data-i18n="importPdfMapVisualBtn">Map Table Visually</span>
+          </button>
+        </div>
+
         <!-- Start Row / Header Selection (for PDF & files with clutter headers) -->
         <div id="agImportStartRowWrap" style="margin-bottom:14px; display:none; background:#f8fafc; border:2px solid var(--neo-border-color); padding:10px 12px; border-radius:var(--neo-radius-md);">
           <label for="agImportStartRowSelect" style="font-weight:800; font-size:0.85rem; display:block; margin-bottom:4px;" data-i18n="agImportStartRowLabel">Start import from row / Header:</label>
           <p style="font-size:0.75rem; color:#64748b; margin-bottom:6px;" data-i18n="agImportStartRowHint">Change start row to skip file headers, document titles, or clutter.</p>
           <select id="agImportStartRowSelect" class="ag-select" style="width:100%; font-weight:700;" data-agev-124="1"></select>
+        </div>
+
+        <!-- Column Mapping Preview Table (matches PDF/file table columns to app columns) -->
+        <div id="agImportMappingTableWrap" style="margin-bottom:14px; display:none; background:#ffffff; border:2px solid var(--neo-border-color); border-radius:var(--neo-radius-md); overflow:hidden;">
+          <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 12px; background:#f5f5f0; border-bottom:2px solid var(--neo-border-color); font-size:0.82rem; font-weight:800;">
+            <span data-i18n="agImportMappingTitle">Column Mapping (File -> App Columns)</span>
+            <span id="agImportMappingCount" style="font-size:0.75rem; color:#555555;"></span>
+          </div>
+          <div style="max-height:200px; overflow-y:auto;">
+            <table style="width:100%; border-collapse:collapse; font-size:0.78rem;">
+              <thead style="position:sticky; top:0; background:#ecece4; border-bottom:1.5px solid #333333;">
+                <tr>
+                  <th style="padding:6px 10px; text-align:left;" data-i18n="importStep3FieldCol">Field</th>
+                  <th style="padding:6px 10px; text-align:left;" data-i18n="importStep3ColCol">Your column</th>
+                </tr>
+              </thead>
+              <tbody id="agImportMappingTbody"></tbody>
+            </table>
+          </div>
         </div>
 
         <!-- Import Mode: Add vs Overwrite -->
@@ -645,7 +710,7 @@
 
   <!-- ── MODAL: Erase / Archive Student Options ── -->
   <div class="ag-modal-overlay" id="agEraseStudentModal" style="z-index: 10001;">
-    <div class="ag-modal-box" style="max-width:560px;">
+    <div class="ag-modal-box" style="max-width:680px;">
       <div class="ag-modal-hd">
         <div class="ag-modal-title">
           <img src="../assets/icons/delete.svg" class="btn-icon" alt="" data-agev-129="1" />

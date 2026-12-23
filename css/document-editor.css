@@ -5757,6 +5757,8 @@ body.de-detached-mode.de-detach-inspector .de-insp-computed-list {
 /* ── External Assets, Master Doc, Merge & Split Modals (Light Neobrutalist) ── */
 .de-neo-modal {
   width: min(680px, 94vw);
+  max-width: 94vw;
+  min-width: 0;
   max-height: 86vh;
   display: flex;
   flex-direction: column;
@@ -5764,6 +5766,22 @@ body.de-detached-mode.de-detach-inspector .de-insp-computed-list {
   border: 2px solid #333333;
   border-radius: 10px;
   box-shadow: 4px 4px 0 #555555;
+}
+
+.de-neo-modal .modal-header {
+  border-bottom: 2px solid #333333;
+  background: #f5f5f0;
+}
+
+.de-neo-modal .modal-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1.5px solid #333333;
+  border-radius: 6px;
 }
 
 .de-neo-modal .modal-body {
@@ -5823,6 +5841,7 @@ body.de-detached-mode.de-detach-inspector .de-insp-computed-list {
 
 .de-ext-manual-row {
   display: flex;
+  align-items: center;
   gap: 8px;
   margin-bottom: 12px;
 }
@@ -5841,6 +5860,7 @@ body.de-detached-mode.de-detach-inspector .de-insp-computed-list {
 
 .de-ext-manual-row .de-neo-input {
   flex: 1;
+  min-width: 0;
 }
 
 .de-neo-list {
@@ -5876,6 +5896,7 @@ body.de-detached-mode.de-detach-inspector .de-insp-computed-list {
 
 .de-asset-badge {
   display: inline-block;
+  flex-shrink: 0;
   min-width: 36px;
   text-align: center;
   padding: 2px 6px;
@@ -5938,6 +5959,7 @@ body.de-detached-mode.de-detach-inspector .de-insp-computed-list {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   width: 26px;
   height: 26px;
   padding: 0;
@@ -6060,7 +6082,7 @@ body.de-detached-mode.de-detach-inspector .de-insp-computed-list {
 }
 
 /* ── Blank-Document Empty Hint ─────────────────────────────────────────── */
-.de-empty-hint {
+#de-empty-hint {
   position: absolute;
   inset: 0;
   display: flex;

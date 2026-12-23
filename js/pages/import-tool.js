@@ -103,6 +103,7 @@
   var groupMode = 'new'; // 'new' | 'existing'
   var wbMode = 'new'; // 'new' | 'existing'
   var parsedFile = null; // {headers, rows}
+  var currentSourceFile = null; // raw File reference (used by Visual PDF Table Mapper)
   var columnMapping = {}; // {fieldKey: colIndex|null}
   var excludedRows = new Set(); // raw row indices excluded from import
   var mappedRows = []; // array of {fieldKey: value} objects
@@ -388,12 +389,45 @@
     var filename = document.getElementById('wb-existing-select').value;
     if (!filename) return;
     var target = selectedModule.target || 'customWordbanks';
-    var varName = selectedModule.varName || 'customVocabBank';
+    var varNames = Array.isArray(selectedModule.varNames) && selectedModule.varNames.length
+      ? selectedModule.varNames.slice()
+      : [];
+    if (selectedModule.varName && varNames.indexOf(selectedModule.varName) === -1) {
+      varNames.unshift(selectedModule.varName);
+    }
+    if (!varNames.length) varNames = ['customVocabBank'];
     try {
       var r = await Desktop.readText(target, filename);
       if (r && r.ok && r.content) {
-        var fn = new Function(r.content + '; try { return ' + varName + '; } catch(e) { return []; }');
-        existingWordbank = fn() || [];
+        var content = String(r.content).trim();
+        // Raw JSON fallback
+        if (content.charAt(0) === '[' || content.charAt(0) === '{') {
+          try {
+            var parsed = JSON.parse(content);
+            if (Array.isArray(parsed)) { existingWordbank = parsed; return; }
+            if (parsed && typeof parsed === 'object') {
+              var arrKey = Object.keys(parsed).find(function (k) { return Array.isArray(parsed[k]); });
+              if (arrKey) { existingWordbank = parsed[arrKey]; return; }
+            }
+          } catch (_) {}
+        }
+        // Try all known variable names (canonical + legacy) plus window.* aliases
+        var checks = varNames.map(function (v) {
+          return 'try { if (typeof ' + v + ' !== "undefined" && Array.isArray(' + v + ')) return ' + v + '; } catch(_) {}\n' +
+                 'try { if (typeof window !== "undefined" && Array.isArray(window[' + JSON.stringify(v) + '])) return window[' + JSON.stringify(v) + ']; } catch(_) {}';
+        }).join('\n');
+        var fn = new Function(r.content + '\n;\n' + checks + '\nreturn null;');
+        var loaded = fn();
+        if (Array.isArray(loaded)) {
+          existingWordbank = loaded;
+          return;
+        }
+        // Last-resort: detect top-level const/let/var <name> = [...]
+        var m = r.content.match(/(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*\[/);
+        if (m && m[1]) {
+          var fn2 = new Function(r.content + '\n; try { return Array.isArray(' + m[1] + ') ? ' + m[1] + ' : []; } catch(_) { return []; }');
+          existingWordbank = fn2() || [];
+        }
       }
     } catch (e) { existingWordbank = []; }
   }
@@ -479,6 +513,8 @@
   async function handleFile(file) {
     excludedRows = new Set();
     columnMapping = {};
+    currentSourceFile = file || null;
+    updatePdfMapperBar();
     clearError('err-step2');
     document.getElementById('file-info-name').textContent = file.name;
     document.getElementById('file-info').classList.add('visible');
@@ -527,14 +563,38 @@
       return;
     }
     parsedFile = result;
+    updatePdfMapperBar();
     buildStartRowControls();
     buildRawPreview();
   }
 
-  function clearFile() {
-    parsedFile = null;
+  function updatePdfMapperBar() {
+    var bar = document.getElementById('pdf-visual-mapper-bar');
+    if (!bar) return;
+    var isPdf = !!(currentSourceFile && /\.pdf$/i.test(currentSourceFile.name || ''));
+    bar.classList.toggle('visible', isPdf);
+  }
+
+  async function openPdfVisualMapper() {
+    if (!currentSourceFile || !window.PdfTableMapper || typeof window.PdfTableMapper.open !== 'function') return;
+    var mapped = await window.PdfTableMapper.open(currentSourceFile);
+    if (!mapped || !mapped.ok) return;
+    parsedFile = mapped;
     excludedRows = new Set();
     columnMapping = {};
+    buildStartRowControls();
+    buildRawPreview();
+    if (window.showToast) {
+      window.showToast(tt('pdfMapperAppliedToast', 'Table markers applied. Review the extracted preview below.'));
+    }
+  }
+
+  function clearFile() {
+    parsedFile = null;
+    currentSourceFile = null;
+    excludedRows = new Set();
+    columnMapping = {};
+    updatePdfMapperBar();
     document.getElementById('file-input').value = '';
     document.getElementById('file-info').classList.remove('visible');
     document.getElementById('drop-zone').classList.remove('has-file');
@@ -1226,27 +1286,63 @@
         }
         adminData.students = adminData.students || {};
         var adminGroupName = (adminGroupId && cg.classGroupsMeta[adminGroupId] && cg.classGroupsMeta[adminGroupId].name) || '';
+        var infractionKeys = ['lates', 'missingHomework', 'missingMaterial', 'disruptive', 'dismissals', 'unexcusedAbsence'];
+        var defaultPeriodId = 'p1';
+        try {
+          var rawCfg = localStorage.getItem('cmt-admin-groups-config');
+          if (rawCfg) {
+            var parsedCfg = JSON.parse(rawCfg);
+            if (parsedCfg && Array.isArray(parsedCfg.periods) && parsedCfg.periods[0] && parsedCfg.periods[0].id) {
+              defaultPeriodId = parsedCfg.periods[0].id;
+            }
+          }
+        } catch (_) {}
 
         mappedRows.forEach(function (row, i) {
           var uuid = rowUuidByIdx[i];
           if (!uuid) return;
           var sObj = adminData.students[uuid] || {};
-          adminData.students[uuid] = Object.assign(sObj, {
+          var merged = Object.assign({}, sObj, {
             firstName: (row.firstName || sObj.firstName || '').trim().toUpperCase(),
             lastName: (row.lastName || sObj.lastName || '').trim().toUpperCase(),
             dob: row.dob || sObj.dob || '',
             adminClass: row.adminClass || sObj.adminClass || adminGroupName,
             gender: row.gender || sObj.gender || '',
             sen: row.sen !== undefined ? (row.sen === true) : (sObj.sen === true),
+            senDetails: row.senDetails || sObj.senDetails || '',
             studentNumber: row.studentNumber || sObj.studentNumber || '',
             regime: row.regime || sObj.regime || '',
+            exitPermission: row.exitPermission || sObj.exitPermission || '',
             guardian1Name: row.guardian1Name || sObj.guardian1Name || '',
             guardian1Phone: row.guardian1Phone || sObj.guardian1Phone || '',
             guardian1Email: row.guardian1Email || sObj.guardian1Email || '',
             address: row.address || sObj.address || '',
+            emergencyContact: row.emergencyContact || sObj.emergencyContact || '',
             medicalNotes: row.medicalNotes || sObj.medicalNotes || '',
             updatedAt: new Date().toISOString()
           });
+
+          var hasInfractionUpdate = false;
+          var infMap = (sObj.infractions && typeof sObj.infractions === 'object') ? Object.assign({}, sObj.infractions) : {};
+          infractionKeys.forEach(function (ik) {
+            if (row[ik] !== undefined && row[ik] !== '') {
+              var parsedInf = parseInt(row[ik], 10);
+              if (!isNaN(parsedInf) && parsedInf >= 0) {
+                infMap[ik] = parsedInf;
+                hasInfractionUpdate = true;
+              }
+            }
+          });
+          if (hasInfractionUpdate) {
+            merged.infractions = infMap;
+            var periods = (sObj.periods && typeof sObj.periods === 'object') ? JSON.parse(JSON.stringify(sObj.periods)) : {};
+            var targetPid = Object.keys(periods)[0] || defaultPeriodId;
+            if (!periods[targetPid]) periods[targetPid] = { infractions: {} };
+            periods[targetPid].infractions = Object.assign({}, periods[targetPid].infractions || {}, infMap);
+            merged.periods = periods;
+          }
+
+          adminData.students[uuid] = merged;
           if (Array.isArray(adminData.excludedStudentIds)) {
             adminData.excludedStudentIds = adminData.excludedStudentIds.filter(function (id) { return id !== uuid; });
           }
@@ -1609,12 +1705,180 @@
     });
   }
 
+  // ── AI Processing Handlers (gated behind DevFeatures `aiImportStudio`) ──
+  function runAiExtract() {
+    if (!window.ImportAiUI || !window.ImportAI || !window.ImportAI.isAvailable()) return;
+    window.ImportAiUI.openExtractModal({
+      fields: selectedModule.fields || [],
+      onExtracted: function (res) {
+        parsedFile = {
+          ok: true,
+          headers: res.headers,
+          rows: res.rows,
+          rawRows: res.rawRows,
+          headerRowIdx: 0
+        };
+        excludedRows = new Set();
+        columnMapping = {};
+        document.getElementById('file-info-name').textContent = 'ai-extracted.txt (' + res.rows.length + ' rows)';
+        document.getElementById('file-info').classList.add('visible');
+        document.getElementById('drop-zone').classList.add('has-file');
+        buildStartRowControls();
+        buildRawPreview();
+      }
+    });
+  }
+
+  async function runAiSmartMap() {
+    if (!parsedFile || !window.ImportAI || !window.ImportAI.isAvailable()) return;
+    var btn = document.getElementById('btn-ai-smart-map');
+    if (btn) btn.disabled = true;
+    if (window.showToast) window.showToast(tt('importAiMapRunning', 'Analyzing headers with AI...'));
+    try {
+      var res = await window.ImportAI.detectHeaderAndMap(
+        parsedFile.rawRows || [parsedFile.headers].concat(parsedFile.rows),
+        parsedFile.headers,
+        selectedModule.fields || []
+      );
+      if (!res || !res.ok) {
+        if (window.showToast && res && res.error) window.showToast(res.error, true);
+        return;
+      }
+      if (parsedFile.rawRows && res.headerRowIdx !== parsedFile.headerRowIdx) {
+        ImportUtils.setStartRow(parsedFile, res.headerRowIdx);
+      }
+      var mappedCount = 0;
+      var mappingObj = res.mapping || {};
+      var aiKeys = Object.keys(mappingObj);
+      buildMappingUI();
+      aiKeys.forEach(function (fk) {
+        var cur = columnMapping[fk];
+        if (cur && typeof cur === 'object' && cur.type === 'manual') return;
+        var entry = mappingObj[fk];
+        columnMapping[fk] = entry.colIndex;
+        mappedCount++;
+        var sel = document.querySelector('.mapping-select[data-field-key="' + fk + '"]');
+        if (sel) {
+          sel.value = String(entry.colIndex);
+          sel.classList.remove('auto-matched');
+          sel.classList.add('ai-matched');
+          sel.title = 'AI ' + entry.confidence + '%' + (entry.reason ? ' - ' + entry.reason : '');
+          var tr = sel.closest('tr');
+          if (tr && tr.cells[0] && !tr.cells[0].querySelector('.iai-badge')) {
+            var badge = document.createElement('span');
+            badge.className = 'iai-badge';
+            badge.textContent = tt('importAiMatchedBadge', 'AI') + ' ' + entry.confidence + '%';
+            tr.cells[0].appendChild(badge);
+          }
+        }
+      });
+      updateMappingPreview();
+      if (window.showToast) {
+        window.showToast(
+          mappedCount
+            ? tt('importAiMapApplied', 'AI mapped {count} field(s).').replace('{count}', String(mappedCount))
+            : tt('importAiMapNoMatch', 'AI could not find additional column matches.')
+        );
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function runAiCleanEnrich() {
+    if (!parsedFile || !window.ImportAiUI || !window.ImportAI || !window.ImportAI.isAvailable()) return;
+    var activeRows = [];
+    var rawIndexMap = [];
+    parsedFile.rows.forEach(function (rawRow, rawIdx) {
+      if (excludedRows.has(rawIdx)) return;
+      var obj = {};
+      (selectedModule.fields || []).forEach(function (f) {
+        var spec = columnMapping[f.key];
+        if (spec && typeof spec === 'object' && spec.type === 'manual') {
+          obj[f.key] = spec.value;
+        } else if (spec !== null && spec !== undefined) {
+          obj[f.key] = rawRow[spec] !== undefined && rawRow[spec] !== null ? String(rawRow[spec]) : '';
+        } else {
+          obj[f.key] = '';
+        }
+      });
+      activeRows.push(obj);
+      rawIndexMap.push(rawIdx);
+    });
+
+    window.ImportAiUI.openCleanEnrichModal({
+      rows: activeRows,
+      fields: selectedModule.fields || [],
+      onApply: function (changes) {
+        if (!Array.isArray(changes) || !changes.length) return;
+        changes.forEach(function (ch) {
+          var rawIdx = rawIndexMap[ch.rowIdx];
+          if (rawIdx === undefined || !parsedFile.rows[rawIdx]) return;
+          var colSpec = columnMapping[ch.fieldKey];
+          if (colSpec === null || colSpec === undefined || (typeof colSpec === 'object' && colSpec.type === 'manual')) {
+            var newColIdx = parsedFile.headers.length;
+            parsedFile.headers.push(ch.fieldKey);
+            parsedFile.rows.forEach(function (r) { r.push(''); });
+            if (Array.isArray(parsedFile.rawRows)) {
+              parsedFile.rawRows.forEach(function (r, ri) {
+                r.push(ri === (parsedFile.headerRowIdx || 0) ? ch.fieldKey : '');
+              });
+            }
+            colSpec = newColIdx;
+            columnMapping[ch.fieldKey] = newColIdx;
+          }
+          parsedFile.rows[rawIdx][colSpec] = ch.after;
+        });
+        buildMappingUI();
+      }
+    });
+  }
+
+  async function runAiConflictAdvisor() {
+    if (!window.ImportAI || !window.ImportAI.isAvailable() || !window.ImportAiUI) return;
+    var referenceList = (selectedModule && typeof selectedModule.getExistingList === 'function')
+      ? selectedModule.getExistingList()
+      : (selectedModule.hasWbStep ? existingWordbank : existingStudents);
+    if (!referenceList || !referenceList.length) {
+      if (window.showToast) window.showToast(tt('importAiErrNoExisting', 'No existing records to compare against.'));
+      return;
+    }
+    var btn = document.getElementById('btn-ai-conflict-advisor');
+    if (btn) btn.disabled = true;
+    try {
+      var res = await window.ImportAI.adviseConflicts(mappedRows, referenceList);
+      if (!res || !res.ok) {
+        if (window.showToast && res && res.error) window.showToast(res.error, true);
+        return;
+      }
+      window.ImportAiUI.openConflictAdviceModal({
+        suggestions: res.suggestions || [],
+        onApply: function (accepted) {
+          accepted.forEach(function (item) {
+            var idx = item.incomingIdx;
+            conflictDecisions[idx] = item.decision;
+            var radios = document.querySelectorAll('input[name="cr-' + idx + '"]');
+            radios.forEach(function (r) {
+              r.checked = (r.value === item.decision);
+              var lbl = r.closest('label');
+              if (lbl) lbl.classList.toggle('selected', r.value === item.decision);
+            });
+            updateConflictRowStyle(idx, item.decision);
+          });
+        }
+      });
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
   // Expose public handlers & API
   window.setWbMode = setWbMode;
   window.onWbNewNameChange = onWbNewNameChange;
   window.onWbExistingChange = onWbExistingChange;
   window.setGroupMode = setGroupMode;
   window.clearFile = clearFile;
+  window.openPdfVisualMapper = openPdfVisualMapper;
   window.onStartRowSelectChange = onStartRowSelectChange;
   window.toggleRowExclusion = toggleRowExclusion;
   window.applyBulkConflict = applyBulkConflict;
@@ -1629,6 +1893,11 @@
   window.ImportTool = {
     init: init,
     selectModule: selectModule,
-    goToStep: goToStep
+    goToStep: goToStep,
+    openPdfVisualMapper: openPdfVisualMapper,
+    runAiExtract: runAiExtract,
+    runAiSmartMap: runAiSmartMap,
+    runAiCleanEnrich: runAiCleanEnrich,
+    runAiConflictAdvisor: runAiConflictAdvisor
   };
 })();

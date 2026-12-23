@@ -100,7 +100,13 @@
       '.cmt-qs-act-btn{font-family:inherit;font-size:0.68rem;font-weight:800;padding:2px 7px;border:1.5px solid #333333;border-radius:4px;background:#fafaf7;color:#222222;cursor:pointer;white-space:nowrap}',
       '.cmt-qs-act-btn:hover{background:#e2c96e}',
       '.cmt-qs-subhead{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;background:#e2c96e;border:2px solid #333333;border-radius:6px;font-size:0.82rem;font-weight:800;margin-bottom:4px}',
-      '.cmt-qs-foot{padding:8px 14px;background:#ffffff;border-top:2px solid #333333;font-size:0.74rem;font-weight:600;color:#555555;display:flex;justify-content:space-between;align-items:center}'
+      '.cmt-qs-foot{padding:8px 14px;background:#ffffff;border-top:2px solid #333333;font-size:0.74rem;font-weight:600;color:#555555;display:flex;justify-content:space-between;align-items:center}',
+      '.cmt-qs-ctx{position:fixed;min-width:210px;max-width:300px;background:#f5f5f0;border:2px solid #333333;border-radius:8px;box-shadow:4px 4px 0 #555555;padding:5px;display:none;flex-direction:column;gap:2px;z-index:100600;font-family:"Lexend",system-ui,-apple-system,sans-serif;color:#222222}',
+      '.cmt-qs-ctx.open{display:flex}',
+      '.cmt-qs-ctx-item{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;padding:7px 9px;border:1.5px solid transparent;border-radius:5px;background:transparent;color:#222222;font-family:inherit;font-size:0.8rem;font-weight:700;text-align:left;cursor:pointer;transition:background-color 0.1s ease,border-color 0.1s ease}',
+      '.cmt-qs-ctx-item:hover,.cmt-qs-ctx-item.active,.cmt-qs-ctx-item:focus{outline:none;background:#e2c96e;border-color:#333333}',
+      '.cmt-qs-ctx-item img{width:15px;height:15px;flex-shrink:0}',
+      '.cmt-qs-ctx-sep{height:1.5px;background:#d0d0c8;margin:3px 4px}'
     ].join('');
     document.head.appendChild(s);
   }
@@ -119,6 +125,326 @@
   var _dictTimer = null;
   var _dictSeq = 0;
   var _dictInitPromise = null;
+  var _ctxMenu = null;
+  var _ctxItems = [];
+  var _ctxActiveIdx = -1;
+
+  function _notify(msg, isError) {
+    if (typeof window.showToast === 'function') {
+      window.showToast(msg, !!isError);
+    }
+  }
+
+  function _isElectronEnv() {
+    return !!(window.electronApi && window.electronApi.isElectron);
+  }
+
+  function _copyText(text) {
+    var val = String(text || '');
+    if (!val) return;
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(val).then(function () {
+        _notify(_t('qsCtxCopied', 'Copied to clipboard'));
+      }).catch(function () {
+        _fallbackCopy(val);
+      });
+      return;
+    }
+    _fallbackCopy(val);
+  }
+
+  function _fallbackCopy(val) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = val;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      _notify(_t('qsCtxCopied', 'Copied to clipboard'));
+    } catch (_) {
+      _notify(_t('qsCtxCopyFailed', 'Could not copy to clipboard'), true);
+    }
+  }
+
+  function _openNativeFile(target, relPath) {
+    if (!target) return;
+    if (window.Desktop && typeof window.Desktop.openNative === 'function') {
+      window.Desktop.openNative(target, relPath).then(function (res) {
+        if (res && res.ok === false) _notify(res.error || _t('qsCtxOpenError', 'Could not open file'), true);
+      }).catch(function (err) {
+        _notify((err && err.message) || _t('qsCtxOpenError', 'Could not open file'), true);
+      });
+      return;
+    }
+    if (window.electronApi && typeof window.electronApi.openNative === 'function') {
+      window.electronApi.openNative({ target: target, relativePath: relPath }).then(function (res) {
+        if (res && res.ok === false) _notify(res.error || _t('qsCtxOpenError', 'Could not open file'), true);
+      }).catch(function (err) {
+        _notify((err && err.message) || _t('qsCtxOpenError', 'Could not open file'), true);
+      });
+      return;
+    }
+    _notify(_t('qsCtxDesktopOnly', 'Available in the desktop app'), true);
+  }
+
+  function _showFileInFolder(target, relPath) {
+    if (!target) return;
+    if (window.Desktop && typeof window.Desktop.showInFolder === 'function') {
+      window.Desktop.showInFolder(target, relPath).then(function (res) {
+        if (res && res.ok === false) _notify(res.error || _t('qsCtxFolderError', 'Could not open containing folder'), true);
+      }).catch(function (err) {
+        _notify((err && err.message) || _t('qsCtxFolderError', 'Could not open containing folder'), true);
+      });
+      return;
+    }
+    if (window.electronApi && typeof window.electronApi.showInFolder === 'function') {
+      window.electronApi.showInFolder({ target: target, relativePath: relPath }).then(function (res) {
+        if (res && res.ok === false) _notify(res.error || _t('qsCtxFolderError', 'Could not open containing folder'), true);
+      }).catch(function (err) {
+        _notify((err && err.message) || _t('qsCtxFolderError', 'Could not open containing folder'), true);
+      });
+      return;
+    }
+    _notify(_t('qsCtxDesktopOnly', 'Available in the desktop app'), true);
+  }
+
+  function _closeCtxMenu() {
+    if (_ctxMenu) {
+      _ctxMenu.classList.remove('open');
+      _ctxMenu.innerHTML = '';
+    }
+    _ctxItems = [];
+    _ctxActiveIdx = -1;
+  }
+
+  function _ensureCtxMenu() {
+    if (_ctxMenu) return _ctxMenu;
+    _ctxMenu = document.createElement('div');
+    _ctxMenu.className = 'cmt-qs-ctx';
+    _ctxMenu.setAttribute('role', 'menu');
+    document.body.appendChild(_ctxMenu);
+    return _ctxMenu;
+  }
+
+  function _buildContextEntries(item, isActionSubmenu) {
+    var entries = [];
+    if (!item) return entries;
+
+    if (isActionSubmenu) {
+      entries.push({
+        label: _t('qsCtxOpen', 'Open'),
+        icon: 'external-link.svg',
+        action: function () { _launchAction(item); }
+      });
+      entries.push({
+        label: _t('qsCtxCopyName', 'Copy name'),
+        icon: 'copy.svg',
+        action: function () { _copyText(item.studentName || item.className || item.title); }
+      });
+      return entries;
+    }
+
+    if (item.cat === 'student' || item.cat === 'class') {
+      var targetActions = _getTargetActions(item);
+      targetActions.forEach(function (act) {
+        entries.push({
+          label: act.title,
+          icon: act.icon,
+          action: function () { _launchAction(act); }
+        });
+      });
+      entries.push({ sep: true });
+      entries.push({
+        label: _t('qsCtxCopyName', 'Copy name'),
+        icon: 'copy.svg',
+        action: function () { _copyText(item.title); }
+      });
+      return entries;
+    }
+
+    if (item.cat === 'word') {
+      entries.push({
+        label: _t('qsCtxOpenDict', 'Open in Dictionary'),
+        icon: 'dictionary.svg',
+        action: function () {
+          _close();
+          _openDictionaryWord(item.word || item.title);
+        }
+      });
+      entries.push({
+        label: _t('qsCtxCopyWord', 'Copy word'),
+        icon: 'copy.svg',
+        action: function () { _copyText(item.word || item.title); }
+      });
+      return entries;
+    }
+
+    if (item.fileTarget && item.fileRelPath) {
+      var fileName = item.fileName || item.title || '';
+      var isTextEditable = /\.(md|markdown|html|htm|txt|csv|json|xml|css|js)$/i.test(fileName);
+      var isViewerSupported = /\.(pdf|epub|png|jpe?g|webp|gif|bmp|svg|avif)$/i.test(fileName);
+      var isDocEditorDefault = typeof item.url === 'string' && item.url.indexOf('document-editor.html') !== -1;
+      var isViewerDefault = typeof item.url === 'string' && item.url.indexOf('viewer.html') !== -1;
+
+      entries.push({
+        label: _t('qsCtxOpen', 'Open'),
+        icon: item.icon || 'external-link.svg',
+        action: function () {
+          _close();
+          if (typeof item.onSelect === 'function') item.onSelect();
+          else if (item.url) _openTarget(item.url);
+        }
+      });
+
+      if (_isElectronEnv()) {
+        entries.push({
+          label: _t('qsCtxOpenNative', 'Open with default app'),
+          icon: 'external-link.svg',
+          action: function () {
+            _close();
+            _openNativeFile(item.fileTarget, item.fileRelPath);
+          }
+        });
+        entries.push({
+          label: _t('qsCtxShowInFolder', 'Open containing folder'),
+          icon: 'folder-open.svg',
+          action: function () {
+            _close();
+            _showFileInFolder(item.fileTarget, item.fileRelPath);
+          }
+        });
+      }
+
+      if (isTextEditable && !isDocEditorDefault) {
+        entries.push({
+          label: _t('qsCtxOpenDocEditor', 'Open in Document Editor'),
+          icon: 'document-editor.svg',
+          action: function () {
+            _close();
+            _openTarget(_pageHref('document-editor.html') + '?editTarget=' + encodeURIComponent(item.fileTarget) + '&editRelPath=' + encodeURIComponent(item.fileRelPath));
+          }
+        });
+      }
+      if (isViewerSupported && !isViewerDefault) {
+        entries.push({
+          label: _t('qsCtxOpenViewer', 'Open in Viewer'),
+          icon: 'viewer.svg',
+          action: function () {
+            _close();
+            _openTarget(_pageHref('viewer.html') + '?openTarget=' + encodeURIComponent(item.fileTarget) + '&openRelPath=' + encodeURIComponent(item.fileRelPath));
+          }
+        });
+      }
+
+      entries.push({ sep: true });
+      entries.push({
+        label: _t('qsCtxOpenFileManager', 'Open File Manager'),
+        icon: 'file-manager.svg',
+        action: function () {
+          _close();
+          _openTarget(_pageHref('file-manager.html'));
+        }
+      });
+      entries.push({
+        label: _t('qsCtxCopyPath', 'Copy path'),
+        icon: 'copy.svg',
+        action: function () {
+          _copyText(item.fileDisplayPath || item.sub || item.fileRelPath);
+        }
+      });
+      return entries;
+    }
+
+    entries.push({
+      label: _t('qsCtxOpen', 'Open'),
+      icon: item.icon || 'external-link.svg',
+      action: function () {
+        _close();
+        if (typeof item.onSelect === 'function') item.onSelect();
+        else if (item.url) _openTarget(item.url);
+      }
+    });
+    entries.push({
+      label: _t('qsCtxCopyName', 'Copy name'),
+      icon: 'copy.svg',
+      action: function () { _copyText(item.title); }
+    });
+    return entries;
+  }
+
+  function _openCtxMenu(item, clientX, clientY, isActionSubmenu) {
+    var entries = _buildContextEntries(item, isActionSubmenu);
+    if (entries.length === 0) return;
+
+    var menu = _ensureCtxMenu();
+    var prefix = _assetPrefix();
+    menu.innerHTML = '';
+    _ctxItems = [];
+    _ctxActiveIdx = -1;
+
+    entries.forEach(function (entry) {
+      if (entry.sep) {
+        var sep = document.createElement('div');
+        sep.className = 'cmt-qs-ctx-sep';
+        sep.setAttribute('role', 'separator');
+        menu.appendChild(sep);
+        return;
+      }
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cmt-qs-ctx-item';
+      btn.setAttribute('role', 'menuitem');
+      if (entry.icon) {
+        var icon = document.createElement('img');
+        icon.src = prefix + entry.icon;
+        icon.alt = '';
+        btn.appendChild(icon);
+      }
+      var lbl = document.createElement('span');
+      lbl.textContent = entry.label;
+      btn.appendChild(lbl);
+
+      var actionIndex = _ctxItems.length;
+      _ctxItems.push({ el: btn, action: entry.action });
+
+      btn.addEventListener('mouseenter', function () {
+        _setCtxActive(actionIndex);
+      });
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        _closeCtxMenu();
+        if (typeof entry.action === 'function') entry.action();
+      });
+      menu.appendChild(btn);
+    });
+
+    menu.style.left = '0px';
+    menu.style.top = '0px';
+    menu.classList.add('open');
+
+    var rect = menu.getBoundingClientRect();
+    var maxX = Math.max(8, window.innerWidth - rect.width - 8);
+    var maxY = Math.max(8, window.innerHeight - rect.height - 8);
+    var x = Math.min(Math.max(8, clientX), maxX);
+    var y = Math.min(Math.max(8, clientY), maxY);
+    menu.style.left = x + 'px';
+    menu.style.top = y + 'px';
+  }
+
+  function _setCtxActive(idx) {
+    if (!_ctxItems.length) return;
+    if (_ctxActiveIdx >= 0 && _ctxItems[_ctxActiveIdx]) {
+      _ctxItems[_ctxActiveIdx].el.classList.remove('active');
+    }
+    _ctxActiveIdx = idx;
+    if (_ctxActiveIdx >= 0 && _ctxItems[_ctxActiveIdx]) {
+      _ctxItems[_ctxActiveIdx].el.classList.add('active');
+    }
+  }
 
   function _openDictionaryWord(word) {
     var q = typeof word === 'string' ? word.trim() : '';
@@ -531,6 +857,10 @@
         title: fileName,
         sub: 'user/document-editor/docs/' + relPath,
         icon: isViewerFile ? 'viewer.svg' : 'document-editor.svg',
+        fileTarget: 'docEditorDocs',
+        fileRelPath: relPath,
+        fileDisplayPath: 'user/document-editor/docs/' + relPath,
+        fileName: fileName,
         url: isViewerFile
           ? (_pageHref('viewer.html') + '?openTarget=docEditorDocs&openRelPath=' + encodeURIComponent(relPath))
           : (_pageHref('document-editor.html') + '?editTarget=docEditorDocs&editRelPath=' + encodeURIComponent(relPath))
@@ -551,6 +881,10 @@
         title: fileName,
         sub: 'user/constellations/' + relPath,
         icon: 'board.svg',
+        fileTarget: 'constellations',
+        fileRelPath: relPath,
+        fileDisplayPath: 'user/constellations/' + relPath,
+        fileName: fileName,
         url: _pageHref('board.html') + '?openSession=1&openTarget=constellations&openFilename=' + encodeURIComponent(fileName) + '&openRelPath=' + encodeURIComponent(relPath)
       });
     });
@@ -568,7 +902,11 @@
         catLabel: _t('qsCatPrint', 'To-Print'),
         title: fileName,
         sub: 'user/to-print/' + relPath,
-        icon: 'printer.svg'
+        icon: 'printer.svg',
+        fileTarget: 'toPrint',
+        fileRelPath: relPath,
+        fileDisplayPath: 'user/to-print/' + relPath,
+        fileName: fileName
       };
       if (/\.(pdf|epub|png|jpe?g|webp|gif|bmp|svg|avif)$/i.test(fileName)) {
         printItem.url = _pageHref('viewer.html') + '?openTarget=toPrint&openRelPath=' + encodeURIComponent(relPath);
@@ -605,7 +943,11 @@
           catLabel: rLabel,
           title: fileName,
           sub: 'user/' + rFolder + '/' + relPath,
-          icon: 'folder.svg'
+          icon: 'folder.svg',
+          fileTarget: rTarget,
+          fileRelPath: relPath,
+          fileDisplayPath: 'user/' + rFolder + '/' + relPath,
+          fileName: fileName
         };
         if (/\.(pdf|epub|png|jpe?g|webp|gif|bmp|svg|avif)$/i.test(fileName)) {
           item.url = _pageHref('viewer.html') + '?openTarget=' + encodeURIComponent(rTarget) + '&openRelPath=' + encodeURIComponent(relPath);
@@ -807,6 +1149,16 @@
         btn.addEventListener('click', function () {
           _launchAction(act);
         });
+        btn.addEventListener('contextmenu', function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          _activeIdx = idx;
+          _listEl.querySelectorAll('.cmt-qs-item').forEach(function (el, i) {
+            el.classList.toggle('active', i === idx);
+            el.setAttribute('aria-selected', i === idx ? 'true' : 'false');
+          });
+          _openCtxMenu(act, ev.clientX, ev.clientY, true);
+        });
         _listEl.appendChild(btn);
       });
       return;
@@ -912,6 +1264,16 @@
           _openTarget(item.url);
         }
       });
+      btn.addEventListener('contextmenu', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        _activeIdx = idx;
+        _listEl.querySelectorAll('.cmt-qs-item').forEach(function (el, i) {
+          el.classList.toggle('active', i === idx);
+          el.setAttribute('aria-selected', i === idx ? 'true' : 'false');
+        });
+        _openCtxMenu(item, ev.clientX, ev.clientY, false);
+      });
       _listEl.appendChild(btn);
     });
   }
@@ -978,7 +1340,7 @@
     var foot = document.createElement('div');
     foot.className = 'cmt-qs-foot';
     var hint = document.createElement('span');
-    hint.textContent = _t('qsHint', 'Up/Down to navigate, Enter to open, Esc to close');
+    hint.textContent = _t('qsHint', 'Up/Down to navigate, Enter to open, Right-click for options, Esc to close');
     foot.appendChild(hint);
 
     modal.appendChild(head);
@@ -991,13 +1353,51 @@
       if (e.target === _backdrop) _close();
     });
 
+    _listEl.addEventListener('scroll', function () {
+      _closeCtxMenu();
+    }, { passive: true });
+
+    document.addEventListener('mousedown', function (e) {
+      if (_ctxMenu && _ctxMenu.classList.contains('open') && !_ctxMenu.contains(e.target)) {
+        _closeCtxMenu();
+      }
+    });
+    window.addEventListener('resize', _closeCtxMenu);
+    window.addEventListener('blur', _closeCtxMenu);
+
     _input.addEventListener('input', function () {
+      _closeCtxMenu();
       _activeIdx = 0;
       _renderList(_input.value);
       _scheduleDictSearch(_input.value);
     });
 
     _input.addEventListener('keydown', function (e) {
+      if (_ctxMenu && _ctxMenu.classList.contains('open')) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          _setCtxActive((_ctxActiveIdx + 1) % _ctxItems.length);
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          _setCtxActive((_ctxActiveIdx - 1 + _ctxItems.length) % _ctxItems.length);
+          return;
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          var ctxChoice = _ctxItems[_ctxActiveIdx];
+          _closeCtxMenu();
+          if (ctxChoice && typeof ctxChoice.action === 'function') ctxChoice.action();
+          return;
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          _closeCtxMenu();
+          return;
+        }
+      }
       if (e.key === 'ArrowDown') {
         e.preventDefault();
         if (_filtered.length > 0) {
@@ -1066,6 +1466,7 @@
       window.CmtModal.open(_backdrop, {
         initialFocus: _input,
         onClose: function () {
+          _closeCtxMenu();
           clearTimeout(_dictTimer);
           _dictSeq++;
         }
@@ -1079,6 +1480,7 @@
   }
 
   function _close() {
+    _closeCtxMenu();
     clearTimeout(_dictTimer);
     _dictSeq++;
     if (window.CmtModal && typeof window.CmtModal.close === 'function' && _backdrop) {

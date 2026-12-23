@@ -3015,6 +3015,75 @@
     if (inp) inp.click();
   };
 
+  function _normMatchKey(str) {
+    return String(str || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  }
+
+  function findBestHeaderRowForAdmin(rawRes, fields) {
+    var rawRows = (rawRes && Array.isArray(rawRes.rawRows)) ? rawRes.rawRows : [];
+    if (!rawRows.length) return (rawRes && rawRes.headerRowIdx) || 0;
+    var bestIdx = (rawRes && rawRes.headerRowIdx) || 0;
+    var bestScore = -1;
+    var limit = Math.min(rawRows.length, 15);
+    for (var i = 0; i < limit; i++) {
+      var candidateHeaders = (rawRows[i] || []).map(function (c) { return String(c === null || c === undefined ? '' : c).trim(); });
+      var nonEmpty = candidateHeaders.filter(Boolean).length;
+      if (nonEmpty < 2) continue;
+      var testMap = ImportUtils.autoDetectMapping(candidateHeaders, fields);
+      var matchCount = Object.keys(testMap).filter(function (k) { return testMap[k] !== null && testMap[k] !== undefined; }).length;
+      var score = matchCount * 10 + nonEmpty;
+      if (score > bestScore) {
+        bestScore = score;
+        bestIdx = i;
+      }
+    }
+    return bestIdx;
+  }
+
+  function matchStudentForImport(row, rowIdx) {
+    // Honor AI Duplicate Check decision if user applied one
+    if (state.pendingImport && state.pendingImport.aiDuplicateDecisions && state.pendingImport.aiDuplicateDecisions[rowIdx]) {
+      var dec = state.pendingImport.aiDuplicateDecisions[rowIdx];
+      if (dec.decision === 'skip') return null;
+      var list = state.students || [];
+      if (typeof dec.existingIdx === 'number' && list[dec.existingIdx]) {
+        return list[dec.existingIdx];
+      }
+    }
+
+    var firstName = _normMatchKey(row.firstName);
+    var lastName = _normMatchKey(row.lastName);
+    var studentNum = String(row.studentNumber || '').trim();
+    var uuid = String(row.uuid || '').trim();
+    if (!firstName && !lastName && !studentNum && !uuid) return null;
+
+    var fullCandidate = (firstName && lastName) ? (firstName + ' ' + lastName) : (firstName || lastName);
+    var swappedCandidate = (firstName && lastName) ? (lastName + ' ' + firstName) : '';
+
+    return (state.students || []).find(function (s) {
+      if (uuid && s.uuid === uuid) return true;
+      if (studentNum && s.studentNumber && String(s.studentNumber).trim() === studentNum) return true;
+      var sFirst = _normMatchKey(s.firstName);
+      var sLast = _normMatchKey(s.lastName);
+      var sFull = (sFirst + ' ' + sLast).trim();
+      var sRev = (sLast + ' ' + sFirst).trim();
+      if (firstName && lastName) {
+        if (sFirst === firstName && sLast === lastName) return true;
+        if (sFirst === lastName && sLast === firstName) return true;
+      }
+      if (fullCandidate && (sFull === fullCandidate || sRev === fullCandidate)) return true;
+      if (swappedCandidate && (sFull === swappedCandidate || sRev === swappedCandidate)) return true;
+      if (!lastName && firstName && (sFirst === firstName || sLast === firstName)) return true;
+      if (!firstName && lastName && (sFirst === lastName || sLast === lastName)) return true;
+      return false;
+    }) || null;
+  }
+
   window.handleDirectFile = async function (e) {
     var file = e.target.files && e.target.files[0];
     if (!file || !window.ImportUtils) return;
@@ -3030,10 +3099,14 @@
 
     state.pendingImportRawResult = res;
     state.pendingImportFilename = file.name;
+    state.pendingImportSourceFile = file;
 
-    recomputeAdminImportMapping(res.headerRowIdx || 0);
+    var fields = getEffectiveAdminImportFields();
+    var smartHeaderIdx = findBestHeaderRowForAdmin(res, fields);
+    recomputeAdminImportMapping(smartHeaderIdx);
 
-    if (!state.pendingImport || !state.pendingImport.rows || !state.pendingImport.rows.length) {
+    var isPdf = /\.pdf$/i.test(file.name || '');
+    if (!isPdf && (!state.pendingImport || !state.pendingImport.rows || !state.pendingImport.rows.length)) {
       var msg = 'No data rows found in file.';
       if (window.showToast) window.showToast(msg, true); else alert(msg);
       return;
@@ -3042,47 +3115,22 @@
     openImportConfirmModal();
   };
 
-  function recomputeAdminImportMapping(headerIdx) {
-    if (!state.pendingImportRawResult) return;
-    ImportUtils.setStartRow(state.pendingImportRawResult, headerIdx);
-    var res = state.pendingImportRawResult;
-
-    // Auto-map fields using window.IMPORT_MODULE_ADMIN_GROUPS
-    var fields = (window.IMPORT_MODULE_ADMIN_GROUPS && window.IMPORT_MODULE_ADMIN_GROUPS.fields) || [];
-    var mapping = ImportUtils.autoDetectMapping(res.headers, fields);
-    var mapped = ImportUtils.applyMapping(res.rows, res.headers, mapping, fields);
-
-    state.pendingImport = {
-      rows: mapped,
-      filename: state.pendingImportFilename,
-      headerRowIdx: res.headerRowIdx,
-      rawResult: res
-    };
-
-    var count = mapped.length;
-    var banner = document.getElementById('agImportSummaryBanner');
-    if (banner) {
-      banner.textContent = (isFrench() ? 'Fichier analysé : ' : 'Parsed file: ') + (state.pendingImportFilename || '') + ' (' + count + (isFrench() ? ' élèves détectés)' : ' student rows detected)');
+  window.openAgPdfVisualMapper = async function () {
+    var file = state.pendingImportSourceFile;
+    if (!file || !window.PdfTableMapper || typeof window.PdfTableMapper.open !== 'function') return;
+    var mapped = await window.PdfTableMapper.open(file);
+    if (!mapped || !mapped.ok) return;
+    state.pendingImportRawResult = mapped;
+    var fields = getEffectiveAdminImportFields();
+    var smartHeaderIdx = findBestHeaderRowForAdmin(mapped, fields);
+    recomputeAdminImportMapping(smartHeaderIdx);
+    refreshAgImportStartRowDropdown();
+    if (window.showToast) {
+      window.showToast(t('pdfMapperAppliedToast', 'Table markers applied. Review the extracted preview below.'));
     }
-  }
-
-  window.onAgImportStartRowChange = function (val) {
-    var idx = parseInt(val, 10);
-    if (isNaN(idx)) return;
-    recomputeAdminImportMapping(idx);
   };
 
-  function openImportConfirmModal() {
-    var modal = document.getElementById('agImportConfirmModal');
-    if (!modal) return;
-
-    var count = (state.pendingImport && state.pendingImport.rows && state.pendingImport.rows.length) || 0;
-    var banner = document.getElementById('agImportSummaryBanner');
-    if (banner) {
-      banner.textContent = (isFrench() ? 'Fichier analysé : ' : 'Parsed file: ') + (state.pendingImport.filename || '') + ' (' + count + (isFrench() ? ' élèves détectés)' : ' student rows detected)');
-    }
-
-    // Populate start row dropdown if multiple raw rows exist
+  function refreshAgImportStartRowDropdown() {
     var rawRes = state.pendingImportRawResult;
     var rowWrap = document.getElementById('agImportStartRowWrap');
     var rowSelect = document.getElementById('agImportStartRowSelect');
@@ -3106,6 +3154,180 @@
     } else if (rowWrap) {
       rowWrap.style.display = 'none';
     }
+  }
+
+  function getEffectiveAdminImportFields() {
+    var base = (window.IMPORT_MODULE_ADMIN_GROUPS && Array.isArray(window.IMPORT_MODULE_ADMIN_GROUPS.fields))
+      ? window.IMPORT_MODULE_ADMIN_GROUPS.fields.slice()
+      : [];
+    var seen = {};
+    base.forEach(function (f) { seen[f.key] = true; });
+    var cols = (state.config && Array.isArray(state.config.columns)) ? state.config.columns : [];
+    var isFr = isFrench();
+    cols.forEach(function (c) {
+      if (!c || !c.key || seen[c.key]) return;
+      if (c.key === 'student' || c.key === 'age' || c.type === 'readonly' || c.type === 'student') return;
+      seen[c.key] = true;
+      var aliases = [String(c.key).toLowerCase()];
+      if (c.name) aliases.push(String(c.name).toLowerCase());
+      if (c.nameFr) aliases.push(String(c.nameFr).toLowerCase());
+      base.push({
+        key: c.key,
+        label: isFr ? (c.nameFr || c.name || c.key) : (c.name || c.nameFr || c.key),
+        type: c.type === 'sen' ? 'boolean' : 'string',
+        autoMatch: aliases
+      });
+    });
+    var infs = (state.config && Array.isArray(state.config.infractions)) ? state.config.infractions : [];
+    infs.forEach(function (inf) {
+      if (!inf || !inf.key || seen[inf.key]) return;
+      seen[inf.key] = true;
+      var aliases = [String(inf.key).toLowerCase()];
+      if (inf.name) aliases.push(String(inf.name).toLowerCase());
+      if (inf.nameFr) aliases.push(String(inf.nameFr).toLowerCase());
+      base.push({
+        key: inf.key,
+        label: isFr ? (inf.nameFr || inf.name || inf.key) : (inf.name || inf.nameFr || inf.key),
+        type: 'number',
+        autoMatch: aliases
+      });
+    });
+    return base;
+  }
+
+  function renderAgImportMappingTable(res, colMap, fields, aiMatchedKeys) {
+    var wrap = document.getElementById('agImportMappingTableWrap');
+    var tbody = document.getElementById('agImportMappingTbody');
+    var countEl = document.getElementById('agImportMappingCount');
+    if (!wrap || !tbody) return;
+    var headers = (res && Array.isArray(res.headers)) ? res.headers : [];
+    if (!headers.length || !fields.length) {
+      wrap.style.display = 'none';
+      return;
+    }
+    wrap.style.display = 'block';
+    tbody.innerHTML = '';
+    var matchedCount = 0;
+    fields.forEach(function (f) {
+      var curIdx = colMap[f.key];
+      var isMatched = curIdx !== null && curIdx !== undefined;
+      if (isMatched) matchedCount++;
+      var isAi = aiMatchedKeys && aiMatchedKeys[f.key];
+      var tr = document.createElement('tr');
+      tr.style.borderBottom = '1px solid #e2e8f0';
+
+      var tdField = document.createElement('td');
+      tdField.style.padding = '5px 10px';
+      tdField.style.fontWeight = isMatched ? '700' : '500';
+      var fLabel = f.label || (f.i18nKey ? t(f.i18nKey, f.key) : f.key);
+      tdField.textContent = fLabel;
+      if (isAi) {
+        var badge = document.createElement('span');
+        badge.className = 'iai-badge';
+        badge.textContent = t('importAiMatchedBadge', 'AI');
+        tdField.appendChild(badge);
+      }
+
+      var tdSel = document.createElement('td');
+      tdSel.style.padding = '4px 10px';
+      var sel = document.createElement('select');
+      sel.className = 'ag-select' + (isAi ? ' ai-matched' : '');
+      sel.style.cssText = 'width:100%; padding:3px 6px; font-size:0.76rem;' + (isMatched && !isAi ? ' background:#eef8f2; border-color:#6abf8e;' : '');
+      var skipOpt = document.createElement('option');
+      skipOpt.value = '-1';
+      skipOpt.textContent = t('importStep3Skip', '(skip)');
+      sel.appendChild(skipOpt);
+      headers.forEach(function (h, i) {
+        var opt = document.createElement('option');
+        opt.value = String(i);
+        opt.textContent = h || ('Col ' + (i + 1));
+        sel.appendChild(opt);
+      });
+      sel.value = isMatched ? String(curIdx) : '-1';
+      sel.addEventListener('change', function () {
+        var v = sel.value === '-1' ? null : parseInt(sel.value, 10);
+        colMap[f.key] = v;
+        if (state.pendingImport) {
+          state.pendingImport.colMap = colMap;
+          state.pendingImport.rows = ImportUtils.applyMapping(res.rows, res.headers, colMap, fields);
+        }
+        renderAgImportMappingTable(res, colMap, fields, aiMatchedKeys);
+      });
+      tdSel.appendChild(sel);
+      tr.appendChild(tdField);
+      tr.appendChild(tdSel);
+      tbody.appendChild(tr);
+    });
+    if (countEl) {
+      countEl.textContent = matchedCount + ' / ' + fields.length + ' ' + (isFrench() ? 'associées' : 'mapped');
+    }
+  }
+
+  function recomputeAdminImportMapping(headerIdx, overrideMap, aiMatchedKeys) {
+    if (!state.pendingImportRawResult) return;
+    ImportUtils.setStartRow(state.pendingImportRawResult, headerIdx);
+    var res = state.pendingImportRawResult;
+
+    var fields = getEffectiveAdminImportFields();
+    var mapping = overrideMap || ImportUtils.autoDetectMapping(res.headers, fields);
+    var mapped = ImportUtils.applyMapping(res.rows, res.headers, mapping, fields);
+
+    state.pendingImport = {
+      rows: mapped,
+      filename: state.pendingImportFilename,
+      headerRowIdx: res.headerRowIdx,
+      rawResult: res,
+      colMap: mapping,
+      fields: fields
+    };
+
+    var count = mapped.length;
+    var matchedStudents = 0;
+    mapped.forEach(function (row, idx) {
+      if (matchStudentForImport(row, idx)) matchedStudents++;
+    });
+    var banner = document.getElementById('agImportSummaryBanner');
+    if (banner) {
+      banner.textContent = (isFrench() ? 'Fichier analysé : ' : 'Parsed file: ') + (state.pendingImportFilename || '') +
+        ' (' + count + (isFrench() ? ' lignes, ' : ' rows, ') +
+        matchedStudents + (isFrench() ? ' élèves reconnus)' : ' matched in roster)');
+    }
+    renderAgImportMappingTable(res, mapping, fields, aiMatchedKeys);
+  }
+
+  window.onAgImportStartRowChange = function (val) {
+    var idx = parseInt(val, 10);
+    if (isNaN(idx)) return;
+    recomputeAdminImportMapping(idx);
+  };
+
+  function openImportConfirmModal() {
+    var modal = document.getElementById('agImportConfirmModal');
+    if (!modal) return;
+
+    var count = (state.pendingImport && state.pendingImport.rows && state.pendingImport.rows.length) || 0;
+    var matchedCount = 0;
+    if (state.pendingImport && Array.isArray(state.pendingImport.rows)) {
+      state.pendingImport.rows.forEach(function (row, idx) {
+        if (matchStudentForImport(row, idx)) matchedCount++;
+      });
+    }
+    var banner = document.getElementById('agImportSummaryBanner');
+    if (banner) {
+      banner.textContent = (isFrench() ? 'Fichier analysé : ' : 'Parsed file: ') + (state.pendingImport.filename || '') +
+        ' (' + count + (isFrench() ? ' lignes, ' : ' rows, ') +
+        matchedCount + (isFrench() ? ' élèves reconnus)' : ' matched in roster)');
+    }
+
+    // Show Visual PDF Table Mapper bar when source file is a PDF
+    var pdfMapperBar = document.getElementById('agPdfVisualMapperBar');
+    if (pdfMapperBar) {
+      var isPdfFile = !!(state.pendingImportSourceFile && /\.pdf$/i.test(state.pendingImportSourceFile.name || ''));
+      pdfMapperBar.classList.toggle('visible', isPdfFile);
+    }
+
+    // Populate start row dropdown if multiple raw rows exist
+    refreshAgImportStartRowDropdown();
 
     var pSelect = document.getElementById('agImportPeriodSelect');
     if (pSelect) {
@@ -3186,77 +3408,69 @@
     }
 
     var mapped = state.pendingImport.rows;
+    var colMap = state.pendingImport.colMap || {};
+    var hasColMap = Object.keys(colMap).length > 0;
     var updatedCount = 0;
 
-    mapped.forEach(function (row) {
-      var firstName = (row.firstName || '').trim().toUpperCase();
-      var lastName = (row.lastName || '').trim().toUpperCase();
-      var studentNum = (row.studentNumber || '').trim();
-      var uuid = (row.uuid || '').trim();
-      if (!firstName && !lastName && !studentNum && !uuid) return;
+    var baseInfKeys = ['lates', 'missingHomework', 'missingMaterial', 'disruptive', 'dismissals', 'unexcusedAbsence'];
+    var cfgInfs = (state.config && Array.isArray(state.config.infractions)) ? state.config.infractions : [];
+    var allInfKeys = baseInfKeys.slice();
+    cfgInfs.forEach(function (inf) {
+      if (inf && inf.key && allInfKeys.indexOf(inf.key) === -1) allInfKeys.push(inf.key);
+    });
 
-      var match = state.students.find(function (s) {
-        if (uuid && s.uuid === uuid) return true;
-        if (studentNum && s.studentNumber && String(s.studentNumber).trim() === studentNum) return true;
-        var sFirst = (s.firstName || '').trim().toUpperCase();
-        var sLast = (s.lastName || '').trim().toUpperCase();
-        if (firstName && lastName) {
-          if (sFirst === firstName && sLast === lastName) return true;
-          if (sFirst === lastName && sLast === firstName) return true;
-        } else if (firstName && !lastName) {
-          if (sFirst === firstName || sLast === firstName || ((sFirst + ' ' + sLast) === firstName) || ((sLast + ' ' + sFirst) === firstName)) return true;
-        } else if (!firstName && lastName) {
-          if (sFirst === lastName || sLast === lastName) return true;
-        }
-        return false;
-      });
+    var mappedFieldKeys = hasColMap
+      ? Object.keys(colMap).filter(function (k) { return colMap[k] !== null && colMap[k] !== undefined; })
+      : null;
 
+    var stdFields = ['gender', 'regime', 'exitPermission', 'studentNumber', 'adminClass', 'guardian1Name', 'guardian1Phone', 'guardian1Email', 'address', 'emergencyContact', 'medicalNotes', 'senDetails'];
+
+    mapped.forEach(function (row, rowIdx) {
+      var match = matchStudentForImport(row, rowIdx);
       if (!match) {
         // Only actual existing students must be updated; do not add new students
         return;
       }
 
-      var rowInfractions = {
-        lates: parseInt(row.lates, 10) || 0,
-        missingHomework: parseInt(row.missingHomework, 10) || 0,
-        missingMaterial: parseInt(row.missingMaterial, 10) || 0,
-        disruptive: parseInt(row.disruptive, 10) || 0,
-        dismissals: parseInt(row.dismissals, 10) || 0,
-        unexcusedAbsence: parseInt(row.unexcusedAbsence, 10) || 0
-      };
-
       if (row.dob) {
         match.dob = row.dob;
         match.age = calculateAge(row.dob);
       }
-      if (row.gender) match.gender = row.gender;
-      if (row.regime) match.regime = row.regime;
-      if (row.exitPermission) match.exitPermission = row.exitPermission;
-      if (row.studentNumber) match.studentNumber = row.studentNumber;
-      if (row.adminClass) match.adminClass = row.adminClass;
-      if (row.guardian1Name) match.guardian1Name = row.guardian1Name;
-      if (row.guardian1Phone) match.guardian1Phone = row.guardian1Phone;
-      if (row.guardian1Email) match.guardian1Email = row.guardian1Email;
-      if (row.address) match.address = row.address;
-      if (row.emergencyContact) match.emergencyContact = row.emergencyContact;
-      if (row.medicalNotes) match.medicalNotes = row.medicalNotes;
+      stdFields.forEach(function (fk) {
+        if (row[fk] !== undefined && row[fk] !== '') {
+          match[fk] = row[fk];
+        }
+      });
       if (row.sen) match.sen = true;
-      if (row.senDetails) match.senDetails = row.senDetails;
+
+      // Save any dynamic custom column values from state.config.columns
+      var customCols = (state.config && Array.isArray(state.config.columns)) ? state.config.columns : [];
+      customCols.forEach(function (col) {
+        if (!col || !col.key) return;
+        if (allInfKeys.indexOf(col.key) !== -1 || stdFields.indexOf(col.key) !== -1) return;
+        if (col.key === 'student' || col.key === 'age' || col.key === 'dob' || col.key === 'sen') return;
+        if (row[col.key] !== undefined && row[col.key] !== '') {
+          match[col.key] = row[col.key];
+        }
+      });
 
       match.periods = match.periods || {};
       match.periods[periodId] = match.periods[periodId] || { infractions: {}, startDate: startDate, endDate: endDate };
+      var targetInf = match.periods[periodId].infractions || {};
 
-      if (mode === 'add') {
-        var existInf = match.periods[periodId].infractions || {};
-        Object.keys(rowInfractions).forEach(function (k) {
-          existInf[k] = (parseInt(existInf[k], 10) || 0) + (rowInfractions[k] || 0);
-        });
-        match.periods[periodId].infractions = existInf;
-      } else {
-        // Overwrite mode
-        match.periods[periodId].infractions = rowInfractions;
-      }
-
+      allInfKeys.forEach(function (k) {
+        var isPresent = mappedFieldKeys
+          ? mappedFieldKeys.indexOf(k) !== -1
+          : (row[k] !== undefined && row[k] !== '');
+        if (!isPresent) return;
+        var val = parseInt(row[k], 10) || 0;
+        if (mode === 'add') {
+          targetInf[k] = (parseInt(targetInf[k], 10) || 0) + val;
+        } else {
+          targetInf[k] = val;
+        }
+      });
+      match.periods[periodId].infractions = targetInf;
       match.periods[periodId].startDate = startDate;
       match.periods[periodId].endDate = endDate;
       match.infractions = getStudentPeriodInfractions(match, 'all');
@@ -3264,12 +3478,20 @@
       match.sanction = determineSanctionTier(match.points);
 
       state.adminData.students = state.adminData.students || {};
-      state.adminData.students[match.uuid] = state.adminData.students[match.uuid] || {};
-      state.adminData.students[match.uuid].periods = match.periods;
-      state.adminData.students[match.uuid].infractions = match.infractions;
-      if (match.sen !== undefined) state.adminData.students[match.uuid].sen = match.sen;
-      if (match.senDetails !== undefined) state.adminData.students[match.uuid].senDetails = match.senDetails;
-      if (match.medicalNotes !== undefined) state.adminData.students[match.uuid].medicalNotes = match.medicalNotes;
+      var persisted = state.adminData.students[match.uuid] || {};
+      persisted.periods = match.periods;
+      persisted.infractions = match.infractions;
+      if (row.dob) { persisted.dob = match.dob; persisted.age = match.age; }
+      stdFields.forEach(function (fk) {
+        if (match[fk] !== undefined) persisted[fk] = match[fk];
+      });
+      if (match.sen !== undefined) persisted.sen = match.sen;
+      customCols.forEach(function (col) {
+        if (col && col.key && match[col.key] !== undefined && col.key !== 'student' && col.key !== 'age') {
+          persisted[col.key] = match[col.key];
+        }
+      });
+      state.adminData.students[match.uuid] = persisted;
 
       updatedCount++;
     });
@@ -4037,6 +4259,104 @@
     if (!name) return '';
     return '<img src="../assets/icons/' + escapeHtml(name) + '.svg" class="btn-icon" alt="" onerror="this.style.display=\'none\'" />';
   }
+
+  // ── AI Processing Handlers for Administrative Groups Import (gated by `aiImportStudio`) ──
+  window.openAgAiExtract = function () {
+    if (!window.ImportAiUI || !window.ImportAI || !window.ImportAI.isAvailable()) return;
+    var fields = getEffectiveAdminImportFields();
+    window.ImportAiUI.openExtractModal({
+      fields: fields,
+      onExtracted: function (res) {
+        state.pendingImportRawResult = {
+          ok: true,
+          headers: res.headers,
+          rows: res.rows,
+          rawRows: res.rawRows,
+          headerRowIdx: 0
+        };
+        state.pendingImportFilename = 'ai-extracted-students.txt';
+        recomputeAdminImportMapping(0);
+        openImportConfirmModal();
+      }
+    });
+  };
+
+  window.runAgAiSmartMap = async function () {
+    if (!state.pendingImportRawResult || !window.ImportAI || !window.ImportAI.isAvailable()) return;
+    var fields = getEffectiveAdminImportFields();
+    var btn = document.getElementById('btnAgAiSmartMap');
+    if (btn) btn.disabled = true;
+    try {
+      var raw = state.pendingImportRawResult;
+      var res = await window.ImportAI.detectHeaderAndMap(raw.rawRows || [raw.headers].concat(raw.rows), raw.headers, fields);
+      if (!res || !res.ok) {
+        if (window.showToast && res && res.error) window.showToast(res.error, true);
+        return;
+      }
+      ImportUtils.setStartRow(raw, res.headerRowIdx);
+      var colMap = ImportUtils.autoDetectMapping(raw.headers, fields);
+      var aiMap = res.mapping || {};
+      var aiMatchedKeys = {};
+      var count = 0;
+      Object.keys(aiMap).forEach(function (fk) {
+        colMap[fk] = aiMap[fk].colIndex;
+        aiMatchedKeys[fk] = true;
+        count++;
+      });
+      recomputeAdminImportMapping(res.headerRowIdx, colMap, aiMatchedKeys);
+      var rowSelect = document.getElementById('agImportStartRowSelect');
+      if (rowSelect) rowSelect.value = String(res.headerRowIdx);
+      if (window.showToast) {
+        window.showToast(t('agAiMappedToast', 'AI remapped student columns ({count} field(s)).').replace('{count}', String(count)));
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  };
+
+  window.runAgAiCleanEnrich = function () {
+    if (!state.pendingImport || !Array.isArray(state.pendingImport.rows) || !state.pendingImport.rows.length) return;
+    if (!window.ImportAiUI || !window.ImportAI || !window.ImportAI.isAvailable()) return;
+    var fields = getEffectiveAdminImportFields();
+    window.ImportAiUI.openCleanEnrichModal({
+      rows: state.pendingImport.rows,
+      fields: fields,
+      onApply: function (changes) {
+        changes.forEach(function (ch) {
+          if (state.pendingImport && state.pendingImport.rows[ch.rowIdx]) {
+            state.pendingImport.rows[ch.rowIdx][ch.fieldKey] = ch.after;
+          }
+        });
+      }
+    });
+  };
+
+  window.runAgAiDuplicateCheck = async function () {
+    if (!state.pendingImport || !Array.isArray(state.pendingImport.rows) || !state.pendingImport.rows.length) return;
+    if (!window.ImportAI || !window.ImportAI.isAvailable() || !window.ImportAiUI) return;
+    var existingList = Object.keys(state.students || {}).map(function (id) { return state.students[id]; });
+    if (!existingList.length && Array.isArray(state.roster)) existingList = state.roster;
+    var btn = document.getElementById('btnAgAiDuplicateCheck');
+    if (btn) btn.disabled = true;
+    try {
+      var res = await window.ImportAI.adviseConflicts(state.pendingImport.rows, existingList);
+      if (!res || !res.ok) {
+        if (window.showToast && res && res.error) window.showToast(res.error, true);
+        return;
+      }
+      window.ImportAiUI.openConflictAdviceModal({
+        suggestions: res.suggestions || [],
+        onApply: function (accepted) {
+          state.pendingImport.aiDuplicateDecisions = {};
+          accepted.forEach(function (item) {
+            state.pendingImport.aiDuplicateDecisions[item.incomingIdx] = item;
+          });
+        }
+      });
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  };
 
   function escapeHtml(str) {
     if (str == null) return '';

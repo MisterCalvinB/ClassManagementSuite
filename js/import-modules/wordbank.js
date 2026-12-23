@@ -5,6 +5,7 @@ window.IMPORT_MODULE_WORDBANK = {
   hasWbStep: true,
   target: 'customWordbanks',
   varName: 'customVocabBank',
+  varNames: ['customVocabBank', 'vocabBank', 'wordbank'],
   filePickerLabelKey: 'importWbPickLabel',
   fields: [
     {
@@ -108,6 +109,102 @@ window.IMPORT_MODULE_WORDBANK = {
       i18nKey: 'importWbFieldPercentile',
       required: false,
       autoMatch: ['percentile', 'pctl', 'centile', 'perzentil']
+    },
+    {
+      key: 'id',
+      i18nKey: 'importWbFieldId',
+      required: false,
+      autoMatch: ['id', 'uuid', 'identifier', 'code']
+    },
+    {
+      key: 'sense',
+      i18nKey: 'importWbFieldSense',
+      required: false,
+      autoMatch: ['sense', 'sns', 'gloss', 'sens']
+    },
+    {
+      key: 'root',
+      i18nKey: 'importWbFieldRoot',
+      required: false,
+      autoMatch: ['root', 'rt', 'word family', 'racine', 'stamm']
+    },
+    {
+      key: 'etymology',
+      i18nKey: 'importWbFieldEtymology',
+      required: false,
+      autoMatch: ['etymology', 'ety', 'étymologie', 'origin', 'origine']
+    },
+    {
+      key: 'otherForms',
+      i18nKey: 'importWbFieldOtherForms',
+      required: false,
+      autoMatch: ['other forms', 'otherforms', 'frm', 'forms', 'variants', 'formes']
+    },
+    {
+      key: 'hypernym',
+      i18nKey: 'importWbFieldHypernym',
+      required: false,
+      autoMatch: ['hypernym', 'hyper', 'hyperonyme', 'broader term']
+    },
+    {
+      key: 'hyponym',
+      i18nKey: 'importWbFieldHyponym',
+      required: false,
+      autoMatch: ['hyponym', 'hypo', 'hyponyme', 'narrower term']
+    },
+    {
+      key: 'collocations',
+      i18nKey: 'importWbFieldCollocations',
+      required: false,
+      autoMatch: ['collocations', 'col', 'collocation', 'phrases', 'expressions']
+    },
+    {
+      key: 'register',
+      i18nKey: 'importWbFieldRegister',
+      required: false,
+      autoMatch: ['register', 'reg', 'registre', 'formality']
+    },
+    {
+      key: 'region',
+      i18nKey: 'importWbFieldRegion',
+      required: false,
+      autoMatch: ['region', 'rgn', 'dialect', 'région', 'variety']
+    },
+    {
+      key: 'domain',
+      i18nKey: 'importWbFieldDomain',
+      required: false,
+      autoMatch: ['domain', 'dom', 'domaine', 'field', 'subject']
+    },
+    {
+      key: 'falseFriends',
+      i18nKey: 'importWbFieldFalseFriends',
+      required: false,
+      autoMatch: ['false friends', 'falsefriends', 'ff', 'faux amis', 'false friend']
+    },
+    {
+      key: 'commonMistakes',
+      i18nKey: 'importWbFieldCommonMistakes',
+      required: false,
+      autoMatch: ['common mistakes', 'commonmistakes', 'err', 'pitfalls', 'erreurs courantes']
+    },
+    {
+      key: 'teachingNotes',
+      i18nKey: 'importWbFieldTeachingNotes',
+      required: false,
+      autoMatch: ['teaching notes', 'teachingnotes', 'tn', 'teacher notes', 'notes']
+    },
+    {
+      key: 'keywords',
+      i18nKey: 'importWbFieldKeywords',
+      required: false,
+      autoMatch: ['keywords', 'kw', 'tags', 'mots-clés']
+    },
+    {
+      key: 'picture',
+      i18nKey: 'importWbFieldPicture',
+      required: false,
+      autoMatch: ['picture', 'pic', 'image', 'img', 'photo']
     }
   ],
   conflictKey: function (row) {
@@ -138,13 +235,17 @@ window.IMPORT_MODULE_WORDBANK = {
 
       if (decision === 'skip') { skipped++; return; }
 
-      var optFields = ['sourceLanguage','english','french','german','italian','ipa','partOfSpeech','level','theme','definition','exampleSentence','synonyms','antonyms','occurrences','percentage','percentile'];
+      var optFields = ['id','sense','root','sourceLanguage','english','french','german','italian','ipa','partOfSpeech','level','theme','definition','exampleSentence','etymology','synonyms','antonyms','otherForms','hypernym','hyponym','collocations','register','region','domain','falseFriends','commonMistakes','teachingNotes','keywords','picture','occurrences','percentage','percentile'];
+      var arrayFields = { synonyms: 1, antonyms: 1, otherForms: 1, hypernym: 1, hyponym: 1, collocations: 1, falseFriends: 1, commonMistakes: 1, keywords: 1 };
       var wordObj = { word: wordRaw };
       optFields.forEach(function (key) {
         if (row[key] !== undefined && row[key] !== '') {
           if (key === 'occurrences' || key === 'percentage' || key === 'percentile') {
             var num = Number(row[key]);
             wordObj[key] = Number.isFinite(num) ? num : row[key];
+          } else if (arrayFields[key] && typeof row[key] === 'string') {
+            var parts = row[key].split(/[,;/]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+            if (parts.length) wordObj[key] = parts;
           } else {
             wordObj[key] = row[key];
           }
@@ -152,6 +253,9 @@ window.IMPORT_MODULE_WORDBANK = {
       });
       // Default sourceLanguage to 'en' when not mapped
       if (!wordObj.sourceLanguage) wordObj.sourceLanguage = 'en';
+      if (typeof WordbankSchema !== 'undefined' && typeof WordbankSchema.normalizeWordbankRecord === 'function') {
+        wordObj = WordbankSchema.normalizeWordbankRecord(wordObj);
+      }
 
       if (decision === 'overwrite' && isConflict) {
         existing[existIdx] = Object.assign({}, existing[existIdx], wordObj);

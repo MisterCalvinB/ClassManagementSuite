@@ -5,7 +5,7 @@
 (function (global) {
   'use strict';
 
-  var MAX_CONTEXT_CHARS = 60000;
+  var MAX_CONTEXT_CHARS = 200000;
   var DOC_EXTS = ['.md', '.markdown', '.txt', '.html', '.htm'];
   var TEXT_EXTS = [
     '.txt', '.md', '.markdown', '.csv', '.tsv', '.json', '.xml', '.yaml', '.yml',
@@ -13,6 +13,15 @@
     '.py', '.css', '.scss', '.sql', '.ini', '.cfg', '.conf', '.srt', '.vtt',
     '.sh', '.bat', '.ps1', '.r', '.java', '.c', '.cpp', '.h', '.cs', '.go', '.rs'
   ];
+
+  var BINARY_EXTRACT_EXTS = ['.pdf', '.xlsx', '.xls', '.ods'];
+  var USER_CONTEXT_EXTS = Array.from(new Set(DOC_EXTS.concat(TEXT_EXTS, BINARY_EXTRACT_EXTS)));
+  var USER_EXCLUDED_DIRS = [
+    'node_modules', '.git', 'backups', 'trash', 'history',
+    'slm-models', 'tts-models', 'models', 'cache'
+  ];
+  var USER_FILES_CACHE_TTL_MS = 15000;
+  var _userFilesCache = { ts: 0, files: null };
 
   var _pdfjsPromise = null;
 
@@ -56,7 +65,8 @@
     if (global._aisPdfjsLib) return global._aisPdfjsLib;
     if (_pdfjsPromise) return _pdfjsPromise;
     _pdfjsPromise = (async function () {
-      var mod = await import('../modules/pdf.min.mjs');
+      var pdfUrl = new URL('../modules/pdf.min.mjs', global.location.href).href;
+      var mod = await import(pdfUrl);
       if (mod && mod.GlobalWorkerOptions) {
         try {
           mod.GlobalWorkerOptions.workerSrc = new URL('../modules/pdf.worker.min.mjs', global.location.href).href;
@@ -64,7 +74,10 @@
       }
       global._aisPdfjsLib = mod;
       return mod;
-    })();
+    })().catch(function (err) {
+      _pdfjsPromise = null;
+      throw err;
+    });
     return _pdfjsPromise;
   }
 
@@ -132,7 +145,17 @@
     return false;
   }
 
-  async function extractTextFromFile(file) {
+  function _shouldReadRawHtml(options) {
+    if (options && typeof options.rawHtml === 'boolean') return options.rawHtml;
+    var chk = (typeof document !== 'undefined') ? document.getElementById('ais-raw-html-chk') : null;
+    if (chk) return Boolean(chk.checked);
+    var cfg = (global.AiStudioApp && typeof global.AiStudioApp.getConfig === 'function')
+      ? global.AiStudioApp.getConfig()
+      : null;
+    return Boolean(cfg && cfg.readRawHtml);
+  }
+
+  async function extractTextFromFile(file, options) {
     if (!file) return { ok: false, error: _t('aisCtxReadError', 'Could not read text from this file.') };
     var name = file.name || 'file';
     var ext = _getExt(name);
@@ -144,7 +167,8 @@
       } else if (ext === '.xlsx' || ext === '.xls' || ext === '.ods') {
         raw = _extractSpreadsheetText(await file.arrayBuffer());
       } else if (ext === '.html' || ext === '.htm' || mime === 'text/html') {
-        raw = _htmlToPlainText(await file.text());
+        var htmlTxt = await file.text();
+        raw = _shouldReadRawHtml(options) ? htmlTxt : _htmlToPlainText(htmlTxt);
       } else if (TEXT_EXTS.indexOf(ext) !== -1 || mime.indexOf('text/') === 0 || mime === 'application/json') {
         raw = await file.text();
       } else {
@@ -212,7 +236,7 @@
     return docs;
   }
 
-  async function readAppDocument(doc) {
+  async function readAppDocument(doc, options) {
     if (!doc || !global.Desktop) {
       return { ok: false, error: _t('aisCtxReadError', 'Could not read text from this file.') };
     }
@@ -227,7 +251,9 @@
       if (!content && res && res.ok === false) {
         return { ok: false, error: res.error || _t('aisCtxReadError', 'Could not read text from this file.') };
       }
-      var raw = (doc.ext === 'html' || doc.ext === 'htm') ? _htmlToPlainText(content) : content;
+      var raw = ((doc.ext === 'html' || doc.ext === 'htm') && !_shouldReadRawHtml(options))
+        ? _htmlToPlainText(content)
+        : content;
       var capped = _capText(raw);
       if (!capped.text) {
         return { ok: false, error: _t('aisCtxEmptyFile', 'No readable text found in this file.') };
@@ -397,10 +423,112 @@
     searchInput.focus();
   }
 
+  function _base64ToArrayBuffer(b64) {
+    var clean = String(b64 || '');
+    var bin = atob(clean);
+    var len = bin.length;
+    var bytes = new Uint8Array(len);
+    for (var i = 0; i < len; i++) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    return bytes.buffer;
+  }
+
+  async function listUserFiles(options) {
+    var forceRefresh = Boolean(options && options.forceRefresh);
+    var now = Date.now();
+    if (!forceRefresh && _userFilesCache.files && (now - _userFilesCache.ts) < USER_FILES_CACHE_TTL_MS) {
+      return _userFilesCache.files;
+    }
+    var desktop = global.Desktop;
+    if (!desktop || typeof desktop.listByPath !== 'function') return [];
+    var dList = null;
+    try {
+      dList = await desktop.listByPath('user', '', {
+        recursive: true,
+        extensions: USER_CONTEXT_EXTS,
+        excludeDirs: USER_EXCLUDED_DIRS
+      });
+    } catch (_) {
+      return [];
+    }
+    var rawFiles = (dList && Array.isArray(dList.files)) ? dList.files : (Array.isArray(dList) ? dList : []);
+    var files = [];
+    for (var i = 0; i < rawFiles.length; i++) {
+      var f = rawFiles[i];
+      var relPath = typeof f === 'string' ? f : (f.relativePath || f.filename || f.name || '');
+      var fname = typeof f === 'string' ? f.split(/[\\/]/).pop() : (f.filename || f.name || relPath.split(/[\\/]/).pop());
+      if (!relPath || !fname || fname.charAt(0) === '.' || /\.(v\d{8}-\d{6}|tmp|bak)\./i.test(fname)) continue;
+      var normRel = relPath.replace(/\\/g, '/');
+      if (/(^|\/)\./.test(normRel)) continue;
+      var slashIdx = normRel.lastIndexOf('/');
+      var folder = slashIdx > 0 ? normRel.slice(0, slashIdx) : '';
+      var size = (f && typeof f === 'object' && typeof f.size === 'number') ? f.size : 0;
+      files.push({
+        name: fname,
+        relPath: normRel,
+        folder: folder,
+        ext: _getExt(fname).replace('.', '') || 'txt',
+        size: size
+      });
+    }
+    files.sort(function (a, b) {
+      return a.relPath.localeCompare(b.relPath);
+    });
+    _userFilesCache = { ts: now, files: files };
+    return files;
+  }
+
+  async function readUserFile(fileEntry, options) {
+    if (!fileEntry || !fileEntry.relPath || !global.Desktop || typeof global.Desktop.readByPath !== 'function') {
+      return { ok: false, error: _t('aisCtxReadError', 'Could not read text from this file.') };
+    }
+    var ext = _getExt(fileEntry.name || fileEntry.relPath);
+    var isBinaryExtract = BINARY_EXTRACT_EXTS.indexOf(ext) !== -1;
+    try {
+      var res = await global.Desktop.readByPath('user', fileEntry.relPath, {
+        encoding: isBinaryExtract ? 'base64' : 'utf8'
+      });
+      if (!res || res.ok === false) {
+        return { ok: false, error: (res && res.error) || _t('aisCtxReadError', 'Could not read text from this file.') };
+      }
+      var content = typeof res.content === 'string' ? res.content : '';
+      var raw = '';
+      if (ext === '.pdf') {
+        raw = await _extractPdfText(_base64ToArrayBuffer(content));
+      } else if (ext === '.xlsx' || ext === '.xls' || ext === '.ods') {
+        raw = _extractSpreadsheetText(_base64ToArrayBuffer(content));
+      } else if (ext === '.html' || ext === '.htm') {
+        raw = _shouldReadRawHtml(options) ? content : _htmlToPlainText(content);
+      } else {
+        raw = content;
+      }
+      var capped = _capText(raw);
+      if (!capped.text) {
+        return { ok: false, error: _t('aisCtxEmptyFile', 'No readable text found in this file.') };
+      }
+      return {
+        ok: true,
+        name: fileEntry.name || fileEntry.relPath.split('/').pop(),
+        relPath: fileEntry.relPath,
+        text: capped.text,
+        truncated: capped.truncated,
+        maxChars: MAX_CONTEXT_CHARS
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        error: (err && err.message) ? err.message : _t('aisCtxReadError', 'Could not read text from this file.')
+      };
+    }
+  }
+
   global.AiStudioContext = {
     extractTextFromFile: extractTextFromFile,
     listAppDocuments: listAppDocuments,
     readAppDocument: readAppDocument,
+    listUserFiles: listUserFiles,
+    readUserFile: readUserFile,
     openAppDocPickerModal: openAppDocPickerModal
   };
 })(typeof window !== 'undefined' ? window : this);

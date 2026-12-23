@@ -119,6 +119,7 @@
   "gcDevFeatAiReferenceBuilder": "Générateur IA (Créateur de fiches)",
   "gcDevFeatAiCssStudio": "Générateur CSS IA (CSS Studio)",
   "gcDevFeatAiDocumentWordbank": "Filtre et tri IA des termes (Import de banque de mots)",
+  "gcDevFeatAiImportStudio": "Traitement de données IA (Studio d'import)",
   "gcDevFeatAiDistantReading": "Thèmes et arc narratif IA (Lecture distante)",
   "gcFirstRunTitle": "Premier lancement — Aucun dossier de données trouvé",
   "gcFirstRunText": "Il semble que ce soit le premier lancement de l’application ici. Si vous avez déjà des données d’une installation précédente, sélectionnez ce dossier maintenant. Sinon, commencez avec l’emplacement par défaut indiqué ci-dessous.",

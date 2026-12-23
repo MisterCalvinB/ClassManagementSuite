@@ -31,6 +31,11 @@
   <script src="js/shared/pins.js"></script>
   <script src="js/shared/quick-switcher.js"></script>
   <script src="js/shared/window-helper.js"></script>
+  <link rel="stylesheet" href="css/tag-link-modal.css">
+  <script src="js/shared/links-service.js"></script>
+  <script src="js/shared/board-export-service.js"></script>
+  <script src="js/shared/tag-link-modal.js"></script>
+  <script src="js/shared/link-wizard.js"></script>
   <script src="js/launcher/launcher-config.js"></script>
   <script src="js/launcher/launcher-sections.js"></script>
   <script src="js/launcher/launcher-pinned.js"></script>
@@ -108,10 +113,6 @@
       } catch (e) { }
     })();
   </script>
-  <link rel="stylesheet" href="css/tag-link-modal.css">
-  <script src="js/shared/links-service.js"></script>
-  <script src="js/shared/board-export-service.js"></script>
-  <script src="js/shared/tag-link-modal.js"></script>
   <link rel="stylesheet" href="css/launcher.css">
 </head>
 
@@ -534,26 +535,33 @@
   </div>
 
   <div id="unitExplorerModal" class="lm-overlay">
-    <div class="lm-box lm-wide ue-modal-box" role="dialog" aria-modal="true">
+    <div class="lm-box lm-wide ue-modal-box" role="dialog" aria-modal="true" aria-labelledby="ueModalTitle">
       <div class="ue-header">
         <div class="ue-header-left">
           <div class="ue-title-bar">
             <img src="assets/icons/links.svg" class="ue-header-icon" alt="" />
-            <h2 class="ue-title" id="ueModalTitle" data-i18n="ueTitle">UNIT &amp; TAG EXPLORER</h2>
+            <h2 class="ue-title" id="ueModalTitle" data-i18n="ueTitle">Unit &amp; Tag Explorer</h2>
           </div>
-          <p class="ue-subtitle" id="ueModalSubtitle" data-i18n="ueSubtitle">1-click aggregation of all documents,
-            mindmaps, tests, lessons, planner slots, and student 360° dossiers.</p>
+          <p class="ue-subtitle" id="ueModalSubtitle" data-i18n="ueSubtitle">Browse documents, boards, tests, lessons, planner slots, and student dossiers linked by tag.</p>
         </div>
-        <button type="button" class="ue-close-btn" id="unitExplorerModalClose" aria-label="Close">[CLOSE]</button>
+        <div class="ue-header-actions">
+          <button type="button" class="ue-wizard-launch-btn" id="ueOpenWizardBtn">
+            <img src="assets/icons/links.svg" class="btn-icon-xs" alt="" />
+            <span data-i18n="lwOpenBtn">Link Files Wizard</span>
+          </button>
+          <button type="button" class="ue-close-btn" id="unitExplorerModalClose" aria-label="Close">
+            <img src="assets/icons/close.svg" class="btn-icon-xs" alt="" />
+            <span data-i18n="btnClose">Close</span>
+          </button>
+        </div>
       </div>
       <div class="ue-nav-tabs" id="ueNavTabs">
         <button type="button" class="ue-nav-tab-btn active" id="ueNavTabTagsBtn" data-tab="tags"><span
-            data-i18n="ueNavTabTags">Tags &amp; Units Explorer</span></button>
+            data-i18n="ueNavTabTags">Tags &amp; Units</span></button>
         <button type="button" class="ue-nav-tab-btn" id="ueNavTabDossiersBtn" data-tab="dossiers"><span
-            data-i18n="ueNavTabDossiers">Student Academic Dossiers</span></button>
+            data-i18n="ueNavTabDossiers">Student Dossiers</span></button>
       </div>
       <div class="ue-body">
-        <!-- ══ TAB 1: TAGS & UNITS EXPLORER ══ -->
         <div id="ueTagsPanel" class="ue-tab-panel active">
           <div class="ue-tags-bar-wrap">
             <div class="ue-tags-bar-title" data-i18n="ueSelectTag">Select Tag / Thematic Unit:</div>
@@ -563,14 +571,14 @@
             <input type="search" id="ueSearchBox" class="ue-search-input"
               placeholder="Filter resources by name, topic, or class…" data-i18n-placeholder="ueSearchPlaceholder">
             <div class="ue-category-filters" id="ueCategoryFilters">
-              <button type="button" class="ue-cat-btn active" data-cat="all">[ALL]</button>
-              <button type="button" class="ue-cat-btn" data-cat="doc">[DOCS]</button>
-              <button type="button" class="ue-cat-btn" data-cat="lesson">[LESSONS]</button>
-              <button type="button" class="ue-cat-btn" data-cat="board">[MINDMAPS]</button>
-              <button type="button" class="ue-cat-btn" data-cat="test">[TESTS]</button>
-              <button type="button" class="ue-cat-btn" data-cat="planner">[PLANNER]</button>
-              <button type="button" class="ue-cat-btn" data-cat="gradesheet">[GRADES]</button>
-              <button type="button" class="ue-cat-btn" data-cat="dossier">[360° DOSSIER]</button>
+              <button type="button" class="ue-cat-btn active" data-cat="all" data-i18n="ueCatAll">All</button>
+              <button type="button" class="ue-cat-btn" data-cat="doc" data-i18n="ueCatDocs">Docs</button>
+              <button type="button" class="ue-cat-btn" data-cat="lesson" data-i18n="ueCatLessons">Lessons</button>
+              <button type="button" class="ue-cat-btn" data-cat="board" data-i18n="ueCatBoards">Boards</button>
+              <button type="button" class="ue-cat-btn" data-cat="test" data-i18n="ueCatTests">Tests</button>
+              <button type="button" class="ue-cat-btn" data-cat="planner" data-i18n="ueCatPlanner">Planner</button>
+              <button type="button" class="ue-cat-btn" data-cat="gradesheet" data-i18n="ueCatGrades">Grades</button>
+              <button type="button" class="ue-cat-btn" data-cat="dossier" data-i18n="ueCatDossiers">Dossiers</button>
             </div>
             <span class="ue-result-count" id="ueResultCount">0 items</span>
           </div>
@@ -579,18 +587,17 @@
           </div>
         </div>
 
-        <!-- ══ TAB 2: STUDENT DOSSIERS ══ -->
         <div id="ueDossiersPanel" class="ue-tab-panel" style="display:none;">
           <div class="ue-toolbar ue-dos-toolbar">
             <select id="ueDosClassFilter" class="ue-select-filter">
-              <option value="all">All Classes</option>
+              <option value="all" data-i18n="ueAllClasses">All Classes</option>
             </select>
             <input type="search" id="ueDosSearch" class="ue-search-input"
               placeholder="Search student by name, class, or ID…" data-i18n-placeholder="fmDosSearchPlaceholder">
             <select id="ueDosSort" class="ue-select-filter">
-              <option value="name-asc">Name A→Z</option>
-              <option value="name-desc">Name Z→A</option>
-              <option value="class-asc">Class A→Z</option>
+              <option value="name-asc">Name A-Z</option>
+              <option value="name-desc">Name Z-A</option>
+              <option value="class-asc">Class A-Z</option>
               <option value="gpa-desc">Highest Average</option>
               <option value="gpa-asc">Lowest Average</option>
               <option value="evals-desc">Most Evaluations</option>
@@ -604,19 +611,6 @@
           </div>
         </div>
       </div>
-    </div>
-    <hr class="cfg-section-divider">
-    <label class="cfg-label" data-i18n="cfgLabelAccent">Card accent</label>
-    <div class="cfg-swatches" id="cfgAccentSwatches"></div>
-    <label class="cfg-check-row">
-      <input type="checkbox" id="cfgHideAppCheck" />
-      <span data-i18n="cfgHideAppLabel">Hide from launcher</span>
-    </label>
-    <div class="cfg-actions-row">
-      <button type="button" class="cfg-action-btn" id="cfgPinAppBtn"><img src="assets/icons/pin.svg" class="btn-icon-xs"
-          alt="" /> <span data-i18n="ctxPinItem">Pin to sidebar</span></button>
-      <button type="button" class="cfg-action-btn cfg-action-reset" id="cfgResetAppBtn"
-        data-i18n="cfgResetCard">Reset</button>
     </div>
   </div>
 

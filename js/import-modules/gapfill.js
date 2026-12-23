@@ -4,7 +4,8 @@ window.IMPORT_MODULE_GAPFILL = {
   hasGroupStep: false,
   hasWbStep: true,
   target: 'customGapfillbanks',
-  varName: 'gapFillBank',
+  varName: 'customGapFillBank',
+  varNames: ['customGapFillBank', 'gapFillBank'],
   filePickerLabelKey: 'importGapfillPickLabel',
   fields: [
     {

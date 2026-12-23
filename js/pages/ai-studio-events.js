@@ -410,12 +410,27 @@
       });
     }
 
+    var rawHtmlChk = document.getElementById('ais-raw-html-chk');
+    if (rawHtmlChk) {
+      rawHtmlChk.addEventListener('change', function () {
+        var popRawChk = document.getElementById('ais-mention-raw-html-chk');
+        if (popRawChk) popRawChk.checked = Boolean(rawHtmlChk.checked);
+        var cfg = app.getConfig();
+        cfg.readRawHtml = Boolean(rawHtmlChk.checked);
+        app.saveConfig();
+        if (global.AiStudioMentions && typeof global.AiStudioMentions.refreshHtmlAttachments === 'function') {
+          global.AiStudioMentions.refreshHtmlAttachments();
+        }
+      });
+    }
+
     var qIn = document.getElementById('ais-question-input');
     if (qIn) {
       qIn.addEventListener('input', function () {
         if (typeof app.updateInputWordCount === 'function') app.updateInputWordCount();
       });
       qIn.addEventListener('keydown', function (e) {
+        if (global.AiStudioMentions && global.AiStudioMentions.isOpen()) return;
         if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
           e.preventDefault();
           app.runGeneration();
@@ -505,6 +520,7 @@
         followIn.style.height = Math.min(120, followIn.scrollHeight) + 'px';
       });
       followIn.addEventListener('keydown', function (e) {
+        if (global.AiStudioMentions && global.AiStudioMentions.isOpen()) return;
         if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault();
           app.sendFollowUp();
@@ -515,6 +531,10 @@
 
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
+        if (global.AiStudioMentions && global.AiStudioMentions.isOpen()) {
+          global.AiStudioMentions.close();
+          return;
+        }
         if (global.SlmService && typeof global.SlmService.abort === 'function') {
           global.SlmService.abort();
         }
@@ -568,6 +588,10 @@
 
     if (global.AiStudioChatMenu && typeof global.AiStudioChatMenu.init === 'function') {
       global.AiStudioChatMenu.init();
+    }
+
+    if (global.AiStudioMentions && typeof global.AiStudioMentions.init === 'function') {
+      global.AiStudioMentions.init();
     }
   }
 

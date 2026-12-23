@@ -103,5 +103,19 @@
 
     bindClick('#btn-open-doc-wb-wizard-modal', function () { window.openDocWordbankWizardFromImportTool(); });
     bindClick('#btn-open-doc-wb-wizard-step2', function () { window.openDocWordbankWizardFromImportTool(); });
+    bindClick('#btn-open-pdf-mapper', function () { window.openPdfVisualMapper(); });
+
+    bindClick('#btn-ai-extract-step2', function () {
+      if (window.ImportTool && typeof window.ImportTool.runAiExtract === 'function') window.ImportTool.runAiExtract();
+    });
+    bindClick('#btn-ai-smart-map', function () {
+      if (window.ImportTool && typeof window.ImportTool.runAiSmartMap === 'function') window.ImportTool.runAiSmartMap();
+    });
+    bindClick('#btn-ai-clean-enrich', function () {
+      if (window.ImportTool && typeof window.ImportTool.runAiCleanEnrich === 'function') window.ImportTool.runAiCleanEnrich();
+    });
+    bindClick('#btn-ai-conflict-advisor', function () {
+      if (window.ImportTool && typeof window.ImportTool.runAiConflictAdvisor === 'function') window.ImportTool.runAiConflictAdvisor();
+    });
   });
 })();

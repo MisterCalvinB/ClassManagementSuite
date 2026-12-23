@@ -4,7 +4,8 @@ window.IMPORT_MODULE_DICTATION = {
   hasGroupStep: false,
   hasWbStep: true,
   target: 'customDictations',
-  varName: 'dictationBank',
+  varName: 'customDictationBank',
+  varNames: ['customDictationBank', 'dictationBank'],
   filePickerLabelKey: 'importDictationPickLabel',
   fields: [
     {

@@ -4,7 +4,8 @@ window.IMPORT_MODULE_STORY = {
   hasGroupStep: false,
   hasWbStep: true,
   target: 'customStorybanks',
-  varName: 'chooseStoryBank',
+  varName: 'customStoryBank',
+  varNames: ['customStoryBank', 'storyBank', 'chooseStoryBank'],
   filePickerLabelKey: 'importStoryPickLabel',
   fields: [
     {
@@ -87,7 +88,7 @@ window.IMPORT_MODULE_STORY = {
       }
     });
 
-    var content = 'const chooseStoryBank = ' + JSON.stringify(existing, null, 2) + ';\n';
+    var content = 'const customStoryBank = ' + JSON.stringify(existing, null, 2) + ';\n';
     var saveResult = await Desktop.saveText(options.target || 'customStorybanks', options.targetFile, content);
     if (!saveResult || !saveResult.ok) {
       return { ok: false, error: 'Save failed' };

@@ -3929,6 +3929,19 @@
       const rec = S.files[fi]?.records?.[ri];
       if (!rec) return;
 
+      const shouldAppend = Boolean(
+        typeof MdbAi !== 'undefined' &&
+        typeof MdbAi.shouldAppendArrayField === 'function' &&
+        MdbAi.shouldAppendArrayField(S.typeKey, key)
+      );
+      if (shouldAppend) {
+        const existingArr = Array.isArray(rec[key]) ? rec[key] : (rec[key] ? String(rec[key]).split(/\r?\n|,\s*/).map(s => s.trim()).filter(Boolean) : []);
+        const addArr = Array.isArray(newVal) ? newVal : (newVal ? String(newVal).split(/\r?\n|,\s*/).map(s => s.trim()).filter(Boolean) : []);
+        newVal = (typeof MdbAi.mergeUniqueStrings === 'function')
+          ? MdbAi.mergeUniqueStrings(existingArr, addArr)
+          : Array.from(new Set([...existingArr, ...addArr]));
+      }
+
       rec[key] = newVal;
       if (S.typeKey === 'modebanks') {
         syncModeRecordField(rec, key, newVal, ri);
@@ -4555,7 +4568,7 @@
       closeCopyModal();
 
       if (S.editMode === 'edit') {
-        closeEdit();
+        closeEdit({ skipFlush: true });
       }
 
       const toastKey = isMove
@@ -4813,12 +4826,66 @@
     // ─────────────────────────────────────────────────────────────────────
     // EDIT / ADD MODAL
     // ─────────────────────────────────────────────────────────────────────
-    function openEdit(fi, ri) {
-      S.editMode = 'edit';
-      S.editFI = fi;
-      S.editRI = ri;
-      const rec = S.files[fi].records[ri];
-      $('edit-title').textContent = tFmt('mdbEditRecord', { filename: S.files[fi].name });
+    let _mdbEditAutosave = null;
+    let _mdbEditClosing = false;
+
+    function _cloneEditRecord(val) {
+      try { return JSON.parse(JSON.stringify(val)); } catch (_) { return val; }
+    }
+
+    function _setEditModalAutosaveUi(isEdit) {
+      const pill = $('mdb-edit-autosave-status');
+      const revBtn = $('mdb-edit-revert-btn');
+      const cancelBtn = $('edit-cancel-btn');
+      const saveBtn = $('edit-save-btn');
+      if (pill) pill.classList.toggle('hidden', !isEdit);
+      if (revBtn) {
+        revBtn.classList.toggle('hidden', !isEdit);
+        if (!isEdit) revBtn.disabled = true;
+      }
+      if (cancelBtn) {
+        cancelBtn.textContent = isEdit
+          ? (t('ptRulesBtnClose', 'Close') || 'Close')
+          : (t('mdbBtnCancel', 'Cancel') || 'Cancel');
+      }
+      if (saveBtn) saveBtn.classList.toggle('hidden', !!isEdit);
+    }
+
+    function _canAutosaveCurrentEdit() {
+      if (S.editMode !== 'edit' || S.editFI === null || S.editRI === null) return false;
+      const file = S.files[S.editFI];
+      if (!file || !file.records || !file.records[S.editRI]) return false;
+      const rawEl = $('ff-_raw');
+      if (rawEl) {
+        try {
+          const parsed = JSON.parse(rawEl.value);
+          return !!(parsed && typeof parsed === 'object' && !Array.isArray(parsed));
+        } catch (_) {
+          return false;
+        }
+      }
+      const schema = _activeFormSchema || getMergedFormSchema(file.records[S.editRI]);
+      const values = readFormValues(schema);
+      if (S.typeKey === 'badgebanks') {
+        const icon = String(values.icon || '').trim();
+        const label = String(values.label || '').trim();
+        if (!icon || icon.length > 8 || !label) return false;
+        const key = `${icon}|${label}`.toLowerCase();
+        if (file.records.some((r, idx) => idx !== S.editRI && `${r.icon}|${r.label}`.toLowerCase() === key)) return false;
+      } else if (S.typeKey === 'modebanks') {
+        const name = String(values.name || '').trim();
+        const icon = String(values.icon || '').trim();
+        if (!name || !icon) return false;
+        if (file.records.some((r, idx) => idx !== S.editRI && String(r.name || '').trim().toLowerCase() === name.toLowerCase())) return false;
+      } else if (S.typeKey === 'rolebanks') {
+        const role = String(values.role || '').trim();
+        if (!role) return false;
+        if (file.records.some((r, idx) => idx !== S.editRI && String(r.role || '').trim().toLowerCase() === role.toLowerCase())) return false;
+      }
+      return true;
+    }
+
+    function _hydrateEditModalFromRecord(rec, fi) {
       $('edit-body').innerHTML = buildForm(rec, S.schema, fi, false);
       upgradeMdTextareas($('edit-body'));
       if ($('ff-colors')) mdbSyncGradeColorsFromText('ff-colors');
@@ -4827,6 +4894,75 @@
       } else if (S.typeKey === 'competences' || S.typeKey === 'descriptors') {
         initCriteriaCompField(rec, 'linkedCompetenceIds');
       }
+    }
+
+    function _getMdbEditAutosave() {
+      if (_mdbEditAutosave || !window.ModalAutosave) return _mdbEditAutosave;
+      _mdbEditAutosave = window.ModalAutosave.create({
+        modalEl: 'edit-bg',
+        statusEl: 'mdb-edit-autosave-status',
+        revertBtn: 'mdb-edit-revert-btn',
+        debounceMs: 450,
+        isActive: function () {
+          const bg = $('edit-bg');
+          return !!(bg && !bg.classList.contains('hidden') && S.editMode === 'edit');
+        },
+        validateFn: _canAutosaveCurrentEdit,
+        getSnapshot: function () {
+          if (S.editMode !== 'edit' || S.editFI === null || S.editRI === null) return null;
+          const file = S.files[S.editFI];
+          const rec = file && file.records ? file.records[S.editRI] : null;
+          const rawEl = $('ff-_raw');
+          const formVal = rawEl ? { __raw: rawEl.value } : readFormValues(_activeFormSchema || getMergedFormSchema(rec || {}));
+          return {
+            record: _cloneEditRecord(rec),
+            form: _cloneEditRecord(formVal),
+            compDraft: _cloneEditRecord(_activeFormCompDraft)
+          };
+        },
+        restoreSnapshot: function (snap) {
+          if (!snap || S.editMode !== 'edit' || S.editFI === null || S.editRI === null) return;
+          const file = S.files[S.editFI];
+          if (!file || !file.records) return;
+          if (snap.record !== undefined && snap.record !== null) {
+            file.records[S.editRI] = _cloneEditRecord(snap.record);
+          }
+          _activeFormCompDraft = Array.isArray(snap.compDraft) ? _cloneEditRecord(snap.compDraft) : [];
+          _hydrateEditModalFromRecord(file.records[S.editRI], S.editFI);
+        },
+        saveFn: async function (ctx) {
+          if (S.editMode !== 'edit' || S.editFI === null || S.editRI === null) return false;
+          if (ctx && ctx.isRevert) {
+            const fi = S.editFI;
+            const ri = S.editRI;
+            const file = S.files[fi];
+            if (!file || !file.records || !file.records[ri]) return false;
+            indexRecord(file.records[ri]);
+            if (!await saveFile(fi)) return false;
+            if (S.typeKey === 'wordbanks') {
+              try {
+                const _chan = new BroadcastChannel('cmt_data_sync');
+                _chan.postMessage({ file: 'vocab.json', type: 'vocab', action: 'updated', word: file.records[ri]?.word });
+              } catch (_) {}
+            }
+            S.schema = buildSchema(getAllRecords());
+            renderTable();
+            return true;
+          }
+          return await submitEdit({ keepOpen: true, silent: true });
+        }
+      });
+      return _mdbEditAutosave;
+    }
+
+    function openEdit(fi, ri) {
+      S.editMode = 'edit';
+      S.editFI = fi;
+      S.editRI = ri;
+      const rec = S.files[fi].records[ri];
+      $('edit-title').textContent = tFmt('mdbEditRecord', { filename: S.files[fi].name });
+      const autosave = _getMdbEditAutosave();
+      _setEditModalAutosaveUi(true);
       const copyBtn = $('edit-copy-to-btn');
       if (copyBtn) copyBtn.style.display = '';
       const rootMergeBtn = $('edit-root-merge-btn');
@@ -4835,6 +4971,16 @@
       if (linksBtn) {
         linksBtn.style.display = '';
         updateEditModalLinksBadge(fi, ri);
+      }
+      if (autosave) {
+        autosave.beginSession({
+          isCreate: false,
+          hydrate: function () {
+            _hydrateEditModalFromRecord(rec, fi);
+          }
+        });
+      } else {
+        _hydrateEditModalFromRecord(rec, fi);
       }
       $('edit-bg').classList.remove('hidden');
     }
@@ -4920,6 +5066,7 @@
       if (rootMergeBtn) rootMergeBtn.style.display = 'none';
       const linksBtn = $('edit-links-btn');
       if (linksBtn) linksBtn.style.display = 'none';
+      _setEditModalAutosaveUi(false);
       $('edit-bg').classList.remove('hidden');
 
       // Visual feedback: blink highlight the selected active database
@@ -5825,7 +5972,13 @@
       }
     }
 
-    async function submitEdit() {
+    async function submitEdit(opts) {
+      const keepOpen = !!(opts && opts.keepOpen);
+      const silent = !!(opts && opts.silent);
+      const fail = (msg) => {
+        if (!silent && msg) showToast(msg, true);
+        return false;
+      };
       const schema = _activeFormSchema || getMergedFormSchema(S.editFI !== null && S.files[S.editFI] ? S.files[S.editFI].records[S.editRI] : {});
       if (S.editMode === 'add') {
         const bulkEl = $('ff-_bulk');
@@ -5990,7 +6143,7 @@
         let values;
         if (rawEl) {
           try { values = JSON.parse(rawEl.value); }
-          catch { showToast(t('mdbAlertInvalidJson'), true); return; }
+          catch { return fail(t('mdbAlertInvalidJson')); }
         } else {
           values = readFormValues(schema);
         }
@@ -5999,12 +6152,12 @@
         if (S.typeKey === 'badgebanks') {
           const icon = String(values.icon || '').trim();
           const label = String(values.label || '').trim();
-          if (!icon) { showToast(t('mdbErrBadgeIconReq', 'Badge icon is required (emoji or text max 8 chars).'), true); return; }
-          if (icon.length > 8) { showToast(t('mdbErrBadgeIconTooLong', 'Badge icon must be at most 8 characters.'), true); return; }
-          if (!label) { showToast(t('mdbErrBadgeLabelReq', 'Badge label is required.'), true); return; }
+          if (!icon) return fail(t('mdbErrBadgeIconReq', 'Badge icon is required (emoji or text max 8 chars).'));
+          if (icon.length > 8) return fail(t('mdbErrBadgeIconTooLong', 'Badge icon must be at most 8 characters.'));
+          if (!label) return fail(t('mdbErrBadgeLabelReq', 'Badge label is required.'));
           const key = `${icon}|${label}`.toLowerCase();
           const exists = S.files[fi].records.some((r, idx) => idx !== ri && `${r.icon}|${r.label}`.toLowerCase() === key);
-          if (exists) { showToast(t('mdbErrBadgeDuplicate', 'A badge with this icon and label already exists in this file.'), true); return; }
+          if (exists) return fail(t('mdbErrBadgeDuplicate', 'A badge with this icon and label already exists in this file.'));
           if (values.coefficient !== undefined && values.coefficient !== null && values.coefficient !== '') {
             const num = Number(values.coefficient);
             values.coefficient = Number.isFinite(num) ? num : 1;
@@ -6014,10 +6167,10 @@
         } else if (S.typeKey === 'modebanks') {
           const name = String(values.name || '').trim();
           const icon = String(values.icon || '').trim();
-          if (!name) { showToast(t('mdbErrModeNameReq', 'Mode name is required.'), true); return; }
-          if (!icon) { showToast(t('mdbErrModeIconReq', 'Mode icon is required.'), true); return; }
+          if (!name) return fail(t('mdbErrModeNameReq', 'Mode name is required.'));
+          if (!icon) return fail(t('mdbErrModeIconReq', 'Mode icon is required.'));
           const exists = S.files[fi].records.some((r, idx) => idx !== ri && String(r.name || '').trim().toLowerCase() === name.toLowerCase());
-          if (exists) { showToast(t('mdbErrModeDuplicate', 'A mode with this name already exists in this file.'), true); return; }
+          if (exists) return fail(t('mdbErrModeDuplicate', 'A mode with this name already exists in this file.'));
           const existing = S.files[fi].records[ri] || {};
           if (!rawEl) {
             delete values.text;
@@ -6033,9 +6186,9 @@
           }
         } else if (S.typeKey === 'rolebanks') {
           const role = String(values.role || '').trim();
-          if (!role) { showToast(t('mdbErrRoleTitleReq', 'Role title is required.'), true); return; }
+          if (!role) return fail(t('mdbErrRoleTitleReq', 'Role title is required.'));
           const exists = S.files[fi].records.some((r, idx) => idx !== ri && String(r.role || '').trim().toLowerCase() === role.toLowerCase());
-          if (exists) { showToast(t('mdbErrRoleDuplicate', 'A role with this title already exists in this file.'), true); return; }
+          if (exists) return fail(t('mdbErrRoleDuplicate', 'A role with this title already exists in this file.'));
           if (typeof RoleSets !== 'undefined' && typeof RoleSets.normalizeRole === 'function') {
             values = RoleSets.normalizeRole(values) || { role, explanation: String(values.explanation || '').trim() };
           }
@@ -6055,7 +6208,7 @@
           }).catch(() => {});
         }
         indexRecord(S.files[fi].records[ri]);
-        if (!await saveFile(fi)) return;
+        if (!await saveFile(fi)) return false;
       }
 
       // Synchronize competence links if saving a competence record
@@ -6144,9 +6297,15 @@
         }
       } catch (_) {}
 
-      closeEdit();
+      if (keepOpen) {
+        S.schema = buildSchema(getAllRecords());
+        renderTable();
+        return true;
+      }
+      closeEdit({ skipFlush: true });
       S.schema = buildSchema(getAllRecords());
       renderAll();
+      return true;
     }
 
     function readFormValues(schema) {
@@ -6269,14 +6428,28 @@
       return result;
     }
 
-    function closeEdit() {
+    function _finalizeCloseEdit() {
       $('edit-bg').classList.add('hidden');
       S.editMode = S.editFI = S.editRI = null;
       _activeFormSchema = null;
       _activeFormCompDraft = [];
+      _setEditModalAutosaveUi(false);
       if (window.MdbAi && typeof window.MdbAi.resetAddModalState === 'function') {
         window.MdbAi.resetAddModalState();
       }
+    }
+
+    function closeEdit(opts) {
+      const shouldFlush = !(opts && opts.skipFlush) && S.editMode === 'edit' && _mdbEditAutosave;
+      if (shouldFlush && !_mdbEditClosing && _mdbEditAutosave.isDirty()) {
+        _mdbEditClosing = true;
+        Promise.resolve(_mdbEditAutosave.flush('close')).finally(() => {
+          _mdbEditClosing = false;
+          _finalizeCloseEdit();
+        });
+        return;
+      }
+      _finalizeCloseEdit();
     }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -6742,6 +6915,9 @@
       _activeFormCompDraft = Array.from(_compPickerDraftSelected);
       renderFormCompChips();
       closeMdbCompPicker();
+      if (S.editMode === 'edit' && _mdbEditAutosave) {
+        _mdbEditAutosave.schedule('comp-picker');
+      }
     }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -7688,7 +7864,25 @@
         }
       } else if (fieldDef && fieldDef.type === 'array') {
         const sep = fieldDef.longArray ? '\n' : ', ';
-        el.value = Array.isArray(val) ? val.join(sep) : String(val);
+        const shouldAppend = Boolean(
+          typeof MdbAi !== 'undefined' &&
+          typeof MdbAi.shouldAppendArrayField === 'function' &&
+          MdbAi.shouldAppendArrayField(S.typeKey, fieldKey)
+        );
+        if (shouldAppend) {
+          const existingArr = (typeof MdbAi.parseChipPhraseList === 'function')
+            ? MdbAi.parseChipPhraseList(el.value)
+            : String(el.value || '').split(/\r?\n|,\s*/).map(s => s.trim()).filter(Boolean);
+          const addArr = Array.isArray(val)
+            ? val
+            : ((typeof MdbAi.parseChipPhraseList === 'function') ? MdbAi.parseChipPhraseList(val) : String(val || '').split(/\r?\n|,\s*/).map(s => s.trim()).filter(Boolean));
+          const merged = (typeof MdbAi.mergeUniqueStrings === 'function')
+            ? MdbAi.mergeUniqueStrings(existingArr, addArr)
+            : Array.from(new Set([...existingArr, ...addArr]));
+          el.value = merged.join(sep);
+        } else {
+          el.value = Array.isArray(val) ? val.join(sep) : String(val);
+        }
       } else if (fieldDef && fieldDef.type === 'object') {
         el.value = typeof val === 'object' ? JSON.stringify(val, null, 2) : String(val);
       } else {
@@ -7835,7 +8029,20 @@
             const candidates = _autofillPendingSuggestions[fieldKey];
             if (!candidates || !candidates.length) return;
             const val = candidates[0].val;
-            rec[fieldKey] = Array.isArray(val) ? [...val] : (val && typeof val === 'object' ? JSON.parse(JSON.stringify(val)) : val);
+            const shouldAppend = Boolean(
+              typeof MdbAi !== 'undefined' &&
+              typeof MdbAi.shouldAppendArrayField === 'function' &&
+              MdbAi.shouldAppendArrayField(S.typeKey, fieldKey)
+            );
+            if (shouldAppend) {
+              const existingArr = Array.isArray(rec[fieldKey]) ? rec[fieldKey] : (rec[fieldKey] ? String(rec[fieldKey]).split(/\r?\n|,\s*/).map(s => s.trim()).filter(Boolean) : []);
+              const addArr = Array.isArray(val) ? val : (val ? String(val).split(/\r?\n|,\s*/).map(s => s.trim()).filter(Boolean) : []);
+              rec[fieldKey] = (typeof MdbAi.mergeUniqueStrings === 'function')
+                ? MdbAi.mergeUniqueStrings(existingArr, addArr)
+                : Array.from(new Set([...existingArr, ...addArr]));
+            } else {
+              rec[fieldKey] = Array.isArray(val) ? [...val] : (val && typeof val === 'object' ? JSON.parse(JSON.stringify(val)) : val);
+            }
             updatedCount++;
           });
 

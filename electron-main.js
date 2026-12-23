@@ -622,7 +622,7 @@ const PAGE_PERMISSIONS = {
   [PAGE_FILES.pdfViewer]: new Set(['user', 'toPrint', 'docEditorDocs', 'data', 'customData', 'customBooks', 'customWordbanks', 'customQuotes', 'customGapfillbanks', 'customErrorbanks', 'customDictations', 'customGrammarbanks', 'customSentences', 'customStorybanks', 'customQuizzes', 'customExercises', 'lessons', 'mindmaps', 'constellations', 'grades', 'exportCss', 'userExportCss']),
   [PAGE_FILES.planner]: new Set(['user', 'lessons', 'groupParticipation', 'grades', 'mindmaps', 'constellations', 'toPrint', 'docEditorDocs', 'tests', 'customCriteria', 'customScales', 'customCompetences', 'customDescriptors', 'data', 'customData', 'customWordbanks', 'customQuotes', 'customGapfillbanks', 'customErrorbanks', 'customDictations', 'customGrammarbanks', 'customSentences', 'customStorybanks', 'customQuizzes', 'customBooks', 'customChips', 'customExercises', 'docEditorTemplates', 'classPlans', 'seatingPlans', 'exportCss', 'userExportCss']),
   [PAGE_FILES.lessonCreator]: new Set(['user', 'lessons', 'customCompetences', 'customDescriptors', 'customPhases', 'customActivities', 'mindmaps', 'constellations', 'toPrint', 'docEditorDocs', 'tests', 'customCriteria', 'customScales', 'grades', 'groupParticipation', 'data', 'customData', 'customWordbanks', 'customQuotes', 'customGapfillbanks', 'customErrorbanks', 'customDictations', 'customGrammarbanks', 'customSentences', 'customStorybanks', 'customQuizzes', 'customBooks', 'customChips', 'customExercises', 'docEditorTemplates', 'classPlans', 'seatingPlans', 'exportCss', 'userExportCss']),
-  [PAGE_FILES.importTool]: new Set(['user', 'lessons', 'groupParticipation', 'customWordbanks', 'customQuizzes', 'customGapfillbanks', 'customQuotes', 'customErrorbanks', 'customDictations', 'customGrammarbanks', 'customSentences', 'customStorybanks', 'data', 'docEditorDocs', 'customBooks', 'customCompetences', 'customDescriptors', 'customPhases', 'customActivities', 'customExercises', 'classPlans', 'seatingPlans']),
+  [PAGE_FILES.importTool]: new Set(['user', 'lessons', 'groupParticipation', 'customWordbanks', 'customQuizzes', 'customGapfillbanks', 'customQuotes', 'customErrorbanks', 'customDictations', 'customGrammarbanks', 'customSentences', 'customStorybanks', 'data', 'docEditorDocs', 'customBooks', 'customCompetences', 'customDescriptors', 'customPhases', 'customActivities', 'customExercises', 'customCriteria', 'customScales', 'customChips', 'classPlans', 'seatingPlans']),
   [PAGE_FILES.administrativeGroups]: new Set(['user', 'grades', 'groupParticipation', 'data', 'customData', 'toPrint', 'docEditorDocs', 'exportCss', 'userExportCss']),
   [PAGE_FILES.oralMarking]: new Set(['user', 'grades', 'groupParticipation']),
   [PAGE_FILES.competencePortfolio]: new Set(['user', 'lessons', 'mindmaps', 'constellations', 'grades', 'groupParticipation', 'customCompetences', 'customDescriptors', 'toPrint', 'tests', 'docEditorDocs', 'customCriteria', 'customScales', 'data', 'customData', 'customWordbanks', 'docEditorTemplates', 'exportCss', 'userExportCss']),
@@ -4668,13 +4668,34 @@ ipcMain.handle('app:open-web-window', async (_event, request = {}) => {
   }
 });
 
+const SHELL_READONLY_TARGETS = new Set(['docEditorDocs', 'constellations', 'toPrint']);
+
+function resolveShellTargetPath(pageFile, target, relativePath) {
+  try {
+    return resolveAllowedTargetPath(pageFile, target, relativePath);
+  } catch (err) {
+    const tStr = String(target || '');
+    const isSafeReadonly = SHELL_READONLY_TARGETS.has(tStr) || tStr.startsWith('exportRoot:');
+    if (!isSafeReadonly) throw err;
+    const targetDir = getSaveTargets()[tStr];
+    if (!targetDir) throw new Error(`Unknown save target: ${tStr}.`);
+    const safeRelative = sanitizeRelativePath(relativePath);
+    const fullPath = path.resolve(targetDir, safeRelative);
+    const targetRoot = path.resolve(targetDir) + path.sep;
+    if (fullPath !== path.resolve(targetDir) && !fullPath.startsWith(targetRoot)) {
+      throw new Error('Resolved path is outside allowed target.');
+    }
+    return { targetDir, safeRelative, fullPath };
+  }
+}
+
 ipcMain.handle('app:open-native', async (event, request = {}) => {
   let fullPath;
   if (request.absolutePath) {
     fullPath = path.resolve(String(request.absolutePath));
   } else {
     const pageFile = getRequestingPage(event);
-    const resolved = resolveAllowedTargetPath(pageFile, request.target, request.relativePath);
+    const resolved = resolveShellTargetPath(pageFile, request.target, request.relativePath);
     fullPath = resolved.fullPath;
   }
   const errMsg = await shell.openPath(fullPath);
@@ -4687,7 +4708,7 @@ ipcMain.handle('app:show-in-folder', async (event, request = {}) => {
     fullPath = path.resolve(String(request.absolutePath));
   } else {
     const pageFile = getRequestingPage(event);
-    const resolved = resolveAllowedTargetPath(pageFile, request.target, request.relativePath);
+    const resolved = resolveShellTargetPath(pageFile, request.target, request.relativePath);
     fullPath = resolved.fullPath;
   }
   shell.showItemInFolder(fullPath);

@@ -4,7 +4,8 @@ window.IMPORT_MODULE_QUIZ = {
   hasGroupStep: false,
   hasWbStep: true,
   target: 'customQuizzes',
-  varName: 'quizBank',
+  varName: 'customQuizBank',
+  varNames: ['customQuizBank', 'quizBank'],
   filePickerLabelKey: 'importQuizPickLabel',
   fields: [
     {

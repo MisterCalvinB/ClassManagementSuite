@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="../css/menus.css">
   <link rel="stylesheet" href="../css/wizard.css">
   <link rel="stylesheet" href="../css/document-wordbank-wizard.css">
+  <link rel="stylesheet" href="../css/tag-link-modal.css">
   <script src="../modules/xlsx.min.js"></script>
   <script src="../electron-bridge.js"></script>
   <script src="../js/shared/dialogs.js"></script>
@@ -22,7 +23,10 @@
   <script src="../js/shared/menus.js"></script>
   <script src="../js/shared/wizard.js"></script>
   <script src="../js/shared/links-service.js"></script>
+  <script src="../js/shared/tag-link-modal.js"></script>
+  <script src="../js/shared/link-wizard.js"></script>
   <script src="../js/shared/import-utils.js"></script>
+  <script src="../js/shared/pdf-table-mapper.js"></script>
   <script src="../js/shared/wordbank-schema.js"></script>
   <script src="../js/shared/dev-features.js"></script>
   <script src="../js/shared/slm-service.js"></script>
@@ -32,6 +36,8 @@
   <script src="../js/shared/document-wordbank-extractor.js"></script>
   <script src="../js/shared/document-wordbank-ai.js"></script>
   <script src="../js/shared/document-wordbank-wizard.js"></script>
+  <script src="../js/shared/import-ai.js"></script>
+  <script src="../js/shared/import-ai-ui.js"></script>
   <script src="../js/import-modules/students.js"></script>
   <script src="../js/import-modules/class-groups.js"></script>
   <script src="../js/import-modules/admin-groups.js"></script>
@@ -50,6 +56,8 @@
   <script src="../js/import-modules/grade-sheet-criteria.js"></script>
   <script src="../js/import-modules/competences.js"></script>
   <link rel="stylesheet" href="../css/import-tool.css">
+  <link rel="stylesheet" href="../css/pdf-table-mapper.css">
+  <link rel="stylesheet" href="../css/import-ai.css">
 </head>
 <body data-neo-hover-all="1">
   <script>
@@ -240,11 +248,33 @@
           <button class="drop-browse" data-i18n="importStep2Browse">Browse</button>
           <div class="drop-sub" style="margin-top:10px;" data-i18n="importStep2Supports">Supports CSV, XLSX, JSON, PDF, EPUB, TXT, MD</div>
         </div>
+        <div class="iai-inline-banner" data-dev-feature="aiImportStudio" style="display:none;">
+          <span class="iai-toolbar-label">
+            <img src="../assets/icons/sparkles.svg" alt="">
+            <span data-i18n="importAiToolbarLabel">AI Assistant</span>
+          </span>
+          <button type="button" class="iai-btn iai-btn-sm iai-btn-accent" id="btn-ai-extract-step2">
+            <img src="../assets/icons/sparkles.svg" alt="">
+            <span data-i18n="importAiExtractBtn">AI Extract from Text / Doc</span>
+          </button>
+        </div>
         <input type="file" id="file-input" accept=".csv,.xlsx,.xls,.json,.pdf,.epub,.txt,.md,.markdown">
 
         <div class="file-info" id="file-info">
           <span class="file-info-name" id="file-info-name"></span>
           <button class="file-info-remove" data-hover-help="Remove"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        </div>
+
+        <!-- Visual PDF Table Mapper trigger (shown only for PDF files) -->
+        <div class="pdf-mapper-bar" id="pdf-visual-mapper-bar">
+          <div class="pdf-mapper-bar-info">
+            <img src="../assets/icons/table.svg" alt="">
+            <span data-i18n="importPdfMapVisualHint">Table columns misaligned or extra headers/footers detected? Draw table bounds and dividers directly on the PDF.</span>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-open-pdf-mapper">
+            <img src="../assets/icons/crop.svg" class="btn-icon" alt="" style="width:14px;height:14px;" />
+            <span data-i18n="importPdfMapVisualBtn">Map Table Visually</span>
+          </button>
         </div>
 
         <!-- Start Row & Header Selection Control -->
@@ -271,6 +301,23 @@
       <div class="step" id="step-3">
         <div class="step-title" data-i18n="importStep3Title">Map columns to fields</div>
 
+        <div class="iai-toolbar is-compact" data-dev-feature="aiImportStudio" style="display:none;">
+          <span class="iai-toolbar-label">
+            <img src="../assets/icons/sparkles.svg" alt="">
+            <span data-i18n="importAiToolbarLabel">AI Assistant</span>
+          </span>
+          <div class="iai-toolbar-actions">
+            <button type="button" class="iai-btn iai-btn-sm iai-btn-accent" id="btn-ai-smart-map">
+              <img src="../assets/icons/sparkles.svg" alt="">
+              <span data-i18n="importAiSmartMapBtn">AI Smart Map</span>
+            </button>
+            <button type="button" class="iai-btn iai-btn-sm iai-btn-warn" id="btn-ai-clean-enrich">
+              <img src="../assets/icons/brain.svg" alt="">
+              <span data-i18n="importAiCleanEnrichBtn">AI Clean &amp; Enrich</span>
+            </button>
+          </div>
+        </div>
+
         <table class="mapping-table">
           <thead>
             <tr>
@@ -292,6 +339,19 @@
       <!-- ── STEP 4 ── -->
       <div class="step" id="step-4">
         <div class="step-title" data-i18n="importStep4Title">Preview import</div>
+
+        <div class="iai-toolbar is-compact" data-dev-feature="aiImportStudio" style="display:none;">
+          <span class="iai-toolbar-label">
+            <img src="../assets/icons/sparkles.svg" alt="">
+            <span data-i18n="importAiToolbarLabel">AI Assistant</span>
+          </span>
+          <div class="iai-toolbar-actions">
+            <button type="button" class="iai-btn iai-btn-sm iai-btn-accent" id="btn-ai-conflict-advisor">
+              <img src="../assets/icons/brain.svg" alt="">
+              <span data-i18n="importAiDuplicateCheckBtn">AI Duplicate Check</span>
+            </button>
+          </div>
+        </div>
 
         <div class="ok-banner" id="ok-banner">
           <span></span>

@@ -1081,6 +1081,69 @@
     return strVal;
   }
 
+  function _shouldAppendArrayField(typeKey, fieldKey) {
+    return typeKey === 'chips' && fieldKey === 'items';
+  }
+
+  function _parseChipPhraseList(raw) {
+    var sourceLines = Array.isArray(raw)
+      ? raw.map(function (x) { return String(x == null ? '' : x); })
+      : String(raw == null ? '' : raw).split(/\r?\n/);
+
+    // If a single line contains multiple comma-separated phrases, split it carefully
+    if (!Array.isArray(raw) && sourceLines.length === 1 && sourceLines[0].indexOf(',') !== -1) {
+      var commaParts = sourceLines[0].split(/\s*,\s*/).map(function (p) { return p.trim(); }).filter(Boolean);
+      if (commaParts.length >= 2) {
+        sourceLines = commaParts;
+      }
+    }
+
+    var preambleRe = /^(?:here (?:are|is)|sure\b|certainly\b|below (?:are|is)|suggested\b|observation (?:chips?|phrases?)|items|note:|example[s]?:)/i;
+    var out = [];
+    var seen = new Set();
+    sourceLines.forEach(function (line) {
+      var s = String(line || '').trim();
+      if (!s) return;
+      // Strip bullet / numbering prefixes
+      s = s.replace(/^(?:[-*\u2022]+|\d+[.)]\s*)\s*/, '').trim();
+      // Strip surrounding quotes / trailing punctuation like ; or ,
+      s = s.replace(/^["'`]+|["'`,;:]+$/g, '').trim();
+      if (!s) return;
+      if (preambleRe.test(s) && s.endsWith(':')) return;
+      if (preambleRe.test(s) && s.length > 35) return;
+      if (/^items\s*:?$/i.test(s)) return;
+      if (_isPlaceholderEcho(s)) return;
+      // Ignore single-character garbage or overly long paragraph echoes
+      if (s.length < 3 || s.length > 100) return;
+      var lo = s.toLowerCase();
+      if (!seen.has(lo)) {
+        seen.add(lo);
+        out.push(s);
+      }
+    });
+    return out;
+  }
+
+  function _filterNewChipItems(existing, candidates) {
+    var existingSet = new Set();
+    var existingList = Array.isArray(existing) ? existing : _parseChipPhraseList(existing);
+    existingList.forEach(function (item) {
+      var k = String(item == null ? '' : item).trim().toLowerCase();
+      if (k) existingSet.add(k);
+    });
+    var out = [];
+    var seen = new Set();
+    (Array.isArray(candidates) ? candidates : []).forEach(function (item) {
+      var s = String(item == null ? '' : item).trim();
+      var k = s.toLowerCase();
+      if (s && !existingSet.has(k) && !seen.has(k)) {
+        seen.add(k);
+        out.push(s);
+      }
+    });
+    return out;
+  }
+
   /**
    * Universal Schema-Driven Prompt Builder for missing fields
    */
@@ -1132,6 +1195,9 @@
       } else if (key === 'etymology') {
         fieldInstructions.push('"' + key + '": Write a concise 1-sentence etymology (word origin)' + (primaryVal ? (' of "' + primaryVal + '"') : ''));
         keySpecs.push('"' + key + '" (string)');
+      } else if (typeKey === 'chips' && key === 'items') {
+        fieldInstructions.push('"' + key + '": 5 to 6 NEW, concrete, ready-to-click teacher observation phrases (2-7 words each) for this Grade Sheet category. Match the language and tone of any existing items. Do NOT repeat existing items.');
+        keySpecs.push('"' + key + '" (array of concise observation phrase strings)');
       } else if (typeDesc === 'array') {
         fieldInstructions.push('"' + key + '": List of strings' + extra);
         keySpecs.push('"' + key + '" (array of strings)');
@@ -1265,6 +1331,30 @@
     } else if (fieldKey === 'level' || fieldKey === 'cefr') {
       systemPrompt = 'Reply with ONLY one CEFR level code: A1, A2, B1, B2, C1, or C2.';
       userPrompt = contextBlock + 'What is the CEFR level of ' + itemLabel + '?';
+    } else if (typeKey === 'chips' && fieldKey === 'items') {
+      var existingChips = _parseChipPhraseList(rec && rec.items);
+      var chipCategory = String((rec && (rec.type || rec.category || rec.label)) || primaryVal || '').trim();
+      var chipSection = String((rec && rec.section) || '').trim();
+      systemPrompt = [
+        'You are an experienced school teacher writing reusable quick-click observation checklist phrases for student report cards and Grade Sheet.',
+        'Output ONLY 5 to 6 concise, concrete observation phrases, one per line.',
+        'Each phrase must be 2 to 7 words, directly describing observable student behavior, skill, or effort (e.g., "Volunteers readily", "Checks work carefully", "Needs prompting to stay focused").',
+        'Match the exact language (English/French/German/Italian) of the category and existing items.',
+        'Do NOT include bullets, numbers, quotes, labels, headings, or explanations.',
+        existingChips.length > 0 ? 'Do NOT repeat or paraphrase any of the existing phrases listed below.' : ''
+      ].filter(Boolean).join('\n');
+      userPrompt = [
+        chipSection ? ('Section: ' + chipSection) : '',
+        chipCategory ? ('Category: ' + chipCategory) : ('Item: ' + itemLabel),
+        existingChips.length > 0 ? ('Existing phrases (do NOT repeat these, write NEW complementary ones):\n- ' + existingChips.slice(0, 20).join('\n- ')) : '',
+        'Write 5 to 6 new observation phrases, one per line:'
+      ].filter(Boolean).join('\n\n');
+    } else if (typeKey === 'chips' && fieldKey === 'section') {
+      systemPrompt = 'Reply with ONLY a short section heading (2 to 4 words) grouping teacher observation chips, nothing else.';
+      userPrompt = contextBlock + 'Suggest a concise section name for the observation chip category ' + itemLabel + ' (e.g. "General Observations", "Oral Skills", "Work Habits").';
+    } else if (typeKey === 'chips' && fieldKey === 'color') {
+      systemPrompt = 'Reply with ONLY a single 7-character hex color code like #6abf8e, nothing else.';
+      userPrompt = contextBlock + 'Suggest a muted, readable hex color for the observation chip category ' + itemLabel + '.';
     } else if (fieldKey === 'partOfSpeech' || fieldKey === 'pos') {
       systemPrompt = 'Reply with ONLY one lowercase part of speech: noun, verb, adjective, adverb, preposition, conjunction, or phrase.';
       userPrompt = contextBlock + 'What is the part of speech of ' + itemLabel + '?';
@@ -1284,8 +1374,11 @@
     };
   }
 
-  function _cleanPlainFieldOutput(rawText, fieldKey) {
+  function _cleanPlainFieldOutput(rawText, fieldKey, typeKey) {
     if (!rawText) return '';
+    if (_shouldAppendArrayField(typeKey, fieldKey)) {
+      return _parseChipPhraseList(rawText).join('\n');
+    }
     var escapedKey = fieldKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     var labelOnlyRe = new RegExp('^(?:' + escapedKey + '|ipa|french|german|italian|definition|sentence|etymology|level|cefr|synonyms?|antonyms?|other\\s*forms?|part\\s*of\\s*speech)\\s*:?$', 'i');
     var labelPrefixRe = new RegExp('^(?:' + escapedKey + '|ipa|french|german|italian|definition|sentence|etymology|level|cefr|synonyms?|antonyms?|other\\s*forms?|part\\s*of\\s*speech)\\s*:\\s*', 'i');
@@ -1400,16 +1493,17 @@
             } catch (_) {}
           }
           var plainPrompt = _buildSingleFieldPlainPrompt(rec, typeKey, fKey, fDef);
+          var isChipItems = _shouldAppendArrayField(typeKey, fKey);
           var maxTok = (fKey === 'level' || fKey === 'cefr' || fKey === 'partOfSpeech' || fKey === 'pos' || fKey === 'sourceLanguage')
             ? 16
-            : ((fKey === 'definition' || fKey === 'exampleSentence' || fKey === 'etymology') ? 80 : 56);
+            : (isChipItems ? 140 : ((fKey === 'definition' || fKey === 'exampleSentence' || fKey === 'etymology') ? 80 : 56));
           var plainRes = await window.SlmService.generateText({
             modelId: _resolveAutofillModelId(options.modelId),
             systemPrompt: plainPrompt.systemPrompt,
             userPrompt: plainPrompt.userPrompt,
             assistantPrefix: plainPrompt.assistantPrefix || '',
-            temperature: 0.2,
-            doSample: false,
+            temperature: isChipItems ? 0.45 : 0.2,
+            doSample: isChipItems,
             maxNewTokens: options.maxNewTokens || maxTok,
             stopOnJsonComplete: false,
             onToken: options.onToken || null,
@@ -1421,9 +1515,13 @@
           }
           if (plainRes && plainRes.ok) {
             lastRaw = plainRes.text;
-            var cleanedPlain = _cleanPlainFieldOutput(plainRes.text, fKey);
-            var coercedPlain = _coerceFieldValue(cleanedPlain, fKey, fDef);
-            if (coercedPlain !== undefined) {
+            var cleanedPlain = _cleanPlainFieldOutput(plainRes.text, fKey, typeKey);
+            var coercedPlain = isChipItems
+              ? _filterNewChipItems(rec && rec[fKey], _parseChipPhraseList(cleanedPlain))
+              : _coerceFieldValue(cleanedPlain, fKey, fDef);
+            if (isChipItems) {
+              if (coercedPlain.length > 0) perFieldOut[fKey] = coercedPlain;
+            } else if (coercedPlain !== undefined) {
               perFieldOut[fKey] = coercedPlain;
             }
           } else {
@@ -1610,6 +1708,28 @@
           }
         } else if (Array.isArray(genVal)) {
           var sep = (fieldDef && fieldDef.longArray) ? '\n' : ', ';
+          if (_shouldAppendArrayField(typeKey, fieldKey)) {
+            var existingChipsInInput = _parseChipPhraseList(el.value);
+            var addedChips = _filterNewChipItems(existingChipsInInput, genVal);
+            if (addedChips.length === 0) {
+              mdbFinishAiProgressPopover({ status: 'All suggested chips were already in the list.', isError: false });
+              if (typeof window.showToast === 'function') {
+                window.showToast('All suggested chips were already in the list.');
+              }
+              return;
+            }
+            el.value = existingChipsInInput.concat(addedChips).join(sep);
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+            el.classList.add('ai-pulsing-input');
+            setTimeout(function () { el.classList.remove('ai-pulsing-input'); }, 1400);
+            var addedMsg = 'Added ' + addedChips.length + ' new observation chip(s) (existing items preserved).';
+            mdbFinishAiProgressPopover({ status: addedMsg, isError: false });
+            if (typeof window.showToast === 'function') {
+              window.showToast(addedMsg);
+            }
+            return;
+          }
           el.value = genVal.join(sep);
         } else if (typeof genVal === 'object') {
           el.value = JSON.stringify(genVal, null, 2);
@@ -2081,15 +2201,19 @@
       var primaryCand = candidateList[0];
       var isAi = Boolean(primaryCand && primaryCand.isAi);
 
+      var isChipItemsAppend = _shouldAppendArrayField((window.S && window.S.typeKey) || '', fieldKey);
       var displayVal = '';
       if (Array.isArray(primaryCand.val)) {
-        displayVal = primaryCand.val.join(', ');
+        displayVal = isChipItemsAppend ? primaryCand.val.join('\n') : primaryCand.val.join(', ');
       } else if (typeof primaryCand.val === 'object' && primaryCand.val !== null) {
         displayVal = JSON.stringify(primaryCand.val);
       } else {
         displayVal = String(primaryCand.val);
       }
 
+      var appendBadgeHtml = isChipItemsAppend
+        ? '<span style="display:inline-flex;align-items:center;gap:3px;background:#e2c96e;color:#1e1e1e;font-size:0.65rem;font-weight:800;padding:2px 6px;border-radius:4px;border:1px solid #333333;margin-left:6px;">+ APPEND</span>'
+        : '';
       var badgeHtml = isAi
         ? '<span style="display:inline-flex;align-items:center;gap:3px;background:#8b7cc2;color:#ffffff;font-size:0.65rem;font-weight:800;padding:2px 6px;border-radius:4px;border:1px solid #333333;margin-left:6px;"><img src="../assets/icons/sparkles.svg" style="width:10px;height:10px;" alt="" /> AI</span>'
         : '<span style="display:inline-flex;align-items:center;gap:3px;background:#6abf8e;color:#ffffff;font-size:0.65rem;font-weight:800;padding:2px 6px;border-radius:4px;border:1px solid #333333;margin-left:6px;">DB (' + _escapeHtml(primaryCand.filename || 'local') + ')</span>';
@@ -2100,10 +2224,10 @@
         '    <span style="font-weight:800;font-size:0.82rem;color:#1e1e1e;display:flex;align-items:center;">',
         '      <input type="checkbox" class="af-field-cb" data-field="' + _escapeHtml(fieldKey) + '" checked style="margin-right:8px;accent-color:#1e1e1e;" />',
         '      ' + _escapeHtml(fieldKey),
-        '      ' + badgeHtml,
+        '      ' + badgeHtml + appendBadgeHtml,
         '    </span>',
         '  </label>',
-        '  <div style="font-size:0.78rem;color:#444444;background:#f5f5f0;padding:6px 8px;border-radius:4px;border:1px solid #ddd;word-break:break-word;font-family:inherit;">',
+        '  <div style="font-size:0.78rem;color:#444444;background:#f5f5f0;padding:6px 8px;border-radius:4px;border:1px solid #ddd;word-break:break-word;white-space:' + (isChipItemsAppend ? 'pre-line' : 'normal') + ';font-family:inherit;">',
         '    ' + _escapeHtml(displayVal),
         '  </div>',
         '</div>'
@@ -3495,10 +3619,17 @@
       '    </button>',
       '  </div>',
       '</div>',
-      '<div id="add-tab-ai-results" style="display:none;margin-top:10px;">',
-      '  <div style="font-size:0.82rem;font-weight:800;margin-bottom:6px;">' + _t('mdbAiPreviewTitle', 'Generated Records Preview') + ':</div>',
-      '  <div id="add-tab-ai-preview-list" style="max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:4px;"></div>',
-      '  <div style="margin-top:10px;display:flex;justify-content:flex-end;">',
+      '<div id="add-tab-ai-results" class="add-ai-results" style="display:none;">',
+      '  <div class="add-ai-results-hd">',
+      '    <span class="add-ai-results-title">' + _t('mdbAiPreviewTitle', 'Generated Records Preview') + ' <span id="add-tab-ai-results-count" class="add-ai-results-count">0</span></span>',
+      '    <span class="add-ai-results-actions">',
+      '      <button type="button" class="add-ai-mini-btn" onclick="MdbAi.addModalSelectAll(true)">' + _t('mdbAiSelectAll', 'Select All') + '</button>',
+      '      <button type="button" class="add-ai-mini-btn" onclick="MdbAi.addModalSelectAll(false)">' + _t('mdbAiDeselectAll', 'Deselect All') + '</button>',
+      '    </span>',
+      '  </div>',
+      '  <div id="add-tab-ai-preview-list" class="add-ai-preview-list"></div>',
+      '  <div class="add-ai-results-ft">',
+      '    <span id="add-tab-ai-selected-summary" class="add-ai-selected-summary">Selected: 0 / 0</span>',
       '    <button type="button" class="btn btn-primary" id="add-tab-ai-insert-btn" onclick="MdbAi.insertAddModalAiRecords()" style="font-weight:800;background:#6abf8e;font-size:0.82rem;padding:7px 16px;">',
       '      <img src="../assets/icons/save.svg" class="btn-icon btn-icon-xs" alt="" /> ' + _t('mdbAiBtnInsert', 'Insert into File'),
       '    </button>',
@@ -3510,6 +3641,221 @@
   }
 
   var _addModalPendingRecords = [];
+
+  function _mdbNormalizeChipItems(val) {
+    if (Array.isArray(val)) {
+      return val.map(function (x) { return String(x == null ? '' : x).trim(); }).filter(Boolean);
+    }
+    if (val == null || val === '') return [];
+    return String(val).split(/\r?\n|,\s*/).map(function (x) { return x.trim(); }).filter(Boolean);
+  }
+
+  function _mdbRenderAddModalChipPillHtml(recIdx, itemIdx, text) {
+    return [
+      '<span class="add-ai-chip-pill" data-rec-idx="' + recIdx + '" data-item-idx="' + itemIdx + '">',
+      '  <span class="add-ai-chip-pill-text">' + _escapeHtml(text) + '</span>',
+      '  <button type="button" class="add-ai-chip-pill-rm" title="Remove" aria-label="Remove" onclick="MdbAi.removeAddModalChipItem(' + recIdx + ',' + itemIdx + ')">',
+      '    <img src="../assets/icons/close.svg" alt="" />',
+      '  </button>',
+      '</span>'
+    ].join('');
+  }
+
+  function _mdbRenderAddModalPreviewCard(r, i, typeKey, primaryKey) {
+    var keys = Object.keys(r || {}).filter(function (k) { return !k.startsWith('_'); });
+
+    if (typeKey === 'chips') {
+      var catVal = String(r.type || r.category || r.label || ('Category ' + (i + 1)));
+      var secVal = String(r.section || 'General Observations');
+      var hasColor = r.color !== undefined && r.color !== null && String(r.color).trim() !== '';
+      var colorVal = hasColor ? String(r.color).trim() : '';
+      var items = _mdbNormalizeChipItems(r.items);
+      r.items = items;
+
+      var extraKeys = keys.filter(function (k) {
+        return ['type', 'section', 'color', 'items'].indexOf(k) === -1;
+      });
+
+      var extraHtml = '';
+      if (extraKeys.length > 0) {
+        extraHtml = '<div class="add-ai-fields-grid" style="margin-top:6px;">' + extraKeys.map(function (k) {
+          var v = r[k];
+          var sv = Array.isArray(v) ? v.join(', ') : (typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v == null ? '' : v));
+          return [
+            '<label class="add-ai-field-row">',
+            '  <span class="add-ai-field-key">' + _escapeHtml(k) + '</span>',
+            '  <input type="text" class="add-ai-field-val" data-field="' + _escapeHtml(k) + '" value="' + _escapeHtml(sv) + '" />',
+            '</label>'
+          ].join('');
+        }).join('') + '</div>';
+      }
+
+      var pillsHtml = items.length > 0
+        ? items.map(function (item, ii) { return _mdbRenderAddModalChipPillHtml(i, ii, item); }).join('')
+        : '<span class="add-ai-empty-items">No items generated</span>';
+
+      return [
+        '<div class="add-ai-card" data-idx="' + i + '">',
+        '  <div class="add-ai-card-hd">',
+        '    <input type="checkbox" class="add-ai-card-cb" data-idx="' + i + '" checked onchange="MdbAi.updateAddModalSelectedCount()" />',
+        '    <span class="add-ai-card-idx">#' + (i + 1) + '</span>',
+        '    <input type="text" class="add-ai-card-primary" data-field="type" value="' + _escapeHtml(catVal) + '" placeholder="Category (type)" title="type" />',
+        '  </div>',
+        '  <div class="add-ai-chip-meta">',
+        '    <label class="add-ai-chip-section-wrap">section',
+        '      <input type="text" class="add-ai-inline-input" data-field="section" value="' + _escapeHtml(secVal) + '" />',
+        '    </label>',
+        hasColor ? (
+          '    <label class="add-ai-chip-section-wrap">color' +
+          '      <span class="add-ai-color-swatch" style="background:' + _escapeHtml(colorVal) + ';"></span>' +
+          '      <input type="text" class="add-ai-inline-input" data-field="color" value="' + _escapeHtml(colorVal) + '" style="width:76px;" />' +
+          '    </label>'
+        ) : '',
+        '  </div>',
+        '  <div class="add-ai-items-label">',
+        '    <span>items</span>',
+        '    <span id="add-ai-chip-count-' + i + '">' + items.length + ' chip(s)</span>',
+        '  </div>',
+        '  <div class="add-ai-chip-pills" id="add-ai-chip-pills-' + i + '">' + pillsHtml + '</div>',
+        '  <div class="add-ai-chip-add-row">',
+        '    <input type="text" class="add-ai-chip-add-input" id="add-ai-chip-add-input-' + i + '" placeholder="Add observation chip phrase..." onkeydown="if(event.key===\'Enter\'){event.preventDefault();MdbAi.addAddModalChipItem(' + i + ');}" />',
+        '    <button type="button" class="add-ai-mini-btn" onclick="MdbAi.addAddModalChipItem(' + i + ')">+ Add</button>',
+        '  </div>',
+        extraHtml,
+        '</div>'
+      ].join('\n');
+    }
+
+    // Generic full-field preview card for all other database types
+    var pKey = (primaryKey && r[primaryKey] !== undefined) ? primaryKey : (keys[0] || '');
+    var pVal = pKey ? r[pKey] : '';
+    var pStr = Array.isArray(pVal) ? pVal.join(', ') : (typeof pVal === 'object' && pVal !== null ? JSON.stringify(pVal) : String(pVal == null ? '' : pVal));
+    var otherKeys = keys.filter(function (k) { return k !== pKey; });
+
+    var fieldsHtml = otherKeys.map(function (k) {
+      var v = r[k];
+      var strVal = Array.isArray(v) ? v.join(', ') : (typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v == null ? '' : v));
+      var useTextarea = strVal.length > 60 || strVal.indexOf('\n') !== -1;
+      var inputHtml = useTextarea
+        ? '<textarea class="add-ai-field-val" data-field="' + _escapeHtml(k) + '" rows="2">' + _escapeHtml(strVal) + '</textarea>'
+        : '<input type="text" class="add-ai-field-val" data-field="' + _escapeHtml(k) + '" value="' + _escapeHtml(strVal) + '" />';
+      return [
+        '<label class="add-ai-field-row">',
+        '  <span class="add-ai-field-key">' + _escapeHtml(k) + '</span>',
+        '  ' + inputHtml,
+        '</label>'
+      ].join('');
+    }).join('\n');
+
+    return [
+      '<div class="add-ai-card" data-idx="' + i + '">',
+      '  <div class="add-ai-card-hd">',
+      '    <input type="checkbox" class="add-ai-card-cb" data-idx="' + i + '" checked onchange="MdbAi.updateAddModalSelectedCount()" />',
+      '    <span class="add-ai-card-idx">#' + (i + 1) + '</span>',
+      pKey
+        ? ('    <input type="text" class="add-ai-card-primary" data-field="' + _escapeHtml(pKey) + '" value="' + _escapeHtml(pStr) + '" placeholder="' + _escapeHtml(pKey) + '" title="' + _escapeHtml(pKey) + '" />')
+        : ('    <span style="font-weight:800;font-size:0.82rem;">Item ' + (i + 1) + '</span>'),
+      '  </div>',
+      fieldsHtml ? ('  <div class="add-ai-fields-grid">' + fieldsHtml + '</div>') : '',
+      '</div>'
+    ].join('\n');
+  }
+
+  function mdbRenderAddModalPreview(records) {
+    var resWrap = document.getElementById('add-tab-ai-results');
+    var listEl = document.getElementById('add-tab-ai-preview-list');
+    var countEl = document.getElementById('add-tab-ai-results-count');
+    if (!resWrap || !listEl) return;
+
+    if (!records || records.length === 0) {
+      resWrap.style.display = 'none';
+      listEl.innerHTML = '';
+      if (countEl) countEl.textContent = '0';
+      mdbUpdateAddModalSelectedCount();
+      return;
+    }
+
+    var typeKey = window.S ? window.S.typeKey : 'wordbanks';
+    var primaryKey = mdbGetPrimaryFieldKey(typeKey);
+    resWrap.style.display = 'block';
+    if (countEl) countEl.textContent = String(records.length);
+    listEl.innerHTML = records.map(function (r, i) {
+      return _mdbRenderAddModalPreviewCard(r, i, typeKey, primaryKey);
+    }).join('\n');
+    mdbUpdateAddModalSelectedCount();
+  }
+
+  function mdbUpdateAddModalSelectedCount() {
+    var cbs = document.querySelectorAll('#add-tab-ai-preview-list .add-ai-card-cb');
+    var selectedCount = 0;
+    cbs.forEach(function (cb) {
+      var card = cb.closest('.add-ai-card');
+      if (cb.checked) {
+        selectedCount++;
+        if (card) card.classList.remove('is-excluded');
+      } else if (card) {
+        card.classList.add('is-excluded');
+      }
+    });
+    var summaryEl = document.getElementById('add-tab-ai-selected-summary');
+    if (summaryEl) {
+      summaryEl.textContent = 'Selected: ' + selectedCount + ' / ' + cbs.length;
+    }
+    var insertBtn = document.getElementById('add-tab-ai-insert-btn');
+    if (insertBtn) {
+      insertBtn.disabled = selectedCount === 0;
+    }
+  }
+
+  function mdbAddModalSelectAll(selectAll) {
+    var cbs = document.querySelectorAll('#add-tab-ai-preview-list .add-ai-card-cb');
+    cbs.forEach(function (cb) { cb.checked = !!selectAll; });
+    mdbUpdateAddModalSelectedCount();
+  }
+
+  function mdbRemoveAddModalChipItem(recIdx, itemIdx) {
+    var rec = _addModalPendingRecords[recIdx];
+    if (!rec || !Array.isArray(rec.items)) return;
+    rec.items[itemIdx] = null;
+    var pillsWrap = document.getElementById('add-ai-chip-pills-' + recIdx);
+    if (pillsWrap) {
+      var pill = pillsWrap.querySelector('.add-ai-chip-pill[data-item-idx="' + itemIdx + '"]');
+      if (pill && pill.parentNode) pill.parentNode.removeChild(pill);
+      var remaining = rec.items.filter(function (x) { return x !== null; });
+      if (remaining.length === 0 && !pillsWrap.querySelector('.add-ai-empty-items')) {
+        var emptyEl = document.createElement('span');
+        emptyEl.className = 'add-ai-empty-items';
+        emptyEl.textContent = 'No items remaining';
+        pillsWrap.appendChild(emptyEl);
+      }
+      var countEl = document.getElementById('add-ai-chip-count-' + recIdx);
+      if (countEl) countEl.textContent = remaining.length + ' chip(s)';
+    }
+  }
+
+  function mdbAddAddModalChipItem(recIdx) {
+    var rec = _addModalPendingRecords[recIdx];
+    var inp = document.getElementById('add-ai-chip-add-input-' + recIdx);
+    if (!rec || !inp) return;
+    var text = inp.value.trim();
+    if (!text) return;
+    if (!Array.isArray(rec.items)) rec.items = [];
+    var newIdx = rec.items.length;
+    rec.items.push(text);
+    inp.value = '';
+    var pillsWrap = document.getElementById('add-ai-chip-pills-' + recIdx);
+    if (pillsWrap) {
+      var emptyEl = pillsWrap.querySelector('.add-ai-empty-items');
+      if (emptyEl && emptyEl.parentNode) emptyEl.parentNode.removeChild(emptyEl);
+      var temp = document.createElement('div');
+      temp.innerHTML = _mdbRenderAddModalChipPillHtml(recIdx, newIdx, text);
+      if (temp.firstElementChild) pillsWrap.appendChild(temp.firstElementChild);
+      var remaining = rec.items.filter(function (x) { return x !== null && String(x).trim() !== ''; });
+      var countEl = document.getElementById('add-ai-chip-count-' + recIdx);
+      if (countEl) countEl.textContent = remaining.length + ' chip(s)';
+    }
+    inp.focus();
+  }
 
   function mdbResetAddModalState() {
     if (_isStudioGenerating && window.SlmService && typeof window.SlmService.abort === 'function') {
@@ -3564,26 +3910,12 @@
         return;
       } else if (res && res.records && res.records.length > 0) {
         _addModalPendingRecords = res.records;
-        var resWrap = document.getElementById('add-tab-ai-results');
-        var listEl = document.getElementById('add-tab-ai-preview-list');
-        if (resWrap && listEl) {
-          resWrap.style.display = 'block';
-          var primaryKey = mdbGetPrimaryFieldKey(window.S ? window.S.typeKey : 'wordbanks');
-          listEl.innerHTML = res.records.map(function (r, i) {
-            var title = r[primaryKey] || r.word || r.title || r.name || r.role || r.label || r.topic || r.question || r.quote || r.sentence || ('Item ' + (i + 1));
-            var sub = r.definition || r.explanation || r.content || r.meaning || r.subtitle || r.level || r.theme || '';
-            return [
-              '<div style="border:1.5px solid #333;border-radius:6px;padding:8px 10px;background:#fff;box-shadow:2px 2px 0 #555;">',
-              '  <div style="font-weight:800;font-size:0.82rem;color:#1e1e1e;">' + _escapeHtml(title) + '</div>',
-              sub ? ('  <div style="font-size:0.75rem;color:#555;margin-top:2px;">' + _escapeHtml(sub) + '</div>') : '',
-              '</div>'
-            ].join('\n');
-          }).join('\n');
-        }
+        mdbRenderAddModalPreview(res.records);
         if (typeof window.showToast === 'function') {
           window.showToast('Generated ' + res.records.length + ' record(s). Ready to insert.');
         }
       } else {
+        mdbRenderAddModalPreview([]);
         if (typeof window.showToast === 'function') {
           window.showToast('No structured records could be extracted.', true);
         }
@@ -3609,6 +3941,61 @@
     var targetFile = window.S && window.S.files && window.S.files[fi];
     if (!targetFile) return;
 
+    var typeKey = window.S ? window.S.typeKey : 'wordbanks';
+    var schema = (window.S && window.S.schema) || [];
+    var selectedRecords = [];
+    var cards = document.querySelectorAll('#add-tab-ai-preview-list .add-ai-card');
+
+    if (cards.length > 0) {
+      cards.forEach(function (card) {
+        var cb = card.querySelector('.add-ai-card-cb');
+        if (!cb || !cb.checked) return;
+        var idx = Number(card.getAttribute('data-idx'));
+        var baseRec = _addModalPendingRecords[idx] || {};
+        var recObj = Object.assign({}, baseRec);
+
+        var fieldInputs = card.querySelectorAll('[data-field]');
+        fieldInputs.forEach(function (inp) {
+          var fKey = inp.getAttribute('data-field');
+          var val = inp.value.trim();
+          var fieldDef = schema.find(function (f) { return f && f.key === fKey; });
+          if (fieldDef && fieldDef.type === 'array') {
+            recObj[fKey] = val ? val.split(/,\s*|\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean) : [];
+          } else if (fieldDef && fieldDef.type === 'number') {
+            var numVal = Number(val);
+            recObj[fKey] = (val !== '' && Number.isFinite(numVal)) ? numVal : 0;
+          } else if (fieldDef && fieldDef.type === 'boolean') {
+            recObj[fKey] = _parseBooleanField(val);
+          } else if (fieldDef && fieldDef.type === 'object') {
+            if (val && (val.startsWith('{') || val.startsWith('['))) {
+              try { recObj[fKey] = JSON.parse(val); } catch (_) { recObj[fKey] = val; }
+            } else {
+              recObj[fKey] = val;
+            }
+          } else {
+            recObj[fKey] = val;
+          }
+        });
+
+        if (typeKey === 'chips') {
+          recObj.items = (Array.isArray(baseRec.items) ? baseRec.items : _mdbNormalizeChipItems(baseRec.items))
+            .filter(function (x) { return x !== null && String(x).trim() !== ''; })
+            .map(function (x) { return String(x).trim(); });
+        }
+
+        selectedRecords.push(recObj);
+      });
+    } else {
+      selectedRecords = _addModalPendingRecords.slice();
+    }
+
+    if (selectedRecords.length === 0) {
+      if (typeof window.showToast === 'function') {
+        window.showToast('No records selected for insertion.', true);
+      }
+      return;
+    }
+
     var insertBtn = document.getElementById('add-tab-ai-insert-btn');
     if (insertBtn) insertBtn.disabled = true;
 
@@ -3617,9 +4004,9 @@
         await window.loadFileContent(fi, window.getTypeDef(window.S.typeKey));
       }
 
-      var insertedCount = _addModalPendingRecords.length;
+      var insertedCount = selectedRecords.length;
       if (!Array.isArray(targetFile.records)) targetFile.records = [];
-      targetFile.records.push(..._addModalPendingRecords);
+      targetFile.records.push(...selectedRecords);
       if (typeof window.saveFile === 'function') {
         var savedOk = await window.saveFile(fi);
         if (!savedOk) {
@@ -3692,9 +4079,17 @@
     showPausedBatchPopover: mdbShowPausedBatchPopover,
     isStudioGenerating: function () { return _isStudioGenerating; },
     renderAddAiTabContent: mdbRenderAddAiTabContent,
+    renderAddModalPreview: mdbRenderAddModalPreview,
+    addModalSelectAll: mdbAddModalSelectAll,
+    updateAddModalSelectedCount: mdbUpdateAddModalSelectedCount,
+    removeAddModalChipItem: mdbRemoveAddModalChipItem,
+    addAddModalChipItem: mdbAddAddModalChipItem,
     runAddModalAiGeneration: mdbRunAddModalAiGeneration,
     insertAddModalAiRecords: mdbInsertAddModalAiRecords,
     resetAddModalState: mdbResetAddModalState,
+    shouldAppendArrayField: _shouldAppendArrayField,
+    mergeUniqueStrings: _mergeUniqueStrings,
+    parseChipPhraseList: _parseChipPhraseList,
     openProgressPopover: mdbOpenAiProgressPopover,
     updateProgressPopover: mdbUpdateAiProgressPopover,
     finishProgressPopover: mdbFinishAiProgressPopover,

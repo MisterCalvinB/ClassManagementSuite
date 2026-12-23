@@ -23,6 +23,156 @@
   var _candidatePageSize = 1000;
   var _currentFilteredCandidates = [];
   var _currentLinkedUrns = new Set();
+  var _contextHints = { classes: [], years: [], levels: [], labels: [] };
+  var _contextFilterEnabled = false;
+  var _contextFilterTouched = false;
+
+  function stripBrackets(s) {
+    return String(s == null ? '' : s).replace(/^\[+|\]+$/g, '').trim();
+  }
+
+  function extractYearTokens(str) {
+    var out = [];
+    if (!str) return out;
+    var re = /\b(20\d{2}[-/]\d{2,4}|\d{2}-\d{2})\b/g;
+    var m;
+    while ((m = re.exec(String(str))) !== null) {
+      var norm = m[1].replace(/\//g, '-');
+      if (out.indexOf(norm) === -1) out.push(norm);
+    }
+    return out;
+  }
+
+  function computeContextHints(opts, context, headerTitle, headerSub) {
+    var classIds = [];
+    var classNames = [];
+    var years = [];
+    var levels = [];
+    var ls = window.LinksService;
+
+    function pushUnique(arr, val) {
+      var v = String(val || '').trim();
+      if (!v) return;
+      var low = v.toLowerCase();
+      if (!arr.some(function(x) { return String(x).toLowerCase() === low; })) arr.push(v);
+    }
+
+    function addClass(cid, maybeName) {
+      if (cid) pushUnique(classIds, cid);
+      var name = maybeName || '';
+      if (!name && cid && ls && typeof ls.resolveClassName === 'function') {
+        try { name = ls.resolveClassName(cid) || ''; } catch (_) {}
+      }
+      if (name) {
+        pushUnique(classNames, name);
+        extractYearTokens(name).forEach(function(y) { pushUnique(years, y); });
+      }
+      if (cid && ls && typeof ls.resolveClassLevel === 'function') {
+        try {
+          var lvl = ls.resolveClassLevel(cid);
+          if (lvl) pushUnique(levels, lvl);
+        } catch (_) {}
+      }
+      if (cid && ls && typeof ls.resolveClassYear === 'function') {
+        try {
+          var yr = ls.resolveClassYear(cid);
+          if (yr) pushUnique(years, yr);
+        } catch (_) {}
+      }
+    }
+
+    if (opts) {
+      if (opts.classId) addClass(opts.classId, opts.className || '');
+      if (opts.className) addClass('', opts.className);
+      if (opts.year) pushUnique(years, opts.year);
+      if (opts.level) pushUnique(levels, opts.level);
+      if (opts.urn && ls && typeof ls.parseUrn === 'function') {
+        var op = ls.parseUrn(opts.urn);
+        if (op && op.type === 'class' && op.id) addClass(op.id, headerTitle || '');
+        if (op && op.type === 'level' && op.id) pushUnique(levels, op.id);
+      }
+    }
+
+    extractYearTokens(headerTitle).forEach(function(y) { pushUnique(years, y); });
+    extractYearTokens(headerSub).forEach(function(y) { pushUnique(years, y); });
+
+    if (context) {
+      var links = [].concat(context.direct || [], context.inherited || []);
+      links.forEach(function(lk) {
+        if (!lk || !lk.otherUrn) return;
+        var parsed = (ls && typeof ls.parseUrn === 'function') ? ls.parseUrn(lk.otherUrn) : null;
+        if (parsed && parsed.type === 'class' && parsed.id) {
+          addClass(parsed.id, (lk.meta && (lk.meta.title || lk.meta.name)) || '');
+        } else if (parsed && parsed.type === 'level' && parsed.id) {
+          pushUnique(levels, parsed.id);
+        }
+        if (lk.meta) {
+          if (lk.meta.classId) addClass(lk.meta.classId, lk.meta.className || '');
+          if (lk.meta.year) pushUnique(years, lk.meta.year);
+          extractYearTokens(lk.meta.title || '').forEach(function(y) { pushUnique(years, y); });
+          extractYearTokens(lk.meta.subtitle || '').forEach(function(y) { pushUnique(years, y); });
+        }
+      });
+    }
+
+    var labels = [];
+    classNames.forEach(function(n) { pushUnique(labels, n); });
+    if (!classNames.length) {
+      classIds.forEach(function(c) {
+        if (!/^cls-[0-9a-f-]{8,}$/i.test(c)) pushUnique(labels, c);
+      });
+    }
+    years.forEach(function(y) { pushUnique(labels, y); });
+    levels.forEach(function(l) { pushUnique(labels, l); });
+
+    return {
+      classIds: classIds,
+      classNames: classNames,
+      years: years,
+      levels: levels,
+      labels: labels
+    };
+  }
+
+  function hasContextHints(h) {
+    return !!(h && ((h.classIds && h.classIds.length) || (h.classNames && h.classNames.length) || (h.years && h.years.length) || (h.levels && h.levels.length)));
+  }
+
+  function scoreCandidateContext(item, hints) {
+    if (!hints || !hasContextHints(hints)) return 0;
+    var text = ((item.title || '') + ' ' + (item.subtitle || '') + ' ' + (item.urn || '') + ' ' + (item.classId || '') + ' ' + (item.className || '') + ' ' + (item.year || '')).toLowerCase();
+    var score = 0;
+
+    for (var i = 0; i < (hints.classIds || []).length; i++) {
+      var cid = String(hints.classIds[i] || '').toLowerCase();
+      if (cid && (String(item.classId || '').toLowerCase() === cid || text.indexOf(cid) !== -1)) {
+        score += 10;
+        break;
+      }
+    }
+    for (var j = 0; j < (hints.classNames || []).length; j++) {
+      var cn = String(hints.classNames[j] || '').toLowerCase();
+      if (cn && text.indexOf(cn) !== -1) {
+        score += 10;
+        break;
+      }
+    }
+    for (var y = 0; y < (hints.years || []).length; y++) {
+      var yr = String(hints.years[y] || '').toLowerCase();
+      if (yr && text.indexOf(yr) !== -1) {
+        score += 4;
+        break;
+      }
+    }
+    for (var l = 0; l < (hints.levels || []).length; l++) {
+      var lv = String(hints.levels[l] || '').toLowerCase();
+      if (lv && text.indexOf(lv) !== -1) {
+        score += 2;
+        break;
+      }
+    }
+    return score;
+  }
 
   function t(key, fallback) {
     if (typeof window !== 'undefined' && window.i18n && typeof window.i18n.t === 'function') {
@@ -117,29 +267,33 @@
           '<div class="cmt-lm-title-group">' +
             '<div class="cmt-lm-title-bar">' +
               '<img src="' + iconSrc + '" class="cmt-lm-header-icon" alt="" />' +
-              '<span class="cmt-lm-badge" id="cmt-lm-header-badge">[ITEM]</span>' +
-              '<h3 class="cmt-lm-title" id="cmt-lm-header-title">LINKS AND TAGS</h3>' +
+              '<span class="cmt-lm-badge" id="cmt-lm-header-badge">Item</span>' +
+              '<h3 class="cmt-lm-title" id="cmt-lm-header-title">Links &amp; Tags</h3>' +
             '</div>' +
             '<p class="cmt-lm-subtitle" id="cmt-lm-header-sub"></p>' +
           '</div>' +
-          '<div style="display:flex;align-items:center;gap:6px;margin-left:auto;"><button type="button" class="cmt-lm-btn primary" id="cmt-lm-btn-student-dossier" style="display:none;"><img src="' + iconSrc + '" class="btn-icon" alt="" />[360° DOSSIER]</button><button type="button" class="cmt-lm-close-btn" id="cmt-lm-btn-close">[CLOSE]</button></div>' +
+          '<div style="display:flex;align-items:center;gap:6px;margin-left:auto;">' +
+          '<button type="button" class="cmt-lm-btn primary" id="cmt-lm-btn-student-dossier" style="display:none;"><img src="' + iconSrc + '" class="btn-icon" alt="" />' + (t('ueBadgeDossier', 'Dossier') || 'Dossier') + '</button>' +
+          '<button type="button" class="cmt-lm-btn" id="cmt-lm-btn-open-wizard">' + (t('lwOpenBtn', 'Link Wizard') || 'Link Wizard') + '</button>' +
+          '<button type="button" class="cmt-lm-close-btn" id="cmt-lm-btn-close">' + (t('btnClose', 'Close') || 'Close') + '</button>' +
+        '</div>' +
         '</div>' +
         '<div class="cmt-lm-body">' +
           // ── Section 1: Tags
           '<div class="cmt-lm-section">' +
             '<div class="cmt-lm-sec-hdr">' +
-              '<span class="cmt-lm-sec-title">TAGS</span>' +
+              '<span class="cmt-lm-sec-title">' + t('lmSecTags', 'Tags') + '</span>' +
               '<span class="cmt-lm-sec-count" id="cmt-lm-tags-count">0</span>' +
             '</div>' +
             '<div class="cmt-lm-tags-wrap" id="cmt-lm-tags-container"></div>' +
             '<div class="cmt-lm-tag-add-form">' +
               '<input type="text" class="cmt-lm-input" id="cmt-lm-tag-input" placeholder="Type tag (e.g. #unit3) and press enter..." />' +
-              '<button type="button" class="cmt-lm-btn primary" id="cmt-lm-btn-add-tag">[ADD TAG]</button>' +
+              '<button type="button" class="cmt-lm-btn primary" id="cmt-lm-btn-add-tag">' + t('lmBtnAddTag', 'Add Tag') + '</button>' +
             '</div>' +
             '<div class="cmt-lm-existing-tags-wrap" id="cmt-lm-existing-tags-container" style="display:none;">' +
               '<div class="cmt-lm-existing-tags-hdr">' +
-                '<span class="cmt-lm-existing-tags-title">' + t('lmExistingTags', 'AVAILABLE SYSTEM TAGS') + '</span>' +
-                '<span class="cmt-lm-existing-tags-hint">' + t('lmClickToAdd', '(Click to add)') + '</span>' +
+                '<span class="cmt-lm-existing-tags-title">' + t('lmExistingTags', 'Available system tags') + '</span>' +
+                '<span class="cmt-lm-existing-tags-hint">' + t('lmClickToAdd', 'Click to add') + '</span>' +
               '</div>' +
               '<div class="cmt-lm-existing-tags-cloud" id="cmt-lm-existing-tags-cloud"></div>' +
             '</div>' +
@@ -148,7 +302,7 @@
           // ── Section 2: Connected Items
           '<div class="cmt-lm-section">' +
             '<div class="cmt-lm-sec-hdr">' +
-              '<span class="cmt-lm-sec-title"><img src="' + iconSrc + '" class="cmt-lm-inline-icon" alt="" /> CONNECTED ITEMS</span>' +
+              '<span class="cmt-lm-sec-title"><img src="' + iconSrc + '" class="cmt-lm-inline-icon" alt="" /> ' + t('lmSecConnected', 'Connected items') + '</span>' +
               '<span class="cmt-lm-sec-count" id="cmt-lm-links-count">0</span>' +
             '</div>' +
             '<div class="cmt-lm-links-list" id="cmt-lm-links-container"></div>' +
@@ -157,32 +311,33 @@
           // ── Section 3: Add Link Drawer
           '<div class="cmt-lm-section cmt-lm-add-section">' +
             '<div class="cmt-lm-sec-hdr">' +
-              '<span class="cmt-lm-sec-title"><img src="' + iconSrc + '" class="cmt-lm-inline-icon" alt="" /> CONNECT TO ANOTHER ITEM</span>' +
-              '<button type="button" class="cmt-lm-btn" id="cmt-lm-btn-attach-file">[ATTACH FILE / PDF]</button>' +
+              '<span class="cmt-lm-sec-title"><img src="' + iconSrc + '" class="cmt-lm-inline-icon" alt="" /> ' + t('lmSecConnect', 'Connect to another item') + '</span>' +
+              '<button type="button" class="cmt-lm-btn" id="cmt-lm-btn-attach-file">' + t('lmBtnAttachFile', 'Attach File / PDF') + '</button>' +
               '<input type="file" id="cmt-lm-file-picker" style="display:none;" />' +
             '</div>' +
+            '<div class="cmt-lm-context-bar" id="cmt-lm-context-bar" style="display:none;"></div>' +
             '<div class="cmt-lm-tabs" id="cmt-lm-category-tabs">' +
-              '<button type="button" class="cmt-lm-tab-btn active" data-cat="all">[ALL]</button>' +
-              '<button type="button" class="cmt-lm-tab-btn" data-cat="classes">[CLASSES]</button>' +
-              '<button type="button" class="cmt-lm-tab-btn" data-cat="databases">[DATABASES]</button>' +
-              '<button type="button" class="cmt-lm-tab-btn" data-cat="docs">[DOCUMENTS]</button>' +
-              '<button type="button" class="cmt-lm-tab-btn" data-cat="gradesheet">[GRADE SHEET]</button>' +
-              '<button type="button" class="cmt-lm-tab-btn" data-cat="competences">[COMPETENCES]</button>' +
-              '<button type="button" class="cmt-lm-tab-btn" data-cat="criteria">[CRITERIA]</button>' +
-              '<button type="button" class="cmt-lm-tab-btn" data-cat="scales">[SCALES]</button>' +
-              '<button type="button" class="cmt-lm-tab-btn" data-cat="tests">[TESTS]</button>' +
-              '<button type="button" class="cmt-lm-tab-btn" data-cat="planner">[PLANNER]</button>' +
-              '<button type="button" class="cmt-lm-tab-btn" data-cat="lessons">[LESSONS]</button>' +
-              '<button type="button" class="cmt-lm-tab-btn" data-cat="board">[BOARD]</button>' +
-              '<button type="button" class="cmt-lm-tab-btn" data-cat="dossier">[360° DOSSIER]</button>' +
+              '<button type="button" class="cmt-lm-tab-btn active" data-cat="all">All</button>' +
+              '<button type="button" class="cmt-lm-tab-btn" data-cat="classes">Classes</button>' +
+              '<button type="button" class="cmt-lm-tab-btn" data-cat="databases">Databases</button>' +
+              '<button type="button" class="cmt-lm-tab-btn" data-cat="docs">Documents</button>' +
+              '<button type="button" class="cmt-lm-tab-btn" data-cat="gradesheet">Grade Sheet</button>' +
+              '<button type="button" class="cmt-lm-tab-btn" data-cat="competences">Competences</button>' +
+              '<button type="button" class="cmt-lm-tab-btn" data-cat="criteria">Criteria</button>' +
+              '<button type="button" class="cmt-lm-tab-btn" data-cat="scales">Scales</button>' +
+              '<button type="button" class="cmt-lm-tab-btn" data-cat="tests">Tests</button>' +
+              '<button type="button" class="cmt-lm-tab-btn" data-cat="planner">Planner</button>' +
+              '<button type="button" class="cmt-lm-tab-btn" data-cat="lessons">Lessons</button>' +
+              '<button type="button" class="cmt-lm-tab-btn" data-cat="board">Board</button>' +
+              '<button type="button" class="cmt-lm-tab-btn" data-cat="dossier">Dossiers</button>' +
             '</div>' +
             '<div class="cmt-lm-search-row">' +
               '<input type="text" class="cmt-lm-input" id="cmt-lm-search-input" placeholder="Search available items by title, class, or code..." />' +
-              '<button type="button" class="cmt-lm-btn" id="cmt-lm-btn-clear-search" style="display:none;">[CLEAR]</button>' +
+              '<button type="button" class="cmt-lm-btn" id="cmt-lm-btn-clear-search" style="display:none;">Clear</button>' +
             '</div>' +
             '<div class="cmt-lm-search-status-bar" id="cmt-lm-search-status-bar" style="display:none;"></div>' +
             '<div class="cmt-lm-candidates-list" id="cmt-lm-candidates-container">' +
-              '<div class="cmt-lm-empty">Loading candidate items...</div>' +
+              '<div class="cmt-lm-empty">Loading available items...</div>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -192,6 +347,24 @@
 
     // Close button & overlay click
     document.getElementById('cmt-lm-btn-close').addEventListener('click', close);
+    var wizardBtn = document.getElementById('cmt-lm-btn-open-wizard');
+    if (wizardBtn) {
+      wizardBtn.addEventListener('click', function () {
+        if (window.LinkWizard && typeof window.LinkWizard.open === 'function' && _currentOpts && _currentOpts.urn) {
+          var titleEl = document.getElementById('cmt-lm-header-title');
+          var subEl = document.getElementById('cmt-lm-header-sub');
+          window.LinkWizard.open({
+            sourceUrn: _currentOpts.urn,
+            sourceTitle: titleEl ? titleEl.textContent : '',
+            sourceSubtitle: subEl ? subEl.textContent : '',
+            onComplete: function () {
+              if (typeof _currentOpts.onUpdate === 'function') _currentOpts.onUpdate();
+              refreshModalData();
+            }
+          });
+        }
+      });
+    }
     overlay.addEventListener('click', function(e) {
       if (e.target === overlay) close();
     });
@@ -265,17 +438,17 @@
       '<div class="cmt-preview-card" role="dialog" aria-modal="true">' +
         '<div class="cmt-preview-header">' +
           '<div class="cmt-lm-title-bar">' +
-            '<span class="cmt-lm-badge">[PREVIEW]</span>' +
+            '<span class="cmt-lm-badge">Preview</span>' +
             '<h3 class="cmt-lm-title" id="cmt-prev-title">FILE PREVIEW</h3>' +
           '</div>' +
-          '<button type="button" class="cmt-lm-close-btn" id="cmt-prev-btn-close">[CLOSE]</button>' +
+          '<button type="button" class="cmt-lm-close-btn" id="cmt-prev-btn-close">' + (t('btnClose', 'Close') || 'Close') + '</button>' +
         '</div>' +
         '<div class="cmt-preview-body" id="cmt-prev-body">' +
           '<div class="cmt-lm-empty">Loading file preview...</div>' +
         '</div>' +
         '<div class="cmt-preview-footer">' +
           '<span class="cmt-preview-info" id="cmt-prev-path"></span>' +
-          '<button type="button" class="cmt-lm-btn primary" id="cmt-prev-btn-open-os">[OPEN IN DEFAULT APP]</button>' +
+          '<button type="button" class="cmt-lm-btn primary" id="cmt-prev-btn-open-os">Open in default app</button>' +
         '</div>' +
       '</div>';
 
@@ -307,6 +480,9 @@
     // Reset search & category filters for clean opening
     _activeCategory = (opts.defaultCategory || 'all');
     _candidatePageOffset = _candidatePageSize;
+    _contextHints = { classIds: [], classNames: [], years: [], levels: [], labels: [] };
+    _contextFilterEnabled = false;
+    _contextFilterTouched = false;
     var searchInput = document.getElementById('cmt-lm-search-input');
     if (searchInput) searchInput.value = '';
     var clearBtn = document.getElementById('cmt-lm-btn-clear-search');
@@ -356,7 +532,7 @@
       finalTitle = window.LinksService.cleanDisplayString(finalTitle);
       finalSub = window.LinksService.cleanDisplayString(finalSub);
     }
-    var finalBadge = (displayInfo && displayInfo.badge) ? displayInfo.badge : ('[' + (p ? p.type.toUpperCase() : 'ITEM') + ']');
+    var finalBadge = stripBrackets((displayInfo && displayInfo.badge) ? displayInfo.badge : (p ? p.type : 'Item'));
 
     document.getElementById('cmt-lm-header-badge').textContent = finalBadge;
     document.getElementById('cmt-lm-header-title').textContent = finalTitle;
@@ -489,7 +665,7 @@
           pill.className = 'cmt-lm-tag-pill';
           pill.innerHTML =
             '<span>' + escapeHtml(tag) + '</span>' +
-            '<button type="button" class="cmt-lm-tag-del" title="' + escapeHtml(t('lmRemoveTagTooltip', 'Remove tag')) + '">[X]</button>';
+            '<button type="button" class="cmt-lm-tag-del" title="' + escapeHtml(t('lmRemoveTagTooltip', 'Remove tag')) + '">x</button>';
           pill.querySelector('.cmt-lm-tag-del').addEventListener('click', async function() {
             await window.LinksService.removeTag(urn, tag);
             await refreshModalData();
@@ -520,6 +696,19 @@
       urn: urn,
       classId: _currentOpts.classId
     });
+
+    // Compute smart class / year context hints for prefiltering candidate tabs
+    var hdrTitleEl = document.getElementById('cmt-lm-header-title');
+    var hdrSubEl = document.getElementById('cmt-lm-header-sub');
+    _contextHints = computeContextHints(
+      _currentOpts,
+      context,
+      hdrTitleEl ? hdrTitleEl.textContent : '',
+      hdrSubEl ? hdrSubEl.textContent : ''
+    );
+    if (!_contextFilterTouched && hasContextHints(_contextHints)) {
+      _contextFilterEnabled = true;
+    }
 
     var linksCount = document.getElementById('cmt-lm-links-count');
     var linksContainer = document.getElementById('cmt-lm-links-container');
@@ -802,7 +991,7 @@
 
     if (cascadeType === 'lesson_competence') {
       badgeClass = 'cmt-lm-badge inferred-container';
-      badgeText = '[FROM LESSON]';
+      badgeText = 'From lesson';
     } else if (isInherited) {
       badgeClass = 'cmt-lm-badge inherited';
       badgeText = getInheritedBadgeText();
@@ -818,7 +1007,7 @@
         badgeText = t('lmBadgeAutoContainer', '[AUTO: CONTAINER]');
       } else {
         badgeClass = 'cmt-lm-badge inferred';
-        badgeText = t('lmBadgeInferred', '[INFERRED]');
+        badgeText = t('lmBadgeInferred', 'Inherited');
       }
     } else {
       badgeClass = 'cmt-lm-badge direct';
@@ -831,7 +1020,7 @@
 
     var iconSrc = getLinksIconPath();
       var dossierActionBtn = (p && p.type === 'student')
-        ? '<button type="button" class="cmt-lm-btn" id="btn-dossier-link" style="background:#e2c96e;font-weight:800;" title="' + t('lmStudentDossier', '360° Academic Dossier') + '"><img src="' + iconSrc + '" class="btn-icon" alt="" style="width:12px;height:12px;vertical-align:-1px;margin-right:3px;" />[360° DOSSIER]</button>'
+        ? '<button type="button" class="cmt-lm-btn" id="btn-dossier-link" style="background:#e2c96e;font-weight:800;" title="' + t('lmStudentDossier', '360° Academic Dossier') + '"><img src="' + iconSrc + '" class="btn-icon" alt="" style="width:12px;height:12px;vertical-align:-1px;margin-right:3px;" />Dossier</button>'
         : '';
 
       row.innerHTML =
@@ -846,9 +1035,9 @@
         '</div>' +
         '<div class="cmt-lm-link-actions">' +
           dossierActionBtn +
-          (isInferred ? '<button type="button" class="cmt-lm-btn" id="btn-promote" title="' + t('lmPromoteTitle', 'Convert to direct permanent link') + '">' + t('lmPromote', '[PROMOTE]') + '</button>' : '') +
-          '<button type="button" class="cmt-lm-btn primary" id="btn-open-link">' + t('lmOpen', '[OPEN]') + '</button>' +
-          (!isInherited ? '<button type="button" class="cmt-lm-btn danger" id="btn-unlink">' + t('lmUnlink', '[UNLINK]') + '</button>' : '') +
+          (isInferred ? '<button type="button" class="cmt-lm-btn" id="btn-promote" title="' + t('lmPromoteTitle', 'Convert to direct permanent link') + '">' + t('lmPromote', 'Keep link') + '</button>' : '') +
+          '<button type="button" class="cmt-lm-btn primary" id="btn-open-link">' + t('lmOpen', 'Open') + '</button>' +
+          (!isInherited ? '<button type="button" class="cmt-lm-btn danger" id="btn-unlink">' + t('lmUnlink', 'Unlink') + '</button>' : '') +
         '</div>';
 
       var dBtn = row.querySelector('#btn-dossier-link');
@@ -1130,7 +1319,7 @@
         addCandidate({
           urn: sUrn,
           type: 'student',
-          badge: '[STUDENT]',
+          badge: 'Student',
           title: sName,
           subtitle: subParts.join(' • '),
           id: effectiveId
@@ -1152,7 +1341,7 @@
           addCandidate({
             urn: window.LinksService.makeUrn('class', cls.id),
             type: 'classes',
-            badge: '[CLASS]',
+            badge: 'Class',
             title: cls.name || cls.id,
             subtitle: 'Class Group • ' + sCount + ' students' + (extra ? ' • ' + extra : '')
           });
@@ -1160,7 +1349,7 @@
             addCandidate({
               urn: window.LinksService.makeUrn('class', cls.groupId),
               type: 'classes',
-              badge: '[CLASS]',
+              badge: 'Class',
               title: cls.name || cls.groupId,
               subtitle: 'Class Group • ' + sCount + ' students' + (extra ? ' • ' + extra : '')
             });
@@ -1180,7 +1369,7 @@
             addCandidate({
               urn: window.LinksService.makeUrn('class', k),
               type: 'classes',
-              badge: '[CLASS]',
+              badge: 'Class',
               title: (m && m.name) || k,
               subtitle: 'Class Group • ' + sCount + ' students' + (m && m.year ? ' • ' + m.year : '')
             });
@@ -1195,7 +1384,7 @@
             addCandidate({
               urn: window.LinksService.makeUrn('class', k),
               type: 'classes',
-              badge: '[CLASS]',
+              badge: 'Class',
               title: (g && g.name) || k,
               subtitle: 'Class Group • ' + sCount + ' students'
             });
@@ -1212,7 +1401,7 @@
           addCandidate({
             urn: window.LinksService.makeUrn('class', k),
             type: 'classes',
-            badge: '[CLASS]',
+            badge: 'Class',
             title: (m && m.name) || k,
             subtitle: 'Class Group • ' + sCount + ' students' + (m && m.year ? ' • ' + m.year : '')
           });
@@ -1227,7 +1416,7 @@
           addCandidate({
             urn: window.LinksService.makeUrn('class', k),
             type: 'classes',
-            badge: '[CLASS]',
+            badge: 'Class',
             title: (g && g.name) || k,
             subtitle: 'Class Group • ' + sCount + ' students'
           });
@@ -1249,7 +1438,7 @@
                 addCandidate({
                   urn: window.LinksService.makeUrn('class', k),
                   type: 'classes',
-                  badge: '[CLASS]',
+                  badge: 'Class',
                   title: (m && m.name) || k,
                   subtitle: 'Class Group • ' + sCount + ' students' + (m && m.year ? ' • ' + m.year : '')
                 });
@@ -1264,7 +1453,7 @@
                 addCandidate({
                   urn: window.LinksService.makeUrn('class', k),
                   type: 'classes',
-                  badge: '[CLASS]',
+                  badge: 'Class',
                   title: (g && g.name) || k,
                   subtitle: 'Class Group • ' + sCount + ' students'
                 });
@@ -1311,7 +1500,7 @@
                   addCandidate({
                     urn: window.LinksService.makeUrn('class', k),
                     type: 'classes',
-                    badge: '[CLASS]',
+                    badge: 'Class',
                     title: (m && m.name) || k,
                     subtitle: 'Class Group • ' + sCount + ' students' + (m && m.year ? ' • ' + m.year : '')
                   });
@@ -1326,7 +1515,7 @@
                   addCandidate({
                     urn: window.LinksService.makeUrn('class', k),
                     type: 'classes',
-                    badge: '[CLASS]',
+                    badge: 'Class',
                     title: (g && g.name) || k,
                     subtitle: 'Class Group • ' + sCount + ' students'
                   });
@@ -1351,7 +1540,7 @@
           addCandidate({
             urn: window.LinksService.makeUrn('student', sid),
             type: 'student',
-            badge: '[STUDENT]',
+            badge: 'Student',
             title: sName,
             subtitle: subParts.join(' • '),
             id: sid
@@ -1372,7 +1561,7 @@
               addCandidate({
                 urn: window.LinksService.makeUrn('class', cls.id),
                 type: 'classes',
-                badge: '[CLASS]',
+                badge: 'Class',
                 title: cls.name || cls.id,
                 subtitle: 'Class Group • ' + sCount + ' students' + (extra ? ' • ' + extra : '')
               });
@@ -1394,7 +1583,7 @@
                 addCandidate({
                   urn: window.LinksService.makeUrn('class', cName),
                   type: 'classes',
-                  badge: '[CLASS]',
+                  badge: 'Class',
                   title: cName,
                   subtitle: 'Class Group (from Saved Grades)'
                 });
@@ -1429,7 +1618,7 @@
             addCandidate({
               urn: window.LinksService.makeUrn('doc', 'docEditorDocs/' + rp.replace(/\\/g, '/')),
               type: 'docs',
-              badge: '[DOC]',
+              badge: 'Doc',
               title: fn,
               subtitle: 'Document Editor • ' + rp
             });
@@ -1448,7 +1637,7 @@
             addCandidate({
               urn: window.LinksService.makeUrn('doc', 'docEditorDocs/' + fn),
               type: 'docs',
-              badge: '[DOC]',
+              badge: 'Doc',
               title: fn,
               subtitle: 'Document Editor • ' + fn
             });
@@ -1470,7 +1659,7 @@
             addCandidate({
               urn: window.LinksService.makeUrn('doc', 'docEditorDocs/' + rp.replace(/\\/g, '/')),
               type: 'docs',
-              badge: '[DOC]',
+              badge: 'Doc',
               title: fn,
               subtitle: 'Document Editor • ' + rp
             });
@@ -1489,7 +1678,7 @@
             addCandidate({
               urn: window.LinksService.makeUrn('doc', 'docEditorDocs/' + rp.replace(/\\/g, '/')),
               type: 'docs',
-              badge: '[DOC]',
+              badge: 'Doc',
               title: fn,
               subtitle: 'Document Editor • ' + rp
             });
@@ -1524,7 +1713,7 @@
           addCandidate({
             urn: window.LinksService.makeUrn('gradesheet', cls.id),
             type: 'gradesheet',
-            badge: '[GRADE SHEET]',
+            badge: 'Grade Sheet',
             title: (cls.name || cls.id) + ' — Grade Sheet',
             subtitle: 'Class Grade Sheet Overview • ' + sCount + ' students' + (extra ? ' • ' + extra : '')
           });
@@ -1551,7 +1740,7 @@
               addCandidate({
                 urn: urn,
                 type: 'eval',
-                badge: '[EVALUATION]',
+                badge: 'Evaluation',
                 title: tName + ' (' + cls.name + ' • ' + (sem === 'sem1' ? 'Sem 1' : 'Sem 2') + ')',
                 subtitle: 'Grade Sheet Evaluation • ' + subParts.join(' • ')
               });
@@ -1576,7 +1765,7 @@
                 addCandidate({
                   urn: window.LinksService.makeUrn('gradesheet', classFolder),
                   type: 'gradesheet',
-                  badge: '[GRADE SHEET]',
+                  badge: 'Grade Sheet',
                   title: classFolder + ' Grade Sheet',
                   subtitle: 'Saved Grade Sheet • user/grades/' + rp
                 });
@@ -1587,7 +1776,7 @@
                 addCandidate({
                   urn: window.LinksService.makeUrn('eval', classFolder + ':' + sem + ':' + idx),
                   type: 'eval',
-                  badge: '[EVALUATION]',
+                  badge: 'Evaluation',
                   title: fname.replace(/\.js$/, '') + ' (' + classFolder + ')',
                   subtitle: 'Saved Evaluation File • user/grades/' + rp
                 });
@@ -1607,7 +1796,7 @@
             addCandidate({
               urn: window.LinksService.makeUrn('competence', c.code || c.id),
               type: 'competences',
-              badge: '[COMPETENCE]',
+              badge: 'Competence',
               title: (c.code ? c.code + ': ' : '') + (c.title || c.statement || c.id),
               subtitle: (c.category || 'General') + ' • ' + (c.level || '')
             });
@@ -1625,7 +1814,7 @@
           addCandidate({
             urn: window.LinksService.makeUrn('competence', fn),
             type: 'competences',
-            badge: '[COMPETENCE]',
+            badge: 'Competence',
             title: fn.replace(/\.(json|js)$/, ''),
             subtitle: 'Competence Standards Bank • ' + fn
           });
@@ -1644,7 +1833,7 @@
           addCandidate({
             urn: window.LinksService.makeUrn('criteria', fn),
             type: 'criteria',
-            badge: '[CRITERIA]',
+            badge: 'Criteria',
             title: fn.replace(/\.(js|json)$/, ''),
             subtitle: 'Criteria Rubric Bank • ' + fn
           });
@@ -1660,7 +1849,7 @@
             addCandidate({
               urn: window.LinksService.makeUrn('criteria', name + '.json'),
               type: 'criteria',
-              badge: '[CRITERIA]',
+              badge: 'Criteria',
               title: name,
               subtitle: 'Criteria Rubric Preset (Grade Sheet)'
             });
@@ -1681,7 +1870,7 @@
       addCandidate({
         urn: window.LinksService.makeUrn('scale', sc.key),
         type: 'scales',
-        badge: '[SCALE]',
+        badge: 'Scale',
         title: sc.title,
         subtitle: sc.subtitle
       });
@@ -1692,7 +1881,7 @@
         addCandidate({
           urn: window.LinksService.makeUrn('scale', m.key),
           type: 'scales',
-          badge: '[SCALE]',
+          badge: 'Scale',
           title: m.label || m.key,
           subtitle: 'Grading Scale Model • ' + (m.minGrade || 1) + '–' + (m.maxGrade || 6)
         });
@@ -1708,7 +1897,7 @@
           addCandidate({
             urn: window.LinksService.makeUrn('scale', sfn),
             type: 'scales',
-            badge: '[SCALE]',
+            badge: 'Scale',
             title: sfn.replace(/\.(js|json)$/, ''),
             subtitle: 'Scale Model Bank • ' + sfn
           });
@@ -1737,7 +1926,7 @@
           addCandidate({
             urn: window.LinksService.makeUrn('test', tFn),
             type: 'tests',
-            badge: '[TEST]',
+            badge: 'Test',
             title: tTitle,
             subtitle: 'Test Creator • ' + tFn
           });
@@ -1757,7 +1946,7 @@
             addCandidate({
               urn: window.LinksService.makeUrn('test', fn),
               type: 'tests',
-              badge: '[TEST]',
+              badge: 'Test',
               title: t.title || fn.replace(/^test_/, '').replace(/\.json$/, '').replace(/_/g, ' '),
               subtitle: 'Test Creator • ' + (t.subject || t.classId || 'Test') + (t.totalPoints ? ' • ' + t.totalPoints + ' pts' : '')
             });
@@ -1786,7 +1975,7 @@
           addCandidate({
             urn: window.LinksService.makeUrn('board', rel),
             type: 'board',
-            badge: '[BOARD]',
+            badge: 'Board',
             title: leaf.replace(/\.(json|js|cstz|zip)$/i, ''),
             subtitle: 'Board Mindmap Session • ' + rel
           });
@@ -1809,7 +1998,7 @@
             addCandidate({
               urn: nUrn,
               type: 'board',
-              badge: '[BOARD NODE]',
+              badge: 'Board Node',
               title: wText,
               subtitle: 'Board Word Node • ' + bn.id + ' (' + curBoardFileName.replace(/\.(json|js|cstz)$/, '') + ')'
             });
@@ -1832,7 +2021,7 @@
             addCandidate({
               urn: noteUrn,
               type: 'board',
-              badge: '[BOARD NOTE]',
+              badge: 'Board Note',
               title: noteTitle,
               subtitle: 'Board Sticky Note • ' + note.id + ' (' + curBoardFileName.replace(/\.(json|js|cstz)$/, '') + ')'
             });
@@ -1853,7 +2042,7 @@
             addCandidate({
               urn: grpUrn,
               type: 'board',
-              badge: '[BOARD GROUP]',
+              badge: 'Board Group',
               title: grpTitle,
               subtitle: 'Board Mindmap Group • ' + grp.id + ' (' + curBoardFileName.replace(/\.(json|js|cstz)$/, '') + ')'
             });
@@ -1875,7 +2064,7 @@
             addCandidate({
               urn: shpUrn,
               type: 'board',
-              badge: '[BOARD SHAPE]',
+              badge: 'Board Shape',
               title: shpLabel,
               subtitle: 'Board ' + shpType + ' • ' + shp.id + ' (' + curBoardFileName.replace(/\.(json|js|cstz)$/, '') + ')'
             });
@@ -1892,7 +2081,7 @@
         addCandidate({
           urn: window.LinksService.makeUrn('lesson', lpId),
           type: 'lessons',
-          badge: '[LESSON]',
+          badge: 'Lesson',
           title: lp.title || lpId,
           subtitle: 'Lesson Plan • ' + (lp.date || '') + (lp.classId ? ' • ' + lp.classId : '')
         });
@@ -1911,7 +2100,7 @@
           addCandidate({
             urn: window.LinksService.makeUrn('lesson', lpId),
             type: 'lessons',
-            badge: '[LESSON]',
+            badge: 'Lesson',
             title: lpTitle,
             subtitle: 'Lesson Plan • ' + lfn
           });
@@ -1937,7 +2126,7 @@
       addCandidate({
         urn: urn,
         type: 'planner',
-        badge: '[PLANNER]',
+        badge: 'Planner',
         title: tLabel + ' (' + clsTxt + ')',
         subtitle: 'Planner Slot • ' + (e.date || '') + (e.time ? ' ' + e.time : '') + ' • ' + (e.type || 'lesson')
       });
@@ -1976,7 +2165,7 @@
           addCandidate({
             urn: window.LinksService.makeUrn('wordbank', fn),
             type: 'wordbank',
-            badge: '[WORDBANK]',
+            badge: 'Wordbank',
             title: fn.replace(/\.(js|json)$/, ''),
             subtitle: 'Vocabulary Wordbank • ' + fn
           });
@@ -1994,7 +2183,7 @@
           addCandidate({
             urn: window.LinksService.makeUrn('wordbank', wfn),
             type: 'wordbank',
-            badge: '[WORDBANK]',
+            badge: 'Wordbank',
             title: wfn.replace(/\.(js|json)$/, ''),
             subtitle: 'Vocabulary Wordbank • ' + wfn
           });
@@ -2025,7 +2214,7 @@
             addCandidate({
               urn: window.LinksService.makeUrn('wordbank', encodeURIComponent(String(w).toLowerCase())),
               type: 'wordbank',
-              badge: '[WORD]',
+              badge: 'Word',
               title: String(w),
               subtitle: 'Custom Wordbank Entry'
             });
@@ -2045,7 +2234,7 @@
           addCandidate({
             urn: window.LinksService.makeUrn('doc', 'docEditorTemplates/' + tfn),
             type: 'docs',
-            badge: '[TEMPLATE]',
+            badge: 'Template',
             title: tfn,
             subtitle: 'Document Template • ' + tfn
           });
@@ -2064,7 +2253,7 @@
           addCandidate({
             urn: window.LinksService.makeUrn('doc', 'user/custom-data/' + rp.replace(/\\/g, '/')),
             type: 'docs',
-            badge: '[FILE]',
+            badge: 'File',
             title: fn,
             subtitle: 'Custom Data File • ' + rp
           });
@@ -2074,17 +2263,17 @@
 
     // 11. Additional Databases (Quotes, Dictations, Grammar, Gapfill, Errors, Sentences, Stories, Quizzes, Exercises, Phases, Chips)
     var dbTargets = [
-      { target: 'customQuotes', type: 'quotebank', badge: '[QUOTE]', label: 'Quotes Bank' },
-      { target: 'customDictations', type: 'dictation', badge: '[DICTATION]', label: 'Dictations Bank' },
-      { target: 'customGrammarbanks', type: 'grammarbank', badge: '[GRAMMAR]', label: 'Grammar Bank' },
-      { target: 'customGapfillbanks', type: 'gapfillbank', badge: '[GAP-FILL]', label: 'Gap-Fill Bank' },
-      { target: 'customErrorbanks', type: 'errorbank', badge: '[ERROR BANK]', label: 'Error Correction Bank' },
-      { target: 'customSentences', type: 'sentencebank', badge: '[SENTENCE]', label: 'Sentences Bank' },
-      { target: 'customStorybanks', type: 'storybank', badge: '[STORY]', label: 'Stories Bank' },
-      { target: 'customQuizzes', type: 'quiz', badge: '[QUIZ]', label: 'Quiz Bank' },
-      { target: 'customExercises', type: 'testbank', badge: '[TEST BANK]', label: 'Exercises Bank' },
-      { target: 'customPhases', type: 'phase', badge: '[PHASE]', label: 'Lesson Phases Bank' },
-      { target: 'customChips', type: 'chip', badge: '[CHIP]', label: 'Observation Chips' }
+      { target: 'customQuotes', type: 'quotebank', badge: 'Quote', label: 'Quotes Bank' },
+      { target: 'customDictations', type: 'dictation', badge: 'Dictation', label: 'Dictations Bank' },
+      { target: 'customGrammarbanks', type: 'grammarbank', badge: 'Grammar', label: 'Grammar Bank' },
+      { target: 'customGapfillbanks', type: 'gapfillbank', badge: 'Gap-Fill', label: 'Gap-Fill Bank' },
+      { target: 'customErrorbanks', type: 'errorbank', badge: 'Error Bank', label: 'Error Correction Bank' },
+      { target: 'customSentences', type: 'sentencebank', badge: 'Sentence', label: 'Sentences Bank' },
+      { target: 'customStorybanks', type: 'storybank', badge: 'Story', label: 'Stories Bank' },
+      { target: 'customQuizzes', type: 'quiz', badge: 'Quiz', label: 'Quiz Bank' },
+      { target: 'customExercises', type: 'testbank', badge: 'Test Bank', label: 'Exercises Bank' },
+      { target: 'customPhases', type: 'phase', badge: 'Phase', label: 'Lesson Phases Bank' },
+      { target: 'customChips', type: 'chip', badge: 'Chip', label: 'Observation Chips' }
     ];
 
     for (var dbi = 0; dbi < dbTargets.length; dbi++) {
@@ -2158,14 +2347,14 @@
       candidateStudentId = item.id;
     }
     var candDossierBtn = candidateStudentId
-      ? '<button type="button" class="cmt-lm-btn" id="btn-cand-dossier" style="background:#e2c96e;font-weight:800;margin-right:4px;" title="' + t('lmStudentDossier', '360° Academic Dossier') + '"><img src="' + iconSrc + '" class="btn-icon" alt="" style="width:12px;height:12px;vertical-align:-1px;margin-right:2px;" />[360° DOSSIER]</button>'
+      ? '<button type="button" class="cmt-lm-btn" id="btn-cand-dossier" style="background:#e2c96e;font-weight:800;margin-right:4px;" title="' + t('lmStudentDossier', '360° Academic Dossier') + '"><img src="' + iconSrc + '" class="btn-icon" alt="" style="width:12px;height:12px;vertical-align:-1px;margin-right:2px;" />Dossier</button>'
       : '';
 
     row.innerHTML =
       '<div class="cmt-lm-link-info">' +
         '<div class="cmt-lm-link-title-line">' +
           (isAlreadyLinked ? '<img src="' + iconSrc + '" class="cmt-lm-ref-icon" alt="" />' : '') +
-          '<span class="cmt-lm-badge">' + escapeHtml(item.badge) + '</span>' +
+          '<span class="cmt-lm-badge">' + escapeHtml(stripBrackets(item.badge)) + '</span>' +
           '<span class="cmt-lm-link-title">' + escapeHtml(displayTitle) + '</span>' +
         '</div>' +
         '<span class="cmt-lm-link-sub">' + escapeHtml(item.subtitle) + '</span>' +
@@ -2173,8 +2362,8 @@
       '<div style="display:flex;align-items:center;gap:4px;">' +
         candDossierBtn +
         (isAlreadyLinked
-          ? '<button type="button" class="cmt-lm-btn" disabled style="opacity:0.6;cursor:default;"><img src="' + iconSrc + '" class="btn-icon" alt="" style="width:12px;height:12px;vertical-align:-1px;margin-right:4px;" />[CONNECTED]</button>'
-          : '<button type="button" class="cmt-lm-btn primary cmt-lm-btn-connect"><img src="' + iconSrc + '" class="btn-icon" alt="" style="width:12px;height:12px;vertical-align:-1px;margin-right:4px;" />[CONNECT]</button>') +
+          ? '<button type="button" class="cmt-lm-btn" disabled style="opacity:0.6;cursor:default;"><img src="' + iconSrc + '" class="btn-icon" alt="" style="width:12px;height:12px;vertical-align:-1px;margin-right:4px;" />Connected</button>'
+          : '<button type="button" class="cmt-lm-btn primary cmt-lm-btn-connect"><img src="' + iconSrc + '" class="btn-icon" alt="" style="width:12px;height:12px;vertical-align:-1px;margin-right:4px;" />Connect</button>') +
       '</div>';
 
     var cdBtn = row.querySelector('#btn-cand-dossier');
@@ -2239,53 +2428,108 @@
       ? window.LinksService.canonicalizeUrn(_currentOpts.urn)
       : (_currentOpts ? _currentOpts.urn : '');
 
-    _currentFilteredCandidates = _cachedCandidates.filter(function(item) {
-      var cItemUrn = window.LinksService ? window.LinksService.canonicalizeUrn(item.urn) : item.urn;
-      if (cOptUrn && cItemUrn === cOptUrn) return false; // Don't link to self
-      if (!matchesCategory(item.type, _activeCategory, item.urn)) return false;
-      if (tokens.length) {
-        var itemText = ((item.title || '') + ' ' + (item.subtitle || '') + ' ' + (item.badge || '') + ' ' + (item.urn || '')).toLowerCase();
-        for (var ti = 0; ti < tokens.length; ti++) {
-          if (!itemText.includes(tokens[ti])) return false;
+    var useCtxFilter = _contextFilterEnabled && hasContextHints(_contextHints);
+
+    // Render Context Filter Bar
+    var ctxBar = document.getElementById('cmt-lm-context-bar');
+    if (ctxBar) {
+      if (hasContextHints(_contextHints)) {
+        var labelHtml = _contextHints.labels.slice(0, 4).map(function(lb) {
+          return '<span class="cmt-lm-ctx-pill">' + escapeHtml(lb) + '</span>';
+        }).join('');
+        ctxBar.style.display = 'flex';
+        ctxBar.innerHTML =
+          '<div class="cmt-lm-ctx-left">' +
+            '<span class="cmt-lm-ctx-label">' + (useCtxFilter ? 'Filtered by context:' : 'Context available:') + '</span>' +
+            labelHtml +
+          '</div>' +
+          '<button type="button" class="cmt-lm-ctx-toggle" id="cmt-lm-btn-toggle-ctx">' +
+            (useCtxFilter ? 'Show all items' : 'Filter by class & year') +
+          '</button>';
+        var tBtn = ctxBar.querySelector('#cmt-lm-btn-toggle-ctx');
+        if (tBtn) {
+          tBtn.addEventListener('click', function() {
+            _contextFilterTouched = true;
+            _contextFilterEnabled = !_contextFilterEnabled;
+            _candidatePageOffset = _candidatePageSize;
+            renderCandidates();
+          });
         }
+      } else {
+        ctxBar.style.display = 'none';
       }
+    }
+
+    function matchesSearch(item) {
+      if (!tokens.length) return true;
+      var itemText = ((item.title || '') + ' ' + (item.subtitle || '') + ' ' + (item.badge || '') + ' ' + (item.urn || '')).toLowerCase();
+      for (var ti = 0; ti < tokens.length; ti++) {
+        if (!itemText.includes(tokens[ti])) return false;
+      }
+      return true;
+    }
+
+    var pool = _cachedCandidates.filter(function(item) {
+      var cItemUrn = window.LinksService ? window.LinksService.canonicalizeUrn(item.urn) : item.urn;
+      if (cOptUrn && cItemUrn === cOptUrn) return false;
+      if (!matchesSearch(item)) return false;
       return true;
     });
 
-    // Check count of matches across ALL categories if active category != 'all'
-    var allCategoryMatchesCount = 0;
-    if (_activeCategory !== 'all') {
-      allCategoryMatchesCount = _cachedCandidates.filter(function(item) {
-        var cItemUrn = window.LinksService ? window.LinksService.canonicalizeUrn(item.urn) : item.urn;
-        if (cOptUrn && cItemUrn === cOptUrn) return false;
-        if (tokens.length) {
-          var itemText = ((item.title || '') + ' ' + (item.subtitle || '') + ' ' + (item.badge || '') + ' ' + (item.urn || '')).toLowerCase();
-          for (var ti = 0; ti < tokens.length; ti++) {
-            if (!itemText.includes(tokens[ti])) return false;
-          }
-        }
-        return true;
-      }).length;
+    // Update tab counts in-place based on active context filter
+    var tabBtns = document.querySelectorAll('#cmt-lm-category-tabs .cmt-lm-tab-btn');
+    tabBtns.forEach(function(btn) {
+      var cat = btn.getAttribute('data-cat') || 'all';
+      var baseLabel = btn.getAttribute('data-label') || stripBrackets(btn.textContent);
+      if (!btn.getAttribute('data-label')) btn.setAttribute('data-label', baseLabel);
+      var cnt = 0;
+      for (var i = 0; i < pool.length; i++) {
+        var it = pool[i];
+        if (useCtxFilter && scoreCandidateContext(it, _contextHints) === 0) continue;
+        if (cat === 'all' || matchesCategory(it.type, cat, it.urn)) cnt++;
+      }
+      btn.textContent = baseLabel + (cnt > 0 ? ' (' + cnt + ')' : '');
+      btn.classList.toggle('is-empty', useCtxFilter && cnt === 0 && cat !== 'all');
+    });
+
+    var categoryMatchesNoCtx = pool.filter(function(item) {
+      return matchesCategory(item.type, _activeCategory, item.urn);
+    });
+
+    _currentFilteredCandidates = categoryMatchesNoCtx.filter(function(item) {
+      if (useCtxFilter && scoreCandidateContext(item, _contextHints) === 0) return false;
+      return true;
+    });
+
+    // Sort matching context higher (class match > year match > level match)
+    if (hasContextHints(_contextHints)) {
+      _currentFilteredCandidates.sort(function(a, b) {
+        return scoreCandidateContext(b, _contextHints) - scoreCandidateContext(a, _contextHints);
+      });
     }
+
+    // Check count of matches across ALL categories if active category != 'all'
+    var allCategoryMatchesCount = pool.filter(function(item) {
+      return !useCtxFilter || scoreCandidateContext(item, _contextHints) > 0;
+    }).length;
 
     // Update Status Bar
     var statusBar = document.getElementById('cmt-lm-search-status-bar');
     if (statusBar) {
       var statusHtml = '';
       var totalFiltered = _currentFilteredCandidates.length;
-      var totalLoaded = _cachedCandidates.length;
+      var totalNoCtx = categoryMatchesNoCtx.length;
+      var catName = _activeCategory === 'all' ? 'all categories' : _activeCategory;
 
       if (tokens.length) {
-        statusHtml = '<span class="cmt-lm-status-text">FOUND ' + totalFiltered + ' MATCH' + (totalFiltered === 1 ? '' : 'ES') + ' IN [' + _activeCategory.toUpperCase() + ']</span>';
+        statusHtml = '<span class="cmt-lm-status-text">' + totalFiltered + ' match' + (totalFiltered === 1 ? '' : 'es') + ' in ' + escapeHtml(catName) + '</span>';
         if (_activeCategory !== 'all' && allCategoryMatchesCount > totalFiltered) {
-          statusHtml += '<button type="button" class="cmt-lm-btn-switch-all" id="cmt-lm-btn-switch-all">[SEARCH ALL CATEGORIES (' + allCategoryMatchesCount + ' FOUND)]</button>';
+          statusHtml += '<button type="button" class="cmt-lm-btn-switch-all" id="cmt-lm-btn-switch-all">Search all categories (' + allCategoryMatchesCount + ')</button>';
         }
+      } else if (_activeCategory === 'all') {
+        statusHtml = '<span class="cmt-lm-status-text">' + totalFiltered + ' item' + (totalFiltered === 1 ? '' : 's') + (useCtxFilter ? ' matching context (' + pool.length + ' total)' : ' available') + '</span>';
       } else {
-        if (_activeCategory === 'all') {
-          statusHtml = '<span class="cmt-lm-status-text">ALL ' + totalFiltered + ' ITEMS AVAILABLE</span>';
-        } else {
-          statusHtml = '<span class="cmt-lm-status-text">' + totalFiltered + ' ITEMS IN [' + _activeCategory.toUpperCase() + '] (' + totalLoaded + ' TOTAL)</span>';
-        }
+        statusHtml = '<span class="cmt-lm-status-text">' + totalFiltered + ' item' + (totalFiltered === 1 ? '' : 's') + ' in ' + escapeHtml(catName) + (useCtxFilter && totalNoCtx > totalFiltered ? ' (' + totalNoCtx + ' total)' : '') + '</span>';
       }
       statusBar.innerHTML = statusHtml;
       statusBar.style.display = 'flex';
@@ -2301,14 +2545,29 @@
     container.innerHTML = '';
     if (!_currentFilteredCandidates.length) {
       var emptyMsg = tokens.length
-        ? 'No items match your search in [' + _activeCategory.toUpperCase() + '].'
-        : 'No items found in [' + _activeCategory.toUpperCase() + '].';
+        ? 'No items match your search in ' + escapeHtml(_activeCategory) + '.'
+        : (useCtxFilter
+          ? 'No ' + escapeHtml(_activeCategory === 'all' ? 'items' : _activeCategory) + ' linked to this class / year.'
+          : 'No items found in ' + escapeHtml(_activeCategory) + '.');
 
-      if (_activeCategory !== 'all' && allCategoryMatchesCount > 0) {
-        emptyMsg += '<br><br><button type="button" class="cmt-lm-btn primary" id="cmt-lm-empty-switch-all">[SEARCH ALL CATEGORIES (' + allCategoryMatchesCount + ' MATCH' + (allCategoryMatchesCount === 1 ? '' : 'ES') + ')]</button>';
+      var btnsHtml = '';
+      if (useCtxFilter && categoryMatchesNoCtx.length > 0) {
+        btnsHtml += '<button type="button" class="cmt-lm-btn primary" id="cmt-lm-empty-show-all-ctx">Show all ' + categoryMatchesNoCtx.length + ' item' + (categoryMatchesNoCtx.length === 1 ? '' : 's') + '</button>';
       }
+      if (_activeCategory !== 'all' && allCategoryMatchesCount > 0) {
+        btnsHtml += ' <button type="button" class="cmt-lm-btn" id="cmt-lm-empty-switch-all">Search all categories (' + allCategoryMatchesCount + ')</button>';
+      }
+      if (btnsHtml) emptyMsg += '<br><br>' + btnsHtml;
       container.innerHTML = '<div class="cmt-lm-empty">' + emptyMsg + '</div>';
 
+      var showAllCtxBtn = container.querySelector('#cmt-lm-empty-show-all-ctx');
+      if (showAllCtxBtn) {
+        showAllCtxBtn.addEventListener('click', function() {
+          _contextFilterTouched = true;
+          _contextFilterEnabled = false;
+          renderCandidates();
+        });
+      }
       var emptySwitchBtn = container.querySelector('#cmt-lm-empty-switch-all');
       if (emptySwitchBtn) {
         emptySwitchBtn.addEventListener('click', function() {
@@ -2330,8 +2589,8 @@
       loadMoreRow.innerHTML =
         '<span class="cmt-lm-load-info">Showing ' + renderedSlice.length + ' of ' + _currentFilteredCandidates.length + ' items</span>' +
         '<div class="cmt-lm-load-btns">' +
-          '<button type="button" class="cmt-lm-btn" id="cmt-lm-btn-load-more">[LOAD MORE (+' + _candidatePageSize + ')]</button>' +
-          '<button type="button" class="cmt-lm-btn primary" id="cmt-lm-btn-show-all">[SHOW ALL (' + _currentFilteredCandidates.length + ')]</button>' +
+          '<button type="button" class="cmt-lm-btn" id="cmt-lm-btn-load-more">Load more (+' + _candidatePageSize + ')</button>' +
+          '<button type="button" class="cmt-lm-btn primary" id="cmt-lm-btn-show-all">Show all (' + _currentFilteredCandidates.length + ')</button>' +
         '</div>';
 
       var btnLoadMore = loadMoreRow.querySelector('#cmt-lm-btn-load-more');
@@ -3595,7 +3854,7 @@
             '<input type="checkbox" id="cmt-dos-pdf-chk-evals" checked />' +
             '<span>' + (t('lmDossierPdfSecEvals', 'Evaluations & Grade Sheet Assessments') || 'Evaluations & Grade Sheet Assessments') + ' <span class="cmt-lm-badge" style="background:#5b8fcc;color:#fff;font-size:0.62rem;">' + evals.length + '</span></span>' +
           '</label>' +
-          '<span class="cmt-dossier-sec-chevron" style="font-size:0.7rem;">▼</span>' +
+          '<span class="cmt-dossier-sec-chevron" aria-hidden="true"></span>' +
         '</div>' +
         '<div class="cmt-dos-pdf-sub-options" id="cmt-dos-pdf-evals-sub">' +
           '<div class="cmt-dos-pdf-radios">' +
@@ -3630,7 +3889,7 @@
             '<input type="checkbox" id="cmt-dos-pdf-chk-comps" checked />' +
             '<span>' + (t('lmGroupCompetences', 'Curriculum Competences & Rubrics') || 'Curriculum Competences & Rubrics') + ' <span class="cmt-lm-badge" style="background:#6abf8e;color:#111;font-size:0.62rem;">' + comps.length + '</span></span>' +
           '</label>' +
-          '<span class="cmt-dossier-sec-chevron" style="font-size:0.7rem;">▼</span>' +
+          '<span class="cmt-dossier-sec-chevron" aria-hidden="true"></span>' +
         '</div>' +
         '<div class="cmt-dos-pdf-sub-options" id="cmt-dos-comps-sub">' +
           '<input type="text" class="cmt-dos-filter-input" id="cmt-dos-filter-comps" placeholder="' + (t('lmDossierFilterCompetences', 'Filter competences...') || 'Filter competences...') + '" />' +
@@ -3654,7 +3913,7 @@
             '<input type="checkbox" id="cmt-dos-pdf-chk-lessons" checked />' +
             '<span>' + (t('lmDossierDeliveredLessons', 'Delivered Lesson Plans & Timetable') || 'Delivered Lesson Plans & Timetable') + ' <span class="cmt-lm-badge" style="background:#e2c96e;color:#111;font-size:0.62rem;">' + lessons.length + '</span></span>' +
           '</label>' +
-          '<span class="cmt-dossier-sec-chevron" style="font-size:0.7rem;">▼</span>' +
+          '<span class="cmt-dossier-sec-chevron" aria-hidden="true"></span>' +
         '</div>' +
         '<div class="cmt-dos-pdf-sub-options" id="cmt-dos-lessons-sub">' +
           '<input type="text" class="cmt-dos-filter-input" id="cmt-dos-filter-lessons" placeholder="' + (t('lmDossierFilterLessons', 'Filter lessons...') || 'Filter lessons...') + '" />' +
@@ -3678,7 +3937,7 @@
             '<input type="checkbox" id="cmt-dos-pdf-chk-docs" checked />' +
             '<span>' + (t('lmDossierDocAttachments', 'Attached Documents & Work Submissions') || 'Attached Documents & Work Submissions') + ' <span class="cmt-lm-badge" style="background:#8b7cc2;color:#fff;font-size:0.62rem;">' + docs.length + '</span></span>' +
           '</label>' +
-          '<span class="cmt-dossier-sec-chevron" style="font-size:0.7rem;">▼</span>' +
+          '<span class="cmt-dossier-sec-chevron" aria-hidden="true"></span>' +
         '</div>' +
         '<div class="cmt-dos-pdf-sub-options" id="cmt-dos-docs-sub">' +
           '<input type="text" class="cmt-dos-filter-input" id="cmt-dos-filter-docs" placeholder="' + (t('lmDossierFilterDocs', 'Filter documents...') || 'Filter documents...') + '" />' +
@@ -3702,7 +3961,7 @@
             '<input type="checkbox" id="cmt-dos-pdf-chk-mindmaps" checked />' +
             '<span>' + (t('lmDossierLinkedDocs', 'Board Constellation Mindmaps') || 'Board Constellation Mindmaps') + ' <span class="cmt-lm-badge" style="background:#3b82f6;color:#fff;font-size:0.62rem;">' + boards.length + '</span></span>' +
           '</label>' +
-          '<span class="cmt-dossier-sec-chevron" style="font-size:0.7rem;">▼</span>' +
+          '<span class="cmt-dossier-sec-chevron" aria-hidden="true"></span>' +
         '</div>' +
         '<div class="cmt-dos-pdf-sub-options" id="cmt-dos-mindmaps-sub">' +
           '<div style="font-size:0.72rem;font-weight:800;color:#555;text-transform:uppercase;margin-bottom:2px;">' + (t('lmDossierMindmapModeLabel', 'Mindmap Inclusion Mode:') || 'Mindmap Inclusion Mode:') + '</div>' +
@@ -3731,7 +3990,7 @@
             '<input type="checkbox" id="cmt-dos-pdf-chk-participation" checked />' +
             '<span>' + (t('lmDossierPdfSecParticipation', 'Participation & Classroom Engagement') || 'Participation & Classroom Engagement') + ' <span class="cmt-lm-badge" style="background:#059669;color:#fff;font-size:0.62rem;">' + ptSessions.length + '</span></span>' +
           '</label>' +
-          '<span class="cmt-dossier-sec-chevron" style="font-size:0.7rem;">▼</span>' +
+          '<span class="cmt-dossier-sec-chevron" aria-hidden="true"></span>' +
         '</div>' +
         '<div class="cmt-dos-pdf-sub-options" id="cmt-dos-pt-sub">' +
           '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:4px;">' +
@@ -4684,7 +4943,7 @@
             '<div class="pdf-item">' +
               '<div class="pdf-item-top">' +
                 '<div class="pdf-item-left">' +
-                  '<span class="pdf-badge" style="background:#6abf8e;color:#111;">' + esc(cpItem.badge || '[COMPETENCE]') + '</span>' +
+                  '<span class="pdf-badge" style="background:#6abf8e;color:#111;">' + esc(cpItem.badge || 'Competence') + '</span>' +
                   '<span class="pdf-item-title">' + esc(cpItem.title || cpItem.urn) + '</span>' +
                 '</div>' +
               '</div>' +
@@ -4712,7 +4971,7 @@
             '<div class="pdf-item">' +
               '<div class="pdf-item-top">' +
                 '<div class="pdf-item-left">' +
-                  '<span class="pdf-badge" style="background:#e2c96e;color:#111;">' + esc(lsItem.badge || '[LESSON]') + '</span>' +
+                  '<span class="pdf-badge" style="background:#e2c96e;color:#111;">' + esc(lsItem.badge || 'Lesson') + '</span>' +
                   '<span class="pdf-item-title">' + esc(lsItem.title || lsItem.urn) + '</span>' +
                 '</div>' +
               '</div>' +
@@ -4740,7 +4999,7 @@
             '<div class="pdf-item">' +
               '<div class="pdf-item-top">' +
                 '<div class="pdf-item-left">' +
-                  '<span class="pdf-badge" style="background:#8b7cc2;color:#fff;">' + esc(docItem.badge || '[DOC]') + '</span>' +
+                  '<span class="pdf-badge" style="background:#8b7cc2;color:#fff;">' + esc(docItem.badge || 'Doc') + '</span>' +
                   '<span class="pdf-item-title">' + esc(docItem.title || docItem.urn) + '</span>' +
                 '</div>' +
               '</div>' +
@@ -4811,8 +5070,8 @@
           '<div class="pdf-sec-list">';
 
       if (options.includePtSummary !== false) {
-        var trendSymbol = pt.trend === 'up' ? '↑ ' + (t('lmDossierTrendImproving', 'Improving') || 'Improving') :
-                         (pt.trend === 'down' ? '↓ ' + (t('lmDossierTrendDeclining', 'Declining') || 'Declining') :
+        var trendSymbol = pt.trend === 'up' ? '' + (t('lmDossierTrendImproving', 'Improving') || 'Improving') :
+                         (pt.trend === 'down' ? '' + (t('lmDossierTrendDeclining', 'Declining') || 'Declining') :
                          '→ ' + (t('lmDossierTrendStable', 'Stable') || 'Stable'));
         var trendColor = pt.trend === 'up' ? '#166534' : (pt.trend === 'down' ? '#991b1b' : '#334155');
         var attRate = (pt.attendanceRate != null ? pt.attendanceRate : 0);
@@ -5407,7 +5666,7 @@
     html +=
       '<div class="cmt-dossier-sec">' +
         '<div class="cmt-dossier-sec-hdr">' +
-          '<span class="cmt-dossier-sec-title"><span class="cmt-dossier-sec-chevron">▼</span> <img src="' + iconSrc + '" class="cmt-lm-inline-icon" alt="" /> ' + (t('lmDossierAssessedComps', '1. EVALUATIONS & TESTS') || '1. EVALUATIONS & TESTS') + '</span>' +
+          '<span class="cmt-dossier-sec-title"><span class="cmt-dossier-sec-chevron" aria-hidden="true"></span> <img src="' + iconSrc + '" class="cmt-lm-inline-icon" alt="" /> ' + (t('lmDossierAssessedComps', '1. EVALUATIONS & TESTS') || '1. EVALUATIONS & TESTS') + '</span>' +
           '<span class="cmt-dossier-sec-count">' + sortedEvals.length + '</span>' +
         '</div>';
 
@@ -5507,7 +5766,7 @@
             '<div class="cmt-dossier-item-actions">' +
               '<button type="button" class="cmt-lm-btn primary cmt-dos-btn-open" data-urn="' + esc(evItem.urn) + '" title="' + esc(t('lmDossierOpenInGs', 'Open in Grade Sheet') || 'Open in Grade Sheet') + '">' +
                 (isGsTest ? ('<img src="' + gsIcon + '" class="btn-icon" alt="" style="width:11px;height:11px;vertical-align:-1px;margin-right:3px;" />') : '') +
-                t('lmOpen', '[OPEN]') +
+                t('lmOpen', 'Open') +
               '</button>' +
             '</div>' +
           '</div>';
@@ -5519,7 +5778,7 @@
     html +=
       '<div class="cmt-dossier-sec">' +
         '<div class="cmt-dossier-sec-hdr">' +
-          '<span class="cmt-dossier-sec-title"><span class="cmt-dossier-sec-chevron">▼</span> <img src="' + iconSrc + '" class="cmt-lm-inline-icon" alt="" /> ' + t('lmGroupCompetences', '2. CURRICULUM COMPETENCES & RUBRICS') + '</span>' +
+          '<span class="cmt-dossier-sec-title"><span class="cmt-dossier-sec-chevron" aria-hidden="true"></span> <img src="' + iconSrc + '" class="cmt-lm-inline-icon" alt="" /> ' + t('lmGroupCompetences', '2. CURRICULUM COMPETENCES & RUBRICS') + '</span>' +
           '<span class="cmt-dossier-sec-count">' + sortedComps.length + '</span>' +
         '</div>' +
         '<div class="cmt-dossier-sec-list">';
@@ -5531,13 +5790,13 @@
           '<div class="cmt-dossier-item">' +
             '<div class="cmt-dossier-item-info">' +
               '<div class="cmt-dossier-item-top">' +
-                '<span class="cmt-lm-badge" style="background:#6abf8e;color:#111;">' + esc(cpItem.badge || '[COMPETENCE]') + '</span>' +
+                '<span class="cmt-lm-badge" style="background:#6abf8e;color:#111;">' + esc(cpItem.badge || 'Competence') + '</span>' +
                 '<span class="cmt-dossier-item-title">' + esc(cpItem.title || cpItem.urn) + '</span>' +
               '</div>' +
               (cpItem.subtitle ? '<span class="cmt-dossier-item-sub">' + esc(cpItem.subtitle) + '</span>' : '') +
             '</div>' +
             '<div class="cmt-dossier-item-actions">' +
-              '<button type="button" class="cmt-lm-btn primary cmt-dos-btn-open" data-urn="' + esc(cpItem.urn) + '">' + t('lmOpen', '[OPEN]') + '</button>' +
+              '<button type="button" class="cmt-lm-btn primary cmt-dos-btn-open" data-urn="' + esc(cpItem.urn) + '">' + t('lmOpen', 'Open') + '</button>' +
             '</div>' +
           '</div>';
       });
@@ -5548,7 +5807,7 @@
     html +=
       '<div class="cmt-dossier-sec">' +
         '<div class="cmt-dossier-sec-hdr">' +
-          '<span class="cmt-dossier-sec-title"><span class="cmt-dossier-sec-chevron">▼</span> <img src="' + iconSrc + '" class="cmt-lm-inline-icon" alt="" /> ' + t('lmDossierDeliveredLessons', '3. DELIVERED LESSON PLANS & TIMETABLE') + '</span>' +
+          '<span class="cmt-dossier-sec-title"><span class="cmt-dossier-sec-chevron" aria-hidden="true"></span> <img src="' + iconSrc + '" class="cmt-lm-inline-icon" alt="" /> ' + t('lmDossierDeliveredLessons', '3. DELIVERED LESSON PLANS & TIMETABLE') + '</span>' +
           '<span class="cmt-dossier-sec-count">' + sortedLessons.length + '</span>' +
         '</div>' +
         '<div class="cmt-dossier-sec-list">';
@@ -5560,13 +5819,13 @@
           '<div class="cmt-dossier-item">' +
             '<div class="cmt-dossier-item-info">' +
               '<div class="cmt-dossier-item-top">' +
-                '<span class="cmt-lm-badge" style="background:#e2c96e;color:#111;">' + esc(lsItem.badge || '[LESSON]') + '</span>' +
+                '<span class="cmt-lm-badge" style="background:#e2c96e;color:#111;">' + esc(lsItem.badge || 'Lesson') + '</span>' +
                 '<span class="cmt-dossier-item-title">' + esc(lsItem.title || lsItem.urn) + '</span>' +
               '</div>' +
               (lsItem.subtitle ? '<span class="cmt-dossier-item-sub">' + esc(lsItem.subtitle) + '</span>' : '') +
             '</div>' +
             '<div class="cmt-dossier-item-actions">' +
-              '<button type="button" class="cmt-lm-btn primary cmt-dos-btn-open" data-urn="' + esc(lsItem.urn) + '">' + t('lmOpen', '[OPEN]') + '</button>' +
+              '<button type="button" class="cmt-lm-btn primary cmt-dos-btn-open" data-urn="' + esc(lsItem.urn) + '">' + t('lmOpen', 'Open') + '</button>' +
             '</div>' +
           '</div>';
       });
@@ -5577,7 +5836,7 @@
     html +=
       '<div class="cmt-dossier-sec">' +
         '<div class="cmt-dossier-sec-hdr">' +
-          '<span class="cmt-dossier-sec-title"><span class="cmt-dossier-sec-chevron">▼</span> <img src="' + iconSrc + '" class="cmt-lm-inline-icon" alt="" /> ' + (t('lmDossierLinkedDocs', '4. LINKED DOCUMENTS, HANDOUTS & MINDMAPS') || '4. LINKED DOCUMENTS, HANDOUTS & MINDMAPS') + '</span>' +
+          '<span class="cmt-dossier-sec-title"><span class="cmt-dossier-sec-chevron" aria-hidden="true"></span> <img src="' + iconSrc + '" class="cmt-lm-inline-icon" alt="" /> ' + (t('lmDossierLinkedDocs', '4. LINKED DOCUMENTS, HANDOUTS & MINDMAPS') || '4. LINKED DOCUMENTS, HANDOUTS & MINDMAPS') + '</span>' +
           '<span class="cmt-dossier-sec-count">' + sortedWork.length + '</span>' +
         '</div>' +
         '<div class="cmt-dossier-sec-list">';
@@ -5598,14 +5857,14 @@
           '<div class="cmt-dossier-item">' +
             '<div class="cmt-dossier-item-info">' +
               '<div class="cmt-dossier-item-top">' +
-                '<span class="cmt-lm-badge" style="background:' + badgeBg + ';color:' + badgeColor + ';">' + esc(docItem.badge || '[DOC]') + '</span>' +
+                '<span class="cmt-lm-badge" style="background:' + badgeBg + ';color:' + badgeColor + ';">' + esc(docItem.badge || 'Doc') + '</span>' +
                 '<span class="cmt-dossier-item-title">' + esc(docItem.title || docItem.urn) + '</span>' +
               '</div>' +
               (docItem.subtitle ? '<span class="cmt-dossier-item-sub">' + esc(docItem.subtitle) + '</span>' : '') +
             '</div>' +
             '<div class="cmt-dossier-item-actions">' +
-              (isFile ? '<button type="button" class="cmt-lm-btn cmt-dos-btn-prev" data-urn="' + esc(docItem.urn) + '" data-title="' + esc(docItem.title || '') + '">' + t('lmPreview', '[PREVIEW]') + '</button>' : '') +
-              '<button type="button" class="cmt-lm-btn primary cmt-dos-btn-open" data-urn="' + esc(docItem.urn) + '">' + t('lmOpen', '[OPEN]') + '</button>' +
+              (isFile ? '<button type="button" class="cmt-lm-btn cmt-dos-btn-prev" data-urn="' + esc(docItem.urn) + '" data-title="' + esc(docItem.title || '') + '">' + t('lmPreview', 'Preview') + '</button>' : '') +
+              '<button type="button" class="cmt-lm-btn primary cmt-dos-btn-open" data-urn="' + esc(docItem.urn) + '">' + t('lmOpen', 'Open') + '</button>' +
             '</div>' +
           '</div>';
       });
@@ -5616,15 +5875,15 @@
     var isSubPage = typeof window !== 'undefined' && window.location.pathname.includes('/pages/');
     var ptIcon = (isSubPage ? '../' : '') + 'assets/icons/participation-tracker.svg';
     var hasPtData = pt.totalSessions > 0 || sortedPtSessions.length > 0;
-    var trendSymbol = pt.trend === 'up' ? '↑ ' + (t('lmDossierTrendImproving', 'Improving') || 'Improving') :
-                     (pt.trend === 'down' ? '↓ ' + (t('lmDossierTrendDeclining', 'Declining') || 'Declining') :
+    var trendSymbol = pt.trend === 'up' ? '' + (t('lmDossierTrendImproving', 'Improving') || 'Improving') :
+                     (pt.trend === 'down' ? '' + (t('lmDossierTrendDeclining', 'Declining') || 'Declining') :
                      '→ ' + (t('lmDossierTrendStable', 'Stable') || 'Stable'));
     var trendClass = pt.trend === 'up' ? 'green' : (pt.trend === 'down' ? 'red' : 'neutral');
 
     html +=
       '<div class="cmt-dossier-sec">' +
         '<div class="cmt-dossier-sec-hdr">' +
-          '<span class="cmt-dossier-sec-title"><span class="cmt-dossier-sec-chevron">▼</span> <img src="' + ptIcon + '" class="cmt-lm-inline-icon" alt="" /> ' + (t('lmDossierSecParticipation', '5. PARTICIPATION & CLASSROOM ENGAGEMENT') || '5. PARTICIPATION & CLASSROOM ENGAGEMENT') + '</span>' +
+          '<span class="cmt-dossier-sec-title"><span class="cmt-dossier-sec-chevron" aria-hidden="true"></span> <img src="' + ptIcon + '" class="cmt-lm-inline-icon" alt="" /> ' + (t('lmDossierSecParticipation', '5. PARTICIPATION & CLASSROOM ENGAGEMENT') || '5. PARTICIPATION & CLASSROOM ENGAGEMENT') + '</span>' +
           '<span class="cmt-dossier-sec-count">' + sortedPtSessions.length + '</span>' +
         '</div>';
 

@@ -4,7 +4,8 @@ window.IMPORT_MODULE_QUOTE = {
   hasGroupStep: false,
   hasWbStep: true,
   target: 'customQuotes',
-  varName: 'quoteBank',
+  varName: 'customQuoteBank',
+  varNames: ['customQuoteBank', 'quoteBank'],
   filePickerLabelKey: 'importQuotePickLabel',
   fields: [
     {

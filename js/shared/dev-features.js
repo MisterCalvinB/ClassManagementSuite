@@ -25,6 +25,7 @@
     'aiReferenceBuilder',
     'aiCssStudio',
     'aiDocumentWordbank',
+    'aiImportStudio',
     'aiDistantReading',
     'boardHandwritingOcr'
   ];

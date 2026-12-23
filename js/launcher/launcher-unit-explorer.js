@@ -284,39 +284,39 @@
               '<div class="ue-dos-id-block">' +
                 '<div class="ue-dos-name-row">' +
                   '<span class="ue-dos-name">' + escHtml(item.title) + '</span>' +
-                  '<span class="ue-res-badge student">[360° DOSSIER]</span>' +
+                  '<span class="ue-res-badge student">' + escHtml(tt('ueBadgeDossier', 'Dossier')) + '</span>' +
                 '</div>' +
                 (item.subtitle ? '<div class="ue-dos-meta">' + escHtml(item.subtitle) + '</div>' : '<div class="ue-dos-meta">ID: ' + escHtml(studentId) + '</div>') +
               '</div>' +
             '</div>' +
-            '<div class="ue-dos-gpa-badge neutral" id="ue-gpa-' + escHtml(studentId) + '">' +
-              '<span class="ue-dos-gpa-val" style="font-size:0.95rem;">--</span>' +
+            '<div class="ue-dos-gpa-badge neutral" data-student-gpa="' + escHtml(studentId) + '">' +
+              '<span class="ue-dos-gpa-val">--</span>' +
               '<span class="ue-dos-gpa-lbl">GPA</span>' +
             '</div>' +
           '</div>' +
-          '<div class="ue-dos-kpi-grid" id="ue-kpi-' + escHtml(studentId) + '" style="display:none;"></div>' +
+          '<div class="ue-dos-kpi-grid" data-student-kpi="' + escHtml(studentId) + '" style="display:none;"></div>' +
           tagsHtml +
           '<div class="ue-dos-actions">' +
-            '<button type="button" class="ue-dos-btn primary" id="btn-dos-view">' + escHtml(tt('ueBtnDossier', 'Open 360° Dossier')) + '</button>' +
-            '<button type="button" class="ue-dos-btn export" id="btn-dos-export">' + escHtml(tt('tcExportBtnDownload', 'Export Studio')) + '</button>' +
-            '<button type="button" class="ue-dos-btn" id="btn-dos-gradesheet">Grade Sheet</button>' +
-            '<button type="button" class="ue-dos-btn" id="btn-tag-res">' + escHtml(tt('ueBtnManageTags', 'Links & Tags')) + '</button>' +
+            '<button type="button" class="ue-dos-btn primary js-btn-dos-view">' + escHtml(tt('ueBtnDossier', 'Open Dossier')) + '</button>' +
+            '<button type="button" class="ue-dos-btn export js-btn-dos-export">' + escHtml(tt('tcExportBtnDownload', 'Export Studio')) + '</button>' +
+            '<button type="button" class="ue-dos-btn js-btn-dos-gradesheet">' + escHtml(tt('ueCatGrades', 'Grades')) + '</button>' +
+            '<button type="button" class="ue-dos-btn js-btn-tag-res">' + escHtml(tt('ueBtnManageTags', 'Links & Tags')) + '</button>' +
           '</div>';
 
-        card.querySelector('#btn-dos-view').addEventListener('click', function() {
+        card.querySelector('.js-btn-dos-view').addEventListener('click', function() {
           if (window.TagLinkModal && typeof window.TagLinkModal.openStudentDossier === 'function') {
             window.TagLinkModal.openStudentDossier(studentId, { title: item.title });
           }
         });
 
-        card.querySelector('#btn-dos-export').addEventListener('click', async function() {
+        card.querySelector('.js-btn-dos-export').addEventListener('click', async function() {
           if (window.TagLinkModal && window.LinksService && typeof window.TagLinkModal.openDossierPdfExportModal === 'function') {
             var dos = await LinksService.getStudentAcademicDossier(studentId);
             if (dos) window.TagLinkModal.openDossierPdfExportModal(dos);
           }
         });
 
-        card.querySelector('#btn-dos-gradesheet').addEventListener('click', function() {
+        card.querySelector('.js-btn-dos-gradesheet').addEventListener('click', function() {
           var cid = item.classId || '';
           if (!cid && item.subtitle) {
             var m = item.subtitle.match(/Class:\s*([^\s•]+)/i);
@@ -329,7 +329,7 @@
           }
         });
 
-        card.querySelector('#btn-tag-res').addEventListener('click', function() {
+        card.querySelector('.js-btn-tag-res').addEventListener('click', function() {
           if (window.TagLinkModal) {
             TagLinkModal.open({
               urn: item.urn || ('cmt:student:' + studentId),
@@ -393,24 +393,24 @@
         card.innerHTML =
           '<div class="ue-res-info">' +
             '<div class="ue-res-title-line">' +
-              '<span class="' + badgeClass + '">' + escHtml(item.badge || '[' + (item.type || 'ITEM').toUpperCase() + ']') + '</span>' +
+              '<span class="' + badgeClass + '">' + escHtml(String(item.badge || (item.type || 'ITEM')).replace(/^\[|\]$/g, '')) + '</span>' +
               '<span class="ue-res-title" title="' + escHtml(item.title) + '">' + escHtml(item.title) + '</span>' +
             '</div>' +
             (item.subtitle ? '<span class="ue-res-sub">' + escHtml(item.subtitle) + '</span>' : '') +
             tagsHtml +
           '</div>' +
           '<div class="ue-res-actions">' +
-            '<button type="button" class="ue-action-btn primary" id="btn-open-res">' + escHtml(tt('ueBtnOpen', 'Open')) + '</button>' +
-            '<button type="button" class="ue-action-btn" id="btn-tag-res">' + escHtml(tt('ueBtnManageTags', 'Links & Tags')) + '</button>' +
+            '<button type="button" class="ue-action-btn primary js-btn-open-res">' + escHtml(tt('ueBtnOpen', 'Open')) + '</button>' +
+            '<button type="button" class="ue-action-btn js-btn-tag-res">' + escHtml(tt('ueBtnManageTags', 'Links & Tags')) + '</button>' +
           '</div>';
 
-        card.querySelector('#btn-open-res').addEventListener('click', async function() {
+        card.querySelector('.js-btn-open-res').addEventListener('click', async function() {
           if (window.LinksService) {
             await LinksService.openUrn(item.urn);
           }
         });
 
-        card.querySelector('#btn-tag-res').addEventListener('click', function() {
+        card.querySelector('.js-btn-tag-res').addEventListener('click', function() {
           if (window.TagLinkModal) {
             TagLinkModal.open({
               urn: item.urn,
@@ -770,20 +770,20 @@
         '</div>' +
         recentEvalsHtml +
         '<div class="ue-dos-actions">' +
-          '<button type="button" class="ue-dos-btn primary" id="btn-open-dossier">Open 360° Dossier</button>' +
-          '<button type="button" class="ue-dos-btn export" id="btn-export-dossier">Export Studio</button>' +
-          '<button type="button" class="ue-dos-btn" id="btn-gradesheet">Grade Sheet</button>' +
-          '<button type="button" class="ue-dos-btn" id="btn-tags">Links & Tags</button>' +
+          '<button type="button" class="ue-dos-btn primary js-btn-open-dossier">' + escHtml(tt('ueBtnDossier', 'Open Dossier')) + '</button>' +
+          '<button type="button" class="ue-dos-btn export js-btn-export-dossier">' + escHtml(tt('tcExportBtnDownload', 'Export Studio')) + '</button>' +
+          '<button type="button" class="ue-dos-btn js-btn-gradesheet">' + escHtml(tt('ueCatGrades', 'Grades')) + '</button>' +
+          '<button type="button" class="ue-dos-btn js-btn-tags">' + escHtml(tt('ueBtnManageTags', 'Links & Tags')) + '</button>' +
         '</div>';
 
       // Attach button actions
-      card.querySelector('#btn-open-dossier').addEventListener('click', function() {
+      card.querySelector('.js-btn-open-dossier').addEventListener('click', function() {
         if (window.TagLinkModal && typeof window.TagLinkModal.openStudentDossier === 'function') {
           window.TagLinkModal.openStudentDossier(item.id, { title: item.name });
         }
       });
 
-      card.querySelector('#btn-export-dossier').addEventListener('click', async function() {
+      card.querySelector('.js-btn-export-dossier').addEventListener('click', async function() {
         if (window.TagLinkModal && typeof window.TagLinkModal.openDossierPdfExportModal === 'function') {
           var targetDos = item.dossier;
           if (!targetDos && window.LinksService && typeof window.LinksService.getStudentAcademicDossier === 'function') {
@@ -800,7 +800,7 @@
         }
       });
 
-      card.querySelector('#btn-gradesheet').addEventListener('click', function() {
+      card.querySelector('.js-btn-gradesheet').addEventListener('click', function() {
         if (window.Desktop && typeof window.Desktop.openTool === 'function') {
           window.Desktop.openTool('grade-sheet.html', { query: { classId: item.classId, studentId: item.id } });
         } else {
@@ -808,7 +808,7 @@
         }
       });
 
-      card.querySelector('#btn-tags').addEventListener('click', function() {
+      card.querySelector('.js-btn-tags').addEventListener('click', function() {
         if (window.TagLinkModal) {
           TagLinkModal.open({
             urn: 'cmt:student:' + item.id,
@@ -829,6 +829,21 @@
 
   // Category & Tab filter handlers
   document.addEventListener('DOMContentLoaded', function() {
+    var openWizardBtn = document.getElementById('ueOpenWizardBtn');
+    if (openWizardBtn) {
+      openWizardBtn.addEventListener('click', function() {
+        if (window.LinkWizard && typeof window.LinkWizard.open === 'function') {
+          window.LinkWizard.open({
+            defaultTag: _ueActiveTag || '',
+            onComplete: function() {
+              if (_ueActiveNavTab === 'dossiers') ueLoadDossiers();
+              else ueLoadTagsList(_ueActiveTag);
+            }
+          });
+        }
+      });
+    }
+
     var tabBtnTags = document.getElementById('ueNavTabTagsBtn');
     var tabBtnDossiers = document.getElementById('ueNavTabDossiersBtn');
 

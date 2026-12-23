@@ -309,10 +309,13 @@
   async function _parsePdf(file) {
     var pdfjsLib = await _ensurePdfjsLib();
     var ab = await file.arrayBuffer();
+    var base = /\/pages\//.test(location.pathname) ? '../modules/' : 'modules/';
     var doc = await pdfjsLib.getDocument({
       data: ab,
-      standardFontDataUrl: new URL('../modules/standard_fonts/', location.href).href,
-      wasmUrl: new URL('../modules/wasm/', location.href).href,
+      standardFontDataUrl: new URL(base + 'standard_fonts/', location.href).href,
+      cMapUrl: new URL(base + 'cmaps/', location.href).href,
+      cMapPacked: true,
+      wasmUrl: new URL(base + 'wasm/', location.href).href,
       disableFontFace: false,
       useSystemFonts: false
     }).promise;
@@ -636,12 +639,326 @@
     return 'const CLASS_GROUPS_DATA = ' + JSON.stringify(classGroupsData, null, 2) + ';\n';
   }
 
+  async function extractPdfText(file) {
+    var pdfjsLib = await _ensurePdfjsLib();
+    var ab = await file.arrayBuffer();
+    var base = /\/pages\//.test(location.pathname) ? '../modules/' : 'modules/';
+    var doc = await pdfjsLib.getDocument({
+      data: ab,
+      standardFontDataUrl: new URL(base + 'standard_fonts/', location.href).href,
+      cMapUrl: new URL(base + 'cmaps/', location.href).href,
+      cMapPacked: true,
+      wasmUrl: new URL(base + 'wasm/', location.href).href,
+      disableFontFace: false,
+      useSystemFonts: false
+    }).promise;
+
+    var pages = [];
+    for (var p = 1; p <= doc.numPages; p++) {
+      var page = await doc.getPage(p);
+      var tc = await page.getTextContent();
+      var items = (tc.items || []).filter(function (it) { return it && it.str && it.str.trim() !== ''; });
+      if (!items.length) continue;
+
+      // Group items into visual lines by Y coordinate (descending)
+      var lines = [];
+      items.forEach(function (it) {
+        var x = it.transform ? it.transform[4] : 0;
+        var y = it.transform ? it.transform[5] : 0;
+        var line = lines.find(function (l) { return Math.abs(l.y - y) <= 3.8; });
+        if (!line) {
+          line = { y: y, items: [] };
+          lines.push(line);
+        }
+        line.items.push({ x: x, text: it.str });
+      });
+      lines.sort(function (a, b) { return b.y - a.y; });
+
+      var pageLines = lines.map(function (l) {
+        l.items.sort(function (a, b) { return a.x - b.x; });
+        return l.items.map(function (it) { return it.text; }).join(' ').replace(/\s+/g, ' ').trim();
+      }).filter(Boolean);
+      if (pageLines.length) pages.push(pageLines.join('\n'));
+    }
+    return pages.join('\n\n');
+  }
+
+  function _clamp01(v) {
+    return v < 0 ? 0 : (v > 1 ? 1 : v);
+  }
+
+  function _normalizeRowSignature(cells) {
+    return (cells || []).map(function (c) {
+      return String(c || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    }).join('|');
+  }
+
+  function _joinCellItems(cellItems) {
+    if (!cellItems || !cellItems.length) return '';
+    // Sort top-to-bottom in visual bands, then left-to-right
+    var sorted = cellItems.slice().sort(function (a, b) {
+      if (Math.abs(a.y - b.y) > 0.005) return a.y - b.y;
+      return a.x - b.x;
+    });
+    return sorted.map(function (it) { return String(it.str || '').trim(); }).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+  }
+
+  function autoDetectPdfMarkers(items) {
+    var list = (items || []).filter(function (it) {
+      return it && typeof it.str === 'string' && it.str.trim() !== '';
+    });
+    if (!list.length) {
+      return {
+        bounds: { x1: 0.05, y1: 0.08, x2: 0.95, y2: 0.92 },
+        colLines: [],
+        rowLines: [],
+        headerMode: 'first',
+        headerY: null
+      };
+    }
+
+    var minX = 1, minY = 1, maxX = 0, maxY = 0;
+    list.forEach(function (it) {
+      var x = _clamp01(it.x);
+      var y = _clamp01(it.y);
+      var w = Math.max(0, it.w || 0);
+      var h = Math.max(0, it.h || 0.012);
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x + w > maxX) maxX = Math.min(1, x + w);
+      if (y + h > maxY) maxY = Math.min(1, y + h);
+    });
+
+    var padX = 0.015;
+    var padY = 0.015;
+    var bounds = {
+      x1: _clamp01(minX - padX),
+      y1: _clamp01(minY - padY),
+      x2: _clamp01(maxX + padX),
+      y2: _clamp01(maxY + padY)
+    };
+    if (bounds.x2 - bounds.x1 < 0.08) {
+      bounds.x1 = _clamp01(bounds.x1 - 0.04);
+      bounds.x2 = _clamp01(bounds.x2 + 0.04);
+    }
+    if (bounds.y2 - bounds.y1 < 0.08) {
+      bounds.y1 = _clamp01(bounds.y1 - 0.04);
+      bounds.y2 = _clamp01(bounds.y2 + 0.04);
+    }
+
+    // Detect column bands using horizontal interval projection (handles left, center, and right-aligned columns)
+    var intervals = list.map(function (it) {
+      var x = _clamp01(it.x);
+      var w = Math.max(0.008, it.w || 0.01);
+      return { start: x, end: Math.min(1, x + w) };
+    }).sort(function (a, b) { return a.start - b.start; });
+
+    var mergedBands = [];
+    intervals.forEach(function (iv) {
+      var last = mergedBands.length ? mergedBands[mergedBands.length - 1] : null;
+      if (last && iv.start <= last.end + 0.015) {
+        if (iv.end > last.end) last.end = iv.end;
+      } else {
+        mergedBands.push({ start: iv.start, end: iv.end });
+      }
+    });
+
+    var colLines = [];
+    if (mergedBands.length >= 2 && mergedBands.length <= 16) {
+      for (var i = 0; i < mergedBands.length - 1; i++) {
+        var gap = mergedBands[i + 1].start - mergedBands[i].end;
+        if (gap >= 0.018) {
+          var split = (mergedBands[i].end + mergedBands[i + 1].start) * 0.5;
+          if (split > bounds.x1 + 0.02 && split < bounds.x2 - 0.02) {
+            colLines.push(Math.round(split * 10000) / 10000);
+          }
+        }
+      }
+    }
+
+    return {
+      bounds: bounds,
+      colLines: colLines,
+      rowLines: [],
+      headerMode: 'first',
+      headerY: null
+    };
+  }
+
+  function extractPdfTableWithMarkers(pageItemsByPage, markers) {
+    var m = markers || {};
+    var b = m.bounds || { x1: 0, y1: 0, x2: 1, y2: 1 };
+    var x1 = _clamp01(Math.min(b.x1, b.x2));
+    var x2 = _clamp01(Math.max(b.x1, b.x2));
+    var y1 = _clamp01(Math.min(b.y1, b.y2));
+    var y2 = _clamp01(Math.max(b.y1, b.y2));
+
+    var colLines = (Array.isArray(m.colLines) ? m.colLines : [])
+      .filter(function (x) { return typeof x === 'number' && !isNaN(x) && x > x1 + 0.004 && x < x2 - 0.004; })
+      .sort(function (a, c) { return a - c; });
+    var colEdges = [x1].concat(colLines, [x2]);
+    var colCount = colEdges.length - 1;
+
+    var manualRows = m.manualRows === true;
+    var rowLines = (manualRows && Array.isArray(m.rowLines) ? m.rowLines : [])
+      .filter(function (y) { return typeof y === 'number' && !isNaN(y) && y > y1 + 0.004 && y < y2 - 0.004; })
+      .sort(function (a, c) { return a - c; });
+
+    var headerMode = m.headerMode || 'first';
+    var headerY = (typeof m.headerY === 'number' && !isNaN(m.headerY) && m.headerY > y1 && m.headerY < y2)
+      ? m.headerY
+      : null;
+    var skipRepeatedHeaders = m.skipRepeatedHeaders !== false;
+
+    var pages = Array.isArray(pageItemsByPage) ? pageItemsByPage : [];
+    var fromPage = (m.pageRange && m.pageRange.from) ? parseInt(m.pageRange.from, 10) : 1;
+    var toPage = (m.pageRange && m.pageRange.to) ? parseInt(m.pageRange.to, 10) : pages.length;
+    if (isNaN(fromPage) || fromPage < 1) fromPage = 1;
+    if (isNaN(toPage) || toPage < fromPage) toPage = pages.length;
+
+    var detectedHeader = null;
+    var detectedHeaderSig = '';
+    var dataRows = [];
+    var usedPages = 0;
+
+    function findColIdx(cx) {
+      for (var i = 0; i < colCount; i++) {
+        if (cx <= colEdges[i + 1] || i === colCount - 1) return i;
+      }
+      return colCount - 1;
+    }
+
+    function bucketItemsToRows(items, topY, botY, customRowLines) {
+      var filtered = items.filter(function (it) {
+        if (!it || typeof it.str !== 'string' || !it.str.trim()) return false;
+        var cx = it.x + (it.w || 0) * 0.5;
+        var cy = it.y + (it.h || 0) * 0.5;
+        return cx >= x1 && cx <= x2 && cy >= topY && cy <= botY;
+      });
+      if (!filtered.length) return [];
+
+      if (manualRows && customRowLines && customRowLines.length > 0) {
+        var rLines = customRowLines.filter(function (y) { return y > topY + 0.002 && y < botY - 0.002; });
+        var rowEdges = [topY].concat(rLines, [botY]);
+        var out = [];
+        for (var r = 0; r < rowEdges.length - 1; r++) {
+          var rTop = rowEdges[r];
+          var rBot = rowEdges[r + 1];
+          var cols = [];
+          for (var c = 0; c < colCount; c++) cols.push([]);
+          filtered.forEach(function (it) {
+            var cy = it.y + (it.h || 0) * 0.5;
+            var inBand = (r === rowEdges.length - 2) ? (cy >= rTop && cy <= rBot) : (cy >= rTop && cy < rBot);
+            if (!inBand) return;
+            var cx = it.x + (it.w || 0) * 0.5;
+            cols[findColIdx(cx)].push(it);
+          });
+          var flat = cols.map(_joinCellItems);
+          if (flat.some(Boolean)) out.push(flat);
+        }
+        return out;
+      }
+
+      // Auto Y-line grouping within [topY, botY]
+      var lines = [];
+      filtered.forEach(function (it) {
+        var cy = it.y + (it.h || 0) * 0.5;
+        var line = lines.find(function (l) { return Math.abs(l.cy - cy) <= 0.006; });
+        if (!line) {
+          line = { cy: cy, sum: cy, count: 1, items: [] };
+          lines.push(line);
+        } else {
+          line.count++;
+          line.sum += cy;
+          line.cy = line.sum / line.count;
+        }
+        line.items.push(it);
+      });
+      lines.sort(function (a, c) { return a.cy - c.cy; });
+
+      return lines.map(function (line) {
+        var cols = [];
+        for (var c = 0; c < colCount; c++) cols.push([]);
+        line.items.forEach(function (it) {
+          var cx = it.x + (it.w || 0) * 0.5;
+          cols[findColIdx(cx)].push(it);
+        });
+        return cols.map(_joinCellItems);
+      }).filter(function (row) { return row.some(Boolean); });
+    }
+
+    for (var p = 0; p < pages.length; p++) {
+      var entry = pages[p];
+      var pageNum = (entry && entry.pageNum) ? entry.pageNum : (p + 1);
+      if (pageNum < fromPage || pageNum > toPage) continue;
+      var items = (entry && Array.isArray(entry.items)) ? entry.items : (Array.isArray(entry) ? entry : []);
+      if (!items.length) continue;
+      usedPages++;
+
+      if (headerMode === 'line' && headerY !== null) {
+        var headerBand = bucketItemsToRows(items, y1, headerY, []);
+        var bodyBand = bucketItemsToRows(items, headerY, y2, rowLines.filter(function (y) { return y > headerY; }));
+        if (!detectedHeader && headerBand.length) {
+          // Merge all lines above headerY into a single header row per column
+          var merged = [];
+          for (var hc = 0; hc < colCount; hc++) {
+            merged.push(headerBand.map(function (r) { return r[hc]; }).filter(Boolean).join(' ').trim());
+          }
+          detectedHeader = merged;
+          detectedHeaderSig = _normalizeRowSignature(merged);
+        }
+        bodyBand.forEach(function (row) {
+          if (skipRepeatedHeaders && detectedHeaderSig && _normalizeRowSignature(row) === detectedHeaderSig) return;
+          dataRows.push(row);
+        });
+      } else {
+        var pageRows = bucketItemsToRows(items, y1, y2, rowLines);
+        pageRows.forEach(function (row, idx) {
+          if (headerMode === 'first' && !detectedHeader) {
+            detectedHeader = row;
+            detectedHeaderSig = _normalizeRowSignature(row);
+            return;
+          }
+          if (headerMode === 'first' && skipRepeatedHeaders && idx === 0 && detectedHeaderSig && _normalizeRowSignature(row) === detectedHeaderSig) {
+            return;
+          }
+          dataRows.push(row);
+        });
+      }
+    }
+
+    var headers = [];
+    for (var c = 0; c < colCount; c++) {
+      var hVal = (detectedHeader && detectedHeader[c]) ? String(detectedHeader[c]).trim() : '';
+      headers.push(hVal || ('Col ' + (c + 1)));
+    }
+
+    var rawRows = headerMode === 'none'
+      ? dataRows.slice()
+      : (detectedHeader ? [headers].concat(dataRows) : dataRows.slice());
+
+    return {
+      ok: true,
+      headers: headers,
+      rows: dataRows,
+      rawRows: rawRows,
+      headerRowIdx: headerMode === 'none' ? 0 : (detectedHeader ? 0 : 0),
+      isPdf: true,
+      pageCount: usedPages,
+      colCount: colCount
+    };
+  }
+
   window.ImportUtils = {
     generateStudentUuid: generateStudentUuid,
     generateGroupUuid: generateGroupUuid,
     normalizeHeader: normalizeHeader,
     autoDetectMapping: autoDetectMapping,
     parseFile: parseFile,
+    extractPdfText: extractPdfText,
+    ensurePdfjsLib: _ensurePdfjsLib,
+    autoDetectPdfMarkers: autoDetectPdfMarkers,
+    extractPdfTableWithMarkers: extractPdfTableWithMarkers,
     setStartRow: setStartRow,
     applyMapping: applyMapping,
     loadStudentRoster: loadStudentRoster,

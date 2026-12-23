@@ -4,7 +4,8 @@ window.IMPORT_MODULE_SENTENCE = {
   hasGroupStep: false,
   hasWbStep: true,
   target: 'customSentences',
-  varName: 'orderSentences',
+  varName: 'customSentenceBank',
+  varNames: ['customSentenceBank', 'sentenceBank', 'orderSentences'],
   filePickerLabelKey: 'importSentencePickLabel',
   fields: [
     {
@@ -87,7 +88,9 @@ window.IMPORT_MODULE_SENTENCE = {
 
       var sentObj = { title: titleRaw };
       ['part1','part2','part3','part4','part5','part6','part7','part8'].forEach(function (p) {
-        sentObj[p] = (row[p] !== undefined && row[p] !== '') ? row[p] : null;
+        if (row[p] !== undefined && row[p] !== null && String(row[p]).trim() !== '') {
+          sentObj[p] = String(row[p]).trim();
+        }
       });
 
       if (decision === 'overwrite' && isConflict) {
@@ -100,7 +103,7 @@ window.IMPORT_MODULE_SENTENCE = {
       }
     });
 
-    var content = 'const orderSentences = ' + JSON.stringify(existing, null, 2) + ';\n';
+    var content = 'const customSentenceBank = ' + JSON.stringify(existing, null, 2) + ';\n';
     var saveResult = await Desktop.saveText(options.target || 'customSentences', options.targetFile, content);
     if (!saveResult || !saveResult.ok) {
       return { ok: false, error: 'Save failed' };

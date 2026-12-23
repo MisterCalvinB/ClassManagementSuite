@@ -64,6 +64,7 @@
   "gcDevFeatAiReferenceBuilder": "KI-Generator (Nachschlagewerk-Editor)",
   "gcDevFeatAiCssStudio": "KI-CSS-Generator (CSS Studio)",
   "gcDevFeatAiDocumentWordbank": "KI-Begriffsfilter & Sortierung (Wortbank-Import)",
+  "gcDevFeatAiImportStudio": "KI-Datenverarbeitung (Import-Studio)",
   "gcDevFeatAiDistantReading": "KI-Themen & Erzählbogen (Distant Reading)",
   "gcSyncLocation": "Lokale Synchronisation",
   "gcSyncDesc": "Synchronisieren Sie den aktuellen Datenordner mit einem anderen gespeicherten Ort.",

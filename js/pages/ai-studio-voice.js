@@ -97,8 +97,12 @@
       var text = String(finalChunk || fullText || '').trim();
       if (!text) return;
       if (inputEl) {
-        var prev = inputEl.value.trim();
-        inputEl.value = prev ? (prev + ' ' + text) : text;
+        if (global.AiStudioMentions && typeof global.AiStudioMentions.appendText === 'function' && inputEl.isContentEditable) {
+          global.AiStudioMentions.appendText(inputEl, text);
+        } else {
+          var prev = inputEl.value.trim();
+          inputEl.value = prev ? (prev + ' ' + text) : text;
+        }
         inputEl.dispatchEvent(new Event('input', { bubbles: true }));
       }
       // In Voice Mode, auto-submit finalized dictation and stop mic during reply

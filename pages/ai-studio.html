@@ -178,6 +178,10 @@
                 <span id="ais-ctx-source-badge" class="ais-ctx-source-badge" hidden></span>
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <label class="ais-raw-html-toggle" data-i18n-help="aisRawHtmlHelp" title="Include raw HTML tags, scripts, and styles when loading .html files">
+                  <input type="checkbox" id="ais-raw-html-chk" />
+                  <span data-i18n="aisRawHtmlLabel">Raw HTML</span>
+                </label>
                 <button type="button" id="ais-pick-app-doc-btn" class="ais-mini-btn">
                   <img src="../assets/icons/document-editor.svg" style="width:12px;height:12px;" alt="" />
                   <span data-i18n="aisCtxAppDocBtn">App Document</span>
@@ -211,7 +215,7 @@
           </div>
 
           <div class="ais-prompt-input-wrap">
-            <textarea id="ais-question-input" class="ais-textarea" rows="4" data-i18n-placeholder="aisPromptPlaceholder" placeholder="Type your prompt or pick a preset on the left…"></textarea>
+            <div id="ais-question-input" class="ais-textarea ais-rich-input" contenteditable="true" role="textbox" aria-multiline="true" data-i18n-placeholder="aisPromptPlaceholder" data-placeholder="Type your prompt or pick a preset on the left…"></div>
             <button type="button" id="ais-mic-btn" class="ais-mic-btn" data-i18n-help="aisMicDictateTitle" data-hover-help="Dictate prompt (Microphone)" aria-pressed="false" aria-label="Dictate prompt">
               <img src="../assets/icons/mic.svg" width="16" height="16" alt="" />
             </button>
@@ -280,7 +284,7 @@
         </div>
         <div class="ais-word-count ais-output-word-count" id="ais-output-word-count" aria-live="polite">0 words</div>
         <div class="ais-followup-bar" id="ais-followup-bar" hidden>
-          <textarea rows="1" class="ais-input ais-followup-input" id="ais-followup-input" data-i18n-placeholder="aisFollowUpPlaceholder" placeholder="Ask a follow-up question..." autocomplete="off"></textarea>
+          <div id="ais-followup-input" class="ais-input ais-followup-input ais-rich-input ais-rich-input-single" contenteditable="true" role="textbox" aria-multiline="true" data-i18n-placeholder="aisFollowUpPlaceholder" data-placeholder="Ask a follow-up question..."></div>
           <button type="button" id="ais-followup-mic-btn" class="ais-mic-btn ais-mic-btn-sm" data-i18n-help="aisMicDictateTitle" data-hover-help="Dictate follow-up (Microphone)" aria-pressed="false" aria-label="Dictate follow-up">
             <img src="../assets/icons/mic.svg" width="14" height="14" alt="" />
           </button>
@@ -353,6 +357,8 @@
   <script src="../js/shared/menus.js"></script>
   <script src="../js/shared/tutorial.js"></script>
   <script src="../js/pages/ai-studio-context.js"></script>
+  <script src="../js/pages/ai-studio-retrieval.js"></script>
+  <script src="../js/pages/ai-studio-mentions.js"></script>
   <script src="../js/pages/ai-studio-markdown.js"></script>
   <script src="../js/pages/ai-studio-voice.js"></script>
   <script src="../js/pages/ai-studio-pills.js"></script>

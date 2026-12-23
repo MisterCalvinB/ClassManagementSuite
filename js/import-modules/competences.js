@@ -5,6 +5,7 @@ window.IMPORT_MODULE_COMPETENCES = {
   hasWbStep: true,
   target: 'customCompetences',
   varName: 'customCompetenceBank',
+  varNames: ['customCompetenceBank', 'customDescriptorBank'],
   filePickerLabelKey: 'importCompetencePickLabel',
   doneToolPage: 'lesson-creator.html',
   doneActionKey: 'importBtnOpenLessonCreator',
@@ -80,6 +81,18 @@ window.IMPORT_MODULE_COMPETENCES = {
       i18nKey: 'importCompFieldSampleTasks',
       required: false,
       autoMatch: ['sampletasks', 'sample tasks', 'exemples', 'tâches', 'tasks', 'progression', 'exemples de tâches']
+    },
+    {
+      key: 'detailedDescription',
+      i18nKey: 'importCompFieldDetailedDescription',
+      required: false,
+      autoMatch: ['detaileddescription', 'detailed description', 'details', 'bullet points', 'indicators', 'indicateurs']
+    },
+    {
+      key: 'linkedCompetenceIds',
+      i18nKey: 'importCompFieldLinkedIds',
+      required: false,
+      autoMatch: ['linkedcompetenceids', 'linked competences', 'linked ids', 'related', 'links', 'liens']
     }
   ],
   conflictKey: function (row) {
@@ -119,7 +132,9 @@ window.IMPORT_MODULE_COMPETENCES = {
         description: (row.description || '').trim(),
         tags: Array.isArray(row.tags) ? row.tags : (typeof row.tags === 'string' && row.tags ? row.tags.split(/[,;]/).map(function (s) { return s.trim(); }).filter(Boolean) : []),
         comments: (row.comments || '').trim(),
-        sampleTasks: (row.sampleTasks || '').trim()
+        sampleTasks: (row.sampleTasks || '').trim(),
+        detailedDescription: Array.isArray(row.detailedDescription) ? row.detailedDescription : (typeof row.detailedDescription === 'string' && row.detailedDescription ? row.detailedDescription.split(/[;\n|]/).map(function (s) { return s.trim(); }).filter(Boolean) : []),
+        linkedCompetenceIds: Array.isArray(row.linkedCompetenceIds) ? row.linkedCompetenceIds : (typeof row.linkedCompetenceIds === 'string' && row.linkedCompetenceIds ? row.linkedCompetenceIds.split(/[,;]/).map(function (s) { return s.trim(); }).filter(Boolean) : [])
       };
 
       if (decision === 'overwrite' && isConflict) {

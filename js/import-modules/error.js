@@ -4,7 +4,8 @@ window.IMPORT_MODULE_ERROR = {
   hasGroupStep: false,
   hasWbStep: true,
   target: 'customErrorbanks',
-  varName: 'errorBank',
+  varName: 'customErrorBank',
+  varNames: ['customErrorBank', 'errorBank'],
   filePickerLabelKey: 'importErrorPickLabel',
   fields: [
     {

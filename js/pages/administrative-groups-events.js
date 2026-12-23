@@ -41,6 +41,16 @@
       el.addEventListener('click', handler);
     })();
     (function () {
+      var bEx = document.getElementById('btnAgAiExtract');
+      if (bEx) bEx.addEventListener('click', function () { if (window.openAgAiExtract) window.openAgAiExtract(); });
+      var bMap = document.getElementById('btnAgAiSmartMap');
+      if (bMap) bMap.addEventListener('click', function () { if (window.runAgAiSmartMap) window.runAgAiSmartMap(); });
+      var bClean = document.getElementById('btnAgAiCleanEnrich');
+      if (bClean) bClean.addEventListener('click', function () { if (window.runAgAiCleanEnrich) window.runAgAiCleanEnrich(); });
+      var bDup = document.getElementById('btnAgAiDuplicateCheck');
+      if (bDup) bDup.addEventListener('click', function () { if (window.runAgAiDuplicateCheck) window.runAgAiDuplicateCheck(); });
+    })();
+    (function () {
       var el = document.querySelector('[data-agev-7]');
       if (!el) return;
       var handler = function (event) { this.style.display='none' };
@@ -1049,6 +1059,15 @@
         });
       }
     })();
+
+    var pdfMapperBtn = document.getElementById('btnAgOpenPdfMapper');
+    if (pdfMapperBtn) {
+      pdfMapperBtn.addEventListener('click', function () {
+        if (typeof window.openAgPdfVisualMapper === 'function') {
+          window.openAgPdfVisualMapper();
+        }
+      });
+    }
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', bindEvents);

@@ -88,6 +88,60 @@ window.IMPORT_MODULE_ADMIN_GROUPS = {
       i18nKey: 'importFieldMedicalNotes',
       required: false,
       autoMatch: ['medical', 'allergies', 'santé', 'medical notes', 'pai médical', 'remarques médicales']
+    },
+    {
+      key: 'exitPermission',
+      i18nKey: 'importFieldExitPermission',
+      required: false,
+      autoMatch: ['exit', 'sortie', 'autorisation sortie', 'exit permission', 'aut', 'acc', 'regime sortie']
+    },
+    {
+      key: 'emergencyContact',
+      i18nKey: 'importFieldEmergencyContact',
+      required: false,
+      autoMatch: ['emergency', 'urgence', 'contact urgence', 'emergency contact', 'secours']
+    },
+    {
+      key: 'senDetails',
+      i18nKey: 'importFieldSenDetails',
+      required: false,
+      autoMatch: ['sen details', 'aménagements', 'amenagements', 'accommodations', 'detail pap', 'détails pap', 'besoins details']
+    },
+    {
+      key: 'lates',
+      i18nKey: 'agColLates',
+      required: false,
+      autoMatch: ['lates', 'late', 'late arrivals', 'retard', 'retards', 'ret', 'verspätung', 'ritardi']
+    },
+    {
+      key: 'missingHomework',
+      i18nKey: 'agColMissingHomework',
+      required: false,
+      autoMatch: ['missing homework', 'homework', 'devoir non fait', 'devoirs non faits', 'dnf', 'oubli devoir', 'hausaufgaben']
+    },
+    {
+      key: 'missingMaterial',
+      i18nKey: 'agColMissingMaterial',
+      required: false,
+      autoMatch: ['missing material', 'missing supplies', 'material', 'supplies', 'oubli materiel', 'oubli matériel', 'oublis de matériel', 'om', 'materiel']
+    },
+    {
+      key: 'disruptive',
+      i18nKey: 'agColDisruptive',
+      required: false,
+      autoMatch: ['disruptive', 'disruptive conduct', 'bavardage', 'bavardages', 'comportement', 'bav', 'conduct', 'attitude']
+    },
+    {
+      key: 'dismissals',
+      i18nKey: 'agColDismissals',
+      required: false,
+      autoMatch: ['dismissals', 'dismissed', 'dismissed from class', 'exclusion', 'exclusions', 'exclusions de cours', 'excl', 'renvoi']
+    },
+    {
+      key: 'unexcusedAbsence',
+      i18nKey: 'agColUnexcusedAbsence',
+      required: false,
+      autoMatch: ['unexcused absence', 'unexcused absences', 'absence', 'absences', 'absences non justifiées', 'absence non justifiee', 'abs', 'unexcused']
     }
   ],
   conflictKey: function (row) {

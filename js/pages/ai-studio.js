@@ -85,6 +85,9 @@
     var ctxIn = document.getElementById('ais-context-input');
     var promptWords = _countWords(qIn ? qIn.value : '', false);
     var ctxWords = _countWords(ctxIn ? ctxIn.value : '', false);
+    if (global.AiStudioMentions && typeof global.AiStudioMentions.getAttachmentsWordCount === 'function') {
+      ctxWords += global.AiStudioMentions.getAttachmentsWordCount('compose');
+    }
     var text = _formatWordCount(promptWords);
     if (ctxWords > 0) {
       text += ' ' + _t('aisWordCountCtxSuffix', '(+{count} context)').replace('{count}', String(ctxWords));
@@ -1093,7 +1096,25 @@
     }
     _activeThreadHistoryIdx = -1;
 
-    var ctxText = ctxIn ? ctxIn.value.trim() : '';
+    var manualCtx = ctxIn ? ctxIn.value.trim() : '';
+    var mentionRes = (global.AiStudioMentions && typeof global.AiStudioMentions.buildContextForQuery === 'function')
+      ? global.AiStudioMentions.buildContextForQuery('compose', question)
+      : { contextText: '', usedRetrieval: false };
+    var mentionCtx = mentionRes.contextText || '';
+    var mentionSum = (global.AiStudioMentions && typeof global.AiStudioMentions.getAttachmentsSummary === 'function')
+      ? global.AiStudioMentions.getAttachmentsSummary('compose')
+      : null;
+    if (mentionRes.usedRetrieval && typeof global.showToast === 'function') {
+      global.showToast(
+        _t('aisRetrievalNotice', 'Selected {selected} most relevant excerpts of {total} from attached files.')
+          .replace('{selected}', String(mentionRes.selectedChunks))
+          .replace('{total}', String(mentionRes.totalChunks))
+      );
+    }
+    var ctxParts = [];
+    if (manualCtx) ctxParts.push(manualCtx);
+    if (mentionCtx) ctxParts.push(mentionCtx);
+    var ctxText = ctxParts.join('\n\n');
     var userPrompt = ctxText ? ('Context:\n"""\n' + ctxText + '\n"""\n\nTask: ' + question) : question;
     var enableThinking = Boolean(_studioConfig.enableThinking);
     var limitWords = 0;
@@ -1124,7 +1145,10 @@
     _updateOutputWordCount();
     _lastSysPrompt = sysPrompt;
     _lastUserPrompt = userPrompt;
-    var ctxLabel = ctxText ? (_ctxSourceName || _t('aisContextLabel', 'Context')) : '';
+    var ctxLabelParts = [];
+    if (manualCtx) ctxLabelParts.push(_ctxSourceName || _t('aisContextLabel', 'Context'));
+    if (mentionSum && mentionSum.label) ctxLabelParts.push(mentionSum.label);
+    var ctxLabel = ctxLabelParts.join(', ');
     var ctxPreview = ctxText ? (ctxText.length > 160 ? ctxText.slice(0, 160) + '…' : ctxText) : '';
     _chatMessages = [
       {
@@ -1328,8 +1352,35 @@
     var maxTokens = fuProfile.maxNewTokens;
     var sysPrompt = fuProfile.systemPrompt;
 
+    var fuMentionRes = (global.AiStudioMentions && typeof global.AiStudioMentions.buildContextForQuery === 'function')
+      ? global.AiStudioMentions.buildContextForQuery('followup', followText)
+      : { contextText: '', usedRetrieval: false };
+    var fuMentionCtx = fuMentionRes.contextText || '';
+    var fuMentionSum = (global.AiStudioMentions && typeof global.AiStudioMentions.getAttachmentsSummary === 'function')
+      ? global.AiStudioMentions.getAttachmentsSummary('followup')
+      : null;
+    if (fuMentionRes.usedRetrieval && typeof global.showToast === 'function') {
+      global.showToast(
+        _t('aisRetrievalNotice', 'Selected {selected} most relevant excerpts of {total} from attached files.')
+          .replace('{selected}', String(fuMentionRes.selectedChunks))
+          .replace('{total}', String(fuMentionRes.totalChunks))
+      );
+    }
+    var fuModelContent = fuMentionCtx
+      ? ('Context:\n"""\n' + fuMentionCtx + '\n"""\n\nTask: ' + followText)
+      : followText;
+    if (fuMentionCtx && global.AiStudioMentions && typeof global.AiStudioMentions.clearAttachments === 'function') {
+      global.AiStudioMentions.clearAttachments('followup');
+    }
+
     var appendIdx = _chatMessages.length;
-    _chatMessages.push({ role: 'user', content: followText, displayContent: followText });
+    _chatMessages.push({
+      role: 'user',
+      content: fuModelContent,
+      displayContent: followText,
+      contextLabel: fuMentionSum ? fuMentionSum.label : '',
+      contextPreview: fuMentionSum ? fuMentionSum.preview : ''
+    });
     var historyForModel = _chatMessages.map(function (m) { return { role: m.role, content: m.content }; });
     _chatMessages.push({ role: 'assistant', content: '' });
     var activeBubble = _appendChatBubbles(appendIdx);
@@ -1434,6 +1485,9 @@
     _chatMessages = [];
     _lastAnswerText = '';
     _lastUserPrompt = '';
+    if (global.AiStudioMentions && typeof global.AiStudioMentions.clearAttachments === 'function') {
+      global.AiStudioMentions.clearAttachments('followup');
+    }
     _updateOutputWordCount();
     _renderChatThread();
     var timeEl = document.getElementById('ais-answer-time');
@@ -1554,6 +1608,8 @@
           _studioConfig = cfg;
           var rChk = document.getElementById('ais-reasoning-chk');
           if (rChk) rChk.checked = Boolean(_studioConfig.enableThinking);
+          var rawChk = document.getElementById('ais-raw-html-chk');
+          if (rawChk) rawChk.checked = Boolean(_studioConfig.readRawHtml);
           _renderPresets();
           _syncSysPromptField();
           if (global.AiStudioPills && typeof global.AiStudioPills.render === 'function') {
@@ -1576,6 +1632,8 @@
     if (varSel && _studioConfig.variationMode) varSel.value = _studioConfig.variationMode;
     var reasoningChk = document.getElementById('ais-reasoning-chk');
     if (reasoningChk) reasoningChk.checked = Boolean(_studioConfig.enableThinking);
+    var rawHtmlChk = document.getElementById('ais-raw-html-chk');
+    if (rawHtmlChk) rawHtmlChk.checked = Boolean(_studioConfig.readRawHtml);
 
     _renderPresets();
     _renderHistory();
@@ -1694,6 +1752,9 @@
       _ctxSourceName = '';
       var badge = document.getElementById('ais-ctx-source-badge');
       if (badge) { badge.textContent = ''; badge.hidden = true; }
+      if (global.AiStudioMentions && typeof global.AiStudioMentions.clearAttachments === 'function') {
+        global.AiStudioMentions.clearAttachments('compose');
+      }
       _updateInputWordCount();
     },
     updateInputWordCount: _updateInputWordCount,

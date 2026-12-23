@@ -12,6 +12,7 @@
   <script src="../electron-bridge.js"></script>
   <script src="../js/shared/i18n.js"></script>
   <script src="../js/shared/wordbank-schema.js"></script>
+  <script src="../js/shared/cmt-schemas.js"></script>
   <script src="../js/shared/shortcuts-modal.js"></script>
   <script src="../js/shared/dialogs.js"></script>
   <script src="../js/shared/tts-service.js"></script>
@@ -19,7 +20,14 @@
   <script src="../js/shared/color-picker.js"></script>
   <script src="../js/shared/tutorial.js"></script>
   <script src="../js/shared/menus.js"></script>
+  <script src="../js/shared/dev-features.js"></script>
+  <script src="../js/shared/slm-service.js"></script>
+  <script src="../js/shared/slm-model-modal.js"></script>
+  <script src="../js/shared/ai-warning-banner.js"></script>
+  <script src="../js/shared/import-ai.js"></script>
+  <script src="../js/shared/import-ai-ui.js"></script>
   <link rel="stylesheet" href="../css/database-converter.css">
+  <link rel="stylesheet" href="../css/import-ai.css">
 </head>
 <body data-neo-hover-all="1">
   <!-- ── Top Navigation ── -->
@@ -133,6 +141,10 @@
             <span data-i18n="dbConvStep1">1. Source Data</span>
           </h2>
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="iai-btn iai-btn-sm iai-btn-accent" id="btnDcAiExtract" data-dev-feature="aiImportStudio" style="display: none;">
+              <img src="../assets/icons/sparkles.svg" alt="">
+              <span data-i18n="importAiExtractBtn">AI Extract from Text / Doc</span>
+            </button>
             <button type="button" class="nb-btn nb-btn-sm" id="btnLoadSample" data-dcev-4="1" data-i18n="dbConvSampleBtn">Load Sample Table</button>
             <button type="button" class="nb-btn nb-btn-sm nb-btn-danger" id="btnClearData" data-dcev-5="1" data-i18n="dbConvClearBtn">Clear</button>
           </div>
@@ -371,7 +383,17 @@
                   <img src="../assets/icons/check.svg" alt="" style="width: 16px; height: 16px;">
                   <span id="appMappingNotice" data-i18n="dbConvAppAutoMappedNotice">Intelligent auto-mapping applied for target fields.</span>
                 </div>
-                <button type="button" class="nb-btn nb-btn-sm" data-dcev-49="1" data-i18n="dbConvAutoMatch">Auto-Match</button>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                  <button type="button" class="iai-btn iai-btn-sm iai-btn-accent" id="btnDcAiSmartMap" data-dev-feature="aiImportStudio" style="display: none;">
+                    <img src="../assets/icons/sparkles.svg" alt="">
+                    <span data-i18n="importAiSmartMapBtn">AI Smart Map</span>
+                  </button>
+                  <button type="button" class="iai-btn iai-btn-sm iai-btn-warn" id="btnDcAiCleanEnrich" data-dev-feature="aiImportStudio" style="display: none;">
+                    <img src="../assets/icons/brain.svg" alt="">
+                    <span data-i18n="importAiCleanEnrichBtn">AI Clean &amp; Enrich</span>
+                  </button>
+                  <button type="button" class="nb-btn nb-btn-sm" data-dcev-49="1" data-i18n="dbConvAutoMatch">Auto-Match</button>
+                </div>
               </div>
 
               <div class="model-matrix-card" id="modelMatrixCard">
@@ -611,89 +633,8 @@
       previewTab: 'table'      // 'table' | 'code'
     };
 
-    // ── Pre-configured Field Schemas for CMT App Formats ───────────────────
-    var APP_SCHEMAS = {
-      'app-grade-criteria': {
-        name: 'Grade Sheet Criteria',
-        targetFolder: 'grades',
-        defaultExt: '.json',
-        fields: [
-          { key: 'name', label: 'Criterion Name', type: 'string', required: true, aliases: ['name', 'criterion', 'critère', 'critere', 'title', 'compétence', 'competence', 'label', 'nom'] },
-          { key: 'maxPoints', label: 'Max Points', type: 'number', required: true, aliases: ['maxpoints', 'max points', 'max', 'maximum', 'points', 'total', 'barème', 'bareme', 'pts'] },
-          { key: 'minPoints', label: 'Min Points', type: 'number', required: false, aliases: ['minpoints', 'min points', 'min', 'minimum', 'pts min'] },
-          { key: 'interval', label: 'Step / Interval', type: 'number', required: false, aliases: ['interval', 'intervalle', 'step', 'pas'] },
-          { key: 'weight', label: 'Weight / Coeff', type: 'number', required: false, aliases: ['weight', 'coeff', 'coefficient', 'pondération', 'ponderation'] }
-        ]
-      },
-      'app-competences': {
-        name: 'Competence Portfolio Bank',
-        targetFolder: 'competences',
-        defaultExt: '.json',
-        fields: [
-          { key: 'code', label: 'Code / Reference', type: 'string', required: true, aliases: ['code', 'standard', 'reference', 'ref', 'id', 'key', 'num', 'numéro', 'numero'] },
-          { key: 'title', label: 'Competence Title', type: 'string', required: true, aliases: ['title', 'titre', 'name', 'nom', 'standard title', 'intitulé', 'intitule', 'libellé', 'libelle'] },
-          { key: 'category', label: 'Domain / Strand', type: 'string', required: false, aliases: ['category', 'catégorie', 'categorie', 'domain', 'domaine', 'strand', 'matière', 'matiere'] },
-          { key: 'subCategory', label: 'Sub-Domain', type: 'string', required: false, aliases: ['subcategory', 'sous-catégorie', 'sous-categorie', 'sous-domaine', 'substrand', 'focale'] },
-          { key: 'level', label: 'Level / Cycle', type: 'string', required: false, aliases: ['level', 'niveau', 'cefr', 'cycle'] },
-          { key: 'yearLevel', label: 'Year Level', type: 'string', required: false, aliases: ['yearlevel', 'year', 'année', 'annee', 'classe', 'grade'] },
-          { key: 'description', label: 'Statement / Details', type: 'string', required: false, aliases: ['description', 'desc', 'statement', 'texte', 'détails', 'details', 'critères', 'criteres'] }
-        ]
-      },
-      'app-class-groups': {
-        name: 'Class Roster',
-        targetFolder: 'user',
-        defaultExt: '.js',
-        fields: [
-          { key: 'firstName', label: 'First Name', type: 'string', required: true, aliases: ['firstname', 'first name', 'prenom', 'prénom', 'given name'] },
-          { key: 'lastName', label: 'Last Name', type: 'string', required: true, aliases: ['lastname', 'last name', 'nom', 'nom de famille', 'family name', 'surname'] },
-          { key: 'customName', label: 'Nickname / Alias', type: 'string', required: false, aliases: ['customname', 'custom name', 'nickname', 'surnom', 'alias'] },
-          { key: 'adminClass', label: 'Class / Group', type: 'string', required: false, aliases: ['class', 'classe', 'admin class', 'group', 'groupe', 'division'] },
-          { key: 'sen', label: 'SEN / Special Needs', type: 'boolean', required: false, aliases: ['sen', 'special needs', 'besoins particuliers', 'pai', 'pap', 'pps'] }
-        ]
-      },
-      'app-wordbank': {
-        name: 'Vocabulary Bank',
-        targetFolder: 'customWordbanks',
-        defaultExt: '.json',
-        fields: [
-          { key: 'word', label: 'Word / Term', type: 'string', required: true, aliases: ['word', 'w', 'mot', 'wort', 'parola', 'vocabulary', 'terme'] },
-          { key: 'english', label: 'English Translation', type: 'string', required: false, aliases: ['english', 'anglais', 'en', 'eng'] },
-          { key: 'french', label: 'French Translation', type: 'string', required: false, aliases: ['french', 'français', 'francais', 'fr'] },
-          { key: 'german', label: 'German Translation', type: 'string', required: false, aliases: ['german', 'allemand', 'de', 'deutsch'] },
-          { key: 'italian', label: 'Italian Translation', type: 'string', required: false, aliases: ['italian', 'italien', 'it', 'italiano'] },
-          { key: 'partOfSpeech', label: 'Part of Speech', type: 'string', required: false, aliases: ['part of speech', 'pos', 'nature', 'grammaire', 'type'] },
-          { key: 'level', label: 'CEFR Level', type: 'string', required: false, aliases: ['level', 'lvl', 'niveau', 'cefr', 'difficulty'] },
-          { key: 'category', label: 'Topic / Theme', type: 'string', required: false, aliases: ['category', 'catégorie', 'categorie', 'topic', 'thème', 'theme', 'thm'] }
-        ]
-      },
-      'app-quiz': {
-        name: 'Quiz Question Bank',
-        targetFolder: 'user',
-        defaultExt: '.json',
-        fields: [
-          { key: 'question', label: 'Question Prompt', type: 'string', required: true, aliases: ['question', 'prompt', 'item', 'consigne', 'question text'] },
-          { key: 'optionA', label: 'Option A', type: 'string', required: true, aliases: ['optiona', 'option 1', 'choice a', 'choix 1', 'a', 'reponse a'] },
-          { key: 'optionB', label: 'Option B', type: 'string', required: true, aliases: ['optionb', 'option 2', 'choice b', 'choix 2', 'b', 'reponse b'] },
-          { key: 'optionC', label: 'Option C', type: 'string', required: false, aliases: ['optionc', 'option 3', 'choice c', 'choix 3', 'c', 'reponse c'] },
-          { key: 'optionD', label: 'Option D', type: 'string', required: false, aliases: ['optiond', 'option 4', 'choice d', 'choix 4', 'd', 'reponse d'] },
-          { key: 'answer', label: 'Correct Answer (A/B/C/D)', type: 'string', required: true, aliases: ['answer', 'correct', 'réponse', 'solution', 'bonne reponse'] },
-          { key: 'explanation', label: 'Feedback / Explanation', type: 'string', required: false, aliases: ['explanation', 'explication', 'feedback', 'commentaire'] }
-        ]
-      },
-      'app-admin-groups': {
-        name: 'Administrative Groups',
-        targetFolder: 'user',
-        defaultExt: '.json',
-        fields: [
-          { key: 'name', label: 'Student Full Name', type: 'string', required: true, aliases: ['name', 'nom', 'élève', 'eleve', 'student', 'nom prenom'] },
-          { key: 'adminClass', label: 'Admin Class', type: 'string', required: true, aliases: ['class', 'classe', 'groupe', 'admin class', 'division'] },
-          { key: 'dob', label: 'Date of Birth', type: 'date', required: false, aliases: ['dob', 'date of birth', 'naissance', 'birthday', 'date de naissance'] },
-          { key: 'gender', label: 'Gender', type: 'string', required: false, aliases: ['gender', 'sexe', 'sex', 'genre'] },
-          { key: 'contact', label: 'Contact / Email', type: 'string', required: false, aliases: ['contact', 'email', 'phone', 'téléphone', 'telephone', 'parent'] },
-          { key: 'accommodations', label: 'Accommodations / PAI', type: 'string', required: false, aliases: ['accommodations', 'sen', 'pai', 'pap', 'aménagements', 'amenagements'] }
-        ]
-      }
-    };
+    // ── Pre-configured Field Schemas (from js/shared/cmt-schemas.js) ─────
+    var APP_SCHEMAS = (window.CmtSchemas && window.CmtSchemas.APP_SCHEMAS) || {};
 
     // ── Initialization ───────────────────────────────────────────────────────
     document.addEventListener('DOMContentLoaded', function () {
@@ -2129,129 +2070,15 @@
           break;
         }
 
-        // ── CMT Application Formats ──
-        case 'app-grade-criteria': {
-          var criteriaList = transformedRows.map(function (r) {
-            var obj = {};
-            activeCols.forEach(function (c, i) { obj[c.col.name] = r[i]; });
-            return {
-              name: String(obj.name || 'Criterion'),
-              minPoints: obj.minPoints != null && !isNaN(Number(obj.minPoints)) ? Number(obj.minPoints) : 0,
-              maxPoints: obj.maxPoints != null && !isNaN(Number(obj.maxPoints)) ? Number(obj.maxPoints) : 20,
-              interval: obj.interval != null && !isNaN(Number(obj.interval)) ? Number(obj.interval) : 1,
-              grades: ["6", "5.5", "5", "4.5", "4", "3.5", "3", "2.5", "2", "1.5", "1"],
-              comments: {},
-              colors: {}
-            };
-          });
-          outputText = JSON.stringify(criteriaList, null, 2);
-          filename = 'grade-criteria.json';
-          blob = new Blob([outputText], { type: 'application/json;charset=utf-8;' });
-          break;
-        }
-
-        case 'app-competences': {
-          var compList = transformedRows.map(function (r) {
-            var obj = {};
-            activeCols.forEach(function (c, i) { obj[c.col.name] = r[i]; });
-            return {
-              code: String(obj.code || 'COMP.' + Math.floor(Math.random() * 999)),
-              title: String(obj.title || 'Competence Title'),
-              category: String(obj.category || 'General'),
-              subCategory: String(obj.subCategory || ''),
-              yearLevel: String(obj.yearLevel || 'All Levels'),
-              description: String(obj.description || '')
-            };
-          });
-          outputText = JSON.stringify(compList, null, 2);
-          filename = 'custom-competences.json';
-          blob = new Blob([outputText], { type: 'application/json;charset=utf-8;' });
-          break;
-        }
-
-        case 'app-class-groups': {
-          var studentList = transformedRows.map(function (r) {
-            var obj = {};
-            activeCols.forEach(function (c, i) { obj[c.col.name] = r[i]; });
-            var rand = Math.floor(Math.random() * 0xffffffff).toString(16).padStart(8, '0');
-            return {
-              uuid: 'st-' + rand,
-              firstName: String(obj.firstName || ''),
-              lastName: String(obj.lastName || ''),
-              customName: String(obj.customName || ''),
-              adminClass: String(obj.adminClass || 'Class 1'),
-              sen: !!obj.sen
-            };
-          });
-          var rosterObj = {
-            version: '2.0',
-            exportedAt: new Date().toISOString(),
-            students: studentList
-          };
-          outputText = 'window.CLASS_GROUPS_IMPORT = ' + JSON.stringify(rosterObj, null, 2) + ';';
-          filename = 'class-groups-import.js';
-          blob = new Blob([outputText], { type: 'application/javascript;charset=utf-8;' });
-          break;
-        }
-
-        case 'app-wordbank': {
-          var wordList = transformedRows.map(function (r) {
-            var obj = {};
-            activeCols.forEach(function (c, i) { obj[c.col.name] = r[i]; });
-            return {
-              word: String(obj.word || ''),
-              english: String(obj.english || ''),
-              french: String(obj.french || ''),
-              german: String(obj.german || ''),
-              italian: String(obj.italian || ''),
-              partOfSpeech: String(obj.partOfSpeech || 'noun'),
-              level: String(obj.level || 'A1'),
-              category: String(obj.category || 'General')
-            };
-          });
-          outputText = JSON.stringify(wordList, null, 2);
-          filename = 'custom-wordbank.json';
-          blob = new Blob([outputText], { type: 'application/json;charset=utf-8;' });
-          break;
-        }
-
-        case 'app-quiz': {
-          var quizList = transformedRows.map(function (r) {
-            var obj = {};
-            activeCols.forEach(function (c, i) { obj[c.col.name] = r[i]; });
-            var opts = [obj.optionA, obj.optionB, obj.optionC, obj.optionD].filter(Boolean);
-            var rawAns = String(obj.answer || '').trim().toUpperCase();
-            var letterMap = { A: 0, B: 1, C: 2, D: 3 };
-            var ansIdx = (rawAns in letterMap) ? letterMap[rawAns] : (!isNaN(Number(rawAns)) && rawAns !== '' ? Number(rawAns) : 0);
-            return {
-              question: String(obj.question || 'Sample Question?'),
-              options: opts.length ? opts : ['Option 1', 'Option 2', 'Option 3', 'Option 4'],
-              answer: ansIdx,
-              explanation: String(obj.explanation || '')
-            };
-          });
-          outputText = JSON.stringify(quizList, null, 2);
-          filename = 'quiz-bank.json';
-          blob = new Blob([outputText], { type: 'application/json;charset=utf-8;' });
-          break;
-        }
-
-        case 'app-admin-groups': {
-          var adminList = transformedRows.map(function (r) {
-            var obj = {};
-            activeCols.forEach(function (c, i) { obj[c.col.name] = r[i]; });
-            return {
-              name: String(obj.name || ''),
-              adminClass: String(obj.adminClass || 'Class 1'),
-              dob: String(obj.dob || ''),
-              gender: String(obj.gender || ''),
-              contact: String(obj.contact || ''),
-              accommodations: String(obj.accommodations || '')
-            };
-          });
-          outputText = JSON.stringify({ administrativeGroups: adminList }, null, 2);
-          filename = 'administrative-groups.json';
-          blob = new Blob([outputText], { type: 'application/json;charset=utf-8;' });
+        default: {
+          if (window.CmtSchemas && typeof window.CmtSchemas.formatAppExport === "function") {
+            var appOut = window.CmtSchemas.formatAppExport(state.targetFormat, transformedRows, activeCols);
+            if (appOut) {
+              outputText = appOut.outputText;
+              filename = appOut.filename;
+              blob = new Blob([outputText], { type: appOut.mimeType });
+            }
+          }
           break;
         }
       }
@@ -2283,7 +2110,8 @@
       // 1. Electron Desktop Mode
       if (window.Desktop && Desktop.isElectron() && typeof Desktop.saveFile === 'function') {
         try {
-          var targetFolder = 'toPrint';
+          var schemaCfg = APP_SCHEMAS[state.targetFormat];
+          var targetFolder = (schemaCfg && schemaCfg.targetFolder) ? schemaCfg.targetFolder : 'toPrint';
           var isBinary = state.targetFormat === 'xlsx' || state.targetFormat === 'ods';
           var res = null;
 
@@ -2495,6 +2323,7 @@
       return s;
     }
   </script>
+  <script src="../js/pages/database-converter-ai.js"></script>
   <script src="../js/pages/database-converter-events.js"></script>
 </body>
 </html>

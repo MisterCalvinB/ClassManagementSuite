@@ -228,7 +228,8 @@
       relativePath,
       extensions: Array.isArray(options.extensions) ? options.extensions : [],
       recursive: options.recursive !== false,
-      includeDirectories: options.includeDirectories === true
+      includeDirectories: options.includeDirectories === true,
+      excludeDirs: Array.isArray(options.excludeDirs) ? options.excludeDirs : []
     });
   }
 

@@ -51,10 +51,11 @@
         ? src.colors[k].trim()
         : getDefaultGradeColor(k, idx, grades.length);
     });
-    var minPts = src.minPoints != null && !isNaN(Number(src.minPoints)) ? Number(src.minPoints) : null;
-    var maxPts = src.maxPoints != null && !isNaN(Number(src.maxPoints)) ? Number(src.maxPoints) : null;
-    var rawInterval = src.interval != null && !isNaN(Number(src.interval)) && Number(src.interval) > 0 ? Number(src.interval) : null;
-    return {
+    var minPts = src.minPoints != null && !isNaN(Number(src.minPoints)) ? Number(src.minPoints) : 0;
+    var maxPts = src.maxPoints != null && !isNaN(Number(src.maxPoints)) ? Number(src.maxPoints) : 20;
+    var rawInterval = src.interval != null && !isNaN(Number(src.interval)) && Number(src.interval) > 0 ? Number(src.interval) : 1;
+    var pointCoeff = src.pointCoefficient != null && !isNaN(Number(src.pointCoefficient)) ? Number(src.pointCoefficient) : undefined;
+    var out = {
       name: name,
       grades: grades,
       comments: comments,
@@ -63,6 +64,10 @@
       maxPoints: maxPts,
       interval: rawInterval
     };
+    if (pointCoeff !== undefined) out.pointCoefficient = pointCoeff;
+    if (Array.isArray(src.competenceIds) && src.competenceIds.length) out.competenceIds = src.competenceIds;
+    if (Array.isArray(src.scoringDecisions) && src.scoringDecisions.length) out.scoringDecisions = src.scoringDecisions;
+    return out;
   }
 
   var existingCriteriaCache = [];
@@ -122,6 +127,19 @@
         required: false,
         type: 'number',
         autoMatch: ['interval', 'step', 'pas', 'point step', 'point interval', 'intervall', 'passo']
+      },
+      {
+        key: 'pointCoefficient',
+        i18nKey: 'importCriteriaFieldCoeff',
+        required: false,
+        type: 'number',
+        autoMatch: ['pointcoefficient', 'coefficient', 'coeff', 'weight', 'pondération', 'ponderation']
+      },
+      {
+        key: 'competenceIds',
+        i18nKey: 'importCriteriaFieldCompetenceIds',
+        required: false,
+        autoMatch: ['competenceids', 'competences', 'competence ids', 'linked competences', 'standards']
       },
       // Wide spreadsheet format column descriptors
       { key: 'desc6', i18nKey: 'importCriteriaFieldDesc6', required: false, autoMatch: ['grade 6', 'grade6', 'note 6', 'note6', '6', 'desc 6', 'desc6'] },
@@ -254,6 +272,14 @@
           }
           if (r.interval != null && r.interval !== '' && !isNaN(Number(r.interval)) && Number(r.interval) > 0) {
             baseCriterion.interval = Number(r.interval);
+          }
+          if (r.pointCoefficient != null && r.pointCoefficient !== '' && !isNaN(Number(r.pointCoefficient))) {
+            baseCriterion.pointCoefficient = Number(r.pointCoefficient);
+          }
+          if (r.competenceIds != null && String(r.competenceIds).trim() !== '') {
+            baseCriterion.competenceIds = Array.isArray(r.competenceIds)
+              ? r.competenceIds
+              : String(r.competenceIds).split(/[,;]/).map(function (s) { return s.trim(); }).filter(Boolean);
           }
 
           // Single-grade row format

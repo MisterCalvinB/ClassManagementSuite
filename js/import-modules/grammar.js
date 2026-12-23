@@ -4,9 +4,16 @@ window.IMPORT_MODULE_GRAMMAR = {
   hasGroupStep: false,
   hasWbStep: true,
   target: 'customGrammarbanks',
-  varName: 'grammarData',
+  varName: 'customGrammarBank',
+  varNames: ['customGrammarBank', 'grammarBank', 'grammarData'],
   filePickerLabelKey: 'importGrammarPickLabel',
   fields: [
+    {
+      key: 'id',
+      i18nKey: 'importGrammarFieldId',
+      required: false,
+      autoMatch: ['id', 'identifier', 'code', 'ref', 'reference']
+    },
     {
       key: 'topic',
       i18nKey: 'importGrammarFieldTopic',
@@ -54,6 +61,12 @@ window.IMPORT_MODULE_GRAMMAR = {
       i18nKey: 'importGrammarFieldFrequency',
       required: false,
       autoMatch: ['frequency rating', 'frequency_rating', 'frequency', 'fréquence', 'häufigkeit', 'frequenza', 'rating', 'priority']
+    },
+    {
+      key: 'syntax',
+      i18nKey: 'importGrammarFieldSyntax',
+      required: false,
+      autoMatch: ['syntax', 'syntaxe', 'structure', 'pattern', 'formula', 'rule']
     }
   ],
   conflictKey: function (row) {
@@ -80,6 +93,7 @@ window.IMPORT_MODULE_GRAMMAR = {
       if (decision === 'skip') { skipped++; return; }
 
       var gObj = { topic: topicRaw };
+      if (row.id !== undefined && row.id !== '') gObj.id = row.id;
       if (row.level !== undefined && row.level !== '') gObj.level = row.level;
       if (row.category !== undefined && row.category !== '') gObj.category = row.category;
       if (row.nuance_delta !== undefined && row.nuance_delta !== '') gObj.nuance_delta = row.nuance_delta;
@@ -89,6 +103,19 @@ window.IMPORT_MODULE_GRAMMAR = {
       if (row.frequency_rating !== undefined && row.frequency_rating !== '') {
         var fr = parseInt(row.frequency_rating, 10);
         if (!isNaN(fr)) gObj.frequency_rating = fr;
+      }
+      if (row.syntax !== undefined && row.syntax !== '') {
+        if (typeof row.syntax === 'object' && row.syntax !== null) {
+          gObj.syntax = row.syntax;
+        } else {
+          try {
+            var parsedSyn = JSON.parse(row.syntax);
+            if (parsedSyn && typeof parsedSyn === 'object') gObj.syntax = parsedSyn;
+            else gObj.syntax = { pattern: String(row.syntax) };
+          } catch (_) {
+            gObj.syntax = { pattern: String(row.syntax) };
+          }
+        }
       }
 
       if (decision === 'overwrite' && isConflict) {
@@ -101,7 +128,7 @@ window.IMPORT_MODULE_GRAMMAR = {
       }
     });
 
-    var content = 'const grammarData = ' + JSON.stringify(existing, null, 2) + ';\n';
+    var content = 'const customGrammarBank = ' + JSON.stringify(existing, null, 2) + ';\n';
     var saveResult = await Desktop.saveText(options.target || 'customGrammarbanks', options.targetFile, content);
     if (!saveResult || !saveResult.ok) {
       return { ok: false, error: 'Save failed' };
