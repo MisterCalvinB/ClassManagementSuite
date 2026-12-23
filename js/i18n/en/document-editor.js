@@ -560,5 +560,17 @@
   "deEmptyBlankBtn": "Blank Document",
   "deRecentModalTitle": "Recent Documents",
   "deRecentModalDesc": "Select one of your last five created or edited documents to open it.",
-  "deRecentModalEmpty": "No recent documents found."
+  "deRecentModalEmpty": "No recent documents found.",
+  "deMpScheduleSortLabel": "Sort & Index with Schedule Maker (Optional)",
+  "deMpScheduleNone": "-- No schedule (keep Mini DB order) --",
+  "deMpScheduleElectronOnly": "Reading saved Schedule Maker files requires the desktop app.",
+  "deMpScheduleStatusMatched": "{matched}/{total} records matched — sorted by date & exam time.",
+  "deMpScheduleStatusNoMatch": "No Mini DB records matched this schedule — keeping original order.",
+  "deMpScheduleStatusUnmatched": "{matched}/{total} matched ({unmatched} unmatched placed at end).",
+  "deMpScheduleLoadErr": "Could not load the selected schedule file.",
+  "deMpScheduleTagCopied": "Copied {tag}",
+  "deMpScheduleTagsLabel": "Available tags:",
+  "deMpScheduleNoneFound": "No saved Schedule Maker files found.",
+  "deMpScheduleStatusMatchedMulti": "{matched}/{total} records matched across {count} schedules — sorted by date & exam time.",
+  "deMpScheduleStatusUnmatchedMulti": "{matched}/{total} matched across {count} schedules ({unmatched} unmatched placed at end)."
 });

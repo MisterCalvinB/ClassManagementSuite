@@ -1376,5 +1376,11 @@
   "searchAiExportLate": "Ende",
   "searchAiExportScope": "Bereich",
   "searchAiExportAnalysisHeading": "KI-Mikroanalyse",
-  "searchAiExportExcerptsHeading": "Ausgewählte Auszüge"
+  "searchAiExportExcerptsHeading": "Ausgewählte Auszüge",
+  "bsdTabCustomise": "Anpassen",
+  "bsdTabSearch": "Suche",
+  "bsdTabHistory": "Verlauf",
+  "bsdFloat": "Schwebend",
+  "bsdDock": "Andocken",
+  "bsdToggleModeHelp": "Zwischen rechts angedockter Seitenleiste und schwebendem Fenster umschalten"
 });

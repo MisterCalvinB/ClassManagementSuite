@@ -6244,15 +6244,16 @@
           contextEnd = pEnd;
           contextText = text.substring(pStart, pEnd);
         } else {
+          const ctxWordLimit = (typeof getSearchContextWordLimit === 'function') ? getSearchContextWordLimit() : 200;
           let wordCount = 0;
           let startPos = index;
-          while (startPos > 0 && wordCount < 200) {
+          while (startPos > 0 && wordCount < ctxWordLimit) {
             startPos--;
             if (text[startPos] === ' ' || text[startPos] === '\n') wordCount++;
           }
           wordCount = 0;
           let endPos = index + word.length;
-          while (endPos < text.length && wordCount < 200) {
+          while (endPos < text.length && wordCount < ctxWordLimit) {
             endPos++;
             if (text[endPos] === ' ' || text[endPos] === '\n') wordCount++;
           }
@@ -6344,11 +6345,12 @@
           contextStart = searchParagraphs[paragraphIndex].start;
           contextEnd = searchParagraphs[paragraphIndex].end;
           contextText = searchBookText.substring(contextStart, contextEnd);
-        } else { // within 200 words
+        } else { // within user-configured context word limit
+          const ctxWordLimit = (typeof getSearchContextWordLimit === 'function') ? getSearchContextWordLimit() : 200;
           // Count words backwards
           let wordCount = 0;
           let startPos = index;
-          while (startPos > 0 && wordCount < 200) {
+          while (startPos > 0 && wordCount < ctxWordLimit) {
             startPos--;
             if (searchBookText[startPos] === ' ' || searchBookText[startPos] === '\n') wordCount++;
           }
@@ -6356,7 +6358,7 @@
           // Count words forwards
           wordCount = 0;
           let endPos = index + word.length;
-          while (endPos < searchBookText.length && wordCount < 200) {
+          while (endPos < searchBookText.length && wordCount < ctxWordLimit) {
             endPos++;
             if (searchBookText[endPos] === ' ' || searchBookText[endPos] === '\n') wordCount++;
           }
@@ -6920,6 +6922,37 @@
   window.searchAvailableBooks = global.searchAvailableBooks = searchAvailableBooks;
   window.searchReadShortcutBook = global.searchReadShortcutBook = searchReadShortcutBook;
   window.searchExpandResultParagraph = global.searchExpandResultParagraph = searchExpandResultParagraph;
+  function getSearchContextWordLimit() {
+    var input = document.getElementById('search-context-words');
+    var raw = input ? parseInt(input.value, 10) : NaN;
+    if (!Number.isFinite(raw)) {
+      try { raw = parseInt(localStorage.getItem('cmt-board-search-context-words'), 10); } catch (_) {}
+    }
+    if (!Number.isFinite(raw)) return 200;
+    return Math.max(10, Math.min(5000, raw));
+  }
+  window.getSearchContextWordLimit = global.getSearchContextWordLimit = getSearchContextWordLimit;
+
+  (function _initSearchContextWordLimit() {
+    function _bind() {
+      var input = document.getElementById('search-context-words');
+      if (!input) return;
+      try {
+        var saved = parseInt(localStorage.getItem('cmt-board-search-context-words'), 10);
+        if (Number.isFinite(saved) && saved >= 10 && saved <= 5000) input.value = String(saved);
+      } catch (_) {}
+      input.addEventListener('change', function () {
+        var val = Math.max(10, Math.min(5000, parseInt(input.value, 10) || 200));
+        input.value = String(val);
+        try { localStorage.setItem('cmt-board-search-context-words', String(val)); } catch (_) {}
+        var radio = document.querySelector('input[name="search-scope"][value="context"]');
+        if (radio) radio.checked = true;
+      });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _bind);
+    else _bind();
+  })();
+
   window.getVocabSearchResults = global.getVocabSearchResults = function () {
     var wordEl = document.getElementById('search-word');
     var scopeEl = document.querySelector('input[name="search-scope"]:checked');

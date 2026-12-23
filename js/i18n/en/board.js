@@ -1376,5 +1376,11 @@
   "searchAiExportLate": "Late",
   "searchAiExportScope": "Scope",
   "searchAiExportAnalysisHeading": "AI Micro-Analysis",
-  "searchAiExportExcerptsHeading": "Sampled Excerpts"
+  "searchAiExportExcerptsHeading": "Sampled Excerpts",
+  "bsdTabCustomise": "Customise",
+  "bsdTabSearch": "Search",
+  "bsdTabHistory": "History",
+  "bsdFloat": "Float",
+  "bsdDock": "Dock",
+  "bsdToggleModeHelp": "Toggle between right-docked side drawer and floating window"
 });

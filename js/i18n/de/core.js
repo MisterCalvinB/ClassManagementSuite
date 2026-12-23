@@ -4788,5 +4788,12 @@
   "s2dbAutofilling": "Wird ausgefüllt…",
   "s2dbAutofillNeedText": "Geben Sie zuerst einen Text ein, bevor Sie KI-Ausfüllen verwenden.",
   "s2dbAutofillDone": "Felder mit KI ausgefüllt.",
-  "s2dbAutofillError": "KI-Ausfüllen fehlgeschlagen."
+  "s2dbAutofillError": "KI-Ausfüllen fehlgeschlagen.",
+  "modalAutosaveSaved": "Gespeichert",
+  "modalAutosaveSaving": "Wird gespeichert...",
+  "modalAutosaveError": "Speichern fehlgeschlagen",
+  "modalAutosaveReverted": "Zurückgesetzt",
+  "modalAutosaveIncomplete": "Pflichtfelder ausfüllen",
+  "modalBtnRevert": "Zurücksetzen",
+  "modalBtnRevertHelp": "Werte beim Öffnen dieses Fensters wiederherstellen"
 });

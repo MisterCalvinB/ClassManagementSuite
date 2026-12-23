@@ -550,8 +550,10 @@ window.tcOnExStyleCustomToggle = function () {
   document.getElementById('exStyleCustomFields').style.display = isCustom ? 'flex' : 'none';
 };
 
-window.tcSaveExerciseStyle = function () {
-  if (!currentEditingExStyleId) return;
+window.tcSaveExerciseStyle = function (options) {
+  var opts = options || {};
+  var keepOpen = !!opts.keepOpen;
+  if (!currentEditingExStyleId) return false;
   var ex = (currentTest.exercises || []).find(function (e) { return e.id === currentEditingExStyleId; });
   if (!ex) return;
 
@@ -609,9 +611,10 @@ window.tcSaveExerciseStyle = function () {
   }
 
   tcSaveCurrentTest(false);
-  tcCloseExerciseStyleModal();
+  if (!keepOpen) tcCloseExerciseStyleModal();
   renderExerciseCards();
   tcScheduleLivePreviewUpdate();
+  return true;
 };
 
 // ── Header Customizer & Allowed Materials Controller ────────────────────

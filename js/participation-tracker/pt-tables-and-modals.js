@@ -424,12 +424,22 @@ function updateStudentDetails() {
 
     // Calculate provisional grade using the exact same function and data as overview table
     const gradeDetails = calculateStudentProvisionalGradeDetails(stOverview || overallData);
-    const provGrade = gradeDetails ? gradeDetails.grade : null;
+    const gradeEff = (gradeDetails && window.PtGradingScale && typeof PtGradingScale.getEffectiveGradeResult === 'function')
+        ? PtGradingScale.getEffectiveGradeResult(gradeDetails, null, { groupId: currentGroupId })
+        : null;
+    const provGrade = gradeEff ? gradeEff.displayGrade : (gradeDetails ? gradeDetails.grade : null);
     
     let provGradeHtml = '';
     const rulesConfig = (window.CMS_PARTICIPATION_RULES && (window.CMS_PARTICIPATION_RULES[currentGroupId] || window.CMS_PARTICIPATION_RULES['_default'])) || null;
     if (provGrade !== null && rulesConfig && gradeDetails && Array.isArray(gradeDetails.rules)) {
-        const maxText = rulesConfig.scaleToMax ? ` / ${rulesConfig.maxGrade}` : '';
+        const effMaxForDisplay = (gradeEff && gradeEff.maxGrade != null) ? gradeEff.maxGrade : rulesConfig.maxGrade;
+        const maxText = (rulesConfig.scaleToMax || (gradeEff && gradeEff.source === 'gs-linked')) ? ` / ${effMaxForDisplay}` : '';
+        const rawSubHtml = (gradeEff && Math.abs(gradeEff.displayGrade - gradeEff.rawGrade) > 0.001)
+            ? ` <span class="pt-grade-raw-sub">(${escapeHtml(formatSummaryNumber(gradeEff.rawGrade))})</span>`
+            : '';
+        const sourceBadgeHtml = (gradeEff && gradeEff.source !== 'raw')
+            ? `<div class="pt-grade-source-badge">${escapeHtml(gradeEff.source === 'gs-linked' ? (t('ptGradingScaleSourceGs') || 'Grade Sheet scale') : (t('ptGradingScaleSourcePt') || 'Scale'))}${gradeEff.label ? `: ${escapeHtml(gradeEff.label)}` : ''}</div>`
+            : '';
         
         const achievedRuleLabels = gradeDetails.rules.map(rd => {
             const isMet = rd.rawPoints > (Number(rd.minPts) || 0);
@@ -446,7 +456,8 @@ function updateStudentDetails() {
             <div class="detail-stat" style="grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; border-left-color: #22c55e; background: #f0fdf4;">
                 <div>
                     <div class="detail-stat-label" style="color: #15803d; font-weight:800;">${t('ptProvisionalGradeTitle')}</div>
-                    <div class="detail-stat-value" style="color: #15803d;">${formatSummaryNumber(provGrade)}${maxText}</div>
+                    <div class="detail-stat-value" style="color: #15803d;">${formatSummaryNumber(provGrade)}${maxText}${rawSubHtml}</div>
+                    ${sourceBadgeHtml}
                 </div>
                 <div style="font-size:11px; text-align:left; border-left: 2px solid #bbf7d0; padding-left: 15px; margin-left: 15px; flex: 1;">
                     <strong style="color:#1e293b;">${t('ptAchievedRulesTitle')}</strong><br>
@@ -843,10 +854,62 @@ function showStudentDetailModal(studentOrName, session) {
     }
     renderStudentDetailBodyContent();
     modal.classList.add('active');
+    const detailCtrl = _getPtDetailAutosaveCtrl();
+    if (detailCtrl) {
+        detailCtrl.beginSession({ isCreate: false, meta: { name: studentName, groupId: currentGroupId } });
+    }
 }
 
-function closeDetailModal() {
-    document.getElementById('detailModal').classList.remove('active');
+let _ptDetailAutosaveCtrl = null;
+function _getPtDetailAutosaveCtrl() {
+    if (_ptDetailAutosaveCtrl) return _ptDetailAutosaveCtrl;
+    if (!window.ModalAutosave) return null;
+    _ptDetailAutosaveCtrl = window.ModalAutosave.create({
+        modalEl: 'detailModal',
+        statusEl: 'ptDetailAutosaveStatus',
+        revertBtn: 'ptDetailRevertBtn',
+        debounceMs: 450,
+        isActive: () => {
+            const modal = document.getElementById('detailModal');
+            return !!(modal && modal.classList.contains('active'));
+        },
+        getSnapshot: () => {
+            if (!editingStudentModalData) return null;
+            const notesInput = document.getElementById('notesTextarea');
+            return {
+                notes: notesInput ? notesInput.value : '',
+                studentSessions: editingStudentModalData.studentSessions
+                    ? JSON.parse(JSON.stringify(editingStudentModalData.studentSessions))
+                    : []
+            };
+        },
+        restoreSnapshot: (snap) => {
+            if (!snap || !editingStudentModalData) return;
+            editingStudentModalData.studentSessions = Array.isArray(snap.studentSessions)
+                ? JSON.parse(JSON.stringify(snap.studentSessions))
+                : [];
+            const notesInput = document.getElementById('notesTextarea');
+            if (notesInput) notesInput.value = snap.notes || '';
+            if (editingStudentModalData.targetStudent) {
+                editingStudentModalData.targetStudent.notes = snap.notes || '';
+            }
+            renderStudentDetailBodyContent();
+        },
+        saveFn: async () => {
+            if (!editingStudentModalData) return true;
+            return await saveNotes({ silent: true, keepOpen: true });
+        }
+    });
+    return _ptDetailAutosaveCtrl;
+}
+
+async function closeDetailModal() {
+    const detailCtrl = _getPtDetailAutosaveCtrl();
+    if (detailCtrl) {
+        await detailCtrl.flush('close');
+    }
+    const modal = document.getElementById('detailModal');
+    if (modal) modal.classList.remove('active');
     currentSessionId = null;
     editingStudentId = null;
     editingStudentModalData = null;
@@ -1474,10 +1537,12 @@ function collectModalFormData() {
     }
 }
 
-async function saveNotes() {
+async function saveNotes(options = {}) {
+    const silent = !!(options && options.silent);
+    const keepOpen = !!(options && options.keepOpen);
     if (!editingStudentModalData) {
-        closeDetailModal();
-        return;
+        if (!keepOpen) closeDetailModal();
+        return true;
     }
 
     collectModalFormData();
@@ -1619,7 +1684,7 @@ async function saveNotes() {
         if (refreshed) renderSessionTimeline(refreshed, { openModal: _timelineState.isModalOpen });
     }
 
-    closeDetailModal();
+    if (!keepOpen) closeDetailModal();
 
     const dateRange = getDateRange();
     const sessions = filterSessionsByDateAndGroup(groupId, dateRange.from, dateRange.to);
@@ -1629,7 +1694,8 @@ async function saveNotes() {
         updateStudentDetails();
     }
 
-    showMessage(t('ptMsgStudentSaved'), 'success');
+    if (!silent) showMessage(t('ptMsgStudentSaved'), 'success');
+    return true;
 }
 
 async function persistEditedGroupSessionsToDisk(groupId) {

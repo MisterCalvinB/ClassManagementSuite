@@ -336,9 +336,18 @@
             }
 
             let provGrade = null;
+            let provGradeRaw = null;
             if (!isExam && hasRules && typeof calculateStudentProvisionalGradeDetails === 'function') {
                 const gd = calculateStudentProvisionalGradeDetails(cumStudent, rulesConfig, { totalSessions: partSessionCount });
-                if (gd && typeof gd.grade === 'number') provGrade = gd.grade;
+                if (gd && typeof gd.grade === 'number') {
+                    provGradeRaw = gd.grade;
+                    if (window.PtGradingScale && typeof PtGradingScale.getEffectiveGradeResult === 'function') {
+                        const eff = PtGradingScale.getEffectiveGradeResult(gd, rulesConfig, { groupId: currentGroupId });
+                        provGrade = eff ? eff.displayGrade : gd.grade;
+                    } else {
+                        provGrade = gd.grade;
+                    }
+                }
             }
 
             const rollingNet = rollingWindow.length > 0
@@ -360,6 +369,7 @@
                 classAvgCumulativeNet: classCumulativeNetSum,
                 rollingNet,
                 provGrade,
+                provGradeRaw,
                 classAvgGrade,
                 badgesCount: (!isExam && student && Array.isArray(student.badges)) ? student.badges.length : 0
             });
@@ -1227,8 +1237,11 @@
                     `;
                 }
                 const absTag = pt.isAbsent ? `<span class="pt-tt-absent">${escapeHtml(ptT('ptColAbsent', 'Absent'))}</span>` : '';
+                const rawNote = (pt.provGradeRaw != null && Math.abs(pt.provGrade - pt.provGradeRaw) > 0.001)
+                    ? ` (Raw: ${pt.provGradeRaw.toFixed(2)})`
+                    : '';
                 const gradeRow = (pt.provGrade !== null)
-                    ? `<div class="pt-tt-row"><span>${escapeHtml(ptT('ptBtnTrendGrade', 'Participation Grade'))}:</span><strong>${pt.provGrade.toFixed(2)}${pt.classAvgGrade !== null ? ` (Class: ${pt.classAvgGrade.toFixed(1)})` : ''}</strong></div>`
+                    ? `<div class="pt-tt-row"><span>${escapeHtml(ptT('ptBtnTrendGrade', 'Participation Grade'))}:</span><strong>${formatSummaryNumber(pt.provGrade)}${rawNote}${pt.classAvgGrade !== null ? ` (Class: ${pt.classAvgGrade.toFixed(1)})` : ''}</strong></div>`
                     : '';
                 return `
                     <div class="pt-tt-head">${escapeHtml(formatFullDate(pt.date))} ${absTag}</div>

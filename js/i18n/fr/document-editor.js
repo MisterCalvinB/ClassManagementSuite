@@ -560,5 +560,17 @@
   "deEmptyBlankBtn": "Document vierge",
   "deRecentModalTitle": "Documents récents",
   "deRecentModalDesc": "Sélectionnez l'un des cinq derniers documents créés ou modifiés pour l'ouvrir.",
-  "deRecentModalEmpty": "Aucun document récent trouvé."
+  "deRecentModalEmpty": "Aucun document récent trouvé.",
+  "deMpScheduleSortLabel": "Trier et indexer avec le Planificateur (Optionnel)",
+  "deMpScheduleNone": "-- Aucun planning (garder l'ordre Mini BD) --",
+  "deMpScheduleElectronOnly": "La lecture des fichiers du Planificateur nécessite l'application de bureau.",
+  "deMpScheduleStatusMatched": "{matched}/{total} fiches associées — triées par date et heure d'examen.",
+  "deMpScheduleStatusNoMatch": "Aucune fiche Mini BD ne correspond à ce planning — ordre d'origine conservé.",
+  "deMpScheduleStatusUnmatched": "{matched}/{total} associées ({unmatched} non associées placées à la fin).",
+  "deMpScheduleLoadErr": "Impossible de charger le fichier de planning sélectionné.",
+  "deMpScheduleTagCopied": "Copié : {tag}",
+  "deMpScheduleTagsLabel": "Balises disponibles :",
+  "deMpScheduleNoneFound": "Aucun fichier de planning enregistré.",
+  "deMpScheduleStatusMatchedMulti": "{matched}/{total} fiches associées sur {count} plannings — triées par date et heure d'examen.",
+  "deMpScheduleStatusUnmatchedMulti": "{matched}/{total} associées sur {count} plannings ({unmatched} non associées placées à la fin)."
 });

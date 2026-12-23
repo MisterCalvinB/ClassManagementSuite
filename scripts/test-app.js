@@ -1404,3 +1404,142 @@ test('MdbListMergeAnalyzer: detects exact dupes, complementary/conflicting field
   );
   assert.equal(parsedAi[brightGrp.id].action, 'smart_merge');
 });
+
+test('DeScheduleSort: parses schedules, computes timings, matches UUID-first, sorts chronologically', () => {
+  const DeScheduleSort = require(path.join(ROOT, 'js', 'document-editor', 'de-schedule-sort.js'));
+
+  const rawFile = '/* Schedule Maker */\nvar SCHEDULE_DATA = ' + JSON.stringify({
+    title: 'Oral Exam B2',
+    room: 'R101',
+    date: '2026-06-12',
+    startTime: '08:00',
+    prepNormal: 10,
+    prepSen: 20,
+    examTime: 15,
+    breakDuration: 15,
+    multiMode: true,
+    sessions: [
+      {
+        id: 's2',
+        label: 'Day 2',
+        date: '2026-06-13',
+        startTime: '09:00',
+        room: 'R202',
+        items: [
+          { type: 'student', uuid: 'st-3', name: 'CLARA ZOE', firstName: 'Clara', lastName: 'Zoe', sen: false },
+          { type: 'break', duration: 15 },
+          {
+            type: 'group',
+            label: 'Pair A',
+            sen: false,
+            members: ['DAVE LEE'],
+            memberDetails: [{ uuid: 'st-4', name: 'DAVE LEE', firstName: 'Dave', lastName: 'Lee' }]
+          }
+        ]
+      },
+      {
+        id: 's1',
+        label: 'Day 1',
+        date: '2026-06-12',
+        startTime: '08:00',
+        room: 'R101',
+        items: [
+          { type: 'student', uuid: 'st-1', name: 'ALICE DUPONT', firstName: 'Alice', lastName: 'Dupont', sen: true },
+          { type: 'student', uuid: 'st-excl', name: 'SKIP ME', excluded: true },
+          { type: 'student', uuid: '', name: 'ÉLODIE MARTIN', firstName: 'Élodie', lastName: 'Martin', sen: false }
+        ]
+      }
+    ]
+  }) + ';\n';
+
+  const parsed = DeScheduleSort.parseScheduleFileContent(rawFile);
+  assert.ok(parsed);
+  assert.equal(parsed.title, 'Oral Exam B2');
+
+  const entries = DeScheduleSort.computeScheduleEntries(parsed);
+  assert.equal(entries.length, 4);
+  // Day 1 Alice (SEN prep 20 -> exam 08:20-08:35), Day 1 Elodie (prep 08:20 -> exam 08:35-08:50), Day 2 Clara (09:10-09:25), Day 2 Dave (break 15 -> prep 09:40 -> exam 09:50-10:05)
+  assert.equal(entries[0].index, 1);
+  assert.equal(entries[0].uuid, 'st-1');
+  assert.equal(entries[0].prepStartStr, '08:00');
+  assert.equal(entries[0].examStartStr, '08:20');
+  assert.equal(entries[0].examEndStr, '08:35');
+  assert.equal(entries[1].index, 2);
+  assert.equal(entries[1].examStartStr, '08:35');
+  assert.equal(entries[2].index, 3);
+  assert.equal(entries[2].date, '2026-06-13');
+  assert.equal(entries[2].room, 'R202');
+  assert.equal(entries[3].index, 4);
+  assert.equal(entries[3].prepStartStr, '09:40');
+  assert.equal(entries[3].examStartStr, '09:50');
+
+  const inputStudents = [
+    { id: 'st-unmatched-1', fullName: 'Zack First', _miniDbValues: { student_id: 'st-unmatched-1' } },
+    { id: 'st-4', fullName: 'Dave Lee', _miniDbValues: { student_id: 'st-4' } },
+    { id: 'legacy-row', fullName: 'Martin Elodie', _miniDbValues: { full_name: 'Martin Elodie' } }, // accent-insensitive reversed fallback
+    { id: 'st-1', fullName: 'Different Display Name', _miniDbValues: { student_id: 'st-1' } }, // UUID-first overrides name!
+    { id: 'st-unmatched-2', fullName: 'Yuki Second', _miniDbValues: { student_id: 'st-unmatched-2' } }
+  ];
+
+  const origOrderIds = inputStudents.map(s => s.id);
+  const res = DeScheduleSort.applyScheduleToStudents(inputStudents, parsed);
+
+  assert.equal(res.matchedCount, 3);
+  assert.equal(res.unmatchedCount, 2);
+  assert.equal(res.totalCount, 5);
+  assert.deepEqual(inputStudents.map(s => s.id), origOrderIds); // input not mutated
+  assert.deepEqual(res.students.map(s => s.id), ['st-1', 'legacy-row', 'st-4', 'st-unmatched-1', 'st-unmatched-2']);
+  assert.equal(res.students[0]._scheduleValues.index, '1');
+  assert.equal(res.students[0]._scheduleValues.room, 'R101');
+  assert.equal(res.students[1]._scheduleValues.index, '2');
+  assert.equal(res.students[2]._scheduleValues.index, '4');
+  assert.equal(res.students[2]._scheduleValues.group, 'Pair A');
+  assert.equal(res.students[3]._scheduleValues.index, '');
+  assert.equal(res.students[4]._scheduleValues.index, '');
+});
+
+test('DeScheduleSort: merges multiple separate schedule files into one chronological index', () => {
+  const DeScheduleSort = require(path.join(ROOT, 'js', 'document-editor', 'de-schedule-sort.js'));
+
+  const schedClassA = {
+    title: 'Class A Oral',
+    date: '2026-06-15',
+    startTime: '08:00',
+    room: 'A1',
+    prepNormal: 10,
+    examTime: 15,
+    items: [
+      { type: 'student', uuid: 'st-a1', name: 'ANNA', firstName: 'Anna', lastName: 'A' },
+      { type: 'student', uuid: 'st-a2', name: 'BEN', firstName: 'Ben', lastName: 'A' }
+    ]
+  };
+  const schedClassB = {
+    title: 'Class B Oral',
+    date: '2026-06-14',
+    startTime: '10:00',
+    room: 'B2',
+    prepNormal: 10,
+    examTime: 15,
+    items: [
+      { type: 'student', uuid: 'st-b1', name: 'CARL', firstName: 'Carl', lastName: 'B' }
+    ]
+  };
+
+  const students = [
+    { id: 'st-a2', fullName: 'Ben A', _miniDbValues: { student_id: 'st-a2' } },
+    { id: 'st-b1', fullName: 'Carl B', _miniDbValues: { student_id: 'st-b1' } },
+    { id: 'st-a1', fullName: 'Anna A', _miniDbValues: { student_id: 'st-a1' } }
+  ];
+
+  const res = DeScheduleSort.applyScheduleToStudents(students, [schedClassA, schedClassB]);
+  assert.equal(res.matchedCount, 3);
+  assert.equal(res.unmatchedCount, 0);
+  // Class B (2026-06-14) comes first (#1), then Class A (2026-06-15) Anna (#2), Ben (#3)
+  assert.deepEqual(res.students.map(s => s.id), ['st-b1', 'st-a1', 'st-a2']);
+  assert.equal(res.students[0]._scheduleValues.index, '1');
+  assert.equal(res.students[0]._scheduleValues.title, 'Class B Oral');
+  assert.equal(res.students[0]._scheduleValues.room, 'B2');
+  assert.equal(res.students[1]._scheduleValues.index, '2');
+  assert.equal(res.students[1]._scheduleValues.title, 'Class A Oral');
+  assert.equal(res.students[2]._scheduleValues.index, '3');
+});

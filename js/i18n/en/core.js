@@ -4787,5 +4787,12 @@
   "s2dbAutofilling": "Autofilling…",
   "s2dbAutofillNeedText": "Enter some text first before using AI autofill.",
   "s2dbAutofillDone": "Fields autofilled with AI.",
-  "s2dbAutofillError": "AI autofill failed."
+  "s2dbAutofillError": "AI autofill failed.",
+  "modalAutosaveSaved": "Saved",
+  "modalAutosaveSaving": "Saving...",
+  "modalAutosaveError": "Save failed",
+  "modalAutosaveReverted": "Reverted",
+  "modalAutosaveIncomplete": "Complete required fields",
+  "modalBtnRevert": "Revert",
+  "modalBtnRevertHelp": "Restore values from when this modal was opened"
 });

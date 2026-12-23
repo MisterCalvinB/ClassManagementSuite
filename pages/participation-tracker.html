@@ -21,8 +21,10 @@
   <script src="../js/shared/tag-link-modal.js"></script>
   <script src="../js/shared/session-tags.js"></script>
         <script src="../electron-bridge.js"></script>
-        <script src="../js/shared/participation-grading.js"></script>
+        <script src="../js/shared/grade-scale-eval.js"></script>
+    <script src="../js/shared/participation-grading.js"></script>
         <script src="../js/shared/dialogs.js"></script>
+        <script src="../js/shared/modal-autosave.js"></script>
   <script src="../js/shared/tts-service.js"></script>
   <script src="../js/shared/tts-mini-player.js"></script>
         <script src="../js/shared/wizard.js"></script>
@@ -614,7 +616,11 @@
                     <h3 id="rulesModalTitle" data-i18n="ptRulesModalTitle" style="margin:0;">Objectives & Automatic Grading Rules</h3>
                     <button type="button" class="tut-trigger-btn" data-ptev-27="1" style="font-size:0.75rem;padding:2px 8px;" data-i18n="tourBtnLabel" data-i18n-help="tourBtnLabel" data-icon="../assets/icons/play.svg"><img src="../assets/icons/play.svg" class="btn-icon" alt="" /> Tour</button>
                 </div>
-                <div style="display:flex; align-items:center; gap:8px;">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span id="ptRulesAutosaveStatus" class="neo-autosave-pill is-saved" aria-live="polite">
+                        <img src="../assets/icons/check.svg" class="btn-icon" alt="" style="width:11px;height:11px;" />
+                        <span data-i18n="modalAutosaveSaved">Saved</span>
+                    </span>
                     <label for="rulesModalGroupSelect" style="font-size:12px; font-weight:700; color:#444;" data-i18n="ptSelectGroup">Class / Group:</label>
                     <select id="rulesModalGroupSelect" data-ptev-28="1" style="padding:4px 8px; font-size:12px; font-weight:600; border:2px solid #ddd; border-radius:4px; background:#fff; outline:none; cursor:pointer; width:auto; min-width:180px;">
                         <option value="">Default (All Groups)</option>
@@ -628,9 +634,10 @@
 
             <!-- Rules Modal Tabs -->
             <div class="pt-modal-tabs" id="ptRulesTabs" role="tablist" aria-label="Grading configuration sections">
-                <button type="button" class="pt-modal-tab active" data-rules-tab="grading" role="tab" aria-selected="true" data-i18n="ptRulesTabGrading">Grading Rules</button>
-                <button type="button" class="pt-modal-tab" data-rules-tab="tags" role="tab" aria-selected="false" data-i18n="ptRulesTabTags">Session Tag Rules</button>
-                <button type="button" class="pt-modal-tab" data-rules-tab="preview" role="tab" aria-selected="false" data-i18n="ptRulesTabPreview">Provisional Grades</button>
+                <button type="button" class="pt-modal-tab active" data-rules-tab="grading" role="tab" aria-selected="true" data-i18n="ptRulesTabGrading">Rules</button>
+                <button type="button" class="pt-modal-tab" data-rules-tab="scale" role="tab" aria-selected="false" data-i18n="ptRulesTabScale">Grading Scale</button>
+                <button type="button" class="pt-modal-tab" data-rules-tab="tags" role="tab" aria-selected="false" data-i18n="ptRulesTabTags">Tag Rules</button>
+                <button type="button" class="pt-modal-tab" data-rules-tab="preview" role="tab" aria-selected="false" data-i18n="ptRulesTabPreview">Preview &amp; Export</button>
             </div>
 
             <div class="pt-rules-tab-panel active" data-rules-panel="grading">
@@ -653,11 +660,14 @@
                 </div>
             </div>
 
-            <!-- Formula explanation cheatsheet -->
-            <div style="margin-bottom: 15px; font-size: 11px; color: #555; line-height: 1.4; background: #fdfdfd; border: 2px dashed #ddd; padding: 10px; border-radius: 5px;">
-                <strong>Formula Tips:</strong> Use logical connectors <code>and</code>, <code>or</code>, <code>not</code>, and functions like <code>if(cond, trueVal, falseVal)</code>.<br>
-                Variables: <code>netPoints</code>, <code>picks</code>, <code>attendanceRate</code>, <code>posRatio</code>, <code>negRatio</code>, <code>netRatio</code>, <code>trend</code>, badge icons (e.g. <code></code>, <code></code>) or labels (e.g. <code>diamond</code>, <code>[Good Job]</code>).
-            </div>
+            <!-- Collapsible formula explanation cheatsheet -->
+            <details class="pt-formula-tips">
+                <summary data-i18n="ptRulesFormulaTipsToggle">Formula Tips</summary>
+                <div class="pt-formula-tips-body">
+                    Use logical connectors <code>and</code>, <code>or</code>, <code>not</code>, and functions like <code>if(cond, trueVal, falseVal)</code>.<br>
+                    Variables: <code>netPoints</code>, <code>picks</code>, <code>attendanceRate</code>, <code>posRatio</code>, <code>negRatio</code>, <code>netRatio</code>, <code>trend</code>, badge labels (e.g. <code>diamond</code>, <code>[Good Job]</code>).
+                </div>
+            </details>
 
             <!-- Rules list -->
             <div style="margin-bottom: 20px;">
@@ -678,8 +688,8 @@
                 <button data-ptev-35="1" style="background:#fff; color:#555; border:2px solid #ddd; border-radius:5px; padding:6px 12px; font-weight:700; font-size:0.75rem; cursor:pointer; text-transform:uppercase; letter-spacing:0.5px; transition:all 0.12s; margin-top:10px;" data-ptev-36="1" data-ptev-37="1" data-i18n="ptBtnAddRule">+ Add Rule</button>
             </div>
 
-            <!-- Grade Scale Config -->
-            <div style="background:#f9f9f9; padding:15px; border:2px solid #ddd; border-radius:6px; margin-bottom:20px; display:grid; grid-template-columns:1fr 1fr; gap:15px; font-size:13px; box-sizing:border-box; box-shadow: 2px 2px 0 #eee;">
+            <!-- Max Grade & Scale to Max -->
+            <div style="background:#f9f9f9; padding:15px; border:2px solid #ddd; border-radius:6px; margin-bottom:10px; display:grid; grid-template-columns:1fr 1fr; gap:15px; font-size:13px; box-sizing:border-box; box-shadow: 2px 2px 0 #eee;">
                 <div>
                     <label style="display:block; font-weight:600; margin-bottom:6px;" data-i18n="ptMaxGrade">Max Grade</label>
                     <input type="number" id="rulesMaxGrade" value="20" data-ptev-38="1" style="width:80px;">
@@ -690,6 +700,95 @@
                 </div>
             </div>
             </div><!-- /grading panel -->
+
+            <!-- Dedicated Grading Scale Tab Panel -->
+            <div class="pt-rules-tab-panel hidden" data-rules-panel="scale">
+                <div id="ptRulesGradingScaleCard" class="pt-scale-card">
+                    <div class="pt-scale-card-head" style="margin-bottom:10px;">
+                        <strong style="color:#222222; font-size:0.9rem;" data-i18n="ptGradingScaleApply">Grading Scale &amp; Rounding</strong>
+                        <span id="ptRulesLinkedScaleNote" class="pt-scale-linked-note hidden"></span>
+                    </div>
+
+                    <div class="pt-scale-mode-tabs" id="ptScaleModeTabs" role="tablist" aria-label="Grading scale mode">
+                        <button type="button" class="pt-scale-mode-tab active" data-scale-mode="none" role="tab" aria-selected="true" data-i18n="ptScaleModeNone">Raw (No rounding)</button>
+                        <button type="button" class="pt-scale-mode-tab" data-scale-mode="linear" role="tab" aria-selected="false" data-i18n="ptScaleModeLinear">Linear</button>
+                        <button type="button" class="pt-scale-mode-tab" data-scale-mode="manual" role="tab" aria-selected="false" data-i18n="ptScaleModePreset">Preset Model</button>
+                        <button type="button" class="pt-scale-mode-tab" data-scale-mode="auto" role="tab" aria-selected="false" data-i18n="ptScaleModeAuto">Auto (Pass %)</button>
+                        <button type="button" class="pt-scale-mode-tab" data-scale-mode="equation" role="tab" aria-selected="false" data-i18n="ptScaleModeEquation">Equation</button>
+                    </div>
+
+                    <div id="ptRulesGradingScaleBody" class="pt-scale-body hidden">
+                        <div class="pt-scale-grid">
+                            <div class="pt-scale-field">
+                                <label for="rulesScaleMinGrade" data-i18n="ptGradingScaleMinGrade">Min Grade</label>
+                                <input type="number" id="rulesScaleMinGrade" step="0.5" value="0">
+                            </div>
+                            <div class="pt-scale-field">
+                                <label for="rulesScaleMaxGrade" data-i18n="ptMaxGrade">Max Grade</label>
+                                <input type="number" id="rulesScaleMaxGrade" step="0.5" value="20">
+                            </div>
+                            <div class="pt-scale-field">
+                                <label for="rulesScaleInterval" data-i18n="ptGradingScaleInterval">Rounding Step</label>
+                                <select id="rulesScaleInterval">
+                                    <option value="0.5">0.5</option>
+                                    <option value="0.25">0.25</option>
+                                    <option value="0.1">0.1</option>
+                                    <option value="1">1</option>
+                                </select>
+                            </div>
+                            <div class="pt-scale-field">
+                                <label for="rulesScalePointsRounding" data-i18n="ptGradingScalePtsRounding">Points Rounding</label>
+                                <select id="rulesScalePointsRounding">
+                                    <option value="none" data-i18n="ptGradingScaleNone">None</option>
+                                    <option value="0.5">0.5</option>
+                                    <option value="0.25">0.25</option>
+                                    <option value="1">1</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div id="ptRulesScalePresetRow" class="pt-scale-grid pt-scale-subrow hidden">
+                            <div class="pt-scale-field">
+                                <label for="rulesScaleBank" data-i18n="ptGradingScaleBank">Scale Bank</label>
+                                <select id="rulesScaleBank"></select>
+                            </div>
+                            <div class="pt-scale-field">
+                                <label for="rulesScaleModel" data-i18n="ptGradingScaleModel">Scale Model</label>
+                                <select id="rulesScaleModel"></select>
+                            </div>
+                        </div>
+
+                        <div id="ptRulesScaleAutoRow" class="pt-scale-subrow hidden">
+                            <div class="pt-scale-grid">
+                                <div class="pt-scale-field">
+                                    <label for="rulesScalePassGrade" data-i18n="ptGradingScalePassGrade">Pass Grade</label>
+                                    <input type="number" id="rulesScalePassGrade" step="0.5" value="4">
+                                </div>
+                                <div class="pt-scale-field">
+                                    <label for="rulesScalePassPct" data-i18n="ptGradingScalePassPct">Pass %</label>
+                                    <input type="number" id="rulesScalePassPct" step="0.1" min="0" max="100" value="66.67">
+                                </div>
+                            </div>
+                            <div class="pt-auto-presets-wrap">
+                                <div class="pt-auto-presets-label" data-i18n="ptGradingScalePresets">Presets</div>
+                                <div class="pt-auto-chips-row" id="ptRulesAutoPresetChips">
+                                    <button type="button" class="pt-auto-chip" data-pt-auto-preset="linear" data-i18n="ptGradingScalePresetLinear">Linear (0-100%)</button>
+                                    <button type="button" class="pt-auto-chip" data-pt-auto-preset="swiss" data-i18n="ptGradingScalePresetSwiss">Swiss Pivot</button>
+                                    <button type="button" class="pt-auto-chip" data-pt-auto-preset="buffer90" data-i18n="ptGradingScalePresetBuffer90">Top Buffer (90% = Max)</button>
+                                </div>
+                                <div class="pt-auto-chips-row pt-auto-custom-row hidden" id="ptRulesAutoCustomPresets"></div>
+                            </div>
+                        </div>
+
+                        <div id="ptRulesScaleEquationRow" class="pt-scale-subrow hidden">
+                            <div class="pt-scale-field">
+                                <label for="rulesScaleFormula" data-i18n="ptGradingScaleFormula">Equation Formula</label>
+                                <input type="text" id="rulesScaleFormula" placeholder="minGrade + 2 * (passGrade - minGrade) * (pts - minPts) / (totalPts - minPts)">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div><!-- /scale panel -->
 
             <!-- Session Tag Rules (Multipliers & Inclusion) -->
             <div class="pt-rules-tab-panel hidden" data-rules-panel="tags">
@@ -751,11 +850,11 @@
             </div><!-- /preview panel -->
 
             <div class="button-group" style="border-top:2px solid #111; padding-top:15px; margin-top:15px;">
-                <button data-ptev-48="1" style="background:#fff; color:#888; border:2px solid #ccc; border-radius:5px; padding:8px 16px; font-weight:700; font-size:0.85rem; cursor:pointer; text-transform:uppercase; letter-spacing:0.5px; transition:all 0.12s;" data-ptev-49="1" data-ptev-50="1" data-i18n="ptBtnCancel">Cancel</button>
-                <button data-ptev-51="1" style="background:#fff; color:#c33; border:2px solid #ecc; border-radius:5px; padding:8px 16px; font-weight:700; font-size:0.85rem; cursor:pointer; text-transform:uppercase; letter-spacing:0.5px; transition:all 0.12s; margin-left:auto;" data-ptev-52="1" data-ptev-53="1" data-i18n="ptBtnNewRules">New Rules</button>
+                <button data-ptev-51="1" style="background:#fff; color:#c33; border:2px solid #ecc; border-radius:5px; padding:8px 16px; font-weight:700; font-size:0.85rem; cursor:pointer; text-transform:uppercase; letter-spacing:0.5px; transition:all 0.12s;" data-ptev-52="1" data-ptev-53="1" data-i18n="ptBtnNewRules">New Rules</button>
                 <button data-ptev-54="1" style="background:#fff; color:#111; border:2px solid #111; border-radius:5px; padding:8px 16px; font-weight:700; font-size:0.85rem; cursor:pointer; text-transform:uppercase; letter-spacing:0.5px; transition:all 0.12s; display:inline-flex; align-items:center; gap:6px;" data-ptev-55="1" data-ptev-56="1" data-i18n="ptBtnExportRules"><img src="../assets/icons/export.svg" class="btn-icon" alt="" /> Export Rules</button>
                 <button data-ptev-57="1" style="background:#fff; color:#111; border:2px solid #111; border-radius:5px; padding:8px 16px; font-weight:700; font-size:0.85rem; cursor:pointer; text-transform:uppercase; letter-spacing:0.5px; transition:all 0.12s;" data-ptev-58="1" data-ptev-59="1" data-i18n="ptBtnLoadRules">Load Rules</button>
-                <button data-ptev-60="1" style="background:#111; color:#fff; border:2px solid #111; border-radius:5px; padding:8px 16px; font-weight:700; font-size:0.85rem; cursor:pointer; text-transform:uppercase; letter-spacing:0.5px; transition:all 0.12s;" data-ptev-61="1" data-ptev-62="1" data-i18n="ptBtnSaveRules">Save Rules</button>
+                <button type="button" id="ptRulesRevertBtn" class="neo-revert-btn" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
+                <button data-ptev-48="1" style="background:#111; color:#fff; border:2px solid #111; border-radius:5px; padding:8px 16px; font-weight:700; font-size:0.85rem; cursor:pointer; text-transform:uppercase; letter-spacing:0.5px; transition:all 0.12s; margin-left:auto;" data-ptev-49="1" data-ptev-50="1" data-i18n="ptRulesBtnClose">Close</button>
             </div>
         </div>
     </div>
@@ -908,6 +1007,10 @@
                 <div class="pt-student-modal-title-group">
                     <h3 id="detailModalTitle"></h3>
                     <div class="pt-student-modal-actions">
+                        <span id="ptDetailAutosaveStatus" class="neo-autosave-pill is-saved" aria-live="polite">
+                            <img src="../assets/icons/check.svg" class="btn-icon" alt="" style="width:11px;height:11px;" />
+                            <span data-i18n="modalAutosaveSaved">Saved</span>
+                        </span>
                         <button type="button" class="pt-modal-pill-btn pt-modal-pill-btn--timeline" id="pt-btn-student-timeline" data-ptev-82="1" data-hover-help="View timeline for this student and session"><img src="../assets/icons/clock.svg" class="btn-icon" alt="" /> <span data-i18n="ptTimelineBtn">Timeline</span></button>
                         <button type="button" class="pt-modal-pill-btn pt-modal-pill-btn--dossier" id="pt-btn-student-dossier"><img src="../assets/icons/links.svg" class="btn-icon" alt="" /> <span>360° Dossier</span></button>
                         <button type="button" class="tut-trigger-btn pt-modal-pill-btn" data-ptev-83="1" data-i18n="tourBtnLabel" data-i18n-help="tourBtnLabel" data-icon="../assets/icons/play.svg"><img src="../assets/icons/play.svg" class="btn-icon" alt="" /> Tour</button>
@@ -925,8 +1028,8 @@
             </div>
 
             <div class="button-group pt-student-modal-footer">
-                <button class="btn-secondary" data-ptev-85="1" data-i18n="ptBtnCancel">Cancel</button>
-                <button class="btn-primary" data-ptev-86="1" data-i18n="ptBtnSaveNotes">Save Student Data</button>
+                <button type="button" id="ptDetailRevertBtn" class="neo-revert-btn" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
+                <button class="btn-secondary" data-ptev-85="1" data-i18n="ptRulesBtnClose">Close</button>
             </div>
         </div>
     </div>
@@ -1241,7 +1344,13 @@
     <div id="ptAddSessionModal" class="modal">
         <div class="modal-content pt-add-session-modal-content">
             <div class="modal-header">
-                <h3 id="ptAddSessionModalTitle" data-i18n="ptAddSessionModalTitle">Add Session to History</h3>
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <h3 id="ptAddSessionModalTitle" data-i18n="ptAddSessionModalTitle">Add Session to History</h3>
+                    <span id="ptAddSessionAutosaveStatus" class="neo-autosave-pill is-saved" aria-live="polite">
+                        <img src="../assets/icons/check.svg" class="btn-icon" alt="" style="width:11px;height:11px;" />
+                        <span data-i18n="modalAutosaveSaved">Saved</span>
+                    </span>
+                </div>
                 <button type="button" class="modal-close neo-icon-btn neo-close-btn" id="ptAddSessionCloseBtn" aria-label="Close"><img src="../assets/icons/close.svg" class="neo-icon" alt="" /></button>
             </div>
             <div class="pt-add-session-body">
@@ -1287,8 +1396,8 @@
                 </div>
             </div>
             <div class="button-group pt-add-session-footer">
-                <button type="button" class="btn-secondary" id="ptAddSessionCancelBtn" data-i18n="ptBtnCancel">Cancel</button>
-                <button type="button" class="btn-primary" id="ptAddSessionSaveBtn" data-i18n="ptBtnSave">Save</button>
+                <button type="button" id="ptAddSessionRevertBtn" class="neo-revert-btn" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
+                <button type="button" class="btn-secondary" id="ptAddSessionCancelBtn" data-i18n="ptRulesBtnClose">Close</button>
             </div>
         </div>
     </div>
@@ -1427,6 +1536,7 @@
     <script src="../js/participation-tracker/pt-tag-rules.js"></script>
     <script src="../js/participation-tracker/pt-session-manager.js"></script>
     <script src="../js/participation-tracker/pt-exports.js"></script>
+    <script src="../js/participation-tracker/pt-grading-scale.js"></script>
     <script src="../js/participation-tracker/pt-rules-and-grading.js"></script>
     <script src="../js/participation-tracker/pt-analytics-charts.js"></script>
     <script src="../js/participation-tracker/pt-student-nav.js"></script>

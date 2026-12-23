@@ -1043,6 +1043,9 @@
             pills[i].classList.remove('active');
           }
           btn.classList.add('active');
+          if (typeof window.scheduleSanctionDecisionAutosave === 'function') {
+            window.scheduleSanctionDecisionAutosave('status-pill');
+          }
         });
       }
     })();

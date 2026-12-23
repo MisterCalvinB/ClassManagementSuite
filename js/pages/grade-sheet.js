@@ -48,13 +48,6 @@
         const classObj = getActiveClass();
         if (classObj) openGsAddStudentsModal(classObj);
       });
-      const gsNameDisplaySel = document.getElementById("gs-name-display-select");
-      if (gsNameDisplaySel) {
-        gsNameDisplaySel.value = getGsNameDisplayMode();
-        gsNameDisplaySel.addEventListener("change", () => {
-          setGsNameDisplayMode(gsNameDisplaySel.value);
-        });
-      }
       document.getElementById("btn-add-test").addEventListener("click", addTest);
       document.getElementById("btn-import-test").addEventListener("click", openDuplicateTestPopup);
       document.getElementById("btn-delete-class").addEventListener("click", deleteActiveClass);
@@ -79,10 +72,42 @@
           if (typeof openFinishSemesterModal === 'function') openFinishSemesterModal();
         });
       }
-      document.getElementById("edit-class-save").addEventListener("click", saveEditClass);
-      document.getElementById("edit-class-cancel").addEventListener("click", () => document.getElementById("edit-class-overlay").classList.add("hidden"));
-      document.getElementById("edit-class-overlay").addEventListener("click", e => { if (e.target === document.getElementById("edit-class-overlay")) document.getElementById("edit-class-overlay").classList.add("hidden"); });
-      document.getElementById("edit-class-name").addEventListener("keydown", e => { if (e.key === "Enter") saveEditClass(); if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); document.getElementById("edit-class-overlay").classList.add("hidden"); } });
+      window._gsEditClassAutosaveCtrl = window.ModalAutosave ? window.ModalAutosave.create({
+        modalEl: "edit-class-overlay",
+        statusEl: "edit-class-autosave-status",
+        revertBtn: "edit-class-revert",
+        debounceMs: 450,
+        isActive: () => {
+          const ov = document.getElementById("edit-class-overlay");
+          return !!(ov && !ov.classList.contains("hidden"));
+        },
+        getSnapshot: () => ({
+          name: document.getElementById("edit-class-name").value,
+          year: document.getElementById("edit-class-year").value,
+          semester: document.getElementById("edit-class-semester").value,
+          level: document.getElementById("edit-class-level").value,
+          banks: Array.from(document.querySelectorAll('#edit-class-criteria-banks-checklist input[type="checkbox"]:checked')).map(cb => cb.value)
+        }),
+        restoreSnapshot: (snap) => {
+          if (!snap) return;
+          document.getElementById("edit-class-name").value = snap.name || "";
+          document.getElementById("edit-class-year").value = snap.year || "";
+          document.getElementById("edit-class-semester").value = snap.semester || "";
+          document.getElementById("edit-class-level").value = snap.level || "";
+          const bankSet = new Set(snap.banks || []);
+          document.querySelectorAll('#edit-class-criteria-banks-checklist input[type="checkbox"]').forEach(cb => {
+            cb.checked = bankSet.has(cb.value);
+          });
+        },
+        saveFn: async () => await saveEditClass({ silent: true, keepOpen: true })
+      }) : null;
+      const closeEditClassOverlay = async () => {
+        if (window._gsEditClassAutosaveCtrl) await window._gsEditClassAutosaveCtrl.flush("close");
+        document.getElementById("edit-class-overlay").classList.add("hidden");
+      };
+      document.getElementById("edit-class-cancel").addEventListener("click", closeEditClassOverlay);
+      document.getElementById("edit-class-overlay").addEventListener("click", e => { if (e.target === document.getElementById("edit-class-overlay")) closeEditClassOverlay(); });
+      document.getElementById("edit-class-name").addEventListener("keydown", e => { if (e.key === "Enter") closeEditClassOverlay(); if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); closeEditClassOverlay(); } });
       document.getElementById("btn-duplicate-test").addEventListener("click", openDuplicateTestPopup);
       const btnPartLink = document.getElementById("btn-participation-link");
       if (btnPartLink) btnPartLink.addEventListener("click", () => openParticipationLinkModal());
@@ -354,7 +379,7 @@
       });
 
       // Student modal buttons
-      document.getElementById("student-modal-save").addEventListener("click", commitStudentModal);
+      document.getElementById("student-modal-save")?.addEventListener("click", commitStudentModal);
       document.getElementById("student-modal-cancel").addEventListener("click", closeStudentModal);
       document.getElementById("student-modal-close").addEventListener("click", closeStudentModal);
       document.getElementById("student-modal-prev")?.addEventListener("click", () => {
@@ -985,21 +1010,8 @@
     }
 
 
-    document.getElementById("criterion-popup-overlay").addEventListener("click", evt => {
-      if (evt.target === document.getElementById("criterion-popup-overlay")) criterionPopupClose();
-    });
-
-    document.getElementById("crit-popup-cancel").addEventListener("click", criterionPopupClose);
-
-    document.getElementById("crit-popup-link-competence-btn").addEventListener("click", () => {
-      openCompetencePicker(_critPopupCompetenceDraft, (newIds) => {
-        _critPopupCompetenceDraft = newIds;
-        renderCritPopupChips();
-      });
-    });
-
-    document.getElementById("crit-popup-save").addEventListener("click", () => {
-      if (!_critPopupCtx) return;
+    const applyCritPopupChanges = () => {
+      if (!_critPopupCtx) return false;
       const { criterion, classObj, sem, testIndex } = _critPopupCtx;
       const config = classObj?.testConfigs?.[sem]?.[testIndex];
       const name = document.getElementById("crit-popup-name").value.trim();
@@ -1030,8 +1042,60 @@
       renderSummary();
       if (_toptRebuildCriteriaList) _toptRebuildCriteriaList();
       if (_toptUpdateLiveGradePreview) _toptUpdateLiveGradePreview();
+      return true;
+    };
+
+    window._gsCritPopupAutosaveCtrl = window.ModalAutosave ? window.ModalAutosave.create({
+      modalEl: "criterion-popup-overlay",
+      statusEl: "crit-popup-autosave-status",
+      revertBtn: "crit-popup-revert",
+      debounceMs: 450,
+      isActive: () => {
+        const ov = document.getElementById("criterion-popup-overlay");
+        return !!(ov && !ov.classList.contains("hidden") && _critPopupCtx);
+      },
+      getSnapshot: () => ({
+        name: document.getElementById("crit-popup-name").value,
+        min: document.getElementById("crit-popup-min").value,
+        max: document.getElementById("crit-popup-max").value,
+        coeff: document.getElementById("crit-popup-coeff").value,
+        commentYes: document.getElementById("crit-popup-comment-yes").checked,
+        bonus: document.getElementById("crit-popup-bonus").checked,
+        competenceIds: Array.isArray(_critPopupCompetenceDraft) ? [..._critPopupCompetenceDraft] : []
+      }),
+      restoreSnapshot: (snap) => {
+        if (!snap) return;
+        document.getElementById("crit-popup-name").value = snap.name || "";
+        document.getElementById("crit-popup-min").value = snap.min ?? "0";
+        document.getElementById("crit-popup-max").value = snap.max ?? "0";
+        document.getElementById("crit-popup-coeff").value = snap.coeff ?? "1";
+        document.getElementById("crit-popup-comment-yes").checked = !!snap.commentYes;
+        document.getElementById("crit-popup-comment-no").checked = !snap.commentYes;
+        document.getElementById("crit-popup-bonus").checked = !!snap.bonus;
+        _critPopupCompetenceDraft = Array.isArray(snap.competenceIds) ? [...snap.competenceIds] : [];
+        renderCritPopupChips();
+      },
+      saveFn: () => applyCritPopupChanges()
+    }) : null;
+
+    document.getElementById("criterion-popup-overlay").addEventListener("click", async evt => {
+      if (evt.target === document.getElementById("criterion-popup-overlay")) {
+        if (window._gsCritPopupAutosaveCtrl) await window._gsCritPopupAutosaveCtrl.flush("close");
+        criterionPopupClose();
+      }
+    });
+
+    document.getElementById("crit-popup-cancel").addEventListener("click", async () => {
+      if (window._gsCritPopupAutosaveCtrl) await window._gsCritPopupAutosaveCtrl.flush("close");
       criterionPopupClose();
-      showCriterionSavedToast();
+    });
+
+    document.getElementById("crit-popup-link-competence-btn").addEventListener("click", () => {
+      openCompetencePicker(_critPopupCompetenceDraft, (newIds) => {
+        _critPopupCompetenceDraft = newIds;
+        renderCritPopupChips();
+        if (window._gsCritPopupAutosaveCtrl) window._gsCritPopupAutosaveCtrl.schedule("competence-link");
+      });
     });
 
     document.getElementById("crit-popup-del").addEventListener("click", () => {

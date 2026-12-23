@@ -1046,11 +1046,13 @@
 
       const { rankById: rankMap, percentileById: percentileMap } = rankAndPercentileStudents(classObj);
       const nameMode = getGsNameDisplayMode();
+      const summarySortValues = new Map();
 
-      classObj.students.forEach(student => {
+      classObj.students.forEach((student, sIdx) => {
         const c = computeStudent(student, classObj);
         const tr = document.createElement("tr");
         tr.dataset.summaryStudentId = String(student.id);
+        tr.dataset.origOrder = String(sIdx);
         try {
           if (!studentPresentInClassGroups(classObj, student)) {
             tr.classList.add('missing-student');
@@ -1231,6 +1233,22 @@
           }
           tr.appendChild(td);
         });
+        const sVals = {
+          index: Number(student.index),
+          firstName: fnDisplay,
+          lastName: lnDisplay,
+          sem1Avg: c.sem1Avg,
+          sem2Avg: c.sem2Avg,
+          yearAvg: c.yearAvg,
+          roundedFinal: c.roundedFinal,
+          rank: rankMap.has(student.id) ? rankMap.get(student.id) : null,
+          percentile: percentileMap.has(student.id) ? percentileMap.get(student.id) : null,
+          comments: student.comments || ""
+        };
+        for (let i = 0; i < n1; i++) sVals[`sem1:t:${i}`] = getTestDisplayGrade(student, classObj, "sem1", i);
+        for (let i = 0; i < n2; i++) sVals[`sem2:t:${i}`] = getTestDisplayGrade(student, classObj, "sem2", i);
+        summarySortValues.set(String(student.id), sVals);
+
         tr.addEventListener("contextmenu", ev => {
           if (ev.target.closest("button,input,textarea,select,a,label")) return;
           ev.preventDefault();
@@ -1337,6 +1355,30 @@
         _renameBanner.classList.remove('hidden');
       } else {
         _renameBanner.classList.add('hidden');
+      }
+
+      if (window.GsTableSort && typeof window.GsTableSort.attachSummaryTableSort === 'function') {
+        const summarySortCols = [
+          { key: 'index', type: 'num' },
+          { key: 'firstName', type: 'text' },
+          { key: 'lastName', type: 'text' },
+          ...Array.from({ length: n1 }, (_, i) => ({ key: `sem1:t:${i}`, type: 'num', isLinkCol: true })),
+          ...(showSem1 ? [{ key: 'sem1Avg', type: 'num' }] : []),
+          ...Array.from({ length: n2 }, (_, i) => ({ key: `sem2:t:${i}`, type: 'num', isLinkCol: true })),
+          ...(showSem2 ? [{ key: 'sem2Avg', type: 'num' }] : []),
+          ...(showSem1 && showSem2 ? [{ key: 'yearAvg', type: 'num' }] : []),
+          { key: 'roundedFinal', type: 'num' },
+          ...(showRankCol ? [{ key: 'rank', type: 'num' }, { key: 'percentile', type: 'num' }] : []),
+          ...(showCommentsCol ? [{ key: 'comments', type: 'text' }] : [])
+        ];
+        window.GsTableSort.attachSummaryTableSort(thead, tbody, classObj, summarySortCols, (sid, colKey, tr) => {
+          if (colKey === 'comments' && tr) {
+            const inp = tr.querySelector('.gs-summary-comment-input');
+            if (inp) return inp.value;
+          }
+          const rec = summarySortValues.get(String(sid));
+          return rec ? rec[colKey] : null;
+        });
       }
 
       updateNavTabs();
@@ -1527,10 +1569,12 @@
       );
       const perCritStats = perCritVals.map(calcStats);
       const { rankById: testRankMap, percentileById: testPercentileMap } = rankAndPercentileForTest(classObj, sem, testIndex);
+      const testSortValues = new Map();
 
-      classObj.students.forEach(student => {
+      classObj.students.forEach((student, sIdx) => {
         const tr = document.createElement("tr");
         tr.dataset.studentId = student.id;
+        tr.dataset.origOrder = String(sIdx);
         tr.tabIndex = 0;
         const isAbsent = isStudentAbsentForTest(student.id, config);
         if (isAbsent) {
@@ -1675,6 +1719,37 @@
         tdCorrTime.className = "td-criteria-display";
         const ctVal = student.correctionTime[sem][testIndex];
         tdCorrTime.textContent = formatCorrectionTime(ctVal);
+        const ctSeconds = (ctVal != null && ctVal !== '') ? (typeof ctVal === 'string' && ctVal.includes(':')
+          ? ctVal.split(':').map(Number).reduce((acc, p) => (acc * 60) + (Number.isFinite(p) ? p : 0), 0)
+          : toNumber(ctVal)) : null;
+
+        let nextDeltaNum = null;
+        if (totals.totalPossible > 0 && displayGrade != null && !Number.isNaN(Number(displayGrade))) {
+          const scoredForDelta = (totals.totalScored || 0) + (totals.totalBonusScored || 0);
+          const dInfo = typeof getNextGradeDelta === 'function'
+            ? getNextGradeDelta(scoredForDelta, totals.totalPossible, config, displayGrade)
+            : null;
+          if (dInfo && Number.isFinite(Number(dInfo.pointsNeeded))) {
+            nextDeltaNum = Number(dInfo.pointsNeeded);
+          }
+        }
+        const tVals = {
+          index: Number(student.index),
+          firstName: fnText,
+          lastName: lnText,
+          grade: (displayGrade != null && !Number.isNaN(Number(displayGrade))) ? Number(displayGrade) : null,
+          rank: testRankVal != null ? testRankVal : null,
+          percentile: testPctVal != null ? testPctVal : null,
+          nextDelta: nextDeltaNum,
+          observations: tdNote.textContent === '—' ? '' : tdNote.textContent,
+          points: totals.totalPossible > 0 ? ((totals.totalScored || 0) + (totals.totalBonusScored || 0)) : null,
+          time: (ctSeconds != null && Number.isFinite(ctSeconds)) ? ctSeconds : null
+        };
+        config.criteria.forEach(criterion => {
+          const rec = criteriaMap[criterion.id];
+          tVals[`crit:${criterion.id}`] = rec ? toNumber(rec.points) : null;
+        });
+        testSortValues.set(String(student.id), tVals);
 
         [tdIdx, tdFirst, tdLast, tdGrade, tdRank, tdPercentile, tdNextDelta, tdNote, tdCriteriaScore, tdCorrTime].forEach(td => tr.appendChild(td));
 
@@ -1710,6 +1785,26 @@
 
       // — Statistics rows —
       renderTestSheetStats(tbody, classObj, sem, testIndex, config, perCritStats);
+
+      if (window.GsTableSort && typeof window.GsTableSort.attachTestTableSort === 'function') {
+        const testSortCols = [
+          { key: 'index', type: 'num' },
+          { key: 'firstName', type: 'text' },
+          { key: 'lastName', type: 'text' },
+          { key: 'grade', type: 'num' },
+          { key: 'rank', type: 'num' },
+          { key: 'percentile', type: 'num' },
+          { key: 'nextDelta', type: 'num' },
+          { key: 'observations', type: 'text' },
+          { key: 'points', type: 'num' },
+          { key: 'time', type: 'num' },
+          ...config.criteria.map(c => ({ key: `crit:${c.id}`, type: 'num', isLinkCol: true }))
+        ];
+        window.GsTableSort.attachTestTableSort(thead, tbody, _gsRenderedTestKey, testSortCols, (sid, colKey) => {
+          const rec = testSortValues.get(String(sid));
+          return rec ? rec[colKey] : null;
+        });
+      }
 
       const gradedPill = document.getElementById("gs-test-graded-pill");
       if (gradedPill) {
@@ -1950,11 +2045,26 @@
 
         tbody.appendChild(totTr);
       }
+
       updateNavTabs();
       if (typeof applySummaryTableFilter === 'function') applySummaryTableFilter();
     }
 
     // ── Config popups ─────────────────────────────────────────────
+
+    let _coeffPopupAutosaveCtrl = null;
+    function _applyCoeffPopupToConfig(config) {
+      const fixed = document.getElementById("coeff-popup-mode-fixed").checked;
+      if (fixed) {
+        config.fixedWeight = Math.max(0, Math.min(100, toNumber(document.getElementById("coeff-popup-fixed-input").value) ?? 0));
+      } else {
+        config.fixedWeight = null;
+        config.coefficient = Math.max(0, toNumber(document.getElementById("coeff-popup-input").value) ?? 1);
+      }
+      saveState();
+      renderTestSheet();
+      renderSummary();
+    }
 
     function openCoeffPopup(config) {
       const isFixed = typeof config.fixedWeight === "number";
@@ -1977,21 +2087,37 @@
         };
       });
 
-      document.getElementById("coeff-popup-save").onclick = () => {
-        const fixed = document.getElementById("coeff-popup-mode-fixed").checked;
-        if (fixed) {
-          config.fixedWeight = Math.max(0, Math.min(100, toNumber(document.getElementById("coeff-popup-fixed-input").value) ?? 0));
-        } else {
-          config.fixedWeight = null;
-          config.coefficient = Math.max(0, toNumber(document.getElementById("coeff-popup-input").value) ?? 1);
-        }
-        saveState();
-        renderTestSheet();
-        renderSummary();
+      if (_coeffPopupAutosaveCtrl) _coeffPopupAutosaveCtrl.destroy();
+      _coeffPopupAutosaveCtrl = window.ModalAutosave ? window.ModalAutosave.create({
+        modalEl: overlay,
+        statusEl: "coeff-popup-autosave-status",
+        revertBtn: "coeff-popup-revert",
+        debounceMs: 450,
+        isActive: () => !overlay.classList.contains("hidden"),
+        getSnapshot: () => ({
+          fixed: document.getElementById("coeff-popup-mode-fixed").checked,
+          coefficient: document.getElementById("coeff-popup-input").value,
+          fixedWeight: document.getElementById("coeff-popup-fixed-input").value
+        }),
+        restoreSnapshot: (snap) => {
+          if (!snap) return;
+          document.getElementById("coeff-popup-mode-fixed").checked = !!snap.fixed;
+          document.getElementById("coeff-popup-mode-coeff").checked = !snap.fixed;
+          document.getElementById("coeff-popup-input").value = snap.coefficient;
+          document.getElementById("coeff-popup-fixed-input").value = snap.fixedWeight;
+          document.getElementById("coeff-popup-coeff-wrap").classList.toggle("hidden", !!snap.fixed);
+          document.getElementById("coeff-popup-fixed-wrap").classList.toggle("hidden", !snap.fixed);
+        },
+        saveFn: () => { _applyCoeffPopupToConfig(config); return true; }
+      }) : null;
+      if (_coeffPopupAutosaveCtrl) _coeffPopupAutosaveCtrl.beginSession({ isCreate: false });
+
+      const closeCoeffPopup = async () => {
+        if (_coeffPopupAutosaveCtrl) await _coeffPopupAutosaveCtrl.flush("close");
         overlay.classList.add("hidden");
       };
-      document.getElementById("coeff-popup-cancel").onclick = () => overlay.classList.add("hidden");
-      overlay.onclick = e => { if (e.target === overlay) overlay.classList.add("hidden"); };
+      document.getElementById("coeff-popup-cancel").onclick = closeCoeffPopup;
+      overlay.onclick = e => { if (e.target === overlay) closeCoeffPopup(); };
     }
 
     function openGradingPopup(config, classObj, sem, testIndex) {
@@ -2205,22 +2331,59 @@
       const overlay = document.getElementById("grading-popup-overlay");
       overlay.classList.remove("hidden");
 
-      document.getElementById("grading-popup-save").onclick = () => {
-        const steps = getTestGradeSteps({ ...config, grading: draft });
-        if (draft.manualInputMode === "points") {
-          draft.manualThresholds = buildManualPercentsFromPoints(draft.manualPoints, totalPossible, draft.manualThresholds, steps);
+      const applyGradingDraft = (draftObj) => {
+        const steps = getTestGradeSteps({ ...config, grading: draftObj });
+        if (draftObj.manualInputMode === "points") {
+          draftObj.manualThresholds = buildManualPercentsFromPoints(draftObj.manualPoints, totalPossible, draftObj.manualThresholds, steps);
         } else {
-          draft.manualPoints = buildManualPointsFromPercents(draft.manualThresholds, totalPossible, steps);
+          draftObj.manualPoints = buildManualPointsFromPercents(draftObj.manualThresholds, totalPossible, steps);
         }
-        Object.assign(config.grading, draft);
+        Object.assign(config.grading, draftObj);
         recalcAllStudentGradesForTest(classObj, sem, testIndex);
         saveState();
         renderTestSheet();
         renderSummary();
+      };
+
+      const gradingCtrl = window.ModalAutosave ? window.ModalAutosave.create({
+        modalEl: overlay,
+        statusEl: "grading-popup-autosave-status",
+        revertBtn: "grading-popup-revert",
+        debounceMs: 450,
+        isActive: () => !overlay.classList.contains("hidden"),
+        getSnapshot: () => JSON.parse(JSON.stringify(config.grading || {})),
+        restoreSnapshot: (snap) => {
+          if (!snap) return;
+          Object.keys(draft).forEach(k => delete draft[k]);
+          Object.assign(draft, JSON.parse(JSON.stringify(snap)));
+          Object.assign(config.grading, JSON.parse(JSON.stringify(snap)));
+          const m = draft.mode === "manual"
+            ? (draft.manualInputMode === "points" ? "manual-points" : "manual")
+            : "formula";
+          modeSel.value = m;
+          pass4El.value = String(draft.passPercentGrade4 ?? 66.67);
+          recalcAllStudentGradesForTest(classObj, sem, testIndex);
+          saveState();
+          renderTestSheet();
+          renderSummary();
+        },
+        saveFn: () => { applyGradingDraft(draft); return true; }
+      }) : null;
+      if (gradingCtrl) gradingCtrl.beginSession({ isCreate: false });
+
+      const prevApplyClick = document.getElementById("grading-popup-apply-model").onclick;
+      document.getElementById("grading-popup-apply-model").onclick = (ev) => {
+        if (typeof prevApplyClick === "function") prevApplyClick(ev);
+        if (gradingCtrl) gradingCtrl.schedule("apply-model");
+      };
+
+      const closeGradingPopup = async () => {
+        if (gradingCtrl) await gradingCtrl.flush("close");
+        if (gradingCtrl) gradingCtrl.destroy();
         overlay.classList.add("hidden");
       };
-      document.getElementById("grading-popup-cancel").onclick = () => overlay.classList.add("hidden");
-      overlay.onclick = e => { if (e.target === overlay) overlay.classList.add("hidden"); };
+      document.getElementById("grading-popup-cancel").onclick = closeGradingPopup;
+      overlay.onclick = e => { if (e.target === overlay) closeGradingPopup(); };
     }
 
     function openCriteriaMgmtPopup(config, classObj, sem, testIndex) {
@@ -2319,6 +2482,18 @@
       overlay.classList.remove("hidden");
     }
 
+    let _testInfoPopupAutosaveCtrl = null;
+    function _applyTestInfoPopupToConfig(config) {
+      config.testName = document.getElementById("test-info-name").value.trim();
+      config.testDate = document.getElementById("test-info-date").value;
+      config.scope = document.getElementById("test-info-scope").value.trim();
+      config.type = document.getElementById("test-info-type").value.trim();
+      config.nextGradeHighlightPoints = Math.max(0, toNumber(document.getElementById("test-info-next-grade-highlight").value) ?? 0);
+      saveState();
+      renderTestSheet();
+      renderSummary();
+    }
+
     function openTestInfoPopup(config) {
       document.getElementById("test-info-name").value = config.testName || "";
       document.getElementById("test-info-date").value = config.testDate || "";
@@ -2328,19 +2503,39 @@
       const overlay = document.getElementById("test-info-popup-overlay");
       overlay.classList.remove("hidden");
       document.getElementById("test-info-name").focus();
-      document.getElementById("test-info-popup-save").onclick = () => {
-        config.testName = document.getElementById("test-info-name").value.trim();
-        config.testDate = document.getElementById("test-info-date").value;
-        config.scope = document.getElementById("test-info-scope").value.trim();
-        config.type = document.getElementById("test-info-type").value.trim();
-        config.nextGradeHighlightPoints = Math.max(0, toNumber(document.getElementById("test-info-next-grade-highlight").value) ?? 0);
-        saveState();
-        renderTestSheet();
-        renderSummary();
+
+      if (_testInfoPopupAutosaveCtrl) _testInfoPopupAutosaveCtrl.destroy();
+      _testInfoPopupAutosaveCtrl = window.ModalAutosave ? window.ModalAutosave.create({
+        modalEl: overlay,
+        statusEl: "test-info-popup-autosave-status",
+        revertBtn: "test-info-popup-revert",
+        debounceMs: 450,
+        isActive: () => !overlay.classList.contains("hidden"),
+        getSnapshot: () => ({
+          testName: document.getElementById("test-info-name").value,
+          testDate: document.getElementById("test-info-date").value,
+          scope: document.getElementById("test-info-scope").value,
+          type: document.getElementById("test-info-type").value,
+          nextGradeHighlightPoints: document.getElementById("test-info-next-grade-highlight").value
+        }),
+        restoreSnapshot: (snap) => {
+          if (!snap) return;
+          document.getElementById("test-info-name").value = snap.testName || "";
+          document.getElementById("test-info-date").value = snap.testDate || "";
+          document.getElementById("test-info-scope").value = snap.scope || "";
+          document.getElementById("test-info-type").value = snap.type || "";
+          document.getElementById("test-info-next-grade-highlight").value = snap.nextGradeHighlightPoints || "0";
+        },
+        saveFn: () => { _applyTestInfoPopupToConfig(config); return true; }
+      }) : null;
+      if (_testInfoPopupAutosaveCtrl) _testInfoPopupAutosaveCtrl.beginSession({ isCreate: false });
+
+      const closeTestInfoPopup = async () => {
+        if (_testInfoPopupAutosaveCtrl) await _testInfoPopupAutosaveCtrl.flush("close");
         overlay.classList.add("hidden");
       };
-      document.getElementById("test-info-popup-cancel").onclick = () => overlay.classList.add("hidden");
-      overlay.onclick = e => { if (e.target === overlay) overlay.classList.add("hidden"); };
+      document.getElementById("test-info-popup-cancel").onclick = closeTestInfoPopup;
+      overlay.onclick = e => { if (e.target === overlay) closeTestInfoPopup(); };
     }
 
 
@@ -5664,8 +5859,14 @@
       renderCritPopupChips();
       document.getElementById("criterion-popup-overlay").classList.remove("hidden");
       document.getElementById("crit-popup-name").focus();
+      if (window._gsCritPopupAutosaveCtrl && typeof window._gsCritPopupAutosaveCtrl.beginSession === "function") {
+        window._gsCritPopupAutosaveCtrl.beginSession({ isCreate: false });
+      }
       if (window.cmtPushEscapeHandler) {
-        _critPopupUnregEscape = window.cmtPushEscapeHandler(() => criterionPopupClose());
+        _critPopupUnregEscape = window.cmtPushEscapeHandler(async () => {
+          if (window._gsCritPopupAutosaveCtrl) await window._gsCritPopupAutosaveCtrl.flush("escape");
+          criterionPopupClose();
+        });
       }
     }
 

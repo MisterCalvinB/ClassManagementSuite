@@ -40,6 +40,9 @@
   "gsAddChipBtnSubmit": "Chip hinzufügen",
   "gsAddChipBtnCancel": "Abbrechen",
   "gsToastChipAdded": "Beobachtungs-Chip zur aktiven Bank hinzugefügt",
+  "gsToastChipAddedFallback": "Beobachtungs-Chip zu „{fallback}“ hinzugefügt (fehlende Bank „{name}“ wurde nicht neu erstellt).",
+  "gsChipBankMissingWarning": "Beobachtungs-Chip-Bank „{name}“ wurde nicht gefunden. Stattdessen wird „{fallback}“ verwendet.",
+  "gsChipBankMissingNoFallback": "Chip kann nicht hinzugefügt werden: Zielbank „{name}“ wurde nicht gefunden.",
   "gsPopupNoteTitle": "Beobachtungsnotiz hinzufügen",
   "gsAddChipToCategoryHint": "Klicken, um einen Beobachtungs-Chip zu {cat} hinzuzufügen",
   "gsAddChipEmptyError": "Bitte geben Sie einen Chip-Text und eine Kategorie ein.",
@@ -1292,5 +1295,8 @@
   "gsTooltipPassRateLabel": "Bestehensquote",
   "gsTooltipNoGradesYet": "Noch keine Noten",
   "gsTooltipScoredLabel": "Korrigiert",
-  "gsTooltipStatusCompleted": "Abgeschlossen"
+  "gsTooltipStatusCompleted": "Abgeschlossen",
+  "gsSortColHint": "Klicken, um nach dieser Spalte zu sortieren",
+  "gsSortAscHint": "Aufsteigend sortiert — klicken für absteigend",
+  "gsSortDescHint": "Absteigend sortiert — klicken zum Zurücksetzen"
 });

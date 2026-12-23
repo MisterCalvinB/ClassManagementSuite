@@ -207,7 +207,9 @@
     // Name Display, Export & Workflow Defaults
     var nameFmtSel = document.getElementById('gs-set-default-name-format');
     if (nameFmtSel) {
-      nameFmtSel.value = draft.defaultNameFormat || (typeof getGsNameDisplayMode === 'function' ? getGsNameDisplayMode() : 'full');
+      var activeNameMode = (typeof getGsNameDisplayMode === 'function' ? getGsNameDisplayMode() : null) || draft.defaultNameFormat || 'full';
+      nameFmtSel.value = activeNameMode;
+      draft.defaultNameFormat = activeNameMode;
       nameFmtSel.onchange = function () {
         draft.defaultNameFormat = nameFmtSel.value;
       };

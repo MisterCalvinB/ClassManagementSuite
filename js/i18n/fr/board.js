@@ -1377,5 +1377,11 @@
   "searchAiExportLate": "Fin",
   "searchAiExportScope": "Portée",
   "searchAiExportAnalysisHeading": "Micro-analyse IA",
-  "searchAiExportExcerptsHeading": "Extraits sélectionnés"
+  "searchAiExportExcerptsHeading": "Extraits sélectionnés",
+  "bsdTabCustomise": "Personnaliser",
+  "bsdTabSearch": "Recherche",
+  "bsdTabHistory": "Historique",
+  "bsdFloat": "Flottant",
+  "bsdDock": "Ancrer",
+  "bsdToggleModeHelp": "Basculer entre le tiroir latéral ancré à droite et la fenêtre flottante"
 });

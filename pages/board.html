@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="../css/board.css">
   <script src="../electron-bridge.js"></script>
   <script src="../js/shared/dialogs.js"></script>
+  <script src="../js/shared/modal-autosave.js"></script>
   <script src="../js/shared/export-lang-service.js"></script>
   <script src="../js/shared/wizard.js"></script>
   <script src="../js/shared/qr-code.js"></script>
@@ -105,6 +106,7 @@
   <script src="../js/board/board-wizards.js"></script>
   <script src="../js/board/board-remote.js"></script>
   <script src="../js/board/board-screen-capture.js"></script>
+  <script src="../js/board/board-side-drawer.js"></script>
 </head>
 <body data-neo-hover-all="1">
   <nav id="app-nav">
@@ -3368,7 +3370,7 @@
       <span id="search-book-status">No book loaded.</span>
       <div class="search-sep"></div>
       <label><input type="radio" name="search-scope" value="paragraph" checked> Same paragraph</label>
-      <label><input type="radio" name="search-scope" value="context"> Within 200 words</label>
+      <label style="display:inline-flex;align-items:center;gap:4px;"><input type="radio" name="search-scope" value="context"> Within <input type="number" id="search-context-words" min="10" max="5000" step="10" value="200" style="width:62px;padding:2px 5px;font-size:0.8rem;font-weight:700;border:1.5px solid #333;border-radius:4px;background:#fff;" aria-label="Context word limit"> words</label>
       <div class="search-sep"></div>
       <button class="action-btn btn-grey" data-bev-478="1"
         data-hover-help="Analyse word frequency in the loaded book">Word Freq</button>
@@ -4997,8 +4999,12 @@
       <div class="bc-header">
         <img src="../assets/icons/palette.svg" class="btn-icon" alt="" style="width:18px;height:18px;margin:0;" />
         <span>Customise Board</span>
+        <span id="bc-autosave-status" class="neo-autosave-pill is-saved" aria-live="polite" style="margin-left:auto;margin-right:8px;">
+          <img src="../assets/icons/check.svg" class="btn-icon" alt="" style="width:11px;height:11px;" />
+          <span data-i18n="modalAutosaveSaved">Saved</span>
+        </span>
         <button class="action-btn btn-grey" data-bev-794="1"
-          style="padding:4px 8px;margin-left:auto;display:inline-flex;align-items:center;justify-content:center;"
+          style="padding:4px 8px;display:inline-flex;align-items:center;justify-content:center;"
           aria-label="Close" data-hover-help="Close" data-i18n-help="btnClose" data-i18n-aria="btnClose">
           <img src="../assets/icons/close.svg" class="btn-icon" alt="" style="margin:0;width:12px;height:12px;" />
         </button>
@@ -5808,8 +5814,8 @@
         </div>
       </div>
       <div class="bc-footer">
-        <button class="action-btn btn-grey" data-bev-843="1">Cancel</button>
-        <button class="action-btn" data-bev-844="1">Save to config.js</button>
+        <button type="button" id="bc-revert-btn" class="neo-revert-btn" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
+        <button class="action-btn btn-grey" data-bev-843="1" data-i18n="ptRulesBtnClose">Close</button>
       </div>
     </div>
   </div>

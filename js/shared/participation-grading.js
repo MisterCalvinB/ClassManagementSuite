@@ -786,11 +786,39 @@
     const sessions = cachedSessions || await loadAllParticipationSessions();
     const definitions = getConfiguredBadgeDefinitions();
 
+    const tagRulesOverride = Array.isArray(groupRulesConfig.tagRules) ? groupRulesConfig.tagRules : null;
+    const _resolveTagEffects = (session, gKey) => {
+      if (global.PtTagRules && typeof global.PtTagRules.resolveSessionTagEffects === 'function') {
+        return global.PtTagRules.resolveSessionTagEffects(session, gKey, tagRulesOverride);
+      }
+      const isExam = isExamSession(session, gKey);
+      let excluded = (session && session.excludedFromStats === true) || isExam;
+      let posM = 1;
+      let negM = 1;
+      if (tagRulesOverride && tagRulesOverride.length > 0 && session && Array.isArray(session.tags) && session.tags.length > 0) {
+        const sessTags = new Set(session.tags.map(t => String(t).trim().toLowerCase()).filter(Boolean));
+        tagRulesOverride.forEach(rule => {
+          if (!rule || !rule.tag) return;
+          if (!sessTags.has(String(rule.tag).trim().toLowerCase())) return;
+          if (rule.exclude === true || rule.excludeFromStats === true || rule.action === 'exclude') {
+            excluded = true;
+          }
+          if (rule.posMultiplier != null && !isNaN(Number(rule.posMultiplier))) posM *= Number(rule.posMultiplier);
+          if (rule.negMultiplier != null && !isNaN(Number(rule.negMultiplier))) negM *= Number(rule.negMultiplier);
+          if (rule.multiplier != null && !isNaN(Number(rule.multiplier))) {
+            posM *= Number(rule.multiplier);
+            negM *= Number(rule.multiplier);
+          }
+        });
+      }
+      return { includeInStats: !excluded, posMultiplier: posM, negMultiplier: negM };
+    };
+
     const filteredSessions = sessions.filter(session => {
       if (!session || !session.id) return false;
       const gKey = resolveGroupKeyInSession(session, candidateKeys);
       if (!gKey) return false;
-      if (isExamSession(session, gKey)) return false;
+      if (!_resolveTagEffects(session, gKey).includeInStats) return false;
       const sDate = String(session.id).split('T')[0];
       if (effFrom && sDate < effFrom) return false;
       if (effTo && sDate > effTo) return false;
@@ -801,6 +829,7 @@
     filteredSessions.forEach(session => {
       const gKey = resolveGroupKeyInSession(session, candidateKeys);
       if (!gKey) return;
+      const tagEff = _resolveTagEffects(session, gKey);
       (session.groups[gKey] || []).forEach(st => {
         if (!st || !st.name) return;
         const mapKey = st.uuid || st.studentUuid || st.name;
@@ -816,6 +845,12 @@
             minuses: 0,
             teamPluses: 0,
             teamMinuses: 0,
+            weightedPluses: 0,
+            weightedMinuses: 0,
+            weightedTeamPluses: 0,
+            weightedTeamMinuses: 0,
+            weightedBadgePositive: 0,
+            weightedBadgeNegative: 0,
             badges: [],
             badgePositive: 0,
             badgeNegative: 0,
@@ -828,17 +863,34 @@
         if (!st.isAbsent) rec.attendedSessions++;
         if (st.isPicked) rec.picks++;
         if (st.isAbsent) rec.absent++;
-        rec.pluses += st.pluses || 0;
-        rec.minuses += st.minuses || 0;
-        rec.teamPluses += st.teamPluses || 0;
-        rec.teamMinuses += st.teamMinuses || 0;
+        const rawP = st.pluses || 0;
+        const rawM = st.minuses || 0;
+        const rawTP = st.teamPluses || 0;
+        const rawTM = st.teamMinuses || 0;
+        rec.pluses += rawP;
+        rec.minuses += rawM;
+        rec.teamPluses += rawTP;
+        rec.teamMinuses += rawTM;
         const stBadges = Array.isArray(st.badges) ? st.badges : [];
         const sent = countBadgeSentiment(stBadges, definitions);
         rec.badges = rec.badges.concat(stBadges);
         rec.badgePositive += sent.positive;
         rec.badgeNegative += sent.negative;
 
-        const sessNet = (st.pluses || 0) + (st.teamPluses || 0) - (st.minuses || 0) - (st.teamMinuses || 0) + sent.positive - sent.negative;
+        const wP = parseFloat((rawP * tagEff.posMultiplier).toFixed(2));
+        const wM = parseFloat((rawM * tagEff.negMultiplier).toFixed(2));
+        const wTP = parseFloat((rawTP * tagEff.posMultiplier).toFixed(2));
+        const wTM = parseFloat((rawTM * tagEff.negMultiplier).toFixed(2));
+        const wBP = parseFloat((sent.positive * tagEff.posMultiplier).toFixed(2));
+        const wBN = parseFloat((sent.negative * tagEff.negMultiplier).toFixed(2));
+        rec.weightedPluses += wP;
+        rec.weightedMinuses += wM;
+        rec.weightedTeamPluses += wTP;
+        rec.weightedTeamMinuses += wTM;
+        rec.weightedBadgePositive += wBP;
+        rec.weightedBadgeNegative += wBN;
+
+        const sessNet = wP + wTP - wM - wTM + wBP - wBN;
         rec.sessionNets.push(sessNet);
       });
     });
@@ -846,7 +898,12 @@
     const rules = groupRulesConfig.rules;
     const maxGrade = Number(groupRulesConfig.maxGrade) || 20;
     const scaleToMax = !!groupRulesConfig.scaleToMax;
-    const roundStep = (Number(interval) > 0) ? Number(interval) : 0.5;
+    const ptScale = (groupRulesConfig.gradingScale && groupRulesConfig.gradingScale.enabled)
+      ? groupRulesConfig.gradingScale
+      : null;
+    const roundStep = (ptScale && Number(ptScale.interval) > 0)
+      ? Number(ptScale.interval)
+      : ((Number(interval) > 0) ? Number(interval) : 0.5);
     const roundToStep = (val) => Math.round(val / roundStep) * roundStep;
 
     const totalPossible = rules.reduce((sum, r) => {
@@ -889,7 +946,18 @@
         badgeDefinitions: definitions
       });
       if (!details) return;
-      const roundedGrade = parseFloat(roundToStep(details.grade).toFixed(2));
+      let roundedGrade = parseFloat(roundToStep(details.grade).toFixed(2));
+      if (ptScale && global.GradeScaleEval && typeof global.GradeScaleEval.evaluateScaledGrade === 'function') {
+        const effMaxPts = scaleToMax ? maxGrade : (details.totalPossible > 0 ? details.totalPossible : maxGrade);
+        const testGrading = global.GradeScaleEval.ptGradingScaleToTestGrading(ptScale, maxGrade, effMaxPts);
+        if (testGrading) {
+          const ev = global.GradeScaleEval.evaluateScaledGrade(details.grade, effMaxPts, 0, testGrading, {
+            capAtMax: true,
+            isDefaultParticipationLinear: testGrading.mode === 'linear'
+          });
+          if (ev && !isNaN(ev.grade)) roundedGrade = ev.grade;
+        }
+      }
       grades[st.name] = roundedGrade;
       if (st.uuid) gradesByUuid[st.uuid] = roundedGrade;
 
@@ -921,6 +989,7 @@
       studentCriteriaScoresByUuid,
       maxGrade,
       scaleToMax,
+      gradingScale: ptScale || null,
       matchedSessionCount: filteredSessions.length,
       effectiveDateFrom: effFrom,
       effectiveDateTo: effTo,
@@ -1003,17 +1072,21 @@
           if (link.frozen) statusMap[matchedGid].frozenCount++;
           else statusMap[matchedGid].liveCount++;
           statusMap[matchedGid].slots.push({
+            slotKey: `${clsMeta.id || dir}:${sem}:${testIndex}`,
             relPath: rel,
             classDir: dir,
             classId: clsMeta.id || dir,
+            className: clsMeta.name || dir,
             sem,
             testIndex,
             testName: cfg.testName || `T${testIndex + 1}`,
             frozen: !!link.frozen,
             frozenAt: link.frozenAt || null,
+            lastSyncedAt: link.lastSyncedAt || null,
             dateMode: link.dateMode || 'semester',
             dateFrom: link.dateFrom || '',
-            dateTo: link.dateTo || ''
+            dateTo: link.dateTo || '',
+            testConfig: cfg
           });
         }
         return statusMap;
@@ -1039,15 +1112,19 @@
               if (link.frozen) statusMap[matchedGid].frozenCount++;
               else statusMap[matchedGid].liveCount++;
               statusMap[matchedGid].slots.push({
+                slotKey: `${cls.id}:${sem}:${ti}`,
                 classId: cls.id,
+                className: cls.name || cls.id,
                 sem,
                 testIndex: ti,
                 testName: cfg.testName || `T${ti + 1}`,
                 frozen: !!link.frozen,
                 frozenAt: link.frozenAt || null,
+                lastSyncedAt: link.lastSyncedAt || null,
                 dateMode: link.dateMode || 'semester',
                 dateFrom: link.dateFrom || '',
-                dateTo: link.dateTo || ''
+                dateTo: link.dateTo || '',
+                testConfig: cfg
               });
             }
           });
@@ -1260,6 +1337,24 @@
     return { frozenCount, touchedClasses: Array.from(touchedClasses) };
   }
 
+  function selectBestLinkedSlot(slots, preferredSemester = null, preferredSlotKey = null) {
+    if (!Array.isArray(slots) || slots.length === 0) return null;
+    if (preferredSlotKey) {
+      const exact = slots.find(s => s && s.slotKey === preferredSlotKey);
+      if (exact) return exact;
+    }
+    const active = slots.filter(s => s && !s.frozen);
+    const pool = active.length > 0 ? active : slots;
+    if (preferredSemester) {
+      const semNorm = (preferredSemester === '2' || preferredSemester === 'sem2') ? 'sem2' : 'sem1';
+      const semMatches = pool.filter(s => s && s.sem === semNorm);
+      if (semMatches.length > 0) {
+        return semMatches.sort((a, b) => String(b.lastSyncedAt || '').localeCompare(String(a.lastSyncedAt || '')))[0];
+      }
+    }
+    return pool.slice().sort((a, b) => String(b.lastSyncedAt || '').localeCompare(String(a.lastSyncedAt || '')))[0];
+  }
+
   global.ParticipationGrading = {
     getConfiguredBadgeDefinitions,
     resolveBadgeData,
@@ -1277,6 +1372,7 @@
     loadAllParticipationSessions,
     computeLinkedTestPayload,
     inspectGradeSheetParticipationLinks,
+    selectBestLinkedSlot,
     freezeLinkedGradeSheetTestsDirect
   };
 })(window);

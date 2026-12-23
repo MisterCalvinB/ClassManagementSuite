@@ -40,6 +40,9 @@
   "gsAddChipBtnSubmit": "Aggiungi chip",
   "gsAddChipBtnCancel": "Annulla",
   "gsToastChipAdded": "Chip di osservazione aggiunto alla banca attiva",
+  "gsToastChipAddedFallback": "Chip di osservazione aggiunto a \"{fallback}\" (la banca mancante \"{name}\" non è stata ricreata).",
+  "gsChipBankMissingWarning": "La banca chip \"{name}\" non è stata trovata. Verrà usata \"{fallback}\".",
+  "gsChipBankMissingNoFallback": "Impossibile aggiungere il chip: la banca di destinazione \"{name}\" non è stata trovata.",
   "gsPopupNoteTitle": "Aggiungi nota di osservazione",
   "gsAddChipToCategoryHint": "Clicca per aggiungere un chip di osservazione a {cat}",
   "gsAddChipEmptyError": "Inserisci un testo per il chip e una categoria.",
@@ -1292,5 +1295,8 @@
   "gsTooltipPassRateLabel": "Tasso di sufficienza",
   "gsTooltipNoGradesYet": "Nessun voto ancora",
   "gsTooltipScoredLabel": "Corretti",
-  "gsTooltipStatusCompleted": "Completato"
+  "gsTooltipStatusCompleted": "Completato",
+  "gsSortColHint": "Clicca per ordinare per questa colonna",
+  "gsSortAscHint": "Ordinato crescente — clicca per decrescente",
+  "gsSortDescHint": "Ordinato decrescente — clicca per ripristinare l'ordine"
 });

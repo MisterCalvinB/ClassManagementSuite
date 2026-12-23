@@ -2421,9 +2421,71 @@
 
       document.body.style.overflow = 'hidden';
       document.getElementById('board-customise-overlay').classList.add('active');
+      const bcCtrl = _getBoardCustomiseAutosaveCtrl();
+      if (bcCtrl && !_bcRestoringSnapshot) {
+        bcCtrl.beginSession({ isCreate: false });
+      }
     }
 
-    function boardCustomiseClose() {
+    let _bcAutosaveCtrl = null;
+    let _bcRestoringSnapshot = false;
+    function _getBoardCustomiseAutosaveCtrl() {
+      if (_bcAutosaveCtrl) return _bcAutosaveCtrl;
+      if (!window.ModalAutosave) return null;
+      _bcAutosaveCtrl = window.ModalAutosave.create({
+        modalEl: 'board-customise-modal',
+        statusEl: 'bc-autosave-status',
+        revertBtn: 'bc-revert-btn',
+        debounceMs: 450,
+        isActive: () => {
+          const ov = document.getElementById('board-customise-overlay');
+          return !!(ov && ov.classList.contains('active'));
+        },
+        getSnapshot: () => {
+          const cur = (window.BOARD_CONFIG && Object.keys(window.BOARD_CONFIG).length)
+            ? window.BOARD_CONFIG
+            : ((typeof BOARD_CONFIG !== 'undefined' && BOARD_CONFIG) ? BOARD_CONFIG : {});
+          try { return JSON.parse(JSON.stringify(cur)); } catch (_) { return null; }
+        },
+        restoreSnapshot: async (snap) => {
+          if (!snap) return;
+          const cloned = JSON.parse(JSON.stringify(snap));
+          window.BOARD_CONFIG = cloned;
+          _boardCustomiseApply(cloned);
+          if (typeof BoardAudioService !== 'undefined') BoardAudioService.init(cloned.soundEffects);
+          _bcRestoringSnapshot = true;
+          try {
+            await boardCustomiseOpen(window._bcActiveTab || 'nodes');
+          } finally {
+            _bcRestoringSnapshot = false;
+          }
+        },
+        saveFn: async (ctx) => {
+          if (ctx && ctx.isRevert) {
+            if (window.Desktop && typeof Desktop.saveJson === 'function') {
+              try {
+                await Desktop.saveJson('user', 'board-config.json', window.BOARD_CONFIG);
+                return true;
+              } catch (_) {
+                return false;
+              }
+            }
+            return true;
+          }
+          return await boardCustomiseSave({ silent: true, keepOpen: true });
+        }
+      });
+      return _bcAutosaveCtrl;
+    }
+
+    function boardCustomiseScheduleAutosave(reason) {
+      const ctrl = _getBoardCustomiseAutosaveCtrl();
+      if (ctrl) ctrl.schedule(reason || 'manual');
+    }
+    window.boardCustomiseScheduleAutosave = boardCustomiseScheduleAutosave;
+
+    async function boardCustomiseClose() {
+      if (_bcAutosaveCtrl) await _bcAutosaveCtrl.flush('close');
       const ov = document.getElementById('board-customise-overlay');
       if (ov) ov.classList.remove('active');
       document.body.style.overflow = '';
@@ -3364,7 +3426,10 @@
       }).filter(Boolean);
     }
 
-    async function boardCustomiseSave() {
+    async function boardCustomiseSave(options) {
+      const opts = options || {};
+      const silent = !!opts.silent;
+      const keepOpen = !!opts.keepOpen;
       const getNum = (id, fallback) => { const el = document.getElementById(id); return el ? (parseInt(el.value, 10) || fallback) : fallback; };
       const getVal = (id, fallback) => { const el = document.getElementById(id); return el ? ((typeof el.value === 'string' ? el.value.trim() : el.value) || fallback) : fallback; };
       const existing = (window.BOARD_CONFIG && Object.keys(window.BOARD_CONFIG).length)
@@ -3532,14 +3597,16 @@
       _boardCustomiseApply(bc);
       if (typeof BoardAudioService !== 'undefined') BoardAudioService.init(bc.soundEffects);
 
+      let saveOk = true;
       if (window.Desktop && typeof Desktop.saveJson === 'function') {
         try {
           await Desktop.saveJson('user', 'board-config.json', bc);
-          mdbToast(' Customise settings saved to board-config.json');
+          if (!silent) mdbToast(' Customise settings saved to board-config.json');
         } catch (err) {
-          mdbToast(' Could not save: ' + (err && err.message ? err.message : String(err)));
+          saveOk = false;
+          if (!silent) mdbToast(' Could not save: ' + (err && err.message ? err.message : String(err)));
         }
-      } else {
+      } else if (!silent) {
         const blob = new Blob([JSON.stringify(bc, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -3547,7 +3614,8 @@
         URL.revokeObjectURL(url);
         mdbToast(' board-config.json downloaded — replace the file in user/');
       }
-      boardCustomiseClose();
+      if (!keepOpen) boardCustomiseClose();
+      return saveOk;
     }
 
     function _boardCustomiseApply(bc) {

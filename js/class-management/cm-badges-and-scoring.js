@@ -568,6 +568,38 @@
         }
 
         let _cmTagPickerCtrl = null;
+        let _cmSessionTagsAutosaveCtrl = null;
+        function _getCmSessionTagsAutosaveCtrl() {
+            if (_cmSessionTagsAutosaveCtrl) return _cmSessionTagsAutosaveCtrl;
+            if (!window.ModalAutosave) return null;
+            _cmSessionTagsAutosaveCtrl = window.ModalAutosave.create({
+                modalEl: 'cmSessionTagsModal',
+                statusEl: 'cm-session-tags-autosave-status',
+                revertBtn: 'cm-session-tags-revert-btn',
+                debounceMs: 450,
+                isActive: () => {
+                    const m = document.getElementById('cmSessionTagsModal');
+                    return !!(m && m.style.display !== 'none' && selectedGroupName);
+                },
+                getSnapshot: () => getSessionTagsForGroup(selectedGroupName).slice(),
+                restoreSnapshot: (snap) => {
+                    const container = document.getElementById('cmSessionTagsPickerContainer');
+                    if (container && window.SessionTags && typeof SessionTags.renderTagPicker === 'function') {
+                        _cmTagPickerCtrl = SessionTags.renderTagPicker(container, Array.isArray(snap) ? snap : [], () => {
+                            if (_cmSessionTagsAutosaveCtrl) _cmSessionTagsAutosaveCtrl.schedule('tag');
+                        });
+                    }
+                },
+                saveFn: async () => {
+                    if (!selectedGroupName) return true;
+                    const tags = _cmTagPickerCtrl ? _cmTagPickerCtrl.flushInput() : [];
+                    await setSessionTagsForGroup(selectedGroupName, tags);
+                    return true;
+                }
+            });
+            return _cmSessionTagsAutosaveCtrl;
+        }
+
         function openCmSessionTagsModal() {
             if (!selectedGroupName) {
                 if (typeof showToast === 'function') showToast('Please select a class first.', true);
@@ -577,13 +609,18 @@
             const container = document.getElementById('cmSessionTagsPickerContainer');
             if (!modal || !container) return;
             const current = getSessionTagsForGroup(selectedGroupName);
+            const ctrl = _getCmSessionTagsAutosaveCtrl();
             if (window.SessionTags && typeof SessionTags.renderTagPicker === 'function') {
-                _cmTagPickerCtrl = SessionTags.renderTagPicker(container, current);
+                _cmTagPickerCtrl = SessionTags.renderTagPicker(container, current, () => {
+                    if (ctrl) ctrl.schedule('tag');
+                });
             }
             modal.style.display = 'flex';
+            if (ctrl) ctrl.beginSession({ isCreate: false });
         }
 
-        function closeCmSessionTagsModal() {
+        async function closeCmSessionTagsModal() {
+            if (_cmSessionTagsAutosaveCtrl) await _cmSessionTagsAutosaveCtrl.flush('close');
             const modal = document.getElementById('cmSessionTagsModal');
             if (modal) modal.style.display = 'none';
             _cmTagPickerCtrl = null;
@@ -592,8 +629,10 @@
         async function saveCmSessionTagsModal() {
             if (!selectedGroupName) return;
             const tags = _cmTagPickerCtrl ? _cmTagPickerCtrl.flushInput() : [];
-            closeCmSessionTagsModal();
             await setSessionTagsForGroup(selectedGroupName, tags);
+            const modal = document.getElementById('cmSessionTagsModal');
+            if (modal) modal.style.display = 'none';
+            _cmTagPickerCtrl = null;
         }
 
         function isExamSessionActive(groupName = selectedGroupName) {
@@ -3000,7 +3039,9 @@
             renderAutoFlagRulesTable();
         }
 
-        async function saveAutoFlagSettings() {
+        async function saveAutoFlagSettings(options = {}) {
+            const silent = !!(options && options.silent);
+            const keepOpen = !!(options && options.keepOpen);
             const tlMode = document.querySelector('input[name="af-timeline"]:checked')?.value || 'all';
             const tlWeeks = parseInt(document.getElementById('af-tl-weeks-value').value, 10);
             const tlDate = document.getElementById('af-tl-date-value').value;
@@ -3034,17 +3075,18 @@
 
             const result = await persistSettingsToUserFile();
             if (result && !result.ok && result.mode !== 'download') {
-                showToast('Save failed: ' + (result.error || 'Unable to save config.js'), true);
-                return;
+                if (!silent) showToast('Save failed: ' + (result.error || 'Unable to save config.js'), true);
+                return false;
             }
 
-            closeEditAutoflagModal();
+            if (!keepOpen) closeEditAutoflagModal();
 
             if (selectedGroupName) {
                 applyAutoFlags(selectedGroupName);
             }
 
-            if (typeof mdbToast === 'function') mdbToast('🚩 Auto-flag rules saved');
+            if (!silent && typeof mdbToast === 'function') mdbToast('Auto-flag rules saved');
+            return true;
         }
 
         function pickStudent() {

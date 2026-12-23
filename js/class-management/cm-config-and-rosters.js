@@ -1982,20 +1982,23 @@
             });
         }
 
-        async function saveTeamSettings() {
+        async function saveTeamSettings(options = {}) {
+            const silent = !!(options && options.silent);
+            const keepOpen = !!(options && options.keepOpen);
             syncTeamSettingsDraftFromModal();
 
             const result = await persistTeamSettings();
             if (!result?.ok) {
-                showToast('Save failed: ' + (result?.error || 'Unable to save config.js'), true);
-                return;
+                if (!silent) showToast('Save failed: ' + (result?.error || 'Unable to save config.js'), true);
+                return false;
             }
 
             try { sessionStorage.removeItem('cms-session-team-names'); } catch (e) { }
-            closeEditTeamsModal();
+            if (!keepOpen) closeEditTeamsModal();
             renderRoster();
             renderRanking();
-            mdbToast('Teams saved to config.js');
+            if (!silent) mdbToast('Teams saved to config.js');
+            return true;
         }
 
         function resetTeamSettings() {

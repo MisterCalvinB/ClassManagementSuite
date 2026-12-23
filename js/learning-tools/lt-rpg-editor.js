@@ -184,19 +184,84 @@ function rpgOpenRoleModal(index) {
 
   overlay.classList.add('active');
   if (nameInput) nameInput.focus();
+  _rpgRoleLazyIdx = -1;
+  const rCtrl = _getRpgRoleAutosaveCtrl();
+  if (rCtrl) rCtrl.beginSession({ isCreate: rpgEditingRoleIndex < 0 });
 }
 
-function rpgCloseRoleModal() {
+let _rpgRoleAutosaveCtrl = null;
+let _rpgRoleLazyIdx = -1;
+function _getRpgRoleAutosaveCtrl() {
+  if (_rpgRoleAutosaveCtrl) return _rpgRoleAutosaveCtrl;
+  if (!window.ModalAutosave) return null;
+  _rpgRoleAutosaveCtrl = window.ModalAutosave.create({
+    modalEl: 'rpg-role-modal-overlay',
+    statusEl: 'rpg-role-autosave-status',
+    revertBtn: 'rpg-role-modal-revert',
+    debounceMs: 450,
+    isActive: () => {
+      const ov = document.getElementById('rpg-role-modal-overlay');
+      return !!(ov && ov.classList.contains('active'));
+    },
+    validateFn: () => !!String((document.getElementById('rpg-role-name') || {}).value || '').trim(),
+    getSnapshot: () => ({
+      name: (document.getElementById('rpg-role-name') || {}).value || '',
+      alignment: (document.getElementById('rpg-role-alignment') || {}).value || 'neutral',
+      icon: (document.getElementById('rpg-role-icon') || {}).value || 'star.svg',
+      color: (document.getElementById('rpg-role-color') || {}).value || '#e2c96e',
+      count: (document.getElementById('rpg-role-count') || {}).value || '1',
+      defaultInteractionId: (document.getElementById('rpg-role-default-interaction') || {}).value || '',
+      instruction: (document.getElementById('rpg-role-instruction') || {}).value || ''
+    }),
+    restoreSnapshot: (snap) => {
+      if (!snap) return;
+      const setV = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
+      setV('rpg-role-name', snap.name);
+      setV('rpg-role-alignment', snap.alignment);
+      setV('rpg-role-icon', snap.icon);
+      setV('rpg-role-color', snap.color);
+      setV('rpg-role-count', snap.count);
+      setV('rpg-role-default-interaction', snap.defaultInteractionId);
+      setV('rpg-role-instruction', snap.instruction);
+    },
+    saveFn: (ctx) => {
+      const ok = rpgSaveRoleFromModal({ silent: true, keepOpen: true });
+      if (ok && ctx && ctx.isInitialCreate) _rpgRoleLazyIdx = rpgEditingRoleIndex;
+      return ok;
+    },
+    onDiscardCreated: () => {
+      if (_rpgRoleLazyIdx >= 0 && wwRoles[_rpgRoleLazyIdx]) {
+        wwRoles.splice(_rpgRoleLazyIdx, 1);
+        _rpgRoleLazyIdx = -1;
+        wwRenderRoles();
+        wwBuildSteps();
+        wwRenderCurrentStep();
+        wwBroadcastPresentation();
+      }
+      rpgCloseRoleModal({ skipFlush: true });
+    }
+  });
+  return _rpgRoleAutosaveCtrl;
+}
+
+function rpgCloseRoleModal(opts) {
+  if (!(opts && opts.skipFlush) && _rpgRoleAutosaveCtrl) {
+    _rpgRoleAutosaveCtrl.flush('close');
+  }
   const overlay = document.getElementById('rpg-role-modal-overlay');
   if (overlay) overlay.classList.remove('active');
   rpgEditingRoleIndex = -1;
+  _rpgRoleLazyIdx = -1;
 }
 
-function rpgSaveRoleFromModal() {
+function rpgSaveRoleFromModal(options) {
+  const opts = options || {};
+  const silent = !!opts.silent;
+  const keepOpen = !!opts.keepOpen;
   const name = String((document.getElementById('rpg-role-name') || {}).value || '').trim();
   if (!name) {
-    showToast('Please enter a role name.', true);
-    return;
+    if (!silent) showToast('Please enter a role name.', true);
+    return false;
   }
   const alignment = String((document.getElementById('rpg-role-alignment') || {}).value || 'neutral');
   const icon = String((document.getElementById('rpg-role-icon') || {}).value || 'star.svg');
@@ -221,6 +286,7 @@ function rpgSaveRoleFromModal() {
     wwRoles[rpgEditingRoleIndex] = normalized;
   } else {
     wwRoles.push(normalized);
+    if (keepOpen) rpgEditingRoleIndex = wwRoles.length - 1;
   }
 
   // If the role has an instruction and default interaction, link it to its step key
@@ -230,11 +296,12 @@ function rpgSaveRoleFromModal() {
     rpgStepInteractionByStep[matchedStep.key] = normalized.defaultInteractionId;
   }
 
-  rpgCloseRoleModal();
+  if (!keepOpen) rpgCloseRoleModal({ skipFlush: true });
   wwRenderRoles();
   wwBuildSteps();
   wwRenderCurrentStep();
   wwBroadcastPresentation();
+  return true;
 }
 
 function rpgDeleteRole(index) {
@@ -409,19 +476,88 @@ function rpgOpenInteractionModal(index) {
 
   overlay.classList.add('active');
   if (nameInput) nameInput.focus();
+  _rpgIntLazyIdx = -1;
+  const iCtrl = _getRpgIntAutosaveCtrl();
+  if (iCtrl) iCtrl.beginSession({ isCreate: rpgEditingInteractionIndex < 0 });
 }
 
-function rpgCloseInteractionModal() {
+let _rpgIntAutosaveCtrl = null;
+let _rpgIntLazyIdx = -1;
+function _getRpgIntAutosaveCtrl() {
+  if (_rpgIntAutosaveCtrl) return _rpgIntAutosaveCtrl;
+  if (!window.ModalAutosave) return null;
+  _rpgIntAutosaveCtrl = window.ModalAutosave.create({
+    modalEl: 'rpg-interaction-modal-overlay',
+    statusEl: 'rpg-int-autosave-status',
+    revertBtn: 'rpg-int-modal-revert',
+    debounceMs: 450,
+    isActive: () => {
+      const ov = document.getElementById('rpg-interaction-modal-overlay');
+      return !!(ov && ov.classList.contains('active'));
+    },
+    validateFn: () => !!String((document.getElementById('rpg-int-name') || {}).value || '').trim(),
+    getSnapshot: () => ({
+      name: (document.getElementById('rpg-int-name') || {}).value || '',
+      targetMode: (document.getElementById('rpg-int-target-mode') || {}).value || 'single',
+      maxTargets: (document.getElementById('rpg-int-max-targets') || {}).value || '2',
+      effect: (document.getElementById('rpg-int-effect') || {}).value || 'add_tag',
+      tagLabel: (document.getElementById('rpg-int-tag-label') || {}).value || '',
+      tagColor: (document.getElementById('rpg-int-tag-color') || {}).value || '#5b8fcc',
+      tagIcon: (document.getElementById('rpg-int-tag-icon') || {}).value || 'sparkles.svg',
+      animation: (document.getElementById('rpg-int-animation') || {}).value || 'none',
+      sound: (document.getElementById('rpg-int-sound') || {}).value || ''
+    }),
+    restoreSnapshot: (snap) => {
+      if (!snap) return;
+      const setV = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
+      setV('rpg-int-name', snap.name);
+      setV('rpg-int-target-mode', snap.targetMode);
+      setV('rpg-int-max-targets', snap.maxTargets);
+      setV('rpg-int-effect', snap.effect);
+      setV('rpg-int-tag-label', snap.tagLabel);
+      setV('rpg-int-tag-color', snap.tagColor);
+      setV('rpg-int-tag-icon', snap.tagIcon);
+      setV('rpg-int-animation', snap.animation);
+      setV('rpg-int-sound', snap.sound);
+    },
+    saveFn: (ctx) => {
+      const ok = rpgSaveInteractionFromModal({ silent: true, keepOpen: true });
+      if (ok && ctx && ctx.isInitialCreate) _rpgIntLazyIdx = rpgEditingInteractionIndex;
+      return ok;
+    },
+    onDiscardCreated: () => {
+      if (_rpgIntLazyIdx >= 0 && rpgInteractions[_rpgIntLazyIdx]) {
+        rpgInteractions.splice(_rpgIntLazyIdx, 1);
+        _rpgIntLazyIdx = -1;
+        rpgRenderInteractionsLibrary();
+        wwRenderFieldsInOrder();
+        wwRenderCurrentStep();
+        wwBroadcastPresentation();
+      }
+      rpgCloseInteractionModal({ skipFlush: true });
+    }
+  });
+  return _rpgIntAutosaveCtrl;
+}
+
+function rpgCloseInteractionModal(opts) {
+  if (!(opts && opts.skipFlush) && _rpgIntAutosaveCtrl) {
+    _rpgIntAutosaveCtrl.flush('close');
+  }
   const overlay = document.getElementById('rpg-interaction-modal-overlay');
   if (overlay) overlay.classList.remove('active');
   rpgEditingInteractionIndex = -1;
+  _rpgIntLazyIdx = -1;
 }
 
-function rpgSaveInteractionFromModal() {
+function rpgSaveInteractionFromModal(options) {
+  const opts = options || {};
+  const silent = !!opts.silent;
+  const keepOpen = !!opts.keepOpen;
   const name = String((document.getElementById('rpg-int-name') || {}).value || '').trim();
   if (!name) {
-    showToast('Please enter an interaction name.', true);
-    return;
+    if (!silent) showToast('Please enter an interaction name.', true);
+    return false;
   }
   const targetMode = String((document.getElementById('rpg-int-target-mode') || {}).value || 'single');
   const maxTargets = Math.max(1, Math.min(10, parseInt((document.getElementById('rpg-int-max-targets') || {}).value, 10) || 1));
@@ -454,13 +590,15 @@ function rpgSaveInteractionFromModal() {
     rpgInteractions[rpgEditingInteractionIndex] = saved;
   } else {
     rpgInteractions.push(saved);
+    if (keepOpen) rpgEditingInteractionIndex = rpgInteractions.length - 1;
   }
 
-  rpgCloseInteractionModal();
+  if (!keepOpen) rpgCloseInteractionModal({ skipFlush: true });
   rpgRenderInteractionsLibrary();
   wwRenderFieldsInOrder();
   wwRenderCurrentStep();
   wwBroadcastPresentation();
+  return true;
 }
 
 function rpgDeleteInteraction(index) {

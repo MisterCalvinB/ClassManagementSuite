@@ -3456,12 +3456,18 @@
       return items;
     }
 
-    function saveSemModal() {
+    function saveSemModal(options) {
+      var opts = options || {};
+      var silent = !!opts.silent;
+      var keepOpen = !!opts.keepOpen;
       var label = document.getElementById('sem-label').value.trim();
       var year = document.getElementById('sem-year').value.trim();
       var start = document.getElementById('sem-start').value;
       var end = document.getElementById('sem-end').value;
-      if (!PL_YEAR_RE.test(year)) { showToast(t('cpToastInvalidYear')); document.getElementById('sem-year').focus(); return; }
+      if (!PL_YEAR_RE.test(year)) {
+        if (!silent) { showToast(t('cpToastInvalidYear')); document.getElementById('sem-year').focus(); }
+        return false;
+      }
       var hols = collectDateRangesFromList('#hol-list .hol-item', false);
       var noClassRanges = collectDateRangesFromList('#noclass-list .noclass-item', true);
 
@@ -3473,12 +3479,14 @@
         newSem.year = year; newSem.semesterStart = start; newSem.semesterEnd = end; newSem.holidays = hols; newSem.noClassRanges = noClassRanges;
         cfg.semesters.push(newSem);
         activeSemId = newSem.id;
+        editingSemId = newSem.id;
       }
       cfg.activeSemesterId = activeSemId;
       persistCfg();
-      closeModal('semModal');
+      if (!keepOpen) closeModal('semModal');
       updateSemToolbar();
       render();
+      return true;
     }
 
     function deleteActiveSem() {
@@ -5512,11 +5520,13 @@
       }
     }
 
-    function commitEntry() {
+    function commitEntry(options) {
+      var opts = options || {};
+      var keepOpen = !!opts.keepOpen;
       var classIds = getSelectedEntryClassIds();
       var classId = classIds[0] || '';
       var date = document.getElementById('e-date').value;
-      if (!date) return;
+      if (!date) return false;
       var objSel = document.getElementById('e-obj-sel').value;
       var objective = objSel === '__other__' ? document.getElementById('e-obj-custom').value.trim() : objSel;
       var prevEntry = editingId ? entries.find(function (e) { return e.id === editingId; }) : null;
@@ -5694,6 +5704,7 @@
           if (idx >= 0) entries[idx] = entry; else entries.push(entry);
         } else {
           entries.push(entry);
+          if (keepOpen) editingId = singleId;
         }
       }
 
@@ -5708,7 +5719,7 @@
         saveViewFlags();
       }
 
-      closeModal('entryModal');
+      if (!keepOpen) closeModal('entryModal');
       render();
 
       // Grade-sheet sync (async, non-blocking) — only for single entries
@@ -10874,9 +10885,15 @@
       document.getElementById('td-modal').style.display = 'none';
     }
 
-    function saveTodo() {
+    function saveTodo(options) {
+      var opts = options || {};
+      var silent = !!opts.silent;
+      var keepOpen = !!opts.keepOpen;
       var text = (document.getElementById('td-text').value || '').trim();
-      if (!text) { document.getElementById('td-text').focus(); return; }
+      if (!text) {
+        if (!silent) document.getElementById('td-text').focus();
+        return false;
+      }
 
       var remType = document.getElementById('td-reminder-type').value;
       var remAt = null;
@@ -10917,12 +10934,13 @@
         }
       } else {
         todos.push(td);
+        if (keepOpen) _editingTodoId = td.id;
       }
 
-      closeTodoModal();
+      if (!keepOpen) closeTodoModal();
       persistTodos();
       renderTodos();
-      if (!_todoPanelOpen) toggleTodoPanel();
+      if (!keepOpen && !_todoPanelOpen) toggleTodoPanel();
 
       if (typeof LinksService !== 'undefined' && typeof LinksService.addLink === 'function') {
         var todoUrn = LinksService.makeUrn('todo', td.id);

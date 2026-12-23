@@ -10,6 +10,8 @@
     function getGsNameDisplayMode() {
       const saved = localStorage.getItem('cmt-gs-name-display');
       if (saved && ['full', 'first', 'last', 'custom', 'anonymous'].includes(saved)) return saved;
+      const globalFmt = window.SUMMARY_DISPLAY_SETTINGS && window.SUMMARY_DISPLAY_SETTINGS.defaultNameFormat;
+      if (globalFmt && ['full', 'first', 'last', 'custom', 'anonymous'].includes(globalFmt)) return globalFmt;
       try {
         if (typeof CLASS_MANAGEMENT_CONFIG !== 'undefined' && CLASS_MANAGEMENT_CONFIG?.nameDisplayMode) {
           return CLASS_MANAGEMENT_CONFIG.nameDisplayMode;
@@ -21,8 +23,8 @@
     function setGsNameDisplayMode(mode) {
       if (!['full', 'first', 'last', 'custom', 'anonymous'].includes(mode)) mode = 'full';
       localStorage.setItem('cmt-gs-name-display', mode);
-      const sel = document.getElementById('gs-name-display-select');
-      if (sel && sel.value !== mode) sel.value = mode;
+      const settingsSel = document.getElementById('gs-set-default-name-format');
+      if (settingsSel && settingsSel.value !== mode) settingsSel.value = mode;
       renderSummary();
       const screenTest = document.getElementById('screen-test');
       if (screenTest && !screenTest.classList.contains('hidden')) {

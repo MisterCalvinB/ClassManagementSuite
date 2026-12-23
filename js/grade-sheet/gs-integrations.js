@@ -1719,11 +1719,16 @@
       }
       overlay.classList.remove("hidden");
       (fromGroupEditor ? document.getElementById("edit-class-year") : nameInput).focus();
+      if (window._gsEditClassAutosaveCtrl && typeof window._gsEditClassAutosaveCtrl.beginSession === "function") {
+        window._gsEditClassAutosaveCtrl.beginSession({ isCreate: false, meta: { classId: classObj.id } });
+      }
     }
 
-    async function saveEditClass() {
+    async function saveEditClass(options = {}) {
+      const silent = !!(options && options.silent);
+      const keepOpen = !!(options && options.keepOpen);
       const classObj = getActiveClass();
-      if (!classObj) return;
+      if (!classObj) return false;
       const overlay = document.getElementById("edit-class-overlay");
       const fromGroupEditor = isGroupEditorClass(classObj);
       const name = fromGroupEditor ? classObj.name : document.getElementById("edit-class-name").value.trim();
@@ -1731,17 +1736,17 @@
       const semester = document.getElementById("edit-class-semester").value;
       const level = document.getElementById("edit-class-level").value;
       if (!name) {
-        await showAlert(t('gsAlertClassNameEmpty'));
-        return;
+        if (!silent) await showAlert(t('gsAlertClassNameEmpty'));
+        return false;
       }
       if (!year || !/^20\d{2}-20\d{2}$/.test(year)) {
-        await showAlert(t('gsAlertYearInvalid'));
-        return;
+        if (!silent) await showAlert(t('gsAlertYearInvalid'));
+        return false;
       }
       const duplicate = appState.classes.some(c => c.id !== classObj.id && c.name.toLowerCase() === name.toLowerCase());
       if (duplicate) {
-        await showAlert(t('gsAlertClassNameExists'));
-        return;
+        if (!silent) await showAlert(t('gsAlertClassNameExists'));
+        return false;
       }
       classObj.name = name;
       classObj.year = year;
@@ -1757,9 +1762,10 @@
         }
       }
       saveState();
-      overlay.classList.add("hidden");
+      if (!keepOpen) overlay.classList.add("hidden");
       document.getElementById("summary-title").textContent = classObj.name + " - " + t('gsClassSummaryLabel');
       renderClasses();
+      return true;
     }
 
     async function deleteActiveClass() {
@@ -2540,14 +2546,25 @@
       });
 
       if (!cfg.grading || !cfg.grading.customManualScale) {
-        cfg.grading = Object.assign({}, cfg.grading, {
-          mode: 'manual',
-          manualInputMode: 'points',
-          maxGrade: payload.maxGrade,
-          minGrade: 0,
-          interval: 0.5
-        });
-        syncParticipationGradingScale(cfg, payload.maxGrade);
+        const totals = Array.isArray(cfg.criteria) ? calcCriteriaTotals(cfg, {}) : { totalPossible: payload.maxGrade };
+        const fromPtScale = (payload.gradingScale && window.GradeScaleEval && typeof GradeScaleEval.ptGradingScaleToTestGrading === 'function')
+          ? GradeScaleEval.ptGradingScaleToTestGrading(payload.gradingScale, payload.maxGrade, totals.totalPossible || payload.maxGrade)
+          : null;
+        if (fromPtScale) {
+          cfg.grading = Object.assign({}, cfg.grading, fromPtScale);
+          if (fromPtScale.mode === 'linear' && !fromPtScale.customManualScale) {
+            syncParticipationGradingScale(cfg, fromPtScale.maxGrade || payload.maxGrade);
+          }
+        } else {
+          cfg.grading = Object.assign({}, cfg.grading, {
+            mode: 'manual',
+            manualInputMode: 'points',
+            maxGrade: payload.maxGrade,
+            minGrade: 0,
+            interval: 0.5
+          });
+          syncParticipationGradingScale(cfg, payload.maxGrade);
+        }
       } else {
         syncGradingPointsForCriteriaChange(cfg);
       }
@@ -2620,9 +2637,12 @@
         } else if (newGrade != null && !isNaN(newGrade)) {
           if (!isGradeOverrideEnabled(student, sem, ti)) {
             const arr = sem === 'sem1' ? student.sem1Tests : student.sem2Tests;
-            const rounded = Math.round(newGrade * 2) / 2;
-            if (arr[ti] !== rounded) {
-              arr[ti] = rounded;
+            const step = (cfg.grading && Number(cfg.grading.interval) > 0) ? Number(cfg.grading.interval) : 0.5;
+            const nextVal = (cfg.grading && cfg.grading.customManualScale)
+              ? Number(newGrade)
+              : parseFloat((Math.round(newGrade / step) * step).toFixed(2));
+            if (arr[ti] !== nextVal) {
+              arr[ti] = nextVal;
               changed = true;
             }
           }

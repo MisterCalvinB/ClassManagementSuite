@@ -2182,6 +2182,23 @@
     }
     return window.CompetenceAggregatorService.composeDescription(d, base, hiddenMap);
   };
+  window._lcGetCompetenceConfig = function () {
+    return JSON.parse(JSON.stringify(competenceDisplayConfig || {}));
+  };
+  window._lcSetCompetenceConfig = function (snap) {
+    if (!snap) return;
+    competenceDisplayConfig = JSON.parse(JSON.stringify(snap));
+    if (typeof window.lcOpenCompetenceCustomizeModal === 'function') window.lcOpenCompetenceCustomizeModal();
+  };
+  window._lcGetActivityConfig = function () {
+    return JSON.parse(JSON.stringify(activityDisplayConfig || {}));
+  };
+  window._lcSetActivityConfig = function (snap) {
+    if (!snap) return;
+    activityDisplayConfig = JSON.parse(JSON.stringify(snap));
+    if (typeof window.lcOpenActivityCustomizeModal === 'function') window.lcOpenActivityCustomizeModal();
+  };
+
   window.lcOpenCompetenceCustomizeModal = function () {
     var cfg = competenceDisplayConfig;
 
@@ -2228,7 +2245,10 @@
     }
   };
 
-  window.lcSaveCompetenceConfig = async function () {
+  window.lcSaveCompetenceConfig = async function (options) {
+    var opts = options || {};
+    var silent = !!opts.silent;
+    var keepOpen = !!opts.keepOpen;
     var selectedPreset = 'detailed';
     var radios = document.getElementsByName('compPresetMode');
     for (var i = 0; i < radios.length; i++) {
@@ -2253,9 +2273,10 @@
     };
 
     await saveCompetenceDisplayConfigToDisk();
-    lcCloseModal('competenceCustomizeModal');
+    if (!keepOpen) lcCloseModal('competenceCustomizeModal');
     renderDrawer();
-    if (typeof showToast === 'function') showToast(i18n.t("tcCompetenceCustomSaved"));
+    if (!silent && typeof showToast === 'function') showToast(i18n.t("tcCompetenceCustomSaved"));
+    return true;
   };
 
   window.lcResetCompetenceConfig = async function () {
@@ -2309,7 +2330,10 @@
     }
   };
 
-  window.lcSaveActivityConfig = async function () {
+  window.lcSaveActivityConfig = async function (options) {
+    var opts = options || {};
+    var silent = !!opts.silent;
+    var keepOpen = !!opts.keepOpen;
     var selectedPreset = 'detailed';
     var radios = document.getElementsByName('actPresetMode');
     for (var i = 0; i < radios.length; i++) {
@@ -2332,9 +2356,10 @@
     };
 
     await saveActivityDisplayConfigToDisk();
-    lcCloseModal('activityCustomizeModal');
+    if (!keepOpen) lcCloseModal('activityCustomizeModal');
     renderActivityDrawer();
-    if (typeof showToast === 'function') showToast(i18n.t("lcActivityCustomSaved"));
+    if (!silent && typeof showToast === 'function') showToast(i18n.t("lcActivityCustomSaved"));
+    return true;
   };
 
   window.lcResetActivityConfig = async function () {

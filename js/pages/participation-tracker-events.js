@@ -932,8 +932,36 @@
           document.querySelectorAll('#rulesModal .pt-rules-tab-panel[data-rules-panel]').forEach(function (panel) {
             panel.classList.toggle('hidden', panel.dataset.rulesPanel !== target);
           });
+          if (target === 'scale' && window.PtGradingScale) {
+            try {
+              PtGradingScale.ensureScaleBanksLoaded();
+              if (typeof PtGradingScale.loadSavedAutoScalePresets === 'function') PtGradingScale.loadSavedAutoScalePresets();
+              PtGradingScale.updateLinkedScaleNote();
+            } catch (_) {}
+          }
           if (target === 'preview' && typeof updateProvisionalGradesPreview === 'function') {
             try { updateProvisionalGradesPreview(); } catch (_) {}
+          }
+        });
+      }
+
+      var rulesModalEl = document.getElementById('rulesModal');
+      if (rulesModalEl) {
+        var onRulesFieldChange = function (e) {
+          var target = e.target;
+          if (!target) return;
+          if (target.id === 'rulesModalGroupSelect' || target.id === 'modalDateFrom' || target.id === 'modalDateTo') return;
+          if (typeof window.scheduleRulesAutosave === 'function') {
+            window.scheduleRulesAutosave();
+          }
+        };
+        rulesModalEl.addEventListener('input', onRulesFieldChange);
+        rulesModalEl.addEventListener('change', onRulesFieldChange);
+        rulesModalEl.addEventListener('click', function (e) {
+          if (e.target.closest('.btn-rules-delete')) {
+            if (typeof window.scheduleRulesAutosave === 'function') {
+              window.scheduleRulesAutosave();
+            }
           }
         });
       }

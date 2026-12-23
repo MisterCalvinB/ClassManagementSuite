@@ -31,7 +31,8 @@ function populateRulesModalGroupSelect() {
     select.value = rulesModalActiveGroup || '';
 }
 
-function onRulesModalGroupChange(groupId) {
+async function onRulesModalGroupChange(groupId) {
+    await flushRulesAutosave();
     rulesModalActiveGroup = groupId || null;
     
     // Update modal title
@@ -48,7 +49,154 @@ function onRulesModalGroupChange(groupId) {
     loadRulesForActiveGroup();
 }
 
+let _isHydratingRulesModal = false;
+let _rulesAutosaveTimer = null;
+let _rulesAutosaveDirty = false;
+let _rulesAutosaveTargetGroup = null;
+let _ptRulesAutosaveCtrl = null;
+
+function _captureRulesSnapshot() {
+    const targetGroup = rulesModalActiveGroup || currentGroupId || null;
+    return {
+        targetGroup,
+        maxGrade: document.getElementById('rulesMaxGrade') ? document.getElementById('rulesMaxGrade').value : '20',
+        scaleToMax: document.getElementById('rulesScaleToMax') ? !!document.getElementById('rulesScaleToMax').checked : false,
+        rules: typeof getRulesFromModal === 'function' ? getRulesFromModal() : [],
+        tagRules: (window.PtTagRules && typeof PtTagRules.collectTagRulesFromEditor === 'function')
+            ? PtTagRules.collectTagRulesFromEditor()
+            : [],
+        gradingScale: (window.PtGradingScale && typeof PtGradingScale.readRulesGradingScaleFromModal === 'function')
+            ? PtGradingScale.readRulesGradingScaleFromModal()
+            : { enabled: false }
+    };
+}
+
+function _restoreRulesSnapshot(snap) {
+    if (!snap) return;
+    const maxEl = document.getElementById('rulesMaxGrade');
+    const scaleEl = document.getElementById('rulesScaleToMax');
+    if (maxEl) maxEl.value = snap.maxGrade || 20;
+    if (scaleEl) scaleEl.checked = !!snap.scaleToMax;
+
+    const targetGroup = snap.targetGroup !== undefined ? snap.targetGroup : rulesModalActiveGroup;
+    window.CMS_PARTICIPATION_RULES = window.CMS_PARTICIPATION_RULES || {};
+    const key = targetGroup || '_default';
+    window.CMS_PARTICIPATION_RULES[key] = {
+        rules: Array.isArray(snap.rules) ? snap.rules : [],
+        tagRules: Array.isArray(snap.tagRules) ? snap.tagRules : [],
+        maxGrade: parseFloat(snap.maxGrade) || 20,
+        scaleToMax: !!snap.scaleToMax,
+        gradingScale: snap.gradingScale || { enabled: false }
+    };
+
+    if (window.PtGradingScale && typeof PtGradingScale.hydrateRulesGradingScale === 'function') {
+        PtGradingScale.hydrateRulesGradingScale(window.CMS_PARTICIPATION_RULES[key], targetGroup);
+    }
+
+    const tbody = document.getElementById('rulesTableBody');
+    if (tbody) {
+        tbody.innerHTML = '';
+        if (snap.rules && snap.rules.length > 0) {
+            snap.rules.forEach(rule => {
+                addRuleRow(rule.metric, rule.minVal, rule.minPts, rule.passVal, rule.passPts, rule.maxVal, rule.maxPts, rule.formulaVal || '');
+            });
+        } else {
+            addRuleRow('netPoints', 0, 1, 5, 3, 10, 5, '');
+        }
+    }
+
+    if (window.PtTagRules && typeof PtTagRules.renderTagRulesEditor === 'function') {
+        PtTagRules.renderTagRulesEditor(targetGroup, () => {
+            updateProvisionalGradesPreview();
+            scheduleRulesAutosave();
+        });
+    }
+
+    updateProvisionalGradesPreview();
+}
+
+function _getRulesAutosaveCtrl() {
+    if (_ptRulesAutosaveCtrl) return _ptRulesAutosaveCtrl;
+    if (!window.ModalAutosave) return null;
+    _ptRulesAutosaveCtrl = window.ModalAutosave.create({
+        modalEl: 'rulesModal',
+        statusEl: 'ptRulesAutosaveStatus',
+        revertBtn: 'ptRulesRevertBtn',
+        autoBindEvents: false,
+        debounceMs: 450,
+        isActive: () => {
+            const modal = document.getElementById('rulesModal');
+            return !!(modal && modal.classList.contains('active'));
+        },
+        getSnapshot: _captureRulesSnapshot,
+        restoreSnapshot: _restoreRulesSnapshot,
+        saveFn: async (ctx) => {
+            return await saveRulesConfig({
+                silent: true,
+                keepOpen: true,
+                targetGroupId: (ctx && ctx.meta && ctx.meta.targetGroup !== undefined)
+                    ? ctx.meta.targetGroup
+                    : (_rulesAutosaveTargetGroup || rulesModalActiveGroup || currentGroupId || null)
+            });
+        }
+    });
+    return _ptRulesAutosaveCtrl;
+}
+
+function setRulesAutosaveStatus(state) {
+    const ctrl = _getRulesAutosaveCtrl();
+    if (ctrl) {
+        ctrl.setStatus(state);
+        return;
+    }
+    const pill = document.getElementById('ptRulesAutosaveStatus');
+    if (!pill) return;
+    if (window.ModalAutosave && typeof window.ModalAutosave.setPillState === 'function') {
+        window.ModalAutosave.setPillState(pill, state, '../assets/icons/');
+    }
+}
+
+function scheduleRulesAutosave() {
+    if (_isHydratingRulesModal) return;
+    const modal = document.getElementById('rulesModal');
+    if (!modal || !modal.classList.contains('active')) return;
+    _rulesAutosaveDirty = true;
+    _rulesAutosaveTargetGroup = rulesModalActiveGroup || currentGroupId || null;
+    const ctrl = _getRulesAutosaveCtrl();
+    if (ctrl) {
+        ctrl.schedule('rules');
+        return;
+    }
+    setRulesAutosaveStatus('saving');
+    if (_rulesAutosaveTimer) clearTimeout(_rulesAutosaveTimer);
+    _rulesAutosaveTimer = setTimeout(() => {
+        _rulesAutosaveTimer = null;
+        if (_rulesAutosaveDirty) {
+            saveRulesConfig({ silent: true, keepOpen: true, targetGroupId: _rulesAutosaveTargetGroup });
+        }
+    }, 450);
+}
+
+async function flushRulesAutosave() {
+    const ctrl = _getRulesAutosaveCtrl();
+    if (ctrl) {
+        await ctrl.flush('flush');
+        return;
+    }
+    if (_rulesAutosaveTimer) {
+        clearTimeout(_rulesAutosaveTimer);
+        _rulesAutosaveTimer = null;
+    }
+    if (_rulesAutosaveDirty) {
+        await saveRulesConfig({ silent: true, keepOpen: true, targetGroupId: _rulesAutosaveTargetGroup });
+    }
+}
+
+window.scheduleRulesAutosave = scheduleRulesAutosave;
+window.flushRulesAutosave = flushRulesAutosave;
+
 function loadRulesForActiveGroup() {
+    _isHydratingRulesModal = true;
     const targetGroup = rulesModalActiveGroup;
     const config = (targetGroup && window.CMS_PARTICIPATION_RULES && window.CMS_PARTICIPATION_RULES[targetGroup]) 
         || (window.CMS_PARTICIPATION_RULES && window.CMS_PARTICIPATION_RULES['_default']) 
@@ -60,12 +208,18 @@ function loadRulesForActiveGroup() {
 
     document.getElementById('rulesMaxGrade').value = config.maxGrade || 20;
     document.getElementById('rulesScaleToMax').checked = !!config.scaleToMax;
+    if (window.PtGradingScale && typeof PtGradingScale.hydrateRulesGradingScale === 'function') {
+        PtGradingScale.hydrateRulesGradingScale(config, targetGroup);
+    }
 
     // Clear and render rules rows
     const tbody = document.getElementById('rulesTableBody');
     tbody.innerHTML = '';
     if (window.PtTagRules && typeof PtTagRules.renderTagRulesEditor === 'function') {
-        PtTagRules.renderTagRulesEditor(targetGroup, updateProvisionalGradesPreview);
+        PtTagRules.renderTagRulesEditor(targetGroup, () => {
+            updateProvisionalGradesPreview();
+            scheduleRulesAutosave();
+        });
     }
     
     if (config.rules && config.rules.length > 0) {
@@ -94,6 +248,15 @@ function loadRulesForActiveGroup() {
     }
 
     updateProvisionalGradesPreview();
+    _isHydratingRulesModal = false;
+    _rulesAutosaveDirty = false;
+    _rulesAutosaveTargetGroup = targetGroup || null;
+    const ctrl = _getRulesAutosaveCtrl();
+    if (ctrl) {
+        ctrl.beginSession({ isCreate: false, meta: { targetGroup: targetGroup || null } });
+    } else {
+        setRulesAutosaveStatus('saved');
+    }
 }
 
 function openRulesWizard(targetGroupId = null) {
@@ -280,7 +443,8 @@ function openRulesModal(targetGroupId = null) {
     updateProvisionalGradesPreview();
 }
 
-function closeRulesModal() {
+async function closeRulesModal() {
+    await flushRulesAutosave();
     document.getElementById('rulesModal').classList.remove('active');
     rulesModalActiveGroup = null;
 }
@@ -507,44 +671,58 @@ function getRulesFromModal() {
     return rules;
 }
 
-async function saveRulesConfig() {
+async function saveRulesConfig(options = {}) {
+    const silent = !!(options && options.silent);
+    const keepOpen = !!(options && options.keepOpen);
     const rules = getRulesFromModal();
     const tagRules = (window.PtTagRules && typeof PtTagRules.collectTagRulesFromEditor === 'function')
         ? PtTagRules.collectTagRulesFromEditor()
         : [];
     const maxGrade = parseFloat(document.getElementById('rulesMaxGrade').value) || 20;
     const scaleToMax = document.getElementById('rulesScaleToMax').checked;
+    const gradingScale = (window.PtGradingScale && typeof PtGradingScale.readRulesGradingScaleFromModal === 'function')
+        ? PtGradingScale.readRulesGradingScaleFromModal()
+        : { enabled: false };
 
     window.CMS_PARTICIPATION_RULES = window.CMS_PARTICIPATION_RULES || {};
     
-    const targetGroupId = rulesModalActiveGroup || currentGroupId;
+    const targetGroupId = (options && options.targetGroupId !== undefined)
+        ? options.targetGroupId
+        : (rulesModalActiveGroup || currentGroupId);
     if (targetGroupId) {
         window.CMS_PARTICIPATION_RULES[targetGroupId] = {
             rules,
             tagRules,
             maxGrade,
-            scaleToMax
+            scaleToMax,
+            gradingScale
         };
     } else {
         window.CMS_PARTICIPATION_RULES['_default'] = {
             rules,
             tagRules,
             maxGrade,
-            scaleToMax
+            scaleToMax,
+            gradingScale
         };
     }
 
+    _rulesAutosaveDirty = false;
+    let saveOk = true;
     if (ELECTRON_AVAILABLE && window.Desktop) {
         try {
             await Desktop.saveText('groupParticipation', 'pt-rules.js', 
                 `window.CMS_PARTICIPATION_RULES = ${JSON.stringify(window.CMS_PARTICIPATION_RULES, null, 2)};\n`);
-            showMessage(t('ptRulesSaved'), 'success');
+            if (!silent) showMessage(t('ptRulesSaved'), 'success');
         } catch (error) {
-            showMessage('Error saving rules: ' + error.message, 'error');
+            saveOk = false;
+            setRulesAutosaveStatus('error');
+            if (!silent) showMessage('Error saving rules: ' + error.message, 'error');
         }
     } else {
-        showMessage(t('ptRulesSaved') + ' (in-memory)', 'success');
+        if (!silent) showMessage(t('ptRulesSaved') + ' (in-memory)', 'success');
     }
+    if (saveOk) setRulesAutosaveStatus('saved');
 
     if (typeof BroadcastChannel !== 'undefined') {
         try {
@@ -558,10 +736,11 @@ async function saveRulesConfig() {
         } catch (_) {}
     }
 
-    closeRulesModal();
+    if (!keepOpen) closeRulesModal();
     if (currentGroupId && typeof updateDashboard === 'function') {
         updateDashboard(); // Redraw UI and table with new grades
     }
+    return saveOk;
 }
 
 // ─── Save / Load Rules Presets Logic ───
@@ -2054,7 +2233,10 @@ function updateProvisionalGradesPreview() {
         return;
     }
 
-    const groupRulesConfig = { rules, maxGrade, scaleToMax };
+    const draftGradingScale = (window.PtGradingScale && typeof PtGradingScale.readRulesGradingScaleFromModal === 'function')
+        ? PtGradingScale.readRulesGradingScaleFromModal()
+        : { enabled: false };
+    const groupRulesConfig = { rules, maxGrade, scaleToMax, gradingScale: draftGradingScale };
     const totalPossible = rules.reduce((sum, r) => {
         const effMax = r.metric === 'formula' ? Number(r.maxPts || 0) : Math.max(Number(r.minPts || 0), Number(r.passPts || 0), Number(r.maxPts || 0));
         return sum + effMax;
@@ -2095,8 +2277,19 @@ function updateProvisionalGradesPreview() {
             tsvLines.push(`${s.name}\t0\t${ruleHeaders.map(() => '0').join('\t')}`);
         } else {
             const totalVal = scaleToMax ? details.grade : (details.totalPoints ?? details.grade);
-            const gradeStr = formatSummaryNumber(totalVal);
-            trHtml += `<tr style="background:${bg};"><td style="padding:5px 10px; border:1px solid #eee; font-weight:600;">${escapeHtml(s.name)}</td><td style="padding:5px 10px; border:1px solid #eee; font-weight:700; color:#1b4f9c; background:#f0f4ff;">${gradeStr}</td>`;
+            const effRes = (window.PtGradingScale && typeof PtGradingScale.getEffectiveGradeResult === 'function')
+                ? PtGradingScale.getEffectiveGradeResult(details, groupRulesConfig, { groupId: targetGroupId })
+                : null;
+            const gradeStr = effRes
+                ? formatSummaryNumber(effRes.displayGrade)
+                : formatSummaryNumber(totalVal);
+            const gradeCellHtml = effRes
+                ? PtGradingScale.formatEffectiveGradeHtml(effRes)
+                : gradeStr;
+            const gradeTitleAttr = effRes
+                ? ` title="${escapeHtml(PtGradingScale.formatEffectiveGradeTitle(effRes))}"`
+                : '';
+            trHtml += `<tr style="background:${bg};"><td style="padding:5px 10px; border:1px solid #eee; font-weight:600;">${escapeHtml(s.name)}</td><td style="padding:5px 10px; border:1px solid #eee; font-weight:700; color:#1b4f9c; background:#f0f4ff;"${gradeTitleAttr}>${gradeCellHtml}</td>`;
             
             const rulePts = details.rules.map(rd => {
                 const ptsStr = formatSummaryNumber(rd.points);
@@ -2137,7 +2330,10 @@ async function exportGradesToGradeSheet(autoLink = false) {
 
     const maxGrade = parseFloat(document.getElementById('rulesMaxGrade').value) || 20;
     const scaleToMax = document.getElementById('rulesScaleToMax').checked;
-    const groupRulesConfig = { rules, maxGrade, scaleToMax };
+    const gradingScale = (window.PtGradingScale && typeof PtGradingScale.readRulesGradingScaleFromModal === 'function')
+        ? PtGradingScale.readRulesGradingScaleFromModal()
+        : { enabled: false };
+    const groupRulesConfig = { rules, maxGrade, scaleToMax, gradingScale };
 
     const dateRange = getDateRange();
     const sessions = filterSessionsByDateAndGroup(targetGroupId, dateRange.from, dateRange.to);
@@ -2218,17 +2414,29 @@ async function exportGradesToGradeSheet(autoLink = false) {
     const grades = {};
     const studentCriteriaScores = {};
 
+    const exportStep = (gradingScale && gradingScale.enabled && Number(gradingScale.interval) > 0)
+        ? Number(gradingScale.interval)
+        : 0.5;
     students.forEach(s => {
         const details = calculateStudentProvisionalGradeDetails(s, groupRulesConfig);
         if (details) {
-            // Round grade to nearest 0.5
-            const roundedGrade = Math.round(details.grade * 2) / 2;
-            grades[s.name] = roundedGrade;
+            let finalExportGrade = Math.round(details.grade / exportStep) * exportStep;
+            if (gradingScale && gradingScale.enabled && window.GradeScaleEval && typeof GradeScaleEval.evaluateScaledGrade === 'function') {
+                const effPts = scaleToMax ? maxGrade : (details.totalPossible > 0 ? details.totalPossible : maxGrade);
+                const tGrading = GradeScaleEval.ptGradingScaleToTestGrading(gradingScale, maxGrade, effPts);
+                if (tGrading) {
+                    const ev = GradeScaleEval.evaluateScaledGrade(details.grade, effPts, 0, tGrading, {
+                        capAtMax: true,
+                        isDefaultParticipationLinear: tGrading.mode === 'linear'
+                    });
+                    if (ev && !isNaN(ev.grade)) finalExportGrade = ev.grade;
+                }
+            }
+            grades[s.name] = parseFloat(Number(finalExportGrade).toFixed(2));
             studentCriteriaScores[s.name] = {};
             details.rules.forEach(rd => {
                 const critId = `rule_crit_${rd.ruleIndex + 1}`;
-                // Round per-criterion points to nearest 0.5
-                const roundedPts = Math.round(rd.points * 2) / 2;
+                const roundedPts = parseFloat((Math.round(rd.points / exportStep) * exportStep).toFixed(2));
                 studentCriteriaScores[s.name][critId] = {
                     points: roundedPts,
                     comment: ''
@@ -2254,13 +2462,17 @@ async function exportGradesToGradeSheet(autoLink = false) {
         ptManualPoints[key] = Math.round(ratio * totalCritPts * 100) / 100;
     }
 
+    const customTestGrading = (gradingScale && gradingScale.enabled && window.GradeScaleEval && typeof GradeScaleEval.ptGradingScaleToTestGrading === 'function')
+        ? GradeScaleEval.ptGradingScaleToTestGrading(gradingScale, maxGrade, totalCritPts || maxGrade)
+        : null;
+
     const testConfig = {
         testName: (typeof t === 'function' ? t('ptParticipationTestName') : '') || 'Participation',
         testDate: dateRange.to || new Date().toISOString().split('T')[0],
         type: 'participation',
         source: 'participation-tracker',
         criteria: criteria,
-        grading: {
+        grading: customTestGrading || {
             mode: 'manual',
             manualInputMode: 'points',
             maxGrade: maxGrade,

@@ -560,5 +560,17 @@
   "deEmptyBlankBtn": "Documento vuoto",
   "deRecentModalTitle": "Documenti recenti",
   "deRecentModalDesc": "Seleziona uno degli ultimi cinque documenti creati o modificati per aprirlo.",
-  "deRecentModalEmpty": "Nessun documento recente trovato."
+  "deRecentModalEmpty": "Nessun documento recente trovato.",
+  "deMpScheduleSortLabel": "Ordina e indicizza con Pianificatore (Opzionale)",
+  "deMpScheduleNone": "-- Nessun orario (mantieni ordine Mini DB) --",
+  "deMpScheduleElectronOnly": "La lettura dei file di pianificazione richiede l'app desktop.",
+  "deMpScheduleStatusMatched": "{matched}/{total} record abbinati — ordinati per data e ora d'esame.",
+  "deMpScheduleStatusNoMatch": "Nessun record Mini DB corrisponde a questo orario — ordine originale mantenuto.",
+  "deMpScheduleStatusUnmatched": "{matched}/{total} abbinati ({unmatched} non abbinati posti alla fine).",
+  "deMpScheduleLoadErr": "Impossibile caricare il file di pianificazione selezionato.",
+  "deMpScheduleTagCopied": "Copiato {tag}",
+  "deMpScheduleTagsLabel": "Tag disponibili:",
+  "deMpScheduleNoneFound": "Nessun file di pianificazione salvato trovato.",
+  "deMpScheduleStatusMatchedMulti": "{matched}/{total} record abbinati su {count} pianificazioni — ordinati per data e ora d'esame.",
+  "deMpScheduleStatusUnmatchedMulti": "{matched}/{total} abbinati su {count} pianificazioni ({unmatched} non abbinati posti alla fine)."
 });

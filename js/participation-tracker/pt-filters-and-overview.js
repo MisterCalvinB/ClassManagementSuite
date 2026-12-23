@@ -445,6 +445,14 @@ function selectGroup(groupId) {
     currentStudentName = null;
     selectedHistorySessionId = null;
     setClassOverviewTitle(null);
+    if (window.PtGradingScale && typeof PtGradingScale.refreshLinkedGradeSheetConfig === 'function') {
+        PtGradingScale.refreshLinkedGradeSheetConfig(groupId).then(() => {
+            if (currentGroupId === groupId && typeof updateClassOverviewTable === 'function' && typeof filterSessionsByDateAndGroup === 'function') {
+                const dr = typeof getDateRange === 'function' ? getDateRange() : { from: '', to: '' };
+                updateClassOverviewTable(filterSessionsByDateAndGroup(groupId, dr.from, dr.to));
+            }
+        });
+    }
     document.querySelectorAll('.group-btn').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.group === groupId);
     });
@@ -1430,12 +1438,24 @@ function renderClassOverviewRows() {
         const notesText = data.notes || '(none)';
         const notesPreview = notesText.length > 80 ? `${notesText.substring(0, 80)}...` : notesText;
 
-        const pGrade = calculateStudentProvisionalGrade(data);
-        const displayGrade = pGrade !== null ? formatSummaryNumber(pGrade) : '—';
+        const pGradeDetails = (typeof calculateStudentProvisionalGradeDetails === 'function')
+            ? calculateStudentProvisionalGradeDetails(data)
+            : null;
+        const pGradeEff = (pGradeDetails && window.PtGradingScale && typeof PtGradingScale.getEffectiveGradeResult === 'function')
+            ? PtGradingScale.getEffectiveGradeResult(pGradeDetails, null, { groupId: currentGroupId })
+            : null;
+        const pGrade = pGradeEff ? pGradeEff.displayGrade : (pGradeDetails ? pGradeDetails.grade : calculateStudentProvisionalGrade(data));
+        const displayGrade = pGradeEff
+            ? PtGradingScale.formatEffectiveGradeHtml(pGradeEff)
+            : (pGrade !== null ? formatSummaryNumber(pGrade) : '—');
+        const gradeSigPart = pGradeEff ? `${pGradeEff.displayGrade}:${pGradeEff.rawGrade}:${pGradeEff.source}` : (pGrade !== null ? String(pGrade) : '—');
         const isSingleSession = !!selectedHistorySessionId;
-        const pGradeTitle = isSingleSession
+        const baseGradeTitle = isSingleSession
             ? `${t('ptProvisionalGradeTitle')} (${t('af_all_sessions') || 'Period'})`
             : t('ptProvisionalGradeTitle');
+        const pGradeTitle = pGradeEff
+            ? PtGradingScale.formatEffectiveGradeTitle(pGradeEff, baseGradeTitle)
+            : baseGradeTitle;
 
         const displayName = getPtStudentDisplayName(data.name);
         const sObj = resolvePtStudent(data.name);
@@ -1467,7 +1487,7 @@ function renderClassOverviewRows() {
             row.className = 'expandable-row' + (data.name === currentStudentName ? ' selected-student' : '');
         }
 
-        const sig = `${orderKey}|${hiddenKey}|${displayName}|${sObj?.customName || ''}|${data.sessions}|${data.picks}|${data.absent}|${data.pluses}|${data.minuses}|${data.teamPluses}|${data.teamMinuses}|${data.badgePositive}|${data.badgeNegative}|${data.badges.length}|${data.teamRoleEvents}|${notesPreview}|${displayGrade}|${net}|${trendVal}`;
+        const sig = `${orderKey}|${hiddenKey}|${displayName}|${sObj?.customName || ''}|${data.sessions}|${data.picks}|${data.absent}|${data.pluses}|${data.minuses}|${data.teamPluses}|${data.teamMinuses}|${data.badgePositive}|${data.badgeNegative}|${data.badges.length}|${data.teamRoleEvents}|${notesPreview}|${gradeSigPart}|${net}|${trendVal}`;
         if (row.dataset.syncSig === sig) return;
         row.dataset.syncSig = sig;
 

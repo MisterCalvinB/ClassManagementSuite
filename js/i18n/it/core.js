@@ -4788,5 +4788,12 @@
   "s2dbAutofilling": "Compilazione…",
   "s2dbAutofillNeedText": "Inserisci prima del testo per usare la compilazione con IA.",
   "s2dbAutofillDone": "Campi compilati con IA.",
-  "s2dbAutofillError": "Compilazione con IA non riuscita."
+  "s2dbAutofillError": "Compilazione con IA non riuscita.",
+  "modalAutosaveSaved": "Salvato",
+  "modalAutosaveSaving": "Salvataggio...",
+  "modalAutosaveError": "Salvataggio non riuscito",
+  "modalAutosaveReverted": "Ripristinato",
+  "modalAutosaveIncomplete": "Compila i campi obbligatori",
+  "modalBtnRevert": "Ripristina",
+  "modalBtnRevertHelp": "Ripristina i valori all'apertura di questa finestra"
 });

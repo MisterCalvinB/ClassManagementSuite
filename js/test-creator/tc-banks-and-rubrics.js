@@ -3308,7 +3308,10 @@ window.tcOnCompPresetChange = function (presetMode) {
   }
 };
 
-window.tcSaveCompetenceConfig = async function () {
+window.tcSaveCompetenceConfig = async function (options) {
+  var opts = options || {};
+  var silent = !!opts.silent;
+  var keepOpen = !!opts.keepOpen;
   var selectedPreset = 'detailed';
   var radios = document.getElementsByName('compPresetMode');
   for (var i = 0; i < radios.length; i++) {
@@ -3333,9 +3336,10 @@ window.tcSaveCompetenceConfig = async function () {
   };
 
   await saveCompetenceDisplayConfigToDisk();
-  tcCloseCompetenceCustomizeModal();
+  if (!keepOpen) tcCloseCompetenceCustomizeModal();
   tcFilterCompetences();
-  if (typeof showToast === 'function') showToast(i18n.t("tcCompetenceCustomSaved"));
+  if (!silent && typeof showToast === 'function') showToast(i18n.t("tcCompetenceCustomSaved"));
+  return true;
 };
 
 window.tcResetCompetenceConfig = async function () {

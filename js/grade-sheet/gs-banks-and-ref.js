@@ -1088,6 +1088,36 @@
     let _availableChipBanks = [];
     let _activeChipBankFilename = 'correction-criteria.js';
     let _refEditorActiveChipBank = 'correction-criteria.js';
+    const _warnedMissingChipBanks = new Set();
+
+    function findChipBankByRef(ref) {
+      if (!ref || !Array.isArray(_availableChipBanks) || !_availableChipBanks.length) return null;
+      const clean = String(ref).replace(/\.(js|json)$/i, '');
+      return _availableChipBanks.find(b =>
+        b.filename === ref ||
+        b.id === ref ||
+        b.name === ref ||
+        (b.filename && String(b.filename).replace(/\.(js|json)$/i, '') === clean)
+      ) || null;
+    }
+
+    function warnIfChipBankMissing(bankRef) {
+      if (!bankRef || bankRef === 'correction-criteria.js' || bankRef === 'default') return false;
+      if (!Array.isArray(_availableChipBanks) || !_availableChipBanks.length) return false;
+      if (findChipBankByRef(bankRef)) return false;
+      const key = String(bankRef);
+      if (!_warnedMissingChipBanks.has(key)) {
+        _warnedMissingChipBanks.add(key);
+        const fallbackName = (_availableChipBanks[0] && _availableChipBanks[0].filename) || 'correction-criteria.js';
+        if (typeof showToast === 'function') {
+          const msg = t('gsChipBankMissingWarning', 'Observation chip bank "{name}" was not found. Using "{fallback}" instead.')
+            .replace('{name}', key)
+            .replace('{fallback}', fallbackName);
+          showToast(msg, true);
+        }
+      }
+      return true;
+    }
 
     let _refEditorActiveCriteriaBank = 'correction-criteria.js';
 
@@ -1334,9 +1364,12 @@
       });
 
       // 2. Custom chip banks in customChips (user/custom-data/chips)
+      const isElectronMode = !!(window.Desktop && typeof Desktop.isElectron === 'function' && Desktop.isElectron());
+      let listedCustomChipsOk = false;
       if (window.Desktop && typeof Desktop.listFiles === 'function') {
         try {
           const res = await Desktop.listFiles('customChips', { extensions: ['.js', '.json'] });
+          listedCustomChipsOk = true;
           const list = Array.isArray(res) ? res : (res && Array.isArray(res.files) ? res.files : []);
           const fileResults = await Promise.all(
             list.map(item => {
@@ -1372,30 +1405,38 @@
         }
       }
 
-      // 3. Fallback / browser localStorage chip banks
-      try {
-        for (let k = 0; k < localStorage.length; k++) {
-          const key = localStorage.key(k);
-          if (key && (key.startsWith('cmt-chips-') || key.startsWith('custom-chips-'))) {
-            try {
-              const val = JSON.parse(localStorage.getItem(key));
-              if (Array.isArray(val)) {
-                const fname = key.replace(/^(cmt|custom)-chips-/, '') + '.js';
-                if (!banks.some(b => b.filename === fname)) {
-                  banks.push({
-                    id: fname,
-                    filename: fname,
-                    name: fname.replace(/\.(js|json)$/i, ''),
-                    chips: val
-                  });
+      // 3. Fallback / browser localStorage chip banks (skip in Electron when disk listing succeeded to avoid ghost banks)
+      if (!isElectronMode || !listedCustomChipsOk) {
+        try {
+          for (let k = 0; k < localStorage.length; k++) {
+            const key = localStorage.key(k);
+            if (key && (key.startsWith('cmt-chips-') || key.startsWith('custom-chips-'))) {
+              try {
+                const val = JSON.parse(localStorage.getItem(key));
+                if (Array.isArray(val)) {
+                  const fname = key.replace(/^(cmt|custom)-chips-/, '') + '.js';
+                  if (!banks.some(b => b.filename === fname)) {
+                    banks.push({
+                      id: fname,
+                      filename: fname,
+                      name: fname.replace(/\.(js|json)$/i, ''),
+                      chips: val
+                    });
+                  }
                 }
-              }
-            } catch (_) {}
+              } catch (_) {}
+            }
           }
-        }
-      } catch (_) {}
+        } catch (_) {}
+      }
 
       _availableChipBanks = banks;
+      // Clear missing-bank warnings for any banks that are available again
+      for (const warned of Array.from(_warnedMissingChipBanks)) {
+        if (findChipBankByRef(warned)) {
+          _warnedMissingChipBanks.delete(warned);
+        }
+      }
       populateChipBankDropdowns();
       return banks;
     }
@@ -1460,15 +1501,24 @@
         await loadAvailableChipBanks();
       }
 
-      let bank = _availableChipBanks.find(b =>
-        b.filename === targetFn ||
-        b.id === targetFn ||
-        b.name === targetFn ||
-        (b.filename && String(b.filename).replace(/\.(js|json)$/i, '') === String(targetFn).replace(/\.(js|json)$/i, ''))
-      );
+      let bank = findChipBankByRef(targetFn);
+      let effectiveFn = targetFn;
+      let usedFallback = false;
       if (!bank) {
-        bank = { filename: targetFn, name: targetFn.replace(/\.(js|json)$/i, ''), chips: [] };
-        _availableChipBanks.push(bank);
+        const fallbackBank = _availableChipBanks[0] || null;
+        if (!fallbackBank) {
+          showToast(
+            t('gsChipBankMissingNoFallback', 'Cannot add chip: target chip bank "{name}" was not found.')
+              .replace('{name}', targetFn),
+            true
+          );
+          return false;
+        }
+        effectiveFn = fallbackBank.filename || 'correction-criteria.js';
+        bank = fallbackBank;
+        usedFallback = true;
+        _activeChipBankFilename = effectiveFn;
+        warnIfChipBankMissing(targetFn);
       }
 
       if (!Array.isArray(bank.chips)) bank.chips = [];
@@ -1520,9 +1570,17 @@
       group.items.push(cleanChip);
       bank.chips = chipGroups;
 
-      const ok = await saveChipBankGroups(targetFn, chipGroups);
+      const ok = await saveChipBankGroups(effectiveFn, chipGroups);
       if (ok) {
-        showToast(t('gsToastChipAdded', 'Observation chip added to active bank'));
+        if (usedFallback) {
+          showToast(
+            t('gsToastChipAddedFallback', 'Observation chip added to "{fallback}" (missing bank "{name}" was not recreated).')
+              .replace('{fallback}', effectiveFn)
+              .replace('{name}', targetFn)
+          );
+        } else {
+          showToast(t('gsToastChipAdded', 'Observation chip added to active bank'));
+        }
       }
       return ok;
     }
@@ -2005,7 +2063,12 @@
         || ((classObj && Array.isArray(classObj.chipBanks) && classObj.chipBanks[0]))
         || _activeChipBankFilename
         || 'correction-criteria.js';
-      return _availableChipBanks.find(b => b.filename === bankName) || _availableChipBanks[0] || null;
+      const matched = findChipBankByRef(bankName);
+      if (!matched) {
+        warnIfChipBankMissing(bankName);
+        return _availableChipBanks[0] || null;
+      }
+      return matched;
     }
 
     function getCriterionEffectiveCompetenceIds(criterion, classObj, testConfig) {
@@ -2105,32 +2168,46 @@
 
       const closeBtn = document.getElementById("class-templates-modal-close-x");
       const cancelBtn = document.getElementById("class-templates-modal-cancel");
-      const saveBtn = document.getElementById("class-templates-modal-save");
 
-      const closeFn = () => overlay.classList.add("hidden");
+      const applyClassTemplates = () => {
+        const checked = Array.from(list.querySelectorAll('input[type="checkbox"]:checked')).map(cb => cb.value);
+        if (!checked.length && _availableCriteriaBanks.length) {
+          checked.push(_availableCriteriaBanks[0].filename);
+        }
+        classObj.criteriaBanks = checked;
+        if (!classObj.criteriaBank || !checked.includes(classObj.criteriaBank)) {
+          classObj.criteriaBank = checked[0];
+        }
+        saveState();
+        renderSummary();
+        return true;
+      };
+
+      const tplCtrl = window.ModalAutosave ? window.ModalAutosave.create({
+        modalEl: overlay,
+        statusEl: "class-templates-autosave-status",
+        revertBtn: "class-templates-modal-revert",
+        debounceMs: 450,
+        isActive: () => !overlay.classList.contains("hidden"),
+        getSnapshot: () => Array.from(list.querySelectorAll('input[type="checkbox"]:checked')).map(cb => cb.value),
+        restoreSnapshot: (snap) => {
+          const set = new Set(Array.isArray(snap) ? snap : []);
+          list.querySelectorAll('input[type="checkbox"]').forEach(cb => { cb.checked = set.has(cb.value); });
+        },
+        saveFn: () => applyClassTemplates()
+      }) : null;
+
+      const closeFn = async () => {
+        if (tplCtrl) { await tplCtrl.flush("close"); tplCtrl.destroy(); }
+        overlay.classList.add("hidden");
+      };
       if (closeBtn) closeBtn.onclick = closeFn;
       if (cancelBtn) cancelBtn.onclick = closeFn;
-
-      if (saveBtn) {
-        saveBtn.onclick = () => {
-          const checked = Array.from(list.querySelectorAll('input[type="checkbox"]:checked')).map(cb => cb.value);
-          if (!checked.length && _availableCriteriaBanks.length) {
-            checked.push(_availableCriteriaBanks[0].filename);
-          }
-          classObj.criteriaBanks = checked;
-          if (!classObj.criteriaBank || !checked.includes(classObj.criteriaBank)) {
-            classObj.criteriaBank = checked[0];
-          }
-          saveState();
-          closeFn();
-          if (typeof showToast === 'function') showToast(t('gsCriteriaTemplates') + ' updated');
-          renderSummary();
-        };
-      }
       overlay.onclick = (e) => {
         if (e.target === overlay) closeFn();
       };
       overlay.classList.remove("hidden");
+      if (tplCtrl) tplCtrl.beginSession({ isCreate: false });
     }
 
 
@@ -2601,8 +2678,6 @@
           }
           if (mergedDraft.defaultNameFormat && typeof setGsNameDisplayMode === 'function') {
             localStorage.setItem('cmt-gs-name-display', mergedDraft.defaultNameFormat);
-            const nameSel = document.getElementById('gs-name-display-select');
-            if (nameSel) nameSel.value = mergedDraft.defaultNameFormat;
           }
         }
 
@@ -2643,8 +2718,6 @@
           }
           if (mergedDraft.defaultNameFormat && typeof setGsNameDisplayMode === 'function') {
             localStorage.setItem('cmt-gs-name-display', mergedDraft.defaultNameFormat);
-            const nameSel = document.getElementById('gs-name-display-select');
-            if (nameSel) nameSel.value = mergedDraft.defaultNameFormat;
           }
         }
       }

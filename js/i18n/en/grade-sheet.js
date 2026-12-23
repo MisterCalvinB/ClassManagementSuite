@@ -40,6 +40,9 @@
   "gsAddChipBtnSubmit": "Add Chip",
   "gsAddChipBtnCancel": "Cancel",
   "gsToastChipAdded": "Observation chip added to active bank",
+  "gsToastChipAddedFallback": "Observation chip added to \"{fallback}\" (missing bank \"{name}\" was not recreated).",
+  "gsChipBankMissingWarning": "Observation chip bank \"{name}\" was not found. Using \"{fallback}\" instead.",
+  "gsChipBankMissingNoFallback": "Cannot add chip: target chip bank \"{name}\" was not found.",
   "gsPopupNoteTitle": "Add Observation Note",
   "gsAddChipToCategoryHint": "Click to add an observation chip to {cat}",
   "gsAddChipEmptyError": "Please enter a chip text and category.",
@@ -1292,5 +1295,8 @@
   "gsTooltipPassRateLabel": "Pass rate",
   "gsTooltipNoGradesYet": "No grades yet",
   "gsTooltipScoredLabel": "Scored",
-  "gsTooltipStatusCompleted": "Completed"
+  "gsTooltipStatusCompleted": "Completed",
+  "gsSortColHint": "Click to sort by this column",
+  "gsSortAscHint": "Sorted ascending — click for descending",
+  "gsSortDescHint": "Sorted descending — click to reset order"
 });

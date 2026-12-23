@@ -2089,8 +2089,10 @@ window.tcUbhAddCssSnippet = function (kind) {
   }
 };
 
-window.tcSaveBlockHtmlEditor = function () {
-  if (!_ubhTargetId || !currentTest) return;
+window.tcSaveBlockHtmlEditor = function (options) {
+  var opts = options || {};
+  var keepOpen = !!opts.keepOpen;
+  if (!_ubhTargetId || !currentTest) return false;
   var enabled = !!(document.getElementById('ubhCustomEnabled') && document.getElementById('ubhCustomEnabled').checked);
   var htmlVal = (document.getElementById('ubhHtmlTextarea') && document.getElementById('ubhHtmlTextarea').value) || '';
   var cssVal = (document.getElementById('ubhCssTextarea') && document.getElementById('ubhCssTextarea').value) || '';
@@ -2109,14 +2111,15 @@ window.tcSaveBlockHtmlEditor = function () {
     }
   }
   tcSaveCurrentTest(false);
-  tcCloseBlockHtmlEditor();
+  if (!keepOpen) tcCloseBlockHtmlEditor();
   renderExerciseCards();
   if (typeof tcUpdatePrintPreview === 'function') {
     tcUpdatePrintPreview({ force: true });
   } else {
     tcScheduleLivePreviewUpdate(50);
   }
-  if (window.showToast) showToast(i18n.t('tcUbhSavedToast') || 'Block HTML/CSS saved!');
+  if (!opts.silent && window.showToast) showToast(i18n.t('tcUbhSavedToast') || 'Block HTML/CSS saved!');
+  return true;
 };
 
 window.tcToggleExAutoSave = async function (exId, isChecked) {

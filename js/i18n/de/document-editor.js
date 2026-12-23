@@ -560,5 +560,17 @@
   "deEmptyBlankBtn": "Leeres Dokument",
   "deRecentModalTitle": "Letzte Dokumente",
   "deRecentModalDesc": "Wählen Sie eines Ihrer letzten fünf erstellten oder bearbeiteten Dokumente zum Öffnen aus.",
-  "deRecentModalEmpty": "Keine letzten Dokumente gefunden."
+  "deRecentModalEmpty": "Keine letzten Dokumente gefunden.",
+  "deMpScheduleSortLabel": "Mit Zeitplan-Ersteller sortieren & indexieren (Optional)",
+  "deMpScheduleNone": "-- Kein Zeitplan (Mini-DB-Reihenfolge beibehalten) --",
+  "deMpScheduleElectronOnly": "Das Lesen gespeicherter Zeitpläne erfordert die Desktop-App.",
+  "deMpScheduleStatusMatched": "{matched}/{total} Einträge zugeordnet — nach Datum & Prüfungszeit sortiert.",
+  "deMpScheduleStatusNoMatch": "Keine Mini-DB-Einträge passen zu diesem Zeitplan — ursprüngliche Reihenfolge beibehalten.",
+  "deMpScheduleStatusUnmatched": "{matched}/{total} zugeordnet ({unmatched} nicht zugeordnete am Ende platziert).",
+  "deMpScheduleLoadErr": "Die ausgewählte Zeitplandatei konnte nicht geladen werden.",
+  "deMpScheduleTagCopied": "{tag} kopiert",
+  "deMpScheduleTagsLabel": "Verfügbare Platzhalter:",
+  "deMpScheduleNoneFound": "Keine gespeicherten Zeitplan-Dateien gefunden.",
+  "deMpScheduleStatusMatchedMulti": "{matched}/{total} Einträge aus {count} Zeitplänen zugeordnet — nach Datum & Prüfungszeit sortiert.",
+  "deMpScheduleStatusUnmatchedMulti": "{matched}/{total} aus {count} Zeitplänen zugeordnet ({unmatched} nicht zugeordnete am Ende platziert)."
 });

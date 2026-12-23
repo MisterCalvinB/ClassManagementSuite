@@ -16,6 +16,7 @@
   <script src="../js/shared/i18n.js"></script>
   <script src="../js/shared/shortcuts-modal.js"></script>
   <script src="../js/shared/dialogs.js"></script>
+  <script src="../js/shared/modal-autosave.js"></script>
   <script src="../js/shared/tts-service.js"></script>
   <script src="../js/shared/tts-mini-player.js"></script>
   <script src="../js/shared/wizard.js"></script>
@@ -214,8 +215,12 @@
     <div class="td-modal-box">
       <div class="td-modal-hd">
         <span class="td-modal-title" id="td-modal-title" data-i18n="td_addTodo">Add To-do</span>
+        <span id="pl-todo-autosave-status" class="neo-autosave-pill is-saved" aria-live="polite" style="margin-left:auto;margin-right:8px;">
+          <img src="../assets/icons/check.svg" class="btn-icon" alt="" style="width:11px;height:11px;" />
+          <span data-i18n="modalAutosaveSaved">Saved</span>
+        </span>
         <button type="button" class="tut-trigger-btn" data-plev-48="1"
-          style="margin-right:6px;font-size:0.75rem;padding:2px 8px;" data-i18n="tourBtnLabel">▶ Tour</button>
+          style="margin-right:6px;font-size:0.75rem;padding:2px 8px;" data-i18n="tourBtnLabel">Tour</button>
         <button class="td-modal-close" data-plev-49="1"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
       </div>
       <div class="td-modal-body">
@@ -287,8 +292,8 @@
         </div>
       </div>
       <div class="td-modal-ft">
-        <button class="tb-btn" data-plev-55="1" data-i18n="btnCancel">Cancel</button>
-        <button class="tb-btn primary" data-plev-56="1" data-i18n="btnOk">Save</button>
+        <button type="button" id="pl-todo-revert-btn" class="neo-revert-btn" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
+        <button class="tb-btn" data-plev-55="1" data-i18n="ptRulesBtnClose">Close</button>
       </div>
     </div>
   </div>
@@ -385,7 +390,13 @@
   <div class="modal-overlay" id="semModal" data-plev-63="1">
     <div class="modal-box" data-plev-64="1">
       <div class="modal-header">
-        <h2 id="sem-modal-title" data-i18n="pl_semModalTitle">Term Setup</h2>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <h2 id="sem-modal-title" data-i18n="pl_semModalTitle">Term Setup</h2>
+          <span id="pl-sem-autosave-status" class="neo-autosave-pill is-saved" aria-live="polite">
+            <img src="../assets/icons/check.svg" class="btn-icon" alt="" style="width:11px;height:11px;" />
+            <span data-i18n="modalAutosaveSaved">Saved</span>
+          </span>
+        </div>
         <button class="modal-close" data-plev-65="1"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body">
@@ -431,8 +442,8 @@
       <div class="modal-footer">
         <button class="danger-btn" id="del-sem-btn" style="display:none;margin-right:auto" data-plev-68="1"
           data-i18n="pl_deleteSem">Delete Term</button>
-        <button class="tb-btn" data-plev-69="1" data-i18n="btnCancel">Cancel</button>
-        <button class="tb-btn primary" data-plev-70="1" data-i18n="btnOk">OK</button>
+        <button type="button" id="pl-sem-revert-btn" class="neo-revert-btn" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
+        <button class="tb-btn" data-plev-69="1" data-i18n="ptRulesBtnClose">Close</button>
       </div>
     </div>
   </div>
@@ -503,7 +514,13 @@
   <div class="modal-overlay" id="entryModal" data-plev-81="1">
     <div class="modal-box wide" data-plev-82="1">
       <div class="modal-header">
-        <h2 id="entry-modal-title" data-i18n="pl_entryModalAdd">Add Entry</h2>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <h2 id="entry-modal-title" data-i18n="pl_entryModalAdd">Add Entry</h2>
+          <span id="pl-entry-autosave-status" class="neo-autosave-pill is-saved" aria-live="polite">
+            <img src="../assets/icons/check.svg" class="btn-icon" alt="" style="width:11px;height:11px;" />
+            <span data-i18n="modalAutosaveSaved">Saved</span>
+          </span>
+        </div>
         <button class="modal-close" data-plev-83="1"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body">
@@ -660,8 +677,8 @@
           data-i18n="pl_linkBoardFile">Link Existing Board File…</button>
         <button class="tb-btn" id="dup-entry-btn" style="display:none" data-plev-97="1"
           data-i18n="pl_btnDuplicate">Duplicate</button>
-        <button class="tb-btn" data-plev-98="1" data-i18n="btnCancel">Cancel</button>
-        <button class="tb-btn primary" data-plev-99="1" data-i18n="pl_btnSaveEntry">Save Entry</button>
+        <button type="button" id="pl-entry-revert-btn" class="neo-revert-btn" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
+        <button class="tb-btn" data-plev-98="1" data-i18n="ptRulesBtnClose">Close</button>
       </div>
     </div>
   </div>
@@ -1194,6 +1211,7 @@
   </div>
   <script src="../js/planner/planner-ics.js"></script>
   <script src="../js/pages/planner.js"></script>
+  <script src="../js/planner/planner-modal-autosave.js"></script>
   <script src="../js/pages/planner-events.js"></script>
 </body>
 

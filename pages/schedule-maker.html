@@ -1616,7 +1616,7 @@
   let classGroupsMeta = {};
   let smActiveYear = '';
   let smActiveSemester = null;
-  let orderItems = []; // [{type:'student', name, firstName, lastName, customName, sen}, {type:'break'}, {type:'group', label, members, sen, excluded}]
+  let orderItems = []; // [{type:'student', uuid, name, firstName, lastName, customName, sen}, {type:'break'}, {type:'group', label, members, memberDetails, sen, excluded}]
   let smGroupCounter = 0;
   let _dragSrcIdx = null;
   let _dragSrcSessionId = null;
@@ -2283,15 +2283,15 @@
     if (rawStudents.length > 0 && typeof rawStudents[0] === 'string' && rawStudents[0].startsWith('st-')) {
       students = rawStudents.map(sid => {
         const s = smStudentRoster[sid] || { firstName: sid, lastName: '', customName: '', sen: false };
-        return { firstName: s.firstName || '', lastName: s.lastName || '', customName: s.customName || '', sen: s.sen === true };
+        return { uuid: s.uuid || sid, firstName: s.firstName || '', lastName: s.lastName || '', customName: s.customName || '', sen: s.sen === true };
       });
     } else {
       students = rawStudents.map(s => {
         if (typeof s === 'string') {
           const parts = s.trim().split(/\s+/);
-          return { firstName: parts[0] || '', lastName: parts.slice(1).join(' ') || '', customName: '', sen: false };
+          return { uuid: '', firstName: parts[0] || '', lastName: parts.slice(1).join(' ') || '', customName: '', sen: false };
         }
-        return { firstName: s.firstName || '', lastName: s.lastName || '', customName: s.customName || '', sen: s.sen === true };
+        return { uuid: s.uuid || s.id || '', firstName: s.firstName || '', lastName: s.lastName || '', customName: s.customName || '', sen: s.sen === true };
       });
     }
 
@@ -2303,6 +2303,7 @@
     const order = document.querySelector('input[name="sm-order"]:checked')?.value || 'random';
     let newItems = students.map(s => ({
       type: 'student',
+      uuid: s.uuid || '',
       firstName: s.firstName || '',
       lastName: s.lastName || '',
       name: ([s.firstName, s.lastName].filter(Boolean).join(' ').trim() || String(s)).toUpperCase(),
@@ -2312,13 +2313,20 @@
 
     if (order === 'manual' && smHasAnyItems()) {
       const existingFlat = smMultiMode ? ScheduleMakerMulti.mergeSessionsToSingle(smSessions) : orderItems;
-      const studentMap = Object.fromEntries(newItems.map(i => [i.name, i]));
+      const byUuid = new Map();
+      const byName = Object.create(null);
+      newItems.forEach(i => {
+        if (i.uuid) byUuid.set(i.uuid, i);
+        byName[i.name] = i;
+      });
       const kept = existingFlat.map(i => {
         if (i.type === 'break') return i;
-        return studentMap[i.name] || null;
+        if (i.uuid && byUuid.has(i.uuid)) return byUuid.get(i.uuid);
+        return byName[i.name] || null;
       }).filter(Boolean);
+      const keptUuids = new Set(kept.filter(i => i.type === 'student' && i.uuid).map(i => i.uuid));
       const keptNames = new Set(kept.filter(i => i.type === 'student').map(i => i.name));
-      const added = newItems.filter(i => !keptNames.has(i.name));
+      const added = newItems.filter(i => !(i.uuid && keptUuids.has(i.uuid)) && !keptNames.has(i.name));
       newItems = [...kept, ...added];
     } else {
       newItems = ScheduleMakerSortUtils.sortScheduleItems(newItems, order === 'manual' ? 'random' : order);
@@ -3199,7 +3207,7 @@
         }
 
         const examEnd = examStart + examTime;
-        results.push({ type: 'group', sourceIndex, num: studentNum, label: item.label, members: item.members, sen: item.sen, prepStart, examStart, examEnd });
+        results.push({ type: 'group', sourceIndex, num: studentNum, label: item.label, members: item.members, memberDetails: item.memberDetails, sen: item.sen, prepStart, examStart, examEnd });
 
         prevExamStart = examStart;
         currentMinutes = examEnd;
@@ -3224,7 +3232,7 @@
       }
 
       const examEnd = examStart + examTime;
-      results.push({ type: 'student', sourceIndex, num: studentNum, name: item.name, sen: item.sen, prepStart, examStart, examEnd });
+      results.push({ type: 'student', sourceIndex, num: studentNum, uuid: item.uuid || '', name: item.name, sen: item.sen, prepStart, examStart, examEnd });
 
       prevExamStart = examStart;
       currentMinutes = examEnd;
@@ -4689,13 +4697,15 @@
         return b;
       }
       if (i.type === 'group') return { type: 'group', label: i.label || '', members: Array.isArray(i.members) ? i.members : [], memberDetails: Array.isArray(i.memberDetails) ? i.memberDetails : undefined, sen: !!i.sen, excluded: !!i.excluded };
-      return { type: 'student', name: i.name, firstName: i.firstName || '', lastName: i.lastName || '', customName: i.customName || '', sen: !!i.sen, excluded: !!i.excluded };
+      const st = { type: 'student', name: i.name, firstName: i.firstName || '', lastName: i.lastName || '', customName: i.customName || '', sen: !!i.sen, excluded: !!i.excluded };
+      if (i.uuid) st.uuid = i.uuid;
+      return st;
     };
 
     const deserializeItem = i => {
       if (i.type === 'break') return { type: 'break', duration: i.duration || undefined, startTime: i.startTime || '' };
       if (i.type === 'group') return { type: 'group', label: i.label || '', members: Array.isArray(i.members) ? i.members : [], memberDetails: Array.isArray(i.memberDetails) ? i.memberDetails : undefined, sen: !!i.sen, excluded: !!i.excluded };
-      return { type: 'student', name: i.name, firstName: i.firstName || '', lastName: i.lastName || '', customName: i.customName || '', sen: !!i.sen, excluded: !!i.excluded };
+      return { type: 'student', uuid: i.uuid || '', name: i.name, firstName: i.firstName || '', lastName: i.lastName || '', customName: i.customName || '', sen: !!i.sen, excluded: !!i.excluded };
     };
 
     // ── Build schedule object for save/load ──────────────────

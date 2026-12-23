@@ -265,7 +265,12 @@
         || ((classObj && Array.isArray(classObj.chipBanks) && classObj.chipBanks[0]))
         || _activeChipBankFilename
         || 'correction-criteria.js';
-      _activeChipBankFilename = resolvedTestChipBank;
+      if (typeof findChipBankByRef === 'function' && Array.isArray(_availableChipBanks) && _availableChipBanks.length && !findChipBankByRef(resolvedTestChipBank)) {
+        if (typeof warnIfChipBankMissing === 'function') warnIfChipBankMissing(resolvedTestChipBank);
+        _activeChipBankFilename = (_availableChipBanks[0] && _availableChipBanks[0].filename) || 'correction-criteria.js';
+      } else {
+        _activeChipBankFilename = resolvedTestChipBank;
+      }
 
       // Normalise note sections
       const noteArray = student.testNotes[sem];
@@ -298,7 +303,7 @@
       });
 
       const storedMaxRemark = (student.testRemarkMax && student.testRemarkMax[sem] && Number(student.testRemarkMax[sem][testIndex])) || 0;
-      _studentModalDraft = { student, classObj, sem, testIndex, tr, config, draftSections, draftCriteria, draftOverrideEnabled, criteriaPointsChanged: false, modalOpenedAt: Date.now(), maxRemarkNum: storedMaxRemark };
+      _studentModalDraft = { student, classObj, sem, testIndex, tr, config, draftSections, draftCriteria, draftOverrideEnabled, criteriaPointsChanged: false, modalOpenedAt: Date.now(), baseCorrTime: prevCorrTime != null ? toNumber(prevCorrTime) : null, maxRemarkNum: storedMaxRemark };
       const initialNextRemark = getNextObservationRemarkNumber(draftSections);
       _studentModalDraft.maxRemarkNum = Math.max(storedMaxRemark, initialNextRemark - 1);
 
@@ -2297,31 +2302,92 @@
       }
       syncGradeEditability();
       if (gradeInput) gradeInput.focus();
+      _captureStudentBaselineForModal(student, sem, testIndex);
+      const revBtn = document.getElementById("student-modal-revert");
+      if (revBtn) revBtn.onclick = revertStudentModal;
     }
 
     let _studentModalAutoSaveTimer = null;
+    let _studentModalBaselineSnapshot = null;
+
+    function _setStudentModalPill(state) {
+      const pill = document.getElementById("student-modal-autosave-status");
+      if (pill && window.ModalAutosave && typeof window.ModalAutosave.setPillState === "function") {
+        window.ModalAutosave.setPillState(pill, state, "../assets/icons/");
+      }
+    }
+
+    function _setStudentModalRevertEnabled(enabled) {
+      const btn = document.getElementById("student-modal-revert");
+      if (btn) btn.disabled = !enabled;
+    }
+
+    function _captureStudentBaselineForModal(student, sem, testIndex) {
+      try {
+        const gradesArr = sem === "sem1" ? student.sem1Tests : student.sem2Tests;
+        const critMap = (student.criteriaResults && student.criteriaResults[sem] && student.criteriaResults[sem][testIndex]) || {};
+        const notesObj = (student.notes && student.notes[sem] && student.notes[sem][testIndex]) || {};
+        _studentModalBaselineSnapshot = {
+          grade: gradesArr ? gradesArr[testIndex] : null,
+          criteria: JSON.parse(JSON.stringify(critMap)),
+          notes: JSON.parse(JSON.stringify(notesObj))
+        };
+      } catch (_) {
+        _studentModalBaselineSnapshot = null;
+      }
+      _setStudentModalRevertEnabled(false);
+      _setStudentModalPill("saved");
+    }
+
+    async function revertStudentModal() {
+      if (!_studentModalDraft || !_studentModalBaselineSnapshot) return;
+      flushStudentModalAutoSave();
+      const { student, classObj, sem, testIndex, tr, config } = _studentModalDraft;
+      const snap = _studentModalBaselineSnapshot;
+      const gradesArr = sem === "sem1" ? student.sem1Tests : student.sem2Tests;
+      if (gradesArr) gradesArr[testIndex] = snap.grade;
+      if (student.criteriaResults && student.criteriaResults[sem]) {
+        student.criteriaResults[sem][testIndex] = JSON.parse(JSON.stringify(snap.criteria || {}));
+      }
+      if (student.notes && student.notes[sem]) {
+        student.notes[sem][testIndex] = JSON.parse(JSON.stringify(snap.notes || {}));
+      }
+      saveState(classObj ? classObj.id : null, sem, testIndex);
+      renderSummary();
+      const targetTr = tr || document.querySelector(`#test-table tbody tr[data-student-id="${student.id}"]`);
+      if (targetTr) updateStudentRow(targetTr, student, sem, testIndex, config, classObj);
+      openStudentModal(student, classObj, sem, testIndex, targetTr, config);
+      _setStudentModalRevertEnabled(false);
+      _setStudentModalPill("reverted");
+    }
+    window.revertStudentModal = revertStudentModal;
 
     function flushStudentModalAutoSave() {
       if (_studentModalAutoSaveTimer) {
         clearTimeout(_studentModalAutoSaveTimer);
         _studentModalAutoSaveTimer = null;
-        persistStudentModalDraft(false);
+        persistStudentModalDraft(true);
+        _setStudentModalPill("saved");
       }
     }
 
     function autoSaveStudentModal(debounce = false) {
       if (!_studentModalDraft) return;
+      _setStudentModalRevertEnabled(true);
       if (_studentModalAutoSaveTimer) {
         clearTimeout(_studentModalAutoSaveTimer);
         _studentModalAutoSaveTimer = null;
       }
       if (debounce) {
+        _setStudentModalPill("saving");
         _studentModalAutoSaveTimer = setTimeout(() => {
           _studentModalAutoSaveTimer = null;
-          persistStudentModalDraft(false);
-        }, 200);
+          persistStudentModalDraft(true);
+          _setStudentModalPill("saved");
+        }, 450);
       } else {
-        persistStudentModalDraft(false);
+        persistStudentModalDraft(true);
+        _setStudentModalPill("saved");
       }
     }
 
@@ -2382,12 +2448,21 @@
         if (!classObj.chipBank) classObj.chipBank = _activeChipBankFilename;
       }
 
-      // Write correction time (auto-measured)
+      // Write correction time (auto-measured, cumulative from modal open to avoid double-counting on autosave)
       if (updateCorrectionTime) {
         if (!student.correctionTime) student.correctionTime = { sem1: Array(TEST_COUNT_PER_SEM).fill(null), sem2: Array(TEST_COUNT_PER_SEM).fill(null) };
-        const elapsedMin = parseFloat(((Date.now() - modalOpenedAt) / 60000).toFixed(2));
-        const prev = student.correctionTime[sem][testIndex];
-        student.correctionTime[sem][testIndex] = prev != null ? parseFloat((prev + elapsedMin).toFixed(2)) : elapsedMin;
+        const elapsedMin = (Date.now() - modalOpenedAt) / 60000;
+        const base = _studentModalDraft.baseCorrTime != null
+          ? _studentModalDraft.baseCorrTime
+          : (student.correctionTime[sem][testIndex] != null ? toNumber(student.correctionTime[sem][testIndex]) : null);
+        const totalMin = base != null ? base + elapsedMin : elapsedMin;
+        const roundedMin = parseFloat(totalMin.toFixed(2));
+        student.correctionTime[sem][testIndex] = roundedMin;
+        const corrTimePill = document.getElementById("student-modal-corr-time");
+        if (corrTimePill && roundedMin != null) {
+          corrTimePill.textContent = t('gsStudentCorrTimeTitle') + ': ' + tFmt('gsStudentCorrTimePrev', { n: formatCorrectionTime(roundedMin) });
+          corrTimePill.classList.remove("hidden");
+        }
       }
 
       // Record/update correction timestamp to latest edit when scored

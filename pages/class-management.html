@@ -14,6 +14,7 @@
     <script src="../electron-bridge.js"></script>
     <script src="../js/shared/student-name-utils.js"></script>
     <script src="../js/shared/dialogs.js"></script>
+    <script src="../js/shared/modal-autosave.js"></script>
   <script src="../js/shared/tts-service.js"></script>
   <script src="../js/shared/tts-mini-player.js"></script>
     <script src="../js/shared/wizard.js"></script>
@@ -423,7 +424,13 @@
                     </span>
                     <span class="settings-modal-subtitle" data-i18n="cms_settings_modal_desc">Configure class presentation, teams, badges, audio, modes, roles, and rules</span>
                 </div>
-                <button type="button" class="close-modal neo-icon-btn neo-close-btn" data-cmev-34="1" aria-label="Close"><img src="../assets/icons/close.svg" class="neo-icon" alt="" /></button>
+                <div style="display:flex;align-items:center;gap:10px;">
+                    <span id="cm-settings-autosave-status" class="neo-autosave-pill is-saved" aria-live="polite">
+                        <img src="../assets/icons/check.svg" class="btn-icon" alt="" style="width:11px;height:11px;" />
+                        <span data-i18n="modalAutosaveSaved">Saved</span>
+                    </span>
+                    <button type="button" class="close-modal neo-icon-btn neo-close-btn" data-cmev-34="1" aria-label="Close"><img src="../assets/icons/close.svg" class="neo-icon" alt="" /></button>
+                </div>
             </div>
 
             <div class="settings-modal-body">
@@ -576,7 +583,7 @@
                             <div id="edit-teams-body" class="cm-settings-list-col"></div>
                             <div class="cm-settings-actions-row">
                                 <button type="button" data-cmev-56="1" class="btn btn-outline cm-btn-outline-sm cm-btn-uc" data-i18n="et_add_btn">+ Add Team</button>
-                                <button type="button" data-cmev-57="1" class="btn cm-btn-primary cm-btn-flex" data-i18n="et_save_btn">Save to config.js</button>
+                                <button type="button" id="cm-teams-revert-btn" class="neo-revert-btn" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this tab was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
                                 <button type="button" data-cmev-58="1" class="btn btn-outline cm-btn-reset-sm" data-i18n="et_reset_btn">Reset Defaults</button>
                             </div>
                         </section>
@@ -617,7 +624,7 @@
                             <div id="edit-badges-body" class="cm-settings-list-col"></div>
                             <div class="cm-settings-actions-row">
                                 <button type="button" data-cmev-63="1" class="btn btn-outline cm-btn-outline-sm cm-btn-uc" data-i18n="eb_add_btn">+ Add Badge</button>
-                                <button type="button" id="eb-save-btn" data-cmev-64="1" class="btn cm-btn-primary cm-btn-flex" data-i18n="eb_save_btn">Save to config.js</button>
+                                <button type="button" id="cm-badges-revert-btn" class="neo-revert-btn" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this tab was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
                                 <button type="button" data-cmev-65="1" class="btn btn-outline cm-btn-reset-sm" data-i18n="eb_reset_btn">Reset Defaults</button>
                             </div>
                         </section>
@@ -639,7 +646,7 @@
                             <div class="cm-settings-actions-row">
                                 <button type="button" data-cmev-66="1" class="btn btn-outline cm-btn-outline-sm" data-i18n="es_import_btn">+ Import Audio Files</button>
                                 <button type="button" data-cmev-67="1" class="btn btn-outline cm-btn-outline-sm"><img src="../assets/icons/refresh.svg" class="btn-icon" alt="" /> <span data-i18n="es_refresh_btn">Refresh Sound Files</span></button>
-                                <button type="button" data-cmev-68="1" class="btn cm-btn-primary cm-btn-flex" data-i18n="es_save_btn">Save to config.js</button>
+                                <button type="button" id="cm-sounds-revert-btn" class="neo-revert-btn" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this tab was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
                                 <button type="button" data-cmev-69="1" class="btn btn-outline cm-btn-reset-sm" data-i18n="es_reset_btn">Reset Defaults</button>
                             </div>
                         </section>
@@ -698,7 +705,7 @@
                             <div id="roles-settings-editor-section" class="cm-settings-list-col cm-mb-14"></div>
                             <div class="cm-settings-actions-row">
                                 <button type="button" data-cmev-76="1" class="btn btn-outline cm-btn-outline-sm cm-btn-uc">+ Add Role</button>
-                                <button type="button" data-cmev-77="1" class="btn cm-btn-primary cm-btn-flex">Save Roles</button>
+                                <button type="button" id="cm-roles-revert-btn" class="neo-revert-btn" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this tab was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
                                 <button type="button" data-cmev-443="1" class="btn btn-outline cm-btn-outline-sm cm-btn-uc" data-i18n="role_copy_to_db_btn">Copy config.js to Role File…</button>
                                 <button type="button" data-cmev-78="1" class="btn btn-outline cm-btn-reset-sm">Reset Defaults</button>
                             </div>
@@ -758,7 +765,7 @@
                                 </div>
                             </div>
                             <div class="cm-settings-actions-row cm-af-footer">
-                                <button type="button" data-cmev-82="1" class="btn cm-btn-primary cm-btn-flex" data-i18n="btn_save">Save Rules &amp; Settings</button>
+                                <button type="button" id="cm-autoflag-revert-btn" class="neo-revert-btn" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this tab was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
                                 <button type="button" data-cmev-83="1" class="btn btn-outline cm-btn-reset-sm" data-i18n="af_btn_reset">Reset Defaults</button>
                             </div>
                         </section>
@@ -2607,13 +2614,19 @@
     <div class="modal-overlay" id="cmSessionTagsModal" style="display:none; z-index:99999;">
         <div class="modal-content" style="max-width:480px; width:92%; border:2px solid #333333; box-shadow:4px 4px 0 #555555; border-radius:10px; padding:18px; background:#ffffff;">
             <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #333333; padding-bottom:10px; margin-bottom:14px;">
-                <h3 style="margin:0; font-weight:800; font-size:1.05rem;" data-i18n="ptSessionTagsLabel">Session Tags</h3>
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <h3 style="margin:0; font-weight:800; font-size:1.05rem;" data-i18n="ptSessionTagsLabel">Session Tags</h3>
+                    <span id="cm-session-tags-autosave-status" class="neo-autosave-pill is-saved" aria-live="polite">
+                        <img src="../assets/icons/check.svg" class="btn-icon" alt="" style="width:11px;height:11px;" />
+                        <span data-i18n="modalAutosaveSaved">Saved</span>
+                    </span>
+                </div>
                 <button type="button" id="cmSessionTagsCloseBtn" class="icon-btn neo-icon-btn neo-close-btn" aria-label="Close"><img src="../assets/icons/close.svg" class="neo-icon" alt="" /></button>
             </div>
             <div id="cmSessionTagsPickerContainer" style="margin-bottom:16px;"></div>
             <div style="display:flex; justify-content:flex-end; gap:10px; border-top:2px solid #333333; padding-top:12px;">
-                <button type="button" id="cmSessionTagsCancelBtn" class="action-btn" data-i18n="btnCancel">Cancel</button>
-                <button type="button" id="cmSessionTagsSaveBtn" class="action-btn" style="background:#6abf8e; color:#111; font-weight:800;" data-i18n="ptBtnSave">Save</button>
+                <button type="button" id="cm-session-tags-revert-btn" class="neo-revert-btn" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
+                <button type="button" id="cmSessionTagsCancelBtn" class="action-btn" data-i18n="ptRulesBtnClose">Close</button>
             </div>
         </div>
     </div>
@@ -2626,6 +2639,7 @@
     <!-- ── REMOTE CONTROL SCRIPT ─────────────────────────────────────────── -->
     <script src="../js/pages/class-management-4.js"></script>
 
+  <script src="../js/class-management/cm-settings-autosave.js"></script>
   <script src="../js/pages/class-management-events.js"></script>
 </body>
 

@@ -13,6 +13,7 @@
   <script src="../electron-bridge.js"></script>
   <script src="../js/shared/i18n.js"></script>
   <script src="../js/shared/dialogs.js"></script>
+  <script src="../js/shared/modal-autosave.js"></script>
   <script src="../js/shared/tts-service.js"></script>
   <script src="../js/shared/tts-mini-player.js"></script>
   <script src="../js/shared/color-picker.js"></script>
@@ -782,7 +783,13 @@
           <img src="../assets/icons/check-circle.svg" class="btn-icon" alt="" />
           <span><span data-i18n="agSanctionDecisionTitle">Recommended Action &amp; Status</span> — <span id="sanctionDecisionStudentTitle"></span></span>
         </div>
-        <button type="button" class="ag-modal-close" id="btnCloseSanctionDecisionX"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /></button>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span id="ag-sanction-autosave-status" class="neo-autosave-pill is-saved" aria-live="polite">
+            <img src="../assets/icons/check.svg" class="btn-icon" alt="" style="width:11px;height:11px;" />
+            <span data-i18n="modalAutosaveSaved">Saved</span>
+          </span>
+          <button type="button" class="ag-modal-close" id="btnCloseSanctionDecisionX"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /></button>
+        </div>
       </div>
       <div class="ag-modal-body" style="display:flex; flex-direction:column; gap:12px;">
         <div class="ag-sanction-rec-box">
@@ -837,8 +844,8 @@
       <div class="ag-modal-ft" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
         <button type="button" class="btn btn-secondary" id="btnResetSanctionDecision" data-i18n="agSanctionResetBtn">Reset to Automatic</button>
         <div style="display:flex; gap:8px;">
-          <button type="button" class="btn btn-secondary" id="btnCancelSanctionDecision" data-i18n="agBtnCancel">Cancel</button>
-          <button type="button" class="btn btn-primary" id="btnSaveSanctionDecision" data-i18n="agSanctionSaveBtn">Save Decision</button>
+          <button type="button" class="neo-revert-btn" id="ag-sanction-revert-btn" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
+          <button type="button" class="btn btn-secondary" id="btnCancelSanctionDecision" data-i18n="ptRulesBtnClose">Close</button>
         </div>
       </div>
     </div>

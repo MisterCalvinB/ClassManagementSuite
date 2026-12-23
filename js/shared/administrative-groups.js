@@ -1104,15 +1104,78 @@
     if (logCb) logCb.checked = false;
 
     modal.classList.add('active');
+    var ctrl = _getSanctionAutosaveCtrl();
+    if (ctrl) ctrl.beginSession({ isCreate: false, meta: { uuid: uuid } });
   };
 
-  window.closeSanctionDecisionModal = function () {
+  var _sanctionAutosaveCtrl = null;
+  function _getSanctionAutosaveCtrl() {
+    if (_sanctionAutosaveCtrl) return _sanctionAutosaveCtrl;
+    if (!window.ModalAutosave) return null;
+    _sanctionAutosaveCtrl = window.ModalAutosave.create({
+      modalEl: 'agSanctionDecisionModal',
+      statusEl: 'ag-sanction-autosave-status',
+      revertBtn: 'ag-sanction-revert-btn',
+      debounceMs: 450,
+      isActive: function () {
+        var m = document.getElementById('agSanctionDecisionModal');
+        return !!(m && m.classList.contains('active') && state.sanctionDecisionStudentId);
+      },
+      getSnapshot: function () {
+        var grid = document.getElementById('sanctionDecisionStatusGrid');
+        var active = grid ? grid.querySelector('.ag-status-pill.active') : null;
+        return {
+          status: active ? active.getAttribute('data-status') : 'recommended',
+          overrideTierId: (document.getElementById('sanctionDecisionActionSelect') || {}).value || '',
+          customLabel: (document.getElementById('sanctionDecisionCustomInput') || {}).value || '',
+          note: (document.getElementById('sanctionDecisionNote') || {}).value || '',
+          logAction: !!((document.getElementById('sanctionDecisionLogAction') || {}).checked)
+        };
+      },
+      restoreSnapshot: function (snap) {
+        if (!snap) return;
+        var grid = document.getElementById('sanctionDecisionStatusGrid');
+        if (grid) {
+          grid.querySelectorAll('.ag-status-pill').forEach(function (btn) {
+            btn.classList.toggle('active', btn.getAttribute('data-status') === snap.status);
+          });
+        }
+        var sel = document.getElementById('sanctionDecisionActionSelect');
+        if (sel) sel.value = snap.overrideTierId || '';
+        var customWrap = document.getElementById('sanctionDecisionCustomWrap');
+        if (customWrap) customWrap.style.display = snap.overrideTierId === '__custom__' ? '' : 'none';
+        var customIn = document.getElementById('sanctionDecisionCustomInput');
+        if (customIn) customIn.value = snap.customLabel || '';
+        var noteEl = document.getElementById('sanctionDecisionNote');
+        if (noteEl) noteEl.value = snap.note || '';
+        var logCb = document.getElementById('sanctionDecisionLogAction');
+        if (logCb) logCb.checked = !!snap.logAction;
+      },
+      saveFn: function () {
+        window.saveSanctionDecision({ silent: true, keepOpen: true });
+        return true;
+      }
+    });
+    return _sanctionAutosaveCtrl;
+  }
+
+  window.scheduleSanctionDecisionAutosave = function (reason) {
+    var ctrl = _getSanctionAutosaveCtrl();
+    if (ctrl) ctrl.schedule(reason || 'pill');
+  };
+
+  window.closeSanctionDecisionModal = function (opts) {
+    if (!(opts && opts.skipFlush) && _sanctionAutosaveCtrl) {
+      _sanctionAutosaveCtrl.flush('close');
+    }
     var modal = document.getElementById('agSanctionDecisionModal');
     if (modal) modal.classList.remove('active');
     state.sanctionDecisionStudentId = null;
   };
 
-  window.saveSanctionDecision = function () {
+  window.saveSanctionDecision = function (options) {
+    var silent = !!(options && options.silent);
+    var keepOpen = !!(options && options.keepOpen);
     var uuid = state.sanctionDecisionStudentId;
     if (!uuid) return;
     var s = state.students.find(function (st) { return st.uuid === uuid; });
@@ -1165,7 +1228,7 @@
       });
     }
 
-    closeSanctionDecisionModal();
+    if (!keepOpen) closeSanctionDecisionModal({ skipFlush: true });
     autoSave();
     renderTable();
 
@@ -1175,7 +1238,7 @@
       renderStudentActionsTimeline(uuid);
     }
 
-    if (window.showToast) window.showToast(t('agSanctionSavedToast', 'Recommended action decision saved.'));
+    if (!silent && window.showToast) window.showToast(t('agSanctionSavedToast', 'Recommended action decision saved.'));
   };
 
   window.resetSanctionDecision = function () {

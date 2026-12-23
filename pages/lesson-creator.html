@@ -14,6 +14,7 @@
   <script src="../electron-bridge.js"></script>
   <script src="../js/shared/i18n.js"></script>
   <script src="../js/shared/dialogs.js"></script>
+  <script src="../js/shared/modal-autosave.js"></script>
   <script src="../js/shared/tts-service.js"></script>
   <script src="../js/shared/tts-mini-player.js"></script>
   <script src="../js/shared/wizard.js"></script>
@@ -521,9 +522,13 @@
       </div>
       <div class="modal-footer">
         <button class="neo-btn danger" data-lcev-101="1"><span data-i18n="lcResetDefaults">Reset Defaults</span></button>
-        <div style="margin-left:auto;display:flex;gap:8px;">
-          <button class="neo-btn" data-lcev-102="1"><span data-i18n="btnCancel">Cancel</span></button>
-          <button class="neo-btn primary" data-lcev-103="1"><span data-i18n="btnSave">Save & Apply</span></button>
+        <span id="lc-comp-autosave-status" class="neo-autosave-pill is-saved" aria-live="polite" style="margin-left:auto;margin-right:8px;">
+          <img src="../assets/icons/check.svg" class="btn-icon" alt="" style="width:11px;height:11px;" />
+          <span data-i18n="modalAutosaveSaved">Saved</span>
+        </span>
+        <div style="display:flex;gap:8px;">
+          <button type="button" id="lc-comp-revert-btn" class="neo-revert-btn" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
+          <button class="neo-btn" data-lcev-102="1"><span data-i18n="ptRulesBtnClose">Close</span></button>
         </div>
       </div>
     </div>
@@ -632,9 +637,13 @@
       </div>
       <div class="modal-footer">
         <button class="neo-btn danger" data-lcev-108="1"><span data-i18n="lcResetDefaults">Reset Defaults</span></button>
-        <div style="margin-left:auto;display:flex;gap:8px;">
-          <button class="neo-btn" data-lcev-109="1"><span data-i18n="btnCancel">Cancel</span></button>
-          <button class="neo-btn primary" data-lcev-110="1"><span data-i18n="btnSave">Save & Apply</span></button>
+        <span id="lc-act-autosave-status" class="neo-autosave-pill is-saved" aria-live="polite" style="margin-left:auto;margin-right:8px;">
+          <img src="../assets/icons/check.svg" class="btn-icon" alt="" style="width:11px;height:11px;" />
+          <span data-i18n="modalAutosaveSaved">Saved</span>
+        </span>
+        <div style="display:flex;gap:8px;">
+          <button type="button" id="lc-act-revert-btn" class="neo-revert-btn" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
+          <button class="neo-btn" data-lcev-109="1"><span data-i18n="ptRulesBtnClose">Close</span></button>
         </div>
       </div>
     </div>
@@ -2372,6 +2381,7 @@
 
   <!-- ── 6. Client Logic Script ─────────────────────────────────────────── -->
   <script src="../js/pages/lesson-creator.js"></script>
+  <script src="../js/lesson-creator-autosave.js"></script>
   <script src="../js/pages/lesson-creator-events.js"></script>
 </body>
 </html>

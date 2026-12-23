@@ -344,7 +344,7 @@
 
       // Custom attributes on student object
       Object.keys(student).forEach(key => {
-        if (key === '_miniDbValues') return;
+        if (key === '_miniDbValues' || key === '_scheduleValues') return;
         const lowerKey = key.toLowerCase();
         if (!dict.hasOwnProperty(`student.${lowerKey}`)) {
           dict[`student.${lowerKey}`] = String(student[key] ?? '');
@@ -362,6 +362,17 @@
         Object.keys(miniDbVals).forEach(key => {
           const lowerKey = key.toLowerCase();
           dict[`db.${lowerKey}`] = String(miniDbVals[key] ?? '');
+        });
+      }
+
+      // Optional Schedule Maker fields ({{schedule.index}}, {{schedule.date}}, {{schedule.examStart}}, ...)
+      const schedVals = (student && student._scheduleValues && typeof student._scheduleValues === 'object')
+        ? student._scheduleValues
+        : (options.scheduleValues && typeof options.scheduleValues === 'object' ? options.scheduleValues : null);
+      if (schedVals) {
+        Object.keys(schedVals).forEach(key => {
+          const lowerKey = key.toLowerCase();
+          dict[`schedule.${lowerKey}`] = String(schedVals[key] ?? '');
         });
       }
 
@@ -425,7 +436,11 @@
       return studentsList.map((student, idx) => {
         const renderedText = this.renderTemplate(templateText, student, classInfo, opts);
         const studentName = (student.fullName || `Student_${idx + 1}`).replace(/[/\\?%*:|"<>]/g, '_');
-        const filename = `${cleanClassName}_${studentName}_${cleanDocTitle}`;
+        const schedIdxRaw = student && student._scheduleValues && student._scheduleValues.index
+          ? String(student._scheduleValues.index).trim()
+          : '';
+        const schedPrefix = schedIdxRaw ? `${schedIdxRaw.padStart(2, '0')}_` : '';
+        const filename = `${schedPrefix}${cleanClassName}_${studentName}_${cleanDocTitle}`;
 
         let processedContent = renderedText;
         if (!isHtmlMode && typeof parseMdFn === 'function') {

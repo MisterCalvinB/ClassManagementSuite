@@ -126,7 +126,9 @@
             });
         }
 
-        async function saveBadgeSettings() {
+        async function saveBadgeSettings(options = {}) {
+            const silent = !!(options && options.silent);
+            const keepOpen = !!(options && options.keepOpen);
             const rows = Array.from(document.querySelectorAll('#edit-badges-body .badge-editor-row'));
             const updated = rows.map(row => {
                 const isBuiltin = row.dataset.builtin === 'true';
@@ -189,8 +191,8 @@
                     }
                     saveSuccess = true;
                 } else {
-                    showToast('Save failed: ' + (fileSaveRes?.error || 'Unable to save ' + filename), true);
-                    return;
+                    if (!silent) showToast('Save failed: ' + (fileSaveRes?.error || 'Unable to save ' + filename), true);
+                    return false;
                 }
             } else {
                 if (typeof BadgeSets !== 'undefined' && typeof BadgeSets.setCachedDefs === 'function') {
@@ -200,17 +202,18 @@
 
             const result = await persistBadgeSettings();
             if (!result?.ok) {
-                showToast('Save failed: ' + (result?.error || 'Unable to save config.js'), true);
-                return;
+                if (!silent) showToast('Save failed: ' + (result?.error || 'Unable to save config.js'), true);
+                return false;
             }
 
             activeBadgeSetId = chosenSetId;
             updateCmsBadgeSetChip();
-            closeEditBadgesModal();
+            if (!keepOpen) closeEditBadgesModal();
             renderRoster();
             const toastMsg = (chosenSetId === 'default') ? 'Badges saved to config.js' : `Badges saved to ${chosenSetId}.js`;
-            mdbToast(toastMsg);
+            if (!silent) mdbToast(toastMsg);
             if (typeof _remotePushStateDebounced === 'function') _remotePushStateDebounced();
+            return true;
         }
 
         async function resetBadgeSettings() {
@@ -832,7 +835,9 @@
             closeSettingsModal();
         }
 
-        async function saveSoundSettings() {
+        async function saveSoundSettings(options = {}) {
+            const silent = !!(options && options.silent);
+            const keepOpen = !!(options && options.keepOpen);
             soundSettings = normalizeSoundSettings({
                 timerEnd: collectSoundDraftFromCard('timerEnd'),
                 timerBackground: collectSoundDraftFromCard('timerBackground'),
@@ -846,12 +851,13 @@
 
             const result = await persistSettingsToUserFile();
             if (!result?.ok) {
-                showToast('Save failed: ' + (result?.error || 'Unable to save config.js'), true);
-                return;
+                if (!silent) showToast('Save failed: ' + (result?.error || 'Unable to save config.js'), true);
+                return false;
             }
 
-            closeEditSoundsModal();
-            if (typeof mdbToast === 'function') mdbToast('Sounds saved to config.js');
+            if (!keepOpen) closeEditSoundsModal();
+            if (!silent && typeof mdbToast === 'function') mdbToast('Sounds saved to config.js');
+            return true;
         }
 
         async function resetSoundSettings() {
@@ -2625,9 +2631,11 @@
             await persistRolesLibrary();
         }
 
-        async function saveRolesLibrary() {
+        async function saveRolesLibrary(options = {}) {
+            const silent = !!(options && options.silent);
             await persistRolesLibrary();
-            showToast('Roles saved successfully');
+            if (!silent) showToast('Roles saved successfully');
+            return true;
         }
 
         async function resetRolesToDefault() {

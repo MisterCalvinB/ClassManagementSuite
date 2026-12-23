@@ -40,6 +40,9 @@
   "gsAddChipBtnSubmit": "Ajouter l'étiquette",
   "gsAddChipBtnCancel": "Annuler",
   "gsToastChipAdded": "Étiquette d'observation ajoutée à la banque active",
+  "gsToastChipAddedFallback": "Étiquette d'observation ajoutée à « {fallback} » (la banque introuvable « {name} » n'a pas été recréée).",
+  "gsChipBankMissingWarning": "La banque d'étiquettes « {name} » est introuvable. Utilisation de « {fallback} » à la place.",
+  "gsChipBankMissingNoFallback": "Impossible d'ajouter l'étiquette : la banque cible « {name} » est introuvable.",
   "gsPopupNoteTitle": "Ajouter une note d'observation",
   "gsAddChipToCategoryHint": "Cliquer pour ajouter une étiquette d'observation à {cat}",
   "gsAddChipEmptyError": "Veuillez saisir un texte d'étiquette et une catégorie.",
@@ -1292,5 +1295,8 @@
   "gsTooltipPassRateLabel": "Taux de réussite",
   "gsTooltipNoGradesYet": "Aucune note pour l'instant",
   "gsTooltipScoredLabel": "Corrigés",
-  "gsTooltipStatusCompleted": "Terminé"
+  "gsTooltipStatusCompleted": "Terminé",
+  "gsSortColHint": "Cliquer pour trier par cette colonne",
+  "gsSortAscHint": "Tri croissant — cliquer pour décroissant",
+  "gsSortDescHint": "Tri décroissant — cliquer pour réinitialiser l'ordre"
 });

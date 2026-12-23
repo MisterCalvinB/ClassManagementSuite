@@ -13,6 +13,81 @@
 
     let _editingSessionId = null;
     let _activeTags = [];
+    let _lazyCreatedSessionId = null;
+    let _addSessionAutosaveCtrl = null;
+
+    function _captureAddSessionSnapshot() {
+        return {
+            date: (document.getElementById('ptAddSessionDateInput') || {}).value || '',
+            time: (document.getElementById('ptAddSessionTimeInput') || {}).value || '',
+            objectives: (document.getElementById('ptAddSessionObjectivesInput') || {}).value || '',
+            excludeStats: !!((document.getElementById('ptAddSessionExcludeStatsCb') || {}).checked),
+            includeRoster: !!((document.getElementById('ptAddSessionIncludeRosterCb') || {}).checked),
+            tags: _activeTags.slice()
+        };
+    }
+
+    function _restoreAddSessionSnapshot(snap) {
+        if (!snap) return;
+        const dateEl = document.getElementById('ptAddSessionDateInput');
+        const timeEl = document.getElementById('ptAddSessionTimeInput');
+        const objEl = document.getElementById('ptAddSessionObjectivesInput');
+        const excludeCb = document.getElementById('ptAddSessionExcludeStatsCb');
+        const rosterCb = document.getElementById('ptAddSessionIncludeRosterCb');
+        if (dateEl && !dateEl.disabled) dateEl.value = snap.date || '';
+        if (timeEl) timeEl.value = snap.time || '';
+        if (objEl) objEl.value = snap.objectives || '';
+        if (excludeCb) excludeCb.checked = !!snap.excludeStats;
+        if (rosterCb) rosterCb.checked = !!snap.includeRoster;
+        _activeTags = Array.isArray(snap.tags) ? snap.tags.slice() : [];
+        _renderTagChipsInModal();
+        _updateExistingDateWarning();
+    }
+
+    function _getAddSessionAutosaveCtrl() {
+        if (_addSessionAutosaveCtrl) return _addSessionAutosaveCtrl;
+        if (!window.ModalAutosave) return null;
+        _addSessionAutosaveCtrl = window.ModalAutosave.create({
+            modalEl: 'ptAddSessionModal',
+            statusEl: 'ptAddSessionAutosaveStatus',
+            revertBtn: 'ptAddSessionRevertBtn',
+            debounceMs: 450,
+            ignoreSelector: '#ptAddSessionCustomTagInput,[data-autosave-ignore]',
+            isActive: () => {
+                const modal = document.getElementById('ptAddSessionModal');
+                return !!(modal && modal.classList.contains('active'));
+            },
+            validateFn: () => {
+                const dateEl = document.getElementById('ptAddSessionDateInput');
+                return !!(dateEl && dateEl.value.trim());
+            },
+            getSnapshot: _captureAddSessionSnapshot,
+            restoreSnapshot: _restoreAddSessionSnapshot,
+            saveFn: async (ctx) => {
+                return await saveAddSessionModal({ silent: true, keepOpen: true, isInitialCreate: !!(ctx && ctx.isInitialCreate) });
+            },
+            onDiscardCreated: async () => {
+                if (_lazyCreatedSessionId) {
+                    const idx = DB_EXPORT.findIndex(s => s && s.id === _lazyCreatedSessionId);
+                    if (idx !== -1) DB_EXPORT.splice(idx, 1);
+                    _lazyCreatedSessionId = null;
+                    _editingSessionId = null;
+                    if (typeof syncGlobalDbExport === 'function') syncGlobalDbExport();
+                    if (typeof persistEditedGroupSessionsToDisk === 'function') {
+                        await persistEditedGroupSessionsToDisk(currentGroupId);
+                    }
+                    if (typeof updateDashboard === 'function') updateDashboard();
+                }
+                closeAddSessionModal({ skipFlush: true });
+            }
+        });
+        return _addSessionAutosaveCtrl;
+    }
+
+    function _scheduleAddSessionAutosave(reason) {
+        const ctrl = _getAddSessionAutosaveCtrl();
+        if (ctrl) ctrl.schedule(reason || 'tag');
+    }
 
     function _t(key, fallback) {
         return (typeof t === 'function' ? t(key) : '') || fallback || key;
@@ -137,6 +212,7 @@
                 removeBtn.addEventListener('click', () => {
                     _activeTags = _activeTags.filter(item => item.toLowerCase() !== tag.toLowerCase());
                     _renderTagChipsInModal();
+                    _scheduleAddSessionAutosave('tag-remove');
                 });
                 pill.appendChild(removeBtn);
                 activeContainer.appendChild(pill);
@@ -155,6 +231,7 @@
             _activeTags.push(clean);
         }
         _renderTagChipsInModal();
+        _scheduleAddSessionAutosave('tag-toggle');
     }
 
     function addCustomSessionTagFromInput() {
@@ -168,6 +245,7 @@
         }
         input.value = '';
         _renderTagChipsInModal();
+        _scheduleAddSessionAutosave('tag-add');
     }
 
     function _buildRosterStudentsForGroup(groupId, isExam) {
@@ -305,20 +383,32 @@
         }
 
         if (customTagEl) customTagEl.value = '';
+        _lazyCreatedSessionId = null;
         _renderTagChipsInModal();
         _updateExistingDateWarning();
         modal.classList.add('active');
+        const ctrl = _getAddSessionAutosaveCtrl();
+        if (ctrl) {
+            ctrl.beginSession({ isCreate: !existing, meta: { sessionId: _editingSessionId } });
+        }
     }
 
-    function closeAddSessionModal() {
+    async function closeAddSessionModal(options = {}) {
+        if (!options.skipFlush) {
+            const ctrl = _getAddSessionAutosaveCtrl();
+            if (ctrl) await ctrl.flush('close');
+        }
         const modal = document.getElementById('ptAddSessionModal');
         if (modal) modal.classList.remove('active');
         _editingSessionId = null;
+        _lazyCreatedSessionId = null;
         _activeTags = [];
     }
 
-    async function saveAddSessionModal() {
-        if (!currentGroupId) return;
+    async function saveAddSessionModal(options = {}) {
+        const silent = !!(options && options.silent);
+        const keepOpen = !!(options && options.keepOpen);
+        if (!currentGroupId) return false;
 
         const dateEl = document.getElementById('ptAddSessionDateInput');
         const timeEl = document.getElementById('ptAddSessionTimeInput');
@@ -334,10 +424,10 @@
 
         const dateVal = dateEl ? dateEl.value.trim() : '';
         if (!dateVal) {
-            if (typeof showMessage === 'function') {
+            if (!silent && typeof showMessage === 'function') {
                 showMessage(_t('ptAddSessionErrDate', 'Please select a valid date.'), 'error');
             }
-            return;
+            return false;
         }
         const timeVal = (timeEl && timeEl.value.trim()) ? timeEl.value.trim() : '08:00';
         const objectivesVal = objEl ? objEl.value.trim() : '';
@@ -385,6 +475,10 @@
                 }
             };
             DB_EXPORT.push(targetSession);
+            if (!_editingSessionId) {
+                _editingSessionId = sessionId;
+                _lazyCreatedSessionId = sessionId;
+            }
         }
 
         // Expand date filter if the newly added session is outside the current date range
@@ -402,14 +496,14 @@
             await persistEditedGroupSessionsToDisk(currentGroupId);
         }
 
-        const wasEditing = !!_editingSessionId;
-        closeAddSessionModal();
+        const wasEditing = !!_editingSessionId && !_lazyCreatedSessionId;
+        if (!keepOpen) closeAddSessionModal({ skipFlush: true });
 
         if (typeof updateDashboard === 'function') updateDashboard();
         if (typeof currentStudentName !== 'undefined' && currentStudentName && typeof updateStudentDetails === 'function') {
             updateStudentDetails();
         }
-        if (typeof showMessage === 'function') {
+        if (!silent && typeof showMessage === 'function') {
             showMessage(
                 wasEditing
                     ? _t('ptMsgSessionUpdated', 'Session details updated.')
@@ -417,6 +511,7 @@
                 'success'
             );
         }
+        return true;
     }
 
     function renderSessionTagPillsHtml(session, groupId) {
@@ -453,6 +548,7 @@
             _activeTags = _activeTags.filter(t => t.toLowerCase() !== 'exam');
         }
         _renderTagChipsInModal();
+        _scheduleAddSessionAutosave('exam-toggle');
     }
 
     window.setAddSessionModalExamState = setModalExamState;

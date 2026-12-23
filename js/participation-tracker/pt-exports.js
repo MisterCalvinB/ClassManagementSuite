@@ -344,23 +344,29 @@ function getExportDataForCategory(category) {
 
             let provGrade = '-';
             if (config) {
-                const gradeVal = calculateStudentProvisionalGrade({
-                    picks: s.picks,
-                    attendedSessions: s.attendedSessions,
-                    pluses: s.pluses,
-                    minuses: s.minuses,
-                    teamPluses: s.teamPluses,
-                    teamMinuses: s.teamMinuses,
-                    badgePositive: s.badgePositive,
-                    badgeNegative: s.badgeNegative,
-                    badges: s.badges.map(item => item.badge),
-                    sessions: s.sessions,
-                    absent: s.absent,
-                    sessionNets: s.sessionNets
-                });
-                if (gradeVal !== null) {
-                    const rounded = Math.round(gradeVal * 2) / 2;
-                    provGrade = config.scaleToMax ? `${rounded} / ${config.maxGrade}` : `${rounded}`;
+                const gradeDetails = (typeof calculateStudentProvisionalGradeDetails === 'function')
+                    ? calculateStudentProvisionalGradeDetails({
+                        picks: s.picks,
+                        attendedSessions: s.attendedSessions,
+                        pluses: s.pluses,
+                        minuses: s.minuses,
+                        teamPluses: s.teamPluses,
+                        teamMinuses: s.teamMinuses,
+                        badgePositive: s.badgePositive,
+                        badgeNegative: s.badgeNegative,
+                        badges: s.badges.map(item => item.badge),
+                        sessions: s.sessions,
+                        absent: s.absent,
+                        sessionNets: s.sessionNets
+                    }, config)
+                    : null;
+                if (gradeDetails && typeof gradeDetails.grade === 'number') {
+                    const eff = (window.PtGradingScale && typeof PtGradingScale.getEffectiveGradeResult === 'function')
+                        ? PtGradingScale.getEffectiveGradeResult(gradeDetails, config, { groupId: currentGroupId })
+                        : null;
+                    const finalVal = eff ? eff.displayGrade : (Math.round(gradeDetails.grade * 2) / 2);
+                    const effMax = (eff && eff.maxGrade != null) ? eff.maxGrade : config.maxGrade;
+                    provGrade = (config.scaleToMax || (eff && eff.source === 'gs-linked')) ? `${finalVal} / ${effMax}` : `${finalVal}`;
                 }
             }
 

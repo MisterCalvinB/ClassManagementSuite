@@ -4788,5 +4788,12 @@
   "s2dbAutofilling": "Remplissage…",
   "s2dbAutofillNeedText": "Saisissez d'abord un texte avant d'utiliser le remplissage IA.",
   "s2dbAutofillDone": "Champs remplis par l'IA.",
-  "s2dbAutofillError": "Échec du remplissage par l'IA."
+  "s2dbAutofillError": "Échec du remplissage par l'IA.",
+  "modalAutosaveSaved": "Enregistré",
+  "modalAutosaveSaving": "Enregistrement...",
+  "modalAutosaveError": "Échec d'enregistrement",
+  "modalAutosaveReverted": "Rétabli",
+  "modalAutosaveIncomplete": "Complétez les champs requis",
+  "modalBtnRevert": "Rétablir",
+  "modalBtnRevertHelp": "Restaurer les valeurs à l'ouverture de cette fenêtre"
 });

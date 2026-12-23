@@ -17,6 +17,7 @@
   <script src="../js/shared/shortcuts-modal.js"></script>
   <script src="../js/shared/tutorial.js"></script>
   <script src="../js/shared/dialogs.js"></script>
+  <script src="../js/shared/modal-autosave.js"></script>
   <script src="../js/shared/wizard.js"></script>
   <script src="../js/shared/qr-code.js"></script>
   <script src="../js/shared/color-picker.js"></script>
@@ -2245,7 +2246,13 @@
     <div id="rpg-role-modal-overlay" class="ww-choice-overlay">
       <div class="ww-choice-modal rpg-editor-modal" role="dialog" aria-modal="true" aria-labelledby="rpg-role-modal-title">
         <div class="rpg-modal-head">
-          <h3 id="rpg-role-modal-title">Create New Role</h3>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <h3 id="rpg-role-modal-title">Create New Role</h3>
+            <span id="rpg-role-autosave-status" class="neo-autosave-pill is-saved" aria-live="polite">
+              <img src="../assets/icons/check.svg" class="btn-icon" alt="" style="width:11px;height:11px;" />
+              <span data-i18n="modalAutosaveSaved">Saved</span>
+            </span>
+          </div>
           <button type="button" id="rpg-role-modal-close" class="action-btn btn-grey ww-icon-btn" title="Close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /></button>
         </div>
         <div class="rpg-modal-form">
@@ -2262,8 +2269,8 @@
           <label>Turn Instruction <textarea id="rpg-role-instruction" class="ww-textarea" placeholder="What happens during this role's turn?"></textarea></label>
         </div>
         <div class="ww-choice-actions">
-          <button type="button" id="rpg-role-modal-save" class="action-btn btn-blue">Save Role</button>
-          <button type="button" id="rpg-role-modal-cancel" class="action-btn btn-grey">Cancel</button>
+          <button type="button" id="rpg-role-modal-revert" class="neo-revert-btn" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
+          <button type="button" id="rpg-role-modal-cancel" class="action-btn btn-grey" data-i18n="ptRulesBtnClose">Close</button>
         </div>
       </div>
     </div>
@@ -2272,7 +2279,13 @@
     <div id="rpg-interaction-modal-overlay" class="ww-choice-overlay">
       <div class="ww-choice-modal rpg-editor-modal" role="dialog" aria-modal="true" aria-labelledby="rpg-int-modal-title">
         <div class="rpg-modal-head">
-          <h3 id="rpg-int-modal-title">Create New Interaction</h3>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <h3 id="rpg-int-modal-title">Create New Interaction</h3>
+            <span id="rpg-int-autosave-status" class="neo-autosave-pill is-saved" aria-live="polite">
+              <img src="../assets/icons/check.svg" class="btn-icon" alt="" style="width:11px;height:11px;" />
+              <span data-i18n="modalAutosaveSaved">Saved</span>
+            </span>
+          </div>
           <button type="button" id="rpg-int-modal-close" class="action-btn btn-grey ww-icon-btn" title="Close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /></button>
         </div>
         <div class="rpg-modal-form">
@@ -2293,8 +2306,8 @@
           <label>Sound Effect <select id="rpg-int-sound" class="ww-select"></select></label>
         </div>
         <div class="ww-choice-actions">
-          <button type="button" id="rpg-int-modal-save" class="action-btn btn-blue">Save Interaction</button>
-          <button type="button" id="rpg-int-modal-cancel" class="action-btn btn-grey">Cancel</button>
+          <button type="button" id="rpg-int-modal-revert" class="neo-revert-btn" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
+          <button type="button" id="rpg-int-modal-cancel" class="action-btn btn-grey" data-i18n="ptRulesBtnClose">Close</button>
         </div>
       </div>
     </div>
@@ -2457,6 +2470,10 @@
     <div id="lt-scoring-settings-modal" role="dialog" aria-modal="true" aria-labelledby="lt-scoring-modal-title">
       <h3>
         <span><img src="../assets/icons/settings.svg" class="btn-icon" alt="" /> <span id="lt-scoring-modal-title" data-i18n="ltScoringModalTitle">Game &amp; Scoring Settings</span></span>
+        <span id="lt-scoring-autosave-status" class="neo-autosave-pill is-saved" aria-live="polite" style="margin-left:auto;margin-right:8px;">
+          <img src="../assets/icons/check.svg" class="btn-icon" alt="" style="width:11px;height:11px;" />
+          <span data-i18n="modalAutosaveSaved">Saved</span>
+        </span>
         <button type="button" id="lt-scoring-close-btn" aria-label="Close">x</button>
       </h3>
       <div class="lt-modal-tabs" id="lt-settings-tabs" role="tablist">
@@ -2661,8 +2678,8 @@
       </div>
       <div class="timer-settings-footer">
         <button type="button" class="action-btn btn-grey" id="lt-scoring-reset-btn" data-i18n="ltResetDefaultsBtn">Reset Defaults</button>
-        <button type="button" class="action-btn btn-grey" id="lt-scoring-cancel-btn" data-i18n="btnCancel">Cancel</button>
-        <button type="button" class="action-btn btn-blue" id="lt-scoring-save-btn" data-i18n="btnSave">Save</button>
+        <button type="button" class="neo-revert-btn" id="lt-scoring-revert-btn" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
+        <button type="button" class="action-btn btn-grey" id="lt-scoring-cancel-btn" data-i18n="ptRulesBtnClose">Close</button>
       </div>
     </div>
   </div>

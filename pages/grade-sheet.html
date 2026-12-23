@@ -9,10 +9,12 @@
   <link rel="stylesheet" href="../css/neo-ui.css">
   <link rel="stylesheet" href="../css/menus.css">
   <script src="../electron-bridge.js"></script>
+  <script src="../js/shared/grade-scale-eval.js"></script>
   <script src="../js/shared/participation-grading.js"></script>
   <script src="../js/shared/student-name-utils.js"></script>
   <script src="../js/shared/i18n.js"></script>
   <script src="../js/shared/dialogs.js"></script>
+  <script src="../js/shared/modal-autosave.js"></script>
   <script src="../js/shared/tts-service.js"></script>
   <script src="../js/shared/tts-mini-player.js"></script>
   <script src="../js/shared/color-picker.js"></script>
@@ -280,15 +282,6 @@
           <button id="btn-back-classes" class="btn" data-i18n="gsBtnBackClasses"><img src="../assets/icons/arrow-left.svg" class="btn-icon" alt="" /> Back to Classes</button>
           <button id="btn-gs-class-links" class="btn" data-ev-3="1" data-hover-help-accent="blue" data-hover-help="View and edit {blue:**links**} and **tags** for this class" style="font-weight:900;letter-spacing:0.5px;"><img src="../assets/icons/links.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" />[0]</button>
           <button id="btn-open-competence-portfolio" class="btn" data-ev-4="1" data-hover-help="Open Competence Portfolio" data-i18n-help="geBtnCompetencePortfolio"><img src="../assets/icons/competence-portfolio.svg" class="btn-icon" alt="" /> <span data-i18n="gsBtnCompetencePortfolio">Competences</span></button>
-          <div class="dropdown" id="summary-name-display-dropdown" style="display:inline-flex;align-items:center;">
-            <select id="gs-name-display-select" class="btn" style="padding:6px 10px;font-size:0.82rem;font-weight:600;background:var(--card,#fff);color:var(--text,#111);border:1px solid var(--border,#ccc);border-radius:6px;cursor:pointer;" data-hover-help="Student name display mode" data-i18n-help="gsTitleNameDisplayMode">
-              <option value="full" data-i18n="gsNameDisplayFull">Full Name</option>
-              <option value="first" data-i18n="gsNameDisplayFirst">First Name Only</option>
-              <option value="last" data-i18n="gsNameDisplayLast">Last Name Only</option>
-              <option value="custom" data-i18n="gsNameDisplayCustom">Custom / Nickname</option>
-              <option value="anonymous" data-i18n="gsNameDisplayAnonymous">Anonymous ID</option>
-            </select>
-          </div>
           <button id="btn-add-student" class="btn" data-i18n="gsBtnAddStudent"><img src="../assets/icons/plus.svg" class="btn-icon" alt="" /> Add Student</button>
           <button id="btn-add-test" class="btn primary" data-i18n="gsBtnAddTest"><img src="../assets/icons/plus.svg" class="btn-icon" alt="" /> Add Test</button>
           <button id="btn-class-ai-report" class="btn" type="button" data-dev-feature="aiGradeSheet" data-hover-help="Generate an AI class summary report" data-i18n-help="gsAiClassSummaryBtnHelp"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="gsAiClassSummaryBtn">AI Report</span></button>
@@ -1367,9 +1360,13 @@
             <span data-i18n="gsBtnClearStudent">Clear</span>
           </button>
         </div>
+        <span id="student-modal-autosave-status" class="neo-autosave-pill is-saved" aria-live="polite">
+          <img src="../assets/icons/check.svg" class="btn-icon" alt="" style="width:11px;height:11px;" />
+          <span data-i18n="modalAutosaveSaved">Saved</span>
+        </span>
         <span id="student-modal-corr-time" class="smod-corr-time-pill hidden"></span>
-        <button class="btn" id="student-modal-cancel" data-i18n="btnCancel">Cancel</button>
-        <button class="btn primary" id="student-modal-save" data-i18n="gsBtnSave">Save</button>
+        <button class="neo-revert-btn" id="student-modal-revert" type="button" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
+        <button class="btn" id="student-modal-cancel" data-i18n="ptRulesBtnClose">Close</button>
       </div>
     </div>
   </div>
@@ -1442,10 +1439,13 @@
         <div style="font-size:0.8em;color:var(--muted);margin-top:0.2rem;" data-i18n="gsCoeffNote">This test will always count for exactly this % of the semester grade. The rest is distributed among normal-coefficient tests.</div>
       </div>
       <div class="crit-popup-footer">
-        <div></div>
+        <span id="coeff-popup-autosave-status" class="neo-autosave-pill is-saved" aria-live="polite">
+          <img src="../assets/icons/check.svg" class="btn-icon" alt="" style="width:11px;height:11px;" />
+          <span data-i18n="modalAutosaveSaved">Saved</span>
+        </span>
         <div class="btn-row">
-          <button id="coeff-popup-cancel" class="btn" type="button" data-i18n="btnCancel">Cancel</button>
-          <button id="coeff-popup-save" class="btn primary" type="button" data-i18n="gsBtnSave">Save</button>
+          <button id="coeff-popup-revert" class="neo-revert-btn" type="button" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
+          <button id="coeff-popup-cancel" class="btn" type="button" data-i18n="ptRulesBtnClose">Close</button>
         </div>
       </div>
     </div>
@@ -1491,10 +1491,13 @@
         <div id="grading-popup-thresholds" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
       </div>
       <div class="crit-popup-footer">
-        <div></div>
+        <span id="grading-popup-autosave-status" class="neo-autosave-pill is-saved" aria-live="polite">
+          <img src="../assets/icons/check.svg" class="btn-icon" alt="" style="width:11px;height:11px;" />
+          <span data-i18n="modalAutosaveSaved">Saved</span>
+        </span>
         <div class="btn-row">
-          <button id="grading-popup-cancel" class="btn" type="button" data-i18n="btnCancel">Cancel</button>
-          <button id="grading-popup-save" class="btn primary" type="button" data-i18n="gsBtnSave">Save</button>
+          <button id="grading-popup-revert" class="neo-revert-btn" type="button" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
+          <button id="grading-popup-cancel" class="btn" type="button" data-i18n="ptRulesBtnClose">Close</button>
         </div>
       </div>
     </div>
@@ -1548,10 +1551,13 @@
         <input id="test-info-next-grade-highlight" class="input" type="number" min="0" step="0.1" data-i18n-placeholder="gsTestInfoPlaceholderHighlight" placeholder="0 disables highlighting" />
       </div>
       <div class="crit-popup-footer">
-        <div></div>
+        <span id="test-info-popup-autosave-status" class="neo-autosave-pill is-saved" aria-live="polite">
+          <img src="../assets/icons/check.svg" class="btn-icon" alt="" style="width:11px;height:11px;" />
+          <span data-i18n="modalAutosaveSaved">Saved</span>
+        </span>
         <div class="btn-row">
-          <button id="test-info-popup-cancel" class="btn" type="button" data-i18n="btnCancel">Cancel</button>
-          <button id="test-info-popup-save" class="btn primary" type="button" data-i18n="gsBtnSave">Save</button>
+          <button id="test-info-popup-revert" class="neo-revert-btn" type="button" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
+          <button id="test-info-popup-cancel" class="btn" type="button" data-i18n="ptRulesBtnClose">Close</button>
         </div>
       </div>
     </div>
@@ -2050,9 +2056,13 @@
       </div>
       <div class="crit-popup-footer">
         <button id="crit-popup-del" class="btn" type="button" style="color:var(--warn);" data-i18n="gsCritBtnDelete">Delete</button>
+        <span id="crit-popup-autosave-status" class="neo-autosave-pill is-saved" aria-live="polite">
+          <img src="../assets/icons/check.svg" class="btn-icon" alt="" style="width:11px;height:11px;" />
+          <span data-i18n="modalAutosaveSaved">Saved</span>
+        </span>
         <div class="btn-row">
-          <button id="crit-popup-cancel" class="btn" type="button" data-i18n="btnCancel">Cancel</button>
-          <button id="crit-popup-save" class="btn primary" type="button" data-i18n="gsBtnSave">Save</button>
+          <button id="crit-popup-revert" class="neo-revert-btn" type="button" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
+          <button id="crit-popup-cancel" class="btn" type="button" data-i18n="ptRulesBtnClose">Close</button>
         </div>
       </div>
     </div>
@@ -2429,10 +2439,13 @@
         <div style="font-size:0.75rem;color:var(--muted);margin-top:4px;" data-i18n="gsCriteriaTemplatesHelp">Select which criteria templates are loaded for this grade sheet. Individual tests can choose among any of these loaded templates.</div>
       </div>
       <div class="crit-popup-footer">
-        <div></div>
+        <span id="edit-class-autosave-status" class="neo-autosave-pill is-saved" aria-live="polite">
+          <img src="../assets/icons/check.svg" class="btn-icon" alt="" style="width:11px;height:11px;" />
+          <span data-i18n="modalAutosaveSaved">Saved</span>
+        </span>
         <div class="btn-row">
-          <button id="edit-class-cancel" class="btn" type="button" data-i18n="btnCancel">Cancel</button>
-          <button id="edit-class-save" class="btn primary" type="button" data-i18n="gsBtnSave">Save</button>
+          <button id="edit-class-revert" class="neo-revert-btn" type="button" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
+          <button id="edit-class-cancel" class="btn" type="button" data-i18n="ptRulesBtnClose">Close</button>
         </div>
       </div>
     </div>
@@ -2443,15 +2456,21 @@
     <div class="crit-popup panel" role="dialog" aria-modal="true" style="max-width:540px;width:92%;">
       <div class="crit-popup-title" style="display:flex;justify-content:space-between;align-items:center;">
         <span data-i18n="gsCriteriaTemplatesTitle">Manage Criteria Templates</span>
-        <button type="button" id="class-templates-modal-close-x" class="btn btn-sm" style="padding:2px 8px;font-size:1rem;line-height:1;" aria-label="Close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span id="class-templates-autosave-status" class="neo-autosave-pill is-saved" aria-live="polite">
+            <img src="../assets/icons/check.svg" class="btn-icon" alt="" style="width:11px;height:11px;" />
+            <span data-i18n="modalAutosaveSaved">Saved</span>
+          </span>
+          <button type="button" id="class-templates-modal-close-x" class="btn btn-sm" style="padding:2px 8px;font-size:1rem;line-height:1;" aria-label="Close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        </div>
       </div>
       <p style="font-size:0.83rem;color:var(--muted);margin:0 0 12px 0;" data-i18n="gsCriteriaTemplatesHelp">Select which criteria templates are loaded for this grade sheet. Individual tests can choose among any of these loaded templates.</p>
       <div id="class-templates-checklist" style="display:flex;flex-direction:column;gap:8px;max-height:260px;overflow-y:auto;background:var(--card,#fff);border:1px solid var(--border,#ccc);border-radius:6px;padding:10px 12px;margin-bottom:14px;"></div>
       <div class="crit-popup-footer">
         <div></div>
         <div class="btn-row">
-          <button id="class-templates-modal-cancel" class="btn" type="button" data-i18n="btnCancel">Cancel</button>
-          <button id="class-templates-modal-save" class="btn primary" type="button" data-i18n="gsBtnSave">Save</button>
+          <button id="class-templates-modal-revert" class="neo-revert-btn" type="button" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
+          <button id="class-templates-modal-cancel" class="btn" type="button" data-i18n="ptRulesBtnClose">Close</button>
         </div>
       </div>
     </div>
@@ -2893,6 +2912,7 @@
   <script src="../js/grade-sheet/gs-settings-extended.js"></script>
   <script src="../js/grade-sheet/gs-observations.js"></script>
   <script src="../js/grade-sheet/gs-competence-picker.js"></script>
+  <script src="../js/grade-sheet/gs-table-sort.js"></script>
   <script src="../js/grade-sheet/gs-render.js"></script>
   <script src="../js/grade-sheet/gs-student-modal.js"></script>
   <script src="../js/grade-sheet/gs-integrations.js"></script>

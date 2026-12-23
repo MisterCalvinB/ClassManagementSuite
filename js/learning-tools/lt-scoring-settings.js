@@ -273,19 +273,52 @@
     }
   }
 
+  let _ltScoringAutosaveCtrl = null;
+  function _getLtScoringAutosaveCtrl() {
+    if (_ltScoringAutosaveCtrl) return _ltScoringAutosaveCtrl;
+    if (!window.ModalAutosave) return null;
+    _ltScoringAutosaveCtrl = window.ModalAutosave.create({
+      modalEl: 'lt-scoring-settings-modal',
+      statusEl: 'lt-scoring-autosave-status',
+      revertBtn: 'lt-scoring-revert-btn',
+      debounceMs: 450,
+      isActive: () => {
+        const ov = document.getElementById('lt-scoring-settings-overlay');
+        return !!(ov && ov.classList.contains('active'));
+      },
+      getSnapshot: () => ({ ..._settings }),
+      restoreSnapshot: (snap) => {
+        if (!snap) return;
+        save(snap, true);
+        _populateAllTabs();
+      },
+      saveFn: () => {
+        saveFromModal({ silent: true, keepOpen: true });
+        return true;
+      }
+    });
+    return _ltScoringAutosaveCtrl;
+  }
+
   function openModal() {
     const ov = document.getElementById('lt-scoring-settings-overlay');
     if (!ov) return;
     _populateAllTabs();
     ov.classList.add('active');
+    const ctrl = _getLtScoringAutosaveCtrl();
+    if (ctrl) ctrl.beginSession({ isCreate: false });
   }
 
-  function closeModal() {
+  async function closeModal() {
+    const ctrl = _getLtScoringAutosaveCtrl();
+    if (ctrl) await ctrl.flush('close');
     const ov = document.getElementById('lt-scoring-settings-overlay');
     if (ov) ov.classList.remove('active');
   }
 
-  function saveFromModal() {
+  function saveFromModal(options = {}) {
+    const silent = !!(options && options.silent);
+    const keepOpen = !!(options && options.keepOpen);
     save({
       goodPoints: _getVal('lt-cfg-good-pts', DEFAULTS.goodPoints),
       badPenalty: _getVal('lt-cfg-bad-pts', DEFAULTS.badPenalty),
@@ -340,8 +373,8 @@
       });
     }
 
-    closeModal();
-    if (typeof showToast === 'function') {
+    if (!keepOpen) closeModal();
+    if (!silent && typeof showToast === 'function') {
       const msg = (typeof t === 'function' && t('ltScoringSaved') !== 'ltScoringSaved')
         ? t('ltScoringSaved') : 'Game & scoring settings saved.';
       showToast(msg);

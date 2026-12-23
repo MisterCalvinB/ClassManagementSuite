@@ -319,8 +319,9 @@ async function mpOpenMailmergeWizard(startStep) {
           wrap.className = 'cmt-wiz-section';
           wrap.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;';
           const miniDbTags = (window.DeMiniDb && typeof DeMiniDb.getAvailableTags === 'function') ? DeMiniDb.getAvailableTags() : [];
+          const schedTags = (window.DeScheduleSort && typeof DeScheduleSort.getAvailableTags === 'function') ? DeScheduleSort.getAvailableTags() : [];
           const customTags = typeof mpLoadCustomTags === 'function' ? mpLoadCustomTags() : [];
-          const allWizTags = (MailpostingService.AVAILABLE_TAGS || []).concat(miniDbTags, customTags);
+          const allWizTags = (MailpostingService.AVAILABLE_TAGS || []).concat(miniDbTags, schedTags, customTags);
           allWizTags.forEach(tagObj => {
             const btn = document.createElement('button');
             btn.type = 'button';
@@ -558,10 +559,11 @@ function mpRenderFieldPickerGrid() {
   const miniDbTags = (window.DeMiniDb && typeof DeMiniDb.getAvailableTags === 'function')
     ? DeMiniDb.getAvailableTags()
     : [];
+  const schedTags = (window.DeScheduleSort && typeof DeScheduleSort.getAvailableTags === 'function')
+    ? DeScheduleSort.getAvailableTags()
+    : [];
   const customTags = mpLoadCustomTags();
-  const baseTags = miniDbTags.length > 0
-    ? MailpostingService.AVAILABLE_TAGS.concat(miniDbTags)
-    : MailpostingService.AVAILABLE_TAGS;
+  const baseTags = MailpostingService.AVAILABLE_TAGS.concat(miniDbTags, schedTags);
 
   const baseHtml = baseTags.map(t =>
     `<button type="button" class="mp-tag-chip" data-mp-tag="${escHtml(t.tag)}" data-mp-modal="mp-field-picker-modal">${escHtml(t.label)}<br><code style="font-size:.7rem;color:#0284c7;">${escHtml(t.tag)}</code></button>`
@@ -668,11 +670,168 @@ function mpUpdateExportSourceHint() {
   }
 }
 
+const _mpScheduleCache = {
+  list: [],
+  byFile: new Map(),
+  selectedFiles: []
+};
+
+function _mpRenderScheduleTagChips() {
+  const tagsWrap = document.getElementById('mp-export-schedule-tags');
+  if (!tagsWrap || !window.DeScheduleSort) return;
+  const tags = DeScheduleSort.getAvailableTags();
+  const lbl = (typeof t === 'function' && t('deMpScheduleTagsLabel')) || 'Available tags:';
+  tagsWrap.innerHTML =
+    `<span class="mp-schedule-tags-label">${escHtml(lbl)}</span>` +
+    tags.map(item =>
+      `<button type="button" class="mp-schedule-tag-chip" data-sched-tag="${escHtml(item.tag)}" title="${escHtml(item.label)}">${escHtml(item.tag)}</button>`
+    ).join('');
+  if (!tagsWrap._mpDelegated) {
+    tagsWrap._mpDelegated = true;
+    tagsWrap.addEventListener('click', (e) => {
+      const chip = e.target.closest('.mp-schedule-tag-chip');
+      if (!chip) return;
+      const tag = chip.getAttribute('data-sched-tag');
+      if (!tag) return;
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(tag).catch(() => {});
+      }
+      const msg = ((typeof t === 'function' && t('deMpScheduleTagCopied')) || 'Copied {tag}').replace('{tag}', tag);
+      if (typeof showToast === 'function') showToast(msg);
+    });
+  }
+}
+
+async function mpPopulateScheduleSelect() {
+  const listEl = document.getElementById('mp-export-schedule-list');
+  if (!listEl) return;
+  if (!window.DeScheduleSort) {
+    listEl.innerHTML = '';
+    return;
+  }
+  const files = await DeScheduleSort.listSavedSchedules();
+  _mpScheduleCache.list = files;
+  const validSet = new Set(files.map(f => f.filename));
+  _mpScheduleCache.selectedFiles = _mpScheduleCache.selectedFiles.filter(fn => validSet.has(fn));
+  const selectedSet = new Set(_mpScheduleCache.selectedFiles);
+
+  if (files.length === 0) {
+    const emptyMsg = (typeof t === 'function' && t('deMpScheduleNoneFound')) || 'No saved Schedule Maker files found.';
+    listEl.innerHTML = `<span class="mp-schedule-tags-label">${escHtml(emptyMsg)}</span>`;
+  } else {
+    listEl.innerHTML = files.map(f => {
+      const checked = selectedSet.has(f.filename);
+      return `<label class="mp-multi-class-chip${checked ? ' is-checked' : ''}">` +
+        `<input type="checkbox" value="${escHtml(f.filename)}" ${checked ? 'checked' : ''} />` +
+        `<span>${escHtml(f.label)}</span>` +
+        `</label>`;
+    }).join('');
+  }
+
+  if (!listEl._mpDelegated) {
+    listEl._mpDelegated = true;
+    listEl.addEventListener('change', (e) => {
+      const cb = e.target.closest('input[type="checkbox"]');
+      if (!cb) return;
+      const chip = cb.closest('.mp-multi-class-chip');
+      if (chip) chip.classList.toggle('is-checked', cb.checked);
+      _mpScheduleCache.selectedFiles = Array.from(listEl.querySelectorAll('input[type="checkbox"]:checked')).map(el => el.value);
+      mpUpdateScheduleSortUI();
+    });
+  }
+  _mpRenderScheduleTagChips();
+}
+
+async function mpUpdateScheduleSortUI() {
+  const sourceSel = document.getElementById('mp-export-class-select');
+  const groupEl = document.getElementById('mp-export-schedule-group');
+  const listEl = document.getElementById('mp-export-schedule-list');
+  const statusEl = document.getElementById('mp-export-schedule-status');
+  const tagsEl = document.getElementById('mp-export-schedule-tags');
+  if (!groupEl || !sourceSel || !listEl) return;
+
+  const isMiniDb = sourceSel.value === '@minidb@';
+  groupEl.hidden = !isMiniDb;
+  if (!isMiniDb) return;
+
+  const chosenList = _mpScheduleCache.selectedFiles.slice();
+  if (statusEl) {
+    statusEl.classList.remove('is-warning');
+    statusEl.hidden = true;
+    statusEl.textContent = '';
+  }
+  if (tagsEl) tagsEl.hidden = chosenList.length === 0;
+
+  if (!window.Desktop || !Desktop.isElectron || !Desktop.isElectron()) {
+    listEl.innerHTML = '';
+    if (statusEl) {
+      statusEl.textContent = (typeof t === 'function' && t('deMpScheduleElectronOnly')) || 'Reading saved Schedule Maker files requires the desktop app.';
+      statusEl.hidden = false;
+    }
+    return;
+  }
+
+  if (chosenList.length === 0 || !window.DeScheduleSort || !window.DeMiniDb) return;
+
+  const schedObjs = [];
+  let loadFailed = false;
+  for (const fn of chosenList) {
+    let obj = _mpScheduleCache.byFile.get(fn) || null;
+    if (!obj) {
+      obj = await DeScheduleSort.loadScheduleByFilename(fn);
+      if (obj) _mpScheduleCache.byFile.set(fn, obj);
+    }
+    if (obj) schedObjs.push(obj);
+    else loadFailed = true;
+  }
+
+  if (schedObjs.length === 0) {
+    if (statusEl) {
+      statusEl.textContent = (typeof t === 'function' && t('deMpScheduleLoadErr')) || 'Could not load the selected schedule file.';
+      statusEl.classList.add('is-warning');
+      statusEl.hidden = false;
+    }
+    return;
+  }
+
+  const res = DeScheduleSort.applyScheduleToStudents(DeMiniDb.getRecordsForBatch(), schedObjs);
+  if (statusEl) {
+    if (res.matchedCount === 0) {
+      statusEl.textContent = (typeof t === 'function' && t('deMpScheduleStatusNoMatch')) || 'No Mini DB records matched this schedule — keeping original order.';
+      statusEl.classList.add('is-warning');
+    } else if (loadFailed) {
+      statusEl.textContent = (typeof t === 'function' && t('deMpScheduleLoadErr')) || 'Could not load one or more selected schedule files.';
+      statusEl.classList.add('is-warning');
+    } else if (schedObjs.length > 1) {
+      const key = res.unmatchedCount > 0 ? 'deMpScheduleStatusUnmatchedMulti' : 'deMpScheduleStatusMatchedMulti';
+      const fallback = res.unmatchedCount > 0
+        ? '{matched}/{total} matched across {count} schedules ({unmatched} unmatched placed at end).'
+        : '{matched}/{total} records matched across {count} schedules — sorted by date & exam time.';
+      statusEl.textContent = ((typeof t === 'function' && t(key)) || fallback)
+        .replace('{matched}', String(res.matchedCount))
+        .replace('{total}', String(res.totalCount))
+        .replace('{count}', String(schedObjs.length))
+        .replace('{unmatched}', String(res.unmatchedCount));
+    } else if (res.unmatchedCount > 0) {
+      statusEl.textContent = ((typeof t === 'function' && t('deMpScheduleStatusUnmatched')) || '{matched}/{total} matched ({unmatched} unmatched placed at end).')
+        .replace('{matched}', String(res.matchedCount))
+        .replace('{total}', String(res.totalCount))
+        .replace('{unmatched}', String(res.unmatchedCount));
+    } else {
+      statusEl.textContent = ((typeof t === 'function' && t('deMpScheduleStatusMatched')) || '{matched}/{total} records matched — sorted by date & exam time.')
+        .replace('{matched}', String(res.matchedCount))
+        .replace('{total}', String(res.totalCount));
+    }
+    statusEl.hidden = false;
+  }
+}
+
 function mpRenderExportMultiClassList() {
   const box = document.getElementById('mp-export-multi-classes');
   const select = document.getElementById('mp-export-class-select');
   if (!box || !select) return;
   mpUpdateExportSourceHint();
+  mpUpdateScheduleSortUI();
   const showMulti = select.value === '@custom_multi@';
   box.style.display = showMulti ? 'flex' : 'none';
   if (!showMulti) return;
@@ -709,6 +868,8 @@ function mpRenderExportMultiClassList() {
 async function mpOpenExportModal(preferredSource) {
   await mpInit();
   mpPopulateClassSelects();
+  _mpScheduleCache.byFile.clear();
+  await mpPopulateScheduleSelect();
   showModal('mp-export-modal');
   const select = document.getElementById('mp-export-class-select');
   if (select) {
@@ -737,7 +898,16 @@ function mpResolveBatchSource() {
       showToast('Mini Database has no records.', true);
       return null;
     }
-    const students = DeMiniDb.getRecordsForBatch();
+    let students = DeMiniDb.getRecordsForBatch();
+    if (_mpScheduleCache.selectedFiles.length > 0 && window.DeScheduleSort) {
+      const schedObjs = _mpScheduleCache.selectedFiles
+        .map(fn => _mpScheduleCache.byFile.get(fn))
+        .filter(Boolean);
+      if (schedObjs.length > 0) {
+        const applied = DeScheduleSort.applyScheduleToStudents(students, schedObjs);
+        students = applied.students;
+      }
+    }
     const classMeta = { name: 'MiniDB', students: [] };
     return {
       classId,
@@ -1032,7 +1202,11 @@ async function mpExecuteBatchExport() {
               isHtml: false,
               miniDbRecord: window.DeMiniDb ? DeMiniDb.getActiveRecordDict() : null
             });
-            const singleTypstTitle = `${gClassClean}_${(s.fullName || s.lastName || 'student').replace(/[/\\?%*:|"<>]/g, '_')}_${docNameClean}`;
+            const schedIdxRaw = s && s._scheduleValues && s._scheduleValues.index
+              ? String(s._scheduleValues.index).trim()
+              : '';
+            const schedPrefix = schedIdxRaw ? `${schedIdxRaw.padStart(2, '0')}_` : '';
+            const singleTypstTitle = `${schedPrefix}${gClassClean}_${(s.fullName || s.lastName || 'student').replace(/[/\\?%*:|"<>]/g, '_')}_${docNameClean}`;
             const pdfBytes = await TypstService.compileToPdf(studentTypst, { title: singleTypstTitle });
             const filename = `${singleTypstTitle}.pdf`;
             const blob = new Blob([pdfBytes], { type: 'application/pdf' });

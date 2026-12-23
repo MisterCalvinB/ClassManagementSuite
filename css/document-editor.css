@@ -5322,6 +5322,43 @@ body.de-resizing-panel {
   background: #fef3c7;
 }
 
+.mp-schedule-tags-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.mp-schedule-tags-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #555555;
+  margin-right: 2px;
+}
+
+.mp-schedule-tag-chip {
+  padding: 2px 7px;
+  background: #f5f5f0;
+  border: 1.5px solid #333333;
+  border-radius: 5px;
+  box-shadow: 1.5px 1.5px 0 #555555;
+  color: #222222;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.7rem;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.mp-schedule-tag-chip:hover {
+  background: #e2c96e;
+  transform: translate(-1px, -1px);
+}
+
+.mp-schedule-tag-chip:active {
+  transform: translate(0, 0);
+}
+
 /* ── Image Context Menu ── */
 .de-img-ctx-menu {
   position: fixed;

@@ -189,7 +189,12 @@
       var classAvgNet = summary ? summary.averages.net : 0;
       var classMedNet = _median(classNets);
       var classAvgPicks = summary ? summary.averages.picks : 0;
-      var stuGrade = typeof calculateStudentProvisionalGrade === 'function' ? calculateStudentProvisionalGrade(stuRow) : null;
+      var stuDetails = typeof calculateStudentProvisionalGradeDetails === 'function' ? calculateStudentProvisionalGradeDetails(stuRow) : null;
+      var stuEff = (stuDetails && window.PtGradingScale && typeof PtGradingScale.getEffectiveGradeResult === 'function')
+        ? PtGradingScale.getEffectiveGradeResult(stuDetails, null, { groupId: currentGroupId })
+        : null;
+      var stuGrade = stuEff ? stuEff.displayGrade : (typeof calculateStudentProvisionalGrade === 'function' ? calculateStudentProvisionalGrade(stuRow) : null);
+      var stuRawGrade = stuEff ? stuEff.rawGrade : stuGrade;
       var stuBadges = _collectTopBadges([stuRow], 1);
 
       var stuSessionNets = [];
@@ -224,6 +229,8 @@
         badgePositive: stuRow.badgePositive || 0,
         badgeNegative: stuRow.badgeNegative || 0,
         provisionalGrade: stuGrade,
+        rawProvisionalGrade: stuRawGrade,
+        gradeScaleSource: stuEff ? stuEff.source : 'raw',
         classAvgGrade: summary ? summary.averages.provisionalGrade : null,
         trendDir: trendDir,
         topPositiveBadges: stuBadges.positive,
