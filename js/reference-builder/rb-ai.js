@@ -29,7 +29,8 @@
   function _formatTypeSchemaHint(typeDef) {
     if (!typeDef || !Array.isArray(typeDef.fields) || !typeDef.fields.length) return '';
     return typeDef.id + ':{' + typeDef.fields.map(function (f) {
-      return '"' + f.key + '":' + _describeFieldSchema(f);
+      var lbl = f.defaultLabel ? (' /* ' + f.defaultLabel + ' */') : '';
+      return '"' + f.key + '":' + _describeFieldSchema(f) + lbl;
     }).join(', ') + '}';
   }
 
@@ -89,30 +90,125 @@
 
     if (depth !== 'structure') {
       var src = (raw && raw.data && typeof raw.data === 'object') ? raw.data : (raw || {});
-      (typeDef.fields || []).forEach(function (f) {
-        if (src[f.key] === undefined) return;
+      var fields = Array.isArray(typeDef.fields) ? typeDef.fields : [];
+      var matchedSrcKeys = { id: true, type: true, typeId: true, title: true, data: true };
+
+      function _assignFieldValue(f, val) {
+        if (val === undefined || val === null) return false;
         if (f.kind === 'list') {
-          if (Array.isArray(src[f.key])) data[f.key] = src[f.key].map(String).filter(Boolean);
-        } else if (f.kind === 'keyvalue') {
-          if (Array.isArray(src[f.key])) {
-            data[f.key] = src[f.key].map(function (p) {
+          if (Array.isArray(val)) {
+            var arr = val.map(String).map(function (s) { return s.trim(); }).filter(Boolean);
+            if (!arr.length) return false;
+            data[f.key] = arr;
+            return true;
+          }
+          if (typeof val === 'string' && val.trim()) {
+            var lines = val.split(/\r?\n/).map(function (s) { return s.replace(/^[-*•\d.)\s]+/, '').trim(); }).filter(Boolean);
+            if (!lines.length) return false;
+            data[f.key] = lines;
+            return true;
+          }
+          return false;
+        }
+        if (f.kind === 'keyvalue') {
+          if (Array.isArray(val) && val.length) {
+            data[f.key] = val.map(function (p) {
               return { left: String((p && (p.left || p.key || p.prompt)) || ''), right: String((p && (p.right || p.value || p.analysis)) || '') };
             });
+            return true;
           }
-        } else if (f.kind === 'table') {
-          if (src[f.key] && Array.isArray(src[f.key].headers) && Array.isArray(src[f.key].rows)) {
+          return false;
+        }
+        if (f.kind === 'table') {
+          if (val && Array.isArray(val.headers) && Array.isArray(val.rows)) {
             data[f.key] = {
-              headers: src[f.key].headers.map(String),
-              rows: src[f.key].rows.map(function (r) { return Array.isArray(r) ? r.map(String) : []; })
+              headers: val.headers.map(String),
+              rows: val.rows.map(function (r) { return Array.isArray(r) ? r.map(String) : []; })
             };
+            return true;
           }
-        } else {
-          data[f.key] = String(src[f.key] || '');
+          return false;
+        }
+        if (typeof val === 'string') {
+          if (!val.trim()) return false;
+          data[f.key] = val;
+          return true;
+        }
+        if (typeof val === 'number' || typeof val === 'boolean') {
+          data[f.key] = String(val);
+          return true;
+        }
+        if (Array.isArray(val)) {
+          var joined = val.map(function (x) { return typeof x === 'object' && x !== null ? JSON.stringify(x) : String(x); }).filter(Boolean).join('\n');
+          if (!joined.trim()) return false;
+          data[f.key] = joined;
+          return true;
+        }
+        return false;
+      }
+
+      // Pass 1: exact key match
+      fields.forEach(function (f) {
+        if (src[f.key] !== undefined && _assignFieldValue(f, src[f.key])) {
+          matchedSrcKeys[f.key] = true;
         }
       });
-      if (!data.body && src.content && typeof src.content === 'string') {
+
+      // Pass 2: case-insensitive match by field defaultLabel or normalized key (for custom types)
+      var srcKeys = Object.keys(src);
+      fields.forEach(function (f) {
+        if (matchedSrcKeys[f.key]) return;
+        var normLabel = String(f.defaultLabel || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
+        if (!normLabel) return;
+        for (var i = 0; i < srcKeys.length; i++) {
+          var sk = srcKeys[i];
+          if (matchedSrcKeys[sk]) continue;
+          var normSk = sk.toLowerCase().replace(/[^a-z0-9]+/g, '');
+          if (normSk === normLabel || normLabel.indexOf(normSk) === 0 || normSk.indexOf(normLabel) === 0) {
+            if (_assignFieldValue(f, src[sk])) {
+              matchedSrcKeys[sk] = true;
+              break;
+            }
+          }
+        }
+      });
+
+      // Pass 3: fallback common text keys -> primary text/richtext field if still empty
+      var primaryTextField = fields.find(function (f) {
+        return (f.kind === 'richtext' || f.kind === 'code_richtext' || f.kind === 'text') && !String(data[f.key] || '').trim();
+      });
+      if (primaryTextField) {
+        var fallbackKeys = ['body', 'content', 'text', 'explanation', 'description', 'summary', 'definition', 'answer', 'value', 'output', 'details', 'notes'];
+        var filled = false;
+        for (var fi = 0; fi < fallbackKeys.length; fi++) {
+          var fk = fallbackKeys[fi];
+          if (!matchedSrcKeys[fk] && src[fk] !== undefined && _assignFieldValue(primaryTextField, src[fk])) {
+            matchedSrcKeys[fk] = true;
+            filled = true;
+            break;
+          }
+        }
+        // Pass 4: any remaining unmatched non-empty string in src (never silently drop AI output)
+        if (!filled) {
+          for (var ui = 0; ui < srcKeys.length; ui++) {
+            var uk = srcKeys[ui];
+            if (matchedSrcKeys[uk] || uk === 'mode' || uk === 'css') continue;
+            if (typeof src[uk] === 'string' && src[uk].trim()) {
+              if (_assignFieldValue(primaryTextField, src[uk])) {
+                matchedSrcKeys[uk] = true;
+                break;
+              }
+            }
+          }
+        }
+      }
+
+      if (!fields.length && typeof src.body === 'string') {
+        data.body = src.body;
+      } else if (!fields.length && typeof src.content === 'string') {
         data.body = src.content;
       }
+
       if (typeDef.id === 'custom_block') {
         var modeVal = String(data.mode || '').trim().toLowerCase();
         if (modeVal !== 'html' && modeVal !== 'markdown') {
@@ -333,20 +429,26 @@
           var liveCustomTypes = _getCustomTypes();
           var iType = values.itemType || 'definition';
           var iDef = global.RbItemTypes.getTypeById(iType, liveCustomTypes);
-          var customSchemaHint = '';
-          if (iDef && iDef.isCustom) {
-            customSchemaHint = ' Custom type "' + iType + '" (' + (iDef.defaultName || iType) + ') data keys: ' + _formatTypeSchemaHint(iDef) + '.';
-          } else if (iType === 'custom_block') {
-            customSchemaHint = ' For "custom_block", set data.mode to "markdown" or "html", put the content in data.body, and optional scoped styles in data.css.';
+          var blockSchemaLine = '';
+          if (iDef && Array.isArray(iDef.fields) && iDef.fields.length) {
+            blockSchemaLine = 'Return JSON object { "typeId": "' + iType + '", "title": string, "data": { ' + iDef.fields.map(function (f) {
+              var lbl = f.defaultLabel ? (' (' + f.defaultLabel + ')') : '';
+              return '"' + f.key + '": ' + _describeFieldSchema(f) + lbl;
+            }).join(', ') + ' } }.';
+          } else {
+            blockSchemaLine = 'Return JSON object { "typeId": "' + iType + '", "title": string, "data": object }.';
+          }
+          if (iType === 'custom_block') {
+            blockSchemaLine += ' Set data.mode to "markdown" or "html", put the content in data.body, and optional scoped styles in data.css.';
           }
           var userPromptBlock = [
-            'Generate 1 reference item of typeId "' + iType + '" in ' + langName + ' on topic: "' + (values.topic || 'Concept') + '".',
+            'Generate 1 reference item of typeId "' + iType + '" (' + ((iDef && iDef.defaultName) || iType) + ') in ' + langName + ' on topic: "' + (values.topic || 'Concept') + '".',
             values.level ? ('Target level: ' + values.level) : '',
             ctxLines.length ? ('Context:\n' + ctxLines.join('\n')) : '',
             trimmedSource ? ('Notes (ground content strictly in these notes):\n"""\n' + trimmedSource + '\n"""') : '',
             isStructure
               ? 'STRUCTURE ONLY: Return JSON object { "typeId": "' + iType + '", "title": string }. Leave data empty.'
-              : 'Return JSON object { "typeId": "' + iType + '", "title": string, "data": object } where data matches the type (e.g. definition:{term,body}, rule:{body,exceptions:[]}, example:{body,pairs:[{left,right}]}, procedure:{steps:[],body}, table:{table:{headers:[],rows:[[]]},caption}, tip/warning/summary:{body}, custom_block:{mode:"markdown"|"html",body,css}).' + customSchemaHint
+              : blockSchemaLine
           ].filter(Boolean).join('\n');
           return { systemPrompt: systemPrompt, userPrompt: userPromptBlock, expectObject: true, maxNewTokens: isStructure ? 200 : 750, truncationNotice: truncNotice };
         }
@@ -376,7 +478,7 @@
         if (mode === 'block') {
           var rawItem = Array.isArray(data.items) ? data.items[0] : (Array.isArray(data.modules) ? data.modules[0] : data);
           if (!rawItem || typeof rawItem !== 'object') return null;
-          if (values.itemType && !rawItem.typeId && !rawItem.type) rawItem.typeId = values.itemType;
+          if (values.itemType) rawItem.typeId = values.itemType;
           return { mode: 'block', depth: depth, items: [_buildItemFromAi(rawItem, depth, customTypes)] };
         }
         var rawItems = Array.isArray(data.items) ? data.items : (Array.isArray(data.modules) ? data.modules : []);

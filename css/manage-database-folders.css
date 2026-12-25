@@ -1,0 +1,454 @@
+/* ================================================================
+   MANAGE DATABASE — SUBFOLDERS & CATEGORISATION BAR
+   Light Neobrutalist styling (warm canvas, charcoal borders,
+   solid offset shadows, muted palette, SVG-only icons)
+   ================================================================ */
+
+.mdb-catalog-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  background: #f5f5f0;
+  border: 2px solid #333333;
+  border-radius: 8px;
+  box-shadow: 2px 2px 0 #555555;
+}
+
+.mdb-catalog-bar.hidden {
+  display: none !important;
+}
+
+.mdb-catalog-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mdb-cat-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 26px;
+  padding: 0 7px;
+  background: #ffffff;
+  border: 1.5px solid #333333;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+
+.mdb-cat-toggle-btn:hover {
+  background: #ecece4;
+}
+
+.mdb-cat-chev {
+  transition: transform 0.15s ease;
+  transform: rotate(0deg);
+}
+
+.mdb-cat-chev.collapsed {
+  transform: rotate(-90deg);
+}
+
+.mdb-breadcrumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: 1;
+  min-width: 120px;
+}
+
+.mdb-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px;
+  background: #ffffff;
+  color: #333333;
+  border: 1.5px solid #333333;
+  border-radius: 5px;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+
+.mdb-crumb:hover {
+  background: #e9e9e0;
+}
+
+.mdb-crumb.active {
+  background: #333333;
+  color: #ffffff;
+}
+
+.mdb-crumb.active .btn-icon {
+  filter: brightness(0) invert(1);
+}
+
+.mdb-crumb-sep {
+  color: #777777;
+  font-weight: 700;
+  font-size: 0.78rem;
+  user-select: none;
+}
+
+.mdb-catalog-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mdb-cat-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px;
+  background: #ffffff;
+  color: #333333;
+  border: 1.5px solid #333333;
+  border-radius: 5px;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 1.5px 1.5px 0 #555555;
+  transition: transform 0.12s ease;
+}
+
+.mdb-cat-btn:hover {
+  transform: translate(-1px, -1px);
+  background: #fefce8;
+}
+
+.mdb-cat-btn.active {
+  background: #e2c96e;
+  color: #222222;
+}
+
+.mdb-cat-clear {
+  background: #f5e6e6;
+}
+
+.mdb-catalog-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed #bdbdb2;
+}
+
+.mdb-pill-search-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1;
+  min-width: 170px;
+  max-width: 280px;
+  height: 28px;
+  padding: 0 8px;
+  background: #ffffff;
+  border: 1.5px solid #333333;
+  border-radius: 5px;
+}
+
+.mdb-pill-search {
+  border: none;
+  outline: none;
+  background: transparent;
+  width: 100%;
+  font-family: inherit;
+  font-size: 0.78rem;
+  color: #222222;
+}
+
+.mdb-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 9px;
+  background: #ffffff;
+  color: #333333;
+  border: 1.5px solid #333333;
+  border-radius: 5px;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mdb-filter-chip.active {
+  background: #e2c96e;
+  color: #222222;
+  box-shadow: 1.5px 1.5px 0 #555555;
+}
+
+.mdb-filter-select {
+  height: 28px;
+  padding: 0 7px;
+  background: #ffffff;
+  color: #333333;
+  border: 1.5px solid #333333;
+  border-radius: 5px;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  max-width: 165px;
+}
+
+/* ── Folder pills & enhanced file pills ────────────────────── */
+
+.mdb-select-all-pill {
+  padding: 3px 10px;
+  border-radius: 20px;
+  border: 1.5px dashed #888888;
+  background: #ffffff;
+  color: #555555;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+}
+
+.mdb-select-all-pill.active {
+  border-style: solid;
+  border-color: #333333;
+  background: #333333;
+  color: #ffffff;
+}
+
+.folder-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  border: 2px solid #333333;
+  background: #efefe7;
+  color: #222222;
+  font-size: 0.79rem;
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+  box-shadow: 2px 2px 0 #555555;
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+
+.folder-pill:hover {
+  transform: translate(-1px, -1px);
+  background: #e9e9dc;
+}
+
+.folder-pill.has-color {
+  border-left: 6px solid var(--mdb-accent-color, #5b8fcc);
+}
+
+.folder-pill-cnt {
+  font-size: 0.68rem;
+  font-weight: 800;
+  background: #333333;
+  color: #ffffff;
+  border-radius: 10px;
+  padding: 0 6px;
+}
+
+.file-pill.has-color {
+  border-left: 5px solid var(--mdb-accent-color, #5b8fcc);
+}
+
+.file-pill.is-dragging {
+  opacity: 0.5;
+}
+
+.drop-over {
+  outline: 2px dashed #5b8fcc !important;
+  outline-offset: 2px;
+  background: #e8f1fa !important;
+}
+
+.pill-pin-icon {
+  width: 11px;
+  height: 11px;
+  opacity: 0.85;
+  flex-shrink: 0;
+}
+
+.pill-folder-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #efefe7;
+  color: #444444;
+  border: 1px solid #bdbdb2;
+}
+
+.pill-folder-badge .btn-icon {
+  width: 10px;
+  height: 10px;
+}
+
+.pill-meta-badge {
+  font-size: 0.64rem;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid rgba(51, 51, 51, 0.25);
+  line-height: 1.25;
+}
+
+.pill-lang-badge {
+  background: #e6eef8;
+  color: #294c73;
+}
+
+.pill-cefr-badge {
+  background: #e6f4ec;
+  color: #23593b;
+}
+
+.pill-tag-badge {
+  background: #f3effa;
+  color: #493870;
+}
+
+.pill-tag-more {
+  background: #eeeeee;
+  color: #555555;
+}
+
+.file-pill.pill-active .pill-folder-badge,
+.file-pill.pill-active .pill-meta-badge {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.mdb-empty-pills {
+  color: #888888;
+  font-size: 0.82rem;
+  font-style: italic;
+  padding: 4px 2px;
+}
+
+/* ── Color swatches & File Properties Modal ────────────────── */
+
+.mdb-swatch-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mdb-swatch-row-sm {
+  padding: 4px 10px 6px;
+  gap: 5px;
+}
+
+.mdb-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  border: 2px solid #333333;
+  cursor: pointer;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease;
+}
+
+.mdb-swatch:hover {
+  transform: scale(1.1);
+}
+
+.mdb-swatch.active {
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #333333;
+}
+
+.mdb-swatch-none {
+  background: #ffffff;
+}
+
+.mdb-tag-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.mdb-tag-suggest-btn {
+  padding: 2px 7px;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: #f5f5f0;
+  color: #333333;
+  border: 1.5px solid #333333;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.mdb-tag-suggest-btn:hover {
+  background: #e2c96e;
+}
+
+.mdb-fm-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+/* ── Live summary pills ────────────────────────────────────── */
+
+.mdb-catalog-summary {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-left: auto;
+}
+
+.mdb-sum-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 12px;
+  border: 1.5px solid #333333;
+  background: #ffffff;
+  color: #333333;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.mdb-sum-match {
+  background: #e2c96e;
+  color: #222222;
+}
+
+.mdb-sum-sel {
+  background: #333333;
+  color: #ffffff;
+}
+
+.mdb-sum-items {
+  background: #e6f4ec;
+  color: #23593b;
+}

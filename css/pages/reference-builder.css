@@ -950,3 +950,9 @@ body {
   word-break: break-word;
   overflow-x: auto;
 }
+
+.rb-workspace-jump-highlight {
+  outline: 3px solid var(--rb-amber, #e2c96e);
+  outline-offset: 2px;
+  transition: outline-color 0.2s ease;
+}

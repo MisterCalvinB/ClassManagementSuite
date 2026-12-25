@@ -62,6 +62,7 @@
     const S = {
       typeKey: null,
       files: [], // [{name, varName, records:[]}]
+      folders: [], // ['B2', 'B2/Travel', ...]
       counts: {}, // {typeKey: fileCount}
       schema: [], // [{key, type, isLong, longArray, uniqueVals, useSelect}]
       sortField: null,
@@ -1013,6 +1014,88 @@
       initHamburger();
       initRowContextMenu();
       initFilePillContextMenu();
+      if (window.MdbCatalogMeta && typeof window.MdbCatalogMeta.load === 'function') {
+        window.MdbCatalogMeta.load().then(() => { if (S.typeKey) renderFilePills(); }).catch(() => {});
+      }
+      if (window.MdbFoldersUI && typeof window.MdbFoldersUI.registerContext === 'function') {
+        window.MdbFoldersUI.registerContext(() => {
+          const def = S.typeKey ? getTypeDef(S.typeKey) : null;
+          return {
+            typeKey: S.typeKey,
+            target: def ? def.target : null,
+            isFileLibrary: Boolean(def && def.isFileLibrary),
+            files: S.files,
+            folders: S.folders,
+            srcSet: (S.filters['_srcMulti'] instanceof Set) ? S.filters['_srcMulti'] : null,
+            formatFileMtime,
+            formatFileMtimeFull,
+            renderFilePills,
+            onFileMoved: (oldRel, newRel) => {
+              const idx = S.files.findIndex(f => f.name === oldRel);
+              if (idx !== -1) S.files[idx].name = newRel;
+              delete typeCache[S.typeKey];
+              if (_gsc[S.typeKey] && Object.prototype.hasOwnProperty.call(_gsc[S.typeKey], oldRel)) {
+                _gsc[S.typeKey][newRel] = _gsc[S.typeKey][oldRel];
+                delete _gsc[S.typeKey][oldRel];
+              }
+              if (S.filters['_srcMulti'] instanceof Set && S.filters['_srcMulti'].has(oldRel)) {
+                S.filters['_srcMulti'].delete(oldRel);
+                S.filters['_srcMulti'].add(newRel);
+              }
+              renderFilterBar();
+              renderTable();
+              broadcastDatabaseChange(S.typeKey, newRel, 'rename');
+            },
+            onFolderRenamed: (oldFolder, newFolder) => {
+              const oldPrefix = oldFolder + '/';
+              S.folders = (S.folders || []).map(f => f === oldFolder ? newFolder : (f.startsWith(oldPrefix) ? newFolder + f.slice(oldFolder.length) : f));
+              S.files.forEach(f => {
+                if (f.name.startsWith(oldPrefix)) {
+                  const oldRel = f.name;
+                  const newRel = newFolder + oldRel.slice(oldFolder.length);
+                  f.name = newRel;
+                  if (_gsc[S.typeKey] && Object.prototype.hasOwnProperty.call(_gsc[S.typeKey], oldRel)) {
+                    _gsc[S.typeKey][newRel] = _gsc[S.typeKey][oldRel];
+                    delete _gsc[S.typeKey][oldRel];
+                  }
+                  if (S.filters['_srcMulti'] instanceof Set && S.filters['_srcMulti'].has(oldRel)) {
+                    S.filters['_srcMulti'].delete(oldRel);
+                    S.filters['_srcMulti'].add(newRel);
+                  }
+                }
+              });
+              delete typeCache[S.typeKey];
+              renderFilterBar();
+              renderTable();
+              broadcastDatabaseChange(S.typeKey, newFolder, 'rename');
+            },
+            onFolderDeleted: (deletedFolder) => {
+              const delPrefix = deletedFolder + '/';
+              S.folders = (S.folders || []).filter(f => f !== deletedFolder && !f.startsWith(delPrefix));
+              const keepFiles = [];
+              S.files.forEach((f, idx) => {
+                if (f.name.startsWith(delPrefix)) {
+                  if (_gsc[S.typeKey]) delete _gsc[S.typeKey][f.name];
+                  if (S.filters['_srcMulti'] instanceof Set) S.filters['_srcMulti'].delete(f.name);
+                  S.batchSel = new Set([...S.batchSel].filter(k => !k.startsWith(`${idx}:`)));
+                } else {
+                  keepFiles.push(f);
+                }
+              });
+              S.files = keepFiles;
+              delete typeCache[S.typeKey];
+              S.counts[S.typeKey] = S.files.length;
+              updateSidebarCount(S.typeKey);
+              S.schema = buildSchema(getAllRecords());
+              renderAll();
+              broadcastDatabaseChange(S.typeKey, deletedFolder, 'delete');
+            }
+          };
+        });
+        if (typeof window.MdbFoldersUI.initGlobalEvents === 'function') {
+          window.MdbFoldersUI.initGlobalEvents();
+        }
+      }
       initDataChangedSync();
       if (window.applyTranslations) applyTranslations();
       renderSidebar();
@@ -1295,6 +1378,18 @@
       }
 
       const prevLoaded = typeCache[key] || [];
+      S.folders = [];
+      if (typeof Desktop.listByPath === 'function') {
+        try {
+          const dirRes = await Desktop.listByPath(def.target, '', { extensions: ['.js', '.json'], recursive: true, includeDirectories: true });
+          if (dirRes && dirRes.ok && Array.isArray(dirRes.files)) {
+            S.folders = dirRes.files
+              .filter(entry => entry && entry.isDirectory)
+              .map(entry => String(entry.relativePath || entry.filename || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, ''))
+              .filter(Boolean);
+          }
+        } catch (_) {}
+      }
       if (_gsc[key] !== undefined) {
         // Cache has the file list — skip listFiles IPC entirely.
         // Files stay pending so the user still picks which ones to view,
@@ -1305,7 +1400,7 @@
           return prev || { name, varName: null, records: [], status: 'pending', size: 0, mtimeMs: Number(cached?.mtimeMs) || 0 };
         });
       } else {
-        // Cache not yet warm — fall back to listFiles IPC
+        // Cache not yet warm — fall back to listFiles IPC (now recursive for DB targets)
         const listResult = await Desktop.listFiles(def.target, { extensions: ['.js', '.json'] });
         let listEntries = _normalizeFileList(listResult);
         if (key === 'criteria') {
@@ -1328,7 +1423,7 @@
           }
         }
         const freshFiles = listEntries.map(fi => {
-          const name = typeof fi === 'string' ? fi : fi.filename;
+          const name = String(typeof fi === 'string' ? fi : (fi.relativePath || fi.filename)).replace(/\\/g, '/');
           const size = (typeof fi === 'object' && fi) ? (fi.size || 0) : 0;
           const mtimeMs = (typeof fi === 'object' && fi) ? (Number(fi.mtimeMs) || 0) : 0;
           return { name, varName: null, records: [], status: 'pending', size, mtimeMs };
@@ -2080,6 +2175,24 @@
 
     function renderFilePills() {
       const row = $('pills-row');
+      const bar = $('mdb-catalog-bar');
+      const def = S.typeKey ? getTypeDef(S.typeKey) : null;
+      if (window.MdbFoldersUI && typeof window.MdbFoldersUI.renderCatalogBar === 'function' && def && !def.isFileLibrary) {
+        const ctx = {
+          typeKey: S.typeKey,
+          target: def.target,
+          isFileLibrary: Boolean(def.isFileLibrary),
+          files: S.files,
+          folders: S.folders,
+          srcSet: (S.filters['_srcMulti'] instanceof Set) ? S.filters['_srcMulti'] : null,
+          formatFileMtime,
+          formatFileMtimeFull
+        };
+        window.MdbFoldersUI.renderCatalogBar(bar, ctx);
+        window.MdbFoldersUI.renderSubfolderAndFilePills(row, ctx);
+        return;
+      }
+      if (bar) bar.classList.add('hidden');
       if (!S.files.length) {
         row.innerHTML = `<span style="color:#bbb;font-size:0.82rem">${t('mdbNoFilesFound')}</span>`;
         return;
@@ -4071,6 +4184,57 @@
         }
       });
 
+      $('rcm-translate')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!_rcmTarget || !window.TranslateModal || typeof window.TranslateModal.open !== 'function') return;
+        const { fi, ri, fieldKey } = _rcmTarget;
+        closeRowContextMenu();
+        const file = S.files && S.files[fi];
+        const rec = file && file.records && file.records[ri];
+        if (!rec) return;
+        const primaryKeys = [fieldKey, 'word', 'term', 'sentence', 'question', 'title', 'name', 'english', 'french'].filter(Boolean);
+        let targetKey = primaryKeys.find((k) => rec[k] !== undefined && rec[k] !== null && String(rec[k]).trim() !== '');
+        if (!targetKey) targetKey = Object.keys(rec).find((k) => typeof rec[k] === 'string' && rec[k].trim() !== '' && k !== 'id' && k !== 'uuid');
+        const text = targetKey ? String(rec[targetKey]).trim() : '';
+        const _t = (k, fb) => (window.i18n && typeof window.i18n.t === 'function' && window.i18n.t(k) !== k) ? window.i18n.t(k) : fb;
+        window.TranslateModal.open({
+          text,
+          title: _t('trBtnLabel', 'Translate'),
+          actions: [
+            {
+              id: 'mdb-replace-field',
+              label: _t('trReplaceField', 'Replace Field'),
+              icon: '../assets/icons/edit-word.svg',
+              onClick: async function (translated, _meta, closeFn) {
+                if (targetKey) {
+                  rec[targetKey] = translated;
+                  await saveFile(fi);
+                  if (typeof renderAll === 'function') renderAll();
+                }
+                if (typeof closeFn === 'function') closeFn();
+              }
+            },
+            {
+              id: 'mdb-duplicate-row',
+              label: _t('trDuplicateRow', 'Duplicate Row'),
+              icon: '../assets/icons/duplicate.svg',
+              className: 'cmt-tr-btn-green',
+              onClick: async function (translated, _meta, closeFn) {
+                const clone = Object.assign({}, rec);
+                delete clone.id;
+                delete clone.uuid;
+                if (targetKey) clone[targetKey] = translated;
+                if (typeof ensureRecordId === 'function') ensureRecordId(S.typeKey, clone, null);
+                file.records.splice(ri + 1, 0, clone);
+                await saveFile(fi);
+                if (typeof renderAll === 'function') renderAll();
+                if (typeof closeFn === 'function') closeFn();
+              }
+            }
+          ]
+        });
+      });
+
       $('rcm-toggle-expand')?.addEventListener('click', (e) => {
         e.stopPropagation();
         if (_rcmTarget) {
@@ -4210,6 +4374,11 @@
       if (dlBtn) dlBtn.style.display = file.status === 'loaded' ? '' : 'none';
       const delBtn = $('fpcm-delete');
       if (delBtn) delBtn.style.display = file.status !== 'loading' ? '' : 'none';
+      const pinLbl = $('fpcm-pin-label');
+      if (pinLbl && window.MdbCatalogMeta && S.typeKey) {
+        const fm = window.MdbCatalogMeta.getFileMeta(S.typeKey, file.name);
+        pinLbl.textContent = fm.pinned ? (t('mdbCtxUnpin') || 'Unpin') : (t('mdbCtxPin') || 'Pin');
+      }
 
       menu.classList.remove('hidden');
       menu.style.visibility = 'hidden';
@@ -4242,6 +4411,28 @@
       const menu = $('file-pill-context-menu');
       if (!menu || menu._initDone) return;
       menu._initDone = true;
+
+      $('fpcm-meta')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (_fpcmTargetFi !== null) {
+          const fi = _fpcmTargetFi;
+          closeFilePillContextMenu();
+          if (window.MdbFoldersUI && typeof window.MdbFoldersUI.openFileMetaModal === 'function') {
+            window.MdbFoldersUI.openFileMetaModal(fi);
+          }
+        }
+      });
+
+      $('fpcm-pin')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (_fpcmTargetFi !== null) {
+          const fi = _fpcmTargetFi;
+          closeFilePillContextMenu();
+          if (window.MdbFoldersUI && typeof window.MdbFoldersUI.togglePin === 'function') {
+            window.MdbFoldersUI.togglePin(fi);
+          }
+        }
+      });
 
       $('fpcm-rename')?.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -5851,16 +6042,40 @@
         }
         html += `</div>`;
 
-        // Wordbank multi-line / comma-separated tab (hidden by default, wordbanks only)
+        // Wordbank multi-line / separated tab (hidden by default, wordbanks only)
         if (isWordbanks) {
+          const sepOptionsHtml = (window.MdbWordListParser && typeof window.MdbWordListParser.buildSeparatorOptionsHtml === 'function')
+            ? window.MdbWordListParser.buildSeparatorOptionsHtml('auto', t)
+            : `<option value="auto" selected>${esc(t('mdbSepAuto', 'Auto (lines, commas, ;)'))}</option>
+               <option value="newline">${esc(t('mdbSepNewline', 'New line'))}</option>
+               <option value="comma">${esc(t('mdbSepComma', 'Comma (,)'))}</option>
+               <option value="semicolon">${esc(t('mdbSepSemicolon', 'Semicolon (;)'))}</option>
+               <option value="space">${esc(t('mdbSepSpace', 'Space'))}</option>
+               <option value="all">${esc(t('mdbSepAll', 'All (lines, , ; space)'))}</option>
+               <option value="custom">${esc(t('mdbSepCustom', 'Custom...'))}</option>`;
           html += `<div id="tab-lines-content" class="hidden">
       <div class="form-field">
         <div class="mdb-word-lines-hd">
-          <label class="form-lbl" for="ff-_wordLines">${t('mdbWordLinesLabel', 'Words (one per line or comma-separated)')}</label>
+          <label class="form-lbl" for="ff-_wordLines">${t('mdbWordLinesLabel', 'Words (one per line, comma, semicolon, or space-separated)')}</label>
           <span id="word-lines-count" class="mdb-word-lines-count">${t('mdbWordLinesCount', '{count} words').replace('{count}', '0')}</span>
         </div>
-        <textarea id="ff-_wordLines" rows="10" data-mdb-input="word-lines" placeholder="${esc(t('mdbWordLinesPlaceholder', 'apple\nbanana\ncherry\n\nor: apple, banana, cherry'))}"></textarea>
-        <div class="form-hint">${t('mdbHintWordLines', 'Enter one word per line or separate words with commas (auto-detected). Empty entries are ignored and whitespace is trimmed.')}</div>
+        <div class="mdb-wl-toolbar">
+          <div class="mdb-wl-sep-row">
+            <label class="mdb-wl-inline-lbl" for="ff-_wordLinesSep">${esc(t('mdbSepLabel', 'Separator'))}</label>
+            <select id="ff-_wordLinesSep" class="mdb-wl-sep-select" data-mdb-change="word-lines-sep">${sepOptionsHtml}</select>
+            <input type="text" id="ff-_wordLinesCustomSep" class="mdb-wl-custom-sep hidden" data-mdb-input="word-lines-custom-sep" placeholder="${esc(t('mdbSepCustomPlaceholder', 'e.g. |'))}" maxlength="12" />
+          </div>
+          <div class="mdb-wl-url-row">
+            <input type="url" id="ff-_wordLinesUrl" class="mdb-wl-url-input" placeholder="${esc(t('mdbUrlPlaceholder', 'https://example.com/article'))}" />
+            <button type="button" id="ff-_wordLinesFetchBtn" class="btn btn-secondary btn-sm mdb-wl-fetch-btn" data-mdb-action="word-lines-fetch-url">
+              <img src="../assets/icons/globe.svg" class="btn-icon btn-icon-xs" alt="" />
+              <span>${esc(t('mdbUrlFetchBtn', 'Read URL'))}</span>
+            </button>
+          </div>
+          <div id="ff-_wordLinesUrlStatus" class="mdb-wl-url-status hidden"></div>
+        </div>
+        <textarea id="ff-_wordLines" rows="10" data-mdb-input="word-lines" placeholder="${esc(t('mdbWordLinesPlaceholder', 'apple\nbanana\ncherry\n\nor: apple, banana, cherry\nor: apple banana cherry'))}"></textarea>
+        <div class="form-hint">${t('mdbHintWordLines', 'Choose a separator above (including space or custom) or read words from a website URL. Empty entries are ignored and whitespace is trimmed.')}</div>
       </div>
       <label class="mdb-word-lines-dedup">
         <input type="checkbox" id="ff-_wordLinesSkipDup" checked />
@@ -5904,13 +6119,89 @@
       return html;
     }
 
+    function getWordLinesSeparatorOptions() {
+      const sepEl = $('ff-_wordLinesSep');
+      const customEl = $('ff-_wordLinesCustomSep');
+      return {
+        separator: sepEl ? sepEl.value : 'auto',
+        customSeparator: customEl ? customEl.value : ''
+      };
+    }
+
+    function syncWordLinesCustomSepUi() {
+      const sepEl = $('ff-_wordLinesSep');
+      const customEl = $('ff-_wordLinesCustomSep');
+      if (customEl) customEl.classList.toggle('hidden', !sepEl || sepEl.value !== 'custom');
+    }
+
     function parseWordLinesInput(rawText) {
+      const sepOpts = getWordLinesSeparatorOptions();
+      if (window.MdbWordListParser && typeof window.MdbWordListParser.parseWords === 'function') {
+        return window.MdbWordListParser.parseWords(rawText, sepOpts);
+      }
       const text = String(rawText || '');
       const hasNewline = /\r?\n/.test(text);
       const hasComma = text.includes(',');
       const mode = hasComma && hasNewline ? 'mixed' : hasComma ? 'comma' : 'line';
       const words = text.split(/[\r\n,]+/).map(s => s.trim()).filter(Boolean);
       return { words, mode };
+    }
+
+    async function fetchWordLinesFromUrl() {
+      const parser = window.MdbWordListParser;
+      const urlInput = $('ff-_wordLinesUrl');
+      const fetchBtn = $('ff-_wordLinesFetchBtn');
+      const statusEl = $('ff-_wordLinesUrlStatus');
+      const linesEl = $('ff-_wordLines');
+      if (!parser || !urlInput || !linesEl) return;
+
+      const setStatus = (msg, isErr) => {
+        if (!statusEl) return;
+        if (!msg) {
+          statusEl.textContent = '';
+          statusEl.classList.add('hidden');
+          statusEl.classList.remove('is-err');
+          return;
+        }
+        statusEl.textContent = msg;
+        statusEl.classList.remove('hidden');
+        statusEl.classList.toggle('is-err', Boolean(isErr));
+      };
+
+      const rawUrl = urlInput.value.trim();
+      if (!rawUrl) {
+        setStatus(t('mdbUrlErrEmpty', 'Please enter a website URL.'), true);
+        urlInput.focus();
+        return;
+      }
+
+      if (fetchBtn) fetchBtn.disabled = true;
+      setStatus(t('mdbUrlFetching', 'Reading website HTML...'), false);
+      try {
+        const res = await parser.fetchWebsiteWords(rawUrl, { minLength: 2, dedupe: true });
+        if (!res || !res.ok) {
+          const msg = (res && res.errorKey) ? t(res.errorKey, res.error) : ((res && res.error) || t('mdbUrlErrFetch', 'Failed to read website.'));
+          setStatus(msg, true);
+          return;
+        }
+        const sepOpts = getWordLinesSeparatorOptions();
+        const joined = parser.joinWords(res.words, sepOpts.separator, sepOpts.customSeparator);
+        const existing = linesEl.value.trim();
+        const glue = sepOpts.separator === 'space' ? ' '
+          : sepOpts.separator === 'comma' ? ', '
+            : sepOpts.separator === 'semicolon' ? '; '
+              : (sepOpts.separator === 'custom' && sepOpts.customSeparator) ? sepOpts.customSeparator
+                : '\n';
+        linesEl.value = existing ? (existing + glue + joined) : joined;
+        updateWordLinesCount();
+        let statusMsg = t('mdbUrlFetchedOk', 'Extracted {n} unique word(s) from page.').replace('{n}', String(res.uniqueCount));
+        if (res.title) statusMsg += ` (${res.title})`;
+        setStatus(statusMsg, false);
+      } catch (err) {
+        setStatus((err && err.message) ? err.message : String(err), true);
+      } finally {
+        if (fetchBtn) fetchBtn.disabled = false;
+      }
     }
 
     function updateWordLinesCount() {
@@ -5926,9 +6217,15 @@
       if (count > 0) {
         const modeLabel = mode === 'comma'
           ? t('mdbWordLinesModeComma', 'comma-separated')
-          : mode === 'mixed'
-            ? t('mdbWordLinesModeMixed', 'lines & commas')
-            : t('mdbWordLinesModeLine', 'per line');
+          : mode === 'semicolon'
+            ? t('mdbWordLinesModeSemicolon', 'semicolon-separated')
+            : mode === 'space'
+              ? t('mdbWordLinesModeSpace', 'space-separated')
+              : mode === 'custom'
+                ? t('mdbWordLinesModeCustom', 'custom separator')
+                : mode === 'mixed'
+                  ? t('mdbWordLinesModeMixed', 'mixed separators')
+                  : t('mdbWordLinesModeLine', 'per line');
         label += ` (${modeLabel})`;
       }
       countEl.textContent = label;
@@ -8768,6 +9065,11 @@
     function openNewFile() {
       $('nf-name').value = '';
       $('nf-err').textContent = '';
+      const nfFolder = $('nf-folder');
+      if (nfFolder && window.MdbFoldersUI && typeof window.MdbFoldersUI.populateFolderSelect === 'function') {
+        const activeFolder = window.MdbFoldersUI.getActiveFolder(S.typeKey);
+        window.MdbFoldersUI.populateFolderSelect(nfFolder, S.folders, S.files, activeFolder);
+      }
       const seedWrap = $('nf-badges-seed-wrap');
       if (seedWrap) {
         if (S.typeKey === 'badgebanks') {
@@ -8807,6 +9109,11 @@
       let name = $('nf-name').value.trim();
       if (!name) { $('nf-err').textContent = t('mdbErrEnterFileName'); return; }
       if (!name.endsWith('.js')) name += '.js';
+      const selectedFolder = String(($('nf-folder') && $('nf-folder').value) || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+      if (selectedFolder && !name.includes('/') && !name.includes('\\')) {
+        name = `${selectedFolder}/${name}`;
+      }
+      name = name.replace(/\\/g, '/');
       const def = getTypeDef(S.typeKey);
       const varName = VAR_NAME_DEFAULTS[S.typeKey] || 'customData';
 
@@ -9162,6 +9469,7 @@
       }
 
       // Remove from session state and caches
+      if (window.MdbCatalogMeta) window.MdbCatalogMeta.deleteFileMeta(S.typeKey, file.name);
       S.files.splice(fi, 1);
       delete typeCache[S.typeKey];
       if (_gsc[S.typeKey]) delete _gsc[S.typeKey][file.name];
@@ -9194,18 +9502,23 @@
         return;
       }
 
+      const slashIdx = file.name.lastIndexOf('/');
+      const parentDir = slashIdx !== -1 ? file.name.slice(0, slashIdx) : '';
+      const oldBaseName = slashIdx !== -1 ? file.name.slice(slashIdx + 1) : file.name;
+
       const rawInput = await showPrompt(
-        tFmt('mdbPromptRenameFile', { name: file.name }) || `Rename "${file.name}" to:`,
-        file.name
+        tFmt('mdbPromptRenameFile', { name: oldBaseName }) || `Rename "${oldBaseName}" to:`,
+        oldBaseName
       );
       if (rawInput === null) return;
-      let newName = String(rawInput).trim();
-      if (!newName) return;
+      let newBase = String(rawInput).trim().replace(/[\\/]/g, '-');
+      if (!newBase) return;
 
-      const oldExtMatch = file.name.match(/\.(js|json)$/i);
-      if (oldExtMatch && !/\.(js|json)$/i.test(newName)) {
-        newName += oldExtMatch[0].toLowerCase();
+      const oldExtMatch = oldBaseName.match(/\.(js|json)$/i);
+      if (oldExtMatch && !/\.(js|json)$/i.test(newBase)) {
+        newBase += oldExtMatch[0].toLowerCase();
       }
+      let newName = parentDir ? `${parentDir}/${newBase}` : newBase;
       if (newName === file.name) return;
 
       const conflict = S.files.some((f, idx) => idx !== fi && f.name.toLowerCase() === newName.toLowerCase());
@@ -9231,6 +9544,7 @@
       }
 
       file.name = newName;
+      if (window.MdbCatalogMeta) window.MdbCatalogMeta.renameFileMeta(S.typeKey, oldName, newName);
       delete typeCache[S.typeKey];
       if (_gsc[S.typeKey] && Object.prototype.hasOwnProperty.call(_gsc[S.typeKey], oldName)) {
         _gsc[S.typeKey][newName] = _gsc[S.typeKey][oldName];

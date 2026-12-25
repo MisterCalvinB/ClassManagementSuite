@@ -22021,3 +22021,80 @@ body.wfa-open #search-results {
   min-height: 0;
   overflow-y: auto;
 }
+
+/* ── Board Customise: Menus Tab (Light Neobrutalist Checklist) ── */
+.bc-menu-actions-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 10px;
+}
+
+.bc-menu-subgroup-title {
+  margin: 12px 0 6px;
+  padding-bottom: 3px;
+  border-bottom: 1.5px solid #d4d4cc;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: #444444;
+}
+
+.bc-menu-check-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.bc-menu-check-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  background: #ffffff;
+  border: 1.5px solid #333333;
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 #888888;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #222222;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.12s ease, opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.bc-menu-check-item:hover {
+  transform: translate(-1px, -1px);
+  background: #f5f5f0;
+}
+
+.bc-menu-check-item.is-hidden {
+  opacity: 0.58;
+  background: #f4f4ee;
+  box-shadow: none;
+}
+
+.bc-menu-check-item input[type="checkbox"] {
+  margin: 0;
+  width: 14px;
+  height: 14px;
+  accent-color: #5b8fcc;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.bc-menu-check-icon {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.bc-menu-check-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

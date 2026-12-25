@@ -2064,6 +2064,49 @@
       const bsEl = document.getElementById('bc-node-border-style');
       if (bsEl) bsEl.value = bc.nodeDefaultBorderStyle || 'solid';
       set('bc-node-border-color', bc.nodeDefaultBorderColor || '#111111');
+      set('bc-node-default-bg', bc.nodeDefaultBg || '#ffffff');
+      set('bc-node-default-color', bc.nodeDefaultColor || '#111111');
+
+      const noteBwUnit = bc.noteDefaultBorderWidthUnit || 'px';
+      set('bc-note-border-width-unit', noteBwUnit);
+      const rawNoteBw = bc.noteDefaultBorderWidth !== undefined ? bc.noteDefaultBorderWidth : 1;
+      set('bc-note-border-width', (typeof conPxToThicknessUnit === 'function') ? conPxToThicknessUnit(rawNoteBw, noteBwUnit) : rawNoteBw);
+      const noteBwInput = document.getElementById('bc-note-border-width');
+      if (noteBwInput) noteBwInput.dataset.lastUnit = noteBwUnit;
+      const nbsEl = document.getElementById('bc-note-border-style');
+      if (nbsEl) nbsEl.value = bc.noteDefaultBorderStyle || 'dotted';
+      set('bc-note-border-color', bc.noteDefaultBorderColor || '#cdc9c9');
+      set('bc-note-default-bg', bc.noteDefaultBg || '#fef9c3');
+      set('bc-note-default-color', bc.noteDefaultColor || '#1e1e1e');
+
+      const _syncStylePreview = (kind) => {
+        const isNode = kind === 'node';
+        const pEl = document.getElementById(isNode ? 'bc-node-font-preview' : 'bc-note-font-preview');
+        if (!pEl) return;
+        const bg = document.getElementById(isNode ? 'bc-node-default-bg' : 'bc-note-default-bg')?.value || (isNode ? '#ffffff' : '#fef9c3');
+        const col = document.getElementById(isNode ? 'bc-node-default-color' : 'bc-note-default-color')?.value || (isNode ? '#111111' : '#1e1e1e');
+        const bwRaw = parseFloat(document.getElementById(isNode ? 'bc-node-border-width' : 'bc-note-border-width')?.value);
+        const bwUnit = document.getElementById(isNode ? 'bc-node-border-width-unit' : 'bc-note-border-width-unit')?.value || 'px';
+        const bw = Number.isFinite(bwRaw) ? (typeof conThicknessUnitToPx === 'function' ? conThicknessUnitToPx(bwRaw, bwUnit) : bwRaw) : (isNode ? 2 : 1);
+        const bs = document.getElementById(isNode ? 'bc-node-border-style' : 'bc-note-border-style')?.value || (isNode ? 'solid' : 'dotted');
+        const bcCol = document.getElementById(isNode ? 'bc-node-border-color' : 'bc-note-border-color')?.value || (isNode ? '#111111' : '#cdc9c9');
+        pEl.style.background = bg;
+        pEl.style.color = col;
+        pEl.style.borderWidth = Math.max(0, bw) + 'px';
+        pEl.style.borderStyle = bs;
+        pEl.style.borderColor = bcCol;
+      };
+      ['node', 'note'].forEach(kind => {
+        _syncStylePreview(kind);
+        ['default-bg', 'default-color', 'border-width', 'border-width-unit', 'border-style', 'border-color'].forEach(suffix => {
+          const inp = document.getElementById('bc-' + kind + '-' + suffix);
+          if (inp && !inp.dataset.bcPreviewBound) {
+            inp.dataset.bcPreviewBound = '1';
+            inp.addEventListener('input', () => _syncStylePreview(kind));
+            inp.addEventListener('change', () => _syncStylePreview(kind));
+          }
+        });
+      });
       set('bc-entity-num-format', bc.entityNumberFormat || window._bcEntityNumberFormat || 'arabic');
       set('bc-entity-num-size', bc.entityNumberSize !== undefined ? bc.entityNumberSize : (window._bcEntityNumberSize || 22));
       const entBg = bc.entityNumberBg || window._bcEntityNumberBg || '#fef08a';
@@ -2414,6 +2457,10 @@
       _bcShortcutsDraftMap = { ...getBoardCustomShortcutsMap() };
       _bcQuickActionsDraftList = [...getBoardQuickActionsList()];
       renderBoardShortcutsTable();
+
+      if (typeof window.boardMenuCustomiseRender === 'function') {
+        window.boardMenuCustomiseRender(bc.menuVisibility);
+      }
 
       if (typeof window.boardCustomiseSetTab === 'function') {
         window.boardCustomiseSetTab(window._bcActiveTab || 'nodes');
@@ -3484,12 +3531,28 @@
         nodeDefaultBorderWidthUnit: document.getElementById('bc-node-border-width-unit')?.value || 'px',
         nodeDefaultBorderStyle: getVal('bc-node-border-style', 'solid'),
         nodeDefaultBorderColor: getVal('bc-node-border-color', '#111111'),
+        nodeDefaultBg: getVal('bc-node-default-bg', '#ffffff'),
+        nodeDefaultColor: getVal('bc-node-default-color', '#111111'),
+        noteDefaultBg: getVal('bc-note-default-bg', '#fef9c3'),
+        noteDefaultColor: getVal('bc-note-default-color', '#1e1e1e'),
+        noteDefaultBorderWidth: (() => {
+          const unit = document.getElementById('bc-note-border-width-unit')?.value || 'px';
+          const raw = parseFloat(document.getElementById('bc-note-border-width')?.value);
+          const val = Number.isFinite(raw) ? raw : 1;
+          return conThicknessUnitToPx(val, unit);
+        })(),
+        noteDefaultBorderWidthUnit: document.getElementById('bc-note-border-width-unit')?.value || 'px',
+        noteDefaultBorderStyle: getVal('bc-note-border-style', 'dotted'),
+        noteDefaultBorderColor: getVal('bc-note-border-color', '#cdc9c9'),
         entityNumberFormat: getVal('bc-entity-num-format', 'arabic'),
         entityNumberSize: parseInt(document.getElementById('bc-entity-num-size')?.value, 10) || 22,
         entityNumberBg: getVal('bc-entity-num-bg', '#fef08a'),
         entityNumberColor: getVal('bc-entity-num-color', '#111111'),
         entityNumberBorder: getVal('bc-entity-num-border', '#333333'),
         entityNumberBorderWidth: parseInt(document.getElementById('bc-entity-num-border-width')?.value, 10) || 2,
+        menuVisibility: (typeof window.boardMenuCustomiseCollect === 'function')
+          ? window.boardMenuCustomiseCollect()
+          : (existing.menuVisibility || { noteMini: [], nodeCtx: [] }),
         penDefaultColor: getVal('bc-pen-color', '#e53935'),
         penDefaultThickness: (() => {
           const unit = document.getElementById('bc-pen-thickness-unit')?.value || 'px';
@@ -3626,6 +3689,10 @@
         if (window._conMirrorSend) {
           window._conMirrorSend({ type: 'board-anim-config', animation: bc.animation });
         }
+      }
+
+      if (typeof window.boardMenuCustomiseApply === 'function') {
+        window.boardMenuCustomiseApply(bc.menuVisibility);
       }
 
       if (bc.fontUnit && typeof window.conSwitchFontUnit === 'function') {
@@ -3841,9 +3908,40 @@
       _bcApplyBoardLayout(boardLayout);
       conRenderBoardLayoutOptionsInContextMenu();
 
-      // 9. Note font size globals (read at note-creation time)
+      // 9. Note & Node default style globals (read at creation time)
       if (bc.noteDefaultFontSizeFree !== undefined) window._bcNoteFontSizeFree = bc.noteDefaultFontSizeFree;
       if (bc.noteDefaultFontSizeLinked !== undefined) window._bcNoteFontSizeLinked = bc.noteDefaultFontSizeLinked;
+      window._bcNoteDefaultBg = bc.noteDefaultBg || '#fef9c3';
+      window._bcNoteDefaultColor = bc.noteDefaultColor || '#1e1e1e';
+      window._bcNoteDefaultBorderWidth = bc.noteDefaultBorderWidth !== undefined ? bc.noteDefaultBorderWidth : 1;
+      window._bcNoteDefaultBorderStyle = bc.noteDefaultBorderStyle || 'dotted';
+      window._bcNoteDefaultBorderColor = bc.noteDefaultBorderColor || '#cdc9c9';
+      window._bcNodeDefaultBg = bc.nodeDefaultBg || '#ffffff';
+      window._bcNodeDefaultColor = bc.nodeDefaultColor || '#111111';
+      window.conGetDefaultNoteStyle = function (isLinked) {
+        const fs = isLinked
+          ? (Number(window._bcNoteFontSizeLinked) || 14)
+          : (Number(window._bcNoteFontSizeFree) || 26);
+        return {
+          bg: window._bcNoteDefaultBg || '#fef9c3',
+          color: window._bcNoteDefaultColor || '#1e1e1e',
+          fontSize: fs,
+          borderWidth: window._bcNoteDefaultBorderWidth !== undefined ? window._bcNoteDefaultBorderWidth : 1,
+          borderStyle: window._bcNoteDefaultBorderStyle || 'dotted',
+          borderColor: window._bcNoteDefaultBorderColor || '#cdc9c9',
+          edgeColor: '#e2c96e'
+        };
+      };
+      window.conGetDefaultNodeStyle = function () {
+        return {
+          bg: window._bcNodeDefaultBg || '#ffffff',
+          color: window._bcNodeDefaultColor || '#111111',
+          fontSize: Number(bc.nodeDefaultFontSize) || 16,
+          borderWidth: bc.nodeDefaultBorderWidth !== undefined ? bc.nodeDefaultBorderWidth : 2,
+          borderStyle: bc.nodeDefaultBorderStyle || 'solid',
+          borderColor: bc.nodeDefaultBorderColor || '#111111'
+        };
+      };
 
       // 10. Shortcuts & Quick Actions
       if (bc.shortcuts && typeof bc.shortcuts === 'object') {

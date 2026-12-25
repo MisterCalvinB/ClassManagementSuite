@@ -2175,6 +2175,14 @@ async function readSessionTimestampMetaFast(filePath, ext, knownSize, mtimeMs = 
   return meta;
 }
 
+const RECURSIVE_DB_TARGETS = new Set([
+  'customWordbanks', 'customQuotes', 'customDictations', 'customGrammarbanks',
+  'customGapfillbanks', 'customErrorbanks', 'customSentences', 'customStorybanks',
+  'customQuizzes', 'referenceManuals', 'customBooks', 'customExercises',
+  'customCompetences', 'customPhases', 'customCriteria', 'customScales',
+  'customChips', 'customBadges', 'customModes', 'customRoles', 'customReportTemplates'
+]);
+
 async function listAllowedFiles(pageFile, target, request = {}) {
   const targetDir = resolveAllowedTargetDir(pageFile, target);
   const extensions = Array.isArray(request.extensions) ? request.extensions : ['.json'];
@@ -2182,58 +2190,103 @@ async function listAllowedFiles(pageFile, target, request = {}) {
     .map((ext) => String(ext || '').trim().toLowerCase())
     .filter(Boolean)
     .map((ext) => (ext.startsWith('.') ? ext : `.${ext}`));
+  const recursive = request.recursive === true || (request.recursive !== false && RECURSIVE_DB_TARGETS.has(target));
 
   await fs.mkdir(targetDir, { recursive: true });
-  const dirents = await fs.readdir(targetDir, { withFileTypes: true });
-  const fileDirents = dirents.filter(d => d.isFile());
+  const collected = [];
 
-  const fileResults = await Promise.all(fileDirents.map(async (dirent) => {
-    const ext = path.extname(dirent.name).toLowerCase();
-    if (normalizedExtensions.length && !normalizedExtensions.includes(ext)) return null;
-
-    const filePath = path.join(targetDir, dirent.name);
-    let stats;
+  async function walk(currentDir, relPrefix) {
+    let dirents;
     try {
-      stats = await fs.stat(filePath);
-    } catch {
-      return null;
+      dirents = await fs.readdir(currentDir, { withFileTypes: true });
+    } catch (error) {
+      if (error && error.code === 'ENOENT') return;
+      throw error;
     }
 
-    let jsonMeta = {};
-    if (ext === '.json' || ext === '.js' || ext === '.cstz' || ext === '.zip') {
-      try {
-        jsonMeta = await readSessionTimestampMetaFast(filePath, ext, stats.size, stats.mtimeMs);
-      } catch {}
-    }
-
-    if (!jsonMeta.createdAt) {
-      const birthtimeMs = Number(stats.birthtimeMs) || 0;
-      const mtimeMs = Number(stats.mtimeMs) || 0;
-      if (birthtimeMs > 0 && mtimeMs > 0 && (birthtimeMs - mtimeMs) > 60_000) {
-        jsonMeta.createdAt = mtimeMs;
+    const subDirs = [];
+    const fileDirents = [];
+    for (const dirent of dirents) {
+      if (dirent.isDirectory()) {
+        if (recursive) subDirs.push(dirent);
+      } else if (dirent.isFile()) {
+        fileDirents.push(dirent);
       }
     }
 
-    return {
-      filename: dirent.name,
-      path: filePath,
-      size: stats.size,
-      birthtimeMs: stats.birthtimeMs,
-      ctimeMs: stats.ctimeMs,
-      mtimeMs: stats.mtimeMs,
-      ...jsonMeta
-    };
-  }));
+    const fileResults = await Promise.all(fileDirents.map(async (dirent) => {
+      const ext = path.extname(dirent.name).toLowerCase();
+      if (normalizedExtensions.length && !normalizedExtensions.includes(ext)) return null;
 
-  const files = fileResults.filter(Boolean);
-  files.sort((a, b) => (Number(b.mtimeMs) || 0) - (Number(a.mtimeMs) || 0));
-  return files;
+      const filePath = path.join(currentDir, dirent.name);
+      let stats;
+      try {
+        stats = await fs.stat(filePath);
+      } catch {
+        return null;
+      }
+
+      let jsonMeta = {};
+      if (ext === '.json' || ext === '.js' || ext === '.cstz' || ext === '.zip') {
+        try {
+          jsonMeta = await readSessionTimestampMetaFast(filePath, ext, stats.size, stats.mtimeMs);
+        } catch {}
+      }
+
+      if (!jsonMeta.createdAt) {
+        const birthtimeMs = Number(stats.birthtimeMs) || 0;
+        const mtimeMs = Number(stats.mtimeMs) || 0;
+        if (birthtimeMs > 0 && mtimeMs > 0 && (birthtimeMs - mtimeMs) > 60_000) {
+          jsonMeta.createdAt = mtimeMs;
+        }
+      }
+
+      const relName = relPrefix ? `${relPrefix}/${dirent.name}` : dirent.name;
+      return {
+        filename: relName,
+        relativePath: relName,
+        folder: relPrefix,
+        baseName: dirent.name,
+        path: filePath,
+        size: stats.size,
+        birthtimeMs: stats.birthtimeMs,
+        ctimeMs: stats.ctimeMs,
+        mtimeMs: stats.mtimeMs,
+        ...jsonMeta
+      };
+    }));
+
+    for (const item of fileResults) {
+      if (item) collected.push(item);
+    }
+
+    for (const dir of subDirs) {
+      const nextRel = relPrefix ? `${relPrefix}/${dir.name}` : dir.name;
+      await walk(path.join(currentDir, dir.name), nextRel);
+    }
+  }
+
+  await walk(targetDir, '');
+
+  collected.sort((a, b) => (Number(b.mtimeMs) || 0) - (Number(a.mtimeMs) || 0));
+  return collected;
 }
 
 async function readAllowedFile(pageFile, target, filename) {
-  const targetDir = resolveAllowedTargetDir(pageFile, target);
-  const finalName = sanitizeFilename(filename);
-  const filePath = path.join(targetDir, finalName);
+  const rawName = String(filename || '').trim();
+  const hasSlash = rawName.includes('/') || rawName.includes('\\');
+  let filePath;
+  let finalName;
+
+  if (hasSlash && RECURSIVE_DB_TARGETS.has(target)) {
+    const resolved = resolveAllowedTargetPath(pageFile, target, rawName);
+    filePath = resolved.fullPath;
+    finalName = resolved.safeRelative.replace(/\\/g, '/');
+  } else {
+    const targetDir = resolveAllowedTargetDir(pageFile, target);
+    finalName = sanitizeFilename(filename);
+    filePath = path.join(targetDir, finalName);
+  }
 
   try {
     const content = await fs.readFile(filePath, 'utf8');
@@ -3891,11 +3944,20 @@ ipcMain.handle('app:fetch-url', async (event, request = {}) => {
           return resolve({ ok: false, error: 'Blocked local or private network address' });
         }
         const client = urlObj.protocol === 'https:' ? require('https') : require('http');
-        const reqHeaders = {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) ClassManagementSuite/1.0',
-          'Accept': 'text/calendar, text/plain, */*',
-          'Accept-Encoding': 'gzip, deflate, br'
-        };
+        const isHtmlMode = request.mode === 'html';
+        const reqHeaders = isHtmlMode
+          ? {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'Accept-Language': 'en-US,en;q=0.9,fr;q=0.8',
+            'Accept-Encoding': 'gzip, deflate, br',
+            'Upgrade-Insecure-Requests': '1'
+          }
+          : {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) ClassManagementSuite/1.0',
+            'Accept': 'text/calendar, text/plain, */*',
+            'Accept-Encoding': 'gzip, deflate, br'
+          };
         if (request.etag) reqHeaders['If-None-Match'] = String(request.etag);
         if (request.lastModified) reqHeaders['If-Modified-Since'] = String(request.lastModified);
 
@@ -4596,7 +4658,7 @@ registerFileOpsIpc({
   getRequestingPage, listAllowedPathFiles, createAllowedPathDirectory, _broadcastDataChanged,
   resolveAllowedTargetDir, sanitizeFilename, renameAllowedPathEntry, statAllowedPathEntry,
   copyAllowedPathEntry, moveAllowedPathEntry, deleteAllowedPathEntry, sanitizeRelativePath, resolveAllowedTargetPath,
-  getCustomExportRoots
+  getCustomExportRoots, RECURSIVE_DB_TARGETS
 });
 const { registerExportRootsIpc } = require('./js/main/ipc-export-roots');
 registerExportRootsIpc({

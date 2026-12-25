@@ -29,7 +29,8 @@ function registerFileOpsIpc(ctx) {
     deleteAllowedPathEntry,
     sanitizeRelativePath,
     resolveAllowedTargetPath,
-    getCustomExportRoots
+    getCustomExportRoots,
+    RECURSIVE_DB_TARGETS
   } = ctx;
 
   ipcMain.handle('app:quick-switcher-index', async () => {
@@ -261,6 +262,22 @@ function registerFileOpsIpc(ctx) {
 
   ipcMain.handle('app:rename-file', async (event, request = {}) => {
     const pageFile = getRequestingPage(event);
+    const rawOld = String(request.oldFilename || '').trim();
+    const rawNew = String(request.newFilename || '').trim();
+    const isRecursiveDb = RECURSIVE_DB_TARGETS && RECURSIVE_DB_TARGETS.has(request.target);
+    if (isRecursiveDb && (rawOld.includes('/') || rawOld.includes('\\') || rawNew.includes('/') || rawNew.includes('\\'))) {
+      const renamed = await renameAllowedPathEntry(pageFile, request.target, rawOld, rawNew);
+      const normNew = String((renamed && renamed.relativePath) || rawNew).replace(/\\/g, '/');
+      const normOld = rawOld.replace(/\\/g, '/');
+      _broadcastDataChanged(event, pageFile, {
+        action: 'rename-file',
+        target: request.target,
+        filename: normNew,
+        oldFilename: normOld,
+        newFilename: normNew
+      });
+      return { ok: true, filename: normNew };
+    }
     const targetDir = resolveAllowedTargetDir(pageFile, request.target);
     const oldName = sanitizeFilename(request.oldFilename);
     const newName = sanitizeFilename(request.newFilename);
@@ -640,6 +657,19 @@ function registerFileOpsIpc(ctx) {
 
   ipcMain.handle('app:delete-file', async (event, request = {}) => {
     const pageFile = getRequestingPage(event);
+    const rawName = String(request.filename || '').trim();
+    const isRecursiveDb = RECURSIVE_DB_TARGETS && RECURSIVE_DB_TARGETS.has(request.target);
+    if (isRecursiveDb && (rawName.includes('/') || rawName.includes('\\'))) {
+      const deleted = await deleteAllowedPathEntry(pageFile, request.target, rawName, { recursive: false, force: false });
+      const normName = String((deleted && deleted.relativePath) || rawName).replace(/\\/g, '/');
+      _broadcastDataChanged(event, pageFile, {
+        action: 'delete-file',
+        target: request.target,
+        filename: normName,
+        deleteCompanionFolder: false
+      });
+      return { ok: true, companionFolderDeleted: false };
+    }
     const targetDir = resolveAllowedTargetDir(pageFile, request.target);
     const filename = sanitizeFilename(request.filename);
     const filePath = path.join(targetDir, filename);

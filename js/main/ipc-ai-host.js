@@ -36,6 +36,7 @@ function registerAiHostIpc(ctx) {
   const llamaHosts = new Map(); // modelId -> llamaServerHost instance
   const modelStates = new Map(); // modelId -> per-model status object
   const speedStatsStore = createAiSpeedStatsStore({ fs, fsSync, path, getWritableRootDir });
+  let sessionConcurrentChoice = ''; // '' | 'concurrent' | 'replace' (app-session scoped, shared across windows)
 
   let hostState = {
     isReady: false,
@@ -667,7 +668,8 @@ function registerAiHostIpc(ctx) {
       activeRequests: Math.max(requestTargets.size, totalLlamaActive),
       llamaServer: firstLlamaState,
       configuredGgufFile,
-      loadedModels
+      loadedModels,
+      sessionConcurrentChoice
     }, hostState, {
       activeBackend: resolvedBackend,
       gpu: (firstLlamaState && firstLlamaState.gpu) || hostState.gpu || null
@@ -680,6 +682,15 @@ function registerAiHostIpc(ctx) {
 
   ipcMain.handle('slm:host-get-state', async () => {
     return Object.assign({ ok: true }, buildHostStateSnapshot());
+  });
+
+  ipcMain.handle('slm:set-session-concurrent-choice', async (_event, request = {}) => {
+    const raw = (request && typeof request.choice === 'string') ? request.choice.trim() : '';
+    if (raw === 'concurrent' || raw === 'replace' || raw === '') {
+      sessionConcurrentChoice = raw;
+      return { ok: true, choice: sessionConcurrentChoice };
+    }
+    return { ok: false, error: 'Invalid session concurrent choice' };
   });
 
   ipcMain.handle('slm:host-warm-up', async (_event, request = {}) => {

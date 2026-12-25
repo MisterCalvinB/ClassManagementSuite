@@ -68,19 +68,24 @@
 
           if (window.Desktop && Desktop.isElectron() && typeof Desktop.readText === 'function') {
             let hasWordDb = true;
+            let matchedWordDbRel = null;
             if (typeof Desktop.listFiles === 'function') {
               try {
                 const listRes = await Desktop.listFiles('customWordbanks', { extensions: ['.js'] });
                 if (listRes && listRes.ok && Array.isArray(listRes.files)) {
-                  hasWordDb = listRes.files.some(f => {
-                    const fn = String((f && (f.filename || f.name || f)) || '').toLowerCase();
-                    return fn === 'worddb.js' || fn.endsWith('/worddb.js');
+                  const found = listRes.files.find(f => {
+                    const fn = String((f && (f.filename || f.name || f)) || '').replace(/\\/g, '/');
+                    const low = fn.toLowerCase();
+                    return low === 'worddb.js' || low.endsWith('/worddb.js');
                   });
+                  hasWordDb = Boolean(found);
+                  if (found) matchedWordDbRel = String((found && (found.filename || found.name || found)) || '').replace(/\\/g, '/');
                 }
               } catch (_) {}
             }
             if (hasWordDb) {
               const candidates = [
+                ...(matchedWordDbRel ? [['customWordbanks', matchedWordDbRel]] : []),
                 ['customWordbanks', 'wordDb.js'],
                 ['customData', 'wordbanks/wordDb.js'],
                 ['data', 'wordDb.js']

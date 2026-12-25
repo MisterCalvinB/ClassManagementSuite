@@ -293,6 +293,11 @@
       el.setAttribute('label', _t(el.getAttribute('data-i18n-label')));
     });
     _updateLangButtons();
+    if (typeof document !== 'undefined' && typeof CustomEvent === 'function') {
+      try {
+        document.dispatchEvent(new CustomEvent('cmt:i18n-applied', { detail: { lang: _getLang() } }));
+      } catch (_) {}
+    }
   };
 
   var _setPageLang = function (lang) {

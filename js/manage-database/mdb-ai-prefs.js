@@ -248,7 +248,9 @@
       theme: typeof data.theme === 'string' ? data.theme : '',
       keywords: typeof data.keywords === 'string' ? data.keywords : '',
       skipDuplicates: data.skipDuplicates === undefined ? true : Boolean(data.skipDuplicates),
-      runAiAutofill: Boolean(data.runAiAutofill)
+      runAiAutofill: Boolean(data.runAiAutofill),
+      separator: typeof data.separator === 'string' && data.separator ? data.separator : 'auto',
+      customSeparator: typeof data.customSeparator === 'string' ? data.customSeparator : ''
     };
   }
 
@@ -262,6 +264,8 @@
     if (typeof p.keywords === 'string') cur.keywords = p.keywords;
     if (typeof p.skipDuplicates === 'boolean') cur.skipDuplicates = p.skipDuplicates;
     if (typeof p.runAiAutofill === 'boolean') cur.runAiAutofill = p.runAiAutofill;
+    if (typeof p.separator === 'string' && p.separator) cur.separator = p.separator;
+    if (typeof p.customSeparator === 'string') cur.customSeparator = p.customSeparator;
     writeJson(KEYS.qwlOptions, cur);
     return cur;
   }

@@ -2214,6 +2214,69 @@
   border-radius: var(--neo-radius-md, 6px);
 }
 
+.cm-me-select-hidden {
+  display: none !important;
+}
+
+.cm-me-pill-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 4px;
+}
+
+.cm-me-pill-group-label {
+  width: 100%;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--neo-gray-dark, #475569);
+  margin-top: 6px;
+}
+
+.cm-me-pill-group-label:first-child {
+  margin-top: 0;
+}
+
+.cm-me-pill {
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 2px solid var(--neo-border-color, #333333);
+  background: #ffffff;
+  color: var(--neo-dark, #222222);
+  box-shadow: 2px 2px 0 #888888;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+}
+
+.cm-me-pill:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 #555555;
+  background: var(--neo-card-bg-subtle, #fafaf7);
+}
+
+.cm-me-pill:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 #888888;
+}
+
+.cm-me-pill.active {
+  background: var(--neo-yellow, #e2c96e);
+  color: var(--neo-dark, #222222);
+  box-shadow: 2px 2px 0 var(--neo-border-color, #333333);
+}
+
+.cm-me-pill:focus-visible {
+  outline: 2px solid var(--neo-blue, #5b8fcc);
+  outline-offset: 2px;
+}
+
 .cm-roles-mode-tabs {
   grid-template-columns: repeat(2, 1fr);
 }

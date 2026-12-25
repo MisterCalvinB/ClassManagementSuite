@@ -1114,6 +1114,15 @@
       });
     })();
     (function () {
+      var el = document.getElementById('con-ctx-translate-btn');
+      if (!el) return;
+      el.addEventListener('click', function () {
+        if (typeof window.boardAiOpenTranslate !== 'function') return;
+        var nid = typeof window.conGetCtxNodeId === 'function' ? window.conGetCtxNodeId() : null;
+        window.boardAiOpenTranslate({ nodeId: nid }, this);
+      });
+    })();
+    (function () {
       var el = document.querySelector('[data-bev-171]');
       if (!el) return;
       var handler = function (event) { conCtxOpenCompetenceModal() };
@@ -1790,6 +1799,17 @@
           }
         }
         if (parts.length) _boardSpeakText(parts.join('. '));
+      });
+    })();
+    (function () {
+      var el = document.getElementById('con-ncp-translate-btn');
+      if (!el) return;
+      el.addEventListener('click', function () {
+        if (typeof window.boardQuickTranslateOpen !== 'function') return;
+        var nid = typeof window.conGetActiveWordCardNodeId === 'function' ? window.conGetActiveWordCardNodeId() : null;
+        var wordEl = document.getElementById('con-ncp-word') || document.querySelector('#con-node-card-popup .con-ncp-word');
+        var txt = (wordEl && wordEl.textContent) ? wordEl.textContent.trim() : '';
+        window.boardQuickTranslateOpen({ anchorEl: this, nodeId: nid, text: txt });
       });
     })();
     (function () {
@@ -3867,6 +3887,11 @@
       _bindVocabBtn('wn-sp-vocab-speak-btn', function (t) {
         if (t.baseWord) _boardSpeakText(t.baseWord);
       });
+      _bindVocabBtn('wn-sp-vocab-translate-btn', function (t, btn) {
+        if (typeof window.boardAiOpenTranslate === 'function') {
+          window.boardAiOpenTranslate({ nodeId: t.id, text: t.baseWord }, btn);
+        }
+      });
       _bindVocabBtn('wn-sp-vocab-links-btn', function (t) {
         _dismissNoteStylePopup();
         if (typeof window.conCtxOpenLinksModal === 'function') window.conCtxOpenLinksModal(t.id);
@@ -4488,6 +4513,21 @@
           }
         }
         if (text) _boardSpeakText(text);
+      });
+    })();
+    (function () {
+      var el = document.getElementById('wn-sp-translate-btn');
+      if (!el) return;
+      el.addEventListener('click', function () {
+        if (typeof window.boardAiOpenTranslate !== 'function') return;
+        var noteObj = window._conNoteCtxData || window._wnActiveNote || null;
+        var selText = (typeof window.wnGetSelectedTextInsideActiveNote === 'function')
+          ? window.wnGetSelectedTextInsideActiveNote()
+          : '';
+        window.boardAiOpenTranslate({
+          noteId: noteObj ? noteObj.id : null,
+          text: selText || _boardExtractNoteText(noteObj)
+        }, this);
       });
     })();
     (function () {
@@ -5125,6 +5165,27 @@
       if (!el) return;
       var handler = function (event) { boardCustomiseSetTab('animation') };
       el.addEventListener('click', handler);
+    })();
+    (function () {
+      var el = document.querySelector('[data-bev-menus-tab]');
+      if (!el) return;
+      el.addEventListener('click', function () { boardCustomiseSetTab('menus'); });
+    })();
+    (function () {
+      document.querySelectorAll('[data-bc-menu-all]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (typeof window.boardMenuCustomiseSetAll === 'function') {
+            window.boardMenuCustomiseSetAll(btn.getAttribute('data-bc-menu-all'), true);
+          }
+        });
+      });
+      document.querySelectorAll('[data-bc-menu-reset]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (typeof window.boardMenuCustomiseSetAll === 'function') {
+            window.boardMenuCustomiseSetAll(btn.getAttribute('data-bc-menu-reset'), true);
+          }
+        });
+      });
     })();
     (function () {
       var el = document.querySelector('[data-bev-802]');

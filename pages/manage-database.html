@@ -8,6 +8,7 @@
   <title>Manage Database</title>
   <link rel="stylesheet" href="../modules/lexend/lexend.css">
   <link rel="stylesheet" href="../css/neo-ui.css">
+  <link rel="stylesheet" href="../css/translate-modal.css">
   <link rel="stylesheet" href="../css/menus.css">
   <link rel="stylesheet" href="../css/wizard.css">
   <script src="../modules/xlsx.min.js"></script>
@@ -39,6 +40,8 @@
   <script src="../js/shared/dev-features.js"></script>
   <script src="../js/shared/slm-concurrent-modal.js"></script>
   <script src="../js/shared/slm-service.js"></script>
+  <script src="../js/shared/translate-service.js"></script>
+  <script src="../js/shared/translate-modal.js"></script>
   <script src="../js/shared/slm-model-modal.js"></script>
   <script src="../js/shared/ai-warning-banner.js"></script>
   <script src="../js/shared/tts-service.js"></script>
@@ -49,6 +52,7 @@
   <script src="../js/pages/mdb-ai-service.js"></script>
   <script src="../js/pages/manage-database-bootstrap.js"></script>
   <link rel="stylesheet" href="../css/manage-database.css">
+  <link rel="stylesheet" href="../css/manage-database-folders.css">
   <link rel="stylesheet" href="../css/manage-database-games-export.css">
   <link rel="stylesheet" href="../css/document-wordbank-wizard.css">
 </head>
@@ -180,6 +184,7 @@
             </div>
             <button type="button" class="mdb-view-toggle-btn" id="view-toggle-btn" data-mdbev-10="1" style="display:none" data-i18n-help="hhMdbViewToggle" data-hover-help="Switch between table view and card view."></button>
           </div>
+          <div id="mdb-catalog-bar" class="mdb-catalog-bar hidden"></div>
           <div id="pills-row"></div>
         </div>
 
@@ -835,6 +840,10 @@
       </div>
       <div class="modal-bd">
         <div class="form-field">
+          <label class="form-lbl" for="nf-folder" data-i18n="mdbNfFolderLabel">Folder</label>
+          <select id="nf-folder" class="mdb-filter-select" style="width:100%;max-width:none;margin-bottom:10px;"></select>
+        </div>
+        <div class="form-field">
           <label class="form-lbl" data-i18n="mdbNfFileNameLabel">File name</label>
           <input type="text" id="nf-name" data-i18n-placeholder="mdbNfPlaceholder" placeholder="e.g. my-words.js"
             data-mdbev-94="1">
@@ -968,6 +977,10 @@
       <img src="../assets/icons/volume.svg" class="btn-icon btn-icon-xs" alt="" />
       <span data-i18n="ttsReadAloudBtn">Read Aloud</span>
     </div>
+    <div class="row-context-menu-item" id="rcm-translate">
+      <img src="../assets/icons/globe.svg" class="btn-icon btn-icon-xs" alt="" />
+      <span data-i18n="trBtnLabel">Translate</span>
+    </div>
     <div class="row-context-menu-item" id="rcm-toggle-expand">
       <img src="../assets/icons/chevron-down.svg" class="btn-icon btn-icon-xs" alt="" />
       <span data-i18n="mdbCtxToggleExpand">Expand / Collapse Row</span>
@@ -1009,6 +1022,14 @@
 
   <!-- File Pill Context Menu -->
   <div id="file-pill-context-menu" class="row-context-menu hidden">
+    <div class="row-context-menu-item" id="fpcm-meta">
+      <img src="../assets/icons/edit.svg" class="btn-icon btn-icon-xs" alt="" />
+      <span data-i18n="mdbCtxProperties">Properties / Tags…</span>
+    </div>
+    <div class="row-context-menu-item" id="fpcm-pin">
+      <img src="../assets/icons/pin.svg" class="btn-icon btn-icon-xs" alt="" />
+      <span id="fpcm-pin-label" data-i18n="mdbCtxPin">Pin</span>
+    </div>
     <div class="row-context-menu-item" id="fpcm-rename">
       <img src="../assets/icons/edit-word.svg" class="btn-icon btn-icon-xs" alt="" />
       <span data-i18n="mdbCtxRename">Rename</span>
@@ -1021,6 +1042,99 @@
     <div class="row-context-menu-item danger" id="fpcm-delete">
       <img src="../assets/icons/delete.svg" class="btn-icon btn-icon-xs" alt="" />
       <span data-i18n="mdbCtxDelete">Delete</span>
+    </div>
+  </div>
+
+  <!-- Folder Pill Context Menu -->
+  <div id="folder-pill-context-menu" class="row-context-menu hidden">
+    <div class="row-context-menu-item" id="fldcm-open">
+      <img src="../assets/icons/folder-open.svg" class="btn-icon btn-icon-xs" alt="" />
+      <span data-i18n="mdbCtxOpenFolder">Open Folder</span>
+    </div>
+    <div class="row-context-menu-item" id="fldcm-new-sub">
+      <img src="../assets/icons/plus.svg" class="btn-icon btn-icon-xs" alt="" />
+      <span data-i18n="mdbCtxNewSubfolder">New Subfolder</span>
+    </div>
+    <div class="row-context-menu-item" id="fldcm-rename">
+      <img src="../assets/icons/edit-word.svg" class="btn-icon btn-icon-xs" alt="" />
+      <span data-i18n="mdbCtxRename">Rename</span>
+    </div>
+    <div class="row-context-menu-divider"></div>
+    <div id="fldcm-swatches" class="mdb-swatch-row mdb-swatch-row-sm"></div>
+    <div class="row-context-menu-divider"></div>
+    <div class="row-context-menu-item danger" id="fldcm-delete">
+      <img src="../assets/icons/delete.svg" class="btn-icon btn-icon-xs" alt="" />
+      <span data-i18n="mdbCtxDeleteFolder">Delete Folder</span>
+    </div>
+  </div>
+
+  <!-- Database File Categorisation & Properties Modal -->
+  <div id="mdb-file-meta-bg" class="modal-bg hidden" style="z-index:1110;">
+    <div class="modal modal-sm">
+      <div class="modal-hd">
+        <span data-i18n="mdbMetaModalTitle">Database Properties</span>
+        <button type="button" class="modal-x" id="mdb-fm-close-btn"><img src="../assets/icons/close.svg" class="btn-icon btn-icon-xs" alt="Close" /></button>
+      </div>
+      <div class="modal-bd">
+        <div class="form-field">
+          <div style="font-weight:800;font-size:0.9rem;color:#222;" id="mdb-fm-filename"></div>
+        </div>
+        <div class="form-field">
+          <label class="form-lbl" for="mdb-fm-folder" data-i18n="mdbNfFolderLabel">Folder</label>
+          <select id="mdb-fm-folder" class="mdb-filter-select" style="width:100%;max-width:none;"></select>
+        </div>
+        <div class="form-field">
+          <label style="display:flex;align-items:center;gap:8px;font-size:0.84rem;font-weight:700;cursor:pointer;">
+            <input type="checkbox" id="mdb-fm-pinned" style="width:16px;height:16px;cursor:pointer;" />
+            <span data-i18n="mdbMetaPinLabel">Pin to top of folder</span>
+          </label>
+        </div>
+        <div class="form-field">
+          <label class="form-lbl" data-i18n="mdbMetaColorLabel">Color</label>
+          <div id="mdb-fm-swatches" class="mdb-swatch-row"></div>
+        </div>
+        <div class="mdb-fm-grid">
+          <div class="form-field">
+            <label class="form-lbl" for="mdb-fm-lang" data-i18n="mdbFilterLang">Language</label>
+            <select id="mdb-fm-lang" class="mdb-filter-select" style="width:100%;max-width:none;">
+              <option value="">-</option>
+              <option value="en">EN</option>
+              <option value="fr">FR</option>
+              <option value="de">DE</option>
+              <option value="it">IT</option>
+              <option value="es">ES</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label class="form-lbl" for="mdb-fm-cefr" data-i18n="mdbFilterCefr">CEFR</label>
+            <select id="mdb-fm-cefr" class="mdb-filter-select" style="width:100%;max-width:none;">
+              <option value="">-</option>
+              <option value="A1">A1</option>
+              <option value="A2">A2</option>
+              <option value="B1">B1</option>
+              <option value="B2">B2</option>
+              <option value="C1">C1</option>
+              <option value="C2">C2</option>
+              <option value="MIXED">Mixed</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-field">
+          <label class="form-lbl" for="mdb-fm-category" data-i18n="mdbMetaCategory">Category</label>
+          <input type="text" id="mdb-fm-category" list="mdb-fm-category-list" data-i18n-placeholder="mdbMetaCategoryPh" placeholder="e.g. Travel, Exam Prep" />
+          <datalist id="mdb-fm-category-list"></datalist>
+        </div>
+        <div class="form-field">
+          <label class="form-lbl" for="mdb-fm-tags" data-i18n="mdbMetaTags">Tags (comma-separated)</label>
+          <input type="text" id="mdb-fm-tags" data-i18n-placeholder="mdbMetaTagsPh" placeholder="e.g. unit-4, quiz, speaking" />
+          <div id="mdb-fm-tag-suggestions" class="mdb-tag-suggestions"></div>
+        </div>
+      </div>
+      <div class="modal-ft">
+        <button type="button" class="btn btn-secondary" id="mdb-fm-cancel-btn" data-i18n="mdbBtnCancel">Cancel</button>
+        <button type="button" class="btn btn-primary" id="mdb-fm-save-btn" data-i18n="mdbBtnSave"><img src="../assets/icons/save.svg" class="btn-icon" alt="" /> Save</button>
+      </div>
     </div>
   </div>
 
@@ -1639,8 +1753,31 @@
             <label class="form-lbl" for="qwl-words-input" style="margin-bottom:0;" data-i18n="mdbQwlWordsLabel">Words / Phrases</label>
             <span id="qwl-preview-count" class="qwl-count-pill"></span>
           </div>
-          <textarea id="qwl-words-input" rows="5" data-i18n-placeholder="mdbQwlWordsPlaceholder" placeholder="Paste or type words separated by newlines, commas, or semicolons..."></textarea>
-          <div class="qwl-hint" data-i18n="mdbQwlWordsHint">Leading bullets and numbering are stripped automatically.</div>
+          <div class="mdb-wl-toolbar">
+            <div class="mdb-wl-sep-row">
+              <label class="mdb-wl-inline-lbl" for="qwl-separator" data-i18n="mdbSepLabel">Separator</label>
+              <select id="qwl-separator" class="mdb-wl-sep-select">
+                <option value="auto" data-i18n="mdbSepAuto">Auto (lines, commas, ;)</option>
+                <option value="newline" data-i18n="mdbSepNewline">New line</option>
+                <option value="comma" data-i18n="mdbSepComma">Comma (,)</option>
+                <option value="semicolon" data-i18n="mdbSepSemicolon">Semicolon (;)</option>
+                <option value="space" data-i18n="mdbSepSpace">Space</option>
+                <option value="all" data-i18n="mdbSepAll">All (lines, , ; space)</option>
+                <option value="custom" data-i18n="mdbSepCustom">Custom...</option>
+              </select>
+              <input type="text" id="qwl-custom-sep" class="mdb-wl-custom-sep hidden" data-i18n-placeholder="mdbSepCustomPlaceholder" placeholder="e.g. |" maxlength="12" />
+            </div>
+            <div class="mdb-wl-url-row">
+              <input type="url" id="qwl-url-input" class="mdb-wl-url-input" data-i18n-placeholder="mdbUrlPlaceholder" placeholder="https://example.com/article" />
+              <button type="button" id="qwl-fetch-url-btn" class="btn btn-secondary btn-sm mdb-wl-fetch-btn">
+                <img src="../assets/icons/globe.svg" class="btn-icon btn-icon-xs" alt="" />
+                <span data-i18n="mdbUrlFetchBtn">Read URL</span>
+              </button>
+            </div>
+            <div id="qwl-url-status" class="mdb-wl-url-status hidden"></div>
+          </div>
+          <textarea id="qwl-words-input" rows="5" data-i18n-placeholder="mdbQwlWordsPlaceholder" placeholder="Paste or type words separated by newlines, commas, semicolons, or spaces..."></textarea>
+          <div class="qwl-hint" data-i18n="mdbQwlWordsHint">Choose a separator above (including space or custom) or read words from a website URL. Leading bullets and numbering are stripped automatically.</div>
           <div id="qwl-preview-chips" class="qwl-preview-chips"></div>
         </div>
 
@@ -1704,6 +1841,8 @@
     </div>
   </div>
 
+  <script src="../js/manage-database/mdb-catalog-meta.js"></script>
+  <script src="../js/manage-database/mdb-folders-ui.js"></script>
   <script src="../js/pages/manage-database.js"></script>
   <script src="../js/shared/epub-yaml-service.js"></script>
   <script src="../js/board/character-network-service.js"></script>
@@ -1732,6 +1871,7 @@
   <script src="../js/manage-database/db-verifier-modal.js"></script>
   <script src="../js/manage-database/list-merge-analyzer.js"></script>
   <script src="../js/manage-database/list-merge-modal.js"></script>
+  <script src="../js/manage-database/word-list-parser.js"></script>
   <script src="../js/manage-database/quick-word-list-modal.js"></script>
   <script src="../js/pages/manage-database-events.js"></script>
   <script src="../js/pages/manage-database-import-modal.js"></script>

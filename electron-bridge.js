@@ -2194,6 +2194,13 @@
       var api = getDesktopApi();
       return (api && typeof api.slmHostGetState === 'function') ? api.slmHostGetState() : { ok: false, error: 'unavailable' };
     },
+    async slmSetSessionConcurrentChoice(choice) {
+      if (!isElectron()) return { ok: false, error: 'web-fallback' };
+      var api = getDesktopApi();
+      return (api && typeof api.slmSetSessionConcurrentChoice === 'function')
+        ? api.slmSetSessionConcurrentChoice(typeof choice === 'string' ? choice : '')
+        : { ok: false, error: 'unavailable' };
+    },
     async slmGetSpeedStats() {
       if (!isElectron()) return { ok: false, error: 'web-fallback' };
       var api = getDesktopApi();

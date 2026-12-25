@@ -21,6 +21,9 @@
     previewRaf: 0,
     previewFocusTarget: '',
     previewScrollPending: false,
+    autosaveTimer: 0,
+    isSaving: false,
+    pendingAutosave: false,
     dirty: false,
     expandedModStyles: {},
     expandedFieldOpts: {}
@@ -150,6 +153,7 @@
   }
 
   function showLibraryView() {
+    flushPendingAutosave();
     _el('rb-library-view').classList.remove('is-hidden');
     _el('rb-editor-view').classList.add('is-hidden');
     renderSubjectsSidebar();
@@ -161,15 +165,28 @@
   function showEditorView() {
     _el('rb-library-view').classList.add('is-hidden');
     _el('rb-editor-view').classList.remove('is-hidden');
-    renderEditorAll();
+    if (root.RbTerminology && typeof root.RbTerminology.applyToDom === 'function') {
+      root.RbTerminology.applyToDom(document);
+    }
+    renderEditorAll({ skipAutosave: true });
   }
 
   function renderPalette() {
+    var tipTpl = _t('rbTipPaletteAdd', 'Click to add a new {type} {item}. Right-click for more options.');
     var btnsHtml = _allTypes().map(function (t) {
+      var typeName = _t(t.nameKey, t.defaultName);
+      var tipText = tipTpl.replace(/\{type\}/g, typeName);
+      var fieldLabels = Array.isArray(t.fields)
+        ? t.fields.map(function (f) { return f.defaultLabel || f.key; }).filter(Boolean)
+        : [];
+      if (fieldLabels.length) {
+        tipText += '\n' + fieldLabels.join(' · ');
+      }
+      var accentAttr = t.color ? (' data-hover-help-accent="' + _esc(t.color) + '"') : '';
       return (
-        '<button type="button" class="rb-palette-btn" data-rb-add-module="' + _esc(t.id) + '">' +
+        '<button type="button" class="rb-palette-btn" data-rb-add-module="' + _esc(t.id) + '" data-hover-help-title="' + _esc(typeName) + '" data-hover-help="' + _esc(tipText) + '"' + accentAttr + '>' +
           '<img src="../assets/icons/' + _esc(t.icon || 'reference-builder.svg') + '" alt="" />' +
-          '<span>+ ' + _esc(_t(t.nameKey, t.defaultName)) + '</span>' +
+          '<span>+ ' + _esc(typeName) + '</span>' +
         '</button>'
       );
     }).join('');
@@ -571,7 +588,7 @@
         if (pdfFrame) pdfFrame.srcdoc = html;
       });
     } else {
-      schedulePreviewUpdate();
+      schedulePreviewUpdate('', { skipAutosave: true });
     }
   }
 
@@ -619,7 +636,116 @@
     _scrollIframeToElement(frame, targetId, options);
   }
 
+  var AUTOSAVE_DEBOUNCE_MS = 450;
+
+  function scheduleAutosave() {
+    if (!state.activeManual) return;
+    state.dirty = true;
+    if (state.autosaveTimer) {
+      clearTimeout(state.autosaveTimer);
+    }
+    state.autosaveTimer = setTimeout(function () {
+      state.autosaveTimer = 0;
+      saveCurrentManual(true);
+    }, AUTOSAVE_DEBOUNCE_MS);
+  }
+
+  function flushPendingAutosave() {
+    if (state.autosaveTimer) {
+      clearTimeout(state.autosaveTimer);
+      state.autosaveTimer = 0;
+    }
+    if (state.dirty && state.activeManual) {
+      return saveCurrentManual(true);
+    }
+    return Promise.resolve();
+  }
+
+  function _highlightWorkspaceEl(el) {
+    if (!el) return;
+    el.classList.remove('rb-workspace-jump-highlight');
+    void el.offsetWidth;
+    el.classList.add('rb-workspace-jump-highlight');
+    setTimeout(function () {
+      el.classList.remove('rb-workspace-jump-highlight');
+    }, 900);
+  }
+
+  function revealInWorkspace(targetId) {
+    if (!targetId || !state.activeManual || !Array.isArray(state.activeManual.units)) return;
+    if (targetId.indexOf('mod-') === 0) {
+      var modId = targetId.slice(4);
+      var foundUnit = null;
+      for (var i = 0; i < state.activeManual.units.length; i++) {
+        var u = state.activeManual.units[i];
+        var items = Array.isArray(u && u.items) ? u.items : [];
+        if (items.some(function (it) { return it && it.id === modId; })) {
+          foundUnit = u;
+          break;
+        }
+      }
+      if (!foundUnit) return;
+      state.previewFocusTarget = targetId;
+      if (state.activeChapterId !== foundUnit.id) {
+        state.activeChapterId = foundUnit.id;
+        renderOutline();
+        renderChapterWorkspace();
+      }
+      var modEl = _el('rb-editor-mod-' + modId);
+      if (modEl) {
+        modEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        _highlightWorkspaceEl(modEl);
+      }
+      return;
+    }
+    if (targetId.indexOf('ch-') === 0) {
+      var chId = targetId.slice(3);
+      var chExists = state.activeManual.units.some(function (u) { return u && u.id === chId; });
+      if (!chExists) return;
+      state.previewFocusTarget = targetId;
+      if (state.activeChapterId !== chId) {
+        state.activeChapterId = chId;
+        renderOutline();
+        renderChapterWorkspace();
+      }
+      var chTitleEl = _el('rb-chapter-title');
+      if (chTitleEl) {
+        chTitleEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        _highlightWorkspaceEl(chTitleEl);
+      }
+    }
+  }
+
+  function _bindPreviewClickJump(frame) {
+    if (!frame) return;
+    var doc = null;
+    try {
+      doc = frame.contentDocument;
+    } catch (_) {
+      return;
+    }
+    if (!doc) return;
+    doc.addEventListener('click', function (ev) {
+      var t = ev.target;
+      if (!t || typeof t.closest !== 'function') return;
+      if (t.closest('a, button, input, select, textarea, label, summary, audio, video')) return;
+      var modEl = t.closest('.rb-module[id^="mod-"]');
+      if (modEl && modEl.id) {
+        revealInWorkspace(modEl.id);
+        return;
+      }
+      var chEl = t.closest('.rb-chapter[id^="ch-"]');
+      if (chEl && chEl.id) {
+        revealInWorkspace(chEl.id);
+      }
+    });
+  }
+
   function schedulePreviewUpdate(targetId, scrollOptions) {
+    var sOpts = scrollOptions || {};
+    if (!sOpts.skipAutosave) {
+      scheduleAutosave();
+    }
     if (targetId) {
       state.previewFocusTarget = targetId;
       state.previewScrollPending = true;
@@ -653,9 +779,9 @@
       var focusTarget = state.previewFocusTarget;
       var shouldForceScroll = state.previewScrollPending;
       state.previewScrollPending = false;
-      var sOpts = scrollOptions || {};
       frame.onload = function () {
         frame.onload = null;
+        _bindPreviewClickJump(frame);
         try {
           if (frame.contentWindow && prevScrollY > 0) {
             frame.contentWindow.scrollTo(0, prevScrollY);
@@ -681,17 +807,17 @@
       toolKey: 'referenceBuilder',
       className: 'rb-input',
       onChange: function () {
-        schedulePreviewUpdate();
+        schedulePreviewUpdate('', { skipAutosave: true });
       }
     });
   }
 
-  function renderEditorAll() {
+  function renderEditorAll(options) {
     renderPalette();
     renderOutline();
     renderChapterWorkspace();
     renderPreviewStyleSelector();
-    schedulePreviewUpdate();
+    schedulePreviewUpdate('', options);
   }
 
   // ── Actions ──────────────────────────────────────────────────────────────
@@ -712,12 +838,33 @@
   }
 
   async function saveCurrentManual(silent) {
+    if (state.autosaveTimer) {
+      clearTimeout(state.autosaveTimer);
+      state.autosaveTimer = 0;
+    }
     if (!state.activeManual) return;
-    var res = await root.RbStore.saveManual(state.activeManual, state.index);
-    state.index = res.index;
-    state.dirty = false;
-    if (!silent && typeof root.showToast === 'function') {
-      root.showToast(_t('rbSavedToast', 'Reference manual saved.'));
+    if (state.isSaving) {
+      state.pendingAutosave = true;
+      return;
+    }
+    state.isSaving = true;
+    try {
+      var res = await root.RbStore.saveManual(state.activeManual, state.index);
+      state.index = res.index;
+      state.dirty = false;
+      if (!silent && typeof root.showToast === 'function') {
+        root.showToast(_t('rbSavedToast', 'Reference manual saved.'));
+      }
+    } catch (err) {
+      if (typeof root.showToast === 'function') {
+        root.showToast(String((err && err.message) || err || 'Failed to save reference manual.'), true);
+      }
+    } finally {
+      state.isSaving = false;
+      if (state.pendingAutosave) {
+        state.pendingAutosave = false;
+        saveCurrentManual(true);
+      }
     }
   }
 
@@ -1170,6 +1317,16 @@
     state.index = await root.RbStore.loadIndex();
     if (root.RbTerminology && typeof root.RbTerminology.applyToDom === 'function') {
       root.RbTerminology.applyToDom(document);
+      if (root.i18n && typeof root.i18n.applyTranslations === 'function' && !root.i18n._rbTermWrapped) {
+        var origApply = root.i18n.applyTranslations;
+        root.i18n.applyTranslations = function () {
+          origApply.apply(this, arguments);
+          if (root.RbTerminology && typeof root.RbTerminology.applyToDom === 'function') {
+            root.RbTerminology.applyToDom(document);
+          }
+        };
+        root.i18n._rbTermWrapped = true;
+      }
     }
     var params = new URLSearchParams(location.search || '');
     var manualId = params.get('manual');
@@ -1210,7 +1367,10 @@
     openPreviewInExternalBrowser: openPreviewInExternalBrowser,
     printExportPreviewIframe: printExportPreviewIframe,
     scrollPreviewToTarget: scrollPreviewToTarget,
+    revealInWorkspace: revealInWorkspace,
     schedulePreviewUpdate: schedulePreviewUpdate,
+    scheduleAutosave: scheduleAutosave,
+    flushPendingAutosave: flushPendingAutosave,
     openManual: openManual,
     saveCurrentManual: saveCurrentManual,
     openSubjectModal: openSubjectModal,
@@ -1236,4 +1396,7 @@
   };
 
   document.addEventListener('DOMContentLoaded', init);
+  window.addEventListener('beforeunload', function () {
+    flushPendingAutosave();
+  });
 })(typeof window !== 'undefined' ? window : globalThis);

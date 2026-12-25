@@ -158,7 +158,11 @@
       var key = el.getAttribute('data-i18n');
       if (!key) return;
       var raw = _t(key, '');
-      if (!raw || raw.indexOf('{') === -1) return;
+      if (!raw || raw.indexOf('{') === -1) {
+        var cur = el.textContent || '';
+        if (cur.indexOf('{') === -1) return;
+        raw = cur;
+      }
       el.textContent = format(raw, id);
     });
     var phNodes = scope.querySelectorAll('[data-i18n-placeholder]');
@@ -166,7 +170,11 @@
       var key = el.getAttribute('data-i18n-placeholder');
       if (!key) return;
       var raw = _t(key, '');
-      if (!raw || raw.indexOf('{') === -1) return;
+      if (!raw || raw.indexOf('{') === -1) {
+        var cur = el.getAttribute('placeholder') || '';
+        if (cur.indexOf('{') === -1) return;
+        raw = cur;
+      }
       el.setAttribute('placeholder', format(raw, id));
     });
     var titleNodes = scope.querySelectorAll('[data-i18n-title]');
@@ -174,8 +182,30 @@
       var key = el.getAttribute('data-i18n-title');
       if (!key) return;
       var raw = _t(key, '');
-      if (!raw || raw.indexOf('{') === -1) return;
+      if (!raw || raw.indexOf('{') === -1) {
+        var cur = el.getAttribute('title') || '';
+        if (cur.indexOf('{') === -1) return;
+        raw = cur;
+      }
       el.setAttribute('title', format(raw, id));
+    });
+    var helpNodes = scope.querySelectorAll('[data-i18n-help]');
+    helpNodes.forEach(function (el) {
+      var key = el.getAttribute('data-i18n-help');
+      if (!key) return;
+      var raw = _t(key, '');
+      if (!raw || raw.indexOf('{') === -1) {
+        var cur = el.getAttribute('data-hover-help') || '';
+        if (cur.indexOf('{') === -1) return;
+        raw = cur;
+      }
+      el.setAttribute('data-hover-help', format(raw, id));
+    });
+  }
+
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('cmt:i18n-applied', function () {
+      applyToDom(document);
     });
   }
 

@@ -125,7 +125,8 @@
     if (modal && typeof modal.confirm === 'function') {
       return await modal.confirm({
         runningModels: runningDecorated,
-        requestedModel: requestedDecorated
+        requestedModel: requestedDecorated,
+        sessionChoice: st.sessionConcurrentChoice || ''
       });
     }
     if (typeof global.showConfirm === 'function') {
@@ -298,9 +299,11 @@
       }
       _notifyStatus({ state: 'error', error: data.error, oom: data.oom });
     } else if (data.type === 'disposed') {
-      isModelReady = false;
-      isModelLoading = false;
-      _notifyStatus({ state: 'idle', modelId: activeModelId });
+      if (!data.modelId || data.modelId === activeModelId) {
+        isModelReady = false;
+        isModelLoading = false;
+      }
+      _notifyStatus({ state: 'idle', modelId: data.modelId || activeModelId });
     }
   }
 

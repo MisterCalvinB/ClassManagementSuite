@@ -9,6 +9,7 @@
   var SESSION_ALLOW_KEY = 'cmt-slm-allow-concurrent-session';
   var CSS_ID = 'slm-concurrent-modal-css';
   var activePromise = null;
+  var cachedSessionChoice = ''; // '' | 'concurrent' | 'replace'
 
   function _t(key, fallback, vars) {
     var out = fallback || key;
@@ -46,18 +47,37 @@
     document.head.appendChild(link);
   }
 
-  function _isSessionAllowed() {
+  function _normalizeSessionChoice(val) {
+    if (val === true || val === '1' || val === 'concurrent') return 'concurrent';
+    if (val === 'replace') return 'replace';
+    return '';
+  }
+
+  function _getSessionChoice() {
+    if (cachedSessionChoice) return cachedSessionChoice;
     try {
-      return sessionStorage.getItem(SESSION_ALLOW_KEY) === '1';
+      return _normalizeSessionChoice(sessionStorage.getItem(SESSION_ALLOW_KEY));
     } catch (_) {
-      return false;
+      return '';
     }
   }
 
-  function _setSessionAllowed(val) {
+  function _isSessionAllowed() {
+    return _getSessionChoice() === 'concurrent';
+  }
+
+  function _setSessionChoice(val) {
+    var normalized = _normalizeSessionChoice(val);
+    cachedSessionChoice = normalized;
     try {
-      if (val) sessionStorage.setItem(SESSION_ALLOW_KEY, '1');
+      if (normalized) sessionStorage.setItem(SESSION_ALLOW_KEY, normalized);
       else sessionStorage.removeItem(SESSION_ALLOW_KEY);
+    } catch (_) {}
+    try {
+      if (global.Desktop && typeof global.Desktop.slmSetSessionConcurrentChoice === 'function') {
+        var p = global.Desktop.slmSetSessionConcurrentChoice(normalized);
+        if (p && typeof p.catch === 'function') p.catch(function () {});
+      }
     } catch (_) {}
   }
 
@@ -92,9 +112,15 @@
       return m && (m.activeGenerations > 0 || m.isLoading);
     });
 
-    // Respect session opt-in when user already acknowledged concurrent risk.
-    if (_isSessionAllowed()) {
+    // Respect session opt-in shared across windows (or local sessionStorage fallback).
+    var rememberedChoice = _normalizeSessionChoice(options.sessionChoice) || _getSessionChoice();
+    if (rememberedChoice === 'concurrent') {
+      cachedSessionChoice = 'concurrent';
       return Promise.resolve('concurrent');
+    }
+    if (rememberedChoice === 'replace' && !anyGenerating) {
+      cachedSessionChoice = 'replace';
+      return Promise.resolve('replace');
     }
 
     if (activePromise) {
@@ -206,8 +232,8 @@
       function finish(choice) {
         if (settled) return;
         settled = true;
-        if (choice === 'concurrent' && rememberCheck.checked) {
-          _setSessionAllowed(true);
+        if (rememberCheck.checked && (choice === 'concurrent' || choice === 'replace')) {
+          _setSessionChoice(choice);
         }
         document.removeEventListener('keydown', onKeyDown);
         backdrop.classList.remove('is-open');
@@ -248,6 +274,7 @@
   global.SlmConcurrentModal = {
     confirm: confirmConcurrentModel,
     isSessionAllowed: _isSessionAllowed,
-    resetSessionAllow: function () { _setSessionAllowed(false); }
+    getSessionChoice: _getSessionChoice,
+    resetSessionAllow: function () { _setSessionChoice(''); }
   };
 })(typeof window !== 'undefined' ? window : this);

@@ -300,35 +300,45 @@
     };
   }
 
-  function _addNoteToBoard(answerText, answerHtml, ctx, closeCb) {
+  function _addNoteToBoard(answerText, answerHtml, ctx, closeCb, extraOpts) {
     if (!answerText || typeof window.conAddNoteObject !== 'function') return;
     if (typeof window.conPushUndo === 'function') window.conPushUndo();
     var resolved = ctx || boardAiResolveSelection();
     var noteX = Math.max(30, (resolved.anchorX || 200) + 90);
     var noteY = Math.max(30, (resolved.anchorY || 200) - 40);
     var linkedNodeId = (!resolved.isFullBoard && resolved.hasContext && resolved.nodes && resolved.nodes.length === 1) ? resolved.nodes[0].id : null;
+    var noteStyle = (typeof window.conGetDefaultNoteStyle === 'function')
+      ? window.conGetDefaultNoteStyle(Boolean(linkedNodeId || (resolved.hasContext && !resolved.isFullBoard)))
+      : { bg: '#fef9c3', color: '#1e1e1e', fontSize: 14, edgeColor: '#e2c96e' };
 
-    var noteObj = window.conAddNoteObject({
+    var noteId = window.conAddNoteObject({
       nodeId: linkedNodeId,
       text: answerText,
       html: answerHtml,
       x: noteX,
       y: noteY,
-      bg: '#fef9c3',
-      color: '#1e1e1e',
-      fontSize: 14,
+      bg: noteStyle.bg,
+      color: noteStyle.color,
+      fontSize: noteStyle.fontSize,
+      borderWidth: noteStyle.borderWidth,
+      borderStyle: noteStyle.borderStyle,
+      borderColor: noteStyle.borderColor,
       width: 280,
       height: 110
     });
+    if (noteId && typeof noteId === 'object') noteId = noteId.id;
 
-    if (noteObj && resolved.hasContext && !resolved.isFullBoard) {
+    if (noteId && resolved.hasContext && !resolved.isFullBoard) {
       var anchors = (resolved.nodes || []).map(function (n) { return n.id; }).concat((resolved.notes || []).map(function (nt) { return nt.id; }));
       anchors.forEach(function (aId) {
-        if (String(aId) !== String(noteObj.id) && typeof window.conAddEdge === 'function') {
-          window.conAddEdge(aId, noteObj.id, 'forward', '#e2c96e');
+        if (String(aId) !== String(noteId) && typeof window.conAddEdge === 'function') {
+          window.conAddEdge(aId, noteId, 'forward', noteStyle.edgeColor || '#e2c96e');
         }
       });
       if (typeof window.conRedrawEdges === 'function') window.conRedrawEdges();
+    }
+    if (noteId && extraOpts && extraOpts.translationLink && window.BoardDynamicTranslate && typeof window.BoardDynamicTranslate.attachLink === 'function') {
+      window.BoardDynamicTranslate.attachLink(noteId, extraOpts.translationLink);
     }
     if (typeof window.conMarkBoardDirty === 'function') window.conMarkBoardDirty();
     if (!window._conMirrorFrozen && typeof window._conMirrorBroadcast === 'function') {
@@ -446,6 +456,9 @@
       targetNode.baseWord = cleanText;
       if (typeof window.conRenderNodeLabel === 'function') window.conRenderNodeLabel(targetNode);
       if (typeof window.conRedrawEdges === 'function') window.conRedrawEdges();
+    }
+    if (noteId && extraOpts && extraOpts.translationLink && window.BoardDynamicTranslate && typeof window.BoardDynamicTranslate.attachLink === 'function') {
+      window.BoardDynamicTranslate.attachLink(noteId, extraOpts.translationLink);
     }
     if (typeof window.conMarkBoardDirty === 'function') window.conMarkBoardDirty();
     if (!window._conMirrorFrozen && typeof window._conMirrorBroadcast === 'function') {
@@ -731,9 +744,225 @@
     else _initNavAiMarker();
   }
 
+  function boardAiOpenTranslate(options, _anchorEl) {
+    if (global.DevFeatures && typeof global.DevFeatures.isEnabled === 'function' && !global.DevFeatures.isEnabled('aiBoard')) return;
+    if (!global.TranslateModal || typeof global.TranslateModal.open !== 'function') return;
+    _dismissCompetingMenus();
+
+    var opts = options || {};
+    var targetNode = null;
+    var targetNote = null;
+    var allNodes = (typeof window.conGetNodes === 'function' ? window.conGetNodes() : (window.conNodes || [])) || [];
+    var allNotes = (typeof window.conGetNotes === 'function' ? window.conGetNotes() : (window.conNotes || [])) || [];
+
+    if (opts.nodeId) {
+      targetNode = allNodes.find(function (n) { return String(n.id) === String(opts.nodeId); }) || null;
+    }
+    if (opts.noteId) {
+      targetNote = allNotes.find(function (nt) { return String(nt.id) === String(opts.noteId); }) || null;
+    }
+
+    var text = typeof opts.text === 'string' ? opts.text.trim() : '';
+    if (!text && targetNode) {
+      text = String(targetNode.baseWord || (targetNode.el && targetNode.el.textContent) || '').trim();
+    }
+    if (!text && targetNote) {
+      text = String(targetNote.text || _stripHtml(targetNote.html) || '').trim();
+    }
+
+    var resolved = boardAiResolveSelection({
+      nodeId: targetNode ? targetNode.id : null,
+      noteId: targetNote ? targetNote.id : null
+    });
+
+    function _escapeHtml(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r?\n/g, '<br>');
+    }
+
+    var actions = [];
+    if (targetNode && !targetNote) {
+      actions.push({
+        id: 'replace-node',
+        label: _t('trReplaceNode', 'Replace Node'),
+        title: _t('trTipReplace', 'Replace the original text with the translation'),
+        icon: '../assets/icons/edit-word.svg',
+        onClick: function (translated, _meta, closeFn) {
+          _updateSelectedNode(translated, _escapeHtml(translated), resolved, closeFn);
+        }
+      });
+      actions.push({
+        id: 'duplicate-node',
+        label: _t('trDuplicateNode', 'Duplicate Node'),
+        title: _t('trTipDuplicate', 'Duplicate this element with the translated text, keeping its style'),
+        icon: '../assets/icons/duplicate.svg',
+        className: 'cmt-tr-btn-green',
+        onClick: async function (translated, _meta, closeFn) {
+          var clean = String(translated || '').replace(/\s+/g, ' ').trim();
+          if (!clean) return;
+          if (typeof window.conPushUndo === 'function') window.conPushUndo();
+          if (typeof window.conDuplicateNodeById === 'function') {
+            var dupId = window.conDuplicateNodeById(targetNode.id, 46, 34);
+            var nodesAfter = (typeof window.conGetNodes === 'function' ? window.conGetNodes() : (window.conNodes || [])) || [];
+            var dupNode = dupId ? nodesAfter.find(function (n) { return String(n.id) === String(dupId); }) : null;
+            if (dupNode) {
+              if (typeof window.conApplyNodeTextEdit === 'function') {
+                await window.conApplyNodeTextEdit(dupNode, clean, { forceRenderOnNoChange: true });
+              } else {
+                dupNode.baseWord = clean;
+                if (typeof window.conRenderNodeLabel === 'function') window.conRenderNodeLabel(dupNode);
+              }
+            }
+          } else {
+            _addNodesToBoard(clean, _escapeHtml(clean), resolved, null);
+          }
+          if (typeof window.conMarkBoardDirty === 'function') window.conMarkBoardDirty();
+          if (!window._conMirrorFrozen && typeof window._conMirrorBroadcast === 'function') {
+            window._conMirrorBroadcast({ bumpRevision: true, forceRender: true });
+          }
+          if (typeof closeFn === 'function') closeFn();
+        }
+      });
+      actions.push({
+        id: 'add-new-node',
+        label: _t('trAddNewNode', 'Add New Node'),
+        title: _t('trTipLinkedNote', 'Create a new connected element with the translation'),
+        icon: '../assets/icons/plus.svg',
+        className: 'cmt-tr-btn-primary',
+        onClick: function (translated, _meta, closeFn) {
+          _addNodesToBoard(translated, _escapeHtml(translated), resolved, closeFn);
+        }
+      });
+      actions.push({
+        id: 'add-linked-note',
+        label: _t('trActionLinkedNote', 'New linked note'),
+        title: _t('trTipLinkedNote', 'Create a new sticky note linked to this element with an arrow'),
+        icon: '../assets/icons/note.svg',
+        onClick: function (translated, _meta, closeFn) {
+          _addNoteToBoard(translated, _escapeHtml(translated), resolved, closeFn);
+        }
+      });
+    } else if (targetNote) {
+      actions.push({
+        id: 'replace-note',
+        label: _t('trReplaceNote', 'Replace Note'),
+        title: _t('trTipReplace', 'Replace the original text with the translation'),
+        icon: '../assets/icons/edit-word.svg',
+        onClick: function (translated, _meta, closeFn) {
+          _updateSelectedNote(translated, _escapeHtml(translated), resolved, 'replace', closeFn);
+        }
+      });
+      actions.push({
+        id: 'duplicate-note',
+        label: _t('trDuplicateNote', 'Duplicate Note'),
+        title: _t('trTipDuplicate', 'Duplicate this element with the translated text, keeping its style'),
+        icon: '../assets/icons/duplicate.svg',
+        className: 'cmt-tr-btn-green',
+        onClick: function (translated, _meta, closeFn) {
+          if (typeof window.conPushUndo === 'function') window.conPushUndo();
+          var html = _escapeHtml(translated);
+          if (typeof window.conDuplicateNoteData === 'function') {
+            var dup = window.conDuplicateNoteData(targetNote, 28, 22);
+            if (dup && typeof window.wnApplyAiContentToNote === 'function') {
+              window.wnApplyAiContentToNote(dup, translated, html, 'replace');
+            } else if (dup) {
+              dup.text = translated;
+              dup.html = html;
+            }
+          } else {
+            _addNoteToBoard(translated, html, resolved, null);
+          }
+          if (typeof window.conMarkBoardDirty === 'function') window.conMarkBoardDirty();
+          if (!window._conMirrorFrozen && typeof window._conMirrorBroadcast === 'function') {
+            window._conMirrorBroadcast({ bumpRevision: true, forceRender: true });
+          }
+          if (typeof closeFn === 'function') closeFn();
+        }
+      });
+      actions.push({
+        id: 'add-new-note',
+        label: _t('trActionNewNote', 'New note'),
+        title: _t('trTipNewNote', 'Create a new standalone sticky note with the translation'),
+        icon: '../assets/icons/plus.svg',
+        onClick: function (translated, _meta, closeFn) {
+          if (typeof window.conAddNoteObject === 'function') {
+            if (typeof window.conPushUndo === 'function') window.conPushUndo();
+            var freeStyle = (typeof window.conGetDefaultNoteStyle === 'function')
+              ? window.conGetDefaultNoteStyle(false)
+              : { bg: '#fef9c3', color: '#1e1e1e', fontSize: 14 };
+            window.conAddNoteObject({
+              nodeId: null,
+              text: translated,
+              html: _escapeHtml(translated),
+              x: Math.max(24, (Number(targetNote.x) || 160) + 90),
+              y: Math.max(24, (Number(targetNote.y) || 160) + 36),
+              bg: freeStyle.bg,
+              color: freeStyle.color,
+              fontSize: freeStyle.fontSize,
+              borderWidth: freeStyle.borderWidth,
+              borderStyle: freeStyle.borderStyle,
+              borderColor: freeStyle.borderColor,
+              width: 240,
+              height: 92
+            });
+            if (typeof window.conMarkBoardDirty === 'function') window.conMarkBoardDirty();
+            if (!window._conMirrorFrozen && typeof window._conMirrorBroadcast === 'function') {
+              window._conMirrorBroadcast({ bumpRevision: true, forceRender: true });
+            }
+          }
+          if (typeof closeFn === 'function') closeFn();
+        }
+      });
+      actions.push({
+        id: 'add-linked-note',
+        label: _t('trActionLinkedNote', 'New linked note'),
+        title: _t('trTipLinkedNote', 'Create a new sticky note linked to this element with an arrow'),
+        icon: '../assets/icons/note.svg',
+        className: 'cmt-tr-btn-primary',
+        onClick: function (translated, _meta, closeFn) {
+          var linkOpts = {
+            translationLink: {
+              sourceNoteId: targetNote.id,
+              sourceLang: (_meta && _meta.sourceLang) || 'auto',
+              targetLang: (_meta && _meta.targetLang) || 'fr',
+              modelId: (_meta && _meta.modelId) || '',
+              lastSourceText: String(text || targetNote.text || ''),
+              enabled: true
+            }
+          };
+          _addNoteToBoard(translated, _escapeHtml(translated), resolved, closeFn, linkOpts);
+        }
+      });
+    } else {
+      actions.push({
+        id: 'add-new-node',
+        label: _t('trAddNewNode', 'Add New Node'),
+        icon: '../assets/icons/plus.svg',
+        className: 'cmt-tr-btn-primary',
+        onClick: function (translated, _meta, closeFn) {
+          _addNodesToBoard(translated, _escapeHtml(translated), resolved, closeFn);
+        }
+      });
+      actions.push({
+        id: 'add-new-note',
+        label: _t('trAddNewNote', 'Add New Note'),
+        icon: '../assets/icons/note.svg',
+        onClick: function (translated, _meta, closeFn) {
+          _addNoteToBoard(translated, _escapeHtml(translated), resolved, closeFn);
+        }
+      });
+    }
+
+    global.TranslateModal.open({
+      text: text,
+      title: _t('trBtnLabel', 'Translate'),
+      actions: actions
+    });
+  }
+
   Board.ai = {
     openPopover: boardAiOpenPopover,
     closePopover: boardAiClosePopover,
+    openTranslate: boardAiOpenTranslate,
     resolveSelection: boardAiResolveSelection,
     collectFullBoardContext: boardAiCollectFullBoardContext,
     summarizeBoard: boardAiSummarizeBoard,
@@ -746,6 +975,7 @@
 
   global.boardAiOpenPopover = boardAiOpenPopover;
   global.boardAiClosePopover = boardAiClosePopover;
+  global.boardAiOpenTranslate = boardAiOpenTranslate;
   global.boardAiSummarizeBoard = boardAiSummarizeBoard;
   global.boardAiRunCurrentAction = boardAiAskQuestion;
 })(typeof window !== 'undefined' ? window : this);

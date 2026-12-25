@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="../modules/katex/dist/katex.min.css">
   <link rel="stylesheet" href="../modules/lexend/lexend.css">
   <link rel="stylesheet" href="../css/neo-ui.css">
+  <link rel="stylesheet" href="../css/translate-modal.css">
   <link rel="stylesheet" href="../css/menus.css">
   <link rel="stylesheet" href="../css/wizard.css">
   <link rel="stylesheet" href="../css/document-editor.css">
@@ -765,6 +766,10 @@
           <img src="../assets/icons/sparkles.svg" alt="">
           <span data-i18n="deAiPillBtn">AI Studio</span>
         </button>
+        <button type="button" class="de-dict-pill-btn" id="btn-de-dict-pill-translate" data-dev-feature="aiDocumentEditor">
+          <img src="../assets/icons/globe.svg" alt="">
+          <span data-i18n="trBtnLabel">Translate</span>
+        </button>
       </div>
     </div>
   </div>
@@ -1506,6 +1511,8 @@
   <script src="../js/shared/tts-model-modal.js"></script>
   <script src="../js/shared/ai-system-prompt-modal.js"></script>
   <script src="../js/shared/ai-studio-popover.js"></script>
+  <script src="../js/shared/translate-service.js"></script>
+  <script src="../js/shared/translate-modal.js"></script>
   <script src="../js/pages/document-editor-ai.js"></script>
   <script src="../js/document-editor/de-core-and-layout.js"></script>
   <script src="../js/document-editor/de-books-and-media.js"></script>

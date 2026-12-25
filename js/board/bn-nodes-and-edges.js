@@ -177,6 +177,7 @@
           if (e.target.closest('.con-emoji-dot')) return; // let emoji dot handle it
           if (e.target.closest('.con-node-preset-btn')) return; // let preset btn handle it
           if (e.target.closest('.con-node-note-btn')) return; // let note toggle btn handle it
+          if (e.target.closest('.con-node-translate-btn')) return; // let quick translate btn handle it
           if (e.target.closest('.con-node-star-btn')) return; // let star btn handle it
 
           if (window.conNumberingMode) {
@@ -3976,19 +3977,23 @@
             if (typeof window.conPushUndo === 'function') window.conPushUndo();
             const noteX = Math.max(30, ((node && node.x) || 200) + 150);
             const noteY = Math.max(30, ((node && node.y) || 200) - 20);
-            const noteObj = window.conAddNoteObject({
+            const trStyle = (typeof window.conGetDefaultNoteStyle === 'function')
+              ? window.conGetDefaultNoteStyle(Boolean(node))
+              : { bg: '#fef9c3', color: '#1e1e1e', fontSize: 14 };
+            let noteId = window.conAddNoteObject({
               nodeId: node ? node.id : null,
               text: transcriptText,
               x: noteX,
               y: noteY,
-              bg: '#fef9c3',
-              color: '#1e1e1e',
-              fontSize: 14,
+              bg: trStyle.bg,
+              color: trStyle.color,
+              fontSize: trStyle.fontSize,
               width: 300,
               height: 120
             });
-            if (noteObj && node && String(node.id) !== String(noteObj.id) && typeof window.conAddEdge === 'function') {
-              window.conAddEdge(node.id, noteObj.id, 'forward', '#6abf8e');
+            if (noteId && typeof noteId === 'object') noteId = noteId.id;
+            if (noteId && node && String(node.id) !== String(noteId) && typeof window.conAddEdge === 'function') {
+              window.conAddEdge(node.id, noteId, 'forward', '#6abf8e');
             }
           }
           if (typeof mdbToast === 'function') mdbToast(typeof t === 'function' ? t('conMediaTranscriptSuccess', 'Audio transcribed to note.') : 'Audio transcribed to note.', false);

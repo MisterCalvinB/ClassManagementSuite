@@ -170,14 +170,18 @@
 
         if (global.Desktop && global.Desktop.isElectron() && typeof global.Desktop.readText === 'function') {
           var hasWordDb = true;
+          var matchedWordDbRel = null;
           if (typeof global.Desktop.listFiles === 'function') {
             try {
               var listRes = await global.Desktop.listFiles('customWordbanks', { extensions: ['.js'] });
               if (listRes && listRes.ok && Array.isArray(listRes.files)) {
-                hasWordDb = listRes.files.some(function (f) {
-                  var fn = String((f && (f.filename || f.name || f)) || '').toLowerCase();
-                  return fn === 'worddb.js' || fn.endsWith('/worddb.js');
+                var found = listRes.files.find(function (f) {
+                  var fn = String((f && (f.filename || f.name || f)) || '').replace(/\\/g, '/');
+                  var low = fn.toLowerCase();
+                  return low === 'worddb.js' || low.endsWith('/worddb.js');
                 });
+                hasWordDb = Boolean(found);
+                if (found) matchedWordDbRel = String((found && (found.filename || found.name || found)) || '').replace(/\\/g, '/');
               }
             } catch (_) {}
           }
@@ -187,6 +191,9 @@
               ['customData', 'wordbanks/wordDb.js'],
               ['data', 'wordDb.js']
             ];
+            if (matchedWordDbRel) {
+              candidates.unshift(['customWordbanks', matchedWordDbRel]);
+            }
             for (var i = 0; i < candidates.length; i++) {
               var base = candidates[i][0];
               var rel = candidates[i][1];

@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="../modules/lexend/lexend.css">
   <link rel="stylesheet" href="../modules/katex/dist/katex.min.css">
   <link rel="stylesheet" href="../css/neo-ui.css">
+  <link rel="stylesheet" href="../css/translate-modal.css">
   <link rel="stylesheet" href="../css/menus.css">
   <link rel="stylesheet" href="../css/save-to-database.css">
   <style>
@@ -1696,6 +1697,11 @@
       <img src="../assets/icons/volume.svg" alt="">
       <span data-i18n="ttsReadAloudBtn">Read aloud</span>
     </button>
+    <span class="pdf-dict-pill-sep" aria-hidden="true"></span>
+    <button type="button" class="pdf-dict-pill-btn" id="btn-pdf-pill-translate">
+      <img src="../assets/icons/globe.svg" alt="">
+      <span data-i18n="trBtnLabel">Translate</span>
+    </button>
   </div>
 
   <!-- ── Annotation & Reading Tool Palette ── -->
@@ -1888,6 +1894,8 @@
   <script src="../js/shared/tts-service.js"></script>
   <script src="../js/shared/tts-mini-player.js"></script>
   <script src="../js/shared/tts-model-modal.js"></script>
+  <script src="../js/shared/translate-service.js"></script>
+  <script src="../js/shared/translate-modal.js"></script>
   <script src="../modules/marked/marked.umd.js"></script>
   <script src="../modules/katex/dist/katex.min.js"></script>
   <script src="../js/viewer/viewer-formats.js"></script>

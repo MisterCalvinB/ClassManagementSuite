@@ -366,13 +366,19 @@
     if (typeof global.conPushUndo === 'function') global.conPushUndo();
 
     if (kind === 'note' && typeof global.conAddNoteObject === 'function') {
+      var ocrStyle = (typeof global.conGetDefaultNoteStyle === 'function')
+        ? global.conGetDefaultNoteStyle(false)
+        : { bg: '#fef9c3', color: '#1e1e1e', fontSize: 14, borderWidth: 1, borderStyle: 'dotted', borderColor: '#cdc9c9' };
       global.conAddNoteObject({
         text: text,
         x: Math.max(20, bounds.x),
         y: Math.max(20, bounds.y),
-        bg: '#fef9c3',
-        color: '#1e1e1e',
-        fontSize: 14,
+        bg: ocrStyle.bg,
+        color: ocrStyle.color,
+        fontSize: ocrStyle.fontSize,
+        borderWidth: ocrStyle.borderWidth,
+        borderStyle: ocrStyle.borderStyle,
+        borderColor: ocrStyle.borderColor,
         width: Math.max(220, Math.min(380, bounds.w + 40)),
         height: 110
       });

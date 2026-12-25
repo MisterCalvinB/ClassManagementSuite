@@ -805,6 +805,9 @@
         }
         if (typeof window.conMarkBoardDirty === 'function') window.conMarkBoardDirty();
         if (!isMirrorWin && nd.id && String(nd.id).startsWith('cn')) {
+          if (window.BoardDynamicTranslate && typeof window.BoardDynamicTranslate.handleSourceDeleted === 'function') {
+            window.BoardDynamicTranslate.handleSourceDeleted(nd.id);
+          }
           _conQueueMirrorNoteRemove(nd.id, _hadExternalSuppress);
           queuedMirrorNoteRemove = true;
         }
@@ -2743,6 +2746,7 @@
       });
       delete clone._applyStyle;
       delete clone._updateContent;
+      delete clone.translationLink;
       conNotes.push(clone);
       conNoteBuild(clone);
 
@@ -5386,9 +5390,13 @@
       }
       const seedText = String(initialText || '').trim();
       const id = conGetNextNoteId();
+      const freeStyle = (typeof window.conGetDefaultNoteStyle === 'function')
+        ? window.conGetDefaultNoteStyle(false)
+        : { bg: '#fef9c3', color: '#1e1e1e', fontSize: (window._bcNoteFontSizeFree || 26), borderWidth: 1, borderStyle: 'dotted', borderColor: '#cdc9c9' };
       const noteData = {
         id, nodeId: null, text: seedText, x, y,
-        color: '#111111', bg: '#ffffff', fontSize: (window._bcNoteFontSizeFree || 26),
+        color: freeStyle.color, bg: freeStyle.bg, fontSize: freeStyle.fontSize,
+        borderWidth: freeStyle.borderWidth, borderStyle: freeStyle.borderStyle, borderColor: freeStyle.borderColor,
         fontFamily: window._bcNoteFontFamily || null,
         bold: false, italic: false, underline: false, strike: false,
         hidden: false, locked: false, manualSize: false, width: null, height: null
@@ -5413,9 +5421,13 @@
         y = (node.y || parseInt(el.style.top) || 0);
       }
       const nid = conGetNextNoteId();
+      const linkedStyle = (typeof window.conGetDefaultNoteStyle === 'function')
+        ? window.conGetDefaultNoteStyle(true)
+        : { bg: '#fef9c3', color: '#1e1e1e', fontSize: (window._bcNoteFontSizeLinked || 14), borderWidth: 1, borderStyle: 'dotted', borderColor: '#cdc9c9' };
       const noteData = {
         id: nid, nodeId: id || null, text: '', x, y,
-        color: '#111111', bg: '#ffffff', fontSize: (window._bcNoteFontSizeLinked || 14),
+        color: linkedStyle.color, bg: linkedStyle.bg, fontSize: linkedStyle.fontSize,
+        borderWidth: linkedStyle.borderWidth, borderStyle: linkedStyle.borderStyle, borderColor: linkedStyle.borderColor,
         fontFamily: window._bcNoteFontFamily || null,
         bold: false, italic: false, underline: false, strike: false,
         hidden: false, locked: false, manualSize: false, width: null, height: null
@@ -5445,9 +5457,14 @@
         ({ x, y } = window.conFindFreePosition(x, y));
       }
       const nid = conGetNextNoteId();
+      const defStyle = (typeof window.conGetDefaultNoteStyle === 'function')
+        ? window.conGetDefaultNoteStyle(true)
+        : { bg: '#fef9c3', color: '#1e1e1e', fontSize: 12, borderWidth: 1, borderStyle: 'dotted', borderColor: '#cdc9c9' };
       const noteData = {
         id: nid, nodeId: node.isNoteTarget ? null : (node.id || null), text: noteText || '', x, y,
-        color: '#444444', bg: '#ffffff', fontSize: 12,
+        color: defStyle.color, bg: defStyle.bg, fontSize: defStyle.fontSize || 12,
+        borderWidth: defStyle.borderWidth, borderStyle: defStyle.borderStyle, borderColor: defStyle.borderColor,
+        fontFamily: window._bcNoteFontFamily || null,
         bold: false, italic: true, underline: false, strike: false,
         hidden: false, locked: false, manualSize: false, width: null, height: null
       };
@@ -5965,6 +5982,7 @@
         anim: n.anim || '',
         revealAnim: n.revealAnim || '',
         studentInput: !!n.studentInput,
+        translationLink: n.translationLink && typeof n.translationLink === 'object' ? Object.assign({}, n.translationLink) : null,
         textAlign: n.textAlign || null,
         noteNumber: n.noteNumber != null ? n.noteNumber : null,
         noteNumberFormat: n.noteNumberFormat || null,
@@ -6225,6 +6243,9 @@
         if (typeof wnSyncAndBroadcastNoteSelection === 'function') {
           wnSyncAndBroadcastNoteSelection(false);
         }
+        if (window.BoardDynamicTranslate && typeof window.BoardDynamicTranslate.onSourceNoteChanged === 'function') {
+          window.BoardDynamicTranslate.onSourceNoteChanged(noteData.id, { immediate: false });
+        }
       });
       ta.addEventListener('blur', () => {
         conCancelNoteMirrorUpdate();
@@ -6238,6 +6259,9 @@
         _flushNoteTextImmediate();
         if (typeof wnSyncAndBroadcastNoteSelection === 'function') {
           wnSyncAndBroadcastNoteSelection(true);
+        }
+        if (window.BoardDynamicTranslate && typeof window.BoardDynamicTranslate.onSourceNoteChanged === 'function') {
+          window.BoardDynamicTranslate.onSourceNoteChanged(noteData.id, { immediate: true });
         }
       });
       ta.addEventListener('mouseup', () => wnRememberSelection(ta));
@@ -6499,7 +6523,10 @@
       if (window.conEmojiAttachNoteDot) {
         window.conEmojiAttachNoteDot(noteData.id, note);
         const dot = note.querySelector('.con-emoji-dot');
-        if (dot) miniActions.appendChild(dot);
+        if (dot) {
+          dot.setAttribute('data-action', 'emoji');
+          miniActions.appendChild(dot);
+        }
       }
       if (noteData.emoji) {
         const dot = miniActions.querySelector('.con-emoji-dot');
@@ -6534,6 +6561,7 @@
       // Hide button
       const hideQuickBtn = document.createElement('button');
       hideQuickBtn.className = 'wn-note-mini-btn';
+      hideQuickBtn.setAttribute('data-action', 'hide');
       hideQuickBtn.title = noteData.hidden ? 'Reveal note' : 'Hide note';
       hideQuickBtn.innerHTML = '<img src="../assets/icons/mask.svg" class="btn-icon" alt="" />';
       hideQuickBtn.classList.toggle('active', !!noteData.hidden);
@@ -6564,6 +6592,7 @@
       // Fit-text button
       const fitQuickBtn = document.createElement('button');
       fitQuickBtn.className = 'wn-note-mini-btn';
+      fitQuickBtn.setAttribute('data-action', 'fit-text');
       fitQuickBtn.title = (window.i18n && typeof i18n.t === 'function' ? i18n.t('conNoteFitTextTitle') : 'Fit text to box (scale font size)');
       fitQuickBtn.innerHTML = '<img src="../assets/icons/fit-text.svg" class="btn-icon" alt="" />';
       fitQuickBtn.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); });
@@ -6629,6 +6658,7 @@
       // Lock button
       const lockQuickBtn = document.createElement('button');
       lockQuickBtn.className = 'wn-note-mini-btn';
+      lockQuickBtn.setAttribute('data-action', 'lock');
       lockQuickBtn.title = noteData.locked ? 'Unlock note' : 'Lock note';
       lockQuickBtn.innerHTML = noteData.locked ? '<img src="../assets/icons/unlock.svg" class="btn-icon" alt="" />' : '<img src="../assets/icons/lock.svg" class="btn-icon" alt="" />';
       lockQuickBtn.classList.toggle('active', !!noteData.locked);
@@ -6728,9 +6758,62 @@
       });
       miniActions.appendChild(speakQuickBtn);
 
+      // Quick translate button (mini popover: destination language + replace/duplicate/new note)
+      const translateQuickBtn = document.createElement('button');
+      translateQuickBtn.className = 'wn-note-mini-btn';
+      translateQuickBtn.setAttribute('data-action', 'translate');
+      translateQuickBtn.setAttribute('data-dev-feature', 'aiBoard');
+      translateQuickBtn.title = (window.i18n && typeof i18n.t === 'function' && i18n.t('trQuickTitle') !== 'trQuickTitle')
+        ? i18n.t('trQuickTitle')
+        : 'Quick Translate';
+      if (window.DevFeatures && typeof window.DevFeatures.isEnabled === 'function' && !window.DevFeatures.isEnabled('aiBoard')) {
+        translateQuickBtn.style.display = 'none';
+      }
+      translateQuickBtn.innerHTML = '<img src="../assets/icons/globe.svg" class="btn-icon" alt="" />';
+      translateQuickBtn.addEventListener('mousedown', e => {
+        e.preventDefault();
+        e.stopPropagation();
+      });
+      translateQuickBtn.addEventListener('click', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof window.boardQuickTranslateOpen !== 'function') return;
+        const selTxt = (typeof wnGetSelectedTextInsideEditor === 'function') ? wnGetSelectedTextInsideEditor(ta) : '';
+        const txt = selTxt || String((noteData && noteData.text) || (ta && (ta.innerText || ta.textContent)) || '').trim();
+        window.boardQuickTranslateOpen({ anchorEl: translateQuickBtn, noteId: noteData.id, text: txt });
+      });
+      miniActions.appendChild(translateQuickBtn);
+
+      // Dynamic translation sync toggle button (pause/resume; Shift+Click to unlink)
+      const trSyncBtn = document.createElement('button');
+      trSyncBtn.className = 'wn-note-mini-btn';
+      trSyncBtn.setAttribute('data-action', 'tr-sync');
+      trSyncBtn.setAttribute('data-dev-feature', 'aiBoard');
+      trSyncBtn.style.display = 'none';
+      trSyncBtn.innerHTML = '<img src="../assets/icons/refresh.svg" class="btn-icon" alt="" />';
+      trSyncBtn.addEventListener('mousedown', e => {
+        e.preventDefault();
+        e.stopPropagation();
+      });
+      trSyncBtn.addEventListener('click', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!window.BoardDynamicTranslate) return;
+        if (e.shiftKey) {
+          window.BoardDynamicTranslate.detachLink(noteData.id);
+        } else {
+          window.BoardDynamicTranslate.toggleEnabled(noteData.id);
+        }
+      });
+      miniActions.appendChild(trSyncBtn);
+      if (window.BoardDynamicTranslate && typeof window.BoardDynamicTranslate.syncBadge === 'function') {
+        window.BoardDynamicTranslate.syncBadge(note, noteData);
+      }
+
       // KaTeX help button
       const katexHelpBtn = document.createElement('button');
       katexHelpBtn.className = 'wn-note-mini-btn';
+      katexHelpBtn.setAttribute('data-action', 'katex');
       katexHelpBtn.title = t('katexHelpTitle');
       katexHelpBtn.textContent = '∑';
       katexHelpBtn.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); });
@@ -7427,6 +7510,7 @@
       });
       delete clone._applyStyle;
       delete clone._updateContent;
+      delete clone.translationLink;
       conNotes.push(clone);
       conNoteBuild(clone);
       if (clone.nodeId) {
@@ -7480,6 +7564,15 @@
       } else {
         const m = String(noteData.id).match(/^cnn(\d+)$/);
         if (m) conSyncNoteNextId(parseInt(m[1], 10) + 1);
+      }
+      if (typeof window.conGetDefaultNoteStyle === 'function') {
+        const def = window.conGetDefaultNoteStyle(Boolean(noteData.nodeId));
+        if (noteData.bg === undefined || noteData.bg === null) noteData.bg = def.bg;
+        if (noteData.color === undefined || noteData.color === null) noteData.color = def.color;
+        if (noteData.fontSize === undefined || noteData.fontSize === null) noteData.fontSize = def.fontSize;
+        if (noteData.borderWidth === undefined || noteData.borderWidth === null) noteData.borderWidth = def.borderWidth;
+        if (noteData.borderStyle === undefined || noteData.borderStyle === null) noteData.borderStyle = def.borderStyle;
+        if (noteData.borderColor === undefined || noteData.borderColor === null) noteData.borderColor = def.borderColor;
       }
       conNotes.push(noteData);
       conNoteBuild(noteData);
@@ -8191,9 +8284,14 @@
       const noteText = String(text || '').trim();
       if (!noteText) return null;
       const nid = conGetNextNoteId();
+      const txtStyle = (typeof window.conGetDefaultNoteStyle === 'function')
+        ? window.conGetDefaultNoteStyle(false)
+        : { bg: '#fef9c3', color: '#1e1e1e', fontSize: 24, borderWidth: 1, borderStyle: 'dotted', borderColor: '#cdc9c9' };
       const noteData = {
         id: nid, nodeId: null, text: noteText, x: Number(x) || 60, y: Number(y) || 60,
-        color: '#111111', bg: '#ffffff', fontSize: (opts && Number(opts.fontSize)) || 24,
+        color: txtStyle.color, bg: txtStyle.bg, fontSize: (opts && Number(opts.fontSize)) || txtStyle.fontSize,
+        borderWidth: txtStyle.borderWidth, borderStyle: txtStyle.borderStyle, borderColor: txtStyle.borderColor,
+        fontFamily: window._bcNoteFontFamily || null,
         bold: false, italic: false, underline: false, strike: false,
         hidden: !!(opts && opts.hidden), locked: false, manualSize: false, width: null, height: null
       };
@@ -8212,6 +8310,7 @@
   window.wnStyleStopStudentInput = global.wnStyleStopStudentInput = wnStyleStopStudentInput;
   window.wnStyleOpenStudentInput = global.wnStyleOpenStudentInput = wnStyleOpenStudentInput;
   window.wnStyleDuplicateNote = global.wnStyleDuplicateNote = wnStyleDuplicateNote;
+  window.conDuplicateNoteData = global.conDuplicateNoteData = conDuplicateNoteData;
   window.wnpOpen = global.wnpOpen = wnpOpen;
   window.wnpClose = global.wnpClose = wnpClose;
   window.wnpSave = global.wnpSave = wnpSave;
@@ -8296,6 +8395,9 @@
     if (typeof conNoteAutosize === 'function') conNoteAutosize(noteEl, editor, noteData);
     conScheduleNoteMirrorUpdate(noteData, editor);
     if (typeof window.conMarkBoardDirty === 'function') window.conMarkBoardDirty();
+    if (window.BoardDynamicTranslate && typeof window.BoardDynamicTranslate.onSourceNoteChanged === 'function') {
+      window.BoardDynamicTranslate.onSourceNoteChanged(noteData.id, { immediate: true });
+    }
     return true;
   };
   window.noteCtxSetColor = global.noteCtxSetColor = function(c) {

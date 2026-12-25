@@ -8,6 +8,7 @@
   <title>Board</title>
   <link rel="stylesheet" href="../modules/lexend/lexend.css">
   <link rel="stylesheet" href="../css/neo-ui.css">
+  <link rel="stylesheet" href="../css/translate-modal.css">
   <link rel="stylesheet" href="../css/menus.css">
   <link rel="stylesheet" href="../css/wizard.css">
   <link rel="stylesheet" href="../modules/katex/dist/katex.min.css">
@@ -93,6 +94,7 @@
   <script src="../js/board/board-session-io.js"></script>
   <script src="../js/board/search-ai-report.js"></script>
   <script src="../js/board/board-mirror.js"></script>
+  <script src="../js/board/board-menu-customise.js"></script>
   <script src="../js/board/board-shortcuts.js"></script>
   <script src="../js/board/board-media-tools.js"></script>
   <script src="../js/board/board-search-wfa.js"></script>
@@ -100,7 +102,11 @@
   <script src="../js/board/board-db-tools.js"></script>
   <script src="../js/shared/ai-system-prompt-modal.js"></script>
   <script src="../js/shared/ai-studio-popover.js"></script>
+  <script src="../js/shared/translate-service.js"></script>
+  <script src="../js/shared/translate-modal.js"></script>
   <script src="../js/board/board-ai.js"></script>
+  <script src="../js/board/board-quick-translate.js"></script>
+  <script src="../js/board/board-dynamic-translate.js"></script>
   <script src="../js/board/board-ai-pickers.js"></script>
   <script src="../js/board/board-ai-suggestions.js"></script>
   <script src="../js/board/board-wizards.js"></script>
@@ -1458,40 +1464,42 @@
         <span data-i18n="conCtxVocabTitle">Vocabulary & Relations</span>
       </div>
       <div class="con-ctx-icon-row">
-        <button class="con-ctx-icon-btn" id="con-ctx-syn-btn" data-bev-163="1"
+        <button class="con-ctx-icon-btn" id="con-ctx-syn-btn" data-menu-item="syn" data-bev-163="1"
           data-hover-help="Add Synonyms"><img src="../assets/icons/syn.svg" class="btn-icon" alt="" /></button>
-        <button class="con-ctx-icon-btn" id="con-ctx-ant-btn" data-bev-164="1"
+        <button class="con-ctx-icon-btn" id="con-ctx-ant-btn" data-menu-item="ant" data-bev-164="1"
           data-hover-help="Add Antonyms"><img src="../assets/icons/ant.svg" class="btn-icon" alt="" /></button>
-        <button class="con-ctx-icon-btn" id="con-fmt-def" data-bev-165="1"
+        <button class="con-ctx-icon-btn" id="con-fmt-def" data-menu-item="def" data-bev-165="1"
           data-hover-help="Add definition node">DEF</button>
-        <button class="con-ctx-icon-btn" id="con-fmt-ety"
+        <button class="con-ctx-icon-btn" id="con-fmt-ety" data-menu-item="ety"
           data-hover-help="Add etymology node(s)" data-i18n-help="conCtxAddEtymologyHelp">ETY</button>
-        <button class="con-ctx-icon-btn" id="con-fmt-trans" data-bev-166="1"
+        <button class="con-ctx-icon-btn" id="con-fmt-trans" data-menu-item="trans" data-bev-166="1"
           data-hover-help="Add French translation node(s)">FR</button>
-        <button class="con-ctx-icon-btn" id="con-fmt-ipa" data-bev-167="1"
+        <button class="con-ctx-icon-btn" id="con-fmt-ipa" data-menu-item="ipa" data-bev-167="1"
           data-hover-help="Add IPA node(s)">IPA</button>
-        <button class="con-ctx-icon-btn" id="con-ctx-network-btn" data-bev-168="1"
+        <button class="con-ctx-icon-btn" id="con-ctx-network-btn" data-menu-item="network" data-bev-168="1"
           data-hover-help="Word Network — spawn related words radially">NET</button>
-        <button class="con-ctx-icon-btn" id="con-ctx-ai-studio-btn" data-dev-feature="aiBoard"
+        <button class="con-ctx-icon-btn" id="con-ctx-ai-studio-btn" data-menu-item="ai-studio" data-dev-feature="aiBoard"
           data-hover-help="Open AI Studio — look up this node" data-i18n-help="boardAiStudioBtnTitle"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> AI</button>
-        <button class="con-ctx-icon-btn" id="con-ctx-speak-btn"
+        <button class="con-ctx-icon-btn" id="con-ctx-speak-btn" data-menu-item="speak"
           data-hover-help="Read aloud" data-i18n-help="ttsReadAloudBtn"><img src="../assets/icons/volume.svg" class="btn-icon" alt="" /></button>
-        <button class="con-ctx-icon-btn" id="con-ctx-comp-btn" data-bev-171="1"
+        <button class="con-ctx-icon-btn" id="con-ctx-translate-btn" data-menu-item="translate" data-dev-feature="aiBoard"
+          data-hover-help="Translate" data-i18n-help="trBtnLabel"><img src="../assets/icons/globe.svg" class="btn-icon" alt="" /></button>
+        <button class="con-ctx-icon-btn" id="con-ctx-comp-btn" data-menu-item="comp" data-bev-171="1"
           data-hover-help="Attach competence tags to this element"><img src="../assets/icons/award.svg" class="btn-icon" alt="" /></button>
-        <button class="con-ctx-icon-btn" id="con-ctx-links-btn" data-bev-172="1"
+        <button class="con-ctx-icon-btn" id="con-ctx-links-btn" data-menu-item="links" data-bev-172="1"
           data-hover-help="Links & Tags for this word"><img src="../assets/icons/links.svg" class="btn-icon" alt="" /></button>
-        <button class="con-ctx-icon-btn" id="con-ctx-bookmark-btn" data-bev-173="1"
+        <button class="con-ctx-icon-btn" id="con-ctx-bookmark-btn" data-menu-item="bookmark" data-bev-173="1"
           data-hover-help="Attach Bookmark Link" data-i18n-help="conAddLink"><img src="../assets/icons/bookmark.svg" class="btn-icon" alt="" /></button>
-        <button class="con-ctx-icon-btn" id="con-ctx-dict-btn" data-bev-174="1"
+        <button class="con-ctx-icon-btn" id="con-ctx-dict-btn" data-menu-item="dict" data-bev-174="1"
           data-hover-help="Dictionary lookup" data-i18n-help="conLookUpDictionary"><img src="../assets/icons/dictionary.svg" class="btn-icon" alt="" /></button>
         <span class="con-ctx-icon-sep" id="con-ctx-relations-sep"></span>
-        <button class="con-ctx-icon-btn" id="con-ctx-addconn-btn" data-bev-175="1"
+        <button class="con-ctx-icon-btn" id="con-ctx-addconn-btn" data-menu-item="addconn" data-bev-175="1"
           data-hover-help="Add Connected Word" data-i18n-help="conAddConnectedWord"><img src="../assets/icons/plus.svg" class="btn-icon" alt="" /></button>
-        <button class="con-ctx-icon-btn" data-bev-176="1"
+        <button class="con-ctx-icon-btn" data-menu-item="arrow-right" data-bev-176="1"
           data-hover-help="Add word with arrow → (A→B)"><img src="../assets/icons/arrow-right.svg" class="btn-icon" alt="" /></button>
-        <button class="con-ctx-icon-btn" data-bev-177="1"
+        <button class="con-ctx-icon-btn" data-menu-item="arrow-left" data-bev-177="1"
           data-hover-help="Add word with arrow ← (A←B)"><img src="../assets/icons/arrow-left.svg" class="btn-icon" alt="" /></button>
-        <button class="con-ctx-icon-btn" data-bev-178="1"
+        <button class="con-ctx-icon-btn" data-menu-item="arrow-both" data-bev-178="1"
           data-hover-help="Add word with double arrow ↔ (A↔B)"><img src="../assets/icons/swap.svg" class="btn-icon" alt="" /></button>
         <span class="con-ctx-icon-sep" id="con-ctx-rmgroup-sep" style="display:none;"></span>
         <button class="con-ctx-icon-btn" id="con-ctx-rmgroup-btn" data-bev-179="1"
@@ -1664,37 +1672,37 @@
         </div>
 
         <div class="con-mini-action-row">
-          <button class="con-fmt-btn-wide con-mini-action" data-bev-215="1"
+          <button class="con-fmt-btn-wide con-mini-action" data-menu-item="copy" data-bev-215="1"
             data-hover-help="Copy selected nodes/notes/groups" data-i18n-help="conCopy"><img src="../assets/icons/copy.svg" class="btn-icon" alt="" /></button>
-          <button class="con-fmt-btn-wide con-mini-action" data-bev-216="1"
+          <button class="con-fmt-btn-wide con-mini-action" data-menu-item="cut" data-bev-216="1"
             data-hover-help="Cut selected nodes/notes/groups" data-i18n-help="conCut"><img src="../assets/icons/scissors.svg" class="btn-icon" alt="" /></button>
-          <button class="con-fmt-btn-wide con-mini-action" data-bev-217="1"
+          <button class="con-fmt-btn-wide con-mini-action" data-menu-item="paste" data-bev-217="1"
             data-hover-help="Paste copied nodes/notes/groups" data-i18n-help="conPaste"><img src="../assets/icons/paste.svg" class="btn-icon" alt="" /></button>
-          <button class="con-fmt-btn-wide con-mini-action" data-bev-218="1"
+          <button class="con-fmt-btn-wide con-mini-action" data-menu-item="multi-mask" data-bev-218="1"
             data-hover-help="Hide/Reveal selected words" data-i18n-help="conCtxMask"><img src="../assets/icons/eye.svg" class="btn-icon" alt="" /></button>
           <button class="con-fmt-btn-wide con-mini-action" id="con-ctx-align-toggle"
             data-bev-219="1" data-hover-help="Align selected words" style="display:none;">Align</button>
           <button class="con-fmt-btn-wide con-mini-action" id="con-ctx-distribute-toggle"
             data-bev-220="1" data-hover-help="Distribute selected words" style="display:none;">Distribute</button>
-          <button class="con-fmt-btn-wide con-mini-action" data-bev-221="1"
+          <button class="con-fmt-btn-wide con-mini-action" data-menu-item="conn-plain" data-bev-221="1"
             data-hover-help="Connect with plain link" data-i18n-help="conEdgeDirNone"><img src="../assets/icons/shape-line.svg" class="btn-icon" alt="" /></button>
-          <button class="con-fmt-btn-wide con-mini-action" data-bev-222="1"
+          <button class="con-fmt-btn-wide con-mini-action" data-menu-item="conn-forward" data-bev-222="1"
             data-hover-help="Connect with forward arrow →" data-i18n-help="conEdgeDirForward"><img src="../assets/icons/arrow-right.svg" class="btn-icon" alt="" /></button>
-          <button class="con-fmt-btn-wide con-mini-action" data-bev-223="1"
+          <button class="con-fmt-btn-wide con-mini-action" data-menu-item="conn-both" data-bev-223="1"
             data-hover-help="Connect with double arrow ↔" data-i18n-help="conEdgeDirBoth"><img src="../assets/icons/swap.svg" class="btn-icon" alt="" /></button>
-          <button class="con-fmt-btn-wide con-mini-action" data-bev-224="1"
+          <button class="con-fmt-btn-wide con-mini-action" data-menu-item="spread" data-bev-224="1"
             data-hover-help="Spread selected words" data-i18n-help="conSpread"><img src="../assets/icons/spread.svg" class="btn-icon" alt="" /></button>
-          <button class="con-fmt-btn-wide con-mini-action" data-bev-225="1"
+          <button class="con-fmt-btn-wide con-mini-action" data-menu-item="compact" data-bev-225="1"
             data-hover-help="Compact selected words" data-i18n-help="conCompact"><img src="../assets/icons/compact.svg" class="btn-icon" alt="" /></button>
-          <button class="con-fmt-btn-wide con-mini-action" data-bev-226="1"
+          <button class="con-fmt-btn-wide con-mini-action" data-menu-item="rotate90" data-bev-226="1"
             data-hover-help="Rotate selected words 90° clockwise" data-i18n-help="conSpRotate90"><img src="../assets/icons/refresh.svg" class="btn-icon" alt="" /></button>
-          <button class="con-fmt-btn-wide con-mini-action" id="con-ctx-group-btn" data-bev-227="1"
+          <button class="con-fmt-btn-wide con-mini-action" id="con-ctx-group-btn" data-menu-item="group" data-bev-227="1"
             data-hover-help="Group selected elements (Ctrl+G, Ctrl+Shift+G for Invisible)" data-i18n-help="conGroupSelected"><img src="../assets/icons/group.svg" class="btn-icon" alt="" /></button>
-          <button class="con-fmt-btn-wide con-mini-action" id="con-ctx-merge-btn" data-bev-228="1"
+          <button class="con-fmt-btn-wide con-mini-action" id="con-ctx-merge-btn" data-menu-item="merge" data-bev-228="1"
             data-hover-help="Merge selected words into a phrase group or single node" data-i18n-help="conMergeModalTitle"><img src="../assets/icons/merge.svg" class="btn-icon" alt="" /></button>
-          <button class="con-fmt-btn-wide con-mini-action" id="con-ctx-multi-lib-btn" data-bev-229="1"
+          <button class="con-fmt-btn-wide con-mini-action" id="con-ctx-multi-lib-btn" data-menu-item="multi-lib" data-bev-229="1"
             data-hover-help="Save selection to Premade Library" data-i18n-help="conSaveSelectionToLibrary"><img src="../assets/icons/library.svg" class="btn-icon" alt="" /></button>
-          <button class="con-fmt-btn-wide con-mini-action" id="con-ctx-multi-ai-studio-btn" data-dev-feature="aiBoard"
+          <button class="con-fmt-btn-wide con-mini-action" id="con-ctx-multi-ai-studio-btn" data-menu-item="multi-ai-studio" data-dev-feature="aiBoard"
             data-hover-help="Open AI Studio — look up selection" data-i18n-help="boardAiStudioBtnTitle"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /></button>
         </div>
 
@@ -1754,58 +1762,58 @@
         <span data-i18n="conCtxActionsTitle">Actions & Tools</span>
       </div>
       <div class="con-board-ctx-action-grid">
-        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-mask-btn" data-bev-250="1" data-hover-help="Mask word" data-i18n-help="conCtxMask">
+        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-mask-btn" data-menu-item="mask" data-bev-250="1" data-hover-help="Mask word" data-i18n-help="conCtxMask">
           <img src="../assets/icons/mask.svg" class="btn-icon" alt="" />
         </button>
-        <button type="button" class="con-board-ctx-action-btn" data-bev-251="1" data-hover-help="Add Note" data-i18n-help="conNote">
+        <button type="button" class="con-board-ctx-action-btn" data-menu-item="add-note" data-bev-251="1" data-hover-help="Add Note" data-i18n-help="conNote">
           <img src="../assets/icons/note.svg" class="btn-icon" alt="" />
         </button>
-        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-convert-note-btn" data-bev-252="1" data-hover-help="Convert word to note" data-i18n-help="conConvertToNoteTitle">
+        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-convert-note-btn" data-menu-item="convert-note" data-bev-252="1" data-hover-help="Convert word to note" data-i18n-help="conConvertToNoteTitle">
           <img src="../assets/icons/document-editor.svg" class="btn-icon" alt="" />
         </button>
-        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-page-btn" data-bev-253="1" data-hover-help="Add / Edit Page Number Node" data-i18n-help="conSetPageNumberNode">
+        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-page-btn" data-menu-item="page" data-bev-253="1" data-hover-help="Add / Edit Page Number Node" data-i18n-help="conSetPageNumberNode">
           <img src="../assets/icons/page-number.svg" class="btn-icon" alt="" />
         </button>
-        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-lock-btn" data-bev-254="1" data-hover-help="Lock node position and size" data-i18n-help="conSpLock">
+        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-lock-btn" data-menu-item="lock" data-bev-254="1" data-hover-help="Lock node position and size" data-i18n-help="conSpLock">
           <img src="../assets/icons/lock.svg" class="btn-icon" alt="" />
         </button>
-        <button type="button" class="con-board-ctx-action-btn" data-bev-255="1" data-hover-help="Duplicate word" data-i18n-help="conDuplicate">
+        <button type="button" class="con-board-ctx-action-btn" data-menu-item="duplicate" data-bev-255="1" data-hover-help="Duplicate word" data-i18n-help="conDuplicate">
           <img src="../assets/icons/duplicate.svg" class="btn-icon" alt="" />
         </button>
-        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-split-btn" data-bev-256="1" data-hover-help="Split word" data-i18n-help="conSplitTitle">
+        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-split-btn" data-menu-item="split" data-bev-256="1" data-hover-help="Split word" data-i18n-help="conSplitTitle">
           <img src="../assets/icons/split.svg" class="btn-icon" alt="" />
         </button>
         <button type="button" class="con-board-ctx-action-btn" id="con-ctx-star-btn" data-bev-257="1" data-hover-help="Star in DB" style="display:none">
           <img src="../assets/icons/learning-tools.svg" class="btn-icon" alt="" />
         </button>
-        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-card-btn" data-bev-258="1" data-hover-help="View word card" data-i18n-help="conViewWordCard">
+        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-card-btn" data-menu-item="card" data-bev-258="1" data-hover-help="View word card" data-i18n-help="conViewWordCard">
           <img src="../assets/icons/word-card.svg" class="btn-icon" alt="" />
         </button>
-        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-dict-action-btn" data-bev-259="1" data-hover-help="Dictionary lookup" data-i18n-help="conLookUpDictionary">
+        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-dict-action-btn" data-menu-item="dict-action" data-bev-259="1" data-hover-help="Dictionary lookup" data-i18n-help="conLookUpDictionary">
           <img src="../assets/icons/dictionary.svg" class="btn-icon" alt="" />
         </button>
-        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-ipa-kbd-btn" data-bev-260="1" data-hover-help="Insert IPA phonetic symbols into this node" data-i18n-help="conCtxIpaKbdTitle">
+        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-ipa-kbd-btn" data-menu-item="ipa-kbd" data-bev-260="1" data-hover-help="Insert IPA phonetic symbols into this node" data-i18n-help="conCtxIpaKbdTitle">
           <img src="../assets/icons/ipa-keyboard.svg" class="btn-icon" alt="" />
         </button>
-        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-lib-btn" data-bev-261="1" data-hover-help="Save to Premade Library" data-i18n-help="conSaveToPremadeLibrary">
+        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-lib-btn" data-menu-item="lib" data-bev-261="1" data-hover-help="Save to Premade Library" data-i18n-help="conSaveToPremadeLibrary">
           <img src="../assets/icons/library.svg" class="btn-icon" alt="" />
         </button>
-        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-edit-btn" data-bev-262="1" data-hover-help="Edit word" data-i18n-help="conEditWord">
+        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-edit-btn" data-menu-item="edit" data-bev-262="1" data-hover-help="Edit word" data-i18n-help="conEditWord">
           <img src="../assets/icons/edit-word.svg" class="btn-icon" alt="" />
         </button>
-        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-blink-btn" data-bev-263="1" data-hover-help="Animate node" data-i18n-help="conAnimate">
+        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-blink-btn" data-menu-item="blink" data-bev-263="1" data-hover-help="Animate node" data-i18n-help="conAnimate">
           <img src="../assets/icons/blink.svg" class="btn-icon" alt="" />
         </button>
-        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-number-btn" data-bev-264="1" data-hover-help="Number selected elements (Alt+N)" data-i18n-help="conTbNumberTitle">
+        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-number-btn" data-menu-item="number" data-bev-264="1" data-hover-help="Number selected elements (Alt+N)" data-i18n-help="conTbNumberTitle">
           <img src="../assets/icons/number-badge.svg" class="btn-icon" alt="" />
         </button>
-        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-clear-number-btn" data-bev-265="1" data-hover-help="Clear numbers from selection" data-i18n-help="conCtxClearNumbers">
+        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-clear-number-btn" data-menu-item="clear-number" data-bev-265="1" data-hover-help="Clear numbers from selection" data-i18n-help="conCtxClearNumbers">
           <img src="../assets/icons/clear-numbers.svg" class="btn-icon" alt="" />
         </button>
-        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-sort-btn" data-bev-sort-ctx="1" data-hover-help="Sort selected elements (Alt+S)" data-i18n-help="conTbSortTitle">
+        <button type="button" class="con-board-ctx-action-btn" id="con-ctx-sort-btn" data-menu-item="sort" data-bev-sort-ctx="1" data-hover-help="Sort selected elements (Alt+S)" data-i18n-help="conTbSortTitle">
           <img src="../assets/icons/order.svg" class="btn-icon" alt="" />
         </button>
-        <button type="button" class="con-board-ctx-action-btn danger" data-bev-266="1" data-hover-help="Remove word" data-i18n-help="conCtxRemove">
+        <button type="button" class="con-board-ctx-action-btn danger" data-menu-item="remove" data-bev-266="1" data-hover-help="Remove word" data-i18n-help="conCtxRemove">
           <img src="../assets/icons/delete.svg" class="btn-icon" alt="" />
         </button>
       </div>
@@ -1915,6 +1923,9 @@
         </button>
         <button type="button" class="action-btn btn-sm" id="con-ncp-speak-btn" data-hover-help="Read aloud" data-i18n-help="ttsReadAloudBtn" style="padding:2px 7px; font-size:0.68rem; display:inline-flex; align-items:center; gap:4px; font-weight:700; background:#ffffff;">
           <img src="../assets/icons/volume.svg" style="width:13px;height:13px;" alt="" />
+        </button>
+        <button type="button" class="action-btn btn-sm" id="con-ncp-translate-btn" data-dev-feature="aiBoard" data-hover-help="Quick Translate" data-i18n-help="trQuickTitle" style="padding:2px 7px; font-size:0.68rem; display:inline-flex; align-items:center; gap:4px; font-weight:700; background:#ffffff;">
+          <img src="../assets/icons/globe.svg" style="width:13px;height:13px;" alt="" />
         </button>
         <button type="button" class="action-btn btn-sm" id="con-ncp-dict-btn" data-bev-277="1" data-hover-help="Dictionary lookup" data-i18n-help="conLookUpDictionary" style="padding:2px 7px; font-size:0.68rem; display:inline-flex; align-items:center; gap:4px; font-weight:700;">
           <img src="../assets/icons/dictionary.svg" style="width:13px;height:13px;" alt="" />
@@ -3737,6 +3748,11 @@
               <img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" />
               <span data-i18n="bcTabAnimation">Animation</span>
             </button>
+            <button class="action-btn btn-grey" data-bc-quick-tab="menus" data-i18n-help="conTbCustomiseMenusTitle"
+              data-hover-help="Choose which buttons appear in node and note mini action menus">
+              <img src="../assets/icons/menu.svg" class="btn-icon" alt="" />
+              <span data-i18n="bcTabMenus">Menus</span>
+            </button>
           </div>
         </div>
         <div class="con-tb-group" id="con-tb-quick-actions" style="display:none;">
@@ -4294,6 +4310,8 @@
                 data-hover-help="Open AI Studio — look up this word" data-i18n-help="boardAiStudioBtnTitle"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> AI</button>
               <button type="button" class="con-ctx-icon-btn" id="wn-sp-vocab-speak-btn"
                 data-hover-help="Read aloud" data-i18n-help="ttsReadAloudBtn"><img src="../assets/icons/volume.svg" class="btn-icon" alt="" /></button>
+              <button type="button" class="con-ctx-icon-btn" id="wn-sp-vocab-translate-btn" data-dev-feature="aiBoard"
+                data-hover-help="Translate" data-i18n-help="trBtnLabel"><img src="../assets/icons/globe.svg" class="btn-icon" alt="" /></button>
               <button type="button" class="con-ctx-icon-btn" id="wn-sp-vocab-links-btn"
                 data-hover-help="Links &amp; Tags for this note"><img src="../assets/icons/links.svg" class="btn-icon" alt="" /></button>
               <span class="con-ctx-icon-sep"></span>
@@ -4521,6 +4539,9 @@
             </button>
             <button type="button" class="con-board-ctx-action-btn" id="wn-sp-speak-btn" data-hover-help="Read aloud" data-i18n-help="ttsReadAloudBtn">
               <img src="../assets/icons/volume.svg" class="btn-icon" alt="" />
+            </button>
+            <button type="button" class="con-board-ctx-action-btn" id="wn-sp-translate-btn" data-dev-feature="aiBoard" data-hover-help="Translate" data-i18n-help="trBtnLabel">
+              <img src="../assets/icons/globe.svg" class="btn-icon" alt="" />
             </button>
             <button type="button" class="con-board-ctx-action-btn" data-bev-694="1" data-hover-help="Edit note" data-i18n-help="wnEditNote">
               <img src="../assets/icons/edit-word.svg" class="btn-icon" alt="" />
@@ -5021,6 +5042,7 @@
           <div class="bc-sidebar-item" data-tab="shortcuts" data-bev-799="1">Shortcuts &amp; Quick Actions</div>
           <div class="bc-sidebar-item" data-tab="sounds" data-bev-800="1"><span data-i18n="bcTabSounds">Sound Effects</span></div>
           <div class="bc-sidebar-item" data-tab="animation" data-bev-801="1"><span data-i18n="bcTabAnimation">Animation</span></div>
+          <div class="bc-sidebar-item" data-tab="menus" data-bev-menus-tab="1"><span data-i18n="bcTabMenus">Menus</span></div>
         </div>
         <div class="bc-content">
           <div class="bc-collapse-controls"
@@ -5047,9 +5069,9 @@
               <div id="bc-node-border-list"></div>
             </div>
 
-            <!-- Typography (Nodes) -->
-            <div class="bc-section">
-              <div class="bc-section-title">Default Typography (Nodes)</div>
+            <!-- Default Node Style -->
+            <div class="bc-section" id="bc-section-default-node-style">
+              <div class="bc-section-title" data-i18n="bcDefaultNodeStyleTitle">Default Node Style</div>
               <div class="bc-fields-grid">
                 <label>Default font size</label>
                 <div class="bc-field-row">
@@ -5075,18 +5097,15 @@
                     <option value="smallcaps">Small Caps</option>
                   </select>
                 </div>
-                <label>Preview</label>
-                <div id="bc-node-font-preview"
-                  style="padding:4px 8px;border:1.5px solid #e5e7eb;border-radius:4px;font-size:1.1rem;background:#f9fafb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                  The quick brown fox</div>
-              </div>
-            </div>
-
-            <!-- 6. Default node border -->
-            <div class="bc-section">
-              <div class="bc-section-title">Default Node Border</div>
-              <div class="bc-fields-grid">
-                <label>Width</label>
+                <label data-i18n="bcDefaultBgLabel">Default background</label>
+                <div class="bc-field-row">
+                  <input type="color" id="bc-node-default-bg" value="#ffffff" class="bc-color-picker">
+                </div>
+                <label data-i18n="bcDefaultTextColorLabel">Default text colour</label>
+                <div class="bc-field-row">
+                  <input type="color" id="bc-node-default-color" value="#111111" class="bc-color-picker">
+                </div>
+                <label data-i18n="bcDefaultBorderWidthLabel">Border width</label>
                 <div class="bc-field-row">
                   <input type="number" id="bc-node-border-width" min="0" max="10" step="any" value="2" class="bc-num-input">
                   <select id="bc-node-border-width-unit" class="bc-select" style="width:68px;padding:3px 6px;">
@@ -5095,7 +5114,7 @@
                     <option value="mm">mm</option>
                   </select>
                 </div>
-                <label>Style</label>
+                <label data-i18n="bcDefaultBorderStyleLabel">Border style</label>
                 <div class="bc-field-row">
                   <select id="bc-node-border-style" class="bc-select">
                     <option value="solid">Solid ──</option>
@@ -5104,9 +5123,14 @@
                     <option value="double">Double ══</option>
                   </select>
                 </div>
-                <label>Colour</label>
-                <div class="bc-field-row"><input type="color" id="bc-node-border-color" value="#111111"
-                    class="bc-color-picker"></div>
+                <label data-i18n="bcDefaultBorderColorLabel">Border colour</label>
+                <div class="bc-field-row">
+                  <input type="color" id="bc-node-border-color" value="#111111" class="bc-color-picker">
+                </div>
+                <label>Preview</label>
+                <div id="bc-node-font-preview"
+                  style="padding:6px 10px;border:2px solid #111111;border-radius:6px;font-size:1.05rem;background:#ffffff;color:#111111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                  The quick brown fox</div>
               </div>
             </div>
 
@@ -5209,9 +5233,9 @@
               <div id="bc-note-border-list"></div>
             </div>
 
-            <!-- Typography (Notes) -->
-            <div class="bc-section">
-              <div class="bc-section-title">Default Typography (Notes)</div>
+            <!-- Default Note Style -->
+            <div class="bc-section" id="bc-section-default-note-style">
+              <div class="bc-section-title" data-i18n="bcDefaultNoteStyleTitle">Default Note Style</div>
               <div class="bc-fields-grid">
                 <label>Font size (free floating)</label>
                 <div class="bc-field-row">
@@ -5245,9 +5269,39 @@
                     <option value="smallcaps">Small Caps</option>
                   </select>
                 </div>
+                <label data-i18n="bcDefaultBgLabel">Default background</label>
+                <div class="bc-field-row">
+                  <input type="color" id="bc-note-default-bg" value="#fef9c3" class="bc-color-picker">
+                </div>
+                <label data-i18n="bcDefaultTextColorLabel">Default text colour</label>
+                <div class="bc-field-row">
+                  <input type="color" id="bc-note-default-color" value="#1e1e1e" class="bc-color-picker">
+                </div>
+                <label data-i18n="bcDefaultBorderWidthLabel">Border width</label>
+                <div class="bc-field-row">
+                  <input type="number" id="bc-note-border-width" min="0" max="10" step="any" value="1" class="bc-num-input">
+                  <select id="bc-note-border-width-unit" class="bc-select" style="width:68px;padding:3px 6px;">
+                    <option value="px">px</option>
+                    <option value="pt">pt</option>
+                    <option value="mm">mm</option>
+                  </select>
+                </div>
+                <label data-i18n="bcDefaultBorderStyleLabel">Border style</label>
+                <div class="bc-field-row">
+                  <select id="bc-note-border-style" class="bc-select">
+                    <option value="solid">Solid ──</option>
+                    <option value="dashed">Dashed ╌╌</option>
+                    <option value="dotted" selected>Dotted ···</option>
+                    <option value="double">Double ══</option>
+                  </select>
+                </div>
+                <label data-i18n="bcDefaultBorderColorLabel">Border colour</label>
+                <div class="bc-field-row">
+                  <input type="color" id="bc-note-border-color" value="#cdc9c9" class="bc-color-picker">
+                </div>
                 <label>Preview</label>
                 <div id="bc-note-font-preview"
-                  style="padding:4px 8px;border:1.5px solid #e5e7eb;border-radius:4px;font-size:1.1rem;background:#f9fafb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                  style="padding:6px 10px;border:1px dotted #cdc9c9;border-radius:6px;font-size:1.05rem;background:#fef9c3;color:#1e1e1e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                   The quick brown fox</div>
               </div>
             </div>
@@ -5807,6 +5861,34 @@
                   <span class="bc-unit">s</span>
                 </div>
               </div>
+            </div>
+          </div>
+
+          <!-- Menus Tab -->
+          <div class="bc-tab-pane" data-pane="menus">
+            <div class="bc-section" id="bc-section-menu-note-mini">
+              <div class="bc-section-title" data-i18n="bcMenuNoteMiniTitle">Note Hover Mini-Actions Bar</div>
+              <div class="bc-section-hint" data-i18n="bcMenuNoteMiniHint">Choose which quick buttons appear in the floating bar on the top-right corner of notes when hovering.</div>
+              <div class="bc-menu-actions-bar">
+                <button type="button" class="action-btn btn-grey btn-sm" data-bc-menu-all="noteMini" data-i18n="bcMenuShowAll">Show All</button>
+                <button type="button" class="action-btn btn-grey btn-sm" data-bc-menu-reset="noteMini" data-i18n="bcMenuResetDefaults">Reset Defaults</button>
+              </div>
+              <div id="bc-menu-note-mini-list" class="bc-menu-check-grid"></div>
+            </div>
+
+            <div class="bc-section" id="bc-section-menu-node-ctx">
+              <div class="bc-section-title" data-i18n="bcMenuNodeCtxTitle">Node Context Menu Actions</div>
+              <div class="bc-section-hint" data-i18n="bcMenuNodeCtxHint">Choose which icon buttons appear in the node right-click menu. Unchecked items are hidden immediately.</div>
+              <div class="bc-menu-actions-bar">
+                <button type="button" class="action-btn btn-grey btn-sm" data-bc-menu-all="nodeCtx" data-i18n="bcMenuShowAll">Show All</button>
+                <button type="button" class="action-btn btn-grey btn-sm" data-bc-menu-reset="nodeCtx" data-i18n="bcMenuResetDefaults">Reset Defaults</button>
+              </div>
+              <div class="bc-menu-subgroup-title" data-i18n="bcMenuGroupVocab">Vocabulary &amp; Relations</div>
+              <div id="bc-menu-node-vocab-list" class="bc-menu-check-grid"></div>
+              <div class="bc-menu-subgroup-title" data-i18n="bcMenuGroupActions">Actions &amp; Tools</div>
+              <div id="bc-menu-node-actions-list" class="bc-menu-check-grid"></div>
+              <div class="bc-menu-subgroup-title" data-i18n="bcMenuGroupMulti">Multi-select Mini Actions</div>
+              <div id="bc-menu-node-multi-list" class="bc-menu-check-grid"></div>
             </div>
           </div>
 

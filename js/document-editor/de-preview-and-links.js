@@ -59,6 +59,87 @@ function initPreviewDictionaryLookup() {
     });
   }
 
+  const translateBtn = document.getElementById('btn-de-dict-pill-translate');
+  if (translateBtn) {
+    translateBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (window.DevFeatures && typeof window.DevFeatures.isEnabled === 'function' && !window.DevFeatures.isEnabled('aiDocumentEditor')) return;
+      const sel = window.getSelection();
+      const selectedText = sel ? sel.toString().trim() : '';
+      if (dictPill) dictPill.style.display = 'none';
+      if (!selectedText || !window.TranslateModal || typeof window.TranslateModal.open !== 'function') return;
+      const _t = (k, fb) => (window.i18n && typeof window.i18n.t === 'function' && window.i18n.t(k) !== k) ? window.i18n.t(k) : fb;
+      const actions = [];
+      if (typeof window.editor !== 'undefined' && window.editor && typeof window.editor.executeEdits === 'function') {
+        actions.push({
+          id: 'de-replace-sel',
+          label: _t('trReplaceSelection', 'Replace in Editor'),
+          icon: '../assets/icons/edit-word.svg',
+          onClick: function (translated, _meta, closeFn) {
+            try {
+              const ed = window.editor;
+              const model = ed.getModel();
+              const fullText = model ? model.getValue() : '';
+              const idx = selectedText ? fullText.indexOf(selectedText) : -1;
+              if (model && idx !== -1) {
+                const startPos = model.getPositionAt(idx);
+                const endPos = model.getPositionAt(idx + selectedText.length);
+                ed.executeEdits('translate', [{
+                  range: { startLineNumber: startPos.lineNumber, startColumn: startPos.column, endLineNumber: endPos.lineNumber, endColumn: endPos.column },
+                  text: translated,
+                  forceMoveMarkers: true
+                }]);
+              } else {
+                const pos = ed.getPosition() || { lineNumber: 1, column: 1 };
+                ed.executeEdits('translate', [{
+                  range: { startLineNumber: pos.lineNumber, startColumn: pos.column, endLineNumber: pos.lineNumber, endColumn: pos.column },
+                  text: '\n' + translated + '\n',
+                  forceMoveMarkers: true
+                }]);
+              }
+            } catch (_) {}
+            if (typeof closeFn === 'function') closeFn();
+          }
+        });
+        actions.push({
+          id: 'de-insert-after',
+          label: _t('trInsertAfter', 'Insert After'),
+          icon: '../assets/icons/plus.svg',
+          className: 'cmt-tr-btn-primary',
+          onClick: function (translated, _meta, closeFn) {
+            try {
+              const ed = window.editor;
+              const model = ed.getModel();
+              const fullText = model ? model.getValue() : '';
+              const idx = selectedText ? fullText.indexOf(selectedText) : -1;
+              if (model && idx !== -1) {
+                const endPos = model.getPositionAt(idx + selectedText.length);
+                ed.executeEdits('translate', [{
+                  range: { startLineNumber: endPos.lineNumber, startColumn: endPos.column, endLineNumber: endPos.lineNumber, endColumn: endPos.column },
+                  text: '\n\n' + translated,
+                  forceMoveMarkers: true
+                }]);
+              } else {
+                const pos = ed.getPosition() || { lineNumber: 1, column: 1 };
+                ed.executeEdits('translate', [{
+                  range: { startLineNumber: pos.lineNumber, startColumn: pos.column, endLineNumber: pos.lineNumber, endColumn: pos.column },
+                  text: '\n\n' + translated,
+                  forceMoveMarkers: true
+                }]);
+              }
+            } catch (_) {}
+            if (typeof closeFn === 'function') closeFn();
+          }
+        });
+      }
+      window.TranslateModal.open({
+        text: selectedText,
+        title: _t('trBtnLabel', 'Translate'),
+        actions
+      });
+    });
+  }
+
   function updateDictPillPosition() {
     if (!dictPill) return;
     const sel = window.getSelection();

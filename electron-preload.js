@@ -817,6 +817,9 @@ const exposedApi = {
   slmHostGetState() {
     return invoke('slm:host-get-state');
   },
+  slmSetSessionConcurrentChoice(choice) {
+    return invoke('slm:set-session-concurrent-choice', { choice: typeof choice === 'string' ? choice : '' });
+  },
   slmGetSpeedStats() {
     return invoke('slm:get-speed-stats');
   },

@@ -5918,3 +5918,75 @@ td.cell-editable:focus {
   align-items: center;
 }
 
+/* Shared word-list separator & website HTML importer toolbar */
+.mdb-wl-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 6px;
+  padding: 8px 10px;
+  background: #f5f5f0;
+  border: 2px solid #333333;
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 #888888;
+}
+.mdb-wl-sep-row,
+.mdb-wl-url-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mdb-wl-inline-lbl {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #333333;
+  white-space: nowrap;
+}
+.mdb-wl-sep-select {
+  padding: 4px 8px;
+  border: 2px solid #333333;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #222222;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mdb-wl-custom-sep {
+  width: 96px;
+  padding: 4px 8px;
+  border: 2px solid #333333;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #222222;
+  font-family: inherit;
+  font-size: 0.8rem;
+}
+.mdb-wl-url-input {
+  flex: 1;
+  min-width: 180px;
+  padding: 5px 8px;
+  border: 2px solid #333333;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #222222;
+  font-family: inherit;
+  font-size: 0.8rem;
+}
+.mdb-wl-fetch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.mdb-wl-url-status {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #2e6b4a;
+}
+.mdb-wl-url-status.is-err {
+  color: #b43c3c;
+}
+

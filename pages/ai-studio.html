@@ -48,7 +48,19 @@
     </div>
   </nav>
 
-  <main class="ais-shell">
+  <!-- Mode Tabs: Chat / Translate -->
+  <div class="ais-mode-tabs" role="tablist" aria-label="AI Studio mode">
+    <button type="button" id="ais-tab-chat" class="ais-mode-tab active" role="tab" aria-selected="true" aria-controls="ais-chat-shell">
+      <img src="../assets/icons/sparkles.svg" width="14" height="14" alt="" />
+      <span data-i18n="trTabChat">Chat</span>
+    </button>
+    <button type="button" id="ais-tab-translate" class="ais-mode-tab" role="tab" aria-selected="false" aria-controls="ais-translate-panel">
+      <img src="../assets/icons/globe.svg" width="14" height="14" alt="" />
+      <span data-i18n="trTabTranslate">Translate</span>
+    </button>
+  </div>
+
+  <main class="ais-shell" id="ais-chat-shell">
     <!-- Left Sidebar: Presets & History -->
     <aside class="ais-sidebar">
       <section class="ais-card" id="ais-presets-card">
@@ -340,6 +352,129 @@
     </section>
   </main>
 
+  <!-- DeepL-Style Translate Tab Panel -->
+  <section class="ais-tr-shell" id="ais-translate-panel" role="tabpanel" aria-labelledby="ais-tab-translate" hidden>
+    <div class="ais-card ais-tr-card">
+      <div class="ais-tr-topbar">
+        <div class="ais-tr-topbar-group">
+          <label class="ais-tr-inline-field">
+            <span data-i18n="trModelLabel">LLM</span>
+            <select id="ais-tr-model-select" class="ais-select"></select>
+          </label>
+          <label class="ais-tr-inline-field">
+            <span data-i18n="trFormalityLabel">Tone</span>
+            <select id="ais-tr-formality-select" class="ais-select">
+              <option value="default" data-i18n="trFormalityDefault">Default</option>
+              <option value="formal" data-i18n="trFormalityFormal">Formal</option>
+              <option value="informal" data-i18n="trFormalityInformal">Informal</option>
+            </select>
+          </label>
+        </div>
+        <div class="ais-tr-topbar-group">
+          <label class="ais-tr-inline-field ais-tr-auto-label">
+            <input type="checkbox" id="ais-tr-auto-chk" style="accent-color:#6abf8e;" />
+            <span data-i18n="trAutoTranslate">Auto-translate</span>
+          </label>
+          <button type="button" id="ais-tr-clear-btn" class="ais-btn ais-btn-sm">
+            <img src="../assets/icons/close.svg" width="11" height="11" alt="" />
+            <span data-i18n="boardAiClearBtn">Clear</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="ais-tr-grid">
+        <!-- Source Column -->
+        <div class="ais-tr-pane">
+          <div class="ais-tr-lang-bar">
+            <div class="ais-tr-lang-pills" id="ais-tr-source-pills"></div>
+            <select id="ais-tr-source-lang" class="ais-select ais-tr-lang-select" aria-label="Source language"></select>
+          </div>
+          <textarea id="ais-tr-source-input" class="ais-tr-textarea" data-i18n-placeholder="trPlaceholder" placeholder="Type or paste text to translate…"></textarea>
+          <div class="ais-tr-pane-foot">
+            <div class="ais-tr-foot-meta">
+              <span id="ais-tr-source-count" class="ais-tr-count">0 words · 0 chars</span>
+              <button type="button" id="ais-tr-paste-btn" class="ais-btn ais-btn-sm">
+                <img src="../assets/icons/copy.svg" width="12" height="12" alt="" />
+                <span data-i18n="trPasteBtn">Paste</span>
+              </button>
+              <button type="button" id="ais-tr-source-speak-btn" class="ais-btn ais-btn-sm" data-i18n-help="ttsReadAloudBtn" title="Read aloud">
+                <img src="../assets/icons/volume.svg" width="12" height="12" alt="" />
+                <span data-i18n="ttsReadAloudBtn">Read aloud</span>
+              </button>
+            </div>
+            <div class="ais-tr-foot-actions">
+              <button type="button" id="ais-tr-run-btn" class="ais-btn ais-btn-primary ais-tr-cta-btn" title="Translate (Ctrl+Enter)">
+                <span data-i18n="trTranslateBtn">Translate</span>
+                <img src="../assets/icons/arrow-right.svg" width="14" height="14" alt="" />
+              </button>
+              <button type="button" id="ais-tr-stop-btn" class="ais-btn ais-btn-danger ais-tr-cta-btn" style="display:none;">
+                <img src="../assets/icons/stop.svg" width="12" height="12" style="filter:brightness(0) invert(1);" alt="" />
+                <span data-i18n="boardAiStopBtn">Stop</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Center Swap -->
+        <div class="ais-tr-swap-col">
+          <button type="button" id="ais-tr-swap-btn" class="ais-tr-swap-btn" data-i18n-help="trSwapLangs" title="Swap languages" aria-label="Swap languages">
+            <img src="../assets/icons/swap.svg" width="16" height="16" alt="" />
+          </button>
+        </div>
+
+        <!-- Target Column -->
+        <div class="ais-tr-pane ais-tr-pane-target">
+          <div class="ais-tr-lang-bar">
+            <div class="ais-tr-lang-pills" id="ais-tr-target-pills"></div>
+            <select id="ais-tr-target-lang" class="ais-select ais-tr-lang-select" aria-label="Target language"></select>
+          </div>
+          <div id="ais-tr-target-output" class="ais-tr-output" contenteditable="true" role="textbox" aria-multiline="true" data-i18n-placeholder="trOutputPlaceholder" data-placeholder="Translation will appear here…"></div>
+          <div class="ais-tr-pane-foot">
+            <span id="ais-tr-status" class="ais-tr-status" aria-live="polite"></span>
+            <div class="ais-tr-foot-actions">
+              <button type="button" id="ais-tr-target-speak-btn" class="ais-btn ais-btn-sm" disabled data-i18n-help="ttsReadAloudBtn" title="Read aloud">
+                <img src="../assets/icons/volume.svg" width="12" height="12" alt="" />
+                <span data-i18n="ttsReadAloudBtn">Read aloud</span>
+              </button>
+              <button type="button" id="ais-tr-copy-btn" class="ais-btn ais-btn-sm" disabled>
+                <img src="../assets/icons/copy.svg" width="12" height="12" alt="" />
+                <span data-i18n="boardAiCopyAnswer">Copy</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ais-tr-actionbar">
+        <div class="ais-tr-topbar-group">
+          <button type="button" id="ais-tr-use-in-chat-btn" class="ais-btn ais-btn-sm" disabled>
+            <img src="../assets/icons/sparkles.svg" width="12" height="12" alt="" />
+            <span data-i18n="trUseInChat">Use in Chat</span>
+          </button>
+          <span class="ais-tr-shortcut-hint" aria-hidden="true">Ctrl+Enter</span>
+        </div>
+        <div class="ais-dest-actions">
+          <button type="button" id="ais-tr-send-board-btn" class="ais-btn ais-btn-sm ais-btn-primary" disabled>
+            <img src="../assets/icons/board.svg" width="12" height="12" alt="" />
+            <span data-i18n="aisSendToBoardBtn">Send to Board</span>
+          </button>
+          <button type="button" id="ais-tr-send-board-nodes-btn" class="ais-btn ais-btn-sm ais-btn-primary" disabled>
+            <img src="../assets/icons/plus.svg" width="12" height="12" alt="" />
+            <span data-i18n="aisSendToBoardNodesBtn">Send as Node(s)</span>
+          </button>
+          <button type="button" id="ais-tr-send-doc-btn" class="ais-btn ais-btn-sm ais-btn-green" disabled>
+            <img src="../assets/icons/document-editor.svg" width="12" height="12" alt="" />
+            <span data-i18n="aisInsertDocBtn">Insert in Doc Editor</span>
+          </button>
+          <button type="button" id="ais-tr-export-btn" class="ais-btn ais-btn-sm ais-btn-blue" disabled>
+            <img src="../assets/icons/export.svg" width="12" height="12" style="filter:brightness(0) invert(1);" alt="" />
+            <span data-i18n="aisExportBtn">Export</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <script src="../electron-bridge.js"></script>
   <script src="../modules/xlsx.min.js"></script>
   <script src="../modules/katex/dist/katex.min.js"></script>
@@ -364,6 +499,8 @@
   <script src="../js/pages/ai-studio-pills.js"></script>
   <script src="../js/shared/save-to-database.js"></script>
   <script src="../js/pages/ai-studio-chat-menu.js"></script>
+  <script src="../js/shared/translate-service.js"></script>
+  <script src="../js/pages/ai-studio-translate.js"></script>
   <script src="../js/pages/ai-studio.js"></script>
   <script src="../js/pages/ai-studio-events.js"></script>
 </body>

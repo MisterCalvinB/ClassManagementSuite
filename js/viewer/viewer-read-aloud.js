@@ -335,6 +335,66 @@
       });
     }
 
+    var pillTranslateBtn = document.getElementById('btn-pdf-pill-translate');
+    if (pillTranslateBtn) {
+      pillTranslateBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var selectedText = getSelectedText();
+        var dictPill = document.getElementById('pdf-dict-selection-pill');
+        if (dictPill) dictPill.style.display = 'none';
+        if (!selectedText || !global.TranslateModal || typeof global.TranslateModal.open !== 'function') return;
+        var _t = function (k, fb) {
+          return (global.i18n && typeof global.i18n.t === 'function' && global.i18n.t(k) !== k) ? global.i18n.t(k) : fb;
+        };
+        function _sendBoard(type, txt) {
+          var payload = {
+            type: type,
+            text: txt,
+            html: String(txt || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r?\n/g, '<br>'),
+            ts: Date.now()
+          };
+          try {
+            if (typeof BroadcastChannel !== 'undefined') {
+              var ch = new BroadcastChannel('cmt-ai-studio');
+              ch.postMessage(payload);
+              ch.close();
+            }
+          } catch (_) {}
+          try { localStorage.setItem('cmt-ai-pending-board-note', JSON.stringify(payload)); } catch (_) {}
+          if (typeof global.showToast === 'function') {
+            global.showToast(type === 'send-to-board-nodes'
+              ? _t('aisSentToBoardNodesToast', 'Sent to Board as node(s)')
+              : _t('aisSentToBoardToast', 'Sent to Board as sticky note'));
+          }
+        }
+        global.TranslateModal.open({
+          text: selectedText,
+          title: _t('trBtnLabel', 'Translate'),
+          actions: [
+            {
+              id: 'pdf-send-board-note',
+              label: _t('aisSendToBoardBtn', 'Send to Board'),
+              icon: '../assets/icons/board.svg',
+              className: 'cmt-tr-btn-primary',
+              onClick: function (translated, _meta, closeFn) {
+                _sendBoard('send-to-board-note', translated);
+                if (typeof closeFn === 'function') closeFn();
+              }
+            },
+            {
+              id: 'pdf-send-board-node',
+              label: _t('aisSendToBoardNodesBtn', 'Send as Node(s)'),
+              icon: '../assets/icons/plus.svg',
+              onClick: function (translated, _meta, closeFn) {
+                _sendBoard('send-to-board-nodes', translated);
+                if (typeof closeFn === 'function') closeFn();
+              }
+            }
+          ]
+        });
+      });
+    }
+
     _syncUi(global.TtsService ? global.TtsService.getState() : 'idle');
   }
 

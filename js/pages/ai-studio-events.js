@@ -601,5 +601,8 @@
     if (global.AiStudioApp && typeof global.AiStudioApp.init === 'function') {
       global.AiStudioApp.init();
     }
+    if (global.AiStudioTranslate && typeof global.AiStudioTranslate.init === 'function') {
+      global.AiStudioTranslate.init();
+    }
   });
 })(typeof window !== 'undefined' ? window : this);

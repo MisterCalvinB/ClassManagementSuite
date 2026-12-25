@@ -1160,6 +1160,105 @@
             if (target) target.style.display = 'block';
         }
 
+        const MODE_EDITOR_PILL_SELECT_IDS = [
+            'mode-edit-text-size',
+            'mode-edit-pic-type',
+            'mode-edit-pic-anim',
+            'mode-edit-pic-fit',
+            'mode-edit-sound-type'
+        ];
+
+        function _setPillGroupActive(group, value) {
+            if (!group) return;
+            const target = String(value ?? '');
+            group.querySelectorAll('.cm-me-pill').forEach(btn => {
+                const isActive = btn.dataset.value === target;
+                btn.classList.toggle('active', isActive);
+                btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+            });
+        }
+
+        function ensureModeEditorPillGroups() {
+            MODE_EDITOR_PILL_SELECT_IDS.forEach(selectId => {
+                const select = document.getElementById(selectId);
+                if (!select) return;
+                select.classList.add('cm-me-select-hidden');
+
+                let group = document.querySelector(`.cm-me-pill-group[data-pill-for="${selectId}"]`);
+                if (group) return;
+
+                group = document.createElement('div');
+                group.className = 'cm-me-pill-group';
+                group.dataset.pillFor = selectId;
+                group.setAttribute('role', 'group');
+
+                const appendOptionPill = (opt) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'cm-me-pill';
+                    btn.dataset.value = opt.value;
+                    btn.textContent = (opt.textContent || opt.label || opt.value).trim();
+                    const i18nKey = opt.getAttribute('data-i18n');
+                    if (i18nKey) btn.setAttribute('data-i18n', i18nKey);
+                    group.appendChild(btn);
+                };
+
+                Array.from(select.children).forEach(child => {
+                    if (child.tagName === 'OPTGROUP') {
+                        const lbl = document.createElement('div');
+                        lbl.className = 'cm-me-pill-group-label';
+                        lbl.textContent = child.label || '';
+                        const grpI18n = child.getAttribute('data-i18n-label');
+                        if (grpI18n) lbl.dataset.srcOptgroupI18n = grpI18n;
+                        group.appendChild(lbl);
+                        Array.from(child.children).forEach(opt => {
+                            if (opt.tagName === 'OPTION') appendOptionPill(opt);
+                        });
+                    } else if (child.tagName === 'OPTION') {
+                        appendOptionPill(child);
+                    }
+                });
+
+                group.addEventListener('click', (e) => {
+                    const btn = e.target.closest('.cm-me-pill');
+                    if (!btn || !group.contains(btn)) return;
+                    const nextVal = btn.dataset.value;
+                    if (select.value !== nextVal) {
+                        select.value = nextVal;
+                        select.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                    _setPillGroupActive(group, select.value);
+                });
+
+                select.insertAdjacentElement('afterend', group);
+            });
+        }
+
+        function syncModeEditorPillGroups() {
+            MODE_EDITOR_PILL_SELECT_IDS.forEach(selectId => {
+                const select = document.getElementById(selectId);
+                const group = document.querySelector(`.cm-me-pill-group[data-pill-for="${selectId}"]`);
+                if (!select || !group) return;
+
+                // Keep translated labels in sync if i18n updated the hidden select
+                group.querySelectorAll('.cm-me-pill').forEach(btn => {
+                    const opt = Array.from(select.options).find(o => o.value === btn.dataset.value);
+                    if (opt) {
+                        const nextText = (opt.textContent || opt.label || opt.value).trim();
+                        if (btn.textContent !== nextText) btn.textContent = nextText;
+                    }
+                });
+                const optgroups = Array.from(select.querySelectorAll('optgroup'));
+                group.querySelectorAll('.cm-me-pill-group-label').forEach((lbl, idx) => {
+                    if (optgroups[idx] && lbl.textContent !== optgroups[idx].label) {
+                        lbl.textContent = optgroups[idx].label;
+                    }
+                });
+
+                _setPillGroupActive(group, select.value);
+            });
+        }
+
         function openModeEditor(modeId) {
             stopModeEditorTestSound();
             const mode = classModes.find(m => m.id === modeId);
@@ -1187,6 +1286,9 @@
             document.getElementById('mode-edit-sound-type').value = mode.sound?.type || 'none';
             populateModeAudioFileDropdown(mode.sound?.file || '');
             toggleSoundTypeFields();
+
+            ensureModeEditorPillGroups();
+            syncModeEditorPillGroups();
 
             const vol = mode.sound?.volume ?? 20;
             document.getElementById('mode-edit-sound-vol').value = vol;

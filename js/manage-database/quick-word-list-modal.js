@@ -48,9 +48,29 @@
   }
 
   /**
-   * Split raw text on newlines, commas, or semicolons; strip optional bullets/numbering.
+   * Split raw text using MdbWordListParser according to the selected separator.
    */
-  function parseWords(rawText) {
+  function getSelectedSeparator() {
+    var sel = $('qwl-separator');
+    var sep = (sel && sel.value) ? sel.value : 'auto';
+    var customEl = $('qwl-custom-sep');
+    var customSep = customEl ? customEl.value : '';
+    return { separator: sep, customSeparator: customSep };
+  }
+
+  function syncCustomSeparatorUi() {
+    var sel = $('qwl-separator');
+    var customEl = $('qwl-custom-sep');
+    if (customEl) {
+      customEl.classList.toggle('hidden', !sel || sel.value !== 'custom');
+    }
+  }
+
+  function parseWords(rawText, options) {
+    var parser = root.MdbWordListParser;
+    if (parser && typeof parser.parseWords === 'function') {
+      return parser.parseWords(rawText, options || getSelectedSeparator()).words;
+    }
     var text = String(rawText || '');
     if (!text.trim()) return [];
     var parts = text.split(/[\r\n,;]+/);
@@ -66,7 +86,7 @@
   }
 
   function parseTagList(raw) {
-    return parseWords(raw);
+    return parseWords(raw, { separator: 'auto' });
   }
 
   function getExistingWordSet(targetFile) {
@@ -123,6 +143,7 @@
   function persistCurrentOptions() {
     var p = prefs();
     if (!p || typeof p.saveQuickWordListOptions !== 'function') return;
+    var sepOpts = getSelectedSeparator();
     p.saveQuickWordListOptions({
       targetMode: getSelectedTargetMode(),
       sourceLanguage: ($('qwl-source-lang') && $('qwl-source-lang').value) || 'en',
@@ -130,7 +151,9 @@
       theme: ($('qwl-theme') && $('qwl-theme').value) || '',
       keywords: ($('qwl-keywords') && $('qwl-keywords').value) || '',
       skipDuplicates: Boolean($('qwl-skip-dupes-cb') && $('qwl-skip-dupes-cb').checked),
-      runAiAutofill: Boolean($('qwl-run-ai-cb') && $('qwl-run-ai-cb').checked)
+      runAiAutofill: Boolean($('qwl-run-ai-cb') && $('qwl-run-ai-cb').checked),
+      separator: sepOpts.separator,
+      customSeparator: sepOpts.customSeparator
     });
   }
 
@@ -278,6 +301,10 @@
     if ($('qwl-keywords')) $('qwl-keywords').value = saved.keywords || '';
     if ($('qwl-skip-dupes-cb')) $('qwl-skip-dupes-cb').checked = saved.skipDuplicates !== false;
     if ($('qwl-run-ai-cb')) $('qwl-run-ai-cb').checked = Boolean(saved.runAiAutofill);
+    if ($('qwl-separator')) $('qwl-separator').value = saved.separator || 'auto';
+    if ($('qwl-custom-sep')) $('qwl-custom-sep').value = saved.customSeparator || '';
+    setUrlStatus('', false);
+    syncCustomSeparatorUi();
 
     var aiModelSel = $('qwl-ai-model-select');
     if (aiModelSel && p && typeof p.populateModelSelect === 'function') {
@@ -435,6 +462,66 @@
     }
   }
 
+  function setUrlStatus(msg, isErr) {
+    var el = $('qwl-url-status');
+    if (!el) return;
+    if (!msg) {
+      el.textContent = '';
+      el.classList.add('hidden');
+      el.classList.remove('is-err');
+      return;
+    }
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    el.classList.toggle('is-err', Boolean(isErr));
+  }
+
+  async function fetchFromWebsite() {
+    var parser = root.MdbWordListParser;
+    var urlInput = $('qwl-url-input');
+    var fetchBtn = $('qwl-fetch-url-btn');
+    var wordsEl = $('qwl-words-input');
+    if (!parser || !urlInput || !wordsEl) return;
+
+    var rawUrl = urlInput.value.trim();
+    if (!rawUrl) {
+      setUrlStatus(tr('mdbUrlErrEmpty', 'Please enter a website URL.'), true);
+      urlInput.focus();
+      return;
+    }
+
+    if (fetchBtn) fetchBtn.disabled = true;
+    setUrlStatus(tr('mdbUrlFetching', 'Reading website HTML...'), false);
+
+    try {
+      var res = await parser.fetchWebsiteWords(rawUrl, { minLength: 2, dedupe: true });
+      if (!res || !res.ok) {
+        var errMsg = (res && res.errorKey) ? tr(res.errorKey, res.error) : ((res && res.error) || tr('mdbUrlErrFetch', 'Failed to read website.'));
+        setUrlStatus(errMsg, true);
+        return;
+      }
+
+      var sepOpts = getSelectedSeparator();
+      var joined = parser.joinWords(res.words, sepOpts.separator, sepOpts.customSeparator);
+      var existing = wordsEl.value.trim();
+      var glue = sepOpts.separator === 'space' ? ' '
+        : sepOpts.separator === 'comma' ? ', '
+          : sepOpts.separator === 'semicolon' ? '; '
+            : (sepOpts.separator === 'custom' && sepOpts.customSeparator) ? sepOpts.customSeparator
+              : '\n';
+      wordsEl.value = existing ? (existing + glue + joined) : joined;
+      renderPreview();
+
+      var statusMsg = trFmt('mdbUrlFetchedOk', { n: res.uniqueCount }, 'Extracted {n} unique word(s) from page.');
+      if (res.title) statusMsg += ' (' + res.title + ')';
+      setUrlStatus(statusMsg, false);
+    } catch (err) {
+      setUrlStatus((err && err.message) ? err.message : String(err), true);
+    } finally {
+      if (fetchBtn) fetchBtn.disabled = false;
+    }
+  }
+
   function bindEvents() {
     if (_bound) return;
     var bg = $('qwl-modal-bg');
@@ -462,6 +549,29 @@
 
     var wordsEl = $('qwl-words-input');
     if (wordsEl) wordsEl.addEventListener('input', schedulePreview);
+
+    var sepSel = $('qwl-separator');
+    if (sepSel) sepSel.addEventListener('change', function () {
+      syncCustomSeparatorUi();
+      persistCurrentOptions();
+      schedulePreview();
+      if (sepSel.value === 'custom' && $('qwl-custom-sep')) $('qwl-custom-sep').focus();
+    });
+    var customSepEl = $('qwl-custom-sep');
+    if (customSepEl) customSepEl.addEventListener('input', function () {
+      persistCurrentOptions();
+      schedulePreview();
+    });
+
+    var fetchBtn = $('qwl-fetch-url-btn');
+    if (fetchBtn) fetchBtn.addEventListener('click', fetchFromWebsite);
+    var urlInput = $('qwl-url-input');
+    if (urlInput) urlInput.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        fetchFromWebsite();
+      }
+    });
 
     ['qwl-source-lang', 'qwl-level', 'qwl-theme', 'qwl-keywords', 'qwl-skip-dupes-cb', 'qwl-run-ai-cb'].forEach(function (id) {
       var el = $(id);

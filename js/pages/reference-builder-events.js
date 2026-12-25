@@ -488,7 +488,7 @@
         app.state.previewVisible = !app.state.previewVisible;
         document.getElementById('rb-editor-view').classList.toggle('preview-hidden', !app.state.previewVisible);
         document.getElementById('rb-preview-pane').classList.toggle('is-hidden', !app.state.previewVisible);
-        if (app.state.previewVisible) app.schedulePreviewUpdate();
+        if (app.state.previewVisible) app.schedulePreviewUpdate('', { skipAutosave: true });
       } else if (act === 'save-subject') {
         var name = document.getElementById('rb-subj-name').value.trim();
         if (!name) return;
@@ -910,6 +910,7 @@
         var lastInd = (lastIt && typeof lastIt === 'object' && typeof lastIt.indent === 'number') ? lastIt.indent : 0;
         mL.data[lp[1]].push({ text: '', indent: lastInd });
         app.renderChapterWorkspace();
+        app.scheduleAutosave();
       }
       return;
     }
@@ -986,6 +987,7 @@
         mKv.data[kvp[1]] = Array.isArray(mKv.data[kvp[1]]) ? mKv.data[kvp[1]] : [];
         mKv.data[kvp[1]].push({ left: '', right: '' });
         app.renderChapterWorkspace();
+        app.scheduleAutosave();
       }
       return;
     }
@@ -1030,6 +1032,7 @@
         var cols = (mT.data[tp[1]].headers || ['Col 1', 'Col 2']).length;
         mT.data[tp[1]].rows.push(new Array(cols).fill(''));
         app.renderChapterWorkspace();
+        app.scheduleAutosave();
       }
       return;
     }
@@ -1334,7 +1337,10 @@
     }
     if (t.hasAttribute('data-rb-css-name') && app.state.activeManual && app.state.activeManual.customCssList) {
       var cni = parseInt(t.getAttribute('data-rb-css-name'), 10);
-      if (app.state.activeManual.customCssList[cni]) app.state.activeManual.customCssList[cni].name = t.value;
+      if (app.state.activeManual.customCssList[cni]) {
+        app.state.activeManual.customCssList[cni].name = t.value;
+        app.scheduleAutosave();
+      }
       return;
     }
     if (t.hasAttribute('data-rb-css-code') && app.state.activeManual && app.state.activeManual.customCssList) {

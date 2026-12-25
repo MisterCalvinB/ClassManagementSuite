@@ -600,6 +600,7 @@
             preset: n.preset || null,
             blink: !!n.blink,
             studentInput: !!n.studentInput,
+            translationLink: n.translationLink && typeof n.translationLink === 'object' ? Object.assign({}, n.translationLink) : null,
             textAlign: n.textAlign || null,
             noteNumber: n.noteNumber != null ? n.noteNumber : (_noteEl && _noteEl.querySelector(':scope > .con-entity-num-badge') ? (parseInt(_noteEl.querySelector(':scope > .con-entity-num-badge').dataset.rawNumber, 10) || null) : null),
             noteNumberFormat: n.noteNumberFormat || (_noteEl && _noteEl.querySelector(':scope > .con-entity-num-badge') ? (_noteEl.querySelector(':scope > .con-entity-num-badge').dataset.entityFormat || null) : null),

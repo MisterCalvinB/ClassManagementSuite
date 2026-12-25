@@ -874,6 +874,7 @@
         case 'baf-pause': if (typeof window.pauseBatchAutofillFromUi === 'function') window.pauseBatchAutofillFromUi(); break;
         case 'baf-resume': if (typeof window.resumeSavedBatchAutofill === 'function') window.resumeSavedBatchAutofill(); break;
         case 'baf-discard': if (typeof window.discardSavedBatchAutofill === 'function') window.discardSavedBatchAutofill(); break;
+        case 'word-lines-fetch-url': if (typeof fetchWordLinesFromUrl === 'function') fetchWordLinesFromUrl(); break;
         case 'global-result': openGlobalResult(el.dataset.typeKey, el.dataset.filename, +el.dataset.recordIndex); break;
       }
     });
@@ -890,6 +891,7 @@
       else if (act === 'ms-filter') mdbMsFilterList(el);
       else if (act === 'col-filter') setFilterDebounced(el.getAttribute('data-filter-key') || '', el.value);
       else if (act === 'word-lines') updateWordLinesCount();
+      else if (act === 'word-lines-custom-sep') updateWordLinesCount();
       else if (act === 'inline-color-picker') {
         var wrap = el.closest('.cell-inline-color-wrap');
         var txtEl = wrap ? wrap.querySelector('.cell-inline-input') : null;
@@ -927,6 +929,14 @@
         el.classList.toggle('is-array', el.value === 'array');
       }
       else if (act === 'merge-info') updateMergeInfo();
+      else if (act === 'word-lines-sep') {
+        if (typeof syncWordLinesCustomSepUi === 'function') syncWordLinesCustomSepUi();
+        updateWordLinesCount();
+        if (el.value === 'custom') {
+          var customSepInput = document.getElementById('ff-_wordLinesCustomSep');
+          if (customSepInput) customSepInput.focus();
+        }
+      }
     });
 
     document.addEventListener('dragover', function (e) {

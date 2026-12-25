@@ -2356,8 +2356,12 @@
               preset: n.preset || null,
               blink: !!n.blink,
               studentInput: !!n.studentInput,
+              translationLink: n.translationLink && typeof n.translationLink === 'object' ? Object.assign({}, n.translationLink) : null,
               textAlign: n.textAlign || null
             });
+            if (window.BoardDynamicTranslate && typeof window.BoardDynamicTranslate.syncBadge === 'function') {
+              window.BoardDynamicTranslate.syncBadge(noteEl, existing);
+            }
             noteEl.style.left = n.x + 'px';
             noteEl.style.top = n.y + 'px';
             const editorEl = noteEl.querySelector('.wn-note-editor');
