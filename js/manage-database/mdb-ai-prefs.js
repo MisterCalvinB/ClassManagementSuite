@@ -13,8 +13,53 @@
     bafOptions: 'mdb_baf_options',
     fieldPicker: 'mdb_ai_fp_options',
     dbvOptions: 'mdb_dbv_options',
-    qwlOptions: 'mdb_qwl_options'
+    qwlOptions: 'mdb_qwl_options',
+    addAiOptions: 'mdb_add_ai_options'
   };
+
+  var WORDBANK_CORE_AUTOFILL_FIELDS = Object.freeze([
+    'partOfSpeech',
+    'ipa',
+    'definition',
+    'exampleSentence',
+    'synonyms',
+    'antonyms',
+    'level'
+  ]);
+
+  var WORDBANK_EXCLUDED_AUTOFILL_FIELDS = Object.freeze([
+    'word',
+    'id',
+    'picture',
+    'occurrences',
+    'percentage',
+    'percentile',
+    'sourceLanguage'
+  ]);
+
+  var WORDBANK_EXCLUDED_SET = new Set(WORDBANK_EXCLUDED_AUTOFILL_FIELDS);
+
+  function isFieldExcludedFromAutofill(typeKey, fieldKey) {
+    if (!fieldKey || typeof fieldKey !== 'string') return true;
+    if (fieldKey.charAt(0) === '_') return true;
+    if (typeKey === 'wordbanks' && WORDBANK_EXCLUDED_SET.has(fieldKey)) return true;
+    return false;
+  }
+
+  function getDefaultAutofillFields(typeKey, availableKeys) {
+    var filtered = Array.isArray(availableKeys)
+      ? availableKeys.filter(function (k) { return !isFieldExcludedFromAutofill(typeKey, k); })
+      : null;
+
+    if (typeKey === 'wordbanks') {
+      if (!filtered || !filtered.length) return WORDBANK_CORE_AUTOFILL_FIELDS.slice();
+      var availSet = new Set(filtered);
+      var core = WORDBANK_CORE_AUTOFILL_FIELDS.filter(function (k) { return availSet.has(k); });
+      return core.length ? core : WORDBANK_CORE_AUTOFILL_FIELDS.slice();
+    }
+
+    return filtered ? filtered.slice() : [];
+  }
 
   function tr(key, fallback) {
     try {
@@ -249,6 +294,9 @@
       keywords: typeof data.keywords === 'string' ? data.keywords : '',
       skipDuplicates: data.skipDuplicates === undefined ? true : Boolean(data.skipDuplicates),
       runAiAutofill: Boolean(data.runAiAutofill),
+      autofillFields: Array.isArray(data.autofillFields)
+        ? data.autofillFields.filter(function (k) { return !isFieldExcludedFromAutofill('wordbanks', k); })
+        : null,
       separator: typeof data.separator === 'string' && data.separator ? data.separator : 'auto',
       customSeparator: typeof data.customSeparator === 'string' ? data.customSeparator : ''
     };
@@ -264,14 +312,45 @@
     if (typeof p.keywords === 'string') cur.keywords = p.keywords;
     if (typeof p.skipDuplicates === 'boolean') cur.skipDuplicates = p.skipDuplicates;
     if (typeof p.runAiAutofill === 'boolean') cur.runAiAutofill = p.runAiAutofill;
+    if (p.autofillFields === null) {
+      cur.autofillFields = null;
+    } else if (Array.isArray(p.autofillFields)) {
+      cur.autofillFields = p.autofillFields.filter(function (k) {
+        return !isFieldExcludedFromAutofill('wordbanks', k);
+      });
+    }
     if (typeof p.separator === 'string' && p.separator) cur.separator = p.separator;
     if (typeof p.customSeparator === 'string') cur.customSeparator = p.customSeparator;
     writeJson(KEYS.qwlOptions, cur);
     return cur;
   }
 
+  function getAddModalAiFields(typeKey) {
+    if (!typeKey) return null;
+    var data = readJson(KEYS.addAiOptions, {});
+    var map = (data.fieldsByType && typeof data.fieldsByType === 'object') ? data.fieldsByType : {};
+    if (!Array.isArray(map[typeKey])) return null;
+    return map[typeKey].filter(function (k) { return !isFieldExcludedFromAutofill(typeKey, k); });
+  }
+
+  function saveAddModalAiFields(typeKey, fieldKeys) {
+    if (!typeKey || !Array.isArray(fieldKeys)) return;
+    var data = readJson(KEYS.addAiOptions, {});
+    if (!data.fieldsByType || typeof data.fieldsByType !== 'object') {
+      data.fieldsByType = {};
+    }
+    data.fieldsByType[typeKey] = fieldKeys.filter(function (k) {
+      return !isFieldExcludedFromAutofill(typeKey, k);
+    });
+    writeJson(KEYS.addAiOptions, data);
+  }
+
   root.MdbAiPrefs = {
     KEYS: KEYS,
+    WORDBANK_CORE_AUTOFILL_FIELDS: WORDBANK_CORE_AUTOFILL_FIELDS,
+    WORDBANK_EXCLUDED_AUTOFILL_FIELDS: WORDBANK_EXCLUDED_AUTOFILL_FIELDS,
+    isFieldExcludedFromAutofill: isFieldExcludedFromAutofill,
+    getDefaultAutofillFields: getDefaultAutofillFields,
     getModel: getModel,
     setModel: setModel,
     populateModelSelect: populateModelSelect,
@@ -282,6 +361,8 @@
     getDbvOptions: getDbvOptions,
     saveDbvOptions: saveDbvOptions,
     getQuickWordListOptions: getQuickWordListOptions,
-    saveQuickWordListOptions: saveQuickWordListOptions
+    saveQuickWordListOptions: saveQuickWordListOptions,
+    getAddModalAiFields: getAddModalAiFields,
+    saveAddModalAiFields: saveAddModalAiFields
   };
 })(typeof window !== 'undefined' ? window : globalThis);

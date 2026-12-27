@@ -4442,6 +4442,8 @@
         const _savedEmojiDot = el.querySelector('.con-emoji-dot');
         const _savedPresetBtn = el.querySelector('.con-node-preset-btn');
         const _savedStarBtn = el.querySelector('.con-node-star-btn');
+        const _savedNoteBtn = el.querySelector('.con-node-note-btn');
+        const _savedTranslateBtn = el.querySelector('.con-node-translate-btn');
         el.innerHTML = '';
         if (actualWidth > 0) {
           el.style.width = actualWidth + 'px';
@@ -4455,6 +4457,8 @@
         if (_savedEmojiDot) el.appendChild(_savedEmojiDot);
         if (_savedPresetBtn) el.appendChild(_savedPresetBtn);
         if (_savedStarBtn) el.appendChild(_savedStarBtn);
+        if (_savedNoteBtn) el.appendChild(_savedNoteBtn);
+        if (_savedTranslateBtn) el.appendChild(_savedTranslateBtn);
         inp.focus();
         inp.select();
         inp.addEventListener('mousedown', e => e.stopPropagation());

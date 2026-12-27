@@ -15,6 +15,8 @@
   var _slmSearchQuery = '';
   var _slmSizeFilter = 'all';
   var _slmDownloadedOnly = false;
+  var _slmSortBy = 'default';
+  var _slmSortDir = 'asc';
   var _slmFilterRaf = null;
   var _cachedSpeedStats = null;
   var _speedStatsUnsub = null;
@@ -648,6 +650,44 @@
       '  outline: none;',
       '  border-color: #5b8fcc;',
       '}',
+      '.slm-sort-wrap {',
+      '  display: flex;',
+      '  align-items: center;',
+      '  gap: 6px;',
+      '  flex-shrink: 0;',
+      '}',
+      '.slm-sort-dir-btn {',
+      '  background: #ffffff;',
+      '  border: 2px solid #333333;',
+      '  border-radius: 6px;',
+      '  box-shadow: 2px 2px 0 #555555;',
+      '  padding: 6px 8px;',
+      '  cursor: pointer;',
+      '  display: inline-flex;',
+      '  align-items: center;',
+      '  justify-content: center;',
+      '  color: #222222;',
+      '  user-select: none;',
+      '  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;',
+      '}',
+      '.slm-sort-dir-btn:hover:not(:disabled) {',
+      '  background: #fdfdfd;',
+      '  transform: translate(-1px, -1px);',
+      '  box-shadow: 3px 3px 0 #555555;',
+      '}',
+      '.slm-sort-dir-btn:active:not(:disabled) {',
+      '  transform: translate(1px, 1px);',
+      '  box-shadow: 1px 1px 0 #888888;',
+      '}',
+      '.slm-sort-dir-btn:disabled {',
+      '  opacity: 0.45;',
+      '  cursor: default;',
+      '  box-shadow: none;',
+      '}',
+      '.slm-sort-dir-btn img {',
+      '  width: 14px;',
+      '  height: 14px;',
+      '}',
       '.slm-downloaded-toggle {',
       '  display: inline-flex;',
       '  align-items: center;',
@@ -696,6 +736,157 @@
       '}',
       '.slm-empty-filter.is-visible {',
       '  display: flex;',
+      '}',
+      '.slm-mode-tabs {',
+      '  display: flex;',
+      '  align-items: center;',
+      '  gap: 8px;',
+      '  padding: 10px 18px;',
+      '  background: #f0f0ea;',
+      '  border-bottom: 2px solid #333333;',
+      '  flex-shrink: 0;',
+      '}',
+      '.slm-mode-tab {',
+      '  background: #ffffff;',
+      '  border: 2px solid #333333;',
+      '  border-radius: 6px;',
+      '  box-shadow: 2px 2px 0 #555555;',
+      '  font-family: inherit;',
+      '  font-size: 0.82rem;',
+      '  font-weight: 700;',
+      '  padding: 6px 14px;',
+      '  cursor: pointer;',
+      '  display: inline-flex;',
+      '  align-items: center;',
+      '  gap: 7px;',
+      '  color: #222222;',
+      '  user-select: none;',
+      '  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;',
+      '}',
+      '.slm-mode-tab:hover {',
+      '  transform: translate(-1px, -1px);',
+      '  box-shadow: 3px 3px 0 #555555;',
+      '}',
+      '.slm-mode-tab:active {',
+      '  transform: translate(1px, 1px);',
+      '  box-shadow: 1px 1px 0 #555555;',
+      '}',
+      '.slm-mode-tab.is-active {',
+      '  background: #e2c96e;',
+      '  color: #111111;',
+      '}',
+      '.slm-mode-tab img {',
+      '  width: 14px;',
+      '  height: 14px;',
+      '}',
+      '.slm-tab-panel {',
+      '  display: none;',
+      '  flex-direction: column;',
+      '  flex: 1;',
+      '  min-height: 0;',
+      '  overflow: hidden;',
+      '}',
+      '.slm-tab-panel.is-active {',
+      '  display: flex;',
+      '}',
+      '.slm-paused-banner {',
+      '  display: none;',
+      '  flex-direction: column;',
+      '  gap: 8px;',
+      '  padding: 10px 18px;',
+      '  background: #fdf3d7;',
+      '  border-bottom: 2px solid #333333;',
+      '  flex-shrink: 0;',
+      '}',
+      '.slm-paused-banner.is-visible {',
+      '  display: flex;',
+      '}',
+      '.slm-paused-row {',
+      '  display: flex;',
+      '  align-items: center;',
+      '  justify-content: space-between;',
+      '  gap: 10px;',
+      '  flex-wrap: wrap;',
+      '  background: #ffffff;',
+      '  border: 2px solid #333333;',
+      '  border-radius: 8px;',
+      '  box-shadow: 2px 2px 0 #555555;',
+      '  padding: 8px 12px;',
+      '}',
+      '.slm-paused-info {',
+      '  display: flex;',
+      '  flex-direction: column;',
+      '  gap: 2px;',
+      '  min-width: 180px;',
+      '  flex: 1;',
+      '}',
+      '.slm-paused-title {',
+      '  font-size: 0.82rem;',
+      '  font-weight: 800;',
+      '  color: #1e1e1e;',
+      '  display: flex;',
+      '  align-items: center;',
+      '  gap: 6px;',
+      '}',
+      '.slm-paused-title img {',
+      '  width: 14px;',
+      '  height: 14px;',
+      '}',
+      '.slm-paused-meta {',
+      '  font-size: 0.74rem;',
+      '  font-weight: 600;',
+      '  color: #555555;',
+      '}',
+      '.slm-paused-actions {',
+      '  display: flex;',
+      '  align-items: center;',
+      '  gap: 6px;',
+      '}',
+      '.slm-progress-controls {',
+      '  display: flex;',
+      '  align-items: center;',
+      '  gap: 8px;',
+      '}',
+      '.slm-progress-controls .slm-progress-track {',
+      '  flex: 1;',
+      '}',
+      '.slm-btn-pause {',
+      '  padding: 4px 10px;',
+      '  font-size: 0.74rem;',
+      '  box-shadow: 2px 2px 0 #555555;',
+      '}',
+      '.slm-progress-metrics {',
+      '  display: flex;',
+      '  align-items: center;',
+      '  justify-content: space-between;',
+      '  gap: 8px;',
+      '  flex-wrap: wrap;',
+      '  font-size: 0.7rem;',
+      '  font-weight: 700;',
+      '  color: #555555;',
+      '  font-variant-numeric: tabular-nums;',
+      '}',
+      '.slm-progress-metrics-right {',
+      '  display: inline-flex;',
+      '  align-items: center;',
+      '  gap: 8px;',
+      '}',
+      '.slm-metric-pill {',
+      '  background: #f5f5f0;',
+      '  border: 1.5px solid #333333;',
+      '  border-radius: 4px;',
+      '  padding: 1px 6px;',
+      '  color: #333333;',
+      '}',
+      '.slm-metric-pill.is-speed {',
+      '  background: #eef4fa;',
+      '  border-color: #5b8fcc;',
+      '  color: #2f5580;',
+      '}',
+      '.slm-metric-pill.is-eta {',
+      '  background: #fdf3d7;',
+      '  border-color: #8a6200;',
+      '  color: #6b4700;',
       '}'
     ].join('\n');
     document.head.appendChild(styleEl);
@@ -717,6 +908,16 @@
       '    </div>',
       '    <button type="button" class="slm-modal-close-btn" data-slm-action="close" aria-label="' + _t('btnClose', 'Close') + '" title="' + _t('btnClose', 'Close') + '">',
       '      <img src="' + _resolveIconPath('close.svg') + '" alt="" />',
+      '    </button>',
+      '  </div>',
+      '  <div class="slm-mode-tabs" role="tablist">',
+      '    <button type="button" class="slm-mode-tab is-active" id="slm-tab-btn-local" data-slm-action="switch-tab" data-slm-tab="local" role="tab" aria-selected="true">',
+      '      <img src="' + _resolveIconPath('storage.svg') + '" alt="" />',
+      '      <span data-i18n="slmTabLocalModels">' + _escapeHtml(_t('slmTabLocalModels', 'My Models')) + '</span>',
+      '    </button>',
+      '    <button type="button" class="slm-mode-tab" id="slm-tab-btn-hf" data-slm-action="switch-tab" data-slm-tab="hf" role="tab" aria-selected="false">',
+      '      <img src="' + _resolveIconPath('globe.svg') + '" alt="" />',
+      '      <span data-i18n="slmTabBrowseHf">' + _escapeHtml(_t('slmTabBrowseHf', 'Browse Hugging Face')) + '</span>',
       '    </button>',
       '  </div>',
       '  <div class="slm-llama-bar" id="slm-llama-bar">',
@@ -784,16 +985,31 @@
       '        </div>',
       '      </div>',
       '      <div class="slm-progress-wrap" id="slm-hf-progress">',
-      '        <div class="slm-progress-track">',
-      '          <div class="slm-progress-fill" id="slm-hf-fill"></div>',
+      '        <div class="slm-progress-controls">',
+      '          <div class="slm-progress-track">',
+      '            <div class="slm-progress-fill" id="slm-hf-fill"></div>',
+      '          </div>',
+      '          <button type="button" class="slm-btn slm-btn-pause" id="slm-hf-pause-btn" data-slm-action="hf-pause">',
+      '            <img src="' + _resolveIconPath('pause.svg') + '" alt="" />',
+      '            <span data-i18n="slmPauseDownloadBtn">' + _escapeHtml(_t('slmPauseDownloadBtn', 'Pause')) + '</span>',
+      '          </button>',
       '        </div>',
       '        <div class="slm-progress-labels">',
       '          <span id="slm-hf-prog-status">' + _t('slmDownloading', 'Downloading Language Model...') + '</span>',
       '          <span id="slm-hf-pct">0%</span>',
       '        </div>',
+      '        <div class="slm-progress-metrics" id="slm-hf-metrics">',
+      '          <span class="slm-metric-pill" id="slm-hf-size"></span>',
+      '          <span class="slm-progress-metrics-right">',
+      '            <span class="slm-metric-pill is-speed" id="slm-hf-speed"></span>',
+      '            <span class="slm-metric-pill is-eta" id="slm-hf-eta"></span>',
+      '          </span>',
+      '        </div>',
       '      </div>',
       '    </div>',
       '  </div>',
+      '  <div class="slm-tab-panel is-active" id="slm-local-tab-panel">',
+      '  <div class="slm-paused-banner" id="slm-paused-downloads-banner"></div>',
       '  <div class="slm-filter-bar" id="slm-filter-bar">',
       '    <div class="slm-search-wrap">',
       '      <img src="' + _resolveIconPath('search.svg') + '" class="slm-search-icon" alt="" />',
@@ -811,6 +1027,18 @@
       '        <option value="large" data-i18n="slmSizeLarge">' + _escapeHtml(_t('slmSizeLarge', 'Large (> 1.5 GB)')) + '</option>',
       '      </select>',
       '    </div>',
+      '    <div class="slm-sort-wrap">',
+      '      <img src="' + _resolveIconPath('order.svg') + '" class="slm-size-filter-icon" alt="" />',
+      '      <select class="slm-size-select" id="slm-sort-select" aria-label="' + _escapeHtml(_t('slmSortLabel', 'Sort models')) + '" title="' + _escapeHtml(_t('slmSortLabel', 'Sort models')) + '">',
+      '        <option value="default" data-i18n="slmSortDefault">' + _escapeHtml(_t('slmSortDefault', 'Default order')) + '</option>',
+      '        <option value="size" data-i18n="slmSortBySize">' + _escapeHtml(_t('slmSortBySize', 'File size')) + '</option>',
+      '        <option value="speed" data-i18n="slmSortBySpeed">' + _escapeHtml(_t('slmSortBySpeed', 'Token speed')) + '</option>',
+      '        <option value="params" data-i18n="slmSortByParams">' + _escapeHtml(_t('slmSortByParams', 'Parameters')) + '</option>',
+      '      </select>',
+      '      <button type="button" class="slm-sort-dir-btn" id="slm-sort-dir-btn" data-slm-action="toggle-sort-dir" disabled aria-label="' + _escapeHtml(_t('slmSortAsc', 'Ascending')) + '" title="' + _escapeHtml(_t('slmSortAsc', 'Ascending')) + '">',
+      '        <img src="' + _resolveIconPath('arrow-up.svg') + '" id="slm-sort-dir-icon" alt="" />',
+      '      </button>',
+      '    </div>',
       '    <label class="slm-downloaded-toggle" id="slm-downloaded-toggle">',
       '      <input type="checkbox" id="slm-downloaded-only" />',
       '      <span data-i18n="slmFilterDownloadedOnly">' + _escapeHtml(_t('slmFilterDownloadedOnly', 'Already downloaded')) + '</span>',
@@ -818,6 +1046,8 @@
       '    <span class="slm-filter-count" id="slm-filter-count"></span>',
       '  </div>',
       '  <div class="slm-modal-body" id="slm-models-list"></div>',
+      '  </div>',
+      '  <div class="slm-tab-panel" id="slm-hf-browse-panel"></div>',
       '  <div class="slm-modal-footer">',
       '    <p class="slm-footer-note">',
       '      <img src="' + _resolveIconPath('lock.svg') + '" alt="" />',
@@ -882,12 +1112,28 @@
         var dlOnlyEl = document.getElementById('slm-downloaded-only');
         if (dlOnlyEl) dlOnlyEl.checked = false;
         _applyModelFilters();
+      } else if (act === 'toggle-sort-dir') {
+        if (_slmSortBy === 'default') return;
+        _slmSortDir = (_slmSortDir === 'asc') ? 'desc' : 'asc';
+        _updateSortDirButtonUI();
+        _applyModelSort();
       } else if (act === 'hf-toggle') {
         _toggleHfImportPanel();
+      } else if (act === 'switch-tab') {
+        var tabName = actionBtn.getAttribute('data-slm-tab') || 'local';
+        _switchSlmModalTab(tabName);
       } else if (act === 'hf-inspect') {
         _inspectHfRepoFromModal();
       } else if (act === 'hf-import') {
         _importHfModelFromModal();
+      } else if (act === 'hf-pause') {
+        if (_activeDownloadModelId) _pauseDownloadFromModal(_activeDownloadModelId);
+      } else if (act === 'pause-download' && modelId) {
+        _pauseDownloadFromModal(modelId);
+      } else if (act === 'resume-download' && modelId) {
+        _resumeDownloadFromModal(modelId);
+      } else if (act === 'discard-download' && modelId) {
+        _discardDownloadFromModal(modelId);
       } else if (act === 'llama-download') {
         _downloadLlamaEngineFromModal();
       } else if (act === 'llama-delete') {
@@ -922,6 +1168,20 @@
       sizeSelect.addEventListener('change', function () {
         _slmSizeFilter = sizeSelect.value || 'all';
         _applyModelFilters();
+      });
+    }
+
+    var sortSelect = document.getElementById('slm-sort-select');
+    if (sortSelect) {
+      sortSelect.addEventListener('change', function () {
+        _slmSortBy = sortSelect.value || 'default';
+        if (_slmSortBy === 'speed') {
+          _slmSortDir = 'desc';
+        } else {
+          _slmSortDir = 'asc';
+        }
+        _updateSortDirButtonUI();
+        _applyModelSort();
       });
     }
 
@@ -981,8 +1241,14 @@
     for (var i = 0; i < chips.length; i++) {
       var chip = chips[i];
       var mId = chip.getAttribute('data-speed-model-id') || '';
-      var formatted = _formatSpeedChip(modelsMap[mId], maxSamples);
+      var entry = modelsMap[mId];
+      var formatted = _formatSpeedChip(entry, maxSamples);
       var valEl = chip.querySelector('.slm-measured-val');
+      var card = chip.closest('.slm-model-card');
+      if (card) {
+        var tpsVal = (entry && entry.count && isFinite(entry.avg) && entry.avg > 0) ? String(entry.avg) : '';
+        card.setAttribute('data-slm-measured-tps', tpsVal);
+      }
       if (formatted) {
         chip.classList.remove('is-hidden');
         chip.setAttribute('title', formatted.tooltip);
@@ -992,6 +1258,9 @@
         chip.removeAttribute('title');
         if (valEl) valEl.textContent = '';
       }
+    }
+    if (_slmSortBy === 'speed') {
+      _applyModelSort();
     }
   }
 
@@ -1022,9 +1291,297 @@
     }
   }
 
+  var _pausedDownloadsMap = {};
+
+  function _formatBytesMb(bytes) {
+    var b = Math.max(0, Number(bytes) || 0);
+    if (b >= 1024 * 1024 * 1024) return (b / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
+    if (b >= 1024 * 1024) return (b / (1024 * 1024)).toFixed(1) + ' MB';
+    if (b >= 1024) return Math.round(b / 1024) + ' KB';
+    return Math.round(b) + ' B';
+  }
+
+  function _formatDurationEta(seconds) {
+    var s = Math.max(0, Math.round(Number(seconds) || 0));
+    if (s >= 3600) {
+      var h = Math.floor(s / 3600);
+      var m = Math.floor((s % 3600) / 60);
+      return h + 'h ' + (m < 10 ? '0' : '') + m + 'm';
+    }
+    if (s >= 60) {
+      var mins = Math.floor(s / 60);
+      var secs = s % 60;
+      return mins + 'm ' + (secs < 10 ? '0' : '') + secs + 's';
+    }
+    return s + 's';
+  }
+
+  function _createDownloadSpeedTracker() {
+    return {
+      lastTime: 0,
+      lastBytes: 0,
+      emaBps: 0,
+      initialized: false
+    };
+  }
+
+  function _applyDownloadProgressUI(els, prog, tracker) {
+    if (!prog) return;
+    var pct = Math.max(0, Math.min(100, Number(prog.percent) || 0));
+    if (els.fill) els.fill.style.width = pct + '%';
+    if (els.pct) els.pct.textContent = (pct >= 100 || pct === 0 ? Math.round(pct) : pct.toFixed(1)) + '%';
+
+    if (els.status) {
+      if (prog.phase === 'paused') {
+        els.status.textContent = _t('slmDownloadPausedStatus', 'Download paused');
+      } else if (prog.phase === 'extracting') {
+        els.status.textContent = _t('slmExtracting', 'Verifying model files...');
+      } else if (prog.currentFile) {
+        els.status.textContent = _t('slmDownloading', 'Downloading AI Model...') + ' (' + prog.currentFile + ')';
+      } else {
+        els.status.textContent = _t('slmDownloading', 'Downloading AI Model...');
+      }
+    }
+
+    var loaded = Number(prog.loadedBytes) || 0;
+    var total = Number(prog.totalBytes) || 0;
+    if (els.size) {
+      if (total > 0) {
+        els.size.textContent = _formatBytesMb(loaded) + ' / ' + _formatBytesMb(total);
+        els.size.style.display = '';
+      } else if (loaded > 0) {
+        els.size.textContent = _formatBytesMb(loaded);
+        els.size.style.display = '';
+      } else {
+        els.size.style.display = 'none';
+      }
+    }
+
+    if (prog.phase !== 'downloading') {
+      if (els.speed) els.speed.style.display = 'none';
+      if (els.eta) els.eta.style.display = 'none';
+      return;
+    }
+
+    if (tracker) {
+      var now = Date.now();
+      if (!tracker.initialized) {
+        tracker.initialized = true;
+        tracker.lastTime = now;
+        tracker.lastBytes = loaded;
+      } else {
+        var dtSec = (now - tracker.lastTime) / 1000;
+        var dBytes = loaded - tracker.lastBytes;
+        if (dtSec >= 0.3) {
+          if (dBytes >= 0) {
+            var instBps = dBytes / dtSec;
+            tracker.emaBps = tracker.emaBps > 0 ? (tracker.emaBps * 0.65 + instBps * 0.35) : instBps;
+          }
+          tracker.lastTime = now;
+          tracker.lastBytes = loaded;
+        }
+      }
+
+      if (els.speed) {
+        if (tracker.emaBps > 0) {
+          els.speed.textContent = _t('slmDlSpeedPerSec', '{speed}/s').replace('{speed}', _formatBytesMb(tracker.emaBps));
+          els.speed.style.display = '';
+        } else {
+          els.speed.textContent = '--';
+          els.speed.style.display = '';
+        }
+      }
+
+      if (els.eta) {
+        if (tracker.emaBps > 1024 && total > loaded) {
+          var remainingSec = (total - loaded) / tracker.emaBps;
+          els.eta.textContent = _t('slmDlEtaLeft', '{eta} left').replace('{eta}', _formatDurationEta(remainingSec));
+          els.eta.style.display = '';
+        } else if (total > 0 && loaded >= total) {
+          els.eta.style.display = 'none';
+        } else {
+          els.eta.textContent = _t('slmDlCalculatingEta', 'Calculating...');
+          els.eta.style.display = '';
+        }
+      }
+    }
+  }
+
+  async function _refreshPausedDownloadsBanner() {
+    var banner = document.getElementById('slm-paused-downloads-banner');
+    var list = [];
+    if (global.SlmService && typeof global.SlmService.listPausedDownloads === 'function') {
+      list = await global.SlmService.listPausedDownloads();
+    } else if (global.Desktop && typeof global.Desktop.slmListPausedDownloads === 'function') {
+      try {
+        var r = await global.Desktop.slmListPausedDownloads();
+        list = (r && r.ok && Array.isArray(r.downloads)) ? r.downloads : [];
+      } catch (_) {}
+    }
+
+    _pausedDownloadsMap = {};
+    list.forEach(function (item) {
+      if (item && item.modelId) _pausedDownloadsMap[item.modelId] = item;
+    });
+
+    if (!banner) return;
+    if (!list.length) {
+      banner.classList.remove('is-visible');
+      banner.textContent = '';
+      return;
+    }
+
+    banner.textContent = '';
+    var frag = document.createDocumentFragment();
+    list.forEach(function (item) {
+      var row = document.createElement('div');
+      row.className = 'slm-paused-row';
+      var pct = Math.max(0, Math.min(99.9, Number(item.percent) || 0));
+      var metaText = _t('slmPausedDownloadMeta', '{loaded} / {total} ({pct}%)')
+        .replace('{loaded}', _formatBytesMb(item.loadedBytes))
+        .replace('{total}', _formatBytesMb(item.totalBytes))
+        .replace('{pct}', pct.toFixed(1));
+      var safeId = _escapeHtml(item.modelId);
+      row.innerHTML = [
+        '<div class="slm-paused-info">',
+        '  <div class="slm-paused-title">',
+        '    <img src="' + _resolveIconPath('pause.svg') + '" alt="" />',
+        '    <span>' + _escapeHtml(_t('slmPausedDownloadTitle', 'Paused download:')) + ' ' + _escapeHtml(item.displayName || item.modelId) + '</span>',
+        '  </div>',
+        '  <div class="slm-paused-meta">' + _escapeHtml(metaText) + '</div>',
+        '</div>',
+        '<div class="slm-paused-actions">',
+        '  <button type="button" class="slm-btn slm-btn-download" data-slm-action="resume-download" data-model-id="' + safeId + '">',
+        '    <img src="' + _resolveIconPath('play.svg') + '" alt="" />',
+        '    <span>' + _escapeHtml(_t('slmResumeDownloadBtn', 'Resume')) + '</span>',
+        '  </button>',
+        '  <button type="button" class="slm-btn slm-btn-delete" data-slm-action="discard-download" data-model-id="' + safeId + '" title="' + _escapeHtml(_t('slmDiscardDownloadBtn', 'Discard')) + '">',
+        '    <img src="' + _resolveIconPath('trash.svg') + '" alt="" />',
+        '  </button>',
+        '</div>'
+      ].join('');
+      frag.appendChild(row);
+    });
+    banner.appendChild(frag);
+    banner.classList.add('is-visible');
+  }
+
+  async function _pauseDownloadFromModal(modelId) {
+    if (!modelId) return;
+    try {
+      if (global.SlmService && typeof global.SlmService.pauseDownload === 'function') {
+        await global.SlmService.pauseDownload(modelId);
+      } else if (global.Desktop && typeof global.Desktop.slmPauseDownload === 'function') {
+        await global.Desktop.slmPauseDownload(modelId);
+      }
+      var pauseBtn = document.getElementById('slm-pause-btn-' + modelId);
+      if (pauseBtn) pauseBtn.disabled = true;
+      var hfPauseBtn = document.getElementById('slm-hf-pause-btn');
+      if (hfPauseBtn && _activeDownloadModelId === modelId) hfPauseBtn.disabled = true;
+    } catch (err) {
+      if (typeof global.showToast === 'function') {
+        global.showToast((err && err.message) || String(err), true);
+      }
+    }
+  }
+
+  async function _resumeDownloadFromModal(modelId) {
+    if (_activeDownloadModelId || !modelId) return;
+    _activeDownloadModelId = modelId;
+
+    var hasCardProgress = Boolean(document.getElementById('slm-progress-' + modelId));
+    var progWrap = hasCardProgress ? document.getElementById('slm-progress-' + modelId) : document.getElementById('slm-hf-progress');
+    var progEls = {
+      fill: hasCardProgress ? document.getElementById('slm-fill-' + modelId) : document.getElementById('slm-hf-fill'),
+      status: hasCardProgress ? document.getElementById('slm-status-' + modelId) : document.getElementById('slm-hf-prog-status'),
+      pct: hasCardProgress ? document.getElementById('slm-pct-' + modelId) : document.getElementById('slm-hf-pct'),
+      size: hasCardProgress ? document.getElementById('slm-size-' + modelId) : document.getElementById('slm-hf-size'),
+      speed: hasCardProgress ? document.getElementById('slm-speed-' + modelId) : document.getElementById('slm-hf-speed'),
+      eta: hasCardProgress ? document.getElementById('slm-eta-' + modelId) : document.getElementById('slm-hf-eta')
+    };
+    var speedTracker = _createDownloadSpeedTracker();
+    var pauseBtn = hasCardProgress ? document.getElementById('slm-pause-btn-' + modelId) : document.getElementById('slm-hf-pause-btn');
+    var dlBtn = document.getElementById('slm-dl-btn-' + modelId);
+
+    if (!hasCardProgress) {
+      _toggleHfImportPanel(true);
+    }
+    if (progWrap) progWrap.style.display = 'flex';
+    if (pauseBtn) pauseBtn.disabled = false;
+    if (dlBtn) dlBtn.disabled = true;
+
+    try {
+      var res = null;
+      var onProg = function (prog) {
+        _applyDownloadProgressUI(progEls, prog, speedTracker);
+      };
+
+      if (global.SlmService && typeof global.SlmService.resumeDownload === 'function') {
+        res = await global.SlmService.resumeDownload(modelId, onProg);
+      } else {
+        throw new Error('SlmService resume API unavailable');
+      }
+
+      if (res && res.paused) {
+        _activeDownloadModelId = null;
+        if (progWrap) progWrap.style.display = 'none';
+        if (dlBtn) dlBtn.disabled = false;
+        if (typeof global.showToast === 'function') {
+          global.showToast(_t('slmDownloadPausedToast', 'Model download paused. You can resume anytime.'));
+        }
+        await _renderModelsList();
+        return;
+      }
+
+      _activeDownloadModelId = null;
+      if (global.SlmService && typeof global.SlmService.listAvailableModels === 'function') {
+        await global.SlmService.listAvailableModels();
+      }
+      if (!hasCardProgress) {
+        if (progWrap) progWrap.style.display = 'none';
+        _toggleHfImportPanel(false);
+        _switchSlmModalTab('local');
+      }
+      await slmManagerSelectModel(modelId);
+    } catch (err) {
+      _activeDownloadModelId = null;
+      if (progWrap) progWrap.style.display = 'none';
+      if (dlBtn) dlBtn.disabled = false;
+      if (typeof global.showToast === 'function') {
+        global.showToast(_t('slmDownloadFailed', 'AI model download failed') + ': ' + (err.message || err), true);
+      }
+      await _refreshPausedDownloadsBanner();
+    }
+  }
+
+  async function _discardDownloadFromModal(modelId) {
+    if (!modelId) return;
+    var ok = true;
+    if (typeof global.showConfirm === 'function') {
+      ok = await global.showConfirm(_t('slmDiscardDownloadConfirm', 'Discard this paused download and delete its partial files?'));
+    }
+    if (!ok) return;
+    try {
+      if (global.SlmService && typeof global.SlmService.discardDownload === 'function') {
+        await global.SlmService.discardDownload(modelId);
+      } else if (global.Desktop && typeof global.Desktop.slmDiscardDownload === 'function') {
+        await global.Desktop.slmDiscardDownload(modelId);
+      }
+      if (typeof global.showToast === 'function') {
+        global.showToast(_t('slmDiscardDownloadDone', 'Paused download discarded.'));
+      }
+      await _renderModelsList();
+    } catch (err) {
+      if (typeof global.showToast === 'function') {
+        global.showToast((err && err.message) || String(err), true);
+      }
+    }
+  }
+
   async function _renderModelsList() {
     _refreshLlamaEngineBar();
     _bindSpeedStatsListener();
+    await _refreshPausedDownloadsBanner();
     var container = document.getElementById('slm-models-list');
     if (!container) return;
 
@@ -1067,7 +1624,7 @@
       container.appendChild(thresholdBar);
     }
 
-    models.forEach(function (m) {
+    models.forEach(function (m, idx) {
       var isActive = Boolean(activeModelId && m.id === activeModelId && m.isInstalled);
       var card = document.createElement('div');
       card.className = 'slm-model-card' + (isActive ? ' is-active' : '');
@@ -1134,6 +1691,16 @@
       } else {
         if (m.webDisabled) {
           actionsHtml = '<span style="font-size:0.75rem;color:#666666;font-weight:700;">' + _t('slmDesktopOnly', 'Desktop App Required') + '</span>';
+        } else if (_pausedDownloadsMap[m.id]) {
+          actionsHtml = [
+            '<button type="button" class="slm-btn slm-btn-download" id="slm-dl-btn-' + m.id + '" data-slm-action="resume-download" data-model-id="' + m.id + '">',
+            '  <img src="' + _resolveIconPath('play.svg') + '" alt="" />',
+            '  <span>' + _escapeHtml(_t('slmResumeDownloadBtn', 'Resume')) + '</span>',
+            '</button>',
+            '<button type="button" class="slm-btn slm-btn-delete" data-slm-action="discard-download" data-model-id="' + m.id + '" title="' + _escapeHtml(_t('slmDiscardDownloadBtn', 'Discard')) + '">',
+            '  <img src="' + _resolveIconPath('trash.svg') + '" alt="" />',
+            '</button>'
+          ].join('');
         } else {
           actionsHtml = [
             '<button type="button" class="slm-btn slm-btn-download" id="slm-dl-btn-' + m.id + '" data-slm-action="download" data-model-id="' + m.id + '">',
@@ -1169,6 +1736,7 @@
       }
 
       var mSizeMB = _parseModelSizeMB(m);
+      var mRelSpeed = _parseRelativeSpeed(m.relativeSpeed);
       var searchHaystack = [
         m.name || '',
         m.id || '',
@@ -1177,8 +1745,11 @@
         m.diskSize || '',
         m.isCustom ? 'custom' : ''
       ].join(' ').toLowerCase();
+      card.setAttribute('data-slm-order', String(idx));
       card.setAttribute('data-slm-search', searchHaystack);
       card.setAttribute('data-slm-size-mb', mSizeMB === null ? '' : String(mSizeMB));
+      card.setAttribute('data-slm-params-b', mParamsB === null ? '' : String(mParamsB));
+      card.setAttribute('data-slm-rel-speed', mRelSpeed === null ? '' : String(mRelSpeed));
       card.setAttribute('data-slm-installed', m.isInstalled ? '1' : '0');
 
       var speedModelsMap = (_cachedSpeedStats && _cachedSpeedStats.models) ? _cachedSpeedStats.models : {};
@@ -1218,12 +1789,25 @@
         '  </div>',
         '</div>',
         '<div class="slm-progress-wrap" id="slm-progress-' + safeId + '">',
-        '  <div class="slm-progress-track">',
-        '    <div class="slm-progress-fill" id="slm-fill-' + safeId + '"></div>',
+        '  <div class="slm-progress-controls">',
+        '    <div class="slm-progress-track">',
+        '      <div class="slm-progress-fill" id="slm-fill-' + safeId + '"></div>',
+        '    </div>',
+        '    <button type="button" class="slm-btn slm-btn-pause" id="slm-pause-btn-' + safeId + '" data-slm-action="pause-download" data-model-id="' + safeId + '">',
+        '      <img src="' + _resolveIconPath('pause.svg') + '" alt="" />',
+        '      <span data-i18n="slmPauseDownloadBtn">' + _escapeHtml(_t('slmPauseDownloadBtn', 'Pause')) + '</span>',
+        '    </button>',
         '  </div>',
         '  <div class="slm-progress-labels">',
         '    <span id="slm-status-' + safeId + '">' + _t('slmDownloading', 'Downloading AI Model...') + '</span>',
         '    <span id="slm-pct-' + safeId + '">0%</span>',
+        '  </div>',
+        '  <div class="slm-progress-metrics" id="slm-metrics-' + safeId + '">',
+        '    <span class="slm-metric-pill" id="slm-size-' + safeId + '"></span>',
+        '    <span class="slm-progress-metrics-right">',
+        '      <span class="slm-metric-pill is-speed" id="slm-speed-' + safeId + '"></span>',
+        '      <span class="slm-metric-pill is-eta" id="slm-eta-' + safeId + '"></span>',
+        '    </span>',
         '  </div>',
         '</div>',
         '<div class="slm-card-actions" id="slm-actions-' + safeId + '">',
@@ -1246,7 +1830,110 @@
     container.appendChild(emptyState);
 
     _updateSpeedChipsInPlace(_cachedSpeedStats);
+    _updateSortDirButtonUI();
+    _applyModelSort();
     _applyModelFilters();
+  }
+
+  function _parseRelativeSpeed(raw) {
+    var s = String(raw || '').trim();
+    if (!s) return null;
+    var match = s.match(/([\d.,]+)/);
+    if (!match) return null;
+    var val = parseFloat(match[1].replace(',', '.'));
+    return (isFinite(val) && val > 0) ? val : null;
+  }
+
+  function _updateSortDirButtonUI() {
+    var btn = document.getElementById('slm-sort-dir-btn');
+    var icon = document.getElementById('slm-sort-dir-icon');
+    var selectEl = document.getElementById('slm-sort-select');
+    if (selectEl && selectEl.value !== _slmSortBy) {
+      selectEl.value = _slmSortBy;
+    }
+    if (!btn) return;
+    var isDefault = _slmSortBy === 'default';
+    btn.disabled = isDefault;
+    var isAsc = _slmSortDir === 'asc';
+    var label = isAsc
+      ? _t('slmSortAsc', 'Ascending')
+      : _t('slmSortDesc', 'Descending');
+    btn.setAttribute('title', label);
+    btn.setAttribute('aria-label', label);
+    if (icon) {
+      icon.src = _resolveIconPath(isAsc ? 'arrow-up.svg' : 'arrow-down.svg');
+    }
+  }
+
+  function _parseCardNumberAttr(card, attrName) {
+    var raw = card.getAttribute(attrName);
+    if (raw === null || raw === '') return null;
+    var num = parseFloat(raw);
+    return isFinite(num) ? num : null;
+  }
+
+  function _applyModelSort() {
+    var container = document.getElementById('slm-models-list');
+    if (!container) return;
+    var nodeList = container.querySelectorAll('.slm-model-card');
+    if (nodeList.length < 2) return;
+
+    var cards = [];
+    for (var i = 0; i < nodeList.length; i++) {
+      cards.push(nodeList[i]);
+    }
+
+    var dirMult = _slmSortDir === 'desc' ? -1 : 1;
+
+    cards.sort(function (a, b) {
+      var orderA = _parseCardNumberAttr(a, 'data-slm-order') || 0;
+      var orderB = _parseCardNumberAttr(b, 'data-slm-order') || 0;
+
+      if (_slmSortBy === 'size' || _slmSortBy === 'params') {
+        var attr = _slmSortBy === 'size' ? 'data-slm-size-mb' : 'data-slm-params-b';
+        var valA = _parseCardNumberAttr(a, attr);
+        var valB = _parseCardNumberAttr(b, attr);
+        if (valA === null && valB === null) return orderA - orderB;
+        if (valA === null) return 1;
+        if (valB === null) return -1;
+        if (valA !== valB) return (valA - valB) * dirMult;
+        return orderA - orderB;
+      }
+
+      if (_slmSortBy === 'speed') {
+        var tpsA = _parseCardNumberAttr(a, 'data-slm-measured-tps');
+        var tpsB = _parseCardNumberAttr(b, 'data-slm-measured-tps');
+        var hasTpsA = tpsA !== null && tpsA > 0;
+        var hasTpsB = tpsB !== null && tpsB > 0;
+        if (hasTpsA && hasTpsB) {
+          if (tpsA !== tpsB) return (tpsA - tpsB) * dirMult;
+          return orderA - orderB;
+        }
+        if (hasTpsA !== hasTpsB) return hasTpsA ? -1 : 1;
+
+        var relA = _parseCardNumberAttr(a, 'data-slm-rel-speed');
+        var relB = _parseCardNumberAttr(b, 'data-slm-rel-speed');
+        if (relA === null && relB === null) return orderA - orderB;
+        if (relA === null) return 1;
+        if (relB === null) return -1;
+        // Lower relativeSpeed multiplier (e.g. 0.6x) means faster token speed
+        if (relA !== relB) return (relB - relA) * dirMult;
+        return orderA - orderB;
+      }
+
+      return orderA - orderB;
+    });
+
+    var anchor = document.getElementById('slm-empty-filter-state');
+    var frag = document.createDocumentFragment();
+    for (var j = 0; j < cards.length; j++) {
+      frag.appendChild(cards[j]);
+    }
+    if (anchor && anchor.parentNode === container) {
+      container.insertBefore(frag, anchor);
+    } else {
+      container.appendChild(frag);
+    }
   }
 
   function _parseModelSizeMB(model) {
@@ -1358,6 +2045,66 @@
     }
   }
 
+  function _ensureHfBrowserScript() {
+    if (global.SlmHfBrowser) return Promise.resolve(global.SlmHfBrowser);
+    return new Promise(function (resolve) {
+      var existing = document.getElementById('slm-hf-browser-script');
+      if (existing) {
+        existing.addEventListener('load', function () { resolve(global.SlmHfBrowser || null); }, { once: true });
+        existing.addEventListener('error', function () { resolve(null); }, { once: true });
+        return;
+      }
+      var prefix = '';
+      try {
+        var pathName = global.location && global.location.pathname ? global.location.pathname : '';
+        if (pathName.indexOf('/pages/') !== -1 || pathName.indexOf('\\pages\\') !== -1) prefix = '../';
+      } catch (_) {}
+      var s = document.createElement('script');
+      s.id = 'slm-hf-browser-script';
+      s.src = prefix + 'js/shared/slm-hf-browser.js';
+      s.onload = function () { resolve(global.SlmHfBrowser || null); };
+      s.onerror = function () { resolve(null); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function _switchSlmModalTab(tabName) {
+    var isHf = tabName === 'hf';
+    var localBtn = document.getElementById('slm-tab-btn-local');
+    var hfBtn = document.getElementById('slm-tab-btn-hf');
+    var localPanel = document.getElementById('slm-local-tab-panel');
+    var hfPanel = document.getElementById('slm-hf-browse-panel');
+
+    if (localBtn) {
+      localBtn.classList.toggle('is-active', !isHf);
+      localBtn.setAttribute('aria-selected', isHf ? 'false' : 'true');
+    }
+    if (hfBtn) {
+      hfBtn.classList.toggle('is-active', isHf);
+      hfBtn.setAttribute('aria-selected', isHf ? 'true' : 'false');
+    }
+    if (localPanel) localPanel.classList.toggle('is-active', !isHf);
+    if (hfPanel) hfPanel.classList.toggle('is-active', isHf);
+
+    if (isHf && hfPanel) {
+      _ensureHfBrowserScript().then(function (browser) {
+        if (!browser || typeof browser.mount !== 'function') return;
+        browser.mount(hfPanel, {
+          onInspectRepo: function (repoId) {
+            var input = document.getElementById('slm-hf-repo-input');
+            if (input) input.value = repoId;
+            _toggleHfImportPanel(true);
+            _inspectHfRepoFromModal();
+          },
+          onManualImport: function () {
+            _toggleHfImportPanel(true);
+          }
+        });
+        if (typeof browser.onShow === 'function') browser.onShow();
+      });
+    }
+  }
+
   async function _inspectHfRepoFromModal() {
     if (!global.Desktop || typeof global.Desktop.slmInspectHfRepo !== 'function') {
       _setHfStatus(_t('slmDesktopOnly', 'Offline Language Models require the desktop app.'), true);
@@ -1421,6 +2168,7 @@
     var progFill = document.getElementById('slm-hf-fill');
     var progStatus = document.getElementById('slm-hf-prog-status');
     var progPct = document.getElementById('slm-hf-pct');
+    var hfPauseBtn = document.getElementById('slm-hf-pause-btn');
 
     var idx = Number(variantSelect ? variantSelect.value : 0) || 0;
     var variant = (_inspectedHfRepo.variants && _inspectedHfRepo.variants[idx]) || null;
@@ -1432,25 +2180,26 @@
     _activeDownloadModelId = targetModelId;
     if (importBtn) importBtn.disabled = true;
     if (inspectBtn) inspectBtn.disabled = true;
+    if (hfPauseBtn) hfPauseBtn.disabled = false;
     if (progWrap) progWrap.style.display = 'flex';
     if (progFill) progFill.style.width = '0%';
     if (progPct) progPct.textContent = '0%';
     _setHfStatus('', false);
 
+    var hfProgEls = {
+      fill: progFill,
+      status: progStatus,
+      pct: progPct,
+      size: document.getElementById('slm-hf-size'),
+      speed: document.getElementById('slm-hf-speed'),
+      eta: document.getElementById('slm-hf-eta')
+    };
+    var hfSpeedTracker = _createDownloadSpeedTracker();
     var unsub = null;
     if (typeof global.Desktop.onSlmDownloadProgress === 'function') {
       unsub = global.Desktop.onSlmDownloadProgress(function (prog) {
         if (!prog || prog.modelId !== targetModelId) return;
-        var pct = Math.max(0, Math.min(100, Number(prog.percent) || 0));
-        if (progFill) progFill.style.width = pct + '%';
-        if (progPct) progPct.textContent = Math.round(pct) + '%';
-        if (progStatus) {
-          if (prog.phase === 'extracting') {
-            progStatus.textContent = _t('slmExtracting', 'Verifying model files...');
-          } else if (prog.currentFile) {
-            progStatus.textContent = prog.currentFile;
-          }
-        }
+        _applyDownloadProgressUI(hfProgEls, prog, hfSpeedTracker);
       });
     }
 
@@ -1469,6 +2218,16 @@
         totalBytes: variant.totalBytes
       });
 
+      if (res && res.paused) {
+        if (progWrap) progWrap.style.display = 'none';
+        await _refreshPausedDownloadsBanner();
+        _switchSlmModalTab('local');
+        if (typeof global.showToast === 'function') {
+          global.showToast(_t('slmDownloadPausedToast', 'Model download paused. You can resume anytime.'));
+        }
+        return;
+      }
+
       if (!res || !res.ok) {
         throw new Error((res && res.error) || _t('slmDownloadFailed', 'Model import failed'));
       }
@@ -1486,6 +2245,7 @@
       if (progWrap) progWrap.style.display = 'none';
       _toggleHfImportPanel(false);
       _inspectedHfRepo = null;
+      _switchSlmModalTab('local');
 
       if (typeof global.showToast === 'function') {
         global.showToast(_t('slmImportSuccessToast', 'Hugging Face model imported and activated!'));
@@ -1550,28 +2310,41 @@
     var progStatus = document.getElementById('slm-status-' + modelId);
     var progPct = document.getElementById('slm-pct-' + modelId);
     var dlBtn = document.getElementById('slm-dl-btn-' + modelId);
+    var pauseBtn = document.getElementById('slm-pause-btn-' + modelId);
 
     if (progWrap) progWrap.style.display = 'flex';
     if (dlBtn) dlBtn.disabled = true;
+    if (pauseBtn) pauseBtn.disabled = false;
+
+    var cardProgEls = {
+      fill: progFill,
+      status: progStatus,
+      pct: progPct,
+      size: document.getElementById('slm-size-' + modelId),
+      speed: document.getElementById('slm-speed-' + modelId),
+      eta: document.getElementById('slm-eta-' + modelId)
+    };
+    var cardSpeedTracker = _createDownloadSpeedTracker();
 
     try {
+      var dlRes = null;
       if (global.SlmService && typeof global.SlmService.downloadModel === 'function') {
-        await global.SlmService.downloadModel(modelId, function (prog) {
-          var pct = Math.max(0, Math.min(100, Number(prog.percent) || 0));
-          if (progFill) progFill.style.width = pct + '%';
-          if (progPct) progPct.textContent = Math.round(pct) + '%';
-          if (progStatus) {
-            if (prog.phase === 'extracting') {
-              progStatus.textContent = _t('slmExtracting', 'Verifying model files...');
-            } else if (prog.currentFile) {
-              progStatus.textContent = _t('slmDownloading', 'Downloading AI Model...') + ' (' + prog.currentFile + ')';
-            } else {
-              progStatus.textContent = _t('slmDownloading', 'Downloading AI Model...');
-            }
-          }
+        dlRes = await global.SlmService.downloadModel(modelId, function (prog) {
+          _applyDownloadProgressUI(cardProgEls, prog, cardSpeedTracker);
         });
       } else {
         throw new Error('SlmService download API unavailable');
+      }
+
+      if (dlRes && dlRes.paused) {
+        _activeDownloadModelId = null;
+        if (progWrap) progWrap.style.display = 'none';
+        if (dlBtn) dlBtn.disabled = false;
+        if (typeof global.showToast === 'function') {
+          global.showToast(_t('slmDownloadPausedToast', 'Model download paused. You can resume anytime.'));
+        }
+        await _renderModelsList();
+        return;
       }
 
       _activeDownloadModelId = null;

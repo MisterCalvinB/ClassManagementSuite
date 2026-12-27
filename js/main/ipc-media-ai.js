@@ -202,9 +202,13 @@ function _parseOnnxVariantFromName(fname) {
   return { dtype: 'fp32', modelFileName: base || 'model' };
 }
 
-function _downloadFileWithRedirect(url, destPath, onChunk, maxRedirects = 5, cancelState = null) {
+function _downloadFileWithRedirect(url, destPath, onChunk, maxRedirects = 5, cancelState = null, startOffset = 0) {
   return new Promise((resolve, reject) => {
-    if (cancelState && cancelState.cancelled) return reject(new Error('Download cancelled'));
+    if (cancelState && cancelState.cancelled) {
+      const cancelErr = new Error(cancelState.paused ? 'Download paused' : 'Download cancelled');
+      if (cancelState.paused) cancelErr.code = 'SLM_PAUSED';
+      return reject(cancelErr);
+    }
     if (maxRedirects <= 0) return reject(new Error('Too many redirects'));
     let settled = false;
     const finishOk = () => {
@@ -218,8 +222,13 @@ function _downloadFileWithRedirect(url, destPath, onChunk, maxRedirects = 5, can
       reject(err);
     };
 
+    const reqHeaders = { 'User-Agent': 'ClassManagementTools/1.0' };
+    if (startOffset > 0) {
+      reqHeaders['Range'] = `bytes=${startOffset}-`;
+    }
+
     const client = url.startsWith('https:') ? https : http;
-    const req = client.get(url, { headers: { 'User-Agent': 'ClassManagementTools/1.0' } }, (res) => {
+    const req = client.get(url, { headers: reqHeaders }, (res) => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         let nextUrl = res.headers.location;
         if (!nextUrl.startsWith('http://') && !nextUrl.startsWith('https://')) {
@@ -227,19 +236,30 @@ function _downloadFileWithRedirect(url, destPath, onChunk, maxRedirects = 5, can
           nextUrl = new URL(nextUrl, parsed.origin).href;
         }
         res.resume();
-        _downloadFileWithRedirect(nextUrl, destPath, onChunk, maxRedirects - 1, cancelState).then(finishOk, finishErr);
+        _downloadFileWithRedirect(nextUrl, destPath, onChunk, maxRedirects - 1, cancelState, startOffset).then(finishOk, finishErr);
         return;
       }
-      if (res.statusCode !== 200) {
+      if (res.statusCode === 416 && startOffset > 0) {
+        res.resume();
+        return finishOk();
+      }
+      if (res.statusCode !== 200 && res.statusCode !== 206) {
         res.resume();
         return finishErr(new Error(`Download failed with HTTP ${res.statusCode}`));
       }
 
+      const isAppend = res.statusCode === 206 && startOffset > 0;
+      if (!isAppend && startOffset > 0 && cancelState && typeof cancelState.onRangeIgnored === 'function') {
+        cancelState.onRangeIgnored();
+      }
+
       fsSync.mkdirSync(path.dirname(destPath), { recursive: true });
-      const fileStream = fsSync.createWriteStream(destPath);
+      const fileStream = fsSync.createWriteStream(destPath, { flags: isAppend ? 'a' : 'w' });
       const cleanupAndFail = (err) => {
         try { fileStream.destroy(); } catch (_) {}
-        try { fsSync.unlinkSync(destPath); } catch (_) {}
+        if (!(cancelState && cancelState.paused)) {
+          try { fsSync.unlinkSync(destPath); } catch (_) {}
+        }
         finishErr(err);
       };
 
@@ -257,17 +277,33 @@ function _downloadFileWithRedirect(url, destPath, onChunk, maxRedirects = 5, can
       });
       fileStream.on('error', cleanupAndFail);
       res.on('error', cleanupAndFail);
-      res.on('aborted', () => cleanupAndFail(new Error('Download aborted by remote server')));
+      res.on('aborted', () => {
+        if (cancelState && cancelState.paused) {
+          const pErr = new Error('Download paused');
+          pErr.code = 'SLM_PAUSED';
+          return cleanupAndFail(pErr);
+        }
+        cleanupAndFail(new Error('Download aborted by remote server'));
+      });
     });
     req.setTimeout(30000, () => {
       req.destroy(new Error('Download request timed out'));
     });
     if (cancelState) {
       cancelState.abort = () => {
-        try { req.destroy(new Error('Download cancelled')); } catch (_) {}
+        const err = new Error(cancelState.paused ? 'Download paused' : 'Download cancelled');
+        if (cancelState.paused) err.code = 'SLM_PAUSED';
+        try { req.destroy(err); } catch (_) {}
       };
     }
-    req.on('error', finishErr);
+    req.on('error', (err) => {
+      if (cancelState && cancelState.paused) {
+        const pErr = new Error('Download paused');
+        pErr.code = 'SLM_PAUSED';
+        return finishErr(pErr);
+      }
+      finishErr(err);
+    });
   });
 }
 
@@ -2210,6 +2246,51 @@ ipcMain.handle('slm:open-models-dir', async () => {
 });
 
 const _activeSlmDownloads = new Map();
+const _activeSlmCancelStates = new Map();
+const SLM_DOWNLOAD_STATE_FILE = '.slm-download-state.json';
+
+function _getSlmStageDir(userModelsDir, modelId) {
+  return path.join(userModelsDir, `.tmp-${modelId}`);
+}
+
+function _getSlmStateFilePath(stageDir) {
+  return path.join(stageDir, SLM_DOWNLOAD_STATE_FILE);
+}
+
+function _readSlmDownloadStateSync(userModelsDir, modelId) {
+  if (!_isValidSlmFolderId(modelId)) return null;
+  const stageDir = _getSlmStageDir(userModelsDir, modelId);
+  const statePath = _getSlmStateFilePath(stageDir);
+  try {
+    if (!fsSync.existsSync(statePath)) return null;
+    const raw = JSON.parse(fsSync.readFileSync(statePath, 'utf8'));
+    if (!raw || typeof raw !== 'object' || !raw.repo || !Array.isArray(raw.filesToDownload)) return null;
+    return raw;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function _writeSlmDownloadState(stageDir, stateObj) {
+  try {
+    await fs.mkdir(stageDir, { recursive: true });
+    await fs.writeFile(_getSlmStateFilePath(stageDir), JSON.stringify(stateObj, null, 2), 'utf8');
+  } catch (_) {}
+}
+
+function _computeStageLoadedBytesSync(stageDir, filesToDownload) {
+  let total = 0;
+  for (const f of filesToDownload) {
+    if (!f || !f.local) continue;
+    try {
+      const p = path.join(stageDir, f.local);
+      if (fsSync.existsSync(p)) {
+        total += fsSync.statSync(p).size || 0;
+      }
+    } catch (_) {}
+  }
+  return total;
+}
 
 async function _replaceDirFromStage(stageDir, destDir) {
   if (fsSync.existsSync(destDir)) {
@@ -2263,6 +2344,9 @@ async function _downloadSlmFilesFromRepo(event, opts) {
   if (_activeSlmDownloads.has(modelId)) {
     return { ok: false, error: 'A download for this model is already in progress.' };
   }
+  const cancelState = { cancelled: false, paused: false, abort: null, onRangeIgnored: null };
+  _activeSlmCancelStates.set(modelId, cancelState);
+
   const runDownload = async () => {
     const {
       repo,
@@ -2273,7 +2357,38 @@ async function _downloadSlmFilesFromRepo(event, opts) {
     } = opts;
     const userModelsDir = getUserSlmModelsDir();
     const destDir = path.join(userModelsDir, modelId);
-    const stageDir = path.join(userModelsDir, `.tmp-${modelId}-${Date.now()}`);
+    const stageDir = _getSlmStageDir(userModelsDir, modelId);
+
+    const existingState = _readSlmDownloadStateSync(userModelsDir, modelId);
+    const canResumeFromStage = Boolean(
+      existingState &&
+      existingState.repo === repo &&
+      Array.isArray(existingState.completedFiles)
+    );
+    const completedFiles = new Set(canResumeFromStage ? existingState.completedFiles : []);
+
+    const expectedBytes = Math.max(1, Number(totalExpectedBytes) || 523585050);
+    let overallLoaded = 0;
+    let currentFileRemote = '';
+    let lastStatePersistAt = 0;
+
+    const persistState = async (status = 'downloading') => {
+      await _writeSlmDownloadState(stageDir, {
+        modelId,
+        repo,
+        backend: opts.backend || 'onnx',
+        filesToDownload,
+        totalExpectedBytes: expectedBytes,
+        primaryOnnxRel: primaryOnnxRel || '',
+        metaOverride: metaOverride || null,
+        displayName: (metaOverride && metaOverride.name) || (SLM_MODEL_SPECS[modelId] && SLM_MODEL_SPECS[modelId].name) || modelId,
+        completedFiles: Array.from(completedFiles),
+        loadedBytes: overallLoaded,
+        currentFile: currentFileRemote,
+        status,
+        updatedAt: Date.now()
+      });
+    };
 
     const notifyProgress = (data) => {
       if (event.sender && !event.sender.isDestroyed()) {
@@ -2288,44 +2403,95 @@ async function _downloadSlmFilesFromRepo(event, opts) {
 
     try {
       await fs.mkdir(userModelsDir, { recursive: true });
+      if (!canResumeFromStage && fsSync.existsSync(stageDir)) {
+        await fs.rm(stageDir, { recursive: true, force: true, maxRetries: 4, retryDelay: 120 }).catch(() => {});
+      }
       await fs.mkdir(stageDir, { recursive: true });
 
-      const expectedBytes = Math.max(1, Number(totalExpectedBytes) || 523585050);
-      let overallLoaded = 0;
-
-      notifyProgress({ phase: 'downloading', loadedBytes: 0, totalBytes: expectedBytes, percent: 0 });
+      overallLoaded = _computeStageLoadedBytesSync(stageDir, filesToDownload);
+      const initPct = Math.min(99.9, Math.round((overallLoaded / expectedBytes) * 1000) / 10);
+      await persistState('downloading');
+      notifyProgress({ phase: 'downloading', loadedBytes: overallLoaded, totalBytes: expectedBytes, percent: initPct });
 
       for (const fileSpec of filesToDownload) {
+        if (cancelState.paused) {
+          const pErr = new Error('Download paused');
+          pErr.code = 'SLM_PAUSED';
+          throw pErr;
+        }
         if (event.sender && event.sender.isDestroyed()) {
           throw new Error('Download aborted: window closed');
         }
 
         const targetFilePath = path.join(stageDir, fileSpec.local);
+        if (completedFiles.has(fileSpec.local) && fsSync.existsSync(targetFilePath)) {
+          continue;
+        }
+
+        currentFileRemote = fileSpec.remote;
         const primaryUrl = `https://huggingface.co/${repo}/resolve/main/${fileSpec.remote}`;
         const fallbackUrl = `https://hf-mirror.com/${repo}/resolve/main/${fileSpec.remote}`;
 
+        let existingFileBytes = 0;
+        try {
+          if (fsSync.existsSync(targetFilePath)) {
+            existingFileBytes = fsSync.statSync(targetFilePath).size || 0;
+          }
+        } catch (_) {}
+
         let downloaded = false;
         let lastErr = null;
-        const bytesBeforeFile = overallLoaded;
+        const bytesBeforeFile = Math.max(0, overallLoaded - existingFileBytes);
 
         for (const candidateUrl of [primaryUrl, fallbackUrl]) {
+          if (cancelState.paused) {
+            const pErr = new Error('Download paused');
+            pErr.code = 'SLM_PAUSED';
+            throw pErr;
+          }
+          cancelState.onRangeIgnored = () => {
+            existingFileBytes = 0;
+            overallLoaded = bytesBeforeFile;
+          };
           try {
-            await _downloadFileWithRedirect(candidateUrl, targetFilePath, (chunkBytes) => {
-              overallLoaded += chunkBytes;
-              const pct = Math.min(99.9, Math.round((overallLoaded / expectedBytes) * 1000) / 10);
-              notifyProgress({
-                phase: 'downloading',
-                loadedBytes: overallLoaded,
-                totalBytes: expectedBytes,
-                percent: pct,
-                currentFile: fileSpec.remote
-              });
-            });
+            await _downloadFileWithRedirect(
+              candidateUrl,
+              targetFilePath,
+              (chunkBytes) => {
+                overallLoaded += chunkBytes;
+                const pct = Math.min(99.9, Math.round((overallLoaded / expectedBytes) * 1000) / 10);
+                notifyProgress({
+                  phase: 'downloading',
+                  loadedBytes: overallLoaded,
+                  totalBytes: expectedBytes,
+                  percent: pct,
+                  currentFile: fileSpec.remote
+                });
+                const now = Date.now();
+                if (now - lastStatePersistAt > 4000) {
+                  lastStatePersistAt = now;
+                  persistState('downloading').catch(() => {});
+                }
+              },
+              5,
+              cancelState,
+              existingFileBytes
+            );
             downloaded = true;
+            completedFiles.add(fileSpec.local);
+            await persistState('downloading');
             break;
           } catch (dlErr) {
+            if (cancelState.paused || (dlErr && dlErr.code === 'SLM_PAUSED')) {
+              throw dlErr;
+            }
             lastErr = dlErr;
-            overallLoaded = bytesBeforeFile;
+            try {
+              existingFileBytes = fsSync.existsSync(targetFilePath) ? (fsSync.statSync(targetFilePath).size || 0) : 0;
+            } catch (_) {
+              existingFileBytes = 0;
+            }
+            overallLoaded = bytesBeforeFile + existingFileBytes;
           }
         }
 
@@ -2373,6 +2539,11 @@ async function _downloadSlmFilesFromRepo(event, opts) {
         await fs.writeFile(path.join(stageDir, 'slm-meta.json'), JSON.stringify(metaOverride, null, 2), 'utf8');
       }
 
+      try {
+        const statePath = _getSlmStateFilePath(stageDir);
+        if (fsSync.existsSync(statePath)) await fs.unlink(statePath);
+      } catch (_) {}
+
       await _replaceDirFromStage(stageDir, destDir);
 
       const existingCfg = await loadSlmConfig();
@@ -2381,6 +2552,27 @@ async function _downloadSlmFilesFromRepo(event, opts) {
       notifyProgress({ phase: 'complete', percent: 100 });
       return { ok: true, modelId, destDir, basePath: userModelsDir };
     } catch (err) {
+      if (cancelState.paused || (err && err.code === 'SLM_PAUSED')) {
+        const diskLoaded = _computeStageLoadedBytesSync(stageDir, filesToDownload);
+        overallLoaded = Math.max(overallLoaded, diskLoaded);
+        const pct = Math.min(99.9, Math.round((overallLoaded / expectedBytes) * 1000) / 10);
+        await persistState('paused');
+        notifyProgress({
+          phase: 'paused',
+          loadedBytes: overallLoaded,
+          totalBytes: expectedBytes,
+          percent: pct,
+          currentFile: currentFileRemote
+        });
+        return {
+          ok: false,
+          paused: true,
+          modelId,
+          loadedBytes: overallLoaded,
+          totalBytes: expectedBytes,
+          percent: pct
+        };
+      }
       try {
         if (fsSync.existsSync(stageDir)) {
           await fs.rm(stageDir, { recursive: true, force: true, maxRetries: 4, retryDelay: 120 });
@@ -2392,10 +2584,107 @@ async function _downloadSlmFilesFromRepo(event, opts) {
 
   const promise = runDownload().finally(() => {
     _activeSlmDownloads.delete(modelId);
+    _activeSlmCancelStates.delete(modelId);
   });
   _activeSlmDownloads.set(modelId, promise);
   return promise;
 }
+
+ipcMain.handle('slm:pause-download', async (_event, request = {}) => {
+  const modelId = String((request && request.modelId) || '').trim();
+  if (!modelId) return { ok: false, error: 'Missing modelId' };
+  const cancelState = _activeSlmCancelStates.get(modelId);
+  if (!cancelState) {
+    return { ok: false, error: 'No active download for this model' };
+  }
+  cancelState.paused = true;
+  cancelState.cancelled = true;
+  if (typeof cancelState.abort === 'function') {
+    cancelState.abort();
+  }
+  return { ok: true, modelId };
+});
+
+ipcMain.handle('slm:list-paused-downloads', async () => {
+  try {
+    const userModelsDir = getUserSlmModelsDir();
+    if (!fsSync.existsSync(userModelsDir)) return { ok: true, downloads: [] };
+    const entries = await fs.readdir(userModelsDir, { withFileTypes: true });
+    const list = [];
+    for (const ent of entries) {
+      if (!ent.isDirectory() || !ent.name.startsWith('.tmp-')) continue;
+      const modelId = ent.name.slice(5);
+      if (!_isValidSlmFolderId(modelId)) continue;
+      if (_activeSlmDownloads.has(modelId)) continue;
+      const st = _readSlmDownloadStateSync(userModelsDir, modelId);
+      if (!st) continue;
+      const stageDir = _getSlmStageDir(userModelsDir, modelId);
+      const loadedBytes = _computeStageLoadedBytesSync(stageDir, st.filesToDownload);
+      const totalBytes = Math.max(1, Number(st.totalExpectedBytes) || 1);
+      const percent = Math.min(99.9, Math.round((loadedBytes / totalBytes) * 1000) / 10);
+      list.push({
+        modelId: st.modelId || modelId,
+        displayName: st.displayName || (st.metaOverride && st.metaOverride.name) || modelId,
+        repo: st.repo,
+        backend: st.backend || 'onnx',
+        loadedBytes,
+        totalBytes,
+        percent,
+        currentFile: st.currentFile || '',
+        updatedAt: st.updatedAt || 0
+      });
+    }
+    list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    return { ok: true, downloads: list };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err), downloads: [] };
+  }
+});
+
+ipcMain.handle('slm:resume-download', async (event, request = {}) => {
+  const modelId = String((request && request.modelId) || '').trim();
+  if (!_isValidSlmFolderId(modelId)) {
+    return { ok: false, error: 'Invalid modelId' };
+  }
+  const userModelsDir = getUserSlmModelsDir();
+  const st = _readSlmDownloadStateSync(userModelsDir, modelId);
+  if (!st) {
+    return { ok: false, error: 'No paused download found for this model.' };
+  }
+  return _downloadSlmFilesFromRepo(event, {
+    modelId,
+    backend: st.backend || 'onnx',
+    repo: st.repo,
+    filesToDownload: st.filesToDownload,
+    totalExpectedBytes: st.totalExpectedBytes,
+    primaryOnnxRel: st.primaryOnnxRel || '',
+    metaOverride: st.metaOverride || null
+  });
+});
+
+ipcMain.handle('slm:discard-download', async (_event, request = {}) => {
+  const modelId = String((request && request.modelId) || '').trim();
+  if (!_isValidSlmFolderId(modelId)) {
+    return { ok: false, error: 'Invalid modelId' };
+  }
+  if (_activeSlmDownloads.has(modelId)) {
+    const cancelState = _activeSlmCancelStates.get(modelId);
+    if (cancelState) {
+      cancelState.paused = false;
+      cancelState.cancelled = true;
+      if (typeof cancelState.abort === 'function') cancelState.abort();
+    }
+  }
+  const stageDir = _getSlmStageDir(getUserSlmModelsDir(), modelId);
+  try {
+    if (fsSync.existsSync(stageDir)) {
+      await fs.rm(stageDir, { recursive: true, force: true, maxRetries: 4, retryDelay: 120 });
+    }
+    return { ok: true, modelId };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  }
+});
 
 ipcMain.handle('slm:download-model', async (event, request = {}) => {
   const modelId = request.modelId;

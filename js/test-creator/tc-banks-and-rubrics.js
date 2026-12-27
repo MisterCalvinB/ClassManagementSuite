@@ -47,7 +47,7 @@ function tcRenderTestBankList(list) {
   el.innerHTML = list.map(function (item) {
     var typeMeta = (TestCreatorService.EXERCISE_TYPES || []).find(function (t) { return t.id === item.type; });
     var typeLbl = typeMeta ? typeMeta.name : (item.type || 'task');
-    return '<div class="drawer-item-card" onclick="tcInsertDbExercise(\'' + item.id + '\')">' +
+    return '<div class="drawer-item-card" data-tb-id="' + escapeAttr(item.id) + '" onclick="tcInsertDbExercise(\'' + escapeAttr(item.id) + '\')">' +
       '  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
       '    <span style="font-weight:800;font-size:0.85rem;">' + escapeHtml(item.title || typeLbl) + '</span>' +
       '    <span style="font-size:0.75rem;background:#111;color:#fff;padding:1px 5px;border-radius:3px;white-space:nowrap;">' + escapeHtml(typeLbl) + '</span>' +
@@ -56,6 +56,101 @@ function tcRenderTestBankList(list) {
       '</div>';
   }).join('');
 }
+
+async function _tcPersistTestBank() {
+  var isElec = window.Desktop && (typeof Desktop.isElectron === 'function' ? Desktop.isElectron() : !!Desktop.isElectron);
+  if (isElec && typeof window.Desktop.saveJson === 'function') {
+    await window.Desktop.saveJson('customExercises', 'custom-test-exercises.json', _cachedTestExercises);
+  } else {
+    try { localStorage.setItem('cmt_custom_test_exercises', JSON.stringify(_cachedTestExercises)); } catch (_) {}
+  }
+}
+
+window.tcRenameDbExercise = async function (exId) {
+  var item = _cachedTestExercises.find(function (e) { return e && e.id === exId; });
+  if (!item) return;
+  var promptMsg = (typeof i18n !== 'undefined' && i18n.t('tcRenameBlockPrompt') !== 'tcRenameBlockPrompt') ? i18n.t('tcRenameBlockPrompt') : 'New block name:';
+  var next = (typeof window.showPrompt === 'function') ? await window.showPrompt(promptMsg, item.title || '') : null;
+  if (!next || !next.trim()) return;
+  item.title = next.trim();
+  item.updatedAt = Date.now();
+  await _tcPersistTestBank();
+  if (typeof tcFilterTestBank === 'function') tcFilterTestBank();
+  else tcRenderTestBankList(_cachedTestExercises);
+  if (window.showToast) showToast((typeof i18n !== 'undefined' && i18n.t('tcDbBlockRenamed') !== 'tcDbBlockRenamed') ? i18n.t('tcDbBlockRenamed') : 'Block renamed.');
+};
+
+window.tcEditDbExerciseDesc = async function (exId) {
+  var item = _cachedTestExercises.find(function (e) { return e && e.id === exId; });
+  if (!item) return;
+  var promptMsg = (typeof i18n !== 'undefined' && i18n.t('tcEditBlockNotePrompt') !== 'tcEditBlockNotePrompt') ? i18n.t('tcEditBlockNotePrompt') : 'Subtitle / instructions note:';
+  var next = (typeof window.showPrompt === 'function') ? await window.showPrompt(promptMsg, item.instructions || '') : null;
+  if (next === null) return;
+  item.instructions = next.trim();
+  item.updatedAt = Date.now();
+  await _tcPersistTestBank();
+  if (typeof tcFilterTestBank === 'function') tcFilterTestBank();
+  else tcRenderTestBankList(_cachedTestExercises);
+  if (window.showToast) showToast((typeof i18n !== 'undefined' && i18n.t('tcDbBlockUpdated') !== 'tcDbBlockUpdated') ? i18n.t('tcDbBlockUpdated') : 'Block updated.');
+};
+
+window.tcDuplicateDbExercise = async function (exId) {
+  var idx = _cachedTestExercises.findIndex(function (e) { return e && e.id === exId; });
+  if (idx < 0) return;
+  var clone = JSON.parse(JSON.stringify(_cachedTestExercises[idx]));
+  clone.id = TestCreatorService.createEmptyExercise('cloze').id;
+  clone.title = (clone.title || 'Block') + ' (Copy)';
+  clone.updatedAt = Date.now();
+  _cachedTestExercises.splice(idx + 1, 0, clone);
+  await _tcPersistTestBank();
+  if (typeof tcFilterTestBank === 'function') tcFilterTestBank();
+  else tcRenderTestBankList(_cachedTestExercises);
+  if (window.showToast) showToast((typeof i18n !== 'undefined' && i18n.t('tcDbBlockDuplicated') !== 'tcDbBlockDuplicated') ? i18n.t('tcDbBlockDuplicated') : 'Block duplicated.');
+};
+
+window.tcDeleteDbExercise = async function (exId) {
+  var idx = _cachedTestExercises.findIndex(function (e) { return e && e.id === exId; });
+  if (idx < 0) return;
+  var name = _cachedTestExercises[idx].title || 'Block';
+  var msg = (typeof i18n !== 'undefined' && i18n.tFmt) ? i18n.tFmt('tcConfirmDeleteDbBlock', { name: name }) : ('Delete "' + name + '" from Test Bank?');
+  if (!msg || msg === 'tcConfirmDeleteDbBlock') msg = 'Delete "' + name + '" from Test Bank?';
+  var ok = (typeof window.showConfirm === 'function') ? await window.showConfirm(msg) : true;
+  if (!ok) return;
+  _cachedTestExercises.splice(idx, 1);
+  await _tcPersistTestBank();
+  if (typeof tcFilterTestBank === 'function') tcFilterTestBank();
+  else tcRenderTestBankList(_cachedTestExercises);
+  if (window.showToast) showToast((typeof i18n !== 'undefined' && i18n.t('tcDbBlockDeleted') !== 'tcDbBlockDeleted') ? i18n.t('tcDbBlockDeleted') : 'Block deleted from Test Bank.');
+};
+
+window.tcOpenTestBankContextMenu = function (x, y, exId) {
+  var item = _cachedTestExercises.find(function (e) { return e && e.id === exId; });
+  if (!item) return;
+  var menu = document.getElementById('tc-ex-context-menu');
+  if (!menu) {
+    menu = document.createElement('div');
+    menu.id = 'tc-ex-context-menu';
+    menu.className = 'cmt-ctx-menu is-hidden';
+    document.body.appendChild(menu);
+  }
+  var t = function (k, d) { return (typeof i18n !== 'undefined' && i18n.t && i18n.t(k) !== k) ? i18n.t(k) : d; };
+  var idAttr = escapeAttr(exId);
+  menu.innerHTML = [
+    '<button type="button" class="cmt-ctx-item" data-tc-ctx-action="tb-insert" data-tc-id="' + idAttr + '">' + escapeHtml(t('tcCtxInsertBlock', 'Insert into Test')) + '</button>',
+    '<hr class="cmt-ctx-sep" />',
+    '<button type="button" class="cmt-ctx-item" data-tc-ctx-action="tb-rename" data-tc-id="' + idAttr + '">' + escapeHtml(t('tcCtxRenameBlock', 'Rename…')) + '</button>',
+    '<button type="button" class="cmt-ctx-item" data-tc-ctx-action="tb-edit-note" data-tc-id="' + idAttr + '">' + escapeHtml(t('tcCtxEditBlockNote', 'Edit Subtitle / Note…')) + '</button>',
+    '<button type="button" class="cmt-ctx-item" data-tc-ctx-action="tb-dup" data-tc-id="' + idAttr + '">' + escapeHtml(t('tcDuplicate', 'Duplicate')) + '</button>',
+    '<hr class="cmt-ctx-sep" />',
+    '<button type="button" class="cmt-ctx-item is-danger" data-tc-ctx-action="tb-del" data-tc-id="' + idAttr + '">' + escapeHtml(t('tcDelete', 'Delete')) + '</button>'
+  ].join('');
+  menu.classList.remove('is-hidden');
+  var rect = menu.getBoundingClientRect();
+  var left = Math.max(8, Math.min(x, window.innerWidth - Math.max(rect.width, 200) - 8));
+  var top = Math.max(8, Math.min(y, window.innerHeight - Math.max(rect.height, 160) - 8));
+  menu.style.left = left + 'px';
+  menu.style.top = top + 'px';
+};
 
 window.tcInsertDbExercise = function (exId) {
   var item = _cachedTestExercises.find(function (e) { return e.id === exId; });
@@ -996,34 +1091,82 @@ async function tcLoadAvailableCriteriaBanks() {
     } catch (_) {}
   }
 
-  // Fallback if no criteria banks found
-  if (!_allCriteriaBanks.length && typeof XLSM_CRITERIA !== 'undefined' && Array.isArray(XLSM_CRITERIA)) {
+  // Fallback if no criteria banks with items found (check global XLSM_CRITERIA and Grade Sheet localStorage)
+  var hasAnyCrit = _allCriteriaBanks.some(function (b) { return Array.isArray(b.criteria) && b.criteria.length > 0; });
+  if (!hasAnyCrit && typeof XLSM_CRITERIA !== 'undefined' && Array.isArray(XLSM_CRITERIA) && XLSM_CRITERIA.length > 0) {
     _allCriteriaBanks.push({
       id: 'global_xlsm',
       filename: 'correction-criteria.js',
       name: 'Default (correction-criteria.js)',
       criteria: XLSM_CRITERIA
     });
+    hasAnyCrit = true;
+  }
+  if (!hasAnyCrit) {
+    try {
+      var lsRaw = localStorage.getItem('gradeSheetReferenceCriteria.v1');
+      if (lsRaw) {
+        var lsCrits = JSON.parse(lsRaw);
+        if (Array.isArray(lsCrits) && lsCrits.length > 0) {
+          _allCriteriaBanks.push({
+            id: 'local_gs_criteria',
+            filename: 'correction-criteria.js',
+            name: 'Default (Grade Sheet Cache)',
+            criteria: lsCrits
+          });
+        }
+      }
+    } catch (_) {}
   }
 
+  var allItems = [];
+  _allCriteriaBanks.forEach(function (b) {
+    if (!Array.isArray(b.criteria)) return;
+    b.criteria.forEach(function (c) {
+      if (!c) return;
+      var tagged = Object.assign({}, c);
+      if (!tagged._bankName) tagged._bankName = b.name;
+      allItems.push(tagged);
+    });
+  });
+
   var sel = document.getElementById('criteriaBankSource');
+  var prevVal = sel ? sel.value : '';
   if (sel) {
     if (_allCriteriaBanks.length === 0) {
       sel.innerHTML = '<option value="">No criteria banks available</option>';
     } else {
-      sel.innerHTML = _allCriteriaBanks.map(function (b) {
-        return '<option value="' + b.id + '">' + escapeHtml(b.name) + ' (' + (b.criteria ? b.criteria.length : 0) + ' criteria)</option>';
-      }).join('');
+      var opts = [];
+      if (_allCriteriaBanks.length > 1) {
+        opts.push('<option value="__all__">All Criteria Databases (' + allItems.length + ' criteria)</option>');
+      }
+      _allCriteriaBanks.forEach(function (b) {
+        opts.push('<option value="' + b.id + '">' + escapeHtml(b.name) + ' (' + (b.criteria ? b.criteria.length : 0) + ' criteria)</option>');
+      });
+      sel.innerHTML = opts.join('');
     }
   }
 
-  // Preselect the first bank with criteria, or the first one
-  var activeBank = _allCriteriaBanks.find(function (b) { return b.criteria && b.criteria.length > 0; }) || _allCriteriaBanks[0];
-  if (activeBank) {
-    if (sel) sel.value = activeBank.id;
-    _cachedCriteria = activeBank.criteria || [];
+  // Keep previous selection if valid; otherwise show all banks (or first populated bank)
+  if (prevVal && (prevVal === '__all__' || _allCriteriaBanks.some(function (b) { return b.id === prevVal; }))) {
+    if (sel) sel.value = prevVal;
+    if (prevVal === '__all__') {
+      _cachedCriteria = allItems;
+    } else {
+      var matchedBank = _allCriteriaBanks.find(function (b) { return b.id === prevVal; });
+      _cachedCriteria = (matchedBank && matchedBank.criteria) ? matchedBank.criteria : [];
+    }
+  } else if (_allCriteriaBanks.length > 1) {
+    if (sel) sel.value = '__all__';
+    _cachedCriteria = allItems;
   } else {
-    _cachedCriteria = [];
+    var activeBank = _allCriteriaBanks.find(function (b) { return b.criteria && b.criteria.length > 0; }) || _allCriteriaBanks[0];
+    if (activeBank) {
+      if (sel) sel.value = activeBank.id;
+      _cachedCriteria = activeBank.criteria || [];
+    } else {
+      _cachedCriteria = [];
+    }
   }
   tcRenderCriteriaList(_cachedCriteria);
 }
@@ -1031,8 +1174,22 @@ async function tcLoadAvailableCriteriaBanks() {
 window.tcLoadCriteriaBankSource = function () {
   var sel = document.getElementById('criteriaBankSource');
   var val = sel ? sel.value : '';
-  var bank = _allCriteriaBanks.find(function (b) { return b.id === val; });
-  _cachedCriteria = (bank && bank.criteria) ? bank.criteria : [];
+  if (val === '__all__') {
+    var combined = [];
+    _allCriteriaBanks.forEach(function (b) {
+      if (!Array.isArray(b.criteria)) return;
+      b.criteria.forEach(function (c) {
+        if (!c) return;
+        var tagged = Object.assign({}, c);
+        if (!tagged._bankName) tagged._bankName = b.name;
+        combined.push(tagged);
+      });
+    });
+    _cachedCriteria = combined;
+  } else {
+    var bank = _allCriteriaBanks.find(function (b) { return b.id === val; });
+    _cachedCriteria = (bank && bank.criteria) ? bank.criteria : [];
+  }
   tcRenderCriteriaList(_cachedCriteria);
 };
 
@@ -1064,18 +1221,25 @@ function tcRenderCriteriaList(list) {
     var desc = c.description || c.domain || c.category || (Array.isArray(c.grades) ? 'Scale: ' + c.grades.join(', ') : 'Criteria');
     var levelCount = (c.comments && typeof c.comments === 'object') ? Object.keys(c.comments).length : (Array.isArray(c.grades) ? c.grades.length : 0);
     var targetBtnText = targetEx ? '+ ' + (targetEx.type === 'section_criteria' ? 'Block' : 'Exercise') : '+ Target';
+    var bankBadge = (c._bankName && _allCriteriaBanks.length > 1)
+      ? '<span style="color:#475569;background:#f1f5f9;padding:1px 5px;border-radius:3px;font-size:0.66rem;font-weight:700;border:1px solid #cbd5e1;">' + escapeHtml(c._bankName) + '</span>'
+      : '';
     return '<div class="drawer-item-card" style="cursor:pointer;" draggable="true" data-index="' + idx + '" onclick="tcOnCriteriaCardClick(' + idx + ')">' +
-      '  <div style="display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:0.85rem;">' +
+      '  <div style="display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:0.85rem;gap:6px;">' +
       '    <span>' + escapeHtml(title) + '</span>' +
-      '    <div style="display:flex;gap:4px;align-items:center;">' +
+      '    <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">' +
+      bankBadge +
       (levelCount > 0 ? '      <span style="color:#047857;background:#d1fae5;padding:1px 5px;border-radius:3px;font-size:0.68rem;font-weight:700;border:1px solid #10b981;">' + levelCount + ' levels</span>' : '') +
       '      <span style="color:#059669;background:#d1fae5;padding:1px 6px;border-radius:3px;border:1px solid #10b981;">/' + maxPts + ' pts</span>' +
       '    </div>' +
       '  </div>' +
       '  <div style="font-size:0.75rem;color:#475569;margin-top:3px;line-height:1.35;">' + escapeHtml(desc) + '</div>' +
       '  <div style="display:flex;gap:6px;margin-top:6px;align-items:center;">' +
-      '    <button type="button" class="neo-btn sm primary" style="padding:2px 8px;font-size:0.72rem;" onclick="event.stopPropagation(); tcAttachCriteriaByIndex(' + idx + ', \'__exam__\')">+ Exam</button>' +
-      '    <button type="button" class="neo-btn sm" style="padding:2px 8px;font-size:0.72rem;" onclick="event.stopPropagation(); tcAttachCriteriaByIndex(' + idx + ', \'active_target\')">' + escapeHtml(targetBtnText) + '</button>' +
+      (targetEx
+        ? ('    <button type="button" class="neo-btn sm primary" style="padding:2px 8px;font-size:0.72rem;" onclick="event.stopPropagation(); tcAttachCriteriaByIndex(' + idx + ', \'active_target\')">' + escapeHtml(targetBtnText) + '</button>' +
+           '    <button type="button" class="neo-btn sm" style="padding:2px 8px;font-size:0.72rem;" onclick="event.stopPropagation(); tcAttachCriteriaByIndex(' + idx + ', \'__exam__\')">+ Exam</button>')
+        : ('    <button type="button" class="neo-btn sm primary" style="padding:2px 8px;font-size:0.72rem;" onclick="event.stopPropagation(); tcAttachCriteriaByIndex(' + idx + ', \'__exam__\')">+ Exam</button>' +
+           '    <button type="button" class="neo-btn sm" style="padding:2px 8px;font-size:0.72rem;" onclick="event.stopPropagation(); tcAttachCriteriaByIndex(' + idx + ', \'active_target\')">' + escapeHtml(targetBtnText) + '</button>')) +
       '  </div>' +
       '</div>';
   }).join('');
@@ -1186,7 +1350,7 @@ window.tcOnCriteriaTargetChange = function () {
   tcRenderCriteriaList(_cachedCriteria);
 };
 
-window.tcAttachCriteriaToEx = function (exId) {
+window.tcAttachCriteriaToEx = async function (exId) {
   _targetAttachExId = exId;
   var ex = currentTest.exercises.find(function (e) { return e.id === exId; });
   if (!ex) return;
@@ -1194,6 +1358,9 @@ window.tcAttachCriteriaToEx = function (exId) {
   var drawer = document.getElementById('testDrawer');
   if (drawer) drawer.style.display = 'flex';
   tcSwitchDrawerTab('criteriadb');
+  if (!_allCriteriaBanks.length || !Array.isArray(_cachedCriteria) || !_cachedCriteria.length) {
+    await tcLoadAvailableCriteriaBanks();
+  }
   updateCriteriaTargetDropdown();
   if (typeof tcRenderCriteriaList === 'function' && Array.isArray(_cachedCriteria)) {
     tcRenderCriteriaList(_cachedCriteria);
@@ -1408,21 +1575,23 @@ window.tcRenderTestCriteriaBar = function () {
     return;
   }
   bar.style.display = 'block';
-  var totalCritPts = 0;
-  rawCrits.forEach(function (c) {
-    var w = Number(c.weight || c.pointCoefficient) || 1;
-    var cp = (c.maxPoints != null && c.maxPoints !== '')
-      ? Number(c.maxPoints)
-      : ((Array.isArray(c.grades) && c.grades.length && !isNaN(Number(c.grades[0])))
-        ? Number(c.grades[0])
-        : ((c.points != null && c.points !== '') ? Number(c.points) : 0));
-    if (isNaN(cp)) cp = 0;
-    totalCritPts += (cp * w);
-  });
-  totalCritPts = Math.round(totalCritPts * 10) / 10;
-  if (countBadge) countBadge.textContent = rawCrits.length + (rawCrits.length === 1 ? ' rubric' : ' rubrics') + ' • ' + totalCritPts + ' pts';
+  var breakdown = (typeof TestCreatorService !== 'undefined' && typeof TestCreatorService.getPointsBreakdown === 'function')
+    ? TestCreatorService.getPointsBreakdown(currentTest)
+    : { exercisePts: 0, globalCriteriaPts: 0, criteriaIncludedInTotal: false, totalPts: 0 };
+  var totalCritPts = breakdown.globalCriteriaPts;
+  var displayOnlyTag = breakdown.criteriaIncludedInTotal
+    ? ''
+    : (' • ' + ((typeof i18n !== 'undefined' && i18n.t && i18n.t('tcCriteriaDisplayOnlyBadge') !== 'tcCriteriaDisplayOnlyBadge') ? i18n.t('tcCriteriaDisplayOnlyBadge') : 'display only'));
+  if (countBadge) {
+    countBadge.textContent = rawCrits.length + (rawCrits.length === 1 ? ' rubric' : ' rubrics') + ' • ' + totalCritPts + ' pts' + displayOnlyTag;
+    countBadge.title = 'Exercises: ' + breakdown.exercisePts + ' pts | Global Criteria: ' + totalCritPts + ' pts';
+  }
   var bCountBadge = document.getElementById('blockCritCountBadge');
-  if (bCountBadge) bCountBadge.textContent = rawCrits.length + ' active' + (totalCritPts > 0 ? ' (' + totalCritPts + ' pts)' : '');
+  if (bCountBadge) {
+    bCountBadge.textContent = rawCrits.length + ' active' + (totalCritPts > 0 ? ' (' + totalCritPts + ' pts' + displayOnlyTag + ')' : '');
+  }
+  var countInTotalChk = document.getElementById('testCriteriaCountInTotalChk');
+  if (countInTotalChk) countInTotalChk.checked = currentTest.criteriaCountInTotal === true;
 
   var hc = TestCreatorService.ensureHeaderConfig(currentTest);
   if (printChk) printChk.checked = hc.showCriteria !== false;
@@ -1461,6 +1630,93 @@ window.tcToggleCriteriaDescPrint = function (checked) {
   if (document.getElementById('printPreviewModal') && document.getElementById('printPreviewModal').classList.contains('open')) {
     tcUpdatePrintPreview();
   }
+};
+
+window.tcToggleCriteriaCountInTotal = function (checked) {
+  if (!currentTest) return;
+  currentTest.criteriaCountInTotal = !!checked;
+  tcRenderTestCriteriaBar();
+  if (typeof updatePointsBadge === 'function') updatePointsBadge();
+  if (typeof tcUpdateBlockBadges === 'function') tcUpdateBlockBadges();
+  if (typeof tcRenderTestGradingScaleBar === 'function') tcRenderTestGradingScaleBar();
+  tcOnDirty();
+  if (document.getElementById('printPreviewModal') && document.getElementById('printPreviewModal').classList.contains('open')) {
+    tcUpdatePrintPreview();
+  }
+};
+
+window.tcDetachExRubricToBlock = function (exId) {
+  if (!currentTest || !Array.isArray(currentTest.exercises)) return;
+  var exIdx = currentTest.exercises.findIndex(function (e) { return e && e.id === exId; });
+  if (exIdx < 0) return;
+  var ex = currentTest.exercises[exIdx];
+  var existing = currentTest.exercises.find(function (e) { return e && e.type === 'section_criteria' && e.linkedExerciseId === exId; });
+  if (existing) {
+    if (!ex.options) ex.options = {};
+    ex.options.showRubric = false;
+    renderExerciseCards();
+    tcOnDirty();
+    if (window.showToast) showToast(i18n.t('tcDetachRubricAlreadyExists') || 'A detached criteria block for this exercise already exists.');
+    return;
+  }
+  if (!ex.options) ex.options = {};
+  ex.options.showRubric = false;
+
+  var block = TestCreatorService.createEmptyExercise('section_criteria');
+  block.linkedExerciseId = ex.id;
+  block.rubricCountInTotal = false;
+  block.points = 0;
+  block.title = (ex.title ? (ex.title + ' — ' + (i18n.t('tcRubricDefault') || 'Rubric')) : (i18n.t('tcRubricDefault') || 'Evaluation Rubric'));
+  block.criteria = [];
+  block.markingRubric = [];
+  // Inherit initial rubric layout options from the source exercise
+  var srcOpts = TestCreatorService.ensureExerciseOptions(ex);
+  var blockOpts = TestCreatorService.ensureExerciseOptions(block);
+  ['displayMode', 'rubricDisplayMode', 'background', 'rubricBg', 'padding', 'rubricPadding',
+   'border', 'rubricBorder', 'showDescriptions', 'showRubricDescriptions',
+   'showCriterionCol', 'showLevelsCol', 'showMaxCol', 'showScoreCol', 'showCommentsCol',
+   'rubricTitle', 'pageOrientation', 'rubricPageOrientation', 'separatePage', 'rubricSeparatePage'].forEach(function (k) {
+    if (srcOpts[k] !== undefined) blockOpts[k] = srcOpts[k];
+  });
+  if (srcOpts.levelSubs && typeof srcOpts.levelSubs === 'object') {
+    blockOpts.levelSubs = Object.assign({}, srcOpts.levelSubs);
+    blockOpts.rubricLevelSubs = Object.assign({}, srcOpts.levelSubs);
+  } else if (srcOpts.rubricLevelSubs && typeof srcOpts.rubricLevelSubs === 'object') {
+    blockOpts.levelSubs = Object.assign({}, srcOpts.rubricLevelSubs);
+    blockOpts.rubricLevelSubs = Object.assign({}, srcOpts.rubricLevelSubs);
+  }
+  blockOpts.showRubric = true;
+  currentTest.exercises.splice(exIdx + 1, 0, block);
+
+  renderExerciseCards();
+  if (typeof updatePointsBadge === 'function') updatePointsBadge();
+  if (typeof tcUpdateBlockBadges === 'function') tcUpdateBlockBadges();
+  tcOnDirty();
+  if (typeof tcScheduleLivePreviewUpdate === 'function') tcScheduleLivePreviewUpdate();
+  if (window.showToast) showToast(i18n.t('tcDetachRubricDone') || 'Rubric detached into a movable Criteria block.');
+};
+
+window.tcDetachGlobalCriteriaToBlock = function () {
+  if (!currentTest || !Array.isArray(currentTest.exercises)) return;
+  var existing = currentTest.exercises.find(function (e) { return e && e.type === 'section_criteria' && !e.linkedExerciseId; });
+  if (existing) {
+    if (window.showToast) showToast(i18n.t('tcDetachRubricAlreadyExists') || 'A criteria block already exists in the exam flow.');
+    return;
+  }
+  var block = TestCreatorService.createEmptyExercise('section_criteria');
+  block.rubricCountInTotal = false;
+  block.points = 0;
+  block.title = (i18n.t('tcCriteriaHeaderLabel') || 'Assessment Criteria & Evaluation Rubric').replace(/:$/, '');
+  block.criteria = [];
+  block.markingRubric = [];
+  currentTest.exercises.unshift(block);
+
+  renderExerciseCards();
+  if (typeof updatePointsBadge === 'function') updatePointsBadge();
+  if (typeof tcUpdateBlockBadges === 'function') tcUpdateBlockBadges();
+  tcOnDirty();
+  if (typeof tcScheduleLivePreviewUpdate === 'function') tcScheduleLivePreviewUpdate();
+  if (window.showToast) showToast(i18n.t('tcDetachRubricDone') || 'Criteria placed into exam flow.');
 };
 
 window.tcUpdateCriteriaBarPrintChk = function () {
@@ -2079,6 +2335,24 @@ window.tcResetRubricLayoutOptions = function () {
   if (ex.type === 'section_criteria') ex.forcePageBreak = false;
   o.showRubric = true;
   o.rubricTitle = '';
+
+  // Mirror reset layout defaults to linked exercise / detached criteria block(s)
+  if (typeof syncRubricOptionKeys === 'function') {
+    syncRubricOptionKeys(o, 'displayMode', 'matrix', ex);
+    syncRubricOptionKeys(o, 'background', 'default', ex);
+    syncRubricOptionKeys(o, 'padding', 'standard', ex);
+    syncRubricOptionKeys(o, 'border', 'solid', ex);
+    syncRubricOptionKeys(o, 'showCriterionCol', true, ex);
+    syncRubricOptionKeys(o, 'showLevelsCol', true, ex);
+    syncRubricOptionKeys(o, 'showDescriptions', true, ex);
+    syncRubricOptionKeys(o, 'showMaxCol', true, ex);
+    syncRubricOptionKeys(o, 'showScoreCol', true, ex);
+    syncRubricOptionKeys(o, 'showCommentsCol', true, ex);
+    syncRubricOptionKeys(o, 'levelSubs', {}, ex);
+    syncRubricOptionKeys(o, 'separatePage', false, ex);
+    syncRubricOptionKeys(o, 'pageOrientation', 'portrait', ex);
+    syncRubricOptionKeys(o, 'rubricTitle', '', ex);
+  }
 
   renderExerciseCards();
   tcOpenRubricLayoutModal(ex.id);
@@ -3640,7 +3914,8 @@ window.tcPopulateScaleSelect = function () {
   if (!scaleSel) return;
   var currentVal = currentTest ? (currentTest.scaleModelId || 'none') : 'none';
 
-  var html = '<option value="none">No grading scale (points only)</option>';
+  var html = '<option value="none">No grading scale (points only)</option>' +
+    '<option value="auto">' + escapeHtml((typeof i18n !== 'undefined' && i18n.t) ? (i18n.t('tcAutoScaleOption') || 'Auto Scale (Custom Formula & Anchors)') : 'Auto Scale (Custom Formula & Anchors)') + '</option>';
 
   if (_allScaleBanks.length > 0) {
     _allScaleBanks.forEach(function (b) {
@@ -3674,6 +3949,27 @@ function tcResolveAndSetScaleModel(scaleId) {
     currentTest.scaleModelId = 'none';
     currentTest.scaleModel = null;
     currentTest.scaleBank = null;
+  } else if (scaleId === 'auto') {
+    currentTest.scaleModelId = 'auto';
+    currentTest.scaleBank = 'Auto';
+    if (typeof window.tcEnsureAutoScaleModel === 'function') {
+      window.tcEnsureAutoScaleModel(currentTest);
+    } else if (!currentTest.scaleModel || currentTest.scaleModel.mode !== 'auto') {
+      currentTest.scaleModel = {
+        mode: 'auto',
+        key: 'auto',
+        id: 'auto',
+        label: 'Auto Scale',
+        minGrade: 1.5,
+        maxGrade: 6,
+        interval: 0.5,
+        pointsRounding: '0.5',
+        passGrade: 4,
+        passPercentGrade4: 66.67,
+        passPercentGrade4Formula: '66.67',
+        anchors: []
+      };
+    }
   } else {
     var resolved = tcFindScaleModel(scaleId);
     currentTest.scaleModelId = scaleId;
@@ -3736,13 +4032,20 @@ window.tcRenderTestGradingScaleBar = function () {
   if (!bar || !currentTest) return;
 
   var scaleId = currentTest.scaleModelId;
+  if (typeof window.tcSyncAutoScaleUI === 'function') {
+    window.tcSyncAutoScaleUI();
+  }
   if (!scaleId || scaleId === 'none') {
     bar.style.display = 'none';
     return;
   }
 
   var model = currentTest.scaleModel;
-  if (!model) {
+  if (scaleId === 'auto' && (!model || model.mode !== 'auto')) {
+    if (typeof window.tcEnsureAutoScaleModel === 'function') {
+      model = window.tcEnsureAutoScaleModel(currentTest);
+    }
+  } else if (!model) {
     var resolved = tcFindScaleModel(scaleId);
     if (resolved) {
       currentTest.scaleModel = resolved.model;

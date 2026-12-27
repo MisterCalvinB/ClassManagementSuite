@@ -191,6 +191,12 @@ const exposedApi = {
   openWebWindow(request) {
     return invoke('app:open-web-window', request);
   },
+  getWebAdBlock() {
+    return invoke('app:get-web-adblock');
+  },
+  setWebAdBlock(request) {
+    return invoke('app:set-web-adblock', request);
+  },
   fetchUrl(request) {
     return invoke('app:fetch-url', request);
   },
@@ -794,6 +800,21 @@ const exposedApi = {
   },
   slmImportHfModel(request) {
     return invoke('slm:import-hf-model', request);
+  },
+  slmSearchHfModels(request) {
+    return invoke('slm:search-hf-models', request);
+  },
+  slmPauseDownload(request) {
+    return invoke('slm:pause-download', request);
+  },
+  slmResumeDownload(request) {
+    return invoke('slm:resume-download', request);
+  },
+  slmListPausedDownloads() {
+    return invoke('slm:list-paused-downloads');
+  },
+  slmDiscardDownload(request) {
+    return invoke('slm:discard-download', request);
   },
   onSlmDownloadProgress(callback) {
     if (!ipcRenderer || typeof ipcRenderer.on !== 'function') return () => {};

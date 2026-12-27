@@ -1068,6 +1068,14 @@
         }
       });
     }
+
+    if (window.WysiwygHelper && typeof window.WysiwygHelper.bindContainer === 'function') {
+      window.WysiwygHelper.bindContainer(document.body, {
+        selector: '#newActionSummary, #sanctionDecisionNote',
+        floating: true,
+        defaultOptions: { preset: 'minimal', syntax: 'mixed', mode: 'floating', tabIndents: false }
+      });
+    }
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', bindEvents);

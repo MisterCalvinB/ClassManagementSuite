@@ -1966,6 +1966,25 @@
       });
     })();
     (function () {
+      var ctxBtn = document.getElementById('con-board-ctx-translate-page-btn');
+      if (ctxBtn) {
+        ctxBtn.addEventListener('click', function () {
+          if (typeof conBoardCtxClose === 'function') conBoardCtxClose();
+          if (typeof window.boardTranslatePageOpen === 'function') {
+            window.boardTranslatePageOpen(ctxBtn);
+          }
+        });
+      }
+      var tbBtn = document.getElementById('con-tb-translate-page-btn');
+      if (tbBtn) {
+        tbBtn.addEventListener('click', function () {
+          if (typeof window.boardTranslatePageOpen === 'function') {
+            window.boardTranslatePageOpen(tbBtn);
+          }
+        });
+      }
+    })();
+    (function () {
       var el = document.querySelector('[data-bev-298]');
       if (!el) return;
       var handler = function (event) { conBoardCtxOpenStudentNote() };

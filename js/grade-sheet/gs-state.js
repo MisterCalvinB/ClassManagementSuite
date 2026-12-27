@@ -1203,10 +1203,11 @@
 
     function buildMdEditorWidget(id, value, placeholder, rows) {
       rows = rows || 3;
+      const wysiwygOn = typeof isCommentWysiwygEnabled === 'function' ? isCommentWysiwygEnabled() : false;
       const wrap = document.createElement('div');
       wrap.className = 'md-field-wrap';
       const toggleRow = document.createElement('div');
-      toggleRow.className = 'md-toggle-row';
+      toggleRow.className = wysiwygOn ? 'md-toggle-row' : 'md-toggle-row hidden';
       const writeBtn = document.createElement('button');
       writeBtn.type = 'button';
       writeBtn.className = 'md-toggle-btn active';
@@ -1227,12 +1228,14 @@
       preview.className = 'md-preview-pane hidden';
       writeBtn.addEventListener('click', function() {
         writeBtn.classList.add('active'); previewBtn.classList.remove('active');
-        ta.classList.remove('hidden'); preview.classList.add('hidden'); ta.focus();
+        const wyWrap = ta.closest('.wy-wrap') || ta;
+        wyWrap.classList.remove('hidden'); ta.classList.remove('hidden'); preview.classList.add('hidden'); ta.focus();
       });
       previewBtn.addEventListener('click', function() {
         previewBtn.classList.add('active'); writeBtn.classList.remove('active');
         preview.innerHTML = renderMd(ta.value || '');
-        ta.classList.add('hidden'); preview.classList.remove('hidden');
+        const wyWrap = ta.closest('.wy-wrap') || ta;
+        wyWrap.classList.add('hidden'); ta.classList.add('hidden'); preview.classList.remove('hidden');
       });
       wrap.appendChild(toggleRow); wrap.appendChild(ta); wrap.appendChild(preview);
       return wrap;

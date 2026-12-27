@@ -29,6 +29,38 @@
       _positionMenu(menu, x, y);
     }
 
+    function gsOpenStudentParticipationStats(student, classObj) {
+      if (!student) return;
+      const studentId = typeof student === 'string' ? student : (student.id || student.uuid || '');
+      const studentName = typeof student === 'object'
+        ? (((student.firstName || '') + ' ' + (student.lastName || '')).trim() || student.name || '')
+        : String(student || '');
+      const classId = classObj ? (classObj.groupId || classObj.id || '') : '';
+      const className = classObj ? (classObj.name || '') : '';
+
+      const query = {};
+      if (classId) {
+        query.group = classId;
+        query.classId = classId;
+      }
+      if (className) query.className = className;
+      if (studentId) query.studentId = studentId;
+      if (studentName) {
+        query.student = studentName;
+        query.studentName = studentName;
+      }
+
+      if (window.Desktop && typeof window.Desktop.openTool === 'function') {
+        window.Desktop.openTool('participation-tracker.html', { query });
+      } else if (window.electronApi && typeof window.electronApi.openTool === 'function') {
+        window.electronApi.openTool({ pageFile: 'participation-tracker.html', query });
+      } else {
+        const qs = new URLSearchParams(query).toString();
+        const isSub = typeof window !== 'undefined' && window.location.pathname.includes('/pages/');
+        window.open((isSub ? '' : 'pages/') + 'participation-tracker.html' + (qs ? '?' + qs : ''), '_blank');
+      }
+    }
+
     function closeTestRowMenu() {
       const menu = document.getElementById("test-row-menu");
       if (!menu) return;
@@ -2394,12 +2426,18 @@
           classObj.testConfigs[sem][ti] = cfg;
         }
 
+        const targetCfg = classObj.testConfigs[sem][ti];
+        const importStep = (targetCfg && targetCfg.grading && Number(targetCfg.grading.interval) > 0)
+          ? Number(targetCfg.grading.interval)
+          : ((parsed && parsed.testConfig && parsed.testConfig.grading && Number(parsed.testConfig.grading.interval) > 0)
+            ? Number(parsed.testConfig.grading.interval)
+            : 0.5);
         entries.forEach(entry => {
           const student = (entry.studentId && classObj.students.find(s => s.id === entry.studentId)) ||
                           findStudentByName(classObj, entry.name);
           if (!student) return;
           const rawGrade = entry.grade != null && !isNaN(entry.grade) ? entry.grade : null;
-          const newGrade = rawGrade != null ? Math.round(rawGrade * 2) / 2 : null;
+          const newGrade = rawGrade != null ? parseFloat((Math.round(rawGrade / importStep) * importStep).toFixed(2)) : null;
           if (newGrade != null) {
             const arr = sem === "sem1" ? student.sem1Tests : student.sem2Tests;
             if (newGrade !== arr[ti]) {
@@ -2503,13 +2541,13 @@
       }
     }
 
-    function applyParticipationPayloadToTest(classObj, sem, ti, payload) {
+    function applyParticipationPayloadToTest(classObj, sem, ti, payload, options = {}) {
       if (!classObj || !payload) return false;
       ensureClassStructures(classObj);
       const cfg = classObj.testConfigs[sem][ti] || createDefaultTestConfig();
       const link = cfg.participationLink || {};
 
-      if (link.lastDigest && link.lastDigest === payload.digest) {
+      if (!options.force && link.lastDigest && link.lastDigest === payload.digest) {
         return false;
       }
 
@@ -2525,6 +2563,7 @@
         if (c && c.id) prevCriteriaById.set(c.id, c);
       });
 
+      const prevCriteriaStr = JSON.stringify(cfg.criteria || []);
       cfg.criteria = payload.criteria.map(c => {
         const prev = prevCriteriaById.get(c.id);
         const hasCustomMax = prev && prev._ptBaseMaxPoints != null && prev.maxPoints !== prev._ptBaseMaxPoints;
@@ -2544,7 +2583,11 @@
           competenceIds: (prev && Array.isArray(prev.competenceIds)) ? prev.competenceIds : []
         };
       });
+      if (JSON.stringify(cfg.criteria) !== prevCriteriaStr) {
+        changed = true;
+      }
 
+      const prevGradingStr = JSON.stringify(cfg.grading || {});
       if (!cfg.grading || !cfg.grading.customManualScale) {
         const totals = Array.isArray(cfg.criteria) ? calcCriteriaTotals(cfg, {}) : { totalPossible: payload.maxGrade };
         const fromPtScale = (payload.gradingScale && window.GradeScaleEval && typeof GradeScaleEval.ptGradingScaleToTestGrading === 'function')
@@ -2567,6 +2610,9 @@
         }
       } else {
         syncGradingPointsForCriteriaChange(cfg);
+      }
+      if (JSON.stringify(cfg.grading || {}) !== prevGradingStr) {
+        changed = true;
       }
 
       const hasCustomCriterionWeights = (cfg.criteria || []).some((c, idx) => {
@@ -2654,7 +2700,7 @@
       if (payload.rulesConfig) link.rulesSnapshot = payload.rulesConfig;
       cfg.participationLink = link;
       classObj.testConfigs[sem][ti] = cfg;
-      return changed || true;
+      return changed;
     }
 
     let _ptSyncInFlight = false;
@@ -2706,7 +2752,7 @@
           if (!payload) continue;
           if (!options.force && link.lastDigest === payload.digest) continue;
 
-          const didChange = applyParticipationPayloadToTest(cls, sem, ti, payload);
+          const didChange = applyParticipationPayloadToTest(cls, sem, ti, payload, { force: !!options.force });
           if (didChange) {
             saveState(cls.id, sem, ti);
             updatedCount++;
@@ -3062,7 +3108,8 @@
         overlay.classList.add("hidden");
         const count = await syncLinkedParticipationGrades({ force: true, groupId: classObj.groupId || classObj.id });
         updateParticipationLinkBadge(classObj, sem, ti);
-        if (count === 0 && typeof showToast === 'function') {
+        const hasAnyCriteria = Array.isArray(cfg.criteria) && cfg.criteria.length > 0;
+        if (count === 0 && !hasAnyCriteria && typeof showToast === 'function') {
           showToast(t('gsPlToastLinkedNoRules') || 'Linked! Configure rules in Participation Tracker if grades are empty.');
         }
       };

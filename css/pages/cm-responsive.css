@@ -128,8 +128,7 @@
             /* Hide verbose button text labels to keep a neat single-row icon bar */
             #menu .floating-buttons button span[data-i18n],
             #menu .floating-buttons .tut-trigger-btn span,
-            #menu .floating-buttons #cms-tour-btn span,
-            #menu .floating-buttons #remote-settings-btn span span {
+            #menu .floating-buttons #cms-tour-btn span {
                 display: none !important;
             }
         }
@@ -2460,7 +2459,8 @@
   border: 2px solid var(--neo-border-color, #333333);
   border-radius: var(--neo-radius-sm, 4px);
   box-sizing: border-box;
-  resize: vertical;
+  overflow-y: hidden;
+  resize: none;
 }
 
 .cm-justify-center {

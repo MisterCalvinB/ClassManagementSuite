@@ -168,7 +168,7 @@ body {
   box-shadow: 2px 2px 0 var(--rb-shadow-sm);
 }
 .rb-input:focus { outline: 2px solid var(--rb-slate); outline-offset: 1px; }
-.rb-textarea { min-height: 86px; resize: vertical; line-height: 1.5; }
+.rb-textarea { min-height: 86px; resize: vertical; line-height: 1.5; overflow-y: hidden; }
 .rb-label { display: block; font-size: 0.8rem; font-weight: 700; margin: 10px 0 4px; }
 
 /* ── Library View ─────────────────────────────────────────────────────── */

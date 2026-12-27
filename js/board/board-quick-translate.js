@@ -1,7 +1,7 @@
 /**
  * js/board/board-quick-translate.js
  * Lightweight Quick Translate popover for Board node and note mini-actions.
- * Asks only: destination language + addition type (replace, duplicate, new note).
+ * Asks only: destination language + addition type (replace, duplicate, new node/note, new linked node/note).
  * Also lazily attaches the hover mini translate button (.con-node-translate-btn)
  * to Board nodes via delegated mouseover (zero per-node DOM overhead).
  */
@@ -30,6 +30,107 @@
       .replace(/\r?\n/g, '<br>');
   }
 
+  function _hasHtmlLists(html) {
+    return /<(ul|ol|li)\b/i.test(String(html || ''));
+  }
+
+  function _restoreTextListMarkers(sourceText, translatedText) {
+    var srcLines = String(sourceText || '').split(/\r?\n/);
+    var outLines = String(translatedText || '').split(/\r?\n/);
+    if (srcLines.length !== outLines.length) return String(translatedText || '');
+    return outLines.map(function (line, idx) {
+      var m = String(srcLines[idx] || '').match(/^(\s*(?:[-*•–—]|\d+[.)]|[a-zA-Z][.)])\s+)/);
+      if (!m) return line;
+      var trimmed = String(line || '').trimStart();
+      if (/^(?:[-*•–—]|\d+[.)]|[a-zA-Z][.)])\s+/.test(trimmed)) return line;
+      return m[1] + trimmed;
+    }).join('\n');
+  }
+
+  async function _translateHtmlPreservingStructure(sourceHtml, translateFn, isAbortedFn) {
+    var html = String(sourceHtml || '');
+    if (!html || !_hasHtmlLists(html) || typeof document === 'undefined') {
+      return null;
+    }
+    var wrap = document.createElement('div');
+    wrap.innerHTML = html;
+
+    var walker = document.createTreeWalker(wrap, NodeFilter.SHOW_TEXT, null);
+    var textNodes = [];
+    var cur;
+    while ((cur = walker.nextNode())) {
+      var raw = cur.nodeValue || '';
+      if (!raw.trim()) continue;
+      var p = cur.parentElement;
+      if (p && p.closest && p.closest('style, script, .katex, .wn-katex-display, .wn-katex-inline')) continue;
+      textNodes.push(cur);
+    }
+
+    if (!textNodes.length) return null;
+
+    var translatedCount = 0;
+    for (var i = 0; i < textNodes.length; i++) {
+      if (typeof isAbortedFn === 'function' && isAbortedFn()) {
+        return { aborted: true, ok: false };
+      }
+      var tn = textNodes[i];
+      var orig = tn.nodeValue || '';
+      var lead = (orig.match(/^\s*/) || [''])[0];
+      var trail = (orig.match(/\s*$/) || [''])[0];
+      var core = orig.trim();
+      if (!core) continue;
+
+      var res = await translateFn(core, i, textNodes.length);
+      if (typeof isAbortedFn === 'function' && isAbortedFn()) {
+        return { aborted: true, ok: false };
+      }
+      if (res && res.aborted) {
+        return { aborted: true, ok: false };
+      }
+      if (res && res.ok && res.text && String(res.text).trim()) {
+        tn.nodeValue = lead + String(res.text).trim() + trail;
+        translatedCount++;
+      }
+    }
+
+    // Build plain-text representation preserving line breaks per list item
+    var cloneTextParts = [];
+    var blockEls = wrap.querySelectorAll('li, p, div');
+    if (blockEls.length) {
+      Array.prototype.forEach.call(wrap.childNodes, function (child) {
+        if (child.nodeType === 3) {
+          var t = (child.nodeValue || '').trim();
+          if (t) cloneTextParts.push(t);
+        } else if (child.nodeType === 1) {
+          if (child.tagName === 'UL' || child.tagName === 'OL') {
+            var items = child.querySelectorAll(':scope > li');
+            Array.prototype.forEach.call(items, function (li, idx) {
+              var prefix = child.tagName === 'OL' ? (idx + 1) + '. ' : '- ';
+              var txt = (li.textContent || '').trim();
+              if (txt) cloneTextParts.push(prefix + txt);
+            });
+          } else {
+            var bt = (child.textContent || '').trim();
+            if (bt) cloneTextParts.push(bt);
+          }
+        }
+      });
+    }
+    var plainText = cloneTextParts.length ? cloneTextParts.join('\n') : String(wrap.textContent || '').trim();
+
+    return {
+      ok: translatedCount > 0,
+      text: plainText,
+      html: wrap.innerHTML
+    };
+  }
+
+  global.BoardNoteListTranslate = {
+    hasHtmlLists: _hasHtmlLists,
+    restoreTextListMarkers: _restoreTextListMarkers,
+    translateHtmlPreservingStructure: _translateHtmlPreservingStructure
+  };
+
   function _isDevAllowed() {
     if (global.DevFeatures && typeof global.DevFeatures.isEnabled === 'function') {
       return global.DevFeatures.isEnabled('aiBoard');
@@ -40,7 +141,7 @@
   function _getSavedMode() {
     try {
       var v = global.localStorage && global.localStorage.getItem(MODE_KEY);
-      if (v === 'replace' || v === 'duplicate' || v === 'new-note' || v === 'linked-note') return v;
+      if (v === 'replace' || v === 'duplicate' || v === 'new-note' || v === 'linked-note' || v === 'new-node' || v === 'linked-node') return v;
     } catch (_) {}
     return 'duplicate';
   }
@@ -98,7 +199,9 @@
   async function _applyResult(mode, translated, targetNode, targetNote, meta) {
     var clean = String(translated || '').trim();
     if (!clean) return;
-    var html = _escapeHtml(clean);
+    var html = (meta && typeof meta.html === 'string' && meta.html.trim())
+      ? meta.html
+      : _escapeHtml(clean);
 
     if (typeof window.conPushUndo === 'function') window.conPushUndo();
 
@@ -143,6 +246,18 @@
           dupNote.text = clean;
           dupNote.html = html;
         }
+      }
+    } else if (mode === 'new-node' || mode === 'linked-node' || (targetNode && !targetNote && (mode === 'new-note' || mode === 'linked-note'))) {
+      var isLinkedNode = (mode === 'linked-node' || mode === 'linked-note');
+      var cleanNodeText = clean.replace(/\s+/g, ' ').trim();
+      var nodeSrcX = targetNode ? (Number(targetNode.x) || 160) : 160;
+      var nodeSrcY = targetNode ? (Number(targetNode.y) || 160) : 160;
+      var newNodeId = null;
+      if (typeof window.conAddWordAt === 'function') {
+        newNodeId = window.conAddWordAt(cleanNodeText, Math.max(24, nodeSrcX + 90), Math.max(24, nodeSrcY + 36), null);
+      }
+      if (isLinkedNode && newNodeId && targetNode && typeof window.conAddEdge === 'function') {
+        window.conAddEdge(targetNode.id, newNodeId, 'forward');
       }
     } else if (mode === 'new-note' || mode === 'linked-note') {
       if (typeof window.conAddNoteObject === 'function') {
@@ -189,7 +304,9 @@
 
     if (typeof window.conRedrawEdges === 'function') window.conRedrawEdges();
     if (typeof window.conMarkBoardDirty === 'function') window.conMarkBoardDirty();
-    if (!window._conMirrorFrozen && typeof window._conMirrorBroadcast === 'function') {
+    // In-place note replacement already streams a targeted note-text micro-message
+    var isInPlaceNoteReplace = (mode === 'replace' && targetNote && !targetNode);
+    if (!isInPlaceNoteReplace && !window._conMirrorFrozen && typeof window._conMirrorBroadcast === 'function') {
       window._conMirrorBroadcast({ bumpRevision: true, forceRender: true });
     }
   }
@@ -217,7 +334,15 @@
     }
 
     var prefs = global.TranslateService.getPrefs();
+    var isNodeTarget = !!(targetNode && !targetNote);
     var selectedMode = _getSavedMode();
+    if (isNodeTarget) {
+      if (selectedMode === 'new-note') selectedMode = 'new-node';
+      else if (selectedMode === 'linked-note') selectedMode = 'linked-node';
+    } else {
+      if (selectedMode === 'new-node') selectedMode = 'new-note';
+      else if (selectedMode === 'linked-node') selectedMode = 'linked-note';
+    }
 
     var pop = document.createElement('div');
     pop.id = 'cmt-qtr-popover';
@@ -274,12 +399,18 @@
     var modeRow = document.createElement('div');
     modeRow.className = 'cmt-qtr-modes';
     var modeBtns = [];
-    [
+    var modeOptions = isNodeTarget ? [
+      ['replace', _t('trActionReplace', 'Replace'), _t('trTipReplace', 'Replace the original text with the translation')],
+      ['duplicate', _t('trActionDuplicate', 'Duplicate'), _t('trTipDuplicate', 'Duplicate this element with the translated text, keeping its style')],
+      ['new-node', _t('trActionNewNode', 'New node'), _t('trTipNewNode', 'Create a new standalone node with the translation')],
+      ['linked-node', _t('trActionLinkedNode', 'New linked node'), _t('trTipLinkedNode', 'Create a new node linked to this node with an arrow')]
+    ] : [
       ['replace', _t('trActionReplace', 'Replace'), _t('trTipReplace', 'Replace the original text with the translation')],
       ['duplicate', _t('trActionDuplicate', 'Duplicate'), _t('trTipDuplicate', 'Duplicate this element with the translated text, keeping its style')],
       ['new-note', _t('trActionNewNote', 'New note'), _t('trTipNewNote', 'Create a new standalone sticky note with the translation')],
       ['linked-note', _t('trActionLinkedNote', 'New linked note'), _t('trTipLinkedNote', 'Create a new sticky note linked to this element with an arrow')]
-    ].forEach(function (item) {
+    ];
+    modeOptions.forEach(function (item) {
       var mb = document.createElement('button');
       mb.type = 'button';
       mb.className = 'cmt-qtr-mode-btn' + (selectedMode === item[0] ? ' active' : '');
@@ -370,21 +501,46 @@
       }
 
       var tokCount = 0;
-      var req = global.TranslateService.translate({
-        text: text,
-        sourceLang: 'auto',
-        targetLang: tgt,
-        modelId: prefs.lastModelId || undefined,
-        onToken: function () {
-          if (_popover !== pop || !running) return;
-          tokCount++;
-          statusEl.textContent = _t('trTranslating', 'Translating\u2026') + ' (' + tokCount + ' tok)';
-        }
-      });
-      _activeAbort = typeof req.abort === 'function' ? function () { req.abort(); } : null;
+      var noteHtmlSrc = targetNote
+        ? String(targetNote.html || (targetNote.el && targetNote.el.querySelector('.wn-note-editor, [contenteditable="true"]') ? targetNote.el.querySelector('.wn-note-editor, [contenteditable="true"]').innerHTML : '') || '')
+        : '';
+      var isStructuredNote = !!(targetNote && !targetNode && _hasHtmlLists(noteHtmlSrc));
 
       try {
-        var res = await req;
+        var res;
+        if (isStructuredNote) {
+          res = await _translateHtmlPreservingStructure(
+            noteHtmlSrc,
+            function (chunkText, idx, total) {
+              if (_popover === pop && running) {
+                statusEl.textContent = _t('trTranslating', 'Translating\u2026') + ' (' + (idx + 1) + '/' + total + ')';
+              }
+              var r = global.TranslateService.translate({
+                text: chunkText,
+                sourceLang: 'auto',
+                targetLang: tgt,
+                modelId: prefs.lastModelId || undefined
+              });
+              _activeAbort = typeof r.abort === 'function' ? function () { r.abort(); } : null;
+              return r;
+            },
+            function () { return _popover !== pop || !running; }
+          );
+        } else {
+          var req = global.TranslateService.translate({
+            text: text,
+            sourceLang: 'auto',
+            targetLang: tgt,
+            modelId: prefs.lastModelId || undefined,
+            onToken: function () {
+              if (_popover !== pop || !running) return;
+              tokCount++;
+              statusEl.textContent = _t('trTranslating', 'Translating\u2026') + ' (' + tokCount + ' tok)';
+            }
+          });
+          _activeAbort = typeof req.abort === 'function' ? function () { req.abort(); } : null;
+          res = await req;
+        }
         _clearStatusUnsub();
         if (_popover !== pop) return;
         _activeAbort = null;
@@ -392,11 +548,14 @@
         runBtn.textContent = _t('trTranslateBtn', 'Translate');
         runBtn.classList.remove('is-stop');
         if (res && res.ok && res.text && String(res.text).trim()) {
-          await _applyResult(selectedMode, res.text, targetNode, targetNote, {
+          var outText = isStructuredNote ? res.text : _restoreTextListMarkers(text, res.text);
+          var outHtml = (isStructuredNote && res.html) ? res.html : undefined;
+          await _applyResult(selectedMode, outText, targetNode, targetNote, {
             sourceLang: 'auto',
             targetLang: tgt,
             modelId: prefs.lastModelId || '',
-            sourceText: text
+            sourceText: text,
+            html: outHtml
           });
           close();
         } else if (res && res.aborted) {
@@ -449,7 +608,7 @@
       if (!_isDevAllowed()) return;
       var nodeEl = e.target.closest && e.target.closest('.con-node');
       if (!nodeEl || nodeEl.querySelector('.con-node-translate-btn')) return;
-      var nodeId = nodeEl.getAttribute('data-id') || nodeEl.dataset.id || '';
+      var nodeId = nodeEl.getAttribute('data-id') || nodeEl.dataset.id || nodeEl.id || '';
       if (!nodeId) return;
 
       var btn = document.createElement('button');

@@ -90,6 +90,7 @@
   function _splitHtmlLines(html) {
     var raw = String(html || '');
     if (!raw) return [];
+    var trimmedRaw = raw.trim();
     // Normalize common block-to-line breaks produced by contentEditable editors
     var normalized = raw
       .replace(/<\/div>\s*<div[^>]*>/gi, '\n')
@@ -99,11 +100,42 @@
       .replace(/<p[^>]*>/gi, '')
       .replace(/<\/p>/gi, '\n')
       .replace(/<br\s*\/?>/gi, '\n');
+    // Avoid spurious leading empty line when content starts directly with <div>
+    if (normalized.charAt(0) === '\n' && /^<div[^>]*>/i.test(trimmedRaw)) {
+      normalized = normalized.slice(1);
+    }
     // Strip a single trailing newline artifact from closing </p>
-    if (normalized.endsWith('\n') && raw.match(/<\/p>\s*$/i)) {
+    if (normalized.endsWith('\n') && /<\/p>\s*$/i.test(trimmedRaw)) {
       normalized = normalized.slice(0, -1);
     }
     return normalized.split('\n');
+  }
+
+  function _stripHtmlTags(s) {
+    return String(s || '')
+      .replace(/<[^>]*>/g, '')
+      .replace(/&nbsp;/gi, ' ')
+      .trim();
+  }
+
+  function _getTargetLines(targetNote) {
+    var noteEl = _getNoteEl(targetNote.id);
+    var editor = noteEl ? noteEl.querySelector('.wn-note-editor, textarea') : null;
+    if (editor && editor.tagName !== 'TEXTAREA') {
+      return _splitHtmlLines(editor.innerHTML || '');
+    }
+    return _splitLines(editor ? editor.value : targetNote.text);
+  }
+
+  function _canPatchSliceAligned(targetNote, prevLines) {
+    var targetLines = _getTargetLines(targetNote);
+    if (targetLines.length === prevLines.length) return 'exact';
+    var prevNonEmpty = prevLines.filter(function (l) { return _normalizeText(l) !== ''; });
+    var targetNonEmpty = targetLines.filter(function (l) { return _stripHtmlTags(l) !== ''; });
+    if (prevNonEmpty.length > 0 && prevNonEmpty.length === targetNonEmpty.length) {
+      return 'nonempty';
+    }
+    return 'none';
   }
 
   function _computeLineDiff(prevLines, nextLines) {
@@ -263,7 +295,85 @@
     }
   }
 
-  function _patchTranslatedSliceInPlace(targetNote, diff, translatedSliceText) {
+  function _splitTopLevelDomLines(editor) {
+    // Partition direct childNodes split by <br> elements (preserving live DOM nodes)
+    var lines = [[]];
+    var children = editor.childNodes;
+    for (var i = 0; i < children.length; i++) {
+      var child = children[i];
+      if (child.nodeType === 1 && child.tagName === 'BR') {
+        lines.push({ br: child });
+        lines.push([]);
+      } else {
+        if (child.nodeType === 1 && /^(DIV|P|UL|OL|LI|TABLE|BLOCKQUOTE)$/i.test(child.tagName)) {
+          return null; // Complex block structure; fall back to HTML string patch
+        }
+        lines[lines.length - 1].push(child);
+      }
+    }
+    var segments = [];
+    for (var j = 0; j < lines.length; j++) {
+      if (Array.isArray(lines[j])) {
+        segments.push({ nodes: lines[j], brAfter: (j + 1 < lines.length && lines[j + 1] && lines[j + 1].br) ? lines[j + 1].br : null });
+      }
+    }
+    return segments;
+  }
+
+  function _patchDomLinesInPlace(editor, diff, newLines, alignMode) {
+    if (alignMode === 'nonempty') return false;
+    var segments = _splitTopLevelDomLines(editor);
+    if (!segments) return false;
+    var start = diff.prevStart;
+    var suffixStart = Math.max(start, segments.length - diff.suffix);
+    if (start > segments.length || suffixStart > segments.length) return false;
+
+    var anchorNode = null;
+    if (suffixStart < segments.length) {
+      var firstSuffixSeg = segments[suffixStart];
+      anchorNode = firstSuffixSeg.nodes.length ? firstSuffixSeg.nodes[0] : firstSuffixSeg.brAfter;
+    }
+
+    // Remove only nodes belonging to the replaced line slice [start, suffixStart)
+    for (var i = start; i < suffixStart; i++) {
+      var seg = segments[i];
+      for (var k = 0; k < seg.nodes.length; k++) {
+        if (seg.nodes[k].parentNode === editor) editor.removeChild(seg.nodes[k]);
+      }
+      if (seg.brAfter && seg.brAfter.parentNode === editor) {
+        editor.removeChild(seg.brAfter);
+      }
+    }
+    // Pure deletion at the end leaves a trailing <br> on the previous line; remove it
+    if (newLines.length === 0 && suffixStart === segments.length && start > 0) {
+      var prevSeg = segments[start - 1];
+      if (prevSeg && prevSeg.brAfter && prevSeg.brAfter.parentNode === editor) {
+        editor.removeChild(prevSeg.brAfter);
+      }
+    }
+
+    var frag = document.createDocumentFragment();
+    for (var n = 0; n < newLines.length; n++) {
+      if (n > 0) frag.appendChild(document.createElement('br'));
+      var esc = _escapeHtml(newLines[n]);
+      var rendered = (typeof global.wnRenderMathHtml === 'function') ? global.wnRenderMathHtml(esc) : esc;
+      if (rendered === esc && newLines[n].indexOf('<') === -1 && newLines[n].indexOf('&') === -1) {
+        frag.appendChild(document.createTextNode(newLines[n]));
+      } else {
+        var tmp = document.createElement('span');
+        tmp.innerHTML = rendered;
+        while (tmp.firstChild) frag.appendChild(tmp.firstChild);
+      }
+    }
+    if (suffixStart < segments.length && newLines.length > 0) {
+      frag.appendChild(document.createElement('br'));
+    }
+
+    editor.insertBefore(frag, anchorNode);
+    return true;
+  }
+
+  function _patchTranslatedSliceInPlace(targetNote, diff, translatedSliceText, alignMode) {
     var noteEl = _getNoteEl(targetNote.id);
     var editor = noteEl ? noteEl.querySelector('.wn-note-editor, textarea') : null;
     var hasSliceText = translatedSliceText != null && String(translatedSliceText) !== '';
@@ -276,8 +386,14 @@
     }
 
     if (editor && editor.tagName !== 'TEXTAREA') {
+      if (_patchDomLinesInPlace(editor, diff, newLines, alignMode)) {
+        _finalizeTargetUpdate(targetNote, editor);
+        return;
+      }
       var existingHtmlLines = _splitHtmlLines(editor.innerHTML || '');
-      // Preserve untouched prefix and suffix HTML exactly as-is when line counts align
+      if (alignMode === 'nonempty') {
+        existingHtmlLines = existingHtmlLines.filter(function (ln) { return _stripHtmlTags(ln) !== ''; });
+      }
       var prefixHtml = existingHtmlLines.slice(0, diff.prevStart);
       var suffixStart = Math.max(diff.prevStart, existingHtmlLines.length - diff.suffix);
       var suffixHtml = diff.suffix > 0 ? existingHtmlLines.slice(suffixStart) : [];
@@ -292,6 +408,9 @@
     }
 
     var existingTextLines = _splitLines(editor ? editor.value : targetNote.text);
+    if (alignMode === 'nonempty') {
+      existingTextLines = existingTextLines.filter(function (ln) { return _normalizeText(ln) !== ''; });
+    }
     var pLines = existingTextLines.slice(0, diff.prevStart);
     var sStart = Math.max(diff.prevStart, existingTextLines.length - diff.suffix);
     var sLines = diff.suffix > 0 ? existingTextLines.slice(sStart) : [];
@@ -373,22 +492,42 @@
       : _splitLines(link.lastSourceText || '');
     var nextLines = _splitLines(rawSource);
     var diff = _computeLineDiff(prevLines, nextLines);
-    var canIncremental = prevLines.length > 0 && link.lastSourceText !== '\u0000__force_retry__';
+    var alignMode = 'none';
+    var patchDiff = diff;
+    var canIncremental = false;
+
+    if (prevLines.length > 0 && link.lastSourceText !== '\u0000__force_retry__') {
+      if (diff.isPureAppend) {
+        // Pure append never touches existing target lines
+        canIncremental = true;
+        alignMode = 'append';
+      } else {
+        alignMode = _canPatchSliceAligned(targetNote, prevLines);
+        if (alignMode === 'exact') {
+          canIncremental = true;
+        } else if (alignMode === 'nonempty') {
+          var prevNE = prevLines.filter(function (l) { return _normalizeText(l) !== ''; });
+          var nextNE = nextLines.filter(function (l) { return _normalizeText(l) !== ''; });
+          patchDiff = _computeLineDiff(prevNE, nextNE);
+          canIncremental = true;
+        }
+      }
+    }
 
     // Pure deletion: remove deleted slice without calling LLM
-    if (canIncremental && diff.isPureDelete) {
+    if (canIncremental && patchDiff.isPureDelete) {
       link.lastSourceText = sourceText;
       link.lastSourceLines = nextLines;
-      _patchTranslatedSliceInPlace(targetNote, diff, '');
+      _patchTranslatedSliceInPlace(targetNote, patchDiff, '', alignMode);
       _setSyncState(null, targetNote, 'synced');
       onSourceNoteChanged(targetId, { immediate: true, _visited: nextVisited });
       return;
     }
 
     // Whitespace-only addition (e.g. pressing Enter before typing): don't call LLM yet
-    var sliceText = canIncremental ? diff.addedLines.join('\n') : sourceText;
+    var sliceText = canIncremental ? patchDiff.addedLines.join('\n') : sourceText;
     if (canIncremental && !_normalizeText(sliceText)) {
-      if (diff.isPureAppend && diff.addedLines.length > 0) {
+      if (patchDiff.isPureAppend && patchDiff.addedLines.length > 0) {
         link.lastSourceText = sourceText;
         link.lastSourceLines = nextLines;
         _setSyncState(null, targetNote, 'synced');
@@ -430,7 +569,7 @@
         liveTarget.translationLink.lastSourceText = sourceText;
         liveTarget.translationLink.lastSourceLines = nextLines;
         if (canIncremental) {
-          _patchTranslatedSliceInPlace(liveTarget, diff, res.text.trim());
+          _patchTranslatedSliceInPlace(liveTarget, patchDiff, res.text.trim(), alignMode);
         } else {
           _applyTranslatedTextInPlace(liveTarget, res.text.trim());
         }

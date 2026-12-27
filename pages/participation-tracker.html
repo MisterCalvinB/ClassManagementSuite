@@ -16,6 +16,7 @@
     <script src="../js/shared/shortcuts-modal.js"></script>
     <script src="../js/shared/tutorial.js"></script>
   <link rel="stylesheet" href="../css/tag-link-modal.css">
+<link rel="stylesheet" href="../css/wysiwyg-helper.css">
   <script src="../js/shared/links-service.js"></script>
   <script src="../js/shared/board-export-service.js"></script>
   <script src="../js/shared/tag-link-modal.js"></script>
@@ -24,6 +25,7 @@
         <script src="../js/shared/grade-scale-eval.js"></script>
     <script src="../js/shared/participation-grading.js"></script>
         <script src="../js/shared/dialogs.js"></script>
+  <script src="../js/shared/textarea-autoresize.js"></script>
         <script src="../js/shared/modal-autosave.js"></script>
   <script src="../js/shared/tts-service.js"></script>
   <script src="../js/shared/tts-mini-player.js"></script>
@@ -135,52 +137,47 @@
 
         <!-- Compact Controls Toolbar -->
         <div class="controls-section pt-compact-controls">
-            <div class="pt-toolbar-row">
-                <div class="pt-toolbar-left">
-                    <div class="pt-toolbar-group-wrap">
-                        <span class="pt-toolbar-label" data-i18n="ptSelectGroup">Group</span>
-                        <div class="group-buttons" id="groupButtons"></div>
-                        <div class="group-meta-info" id="groupMetaInfo"></div>
-                    </div>
-                </div>
-                <div class="pt-toolbar-right">
-                    <button type="button" class="btn-secondary btn-icon pt-toolbar-btn" id="ptDateFilterBtn" data-i18n-help="hhPtDatePresets" data-hover-help="Filter participation logs by date range or active term.">
-                        <img src="../assets/icons/calendar.svg" class="btn-icon" alt="" />
-                        <span id="ptDateFilterBadge" data-i18n="ptDateAll">All Data</span>
+            <div class="pt-toolbar-left">
+                <div class="group-buttons" id="groupButtons"></div>
+                <div class="group-meta-info" id="groupMetaInfo"></div>
+            </div>
+            <div class="pt-toolbar-right">
+                <button type="button" class="btn-secondary btn-icon pt-toolbar-btn" id="ptDateFilterBtn" data-i18n-help="hhPtDatePresets" data-hover-help="Filter participation logs by date range or active term.">
+                    <img src="../assets/icons/calendar.svg" class="btn-icon" alt="" />
+                    <span id="ptDateFilterBadge" data-i18n="ptDateAll">All Data</span>
+                    <span class="neo-caret" aria-hidden="true"></span>
+                </button>
+                <button class="btn-success btn-icon pt-toolbar-btn" id="openRulesBtn" data-ptev-3="1" data-i18n="ptBtnObjectives" data-i18n-help="hhPtObjectives" data-hover-help="Configure participation grading thresholds, points, and rules."><img src="../assets/icons/grade-sheet.svg" class="btn-icon" alt="" /> Objectives &amp; Grading</button>
+                <button type="button" class="btn-secondary btn-icon pt-toolbar-btn" id="ptAiReportBtn" data-dev-feature="aiParticipationTracker" data-i18n-help="hhPtAiReport" data-hover-help-accent="yellow" data-hover-help="Generate an analytical {yellow:**AI bullet-point report**} on participation equity, badges, and trends."><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ptBtnAiReport">AI Report</span></button>
+                <button class="btn-primary btn-icon pt-toolbar-btn" id="exportBtn" data-ptev-4="1" data-i18n="ptBtnExport" data-i18n-help="hhPtExport" data-hover-help="Export participation records to Excel, CSV, PDF, or HTML."><img src="../assets/icons/export.svg" class="btn-icon" alt="" /> Export <span class="neo-caret" aria-hidden="true"></span></button>
+                <div class="pt-more-menu-wrap" id="ptMoreMenuWrap">
+                    <button type="button" class="btn-secondary btn-icon pt-toolbar-btn" id="ptMoreMenuBtn" aria-haspopup="true" aria-expanded="false">
+                        <img src="../assets/icons/menu.svg" class="btn-icon" alt="" />
+                        <span data-i18n="ptMoreActions">More</span>
                         <span class="neo-caret" aria-hidden="true"></span>
                     </button>
-                    <button class="btn-success btn-icon pt-toolbar-btn" id="openRulesBtn" data-ptev-3="1" data-i18n="ptBtnObjectives" data-i18n-help="hhPtObjectives" data-hover-help="Configure participation grading thresholds, points, and rules."><img src="../assets/icons/grade-sheet.svg" class="btn-icon" alt="" /> Objectives &amp; Grading</button>
-                    <button type="button" class="btn-secondary btn-icon pt-toolbar-btn" id="ptAiReportBtn" data-dev-feature="aiParticipationTracker" data-i18n-help="hhPtAiReport" data-hover-help-accent="yellow" data-hover-help="Generate an analytical {yellow:**AI bullet-point report**} on participation equity, badges, and trends."><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ptBtnAiReport">AI Report</span></button>
-                    <button class="btn-primary btn-icon pt-toolbar-btn" id="exportBtn" data-ptev-4="1" data-i18n="ptBtnExport" data-i18n-help="hhPtExport" data-hover-help="Export participation records to Excel, CSV, PDF, or HTML."><img src="../assets/icons/export.svg" class="btn-icon" alt="" /> Export <span class="neo-caret" aria-hidden="true"></span></button>
-                    <div class="pt-more-menu-wrap" id="ptMoreMenuWrap">
-                        <button type="button" class="btn-secondary btn-icon pt-toolbar-btn" id="ptMoreMenuBtn" aria-haspopup="true" aria-expanded="false">
-                            <img src="../assets/icons/menu.svg" class="btn-icon" alt="" />
-                            <span data-i18n="ptMoreActions">More</span>
-                            <span class="neo-caret" aria-hidden="true"></span>
+                    <div class="pt-more-dropdown hidden" id="ptMoreDropdown" role="menu">
+                        <button type="button" class="pt-more-item" id="openCompareGroupsBtn" role="menuitem" data-i18n-help="hhPtCompareGroups" data-hover-help="Compare participation metrics side-by-side across multiple classes.">
+                            <img src="../assets/icons/groups.svg" class="btn-icon" alt="" />
+                            <span data-i18n="ptCompareGroups">Compare groups</span>
                         </button>
-                        <div class="pt-more-dropdown hidden" id="ptMoreDropdown" role="menu">
-                            <button type="button" class="pt-more-item" id="openCompareGroupsBtn" role="menuitem" data-i18n-help="hhPtCompareGroups" data-hover-help="Compare participation metrics side-by-side across multiple classes.">
-                                <img src="../assets/icons/groups.svg" class="btn-icon" alt="" />
-                                <span data-i18n="ptCompareGroups">Compare groups</span>
-                            </button>
-                            <button type="button" class="pt-more-item" id="importBtn" role="menuitem" data-i18n-help="hhPtImport" data-hover-help="Import and merge participation logs from another file or backup.">
-                                <img src="../assets/icons/import.svg" class="btn-icon" alt="" />
-                                <span data-i18n="ptBtnImport">Import &amp; Merge</span>
-                            </button>
-                            <button type="button" class="pt-more-item" id="printBtn" role="menuitem" data-i18n-help="hhPtPrint" data-hover-help="Print a formatted participation summary for the selected group.">
-                                <img src="../assets/icons/printer.svg" class="btn-icon" alt="" />
-                                <span data-i18n="ptBtnPrint">Print</span>
-                            </button>
-                            <button type="button" class="pt-more-item pt-more-item--accent" id="ptFinishPhaseBtn" role="menuitem" data-i18n-help="hhPtFinishPhase" data-hover-help="Freeze linked participation grades in Grade Sheet and archive/clear sessions for a new phase.">
-                                <img src="../assets/icons/archive.svg" class="btn-icon" alt="" />
-                                <span data-i18n="ptBtnFinishPhase">Finish Phase / New Term</span>
-                            </button>
-                            <div class="pt-more-divider"></div>
-                            <button type="button" class="pt-more-item" id="ptOpenSettingsBtn" role="menuitem">
-                                <img src="../assets/icons/settings.svg" class="btn-icon" alt="" />
-                                <span data-i18n="ptSettingsAndReset">Display &amp; Data Settings</span>
-                            </button>
-                        </div>
+                        <button type="button" class="pt-more-item" id="importBtn" role="menuitem" data-i18n-help="hhPtImport" data-hover-help="Import and merge participation logs from another file or backup.">
+                            <img src="../assets/icons/import.svg" class="btn-icon" alt="" />
+                            <span data-i18n="ptBtnImport">Import &amp; Merge</span>
+                        </button>
+                        <button type="button" class="pt-more-item" id="printBtn" role="menuitem" data-i18n-help="hhPtPrint" data-hover-help="Print a formatted participation summary for the selected group.">
+                            <img src="../assets/icons/printer.svg" class="btn-icon" alt="" />
+                            <span data-i18n="ptBtnPrint">Print</span>
+                        </button>
+                        <button type="button" class="pt-more-item pt-more-item--accent" id="ptFinishPhaseBtn" role="menuitem" data-i18n-help="hhPtFinishPhase" data-hover-help="Freeze linked participation grades in Grade Sheet and archive/clear sessions for a new phase.">
+                            <img src="../assets/icons/archive.svg" class="btn-icon" alt="" />
+                            <span data-i18n="ptBtnFinishPhase">Finish Phase / New Term</span>
+                        </button>
+                        <div class="pt-more-divider"></div>
+                        <button type="button" class="pt-more-item" id="ptOpenSettingsBtn" role="menuitem">
+                            <img src="../assets/icons/settings.svg" class="btn-icon" alt="" />
+                            <span data-i18n="ptSettingsAndReset">Display &amp; Data Settings</span>
+                        </button>
                     </div>
                 </div>
             </div>
@@ -1545,7 +1542,14 @@
     <script src="../js/shared/ai-report-options.js"></script>
     <script src="../js/shared/ai-report-helpers.js"></script>
     <script src="../js/participation-tracker/pt-ai-report.js"></script>
-    <script src="../js/pages/participation-tracker.js"></script>
+    <script src="../js/shared/wysiwyg/wysiwyg-formats.js"></script>
+<script src="../js/shared/wysiwyg/wysiwyg-preview.js"></script>
+<script src="../js/shared/wysiwyg/wysiwyg-inserts.js"></script>
+<script src="../js/shared/wysiwyg/wysiwyg-visual.js"></script>
+<script src="../js/shared/wysiwyg/wysiwyg-registry.js"></script>
+<script src="../js/shared/wysiwyg/wysiwyg-toolbar.js"></script>
+<script src="../js/shared/wysiwyg/wysiwyg-core.js"></script>
+<script src="../js/pages/participation-tracker.js"></script>
 
     <!-- AI Participation Report Modal -->
     <div id="pt-ai-report-overlay" class="modal" role="dialog" aria-modal="true" aria-labelledby="pt-ai-report-title">

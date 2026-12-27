@@ -10624,6 +10624,55 @@ body.is-dragging-mini-thumb .con-page-mini-thumb img,
   display: none !important;
 }
 
+/* -- Quick translate hover button (top-right corner of nodes, aiBoard) -- */
+.con-node-translate-btn {
+  position: absolute;
+  top: -11px;
+  right: 56px;
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  background: #ffffff;
+  border: 2px solid #333333;
+  border-radius: 50%;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease, transform 0.1s ease, background 0.15s ease;
+  z-index: 25;
+  user-select: none;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 1px 1px 0 #555555;
+  pointer-events: auto;
+}
+
+.con-node:not(:has(.con-node-note-btn)) .con-node-translate-btn {
+  right: 34px;
+}
+
+.con-node:hover .con-node-translate-btn {
+  opacity: 0.85;
+}
+
+.con-node-translate-btn:hover {
+  opacity: 1 !important;
+  background: #dbeafe !important;
+  transform: scale(1.12);
+}
+
+.con-node-translate-btn img {
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+  display: block;
+}
+
+.con-mirror-mode .con-node-translate-btn {
+  display: none !important;
+}
+
 /* -- Star button (top-left corner of DB-linked nodes) -- */
 .con-node-star-btn {
   position: absolute;
@@ -22097,4 +22146,35 @@ body.wfa-open #search-results {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ── Translate Whole Board Page Popover ── */
+.cmt-tr-page-popover {
+  min-width: 270px;
+}
+
+.cmt-tr-page-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 8px 0 4px;
+}
+
+.cmt-tr-page-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #222222;
+  cursor: pointer;
+  user-select: none;
+}
+
+.cmt-tr-page-check input[type="checkbox"] {
+  margin: 0;
+  width: 14px;
+  height: 14px;
+  accent-color: #5b8fcc;
+  cursor: pointer;
 }

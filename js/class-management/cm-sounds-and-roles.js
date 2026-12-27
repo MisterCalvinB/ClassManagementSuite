@@ -2457,6 +2457,21 @@
                 .replace(/"/g, '&quot;');
         }
 
+        function autoResizeRoleTextarea(el) {
+            if (!el) return;
+            el.style.height = 'auto';
+            const borderY = (el.offsetHeight - el.clientHeight) || 0;
+            const targetHeight = Math.max(54, el.scrollHeight + borderY);
+            el.style.height = targetHeight + 'px';
+        }
+
+        function autoResizeRoleTextareas(root) {
+            if (!root || typeof root.querySelectorAll !== 'function') return;
+            requestAnimationFrame(() => {
+                root.querySelectorAll('textarea.cm-role-textarea').forEach(autoResizeRoleTextarea);
+            });
+        }
+
         function renderRolesLibrary() {
             const container = document.getElementById('roles-list-container');
             const editorHost = document.getElementById('roles-editor-section');
@@ -2511,6 +2526,16 @@
                         addNewRole();
                     }
                 });
+                container.addEventListener('input', function (ev) {
+                    if (ev.target && ev.target.matches('textarea.cm-role-textarea')) {
+                        autoResizeRoleTextarea(ev.target);
+                    }
+                });
+                container.addEventListener('toggle', function (ev) {
+                    if (ev.target && ev.target.open) {
+                        autoResizeRoleTextareas(ev.target);
+                    }
+                }, true);
             }
 
             if (!editorHost.dataset.cmRolesDelegated) {
@@ -2523,6 +2548,11 @@
                     }
                     if (ev.target.closest('[data-role-action="add-role"]')) {
                         addNewRole();
+                    }
+                });
+                editorHost.addEventListener('input', function (ev) {
+                    if (ev.target && ev.target.matches('textarea.cm-role-textarea')) {
+                        autoResizeRoleTextarea(ev.target);
                     }
                 });
                 editorHost.addEventListener('change', function (ev) {
@@ -2564,6 +2594,8 @@
             To edit role definitions, use Settings → Edit Roles.
         </div>
     `;
+            autoResizeRoleTextareas(container);
+            autoResizeRoleTextareas(editorHost);
         }
 
         function toggleRoleChip(role) {
@@ -2602,6 +2634,14 @@
         function renderRolesLibraryInSettings() {
             const editorHost = document.getElementById('roles-settings-editor-section');
             if (!editorHost) return;
+            if (!editorHost.dataset.cmRolesResizeDelegated) {
+                editorHost.dataset.cmRolesResizeDelegated = '1';
+                editorHost.addEventListener('input', function (ev) {
+                    if (ev.target && ev.target.matches('textarea.cm-role-textarea')) {
+                        autoResizeRoleTextarea(ev.target);
+                    }
+                });
+            }
             syncRoleCollections();
             if (!roleDefinitions.length) {
                 editorHost.innerHTML = `<div style="font-size:0.85rem; color:#666; font-style:italic; padding:10px 0;">No roles defined. Click "+ Add Role" below to create one.</div>`;
@@ -2617,11 +2657,12 @@
                                 class="btn-mini"
                                 style="padding:6px 12px; border:2px solid #b33; border-radius:6px; background:#fff; color:#b33; font-weight:700; cursor:pointer;">Remove</button>
                     </div>
-                    <textarea placeholder="Role explanation or expectations"
+                    <textarea class="cm-role-textarea" placeholder="Role explanation or expectations"
                               onchange="updateRoleDefinition(${index}, 'explanation', this.value)"
-                              style="width:100%; min-height:48px; padding:7px 10px; border:2px solid #333; border-radius:6px; box-sizing:border-box; resize:vertical; font-family:inherit; font-size:0.84rem;">${escapeRoleHtml(entry.explanation || '')}</textarea>
+                              style="width:100%; min-height:48px; padding:7px 10px; border:2px solid #333; border-radius:6px; box-sizing:border-box; font-family:inherit; font-size:0.84rem;">${escapeRoleHtml(entry.explanation || '')}</textarea>
                 </div>
             `).join('');
+            autoResizeRoleTextareas(editorHost);
         }
 
         async function addLibraryRole() {

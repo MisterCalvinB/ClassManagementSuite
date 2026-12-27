@@ -1026,6 +1026,12 @@
           '.unit-exam-card { border: 1px solid #111; margin-bottom: 24px; padding: 18px; background: #ffffff; }\n' +
           '.ex-item-card { border: 1px solid #999; padding: 10px; margin-bottom: 10px; }\n' +
           '.unit-page-break { page-break-before: always; }\n' +
+          'ul, ol { margin: 6px 0; padding-left: 1.6em; list-style-position: outside; }\n' +
+          'ul { list-style-type: disc; } ol { list-style-type: decimal; }\n' +
+          'ul.wy-list-disc { list-style-type: disc; } ul.wy-list-circle { list-style-type: circle; } ul.wy-list-square { list-style-type: square; } ul.wy-list-none { list-style-type: none; padding-left: 0.25em; }\n' +
+          'ol.wy-list-decimal { list-style-type: decimal; } ol.wy-list-lower-alpha { list-style-type: lower-alpha; } ol.wy-list-upper-alpha { list-style-type: upper-alpha; } ol.wy-list-lower-roman { list-style-type: lower-roman; } ol.wy-list-upper-roman { list-style-type: upper-roman; }\n' +
+          '.wy-indent { margin-left: 1.75em; }\n' +
+          '.wy-align-left { text-align: left; } .wy-align-center { text-align: center; } .wy-align-right { text-align: right; } .wy-align-justify { text-align: justify; }\n' +
           '@media print {\n' +
           '  body { padding: 0 !important; font-size: 10.5pt !important; }\n' +
           '  .unit-container { max-width: 100% !important; margin: 0 !important; }\n' +
@@ -1109,6 +1115,12 @@
           '.unit-exam-card { background: #ffffff; border: 1px solid #fecaca; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); margin-bottom: 24px; padding: 20px; }\n' +
           '.ex-item-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; margin-bottom: 10px; }\n' +
           '.unit-page-break { page-break-before: always; }\n' +
+          'ul, ol { margin: 6px 0; padding-left: 1.6em; list-style-position: outside; }\n' +
+          'ul { list-style-type: disc; } ol { list-style-type: decimal; }\n' +
+          'ul.wy-list-disc { list-style-type: disc; } ul.wy-list-circle { list-style-type: circle; } ul.wy-list-square { list-style-type: square; } ul.wy-list-none { list-style-type: none; padding-left: 0.25em; }\n' +
+          'ol.wy-list-decimal { list-style-type: decimal; } ol.wy-list-lower-alpha { list-style-type: lower-alpha; } ol.wy-list-upper-alpha { list-style-type: upper-alpha; } ol.wy-list-lower-roman { list-style-type: lower-roman; } ol.wy-list-upper-roman { list-style-type: upper-roman; }\n' +
+          '.wy-indent { margin-left: 1.75em; }\n' +
+          '.wy-align-left { text-align: left; } .wy-align-center { text-align: center; } .wy-align-right { text-align: right; } .wy-align-justify { text-align: justify; }\n' +
           '@media print {\n' +
           '  body { background: #fff !important; padding: 0 !important; font-size: 10pt !important; }\n' +
           '  .unit-container { max-width: 100% !important; margin: 0 !important; }\n' +
@@ -1200,6 +1212,12 @@
           '.unit-exam-card { background: #fff8f8; border: 2px solid #222; box-shadow: 3px 3px 0 #333; border-radius: 6px; margin-bottom: 16px; padding: 14px; }\n' +
           '.ex-item-card { background: #ffffff; border: 1.5px solid #222; padding: 10px; margin-bottom: 8px; border-radius: 4px; }\n' +
           '.unit-page-break { page-break-before: always; }\n' +
+          'ul, ol { margin: 6px 0; padding-left: 1.6em; list-style-position: outside; }\n' +
+          'ul { list-style-type: disc; } ol { list-style-type: decimal; }\n' +
+          'ul.wy-list-disc { list-style-type: disc; } ul.wy-list-circle { list-style-type: circle; } ul.wy-list-square { list-style-type: square; } ul.wy-list-none { list-style-type: none; padding-left: 0.25em; }\n' +
+          'ol.wy-list-decimal { list-style-type: decimal; } ol.wy-list-lower-alpha { list-style-type: lower-alpha; } ol.wy-list-upper-alpha { list-style-type: upper-alpha; } ol.wy-list-lower-roman { list-style-type: lower-roman; } ol.wy-list-upper-roman { list-style-type: upper-roman; }\n' +
+          '.wy-indent { margin-left: 1.75em; }\n' +
+          '.wy-align-left { text-align: left; } .wy-align-center { text-align: center; } .wy-align-right { text-align: right; } .wy-align-justify { text-align: justify; }\n' +
           '@media print {\n' +
           '  body { background: #fff !important; padding: 0 !important; font-size: 9.5pt !important; }\n' +
           '  .unit-container { width: 100% !important; max-width: 100% !important; margin: 0 !important; }\n' +

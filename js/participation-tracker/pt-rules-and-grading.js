@@ -1953,8 +1953,13 @@ function calculateStudentProvisionalGradeDetails(studentData, customRulesConfig 
     const picks = dataToUse.picks;
     const net = getClassOverviewNet(dataToUse);
     const attendanceRate = totalSessions > 0 ? (dataToUse.attendedSessions / totalSessions) * 100 : 0;
-    const badgePositive = dataToUse.badgePositive;
-    const positivePoints = dataToUse.pluses + dataToUse.teamPluses;
+    const effPluses = dataToUse.weightedPluses != null ? dataToUse.weightedPluses : (dataToUse.pluses || 0);
+    const effMinuses = dataToUse.weightedMinuses != null ? dataToUse.weightedMinuses : (dataToUse.minuses || 0);
+    const effTeamPluses = dataToUse.weightedTeamPluses != null ? dataToUse.weightedTeamPluses : (dataToUse.teamPluses || 0);
+    const effTeamMinuses = dataToUse.weightedTeamMinuses != null ? dataToUse.weightedTeamMinuses : (dataToUse.teamMinuses || 0);
+    const badgePositive = dataToUse.weightedBadgePositive != null ? dataToUse.weightedBadgePositive : (dataToUse.badgePositive || 0);
+    const effBadgeNeg = dataToUse.weightedBadgeNegative != null ? dataToUse.weightedBadgeNegative : (dataToUse.badgeNegative || 0);
+    const positivePoints = effPluses + effTeamPluses;
     const badgeCounts = getStudentBadgeCounts(dataToUse.badges);
 
     const badgeSessionCounts = {};
@@ -1965,11 +1970,11 @@ function calculateStudentProvisionalGradeDetails(studentData, customRulesConfig 
     });
 
     const attendedSessions = dataToUse.attendedSessions || 0;
-    const posRatio = attendedSessions ? (dataToUse.pluses + dataToUse.teamPluses + dataToUse.badgePositive) / attendedSessions : 0;
-    const negRatio = attendedSessions ? (dataToUse.minuses + dataToUse.teamMinuses + dataToUse.badgeNegative) / attendedSessions : 0;
+    const posRatio = attendedSessions ? (effPluses + effTeamPluses + badgePositive) / attendedSessions : 0;
+    const negRatio = attendedSessions ? (effMinuses + effTeamMinuses + effBadgeNeg) / attendedSessions : 0;
     const netRatio = attendedSessions ? net / attendedSessions : 0;
-    const totalGood = dataToUse.pluses + dataToUse.teamPluses + dataToUse.badgePositive;
-    const totalBad = dataToUse.minuses + dataToUse.teamMinuses + dataToUse.badgeNegative;
+    const totalGood = effPluses + effTeamPluses + badgePositive;
+    const totalBad = effMinuses + effTeamMinuses + effBadgeNeg;
     const ratio = totalBad > 0 ? totalGood / totalBad : (totalGood > 0 ? 999 : 0);
     const trend = (dataToUse.sessionNets && typeof computeTrend !== 'undefined') ? (computeTrend(dataToUse.sessionNets) === 'up' ? 1 : computeTrend(dataToUse.sessionNets) === 'down' ? -1 : 0) : 0;
 
@@ -1989,11 +1994,11 @@ function calculateStudentProvisionalGradeDetails(studentData, customRulesConfig 
         if (rule.metric === 'formula') {
             const context = {
                 netPoints: net, net: net, picks: picks, attendanceRate: attendanceRate, attendance: attendanceRate,
-                positivePoints: positivePoints, positive: positivePoints, pluses: dataToUse.pluses,
-                minuses: dataToUse.minuses, teamPluses: dataToUse.teamPluses, teamMinuses: dataToUse.teamMinuses,
-                badgePositive: badgePositive, badgeNegative: dataToUse.badgeNegative,
+                positivePoints: positivePoints, positive: positivePoints, pluses: effPluses,
+                minuses: effMinuses, teamPluses: effTeamPluses, teamMinuses: effTeamMinuses,
+                badgePositive: badgePositive, badgeNegative: effBadgeNeg,
                 badgePositiveSession: parseFloat((badgePositive / sessionDenom).toFixed(2)),
-                badgeNegativeSession: parseFloat((dataToUse.badgeNegative / sessionDenom).toFixed(2)),
+                badgeNegativeSession: parseFloat((effBadgeNeg / sessionDenom).toFixed(2)),
                 sessions: dataToUse.sessions,
                 absent: dataToUse.absent, posRatio: posRatio, negRatio: negRatio, netRatio: netRatio, ratio: ratio,
                 trend: trend, teamRoleEvents: dataToUse.teamRoleEvents, ...badgeCounts, ...badgeSessionCounts
@@ -2023,12 +2028,12 @@ function calculateStudentProvisionalGradeDetails(studentData, customRulesConfig 
             else if (rule.metric === 'positivePoints') studentValue = positivePoints;
             else if (rule.metric === 'badgePositive') studentValue = badgePositive;
             else if (rule.metric === 'badgePositiveSession') studentValue = parseFloat((badgePositive / sessionDenom).toFixed(2));
-            else if (rule.metric === 'badgeNegative') studentValue = dataToUse.badgeNegative;
-            else if (rule.metric === 'badgeNegativeSession') studentValue = parseFloat((dataToUse.badgeNegative / sessionDenom).toFixed(2));
-            else if (rule.metric === 'pluses') studentValue = dataToUse.pluses;
-            else if (rule.metric === 'minuses') studentValue = dataToUse.minuses;
-            else if (rule.metric === 'teamPluses') studentValue = dataToUse.teamPluses;
-            else if (rule.metric === 'teamMinuses') studentValue = dataToUse.teamMinuses;
+            else if (rule.metric === 'badgeNegative') studentValue = effBadgeNeg;
+            else if (rule.metric === 'badgeNegativeSession') studentValue = parseFloat((effBadgeNeg / sessionDenom).toFixed(2));
+            else if (rule.metric === 'pluses') studentValue = effPluses;
+            else if (rule.metric === 'minuses') studentValue = effMinuses;
+            else if (rule.metric === 'teamPluses') studentValue = effTeamPluses;
+            else if (rule.metric === 'teamMinuses') studentValue = effTeamMinuses;
             else if (rule.metric === 'absent') studentValue = dataToUse.absent;
             else if (rule.metric === 'sessions') studentValue = dataToUse.sessions;
             else if (rule.metric === 'posRatio') studentValue = posRatio;
@@ -2338,7 +2343,7 @@ async function exportGradesToGradeSheet(autoLink = false) {
     const dateRange = getDateRange();
     const sessions = filterSessionsByDateAndGroup(targetGroupId, dateRange.from, dateRange.to);
 
-    // Re-aggregate student map for calculation
+    // Re-aggregate student map for calculation (with tag multipliers & parity with PT overview)
     const studentMap = {};
     sessions.forEach(session => {
         (session.groups[targetGroupId] || []).filter(s => isStudentInCurrentHalfGroup(s.name)).forEach(student => {
@@ -2353,9 +2358,17 @@ async function exportGradesToGradeSheet(autoLink = false) {
                     minuses: 0,
                     teamPluses: 0,
                     teamMinuses: 0,
+                    weightedPluses: 0,
+                    weightedMinuses: 0,
+                    weightedTeamPluses: 0,
+                    weightedTeamMinuses: 0,
+                    weightedBadgePositive: 0,
+                    weightedBadgeNegative: 0,
                     badges: [],
                     badgePositive: 0,
-                    badgeNegative: 0
+                    badgeNegative: 0,
+                    teamRoleEvents: 0,
+                    sessionNets: []
                 };
             }
             const s = studentMap[student.name];
@@ -2372,6 +2385,27 @@ async function exportGradesToGradeSheet(autoLink = false) {
             s.badges = s.badges.concat(studentBadges);
             s.badgePositive += badgeSentiment.positive;
             s.badgeNegative += badgeSentiment.negative;
+            if (typeof getWeightedStudentSessionMetrics === 'function') {
+                const wm = getWeightedStudentSessionMetrics(session, student, targetGroupId);
+                s.weightedPluses += wm.weighted.pluses;
+                s.weightedMinuses += wm.weighted.minuses;
+                s.weightedTeamPluses += wm.weighted.teamPluses;
+                s.weightedTeamMinuses += wm.weighted.teamMinuses;
+                s.weightedBadgePositive += wm.weighted.badgePositive;
+                s.weightedBadgeNegative += wm.weighted.badgeNegative;
+                if (!student.isAbsent) s.sessionNets.push(wm.weighted.net);
+            } else {
+                s.weightedPluses += student.pluses || 0;
+                s.weightedMinuses += student.minuses || 0;
+                s.weightedTeamPluses += student.teamPluses || 0;
+                s.weightedTeamMinuses += student.teamMinuses || 0;
+                s.weightedBadgePositive += badgeSentiment.positive;
+                s.weightedBadgeNegative += badgeSentiment.negative;
+                if (!student.isAbsent) s.sessionNets.push((student.pluses || 0) + (student.teamPluses || 0) - (student.minuses || 0) - (student.teamMinuses || 0) + badgeSentiment.positive - badgeSentiment.negative);
+            }
+            if (typeof getSessionTeamRoleEvents === 'function') {
+                s.teamRoleEvents += getSessionTeamRoleEvents(session, targetGroupId, student.name).length;
+            }
         });
     });
 
@@ -2396,8 +2430,8 @@ async function exportGradesToGradeSheet(autoLink = false) {
         const minPointsRaw = scaleToMax && totalPossible > 0
             ? ((effMin / totalPossible) * maxGrade)
             : effMin;
-        const rawMax = Math.round(maxPointsRaw * 2) / 2;
-        const rawMin = Math.round(minPointsRaw * 2) / 2;
+        const rawMax = parseFloat(maxPointsRaw.toFixed(2));
+        const rawMin = parseFloat(minPointsRaw.toFixed(2));
         const minPoints = Math.min(rawMin, rawMax);
         const maxPoints = Math.max(rawMin, rawMax);
         return {
@@ -2406,6 +2440,7 @@ async function exportGradesToGradeSheet(autoLink = false) {
             minPoints: minPoints,
             maxPoints: maxPoints,
             pointCoefficient: 1,
+            interval: 0.01,
             bonus: false
         };
     });
@@ -2436,9 +2471,9 @@ async function exportGradesToGradeSheet(autoLink = false) {
             studentCriteriaScores[s.name] = {};
             details.rules.forEach(rd => {
                 const critId = `rule_crit_${rd.ruleIndex + 1}`;
-                const roundedPts = parseFloat((Math.round(rd.points / exportStep) * exportStep).toFixed(2));
+                const precisePts = parseFloat(Number(rd.points).toFixed(2));
                 studentCriteriaScores[s.name][critId] = {
-                    points: roundedPts,
+                    points: precisePts,
                     comment: ''
                 };
             });
@@ -2455,7 +2490,7 @@ async function exportGradesToGradeSheet(autoLink = false) {
     const totalCritPts = criteria.reduce((sum, c) => sum + (!c.bonus && !c.isBonus ? (Number(c.maxPoints) || 0) : 0), 0);
     const ptManualThresholds = {};
     const ptManualPoints = {};
-    for (let g = 0; g <= maxGrade + 0.0001; g = Math.round((g + 0.5) * 100) / 100) {
+    for (let g = 0; g <= maxGrade + 0.0001; g = Math.round((g + exportStep) * 100) / 100) {
         const key = String(g);
         const ratio = maxGrade > 0 ? Math.max(0, Math.min(1, g / maxGrade)) : 0;
         ptManualThresholds[key] = Math.round(ratio * 1000) / 10;

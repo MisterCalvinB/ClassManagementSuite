@@ -8591,6 +8591,9 @@
         const schema = S.schema.length ? S.schema : getDefaultSchema(S.typeKey);
         const eligibleFields = schema.filter(f => {
           if (!f || !f.key) return false;
+          if (window.MdbAiPrefs && typeof window.MdbAiPrefs.isFieldExcludedFromAutofill === 'function') {
+            return !window.MdbAiPrefs.isFieldExcludedFromAutofill(S.typeKey, f.key);
+          }
           if (f.key.startsWith('_')) return false;
           if (S.typeKey === 'wordbanks' && f.key === 'word') return false;
           return true;
@@ -8604,6 +8607,9 @@
         const savedFieldsForType = (savedBaf && savedBaf.fieldsByType && Array.isArray(savedBaf.fieldsByType[S.typeKey]))
           ? new Set(savedBaf.fieldsByType[S.typeKey])
           : null;
+        const defaultFieldsForType = (!savedFieldsForType && window.MdbAiPrefs && typeof window.MdbAiPrefs.getDefaultAutofillFields === 'function')
+          ? new Set(window.MdbAiPrefs.getDefaultAutofillFields(S.typeKey, eligibleFields.map(f => f.key)))
+          : null;
         const savedFormatsForType = (savedBaf && savedBaf.fieldFormatsByType && savedBaf.fieldFormatsByType[S.typeKey]) || {};
 
         listEl.innerHTML = eligibleFields.map(f => {
@@ -8612,7 +8618,9 @@
           const canToggleFormat = (fType === 'string' || fType === 'array') && !nonFormatKeys.has(f.key);
           const savedFmt = savedFormatsForType[f.key];
           const defaultFmt = (savedFmt === 'array' || savedFmt === 'string') ? savedFmt : (fType === 'array' ? 'array' : 'string');
-          const isChecked = savedFieldsForType ? savedFieldsForType.has(f.key) : true;
+          const isChecked = savedFieldsForType
+            ? savedFieldsForType.has(f.key)
+            : (defaultFieldsForType ? defaultFieldsForType.has(f.key) : true);
           const fmtHtml = canToggleFormat
             ? `<select class="baf-field-format-select${defaultFmt === 'array' ? ' is-array' : ''}" data-field="${esc(f.key)}" data-mdb-change="baf-field-format" title="${esc(lblFmtTip)}" aria-label="${esc(label)}: ${esc(lblFmtTip)}">
                 <option value="string"${defaultFmt === 'string' ? ' selected' : ''}>${esc(lblString)}</option>
@@ -15370,3 +15378,11 @@ Rules:
       tFmt,
       showToast
     };
+
+    if (window.WysiwygHelper && typeof window.WysiwygHelper.bindContainer === 'function') {
+      window.WysiwygHelper.bindContainer(document.body, {
+        selector: 'textarea[data-md-upgrade="1"], textarea.cell-inline-textarea, textarea.add-ai-field-val, #epub-ch-edit-text',
+        floating: true,
+        defaultOptions: { preset: 'inline', syntax: 'markdown', mode: 'floating', tabIndents: false }
+      });
+    }

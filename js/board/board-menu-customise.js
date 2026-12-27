@@ -2,7 +2,8 @@
  * Board Mini Action Menu Customisation
  * Lets users toggle visibility of items in:
  *   1. Note hover mini-actions bar (.wn-note-mini-actions)
- *   2. Node right-click context menu icon/action rows (#con-ctx-menu)
+ *   2. Node hover mini-actions (.con-node .con-emoji-dot, .con-node-preset-btn, etc.)
+ *   3. Node right-click context menu icon/action rows (#con-ctx-menu)
  *
  * Uses a single injected <style id="bc-menu-visibility-style"> element for
  * zero-teardown live updates across all existing and newly created entities.
@@ -27,6 +28,14 @@
     { id: 'translate', icon: '../assets/icons/globe.svg', labelKey: 'bcMenuItem_noteTranslate', fallback: 'Quick translate', devFeature: 'aiBoard' },
     { id: 'tr-sync', icon: '../assets/icons/refresh.svg', labelKey: 'bcMenuItem_noteTrSync', fallback: 'Translation sync', devFeature: 'aiBoard' },
     { id: 'katex', icon: '../assets/icons/info.svg', labelKey: 'bcMenuItem_noteKatex', fallback: 'Math (KaTeX) help' }
+  ];
+
+  var NODE_MINI_ITEMS = [
+    { id: 'emoji', selector: '.con-node .con-emoji-dot', icon: '../assets/icons/emoji-smile.svg', labelKey: 'bcMenuItem_nodeMiniEmoji', fallback: 'Reaction emoji dot' },
+    { id: 'preset', selector: '.con-node .con-node-preset-btn', icon: '../assets/icons/palette.svg', labelKey: 'bcMenuItem_nodeMiniPreset', fallback: 'Quick style preset' },
+    { id: 'translate', selector: '.con-node .con-node-translate-btn', icon: '../assets/icons/globe.svg', labelKey: 'bcMenuItem_nodeMiniTranslate', fallback: 'Quick translate', devFeature: 'aiBoard' },
+    { id: 'star', selector: '.con-node .con-node-star-btn', icon: '../assets/icons/star.svg', labelKey: 'bcMenuItem_nodeMiniStar', fallback: 'Star in database' },
+    { id: 'note', selector: '.con-node .con-node-note-btn', icon: '../assets/icons/note.svg', labelKey: 'bcMenuItem_nodeMiniNote', fallback: 'Linked note toggle' }
   ];
 
   var NODE_VOCAB_ITEMS = [
@@ -88,7 +97,7 @@
   ];
 
   var _CONN_IDS = ['addconn', 'arrow-right', 'arrow-left', 'arrow-both'];
-  var _draft = { noteMini: [], nodeCtx: [] };
+  var _draft = { noteMini: [], nodeMini: [], nodeCtx: [] };
   var _devSubBound = false;
 
   function _t(key, fallback) {
@@ -111,6 +120,7 @@
     var src = cfg && typeof cfg === 'object' ? cfg : {};
     return {
       noteMini: Array.isArray(src.noteMini) ? src.noteMini.filter(function (v) { return typeof v === 'string' && v; }) : [],
+      nodeMini: Array.isArray(src.nodeMini) ? src.nodeMini.filter(function (v) { return typeof v === 'string' && v; }) : [],
       nodeCtx: Array.isArray(src.nodeCtx) ? src.nodeCtx.filter(function (v) { return typeof v === 'string' && v; }) : []
     };
   }
@@ -146,6 +156,14 @@
       }
     }
 
+    if (cfg.nodeMini.length) {
+      NODE_MINI_ITEMS.forEach(function (item) {
+        if (cfg.nodeMini.indexOf(item.id) !== -1) {
+          rules.push(item.selector + ' { display: none !important; }');
+        }
+      });
+    }
+
     if (cfg.nodeCtx.length) {
       cfg.nodeCtx.forEach(function (id) {
         rules.push('#con-ctx-menu [data-menu-item="' + _escapeAttr(id) + '"] { display: none !important; }');
@@ -163,7 +181,7 @@
   }
 
   function _toggleItem(scope, id, visible) {
-    var list = scope === 'noteMini' ? _draft.noteMini : _draft.nodeCtx;
+    var list = scope === 'noteMini' ? _draft.noteMini : (scope === 'nodeMini' ? _draft.nodeMini : _draft.nodeCtx);
     var idx = list.indexOf(id);
     if (visible && idx !== -1) {
       list.splice(idx, 1);
@@ -225,6 +243,7 @@
     _draft = _normalize(src);
 
     _renderGroup('bc-menu-note-mini-list', NOTE_MINI_ITEMS, 'noteMini', _draft.noteMini);
+    _renderGroup('bc-menu-node-mini-list', NODE_MINI_ITEMS, 'nodeMini', _draft.nodeMini);
     _renderGroup('bc-menu-node-vocab-list', NODE_VOCAB_ITEMS, 'nodeCtx', _draft.nodeCtx);
     _renderGroup('bc-menu-node-actions-list', NODE_ACTION_ITEMS, 'nodeCtx', _draft.nodeCtx);
     _renderGroup('bc-menu-node-multi-list', NODE_MULTI_ITEMS, 'nodeCtx', _draft.nodeCtx);
@@ -235,6 +254,7 @@
         boardMenuCustomiseApply(_draft);
         if (document.getElementById('bc-menu-note-mini-list')) {
           _renderGroup('bc-menu-note-mini-list', NOTE_MINI_ITEMS, 'noteMini', _draft.noteMini);
+          _renderGroup('bc-menu-node-mini-list', NODE_MINI_ITEMS, 'nodeMini', _draft.nodeMini);
           _renderGroup('bc-menu-node-vocab-list', NODE_VOCAB_ITEMS, 'nodeCtx', _draft.nodeCtx);
           _renderGroup('bc-menu-node-actions-list', NODE_ACTION_ITEMS, 'nodeCtx', _draft.nodeCtx);
           _renderGroup('bc-menu-node-multi-list', NODE_MULTI_ITEMS, 'nodeCtx', _draft.nodeCtx);
@@ -246,6 +266,8 @@
   function boardMenuCustomiseSetAll(scope, visible) {
     if (scope === 'noteMini') {
       _draft.noteMini = visible ? [] : NOTE_MINI_ITEMS.map(function (i) { return i.id; });
+    } else if (scope === 'nodeMini') {
+      _draft.nodeMini = visible ? [] : NODE_MINI_ITEMS.map(function (i) { return i.id; });
     } else if (scope === 'nodeCtx') {
       _draft.nodeCtx = visible
         ? []
@@ -261,12 +283,13 @@
   function boardMenuCustomiseCollect() {
     return {
       noteMini: _draft.noteMini.slice(),
+      nodeMini: _draft.nodeMini.slice(),
       nodeCtx: _draft.nodeCtx.slice()
     };
   }
 
   function boardMenuCustomiseGetDefaults() {
-    return { noteMini: [], nodeCtx: [] };
+    return { noteMini: [], nodeMini: [], nodeCtx: [] };
   }
 
   global.boardMenuCustomiseRender = boardMenuCustomiseRender;

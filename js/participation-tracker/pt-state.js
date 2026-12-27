@@ -1223,7 +1223,8 @@ async function initializeApp() {
         selectFirstGroup();
     }
     _initActiveContext();
-    showMessage(t('ptMsgReady'), 'success');
+    if (typeof showToast === 'function') showToast(t('ptMsgReady'));
+    else showMessage(t('ptMsgReady'), 'success');
 }
 
 // Import & Merge functionality - Define BEFORE setupEventListeners

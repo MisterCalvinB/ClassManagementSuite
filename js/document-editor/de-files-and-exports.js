@@ -513,17 +513,92 @@ async function deOpenFileBrowser(config) {
   showModal('file-modal');
 }
 
+async function deApplyLoadedOdt(odtData, opts = {}) {
+  mdEditor.setValue(odtData.markdown || '');
+  currentDocName = opts.name || odtData.name || 'document.odt';
+  currentDocSubdir = opts.subdir != null ? opts.subdir : null;
+  currentEditTarget = opts.target || null;
+  currentEditRelPath = opts.relPath || null;
+  currentDocStoredInDocs = !!opts.storedInDocs;
+  currentOpenedDiskPath = opts.diskPath || null;
+  currentDocType = 'md';
+  docModified = false;
+  _initialLoadDone = true;
+  updateDocIndicator();
+  const typeBtn = document.getElementById('btn-doc-type');
+  if (typeBtn) {
+    typeBtn.textContent = 'ODT';
+    typeBtn.classList.remove('html-mode', 'typ-mode');
+  }
+  if (mdEditor) monaco.editor.setModelLanguage(mdEditor.getModel(), 'markdown');
+  deUpdateViewSwitcherState();
+  currentDocMeta = {};
+  if (odtData.layout) {
+    if (odtData.layout.size) pageLayout.size = odtData.layout.size;
+    if (odtData.layout.customW) pageLayout.customW = odtData.layout.customW;
+    if (odtData.layout.customH) pageLayout.customH = odtData.layout.customH;
+    if (odtData.layout.orientation) pageLayout.orientation = odtData.layout.orientation;
+    if (odtData.layout.margins) pageLayout.margins = Object.assign({}, pageLayout.margins, odtData.layout.margins);
+    if (odtData.layout.fontFamily) pageLayout.fontFamily = odtData.layout.fontFamily;
+    if (odtData.layout.fontSize) pageLayout.fontSize = odtData.layout.fontSize;
+    if (typeof odtData.layout.pageNumbers === 'boolean') pageLayout.pageNumbers = odtData.layout.pageNumbers;
+    if (typeof syncPopupToState === 'function') syncPopupToState();
+    if (typeof applyPageLayoutToPreview === 'function') applyPageLayoutToPreview();
+  }
+  renderPreview();
+  if (Array.isArray(odtData.warnings) && odtData.warnings.length) {
+    const warnMsg = (t('deOdtUnsupportedWarning') || 'ODT loaded. Some complex elements may not be preserved on save: {items}.')
+      .replace('{items}', odtData.warnings.join(', '));
+    showToast(warnMsg);
+  } else if (opts.showLoadedToast) {
+    showToast(t('deOdtLoadedNotice') || 'ODT loaded. Edits can be saved directly back to .odt.');
+  }
+}
+
+async function deBuildOdtExportPayload(overrides = {}) {
+  deSyncPageLayoutFromControls();
+  deSyncCssEditorWithLayout(true);
+  const markdown = mdEditor.getValue();
+  const blocks = deBuildExportBlocksFromHtml(markdown);
+  const [cssStyles, images] = await Promise.all([
+    Promise.resolve(extractDocxStylesFromCss(cssEditor ? cssEditor.getValue() : '')),
+    collectDocxImages(markdown)
+  ]);
+  return Object.assign({
+    markdown,
+    blocks,
+    styles: cssStyles,
+    defaultName: currentDocName || 'document',
+    fontFamily: cssStyles.fontFamily || pageLayout.fontFamily,
+    fontSize: cssStyles.fontSize || pageLayout.fontSize,
+    color: cssStyles.color || null,
+    lineHeight: cssStyles.lineHeight || null,
+    margins: pageLayout.margins,
+    size: pageLayout.size,
+    customW: pageLayout.customW,
+    customH: pageLayout.customH,
+    orientation: pageLayout.orientation,
+    imageWidth: pageLayout.imageWidth || 'auto',
+    pageNumbers: !!pageLayout.pageNumbers,
+    pageNumbersPos: pageLayout.pageNumbersPos || 'center',
+    footer: !!pageLayout.footer,
+    footerText: pageLayout.footerText || '',
+    footerAlign: pageLayout.footerAlign || 'center',
+    images
+  }, overrides);
+}
+
 async function refreshDocList() {
   if (!window.Desktop || !Desktop.isElectron()) return [];
   try {
-    const r = await Desktop.listByPath('docEditorDocs', '', { extensions: ['.md', '.html', '.typ'] });
+    const r = await Desktop.listByPath('docEditorDocs', '', { extensions: ['.md', '.html', '.typ', '.odt'] });
     if (!r || !r.ok || !Array.isArray(r.files)) return [];
     return r.files.filter(f => {
       const rp = f.relativePath || '';
       if (rp.startsWith('history/')) return false;
       const parts = rp.split('/');
       if (parts.length === 1) return true; // flat doc
-      if (parts.length === 2) return parts[1] === parts[0] + '.md' || parts[1] === parts[0] + '.html' || parts[1] === parts[0] + '.typ'; // my-doc/my-doc.* only
+      if (parts.length === 2) return parts[1] === parts[0] + '.md' || parts[1] === parts[0] + '.html' || parts[1] === parts[0] + '.typ' || parts[1] === parts[0] + '.odt';
       return false;
     });
   } catch (e) { return []; }
@@ -550,7 +625,7 @@ async function openDocModal() {
     title: t('skmDeOpen') || 'Open document',
     target: 'docEditorDocs',
     currentPath: currentDocSubdir || '',
-    extensions: ['.md', '.html', '.typ'],
+    extensions: ['.md', '.html', '.typ', '.odt'],
     bundleMode: false,
     displayNameFn: deDocBrowserDisplayName,
     rootLabel: t('deFileBrowserDocumentsRoot') || 'Documents',
@@ -605,35 +680,32 @@ async function openFromDisk() {
       showToast('Could not open ODT: ' + ((odtData && odtData.error) || 'unknown error'), true);
       return;
     }
-    mdEditor.setValue(odtData.markdown || '');
-    currentDocName = r.name;
-    currentDocSubdir = null;
-    currentEditTarget = null;
-    currentEditRelPath = null;
-    currentDocStoredInDocs = false;
-    currentOpenedDiskPath = r.path || null;
-    currentDocType = 'md';
-    docModified = false;
-    updateDocIndicator();
-    const typeBtn = document.getElementById('btn-doc-type');
-    if (typeBtn) {
-      typeBtn.textContent = 'ODT';
-      typeBtn.classList.remove('html-mode', 'typ-mode');
+    await deApplyLoadedOdt(odtData, {
+      name: r.name,
+      diskPath: r.path || null,
+      showLoadedToast: true
+    });
+    return;
+  }
+  if (ext === 'ods' || ext === 'xlsx' || ext === 'xls' || ext === 'csv') {
+    try {
+      const binRes = await Desktop.readDiskFile(r.path, { encoding: 'base64' });
+      if (!binRes || !binRes.ok || !binRes.content) {
+        showToast((t('deOpenFromDiskError') || 'Could not read file: ') + ((binRes && binRes.error) || r.name), true);
+        return;
+      }
+      const rawBin = atob(binRes.content);
+      const bytes = new Uint8Array(rawBin.length);
+      for (let i = 0; i < rawBin.length; i++) bytes[i] = rawBin.charCodeAt(i);
+      const fakeFile = new File([bytes], r.name);
+      if (typeof deImportSpreadsheetFile === 'function') {
+        await deImportSpreadsheetFile(fakeFile);
+      } else {
+        showToast(t('deSpreadsheetImportUnavailable') || 'Spreadsheet importer is not available.', true);
+      }
+    } catch (spErr) {
+      showToast((t('deOpenFromDiskError') || 'Could not read file: ') + (spErr && spErr.message ? spErr.message : String(spErr)), true);
     }
-    if (mdEditor) monaco.editor.setModelLanguage(mdEditor.getModel(), 'markdown');
-    deUpdateViewSwitcherState();
-    currentDocMeta = {};
-    if (odtData.layout) {
-      if (odtData.layout.size) pageLayout.size = odtData.layout.size;
-      if (odtData.layout.orientation) pageLayout.orientation = odtData.layout.orientation;
-      if (odtData.layout.margins) pageLayout.margins = Object.assign({}, pageLayout.margins, odtData.layout.margins);
-      if (odtData.layout.fontFamily) pageLayout.fontFamily = odtData.layout.fontFamily;
-      if (odtData.layout.fontSize) pageLayout.fontSize = odtData.layout.fontSize;
-      syncPopupToState && syncPopupToState();
-      applyPageLayoutToPreview && applyPageLayoutToPreview();
-    }
-    renderPreview();
-    showToast(t('deOdtLoadedNotice') || 'ODT loaded. Edits can be saved directly back to .odt.');
     return;
   }
   const diskDocType = ext === 'typ' ? 'typ' : (ext === 'html' ? 'html' : 'md');
@@ -721,6 +793,25 @@ async function loadDoc(relativePath) {
           return;
         }
       } catch (_) {}
+    }
+
+    if (normRel.toLowerCase().endsWith('.odt')) {
+      showToast(t('deOpeningOdt') || 'Loading and converting ODT document…');
+      const odtData = await Desktop.readOdtFile({ target: 'docEditorDocs', relativePath: normRel });
+      if (odtData && odtData.ok) {
+        hideModal('file-modal');
+        await deApplyLoadedOdt(odtData, {
+          name: deBasename(normRel),
+          subdir: deDirname(normRel) || null,
+          target: 'docEditorDocs',
+          relPath: normRel,
+          storedInDocs: true,
+          showLoadedToast: true
+        });
+      } else {
+        showToast('Could not open ODT: ' + ((odtData && odtData.error) || normRel), true);
+      }
+      return;
     }
 
     const r = await Desktop.readByPath('docEditorDocs', normRel);
@@ -827,7 +918,9 @@ async function openFromQueryParams(forcedParams) {
     } catch (e) {}
   }
 
-  if (target || relPath) {
+  if (absPath && String(absPath).toLowerCase().endsWith('.odt') && !target && !relPath) {
+    await loadExternalDocByAbsPath(absPath);
+  } else if (target || relPath) {
     if (!target) target = 'docEditorDocs';
     let normRel = String(relPath || '').replace(/\\/g, '/').trim().replace(/^\/+/, '');
     if (target === 'docEditorDocs') {
@@ -876,37 +969,15 @@ async function loadExternalDocByAbsPath(absPath) {
     if (String(absPath).toLowerCase().endsWith('.odt')) {
       const odtData = await Desktop.readOdtFile(absPath);
       if (odtData && odtData.ok) {
-        mdEditor.setValue(odtData.markdown || '');
-        const filename = odtData.name || String(absPath).split(/[\\/]/).pop();
-        currentDocName = filename;
-        currentDocSubdir = null;
-        currentEditTarget = null;
-        currentEditRelPath = null;
-        currentDocStoredInDocs = false;
-        currentOpenedDiskPath = absPath;
-        currentDocType = 'md';
-        docModified = false;
-        updateDocIndicator();
-        const typeBtn2 = document.getElementById('btn-doc-type');
-        if (typeBtn2) {
-          typeBtn2.textContent = 'ODT';
-          typeBtn2.classList.remove('html-mode', 'typ-mode');
-        }
-        if (mdEditor) monaco.editor.setModelLanguage(mdEditor.getModel(), 'markdown');
-        deUpdateViewSwitcherState();
-        currentDocMeta = {};
-        if (odtData.layout) {
-          if (odtData.layout.size) pageLayout.size = odtData.layout.size;
-          if (odtData.layout.orientation) pageLayout.orientation = odtData.layout.orientation;
-          if (odtData.layout.margins) pageLayout.margins = Object.assign({}, pageLayout.margins, odtData.layout.margins);
-          if (odtData.layout.fontFamily) pageLayout.fontFamily = odtData.layout.fontFamily;
-          if (odtData.layout.fontSize) pageLayout.fontSize = odtData.layout.fontSize;
-          syncPopupToState && syncPopupToState();
-          applyPageLayoutToPreview && applyPageLayoutToPreview();
-        }
-        renderPreview();
+        await deApplyLoadedOdt(odtData, {
+          name: odtData.name || String(absPath).split(/[\\/]/).pop(),
+          diskPath: absPath,
+          showLoadedToast: true
+        });
         return;
       }
+      showToast('Could not open ODT: ' + ((odtData && odtData.error) || absPath), true);
+      return;
     }
     const r = await Desktop.readDiskFile(absPath);
     if (r && r.ok) {
@@ -976,6 +1047,25 @@ async function loadExternalDoc(target, relPath) {
       } catch (_) {}
     }
 
+    if (normRel.toLowerCase().endsWith('.odt')) {
+      showToast(t('deOpeningOdt') || 'Loading and converting ODT document…');
+      const odtData = await Desktop.readOdtFile({ target: effectiveTarget, relativePath: normRel });
+      if (odtData && odtData.ok) {
+        const lastSlash = normRel.lastIndexOf('/');
+        await deApplyLoadedOdt(odtData, {
+          name: lastSlash >= 0 ? normRel.slice(lastSlash + 1) : normRel,
+          subdir: lastSlash >= 0 ? normRel.slice(0, lastSlash) : null,
+          target: effectiveTarget,
+          relPath: normRel,
+          storedInDocs: effectiveTarget === 'docEditorDocs',
+          showLoadedToast: true
+        });
+      } else {
+        showToast('Could not open ODT from ' + effectiveTarget + ': ' + ((odtData && odtData.error) || normRel), true);
+      }
+      return;
+    }
+
     const r = await Desktop.readByPath(effectiveTarget, normRel);
     if (r && r.ok) {
       const inlineState = deExtractStyleBlocks(r.content || '');
@@ -1014,12 +1104,30 @@ async function loadExternalDoc(target, relPath) {
 async function saveExternalDoc() {
   if (docSaveInProgress) return;
   docSaveInProgress = true;
-  const content = deBuildPersistedCurrentDocContent();
   const relPath = currentEditRelPath;
   const lastSlash = relPath.lastIndexOf('/');
   const filename = lastSlash >= 0 ? relPath.slice(lastSlash + 1) : relPath;
   const subdir = lastSlash >= 0 ? relPath.slice(0, lastSlash) : null;
   try {
+    if (relPath && relPath.toLowerCase().endsWith('.odt')) {
+      showToast(t('deSavingOdt') || 'Saving ODT…');
+      const payload = await deBuildOdtExportPayload({
+        target: currentEditTarget,
+        relativePath: relPath,
+        defaultName: filename
+      });
+      const r = await Desktop.exportOdt(payload);
+      if (r && r.ok) {
+        cssModified = false; scriptModified = false;
+        docModified = false;
+        updateDocIndicator();
+        showToast('Saved: ' + filename);
+      } else {
+        showToast('Save failed: ' + ((r && r.error) || ''), true);
+      }
+      return;
+    }
+    const content = deBuildPersistedCurrentDocContent();
     const r = await Desktop.saveText(currentEditTarget, filename, content, subdir);
     if (r && r.ok) {
       cssModified = false; scriptModified = false;
@@ -1038,19 +1146,12 @@ async function saveDiskDoc() {
   docSaveInProgress = true;
   try {
     if (currentOpenedDiskPath && currentOpenedDiskPath.toLowerCase().endsWith('.odt')) {
-      deSyncPageLayoutFromControls();
       showToast(t('deSavingOdt') || 'Saving ODT…');
-      const markdown = mdEditor.getValue();
-      const r = await Desktop.exportOdt({
-        markdown,
+      const payload = await deBuildOdtExportPayload({
         targetPath: currentOpenedDiskPath,
-        defaultName: currentDocName || 'document',
-        fontFamily: pageLayout.fontFamily,
-        fontSize: pageLayout.fontSize,
-        margins: pageLayout.margins,
-        size: pageLayout.size,
-        orientation: pageLayout.orientation
+        defaultName: currentDocName || 'document'
       });
+      const r = await Desktop.exportOdt(payload);
       if (r && r.ok) {
         cssModified = false; scriptModified = false;
         docModified = false;
@@ -1096,7 +1197,7 @@ async function saveDoc() {
       title: t('deFileBrowserSaveDocument') || 'Save document',
       target: 'docEditorDocs',
       currentPath: currentDocSubdir || '',
-      extensions: ['.md', '.html', '.typ'],
+      extensions: ['.md', '.html', '.typ', '.odt'],
       bundleMode: false,
       displayNameFn: deDocBrowserDisplayName,
       rootLabel: t('deFileBrowserDocumentsRoot') || 'Documents',
@@ -1121,7 +1222,7 @@ async function saveDocAs() {
     title: t('deFileBrowserSaveDocumentAs') || 'Save document as',
     target: 'docEditorDocs',
     currentPath: currentDocSubdir || '',
-    extensions: ['.md', '.html', '.typ'],
+    extensions: ['.md', '.html', '.typ', '.odt'],
     bundleMode: false,
     displayNameFn: deDocBrowserDisplayName,
     rootLabel: t('deFileBrowserDocumentsRoot') || 'Documents',
@@ -1826,7 +1927,7 @@ async function openTemplateModal() {
     title: t('deFileBrowserTemplatesTitle') || 'Templates',
     target: 'docEditorTemplates',
     currentPath: '',
-    extensions: ['.md', '.html', '.typ'],
+    extensions: ['.md', '.html', '.typ', '.odt'],
     bundleMode: false,
     displayNameFn: deTemplateBrowserDisplayName,
     rootLabel: t('deFileBrowserTemplatesRoot') || 'Templates',
@@ -1892,7 +1993,7 @@ async function saveAsTemplate() {
     title: t('deFileBrowserSaveTemplate') || 'Save as template',
     target: 'docEditorTemplates',
     currentPath: '',
-    extensions: ['.md', '.html', '.typ'],
+    extensions: ['.md', '.html', '.typ', '.odt'],
     bundleMode: false,
     displayNameFn: deTemplateBrowserDisplayName,
     rootLabel: t('deFileBrowserTemplatesRoot') || 'Templates',
@@ -3119,37 +3220,9 @@ async function exportOdt() {
     showToast(t('deOdtRequiresElectron') || 'ODT export requires the Electron desktop app.', true);
     return;
   }
-  deSyncPageLayoutFromControls();
-  deSyncCssEditorWithLayout(true);
   showToast(t('dePreparingOdt') || 'Preparing ODT…');
-  const markdown = mdEditor.getValue();
-  const blocks = deBuildExportBlocksFromHtml(markdown);
-  const [cssStyles, images] = await Promise.all([
-    Promise.resolve(extractDocxStylesFromCss(cssEditor ? cssEditor.getValue() : '')),
-    collectDocxImages(markdown)
-  ]);
-  const result = await Desktop.exportOdt({
-    markdown,
-    blocks,
-    styles: cssStyles,
-    defaultName: currentDocName || 'document',
-    fontFamily: cssStyles.fontFamily || pageLayout.fontFamily,
-    fontSize: cssStyles.fontSize || pageLayout.fontSize,
-    color: cssStyles.color || null,
-    lineHeight: cssStyles.lineHeight || null,
-    margins: pageLayout.margins,
-    size: pageLayout.size,
-    customW: pageLayout.customW,
-    customH: pageLayout.customH,
-    orientation: pageLayout.orientation,
-    imageWidth: pageLayout.imageWidth || 'auto',
-    pageNumbers: !!pageLayout.pageNumbers,
-    pageNumbersPos: pageLayout.pageNumbersPos || 'center',
-    footer: !!pageLayout.footer,
-    footerText: pageLayout.footerText || '',
-    footerAlign: pageLayout.footerAlign || 'center',
-    images
-  });
+  const payload = await deBuildOdtExportPayload();
+  const result = await Desktop.exportOdt(payload);
   if (result && result.ok) {
     showToast(t('deOdtExported') || 'ODT exported successfully');
     if (window.showExportSuccessPopup && result.path) {
@@ -4280,7 +4353,22 @@ function deExecCmd(cmd, value = null) {
   if (pc && currentViewMode === 'wysiwyg') {
     pc.focus();
   }
-  document.execCommand(cmd, false, value);
+  const wyCmdMap = {
+    strikeThrough: 'strike',
+    justifyLeft: 'alignLeft',
+    justifyCenter: 'alignCenter',
+    justifyRight: 'alignRight',
+    justifyFull: 'alignJustify',
+    insertUnorderedList: 'ul',
+    insertOrderedList: 'ol'
+  };
+  if (window.WysiwygModules && window.WysiwygModules.visual && pc && wyCmdMap[cmd]) {
+    window.WysiwygModules.visual.execVisualCommand(pc, wyCmdMap[cmd], value);
+  } else if (window.WysiwygModules && window.WysiwygModules.visual && pc && (cmd === 'indent' || cmd === 'outdent' || cmd === 'bold' || cmd === 'italic' || cmd === 'underline' || cmd === 'undo' || cmd === 'redo')) {
+    window.WysiwygModules.visual.execVisualCommand(pc, cmd, value);
+  } else {
+    document.execCommand(cmd, false, value);
+  }
   if (currentViewMode === 'wysiwyg') {
     docModified = true;
     updateDocIndicator();
@@ -4385,6 +4473,26 @@ function initWysiwygListeners() {
   bindBtn('tb-align-justify', () => deExecCmd('justifyFull'));
   bindBtn('tb-list-ul', () => deExecCmd('insertUnorderedList'));
   bindBtn('tb-list-ol', () => deExecCmd('insertOrderedList'));
+  const listStyleBtn = document.getElementById('tb-list-style');
+  if (listStyleBtn) {
+    listStyleBtn.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      const pc = document.getElementById('preview-content');
+      if (window.WysiwygModules && window.WysiwygModules.inserts && window.WysiwygModules.visual && pc) {
+        window.WysiwygModules.inserts.openListStylePopover(listStyleBtn, (style) => {
+          window.WysiwygModules.visual.execVisualCommand(pc, 'listStyle', style);
+          if (currentViewMode === 'wysiwyg') {
+            docModified = true;
+            updateDocIndicator();
+            if (wysiwygSyncTimer) clearTimeout(wysiwygSyncTimer);
+            wysiwygSyncTimer = setTimeout(deSyncWysiwygToEditor, 250);
+          }
+        });
+      }
+    });
+  }
+  bindBtn('tb-outdent', () => deExecCmd('outdent'));
+  bindBtn('tb-indent', () => deExecCmd('indent'));
   bindBtn('tb-insert-table', () => insertTable(3, 3));
   bindBtn('tb-insert-img', () => document.getElementById('image-file-input').click());
   bindBtn('tb-insert-pagebreak', () => deInsertPageBreakAtCursor());

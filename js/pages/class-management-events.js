@@ -2814,6 +2814,14 @@
         }
       });
     })();
+
+    if (window.WysiwygHelper && typeof window.WysiwygHelper.bindContainer === 'function') {
+      window.WysiwygHelper.bindContainer(document.body, {
+        selector: '#comment-textarea, textarea.cm-role-textarea, #new-role-explanation, textarea.badge-editor-meaning',
+        floating: true,
+        defaultOptions: { preset: 'minimal', syntax: 'mixed', mode: 'floating', tabIndents: false }
+      });
+    }
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', bindEvents);

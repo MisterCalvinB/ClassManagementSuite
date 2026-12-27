@@ -11098,4 +11098,24 @@
           if (typeof dragCopyCancel === 'function') dragCopyCancel();
         }
       });
+
+      if (window.WysiwygHelper) {
+        var entryNotes = document.getElementById('e-notes');
+        if (entryNotes && typeof window.WysiwygHelper.attach === 'function') {
+          window.WysiwygHelper.attach(entryNotes, {
+            preset: 'report',
+            syntax: 'markdown',
+            mode: 'both',
+            compact: true,
+            remove: ['table', 'preview']
+          });
+        }
+        if (typeof window.WysiwygHelper.bindContainer === 'function') {
+          window.WysiwygHelper.bindContainer(document.body, {
+            selector: '#td-text, textarea.field-textarea:not(#e-notes)',
+            floating: true,
+            defaultOptions: { preset: 'minimal', syntax: 'mixed', mode: 'floating', tabIndents: false }
+          });
+        }
+      }
     })();

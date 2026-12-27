@@ -563,6 +563,26 @@
       el.addEventListener('change', handler);
     })();
     (function () {
+      var el = document.querySelector('[data-tcev-crit-total]');
+      if (!el) return;
+      var handler = function () {
+        if (typeof window.tcToggleCriteriaCountInTotal === 'function') {
+          window.tcToggleCriteriaCountInTotal(this.checked);
+        }
+      };
+      el.addEventListener('change', handler);
+    })();
+    (function () {
+      var el = document.querySelector('[data-tcev-crit-detach]');
+      if (!el) return;
+      var handler = function () {
+        if (typeof window.tcDetachGlobalCriteriaToBlock === 'function') {
+          window.tcDetachGlobalCriteriaToBlock();
+        }
+      };
+      el.addEventListener('click', handler);
+    })();
+    (function () {
       var el = document.querySelector('[data-tcev-93]');
       if (!el) return;
       var handler = function (event) { tcRemoveAllTestCriteria() };
@@ -710,6 +730,12 @@
       var el = document.querySelector('[data-tcev-117]');
       if (!el) return;
       var handler = function (event) { tcAddSectionBlockToExam('section_lines') };
+      el.addEventListener('click', handler);
+    })();
+    (function () {
+      var el = document.querySelector('[data-tcev-checklist]');
+      if (!el) return;
+      var handler = function (event) { tcAddSectionBlockToExam('section_checklist') };
       el.addEventListener('click', handler);
     })();
     (function () {
@@ -1991,6 +2017,26 @@
       el.addEventListener('click', handler);
     })();
     (function () {
+      var el = document.querySelector('[data-tcev-ubh-bullet]');
+      if (!el) return;
+      el.addEventListener('change', function () {
+        if (this.value && typeof window.tcUbhListStyle === 'function') {
+          window.tcUbhListStyle('ul', this.value);
+          this.value = '';
+        }
+      });
+    })();
+    (function () {
+      var el = document.querySelector('[data-tcev-ubh-number]');
+      if (!el) return;
+      el.addEventListener('change', function () {
+        if (this.value && typeof window.tcUbhListStyle === 'function') {
+          window.tcUbhListStyle('ol', this.value);
+          this.value = '';
+        }
+      });
+    })();
+    (function () {
       var el = document.querySelector('[data-tcev-330]');
       if (!el) return;
       var handler = function (event) { tcUbhExec('insertUnorderedList') };
@@ -2838,15 +2884,45 @@
     })();
 
     document.addEventListener('contextmenu', function (e) {
+      var tbCard = e.target.closest('#testBankList .drawer-item-card[data-tb-id]');
+      if (tbCard) {
+        var tbId = tbCard.getAttribute('data-tb-id');
+        if (tbId && typeof window.tcOpenTestBankContextMenu === 'function') {
+          e.preventDefault();
+          window.tcOpenTestBankContextMenu(e.clientX, e.clientY, tbId);
+          return;
+        }
+      }
       var list = document.getElementById('exerciseCardsList');
       if (!list || !list.contains(e.target)) return;
       if (e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      var compChip = e.target.closest('.tc-comp-chip');
+      if (compChip) {
+        var cExId = compChip.getAttribute('data-ex-id');
+        var cKey = compChip.getAttribute('data-comp-key');
+        var cIdx = parseInt(compChip.getAttribute('data-comp-idx'), 10);
+        var cActive = compChip.getAttribute('data-comp-active') === '1';
+        if (cExId && cKey && !isNaN(cIdx) && typeof window.tcOpenComponentContextMenu === 'function') {
+          e.preventDefault();
+          window.tcOpenComponentContextMenu(e.clientX, e.clientY, cExId, cKey, cIdx, cActive);
+          return;
+        }
+      }
+      var lbItem = e.target.closest('.tc-ex-lineblock-item');
+      if (lbItem) {
+        var lbExId = lbItem.getAttribute('data-ex-id');
+        var lbIdx = parseInt(lbItem.getAttribute('data-lb-idx'), 10);
+        if (lbExId && !isNaN(lbIdx) && typeof window.tcOpenLineBlockContextMenu === 'function') {
+          e.preventDefault();
+          window.tcOpenLineBlockContextMenu(e.clientX, e.clientY, lbExId, lbIdx);
+          return;
+        }
+      }
       var card = e.target.closest('.exercise-card-item');
       if (!card) return;
       var exId = card.getAttribute('data-id');
       var idx = parseInt(card.getAttribute('data-index'), 10);
       if (!exId || isNaN(idx)) return;
-      if (card.className.indexOf('section-card-') !== -1) return;
       e.preventDefault();
       if (typeof window.tcOpenExerciseContextMenu === 'function') {
         window.tcOpenExerciseContextMenu(e.clientX, e.clientY, exId, idx);
@@ -2859,17 +2935,86 @@
         var act = ctxBtn.getAttribute('data-tc-ctx-action');
         var exId = ctxBtn.getAttribute('data-tc-id');
         var idx = parseInt(ctxBtn.getAttribute('data-tc-idx'), 10);
+        var lbIdx = parseInt(ctxBtn.getAttribute('data-tc-lb-idx'), 10);
+        var compKey = ctxBtn.getAttribute('data-tc-comp-key');
+        var compIdx = parseInt(ctxBtn.getAttribute('data-tc-comp-idx'), 10);
+        var compActive = ctxBtn.getAttribute('data-tc-comp-active') === '1';
+        var ex = (window.currentTest && Array.isArray(window.currentTest.exercises)) ? window.currentTest.exercises.find(function (item) { return item.id === exId; }) : null;
         if (typeof window.tcCloseExerciseContextMenu === 'function') window.tcCloseExerciseContextMenu();
         if (act === 'ai-fill-ex' && exId && typeof window.tcOpenAiForExercise === 'function') {
           window.tcOpenAiForExercise(exId);
+        } else if (act === 'toggle-settings' && exId && typeof window.tcToggleExerciseOptions === 'function') {
+          window.tcToggleExerciseOptions(exId);
+        } else if (act === 'edit-margins' && exId && typeof window.tcOpenExerciseStyleModal === 'function') {
+          window.tcOpenExerciseStyleModal(exId);
+        } else if (act === 'layout-modal' && ex) {
+          if (ex.type === 'section_criteria' && typeof window.tcOpenRubricLayoutModal === 'function') window.tcOpenRubricLayoutModal(ex.id);
+          else if (ex.type === 'section_competences' && typeof window.tcOpenCompetenceLayoutModal === 'function') window.tcOpenCompetenceLayoutModal(ex.id);
+          else if (ex.type === 'section_grading_scale' && typeof window.tcOpenScaleLayoutModal === 'function') window.tcOpenScaleLayoutModal(ex.id);
+        } else if (act === 'edit-html' && exId && typeof window.tcOpenBlockHtmlEditor === 'function') {
+          window.tcOpenBlockHtmlEditor(exId);
+        } else if (act === 'toggle-pagebreak' && ex && typeof window.tcUpdateExField === 'function') {
+          window.tcUpdateExField(exId, 'forcePageBreak', !ex.forcePageBreak);
+          if (typeof renderExerciseCards === 'function') renderExerciseCards();
+        } else if (act === 'toggle-border' && ex && typeof window.tcToggleExNoBorder === 'function') {
+          var isHidden = !!(ex.exportStyle && ex.exportStyle.cardBorderStyle === 'none');
+          window.tcToggleExNoBorder(exId, !isHidden);
+          if (typeof renderExerciseCards === 'function') renderExerciseCards();
+        } else if (act === 'toggle-prefix' && ex && typeof window.tcUpdateExField === 'function') {
+          window.tcUpdateExField(exId, 'hideExercisePrefix', !ex.hideExercisePrefix);
+          if (typeof renderExerciseCards === 'function') renderExerciseCards();
+        } else if (act === 'toggle-autosave' && ex && typeof window.tcToggleExAutoSave === 'function') {
+          window.tcToggleExAutoSave(exId, !(ex.autoSaveToDb === true));
+        } else if (act === 'add-lineblock' && exId && typeof window.tcAddExLineBlock === 'function') {
+          window.tcAddExLineBlock(exId);
+        } else if (act === 'attach-rubric' && exId && typeof window.tcAttachCriteriaToEx === 'function') {
+          window.tcAttachCriteriaToEx(exId);
+        } else if (act === 'attach-comp' && exId && typeof window.tcAttachCompetenceToEx === 'function') {
+          window.tcAttachCompetenceToEx(exId);
+        } else if (act === 'attach-scale' && exId && typeof window.tcAttachScaleToEx === 'function') {
+          window.tcAttachScaleToEx(exId);
+        } else if (act === 'save-bank' && exId && typeof window.tcSaveBlockToDb === 'function') {
+          window.tcSaveBlockToDb(exId);
+        } else if (act === 'move-top' && !isNaN(idx) && typeof window.tcMoveExerciseTo === 'function') {
+          window.tcMoveExerciseTo(idx, 0);
         } else if (act === 'move-up' && !isNaN(idx) && typeof tcMoveExercise === 'function') {
           tcMoveExercise(idx, -1);
         } else if (act === 'move-down' && !isNaN(idx) && typeof tcMoveExercise === 'function') {
           tcMoveExercise(idx, 1);
+        } else if (act === 'move-bottom' && !isNaN(idx) && typeof window.tcMoveExerciseTo === 'function') {
+          var lastIdx = (window.currentTest && Array.isArray(window.currentTest.exercises)) ? window.currentTest.exercises.length - 1 : idx;
+          window.tcMoveExerciseTo(idx, lastIdx);
         } else if (act === 'dup-ex' && exId && typeof tcDuplicateExercise === 'function') {
           tcDuplicateExercise(exId);
         } else if (act === 'del-ex' && exId && typeof tcDeleteExercise === 'function') {
           tcDeleteExercise(exId);
+        } else if (act === 'lb-toggle-numbers' && ex && Array.isArray(ex.lineBlocks) && ex.lineBlocks[lbIdx] && typeof window.tcUpdateExLineBlock === 'function') {
+          window.tcUpdateExLineBlock(exId, lbIdx, 'numberedLines', !ex.lineBlocks[lbIdx].numberedLines);
+          if (typeof renderExerciseCards === 'function') renderExerciseCards();
+        } else if (act === 'lb-move-up' && exId && !isNaN(lbIdx) && typeof window.tcMoveExLineBlock === 'function') {
+          window.tcMoveExLineBlock(exId, lbIdx, -1);
+        } else if (act === 'lb-move-down' && exId && !isNaN(lbIdx) && typeof window.tcMoveExLineBlock === 'function') {
+          window.tcMoveExLineBlock(exId, lbIdx, 1);
+        } else if (act === 'lb-del' && exId && !isNaN(lbIdx) && typeof window.tcDeleteExLineBlock === 'function') {
+          window.tcDeleteExLineBlock(exId, lbIdx);
+        } else if (act === 'comp-toggle' && exId && compKey && typeof window.tcToggleExerciseComponent === 'function') {
+          window.tcToggleExerciseComponent(exId, compKey, !compActive);
+        } else if (act === 'comp-opts' && exId && compKey && typeof window.tcToggleCompSubOpts === 'function') {
+          window.tcToggleCompSubOpts(exId, compKey);
+        } else if (act === 'comp-move-up' && exId && !isNaN(compIdx) && typeof window.tcMoveExerciseComponent === 'function') {
+          window.tcMoveExerciseComponent(exId, compIdx, -1);
+        } else if (act === 'comp-move-down' && exId && !isNaN(compIdx) && typeof window.tcMoveExerciseComponent === 'function') {
+          window.tcMoveExerciseComponent(exId, compIdx, 1);
+        } else if (act === 'tb-insert' && exId && typeof window.tcInsertDbExercise === 'function') {
+          window.tcInsertDbExercise(exId);
+        } else if (act === 'tb-rename' && exId && typeof window.tcRenameDbExercise === 'function') {
+          window.tcRenameDbExercise(exId);
+        } else if (act === 'tb-edit-note' && exId && typeof window.tcEditDbExerciseDesc === 'function') {
+          window.tcEditDbExerciseDesc(exId);
+        } else if (act === 'tb-dup' && exId && typeof window.tcDuplicateDbExercise === 'function') {
+          window.tcDuplicateDbExercise(exId);
+        } else if (act === 'tb-del' && exId && typeof window.tcDeleteDbExercise === 'function') {
+          window.tcDeleteDbExercise(exId);
         }
         return;
       }

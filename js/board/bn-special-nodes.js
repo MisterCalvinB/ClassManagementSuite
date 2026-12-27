@@ -5314,6 +5314,7 @@
           const _savedEmojiDot = node.el.querySelector('.con-emoji-dot');
           const _savedPresetBtn = node.el.querySelector('.con-node-preset-btn');
           const _savedNoteBtn = node.el.querySelector('.con-node-note-btn');
+          const _savedTranslateBtn = node.el.querySelector('.con-node-translate-btn');
           const _savedStarBtn = node.el.querySelector('.con-node-star-btn');
           const _savedCompBadge = node.el.querySelector('.con-node-comp-badge');
           node.el.innerHTML = randomHtml;
@@ -5321,6 +5322,7 @@
           if (_savedEmojiDot) node.el.appendChild(_savedEmojiDot);
           if (_savedPresetBtn) node.el.appendChild(_savedPresetBtn);
           if (_savedNoteBtn) node.el.appendChild(_savedNoteBtn);
+          if (_savedTranslateBtn) node.el.appendChild(_savedTranslateBtn);
           if (_savedStarBtn) node.el.appendChild(_savedStarBtn);
           if (typeof conUpdateNodeNoteButton === 'function') conUpdateNodeNoteButton(node);
           if (typeof conUpdateNodeCompetenceBadge === 'function') {
@@ -5409,6 +5411,7 @@
           const _savedEmojiDot = node.el.querySelector('.con-emoji-dot');
           const _savedPresetBtn = node.el.querySelector('.con-node-preset-btn');
           const _savedNoteBtn = node.el.querySelector('.con-node-note-btn');
+          const _savedTranslateBtn = node.el.querySelector('.con-node-translate-btn');
           const _savedStarBtn = node.el.querySelector('.con-node-star-btn');
           const _savedCompBadge = node.el.querySelector('.con-node-comp-badge');
           node.el.innerHTML = soundHtml;
@@ -5416,6 +5419,7 @@
           if (_savedEmojiDot) node.el.appendChild(_savedEmojiDot);
           if (_savedPresetBtn) node.el.appendChild(_savedPresetBtn);
           if (_savedNoteBtn) node.el.appendChild(_savedNoteBtn);
+          if (_savedTranslateBtn) node.el.appendChild(_savedTranslateBtn);
           if (_savedStarBtn) node.el.appendChild(_savedStarBtn);
           if (typeof conUpdateNodeNoteButton === 'function') conUpdateNodeNoteButton(node);
           if (typeof conUpdateNodeCompetenceBadge === 'function') {
@@ -5470,6 +5474,7 @@
           const _savedEmojiDot = node.el.querySelector('.con-emoji-dot');
           const _savedPresetBtn = node.el.querySelector('.con-node-preset-btn');
           const _savedNoteBtn = node.el.querySelector('.con-node-note-btn');
+          const _savedTranslateBtn = node.el.querySelector('.con-node-translate-btn');
           const _savedStarBtn = node.el.querySelector('.con-node-star-btn');
           const _savedCompBadge = node.el.querySelector('.con-node-comp-badge');
           node.el.innerHTML = linkHtml;
@@ -5477,6 +5482,7 @@
           if (_savedEmojiDot) node.el.appendChild(_savedEmojiDot);
           if (_savedPresetBtn) node.el.appendChild(_savedPresetBtn);
           if (_savedNoteBtn) node.el.appendChild(_savedNoteBtn);
+          if (_savedTranslateBtn) node.el.appendChild(_savedTranslateBtn);
           if (_savedStarBtn) node.el.appendChild(_savedStarBtn);
           if (typeof conUpdateNodeNoteButton === 'function') conUpdateNodeNoteButton(node);
           if (typeof conUpdateNodeCompetenceBadge === 'function') {
@@ -5587,6 +5593,7 @@
         const _savedEmojiDot = el.querySelector('.con-emoji-dot');
         const _savedPresetBtn = el.querySelector('.con-node-preset-btn');
         const _savedNoteBtn = el.querySelector('.con-node-note-btn');
+        const _savedTranslateBtn = el.querySelector('.con-node-translate-btn');
         const _savedStarBtn = el.querySelector('.con-node-star-btn');
         const _savedCompBadge = el.querySelector('.con-node-comp-badge');
         const _savedLinksBar = el.querySelector('.con-node-links-bar');
@@ -5595,6 +5602,7 @@
         if (_savedEmojiDot) el.appendChild(_savedEmojiDot);
         if (_savedPresetBtn) el.appendChild(_savedPresetBtn);
         if (_savedNoteBtn) el.appendChild(_savedNoteBtn);
+        if (_savedTranslateBtn) el.appendChild(_savedTranslateBtn);
         if (_savedStarBtn) el.appendChild(_savedStarBtn);
         if (typeof conUpdateNodeNoteButton === 'function') conUpdateNodeNoteButton(node);
         if (typeof conUpdateNodeCompetenceBadge === 'function') {

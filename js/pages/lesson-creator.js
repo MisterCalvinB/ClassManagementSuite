@@ -1643,7 +1643,7 @@
 
       // Body
       html += '  <div class="phase-custom-field-body">';
-      html += '    <textarea class="phase-textarea phase-custom-textarea" id="cfTextarea_' + phaseIndex + '_' + escapeHtml(cfId) + '" rows="2" placeholder="' + escapeHtml(i18n.t('lcCustomFieldContentPlaceholder') || 'Enter content (Markdown or HTML supported)…') + '" style="' + (isPreview ? 'display:none;' : '') + '" data-lc-input="cf-content" data-lc-idx="' + phaseIndex + '" data-lc-cf="' + escapeHtml(cfId) + '">' + escapeHtml(cf.content || '') + '</textarea>';
+      html += '    <textarea class="phase-textarea phase-custom-textarea" id="cfTextarea_' + phaseIndex + '_' + escapeHtml(cfId) + '" rows="2" placeholder="' + escapeHtml(i18n.t('lcCustomFieldContentPlaceholder') || 'Enter content (Markdown or HTML supported)…') + '" style="' + (isPreview ? 'display:none;' : '') + '" data-lc-input="cf-content" data-lc-idx="' + phaseIndex + '" data-lc-cf="' + escapeHtml(cfId) + '" data-wy-syntax="' + escapeHtml(fmt) + '">' + escapeHtml(cf.content || '') + '</textarea>';
       html += '    <div class="phase-custom-preview" id="cfPreview_' + phaseIndex + '_' + escapeHtml(cfId) + '" style="' + (!isPreview ? 'display:none;' : '') + '">' + (rendered || emptyHint) + '</div>';
       html += '  </div>';
 
@@ -1863,6 +1863,25 @@
     });
     if (window.DevFeatures && typeof window.DevFeatures.applyVisibility === 'function') {
       window.DevFeatures.applyVisibility(list);
+    }
+    if (window.WysiwygHelper) {
+      window.WysiwygHelper.bindContainer(list, {
+        selector: 'textarea.phase-textarea:not(.phase-custom-textarea)',
+        floating: true,
+        defaultOptions: { preset: 'minimal', syntax: 'mixed', mode: 'floating' }
+      });
+      list.querySelectorAll('textarea.phase-custom-textarea').forEach(function (ta) {
+        var syn = ta.getAttribute('data-wy-syntax') || 'markdown';
+        if (syn === 'text' || ta.style.display === 'none') return;
+        window.WysiwygHelper.attach(ta, {
+          preset: 'full',
+          remove: ['blank', 'pagebreak', 'preview', 'visualToggle'],
+          syntax: syn === 'html' ? 'html' : 'markdown',
+          mode: 'both',
+          compact: true,
+          tabIndents: true
+        });
+      });
     }
   }
 

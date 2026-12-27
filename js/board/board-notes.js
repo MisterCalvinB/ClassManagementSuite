@@ -190,13 +190,20 @@
     window.conGetNextNoteId = conGetNextNoteId;
 
     let _conNoteCtxData = null; // note data for which wn-ctx-menu is open
-    let _conNoteMirrorSyncTimer = null;
+    const _conNoteMirrorSyncTimers = new Map(); // noteId -> timeoutId
 
-    function conCancelNoteMirrorUpdate() {
-      if (_conNoteMirrorSyncTimer) {
-        clearTimeout(_conNoteMirrorSyncTimer);
-        _conNoteMirrorSyncTimer = null;
+    function conCancelNoteMirrorUpdate(noteIdOrData) {
+      if (noteIdOrData != null) {
+        const key = String(typeof noteIdOrData === 'object' ? noteIdOrData.id : noteIdOrData);
+        const tid = _conNoteMirrorSyncTimers.get(key);
+        if (tid != null) {
+          clearTimeout(tid);
+          _conNoteMirrorSyncTimers.delete(key);
+        }
+        return;
       }
+      _conNoteMirrorSyncTimers.forEach(tid => clearTimeout(tid));
+      _conNoteMirrorSyncTimers.clear();
     }
 
     function _conSendNoteTextMicro(noteData) {
@@ -215,15 +222,18 @@
     }
 
     function conScheduleNoteMirrorUpdate(noteData, editor) {
-      conCancelNoteMirrorUpdate();
-      _conNoteMirrorSyncTimer = setTimeout(() => {
-        _conNoteMirrorSyncTimer = null;
+      if (!noteData || noteData.id == null) return;
+      const key = String(noteData.id);
+      conCancelNoteMirrorUpdate(key);
+      const tid = setTimeout(() => {
+        _conNoteMirrorSyncTimers.delete(key);
         if (noteData && editor) {
           wnSyncNoteDataFromEditor(noteData, editor);
           conNoteAutosize(editor, noteData);
           _conSendNoteTextMicro(noteData);
         }
       }, 100);
+      _conNoteMirrorSyncTimers.set(key, tid);
     }
     window.conScheduleNoteMirrorUpdate = conScheduleNoteMirrorUpdate;
     window.conCancelNoteMirrorUpdate = conCancelNoteMirrorUpdate;
@@ -8374,12 +8384,13 @@
   window.wnGetSelectedTextInsideActiveNote = global.wnGetSelectedTextInsideActiveNote = wnGetSelectedTextInsideActiveNote;
   window.wnOpenDictionaryForNote = global.wnOpenDictionaryForNote = wnOpenDictionaryForNote;
   window.wnCreateNote = global.wnCreateNote = function(text, x, y) { if (typeof conCtxAddNote === 'function') return conCtxAddNote(text, x, y); };
-  window.wnApplyAiContentToNote = global.wnApplyAiContentToNote = function(noteData, text, html, mode) {
+  window.wnApplyAiContentToNote = global.wnApplyAiContentToNote = function(noteData, text, html, mode, opts) {
     if (!noteData) return false;
     const noteEl = typeof wnGetNoteElementById === 'function' ? wnGetNoteElementById(noteData.id) : null;
     const editor = noteEl ? noteEl.querySelector('.wn-note-editor, textarea') : null;
     if (!editor) return false;
-    if (typeof window.conPushUndo === 'function') window.conPushUndo();
+    const options = opts && typeof opts === 'object' ? opts : {};
+    if (!options.skipUndo && typeof window.conPushUndo === 'function') window.conPushUndo();
     const isAppend = mode === 'append';
     if (editor.tagName === 'TEXTAREA') {
       const prev = wnNormalizeNoteText(editor.value || '');
@@ -8392,7 +8403,7 @@
       editor.innerHTML = (isAppend && hasPrevText) ? (prevHtml + '<br><br>' + nextHtml) : nextHtml;
     }
     wnSyncNoteDataFromEditor(noteData, editor);
-    if (typeof conNoteAutosize === 'function') conNoteAutosize(noteEl, editor, noteData);
+    if (typeof conNoteAutosize === 'function') conNoteAutosize(editor, noteData);
     conScheduleNoteMirrorUpdate(noteData, editor);
     if (typeof window.conMarkBoardDirty === 'function') window.conMarkBoardDirty();
     if (window.BoardDynamicTranslate && typeof window.BoardDynamicTranslate.onSourceNoteChanged === 'function') {

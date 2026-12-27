@@ -19,6 +19,7 @@
   <script src="../js/shared/lexical-graph.js"></script>
   <script src="../js/shared/dom-sync.js"></script>
   <script src="../js/shared/dialogs.js"></script>
+  <script src="../js/shared/textarea-autoresize.js"></script>
   <script src="../js/shared/modal-autosave.js"></script>
   <script src="../js/shared/export-lang-service.js"></script>
   <script src="../js/shared/wizard.js"></script>
@@ -37,6 +38,7 @@
   <script src="../js/shared/role-sets-service.js"></script>
   <script src="../js/shared/tag-link-modal.js"></script>
   <link rel="stylesheet" href="../css/tag-link-modal.css">
+  <link rel="stylesheet" href="../css/wysiwyg-helper.css">
   <script src="../js/shared/dev-features.js"></script>
   <script src="../js/shared/slm-concurrent-modal.js"></script>
   <script src="../js/shared/slm-service.js"></script>
@@ -1824,9 +1826,22 @@
           </label>
         </div>
 
-        <div id="qwl-ai-options-wrap" class="mdb-ai-model-row hidden" data-dev-feature="aiDocumentWordbank">
-          <label class="form-lbl mdb-ai-model-lbl" for="qwl-ai-model-select" data-i18n="mdbAiModelAutofillLabel">AI Autofill Model</label>
-          <select id="qwl-ai-model-select" class="mdb-ai-model-select"></select>
+        <div id="qwl-ai-options-wrap" class="qwl-ai-options-wrap hidden" data-dev-feature="aiDocumentWordbank">
+          <div class="mdb-ai-model-row">
+            <label class="form-lbl mdb-ai-model-lbl" for="qwl-ai-model-select" data-i18n="mdbAiModelAutofillLabel">AI Autofill Model</label>
+            <select id="qwl-ai-model-select" class="mdb-ai-model-select"></select>
+          </div>
+          <div class="qwl-ai-fields-box">
+            <div class="qwl-ai-fields-hd">
+              <span class="form-lbl qwl-ai-fields-lbl" data-i18n="mdbQwlAiFieldsLabel">Fields to autofill</span>
+              <div class="qwl-ai-fields-actions">
+                <button type="button" class="btn btn-secondary btn-xs" id="qwl-ai-fields-core-btn" data-i18n="mdbQwlAiFieldsCore">Core</button>
+                <button type="button" class="btn btn-secondary btn-xs" id="qwl-ai-fields-all-btn" data-i18n="mdbQwlAiFieldsAll">All</button>
+                <button type="button" class="btn btn-secondary btn-xs" id="qwl-ai-fields-none-btn" data-i18n="mdbQwlAiFieldsNone">None</button>
+              </div>
+            </div>
+            <div id="qwl-ai-fields-list" class="qwl-ai-fields-list"></div>
+          </div>
         </div>
 
         <div id="qwl-err" class="form-err"></div>
@@ -1843,6 +1858,13 @@
 
   <script src="../js/manage-database/mdb-catalog-meta.js"></script>
   <script src="../js/manage-database/mdb-folders-ui.js"></script>
+  <script src="../js/shared/wysiwyg/wysiwyg-formats.js"></script>
+  <script src="../js/shared/wysiwyg/wysiwyg-preview.js"></script>
+  <script src="../js/shared/wysiwyg/wysiwyg-inserts.js"></script>
+  <script src="../js/shared/wysiwyg/wysiwyg-visual.js"></script>
+  <script src="../js/shared/wysiwyg/wysiwyg-registry.js"></script>
+  <script src="../js/shared/wysiwyg/wysiwyg-toolbar.js"></script>
+  <script src="../js/shared/wysiwyg/wysiwyg-core.js"></script>
   <script src="../js/pages/manage-database.js"></script>
   <script src="../js/shared/epub-yaml-service.js"></script>
   <script src="../js/board/character-network-service.js"></script>

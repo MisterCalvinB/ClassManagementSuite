@@ -15,7 +15,10 @@ window.tcScheduleLivePreviewUpdate = function (delayMs) {
 
 window.tcUpdateBlockBadges = function () {
   if (!currentTest) return;
-  var total = typeof TestCreatorService !== 'undefined' ? TestCreatorService.calculateTotalTestPoints(currentTest) : 0;
+  var breakdown = (typeof TestCreatorService !== 'undefined' && typeof TestCreatorService.getPointsBreakdown === 'function')
+    ? TestCreatorService.getPointsBreakdown(currentTest)
+    : { exercisePts: (typeof TestCreatorService !== 'undefined' ? TestCreatorService.calculateTotalTestPoints(currentTest) : 0), globalCriteriaPts: 0, criteriaIncludedInTotal: false, totalPts: 0 };
+  var total = breakdown.totalPts;
   var dur = currentTest.durationMinutes || 45;
   var exCount = Array.isArray(currentTest.exercises) ? currentTest.exercises.length : 0;
   var compCount = Array.isArray(currentTest.competences) ? currentTest.competences.length : 0;
@@ -23,32 +26,42 @@ window.tcUpdateBlockBadges = function () {
     ? currentTest.criteria
     : ((Array.isArray(currentTest.linkedCriteria) && currentTest.linkedCriteria.length) ? currentTest.linkedCriteria : []);
   var critCount = rawCrits.length;
-  var critPts = 0;
-  rawCrits.forEach(function (c) {
-    var w = Number(c.weight || c.pointCoefficient) || 1;
-    var cp = (c.maxPoints != null && c.maxPoints !== '')
-      ? Number(c.maxPoints)
-      : ((Array.isArray(c.grades) && c.grades.length && !isNaN(Number(c.grades[0])))
-        ? Number(c.grades[0])
-        : ((c.points != null && c.points !== '') ? Number(c.points) : 0));
-    if (isNaN(cp)) cp = 0;
-    critPts += (cp * w);
-  });
-  critPts = Math.round(critPts * 10) / 10;
+  var critPts = breakdown.globalCriteriaPts;
 
   var hBadge = document.getElementById('hdrSummaryBadge');
-  if (hBadge) hBadge.textContent = dur + ' min • ' + total + ' pts';
+  if (hBadge) {
+    hBadge.textContent = dur + ' min • ' + total + ' pts';
+    if (critCount > 0) {
+      var statusTxt = breakdown.criteriaIncludedInTotal
+        ? ((i18n.t && i18n.t('tcPointsBreakdownCriteriaIncluded')) || 'included in total')
+        : ((i18n.t && i18n.t('tcCriteriaDisplayOnlyBadge')) || 'display only');
+      hBadge.title = 'Exercises: ' + breakdown.exercisePts + ' pts | Global Criteria: ' + critPts + ' pts (' + statusTxt + ')';
+    } else {
+      hBadge.title = '';
+    }
+  }
 
   var compBadge = document.getElementById('blockCompCountBadge');
   if (compBadge) compBadge.textContent = compCount + ' linked';
 
   var critBadge = document.getElementById('blockCritCountBadge');
-  if (critBadge) critBadge.textContent = critCount + ' active' + (critPts > 0 ? ' (' + critPts + ' pts)' : '');
+  if (critBadge) {
+    var modeSuffix = '';
+    if (critPts > 0) {
+      modeSuffix = breakdown.criteriaIncludedInTotal
+        ? (' (' + critPts + ' pts)')
+        : (' (' + critPts + ' pts • ' + ((i18n.t && i18n.t('tcCriteriaDisplayOnlyBadge')) || 'display only') + ')');
+    }
+    critBadge.textContent = critCount + ' active' + modeSuffix;
+    critBadge.title = critCount > 0
+      ? ('Exercises: ' + breakdown.exercisePts + ' pts | Global Criteria: ' + critPts + ' pts')
+      : '';
+  }
 
   var scBadge = document.getElementById('blockScaleNameBadge');
   if (scBadge) {
     var scId = currentTest.scaleModelId || (currentTest.scaleModel && currentTest.scaleModel.id) || 'none';
-    scBadge.textContent = scId === 'none' ? 'None' : (currentTest.scaleModel ? (currentTest.scaleModel.name || scId) : scId);
+    scBadge.textContent = scId === 'none' ? 'None' : (currentTest.scaleModel ? (currentTest.scaleModel.name || currentTest.scaleModel.label || scId) : scId);
   }
 
   var exBadge = document.getElementById('exerciseCountBadge');
@@ -545,6 +558,8 @@ function renderExerciseCards() {
       return buildCustomSectionCardHtml(ex, idx);
     } else if (ex.type === 'section_lines') {
       return buildLinesSectionCardHtml(ex, idx);
+    } else if (ex.type === 'section_checklist') {
+      return buildChecklistSectionCardHtml(ex, idx);
     } else if (ex.type === 'section_pdf') {
       return buildPdfSectionCardHtml(ex, idx);
     } else {
@@ -727,9 +742,14 @@ function buildCriteriaSectionCardHtml(ex, idx) {
   var curPad = opts.padding || opts.rubricPadding || 'standard';
   var curBorder = opts.border || opts.rubricBorder || 'solid';
   var curShowDesc = (opts.showDescriptions !== undefined) ? opts.showDescriptions : (opts.showRubricDescriptions !== false);
-  var rawCrits = (Array.isArray(ex.criteria) && ex.criteria.length)
-    ? ex.criteria
-    : ((Array.isArray(ex.markingRubric) && ex.markingRubric.length) ? ex.markingRubric : ((Array.isArray(ex.linkedCriteria) && ex.linkedCriteria.length) ? ex.linkedCriteria : []));
+  var linkedSrcEx = (ex.linkedExerciseId && currentTest && Array.isArray(currentTest.exercises))
+    ? currentTest.exercises.find(function (e) { return e && e.id === ex.linkedExerciseId; })
+    : null;
+  var rawCrits = linkedSrcEx
+    ? TestCreatorService.getExerciseRubric(linkedSrcEx)
+    : ((Array.isArray(ex.criteria) && ex.criteria.length)
+      ? ex.criteria
+      : ((Array.isArray(ex.markingRubric) && ex.markingRubric.length) ? ex.markingRubric : ((Array.isArray(ex.linkedCriteria) && ex.linkedCriteria.length) ? ex.linkedCriteria : [])));
 
   var critPts = TestCreatorService.calculateExercisePoints(ex, currentTest);
   if (rawCrits.length === 0 && currentTest) {
@@ -1286,8 +1306,24 @@ function buildCustomSectionCardHtml(ex, idx) {
     '          <button type="button" class="tc-wysiwyg-btn" title="Justify" onmousedown="event.preventDefault(); tcCustomWysiwygExec(\'' + ex.id + '\', \'justifyFull\');">≣</button>' +
     '        </div>' +
     '        <div class="tc-wysiwyg-toolbar-grp">' +
-    '          <button type="button" class="tc-wysiwyg-btn" title="Bullet List" onmousedown="event.preventDefault(); tcCustomWysiwygExec(\'' + ex.id + '\', \'insertUnorderedList\');">• List</button>' +
-    '          <button type="button" class="tc-wysiwyg-btn" title="Numbered List" onmousedown="event.preventDefault(); tcCustomWysiwygExec(\'' + ex.id + '\', \'insertOrderedList\');">1. List</button>' +
+    '          <select class="tc-wysiwyg-select" title="' + escapeAttr(i18n.t('tcListBulletStyle') || 'Bullet Style') + '" onchange="if(this.value){tcCustomWysiwygListStyle(\'' + ex.id + '\', \'ul\', this.value); this.value=\'\';}">' +
+    '            <option value="">' + escapeHtml(i18n.t('tcListBulletsOpt') || 'Bullets…') + '</option>' +
+    '            <option value="disc">' + escapeHtml(i18n.t('tcListDisc') || 'Disc') + '</option>' +
+    '            <option value="circle">' + escapeHtml(i18n.t('tcListCircle') || 'Circle') + '</option>' +
+    '            <option value="square">' + escapeHtml(i18n.t('tcListSquare') || 'Square') + '</option>' +
+    '            <option value="dash">' + escapeHtml(i18n.t('tcListDash') || 'Dash (-)') + '</option>' +
+    '            <option value="checkbox">' + escapeHtml(i18n.t('tcListCheckboxes') || 'Checkboxes') + '</option>' +
+    '            <option value="none">' + escapeHtml(i18n.t('tcListNone') || 'None') + '</option>' +
+    '          </select>' +
+    '          <select class="tc-wysiwyg-select" title="' + escapeAttr(i18n.t('tcListNumberStyle') || 'Numbering Style') + '" onchange="if(this.value){tcCustomWysiwygListStyle(\'' + ex.id + '\', \'ol\', this.value); this.value=\'\';}">' +
+    '            <option value="">' + escapeHtml(i18n.t('tcListNumbersOpt') || 'Numbering…') + '</option>' +
+    '            <option value="decimal">1, 2, 3</option>' +
+    '            <option value="lower-alpha">a, b, c</option>' +
+    '            <option value="upper-alpha">A, B, C</option>' +
+    '            <option value="lower-roman">i, ii, iii</option>' +
+    '            <option value="upper-roman">I, II, III</option>' +
+    '            <option value="decimal-leading-zero">01, 02, 03</option>' +
+    '          </select>' +
     '        </div>' +
     '        <div style="display:inline-flex;align-items:center;gap:3px;">' +
     '          <button type="button" class="tc-wysiwyg-btn" title="Insert Table" onmousedown="event.preventDefault(); tcCustomWysiwygInsertTable(\'' + ex.id + '\');">⊞ <span data-i18n="tcInsertTable">' + (i18n.t('tcInsertTable') || 'Table') + '</span></button>' +
@@ -1390,16 +1426,31 @@ function buildMiniFormatToolbar(inputId) {
     '<button type="button" class="tc-fmt-btn" title="Subscript (<sub>text</sub> or ~text~)" onmousedown="event.preventDefault(); tcInsertFormat(\'' + inputId + '\', \'sub\')">x₂</button>' +
     '<button type="button" class="tc-fmt-btn" title="' + escapeAttr(i18n.t('tcFmtCodeTooltip') || 'Inline Code (`code`)') + '" onmousedown="event.preventDefault(); tcInsertFormat(\'' + inputId + '\', \'code\')">&lt;/&gt;</button>' +
     '<button type="button" class="tc-fmt-btn" title="' + escapeAttr(i18n.t('tcFmtMarkTooltip') || 'Highlight (==text== or <mark>)') + '" onmousedown="event.preventDefault(); tcInsertFormat(\'' + inputId + '\', \'mark\')"><mark style="background:#fef08a;padding:0 2px;">M</mark></button>' +
-    '<button type="button" class="tc-fmt-btn tc-fmt-preview-btn" title="' + escapeAttr(i18n.t('tcFmtTogglePreviewTooltip') || 'Toggle Markdown & HTML Preview') + '" onmousedown="event.preventDefault(); tcToggleFieldPreview(\'' + inputId + '\')">👁️</button>' +
+    '<button type="button" class="tc-fmt-btn" title="' + escapeAttr(i18n.t('wyOutdent') || 'Outdent (Ctrl+[)') + '" onmousedown="event.preventDefault(); tcInsertFormat(\'' + inputId + '\', \'outdent\')"><img src="../assets/icons/outdent.svg" class="btn-icon" alt="" style="width:13px;height:13px;display:block;"></button>' +
+    '<button type="button" class="tc-fmt-btn" title="' + escapeAttr(i18n.t('wyIndent') || 'Indent (Ctrl+])') + '" onmousedown="event.preventDefault(); tcInsertFormat(\'' + inputId + '\', \'indent\')"><img src="../assets/icons/indent.svg" class="btn-icon" alt="" style="width:13px;height:13px;display:block;"></button>' +
+    '<button type="button" class="tc-fmt-btn" title="' + escapeAttr(i18n.t('wyBlank') || 'Fill-in Blank [answer]') + '" onmousedown="event.preventDefault(); tcInsertFormat(\'' + inputId + '\', \'blank\')">[_]</button>' +
+    '<button type="button" class="tc-fmt-btn tc-fmt-preview-btn" title="' + escapeAttr(i18n.t('tcFmtTogglePreviewTooltip') || 'Toggle Markdown & HTML Preview') + '" onmousedown="event.preventDefault(); tcToggleFieldPreview(\'' + inputId + '\')"><img src="../assets/icons/eye.svg" class="btn-icon" alt="" style="width:13px;height:13px;display:block;"></button>' +
     '</span>';
 }
 
 function tcHasRichFormatting(str) {
+  if (window.WysiwygHelper && typeof window.WysiwygHelper.hasRichFormatting === 'function') {
+    return window.WysiwygHelper.hasRichFormatting(str);
+  }
   if (!str || typeof str !== 'string') return false;
   if (typeof TestCreatorService !== 'undefined' && typeof TestCreatorService.hasRichFormatting === 'function') {
     return TestCreatorService.hasRichFormatting(str);
   }
-  return /(\*\*|__|\*|_|~~|==|\^|~|`|\[.+\]\(.+\)|<[a-z\/][\s\S]*>)/i.test(str);
+  return (
+    /(\*\*|__|\*|_|~~|==|\^|~|`|\[.+\]\(.+\)|<[a-z\/][\s\S]*>)/i.test(str) ||
+    /^\s{0,3}#{1,6}\s+\S/m.test(str) ||
+    /^\s*[-*+]\s+\S/m.test(str) ||
+    /^\s*\d+\.\s+\S/m.test(str) ||
+    /```[\s\S]*?```/.test(str) ||
+    /^\s{0,3}(?:---|\*\*\*|___)\s*$/m.test(str) ||
+    /^\s*\|.+\|\s*\n\s*\|[\s:\-|]+\|/m.test(str) ||
+    /^\s*>\s+/m.test(str)
+  );
 }
 window.tcHasRichFormatting = tcHasRichFormatting;
 
@@ -1469,6 +1520,13 @@ window.tcToggleFieldPreview = function (inputId) {
 window.tcInsertFormat = function (elemOrId, fmt, extraArg) {
   var el = (typeof elemOrId === 'string') ? document.getElementById(elemOrId) : elemOrId;
   if (!el) return;
+  if (window.WysiwygHelper && typeof window.WysiwygHelper.applyFormat === 'function') {
+    window.WysiwygHelper.applyFormat(el, fmt, extraArg);
+    if (el.id && typeof window.tcUpdateLivePreview === 'function') {
+      window.tcUpdateLivePreview(el.id, el.value);
+    }
+    return;
+  }
   var start = el.selectionStart !== undefined ? el.selectionStart : 0;
   var end = el.selectionEnd !== undefined ? el.selectionEnd : 0;
   var val = el.value || '';
@@ -1956,6 +2014,222 @@ function tcHasExStyle(ex) {
   return !!(es.fontSize || es.lineHeight || es.padding || es.cardBorderStyle || es.marginTop || es.marginRight || es.marginBottom || es.marginLeft || (es.numberedLines !== null && es.numberedLines !== undefined));
 }
 
+function buildChecklistSectionCardHtml(ex, idx) {
+  var isOpen = !!(window._openOptionsExerciseIds && window._openOptionsExerciseIds.has(ex.id));
+  var o = ex.options || (ex.options = {});
+  var c = ex.content || (ex.content = {});
+  var items = Array.isArray(c.items) ? c.items : [];
+  var T = function (k, d) { return escapeHtml(i18n.t(k) || d); };
+  var layout = o.checklistLayout || 'inline';
+  var bg = o.checklistBg || 'amber';
+  var border = o.checklistBorder || 'solid';
+  var pad = o.checklistPadding || 'standard';
+
+  var itemsHtml = items.map(function (it, iIdx) {
+    return '<div class="tc-checklist-item-row" style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">' +
+      '<span style="font-weight:800;color:#92400e;user-select:none;">&#9744;</span>' +
+      '<input type="text" class="meta-input sm" style="flex:1;" value="' + escapeAttr(it) + '" placeholder="' + T('tcChecklistItemPlaceholder', 'Checklist item…') + '" onchange="tcEditChecklistBlockItem(\'' + ex.id + '\', ' + iIdx + ', this.value)">' +
+      (iIdx > 0 ? '<button type="button" class="card-btn-icon tc-order-btn" title="' + T('tcMoveUp', 'Move up') + '" onclick="tcMoveChecklistBlockItem(\'' + ex.id + '\', ' + iIdx + ', -1)">&#9650;</button>' : '') +
+      (iIdx < items.length - 1 ? '<button type="button" class="card-btn-icon tc-order-btn" title="' + T('tcMoveDown', 'Move down') + '" onclick="tcMoveChecklistBlockItem(\'' + ex.id + '\', ' + iIdx + ', 1)">&#9660;</button>' : '') +
+      '<button type="button" class="card-btn-icon" style="color:#ef4444;" title="' + T('tcDelete', 'Delete') + '" onclick="tcDeleteChecklistBlockItem(\'' + ex.id + '\', ' + iIdx + ')">&times;</button>' +
+    '</div>';
+  }).join('');
+
+  return '<div class="exercise-card-item section-card-amber tc-accent-amber" id="card-' + ex.id + '" data-index="' + idx + '" data-id="' + ex.id + '">' +
+    '  <div class="exercise-card-header">' +
+    '    <span class="card-drag-handle" title="' + T('tcDragReorder', 'Drag to reorder') + '">' + tcCardIcon('grip') + '</span>' +
+    '    <span class="card-type-badge badge-amber">' + T('tcTypeSectionChecklist', 'Checklist') + '</span>' +
+    '    <input type="text" id="exTitle_' + ex.id + '" class="card-title-input tc-fmt-field" value="' + escapeAttr(ex.title || '') + '" placeholder="' + T('tcProofreadingChecklistTitle', 'Student Proofreading Checklist') + '" onchange="tcUpdateExField(\'' + ex.id + '\', \'title\', this.value)">' +
+    tcCardActionsHtml(ex, idx, isOpen) +
+    '  </div>' +
+    '  <div class="card-body">' +
+    '    <div class="exercise-options-panel tc-block-bar" id="optionsPanel_' + ex.id + '" style="display:' + (isOpen ? 'flex' : 'none') + ';">' +
+    '      <div class="tc-block-style-strip">' +
+    '        <label class="tc-style-field"><span>' + T('tcLayoutLabel', 'Layout') + '</span>' +
+    '          <select class="meta-select sm" onchange="tcUpdateChecklistBlockOpt(\'' + ex.id + '\', \'checklistLayout\', this.value)">' +
+    '            <option value="inline"' + (layout === 'inline' ? ' selected' : '') + '>Inline</option>' +
+    '            <option value="columns"' + (layout === 'columns' ? ' selected' : '') + '>2 Columns</option>' +
+    '            <option value="stacked"' + (layout === 'stacked' ? ' selected' : '') + '>Stacked</option>' +
+    '          </select>' +
+    '        </label>' +
+    '        <label class="tc-style-field"><span>' + T('tcBgLabel', 'BG') + '</span>' +
+    '          <select class="meta-select sm" onchange="tcUpdateChecklistBlockOpt(\'' + ex.id + '\', \'checklistBg\', this.value)">' +
+    '            <option value="amber"' + (bg === 'amber' ? ' selected' : '') + '>Amber</option>' +
+    '            <option value="white"' + (bg === 'white' ? ' selected' : '') + '>White</option>' +
+    '            <option value="ivory"' + (bg === 'ivory' ? ' selected' : '') + '>Ivory</option>' +
+    '            <option value="light_gray"' + (bg === 'light_gray' ? ' selected' : '') + '>Slate</option>' +
+    '            <option value="tint"' + (bg === 'tint' ? ' selected' : '') + '>Blue Tint</option>' +
+    '            <option value="none"' + (bg === 'none' ? ' selected' : '') + '>None</option>' +
+    '          </select>' +
+    '        </label>' +
+    '        <label class="tc-style-field"><span>' + T('tcStyleBorderShort', 'Border') + '</span>' +
+    '          <select class="meta-select sm" onchange="tcUpdateChecklistBlockOpt(\'' + ex.id + '\', \'checklistBorder\', this.value)">' +
+    '            <option value="solid"' + (border === 'solid' ? ' selected' : '') + '>Solid</option>' +
+    '            <option value="dashed"' + (border === 'dashed' ? ' selected' : '') + '>Dashed</option>' +
+    '            <option value="none"' + (border === 'none' ? ' selected' : '') + '>None</option>' +
+    '          </select>' +
+    '        </label>' +
+    '        <label class="tc-style-field"><span>' + T('tcPaddingLabel', 'Padding') + '</span>' +
+    '          <select class="meta-select sm" onchange="tcUpdateChecklistBlockOpt(\'' + ex.id + '\', \'checklistPadding\', this.value)">' +
+    '            <option value="compact"' + (pad === 'compact' ? ' selected' : '') + '>' + T('tcSpacingCompactLabel', 'Compact') + '</option>' +
+    '            <option value="standard"' + (pad === 'standard' ? ' selected' : '') + '>' + T('tcSpacingStandardLabel', 'Standard') + '</option>' +
+    '            <option value="spacious"' + (pad === 'spacious' ? ' selected' : '') + '>' + T('tcSpacingRelaxedLabel', 'Spacious') + '</option>' +
+    '          </select>' +
+    '        </label>' +
+    '        <label class="card-checkbox-label"><input type="checkbox" ' + (ex.forcePageBreak ? 'checked' : '') + ' onchange="tcUpdateExField(\'' + ex.id + '\', \'forcePageBreak\', this.checked)"><span>' + T('tcForcePageBreak', 'Page break before') + '</span></label>' +
+    '      </div>' +
+    tcInlineStyleControlsHtml(ex) +
+    '    </div>' +
+    '    <input type="text" id="exInstr_' + ex.id + '" class="instructions-input tc-fmt-field" value="' + escapeAttr(ex.instructions || '') + '" placeholder="' + T('tcChecklistInstrPlaceholder', 'Optional subtitle / instructions') + '" onchange="tcUpdateExField(\'' + ex.id + '\', \'instructions\', this.value)">' +
+    '    <div class="tc-checklist-block-items">' + itemsHtml + '</div>' +
+    '    <div style="margin-top:6px;">' +
+    '      <button type="button" class="neo-btn sm" onclick="tcAddChecklistBlockItem(\'' + ex.id + '\')">+ ' + T('tcChecklistAddItem', 'Add Item') + '</button>' +
+    '    </div>' +
+    '  </div>' +
+    '</div>';
+}
+
+window.tcAddChecklistBlockItem = function (exId) {
+  var ex = (currentTest.exercises || []).find(function (e) { return e.id === exId; });
+  if (!ex) return;
+  if (!ex.content) ex.content = {};
+  if (!Array.isArray(ex.content.items)) ex.content.items = [];
+  ex.content.items.push('');
+  renderExerciseCards();
+  tcOnDirty();
+  tcScheduleLivePreviewUpdate();
+};
+
+window.tcEditChecklistBlockItem = function (exId, iIdx, val) {
+  var ex = (currentTest.exercises || []).find(function (e) { return e.id === exId; });
+  if (!ex || !ex.content || !Array.isArray(ex.content.items)) return;
+  ex.content.items[iIdx] = val;
+  tcOnDirty();
+  tcScheduleLivePreviewUpdate();
+};
+
+window.tcMoveChecklistBlockItem = function (exId, iIdx, dir) {
+  var ex = (currentTest.exercises || []).find(function (e) { return e.id === exId; });
+  if (!ex || !ex.content || !Array.isArray(ex.content.items)) return;
+  var target = iIdx + dir;
+  if (target < 0 || target >= ex.content.items.length) return;
+  var tmp = ex.content.items[iIdx];
+  ex.content.items[iIdx] = ex.content.items[target];
+  ex.content.items[target] = tmp;
+  renderExerciseCards();
+  tcOnDirty();
+  tcScheduleLivePreviewUpdate();
+};
+
+window.tcDeleteChecklistBlockItem = function (exId, iIdx) {
+  var ex = (currentTest.exercises || []).find(function (e) { return e.id === exId; });
+  if (!ex || !ex.content || !Array.isArray(ex.content.items)) return;
+  ex.content.items.splice(iIdx, 1);
+  renderExerciseCards();
+  tcOnDirty();
+  tcScheduleLivePreviewUpdate();
+};
+
+window.tcUpdateChecklistBlockOpt = function (exId, key, val) {
+  var ex = (currentTest.exercises || []).find(function (e) { return e.id === exId; });
+  if (!ex) return;
+  if (!ex.options) ex.options = {};
+  ex.options[key] = val;
+  tcOnDirty();
+  tcScheduleLivePreviewUpdate();
+};
+
+function tcGetCardAccentClass(ex) {
+  var t = (ex && ex.type) || '';
+  if (t === 'section_criteria' || t === 'section_checklist') return 'tc-accent-amber';
+  if (t === 'section_competences') return 'tc-accent-sage';
+  if (t === 'section_grading_scale') return 'tc-accent-rose';
+  if (t === 'section_custom' || t === 'custom_block' || t === 'section_lines' || t === 'section_pdf') return 'tc-accent-violet';
+  if (t === 'writing' || t === 'essay' || t === 'translation') return 'tc-accent-sage';
+  if (t === 'reading' || t === 'comprehension') return 'tc-accent-amber';
+  return 'tc-accent-slate';
+}
+
+function tcInlineStyleControlsHtml(ex) {
+  var id = ex.id;
+  var st = ex.exportStyle || {};
+  var T = function (k, d) { return escapeHtml(i18n.t(k) || d); };
+  var curFs = st.fontSize || '';
+  var curDen = st.density || '';
+  var curBorder = st.cardBorderStyle || 'inherit';
+  var curNum = (st.numberedLines === true) ? 'true' : ((st.numberedLines === false) ? 'false' : 'inherit');
+  return '<div class="tc-block-style-row">' +
+    '<label class="tc-style-field"><span>' + T('tcStyleFontSizeLabel', 'Font') + '</span>' +
+      '<select class="meta-select sm" onchange="tcUpdateExStyleField(\'' + id + '\', \'fontSize\', this.value)">' +
+        '<option value=""' + (curFs === '' ? ' selected' : '') + '>' + T('tcStyleInherit', 'Inherit') + '</option>' +
+        '<option value="9pt"' + (curFs === '9pt' ? ' selected' : '') + '>9pt</option>' +
+        '<option value="10pt"' + (curFs === '10pt' ? ' selected' : '') + '>10pt</option>' +
+        '<option value="11pt"' + (curFs === '11pt' ? ' selected' : '') + '>11pt</option>' +
+        '<option value="12pt"' + (curFs === '12pt' ? ' selected' : '') + '>12pt</option>' +
+        '<option value="14pt"' + (curFs === '14pt' ? ' selected' : '') + '>14pt</option>' +
+      '</select>' +
+    '</label>' +
+    '<label class="tc-style-field"><span>' + T('tcStyleDensityShort', 'Density') + '</span>' +
+      '<select class="meta-select sm" onchange="tcUpdateExStyleField(\'' + id + '\', \'density\', this.value)">' +
+        '<option value=""' + (curDen === '' ? ' selected' : '') + '>' + T('tcStyleInherit', 'Inherit') + '</option>' +
+        '<option value="compact"' + (curDen === 'compact' ? ' selected' : '') + '>' + T('tcSpacingCompactLabel', 'Compact') + '</option>' +
+        '<option value="standard"' + (curDen === 'standard' ? ' selected' : '') + '>' + T('tcSpacingStandardLabel', 'Standard') + '</option>' +
+        '<option value="relaxed"' + (curDen === 'relaxed' ? ' selected' : '') + '>' + T('tcSpacingRelaxedLabel', 'Relaxed') + '</option>' +
+        '<option value="wide"' + (curDen === 'wide' ? ' selected' : '') + '>' + T('tcSpacingWideLabel', 'Wide') + '</option>' +
+      '</select>' +
+    '</label>' +
+    '<label class="tc-style-field"><span>' + T('tcStyleBorderShort', 'Border') + '</span>' +
+      '<select class="meta-select sm" onchange="tcUpdateExStyleField(\'' + id + '\', \'cardBorderStyle\', this.value)">' +
+        '<option value="inherit"' + (curBorder === 'inherit' ? ' selected' : '') + '>' + T('tcStyleInherit', 'Inherit') + '</option>' +
+        '<option value="solid"' + (curBorder === 'solid' ? ' selected' : '') + '>' + T('tcStyleBorderSolid', 'Solid') + '</option>' +
+        '<option value="none"' + (curBorder === 'none' ? ' selected' : '') + '>' + T('tcStyleBorderNone', 'None') + '</option>' +
+      '</select>' +
+    '</label>' +
+    '<label class="tc-style-field"><span>' + T('tcStyleNumberedLinesShort', 'Line #') + '</span>' +
+      '<select class="meta-select sm" onchange="tcUpdateExStyleField(\'' + id + '\', \'numberedLines\', this.value)">' +
+        '<option value="inherit"' + (curNum === 'inherit' ? ' selected' : '') + '>' + T('tcStyleInherit', 'Inherit') + '</option>' +
+        '<option value="true"' + (curNum === 'true' ? ' selected' : '') + '>' + T('tcYes', 'Yes') + '</option>' +
+        '<option value="false"' + (curNum === 'false' ? ' selected' : '') + '>' + T('tcNo', 'No') + '</option>' +
+      '</select>' +
+    '</label>' +
+    '<button type="button" class="neo-btn sm tc-margins-btn" onclick="tcOpenExerciseStyleModal(\'' + id + '\')">' + tcCardIcon('palette') + ' <span>' + T('tcStyleMarginsBtn', 'Margins…') + '</span></button>' +
+  '</div>';
+}
+
+window.tcUpdateExStyleField = function (exId, key, value) {
+  var ex = (currentTest.exercises || []).find(function (e) { return e.id === exId; });
+  if (!ex) return;
+  if (!ex.exportStyle) ex.exportStyle = {};
+  if (key === 'numberedLines') {
+    if (value === 'inherit') delete ex.exportStyle.numberedLines;
+    else ex.exportStyle.numberedLines = (value === 'true');
+  } else if (key === 'cardBorderStyle') {
+    if (!value || value === 'inherit') delete ex.exportStyle.cardBorderStyle;
+    else ex.exportStyle.cardBorderStyle = value;
+  } else if (!value) {
+    delete ex.exportStyle[key];
+  } else {
+    ex.exportStyle[key] = value;
+  }
+  if (!Object.keys(ex.exportStyle).length) delete ex.exportStyle;
+  var btn = document.getElementById('optionsBtn_' + exId);
+  if (btn) btn.classList.toggle('has-style', tcHasExStyle(ex));
+  tcOnDirty();
+  tcScheduleLivePreviewUpdate();
+};
+
+window.tcMoveExerciseTo = function (fromIdx, toIdx) {
+  var exs = currentTest && currentTest.exercises;
+  if (!Array.isArray(exs) || fromIdx < 0 || fromIdx >= exs.length) return;
+  var clamped = Math.max(0, Math.min(exs.length - 1, toIdx));
+  if (clamped === fromIdx) return;
+  var item = exs.splice(fromIdx, 1)[0];
+  exs.splice(clamped, 0, item);
+  renderExerciseCards();
+  tcOnDirty();
+  tcScheduleLivePreviewUpdate();
+};
+
 // Settings toggle + overflow menu (isOpen === null hides the Settings button)
 function tcCardActionsHtml(ex, idx, isOpen) {
   var id = ex.id;
@@ -1963,19 +2237,26 @@ function tcCardActionsHtml(ex, idx, isOpen) {
   var A = function (k, d) { return escapeAttr(i18n.t(k) || d); };
   var isSection = isOpen === null || (ex.type && (ex.type.indexOf('section_') === 0 || ex.type === 'custom_block'));
   var aiBtnHtml = isSection ? '' :
-    '<button type="button" class="card-settings-btn tc-ai-fill-btn" data-dev-feature="aiTestCreator" onclick="tcOpenAiForExercise(\'' + id + '\')" title="' + A('tcAiFillExBtnTitle', 'Fill exercise with AI') + '">' + tcCardIcon('sparkles') + '<span>' + T('tcAiFillBtn', 'AI Fill') + '</span></button>';
+    '<button type="button" class="card-settings-btn tc-card-action-subtle tc-ai-fill-btn" data-dev-feature="aiTestCreator" onclick="tcOpenAiForExercise(\'' + id + '\')" title="' + A('tcAiFillExBtnTitle', 'Fill exercise with AI') + '">' + tcCardIcon('sparkles') + '</button>';
   var aiMenuHtml = isSection ? '' :
     '<button type="button" data-dev-feature="aiTestCreator" onclick="tcOpenAiForExercise(\'' + id + '\')">' + T('tcCtxAiFillEx', 'Fill Exercise with AI…') + '</button>';
+  var linkMenuHtml = isSection ? '' :
+    '<hr class="card-menu-sep">' +
+    '<button type="button" onclick="tcAttachCriteriaToEx(\'' + id + '\')">' + T('tcAttachRubric', '+ Rubric Criteria') + '</button>' +
+    '<button type="button" onclick="tcAttachCompetenceToEx(\'' + id + '\')">' + T('tcAttachCompetence', '+ Competence') + '</button>' +
+    '<button type="button" onclick="tcAttachScaleToEx(\'' + id + '\')">' + T('tcAttachScale', '+ Grading Scale') + '</button>' +
+    '<hr class="card-menu-sep">';
   return aiBtnHtml +
     (isOpen === null ? '' :
-    '<button type="button" id="optionsBtn_' + id + '" class="card-settings-btn tc-options-btn' + (isOpen ? ' yellow' : '') + (tcHasExStyle(ex) ? ' has-style' : '') + '" onclick="tcToggleExerciseOptions(\'' + id + '\')">' + tcCardIcon('settings') + '<span>' + T('tcSettings', 'Settings') + '</span></button>') +
+    '<button type="button" id="optionsBtn_' + id + '" class="card-settings-btn tc-options-btn tc-card-action-subtle' + (isOpen ? ' yellow' : '') + (tcHasExStyle(ex) ? ' has-style' : '') + '" onclick="tcToggleExerciseOptions(\'' + id + '\')" title="' + A('tcSettings', 'Settings & Style') + '">' + tcCardIcon('palette') + '</button>') +
     '<div class="card-menu-wrap">' +
-      '<button type="button" class="card-btn-icon" onclick="tcToggleCardMenu(\'' + id + '\', event)" title="' + A('tcMoreActions', 'More actions') + '">' + tcCardIcon('dots') + '</button>' +
+      '<button type="button" class="card-btn-icon tc-card-action-subtle" onclick="tcToggleCardMenu(\'' + id + '\', event)" title="' + A('tcMoreActions', 'More actions') + '">' + tcCardIcon('dots') + '</button>' +
       '<div class="card-menu" id="cardMenu_' + id + '">' +
         aiMenuHtml +
         '<button type="button" onclick="tcMoveExercise(' + idx + ', -1)">' + T('tcMoveUp', 'Move up') + '</button>' +
         '<button type="button" onclick="tcMoveExercise(' + idx + ', 1)">' + T('tcMoveDown', 'Move down') + '</button>' +
         '<button type="button" onclick="tcDuplicateExercise(\'' + id + '\')">' + T('tcDuplicate', 'Duplicate') + '</button>' +
+        linkMenuHtml +
         '<button type="button" onclick="tcOpenBlockHtmlEditor(\'' + id + '\')">' + T('tcEditHtmlWysiwyg', 'Edit HTML / WYSIWYG') + (ex.customHtmlMode ? ' *' : '') + '</button>' +
         '<button type="button" onclick="tcSaveBlockToDb(\'' + id + '\')">' + T('tcSaveToTestBank', 'Save to Test Bank') + '</button>' +
         '<button type="button" class="danger" onclick="tcDeleteExercise(\'' + id + '\')">' + T('tcDelete', 'Delete') + '</button>' +
@@ -1983,9 +2264,9 @@ function tcCardActionsHtml(ex, idx, isOpen) {
     '</div>';
 }
 
-// Style shortcut shown at the top of a section card's Settings panel
+// Flat inline style row reused by section cards (replaces modal-only shortcut)
 function tcStyleRowHtml(ex) {
-  return '<div class="tc-settings-row"><button type="button" class="neo-btn sm' + (tcHasExStyle(ex) ? ' primary' : '') + '" onclick="tcOpenExerciseStyleModal(\'' + ex.id + '\')">' + tcCardIcon('palette') + ' ' + escapeHtml(i18n.t('tcTabStyle') || 'Style') + ': ' + escapeHtml(i18n.t('tcEditExportStyle') || 'Font, spacing, padding, numbered lines...') + '</button></div>';
+  return tcInlineStyleControlsHtml(ex);
 }
 
 function tcRenderExLineBlocksHtml(ex) {
@@ -2002,7 +2283,7 @@ function tcRenderExLineBlocksHtml(ex) {
       var curHeight = lb.lineHeight || (spacing === 'compact' ? '20px' : (spacing === 'wide' ? '38px' : '28px'));
       var pos = lb.position || 'after';
       var numbered = !!lb.numberedLines;
-      return '<div class="tc-ex-lineblock-item">' +
+      return '<div class="tc-ex-lineblock-item" data-ex-id="' + escapeAttr(ex.id) + '" data-lb-idx="' + lbIdx + '">' +
         '<div class="tc-ex-lineblock-head">' +
           '<span class="subitem-badge">' + T('tcBtnLineBlock', 'Line Block') + ' #' + (lbIdx + 1) + '</span>' +
           '<input type="text" class="meta-input sm" style="flex:1;min-width:140px;" value="' + escapeAttr(lb.label || '') + '" placeholder="' + T('tcLineBlockLabelPlaceholder', 'Optional header / prompt') + '" onchange="tcUpdateExLineBlock(\'' + ex.id + '\', ' + lbIdx + ', \'label\', this.value)">' +
@@ -2108,14 +2389,13 @@ window.tcDeleteExLineBlock = function (exId, lbIdx) {
 
 function tcBuildCardShell(ex, idx, cfg) {
   var id = ex.id;
-  var es = ex.exportStyle || {};
-  var hasStyle = !!(es.fontSize || es.lineHeight || es.padding || (es.numberedLines !== null && es.numberedLines !== undefined));
   var T = function (k, d) { return escapeHtml(i18n.t(k) || d); };
   var A = function (k, d) { return escapeAttr(i18n.t(k) || d); };
   var isOpen = !!cfg.isOpen;
   var fromRubric = TestCreatorService.isPointsFromRubric(ex);
   if (fromRubric) TestCreatorService.calculateExercisePoints(ex, currentTest);
-  return '<div class="exercise-card-item ' + (cfg.cardClass || '') + '" id="card-' + id + '" data-index="' + idx + '" data-id="' + id + '">' +
+  var accentCls = tcGetCardAccentClass(ex);
+  return '<div class="exercise-card-item ' + accentCls + ' ' + (cfg.cardClass || '') + '" id="card-' + id + '" data-index="' + idx + '" data-id="' + id + '">' +
     '<div class="exercise-card-header">' +
       '<span class="card-drag-handle" title="' + A('tcDragReorder', 'Drag to reorder') + '">' + tcCardIcon('grip') + '</span>' +
       '<span class="card-type-badge ' + (cfg.badgeClass || '') + '">' + escapeHtml(cfg.badgeText || '') + '</span>' +
@@ -2124,45 +2404,30 @@ function tcBuildCardShell(ex, idx, cfg) {
       tcCardActionsHtml(ex, idx, isOpen) +
     '</div>' +
     '<div class="card-body">' +
+      '<div class="exercise-options-panel tc-block-bar" id="optionsPanel_' + id + '" style="display:' + (isOpen ? 'flex' : 'none') + ';">' +
+        (cfg.optionsHtml ? ('<div class="tc-block-type-opts">' + cfg.optionsHtml + '</div>') : '') +
+        '<div class="tc-block-style-strip">' +
+          tcInlineStyleControlsHtml(ex) +
+          '<div class="tc-block-meta-toggles">' +
+            '<label class="card-checkbox-label"><input type="checkbox" ' + (ex.forcePageBreak ? 'checked' : '') + ' onchange="tcUpdateExField(\'' + id + '\', \'forcePageBreak\', this.checked)"><span>' + T('tcForcePageBreak', 'Page break before') + '</span></label>' +
+            '<label class="card-checkbox-label"><input type="checkbox" ' + (ex.hideExercisePrefix ? 'checked' : '') + ' onchange="tcUpdateExField(\'' + id + '\', \'hideExercisePrefix\', this.checked)"><span>' + T('tcHideExPrefix', 'Hide "Exercise #"') + '</span></label>' +
+            '<label class="card-checkbox-label"><input type="checkbox" ' + (ex.autoSaveToDb === true ? 'checked' : '') + ' onchange="tcToggleExAutoSave(\'' + id + '\', this.checked)"><span>' + T('tcSaveToDb', 'Save to Database') + '</span></label>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
       '<input type="text" id="exInstr_' + id + '" class="instructions-input tc-fmt-field" value="' + escapeAttr(ex.instructions || '') + '" placeholder="' + escapeAttr(cfg.instrPlaceholder || '') + '" onchange="tcUpdateExField(\'' + id + '\', \'instructions\', this.value)">' +
       (cfg.bodyHtml || '') +
       tcRenderExLineBlocksHtml(ex) +
       '<div class="tc-ex-lineblock-bar">' +
         '<button type="button" class="neo-btn sm" onclick="tcAddExLineBlock(\'' + id + '\')">' + tcCardIcon('align-left') + ' + ' + T('tcAddLineBlockBtn', 'Add Line Block') + '</button>' +
       '</div>' +
-      '<div class="exercise-options-panel tc-settings-panel" id="optionsPanel_' + id + '" style="display:' + (isOpen ? 'block' : 'none') + ';">' +
-        '<div class="tc-settings-tabs">' +
-          '<button type="button" class="active" data-tab="options" onclick="tcSetSettingsTab(\'' + id + '\', \'options\')">' + T('tcTabOptions', 'Options') + '</button>' +
-          '<button type="button" data-tab="style" onclick="tcSetSettingsTab(\'' + id + '\', \'style\')">' + T('tcTabStyle', 'Style') + '</button>' +
-        '</div>' +
-        '<div class="tc-settings-pane" data-pane="options">' +
-          (cfg.optionsHtml || '') +
-          '<div class="tc-settings-row">' +
-            '<label class="card-checkbox-label"><input type="checkbox" ' + (ex.forcePageBreak ? 'checked' : '') + ' onchange="tcUpdateExField(\'' + id + '\', \'forcePageBreak\', this.checked)"><span>' + T('tcForcePageBreak', 'Page break before') + '</span></label>' +
-            '<label class="card-checkbox-label"><input type="checkbox" ' + (ex.exportStyle && ex.exportStyle.cardBorderStyle === 'none' ? 'checked' : '') + ' onchange="tcToggleExNoBorder(\'' + id + '\', this.checked)"><span>' + T('tcHideExBorder', 'Hide border') + '</span></label>' +
-            '<label class="card-checkbox-label"><input type="checkbox" ' + (ex.hideExercisePrefix ? 'checked' : '') + ' onchange="tcUpdateExField(\'' + id + '\', \'hideExercisePrefix\', this.checked)"><span>' + T('tcHideExPrefix', 'Hide "Exercise #"') + '</span></label>' +
-            '<label class="card-checkbox-label"><input type="checkbox" ' + (ex.autoSaveToDb === true ? 'checked' : '') + ' onchange="tcToggleExAutoSave(\'' + id + '\', this.checked)"><span>' + T('tcSaveToDb', 'Save to Database') + '</span></label>' +
-          '</div>' +
-          '<div class="tc-settings-row">' +
-            '<button type="button" class="neo-btn sm" onclick="tcAttachCriteriaToEx(\'' + id + '\')">' + T('tcAttachRubric', '+ Rubric Criteria') + '</button>' +
-            '<button type="button" class="neo-btn sm" onclick="tcAttachCompetenceToEx(\'' + id + '\')">' + T('tcAttachCompetence', '+ Competence') + '</button>' +
-            '<button type="button" class="neo-btn sm" onclick="tcAttachScaleToEx(\'' + id + '\')">' + T('tcAttachScale', '+ Grading Scale') + '</button>' +
-          '</div>' +
-        '</div>' +
-        '<div class="tc-settings-pane" data-pane="style" hidden>' +
-          '<div class="tc-settings-row"><button type="button" class="neo-btn sm' + (hasStyle ? ' primary' : '') + '" onclick="tcOpenExerciseStyleModal(\'' + id + '\')">' + tcCardIcon('palette') + ' ' + T('tcEditExportStyle', 'Font, spacing, padding, numbered lines...') + '</button></div>' +
-        '</div>' +
-      '</div>' +
       renderExerciseTagsHtml(ex) +
     '</div>' +
   '</div>';
 }
 
-window.tcSetSettingsTab = function (exId, tab) {
-  var panel = document.getElementById('optionsPanel_' + exId);
-  if (!panel) return;
-  panel.querySelectorAll('.tc-settings-tabs button').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-tab') === tab); });
-  panel.querySelectorAll('.tc-settings-pane').forEach(function (p) { p.hidden = p.getAttribute('data-pane') !== tab; });
+window.tcSetSettingsTab = function () {
+  // Tabs removed in flat building-block bar; retained as no-op for backward safety.
 };
 
 window.tcToggleExNoBorder = function (exId, hide) {
@@ -2238,10 +2503,20 @@ function renderExerciseTagsHtml(ex) {
       html += '<span style="background:#eff6ff;border:1.5px solid #2563eb;color:#1e40af;font-size:0.75rem;padding:2px 8px;border-radius:4px;font-weight:800;display:inline-flex;align-items:center;gap:6px;">' +
         escapeHtml(c) + ' <button type="button" style="background:none;border:none;cursor:pointer;color:#1e40af;font-weight:900;font-size:0.85rem;padding:0;line-height:1;" onclick="tcRemoveCompFromEx(\'' + ex.id + '\',' + cIdx + ')">&times;</button></span>';
     });
+    if (rubrics.length > 0) {
+      var isRubricHidden = !!(ex.options && ex.options.showRubric === false);
+      html += '<button type="button" class="card-btn-icon" style="padding:2px 7px;font-size:0.72rem;font-weight:800;border-radius:4px;border:1.5px solid ' + (isRubricHidden ? '#94a3b8' : '#059669') + ';background:' + (isRubricHidden ? '#f1f5f9' : '#d1fae5') + ';color:' + (isRubricHidden ? '#475569' : '#065f46') + ';cursor:pointer;display:inline-flex;align-items:center;gap:4px;" onclick="tcToggleExRubricVisibility(\'' + ex.id + '\')" title="' + escapeAttr(isRubricHidden ? (i18n.t('tcRubricHiddenOnPage') || 'Rubric hidden on printed page — click to show') : (i18n.t('tcRubricVisibleOnPage') || 'Rubric shown on printed page — click to hide')) + '">' +
+        '<img src="../assets/icons/eye.svg" style="width:12px;height:12px;' + (isRubricHidden ? 'opacity:0.45;' : '') + '" alt="">' +
+        '<span>' + escapeHtml(isRubricHidden ? (i18n.t('tcRubricHiddenShort') || 'Hidden') : (i18n.t('tcRubricShownShort') || 'Shown')) + '</span></button>';
+      html += '<button type="button" class="card-btn-icon" style="padding:2px 7px;font-size:0.72rem;font-weight:800;border-radius:4px;border:1.5px solid #059669;background:#ecfdf5;color:#065f46;cursor:pointer;display:inline-flex;align-items:center;gap:4px;" onclick="tcDetachExRubricToBlock(\'' + ex.id + '\')" title="' + escapeAttr(i18n.t('tcDetachRubricTooltip') || 'Detach rubric into a movable Criteria block so line blocks and checklists can be placed between') + '">' +
+        '<img src="../assets/icons/links.svg" style="width:12px;height:12px;" alt="">' +
+        '<span>' + escapeHtml(i18n.t('tcDetachRubricBtn') || 'Detach') + '</span></button>';
+    }
     rubrics.forEach(function (r, rIdx) {
+      var isRubricHiddenChip = !!(ex.options && ex.options.showRubric === false);
       var levelCount = (r.comments && typeof r.comments === 'object') ? Object.keys(r.comments).length : (Array.isArray(r.grades) ? r.grades.length : 0);
       var levelBadge = levelCount > 0 ? ' <span style="font-size:0.68rem;font-weight:700;color:#047857;background:#d1fae5;padding:1px 4px;border-radius:3px;">[' + levelCount + ' lvls]</span>' : '';
-      html += '<span style="background:#f0fdf4;border:1.5px solid #16a34a;color:#15803d;font-size:0.75rem;padding:2px 8px;border-radius:4px;font-weight:800;display:inline-flex;align-items:center;gap:6px;">' +
+      html += '<span style="background:' + (isRubricHiddenChip ? '#f8fafc' : '#f0fdf4') + ';border:1.5px ' + (isRubricHiddenChip ? 'dashed #94a3b8' : 'solid #16a34a') + ';color:' + (isRubricHiddenChip ? '#64748b' : '#15803d') + ';font-size:0.75rem;padding:2px 8px;border-radius:4px;font-weight:800;display:inline-flex;align-items:center;gap:6px;' + (isRubricHiddenChip ? 'opacity:0.78;' : '') + '">' +
         escapeHtml(r.title) + ' (/' + (r.maxPoints || 0) + ' pts)' + levelBadge +
         ' <button type="button" class="card-btn-icon" style="padding:1px 5px;font-size:0.72rem;background:#d1fae5;color:#065f46;border:1px solid #10b981;cursor:pointer;margin-left:2px;display:inline-flex;align-items:center;gap:3px;" onclick="tcOpenRubricMatrixModal(\'' + ex.id + '\')" title="' + escapeAttr(i18n.t('tcViewRubricMatrix') || 'View Rubric Matrix') + '"><img src="../assets/icons/eye.svg" style="width:12px;height:12px;" alt="">' + escapeHtml(i18n.t('tcMatrixBtn') || 'Matrix') + '</button>' +
         ' <button type="button" class="card-btn-icon" style="padding:1px 5px;font-size:0.72rem;background:#ecfdf5;color:#065f46;border:1px solid #059669;cursor:pointer;margin-left:2px;display:inline-flex;align-items:center;gap:3px;" onclick="tcOpenRubricLayoutModal(\'' + ex.id + '\')" title="' + escapeAttr(i18n.t('tcRubricLayoutTooltip') || 'Rubric Layout & Appearance') + '"><img src="../assets/icons/layout.svg" style="width:12px;height:12px;" alt="">' + escapeHtml(i18n.t('tcLayoutAppearance') || 'Layout') + '</button>' +
@@ -2257,6 +2532,19 @@ function renderExerciseTagsHtml(ex) {
   }
   return html;
 }
+
+window.tcToggleExRubricVisibility = function (exId) {
+  var ex = (currentTest && currentTest.exercises) ? currentTest.exercises.find(function (e) { return e.id === exId; }) : null;
+  if (!ex) return;
+  if (!ex.options) ex.options = {};
+  ex.options.showRubric = (ex.options.showRubric === false) ? true : false;
+  renderExerciseCards();
+  tcOnDirty();
+  if (typeof tcScheduleLivePreviewUpdate === 'function') tcScheduleLivePreviewUpdate();
+  if (document.getElementById('printPreviewModal') && document.getElementById('printPreviewModal').classList.contains('open') && typeof tcUpdatePrintPreview === 'function') {
+    tcUpdatePrintPreview();
+  }
+};
 
 // ── Subitem WYSIWYG Text Input Builder & Handlers ───────────────────────
 function buildSubitemWysiwygHtml(opts) {
@@ -2288,22 +2576,28 @@ function buildSubitemWysiwygHtml(opts) {
   var escapedRaw = escapeHtml(cleanRaw);
 
   return '<div class="tc-subitem-wysiwyg-wrap" id="wysiwygWrap_' + id + '" data-input-js="' + escapeAttr(onInputJs) + '" data-is-cloze="' + (isCloze ? '1' : '0') + '">' +
-    '  <div class="tc-subitem-wysiwyg-toolbar">' +
+    '  <div class="wy-toolbar wy-toolbar--compact tc-subitem-wysiwyg-toolbar" role="toolbar">' +
     '    <div class="tc-subitem-wysiwyg-tools">' +
-    '      <button type="button" class="tc-sub-tool-btn" title="Bold (Ctrl+B)" onmousedown="event.preventDefault(); tcSubitemWysiwygCmd(\'' + id + '\', \'bold\');"><strong>B</strong></button>' +
-    '      <button type="button" class="tc-sub-tool-btn" title="Italic (Ctrl+I)" onmousedown="event.preventDefault(); tcSubitemWysiwygCmd(\'' + id + '\', \'italic\');"><em>I</em></button>' +
-    '      <button type="button" class="tc-sub-tool-btn" title="Underline (Ctrl+U)" onmousedown="event.preventDefault(); tcSubitemWysiwygCmd(\'' + id + '\', \'underline\');"><u>U</u></button>' +
-    '      <button type="button" class="tc-sub-tool-btn" title="Strikethrough" onmousedown="event.preventDefault(); tcSubitemWysiwygCmd(\'' + id + '\', \'strikeThrough\');"><s>S</s></button>' +
-    '      <span class="tc-sub-tool-sep"></span>' +
-    '      <button type="button" class="tc-sub-tool-btn" title="Superscript" onmousedown="event.preventDefault(); tcSubitemWysiwygCmd(\'' + id + '\', \'superscript\');">x²</button>' +
-    '      <button type="button" class="tc-sub-tool-btn" title="Subscript" onmousedown="event.preventDefault(); tcSubitemWysiwygCmd(\'' + id + '\', \'subscript\');">x₂</button>' +
-    '      <button type="button" class="tc-sub-tool-btn" title="Inline Code (`code`)" onmousedown="event.preventDefault(); tcSubitemWysiwygInsertCode(\'' + id + '\');">&lt;/&gt;</button>' +
-    '      <button type="button" class="tc-sub-tool-btn" title="Highlight (==mark==)" onmousedown="event.preventDefault(); tcSubitemWysiwygHighlight(\'' + id + '\');"><mark style="background:#fef08a;padding:0 2px;">M</mark></button>' +
-    (isCloze ? '      <button type="button" class="tc-sub-tool-btn tc-blank-btn" title="' + escapeAttr(i18n.t('tcWysiwygBlankTooltip') || 'Insert [blank] answer') + '" onmousedown="event.preventDefault(); tcSubitemWysiwygInsertBlank(\'' + id + '\');"><strong>[ + ]</strong> ' + escapeHtml(i18n.t('tcWysiwygInsertBlank') || '+ Blank') + '</button>' : '') +
-    '      <button type="button" class="tc-sub-tool-btn" title="Clear Formatting" onmousedown="event.preventDefault(); tcSubitemWysiwygCmd(\'' + id + '\', \'removeFormat\');">🧹</button>' +
+    '      <button type="button" class="wy-btn" title="' + escapeAttr(i18n.t('wyBold') || 'Bold (Ctrl+B)') + '" onmousedown="event.preventDefault(); tcSubitemWysiwygCmd(\'' + id + '\', \'bold\');"><strong>B</strong></button>' +
+    '      <button type="button" class="wy-btn" title="' + escapeAttr(i18n.t('wyItalic') || 'Italic (Ctrl+I)') + '" onmousedown="event.preventDefault(); tcSubitemWysiwygCmd(\'' + id + '\', \'italic\');"><em>I</em></button>' +
+    '      <button type="button" class="wy-btn" title="' + escapeAttr(i18n.t('wyUnderline') || 'Underline (Ctrl+U)') + '" onmousedown="event.preventDefault(); tcSubitemWysiwygCmd(\'' + id + '\', \'underline\');"><u>U</u></button>' +
+    '      <button type="button" class="wy-btn" title="' + escapeAttr(i18n.t('wyStrike') || 'Strikethrough') + '" onmousedown="event.preventDefault(); tcSubitemWysiwygCmd(\'' + id + '\', \'strikeThrough\');"><s>S</s></button>' +
+    '      <span class="wy-sep"></span>' +
+    '      <button type="button" class="wy-btn" title="' + escapeAttr(i18n.t('wySup') || 'Superscript') + '" onmousedown="event.preventDefault(); tcSubitemWysiwygCmd(\'' + id + '\', \'superscript\');">x<sup>2</sup></button>' +
+    '      <button type="button" class="wy-btn" title="' + escapeAttr(i18n.t('wySub') || 'Subscript') + '" onmousedown="event.preventDefault(); tcSubitemWysiwygCmd(\'' + id + '\', \'subscript\');">x<sub>2</sub></button>' +
+    '      <button type="button" class="wy-btn" title="' + escapeAttr(i18n.t('wyCode') || 'Inline Code') + '" onmousedown="event.preventDefault(); tcSubitemWysiwygInsertCode(\'' + id + '\');">&lt;/&gt;</button>' +
+    '      <button type="button" class="wy-btn" title="' + escapeAttr(i18n.t('wyHighlight') || 'Highlight') + '" onmousedown="event.preventDefault(); tcSubitemWysiwygHighlight(\'' + id + '\');"><span class="wy-btn-mark-sample">M</span></button>' +
+    '      <span class="wy-sep"></span>' +
+    '      <button type="button" class="wy-btn" title="' + escapeAttr(i18n.t('wyListUl') || 'Bullet List') + '" onmousedown="event.preventDefault(); tcSubitemWysiwygCmd(\'' + id + '\', \'insertUnorderedList\');"><img src="../assets/icons/menu.svg" class="wy-icon" alt=""></button>' +
+    '      <button type="button" class="wy-btn" title="' + escapeAttr(i18n.t('wyListOl') || 'Numbered List') + '" onmousedown="event.preventDefault(); tcSubitemWysiwygCmd(\'' + id + '\', \'insertOrderedList\');">1.</button>' +
+    '      <button type="button" class="wy-btn" title="' + escapeAttr(i18n.t('wyListStyle') || 'List / Bullet Style') + '" onmousedown="event.preventDefault(); tcSubitemWysiwygListStyle(\'' + id + '\', this);">List...</button>' +
+    '      <button type="button" class="wy-btn" title="' + escapeAttr(i18n.t('wyOutdent') || 'Outdent (Ctrl+[)') + '" onmousedown="event.preventDefault(); tcSubitemWysiwygCmd(\'' + id + '\', \'outdent\');"><img src="../assets/icons/outdent.svg" class="wy-icon" alt=""></button>' +
+    '      <button type="button" class="wy-btn" title="' + escapeAttr(i18n.t('wyIndent') || 'Indent (Ctrl+])') + '" onmousedown="event.preventDefault(); tcSubitemWysiwygCmd(\'' + id + '\', \'indent\');"><img src="../assets/icons/indent.svg" class="wy-icon" alt=""></button>' +
+    (isCloze ? '      <button type="button" class="wy-btn tc-blank-btn" title="' + escapeAttr(i18n.t('tcWysiwygBlankTooltip') || 'Insert [blank] answer') + '" onmousedown="event.preventDefault(); tcSubitemWysiwygInsertBlank(\'' + id + '\');"><strong>[ + ]</strong> ' + escapeHtml(i18n.t('tcWysiwygInsertBlank') || '+ Blank') + '</button>' : '') +
+    '      <button type="button" class="wy-btn" title="' + escapeAttr(i18n.t('wyClearFormat') || 'Clear Formatting') + '" onmousedown="event.preventDefault(); tcSubitemWysiwygCmd(\'' + id + '\', \'removeFormat\');"><img src="../assets/icons/clear-format.svg" class="wy-icon" alt=""></button>' +
     '    </div>' +
     '    <div class="tc-subitem-wysiwyg-mode-toggle">' +
-    '      <button type="button" class="tc-sub-tool-btn tc-source-toggle-btn" id="srcToggle_' + id + '" title="' + escapeAttr(i18n.t('tcWysiwygSourceTooltip') || 'Toggle between Visual WYSIWYG and Raw Markdown / HTML code') + '" onclick="tcToggleSubitemSourceMode(\'' + id + '\')">&lt;/&gt; ' + escapeHtml(i18n.t('tcWysiwygCodeMd') || 'Code / MD') + '</button>' +
+    '      <button type="button" class="wy-btn tc-source-toggle-btn" id="srcToggle_' + id + '" title="' + escapeAttr(i18n.t('tcWysiwygSourceTooltip') || 'Toggle between Visual WYSIWYG and Raw Markdown / HTML code') + '" onclick="tcToggleSubitemSourceMode(\'' + id + '\')">&lt;/&gt; ' + escapeHtml(i18n.t('tcWysiwygCodeMd') || 'Code / MD') + '</button>' +
     '    </div>' +
     '  </div>' +
     '  <div class="tc-subitem-wysiwyg-editor" id="' + id + '" contenteditable="true" spellcheck="true" style="min-height:' + minHeight + ';" data-placeholder="' + escapedPlaceholder + '" oninput="tcOnSubitemWysiwygInput(\'' + id + '\')" onblur="tcOnSubitemWysiwygBlur(\'' + id + '\')" onpaste="tcOnSubitemWysiwygPaste(event, \'' + id + '\')" onkeydown="tcOnSubitemWysiwygKeydown(event, \'' + id + '\')">' + formattedHtml + '</div>' +
@@ -2312,11 +2606,34 @@ function buildSubitemWysiwygHtml(opts) {
 }
 window.buildSubitemWysiwygHtml = buildSubitemWysiwygHtml;
 
+window.tcSubitemWysiwygListStyle = function (targetId, anchorEl) {
+  var editor = document.getElementById(targetId);
+  if (!editor) return;
+  if (window.WysiwygModules && window.WysiwygModules.inserts && window.WysiwygModules.visual) {
+    window.WysiwygModules.inserts.openListStylePopover(anchorEl, function (style) {
+      window.WysiwygModules.visual.execVisualCommand(editor, 'listStyle', style);
+      window.tcOnSubitemWysiwygInput(targetId);
+    });
+  }
+};
+
 window.tcSubitemWysiwygCmd = function (targetId, cmd, val) {
   var editor = document.getElementById(targetId);
   if (editor) editor.focus();
+  var map = {
+    strikeThrough: 'strike',
+    superscript: 'sup',
+    subscript: 'sub',
+    insertUnorderedList: 'ul',
+    insertOrderedList: 'ol',
+    removeFormat: 'clear'
+  };
   try {
-    document.execCommand(cmd, false, val || null);
+    if (window.WysiwygModules && window.WysiwygModules.visual && editor) {
+      window.WysiwygModules.visual.execVisualCommand(editor, map[cmd] || cmd, val);
+    } else {
+      document.execCommand(cmd, false, val || null);
+    }
   } catch (e) {
     console.warn('WYSIWYG exec error:', cmd, e);
   }
@@ -2325,32 +2642,38 @@ window.tcSubitemWysiwygCmd = function (targetId, cmd, val) {
 
 window.tcSubitemWysiwygInsertCode = function (targetId) {
   var editor = document.getElementById(targetId);
-  if (editor) editor.focus();
+  if (!editor) return;
+  if (window.WysiwygModules && window.WysiwygModules.visual && typeof window.WysiwygModules.visual.execVisualCommand === 'function') {
+    window.WysiwygModules.visual.execVisualCommand(editor, 'code');
+    window.tcOnSubitemWysiwygInput(targetId);
+    return;
+  }
+  editor.focus();
   var sel = window.getSelection();
   if (sel && sel.rangeCount > 0) {
     var range = sel.getRangeAt(0);
     var selectedText = range.toString();
-    if (selectedText) {
-      var codeNode = document.createElement('code');
-      codeNode.textContent = selectedText;
-      range.deleteContents();
-      range.insertNode(codeNode);
-      range.setStartAfter(codeNode);
-      range.collapse(true);
-      sel.removeAllRanges();
-      sel.addRange(range);
-    } else {
-      var codeNode = document.createElement('code');
-      codeNode.textContent = 'code';
-      range.insertNode(codeNode);
-    }
+    var codeNode = document.createElement('code');
+    codeNode.textContent = selectedText || 'code';
+    if (selectedText) range.deleteContents();
+    range.insertNode(codeNode);
+    range.setStartAfter(codeNode);
+    range.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(range);
   }
   window.tcOnSubitemWysiwygInput(targetId);
 };
 
 window.tcSubitemWysiwygHighlight = function (targetId) {
   var editor = document.getElementById(targetId);
-  if (editor) editor.focus();
+  if (!editor) return;
+  if (window.WysiwygModules && window.WysiwygModules.visual && typeof window.WysiwygModules.visual.execVisualCommand === 'function') {
+    window.WysiwygModules.visual.execVisualCommand(editor, 'mark', '#fef08a');
+    window.tcOnSubitemWysiwygInput(targetId);
+    return;
+  }
+  editor.focus();
   var sel = window.getSelection();
   if (sel && sel.rangeCount > 0) {
     var range = sel.getRangeAt(0);
@@ -2635,10 +2958,7 @@ window.tcCloseExerciseContextMenu = function () {
   if (m) m.classList.add('is-hidden');
 };
 
-window.tcOpenExerciseContextMenu = function (x, y, exId, idx) {
-  var exs = (currentTest && Array.isArray(currentTest.exercises)) ? currentTest.exercises : [];
-  var ex = exs[idx];
-  if (!ex || (ex.type && (ex.type.indexOf('section_') === 0 || ex.type === 'custom_block'))) return;
+function _tcEnsureCtxMenuEl() {
   var menu = document.getElementById('tc-ex-context-menu');
   if (!menu) {
     menu = document.createElement('div');
@@ -2646,24 +2966,159 @@ window.tcOpenExerciseContextMenu = function (x, y, exId, idx) {
     menu.className = 'cmt-ctx-menu is-hidden';
     document.body.appendChild(menu);
   }
-  var aiEnabled = !(window.DevFeatures && typeof window.DevFeatures.isEnabled === 'function' && !window.DevFeatures.isEnabled('aiTestCreator'));
-  var t = function (k, d) { return (typeof i18n !== 'undefined' && i18n.t && i18n.t(k) !== k) ? i18n.t(k) : d; };
-  var html = [];
-  if (aiEnabled) {
-    html.push('<button type="button" class="cmt-ctx-item" data-tc-ctx-action="ai-fill-ex" data-tc-id="' + escapeAttr(ex.id) + '" data-tc-idx="' + idx + '">' + escapeHtml(t('tcCtxAiFillEx', 'Fill Exercise with AI…')) + '</button>');
-    html.push('<hr class="cmt-ctx-sep" />');
-  }
-  if (idx > 0) html.push('<button type="button" class="cmt-ctx-item" data-tc-ctx-action="move-up" data-tc-id="' + escapeAttr(ex.id) + '" data-tc-idx="' + idx + '">' + escapeHtml(t('tcMoveUp', 'Move up')) + '</button>');
-  if (idx < exs.length - 1) html.push('<button type="button" class="cmt-ctx-item" data-tc-ctx-action="move-down" data-tc-id="' + escapeAttr(ex.id) + '" data-tc-idx="' + idx + '">' + escapeHtml(t('tcMoveDown', 'Move down')) + '</button>');
-  html.push('<button type="button" class="cmt-ctx-item" data-tc-ctx-action="dup-ex" data-tc-id="' + escapeAttr(ex.id) + '" data-tc-idx="' + idx + '">' + escapeHtml(t('tcDuplicate', 'Duplicate')) + '</button>');
-  html.push('<hr class="cmt-ctx-sep" />');
-  html.push('<button type="button" class="cmt-ctx-item is-danger" data-tc-ctx-action="del-ex" data-tc-id="' + escapeAttr(ex.id) + '" data-tc-idx="' + idx + '">' + escapeHtml(t('tcDelete', 'Delete')) + '</button>');
-  menu.innerHTML = html.join('');
+  return menu;
+}
+
+function _tcPositionCtxMenu(menu, x, y) {
   menu.classList.remove('is-hidden');
   var rect = menu.getBoundingClientRect();
-  var left = Math.max(8, Math.min(x, window.innerWidth - Math.max(rect.width, 210) - 8));
+  var left = Math.max(8, Math.min(x, window.innerWidth - Math.max(rect.width, 220) - 8));
   var top = Math.max(8, Math.min(y, window.innerHeight - Math.max(rect.height, 180) - 8));
   menu.style.left = left + 'px';
   menu.style.top = top + 'px';
+}
+
+function _tcCtxItem(action, label, exId, idx, opts) {
+  var o = opts || {};
+  var cls = 'cmt-ctx-item' + (o.danger ? ' is-danger' : '');
+  var extra = '';
+  if (o.lbIdx !== undefined && o.lbIdx !== null) extra += ' data-tc-lb-idx="' + o.lbIdx + '"';
+  if (o.compKey) extra += ' data-tc-comp-key="' + escapeAttr(o.compKey) + '"';
+  if (o.compIdx !== undefined && o.compIdx !== null) extra += ' data-tc-comp-idx="' + o.compIdx + '"';
+  if (o.compActive !== undefined) extra += ' data-tc-comp-active="' + (o.compActive ? '1' : '0') + '"';
+  var prefix = o.checked ? '<span class="cmt-ctx-check" aria-hidden="true">&#10003;</span>' : (o.checkable ? '<span class="cmt-ctx-check" aria-hidden="true"></span>' : '');
+  return '<button type="button" class="' + cls + '" data-tc-ctx-action="' + escapeAttr(action) + '" data-tc-id="' + escapeAttr(exId) + '" data-tc-idx="' + idx + '"' + extra + '>' + prefix + escapeHtml(label) + '</button>';
+}
+
+window.tcOpenExerciseContextMenu = function (x, y, exId, idx) {
+  var exs = (currentTest && Array.isArray(currentTest.exercises)) ? currentTest.exercises : [];
+  var ex = exs[idx];
+  if (!ex) return;
+  var isSection = !!(ex.type && (ex.type.indexOf('section_') === 0 || ex.type === 'custom_block'));
+  var menu = _tcEnsureCtxMenuEl();
+  var aiEnabled = !(window.DevFeatures && typeof window.DevFeatures.isEnabled === 'function' && !window.DevFeatures.isEnabled('aiTestCreator'));
+  var t = function (k, d) { return (typeof i18n !== 'undefined' && i18n.t && i18n.t(k) !== k) ? i18n.t(k) : d; };
+  var hasOptsBar = !!document.getElementById('optionsPanel_' + ex.id);
+  var isNoBorder = !!(ex.exportStyle && ex.exportStyle.cardBorderStyle === 'none');
+  var html = [];
+
+  if (!isSection && aiEnabled) {
+    html.push(_tcCtxItem('ai-fill-ex', t('tcCtxAiFillEx', 'Fill Exercise with AI…'), ex.id, idx));
+    html.push('<hr class="cmt-ctx-sep" />');
+  }
+
+  // Edit & Style
+  if (hasOptsBar) {
+    html.push(_tcCtxItem('toggle-settings', t('tcCtxToggleSettingsBar', 'Toggle Settings & Style Bar'), ex.id, idx));
+  }
+  html.push(_tcCtxItem('edit-margins', t('tcCtxEditMargins', 'Edit Margins…'), ex.id, idx));
+  if (isSection && (ex.type === 'section_criteria' || ex.type === 'section_competences' || ex.type === 'section_grading_scale')) {
+    html.push(_tcCtxItem('layout-modal', t('tcCtxLayoutAppearance', 'Layout & Appearance…'), ex.id, idx));
+  }
+  html.push(_tcCtxItem('edit-html', t('tcEditHtmlWysiwyg', 'Edit HTML / WYSIWYG') + (ex.customHtmlMode ? ' *' : ''), ex.id, idx));
+  html.push('<hr class="cmt-ctx-sep" />');
+
+  // Quick Toggles
+  html.push(_tcCtxItem('toggle-pagebreak', t('tcForcePageBreak', 'Page break before'), ex.id, idx, { checkable: true, checked: !!ex.forcePageBreak }));
+  html.push(_tcCtxItem('toggle-border', t('tcHideExBorder', 'Hide border'), ex.id, idx, { checkable: true, checked: isNoBorder }));
+  if (!isSection) {
+    html.push(_tcCtxItem('toggle-prefix', t('tcHideExPrefix', 'Hide "Exercise #"'), ex.id, idx, { checkable: true, checked: !!ex.hideExercisePrefix }));
+    html.push(_tcCtxItem('toggle-autosave', t('tcSaveToDb', 'Save to Database'), ex.id, idx, { checkable: true, checked: ex.autoSaveToDb === true }));
+  }
+  html.push('<hr class="cmt-ctx-sep" />');
+
+  // Content & Links
+  if (!isSection) {
+    html.push(_tcCtxItem('add-lineblock', '+ ' + t('tcAddLineBlockBtn', 'Add Line Block'), ex.id, idx));
+    html.push(_tcCtxItem('attach-rubric', t('tcAttachRubric', '+ Rubric Criteria'), ex.id, idx));
+    html.push(_tcCtxItem('attach-comp', t('tcAttachCompetence', '+ Competence'), ex.id, idx));
+    html.push(_tcCtxItem('attach-scale', t('tcAttachScale', '+ Grading Scale'), ex.id, idx));
+  }
+  if (ex.type === 'composition') {
+    var compOpts = TestCreatorService.ensureExerciseOptions(ex);
+    var compOrderCtx = (Array.isArray(compOpts.componentOrder) && compOpts.componentOrder.length)
+      ? compOpts.componentOrder
+      : ['genreBadge', 'prompts', 'draftBox', 'writingLines', 'checklist', 'rubric'];
+    var compLabelsCtx = {
+      genreBadge: t('tcCompGenreBadge', 'Genre Badge'),
+      prompts: t('tcCompPrompts', 'Prompts'),
+      draftBox: t('tcCompDraftBox', 'Draft Box'),
+      writingLines: t('tcCompWritingLines', 'Writing Lines'),
+      checklist: t('tcCompChecklist', 'Checklist'),
+      rubric: t('tcCompRubric', 'Rubric')
+    };
+    html.push('<hr class="cmt-ctx-sep" />');
+    html.push('<div class="cmt-ctx-group-label">' + escapeHtml(t('tcCtxComponentsGroup', 'Components')) + '</div>');
+    compOrderCtx.forEach(function (ck, cIdx) {
+      var active = ck === 'draftBox' ? !!compOpts.showDraftBox
+        : (ck === 'checklist' ? !!compOpts.showChecklist
+          : (ck === 'writingLines' ? compOpts.showWritingLines !== false
+            : (ck === 'genreBadge' ? (compOpts.showGenreBadge !== undefined ? !!compOpts.showGenreBadge : !!compOpts.textGenre)
+              : (ck === 'prompts' ? compOpts.showPrompts !== false
+                : compOpts.showRubric !== false))));
+      html.push(_tcCtxItem('comp-toggle', compLabelsCtx[ck] || ck, ex.id, idx, { compKey: ck, compIdx: cIdx, compActive: active, checkable: true, checked: active }));
+    });
+  }
+  html.push(_tcCtxItem('save-bank', t('tcSaveToTestBank', 'Save to Test Bank'), ex.id, idx));
+  html.push('<hr class="cmt-ctx-sep" />');
+
+  // Order & Lifecycle
+  if (idx > 0) {
+    html.push(_tcCtxItem('move-top', t('tcCtxMoveTop', 'Move to Top'), ex.id, idx));
+    html.push(_tcCtxItem('move-up', t('tcMoveUp', 'Move up'), ex.id, idx));
+  }
+  if (idx < exs.length - 1) {
+    html.push(_tcCtxItem('move-down', t('tcMoveDown', 'Move down'), ex.id, idx));
+    html.push(_tcCtxItem('move-bottom', t('tcCtxMoveBottom', 'Move to Bottom'), ex.id, idx));
+  }
+  html.push(_tcCtxItem('dup-ex', t('tcDuplicate', 'Duplicate'), ex.id, idx));
+  html.push('<hr class="cmt-ctx-sep" />');
+  html.push(_tcCtxItem('del-ex', t('tcDelete', 'Delete'), ex.id, idx, { danger: true }));
+
+  menu.innerHTML = html.join('');
+  _tcPositionCtxMenu(menu, x, y);
+};
+
+window.tcOpenComponentContextMenu = function (x, y, exId, compKey, compIdx, isActive) {
+  var exs = (currentTest && Array.isArray(currentTest.exercises)) ? currentTest.exercises : [];
+  var exIdx = exs.findIndex(function (e) { return e.id === exId; });
+  var ex = exIdx >= 0 ? exs[exIdx] : null;
+  if (!ex) return;
+  var o = TestCreatorService.ensureExerciseOptions(ex);
+  var order = Array.isArray(o.componentOrder) ? o.componentOrder : [];
+  var hasSub = (compKey === 'draftBox' || compKey === 'checklist' || compKey === 'writingLines' || compKey === 'genreBadge' || compKey === 'rubric');
+  var menu = _tcEnsureCtxMenuEl();
+  var t = function (k, d) { return (typeof i18n !== 'undefined' && i18n.t && i18n.t(k) !== k) ? i18n.t(k) : d; };
+  var html = [];
+  if (isActive && hasSub) {
+    html.push(_tcCtxItem('comp-opts', t('tcCtxToggleCompOpts', 'Configure Options'), exId, exIdx, { compKey: compKey, compIdx: compIdx }));
+  }
+  html.push(_tcCtxItem('comp-toggle', isActive ? t('tcCtxRemoveComponent', 'Remove Component') : t('tcCtxAddComponent', 'Add Component'), exId, exIdx, { compKey: compKey, compIdx: compIdx, compActive: isActive, danger: isActive }));
+  if (order.length > 1) {
+    html.push('<hr class="cmt-ctx-sep" />');
+    if (compIdx > 0) html.push(_tcCtxItem('comp-move-up', t('tcMoveUp', 'Move up'), exId, exIdx, { compKey: compKey, compIdx: compIdx }));
+    if (compIdx < order.length - 1) html.push(_tcCtxItem('comp-move-down', t('tcMoveDown', 'Move down'), exId, exIdx, { compKey: compKey, compIdx: compIdx }));
+  }
+  menu.innerHTML = html.join('');
+  _tcPositionCtxMenu(menu, x, y);
+};
+
+window.tcOpenLineBlockContextMenu = function (x, y, exId, lbIdx) {
+  var exs = (currentTest && Array.isArray(currentTest.exercises)) ? currentTest.exercises : [];
+  var exIdx = exs.findIndex(function (e) { return e.id === exId; });
+  var ex = exIdx >= 0 ? exs[exIdx] : null;
+  if (!ex || !Array.isArray(ex.lineBlocks) || !ex.lineBlocks[lbIdx]) return;
+  var lb = ex.lineBlocks[lbIdx];
+  var menu = _tcEnsureCtxMenuEl();
+  var t = function (k, d) { return (typeof i18n !== 'undefined' && i18n.t && i18n.t(k) !== k) ? i18n.t(k) : d; };
+  var html = [
+    _tcCtxItem('lb-toggle-numbers', t('tcCtxToggleLineNumbers', 'Toggle Line Numbers'), exId, exIdx, { lbIdx: lbIdx, checkable: true, checked: !!lb.numberedLines }),
+    '<hr class="cmt-ctx-sep" />'
+  ];
+  if (lbIdx > 0) html.push(_tcCtxItem('lb-move-up', t('tcMoveUp', 'Move up'), exId, exIdx, { lbIdx: lbIdx }));
+  if (lbIdx < ex.lineBlocks.length - 1) html.push(_tcCtxItem('lb-move-down', t('tcMoveDown', 'Move down'), exId, exIdx, { lbIdx: lbIdx }));
+  html.push(_tcCtxItem('lb-del', t('tcCtxDelLineBlock', 'Delete Line Block'), exId, exIdx, { lbIdx: lbIdx, danger: true }));
+  menu.innerHTML = html.join('');
+  _tcPositionCtxMenu(menu, x, y);
 };
 

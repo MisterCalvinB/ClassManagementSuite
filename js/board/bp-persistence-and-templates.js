@@ -98,9 +98,12 @@
       if (typeof idx !== 'number' || idx < 0) return;
       let dataUrl = '';
 
-      const snap = (idx === conCurrentPageIndex && typeof conBuildPageSnapshot === 'function')
-        ? conBuildPageSnapshot()
-        : (conPageSnapshots && conPageSnapshots[idx]);
+      const isDetachedInCache = !!(window._conPageDomCache && typeof window._conPageDomCache.has === 'function' && window._conPageDomCache.has(idx));
+      const snap = (options && options.snapshot)
+        ? options.snapshot
+        : ((idx === conCurrentPageIndex && !isDetachedInCache && typeof conBuildPageSnapshot === 'function')
+          ? conBuildPageSnapshot()
+          : (conPageSnapshots && conPageSnapshots[idx]));
 
       // Fast-path: use lightweight vector thumbnail renderer (sub-millisecond)
       if (options.fast && snap && typeof conBuildPageThumbnailDataUrl === 'function') {
@@ -108,7 +111,7 @@
       }
 
       // High-res path: only render full board canvas when not in fast mode
-      if (!dataUrl && !options.fast && idx === conCurrentPageIndex && typeof _conBuildBoardCanvas === 'function') {
+      if (!dataUrl && !options.fast && idx === conCurrentPageIndex && !isDetachedInCache && typeof _conBuildBoardCanvas === 'function') {
         try {
           const liveRes = await _conBuildBoardCanvas();
           if (liveRes && liveRes.canvas) {

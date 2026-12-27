@@ -501,6 +501,12 @@
         if (!ctx) return;
         gsOpenStudentDossierModal(ctx.student, ctx.classObj);
       });
+      document.getElementById("test-row-menu-participation")?.addEventListener("click", () => {
+        const ctx = _testRowMenuCtx;
+        closeAllContextMenus();
+        if (!ctx || !ctx.student) return;
+        gsOpenStudentParticipationStats(ctx.student, ctx.classObj);
+      });
       document.getElementById("test-row-menu-attach-work")?.addEventListener("click", () => {
         const ctx = _testRowMenuCtx;
         closeAllContextMenus();
@@ -742,6 +748,12 @@
         closeAllContextMenus();
         if (!ctx || !ctx.student) return;
         gsOpenStudentDossierModal(ctx.student, ctx.classObj);
+      });
+      document.getElementById("summary-student-menu-participation")?.addEventListener("click", () => {
+        const ctx = _summaryStudentMenuCtx;
+        closeAllContextMenus();
+        if (!ctx || !ctx.student) return;
+        gsOpenStudentParticipationStats(ctx.student, ctx.classObj);
       });
       document.getElementById("summary-student-menu-work")?.addEventListener("click", () => {
         const ctx = _summaryStudentMenuCtx;
@@ -1643,4 +1655,31 @@
     // 📊 COMPARE CLASSES MODULE (Comprehensive Cross-Class Analysis)
 
     boot();
+
+    if (window.WysiwygHelper) {
+      const gsAiEditor = document.getElementById('gs-ai-report-editor');
+      if (gsAiEditor) {
+        window.WysiwygHelper.attach(gsAiEditor, {
+          preset: 'report',
+          syntax: 'markdown',
+          mode: 'both',
+          compact: true
+        });
+      }
+      const gsTplHtml = document.getElementById('gs-tpl-mgr-html');
+      if (gsTplHtml) {
+        window.WysiwygHelper.attach(gsTplHtml, {
+          preset: 'html',
+          syntax: 'html',
+          mode: 'both',
+          compact: true,
+          tabIndents: true
+        });
+      }
+      window.WysiwygHelper.bindContainer(document.body, {
+        selector: 'textarea:not(#gs-tpl-mgr-css):not(#gs-add-students-new):not(.note-section-body):not(.md-textarea)',
+        floating: true,
+        defaultOptions: { preset: 'minimal', syntax: 'mixed', mode: 'floating', tabIndents: false }
+      });
+    }
 

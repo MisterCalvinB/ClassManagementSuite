@@ -575,8 +575,9 @@
                     if (rd) gsScored += (Number(rd.points) || 0) * coef;
                 });
                 if (gsTotal > 0) {
+                    const capAtMax = !global.SUMMARY_DISPLAY_SETTINGS || global.SUMMARY_DISPLAY_SETTINGS.capGradeAtMax !== false;
                     const ev = global.GradeScaleEval.evaluateScaledGrade(gsScored, gsTotal, gsMin, gCfg, {
-                        capAtMax: true,
+                        capAtMax,
                         isDefaultParticipationLinear: !gCfg.customManualScale && (gCfg.mode === 'manual' || gCfg.mode === 'linear')
                     });
                     return {
@@ -590,8 +591,9 @@
                     };
                 }
             }
+            const capAtMax = !global.SUMMARY_DISPLAY_SETTINGS || global.SUMMARY_DISPLAY_SETTINGS.capGradeAtMax !== false;
             const ev = global.GradeScaleEval.evaluateScaledGrade(rawGrade, effTotal, 0, gCfg, {
-                capAtMax: true,
+                capAtMax,
                 isDefaultParticipationLinear: !gCfg.customManualScale && (gCfg.mode === 'manual' || gCfg.mode === 'linear')
             });
             return {

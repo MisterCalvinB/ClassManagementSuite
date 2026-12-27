@@ -3552,7 +3552,7 @@
         entityNumberBorderWidth: parseInt(document.getElementById('bc-entity-num-border-width')?.value, 10) || 2,
         menuVisibility: (typeof window.boardMenuCustomiseCollect === 'function')
           ? window.boardMenuCustomiseCollect()
-          : (existing.menuVisibility || { noteMini: [], nodeCtx: [] }),
+          : (existing.menuVisibility || { noteMini: [], nodeMini: [], nodeCtx: [] }),
         penDefaultColor: getVal('bc-pen-color', '#e53935'),
         penDefaultThickness: (() => {
           const unit = document.getElementById('bc-pen-thickness-unit')?.value || 'px';

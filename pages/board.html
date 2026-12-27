@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="../css/board.css">
   <script src="../electron-bridge.js"></script>
   <script src="../js/shared/dialogs.js"></script>
+  <script src="../js/shared/textarea-autoresize.js"></script>
   <script src="../js/shared/modal-autosave.js"></script>
   <script src="../js/shared/export-lang-service.js"></script>
   <script src="../js/shared/wizard.js"></script>
@@ -106,6 +107,7 @@
   <script src="../js/shared/translate-modal.js"></script>
   <script src="../js/board/board-ai.js"></script>
   <script src="../js/board/board-quick-translate.js"></script>
+  <script src="../js/board/board-page-translate.js"></script>
   <script src="../js/board/board-dynamic-translate.js"></script>
   <script src="../js/board/board-ai-pickers.js"></script>
   <script src="../js/board/board-ai-suggestions.js"></script>
@@ -2104,6 +2106,9 @@
           <button type="button" class="con-board-ctx-action-btn" id="con-board-ctx-summarize-btn" data-dev-feature="aiBoard" data-hover-help="Summarise Board — AI summary of all nodes and notes" data-i18n-help="boardAiSummarizeBoardTitle">
             <img src="../assets/icons/file-text.svg" class="btn-icon" alt="" />
           </button>
+          <button type="button" class="con-board-ctx-action-btn" id="con-board-ctx-translate-page-btn" data-dev-feature="aiBoard" data-hover-help="Translate whole board page to a new page" data-i18n-help="trPageBtnHelp">
+            <img src="../assets/icons/globe.svg" class="btn-icon" alt="" />
+          </button>
           <button type="button" class="con-board-ctx-action-btn" id="con-ctx-student-note-dev" data-bev-298="1" style="display:none;" data-hover-help="Student Note">
             <img src="../assets/icons/group-editor.svg" class="btn-icon" alt="" />
           </button>
@@ -3548,6 +3553,10 @@
               data-hover-help="Sort selected elements spatially (Alt+S)"
               data-i18n-help="conTbSortTitle"><img
                 src="../assets/icons/order.svg" class="btn-icon" alt="" /> <span data-i18n="conTbSortBtn">Sort</span></button>
+            <button class="action-btn btn-grey" id="con-tb-translate-page-btn" data-dev-feature="aiBoard"
+              data-hover-help="Translate whole board page to a new page"
+              data-i18n-help="trPageBtnHelp"><img
+                src="../assets/icons/globe.svg" class="btn-icon" alt="" /> <span data-i18n="trPageBtnLabel">Translate Page</span></button>
           </div>
         </div>
 
@@ -5874,6 +5883,16 @@
                 <button type="button" class="action-btn btn-grey btn-sm" data-bc-menu-reset="noteMini" data-i18n="bcMenuResetDefaults">Reset Defaults</button>
               </div>
               <div id="bc-menu-note-mini-list" class="bc-menu-check-grid"></div>
+            </div>
+
+            <div class="bc-section" id="bc-section-menu-node-mini">
+              <div class="bc-section-title" data-i18n="bcMenuNodeMiniTitle">Node Hover Mini-Actions</div>
+              <div class="bc-section-hint" data-i18n="bcMenuNodeMiniHint">Choose which quick buttons appear on board nodes when hovering (reaction emoji, quick preset, translate, database star, and linked note toggle).</div>
+              <div class="bc-menu-actions-bar">
+                <button type="button" class="action-btn btn-grey btn-sm" data-bc-menu-all="nodeMini" data-i18n="bcMenuShowAll">Show All</button>
+                <button type="button" class="action-btn btn-grey btn-sm" data-bc-menu-reset="nodeMini" data-i18n="bcMenuResetDefaults">Reset Defaults</button>
+              </div>
+              <div id="bc-menu-node-mini-list" class="bc-menu-check-grid"></div>
             </div>
 
             <div class="bc-section" id="bc-section-menu-node-ctx">

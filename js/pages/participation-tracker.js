@@ -474,4 +474,28 @@ function _initActiveContext() {
 }
 
 // Initialize on page load
-window.addEventListener('DOMContentLoaded', initializeApp);
+window.addEventListener('DOMContentLoaded', () => {
+    initializeApp();
+    if (window.WysiwygHelper) {
+        const ptAiEditor = document.getElementById('pt-ai-report-editor');
+        if (ptAiEditor && typeof window.WysiwygHelper.attach === 'function') {
+            window.WysiwygHelper.attach(ptAiEditor, {
+                preset: 'report',
+                syntax: 'markdown',
+                mode: 'both',
+                compact: true
+            });
+            if (ptAiEditor.classList.contains('hidden')) {
+                const wrap = ptAiEditor.closest('.wy-wrap');
+                if (wrap) wrap.classList.add('hidden');
+            }
+        }
+        if (typeof window.WysiwygHelper.bindContainer === 'function') {
+            window.WysiwygHelper.bindContainer(document.body, {
+                selector: '#notesTextarea, #ptAddSessionObjectivesInput, #ptCellPopNotesInput',
+                floating: true,
+                defaultOptions: { preset: 'minimal', syntax: 'mixed', mode: 'floating', tabIndents: false }
+            });
+        }
+    }
+});

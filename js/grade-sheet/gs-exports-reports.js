@@ -151,6 +151,24 @@
           gap: ${fitToOnePage ? '6px' : '14px'};
           background: var(--exp-bg-surface, #fff);
         }
+        /* Shared WYSIWYG lists, bullet styles & indentation */
+        ul, ol { margin: 6px 0; padding-left: 1.6em; list-style-position: outside; }
+        ul { list-style-type: disc; }
+        ol { list-style-type: decimal; }
+        ul.wy-list-disc { list-style-type: disc; }
+        ul.wy-list-circle { list-style-type: circle; }
+        ul.wy-list-square { list-style-type: square; }
+        ul.wy-list-none { list-style-type: none; padding-left: 0.25em; }
+        ol.wy-list-decimal { list-style-type: decimal; }
+        ol.wy-list-lower-alpha { list-style-type: lower-alpha; }
+        ol.wy-list-upper-alpha { list-style-type: upper-alpha; }
+        ol.wy-list-lower-roman { list-style-type: lower-roman; }
+        ol.wy-list-upper-roman { list-style-type: upper-roman; }
+        .wy-indent { margin-left: 1.75em; }
+        .wy-align-left { text-align: left; }
+        .wy-align-center { text-align: center; }
+        .wy-align-right { text-align: right; }
+        .wy-align-justify { text-align: justify; }
         @page { size: ${pageSize} ${orientation}; margin: ${fitToOnePage ? '6mm 9mm 5mm 9mm' : margin}; }
         @media print {
           body { background: var(--exp-bg-page, #fff); margin: 0; padding: 0; }

@@ -799,6 +799,18 @@ function registerDocExportIpc(ctx) {
     }
   });
 
+  function _resolveSafeTargetPath(target, relativePath) {
+    if (!target || !relativePath) return null;
+    const saveTargets = getSaveTargets();
+    const rootDir = saveTargets[target];
+    if (!rootDir) return null;
+    const normRoot = path.resolve(rootDir);
+    const cleaned = String(relativePath).replace(/\\/g, '/').replace(/^\/+/, '');
+    const resolved = path.resolve(normRoot, cleaned);
+    if (resolved !== normRoot && !resolved.startsWith(normRoot + path.sep)) return null;
+    return resolved;
+  }
+
   ipcMain.handle('app:export-odt', async (event, request = {}) => {
     try {
       const { markdownToOdtBuffer } = require('./odt-converter.js');
@@ -808,6 +820,10 @@ function registerDocExportIpc(ctx) {
         : ((typeof request.defaultName === 'string' && request.defaultName.trim()) ? request.defaultName.trim() : 'document');
       const baseName = rawName.replace(/\.(md|odt)$/i, '');
       let finalPath = request.targetPath || null;
+      if (!finalPath && request.target && request.relativePath) {
+        finalPath = _resolveSafeTargetPath(request.target, request.relativePath);
+        if (!finalPath) return { ok: false, error: 'Invalid target or path.' };
+      }
       if (!finalPath) {
         const saveTargets = getSaveTargets();
         if (request.target && saveTargets[request.target]) {
@@ -825,7 +841,14 @@ function registerDocExportIpc(ctx) {
         }
       }
       await fs.mkdir(path.dirname(finalPath), { recursive: true });
-      await fs.writeFile(finalPath, buffer);
+      const tmpPath = finalPath + '.cmt-tmp';
+      await fs.writeFile(tmpPath, buffer);
+      try {
+        await fs.rename(tmpPath, finalPath);
+      } catch (renameErr) {
+        try { await fs.unlink(tmpPath); } catch (_) {}
+        throw renameErr;
+      }
       return { ok: true, path: finalPath, name: path.basename(finalPath) };
     } catch (err) {
       console.error('export-odt failed', err);
@@ -835,14 +858,18 @@ function registerDocExportIpc(ctx) {
 
   ipcMain.handle('app:read-odt', async (event, request = {}) => {
     try {
-      const { absPath } = request;
-      if (!absPath) return { ok: false, error: 'File not found: ' + absPath };
-      try { await fs.access(absPath); } catch (_) { return { ok: false, error: 'File not found: ' + absPath }; }
-      const buffer = await fs.readFile(absPath);
+      let filePath = request.absPath || null;
+      if (!filePath && request.target && request.relativePath) {
+        filePath = _resolveSafeTargetPath(request.target, request.relativePath);
+        if (!filePath) return { ok: false, error: 'Invalid target or path.' };
+      }
+      if (!filePath) return { ok: false, error: 'File not found: ' + filePath };
+      try { await fs.access(filePath); } catch (_) { return { ok: false, error: 'File not found: ' + filePath }; }
+      const buffer = await fs.readFile(filePath);
       const { odtBufferToMarkdown } = require('./odt-converter.js');
       const result = await odtBufferToMarkdown(buffer);
-      result.path = absPath;
-      result.name = path.basename(absPath);
+      result.path = filePath;
+      result.name = path.basename(filePath);
       return result;
     } catch (err) {
       console.error('read-odt failed', err);

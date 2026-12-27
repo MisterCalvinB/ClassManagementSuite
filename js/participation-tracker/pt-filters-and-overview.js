@@ -467,11 +467,11 @@ function selectGroup(groupId) {
         const halfGroups = getGroupHalfGroups(groupId);
         if (halfGroups) {
             const halves = Object.keys(halfGroups).sort();
-            chips.push('<span style="margin-left:6px;font-weight:700;color:#666;">½:</span>');
+            chips.push('<span class="half-group-label">1/2:</span>');
             const allActive = !currentHalfGroup ? 'active' : '';
-            chips.push(`<button type="button" class="half-group-btn group-btn ${allActive}" data-half="" style="padding:2px 10px;font-size:12px;">${t('ptHalfAll')}</button>`);
+            chips.push(`<button type="button" class="half-group-btn group-btn ${allActive}" data-half="">${t('ptHalfAll')}</button>`);
             halves.forEach(h => {
-                chips.push(`<button type="button" class="half-group-btn group-btn" data-half="${escapeHtml(h)}" style="padding:2px 10px;font-size:12px;">${escapeHtml(h)}</button>`);
+                chips.push(`<button type="button" class="half-group-btn group-btn" data-half="${escapeHtml(h)}">${escapeHtml(h)}</button>`);
             });
         }
         metaEl.innerHTML = chips.join('');
@@ -1191,9 +1191,15 @@ function getClassOverviewNet(data) {
     const fallbackCoeff = getConfiguredParticipationSettings().plusMinusCoefficient;
     const plusCoeff = plusDef ? plusDef.coefficient : fallbackCoeff;
     const minusCoeff = minusDef ? minusDef.coefficient : fallbackCoeff;
-    const raw = (data.pluses + data.teamPluses) * plusCoeff
-        - (data.minuses + data.teamMinuses) * minusCoeff
-        + data.badgePositive - data.badgeNegative;
+    const plusesVal = data.weightedPluses != null ? data.weightedPluses : (data.pluses || 0);
+    const minusesVal = data.weightedMinuses != null ? data.weightedMinuses : (data.minuses || 0);
+    const teamPlusesVal = data.weightedTeamPluses != null ? data.weightedTeamPluses : (data.teamPluses || 0);
+    const teamMinusesVal = data.weightedTeamMinuses != null ? data.weightedTeamMinuses : (data.teamMinuses || 0);
+    const badgePosVal = data.weightedBadgePositive != null ? data.weightedBadgePositive : (data.badgePositive || 0);
+    const badgeNegVal = data.weightedBadgeNegative != null ? data.weightedBadgeNegative : (data.badgeNegative || 0);
+    const raw = (plusesVal + teamPlusesVal) * plusCoeff
+        - (minusesVal + teamMinusesVal) * minusCoeff
+        + badgePosVal - badgeNegVal;
     return parseFloat(raw.toFixed(2));
 }
 

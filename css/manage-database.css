@@ -5917,6 +5917,65 @@ td.cell-editable:focus {
   flex-wrap: wrap;
   align-items: center;
 }
+.qwl-ai-options-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.qwl-ai-fields-box {
+  background: #f5f5f0;
+  border: 2px solid #333333;
+  border-radius: 6px;
+  padding: 8px 10px;
+  box-shadow: 2px 2px 0 #888888;
+}
+.qwl-ai-fields-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.qwl-ai-fields-lbl {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #333333;
+}
+.qwl-ai-fields-actions {
+  display: flex;
+  gap: 4px;
+}
+.qwl-ai-fields-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 140px;
+  overflow-y: auto;
+}
+.qwl-ai-field-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #222222;
+  background: #ffffff;
+  border: 1.5px solid #333333;
+  border-radius: 4px;
+  box-shadow: 1px 1px 0 #555555;
+  cursor: pointer;
+  user-select: none;
+}
+.qwl-ai-field-chip input[type="checkbox"] {
+  accent-color: #111111;
+  margin: 0;
+}
+.qwl-ai-field-chip.is-core {
+  background: #f3f0d9;
+}
 
 /* Shared word-list separator & website HTML importer toolbar */
 .mdb-wl-toolbar {

@@ -5723,6 +5723,24 @@
       });
     }
 
+    const GS_COMMENT_WYSIWYG_KEY = 'gs_comment_wysiwyg_enabled';
+
+    function isCommentWysiwygEnabled() {
+      try {
+        return localStorage.getItem(GS_COMMENT_WYSIWYG_KEY) === 'true';
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function setCommentWysiwygEnabled(enabled) {
+      const val = Boolean(enabled);
+      try {
+        localStorage.setItem(GS_COMMENT_WYSIWYG_KEY, val ? 'true' : 'false');
+      } catch (_) {}
+      return val;
+    }
+
     function autoResizeTextarea(el) {
       el.style.height = "auto";
       el.style.height = el.scrollHeight + "px";
@@ -5789,6 +5807,15 @@
         block.appendChild(header);
         block.appendChild(ta);
         container.insertBefore(block, addBtn);
+        if (isCommentWysiwygEnabled() && window.WysiwygHelper && typeof window.WysiwygHelper.attach === 'function') {
+          window.WysiwygHelper.attach(ta, {
+            preset: 'report',
+            syntax: 'markdown',
+            mode: 'both',
+            compact: true,
+            remove: ['table', 'preview']
+          });
+        }
         autoResizeTextarea(ta);
       }
 

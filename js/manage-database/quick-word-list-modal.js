@@ -140,11 +140,121 @@
     schedulePreview();
   }
 
+  var FALLBACK_CORE_FIELDS = [
+    'partOfSpeech',
+    'ipa',
+    'definition',
+    'exampleSentence',
+    'synonyms',
+    'antonyms',
+    'level'
+  ];
+
+  function getEligibleAutofillFields() {
+    var b = bridge();
+    var p = prefs();
+    var schema = (b && b.S && Array.isArray(b.S.schema) && b.S.schema.length)
+      ? b.S.schema
+      : (b && typeof b.getDefaultSchema === 'function' ? b.getDefaultSchema('wordbanks') : []);
+
+    var out = [];
+    var seen = new Set();
+    for (var i = 0; i < schema.length; i++) {
+      var f = schema[i];
+      if (!f || !f.key) continue;
+      if (seen.has(f.key)) continue;
+      var excluded = p && typeof p.isFieldExcludedFromAutofill === 'function'
+        ? p.isFieldExcludedFromAutofill('wordbanks', f.key)
+        : (f.key === 'word' || f.key.charAt(0) === '_');
+      if (excluded) continue;
+      seen.add(f.key);
+      out.push({
+        key: f.key,
+        label: f.customLabel || f.key.replace(/([A-Z])/g, ' $1').replace(/^./, function (c) { return c.toUpperCase(); })
+      });
+    }
+    return out;
+  }
+
+  function getCoreFieldSet(availableKeys) {
+    var p = prefs();
+    if (p && typeof p.getDefaultAutofillFields === 'function') {
+      return new Set(p.getDefaultAutofillFields('wordbanks', availableKeys));
+    }
+    return new Set(FALLBACK_CORE_FIELDS);
+  }
+
+  function getSelectedAutofillFields() {
+    var listEl = $('qwl-ai-fields-list');
+    if (!listEl) return [];
+    var cbs = listEl.querySelectorAll('input[type="checkbox"].qwl-ai-field-cb:checked');
+    var out = [];
+    for (var i = 0; i < cbs.length; i++) {
+      if (cbs[i].value) out.push(cbs[i].value);
+    }
+    return out;
+  }
+
+  function renderAutofillFields(overrideSelected) {
+    var listEl = $('qwl-ai-fields-list');
+    if (!listEl) return;
+    var fields = getEligibleAutofillFields();
+    var availKeys = fields.map(function (f) { return f.key; });
+    var coreSet = getCoreFieldSet(availKeys);
+
+    var selectedSet = null;
+    if (Array.isArray(overrideSelected)) {
+      selectedSet = new Set(overrideSelected);
+    } else {
+      var p = prefs();
+      var saved = p ? p.getQuickWordListOptions() : null;
+      if (saved && Array.isArray(saved.autofillFields)) {
+        selectedSet = new Set(saved.autofillFields);
+      } else {
+        selectedSet = coreSet;
+      }
+    }
+
+    while (listEl.firstChild) listEl.removeChild(listEl.firstChild);
+    var frag = document.createDocumentFragment();
+    for (var i = 0; i < fields.length; i++) {
+      var f = fields[i];
+      var lbl = document.createElement('label');
+      lbl.className = 'qwl-ai-field-chip' + (coreSet.has(f.key) ? ' is-core' : '');
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.className = 'qwl-ai-field-cb';
+      cb.value = f.key;
+      cb.checked = selectedSet.has(f.key);
+      var span = document.createElement('span');
+      span.textContent = f.label;
+      lbl.appendChild(cb);
+      lbl.appendChild(span);
+      frag.appendChild(lbl);
+    }
+    listEl.appendChild(frag);
+  }
+
+  function setAutofillFieldPreset(preset) {
+    var fields = getEligibleAutofillFields();
+    var availKeys = fields.map(function (f) { return f.key; });
+    var target = [];
+    if (preset === 'core') {
+      target = Array.from(getCoreFieldSet(availKeys));
+    } else if (preset === 'all') {
+      target = availKeys;
+    } else if (preset === 'none') {
+      target = [];
+    }
+    renderAutofillFields(target);
+    persistCurrentOptions();
+  }
+
   function persistCurrentOptions() {
     var p = prefs();
     if (!p || typeof p.saveQuickWordListOptions !== 'function') return;
     var sepOpts = getSelectedSeparator();
-    p.saveQuickWordListOptions({
+    var patch = {
       targetMode: getSelectedTargetMode(),
       sourceLanguage: ($('qwl-source-lang') && $('qwl-source-lang').value) || 'en',
       level: ($('qwl-level') && $('qwl-level').value) || '',
@@ -154,7 +264,11 @@
       runAiAutofill: Boolean($('qwl-run-ai-cb') && $('qwl-run-ai-cb').checked),
       separator: sepOpts.separator,
       customSeparator: sepOpts.customSeparator
-    });
+    };
+    if ($('qwl-ai-fields-list') && $('qwl-ai-fields-list').querySelector('.qwl-ai-field-cb')) {
+      patch.autofillFields = getSelectedAutofillFields();
+    }
+    p.saveQuickWordListOptions(patch);
   }
 
   function computeAnalysis() {
@@ -312,6 +426,7 @@
     }
 
     syncAiVisibility();
+    renderAutofillFields();
     syncTargetModeUi();
     renderPreview();
     bg.classList.remove('hidden');
@@ -365,6 +480,11 @@
     var chosenModelId = ($('qwl-ai-model-select') && $('qwl-ai-model-select').value)
       || (prefs() ? prefs().getModel('autofill') : '')
       || '';
+    var chosenFields = runAiAfter ? getSelectedAutofillFields() : [];
+    if (runAiAfter && chosenFields.length === 0) {
+      if (errEl) errEl.textContent = tr('mdbQwlErrNoAiFields', 'Select at least one field for AI Autofill, or uncheck Run AI Autofill.');
+      return;
+    }
 
     persistCurrentOptions();
 
@@ -442,10 +562,7 @@
       toast(trFmt('mdbQwlCreatedToast', { n: addedRecords.length, file: targetFile.name }, 'Added {n} word(s) to {file}.'));
 
       if (runAiAfter && targetItems.length > 0 && root.MdbAi && typeof root.MdbAi.runBatchAutofill === 'function') {
-        var defaultFields = ['partOfSpeech', 'definition', 'exampleSentence', 'ipa', 'translationFr', 'synonyms', 'antonyms'];
-        var schema = (b.S && Array.isArray(b.S.schema) && b.S.schema.length) ? b.S.schema : [];
-        var schemaKeys = schema.map(function (f) { return f.key; }).filter(function (k) { return k && k !== 'word' && !k.startsWith('_'); });
-        var fieldsToFill = schemaKeys.length ? schemaKeys : defaultFields;
+        var fieldsToFill = chosenFields.length ? chosenFields : FALLBACK_CORE_FIELDS.slice();
         var res = await root.MdbAi.runBatchAutofill(targetItems, fieldsToFill, 'hybrid', {
           overwriteMode: 'empty',
           arrayStrategy: 'merge',
@@ -572,6 +689,21 @@
         fetchFromWebsite();
       }
     });
+
+    var aiFieldsList = $('qwl-ai-fields-list');
+    if (aiFieldsList) {
+      aiFieldsList.addEventListener('change', function (ev) {
+        if (ev.target && ev.target.classList && ev.target.classList.contains('qwl-ai-field-cb')) {
+          persistCurrentOptions();
+        }
+      });
+    }
+    var aiCoreBtn = $('qwl-ai-fields-core-btn');
+    if (aiCoreBtn) aiCoreBtn.addEventListener('click', function () { setAutofillFieldPreset('core'); });
+    var aiAllBtn = $('qwl-ai-fields-all-btn');
+    if (aiAllBtn) aiAllBtn.addEventListener('click', function () { setAutofillFieldPreset('all'); });
+    var aiNoneBtn = $('qwl-ai-fields-none-btn');
+    if (aiNoneBtn) aiNoneBtn.addEventListener('click', function () { setAutofillFieldPreset('none'); });
 
     ['qwl-source-lang', 'qwl-level', 'qwl-theme', 'qwl-keywords', 'qwl-skip-dupes-cb', 'qwl-run-ai-cb'].forEach(function (id) {
       var el = $(id);

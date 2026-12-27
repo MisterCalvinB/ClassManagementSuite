@@ -31,15 +31,17 @@
 
   function getConfiguredBadgeDefinitions() {
     try {
-      const cfg = (typeof global.CLASS_MANAGEMENT_CONFIG !== 'undefined' && global.CLASS_MANAGEMENT_CONFIG)
-        ? global.CLASS_MANAGEMENT_CONFIG
-        : null;
+      const cfg = (typeof CLASS_MANAGEMENT_CONFIG !== 'undefined' && CLASS_MANAGEMENT_CONFIG)
+        ? CLASS_MANAGEMENT_CONFIG
+        : ((typeof global.CLASS_MANAGEMENT_CONFIG !== 'undefined' && global.CLASS_MANAGEMENT_CONFIG)
+          ? global.CLASS_MANAGEMENT_CONFIG
+          : null);
       if (cfg && Array.isArray(cfg.badgeDefinitions) && cfg.badgeDefinitions.length > 0) {
         return cfg.badgeDefinitions.map(b => ({
           icon: String(b.icon || '').trim(),
           label: String(b.label || '').trim(),
           meaning: String(b.meaning || '').trim(),
-          tone: normalizeBadgeTone(b.tone) || 'neutral',
+          tone: normalizeBadgeTone(b.tone) || 'positive',
           coefficient: Number.isFinite(Number(b.coefficient)) ? Number(b.coefficient) : 1,
           isBuiltin: !!b.isBuiltin
         }));
@@ -50,9 +52,11 @@
 
   function getConfiguredPlusMinusCoefficient() {
     try {
-      const cfg = (typeof global.CLASS_MANAGEMENT_CONFIG !== 'undefined' && global.CLASS_MANAGEMENT_CONFIG)
-        ? global.CLASS_MANAGEMENT_CONFIG
-        : null;
+      const cfg = (typeof CLASS_MANAGEMENT_CONFIG !== 'undefined' && CLASS_MANAGEMENT_CONFIG)
+        ? CLASS_MANAGEMENT_CONFIG
+        : ((typeof global.CLASS_MANAGEMENT_CONFIG !== 'undefined' && global.CLASS_MANAGEMENT_CONFIG)
+          ? global.CLASS_MANAGEMENT_CONFIG
+          : null);
       const pm = Number(cfg && cfg.participationSettings && cfg.participationSettings.plusMinusCoefficient);
       if (Number.isFinite(pm)) return pm;
     } catch (_) {}
@@ -628,8 +632,12 @@
   }
 
   function resolveSemesterDateBounds(semesterHint) {
-    const cgd = (typeof global.CLASS_GROUPS_DATA !== 'undefined' && global.CLASS_GROUPS_DATA) ? global.CLASS_GROUPS_DATA : {};
-    const pcfg = (typeof global.PLANNER_CONFIG !== 'undefined' && global.PLANNER_CONFIG) ? global.PLANNER_CONFIG : {};
+    const cgd = (typeof CLASS_GROUPS_DATA !== 'undefined' && CLASS_GROUPS_DATA)
+      ? CLASS_GROUPS_DATA
+      : ((typeof global.CLASS_GROUPS_DATA !== 'undefined' && global.CLASS_GROUPS_DATA) ? global.CLASS_GROUPS_DATA : {});
+    const pcfg = (typeof PLANNER_CONFIG !== 'undefined' && PLANNER_CONFIG)
+      ? PLANNER_CONFIG
+      : ((typeof global.PLANNER_CONFIG !== 'undefined' && global.PLANNER_CONFIG) ? global.PLANNER_CONFIG : {});
     const semesters = Array.isArray(pcfg.semesters) ? pcfg.semesters : [];
 
     const wantSemNum = (semesterHint === 'sem2' || semesterHint === '2') ? '2' : (semesterHint === 'sem1' || semesterHint === '1') ? '1' : null;
@@ -791,27 +799,35 @@
       if (global.PtTagRules && typeof global.PtTagRules.resolveSessionTagEffects === 'function') {
         return global.PtTagRules.resolveSessionTagEffects(session, gKey, tagRulesOverride);
       }
-      const isExam = isExamSession(session, gKey);
-      let excluded = (session && session.excludedFromStats === true) || isExam;
-      let posM = 1;
-      let negM = 1;
-      if (tagRulesOverride && tagRulesOverride.length > 0 && session && Array.isArray(session.tags) && session.tags.length > 0) {
-        const sessTags = new Set(session.tags.map(t => String(t).trim().toLowerCase()).filter(Boolean));
-        tagRulesOverride.forEach(rule => {
-          if (!rule || !rule.tag) return;
-          if (!sessTags.has(String(rule.tag).trim().toLowerCase())) return;
-          if (rule.exclude === true || rule.excludeFromStats === true || rule.action === 'exclude') {
-            excluded = true;
-          }
-          if (rule.posMultiplier != null && !isNaN(Number(rule.posMultiplier))) posM *= Number(rule.posMultiplier);
-          if (rule.negMultiplier != null && !isNaN(Number(rule.negMultiplier))) negM *= Number(rule.negMultiplier);
-          if (rule.multiplier != null && !isNaN(Number(rule.multiplier))) {
-            posM *= Number(rule.multiplier);
-            negM *= Number(rule.multiplier);
-          }
-        });
+      if (session && session.excludedFromStats === true) {
+        return { includeInStats: false, posMultiplier: 1, negMultiplier: 1 };
       }
-      return { includeInStats: !excluded, posMultiplier: posM, negMultiplier: negM };
+      const isExam = isExamSession(session, gKey);
+      const rawTags = Array.isArray(session && session.tags) ? [...session.tags] : [];
+      if (isExam && !rawTags.some(t => String(t || '').trim().toLowerCase() === 'exam')) {
+        rawTags.unshift('exam');
+      }
+      const sessTags = new Set(rawTags.map(t => String(t || '').trim().toLowerCase()).filter(Boolean));
+      if (tagRulesOverride && tagRulesOverride.length > 0 && sessTags.size > 0) {
+        const matchedRule = tagRulesOverride.find(rule =>
+          rule && rule.tag && sessTags.has(String(rule.tag).trim().toLowerCase())
+        ) || null;
+        if (matchedRule) {
+          const legacyExclude = matchedRule.exclude === true || matchedRule.excludeFromStats === true || matchedRule.action === 'exclude';
+          const includeInStats = legacyExclude ? false : (matchedRule.includeInStats !== false);
+          const posRaw = Number(matchedRule.posMultiplier);
+          const negRaw = Number(matchedRule.negMultiplier);
+          const multRaw = matchedRule.multiplier != null ? Number(matchedRule.multiplier) : NaN;
+          let posM = Number.isFinite(posRaw) && posRaw >= 0 ? parseFloat(posRaw.toFixed(2)) : 1;
+          let negM = Number.isFinite(negRaw) && negRaw >= 0 ? parseFloat(negRaw.toFixed(2)) : 1;
+          if (Number.isFinite(multRaw) && multRaw >= 0 && matchedRule.posMultiplier == null && matchedRule.negMultiplier == null) {
+            posM = parseFloat(multRaw.toFixed(2));
+            negM = parseFloat(multRaw.toFixed(2));
+          }
+          return { includeInStats, posMultiplier: posM, negMultiplier: negM };
+        }
+      }
+      return { includeInStats: !isExam, posMultiplier: 1, negMultiplier: 1 };
     };
 
     const filteredSessions = sessions.filter(session => {
@@ -826,16 +842,26 @@
     });
 
     const studentMap = {};
+    const studentKeyByName = {};
     filteredSessions.forEach(session => {
       const gKey = resolveGroupKeyInSession(session, candidateKeys);
       if (!gKey) return;
       const tagEff = _resolveTagEffects(session, gKey);
       (session.groups[gKey] || []).forEach(st => {
         if (!st || !st.name) return;
-        const mapKey = st.uuid || st.studentUuid || st.name;
+        const stUuid = st.uuid || st.studentUuid || null;
+        const normName = String(st.name).trim().toLowerCase();
+        let mapKey = stUuid || studentKeyByName[normName] || st.name;
+        if (stUuid && studentKeyByName[normName] && studentKeyByName[normName] !== stUuid && studentMap[studentKeyByName[normName]] && !studentMap[stUuid]) {
+          // Merge older name-only record into the UUID record so a student is never split in two
+          studentMap[stUuid] = studentMap[studentKeyByName[normName]];
+          studentMap[stUuid].uuid = stUuid;
+          delete studentMap[studentKeyByName[normName]];
+          studentKeyByName[normName] = stUuid;
+        }
         if (!studentMap[mapKey]) {
           studentMap[mapKey] = {
-            uuid: st.uuid || st.studentUuid || null,
+            uuid: stUuid,
             name: st.name,
             sessions: 0,
             attendedSessions: 0,
@@ -857,7 +883,10 @@
             teamRoleEvents: 0,
             sessionNets: []
           };
+        } else if (stUuid && !studentMap[mapKey].uuid) {
+          studentMap[mapKey].uuid = stUuid;
         }
+        if (!studentKeyByName[normName]) studentKeyByName[normName] = mapKey;
         const rec = studentMap[mapKey];
         rec.sessions++;
         if (!st.isAbsent) rec.attendedSessions++;
@@ -891,7 +920,23 @@
         rec.weightedBadgeNegative += wBN;
 
         const sessNet = wP + wTP - wM - wTM + wBP - wBN;
-        rec.sessionNets.push(sessNet);
+        if (!st.isAbsent) rec.sessionNets.push(sessNet);
+
+        if (Array.isArray(session.sessionHistory)) {
+          const targetName = String(st.name || '').toUpperCase();
+          for (let hi = 0; hi < session.sessionHistory.length; hi++) {
+            const entry = session.sessionHistory[hi];
+            if (!entry) continue;
+            const eType = String(entry.type || '').toLowerCase();
+            if (
+              eType !== 'teams' && eType !== 'role' && eType !== 'rank' &&
+              eType !== 'role-change' && eType !== 'team-plus' && eType !== 'team-minus'
+            ) continue;
+            if (entry.group && entry.group !== gKey) continue;
+            if (targetName && String(entry.studentName || '').toUpperCase() !== targetName) continue;
+            rec.teamRoleEvents++;
+          }
+        }
       });
     });
 
@@ -905,6 +950,7 @@
       ? Number(ptScale.interval)
       : ((Number(interval) > 0) ? Number(interval) : 0.5);
     const roundToStep = (val) => Math.round(val / roundStep) * roundStep;
+    const roundCrit = (val) => parseFloat(Number(val).toFixed(2));
 
     const totalPossible = rules.reduce((sum, r) => {
       const effMax = r.metric === 'formula'
@@ -922,15 +968,15 @@
         : Math.min(Number(r.minPts || 0), Number(r.passPts || 0), Number(r.maxPts || 0));
       const maxPointsRaw = (scaleToMax && totalPossible > 0) ? ((effMax / totalPossible) * maxGrade) : effMax;
       const minPointsRaw = (scaleToMax && totalPossible > 0) ? ((effMin / totalPossible) * maxGrade) : effMin;
-      const rMax = roundToStep(maxPointsRaw);
-      const rMin = roundToStep(minPointsRaw);
+      const rMax = roundCrit(maxPointsRaw);
+      const rMin = roundCrit(minPointsRaw);
       return {
         id: `rule_crit_${i + 1}`,
         name: getRuleLabel(r, i),
         minPoints: Math.min(rMin, rMax),
         maxPoints: Math.max(rMin, rMax),
         pointCoefficient: 1,
-        interval: roundStep,
+        interval: 0.01,
         isBonus: false
       };
     });
@@ -965,7 +1011,7 @@
       details.rules.forEach(rd => {
         const critId = `rule_crit_${rd.ruleIndex + 1}`;
         critObj[critId] = {
-          points: parseFloat(roundToStep(rd.points).toFixed(2)),
+          points: roundCrit(rd.points),
           comment: ''
         };
       });
@@ -976,6 +1022,8 @@
     const digestObj = {
       maxGrade,
       scaleToMax,
+      gradingScale: ptScale || null,
+      tagRules: tagRulesOverride || null,
       criteria: criteria.map(c => ({ id: c.id, name: c.name, min: c.minPoints, max: c.maxPoints })),
       grades,
       studentCriteriaScores
@@ -1025,7 +1073,9 @@
     const statusMap = {};
     const groupIdsSet = new Set(groupIds.filter(Boolean));
     const groupNamesMap = {};
-    const meta = (typeof global.CLASS_GROUPS_META !== 'undefined' && global.CLASS_GROUPS_META) ? global.CLASS_GROUPS_META : {};
+    const meta = (typeof CLASS_GROUPS_META !== 'undefined' && CLASS_GROUPS_META)
+      ? CLASS_GROUPS_META
+      : ((typeof global.CLASS_GROUPS_META !== 'undefined' && global.CLASS_GROUPS_META) ? global.CLASS_GROUPS_META : {});
     groupIds.forEach(gid => {
       statusMap[gid] = { linkedCount: 0, liveCount: 0, frozenCount: 0, slots: [] };
       const m = meta[gid];
@@ -1143,7 +1193,9 @@
     const cachedSessions = options.cachedSessions || await loadAllParticipationSessions();
     const cachedRules = options.cachedRules || await loadRulesFromDisk();
     const linksByGroup = await inspectGradeSheetParticipationLinks(groupIds);
-    const meta = (typeof global.CLASS_GROUPS_META !== 'undefined' && global.CLASS_GROUPS_META) ? global.CLASS_GROUPS_META : {};
+    const meta = (typeof CLASS_GROUPS_META !== 'undefined' && CLASS_GROUPS_META)
+      ? CLASS_GROUPS_META
+      : ((typeof global.CLASS_GROUPS_META !== 'undefined' && global.CLASS_GROUPS_META) ? global.CLASS_GROUPS_META : {});
 
     let frozenCount = 0;
     const touchedClasses = new Set();

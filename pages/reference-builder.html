@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="../css/menus.css">
   <link rel="stylesheet" href="../css/tag-link-modal.css">
   <link rel="stylesheet" href="../css/pages/reference-builder.css">
+  <link rel="stylesheet" href="../css/wysiwyg-helper.css">
   <script src="../electron-bridge.js"></script>
   <script src="../js/shared/i18n.js"></script>
   <script src="../js/shared/dialogs.js"></script>
@@ -58,6 +59,7 @@
           <button type="button" class="nav-pop-item" data-rb-action="open-terminology-modal" data-i18n="rbTerminologyBtn" data-i18n-help="rbTipTerminology">Terminology…</button>
           <hr class="nav-pop-sep">
           <button type="button" class="nav-pop-item" data-rb-action="toggle-preview" data-i18n="rbTogglePreview" data-i18n-help="rbTipTogglePreview">Toggle Live Preview</button>
+          <button type="button" class="nav-pop-item" data-rb-action="toggle-wysiwyg" data-i18n="rbToggleWysiwyg" data-i18n-help="rbTipToggleWysiwyg">Toggle Formatting Toolbar</button>
         </div>
       </div>
 
@@ -137,6 +139,7 @@
             <button type="button" class="rb-btn rb-btn-sm" data-rb-action="ai-generate-module" data-dev-feature="aiReferenceBuilder" data-i18n-help="rbTipAiItem"><img src="../assets/icons/sparkles.svg" alt="" style="width:12px;height:12px;vertical-align:-2px;margin-right:4px;" /><span data-i18n="rbAiGenerateItemBtn">+ AI {Item}…</span></button>
             <button type="button" class="rb-btn rb-btn-sm" data-rb-action="save-manual" data-i18n="rbSaveBtn" data-i18n-help="rbTipSaveManual">Save</button>
             <button type="button" class="rb-btn rb-btn-amber rb-btn-sm" data-rb-action="open-export-modal" data-i18n="rbExportBtn" data-i18n-help="rbTipOpenExport">Export</button>
+            <button type="button" class="rb-btn rb-btn-sm" id="rb-btn-toggle-wysiwyg" data-rb-action="toggle-wysiwyg" aria-pressed="false" data-i18n="rbWysiwygToggle" data-i18n-help="rbTipToggleWysiwyg">Format</button>
             <button type="button" class="rb-btn rb-btn-sm" data-rb-action="toggle-preview" data-i18n="rbPreviewBtn" data-i18n-help="rbTipTogglePreview">Preview</button>
           </div>
         </div>
@@ -398,6 +401,13 @@
   <!-- ── CONTEXT MENU: UNIT OUTLINE ─────────────────────────────────────── -->
   <div id="rb-topic-context-menu" class="rb-context-menu is-hidden"></div>
 
+  <script src="../js/shared/wysiwyg/wysiwyg-formats.js"></script>
+  <script src="../js/shared/wysiwyg/wysiwyg-preview.js"></script>
+  <script src="../js/shared/wysiwyg/wysiwyg-inserts.js"></script>
+  <script src="../js/shared/wysiwyg/wysiwyg-visual.js"></script>
+  <script src="../js/shared/wysiwyg/wysiwyg-registry.js"></script>
+  <script src="../js/shared/wysiwyg/wysiwyg-toolbar.js"></script>
+  <script src="../js/shared/wysiwyg/wysiwyg-core.js"></script>
   <script src="../js/reference-builder/rb-terminology.js"></script>
   <script src="../js/reference-builder/rb-store.js"></script>
   <script src="../js/reference-builder/rb-item-types.js"></script>

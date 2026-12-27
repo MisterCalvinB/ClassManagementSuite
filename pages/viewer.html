@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' file: blob:; style-src 'self' 'unsafe-inline' file:; frame-src 'self' data: blob:; media-src 'self' file: data: blob:; img-src 'self' file: data: blob:;">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' file: blob:; style-src 'self' 'unsafe-inline' file:; frame-src 'self' https: http: data: blob:; media-src 'self' file: data: blob:; img-src 'self' file: data: blob:;">
   <title>Viewer</title>
   <link rel="stylesheet" href="../modules/lexend/lexend.css">
   <link rel="stylesheet" href="../modules/katex/dist/katex.min.css">
@@ -1551,6 +1551,133 @@
       color: #ffffff;
       border-color: var(--charcoal);
     }
+
+    /* ── Integrated Web Browser Toolbar & Viewport ── */
+    #web-browser-toolbar {
+      flex: 0 0 48px;
+      height: 48px;
+      background: #ffffff;
+      border-bottom: 2px solid var(--border-dark);
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      gap: 8px;
+      user-select: none;
+      -webkit-user-select: none;
+      z-index: 95;
+    }
+
+    .wv-btn-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .wv-btn {
+      width: 32px;
+      height: 32px;
+      border: 2px solid var(--border-dark);
+      border-radius: var(--radius-md);
+      background: #ffffff;
+      box-shadow: 2px 2px 0 #555555;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s ease, box-shadow 0.1s ease, opacity 0.12s ease;
+    }
+
+    .wv-btn:hover:not(:disabled) {
+      background: #fafaf5;
+      transform: translate(-1px, -1px);
+      box-shadow: 3px 3px 0 #333333;
+    }
+
+    .wv-btn:active:not(:disabled) {
+      transform: translate(1px, 1px);
+      box-shadow: 1px 1px 0 #333333;
+    }
+
+    .wv-btn.active {
+      background: var(--accent-green);
+      border-color: var(--border-dark);
+    }
+
+    .wv-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .wv-btn img {
+      width: 16px;
+      height: 16px;
+      pointer-events: none;
+    }
+
+    .wv-url-form {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      min-width: 0;
+    }
+
+    .wv-url-input {
+      width: 100%;
+      height: 32px;
+      border: 2px solid var(--border-dark);
+      border-radius: var(--radius-md);
+      padding: 0 10px;
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--charcoal);
+      background: #fdfdfc;
+      box-shadow: inset 1px 1px 0 rgba(0, 0, 0, 0.08);
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .wv-url-input:focus {
+      border-color: #222222;
+      background: #ffffff;
+      box-shadow: 2px 2px 0 var(--accent-gold);
+    }
+
+    .wv-status-indicator {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #999999;
+      flex-shrink: 0;
+    }
+
+    .wv-status-indicator.loading {
+      background: var(--accent-gold);
+    }
+
+    .wv-status-indicator.ready {
+      background: var(--accent-green);
+    }
+
+    #web-browser-container {
+      flex: 1;
+      position: relative;
+      background: #ffffff;
+      width: 100%;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    #wv-webview,
+    #wv-iframe {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: flex;
+    }
   </style>
 </head>
 <body data-neo-hover-all="1">
@@ -1579,6 +1706,10 @@
         <div class="dropdown-item" id="menuOpenLocal">
           <img src="../assets/icons/saved-files.svg" class="item-icon" alt="">
           <span data-i18n="pdfOpenLocal">Open from Computer...</span>
+        </div>
+        <div class="dropdown-item" id="menuOpenWeb">
+          <img src="../assets/icons/globe.svg" class="item-icon" alt="">
+          <span data-i18n="viewerOpenWeb">Open Web Browser</span>
         </div>
         <div class="dropdown-item" id="menuOpenFm">
           <img src="../assets/icons/file-manager.svg" class="item-icon" alt="">
@@ -1704,6 +1835,48 @@
     </button>
   </div>
 
+  <!-- ── Integrated Web Browser Toolbar ── -->
+  <div id="web-browser-toolbar" role="toolbar" aria-label="Web Navigation Toolbar" style="display:none;">
+    <div class="wv-btn-group">
+      <button type="button" class="wv-btn" id="wv-back-btn" data-i18n-help="viewerWebBack" data-hover-help="Back" disabled>
+        <img src="../assets/icons/arrow-left.svg" alt="Back">
+      </button>
+      <button type="button" class="wv-btn" id="wv-forward-btn" data-i18n-help="viewerWebForward" data-hover-help="Forward" disabled>
+        <img src="../assets/icons/arrow-right.svg" alt="Forward">
+      </button>
+      <button type="button" class="wv-btn" id="wv-reload-btn" data-i18n-help="viewerWebReload" data-hover-help="Reload">
+        <img src="../assets/icons/refresh.svg" alt="Reload">
+      </button>
+    </div>
+
+    <div class="wv-status-indicator ready" id="wv-status-dot" data-hover-help="Ready"></div>
+
+    <form class="wv-url-form" id="wv-url-form">
+      <input type="text" class="wv-url-input" id="wv-url-input" data-i18n-placeholder="viewerWebUrlPlaceholder" placeholder="https://..." autocomplete="off" spellcheck="false">
+    </form>
+
+    <div class="wv-btn-group">
+      <button type="button" class="wv-btn active" id="wv-adblock-btn" aria-pressed="true" data-i18n-help="viewerWebAdBlockToggle" data-hover-help="Toggle Anti-Ad">
+        <img src="../assets/icons/shield.svg" alt="Anti-Ad">
+      </button>
+      <button type="button" class="wv-btn" id="wv-save-db-btn" data-i18n-help="viewerWebSaveDb" data-hover-help="Save to Database">
+        <img src="../assets/icons/add-db.svg" alt="Save to Database">
+      </button>
+      <button type="button" class="wv-btn" id="wv-ai-btn" data-i18n-help="viewerWebAiStudio" data-hover-help="AI Studio">
+        <img src="../assets/icons/sparkles.svg" alt="AI Studio">
+      </button>
+      <button type="button" class="wv-btn" id="wv-copy-btn" data-i18n-help="viewerWebCopyUrl" data-hover-help="Copy URL">
+        <img src="../assets/icons/copy.svg" alt="Copy">
+      </button>
+      <button type="button" class="wv-btn" id="wv-bookmark-btn" data-i18n-help="viewerWebBookmark" data-hover-help="Save to Bookmarks">
+        <img src="../assets/icons/star.svg" alt="Bookmark">
+      </button>
+      <button type="button" class="wv-btn" id="wv-external-btn" data-i18n-help="viewerWebOpenExternal" data-hover-help="Open in Default Browser">
+        <img src="../assets/icons/links.svg" alt="External">
+      </button>
+    </div>
+  </div>
+
   <!-- ── Annotation & Reading Tool Palette ── -->
   <div id="tool-bar" style="display:none;">
     <button type="button" class="tool-btn active" id="toolPan" data-tool="pan" data-hover-help="Pan / Navigate">
@@ -1812,6 +1985,11 @@
       <!-- Pages injected dynamically -->
     </section>
 
+    <!-- Integrated Web Browser Viewport -->
+    <section id="web-browser-container" style="display:none;">
+      <!-- Webview (Electron) or sandboxed iframe (web fallback) injected dynamically -->
+    </section>
+
     <!-- Empty State -->
     <div id="empty-state">
       <div class="empty-card">
@@ -1826,6 +2004,10 @@
           <button type="button" class="empty-btn secondary" id="emptyOpenBtn">
             <img src="../assets/icons/saved-files.svg" style="width:16px;height:16px;" alt="">
             <span data-i18n="pdfOpenLocal">Open from Computer</span>
+          </button>
+          <button type="button" class="empty-btn secondary" id="emptyWebBtn">
+            <img src="../assets/icons/globe.svg" style="width:16px;height:16px;" alt="">
+            <span data-i18n="viewerOpenWeb">Open Web Browser</span>
           </button>
         </div>
         <div class="empty-drop-zone" id="emptyDropZone">
@@ -1888,6 +2070,7 @@
   <script src="../js/shared/save-to-database.js"></script>
   <script src="../js/shared/slm-service.js"></script>
   <script src="../js/shared/slm-model-modal.js"></script>
+  <script src="../js/shared/ai-studio-popover.js"></script>
   <script src="../js/shared/color-picker.js"></script>
   <script src="../js/shared/menus.js"></script>
   <script src="../js/shared/tutorial.js"></script>
@@ -1896,11 +2079,13 @@
   <script src="../js/shared/tts-model-modal.js"></script>
   <script src="../js/shared/translate-service.js"></script>
   <script src="../js/shared/translate-modal.js"></script>
+  <script src="../js/shared/bookmarks-service.js"></script>
   <script src="../modules/marked/marked.umd.js"></script>
   <script src="../modules/katex/dist/katex.min.js"></script>
   <script src="../js/viewer/viewer-formats.js"></script>
   <script src="../js/viewer/viewer-read-aloud.js"></script>
   <script src="../js/viewer/viewer-search.js"></script>
+  <script src="../js/viewer/viewer-browser.js"></script>
 
   <script type="module">
     import * as pdfjsLib from '../modules/pdf.min.mjs';
@@ -1963,6 +2148,12 @@
       }
       if (window.ViewerSearch && typeof window.ViewerSearch.onDocumentDestroyed === 'function') {
         window.ViewerSearch.onDocumentDestroyed();
+      }
+      if (window.ViewerBrowser && typeof window.ViewerBrowser.hide === 'function') {
+        window.ViewerBrowser.hide();
+      }
+      if (viewport) {
+        viewport.style.display = '';
       }
       if (state.pdfDoc) {
         try { await state.pdfDoc.destroy(); } catch (_) {}
@@ -2161,14 +2352,28 @@
         setupEvents();
       }
 
-      // Check if a file should be opened automatically from URL query
+      // Check if a file or web URL should be opened automatically from URL query
       const openTarget = params.get('openTarget');
       const openRelPath = params.get('openRelPath');
       const openAbsPath = params.get('openAbsPath');
       const openStorageKey = params.get('openStorageKey');
+      const openUrl = params.get('url');
+      const openTitle = params.get('title') || '';
 
       if (!state.isPresentation) {
-        if (openStorageKey) {
+        if (window.ViewerBrowser && typeof window.ViewerBrowser.init === 'function') {
+          window.ViewerBrowser.init({
+            onTitleChange(title, url) {
+              if (state.docFormat !== 'web') return;
+              const label = title || url || 'Web';
+              if (docBadgeName) docBadgeName.textContent = label;
+              document.title = label + ' — Viewer';
+            }
+          });
+        }
+        if (openUrl) {
+          await initWebBrowser(openUrl, openTitle);
+        } else if (openStorageKey) {
           try {
             const raw = localStorage.getItem(openStorageKey);
             localStorage.removeItem(openStorageKey);
@@ -2238,6 +2443,17 @@
         filesMenuWrap.classList.remove('open');
         pickLocalFile();
       });
+      const menuOpenWeb = document.getElementById('menuOpenWeb');
+      if (menuOpenWeb) {
+        menuOpenWeb.addEventListener('click', () => {
+          filesMenuWrap.classList.remove('open');
+          initWebBrowser();
+        });
+      }
+      const emptyWebBtn = document.getElementById('emptyWebBtn');
+      if (emptyWebBtn) {
+        emptyWebBtn.addEventListener('click', () => initWebBrowser());
+      }
       document.getElementById('emptyOpenBtn').addEventListener('click', pickLocalFile);
       document.getElementById('modalBrowseLocalBtn').addEventListener('click', () => {
         closeSearchModal();
@@ -2834,6 +3050,37 @@
           return;
         }
         showToast('Failed to load local file', true);
+      }
+    }
+
+    // ── Integrated Web Browser Mode ──
+    async function initWebBrowser(url = '', title = '') {
+      await destroyActiveDocument();
+      state.docFormat = 'web';
+      state.pdfFilename = title || url || 'Web Browser';
+      state.numPages = 0;
+      state.currentPage = 1;
+      state.annotations = {};
+      state.undoStack = [];
+      state.redoStack = [];
+      setDirty(false);
+
+      emptyState.style.display = 'none';
+      toolBar.style.display = 'none';
+      pageStepperGroup.style.display = 'none';
+      zoomGroup.style.display = 'none';
+      projectorBtn.style.display = 'none';
+      if (thumbSidebar) thumbSidebar.classList.add('collapsed');
+      if (viewport) viewport.style.display = 'none';
+
+      docBadge.style.display = 'inline-flex';
+      docBadgeName.textContent = title || url || 'Web Browser';
+
+      if (window.ViewerBrowser && typeof window.ViewerBrowser.open === 'function') {
+        const finalUrl = window.ViewerBrowser.open(url, title);
+        if (!title) {
+          docBadgeName.textContent = finalUrl;
+        }
       }
     }
 

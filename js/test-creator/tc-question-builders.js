@@ -296,7 +296,10 @@ function buildSpecificEditorHtml(ex) {
             '  </div>' +
             '</div>';
         }).join('') +
-        '      <button type="button" class="neo-btn sm" style="align-self:flex-start;margin-top:4px;" onclick="tcAddRubricItem(\'' + ex.id + '\')">' + escapeHtml(i18n.t('tcAddCriteriaBtn')) + '</button>' +
+        '      <div style="display:flex;gap:6px;align-items:center;margin-top:4px;flex-wrap:wrap;">' +
+        '        <button type="button" class="neo-btn sm" onclick="tcAddRubricItem(\'' + ex.id + '\')">' + escapeHtml(i18n.t('tcAddCriteriaBtn')) + '</button>' +
+        '        <button type="button" class="neo-btn sm" style="background:#d1fae5;color:#065f46;border-color:#059669;" onclick="tcAttachCriteriaToEx(\'' + ex.id + '\')">' + escapeHtml(i18n.t('tcAttachRubricFromDb') || 'From Criteria DB…') + '</button>' +
+        '      </div>' +
         '    </div>' +
         '  </div>' +
         '</div>';
@@ -714,10 +717,7 @@ function buildSpecificEditorHtml(ex) {
 
 function buildExerciseOptionsHtml(ex) {
   var o = TestCreatorService.ensureExerciseOptions(ex);
-  var typeObj = TestCreatorService.EXERCISE_TYPES.find(function (t) { return t.id === ex.type; }) || { name: ex.type };
-  var html = '<div class="opt-panel-header">' +
-    '<span class="opt-panel-title">Exercise Customisation Options (' + escapeHtml(typeObj.name || ex.type) + ')</span>' +
-    '</div><div class="opt-grid">';
+  var html = '<div class="opt-grid tc-opt-grid-compact">';
 
   switch (ex.type) {
     case 'cloze':
@@ -851,28 +851,37 @@ function buildExerciseOptionsHtml(ex) {
       }).join('');
 
       html += '<div class="opt-field" style="grid-column: 1 / -1;">' +
-        '<div class="tc-subopts-panel" style="display:block;margin-top:4px;">' +
-        '  <div class="tc-subopts-title">' + (t('tcQuestionComponentsSection') || t('tcQuestionComponentsOrder') || 'Question Components & Layout') + '</div>' +
-        '  <div class="tc-order-list" style="margin-top:6px;">';
+        '<div class="tc-comp-chip-bar" id="tcCompChipBar_' + ex.id + '">';
 
       compOrder.forEach(function (cKey, idx) {
         var on = isCmpActive(cKey);
-        html += '<div class="tc-comp-wrap" id="tcCompWrap_' + ex.id + '_' + cKey + '">' +
-          '  <div class="tc-order-item' + (!on ? ' tc-order-item-inactive' : '') + '" id="tcCompItem_' + ex.id + '_' + cKey + '">' +
-          '    <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;flex:1;user-select:none;">' +
-          '      <input type="checkbox" ' + (on ? 'checked' : '') + ' onchange="tcToggleExerciseComponent(\'' + ex.id + '\', \'' + cKey + '\', this.checked)">' +
-          '      <span class="tc-order-label"><span class="tc-order-num">' + (idx + 1) + '.</span> ' + escapeHtml(compLabels[cKey] || cKey) + '</span>' +
-          '      <span class="tc-comp-badge ' + (on ? 'tc-comp-badge-on' : 'tc-comp-badge-off') + '">' + (on ? (t('tcCompIncluded') || 'Included') : (t('tcCompExcluded') || 'Removed')) + '</span>' +
-          '    </label>' +
-          '    <div style="display:inline-flex;align-items:center;gap:3px;">' +
-          (idx > 0 ? '      <button type="button" class="tc-order-btn" onclick="tcMoveExerciseComponent(\'' + ex.id + '\', ' + idx + ', -1)" title="' + (t('tcMoveUp') || 'Move up') + '">▲</button>' : '') +
-          (idx < compOrder.length - 1 ? '      <button type="button" class="tc-order-btn" onclick="tcMoveExerciseComponent(\'' + ex.id + '\', ' + idx + ', 1)" title="' + (t('tcMoveDown') || 'Move down') + '">▼</button>' : '') +
-          '    </div>' +
-          '  </div>';
+        var hasSub = (cKey === 'draftBox' || cKey === 'checklist' || cKey === 'writingLines' || cKey === 'genreBadge' || cKey === 'rubric');
+        if (on) {
+          html += '<div class="tc-comp-chip is-active" id="tcCompItem_' + ex.id + '_' + cKey + '" data-ex-id="' + escapeAttr(ex.id) + '" data-comp-key="' + escapeAttr(cKey) + '" data-comp-idx="' + idx + '" data-comp-active="1">' +
+            '<button type="button" class="tc-comp-chip-lbl" ' + (hasSub ? 'onclick="tcToggleCompSubOpts(\'' + ex.id + '\', \'' + cKey + '\')" title="' + escapeAttr(t('tcCtxToggleCompOpts') || 'Click to configure, right-click for actions') + '"' : 'onclick="return false;"') + '>' +
+              escapeHtml(compLabels[cKey] || cKey) +
+              (hasSub ? ' <span class="tc-comp-caret" aria-hidden="true">&#9662;</span>' : '') +
+            '</button>' +
+            '<button type="button" class="tc-comp-chip-x" title="' + escapeAttr(t('tcCtxRemoveComponent') || 'Remove component') + '" onclick="tcToggleExerciseComponent(\'' + ex.id + '\', \'' + cKey + '\', false)">&times;</button>' +
+          '</div>';
+        } else {
+          html += '<button type="button" class="tc-comp-chip is-available" id="tcCompItem_' + ex.id + '_' + cKey + '" data-ex-id="' + escapeAttr(ex.id) + '" data-comp-key="' + escapeAttr(cKey) + '" data-comp-idx="' + idx + '" data-comp-active="0" onclick="tcToggleExerciseComponent(\'' + ex.id + '\', \'' + cKey + '\', true)">' +
+            '+ ' + escapeHtml(compLabels[cKey] || cKey) +
+          '</button>';
+        }
+      });
+
+      html += '</div>';
+
+      // Sub-options drawers start collapsed — open one at a time by clicking its active chip
+      compOrder.forEach(function (cKey) {
+        var on = isCmpActive(cKey);
+        if (!on) return;
+        html += '<div class="tc-comp-wrap" id="tcCompWrap_' + ex.id + '_' + cKey + '">';
 
         // Contextual sub-options panel per component
         if (cKey === 'draftBox') {
-          html += '  <div id="tcCompSubOpts_' + ex.id + '_draftBox" class="tc-comp-subopts" style="display:' + (on ? 'block' : 'none') + ';">' +
+          html += '  <div id="tcCompSubOpts_' + ex.id + '_draftBox" class="tc-comp-subopts" style="display:none;">' +
             '    <div id="tcDraftSubOpts_' + ex.id + '">' +
             '      <div class="tc-subopts-title">' + (t('tcDraftBoxCustomisation') || 'Rough Work / Draft Area Customisation') + '</div>' +
             '      <div class="tc-subopts-grid">' +
@@ -906,7 +915,7 @@ function buildExerciseOptionsHtml(ex) {
             '    </div>' +
             '  </div>';
         } else if (cKey === 'checklist') {
-          html += '  <div id="tcCompSubOpts_' + ex.id + '_checklist" class="tc-comp-subopts" style="display:' + (on ? 'block' : 'none') + ';">' +
+          html += '  <div id="tcCompSubOpts_' + ex.id + '_checklist" class="tc-comp-subopts" style="display:none;">' +
             '    <div id="tcChecklistSubOpts_' + ex.id + '">' +
             '      <div class="tc-subopts-title">' + (t('tcChecklistCustomisation') || 'Student Proofreading Checklist Customisation') + '</div>' +
             '      <div class="tc-subopts-grid" style="margin-bottom:8px;">' +
@@ -990,7 +999,7 @@ function buildExerciseOptionsHtml(ex) {
             '    </div>' +
             '  </div>';
         } else if (cKey === 'writingLines') {
-          html += '  <div id="tcCompSubOpts_' + ex.id + '_writingLines" class="tc-comp-subopts" style="display:' + (on ? 'block' : 'none') + ';">' +
+          html += '  <div id="tcCompSubOpts_' + ex.id + '_writingLines" class="tc-comp-subopts" style="display:none;">' +
             '    <div class="tc-subopts-title">' + (t('tcEssayLinesSection') || 'Essay Writing Lines / Ruling') + '</div>' +
             '    <div class="tc-subopts-grid">' +
             '      <div class="opt-field">' +
@@ -1025,7 +1034,7 @@ function buildExerciseOptionsHtml(ex) {
             '    </div>' +
             '  </div>';
         } else if (cKey === 'genreBadge') {
-          html += '  <div id="tcCompSubOpts_' + ex.id + '_genreBadge" class="tc-comp-subopts" style="display:' + (on ? 'block' : 'none') + ';">' +
+          html += '  <div id="tcCompSubOpts_' + ex.id + '_genreBadge" class="tc-comp-subopts" style="display:none;">' +
             '    <div class="tc-subopts-title">' + (t('tcCompGenreBadge') || 'Genre / Type Badge') + '</div>' +
             '    <div class="tc-subopts-grid">' +
             '      <div class="opt-field">' +
@@ -1043,7 +1052,7 @@ function buildExerciseOptionsHtml(ex) {
             '    </div>' +
             '  </div>';
         } else if (cKey === 'rubric') {
-          html += '  <div id="tcCompSubOpts_' + ex.id + '_rubric" class="tc-comp-subopts" style="display:' + (on ? 'block' : 'none') + ';">' +
+          html += '  <div id="tcCompSubOpts_' + ex.id + '_rubric" class="tc-comp-subopts" style="display:none;">' +
             '    <div class="tc-subopts-title">' + (t('tcCompRubricCustomisation') || 'Evaluation Rubric Layout & Appearance') + '</div>' +
             '    <div class="tc-subopts-grid" style="margin-bottom:8px;">' +
             '      <div class="opt-field">' +
@@ -1125,8 +1134,7 @@ function buildExerciseOptionsHtml(ex) {
         html += '</div>'; // close tc-comp-wrap
       });
 
-      html += '  </div>' +
-        '</div></div>';
+      html += '</div>';
       break;
 
     case 'matching':
@@ -1406,30 +1414,20 @@ window.tcToggleExerciseOptions = function (exId) {
     tcCloseExerciseSettingsModal(true);
   }
   var panel = document.getElementById('optionsPanel_' + exId);
-  var modal = document.getElementById('exerciseSettingsModal');
-  var body = document.getElementById('exerciseSettingsModalBody');
-  var titleEl = document.getElementById('exerciseSettingsModalTitle');
-  if (!panel || !modal || !body) return;
+  if (!panel) return;
+  if (!window._openOptionsExerciseIds) window._openOptionsExerciseIds = new Set();
 
-  var ex = (currentTest.exercises || []).find(function (e) { return e.id === exId; });
-  var typeMeta = ex && (TestCreatorService.EXERCISE_TYPES || []).find(function (t) { return t.id === ex.type; });
-  var label = (ex && ex.title && String(ex.title).trim()) ? ex.title : (typeMeta ? typeMeta.name : 'Exercise');
-  if (titleEl) {
-    titleEl.textContent = (i18n.t('tcSettings') || 'Settings') + ': ' + label;
+  var isCurrentlyOpen = panel.style.display !== 'none' && panel.style.display !== '';
+  var nextOpen = !isCurrentlyOpen;
+  if (nextOpen) {
+    window._openOptionsExerciseIds.add(exId);
+    panel.style.display = panel.classList.contains('tc-block-bar') ? 'flex' : 'block';
+  } else {
+    window._openOptionsExerciseIds.delete(exId);
+    panel.style.display = 'none';
   }
-
-  _activeSettingsPanel = panel;
-  _activeSettingsParent = panel.parentNode;
-  _activeSettingsNext = panel.nextSibling;
-
-  panel.style.display = 'block';
-  panel.style.borderTop = 'none';
-  panel.style.marginTop = '0';
-  panel.style.paddingTop = '0';
-  body.innerHTML = '';
-  body.appendChild(panel);
-
-  modal.classList.add('open');
+  var btn = document.getElementById('optionsBtn_' + exId);
+  if (btn) btn.classList.toggle('yellow', nextOpen);
 };
 
 window.tcCloseExerciseSettingsModal = function (skipPreview) {
@@ -1532,33 +1530,30 @@ window.tcToggleExerciseComponent = function (exId, compKey, isChecked) {
     o.showRubric = !!isChecked;
   }
 
-  // In-place UI update (smooth, no DOM destroy)
-  var itemEl = document.getElementById('tcCompItem_' + exId + '_' + compKey);
-  if (itemEl) {
-    if (isChecked) {
-      itemEl.classList.remove('tc-order-item-inactive');
-    } else {
-      itemEl.classList.add('tc-order-item-inactive');
-    }
-    var badgeEl = itemEl.querySelector('.tc-comp-badge');
-    if (badgeEl) {
-      badgeEl.className = 'tc-comp-badge ' + (isChecked ? 'tc-comp-badge-on' : 'tc-comp-badge-off');
-      badgeEl.textContent = isChecked ? (t('tcCompIncluded') || 'Included') : (t('tcCompExcluded') || 'Removed');
-    }
+  // In-place refresh of chip bar & card options without collapsing the bar
+  if (typeof renderExerciseCards === 'function' && window._openOptionsExerciseIds) {
+    renderExerciseCards();
+  } else {
+    var subEl = document.getElementById('tcCompSubOpts_' + exId + '_' + compKey);
+    if (subEl) subEl.style.display = isChecked ? 'block' : 'none';
   }
-  var subEl = document.getElementById('tcCompSubOpts_' + exId + '_' + compKey);
-  if (subEl) {
-    subEl.style.display = isChecked ? 'block' : 'none';
-  }
-  var legDraft = document.getElementById('tcDraftSubOpts_' + exId);
-  if (legDraft && legDraft !== subEl) legDraft.style.display = isChecked ? 'block' : 'none';
-  var legChecklist = document.getElementById('tcChecklistSubOpts_' + exId);
-  if (legChecklist && legChecklist !== subEl) legChecklist.style.display = isChecked ? 'block' : 'none';
 
   tcOnDirty();
   if (ex.autoSaveToDb) {
     TestCreatorService.saveExerciseToDatabase(ex, currentTest.subject);
   }
+};
+
+window.tcToggleCompSubOpts = function (exId, compKey) {
+  var target = document.getElementById('tcCompSubOpts_' + exId + '_' + compKey);
+  if (!target) return;
+  var willShow = target.style.display === 'none' || target.style.display === '';
+  // Collapse sibling drawers so only one sub-form is open at a time
+  var parent = target.closest('.tc-opt-grid-compact') || document;
+  parent.querySelectorAll('[id^="tcCompSubOpts_' + exId + '_"]').forEach(function (el) {
+    if (el !== target) el.style.display = 'none';
+  });
+  target.style.display = willShow ? 'block' : 'none';
 };
 
 window.tcToggleDraftBox = function (exId, isChecked) {
@@ -1927,13 +1922,50 @@ window.tcUbhUpdatePreview = function () {
   box.innerHTML = css + TestCreatorService.resolveBlockPlaceholders(raw, currentTest, ex, {});
 };
 
+function tcExecWysiwygCommand(surfaceEl, cmd, val) {
+  if (!surfaceEl || !cmd) return false;
+  var map = {
+    strikeThrough: 'strike',
+    superscript: 'sup',
+    subscript: 'sub',
+    insertUnorderedList: 'ul',
+    insertOrderedList: 'ol',
+    removeFormat: 'clear',
+    justifyLeft: 'alignLeft',
+    justifyCenter: 'alignCenter',
+    justifyRight: 'alignRight',
+    justifyFull: 'alignJustify',
+    hiliteColor: 'mark',
+    backColor: 'mark',
+    foreColor: 'color',
+    createLink: 'link',
+    insertImage: 'image'
+  };
+  if (window.WysiwygModules && window.WysiwygModules.visual && typeof window.WysiwygModules.visual.execVisualCommand === 'function') {
+    var mapped = map[cmd] || cmd;
+    var arg = val;
+    if (cmd === 'createLink' && typeof val === 'string') arg = { url: val };
+    if (cmd === 'insertImage' && typeof val === 'string') arg = { url: val };
+    if (cmd === 'formatBlock' && typeof val === 'string') {
+      mapped = val.replace(/[<>]/g, '').toLowerCase();
+      arg = undefined;
+    }
+    var ok = window.WysiwygModules.visual.execVisualCommand(surfaceEl, mapped, arg);
+    if (ok) return true;
+  }
+  surfaceEl.focus();
+  try {
+    return document.execCommand(cmd, false, val !== undefined ? val : null);
+  } catch (e) {
+    console.warn('WYSIWYG execCommand error:', cmd, e);
+    return false;
+  }
+}
+
 window.tcUbhExec = function (cmd, val) {
   var canvas = document.getElementById('ubhWysiwygCanvas');
   if (!canvas) return;
-  canvas.focus();
-  try {
-    document.execCommand(cmd, false, val !== undefined ? val : null);
-  } catch (_) {}
+  tcExecWysiwygCommand(canvas, cmd, val);
   tcUbhSyncFromWysiwyg();
 };
 
@@ -2222,25 +2254,86 @@ window.tcOnCustomWysiwygBlur = function (exId) {
 
 window.tcCustomWysiwygExec = function (exId, cmd, val) {
   var wysiwygEl = document.getElementById('wysiwyg_' + exId);
-  if (wysiwygEl) wysiwygEl.focus();
-  try {
-    document.execCommand(cmd, false, val || null);
-  } catch (e) {
-    console.warn('WYSIWYG execCommand error:', cmd, e);
-  }
+  if (wysiwygEl) tcExecWysiwygCommand(wysiwygEl, cmd, val);
   window.tcOnCustomWysiwygInput(exId);
+};
+
+window.tcApplyWysiwygListStyle = function (editorEl, listTag, styleKey, onAfter) {
+  if (!editorEl || !styleKey) return;
+  editorEl.focus();
+  var targetTag = (listTag === 'ol') ? 'OL' : 'UL';
+
+  if (styleKey !== 'checkbox' && styleKey !== 'dash' &&
+      window.WysiwygModules && window.WysiwygModules.visual &&
+      typeof window.WysiwygModules.visual.execVisualCommand === 'function') {
+    window.WysiwygModules.visual.execVisualCommand(editorEl, 'listStyle', styleKey);
+    if (typeof onAfter === 'function') onAfter();
+    return;
+  }
+
+  function findActiveList() {
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return null;
+    var node = sel.anchorNode;
+    if (node && node.nodeType === 3) node = node.parentNode;
+    while (node && node !== editorEl) {
+      if (node.tagName === 'UL' || node.tagName === 'OL') return node;
+      node = node.parentNode;
+    }
+    return null;
+  }
+
+  var listEl = findActiveList();
+  if (!listEl) {
+    tcExecWysiwygCommand(editorEl, targetTag === 'OL' ? 'insertOrderedList' : 'insertUnorderedList');
+    listEl = findActiveList();
+  }
+
+  if (listEl && listEl.tagName !== targetTag) {
+    var converted = document.createElement(targetTag.toLowerCase());
+    while (listEl.firstChild) converted.appendChild(listEl.firstChild);
+    if (listEl.parentNode) listEl.parentNode.replaceChild(converted, listEl);
+    listEl = converted;
+  }
+
+  if (listEl) {
+    listEl.classList.remove('tc-list-checkbox', 'tc-list-dash');
+    listEl.style.listStyleType = '';
+    if (targetTag === 'UL') {
+      if (styleKey === 'checkbox') {
+        listEl.classList.add('tc-list-checkbox');
+      } else if (styleKey === 'dash') {
+        listEl.classList.add('tc-list-dash');
+      } else {
+        listEl.style.listStyleType = styleKey;
+      }
+    } else {
+      listEl.style.listStyleType = styleKey;
+    }
+  }
+
+  if (typeof onAfter === 'function') onAfter();
+};
+
+window.tcCustomWysiwygListStyle = function (exId, listTag, styleKey) {
+  var wysiwygEl = document.getElementById('wysiwyg_' + exId);
+  window.tcApplyWysiwygListStyle(wysiwygEl, listTag, styleKey, function () {
+    window.tcOnCustomWysiwygInput(exId);
+  });
+};
+
+window.tcUbhListStyle = function (listTag, styleKey) {
+  var canvas = document.getElementById('ubhWysiwygCanvas');
+  window.tcApplyWysiwygListStyle(canvas, listTag, styleKey, function () {
+    if (typeof tcUbhSyncFromWysiwyg === 'function') tcUbhSyncFromWysiwyg();
+  });
 };
 
 window.tcCustomWysiwygFormatBlock = function (exId, tag) {
   if (!tag) return;
   var wysiwygEl = document.getElementById('wysiwyg_' + exId);
-  if (wysiwygEl) wysiwygEl.focus();
   var blockTag = tag.startsWith('<') ? tag : ('<' + tag + '>');
-  try {
-    document.execCommand('formatBlock', false, blockTag);
-  } catch (e) {
-    console.warn('WYSIWYG formatBlock error:', tag, e);
-  }
+  if (wysiwygEl) tcExecWysiwygCommand(wysiwygEl, 'formatBlock', blockTag);
   window.tcOnCustomWysiwygInput(exId);
 };
 
@@ -2269,7 +2362,7 @@ window.tcCustomWysiwygInsertCallout = function (exId) {
   var wysiwygEl = document.getElementById('wysiwyg_' + exId);
   if (wysiwygEl) wysiwygEl.focus();
   var calloutHtml = '<div style="background:#eff6ff; border:2px solid #2563eb; border-radius:6px; padding:10px 14px; margin:8px 0;">' +
-    '<strong style="color:#1e40af;">ℹ️ Note / Instructions:</strong> Enter important details, context, or guidelines here.' +
+    '<strong style="color:#1e40af;">Note / Instructions:</strong> Enter important details, context, or guidelines here.' +
     '</div><p><br></p>';
   try {
     document.execCommand('insertHTML', false, calloutHtml);
@@ -2301,20 +2394,14 @@ window.tcCustomWysiwygInsertLink = function (exId) {
   if (typeof showPrompt === 'function') {
     showPrompt(i18n.t('tcPromptEnterUrl'), 'https://').then(function (url) {
       if (url && url.trim()) {
-        if (wysiwygEl) wysiwygEl.focus();
-        try {
-          document.execCommand('createLink', false, url.trim());
-        } catch (e) {
-          console.warn(e);
-        }
+        if (wysiwygEl) tcExecWysiwygCommand(wysiwygEl, 'createLink', url.trim());
         window.tcOnCustomWysiwygInput(exId);
       }
     });
   } else {
     var url = prompt(i18n.t('tcPromptEnterUrl'), 'https://');
     if (url && url.trim()) {
-      if (wysiwygEl) wysiwygEl.focus();
-      document.execCommand('createLink', false, url.trim());
+      if (wysiwygEl) tcExecWysiwygCommand(wysiwygEl, 'createLink', url.trim());
       window.tcOnCustomWysiwygInput(exId);
     }
   }
@@ -2326,20 +2413,14 @@ window.tcCustomWysiwygInsertImage = function (exId) {
   if (typeof showPrompt === 'function') {
     showPrompt(i18n.t('tcPromptEnterImageUrl'), '').then(function (url) {
       if (url && url.trim()) {
-        if (wysiwygEl) wysiwygEl.focus();
-        try {
-          document.execCommand('insertImage', false, url.trim());
-        } catch (e) {
-          console.warn(e);
-        }
+        if (wysiwygEl) tcExecWysiwygCommand(wysiwygEl, 'insertImage', url.trim());
         window.tcOnCustomWysiwygInput(exId);
       }
     });
   } else {
     var url = prompt(i18n.t('tcPromptEnterImageUrl'), '');
     if (url && url.trim()) {
-      if (wysiwygEl) wysiwygEl.focus();
-      document.execCommand('insertImage', false, url.trim());
+      if (wysiwygEl) tcExecWysiwygCommand(wysiwygEl, 'insertImage', url.trim());
       window.tcOnCustomWysiwygInput(exId);
     }
   }
@@ -3376,7 +3457,43 @@ window.tcAddSectionBlockToExam = function (type, insertAtIdx) {
   }
 };
 
-function syncRubricOptionKeys(o, key, value, ex) {
+var _RUBRIC_LINKED_LAYOUT_KEYS = {
+  displayMode: true,
+  rubricDisplayMode: true,
+  background: true,
+  rubricBg: true,
+  padding: true,
+  rubricPadding: true,
+  border: true,
+  rubricBorder: true,
+  showDescriptions: true,
+  showRubricDescriptions: true,
+  showCriterionCol: true,
+  showLevelsCol: true,
+  showMaxCol: true,
+  showScoreCol: true,
+  showCommentsCol: true,
+  levelSubs: true,
+  rubricLevelSubs: true,
+  rubricTitle: true,
+  pageOrientation: true,
+  rubricPageOrientation: true,
+  separatePage: true,
+  rubricSeparatePage: true
+};
+
+function getLinkedRubricCounterparts(ex) {
+  if (!ex || typeof currentTest === 'undefined' || !currentTest || !Array.isArray(currentTest.exercises)) return [];
+  if (ex.type === 'section_criteria' && ex.linkedExerciseId) {
+    var src = currentTest.exercises.find(function (e) { return e && e.id === ex.linkedExerciseId; });
+    return src ? [src] : [];
+  }
+  return currentTest.exercises.filter(function (e) {
+    return e && e.type === 'section_criteria' && e.linkedExerciseId === ex.id;
+  });
+}
+
+function syncRubricOptionKeys(o, key, value, ex, _skipLinkedSync) {
   if (!o) return;
   o[key] = value;
   if (key === 'displayMode') o.rubricDisplayMode = value;
@@ -3414,6 +3531,20 @@ function syncRubricOptionKeys(o, key, value, ex) {
   } else if (key === 'rubricLevelSubs') {
     o.levelSubs = value;
   }
+
+  // Mirror layout changes bidirectionally between an exercise and its detached criteria block(s)
+  if (!_skipLinkedSync && _RUBRIC_LINKED_LAYOUT_KEYS[key] && ex && typeof TestCreatorService !== 'undefined') {
+    var counterparts = getLinkedRubricCounterparts(ex);
+    for (var i = 0; i < counterparts.length; i++) {
+      var targetEx = counterparts[i];
+      if (!targetEx || targetEx === ex) continue;
+      var targetOpts = TestCreatorService.ensureExerciseOptions(targetEx);
+      var mirroredVal = (value && typeof value === 'object' && !Array.isArray(value))
+        ? Object.assign({}, value)
+        : value;
+      syncRubricOptionKeys(targetOpts, key, mirroredVal, targetEx, true);
+    }
+  }
 }
 
 window.tcUpdateExOptionField = function (exId, optKey, value) {
@@ -3444,11 +3575,14 @@ window.tcBrowseCompetences = function (targetId) {
   if (typeof tcFilterCompetences === 'function') tcFilterCompetences();
 };
 
-window.tcBrowseCriteria = function (targetId) {
+window.tcBrowseCriteria = async function (targetId) {
   _targetAttachExId = targetId || '__exam__';
   var drawer = document.getElementById('testDrawer');
   if (drawer) drawer.style.display = 'flex';
   tcSwitchDrawerTab('criteriadb');
+  if ((!Array.isArray(_allCriteriaBanks) || !_allCriteriaBanks.length || !Array.isArray(_cachedCriteria) || !_cachedCriteria.length) && typeof tcLoadAvailableCriteriaBanks === 'function') {
+    await tcLoadAvailableCriteriaBanks();
+  }
   updateCriteriaTargetDropdown();
   if (typeof tcRenderCriteriaList === 'function' && Array.isArray(_cachedCriteria)) {
     tcRenderCriteriaList(_cachedCriteria);

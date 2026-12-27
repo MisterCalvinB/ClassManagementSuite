@@ -460,6 +460,9 @@
 
     try {
       var res = await global.Desktop.slmDownloadModel(modelId);
+      if (res && res.paused) {
+        return res;
+      }
       if (!res || !res.ok) {
         throw new Error((res && res.error) || 'Download failed');
       }
@@ -470,6 +473,57 @@
     } finally {
       if (typeof unsub === 'function') unsub();
     }
+  }
+
+  async function pauseDownload(modelId) {
+    if (!global.Desktop || typeof global.Desktop.slmPauseDownload !== 'function') {
+      return { ok: false, error: 'Pause unavailable in web mode.' };
+    }
+    return await global.Desktop.slmPauseDownload(modelId);
+  }
+
+  async function listPausedDownloads() {
+    if (!global.Desktop || typeof global.Desktop.slmListPausedDownloads !== 'function') {
+      return [];
+    }
+    try {
+      var res = await global.Desktop.slmListPausedDownloads();
+      return (res && res.ok && Array.isArray(res.downloads)) ? res.downloads : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  async function resumeDownload(modelId, onProgress) {
+    if (!global.Desktop || typeof global.Desktop.slmResumeDownload !== 'function') {
+      throw new Error('SLM downloads require the Electron desktop app.');
+    }
+    var unsub = null;
+    if (typeof onProgress === 'function' && typeof global.Desktop.onSlmDownloadProgress === 'function') {
+      unsub = global.Desktop.onSlmDownloadProgress(function (prog) {
+        if (prog && prog.modelId === modelId) onProgress(prog);
+      });
+    }
+    try {
+      var res = await global.Desktop.slmResumeDownload(modelId);
+      if (res && res.paused) return res;
+      if (!res || !res.ok) {
+        throw new Error((res && res.error) || 'Resume failed');
+      }
+      if (res.basePath) activeModelBasePath = res.basePath;
+      activeModelId = modelId;
+      try { localStorage.setItem('cmt-active-slm-model', modelId); } catch (_) {}
+      return res;
+    } finally {
+      if (typeof unsub === 'function') unsub();
+    }
+  }
+
+  async function discardDownload(modelId) {
+    if (!global.Desktop || typeof global.Desktop.slmDiscardDownload !== 'function') {
+      return { ok: false, error: 'Discard unavailable in web mode.' };
+    }
+    return await global.Desktop.slmDiscardDownload(modelId);
   }
 
   async function deleteModel(modelId) {
@@ -1559,6 +1613,10 @@
     getLoadTiming: function () { return { loadStartedAt: loadStartedAt, lastLoadDurationMs: lastLoadDurationMs }; },
     setActiveModel: setActiveModel,
     downloadModel: downloadModel,
+    pauseDownload: pauseDownload,
+    resumeDownload: resumeDownload,
+    listPausedDownloads: listPausedDownloads,
+    discardDownload: discardDownload,
     deleteModel: deleteModel,
     renameModel: renameModel,
     ensureReady: ensureReady,

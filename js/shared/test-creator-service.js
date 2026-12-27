@@ -235,7 +235,8 @@
     'pts_100': 'tcScalePercentage100',
     'pts_6': 'tcScaleSwissGerman6',
     'letter_af': 'tcScaleLetterAF',
-    'pts_total': 'tcScaleExactPointsTotal'
+    'pts_total': 'tcScaleExactPointsTotal',
+    'auto': 'tcAutoScaleOption'
   };
 
   function resolveScaleName(scale, options) {
@@ -327,6 +328,7 @@
     { id: 'section_header', name: 'Header Block', icon: 'layout.svg', desc: 'Saved exam header & materials configuration', isSection: true },
     { id: 'section_custom', name: 'Custom Block', icon: 'document-editor.svg', desc: 'Custom HTML or WYSIWYG rich text block', isSection: true },
     { id: 'section_lines', name: 'Line Block', icon: 'align-left.svg', desc: 'Customizable writing lines block', isSection: true },
+    { id: 'section_checklist', name: 'Checklist', icon: 'check.svg', desc: 'Student proofreading or task checklist block', isSection: true },
     { id: 'section_pdf', name: 'PDF Document', icon: 'file-text.svg', desc: 'External PDF document or reading passage', isSection: true }
   ];
 
@@ -460,6 +462,74 @@
     var model = (scaleModelOrId && typeof scaleModelOrId === 'object') ? scaleModelOrId : null;
     var mId = (typeof scaleModelOrId === 'string') ? scaleModelOrId : (model && (model.key || model.id)) || 'pts_20';
     var scaleName = (model && (model.label || model.name)) || mId;
+
+    // Auto scale mode (parity with Grade Sheet via GradeScaleEval)
+    if (model && model.mode === 'auto') {
+      var autoThresholds = [];
+      if (typeof window !== 'undefined' && window.GradeScaleEval && typeof window.GradeScaleEval.getThresholdsForGrading === 'function') {
+        autoThresholds = window.GradeScaleEval.getThresholdsForGrading(model, { totalPossible: tPts });
+      } else {
+        var aMinG = (model.minGrade != null && !isNaN(Number(model.minGrade))) ? Number(model.minGrade) : 1.5;
+        var aMaxG = (model.maxGrade != null && !isNaN(Number(model.maxGrade))) ? Number(model.maxGrade) : 6;
+        var aStep = (model.interval != null && Number(model.interval) > 0) ? Number(model.interval) : 0.5;
+        var aCur = aMaxG;
+        var aSpan = aMaxG - aMinG;
+        while (aCur >= aMinG - 1e-6) {
+          var gRounded = Number(aCur.toFixed(2));
+          autoThresholds.push({ grade: gRounded, ratio: aSpan > 0 ? Math.max(0, Math.min(1, (gRounded - aMinG) / aSpan)) : 0 });
+          aCur -= aStep;
+        }
+      }
+      var autoRows = [];
+      var prStep = (model.pointsRounding && model.pointsRounding !== 'none' && Number(model.pointsRounding) > 0) ? Number(model.pointsRounding) : 0;
+      for (var ai = 0; ai < autoThresholds.length; ai++) {
+        var ait = autoThresholds[ai];
+        var safeRatio = Math.max(0, Math.min(1, ait.ratio || 0));
+        var aPct = Math.round(safeRatio * 1000) / 10;
+        var rawMinPts = safeRatio * tPts;
+        var aMinPts = prStep > 0
+          ? Math.round(Math.round(rawMinPts / prStep) * prStep * 10000) / 10000
+          : Math.round(rawMinPts * 100) / 100;
+        var aMaxPts = tPts;
+        var aPtsStr;
+        if (ai > 0) {
+          var prevA = autoThresholds[ai - 1];
+          var prevRawMin = Math.max(0, Math.min(1, prevA.ratio || 0)) * tPts;
+          var prevAMinPts = prStep > 0
+            ? Math.round(Math.round(prevRawMin / prStep) * prStep * 10000) / 10000
+            : Math.round(prevRawMin * 100) / 100;
+          if (prStep > 0) {
+            aMaxPts = (prevAMinPts > aMinPts) ? Math.round((prevAMinPts - prStep) * 10000) / 10000 : aMinPts;
+            if (aMaxPts < aMinPts) aMaxPts = aMinPts;
+            aPtsStr = (aMinPts === aMaxPts) ? (aMinPts + ' pts') : (aMinPts + ' – ' + aMaxPts + ' pts');
+          } else {
+            aMaxPts = prevAMinPts;
+            aPtsStr = (prevAMinPts > aMinPts) ? (aMinPts + ' – <' + prevAMinPts + ' pts') : (aMinPts + ' pts');
+          }
+        } else {
+          aPtsStr = (aMinPts === tPts) ? (aMinPts + ' pts') : (aMinPts + ' – ' + tPts + ' pts');
+        }
+        var aGradeStr = String(ait.grade);
+        autoRows.push({
+          grade: aGradeStr,
+          thresholdPct: aPct,
+          pct: aPct,
+          thresholdStr: '≥ ' + aPct + '%',
+          minPoints: aMinPts,
+          maxPoints: aMaxPts,
+          pointsStr: aPtsStr,
+          color: (model.colors && model.colors[aGradeStr]) || null,
+          desc: (model.descriptions && model.descriptions[aGradeStr]) || ''
+        });
+      }
+      return {
+        scaleName: model.label || model.name || _t('tcAutoScaleOption', 'Auto Scale', _currentLang()),
+        model: model,
+        totalPoints: tPts,
+        rows: autoRows,
+        intervals: autoRows
+      };
+    }
 
     // Built-in lookup if model not full object
     if (!model) {
@@ -1570,11 +1640,26 @@
     };
   };
 
-  // ── 2c. Safe Rich Text Formatting Parser ──────────────────────────────────
-  TestCreatorService.formatRichText = function (str) {
+  // ── 2c. Safe Rich Text & Full Markdown/HTML Parser (Reference Builder parity) ──
+  TestCreatorService.hasBlockMarkdown = function (str) {
+    if (!str || typeof str !== 'string') return false;
+    var norm = str.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+    return (
+      /^\s{0,3}#{1,6}\s+\S/m.test(norm) ||
+      /^\s*[-*+]\s+\S/m.test(norm) ||
+      /^\s*\d+\.\s+\S/m.test(norm) ||
+      /```[\s\S]*?```/.test(norm) ||
+      /^\s{0,3}(?:---|\*\*\*|___)\s*$/m.test(norm) ||
+      /^\s*\|.+\|\s*\n\s*\|[\s:\-|]+\|/m.test(norm) ||
+      /^\s*>\s+/m.test(norm)
+    );
+  };
+
+  TestCreatorService.formatRichText = function (str, options) {
     if (str === undefined || str === null) return '';
     var s = String(str);
     if (!s) return '';
+    var opts = options || {};
 
     // Tokenize allowed safe inline and block HTML tags & styles before escaping
     var tokenMap = {};
@@ -1680,7 +1765,61 @@
       return makeToken(match);
     });
 
-    // Escape any remaining raw <, >, &, " for safety
+    // Use marked.parse for full block Markdown (headings, lists, nested lists, tables, code blocks, quotes, hr)
+    var useBlockMd = opts.block === true || TestCreatorService.hasBlockMarkdown(str);
+    var markedApi = (typeof window !== 'undefined' && window.marked && typeof window.marked.parse === 'function')
+      ? window.marked
+      : (typeof marked !== 'undefined' && typeof marked.parse === 'function' ? marked : null);
+
+    if (useBlockMd && markedApi) {
+      // Escape any remaining unsafe raw HTML tags
+      s = s.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      // Restore markdown blockquotes that became &gt; at line starts so marked parses them
+      s = s.replace(/(^|\n)([ \t]*)&gt;(?=[ \t]|$)/g, '$1$2>');
+
+      // Protect fenced code blocks & inline code from custom inline extensions
+      var codeTokens = {};
+      var codeCounter = 0;
+      function stashCode(chunk) {
+        var cKey = '\uE000TCCODE' + (codeCounter++) + '\uE001';
+        codeTokens[cKey] = chunk;
+        return cKey;
+      }
+      s = s.replace(/```[\s\S]*?```/g, stashCode);
+      s = s.replace(/`[^`\n]+`/g, stashCode);
+
+      // Test Creator inline extensions (not in standard GFM)
+      s = s.replace(/==([\s\S]*?)==/g, function (_, inner) {
+        return makeToken('<mark>') + inner + makeToken('</mark>');
+      });
+      s = s.replace(/\^([^\^\s]+)\^/g, function (_, inner) {
+        return makeToken('<sup>') + inner + makeToken('</sup>');
+      });
+      s = s.replace(/(^|[^~])~([^~\s]+)~(?!~)/g, function (_, pre, inner) {
+        return pre + makeToken('<sub>') + inner + makeToken('</sub>');
+      });
+
+      // Restore code blocks/spans before marked parses
+      for (var ck in codeTokens) {
+        if (codeTokens.hasOwnProperty(ck)) {
+          s = s.split(ck).join(codeTokens[ck]);
+        }
+      }
+
+      try {
+        s = markedApi.parse(s.replace(/\r\n/g, '\n').replace(/\r/g, '\n'), { breaks: true, gfm: true });
+      } catch (_) {}
+
+      // Restore safe HTML tokens
+      for (var tk in tokenMap) {
+        if (tokenMap.hasOwnProperty(tk)) {
+          s = s.split(tk).join(tokenMap[tk]);
+        }
+      }
+      return String(s).trim();
+    }
+
+    // Escape any remaining raw <, >, &, " for safety (inline path)
     s = s
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
@@ -1733,7 +1872,10 @@
 
   TestCreatorService.hasRichFormatting = function (str) {
     if (!str || typeof str !== 'string') return false;
-    return /(\*\*|__|\*|_|~~|==|\^|~|`|\[.+\]\(.+\)|<[a-z\/][\s\S]*>)/i.test(str);
+    return (
+      /(\*\*|__|\*|_|~~|==|\^|~|`|\[.+\]\(.+\)|<[a-z\/][\s\S]*>)/i.test(str) ||
+      TestCreatorService.hasBlockMarkdown(str)
+    );
   };
 
   // ── 3. Factory Helpers ───────────────────────────────────────────────────
@@ -2142,6 +2284,28 @@
         ex.options = {
           showTitle: true,
           showInstructions: true
+        };
+        break;
+
+      case 'section_checklist':
+        ex.title = 'Student Proofreading Checklist';
+        ex.instructions = '';
+        ex.points = 0;
+        ex.content = {
+          items: [
+            'Structure & Paragraphs',
+            'Spelling & Verb Tenses',
+            'Punctuation & Capitalization',
+            'Word Count Verified'
+          ]
+        };
+        ex.options = {
+          showTitle: true,
+          showInstructions: true,
+          checklistLayout: 'inline',
+          checklistBg: 'amber',
+          checklistPadding: 'standard',
+          checklistBorder: 'solid'
         };
         break;
 
@@ -2560,9 +2724,12 @@
   };
 
   // True when the exercise takes its points from an attached rubric.
+  // section_criteria blocks are display-only by default unless explicitly opted in.
   TestCreatorService.isPointsFromRubric = function (ex) {
     if (!ex) return false;
-    if (ex.type === 'section_competences' || ex.type === 'section_grading_scale') return false;
+    if (ex.type === 'section_competences' || ex.type === 'section_grading_scale' || ex.type === 'section_checklist' || ex.type === 'section_lines' || ex.type === 'section_pdf') return false;
+    if (ex.type === 'section_criteria' && ex.rubricCountInTotal !== true) return false;
+    if (ex.rubricDisplayOnly === true) return false;
     return TestCreatorService.getExerciseRubric(ex).length > 0;
   };
 
@@ -2697,6 +2864,8 @@
 
       case 'section_competences':
       case 'section_grading_scale':
+      case 'section_checklist':
+      case 'section_pdf':
         pts = 0;
         break;
 
@@ -2750,37 +2919,42 @@
     return ex.points;
   };
 
-  TestCreatorService.calculateTotalTestPoints = function (test) {
-    if (!test) return 0;
-    var total = 0;
-    var hasCritSection = false;
-
+  // Single source of truth for test point totals & breakdown (Option A):
+  // - Exercises own the points.
+  // - Global test.criteria are display-only unless test.criteriaCountInTotal === true.
+  // - section_criteria blocks are display-only unless explicitly opted in.
+  TestCreatorService.getPointsBreakdown = function (test) {
+    if (!test) {
+      return { exercisePts: 0, globalCriteriaPts: 0, criteriaIncludedInTotal: false, totalPts: 0 };
+    }
+    var exercisePts = 0;
     if (Array.isArray(test.exercises)) {
       test.exercises.forEach(function (ex) {
-        if (ex && (ex.type === 'section_criteria' || TestCreatorService.isPointsFromRubric(ex))) {
-          hasCritSection = true;
-        }
-        total += TestCreatorService.calculateExercisePoints(ex, test);
+        if (!ex) return;
+        if (ex.type === 'section_criteria' && ex.rubricCountInTotal !== true) return;
+        exercisePts += TestCreatorService.calculateExercisePoints(ex, test);
       });
     }
+    var examCrits = (Array.isArray(test.criteria) && test.criteria.length)
+      ? test.criteria
+      : ((Array.isArray(test.linkedCriteria) && test.linkedCriteria.length) ? test.linkedCriteria : []);
+    var globalCriteriaPts = examCrits.reduce(function (sum, c) {
+      return sum + TestCreatorService.rubricCriterionPoints(c);
+    }, 0);
+    exercisePts = Math.round(exercisePts * 10) / 10;
+    globalCriteriaPts = Math.round(globalCriteriaPts * 10) / 10;
+    var criteriaIncludedInTotal = test.criteriaCountInTotal === true;
+    var totalPts = Math.round((exercisePts + (criteriaIncludedInTotal ? globalCriteriaPts : 0)) * 10) / 10;
+    return {
+      exercisePts: exercisePts,
+      globalCriteriaPts: globalCriteriaPts,
+      criteriaIncludedInTotal: criteriaIncludedInTotal,
+      totalPts: totalPts
+    };
+  };
 
-    if (!hasCritSection) {
-      var examCrits = (Array.isArray(test.criteria) && test.criteria.length)
-        ? test.criteria
-        : ((Array.isArray(test.linkedCriteria) && test.linkedCriteria.length) ? test.linkedCriteria : []);
-      examCrits.forEach(function (c) {
-        var w = Number(c.weight || c.pointCoefficient) || 1;
-        var cp = (c.maxPoints != null && c.maxPoints !== '')
-          ? Number(c.maxPoints)
-          : ((Array.isArray(c.grades) && c.grades.length && !isNaN(Number(c.grades[0])))
-            ? Number(c.grades[0])
-            : ((c.points != null && c.points !== '') ? Number(c.points) : 0));
-        if (isNaN(cp)) cp = 0;
-        total += (cp * w);
-      });
-    }
-
-    return Math.round(total * 10) / 10;
+  TestCreatorService.calculateTotalTestPoints = function (test) {
+    return TestCreatorService.getPointsBreakdown(test).totalPts;
   };
 
   // ── 5. Variant Generator (Group A / Group B) ──────────────────────────────
@@ -3366,7 +3540,7 @@
       '.comp-chip strong { color: #1e40af; font-weight: 800; }',
       '.comp-chip-desc { font-size: 7.2pt; color: #475569; margin-top: 1px; }',
       '/* Exam Assessment Criteria & Evaluation Rubric Component */',
-      '.exam-criteria-wrap { margin-top: 12px; padding: 10px 14px; border: 2px solid #059669; border-radius: 4px; background: #f0fdf4; break-inside: auto; page-break-inside: auto; }',
+      '.exam-criteria-wrap { margin-top: 12px; padding: 10px 14px; border: 2px solid #059669; border-radius: 4px; background: #f0fdf4; break-inside: auto; page-break-inside: auto; box-sizing: border-box; overflow: visible; }',
       '.crit-bg-default { background: #f0fdf4; border-color: #059669; }',
       '.crit-bg-white { background: #ffffff !important; }',
       '.crit-bg-ivory { background: #fdfdf6 !important; }',
@@ -3386,9 +3560,10 @@
       '.exam-criteria-title.title-bold { font-weight: 900; }',
       '.exam-criteria-title.title-italic { font-style: italic; }',
       '.exam-criteria-title.title-underline { text-decoration: underline; }',
-      '.criteria-table { width: 100%; border-collapse: collapse; font-size: 8.5pt; text-align: left; table-layout: auto !important; }',
-      '.criteria-table th, .criteria-table td { border: 1.5px solid #059669; padding: 4px 8px; }',
+      '.criteria-table { width: 100%; border-collapse: collapse; font-size: 8.5pt; text-align: left; table-layout: auto !important; box-sizing: border-box; overflow: visible; }',
+      '.criteria-table th, .criteria-table td { border: 1.5px solid #059669; padding: 4px 8px; word-break: normal !important; overflow-wrap: normal !important; hyphens: none !important; }',
       '.criteria-table th { background: #d1fae5; color: #065f46; font-weight: 800; text-transform: uppercase; font-size: 7.5pt; letter-spacing: 0.5px; }',
+      '.criteria-table th.col-crit-name, .criteria-table td.col-crit-name { min-width: 120px; width: 22%; word-break: normal !important; overflow-wrap: normal !important; hyphens: none !important; }',
       '.col-crit-levels-cell { width: 85px; text-align: center; vertical-align: top; }',
       '.col-crit-max { width: 65px; text-align: center; font-weight: 800; }',
       '.col-crit-score { width: 65px; text-align: center; }',
@@ -3398,20 +3573,20 @@
       '.crit-table-comment-row { display: flex; align-items: baseline; gap: 6px; font-size: 7.8pt; line-height: 1.3; color: #1e293b; }',
       '.crit-table-comment-row .crit-level-pill { flex-shrink: 0; margin-bottom: 0; min-width: 24px; text-align: center; }',
       '.crit-chip { background: #ecfdf5; border: var(--exp-border-width, 1.5px) solid var(--exp-accent-green, #059669); color: #065f46; padding: 3px 8px; border-radius: var(--exp-border-radius-sm, 4px); font-size: 8pt; font-weight: 800; display: inline-flex; align-items: center; gap: 4px; }',
-      '.crit-list-item { background: var(--exp-bg-surface, #ffffff); border: var(--exp-border-width, 1.5px) solid var(--exp-accent-green, #059669); padding: 4px 8px; border-radius: var(--exp-border-radius-sm, 4px); font-size: 8pt; box-shadow: var(--exp-shadow-sm, 1px 1px 0 #059669); color: var(--exp-text-color, #1e293b); }',
+      '.crit-list-item { background: var(--exp-bg-surface, #ffffff); border: var(--exp-border-width, 1.5px) solid var(--exp-accent-green, #059669); padding: 4px 8px; border-radius: var(--exp-border-radius-sm, 4px); font-size: 8pt; box-shadow: var(--exp-shadow-sm, 1px 1px 0 #059669); color: var(--exp-text-color, #1e293b); box-sizing: border-box; max-width: 100%; }',
       '.rubric-desc { font-size: 7.8pt; color: var(--exp-text-muted, #475569); margin-top: 2px; line-height: 1.3; }',
       '/* Full Rubric Matrix Table Styles */',
-      '.criteria-matrix-table { width: 100%; border-collapse: collapse; font-size: 8pt; text-align: left; margin-top: 4px; break-inside: avoid; page-break-inside: avoid; table-layout: auto !important; }',
-      '.criteria-matrix-table th, .criteria-matrix-table td { border: 1.5px solid #059669; padding: 4px 6px; vertical-align: top; }',
+      '.criteria-matrix-table { width: 100%; border-collapse: collapse; font-size: 8pt; text-align: left; margin-top: 4px; break-inside: avoid; page-break-inside: avoid; table-layout: auto !important; box-sizing: border-box; overflow: visible; }',
+      '.criteria-matrix-table th, .criteria-matrix-table td { border: 1.5px solid #059669; padding: 4px 6px; vertical-align: top; word-break: normal !important; overflow-wrap: normal !important; hyphens: none !important; }',
       '.criteria-matrix-table thead th { background: #d1fae5; color: #065f46; font-weight: 800; text-transform: uppercase; font-size: 7.2pt; letter-spacing: 0.5px; }',
-      '.criteria-matrix-table th.col-crit-name { min-width: 110px; width: 22%; }',
+      '.criteria-matrix-table th.col-crit-name, .criteria-matrix-table td.col-crit-name { min-width: 120px; width: 22%; word-break: normal !important; overflow-wrap: normal !important; hyphens: none !important; }',
       '.criteria-matrix-table th.col-crit-level { text-align: center; }',
       '.criteria-matrix-table th.col-crit-score { width: 45px; text-align: center; }',
       '.criteria-matrix-table th.col-crit-max { width: 45px; text-align: center; font-weight: 800; }',
       '.criteria-matrix-table th.col-crit-feedback { min-width: 85px; width: 16%; }',
       '.crit-level-hdr-val { font-size: 9pt; font-weight: 900; color: #065f46; }',
       '.crit-level-hdr-sub { font-size: 6.5pt; font-weight: 700; color: #047857; text-transform: none; }',
-      '.crit-title-text { font-weight: 800; font-size: 8.2pt; color: #0f172a; }',
+      '.crit-title-text { font-weight: 800; font-size: 8.2pt; color: #0f172a; word-break: normal !important; overflow-wrap: normal !important; hyphens: none !important; }',
       '.crit-target-badge { display: inline-block; font-size: 6.8pt; font-weight: 800; background: #e0e7ff; color: #3730a3; border: 1px solid #818cf8; border-radius: 3px; padding: 1px 4px; margin-top: 2px; }',
       '.crit-subdesc { font-size: 7.2pt; color: #64748b; margin-top: 2px; line-height: 1.25; }',
       '.crit-desc-body { font-size: 7.4pt; color: #1e293b; line-height: 1.3; }',
@@ -3471,6 +3646,25 @@
       '.exam-custom-block-body table th, .exam-custom-block-body table td { border: 1.5px solid #333333; padding: 6px 10px; }',
       '.exam-custom-block-body table th { background: #f3f4f6; font-weight: 800; }',
       '.exam-custom-block-body blockquote { border-left: 3px solid #7c3aed; margin: 8px 0; padding: 4px 12px; background: #faf5ff; font-style: italic; }',
+      '.tc-list-checkbox, .tc-list-dash { list-style: none; padding-left: 1.55em; }',
+      '.tc-list-checkbox li, .tc-list-dash li { position: relative; margin-bottom: 3px; }',
+      '.tc-list-checkbox li::before { content: ""; position: absolute; left: -1.35em; top: 0.25em; width: 0.85em; height: 0.85em; border: 1.5px solid #333333; border-radius: 2px; background: #ffffff; box-sizing: border-box; }',
+      '.tc-list-dash li::before { content: "-"; position: absolute; left: -1.05em; top: 0; font-weight: 800; color: #333333; }',
+      '/* Shared WYSIWYG lists & indentation for print preview & exports */',
+      '.exam-sheet ul, .exam-sheet ol { margin: 6px 0; padding-left: 1.6em; list-style-position: outside; }',
+      '.exam-sheet ul { list-style-type: disc; }',
+      '.exam-sheet ol { list-style-type: decimal; }',
+      '.exam-sheet li { margin-bottom: 2px; }',
+      '.exam-sheet ul.wy-list-disc { list-style-type: disc; }',
+      '.exam-sheet ul.wy-list-circle { list-style-type: circle; }',
+      '.exam-sheet ul.wy-list-square { list-style-type: square; }',
+      '.exam-sheet ul.wy-list-none { list-style-type: none; padding-left: 0.25em; }',
+      '.exam-sheet ol.wy-list-decimal { list-style-type: decimal; }',
+      '.exam-sheet ol.wy-list-lower-alpha { list-style-type: lower-alpha; }',
+      '.exam-sheet ol.wy-list-upper-alpha { list-style-type: upper-alpha; }',
+      '.exam-sheet ol.wy-list-lower-roman { list-style-type: lower-roman; }',
+      '.exam-sheet ol.wy-list-upper-roman { list-style-type: upper-roman; }',
+      '.exam-sheet .wy-indent { margin-left: 1.75em; }',
       '.custom-block-points { font-size: 8.5pt; font-weight: 700; color: #6b21a8; margin-left: 6px; }',
       '/* Semantic Classes for Exercises (Export Standards) */',
       '.cloze-text { margin-bottom: 8px; }',
@@ -4270,10 +4464,11 @@
       }
     });
 
-    if (opts.includeExerciseCriteria !== false && Array.isArray(test.exercises)) {
+    if (opts.includeExerciseCriteria === true && Array.isArray(test.exercises)) {
       var exCounter = 0;
       test.exercises.forEach(function (ex) {
         if (!ex) return;
+        if (ex.options && ex.options.showRubric === false) return;
         var isSection = (ex.type && ex.type.startsWith('section_')) || ex.type === 'custom_block';
         if (!isSection) exCounter++;
         var exCrits = (Array.isArray(ex.criteria) && ex.criteria.length)
@@ -4405,7 +4600,7 @@
       var out = [];
       out.push('      <div class="exam-criteria-wrap' + bgCls + padCls + borderCls + pageClasses + '">');
       out.push('        <div' + titleClsAttr + '>' + TestCreatorService.formatRichText(label) + '</div>');
-      out.push('        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">');
+      out.push('        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;padding:0 3px 3px 0;box-sizing:border-box;">');
       rawCriteria.forEach(function (crit) {
         var cTitle = crit.title || crit.name || 'Criterion';
         var cMax = crit.maxPoints || (Array.isArray(crit.grades) ? crit.grades[0] : 6) || 4;
@@ -4442,7 +4637,7 @@
       out.push('        <div' + titleClsAttr + '>' + TestCreatorService.formatRichText(label) + ' <span class="scale-title-sub">(' + escapeHtml(_tFmt('tcCriteriaCountBadge', '{0} criteria', lang, rawCriteria.length)) + ')</span></div>');
       out.push('        <table class="criteria-table">');
       out.push('          <thead><tr>');
-      if (showCriterionCol) out.push('            <th>' + escapeHtml(_t('tcCritAssessmentHeader', 'Assessment Criterion', lang)) + '</th>');
+      if (showCriterionCol) out.push('            <th class="col-crit-name">' + escapeHtml(_t('tcCritAssessmentHeader', 'Assessment Criterion', lang)) + '</th>');
       if (showLevelsCol && !showDesc) out.push('            <th class="col-crit-levels-cell">' + escapeHtml(_t('tcCritLevelsHeader', 'Levels', lang)) + '</th>');
       if (showDesc) out.push('            <th>' + escapeHtml(_t('tcCritDescriptorsHeader', 'Performance Descriptors & Evaluation Notes', lang)) + '</th>');
       if (showMaxCol) out.push('            <th class="col-crit-max">' + escapeHtml(_t('tcCritMaxHeader', 'Max', lang)) + '</th>');
@@ -4478,7 +4673,7 @@
         }
         out.push('            <tr>');
         if (showCriterionCol) {
-          out.push('              <td><div class="crit-title-text">' + TestCreatorService.formatRichText(cTitle) + '</div>' + exBadge + domainBadge + '</td>');
+          out.push('              <td class="col-crit-name"><div class="crit-title-text">' + TestCreatorService.formatRichText(cTitle) + '</div>' + exBadge + domainBadge + '</td>');
         }
         if (showLevelsCol && !showDesc) {
           var lvlPills = commentEntries.length
@@ -4764,11 +4959,16 @@
 
     if (ex.type === 'section_criteria') {
       var crOpts = Object.assign({}, ex.options || {});
-      var blockCrits = (Array.isArray(ex.criteria) && ex.criteria.length)
-        ? ex.criteria
-        : ((Array.isArray(ex.markingRubric) && ex.markingRubric.length) ? ex.markingRubric : ((Array.isArray(ex.linkedCriteria) && ex.linkedCriteria.length) ? ex.linkedCriteria : []));
+      var linkedSrcEx = (ex.linkedExerciseId && testContext && Array.isArray(testContext.exercises))
+        ? testContext.exercises.find(function (e) { return e && e.id === ex.linkedExerciseId; })
+        : null;
+      var blockCrits = linkedSrcEx
+        ? TestCreatorService.getExerciseRubric(linkedSrcEx)
+        : ((Array.isArray(ex.criteria) && ex.criteria.length)
+          ? ex.criteria
+          : ((Array.isArray(ex.markingRubric) && ex.markingRubric.length) ? ex.markingRubric : ((Array.isArray(ex.linkedCriteria) && ex.linkedCriteria.length) ? ex.linkedCriteria : [])));
       var tObj = {
-        criteria: blockCrits.length ? blockCrits : ((testContext && testContext.criteria) || []),
+        criteria: blockCrits.length ? blockCrits : (linkedSrcEx ? [] : ((testContext && testContext.criteria) || [])),
         exercises: (testContext && testContext.exercises) ? testContext.exercises : []
       };
       var resolvedMode = crOpts.displayMode || crOpts.rubricDisplayMode || 'matrix';
@@ -4843,7 +5043,11 @@
 
     if (ex.type === 'section_custom' || ex.type === 'custom_block') {
       var csOpts = Object.assign({}, ex.options || {});
-      var customBody = (ex.content && (ex.content.html || ex.content.text)) || '';
+      var customMode = (ex.content && ex.content.mode) || 'html';
+      var rawCustomBody = (ex.content && (ex.content.body || ex.content.html || ex.content.text)) || '';
+      var customBody = (customMode === 'markdown')
+        ? TestCreatorService.formatRichText(rawCustomBody, { block: true })
+        : rawCustomBody;
       var showTitle = csOpts.showTitle !== false && !!ex.title;
       var showInstr = csOpts.showInstructions !== false && !!ex.instructions;
       var bgStyle = csOpts.background || 'default';
@@ -4973,6 +5177,45 @@
       }));
       lOut.push('</div>');
       return lOut.join('\n');
+    }
+
+    if (ex.type === 'section_checklist') {
+      var clOpts = ex.options || {};
+      var clContent = ex.content || {};
+      var clShowTitle = clOpts.showTitle !== false && !!(ex.title && String(ex.title).trim());
+      var clShowInstr = clOpts.showInstructions !== false && !!(ex.instructions && String(ex.instructions).trim());
+      var clLayout = clOpts.checklistLayout || 'inline';
+      var clLayoutCls = clLayout === 'columns' ? ' checklist-columns' : (clLayout === 'stacked' ? ' checklist-stacked' : ' checklist-inline');
+      var clBgCls = ' checklist-bg-' + (clOpts.checklistBg || 'amber');
+      var clPadCls = ' checklist-pad-' + (clOpts.checklistPadding || 'standard');
+      var clBorderCls = ' checklist-border-' + (clOpts.checklistBorder || 'solid');
+      var clItemsArr = (Array.isArray(clContent.items) && clContent.items.length)
+        ? clContent.items
+        : [
+            _t('tcChecklistStructure', 'Structure & Paragraphs', lang),
+            _t('tcChecklistSpelling', 'Spelling & Verb Tenses', lang),
+            _t('tcChecklistPunctuation', 'Punctuation & Capitalization', lang),
+            _t('tcChecklistWordCount', 'Word Count Verified', lang)
+          ];
+      var clWrapClasses = ['exercise-card', 'section-block-card', 'checklist-block-card'];
+      if (pageBreakClass) clWrapClasses.push(pageBreakClass.trim());
+      var clOut = [];
+      clOut.push('<div class="' + clWrapClasses.join(' ') + '" id="ex-' + ex.id + '">');
+      clOut.push('  <div class="composition-checklist' + clLayoutCls + clBgCls + clPadCls + clBorderCls + '">');
+      if (clShowTitle) {
+        clOut.push('    <div class="checklist-title">' + TestCreatorService.formatRichText(ex.title) + '</div>');
+      }
+      if (clShowInstr) {
+        clOut.push('    <div class="exam-custom-block-instr">' + TestCreatorService.formatRichText(ex.instructions) + '</div>');
+      }
+      clOut.push('    <div class="checklist-items">');
+      clItemsArr.forEach(function (cItem) {
+        clOut.push('      <span class="checklist-item"><span class="checklist-box">&#9744;</span> ' + TestCreatorService.formatRichText(cItem) + '</span>');
+      });
+      clOut.push('    </div>');
+      clOut.push('  </div>');
+      clOut.push('</div>');
+      return clOut.join('\n');
     }
 
     if (ex.type === 'section_pdf') {
@@ -5950,7 +6193,7 @@
     customCssRules.push('@page { size: ' + resolvedPageSize + ' portrait; margin: ' + mTop + ' ' + mRight + ' ' + mBottom + ' ' + mLeft + '; }');
     customCssRules.push('@page portrait-page { size: ' + resolvedPageSize + ' portrait; margin: ' + mTop + ' ' + mRight + ' ' + mBottom + ' ' + mLeft + '; }');
     customCssRules.push('@page landscape-page { size: ' + resolvedPageSize + ' landscape; margin: ' + mTop + ' ' + mRight + ' ' + mBottom + ' ' + mLeft + '; }');
-    customCssRules.push('@media print { body { margin: 0 !important; padding: 0 !important; background: transparent !important; } .exam-sheet { padding: 0 !important; max-width: 100% !important; margin: 0 !important; width: 100% !important; box-shadow: none !important; border-radius: 0 !important; } }');
+    customCssRules.push('@media print { body { margin: 0 !important; padding: 0 !important; background: transparent !important; } .exam-sheet { padding: 0 4px 4px 0 !important; max-width: 100% !important; margin: 0 !important; width: 100% !important; box-sizing: border-box !important; box-shadow: none !important; border-radius: 0 !important; } }');
     customCssRules.push('@media screen { body { background: var(--exp-bg-page, #e2e8f0); padding: 24px 0; margin: 0; } .exam-sheet { width: 210mm; min-height: 297mm; margin: 0 auto 30px auto; background: var(--exp-bg-surface, #ffffff); box-shadow: var(--exp-shadow, 0 4px 14px rgba(0,0,0,0.18), 3px 3px 0 #555555); border-radius: var(--exp-border-radius-sm, 4px); box-sizing: border-box; } .page-break-before, .class-page-break { display: block; height: 24px; border-top: 2px dashed var(--exp-border-color, #94a3b8); margin: 32px 0 20px 0; position: relative; } .page-break-before::after, .class-page-break::after { content: "— ' + pageBreakLabel + ' —"; position: absolute; top: -11px; left: 50%; transform: translateX(-50%); background: var(--exp-bg-page, #e2e8f0); padding: 0 10px; font-size: 11px; font-weight: 700; color: var(--exp-text-muted, #64748b); text-transform: uppercase; letter-spacing: 0.05em; } }');
     customCssRules.push('.exam-sheet { padding: ' + mTop + ' ' + mRight + ' ' + mBottom + ' ' + mLeft + '; box-sizing: border-box; }');
     customCssRules.push('.exam-header { break-after: avoid !important; page-break-after: avoid !important; }');
@@ -6063,7 +6306,7 @@
     var exList = test.exercises || [];
     var lastIsLandscape = false;
     exList.forEach(function (ex, idx) {
-      var isSec = (ex.type === 'section_competences' || ex.type === 'section_criteria' || ex.type === 'section_grading_scale' || ex.type === 'section_custom' || ex.type === 'custom_block' || ex.type === 'section_lines' || ex.type === 'section_pdf');
+      var isSec = (ex.type === 'section_competences' || ex.type === 'section_criteria' || ex.type === 'section_grading_scale' || ex.type === 'section_custom' || ex.type === 'custom_block' || ex.type === 'section_lines' || ex.type === 'section_checklist' || ex.type === 'section_pdf');
       var currentExNum = isSec ? 0 : exNum++;
       var hasNext = idx < (exList.length - 1);
       var exHtml = TestCreatorService.renderExerciseHtml(ex, idx, isTeacherKey, {
@@ -6518,6 +6761,16 @@
           for (var li = 0; li < lineCnt; li++) {
             md.push('________________________________________\n');
           }
+          md.push('');
+          break;
+
+        case 'section_checklist':
+          if (ex.title) md.push('### ' + ex.title);
+          if (ex.instructions) md.push('*' + ex.instructions + '*\n');
+          var mdClItems = (ex.content && Array.isArray(ex.content.items)) ? ex.content.items : [];
+          mdClItems.forEach(function (ci) {
+            md.push('- [ ] ' + ci);
+          });
           md.push('');
           break;
 
@@ -7054,7 +7307,7 @@
       '<style>',
       TestCreatorService.getThemeCss(themeName),
       '@page { size: ' + resolvedPageSize + ' portrait; margin: ' + mTop + ' ' + mRight + ' ' + mBottom + ' ' + mLeft + '; }',
-      '@media print { body { margin: 0 !important; padding: 0 !important; } .exam-sheet { padding: 0 !important; max-width: 100% !important; margin: 0 !important; width: 100% !important; } }',
+      '@media print { body { margin: 0 !important; padding: 0 !important; } .exam-sheet { padding: 0 4px 4px 0 !important; max-width: 100% !important; margin: 0 !important; width: 100% !important; box-sizing: border-box !important; } }',
       '.exam-sheet { padding: ' + mTop + ' ' + mRight + ' ' + mBottom + ' ' + mLeft + '; box-sizing: border-box; }',
       '</style>',
       '</head>',

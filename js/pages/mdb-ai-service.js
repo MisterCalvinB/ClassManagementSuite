@@ -2790,10 +2790,13 @@
     var typeKey = options.typeKey || (window.S ? window.S.typeKey : 'wordbanks');
     var mode = options.mode || 'topic'; // 'topic' | 'text'
     var promptText = (options.prompt || '').trim();
-    var count = Math.max(1, Math.min(20, Number(options.count) || 5));
+    var count = Math.max(1, Math.min(50, Number(options.count) || 5));
     var cefrLevel = options.cefrLevel || 'Any';
     var extraFocus = (options.extraFocus || '').trim();
     var schema = options.schema || (window.S ? window.S.schema : []) || [];
+    var selectedFields = Array.isArray(options.selectedFields)
+      ? options.selectedFields.filter(function (k) { return typeof k === 'string' && k.trim(); })
+      : null;
     var typeCfg = mdbGetTypeConfig(typeKey);
     var typeTitle = (typeCfg && typeCfg.title) || typeKey;
 
@@ -2816,36 +2819,59 @@
 
     var schemaDescription = '';
     if (typeKey === 'wordbanks') {
+      var WB_EXAMPLES = {
+        partOfSpeech: ['pos', 'noun'],
+        ipa: ['ipa', 'əˈfek.ʃən'],
+        level: ['lvl', useCefr ? cefrLevel : 'B1'],
+        theme: ['thm', promptText || 'Topic'],
+        english: ['en', 'affection'],
+        french: ['fr', 'affection'],
+        german: ['de', 'Zuneigung'],
+        italian: ['it', 'affetto'],
+        definition: ['def', 'A gentle feeling of fondness or liking.'],
+        exampleSentence: ['ex', 'They showed great tenderness and warmth toward each other.'],
+        etymology: ['ety', 'From Latin affectio (disposition, state of mind).'],
+        synonyms: ['syn', ['fondness', 'warmth']],
+        antonyms: ['ant', ['coldness', 'hostility']],
+        otherForms: ['frm', ['affectionate', 'affectionately']],
+        collocations: ['col', ['deep affection', 'show affection']],
+        hypernym: ['hyper', ['feeling', 'emotion']],
+        hyponym: ['hypo', ['tenderness']],
+        sense: ['sns', 'warm feeling'],
+        root: ['rt', 'affect'],
+        register: ['reg', 'neutral'],
+        region: ['rgn', 'standard'],
+        domain: ['dom', 'general'],
+        falseFriends: ['ff', []],
+        commonMistakes: ['err', []],
+        teachingNotes: ['tn', 'Highlight noun vs adjective form.'],
+        keywords: ['kw', ['relationship', 'emotion']]
+      };
+      var shortMap = (window.WordbankSchema && window.WordbankSchema.CANONICAL_TO_SHORT) || {};
+      var activeWbFields = (selectedFields && selectedFields.length > 0)
+        ? selectedFields
+        : ['partOfSpeech', 'ipa', 'definition', 'exampleSentence', 'synonyms', 'antonyms', 'level'];
+      var wbObj = { w: 'affection' };
+      var wbKeyList = ['w'];
+      activeWbFields.forEach(function (fk) {
+        if (!fk || fk === 'word') return;
+        var exPair = WB_EXAMPLES[fk];
+        var outKey = exPair ? exPair[0] : (shortMap[fk] || fk);
+        var outVal = exPair ? exPair[1] : 'example';
+        wbObj[outKey] = outVal;
+        if (wbKeyList.indexOf(outKey) === -1) wbKeyList.push(outKey);
+      });
+
       schemaDescription = [
         'Format Example (array of compact vocabulary objects):',
-        '[',
-        '  {',
-        '    "w": "affection",',
-        '    "ipa": "əˈfek.ʃən",',
-        '    "pos": "noun",',
-        '    "lvl": "' + (useCefr ? cefrLevel : 'B1') + '",',
-        '    "thm": ' + JSON.stringify(promptText || 'Topic') + ',',
-        '    "en": "affection",',
-        '    "fr": "affection",',
-        '    "de": "Zuneigung",',
-        '    "it": "affetto",',
-        '    "def": "A gentle feeling of fondness or liking.",',
-        '    "ex": "They showed great tenderness and warmth toward each other.",',
-        '    "ety": "From Latin affectio (disposition, state of mind).",',
-        '    "syn": ["fondness", "warmth"],',
-        '    "ant": ["coldness", "hostility"],',
-        '    "frm": ["affectionate", "affectionately"],',
-        '    "hyper": ["feeling", "emotion"],',
-        '    "hypo": [],',
-        '    "kw": ["relationship", "emotion"]',
-        '  }',
-        ']',
+        JSON.stringify([wbObj], null, 2),
         '',
         'Rules:',
+        '- Include ONLY these keys in each object: ' + wbKeyList.join(', ') + '.',
         '- Generate ' + count + ' DIFFERENT vocabulary words related to "' + (promptText || 'the topic') + '" (never use the topic itself as "w").',
         '- Never use field names or language names as values.',
-        '- "ex" must be a natural example sentence using the target word.'
-      ].join('\n');
+        activeWbFields.indexOf('exampleSentence') !== -1 ? '- "ex" must be a natural example sentence using the target word.' : ''
+      ].filter(Boolean).join('\n');
     } else if (promptTemplate) {
       // Clean up human prompt instructions if present (e.g. "Give me a JSON array of vocabulary entries for: [PASTE WORDS HERE].")
       var cleanedTemplate = promptTemplate
@@ -2865,6 +2891,11 @@
 
     if (typeKey !== 'wordbanks' && typeCfg.schemaInstructions && typeCfg.schemaInstructions.length > 0) {
       schemaDescription += '\n\nType-Specific Schema Requirements:\n- ' + typeCfg.schemaInstructions.join('\n- ');
+    }
+    if (typeKey !== 'wordbanks' && selectedFields && selectedFields.length > 0) {
+      var pk = mdbGetPrimaryFieldKey(typeKey);
+      var keepList = pk ? [pk].concat(selectedFields.filter(function (k) { return k !== pk; })) : selectedFields;
+      schemaDescription += '\n\nOnly include these fields in each object: ' + keepList.join(', ') + '.';
     }
 
     var taskInstruction = isWordbank
@@ -2965,6 +2996,10 @@
       var LANGUAGE_NAMES = new Set(['english', 'french', 'german', 'italian', 'spanish', 'portuguese', 'russian', 'chinese', 'japanese', 'latin']);
       var promptLower = (options.prompt || '').toLowerCase().trim();
 
+      var selectedFieldSet = (Array.isArray(options.selectedFields) && options.selectedFields.length > 0)
+        ? new Set(options.selectedFields.concat(primaryKey ? [primaryKey] : []))
+        : null;
+
       var cleanedRecords = recordsArray.filter(function (r) {
         if (!r || typeof r !== 'object' || Array.isArray(r)) return false;
         var keys = Object.keys(r).filter(function (k) { return !k.startsWith('_'); });
@@ -3001,6 +3036,7 @@
         var clean = {};
         Object.keys(rec).forEach(function (k) {
           if (k.startsWith('_')) return;
+          if (selectedFieldSet && !selectedFieldSet.has(k)) return;
           var val = rec[k];
           var fieldDef = schema.find(function (f) { return f && f.key === k; });
           if (fieldDef && fieldDef.type === 'array' && !Array.isArray(val)) {
@@ -3560,6 +3596,40 @@
     var cefrStyle = (typeCfg.showCefr !== false) ? 'flex:1;min-width:110px;' : 'display:none;';
     var defaultCount = typeCfg.defaultCount || 3;
     var defaultCefr = typeCfg.defaultCefr || 'B1';
+    var prefs = window.MdbAiPrefs || null;
+    var schemaArr = (window.S && Array.isArray(window.S.schema) && window.S.schema.length)
+      ? window.S.schema
+      : (typeof window.getDefaultSchema === 'function' ? window.getDefaultSchema(typeKey) : []);
+    var primaryKey = mdbGetPrimaryFieldKey(typeKey);
+    var eligibleFields = [];
+    var seenKeys = new Set();
+    schemaArr.forEach(function (f) {
+      if (!f || !f.key || seenKeys.has(f.key)) return;
+      var excluded = prefs && typeof prefs.isFieldExcludedFromAutofill === 'function'
+        ? prefs.isFieldExcludedFromAutofill(typeKey, f.key)
+        : (f.key.charAt(0) === '_' || (typeKey === 'wordbanks' && f.key === 'word'));
+      if (excluded || (primaryKey && f.key === primaryKey)) return;
+      seenKeys.add(f.key);
+      eligibleFields.push({
+        key: f.key,
+        label: f.customLabel || f.key.replace(/([A-Z])/g, ' $1').replace(/^./, function (c) { return c.toUpperCase(); })
+      });
+    });
+    var availKeys = eligibleFields.map(function (f) { return f.key; });
+    var coreSet = new Set(
+      prefs && typeof prefs.getDefaultAutofillFields === 'function'
+        ? prefs.getDefaultAutofillFields(typeKey, availKeys)
+        : availKeys
+    );
+    var savedAddFields = prefs && typeof prefs.getAddModalAiFields === 'function'
+      ? prefs.getAddModalAiFields(typeKey)
+      : null;
+    var selectedSet = Array.isArray(savedAddFields) ? new Set(savedAddFields) : coreSet;
+    var fieldsHtml = eligibleFields.map(function (f) {
+      var cls = 'qwl-ai-field-chip' + (coreSet.has(f.key) ? ' is-core' : '');
+      var chk = selectedSet.has(f.key) ? ' checked' : '';
+      return '<label class="' + cls + '"><input type="checkbox" class="add-tab-ai-field-cb" value="' + _escapeHtml(f.key) + '"' + chk + ' /><span>' + _escapeHtml(f.label) + '</span></label>';
+    }).join('');
 
     var html = [
       '<div class="ai-studio-section" style="margin-top:4px;">',
@@ -3581,15 +3651,8 @@
       '  </div>',
       '  <div style="display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap;">',
       '    <div style="flex:1;min-width:110px;">',
-      '      <label class="form-lbl">' + _t('mdbAiCountLabel', 'Record Count') + '</label>',
-      '      <select id="add-tab-ai-count" style="width:100%;font-size:0.82rem;padding:5px 8px;border:2px solid #111;border-radius:5px;">',
-      '        <option value="1"' + (defaultCount === 1 ? ' selected' : '') + '>1 item</option>',
-      '        <option value="2"' + (defaultCount === 2 ? ' selected' : '') + '>2 items</option>',
-      '        <option value="3"' + (defaultCount === 3 ? ' selected' : '') + '>3 items</option>',
-      '        <option value="4"' + (defaultCount === 4 ? ' selected' : '') + '>4 items</option>',
-      '        <option value="5"' + (defaultCount === 5 ? ' selected' : '') + '>5 items</option>',
-      '        <option value="8"' + (defaultCount === 8 ? ' selected' : '') + '>8 items</option>',
-      '      </select>',
+      '      <label class="form-lbl" for="add-tab-ai-count">' + _t('mdbAiCountLabel', 'Record Count') + '</label>',
+      '      <input type="number" id="add-tab-ai-count" min="1" max="50" step="1" value="' + Math.max(1, Math.min(50, Number(defaultCount) || 3)) + '" style="width:100%;font-size:0.82rem;padding:5px 8px;border:2px solid #111;border-radius:5px;box-sizing:border-box;" />',
       '    </div>',
       '    <div style="' + cefrStyle + '">',
       '      <label class="form-lbl">' + _t('mdbAiCefrLabel', 'Target Level') + '</label>',
@@ -3603,6 +3666,19 @@
       '      </select>',
       '    </div>',
       '  </div>',
+      eligibleFields.length ? (
+        '  <div class="qwl-ai-fields-box" style="margin-bottom:12px;">' +
+        '    <div class="qwl-ai-fields-hd">' +
+        '      <span class="form-lbl qwl-ai-fields-lbl">' + _t('mdbQwlAiFieldsLabel', 'Fields to autofill') + '</span>' +
+        '      <div class="qwl-ai-fields-actions">' +
+        '        <button type="button" class="btn btn-secondary btn-xs" id="add-tab-ai-fields-core-btn">' + _t('mdbQwlAiFieldsCore', 'Core') + '</button>' +
+        '        <button type="button" class="btn btn-secondary btn-xs" id="add-tab-ai-fields-all-btn">' + _t('mdbQwlAiFieldsAll', 'All') + '</button>' +
+        '        <button type="button" class="btn btn-secondary btn-xs" id="add-tab-ai-fields-none-btn">' + _t('mdbQwlAiFieldsNone', 'None') + '</button>' +
+        '      </div>' +
+        '    </div>' +
+        '    <div id="add-tab-ai-fields-list" class="qwl-ai-fields-list">' + fieldsHtml + '</div>' +
+        '  </div>'
+      ) : '',
       '  <div id="add-tab-ai-timer-bar" class="ai-timer-bar" style="display:none;margin-bottom:10px;">',
       '    <span id="add-tab-ai-timer-elapsed">00:00</span>',
       '    <div class="ai-progress-track"><div id="add-tab-ai-progress-fill" class="ai-progress-fill"></div></div>',
@@ -3862,6 +3938,38 @@
       window.SlmService.abort();
     }
     _stopTimer(false, 'add-tab-ai-timer-bar', 'add-tab-ai-progress-fill');
+    var fieldsListEl = container.querySelector('#add-tab-ai-fields-list');
+    var persistAddAiFields = function () {
+      if (!fieldsListEl || !prefs || typeof prefs.saveAddModalAiFields !== 'function') return;
+      var checked = [];
+      fieldsListEl.querySelectorAll('input.add-tab-ai-field-cb:checked').forEach(function (cb) {
+        if (cb.value) checked.push(cb.value);
+      });
+      prefs.saveAddModalAiFields(typeKey, checked);
+    };
+    if (fieldsListEl) {
+      fieldsListEl.addEventListener('change', function (ev) {
+        if (ev.target && ev.target.classList && ev.target.classList.contains('add-tab-ai-field-cb')) {
+          persistAddAiFields();
+        }
+      });
+    }
+    var applyAddPreset = function (mode) {
+      if (!fieldsListEl) return;
+      fieldsListEl.querySelectorAll('input.add-tab-ai-field-cb').forEach(function (cb) {
+        if (mode === 'core') cb.checked = coreSet.has(cb.value);
+        else if (mode === 'all') cb.checked = true;
+        else cb.checked = false;
+      });
+      persistAddAiFields();
+    };
+    var coreBtn = container.querySelector('#add-tab-ai-fields-core-btn');
+    if (coreBtn) coreBtn.addEventListener('click', function () { applyAddPreset('core'); });
+    var allBtn = container.querySelector('#add-tab-ai-fields-all-btn');
+    if (allBtn) allBtn.addEventListener('click', function () { applyAddPreset('all'); });
+    var noneBtn = container.querySelector('#add-tab-ai-fields-none-btn');
+    if (noneBtn) noneBtn.addEventListener('click', function () { applyAddPreset('none'); });
+
     _isStudioGenerating = false;
     _addModalPendingRecords = [];
   }
@@ -3880,9 +3988,28 @@
 
     var typeKey = window.S ? window.S.typeKey : 'wordbanks';
     var typeCfg = mdbGetTypeConfig(typeKey);
-    var count = Number(document.getElementById('add-tab-ai-count')?.value || typeCfg.defaultCount || 3);
+    var rawCount = Number(document.getElementById('add-tab-ai-count')?.value || typeCfg.defaultCount || 3);
+    var count = Number.isFinite(rawCount) ? Math.max(1, Math.min(50, Math.round(rawCount))) : Math.max(1, Number(typeCfg.defaultCount) || 3);
+    var countInput = document.getElementById('add-tab-ai-count');
+    if (countInput && String(count) !== String(countInput.value).trim()) {
+      countInput.value = String(count);
+    }
     var cefrEl = document.getElementById('add-tab-ai-cefr');
     var cefr = (typeCfg.showCefr !== false && cefrEl) ? cefrEl.value : 'Any';
+    var fieldCbs = document.querySelectorAll('#add-tab-ai-fields-list input.add-tab-ai-field-cb');
+    var selectedFields = null;
+    if (fieldCbs && fieldCbs.length > 0) {
+      selectedFields = [];
+      fieldCbs.forEach(function (cb) {
+        if (cb.checked && cb.value) selectedFields.push(cb.value);
+      });
+      if (selectedFields.length === 0) {
+        if (typeof window.showToast === 'function') {
+          window.showToast(_t('mdbQwlErrNoAiFields', 'Select at least one field for AI Autofill.'), true);
+        }
+        return;
+      }
+    }
 
     var btn = document.getElementById('add-tab-ai-gen-btn');
     var origHtml = btn ? btn.innerHTML : '';
@@ -3898,6 +4025,7 @@
         prompt: promptVal,
         count: count,
         cefrLevel: cefr,
+        selectedFields: selectedFields,
         schema: window.S ? window.S.schema : [],
         timerBarId: 'add-tab-ai-timer-bar',
         elapsedId: 'add-tab-ai-timer-elapsed',

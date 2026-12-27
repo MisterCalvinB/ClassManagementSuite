@@ -1006,9 +1006,12 @@
     return getDesktopApi().exportOdt(request);
   }
 
-  async function readOdtFile(absPath) {
+  async function readOdtFile(absPathOrRequest) {
     if (!isElectron()) return null;
-    return getDesktopApi().readOdt({ absPath });
+    const req = (absPathOrRequest && typeof absPathOrRequest === 'object')
+      ? absPathOrRequest
+      : { absPath: absPathOrRequest };
+    return getDesktopApi().readOdt(req);
   }
 
   async function backupZip() {
@@ -1060,9 +1063,28 @@
       return api.openWebWindow(req);
     }
     return openHtml({
-      page: 'web-viewer.html',
+      page: 'viewer.html',
       query: { url: req.url, title: req.title }
     });
+  }
+
+  async function getWebAdBlock() {
+    if (!isElectron()) return { ok: true, enabled: false, fallback: true };
+    const api = getDesktopApi();
+    if (api && typeof api.getWebAdBlock === 'function') {
+      return api.getWebAdBlock();
+    }
+    return { ok: false, enabled: false };
+  }
+
+  async function setWebAdBlock(enabled) {
+    const req = (typeof enabled === 'object' && enabled !== null) ? enabled : { enabled: !!enabled };
+    if (!isElectron()) return { ok: true, enabled: !!req.enabled, fallback: true };
+    const api = getDesktopApi();
+    if (api && typeof api.setWebAdBlock === 'function') {
+      return api.setWebAdBlock(req);
+    }
+    return { ok: false, enabled: !!req.enabled };
   }
 
   async function goToLauncher() {
@@ -1738,6 +1760,8 @@
     listFiles,
     openExternal,
     openWebWindow,
+    getWebAdBlock,
+    setWebAdBlock,
     openNative,
     openPath: openNative,
     showInFolder,
@@ -2168,6 +2192,31 @@
       if (!isElectron()) return { ok: false, error: 'web-fallback' };
       var api = getDesktopApi();
       return (api && typeof api.slmImportHfModel === 'function') ? api.slmImportHfModel(request) : { ok: false, error: 'unavailable' };
+    },
+    async slmSearchHfModels(request) {
+      if (!isElectron()) return { ok: false, error: 'web-fallback', models: [] };
+      var api = getDesktopApi();
+      return (api && typeof api.slmSearchHfModels === 'function') ? api.slmSearchHfModels(request || {}) : { ok: false, error: 'unavailable', models: [] };
+    },
+    async slmPauseDownload(modelId) {
+      if (!isElectron()) return { ok: false, error: 'web-fallback' };
+      var api = getDesktopApi();
+      return (api && typeof api.slmPauseDownload === 'function') ? api.slmPauseDownload({ modelId: modelId }) : { ok: false, error: 'unavailable' };
+    },
+    async slmResumeDownload(modelId) {
+      if (!isElectron()) return { ok: false, error: 'web-fallback' };
+      var api = getDesktopApi();
+      return (api && typeof api.slmResumeDownload === 'function') ? api.slmResumeDownload({ modelId: modelId }) : { ok: false, error: 'unavailable' };
+    },
+    async slmListPausedDownloads() {
+      if (!isElectron()) return { ok: true, downloads: [] };
+      var api = getDesktopApi();
+      return (api && typeof api.slmListPausedDownloads === 'function') ? api.slmListPausedDownloads() : { ok: true, downloads: [] };
+    },
+    async slmDiscardDownload(modelId) {
+      if (!isElectron()) return { ok: false, error: 'web-fallback' };
+      var api = getDesktopApi();
+      return (api && typeof api.slmDiscardDownload === 'function') ? api.slmDiscardDownload({ modelId: modelId }) : { ok: false, error: 'unavailable' };
     },
     onSlmDownloadProgress(callback) {
       if (!isElectron()) return () => {};

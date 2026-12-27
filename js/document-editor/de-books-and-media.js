@@ -580,10 +580,15 @@ function initImageDrop() {
     const odtFile = fileList.find(f => (f.name || '').toLowerCase().endsWith('.odt'));
     if (odtFile) {
       e.preventDefault();
-      if (odtFile.path) {
-        await loadExternalDocByAbsPath(odtFile.path);
+      let diskPath = '';
+      if (window.Desktop && typeof window.Desktop.getPathForFile === 'function') {
+        try { diskPath = window.Desktop.getPathForFile(odtFile) || ''; } catch (_) {}
+      }
+      if (!diskPath && odtFile.path) diskPath = odtFile.path;
+      if (diskPath) {
+        await loadExternalDocByAbsPath(diskPath);
       } else {
-        showToast('Opening dropped ODT requires file path.', true);
+        showToast(t('deOdtDropPathError') || 'Opening dropped ODT requires file path.', true);
       }
       return;
     }

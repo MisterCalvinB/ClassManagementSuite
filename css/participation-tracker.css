@@ -482,21 +482,26 @@ th:hover {
 }
 
 th.sortable::after {
-    content: ' ⇅';
-    color: #a1a1aa;
-    font-size: 11px;
+    content: '';
+    display: inline-block;
+    width: 9px;
+    height: 11px;
+    margin-left: 5px;
+    vertical-align: -1px;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12'%3E%3Cpath d='M5 1L8.5 5h-7L5 1zm0 10L1.5 7h7L5 11z' fill='%23a1a1aa'/%3E%3C/svg%3E");
 }
 
 th.sortable.sort-asc::after {
-    content: ' ▲';
-    font-size: 11px;
-    color: #e2c96e;
+    content: '';
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12'%3E%3Cpath d='M5 2L9 8H1L5 2z' fill='%23e2c96e'/%3E%3C/svg%3E");
 }
 
 th.sortable.sort-desc::after {
-    content: ' ▼';
-    font-size: 11px;
-    color: #e2c96e;
+    content: '';
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12'%3E%3Cpath d='M5 10L1 4h8L5 10z' fill='%23e2c96e'/%3E%3C/svg%3E");
 }
 
 td {
@@ -661,13 +666,29 @@ tr:hover {
 }
 
 .class-overview-table thead th.sort-asc::after {
-    content: ' ▲';
-    font-size: 10px;
+    content: '';
+    display: inline-block;
+    width: 9px;
+    height: 11px;
+    margin-left: 5px;
+    vertical-align: -1px;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12'%3E%3Cpath d='M5 2L9 8H1L5 2z' fill='%23e2c96e'/%3E%3C/svg%3E");
 }
 
 .class-overview-table thead th.sort-desc::after {
-    content: ' ▼';
-    font-size: 10px;
+    content: '';
+    display: inline-block;
+    width: 9px;
+    height: 11px;
+    margin-left: 5px;
+    vertical-align: -1px;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12'%3E%3Cpath d='M5 10L1 4h8L5 10z' fill='%23e2c96e'/%3E%3C/svg%3E");
 }
 
 .selected-student {
@@ -4918,57 +4939,100 @@ body.pt-view-compare .container > .pt-danger-zone {
 
 /* ── Compact Controls Toolbar & More Menu ─────────────────── */
 .controls-section.pt-compact-controls {
-    padding: 12px 16px;
-    margin-bottom: 14px;
-    display: block;
-}
-
-.pt-toolbar-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 10px 14px;
     flex-wrap: wrap;
+    padding: 10px 14px;
+    margin-bottom: 12px;
+    box-shadow: 2px 2px 0 #888888;
 }
 
 .pt-toolbar-left {
-    flex: 1 1 420px;
+    display: flex;
+    align-items: center;
+    gap: 8px 10px;
+    flex-wrap: wrap;
+    flex: 1 1 auto;
     min-width: 0;
 }
 
-.pt-toolbar-group-wrap {
+.controls-section.pt-compact-controls .group-buttons {
     display: flex;
-    align-items: center;
-    gap: 10px;
     flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    max-width: none;
+    margin: 0;
 }
 
-.pt-toolbar-label {
-    font-size: 11px;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.6px;
-    color: #555555;
+.controls-section.pt-compact-controls .group-btn {
+    min-height: 32px;
+    padding: 5px 11px;
+    font-size: 12.5px;
     white-space: nowrap;
 }
 
-.pt-toolbar-group-wrap .group-buttons {
+.controls-section.pt-compact-controls .group-meta-info {
     margin: 0;
+    gap: 5px;
+    align-items: center;
 }
 
-.pt-toolbar-group-wrap .group-meta-info {
-    margin: 0;
+.controls-section.pt-compact-controls .group-meta-chip {
+    padding: 2px 7px;
+    font-size: 10.5px;
+    box-shadow: none;
+    border-color: #9bb8cb;
+}
+
+.controls-section.pt-compact-controls .half-group-label {
+    margin-left: 4px;
+    font-size: 11px;
+    font-weight: 800;
+    color: #666666;
+}
+
+.controls-section.pt-compact-controls .half-group-btn.group-btn {
+    min-height: 24px;
+    padding: 2px 9px;
+    font-size: 11px;
+    border-radius: 4px;
+    box-shadow: 1.5px 1.5px 0 #888888;
 }
 
 .pt-toolbar-right {
     display: flex;
     align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
+    gap: 6px;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
 }
 
 .pt-toolbar-btn {
     white-space: nowrap;
+    min-height: 32px;
+    padding: 6px 10px;
+    font-size: 12.5px;
+    gap: 5px;
+    box-shadow: 2px 2px 0 #888888;
+}
+
+.pt-toolbar-btn:hover {
+    box-shadow: 3px 3px 0 #666666;
+}
+
+@media (max-width: 960px) {
+    .controls-section.pt-compact-controls {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+
+    .pt-toolbar-right {
+        flex-wrap: wrap;
+    }
 }
 
 .pt-more-menu-wrap {

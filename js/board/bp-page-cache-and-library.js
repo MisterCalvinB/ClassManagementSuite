@@ -815,13 +815,14 @@
       window.conSchedulePreloadPages = conSchedulePreloadPages;
 
       function conDuplicatePageMiniThumb(idx) {
+        const curIdx = conCurrentPageIndex;
+        if (typeof conQueueCurrentPageSnapshotPng === 'function') {
+          conQueueCurrentPageSnapshotPng(curIdx);
+        }
         if (typeof _conCacheCurrentPageDom === 'function') {
           _conCacheCurrentPageDom();
         } else {
-          conPageSnapshots[conCurrentPageIndex] = conBuildPageSnapshot();
-        }
-        if (typeof conQueueCurrentPageSnapshotPng === 'function') {
-          conQueueCurrentPageSnapshotPng(conCurrentPageIndex);
+          conPageSnapshots[curIdx] = conBuildPageSnapshot();
         }
         const snap = conPageSnapshots[idx] || conBuildEmptyPageSnapshot();
         const clone = JSON.parse(JSON.stringify(snap));
@@ -851,6 +852,7 @@
           mdbToast('Duplicated page ' + (idx + 1));
         }
       }
+      window.conDuplicatePageMiniThumb = conDuplicatePageMiniThumb;
 
       function conDeletePageMiniThumb(idx) {
         if (!Array.isArray(conPageSnapshots) || conPageSnapshots.length <= 1) {
@@ -1652,14 +1654,15 @@
           conCurrentPageIndex = baseIdx;
           _conRestorePageToBoard(snapsTarget[conCurrentPageIndex], { scrollToTop: false });
         } else {
+          // Capture thumbnail BEFORE _conCacheCurrentPageDom detaches live DOM & clears arrays
+          if (typeof conQueueCurrentPageSnapshotPng === 'function') {
+            conQueueCurrentPageSnapshotPng(curIdx);
+          }
           // Preserve current page DOM and insert new pages AFTER baseIdx
           if (typeof _conCacheCurrentPageDom === 'function') {
             _conCacheCurrentPageDom();
           } else if (typeof conBuildPageSnapshot === 'function') {
             if (snapsTarget[curIdx]) snapsTarget[curIdx] = conBuildPageSnapshot();
-          }
-          if (typeof conQueueCurrentPageSnapshotPng === 'function') {
-            conQueueCurrentPageSnapshotPng(curIdx);
           }
 
           const insertIdx = Math.max(0, Math.min(baseIdx + 1, snapsTarget.length));
@@ -2755,9 +2758,11 @@
         const masks = (snap && snap.masks) || [];
         const media = (snap && (snap.media || snap.images)) || [];
         const drawings = (snap && (snap.drawings || snap.strokes)) || [];
+        const shapes = (snap && snap.shapes) || [];
+        const tables = (snap && snap.tables) || [];
         const pdfBg = (snap && (snap.pdf || snap.pdfBackground || snap.conPageBackgroundPdf)) || null;
 
-        const hasContent = nodes.length > 0 || notes.length > 0 || masks.length > 0 || media.length > 0 || drawings.length > 0 || !!pdfBg;
+        const hasContent = nodes.length > 0 || notes.length > 0 || masks.length > 0 || media.length > 0 || drawings.length > 0 || shapes.length > 0 || tables.length > 0 || !!pdfBg;
 
         if (!hasContent) {
           ctx.fillStyle = '#ccc';
@@ -2815,12 +2820,43 @@
 
         drawings.forEach(d => {
           if (Array.isArray(d.points)) {
-            d.points.forEach(p => allPts.push({ x: Number(p.x) || 0, y: Number(p.y) || 0 }));
+            d.points.forEach(p => { if (p) allPts.push({ x: Number(p.x) || 0, y: Number(p.y) || 0 }); });
           } else if (d.x != null && d.y != null) {
             const dx = Number(d.x) || 0, dy = Number(d.y) || 0;
             allPts.push({ x: dx, y: dy });
             if (d.width || d.w) allPts.push({ x: dx + (Number(d.width || d.w) || 0), y: dy + (Number(d.height || d.h) || 0) });
           }
+        });
+
+        shapes.forEach(s => {
+          if (!s) return;
+          if (s.type === 'line' || s.type === 'arrow') {
+            const x1 = s.lx1 != null ? Number(s.lx1) : (Number(s.x) || 0);
+            const y1 = s.ly1 != null ? Number(s.ly1) : (Number(s.y) || 0);
+            const x2 = s.lx2 != null ? Number(s.lx2) : ((Number(s.x) || 0) + (Number(s.w) || 0));
+            const y2 = s.ly2 != null ? Number(s.ly2) : ((Number(s.y) || 0) + (Number(s.h) || 0));
+            allPts.push({ x: x1, y: y1 }, { x: x2, y: y2 });
+          } else if (s.type === 'polygon' && Array.isArray(s.pts) && s.pts.length) {
+            s.pts.forEach(p => { if (p) allPts.push({ x: Number(p.x) || 0, y: Number(p.y) || 0 }); });
+          } else {
+            const sx = Number(s.x) || 0, sy = Number(s.y) || 0;
+            allPts.push({ x: sx, y: sy });
+            allPts.push({ x: sx + (Number(s.w || s.width) || 0), y: sy + (Number(s.h || s.height) || 0) });
+          }
+        });
+
+        tables.forEach(tb => {
+          if (!tb) return;
+          const tbx = Number(tb.x) || 0, tby = Number(tb.y) || 0;
+          const cols = Math.max(1, Number(tb.cols) || 1);
+          const rows = Math.max(1, Number(tb.rows) || 1);
+          const tw = (Array.isArray(tb.colWidths) && tb.colWidths.length)
+            ? tb.colWidths.reduce((sum, v) => sum + (Number(v) || 0), 0)
+            : (Number(tb.w || tb.width) || (cols * 120));
+          const th = (Array.isArray(tb.rowHeights) && tb.rowHeights.length)
+            ? tb.rowHeights.reduce((sum, v) => sum + (Number(v) || 0), 0)
+            : (Number(tb.h || tb.height) || (rows * 36));
+          allPts.push({ x: tbx, y: tby }, { x: tbx + tw, y: tby + th });
         });
 
         if (pdfBg) {
@@ -2961,13 +2997,131 @@
         drawings.forEach(d => {
           if (Array.isArray(d.points) && d.points.length > 1) {
             ctx.beginPath();
-            ctx.moveTo(tx(d.points[0].x), ty(d.points[0].y));
-            for (let i = 1; i < d.points.length; i++) {
-              ctx.lineTo(tx(d.points[i].x), ty(d.points[i].y));
+            let started = false;
+            for (let i = 0; i < d.points.length; i++) {
+              const p = d.points[i];
+              if (!p) { started = false; continue; }
+              if (!started) { ctx.moveTo(tx(p.x), ty(p.y)); started = true; }
+              else ctx.lineTo(tx(p.x), ty(p.y));
             }
             ctx.strokeStyle = d.color || '#333';
-            ctx.lineWidth = Math.max(0.6, (d.width || 2) * scale);
+            ctx.lineWidth = Math.max(0.6, (d.thickness || d.width || 2) * scale);
             ctx.stroke();
+          }
+        });
+
+        // Draw vector shapes
+        shapes.forEach(s => {
+          if (!s) return;
+          ctx.save();
+          ctx.globalAlpha = Number.isFinite(Number(s.opacity)) ? Number(s.opacity) : 1;
+          ctx.strokeStyle = s.color || '#333333';
+          ctx.lineWidth = Math.max(0.6, (Number(s.thickness) || 2) * scale);
+          const hasFill = s.fillColor && s.fillColor !== 'none' && s.fillColor !== 'transparent';
+          if (hasFill) ctx.fillStyle = s.fillColor;
+          if (s.dashStyle === 'dashed') ctx.setLineDash([Math.max(2, 5 * scale), Math.max(1.5, 3 * scale)]);
+          else if (s.dashStyle === 'dotted') ctx.setLineDash([Math.max(1, 2 * scale), Math.max(1.5, 3 * scale)]);
+
+          const sx = tx(Number(s.x) || 0), sy = ty(Number(s.y) || 0);
+          const sw = (Number(s.w || s.width) || 0) * scale;
+          const sh = (Number(s.h || s.height) || 0) * scale;
+
+          ctx.beginPath();
+          if (s.type === 'rect') {
+            ctx.rect(sx, sy, sw, sh);
+            if (hasFill) ctx.fill();
+            ctx.stroke();
+          } else if (s.type === 'circle' || s.type === 'ellipse') {
+            ctx.ellipse(sx + sw / 2, sy + sh / 2, Math.abs(sw) / 2, Math.abs(sh) / 2, 0, 0, Math.PI * 2);
+            if (hasFill) ctx.fill();
+            ctx.stroke();
+          } else if (s.type === 'diamond') {
+            ctx.moveTo(sx + sw / 2, sy);
+            ctx.lineTo(sx + sw, sy + sh / 2);
+            ctx.lineTo(sx + sw / 2, sy + sh);
+            ctx.lineTo(sx, sy + sh / 2);
+            ctx.closePath();
+            if (hasFill) ctx.fill();
+            ctx.stroke();
+          } else if (s.type === 'line' || s.type === 'arrow') {
+            const x1 = tx(s.lx1 != null ? Number(s.lx1) : (Number(s.x) || 0));
+            const y1 = ty(s.ly1 != null ? Number(s.ly1) : (Number(s.y) || 0));
+            const x2 = tx(s.lx2 != null ? Number(s.lx2) : ((Number(s.x) || 0) + (Number(s.w) || 0)));
+            const y2 = ty(s.ly2 != null ? Number(s.ly2) : ((Number(s.y) || 0) + (Number(s.h) || 0)));
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+            if (s.type === 'arrow') {
+              ctx.setLineDash([]);
+              const ang = Math.atan2(y2 - y1, x2 - x1);
+              const ah = Math.max(3, (Number(s.arrowheadSize) || 10) * scale);
+              ctx.beginPath();
+              ctx.moveTo(x2, y2);
+              ctx.lineTo(x2 - ah * Math.cos(ang - Math.PI / 6), y2 - ah * Math.sin(ang - Math.PI / 6));
+              ctx.lineTo(x2 - ah * Math.cos(ang + Math.PI / 6), y2 - ah * Math.sin(ang + Math.PI / 6));
+              ctx.closePath();
+              ctx.fillStyle = s.color || '#333333';
+              ctx.fill();
+            }
+          } else if (s.type === 'polygon' && Array.isArray(s.pts) && s.pts.length >= 2) {
+            ctx.moveTo(tx(Number(s.pts[0].x) || 0), ty(Number(s.pts[0].y) || 0));
+            for (let i = 1; i < s.pts.length; i++) {
+              const p = s.pts[i];
+              if (p) ctx.lineTo(tx(Number(p.x) || 0), ty(Number(p.y) || 0));
+            }
+            if (s.pts.length >= 3) ctx.closePath();
+            if (hasFill) ctx.fill();
+            ctx.stroke();
+          }
+          ctx.restore();
+        });
+
+        // Draw tables
+        tables.forEach(tb => {
+          if (!tb) return;
+          const cols = Math.max(1, Number(tb.cols) || 1);
+          const rows = Math.max(1, Number(tb.rows) || 1);
+          const colWidths = (Array.isArray(tb.colWidths) && tb.colWidths.length === cols)
+            ? tb.colWidths.map(v => Math.max(1, Number(v) || 120))
+            : new Array(cols).fill(120);
+          const rowHeights = (Array.isArray(tb.rowHeights) && tb.rowHeights.length === rows)
+            ? tb.rowHeights.map(v => Math.max(1, Number(v) || 36))
+            : new Array(rows).fill(36);
+          const cells = Array.isArray(tb.cells) ? tb.cells : [];
+          const defaultBg = tb.defaultBg || '#ffffff';
+          const defaultBorder = tb.defaultBorderColor || '#aaaaaa';
+          const defaultColor = tb.defaultColor || '#111111';
+          const baseX = tx(Number(tb.x) || 0);
+          const baseY = ty(Number(tb.y) || 0);
+
+          let curY = baseY;
+          for (let r = 0; r < rows; r++) {
+            const rh = rowHeights[r] * scale;
+            let curX = baseX;
+            for (let c = 0; c < cols; c++) {
+              const cw = colWidths[c] * scale;
+              const cell = cells[r * cols + c] || {};
+              ctx.fillStyle = cell.bg || ((tb.hasHeader && r === 0) ? '#ecece5' : defaultBg);
+              ctx.fillRect(curX, curY, cw, rh);
+              ctx.strokeStyle = defaultBorder;
+              ctx.lineWidth = Math.max(0.5, (Number(tb.defaultBorderWidth) || 1) * scale);
+              ctx.strokeRect(curX, curY, cw, rh);
+              const cellText = cell.text || (cell.nodeData && cell.nodeData.baseWord) || '';
+              if (cellText && W >= 80 && rh >= 6 && cw >= 10) {
+                ctx.fillStyle = cell.color || defaultColor;
+                const fontPx = Math.max(5, Math.min(11, Math.round(rh * 0.5)));
+                ctx.font = `${(cell.bold || (tb.hasHeader && r === 0)) ? '700' : '400'} ${fontPx}px "Segoe UI", sans-serif`;
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'middle';
+                ctx.save();
+                ctx.rect(curX + 1, curY + 1, Math.max(0, cw - 2), Math.max(0, rh - 2));
+                ctx.clip();
+                ctx.fillText(String(cellText), curX + 2, curY + rh / 2);
+                ctx.restore();
+              }
+              curX += cw;
+            }
+            curY += rh;
           }
         });
 

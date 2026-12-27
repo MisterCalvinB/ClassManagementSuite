@@ -4578,6 +4578,10 @@ select.nav-btn option {
   box-sizing: border-box;
 }
 
+.md-field-wrap .md-toggle-row.hidden + .md-textarea {
+  border-radius: 5px;
+}
+
 .md-textarea:focus {
   box-shadow: 3px 3px 0 #111;
 }

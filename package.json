@@ -1,6 +1,6 @@
 {
   "name": "class-management-tools",
-  "version": "1.95.0",
+  "version": "1.96.0",
   "description": "Electron shell for the teaching tools.",
   "author": "Arnaud Barras (https://github.com/MisterCalvinB/ClassManagementSuite)",
   "main": "electron-main.js",
@@ -164,6 +164,7 @@
     "@googleapis/drive": "^20.2.0",
     "basic-ftp": "^6.0.1",
     "docx": "^8.5.0",
+    "jszip": "^3.10.1",
     "marked": "^18.0.5",
     "webdav": "^5.10.0",
     "ws": "^8.18.0"

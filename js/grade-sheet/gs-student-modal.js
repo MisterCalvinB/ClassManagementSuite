@@ -57,6 +57,81 @@
       return btn;
     }
 
+    function applyCommentBlockWysiwyg(block, enabled) {
+      if (!block) return;
+      const toggleRow = block.querySelector('.md-toggle-row');
+      const previewPane = block.querySelector('.md-preview-pane');
+      const ta = block.querySelector('textarea.note-section-body, textarea.md-textarea');
+      const writeBtn = toggleRow ? toggleRow.querySelector('.md-toggle-btn:first-child') : null;
+      const previewBtn = toggleRow ? toggleRow.querySelector('.md-toggle-btn:last-child') : null;
+
+      if (enabled) {
+        if (toggleRow) toggleRow.classList.remove('hidden');
+        if (ta && window.WysiwygHelper && typeof window.WysiwygHelper.attach === 'function') {
+          window.WysiwygHelper.attach(ta, {
+            preset: 'report',
+            syntax: 'markdown',
+            mode: 'both',
+            compact: true,
+            remove: ['table', 'preview']
+          });
+        }
+      } else {
+        if (toggleRow) toggleRow.classList.add('hidden');
+        if (previewPane && !previewPane.classList.contains('hidden')) {
+          previewPane.classList.add('hidden');
+          if (writeBtn) writeBtn.classList.add('active');
+          if (previewBtn) previewBtn.classList.remove('active');
+        }
+        if (ta) {
+          ta.classList.remove('hidden');
+          if (window.WysiwygHelper && typeof window.WysiwygHelper.detach === 'function') {
+            window.WysiwygHelper.detach(ta);
+          }
+        }
+      }
+      if (ta && ta.classList.contains('note-section-body')) autoResizeTextarea(ta);
+    }
+
+    function createCommentWysiwygToggleControl(targetContainer) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'gs-chip-abbr-toggle gs-comment-wysiwyg-toggle';
+      btn.dataset.hoverHelp = t('gsCommentWysiwygTooltip', 'Show rich text formatting toolbar and preview tab for comments');
+
+      const syncBtn = (el) => {
+        const on = typeof isCommentWysiwygEnabled === 'function' ? isCommentWysiwygEnabled() : false;
+        el.classList.toggle('active', on);
+        el.setAttribute('aria-pressed', on ? 'true' : 'false');
+        el.textContent = t('gsCommentWysiwygToggle', 'Format');
+      };
+
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const next = !(typeof isCommentWysiwygEnabled === 'function' && isCommentWysiwygEnabled());
+        if (typeof setCommentWysiwygEnabled === 'function') {
+          setCommentWysiwygEnabled(next);
+        }
+        if (targetContainer) {
+          targetContainer.querySelectorAll('.gs-comment-wysiwyg-toggle').forEach(syncBtn);
+          targetContainer.querySelectorAll('.md-field-wrap').forEach(wrap => {
+            applyCommentBlockWysiwyg(wrap, next);
+          });
+          targetContainer.querySelectorAll('.note-section').forEach(block => {
+            if (!block.querySelector('.md-field-wrap')) {
+              applyCommentBlockWysiwyg(block, next);
+            }
+          });
+        } else {
+          syncBtn(btn);
+        }
+      });
+
+      syncBtn(btn);
+      return btn;
+    }
+
     function sanitizeChipClampPx(val, fallback = 120) {
       const n = parseInt(val, 10);
       if (isNaN(n)) return fallback;
@@ -693,6 +768,7 @@
       applyChipClampToContainer(noteSectionsWrap);
       noteBankWrap.appendChild(createChipAbbrToggleControl(noteSectionsWrap));
       noteBankWrap.appendChild(createChipClampControl(noteSectionsWrap));
+      noteBankWrap.appendChild(createCommentWysiwygToggleControl(overviewGrid));
 
       function getGroupsForSection(sectionLabel) {
         const bankSections = getObservationSectionsWithGroups(_activeChipBankFilename);
@@ -1730,11 +1806,12 @@
           block.appendChild(checklist);
         }
 
-        // Build markdown editor widget for the note textarea
+        // Build markdown editor widget for the note textarea (WYSIWYG & preview hidden by default)
+        const wysiwygOn = typeof isCommentWysiwygEnabled === 'function' ? isCommentWysiwygEnabled() : false;
         const mdNoteWrap = document.createElement('div');
         mdNoteWrap.className = 'md-field-wrap note-section-md-wrap';
         const mdNoteToggleRow = document.createElement('div');
-        mdNoteToggleRow.className = 'md-toggle-row';
+        mdNoteToggleRow.className = wysiwygOn ? 'md-toggle-row' : 'md-toggle-row hidden';
         const mdNoteWriteBtn = document.createElement('button');
         mdNoteWriteBtn.type = 'button'; mdNoteWriteBtn.className = 'md-toggle-btn active';
         mdNoteWriteBtn.textContent = t('mdbMdWrite', 'Write');
@@ -1752,16 +1829,27 @@
         mdNotePreview.className = 'md-preview-pane hidden';
         mdNoteWriteBtn.addEventListener('click', function() {
           mdNoteWriteBtn.classList.add('active'); mdNotePreviewBtn.classList.remove('active');
-          ta.classList.remove('hidden'); mdNotePreview.classList.add('hidden'); ta.focus();
+          const wyWrap = ta.closest('.wy-wrap') || ta;
+          wyWrap.classList.remove('hidden'); ta.classList.remove('hidden'); mdNotePreview.classList.add('hidden'); ta.focus();
         });
         mdNotePreviewBtn.addEventListener('click', function() {
           mdNotePreviewBtn.classList.add('active'); mdNoteWriteBtn.classList.remove('active');
           mdNotePreview.innerHTML = renderMd(ta.value || '');
-          ta.classList.add('hidden'); mdNotePreview.classList.remove('hidden');
+          const wyWrap = ta.closest('.wy-wrap') || ta;
+          wyWrap.classList.add('hidden'); ta.classList.add('hidden'); mdNotePreview.classList.remove('hidden');
         });
         mdNoteWrap.append(mdNoteToggleRow, ta, mdNotePreview);
         block.appendChild(mdNoteWrap);
         noteSectionsWrap.appendChild(block);
+        if (wysiwygOn && window.WysiwygHelper && typeof window.WysiwygHelper.attach === 'function') {
+          window.WysiwygHelper.attach(ta, {
+            preset: 'report',
+            syntax: 'markdown',
+            mode: 'both',
+            compact: true,
+            remove: ['table', 'preview']
+          });
+        }
         autoResizeTextarea(ta);
       }
 
@@ -1785,10 +1873,15 @@
       if (config.criteria.length > 0) {
         const critSection = document.createElement("div");
         critSection.className = "smod-section smod-pane smod-pane-criteria";
+        const critHeadRow = document.createElement("div");
+        critHeadRow.className = "smod-note-head-row";
         const critTitle = document.createElement("div");
         critTitle.className = "smod-section-title";
+        critTitle.style.margin = "0";
         critTitle.textContent = t('gsStudentCriteriaTitle');
-        critSection.appendChild(critTitle);
+        critHeadRow.appendChild(critTitle);
+        critHeadRow.appendChild(createCommentWysiwygToggleControl(overviewGrid));
+        critSection.appendChild(critHeadRow);
 
         const table = document.createElement("table");
         table.className = "smod-criteria-table";

@@ -1,5 +1,5 @@
 // OpenDocument Text (.odt) Converter & Engine for Class Management Tools.
-// Supports bidirectional conversion: Markdown -> ODT Buffer and ODT Buffer -> Markdown + Layout.
+// Supports bidirectional conversion: Markdown/AST -> ODT Buffer and ODT Buffer -> Rich Markdown + Layout + Images.
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
     const JSZip = require('jszip');
@@ -21,6 +21,68 @@
       .replace(/'/g, '&apos;');
   }
 
+  // Encode text for ODT XML while preserving tabs, newlines, and consecutive spaces.
+  function escapeOdtText(str) {
+    if (str == null) return '';
+    let out = '';
+    const s = String(str);
+    let i = 0;
+    while (i < s.length) {
+      const ch = s[i];
+      if (ch === '\n') {
+        out += '<text:line-break/>';
+        i++;
+      } else if (ch === '\t') {
+        out += '<text:tab/>';
+        i++;
+      } else if (ch === ' ') {
+        let count = 0;
+        while (i + count < s.length && s[i + count] === ' ') count++;
+        if (count === 1) {
+          out += ' ';
+        } else {
+          out += ' <text:s text:c="' + (count - 1) + '"/>';
+        }
+        i += count;
+      } else if (ch === '&') {
+        out += '&amp;';
+        i++;
+      } else if (ch === '<') {
+        out += '&lt;';
+        i++;
+      } else if (ch === '>') {
+        out += '&gt;';
+        i++;
+      } else if (ch === '"') {
+        out += '&quot;';
+        i++;
+      } else if (ch === "'") {
+        out += '&apos;';
+        i++;
+      } else {
+        out += ch;
+        i++;
+      }
+    }
+    return out;
+  }
+
+  function unescapeXml(str) {
+    if (!str) return '';
+    return String(str)
+      .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => {
+        try { return String.fromCodePoint(parseInt(hex, 16)); } catch (_) { return ''; }
+      })
+      .replace(/&#(\d+);/g, (_, dec) => {
+        try { return String.fromCodePoint(parseInt(dec, 10)); } catch (_) { return ''; }
+      })
+      .replace(/&apos;/g, "'")
+      .replace(/&quot;/g, '"')
+      .replace(/&gt;/g, '>')
+      .replace(/&lt;/g, '<')
+      .replace(/&amp;/g, '&');
+  }
+
   const PAGE_SIZES_MM = {
     A4: { w: 210, h: 297 },
     A3: { w: 297, h: 420 },
@@ -35,8 +97,177 @@
     return isNaN(n) ? fallback : n;
   }
 
+  function parseLengthToMm(val) {
+    if (val == null) return null;
+    const m = String(val).trim().match(/^(-?[0-9.]+)\s*(mm|cm|in|pt|px)?$/i);
+    if (!m) return null;
+    const num = parseFloat(m[1]);
+    if (isNaN(num)) return null;
+    const unit = (m[2] || 'mm').toLowerCase();
+    if (unit === 'cm') return num * 10;
+    if (unit === 'in') return num * 25.4;
+    if (unit === 'pt') return num * 25.4 / 72;
+    if (unit === 'px') return num * 25.4 / 96;
+    return num;
+  }
+
+  function buildFontFaceDecls(fonts) {
+    const unique = [];
+    const seen = new Set();
+    for (const f of (fonts || [])) {
+      const clean = String(f || '').split(',')[0].trim().replace(/^['"]|['"]$/g, '');
+      if (!clean || seen.has(clean.toLowerCase())) continue;
+      seen.add(clean.toLowerCase());
+      unique.push(clean);
+    }
+    if (!unique.length) return '';
+    const entries = unique.map(name => {
+      const isMono = /mono|courier|consolas|menlo|fira code|source code/i.test(name);
+      const isSerif = !isMono && /serif|times|georgia|garamond|palatino|cambria/i.test(name);
+      const pitch = isMono ? 'fixed' : 'variable';
+      const familyGeneric = isMono ? 'modern' : (isSerif ? 'roman' : 'swiss');
+      return `<style:font-face style:name="${escapeXml(name)}" svg:font-family="&apos;${escapeXml(name)}&apos;" style:font-family-generic="${familyGeneric}" style:font-pitch="${pitch}"/>`;
+    });
+    return `<office:font-face-decls>\n    ${entries.join('\n    ')}\n  </office:font-face-decls>`;
+  }
+
   // ───────────────────────────────────────────────────────────────────────────
-  // MARKDOWN TO ODT CONVERSION
+  // ZERO-DEPENDENCY XML TREE PARSER (ODF 1.2)
+  // ───────────────────────────────────────────────────────────────────────────
+
+  function parseXmlAttrs(attrStr) {
+    const attrs = {};
+    if (!attrStr) return attrs;
+    const re = /([A-Za-z_][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+    let m;
+    while ((m = re.exec(attrStr)) !== null) {
+      attrs[m[1]] = unescapeXml(m[2] !== undefined ? m[2] : m[3]);
+    }
+    return attrs;
+  }
+
+  function parseXml(xml) {
+    const root = { tag: '#root', attrs: {}, children: [] };
+    if (!xml || typeof xml !== 'string') return root;
+    const stack = [root];
+    const len = xml.length;
+    let pos = 0;
+
+    while (pos < len) {
+      const lt = xml.indexOf('<', pos);
+      if (lt === -1) {
+        if (pos < len) {
+          const text = unescapeXml(xml.slice(pos));
+          if (text) stack[stack.length - 1].children.push(text);
+        }
+        break;
+      }
+      if (lt > pos) {
+        const text = unescapeXml(xml.slice(pos, lt));
+        if (text) stack[stack.length - 1].children.push(text);
+      }
+
+      if (xml.startsWith('<!--', lt)) {
+        const end = xml.indexOf('-->', lt + 4);
+        pos = end === -1 ? len : end + 3;
+        continue;
+      }
+      if (xml.startsWith('<![CDATA[', lt)) {
+        const end = xml.indexOf(']]>', lt + 9);
+        const raw = end === -1 ? xml.slice(lt + 9) : xml.slice(lt + 9, end);
+        if (raw) stack[stack.length - 1].children.push(raw);
+        pos = end === -1 ? len : end + 3;
+        continue;
+      }
+      if (xml.startsWith('<?', lt)) {
+        const end = xml.indexOf('?>', lt + 2);
+        pos = end === -1 ? len : end + 2;
+        continue;
+      }
+      if (xml.startsWith('<!', lt)) {
+        const end = xml.indexOf('>', lt + 2);
+        pos = end === -1 ? len : end + 1;
+        continue;
+      }
+
+      // Find closing '>' outside quoted attribute values
+      let gt = -1;
+      let quote = '';
+      for (let i = lt + 1; i < len; i++) {
+        const c = xml[i];
+        if (quote) {
+          if (c === quote) quote = '';
+        } else if (c === '"' || c === "'") {
+          quote = c;
+        } else if (c === '>') {
+          gt = i;
+          break;
+        }
+      }
+      if (gt === -1) break;
+
+      const rawTag = xml.slice(lt + 1, gt);
+      pos = gt + 1;
+
+      if (rawTag.startsWith('/')) {
+        const closeName = rawTag.slice(1).trim();
+        for (let i = stack.length - 1; i > 0; i--) {
+          if (stack[i].tag === closeName) {
+            stack.length = i;
+            break;
+          }
+        }
+        continue;
+      }
+
+      const selfClosing = rawTag.endsWith('/');
+      const inner = selfClosing ? rawTag.slice(0, -1).trim() : rawTag.trim();
+      const wsIdx = inner.search(/[\s\r\n]/);
+      const tagName = wsIdx === -1 ? inner : inner.slice(0, wsIdx);
+      const attrStr = wsIdx === -1 ? '' : inner.slice(wsIdx + 1);
+      if (!tagName) continue;
+
+      const node = { tag: tagName, attrs: parseXmlAttrs(attrStr), children: [] };
+      stack[stack.length - 1].children.push(node);
+      if (!selfClosing) stack.push(node);
+    }
+
+    return root;
+  }
+
+  function findChild(node, tag) {
+    if (!node || !Array.isArray(node.children)) return null;
+    for (const c of node.children) {
+      if (c && typeof c === 'object' && c.tag === tag) return c;
+    }
+    return null;
+  }
+
+  function findChildren(node, tag) {
+    const out = [];
+    if (!node || !Array.isArray(node.children)) return out;
+    for (const c of node.children) {
+      if (c && typeof c === 'object' && c.tag === tag) out.push(c);
+    }
+    return out;
+  }
+
+  function getPlainNodeText(node) {
+    if (node == null) return '';
+    if (typeof node === 'string') return node;
+    if (node.tag === 'text:line-break') return '\n';
+    if (node.tag === 'text:tab') return '\t';
+    if (node.tag === 'text:s') {
+      const c = parseInt(node.attrs['text:c'], 10);
+      return ' '.repeat(isNaN(c) || c < 1 ? 1 : c);
+    }
+    let out = '';
+    for (const ch of (node.children || [])) out += getPlainNodeText(ch);
+    return out;
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // MARKDOWN / AST TO ODT CONVERSION
   // ───────────────────────────────────────────────────────────────────────────
 
   function renderInlineTokens(tokens, imgContext) {
@@ -45,10 +276,10 @@
     for (const t of tokens) {
       switch (t.type) {
         case 'text':
-          xml += escapeXml(t.text);
+          xml += escapeOdtText(t.text);
           break;
         case 'escape':
-          xml += escapeXml(t.text);
+          xml += escapeOdtText(t.text);
           break;
         case 'strong':
           xml += `<text:span text:style-name="Bold">${renderInlineTokens(t.tokens, imgContext)}</text:span>`;
@@ -57,7 +288,7 @@
           xml += `<text:span text:style-name="Italic">${renderInlineTokens(t.tokens, imgContext)}</text:span>`;
           break;
         case 'codespan':
-          xml += `<text:span text:style-name="Source_Text">${escapeXml(t.text)}</text:span>`;
+          xml += `<text:span text:style-name="Source_Text">${escapeOdtText(t.text)}</text:span>`;
           break;
         case 'del':
           xml += `<text:span text:style-name="Strikethrough">${renderInlineTokens(t.tokens, imgContext)}</text:span>`;
@@ -73,14 +304,14 @@
               break;
             }
           }
-          xml += `<text:span text:style-name="Italic">[Image: ${escapeXml(t.text || t.href)}]</text:span>`;
+          xml += `<text:span text:style-name="Italic">[Image: ${escapeOdtText(t.text || t.href)}]</text:span>`;
           break;
         case 'br':
           xml += '<text:line-break/>';
           break;
         default:
           if (t.tokens) xml += renderInlineTokens(t.tokens, imgContext);
-          else if (t.text) xml += escapeXml(t.text);
+          else if (t.text) xml += escapeOdtText(t.text);
           break;
       }
     }
@@ -102,7 +333,7 @@
           break;
         }
         case 'list': {
-          const styleName = t.ordered ? 'Numbering_List' : 'Bullet_List';
+          const styleName = t.ordered ? 'List_Ordered' : 'List_Bullet';
           xml += `<text:list text:style-name="${styleName}">`;
           for (const item of (t.items || [])) {
             xml += '<text:list-item>';
@@ -110,14 +341,12 @@
               for (const it of item.tokens) {
                 if (it.type === 'text') {
                   xml += `<text:p text:style-name="Standard">${renderInlineTokens(it.tokens || [{ type: 'text', text: it.text }], imgContext)}</text:p>`;
-                } else if (it.type === 'list') {
-                  xml += renderBlockTokens([it], imgContext);
                 } else {
                   xml += renderBlockTokens([it], imgContext);
                 }
               }
             } else {
-              xml += `<text:p text:style-name="Standard">${escapeXml(item.text)}</text:p>`;
+              xml += `<text:p text:style-name="Standard">${escapeOdtText(item.text)}</text:p>`;
             }
             xml += '</text:list-item>';
           }
@@ -154,7 +383,7 @@
         case 'code': {
           const lines = (t.text || '').split('\n');
           for (const line of lines) {
-            xml += `<text:p text:style-name="Preformatted_Text">${escapeXml(line)}</text:p>`;
+            xml += `<text:p text:style-name="Preformatted_Text">${escapeOdtText(line)}</text:p>`;
           }
           break;
         }
@@ -168,7 +397,7 @@
               }
             }
           } else {
-            xml += `<text:p text:style-name="Blockquote">${escapeXml(t.text || '')}</text:p>`;
+            xml += `<text:p text:style-name="Blockquote">${escapeOdtText(t.text || '')}</text:p>`;
           }
           break;
         }
@@ -227,13 +456,13 @@
       if (r.type === 'image') {
         const imgXml = ctx.addImage(r.src, r.alt, r.width);
         if (imgXml) out += imgXml;
-        else if (r.alt) out += escapeXml(r.alt);
+        else if (r.alt) out += escapeOdtText(r.alt);
         continue;
       }
       if (r.type === 'link') {
         const inner = Array.isArray(r.runs)
           ? renderAstRunsToOdt(r.runs, ctx)
-          : escapeXml(r.text || r.href || '');
+          : escapeOdtText(r.text || r.href || '');
         const linkStyle = ctx.getLinkStyle();
         const styledInner = linkStyle ? `<text:span text:style-name="${linkStyle}">${inner}</text:span>` : inner;
         out += `<text:a xlink:type="simple" xlink:href="${escapeXml(r.href || '')}">${styledInner}</text:a>`;
@@ -241,8 +470,7 @@
       }
       const text = r.text || '';
       if (!text) continue;
-      // Preserve leading/trailing spaces and newlines cleanly in ODT
-      const escaped = escapeXml(text).replace(/\n/g, '<text:line-break/>');
+      const escaped = escapeOdtText(text);
       const styleName = ctx.getTextStyle(r);
       if (styleName) {
         out += `<text:span text:style-name="${styleName}">${escaped}</text:span>`;
@@ -269,7 +497,7 @@
       if (b.type === 'heading') {
         const lvl = Math.min(6, Math.max(1, parseInt(b.depth || b.level, 10) || 1));
         const pStyle = ctx.getParaStyle(`Heading_${lvl}`, b.align, b);
-        out += `<text:p text:style-name="${pStyle}">${renderAstRunsToOdt(b.runs, ctx)}</text:p>`;
+        out += `<text:h text:outline-level="${lvl}" text:style-name="${pStyle}">${renderAstRunsToOdt(b.runs, ctx)}</text:h>`;
         continue;
       }
       if (b.type === 'paragraph') {
@@ -296,7 +524,7 @@
       if (b.type === 'code') {
         const lines = String(b.text || '').split('\n');
         for (const line of lines) {
-          out += `<text:p text:style-name="Preformatted_Text">${escapeXml(line)}</text:p>`;
+          out += `<text:p text:style-name="Preformatted_Text">${escapeOdtText(line)}</text:p>`;
         }
         continue;
       }
@@ -309,13 +537,13 @@
           const subLists = item.lists || item.children || [];
           if (Array.isArray(item.runs) && item.runs.length > 0) {
             const pStyle = ctx.getParaStyle('Standard', item.align);
-            out += `<text:p text:style-name="${pStyle}">${escapeXml(prefix)}${renderAstRunsToOdt(item.runs, ctx)}</text:p>`;
+            out += `<text:p text:style-name="${pStyle}">${escapeOdtText(prefix)}${renderAstRunsToOdt(item.runs, ctx)}</text:p>`;
           }
           if (Array.isArray(subLists) && subLists.length > 0) {
             out += renderAstBlocksToOdt(subLists, ctx, listDepth + 1);
           }
           if ((!item.runs || item.runs.length === 0) && subLists.length === 0) {
-            out += `<text:p text:style-name="Standard">${escapeXml(prefix)}</text:p>`;
+            out += `<text:p text:style-name="Standard">${escapeOdtText(prefix)}</text:p>`;
           }
           out += '</text:list-item>';
         }
@@ -323,35 +551,42 @@
         continue;
       }
       if (b.type === 'table') {
-        const normalizedRows = [];
+        const headerRows = [];
+        const bodyRows = [];
         if (Array.isArray(b.header) && b.header.length > 0) {
-          normalizedRows.push(b.header.map(c => Object.assign({ header: true }, c)));
+          headerRows.push(b.header.map(c => Object.assign({ header: true }, c)));
         }
         for (const row of (Array.isArray(b.rows) ? b.rows : [])) {
-          if (Array.isArray(row)) normalizedRows.push(row);
-          else if (row && Array.isArray(row.cells)) normalizedRows.push(row.cells);
+          if (Array.isArray(row)) bodyRows.push(row);
+          else if (row && Array.isArray(row.cells)) bodyRows.push(row.cells);
         }
-        if (normalizedRows.length === 0) continue;
-        const colCount = Math.max(1, ...normalizedRows.map(r => r.length));
+        const allRows = headerRows.concat(bodyRows);
+        if (allRows.length === 0) continue;
+        const colCount = Math.max(1, ...allRows.map(r => r.length));
         ctx.tableCounter++;
         out += `<table:table table:name="Table_${ctx.tableCounter}" table:style-name="Table_Style">`;
-        for (let c = 0; c < colCount; c++) {
-          out += '<table:table-column/>';
-        }
-        for (const rowCells of normalizedRows) {
-          out += '<table:table-row>';
+        out += `<table:table-column table:number-columns-repeated="${colCount}"/>`;
+        const emitRow = (rowCells) => {
+          let rXml = '<table:table-row>';
           for (let c = 0; c < colCount; c++) {
             const cell = rowCells[c] || { runs: [] };
             const isHeader = !!cell.header;
             const cellStyle = b.borderless ? 'TableCellBorderless' : (isHeader ? 'TableHeader' : 'TableCell');
             const baseTextPara = isHeader ? 'Table_Header_Text' : 'Standard';
             const paraStyle = ctx.getParaStyle(baseTextPara, cell.align);
-            out += `<table:table-cell table:style-name="${cellStyle}" office:value-type="string">`;
-            out += `<text:p text:style-name="${paraStyle}">${renderAstRunsToOdt(cell.runs || [], ctx)}</text:p>`;
-            out += '</table:table-cell>';
+            rXml += `<table:table-cell table:style-name="${cellStyle}" office:value-type="string">`;
+            rXml += `<text:p text:style-name="${paraStyle}">${renderAstRunsToOdt(cell.runs || [], ctx)}</text:p>`;
+            rXml += '</table:table-cell>';
           }
-          out += '</table:table-row>';
+          rXml += '</table:table-row>';
+          return rXml;
+        };
+        if (headerRows.length) {
+          out += '<table:table-header-rows>';
+          for (const hr of headerRows) out += emitRow(hr);
+          out += '</table:table-header-rows>';
         }
+        for (const br of bodyRows) out += emitRow(br);
         out += '</table:table>';
       }
     }
@@ -403,6 +638,11 @@
     const hrColor = (styles.hr && styles.hr.color) || '#dfe2e5';
     const headingsMap = styles.headings || {};
 
+    const usedFonts = new Set([rawFont, codeFont]);
+    Object.values(headingsMap).forEach(h => {
+      if (h && h.fontFamily) usedFonts.add(h.fontFamily);
+    });
+
     // 1. mimetype (MUST be first and uncompressed)
     const zip = new JSZip();
     zip.file('mimetype', 'application/vnd.oasis.opendocument.text', { compression: 'STORE' });
@@ -433,7 +673,10 @@
         if (r.bg) props.push(`fo:background-color="${escapeXml(r.bg)}"`);
         if (r.font) {
           const fn = String(r.font).split(',')[0].trim().replace(/^['"]|['"]$/g, '');
-          if (fn) props.push(`fo:font-family="${escapeXml(fn)}"`);
+          if (fn) {
+            usedFonts.add(fn);
+            props.push(`fo:font-family="${escapeXml(fn)}"`);
+          }
         }
         if (r.fontSize) {
           const fsPt = parseFloat(r.fontSize);
@@ -529,6 +772,7 @@
               if (href.match(/\.jpe?g$/i)) { mime = 'image/jpeg'; ext = 'jpg'; }
               else if (href.match(/\.webp$/i)) { mime = 'image/webp'; ext = 'webp'; }
               else if (href.match(/\.gif$/i)) { mime = 'image/gif'; ext = 'gif'; }
+              else if (href.match(/\.svg$/i)) { mime = 'image/svg+xml'; ext = 'svg'; }
             }
           } else if (mapped && typeof mapped === 'object' && mapped.data) {
             if (typeof mapped.data === 'string' && mapped.data.startsWith('data:image/')) {
@@ -538,6 +782,7 @@
               if (href.match(/\.jpe?g$/i)) { mime = 'image/jpeg'; ext = 'jpg'; }
               else if (href.match(/\.webp$/i)) { mime = 'image/webp'; ext = 'webp'; }
               else if (href.match(/\.gif$/i)) { mime = 'image/gif'; ext = 'gif'; }
+              else if (href.match(/\.svg$/i)) { mime = 'image/svg+xml'; ext = 'svg'; }
             }
             natW = Number(mapped.width) || 0;
             natH = Number(mapped.height) || 0;
@@ -550,7 +795,6 @@
           zip.folder('Pictures').file(imgName, imgData, { base64: typeof imgData === 'string' });
           manifestEntries.push(`<manifest:file-entry manifest:full-path="Pictures/${imgName}" manifest:media-type="${mime}"/>`);
 
-          // Compute exact physical size in mm preserving aspect ratio & imageWidth option
           const pxToMm = 25.4 / 96;
           let targetW = natW > 0 ? natW * pxToMm : 120;
           let targetH = natH > 0 ? natH * pxToMm : 80;
@@ -590,7 +834,6 @@
     if (Array.isArray(options.blocks) && options.blocks.length > 0) {
       bodyContentXml = renderAstBlocksToOdt(options.blocks, imgContext);
     } else {
-      // Tokenize Markdown (legacy fallback)
       let tokens = [];
       if (MarkedClass) {
         const m = new MarkedClass({ gfm: true, breaks: true });
@@ -605,6 +848,8 @@
       }
       bodyContentXml = renderBlockTokens(tokens, imgContext);
     }
+
+    const fontDeclsXml = buildFontFaceDecls(Array.from(usedFonts));
 
     // 2. META-INF/manifest.xml
     const manifestXml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -628,7 +873,7 @@
 </office:document-meta>`;
     zip.file('meta.xml', metaXml);
 
-    // Build footer XML for styles.xml if enabled
+    // Footer & page numbers
     const hasFooter = !!(options.footer && options.footerText);
     const hasPageNum = !!options.pageNumbers;
     let footerStyleXml = '';
@@ -641,14 +886,15 @@
       <style:text-properties fo:font-size="9pt" fo:color="#666666" style:font-name="${escapeXml(rawFont)}"/>
     </style:style>`;
       const parts = [];
-      if (hasFooter) parts.push(escapeXml(String(options.footerText)));
+      if (hasFooter) parts.push(escapeOdtText(String(options.footerText)));
       if (hasPageNum) parts.push('<text:page-number/> / <text:page-count/>');
       masterFooterXml = `<style:footer><text:p text:style-name="Footer_Style">${parts.join(' — ')}</text:p></style:footer>`;
     }
 
     // 4. styles.xml
     const stylesXml = `<?xml version="1.0" encoding="UTF-8"?>
-<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.2">
+<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.2">
+  ${fontDeclsXml}
   <office:styles>
     <style:default-style style:family="paragraph">
       <style:paragraph-properties fo:line-height="${escapeXml(lineHeightOdt)}" fo:margin-bottom="6pt"/>
@@ -680,7 +926,7 @@
       if (h.align && cssAlignToOdt(h.align)) paraProps.push(`fo:text-align="${cssAlignToOdt(h.align)}"`);
       if (h.borderBottom) paraProps.push(`fo:border-bottom="1pt solid ${escapeXml(borderColor)}" fo:padding-bottom="2pt"`);
       if (h.bg) paraProps.push(`fo:background-color="${escapeXml(h.bg)}"`);
-      return `<style:style style:name="Heading_${lvl}" style:family="paragraph"><style:text-properties ${textProps.join(' ')}/><style:paragraph-properties ${paraProps.join(' ')}/></style:style>`;
+      return `<style:style style:name="Heading_${lvl}" style:family="paragraph" style:default-outline-level="${lvl}"><style:text-properties ${textProps.join(' ')}/><style:paragraph-properties ${paraProps.join(' ')}/></style:style>`;
     };
 
     const listBulletStyle = `
@@ -699,7 +945,9 @@
     // 5. content.xml
     const contentXml = `<?xml version="1.0" encoding="UTF-8"?>
 <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.2">
+  ${fontDeclsXml}
   <office:automatic-styles>
+    <style:style style:name="Standard" style:family="paragraph"/>
     <style:style style:name="Bold" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style>
     <style:style style:name="Italic" style:family="text"><style:text-properties fo:font-style="italic"/></style:style>
     <style:style style:name="Strikethrough" style:family="text"><style:text-properties style:text-line-through-style="solid"/></style:style>
@@ -738,124 +986,438 @@
   }
 
   // ───────────────────────────────────────────────────────────────────────────
-  // ODT BUFFER TO MARKDOWN CONVERSION (OPEN & EDIT)
+  // ODT BUFFER TO RICH MARKDOWN + LAYOUT + IMAGES (OPEN & LIVE EDIT)
   // ───────────────────────────────────────────────────────────────────────────
 
-  function unescapeXml(str) {
-    if (!str) return '';
-    return str
-      .replace(/&apos;/g, "'")
-      .replace(/&quot;/g, '"')
-      .replace(/&gt;/g, '>')
-      .replace(/&lt;/g, '<')
-      .replace(/&amp;/g, '&');
+  function inferImageMime(href) {
+    const h = String(href || '').toLowerCase();
+    if (h.endsWith('.jpg') || h.endsWith('.jpeg')) return 'image/jpeg';
+    if (h.endsWith('.gif')) return 'image/gif';
+    if (h.endsWith('.webp')) return 'image/webp';
+    if (h.endsWith('.svg')) return 'image/svg+xml';
+    if (h.endsWith('.bmp')) return 'image/bmp';
+    return 'image/png';
   }
 
-  function cleanXmlText(xmlSnippet) {
-    if (!xmlSnippet) return '';
-    return unescapeXml(
-      xmlSnippet
-        .replace(/<text:line-break\s*\/?>/gi, '\n')
-        .replace(/<text:tab\s*\/?>/gi, '\t')
-        .replace(/<text:s\s+text:c="(\d+)"\s*\/?>/gi, (_, count) => ' '.repeat(parseInt(count, 10) || 1))
-        .replace(/<text:s\s*\/?>/gi, ' ')
-        .replace(/<[^>]+>/g, '')
-    );
+  function isMonoFont(name) {
+    return /mono|courier|consolas|menlo|lucida console|source code|fira code|dejavu sans mono|liberation mono/i.test(String(name || ''));
   }
 
-  function parseOdtContentXmlToMarkdown(contentXml) {
-    if (!contentXml) return '';
+  function parseStyleMap(stylesRoot, contentRoot) {
+    const textStyles = new Map();
+    const paraStyles = new Map();
+    const listStyles = new Map();
 
+    const collectFromContainer = (container) => {
+      if (!container) return;
+      for (const node of (container.children || [])) {
+        if (!node || typeof node !== 'object') continue;
+        if (node.tag === 'style:style') {
+          const name = node.attrs['style:name'];
+          const family = node.attrs['style:family'];
+          const parent = node.attrs['style:parent-style-name'] || null;
+          if (!name) continue;
+          const tp = findChild(node, 'style:text-properties');
+          const pp = findChild(node, 'style:paragraph-properties');
+          const entry = {
+            name,
+            parent,
+            outlineLevel: node.attrs['style:default-outline-level'] ? parseInt(node.attrs['style:default-outline-level'], 10) : null,
+            textProps: tp ? tp.attrs : {},
+            paraProps: pp ? pp.attrs : {}
+          };
+          if (family === 'text') textStyles.set(name, entry);
+          else if (family === 'paragraph') paraStyles.set(name, entry);
+        } else if (node.tag === 'text:list-style') {
+          const name = node.attrs['style:name'];
+          if (!name) continue;
+          const levels = {};
+          for (const ch of (node.children || [])) {
+            if (!ch || typeof ch !== 'object') continue;
+            const lvl = parseInt(ch.attrs && ch.attrs['text:level'], 10) || 1;
+            if (ch.tag === 'text:list-level-style-number') levels[lvl] = 'ordered';
+            else if (ch.tag === 'text:list-level-style-bullet') levels[lvl] = 'bullet';
+          }
+          listStyles.set(name, levels);
+        }
+      }
+    };
+
+    for (const root of [stylesRoot, contentRoot]) {
+      if (!root) continue;
+      const docEl = root.children.find(c => c && typeof c === 'object');
+      if (!docEl) continue;
+      collectFromContainer(findChild(docEl, 'office:styles'));
+      collectFromContainer(findChild(docEl, 'office:automatic-styles'));
+    }
+
+    function resolveProps(map, name, kind) {
+      const merged = {};
+      const chain = [];
+      let cur = name;
+      const visited = new Set();
+      while (cur && !visited.has(cur)) {
+        visited.add(cur);
+        const entry = map.get(cur);
+        if (!entry) break;
+        chain.unshift(entry);
+        cur = entry.parent;
+      }
+      for (const entry of chain) {
+        const src = kind === 'text' ? entry.textProps : entry.paraProps;
+        Object.assign(merged, src);
+        if (kind === 'para' && entry.outlineLevel) merged._outlineLevel = entry.outlineLevel;
+      }
+      return merged;
+    }
+
+    function getTextStyleInfo(styleName) {
+      const props = styleName ? resolveProps(textStyles, styleName, 'text') : {};
+      const nm = String(styleName || '').toLowerCase();
+      const fw = String(props['fo:font-weight'] || '').toLowerCase();
+      const fs = String(props['fo:font-style'] || '').toLowerCase();
+      const ul = String(props['style:text-underline-style'] || '').toLowerCase();
+      const lt = String(props['style:text-line-through-style'] || '').toLowerCase();
+      const pos = String(props['style:text-position'] || '').toLowerCase();
+      const ff = props['fo:font-family'] || props['style:font-name'] || '';
+      const color = props['fo:color'] || '';
+      const bg = props['fo:background-color'] || '';
+
+      return {
+        bold: fw === 'bold' || parseInt(fw, 10) >= 600 || (!fw && /bold|strong/i.test(nm)),
+        italic: fs === 'italic' || fs === 'oblique' || (!fs && /italic|emphasis|oblique/i.test(nm)),
+        underline: (ul && ul !== 'none'),
+        strike: (lt && lt !== 'none') || (!lt && /strike/i.test(nm)),
+        sup: pos.startsWith('super') || (parseFloat(pos) > 0),
+        sub: pos.startsWith('sub') || (parseFloat(pos) < 0),
+        code: isMonoFont(ff) || /source|code|mono/i.test(nm),
+        color: color && color.toLowerCase() !== 'transparent' ? color : '',
+        bg: bg && bg.toLowerCase() !== 'transparent' ? bg : ''
+      };
+    }
+
+    function getParaStyleInfo(styleName) {
+      const pProps = styleName ? resolveProps(paraStyles, styleName, 'para') : {};
+      const tProps = styleName ? resolveProps(paraStyles, styleName, 'text') : {};
+      const nm = String(styleName || '');
+      const decodedName = nm.replace(/_20_/g, ' ');
+      const alignRaw = String(pProps['fo:text-align'] || '').toLowerCase();
+      let align = '';
+      if (alignRaw === 'center') align = 'center';
+      else if (alignRaw === 'end' || alignRaw === 'right') align = 'right';
+      else if (alignRaw === 'justify') align = 'justify';
+
+      const breakBefore = String(pProps['fo:break-before'] || '').toLowerCase() === 'page';
+      const hasBorderBottom = !!(pProps['fo:border-bottom'] && pProps['fo:border-bottom'] !== 'none');
+      const hasBorderLeft = !!(pProps['fo:border-left'] && pProps['fo:border-left'] !== 'none');
+      const isBlockquote = /blockquote|quotations|^quote$/i.test(decodedName) || hasBorderLeft;
+      const isPreformatted = /preformatted|source.?code/i.test(decodedName) || isMonoFont(tProps['fo:font-family'] || tProps['style:font-name'] || '');
+
+      let headingLevel = pProps._outlineLevel || null;
+      if (!headingLevel) {
+        const hm = decodedName.match(/^Heading[\s_]+([1-6])$/i);
+        if (hm) headingLevel = parseInt(hm[1], 10);
+      }
+
+      return {
+        align,
+        breakBefore,
+        hasBorderBottom,
+        isBlockquote,
+        isPreformatted,
+        headingLevel
+      };
+    }
+
+    function isListOrdered(styleName, depth = 1) {
+      if (styleName && listStyles.has(styleName)) {
+        const levels = listStyles.get(styleName);
+        if (levels[depth]) return levels[depth] === 'ordered';
+        if (levels[1]) return levels[1] === 'ordered';
+      }
+      return /number|ordered/i.test(String(styleName || ''));
+    }
+
+    return { getTextStyleInfo, getParaStyleInfo, isListOrdered };
+  }
+
+  function applyInlineFormat(text, info) {
+    if (!text) return '';
+    // Keep surrounding whitespace outside formatting markers so Markdown stays valid
+    const leading = (text.match(/^\s*/) || [''])[0];
+    const trailing = (text.match(/\s*$/) || [''])[0];
+    const core = text.slice(leading.length, text.length - trailing.length);
+    if (!core) return text;
+
+    let out = core;
+    if (info.code) {
+      out = out.includes('`') ? '`` ' + out + ' ``' : '`' + out + '`';
+    } else {
+      if (info.bold && info.italic) out = '***' + out + '***';
+      else if (info.bold) out = '**' + out + '**';
+      else if (info.italic) out = '*' + out + '*';
+      if (info.strike) out = '~~' + out + '~~';
+      if (info.underline) out = '<u>' + out + '</u>';
+      if (info.sup) out = '<sup>' + out + '</sup>';
+      if (info.sub) out = '<sub>' + out + '</sub>';
+      if (info.color || info.bg) {
+        const styles = [];
+        if (info.color && !/^#?(000000|000|222222|222)$/i.test(info.color)) styles.push('color:' + info.color);
+        if (info.bg) styles.push('background-color:' + info.bg);
+        if (styles.length) out = `<span style="${styles.join(';')}">${out}</span>`;
+      }
+    }
+    return leading + out + trailing;
+  }
+
+  function renderOdtInlineChildren(children, ctx) {
+    let out = '';
+    for (const ch of (children || [])) {
+      if (typeof ch === 'string') {
+        out += ch;
+        continue;
+      }
+      if (!ch || typeof ch !== 'object') continue;
+      switch (ch.tag) {
+        case 'text:line-break':
+          out += '  \n';
+          break;
+        case 'text:tab':
+          out += '\t';
+          break;
+        case 'text:s': {
+          const cnt = parseInt(ch.attrs['text:c'], 10);
+          out += ' '.repeat(isNaN(cnt) || cnt < 1 ? 1 : cnt);
+          break;
+        }
+        case 'text:span': {
+          const styleName = ch.attrs['text:style-name'] || '';
+          const info = ctx.styles.getTextStyleInfo(styleName);
+          const inner = renderOdtInlineChildren(ch.children, ctx);
+          out += applyInlineFormat(inner, info);
+          break;
+        }
+        case 'text:a': {
+          const href = ch.attrs['xlink:href'] || '';
+          const inner = renderOdtInlineChildren(ch.children, ctx).trim() || href;
+          out += href ? `[${inner}](${href})` : inner;
+          break;
+        }
+        case 'draw:frame': {
+          const imgNode = findChild(ch, 'draw:image');
+          if (imgNode && imgNode.attrs['xlink:href']) {
+            const href = imgNode.attrs['xlink:href'];
+            const dataUrl = ctx.images[href] || '';
+            const alt = ch.attrs['draw:name'] || href.split('/').pop() || 'image';
+            if (dataUrl) {
+              out += `![${alt}](${dataUrl})`;
+            } else {
+              out += `*[Image: ${alt}]*`;
+            }
+          } else if (findChild(ch, 'draw:text-box')) {
+            ctx.warnings.add('drawings');
+            out += renderOdtInlineChildren(findChild(ch, 'draw:text-box').children, ctx);
+          } else {
+            ctx.warnings.add('drawings');
+          }
+          break;
+        }
+        case 'draw:object':
+        case 'draw:object-ole':
+          ctx.warnings.add('ole_objects');
+          break;
+        case 'office:annotation':
+          ctx.warnings.add('comments');
+          break;
+        case 'text:change':
+        case 'text:change-start':
+        case 'text:change-end':
+          ctx.warnings.add('tracked_changes');
+          break;
+        case 'text:note': {
+          const body = findChild(ch, 'text:note-body');
+          if (body) {
+            const noteTxt = getPlainNodeText(body).trim();
+            if (noteTxt) out += ` (${noteTxt})`;
+          }
+          break;
+        }
+        default:
+          out += renderOdtInlineChildren(ch.children, ctx);
+          break;
+      }
+    }
+    return out;
+  }
+
+  function renderOdtList(listNode, ctx, depth = 0, inheritedStyle = '') {
+    const styleName = listNode.attrs['text:style-name'] || inheritedStyle || '';
+    const ordered = ctx.styles.isListOrdered(styleName, depth + 1);
     const lines = [];
+    let idx = 1;
+    const indent = '  '.repeat(depth);
 
-    // Match top-level text elements: headings, paragraphs, lists, tables
-    const tagRegex = /<(text:h|text:p|text:list|table:table)([^>]*)>([\s\S]*?)<\/\1>/gi;
-    let match;
-
-    while ((match = tagRegex.exec(contentXml)) !== null) {
-      const tagName = match[1];
-      const tagAttrs = match[2];
-      const tagBody = match[3];
-
-      if (tagName === 'text:h') {
-        const lvlMatch = tagAttrs.match(/text:outline-level="(\d+)"/i);
-        const lvl = lvlMatch ? parseInt(lvlMatch[1], 10) : 1;
-        const prefix = '#'.repeat(Math.max(1, Math.min(6, lvl))) + ' ';
-        lines.push(prefix + parseOdtInlineXml(tagBody));
-        lines.push('');
-      } else if (tagName === 'text:p') {
-        const pText = parseOdtInlineXml(tagBody).trim();
-        if (pText) {
-          lines.push(pText);
-          lines.push('');
-        }
-      } else if (tagName === 'text:list') {
-        // Extract list items
-        const itemRegex = /<text:list-item[^>]*>([\s\S]*?)<\/text:list-item>/gi;
-        let itemMatch;
-        let idx = 1;
-        const isOrdered = /number|ordered/i.test(tagAttrs);
-        while ((itemMatch = itemRegex.exec(tagBody)) !== null) {
-          const itemContent = itemMatch[1];
-          const cleanItem = parseOdtInlineXml(itemContent).trim();
-          if (cleanItem) {
-            lines.push((isOrdered ? `${idx++}. ` : '- ') + cleanItem);
+    for (const item of findChildren(listNode, 'text:list-item')) {
+      let emittedFirst = false;
+      for (const ch of (item.children || [])) {
+        if (!ch || typeof ch !== 'object') continue;
+        if (ch.tag === 'text:p' || ch.tag === 'text:h') {
+          const txt = renderOdtInlineChildren(ch.children, ctx).trim();
+          if (!emittedFirst) {
+            lines.push(`${indent}${ordered ? (idx++ + '.') : '-'} ${txt}`);
+            emittedFirst = true;
+          } else if (txt) {
+            lines.push(`${indent}  ${txt}`);
           }
-        }
-        lines.push('');
-      } else if (tagName === 'table:table') {
-        // Extract table rows
-        const rowRegex = /<table:table-row[^>]*>([\s\S]*?)<\/table:table-row>/gi;
-        const rows = [];
-        let rowMatch;
-        while ((rowMatch = rowRegex.exec(tagBody)) !== null) {
-          const rowContent = rowMatch[1];
-          const cellRegex = /<table:table-cell[^>]*>([\s\S]*?)<\/table:table-cell>/gi;
-          const cells = [];
-          let cellMatch;
-          while ((cellMatch = cellRegex.exec(rowContent)) !== null) {
-            cells.push(cleanXmlText(cellMatch[1]).replace(/\|/g, '\\|').trim());
+        } else if (ch.tag === 'text:list') {
+          if (!emittedFirst) {
+            lines.push(`${indent}${ordered ? (idx++ + '.') : '-'}`);
+            emittedFirst = true;
           }
-          if (cells.length) rows.push(cells);
-        }
-        if (rows.length) {
-          // Normalize column count
-          const maxCols = Math.max(...rows.map(r => r.length));
-          const header = rows[0];
-          while (header.length < maxCols) header.push('');
-          lines.push('| ' + header.join(' | ') + ' |');
-          lines.push('| ' + header.map(() => '---').join(' | ') + ' |');
-          for (let r = 1; r < rows.length; r++) {
-            const row = rows[r];
-            while (row.length < maxCols) row.push('');
-            lines.push('| ' + row.join(' | ') + ' |');
-          }
-          lines.push('');
+          const subLines = renderOdtList(ch, ctx, depth + 1, styleName);
+          lines.push(...subLines);
         }
       }
     }
-
-    return lines.join('\n').trim();
+    return lines;
   }
 
-  function parseOdtInlineXml(xmlSnippet) {
-    if (!xmlSnippet) return '';
+  function renderOdtTable(tableNode, ctx) {
+    const rawRows = [];
+    const collectRows = (container) => {
+      for (const ch of (container.children || [])) {
+        if (!ch || typeof ch !== 'object') continue;
+        if (ch.tag === 'table:table-header-rows' || ch.tag === 'table:table-rows') {
+          collectRows(ch);
+        } else if (ch.tag === 'table:table-row') {
+          const repRow = Math.min(200, Math.max(1, parseInt(ch.attrs['table:number-rows-repeated'], 10) || 1));
+          const cells = [];
+          for (const cell of (ch.children || [])) {
+            if (!cell || typeof cell !== 'object') continue;
+            if (cell.tag === 'table:covered-table-cell') {
+              cells.push('');
+              continue;
+            }
+            if (cell.tag !== 'table:table-cell') continue;
+            const repCol = Math.min(50, Math.max(1, parseInt(cell.attrs['table:number-columns-repeated'], 10) || 1));
+            const cellParas = [];
+            for (const cch of (cell.children || [])) {
+              if (!cch || typeof cch !== 'object') continue;
+              if (cch.tag === 'text:p' || cch.tag === 'text:h') {
+                cellParas.push(renderOdtInlineChildren(cch.children, ctx).trim());
+              } else if (cch.tag === 'text:list') {
+                cellParas.push(renderOdtList(cch, ctx, 0, '').join(' '));
+              }
+            }
+            const cellText = cellParas.filter(Boolean).join('<br>').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+            // Avoid expanding huge trailing empty repeated columns (common in LibreOffice)
+            const expandCount = (!cellText && repCol > 8) ? 1 : repCol;
+            for (let k = 0; k < expandCount; k++) cells.push(cellText);
+          }
+          const isEmptyRow = cells.every(c => !c);
+          const actualRep = (isEmptyRow && repRow > 2) ? 0 : repRow;
+          for (let r = 0; r < actualRep; r++) rawRows.push(cells.slice());
+        }
+      }
+    };
+    collectRows(tableNode);
+    if (!rawRows.length) return [];
 
-    // Convert styled spans
-    let s = xmlSnippet;
+    // Trim trailing all-empty columns across table
+    let maxCols = Math.max(...rawRows.map(r => r.length));
+    while (maxCols > 1 && rawRows.every(r => !r[maxCols - 1])) maxCols--;
 
-    // Bold
-    s = s.replace(/<text:span[^>]*style-name="[^"]*(bold|strong)[^"]*"[^>]*>([\s\S]*?)<\/text:span>/gi, '**$2**');
-    // Italic
-    s = s.replace(/<text:span[^>]*style-name="[^"]*(italic|emphasis|oblique)[^"]*"[^>]*>([\s\S]*?)<\/text:span>/gi, '*$2*');
-    // Links
-    s = s.replace(/<text:a[^>]*xlink:href="([^"]+)"[^>]*>([\s\S]*?)<\/text:a>/gi, '[$2]($1)');
-    // Strikethrough
-    s = s.replace(/<text:span[^>]*style-name="[^"]*(strike)[^"]*"[^>]*>([\s\S]*?)<\/text:span>/gi, '~~$2~~');
-    // Code
-    s = s.replace(/<text:span[^>]*style-name="[^"]*(source|code|mono)[^"]*"[^>]*>([\s\S]*?)<\/text:span>/gi, '`$2`');
+    const header = rawRows[0].slice(0, maxCols);
+    while (header.length < maxCols) header.push('');
 
-    return cleanXmlText(s);
+    const out = [
+      '| ' + header.join(' | ') + ' |',
+      '| ' + header.map(() => '---').join(' | ') + ' |'
+    ];
+    for (let i = 1; i < rawRows.length; i++) {
+      const row = rawRows[i].slice(0, maxCols);
+      while (row.length < maxCols) row.push('');
+      out.push('| ' + row.join(' | ') + ' |');
+    }
+    return out;
+  }
+
+  function convertOdtBodyToMarkdown(textNode, ctx) {
+    if (!textNode) return '';
+    const blocks = [];
+    let codeBuffer = null;
+
+    const flushCode = () => {
+      if (codeBuffer !== null) {
+        blocks.push('```\n' + codeBuffer.join('\n') + '\n```');
+        codeBuffer = null;
+      }
+    };
+
+    for (const node of (textNode.children || [])) {
+      if (!node || typeof node !== 'object') continue;
+      if (node.tag === 'text:tracked-changes') {
+        ctx.warnings.add('tracked_changes');
+        continue;
+      }
+      if (node.tag === 'text:h') {
+        flushCode();
+        const styleName = node.attrs['text:style-name'] || '';
+        const pInfo = ctx.styles.getParaStyleInfo(styleName);
+        if (pInfo.breakBefore) blocks.push('<div class="page-break"></div>');
+        const lvl = parseInt(node.attrs['text:outline-level'], 10) || pInfo.headingLevel || 1;
+        const clamped = Math.max(1, Math.min(6, lvl));
+        const txt = renderOdtInlineChildren(node.children, ctx).trim();
+        if (txt) {
+          const line = pInfo.align
+            ? `<h${clamped} style="text-align:${pInfo.align}">${txt}</h${clamped}>`
+            : `${'#'.repeat(clamped)} ${txt}`;
+          blocks.push(line);
+        }
+      } else if (node.tag === 'text:p') {
+        const styleName = node.attrs['text:style-name'] || '';
+        const pInfo = ctx.styles.getParaStyleInfo(styleName);
+        if (pInfo.breakBefore) {
+          flushCode();
+          blocks.push('<div class="page-break"></div>');
+        }
+        if (pInfo.isPreformatted) {
+          if (codeBuffer === null) codeBuffer = [];
+          codeBuffer.push(getPlainNodeText(node));
+          continue;
+        }
+        flushCode();
+        const txt = renderOdtInlineChildren(node.children, ctx);
+        const trimmed = txt.trim();
+        if (!trimmed) {
+          if (pInfo.hasBorderBottom) blocks.push('---');
+          continue;
+        }
+        if (pInfo.headingLevel && pInfo.headingLevel >= 1 && pInfo.headingLevel <= 6) {
+          blocks.push(`${'#'.repeat(pInfo.headingLevel)} ${trimmed}`);
+        } else if (pInfo.isBlockquote) {
+          blocks.push(trimmed.split('\n').map(l => '> ' + l).join('\n'));
+        } else if (pInfo.align) {
+          blocks.push(`<p style="text-align:${pInfo.align}">${trimmed}</p>`);
+        } else {
+          blocks.push(trimmed);
+        }
+      } else if (node.tag === 'text:list') {
+        flushCode();
+        const listLines = renderOdtList(node, ctx, 0, '');
+        if (listLines.length) blocks.push(listLines.join('\n'));
+      } else if (node.tag === 'table:table') {
+        flushCode();
+        const tableLines = renderOdtTable(node, ctx);
+        if (tableLines.length) blocks.push(tableLines.join('\n'));
+      } else if (node.tag === 'text:section') {
+        flushCode();
+        const inner = convertOdtBodyToMarkdown(node, ctx);
+        if (inner) blocks.push(inner);
+      }
+    }
+    flushCode();
+    return blocks.join('\n\n').trim();
   }
 
   async function odtBufferToMarkdown(buffer) {
@@ -867,63 +1429,145 @@
       throw new Error('Invalid ODT file: content.xml not found.');
     }
 
-    const contentXml = await contentXmlFile.async('text');
-    const markdown = parseOdtContentXmlToMarkdown(contentXml);
-
-    // Extract layout & typography from styles.xml
-    const layout = {
-      size: 'A4',
-      orientation: 'portrait',
-      margins: { top: 25, right: 25, bottom: 25, left: 25 },
-      fontFamily: 'Segoe UI',
-      fontSize: 11
-    };
-
-    const stylesXmlFile = zip.file('styles.xml');
-    if (stylesXmlFile) {
+    // 1. Read manifest MIME map
+    const mimeByPath = {};
+    const manifestFile = zip.file('META-INF/manifest.xml');
+    if (manifestFile) {
       try {
-        const stylesXml = await stylesXmlFile.async('text');
-        // Parse page layout dimensions
-        const widthMatch = stylesXml.match(/fo:page-width="([0-9.]+)mm"/i);
-        const heightMatch = stylesXml.match(/fo:page-height="([0-9.]+)mm"/i);
-        if (widthMatch && heightMatch) {
-          const w = parseFloat(widthMatch[1]);
-          const h = parseFloat(heightMatch[1]);
-          if (w > h) layout.orientation = 'landscape';
-          // Match standard sizes
-          for (const [name, dim] of Object.entries(PAGE_SIZES_MM)) {
-            if ((Math.abs(dim.w - w) < 2 && Math.abs(dim.h - h) < 2) ||
-                (Math.abs(dim.h - w) < 2 && Math.abs(dim.w - h) < 2)) {
-              layout.size = name;
-              break;
-            }
+        const mXml = await manifestFile.async('text');
+        const mRoot = parseXml(mXml);
+        const manifestEl = findChild(mRoot, 'manifest:manifest');
+        if (manifestEl) {
+          for (const entry of findChildren(manifestEl, 'manifest:file-entry')) {
+            const fp = entry.attrs['manifest:full-path'];
+            const mt = entry.attrs['manifest:media-type'];
+            if (fp && mt) mimeByPath[fp] = mt;
           }
         }
+      } catch (_) {}
+    }
 
-        // Parse margins
-        const mtMatch = stylesXml.match(/fo:margin-top="([0-9.]+)mm"/i);
-        const mrMatch = stylesXml.match(/fo:margin-right="([0-9.]+)mm"/i);
-        const mbMatch = stylesXml.match(/fo:margin-bottom="([0-9.]+)mm"/i);
-        const mlMatch = stylesXml.match(/fo:margin-left="([0-9.]+)mm"/i);
-        if (mtMatch) layout.margins.top = parseFloat(mtMatch[1]);
-        if (mrMatch) layout.margins.right = parseFloat(mrMatch[1]);
-        if (mbMatch) layout.margins.bottom = parseFloat(mbMatch[1]);
-        if (mlMatch) layout.margins.left = parseFloat(mlMatch[1]);
+    // 2. Extract embedded images from Pictures/*
+    const images = {};
+    for (const fileName of Object.keys(zip.files)) {
+      const f = zip.files[fileName];
+      if (!f || f.dir) continue;
+      if (/^Pictures\//i.test(fileName)) {
+        try {
+          const b64 = await f.async('base64');
+          const mime = mimeByPath[fileName] || inferImageMime(fileName);
+          if (mime.startsWith('image/')) {
+            images[fileName] = `data:${mime};base64,${b64}`;
+          }
+        } catch (_) {}
+      }
+    }
 
-        // Parse font
-        const fontMatch = stylesXml.match(/style:font-name="([^"]+)"/i);
-        if (fontMatch) layout.fontFamily = fontMatch[1];
-        const sizeMatch = stylesXml.match(/fo:font-size="([0-9.]+)pt"/i);
-        if (sizeMatch) layout.fontSize = parseFloat(sizeMatch[1]);
+    // 3. Parse XML trees & style maps
+    const contentXml = await contentXmlFile.async('text');
+    const contentRoot = parseXml(contentXml);
+
+    let stylesRoot = null;
+    const stylesXmlFile = zip.file('styles.xml');
+    let stylesXml = '';
+    if (stylesXmlFile) {
+      try {
+        stylesXml = await stylesXmlFile.async('text');
+        stylesRoot = parseXml(stylesXml);
       } catch (e) {
         console.warn('Could not parse ODT styles.xml:', e);
       }
     }
 
+    const styleResolver = parseStyleMap(stylesRoot, contentRoot);
+    const warnings = new Set();
+    const ctx = { styles: styleResolver, images, warnings };
+
+    const docContent = findChild(contentRoot, 'office:document-content') || contentRoot;
+    const bodyEl = findChild(docContent, 'office:body');
+    const textEl = bodyEl ? findChild(bodyEl, 'office:text') : null;
+    const markdown = convertOdtBodyToMarkdown(textEl || docContent, ctx);
+
+    // 4. Extract layout & typography from styles.xml
+    const layout = {
+      size: 'A4',
+      orientation: 'portrait',
+      margins: { top: 25, right: 25, bottom: 25, left: 25 },
+      fontFamily: 'Segoe UI',
+      fontSize: 11,
+      pageNumbers: false,
+      footer: false,
+      footerText: ''
+    };
+
+    if (stylesXml) {
+      try {
+        const widthMatch = stylesXml.match(/fo:page-width="([^"]+)"/i);
+        const heightMatch = stylesXml.match(/fo:page-height="([^"]+)"/i);
+        if (widthMatch && heightMatch) {
+          const w = parseLengthToMm(widthMatch[1]);
+          const h = parseLengthToMm(heightMatch[1]);
+          if (w && h) {
+            if (w > h) layout.orientation = 'landscape';
+            let matched = false;
+            for (const [name, dim] of Object.entries(PAGE_SIZES_MM)) {
+              if ((Math.abs(dim.w - w) < 2 && Math.abs(dim.h - h) < 2) ||
+                  (Math.abs(dim.h - w) < 2 && Math.abs(dim.w - h) < 2)) {
+                layout.size = name;
+                matched = true;
+                break;
+              }
+            }
+            if (!matched) {
+              layout.size = 'Custom';
+              layout.customW = Math.round(w);
+              layout.customH = Math.round(h);
+            }
+          }
+        }
+
+        const mtMatch = stylesXml.match(/fo:margin-top="([^"]+)"/i);
+        const mrMatch = stylesXml.match(/fo:margin-right="([^"]+)"/i);
+        const mbMatch = stylesXml.match(/fo:margin-bottom="([^"]+)"/i);
+        const mlMatch = stylesXml.match(/fo:margin-left="([^"]+)"/i);
+        if (mtMatch) { const v = parseLengthToMm(mtMatch[1]); if (v != null) layout.margins.top = Math.round(v * 10) / 10; }
+        if (mrMatch) { const v = parseLengthToMm(mrMatch[1]); if (v != null) layout.margins.right = Math.round(v * 10) / 10; }
+        if (mbMatch) { const v = parseLengthToMm(mbMatch[1]); if (v != null) layout.margins.bottom = Math.round(v * 10) / 10; }
+        if (mlMatch) { const v = parseLengthToMm(mlMatch[1]); if (v != null) layout.margins.left = Math.round(v * 10) / 10; }
+
+        const defaultStyleMatch = stylesXml.match(/<style:default-style[^>]*style:family="paragraph"[^>]*>([\s\S]*?)<\/style:default-style>/i);
+        const fontSrc = defaultStyleMatch ? defaultStyleMatch[1] : stylesXml;
+        const fontMatch = fontSrc.match(/(?:style:font-name|fo:font-family)="([^"]+)"/i);
+        if (fontMatch) layout.fontFamily = fontMatch[1].replace(/^['"]|['"]$/g, '');
+        const sizeMatch = fontSrc.match(/fo:font-size="([0-9.]+)pt"/i);
+        if (sizeMatch) layout.fontSize = parseFloat(sizeMatch[1]);
+
+        if (/<text:page-number\s*\/?>/i.test(stylesXml)) {
+          layout.pageNumbers = true;
+        }
+      } catch (e) {
+        console.warn('Could not parse ODT styles.xml metadata:', e);
+      }
+    }
+
+    // 5. Extract title metadata
+    let title = '';
+    const metaFile = zip.file('meta.xml');
+    if (metaFile) {
+      try {
+        const metaXml = await metaFile.async('text');
+        const tMatch = metaXml.match(/<dc:title>([\s\S]*?)<\/dc:title>/i);
+        if (tMatch) title = unescapeXml(tMatch[1]).trim();
+      } catch (_) {}
+    }
+
     return {
       ok: true,
       markdown,
-      layout
+      layout,
+      title,
+      images,
+      warnings: Array.from(warnings)
     };
   }
 

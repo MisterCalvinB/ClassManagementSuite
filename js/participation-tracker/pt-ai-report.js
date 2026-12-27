@@ -781,7 +781,11 @@
     var tabPreview = document.getElementById('pt-ai-report-tab-preview');
     var tabEdit = document.getElementById('pt-ai-report-tab-edit');
     if (previewEl) previewEl.classList.toggle('hidden', _viewMode !== 'preview');
-    if (editorEl) editorEl.classList.toggle('hidden', _viewMode !== 'edit');
+    if (editorEl) {
+      editorEl.classList.toggle('hidden', _viewMode !== 'edit');
+      var editorWrap = editorEl.closest ? editorEl.closest('.wy-wrap') : null;
+      if (editorWrap) editorWrap.classList.toggle('hidden', _viewMode !== 'edit');
+    }
     if (tabPreview) tabPreview.classList.toggle('active', _viewMode === 'preview');
     if (tabEdit) tabEdit.classList.toggle('active', _viewMode === 'edit');
     if (_viewMode === 'preview' && editorEl && previewEl) {

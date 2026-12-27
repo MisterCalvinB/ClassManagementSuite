@@ -1543,3 +1543,153 @@ test('DeScheduleSort: merges multiple separate schedule files into one chronolog
   assert.equal(res.students[1]._scheduleValues.title, 'Class A Oral');
   assert.equal(res.students[2]._scheduleValues.index, '3');
 });
+
+test('OdtConverter: resolves LibreOffice automatic styles, nested lists, repeated table cells, and embedded images', async () => {
+  const JSZip = require('jszip');
+  const { odtBufferToMarkdown } = require(path.join(ROOT, 'js', 'main', 'odt-converter.js'));
+
+  const zip = new JSZip();
+  zip.file('mimetype', 'application/vnd.oasis.opendocument.text', { compression: 'STORE' });
+  zip.folder('META-INF').file('manifest.xml', `<?xml version="1.0" encoding="UTF-8"?>
+<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2">
+  <manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/>
+  <manifest:file-entry manifest:full-path="Pictures/logo.png" manifest:media-type="image/png"/>
+</manifest:manifest>`);
+  const tinyPngB64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  zip.folder('Pictures').file('logo.png', tinyPngB64, { base64: true });
+  zip.file('meta.xml', `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-meta xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <office:meta><dc:title>LO Sample</dc:title></office:meta>
+</office:document-meta>`);
+  zip.file('styles.xml', `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">
+  <office:styles>
+    <style:default-style style:family="paragraph">
+      <style:text-properties style:font-name="Liberation Serif" fo:font-size="12pt"/>
+    </style:default-style>
+  </office:styles>
+  <office:automatic-styles>
+    <style:page-layout style:name="PM1">
+      <style:page-layout-properties fo:page-width="297mm" fo:page-height="210mm" fo:margin-top="2cm" fo:margin-right="2cm" fo:margin-bottom="2cm" fo:margin-left="2cm"/>
+    </style:page-layout>
+  </office:automatic-styles>
+  <office:master-styles>
+    <style:master-page style:name="Standard" style:page-layout-name="PM1"><style:footer><text:p><text:page-number/></text:p></style:footer></style:master-page>
+  </office:master-styles>
+</office:document-styles>`);
+  zip.file('content.xml', `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink">
+  <office:automatic-styles>
+    <style:style style:name="T1" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style>
+    <style:style style:name="T2" style:family="text"><style:text-properties fo:font-style="italic"/></style:style>
+    <style:style style:name="T3" style:family="text"><style:text-properties style:text-underline-style="solid"/></style:style>
+    <style:style style:name="P1" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:text-align="center"/></style:style>
+    <text:list-style style:name="L1">
+      <text:list-level-style-number text:level="1" style:num-format="1"/>
+      <text:list-level-style-bullet text:level="2" text:bullet-char="•"/>
+    </text:list-style>
+  </office:automatic-styles>
+  <office:body>
+    <office:text>
+      <text:h text:outline-level="1">Main Title</text:h>
+      <text:p>Hello <text:span text:style-name="T1">bold</text:span>, <text:span text:style-name="T2">italic</text:span>, <text:span text:style-name="T3">under</text:span>, and <text:s text:c="2"/>spaced<text:tab/>tab.</text:p>
+      <text:p text:style-name="P1">Centered text</text:p>
+      <text:p><draw:frame draw:name="Logo"><draw:image xlink:href="Pictures/logo.png"/></draw:frame></text:p>
+      <text:list text:style-name="L1">
+        <text:list-item>
+          <text:p>First</text:p>
+          <text:list>
+            <text:list-item><text:p>Sub A</text:p></text:list-item>
+            <text:list-item><text:p>Sub B</text:p></text:list-item>
+          </text:list>
+        </text:list-item>
+        <text:list-item><text:p>Second</text:p></text:list-item>
+      </text:list>
+      <table:table table:name="Table1">
+        <table:table-column table:number-columns-repeated="3"/>
+        <table:table-header-rows>
+          <table:table-row>
+            <table:table-cell><text:p>H1</text:p></table:table-cell>
+            <table:table-cell table:number-columns-repeated="2"><text:p>H2</text:p></table:table-cell>
+          </table:table-row>
+        </table:table-header-rows>
+        <table:table-row>
+          <table:table-cell><text:p>A</text:p></table:table-cell>
+          <table:table-cell><text:p>B</text:p></table:table-cell>
+          <table:table-cell><text:p>C</text:p></table:table-cell>
+        </table:table-row>
+      </table:table>
+    </office:text>
+  </office:body>
+</office:document-content>`);
+
+  const buf = await zip.generateAsync({ type: 'nodebuffer' });
+  const res = await odtBufferToMarkdown(buf);
+
+  assert.equal(res.ok, true);
+  assert.equal(res.title, 'LO Sample');
+  assert.equal(res.layout.size, 'A4');
+  assert.equal(res.layout.orientation, 'landscape');
+  assert.equal(res.layout.margins.top, 20);
+  assert.equal(res.layout.fontFamily, 'Liberation Serif');
+  assert.equal(res.layout.fontSize, 12);
+  assert.equal(res.layout.pageNumbers, true);
+  assert.ok(res.markdown.includes('# Main Title'));
+  assert.ok(res.markdown.includes('**bold**'));
+  assert.ok(res.markdown.includes('*italic*'));
+  assert.ok(res.markdown.includes('<u>under</u>'));
+  assert.ok(res.markdown.includes('1. First'));
+  assert.ok(res.markdown.includes('  - Sub A'));
+  assert.ok(res.markdown.includes('2. Second'));
+  assert.ok(res.markdown.includes('| H1 | H2 | H2 |'));
+  assert.ok(res.markdown.includes('| A | B | C |'));
+  assert.ok(res.markdown.includes('text-align:center'));
+  assert.ok(res.markdown.includes('![Logo](data:image/png;base64,'));
+  assert.ok(res.images['Pictures/logo.png']);
+});
+
+test('OdtConverter: AST export emits outline headings, table-header-rows, font-face-decls, and preserves spaces/tabs', async () => {
+  const JSZip = require('jszip');
+  const { markdownToOdtBuffer, odtBufferToMarkdown } = require(path.join(ROOT, 'js', 'main', 'odt-converter.js'));
+  const tinyPngB64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+  const buf = await markdownToOdtBuffer({
+    defaultName: 'Roundtrip',
+    fontFamily: 'Lexend',
+    fontSize: 11,
+    margins: { top: 15, right: 15, bottom: 15, left: 15 },
+    size: 'A4',
+    orientation: 'portrait',
+    pageNumbers: true,
+    footer: true,
+    footerText: 'Class Note',
+    blocks: [
+      { type: 'heading', depth: 2, runs: [{ text: 'Section A' }] },
+      { type: 'paragraph', runs: [{ text: 'Two  spaces\tand ' }, { text: 'bold', bold: true }] },
+      {
+        type: 'table',
+        header: [{ runs: [{ text: 'Name' }] }, { runs: [{ text: 'Score' }] }],
+        rows: [[{ runs: [{ text: 'Alice' }] }, { runs: [{ text: '18' }] }]]
+      },
+      { type: 'paragraph', runs: [{ type: 'image', src: `data:image/png;base64,${tinyPngB64}`, alt: 'dot' }] }
+    ]
+  });
+
+  const zip = await JSZip.loadAsync(buf);
+  const contentXml = await zip.file('content.xml').async('text');
+  const stylesXml = await zip.file('styles.xml').async('text');
+
+  assert.ok(contentXml.includes('<text:h text:outline-level="2"'), 'heading must use text:h with outline-level');
+  assert.ok(contentXml.includes('<table:table-header-rows>'), 'table must wrap header rows');
+  assert.ok(contentXml.includes('<text:s text:c="1"/>'), 'consecutive spaces must be encoded with text:s');
+  assert.ok(contentXml.includes('<text:tab/>'), 'tab must be encoded with text:tab');
+  assert.ok(stylesXml.includes('<office:font-face-decls>'), 'styles.xml must include font-face-decls');
+  assert.ok(stylesXml.includes('Class Note'), 'footer text must be present in styles.xml');
+
+  const rt = await odtBufferToMarkdown(buf);
+  assert.equal(rt.ok, true);
+  assert.ok(rt.markdown.includes('## Section A'));
+  assert.ok(rt.markdown.includes('| Name | Score |'));
+  assert.ok(rt.markdown.includes('| Alice | 18 |'));
+  assert.ok(rt.markdown.includes('data:image/png;base64,'));
+});

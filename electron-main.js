@@ -1447,8 +1447,22 @@ function setupWindowExternalLinkHandling(win) {
     return { action: 'deny' };
   });
 
-  win.webContents.on('will-attach-webview', (event) => {
-    event.preventDefault();
+  win.webContents.on('will-attach-webview', (event, webPreferences, params) => {
+    const currentPage = getLoadedPageFile(win);
+    const src = String((params && params.src) || '').trim();
+    const isAllowedSrc = !src || /^https?:\/\//i.test(src) || /^about:blank$/i.test(src);
+    if (currentPage !== PAGE_FILES.pdfViewer || !isAllowedSrc) {
+      event.preventDefault();
+      return;
+    }
+    delete webPreferences.preload;
+    delete webPreferences.preloadURL;
+    webPreferences.nodeIntegration = false;
+    webPreferences.nodeIntegrationInSubFrames = false;
+    webPreferences.contextIsolation = true;
+    webPreferences.sandbox = true;
+    webPreferences.enableRemoteModule = false;
+    webPreferences.partition = 'persist:cmt-browser';
   });
 
   win.webContents.on('will-navigate', (event, url) => {
@@ -1500,7 +1514,8 @@ function createToolWindow(pageFile, options = {}) {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      backgroundThrottling: false
+      backgroundThrottling: false,
+      webviewTag: pageFile === PAGE_FILES.pdfViewer
     }
   };
   if (typeof options.x === 'number') browserOpts.x = options.x;
@@ -1673,7 +1688,8 @@ function createMainWindow(initialPageFile = PAGE_FILES.launcher, options = {}) {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      backgroundThrottling: false
+      backgroundThrottling: false,
+      webviewTag: true
     }
   };
   if (options.bounds && typeof options.bounds.x === 'number') browserOpts.x = options.bounds.x;
@@ -4721,7 +4737,7 @@ ipcMain.handle('app:open-web-window', async (_event, request = {}) => {
     }
   });
 
-  const targetFile = path.join(ROOT_DIR, 'pages', 'web-viewer.html');
+  const targetFile = path.join(ROOT_DIR, 'pages', 'viewer.html');
   try {
     await win.loadFile(targetFile, { query: { url, title } });
     return { ok: true };
@@ -4874,6 +4890,9 @@ registerMediaAiIpc({
   ROOT_DIR, PAGE_FILES, getWritableRootDir
 });
 
+const { registerHfBrowseIpc } = require('./js/main/ipc-hf-browse');
+registerHfBrowseIpc({ ipcMain, https });
+
 const { registerTtsIpc } = require('./js/main/ipc-tts');
 registerTtsIpc({
   app, ipcMain, Menu, fs, fsSync, path, http, https, spawn,
@@ -4896,6 +4915,11 @@ registerOcrIpc({
 const { registerDesktopOverlayIpc } = require('./js/main/ipc-desktop-overlay');
 registerDesktopOverlayIpc({
   BrowserWindow, desktopCapturer, ipcMain, screen, path, ROOT_DIR
+});
+
+const { registerWebAdBlockIpc } = require('./js/main/ipc-web-adblock');
+registerWebAdBlockIpc({
+  ipcMain, session
 });
 
 app.whenReady().then(async () => {

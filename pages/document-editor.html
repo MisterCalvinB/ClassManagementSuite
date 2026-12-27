@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="../css/menus.css">
   <link rel="stylesheet" href="../css/wizard.css">
   <link rel="stylesheet" href="../css/document-editor.css">
+  <link rel="stylesheet" href="../css/wysiwyg-helper.css">
   <link rel="stylesheet" href="../css/tag-link-modal.css">
   <link rel="stylesheet" href="../css/universal-importer.css">
   <link rel="stylesheet" href="../css/save-to-database.css">
@@ -532,6 +533,9 @@
     <div class="tb-sep"></div>
     <button class="tb-btn" id="tb-list-ul" data-i18n-help="deFormatBulletList" data-hover-help="Bullet List"><img src="../assets/icons/menu.svg" class="btn-icon" alt="" /> List</button>
     <button class="tb-btn" id="tb-list-ol" data-i18n-help="deFormatNumList" data-hover-help="Numbered List">1. List</button>
+    <button class="tb-btn" id="tb-list-style" data-i18n-help="wyListStyle" data-hover-help="List / Bullet Style">Bullets...</button>
+    <button class="tb-btn" id="tb-outdent" data-i18n-help="wyOutdent" data-hover-help="Outdent (Ctrl+[)"><img src="../assets/icons/outdent.svg" class="btn-icon" alt="" /></button>
+    <button class="tb-btn" id="tb-indent" data-i18n-help="wyIndent" data-hover-help="Indent (Ctrl+])"><img src="../assets/icons/indent.svg" class="btn-icon" alt="" /></button>
     <div class="tb-sep"></div>
     <button class="tb-btn" id="tb-insert-table" data-i18n-help="deFormatTable" data-hover-help="Insert Table"><img src="../assets/icons/table.svg" class="btn-icon" alt="" /> Table</button>
     <button class="tb-btn" id="tb-insert-img" data-i18n-help="deFormatInsertImage" data-hover-help="Insert Image"><img src="../assets/icons/media.svg" class="btn-icon" alt="" /> Image</button>
@@ -1481,6 +1485,7 @@
   <script src="../js/shared/i18n.js"></script>
   <script src="../js/shared/shortcuts-modal.js"></script>
   <script src="../js/shared/dialogs.js"></script>
+  <script src="../js/shared/textarea-autoresize.js"></script>
   <script src="../js/shared/save-to-database.js"></script>
   <script src="../js/shared/export-lang-service.js"></script>
   <script src="../js/shared/wizard.js"></script>
@@ -1517,6 +1522,13 @@
   <script src="../js/document-editor/de-core-and-layout.js"></script>
   <script src="../js/document-editor/de-books-and-media.js"></script>
   <script src="../js/shared/css-cascade-inspector.js"></script>
+  <script src="../js/shared/wysiwyg/wysiwyg-formats.js"></script>
+  <script src="../js/shared/wysiwyg/wysiwyg-preview.js"></script>
+  <script src="../js/shared/wysiwyg/wysiwyg-inserts.js"></script>
+  <script src="../js/shared/wysiwyg/wysiwyg-visual.js"></script>
+  <script src="../js/shared/wysiwyg/wysiwyg-registry.js"></script>
+  <script src="../js/shared/wysiwyg/wysiwyg-toolbar.js"></script>
+  <script src="../js/shared/wysiwyg/wysiwyg-core.js"></script>
   <script src="../js/document-editor/de-files-and-exports.js"></script>
   <script src="../js/document-editor/de-preview-and-links.js"></script>
   <script src="../js/document-editor/de-outline-and-prefs.js"></script>

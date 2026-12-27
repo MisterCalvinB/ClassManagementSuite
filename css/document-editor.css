@@ -6270,3 +6270,72 @@ body.de-detached-mode.de-detach-inspector .de-insp-computed-list {
   border-radius: 4px;
 }
 
+/* Shared WYSIWYG lists, bullet styles & indentation (preview, paged & print) */
+#preview-content ul,
+#preview-content ol,
+.doc-page ul,
+.doc-page ol {
+  margin: 6px 0;
+  padding-left: 1.6em;
+  list-style-position: outside;
+}
+
+#preview-content ul,
+.doc-page ul {
+  list-style-type: disc;
+}
+
+#preview-content ol,
+.doc-page ol {
+  list-style-type: decimal;
+}
+
+#preview-content li,
+.doc-page li {
+  margin-bottom: 2px;
+}
+
+#preview-content ul.wy-list-disc,
+.doc-page ul.wy-list-disc { list-style-type: disc; }
+#preview-content ul.wy-list-circle,
+.doc-page ul.wy-list-circle { list-style-type: circle; }
+#preview-content ul.wy-list-square,
+.doc-page ul.wy-list-square { list-style-type: square; }
+#preview-content ul.wy-list-none,
+.doc-page ul.wy-list-none { list-style-type: none; padding-left: 0.25em; }
+#preview-content ol.wy-list-decimal,
+.doc-page ol.wy-list-decimal { list-style-type: decimal; }
+#preview-content ol.wy-list-lower-alpha,
+.doc-page ol.wy-list-lower-alpha { list-style-type: lower-alpha; }
+#preview-content ol.wy-list-upper-alpha,
+.doc-page ol.wy-list-upper-alpha { list-style-type: upper-alpha; }
+#preview-content ol.wy-list-lower-roman,
+.doc-page ol.wy-list-lower-roman { list-style-type: lower-roman; }
+#preview-content ol.wy-list-upper-roman,
+.doc-page ol.wy-list-upper-roman { list-style-type: upper-roman; }
+
+#preview-content .wy-indent,
+.doc-page .wy-indent {
+  margin-left: 1.75em;
+}
+
+@media print {
+  ul, ol {
+    margin: 6px 0;
+    padding-left: 1.6em;
+    list-style-position: outside;
+  }
+  ul { list-style-type: disc; }
+  ol { list-style-type: decimal; }
+  ul.wy-list-disc { list-style-type: disc; }
+  ul.wy-list-circle { list-style-type: circle; }
+  ul.wy-list-square { list-style-type: square; }
+  ul.wy-list-none { list-style-type: none; padding-left: 0.25em; }
+  ol.wy-list-decimal { list-style-type: decimal; }
+  ol.wy-list-lower-alpha { list-style-type: lower-alpha; }
+  ol.wy-list-upper-alpha { list-style-type: upper-alpha; }
+  ol.wy-list-lower-roman { list-style-type: lower-roman; }
+  ol.wy-list-upper-roman { list-style-type: upper-roman; }
+  .wy-indent { margin-left: 1.75em; }
+}
+

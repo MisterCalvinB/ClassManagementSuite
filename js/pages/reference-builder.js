@@ -6,6 +6,87 @@
 (function (root) {
   'use strict';
 
+  var RB_WYSIWYG_KEY = 'rb_wysiwyg_enabled';
+
+  function isWysiwygEnabled() {
+    try {
+      return localStorage.getItem(RB_WYSIWYG_KEY) === 'true';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function setWysiwygEnabled(enabled) {
+    var val = Boolean(enabled);
+    try {
+      localStorage.setItem(RB_WYSIWYG_KEY, val ? 'true' : 'false');
+    } catch (_) {}
+    return val;
+  }
+
+  function autoResizeTextarea(el) {
+    if (!el || el.tagName !== 'TEXTAREA') return;
+    el.style.height = 'auto';
+    var borderH = el.offsetHeight - el.clientHeight;
+    el.style.height = (el.scrollHeight + (borderH > 0 ? borderH : 0)) + 'px';
+  }
+
+  function autoResizeAllTextareas(container) {
+    var scope = container || _el('rb-modules-list');
+    if (!scope) return;
+    var tas = scope.querySelectorAll('textarea.rb-textarea');
+    for (var i = 0; i < tas.length; i++) {
+      autoResizeTextarea(tas[i]);
+    }
+  }
+
+  function applyWysiwygToArea(ta, enabled) {
+    if (!ta || !root.WysiwygHelper) return;
+    if (enabled) {
+      if (typeof root.WysiwygHelper.attach === 'function') {
+        root.WysiwygHelper.attach(ta, {
+          preset: 'full',
+          remove: ['blank', 'pagebreak'],
+          syntax: 'mixed',
+          mode: 'both',
+          compact: true,
+          tabIndents: true
+        });
+      }
+    } else if (typeof root.WysiwygHelper.detach === 'function') {
+      root.WysiwygHelper.detach(ta);
+    }
+    autoResizeTextarea(ta);
+  }
+
+  function syncWysiwygUI() {
+    var on = isWysiwygEnabled();
+    var btn = _el('rb-btn-toggle-wysiwyg');
+    if (btn) {
+      btn.classList.toggle('rb-btn-amber', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    var items = document.querySelectorAll('[data-rb-action="toggle-wysiwyg"]');
+    for (var i = 0; i < items.length; i++) {
+      items[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+
+  function toggleWysiwyg() {
+    var next = setWysiwygEnabled(!isWysiwygEnabled());
+    syncWysiwygUI();
+    if (!next && root.WysiwygModules && root.WysiwygModules.toolbar && typeof root.WysiwygModules.toolbar.hideFloatingBar === 'function') {
+      root.WysiwygModules.toolbar.hideFloatingBar();
+    }
+    var listEl = _el('rb-modules-list');
+    if (listEl) {
+      var richAreas = listEl.querySelectorAll('textarea[data-wy-richtext="1"]');
+      for (var i = 0; i < richAreas.length; i++) {
+        applyWysiwygToArea(richAreas[i], next);
+      }
+    }
+  }
+
   var state = {
     index: null,
     activeSubjectId: '',
@@ -345,12 +426,13 @@
     } else if (field.kind === 'text') {
       innerHtml = '<input type="text" class="rb-input" value="' + _esc(val) + '" data-rb-field="' + _esc(fieldKeyId) + '" />';
     } else if (field.kind === 'richtext') {
-      innerHtml = '<textarea class="rb-input rb-textarea" data-rb-field="' + _esc(fieldKeyId) + '">' + _esc(val) + '</textarea>';
+      innerHtml = '<textarea class="rb-input rb-textarea" data-rb-field="' + _esc(fieldKeyId) + '" data-wy-richtext="1">' + _esc(val) + '</textarea>';
     } else if (field.kind === 'code_richtext' || field.kind === 'code_css') {
       var ph = field.kind === 'code_css'
         ? '/* .custom-box { background: #fef08a; padding: 10px; } */'
         : '<div>...</div> or **Markdown**';
-      innerHtml = '<textarea class="rb-input rb-textarea rb-code-textarea" placeholder="' + _esc(ph) + '" data-rb-field="' + _esc(fieldKeyId) + '">' + _esc(val) + '</textarea>';
+      var wyAttr = field.kind === 'code_richtext' ? ' data-wy-richtext="1"' : '';
+      innerHtml = '<textarea class="rb-input rb-textarea rb-code-textarea" placeholder="' + _esc(ph) + '" data-rb-field="' + _esc(fieldKeyId) + '"' + wyAttr + '>' + _esc(val) + '</textarea>';
     } else if (field.kind === 'list') {
       var arr = Array.isArray(val) ? val : [''];
       innerHtml =
@@ -508,6 +590,13 @@
     if (root.DevFeatures && typeof root.DevFeatures.applyVisibility === 'function') {
       root.DevFeatures.applyVisibility(listEl);
     }
+    if (isWysiwygEnabled() && root.WysiwygHelper && typeof root.WysiwygHelper.attach === 'function') {
+      var richAreas = listEl.querySelectorAll('textarea[data-wy-richtext="1"]');
+      for (var ri = 0; ri < richAreas.length; ri++) {
+        applyWysiwygToArea(richAreas[ri], true);
+      }
+    }
+    autoResizeAllTextareas(listEl);
   }
 
   async function _buildExportPreviewHtml() {
@@ -1166,6 +1255,9 @@
         '<button type="button" class="rb-context-item is-danger" data-rb-ctx-q-del="' + _esc(info.modId) + '|' + _esc(info.fieldKey) + '|' + info.idx + '">' + _esc(_t('rbCtxDelQuestion', 'Delete Question')) + '</button>';
     } else if (info.kind === 'field') {
       html =
+        (info.isRichText
+          ? '<button type="button" class="rb-context-item' + (isWysiwygEnabled() ? ' is-active-opt' : '') + '" data-rb-ctx-toggle-wysiwyg="1">' + _esc(_t('rbToggleWysiwyg', 'Toggle Formatting Toolbar')) + '</button><hr class="rb-context-sep" />'
+          : '') +
         '<button type="button" class="rb-context-item" data-rb-ctx-field-opts="' + _esc(info.modId) + '|' + _esc(info.fieldKey) + '">' + _esc(_t('rbFieldOptsTitle', 'Field label, style & phrases')) + '</button>' +
         '<button type="button" class="rb-context-item" data-rb-ctx-field-hide="' + _esc(info.modId) + '|' + _esc(info.fieldKey) + '">' + _esc(_t('rbCtxToggleHideField', 'Toggle Hide Field')) + '</button>';
     }
@@ -1315,6 +1407,7 @@
 
   async function init() {
     state.index = await root.RbStore.loadIndex();
+    syncWysiwygUI();
     if (root.RbTerminology && typeof root.RbTerminology.applyToDom === 'function') {
       root.RbTerminology.applyToDom(document);
       if (root.i18n && typeof root.i18n.applyTranslations === 'function' && !root.i18n._rbTermWrapped) {
@@ -1392,6 +1485,10 @@
     openTypeButtonContextMenu: openTypeButtonContextMenu,
     openSavedTopicsModal: openSavedTopicsModal,
     renderSavedTopicsList: renderSavedTopicsList,
+    isWysiwygEnabled: isWysiwygEnabled,
+    toggleWysiwyg: toggleWysiwyg,
+    autoResizeTextarea: autoResizeTextarea,
+    autoResizeAllTextareas: autoResizeAllTextareas,
     startTour: startTour
   };
 

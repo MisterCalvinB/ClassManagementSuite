@@ -380,6 +380,12 @@
       return;
     }
 
+    var ctxToggleWy = ev.target.closest('[data-rb-ctx-toggle-wysiwyg]');
+    if (ctxToggleWy) {
+      app.toggleWysiwyg();
+      return;
+    }
+
     var ctxFieldOpts = ev.target.closest('[data-rb-ctx-field-opts]');
     if (ctxFieldOpts) {
       var bFo = document.querySelector('[data-rb-toggle-field-opts="' + ctxFieldOpts.getAttribute('data-rb-ctx-field-opts') + '"]');
@@ -484,11 +490,15 @@
       else if (act === 'show-library') app.showLibraryView();
       else if (act === 'close-modals') app.closeAllModals();
       else if (act === 'start-tour') app.startTour();
+      else if (act === 'toggle-wysiwyg') app.toggleWysiwyg();
       else if (act === 'toggle-preview') {
         app.state.previewVisible = !app.state.previewVisible;
         document.getElementById('rb-editor-view').classList.toggle('preview-hidden', !app.state.previewVisible);
         document.getElementById('rb-preview-pane').classList.toggle('is-hidden', !app.state.previewVisible);
         if (app.state.previewVisible) app.schedulePreviewUpdate('', { skipAutosave: true });
+        if (typeof app.autoResizeAllTextareas === 'function') {
+          requestAnimationFrame(function () { app.autoResizeAllTextareas(); });
+        }
       } else if (act === 'save-subject') {
         var name = document.getElementById('rb-subj-name').value.trim();
         if (!name) return;
@@ -1250,6 +1260,9 @@
     var app = root.RbApp;
     if (!app) return;
     var t = ev.target;
+    if (t && t.classList && t.classList.contains('rb-textarea') && typeof app.autoResizeTextarea === 'function') {
+      app.autoResizeTextarea(t);
+    }
 
     if (t.id === 'rb-search-input' || t.id === 'rb-filter-level' || t.id === 'rb-filter-year' || t.id === 'rb-filter-subdisc') {
       app.renderReferenceCards();
@@ -1475,6 +1488,9 @@
     var app = root.RbApp;
     if (!app) return;
     var t = ev.target;
+    if (t && t.classList && t.classList.contains('rb-textarea') && typeof app.autoResizeTextarea === 'function') {
+      app.autoResizeTextarea(t);
+    }
     if (t.name === 'rb-terminology-preset' && t.value) {
       app.setTerminologyPreset(t.value);
       return;
@@ -1814,7 +1830,11 @@
         if (fieldToggle && (ev.target.closest('.rb-field-head') || ev.target.tagName === 'TEXTAREA' || ev.target.tagName === 'INPUT' || ev.target.tagName === 'SELECT')) {
           ev.preventDefault();
           var fp = fieldToggle.getAttribute('data-rb-toggle-field-opts').split('|');
-          app.openElementContextMenu(ev.clientX, ev.clientY, { kind: 'field', modId: fp[0], fieldKey: fp[1] });
+          var isRichText = Boolean(
+            (ev.target.tagName === 'TEXTAREA' && ev.target.getAttribute('data-wy-richtext') === '1') ||
+            fieldBlock.querySelector('textarea[data-wy-richtext="1"]')
+          );
+          app.openElementContextMenu(ev.clientX, ev.clientY, { kind: 'field', modId: fp[0], fieldKey: fp[1], isRichText: isRichText });
           return;
         }
       }
