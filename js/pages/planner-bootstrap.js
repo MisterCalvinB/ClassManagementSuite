@@ -33,7 +33,12 @@
               if (_cgParsed.meta) window.CLASS_GROUPS_META = _cgParsed.meta;
               if (_cgParsed.groups) window.CLASS_GROUPS = _cgParsed.groups;
             }
-          } catch (_) { }
+            window.__plannerClassGroupsLoaded = true;
+          } catch (_) {
+            window.__plannerClassGroupsLoaded = false;
+          }
+        } else {
+          window.__plannerClassGroupsLoaded = false;
         }
         if (rCfg && rCfg.ok && rCfg.content) injectScript(rCfg.content, 'user/planner-config.js');
         if (rTodosJson && rTodosJson.ok && Array.isArray(rTodosJson.data)) {

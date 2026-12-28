@@ -91,20 +91,6 @@
         f('text', 'string', { required: true })
       ]
     },
-    grammarbanks: {
-      typeKey: 'grammarbanks',
-      label: 'Grammar Banks',
-      apps: ['Learning Tools', 'Board'],
-      expectedVars: ['customGrammarBank', 'grammarBank'],
-      fields: [
-        f('id', 'string'),
-        f('level', 'string'),
-        f('topic', 'string', { required: true }),
-        f('category', 'string'),
-        f('common_mistake', 'string'),
-        f('syntax', 'object')
-      ]
-    },
     gapfillbanks: {
       typeKey: 'gapfillbanks',
       label: 'Gap-Fill Banks',

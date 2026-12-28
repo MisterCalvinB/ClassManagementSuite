@@ -807,102 +807,119 @@
             return {};
         }
 
+        let _loadConfigPromise = null;
+
         async function loadConfigFromDisk(forceReload = false) {
             if (!forceReload && loadedConfigCache && typeof loadedConfigCache === 'object' && Object.keys(loadedConfigCache).length) {
                 return loadedConfigCache;
             }
+            if (!forceReload && _loadConfigPromise) {
+                return _loadConfigPromise;
+            }
 
-            const fallbackConfig = (typeof CLASS_MANAGEMENT_CONFIG !== 'undefined' && CLASS_MANAGEMENT_CONFIG)
-                ? CLASS_MANAGEMENT_CONFIG
-                : ((typeof window !== 'undefined' && window.CLASS_MANAGEMENT_CONFIG && typeof window.CLASS_MANAGEMENT_CONFIG === 'object')
-                    ? window.CLASS_MANAGEMENT_CONFIG
-                    : {});
+            const runLoad = async () => {
+                const fallbackConfig = (typeof CLASS_MANAGEMENT_CONFIG !== 'undefined' && CLASS_MANAGEMENT_CONFIG)
+                    ? CLASS_MANAGEMENT_CONFIG
+                    : ((typeof window !== 'undefined' && window.CLASS_MANAGEMENT_CONFIG && typeof window.CLASS_MANAGEMENT_CONFIG === 'object')
+                        ? window.CLASS_MANAGEMENT_CONFIG
+                        : {});
 
-            if (window.Desktop && typeof window.Desktop.readJson === 'function') {
-                try {
-                    const result = await window.Desktop.readJson(CONFIG_FILE_TARGET, CONFIG_FILE_NAME);
-                    if (result?.ok && result.data && typeof result.data === 'object') {
-                        loadedConfigCache = { ...fallbackConfig, ...result.data };
-                        if (typeof window !== 'undefined') {
-                            window.CLASS_MANAGEMENT_CONFIG = loadedConfigCache;
-                            window.ROLE_DEFINITIONS = loadedConfigCache.roleDefinitions || [];
-                        }
-                    }
-                } catch (error) {
-                    console.warn('Unable to read config.js from disk:', error);
-                }
-
-                if (!loadedConfigCache || !Object.keys(loadedConfigCache).length) {
-                    loadedConfigCache = (fallbackConfig && typeof fallbackConfig === 'object') ? { ...fallbackConfig } : {};
-                }
-
-                // Read class groups from the separate class-groups.js file.
-                // Falls back to data already present in loadedConfigCache (migration: old config.js had them embedded).
-                // Use readText + sandboxed Function eval so the file is parsed correctly even when
-                // classGroupsMeta objects use unquoted JS keys (which strict JSON.parse rejects).
-                try {
-                    const groupsTextResult = await window.Desktop.readText(CONFIG_FILE_TARGET, GROUPS_FILE_NAME);
-                    if (groupsTextResult?.ok && groupsTextResult.content) {
-                        try {
-                            // eslint-disable-next-line no-new-func
-                            const _extractGroups = new Function(
-                                groupsTextResult.content +
-                                '; return (typeof CLASS_GROUPS_DATA !== "undefined" && CLASS_GROUPS_DATA)' +
-                                ' ? CLASS_GROUPS_DATA' +
-                                ' : { classGroups: (typeof CLASS_GROUPS !== "undefined" ? CLASS_GROUPS : null),' +
-                                '   classGroupsMeta: (typeof CLASS_GROUPS_META !== "undefined" ? CLASS_GROUPS_META : null) };'
-                            );
-                            const _parsed = _extractGroups();
-                            if (_parsed && typeof _parsed === 'object') {
-                                loadedConfigCache.classGroups = _parsed.classGroups || {};
-                                loadedConfigCache.classGroupsMeta = _parsed.classGroupsMeta || {};
-                                loadedConfigCache.activeYear = _parsed.activeYear || '';
-                                loadedConfigCache.activeSemester = _parsed.activeSemester || null;
-                                loadedConfigCache.activeSemesterStart = _parsed.activeSemesterStart || '';
-                                loadedConfigCache.activeSemesterEnd = _parsed.activeSemesterEnd || '';
+                if (window.Desktop && typeof window.Desktop.readJson === 'function') {
+                    try {
+                        const result = await window.Desktop.readJson(CONFIG_FILE_TARGET, CONFIG_FILE_NAME);
+                        if (result?.ok && result.data && typeof result.data === 'object') {
+                            loadedConfigCache = { ...fallbackConfig, ...result.data };
+                            if (typeof window !== 'undefined') {
+                                window.CLASS_MANAGEMENT_CONFIG = loadedConfigCache;
+                                window.ROLE_DEFINITIONS = loadedConfigCache.roleDefinitions || [];
                             }
-                        } catch (parseError) {
-                            console.warn('Unable to parse class-groups.js content:', parseError);
                         }
+                    } catch (error) {
+                        console.warn('Unable to read config.js from disk:', error);
                     }
-                    // else: keep whatever classGroups/Meta came from config.js (migration scenario)
-                } catch (error) {
-                    console.warn('Unable to read class-groups.js from disk:', error);
+
+                    if (!loadedConfigCache || !Object.keys(loadedConfigCache).length) {
+                        loadedConfigCache = (fallbackConfig && typeof fallbackConfig === 'object') ? { ...fallbackConfig } : {};
+                    }
+
+                    // Read class groups from the separate class-groups.js file.
+                    // Falls back to data already present in loadedConfigCache (migration: old config.js had them embedded).
+                    // Use readText + sandboxed Function eval so the file is parsed correctly even when
+                    // classGroupsMeta objects use unquoted JS keys (which strict JSON.parse rejects).
+                    try {
+                        const groupsTextResult = await window.Desktop.readText(CONFIG_FILE_TARGET, GROUPS_FILE_NAME);
+                        if (groupsTextResult?.ok && groupsTextResult.content) {
+                            try {
+                                // eslint-disable-next-line no-new-func
+                                const _extractGroups = new Function(
+                                    groupsTextResult.content +
+                                    '; return (typeof CLASS_GROUPS_DATA !== "undefined" && CLASS_GROUPS_DATA)' +
+                                    ' ? CLASS_GROUPS_DATA' +
+                                    ' : { classGroups: (typeof CLASS_GROUPS !== "undefined" ? CLASS_GROUPS : null),' +
+                                    '   classGroupsMeta: (typeof CLASS_GROUPS_META !== "undefined" ? CLASS_GROUPS_META : null) };'
+                                );
+                                const _parsed = _extractGroups();
+                                if (_parsed && typeof _parsed === 'object') {
+                                    loadedConfigCache.classGroups = _parsed.classGroups || {};
+                                    loadedConfigCache.classGroupsMeta = _parsed.classGroupsMeta || {};
+                                    loadedConfigCache.activeYear = _parsed.activeYear || '';
+                                    loadedConfigCache.activeSemester = _parsed.activeSemester || null;
+                                    loadedConfigCache.activeSemesterStart = _parsed.activeSemesterStart || '';
+                                    loadedConfigCache.activeSemesterEnd = _parsed.activeSemesterEnd || '';
+                                }
+                            } catch (parseError) {
+                                console.warn('Unable to parse class-groups.js content:', parseError);
+                            }
+                        }
+                        // else: keep whatever classGroups/Meta came from config.js (migration scenario)
+                    } catch (error) {
+                        console.warn('Unable to read class-groups.js from disk:', error);
+                    }
+
+                    // Fallback: if readText failed, read active context from the bootstrap-injected global.
+                    if (!loadedConfigCache.activeYear && typeof CLASS_GROUPS_DATA !== 'undefined' && CLASS_GROUPS_DATA) {
+                        loadedConfigCache.activeYear = CLASS_GROUPS_DATA.activeYear || '';
+                        loadedConfigCache.activeSemester = CLASS_GROUPS_DATA.activeSemester || null;
+                        loadedConfigCache.activeSemesterStart = CLASS_GROUPS_DATA.activeSemesterStart || '';
+                        loadedConfigCache.activeSemesterEnd = CLASS_GROUPS_DATA.activeSemesterEnd || '';
+                    }
+
+                    // Ensure classGroups/Meta always fall back to script-tag globals when still absent.
+                    if (!loadedConfigCache.classGroups) {
+                        loadedConfigCache.classGroups = (typeof CLASS_GROUPS !== 'undefined' && CLASS_GROUPS) ? CLASS_GROUPS : {};
+                    }
+                    if (!loadedConfigCache.classGroupsMeta) {
+                        loadedConfigCache.classGroupsMeta = (typeof CLASS_GROUPS_META !== 'undefined' && CLASS_GROUPS_META) ? CLASS_GROUPS_META : {};
+                    }
+
+                    if (typeof window !== 'undefined') {
+                        window.CLASS_GROUPS = loadedConfigCache.classGroups;
+                        window.CLASS_GROUPS_META = loadedConfigCache.classGroupsMeta;
+                    }
+
+                    return loadedConfigCache;
                 }
 
-                // Fallback: if readText failed, read active context from the bootstrap-injected global.
-                if (!loadedConfigCache.activeYear && typeof CLASS_GROUPS_DATA !== 'undefined' && CLASS_GROUPS_DATA) {
-                    loadedConfigCache.activeYear = CLASS_GROUPS_DATA.activeYear || '';
-                    loadedConfigCache.activeSemester = CLASS_GROUPS_DATA.activeSemester || null;
-                    loadedConfigCache.activeSemesterStart = CLASS_GROUPS_DATA.activeSemesterStart || '';
-                    loadedConfigCache.activeSemesterEnd = CLASS_GROUPS_DATA.activeSemesterEnd || '';
-                }
-
-                // Ensure classGroups/Meta always fall back to script-tag globals when still absent.
+                loadedConfigCache = (fallbackConfig && typeof fallbackConfig === 'object') ? fallbackConfig : {};
+                // In non-Electron environments fall back to globals set by the script tag.
                 if (!loadedConfigCache.classGroups) {
                     loadedConfigCache.classGroups = (typeof CLASS_GROUPS !== 'undefined' && CLASS_GROUPS) ? CLASS_GROUPS : {};
                 }
                 if (!loadedConfigCache.classGroupsMeta) {
                     loadedConfigCache.classGroupsMeta = (typeof CLASS_GROUPS_META !== 'undefined' && CLASS_GROUPS_META) ? CLASS_GROUPS_META : {};
                 }
-
-                if (typeof window !== 'undefined') {
-                    window.CLASS_GROUPS = loadedConfigCache.classGroups;
-                    window.CLASS_GROUPS_META = loadedConfigCache.classGroupsMeta;
-                }
-
                 return loadedConfigCache;
-            }
+            };
 
-            loadedConfigCache = (fallbackConfig && typeof fallbackConfig === 'object') ? fallbackConfig : {};
-            // In non-Electron environments fall back to globals set by the script tag.
-            if (!loadedConfigCache.classGroups) {
-                loadedConfigCache.classGroups = (typeof CLASS_GROUPS !== 'undefined' && CLASS_GROUPS) ? CLASS_GROUPS : {};
+            const loadPromise = runLoad();
+            _loadConfigPromise = loadPromise;
+            try {
+                return await loadPromise;
+            } finally {
+                if (_loadConfigPromise === loadPromise) {
+                    _loadConfigPromise = null;
+                }
             }
-            if (!loadedConfigCache.classGroupsMeta) {
-                loadedConfigCache.classGroupsMeta = (typeof CLASS_GROUPS_META !== 'undefined' && CLASS_GROUPS_META) ? CLASS_GROUPS_META : {};
-            }
-            return loadedConfigCache;
         }
 
         function loadCustomSettingsFromConfig() {
@@ -1527,13 +1544,20 @@
 
             var qTimerSec = parseInt(params.get('startTimerSec'), 10);
             if (qTimerSec > 0) {
-                setTimeout(function () {
-                    if (typeof startCountdownWithSeconds === 'function') {
-                        startCountdownWithSeconds(qTimerSec);
-                    } else if (typeof window.cmsStartExternalTimer === 'function') {
-                        window.cmsStartExternalTimer(qTimerSec);
-                    }
-                }, 600);
+                var startRequestedTimer = function () {
+                    requestAnimationFrame(function () {
+                        if (typeof startCountdownWithSeconds === 'function') {
+                            startCountdownWithSeconds(qTimerSec);
+                        } else if (typeof window.cmsStartExternalTimer === 'function') {
+                            window.cmsStartExternalTimer(qTimerSec);
+                        }
+                    });
+                };
+                if (document.readyState === 'loading') {
+                    document.addEventListener('DOMContentLoaded', startRequestedTimer, { once: true });
+                } else {
+                    startRequestedTimer();
+                }
             }
         }
 

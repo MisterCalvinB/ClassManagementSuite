@@ -12,7 +12,6 @@
   var RECORD_ID_PREFIXES = {
     wordbanks: 'wb_',
     dictations: 'dic_',
-    grammarbanks: 'gram_',
     storybanks: 'story_',
     testbanks: 'test_'
   };
@@ -66,21 +65,6 @@
         { key: 'theme', labelKey: 's2dbFieldTheme', fallback: 'Theme', kind: 'text', half: true },
         { key: 'explanation', labelKey: 's2dbFieldExplanation', fallback: 'Explanation / Note', kind: 'textarea' },
         { key: 'keywords', labelKey: 's2dbFieldKeywords', fallback: 'Keywords (comma-separated)', kind: 'array-comma' }
-      ]
-    },
-    {
-      key: 'grammarbanks',
-      target: 'customGrammarbanks',
-      varName: 'customGrammarBank',
-      icon: 'grammar.svg',
-      labelKey: 's2dbTypeGrammarBank',
-      labelFallback: 'Grammar Bank',
-      defaultFileName: 'saved-grammar.js',
-      fields: [
-        { key: 'topic', labelKey: 's2dbFieldTopic', fallback: 'Topic', kind: 'text', required: true },
-        { key: 'category', labelKey: 's2dbFieldCategory', fallback: 'Category', kind: 'text', half: true },
-        { key: 'level', labelKey: 's2dbFieldLevel', fallback: 'Level', kind: 'text', half: true, placeholder: 'A1, B2, C1' },
-        { key: 'common_mistake', labelKey: 's2dbFieldCommonMistake', fallback: 'Note / Common mistake', kind: 'textarea', primary: true }
       ]
     },
     {

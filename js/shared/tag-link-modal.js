@@ -828,12 +828,12 @@
             title: t('lmGroupDatabases', 'DATABASES & QUESTION BANKS'),
             match: function(mt, rt) {
               return mt === 'databases' || mt === 'database' || mt === 'wordbank' || mt === 'word' || mt === 'vocab' ||
-                     mt === 'quotebank' || mt === 'quote' || mt === 'dictation' || mt === 'grammarbank' || mt === 'grammar' ||
+                     mt === 'quotebank' || mt === 'quote' || mt === 'dictation' ||
                      mt === 'gapfillbank' || mt === 'gapfill' || mt === 'errorbank' || mt === 'error' || mt === 'sentencebank' ||
                      mt === 'sentence' || mt === 'storybank' || mt === 'story' || mt === 'quiz' || mt === 'testbank' ||
                      mt === 'exercise' || mt === 'phase' || mt === 'chip' ||
                      rt === 'databases' || rt === 'database' || rt === 'wordbank' || rt === 'word' || rt === 'vocab' ||
-                     rt === 'quotebank' || rt === 'quote' || rt === 'dictation' || rt === 'grammarbank' || rt === 'grammar' ||
+                     rt === 'quotebank' || rt === 'quote' || rt === 'dictation' ||
                      rt === 'gapfillbank' || rt === 'gapfill' || rt === 'errorbank' || rt === 'error' || rt === 'sentencebank' ||
                      rt === 'sentence' || rt === 'storybank' || rt === 'story' || rt === 'quiz' || rt === 'testbank' ||
                      rt === 'exercise' || rt === 'phase' || rt === 'chip';
@@ -1203,7 +1203,6 @@
       t === 'wordbank' || t === 'wordbanks' || t === 'word' || t === 'words' || t === 'vocab' ||
       t === 'quotebank' || t === 'quotebanks' || t === 'quote' || t === 'quotes' ||
       t === 'dictation' || t === 'dictations' ||
-      t === 'grammarbank' || t === 'grammarbanks' || t === 'grammar' ||
       t === 'gapfillbank' || t === 'gapfillbanks' || t === 'gapfill' ||
       t === 'errorbank' || t === 'errorbanks' || t === 'error' ||
       t === 'sentencebank' || t === 'sentencebanks' || t === 'sentence' ||
@@ -1218,7 +1217,6 @@
       ut === 'wordbank' || ut === 'wordbanks' || ut === 'word' || ut === 'words' || ut === 'vocab' ||
       ut === 'quotebank' || ut === 'quotebanks' || ut === 'quote' || ut === 'quotes' ||
       ut === 'dictation' || ut === 'dictations' ||
-      ut === 'grammarbank' || ut === 'grammarbanks' || ut === 'grammar' ||
       ut === 'gapfillbank' || ut === 'gapfillbanks' || ut === 'gapfill' ||
       ut === 'errorbank' || ut === 'errorbanks' || ut === 'error' ||
       ut === 'sentencebank' || ut === 'sentencebanks' || ut === 'sentence' ||
@@ -2265,7 +2263,6 @@
     var dbTargets = [
       { target: 'customQuotes', type: 'quotebank', badge: 'Quote', label: 'Quotes Bank' },
       { target: 'customDictations', type: 'dictation', badge: 'Dictation', label: 'Dictations Bank' },
-      { target: 'customGrammarbanks', type: 'grammarbank', badge: 'Grammar', label: 'Grammar Bank' },
       { target: 'customGapfillbanks', type: 'gapfillbank', badge: 'Gap-Fill', label: 'Gap-Fill Bank' },
       { target: 'customErrorbanks', type: 'errorbank', badge: 'Error Bank', label: 'Error Correction Bank' },
       { target: 'customSentences', type: 'sentencebank', badge: 'Sentence', label: 'Sentences Bank' },

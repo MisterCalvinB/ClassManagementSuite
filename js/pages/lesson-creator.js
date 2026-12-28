@@ -304,23 +304,33 @@
   }
 
   // ── Initialization ───────────────────────────────────────────────────
+  var _lcBootDone = false;
+  var _lcBootResolve = null;
+  window.__lcBootDone = false;
+  window.__lcBootPromise = new Promise(function (resolve) {
+    _lcBootResolve = resolve;
+  });
+
   window.addEventListener('DOMContentLoaded', async function () {
-    if (typeof _cmtApplyNavBrand === 'function') _cmtApplyNavBrand();
-    if (typeof initHamburger === 'function') initHamburger();
+    try {
+      if (typeof _cmtApplyNavBrand === 'function') _cmtApplyNavBrand();
+      if (typeof initHamburger === 'function') initHamburger();
 
-    initDropdowns();
-    await loadCompetenceDisplayConfig();
-    await loadActivityDisplayConfig();
-    initDrawerResizer();
-    initFixedDrawer();
-    await loadClassRosters();
-    await loadSavedDescriptors();
-    await loadSavedPhases();
-    await loadSavedPlansIndex();
-    await loadCustomTemplates();
+      initDropdowns();
+      initDrawerResizer();
+      initFixedDrawer();
+      await Promise.all([
+        loadCompetenceDisplayConfig(),
+        loadActivityDisplayConfig(),
+        loadClassRosters(),
+        loadSavedDescriptors(),
+        loadSavedPhases(),
+        loadSavedPlansIndex(),
+        loadCustomTemplates()
+      ]);
 
-    // Check URL parameters for linked planner slot or plan ID
-    var params = new URLSearchParams(window.location.search);
+      // Check URL parameters for linked planner slot or plan ID
+      var params = new URLSearchParams(window.location.search);
     var planId = params.get('planId') || params.get('id') || params.get('file');
     var plannerEntryIdParam = params.get('plannerEntryId');
     var classIdParam = params.get('classId');
@@ -365,9 +375,25 @@
       }
     }
 
-    renderPlan();
-    renderDrawer();
-    setupShortcuts();
+      renderPlan();
+      renderDrawer();
+      setupShortcuts();
+    } finally {
+      _lcBootDone = true;
+      window.__lcBootDone = true;
+      if (_lcBootResolve) {
+        _lcBootResolve();
+        _lcBootResolve = null;
+      }
+    }
+
+    try {
+      var tourKey = 'cmt_tour_seen_lesson_creator';
+      if (!localStorage.getItem(tourKey)) {
+        localStorage.setItem(tourKey, '1');
+        if (typeof window.lcStartTutorial === 'function') window.lcStartTutorial();
+      }
+    } catch (e) {}
   });
 
   function getSubjectLabel(sId) {
@@ -857,19 +883,21 @@
           var legacyResult = await Desktop.listFiles('customDescriptors', { extensions: ['.js', '.json'] });
           list = Array.isArray(legacyResult) ? legacyResult : (legacyResult && Array.isArray(legacyResult.files) ? legacyResult.files : []);
         }
-        for (var i = 0; i < list.length; i++) {
-          var f = list[i];
+        var descEntries = await Promise.all(list.map(async function (f) {
           var filename = typeof f === 'string' ? f : (f && f.filename);
-          if (!filename || filename === 'competence-links.json') continue;
+          if (!filename || filename === 'competence-links.json') return null;
           var rawRes = await Desktop.readText('customCompetences', filename);
           if (!rawRes || !rawRes.ok) rawRes = await Desktop.readText('customDescriptors', filename);
           if (rawRes && rawRes.ok && rawRes.content) {
-            var arr = parseDescriptorContent(rawRes.content);
-            if (Array.isArray(arr)) {
-              arr.forEach(function (it) { addOrUpdateItem(it, filename); });
-            }
+            return { filename: filename, arr: parseDescriptorContent(rawRes.content) };
           }
-        }
+          return null;
+        }));
+        descEntries.forEach(function (entry) {
+          if (entry && Array.isArray(entry.arr)) {
+            entry.arr.forEach(function (it) { addOrUpdateItem(it, entry.filename); });
+          }
+        });
       }
     } catch (e) {
       console.warn('loadSavedDescriptors customCompetences error:', e);
@@ -918,16 +946,18 @@
       if (window.Desktop && Desktop.isElectron() && typeof Desktop.listFiles === 'function') {
         var filesResult = await Desktop.listFiles('customPhases', { extensions: ['.js', '.json'] });
         var list = Array.isArray(filesResult) ? filesResult : (filesResult && Array.isArray(filesResult.files) ? filesResult.files : []);
-        for (var i = 0; i < list.length; i++) {
-          var f = list[i];
+        var phaseEntries = await Promise.all(list.map(async function (f) {
           var filename = typeof f === 'string' ? f : (f && f.filename);
-          if (!filename) continue;
+          if (!filename) return null;
           var rawRes = await Desktop.readText('customPhases', filename);
           if (rawRes && rawRes.ok && rawRes.content) {
-            var arr = parseDescriptorContent(rawRes.content);
-            if (Array.isArray(arr)) arr.forEach(addOrUpdatePhase);
+            return parseDescriptorContent(rawRes.content);
           }
-        }
+          return null;
+        }));
+        phaseEntries.forEach(function (arr) {
+          if (Array.isArray(arr)) arr.forEach(addOrUpdatePhase);
+        });
       }
     } catch (e) {
       console.warn('loadSavedPhases customPhases error:', e);
@@ -938,6 +968,7 @@
   }
 
   window.addEventListener('focus', async function () {
+    if (!_lcBootDone) return;
     await loadSavedDescriptors();
     renderDrawer();
     await loadSavedPhases();
@@ -948,6 +979,7 @@
     try {
       var _compCh = new BroadcastChannel('cmt-competences');
       _compCh.onmessage = async function () {
+        if (!_lcBootDone) return;
         await loadSavedDescriptors();
         renderDrawer();
       };
@@ -955,6 +987,7 @@
     try {
       var _phaseCh = new BroadcastChannel('cmt-phases');
       _phaseCh.onmessage = async function () {
+        if (!_lcBootDone) return;
         await loadSavedPhases();
         renderActivityDrawer();
       };
@@ -963,6 +996,7 @@
 
   if (window.Desktop && typeof Desktop.onDataChanged === 'function') {
     Desktop.onDataChanged(async function () {
+      if (!_lcBootDone) return;
       await loadSavedDescriptors();
       renderDrawer();
       await loadSavedPhases();
@@ -971,6 +1005,7 @@
   }
 
   window.addEventListener('storage', async function (e) {
+    if (!_lcBootDone) return;
     if (e.key === 'cmt-lesson-competences' || e.key === 'cmt-lesson-descriptors') {
       await loadSavedDescriptors();
       renderDrawer();
@@ -988,8 +1023,17 @@
         var itemsToScan = [];
         var testsToScan = [];
 
+        // Parallelize the 3 directory listings
+        var dirResults = await Promise.all([
+          Desktop.listByPath('user', 'lessons', { extensions: ['.json'] }),
+          typeof Desktop.listFiles === 'function'
+            ? Desktop.listFiles('user', { extensions: ['.json'] })
+            : Promise.resolve(null),
+          Desktop.listByPath('user', 'tests', { extensions: ['.json'] })
+        ]);
+
         // 1. Scan user/lessons/
-        var listRes = await Desktop.listByPath('user', 'lessons', { extensions: ['.json'] });
+        var listRes = dirResults[0];
         var files = (listRes && listRes.ok && Array.isArray(listRes.files)) ? listRes.files : [];
         files.forEach(function (f) {
           if (f && f.filename) {
@@ -998,20 +1042,18 @@
         });
 
         // 2. Scan user/ root for legacy/flat lp_ files
-        if (typeof Desktop.listFiles === 'function') {
-          var rootRes = await Desktop.listFiles('user', { extensions: ['.json'] });
-          var rootFiles = (rootRes && rootRes.ok && Array.isArray(rootRes.files)) ? rootRes.files : [];
-          rootFiles.forEach(function (rf) {
-            if (rf && rf.filename && rf.filename.startsWith('lp_')) {
-              itemsToScan.push({ target: 'user', relPath: rf.filename, filename: rf.filename });
-            } else if (rf && rf.filename && rf.filename.startsWith('test_')) {
-              testsToScan.push({ target: 'user', relPath: rf.filename, filename: rf.filename });
-            }
-          });
-        }
+        var rootRes = dirResults[1];
+        var rootFiles = (rootRes && rootRes.ok && Array.isArray(rootRes.files)) ? rootRes.files : [];
+        rootFiles.forEach(function (rf) {
+          if (rf && rf.filename && rf.filename.startsWith('lp_')) {
+            itemsToScan.push({ target: 'user', relPath: rf.filename, filename: rf.filename });
+          } else if (rf && rf.filename && rf.filename.startsWith('test_')) {
+            testsToScan.push({ target: 'user', relPath: rf.filename, filename: rf.filename });
+          }
+        });
 
         // 3. Scan user/tests/
-        var testListRes = await Desktop.listByPath('user', 'tests', { extensions: ['.json'] });
+        var testListRes = dirResults[2];
         var testFiles = (testListRes && testListRes.ok && Array.isArray(testListRes.files)) ? testListRes.files : [];
         testFiles.forEach(function (tf) {
           if (tf && tf.filename) {
@@ -1019,10 +1061,23 @@
           }
         });
 
-        // Load lessons
-        for (var i = 0; i < itemsToScan.length; i++) {
-          var item = itemsToScan[i];
-          var contentRes = await Desktop.readByPath(item.target, item.relPath);
+        // Load lessons and tests in parallel
+        var loadedResults = await Promise.all([
+          Promise.all(itemsToScan.map(function (item) {
+            return Desktop.readByPath(item.target, item.relPath).then(function (contentRes) {
+              return { item: item, res: contentRes };
+            }).catch(function () { return { item: item, res: null }; });
+          })),
+          Promise.all(testsToScan.map(function (tItem) {
+            return Desktop.readByPath(tItem.target, tItem.relPath).then(function (tContentRes) {
+              return { item: tItem, res: tContentRes };
+            }).catch(function () { return { item: tItem, res: null }; });
+          }))
+        ]);
+
+        loadedResults[0].forEach(function (entry) {
+          var item = entry.item;
+          var contentRes = entry.res;
           if (contentRes && contentRes.ok && contentRes.content) {
             try {
               var p = JSON.parse(contentRes.content);
@@ -1035,12 +1090,11 @@
               }
             } catch (_) {}
           }
-        }
+        });
 
-        // Load tests
-        for (var j = 0; j < testsToScan.length; j++) {
-          var tItem = testsToScan[j];
-          var tContentRes = await Desktop.readByPath(tItem.target, tItem.relPath);
+        loadedResults[1].forEach(function (entry) {
+          var tItem = entry.item;
+          var tContentRes = entry.res;
           if (tContentRes && tContentRes.ok && tContentRes.content) {
             try {
               var tData = JSON.parse(tContentRes.content);
@@ -1053,7 +1107,7 @@
               }
             } catch (_) {}
           }
-        }
+        });
       } else {
         // LocalStorage fallback for lessons
         for (var k in localStorage) {
@@ -6187,7 +6241,6 @@
 
     var targetMap = {
       wordbanks: { target: 'customWordbanks', defaultFile: 'wordDb.js' },
-      grammarbanks: { target: 'customGrammarbanks', defaultFile: 'grammar.js' },
       gapfillbanks: { target: 'customGapfillbanks', defaultFile: 'gapFillBank.js' }
     };
 
@@ -6257,8 +6310,6 @@
           items = window.vocabBank;
         } else if (type === 'gapfillbanks' && window.gapFillBank && Array.isArray(window.gapFillBank)) {
           items = window.gapFillBank;
-        } else if (type === 'grammarbanks' && window.grammarBank && Array.isArray(window.grammarBank)) {
-          items = window.grammarBank;
         }
       }
     } catch (err) {
@@ -6402,8 +6453,8 @@
       // Automatically establish links in LinksService
       if (typeof LinksService !== 'undefined' && typeof LinksService.addLink === 'function') {
         var planUrn = (typeof lcGetActivePlanUrn === 'function') ? lcGetActivePlanUrn() : ('cmt:lesson:' + currentPlan.id);
-        var urnType = it.word ? 'wordbank' : (it.sentence ? 'gapfill' : 'grammar');
-        var srcFile = it._sourceFile || (urnType === 'wordbank' ? 'wordDb.js' : (urnType === 'gapfill' ? 'gapFillBank.js' : 'grammar.js'));
+        var urnType = it.word ? 'wordbank' : 'gapfill';
+        var srcFile = it._sourceFile || (urnType === 'wordbank' ? 'wordDb.js' : 'gapFillBank.js');
         var itemKey = it.word || it.removedWord || it.name || it.rule || 'item';
         var itemUrn = (typeof LinksService.makeUrn === 'function')
           ? LinksService.makeUrn(urnType, srcFile, encodeURIComponent(itemKey))
@@ -6755,16 +6806,6 @@
     });
     if (steps.length > 0) Tutorial.start(steps, labels);
   };
-
-  document.addEventListener('DOMContentLoaded', function () {
-    try {
-      var tourKey = 'cmt_tour_seen_lesson_creator';
-      if (!localStorage.getItem(tourKey)) {
-        localStorage.setItem(tourKey, '1');
-        setTimeout(function () { if (typeof window.lcStartTutorial === 'function') window.lcStartTutorial(); }, 600);
-      }
-    } catch (e) {}
-  });
 
   function setupShortcuts() {
     window.addEventListener('keydown', function (e) {
@@ -10007,6 +10048,7 @@
     try {
       var _dataChannel = new BroadcastChannel('cmt_data_sync');
       _dataChannel.onmessage = function (ev) {
+        if (!_lcBootDone) return;
         if (ev && ev.data && (ev.data.file === 'class-groups.js' || ev.data.type === 'class-groups')) {
           loadClassRosters();
           if (typeof showDataChangedBanner === 'function') {

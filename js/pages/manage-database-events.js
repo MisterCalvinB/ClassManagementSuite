@@ -96,6 +96,16 @@
       el.addEventListener('click', handler);
     })();
     (function () {
+      var el = document.querySelector('[data-mdbev-export-wiz]');
+      if (!el) return;
+      var handler = function (event) {
+        var menu = document.getElementById('export-menu');
+        if (menu) menu.classList.remove('is-open');
+        openMdbExportWizard(event);
+      };
+      el.addEventListener('click', handler);
+    })();
+    (function () {
       var el = document.querySelector('[data-mdbev-15]');
       if (!el) return;
       var handler = function (event) { handleExportClick('csv') };

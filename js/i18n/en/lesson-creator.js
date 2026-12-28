@@ -15,7 +15,6 @@
   "lcViewCompactTooltip": "**Compact** Outline View",
   "lcDragResizePanelTooltip": "Drag to **resize panel width**",
   "lcBankWordDb": "Word Banks (wordDb.js)",
-  "lcBankGrammar": "Grammar Banks (grammar.js)",
   "lcBankGapFill": "Gap-Fill Banks",
   "lcAllThemes": "All Themes",
   "lcAllLevels": "All Levels",

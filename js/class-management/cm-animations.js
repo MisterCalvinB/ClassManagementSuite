@@ -255,6 +255,9 @@ function previewStudentBlink() {
     }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+    if (window.__cmAppInitPromise) {
+        try { await window.__cmAppInitPromise; } catch (_) { }
+    }
     loadAnimationSettings().catch(err => console.warn('Initial animation settings load error:', err));
 });

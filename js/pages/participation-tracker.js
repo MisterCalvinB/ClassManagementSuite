@@ -474,8 +474,19 @@ function _initActiveContext() {
 }
 
 // Initialize on page load
+let _resolvePtInit = null;
+if (!window.__ptInitPromise) {
+    window.__ptInitPromise = new Promise((resolve) => {
+        _resolvePtInit = resolve;
+    });
+}
 window.addEventListener('DOMContentLoaded', () => {
-    initializeApp();
+    const initPromise = Promise.resolve(initializeApp()).catch(() => {});
+    if (_resolvePtInit) {
+        initPromise.finally(() => _resolvePtInit());
+    } else {
+        window.__ptInitPromise = initPromise;
+    }
     if (window.WysiwygHelper) {
         const ptAiEditor = document.getElementById('pt-ai-report-editor');
         if (ptAiEditor && typeof window.WysiwygHelper.attach === 'function') {

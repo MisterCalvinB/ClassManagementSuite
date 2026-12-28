@@ -12,12 +12,16 @@
     let _scaleBanksLoaded = false;
     let _customAutoPresets = [];
     let _autoPresetsLoaded = false;
+    let _autoPresetsSeq = 0;
+    let _autoPresetsPromise = null;
     let _draftAnchors = [];
     let _draftPassFormula = '';
     let _activeScaleMode = 'none';
     let _uiWired = false;
     let _linkedSlotsByGroup = {};
     let _selectedSlotKeyByGroup = {};
+    let _linkedRefreshSeqByGroup = {};
+    let _broadcastRefreshSeq = 0;
     let _broadcastWired = false;
 
     function _t(key, fallback) {
@@ -167,34 +171,45 @@
 
     async function loadSavedAutoScalePresets(force = false) {
         if (_autoPresetsLoaded && !force) return _customAutoPresets;
-        let list = [];
-        if (global.SUMMARY_DISPLAY_SETTINGS && Array.isArray(global.SUMMARY_DISPLAY_SETTINGS.autoScalePresets)) {
-            list = global.SUMMARY_DISPLAY_SETTINGS.autoScalePresets;
-        }
-        if (global.Desktop && typeof global.Desktop.readText === 'function') {
-            try {
-                const res = await global.Desktop.readText('user', 'summary-display-settings.js');
-                if (res && res.ok && res.content) {
-                    const parsed = _parseSummarySettingsContent(res.content);
-                    if (parsed && Array.isArray(parsed.autoScalePresets)) {
-                        list = parsed.autoScalePresets;
+        if (_autoPresetsPromise && !force) return _autoPresetsPromise;
+        const seq = ++_autoPresetsSeq;
+        const run = (async () => {
+            let list = [];
+            if (global.SUMMARY_DISPLAY_SETTINGS && Array.isArray(global.SUMMARY_DISPLAY_SETTINGS.autoScalePresets)) {
+                list = global.SUMMARY_DISPLAY_SETTINGS.autoScalePresets;
+            }
+            if (global.Desktop && typeof global.Desktop.readText === 'function') {
+                try {
+                    const res = await global.Desktop.readText('user', 'summary-display-settings.js');
+                    if (res && res.ok && res.content) {
+                        const parsed = _parseSummarySettingsContent(res.content);
+                        if (parsed && Array.isArray(parsed.autoScalePresets)) {
+                            list = parsed.autoScalePresets;
+                        }
                     }
-                }
-            } catch (_) {}
+                } catch (_) {}
+            }
+            if (!list.length) {
+                try {
+                    const ls = localStorage.getItem('cmt-summary-display-settings');
+                    if (ls) {
+                        const parsed = JSON.parse(ls);
+                        if (parsed && Array.isArray(parsed.autoScalePresets)) list = parsed.autoScalePresets;
+                    }
+                } catch (_) {}
+            }
+            if (seq !== _autoPresetsSeq) return _customAutoPresets;
+            _customAutoPresets = Array.isArray(list) ? list : [];
+            _autoPresetsLoaded = true;
+            renderCustomAutoPresetChips();
+            return _customAutoPresets;
+        })();
+        _autoPresetsPromise = run;
+        try {
+            return await run;
+        } finally {
+            if (_autoPresetsPromise === run) _autoPresetsPromise = null;
         }
-        if (!list.length) {
-            try {
-                const ls = localStorage.getItem('cmt-summary-display-settings');
-                if (ls) {
-                    const parsed = JSON.parse(ls);
-                    if (parsed && Array.isArray(parsed.autoScalePresets)) list = parsed.autoScalePresets;
-                }
-            } catch (_) {}
-        }
-        _customAutoPresets = Array.isArray(list) ? list : [];
-        _autoPresetsLoaded = true;
-        renderCustomAutoPresetChips();
-        return _customAutoPresets;
     }
 
     function applyBuiltinAutoPreset(preset) {
@@ -446,8 +461,10 @@
         if (!gid || !global.ParticipationGrading || typeof global.ParticipationGrading.inspectGradeSheetParticipationLinks !== 'function') {
             return null;
         }
+        const seq = (_linkedRefreshSeqByGroup[gid] = (_linkedRefreshSeqByGroup[gid] || 0) + 1);
         try {
             const map = await global.ParticipationGrading.inspectGradeSheetParticipationLinks([gid]);
+            if (_linkedRefreshSeqByGroup[gid] !== seq) return null;
             const entry = map && map[gid];
             const slots = (entry && Array.isArray(entry.slots)) ? entry.slots : [];
             _linkedSlotsByGroup[gid] = slots;
@@ -456,8 +473,10 @@
                 ? global.ParticipationGrading.selectBestLinkedSlot(slots, _currentSemesterHint(), preferred)
                 : (slots[0] || null);
             if (best && best.slotKey) _selectedSlotKeyByGroup[gid] = best.slotKey;
-            updateLinkedScaleNote(gid);
-            if (options.render !== false) renderLinkedScaleBar(gid);
+            if (!global.currentGroupId || global.currentGroupId === gid) {
+                updateLinkedScaleNote(gid);
+                if (options.render !== false) renderLinkedScaleBar(gid);
+            }
             return best;
         } catch (_) {
             return null;
@@ -523,12 +542,14 @@
         try {
             const ch = new BroadcastChannel('cmt-grades');
             ch.addEventListener('message', () => {
-                if (global.currentGroupId) {
-                    refreshLinkedGradeSheetConfig(global.currentGroupId).then(() => {
-                        if (typeof global.renderCurrentView === 'function') global.renderCurrentView();
-                        _triggerPreview();
-                    });
-                }
+                const reqGid = global.currentGroupId;
+                if (!reqGid) return;
+                const reqSeq = (_broadcastRefreshSeq = (_broadcastRefreshSeq || 0) + 1);
+                refreshLinkedGradeSheetConfig(reqGid).then(() => {
+                    if (reqSeq !== _broadcastRefreshSeq || global.currentGroupId !== reqGid) return;
+                    if (typeof global.renderCurrentView === 'function') global.renderCurrentView();
+                    _triggerPreview();
+                });
             });
             const summaryCh = new BroadcastChannel('cmt-summary-settings');
             summaryCh.addEventListener('message', () => {

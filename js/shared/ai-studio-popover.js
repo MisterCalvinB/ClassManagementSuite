@@ -191,6 +191,8 @@
     var _questionLinkedKey = null;
     var _activeGroupTab = 'all';
     var _studioConfig = { systemPrompt: '', variationMode: 'balanced', customPresets: [], presetGroups: [], toolOverrides: {} };
+    var _configLoaded = false;
+    var _broadcastSeenDuringLoad = false;
     var _genStartTime = 0;
     var _timerInterval = null;
     var _lastChipModelId = '';
@@ -571,6 +573,7 @@
         _studioConfig.toolOverrides[toolId].systemPrompt = val;
         clearTimeout(sysTimer);
         sysTimer = setTimeout(function () {
+          if (!_configLoaded) return;
           if (global.SlmService && typeof global.SlmService.saveStudioConfig === 'function') {
             global.SlmService.saveStudioConfig(_studioConfig);
           }
@@ -592,7 +595,7 @@
           _studioConfig.toolOverrides[toolId].systemPrompt = '';
         }
         _syncEditorFields();
-        if (global.SlmService && typeof global.SlmService.saveStudioConfig === 'function') {
+        if (_configLoaded && global.SlmService && typeof global.SlmService.saveStudioConfig === 'function') {
           global.SlmService.saveStudioConfig(_studioConfig);
         }
       });
@@ -822,7 +825,9 @@
       if (global.SlmService && typeof global.SlmService.onStudioConfigChange === 'function') {
         global.SlmService.onStudioConfigChange(function (cfg) {
           if (!cfg) return;
+          _broadcastSeenDuringLoad = true;
           _studioConfig = cfg;
+          _configLoaded = true;
           _renderQuickPills();
           if (_promptEditorOpen) _syncEditorFields();
         });
@@ -851,7 +856,12 @@
       if (typeof adapter.dismissCompetingMenus === 'function') adapter.dismissCompetingMenus();
       var pop = _ensureDom();
       if (global.SlmService && typeof global.SlmService.getStudioConfig === 'function') {
-        _studioConfig = await global.SlmService.getStudioConfig();
+        _broadcastSeenDuringLoad = false;
+        var loadedCfg = await global.SlmService.getStudioConfig();
+        if (!_broadcastSeenDuringLoad && loadedCfg) {
+          _studioConfig = loadedCfg;
+        }
+        _configLoaded = true;
         _renderQuickPills();
       }
       if (options && (options.answerLength === 'long' || options.answerLength === 'brief')) {
@@ -1145,7 +1155,7 @@
         _studioConfig.toolOverrides = _studioConfig.toolOverrides || {};
         _studioConfig.toolOverrides[toolId] = _studioConfig.toolOverrides[toolId] || {};
         _studioConfig.toolOverrides[toolId].systemPrompt = String(val || '');
-        if (global.SlmService && typeof global.SlmService.saveStudioConfig === 'function') {
+        if (_configLoaded && global.SlmService && typeof global.SlmService.saveStudioConfig === 'function') {
           global.SlmService.saveStudioConfig(_studioConfig);
         }
         if (_promptEditorOpen) _syncEditorFields();

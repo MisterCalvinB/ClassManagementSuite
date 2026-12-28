@@ -235,7 +235,6 @@ window.tcLoadLearningDbSource = async function () {
   var targetMap = {
     gapfillbanks: { target: 'customGapfillbanks', defaultFile: 'gapFillBank.js' },
     quizzes: { target: 'customQuizzes', defaultFile: 'quiz.js' },
-    grammarbanks: { target: 'customGrammarbanks', defaultFile: 'grammar.js' },
     wordbanks: { target: 'customWordbanks', defaultFile: 'wordDb.js' },
     dictations: { target: 'customDictations', defaultFile: 'dictation.js' },
     errorbanks: { target: 'customErrorbanks', defaultFile: 'errorBank.js' }
@@ -1052,25 +1051,28 @@ async function tcLoadAvailableCriteriaBanks() {
     try {
       var res = await window.Desktop.listFiles('customCriteria', { extensions: ['.js', '.json'] });
       var list = Array.isArray(res) ? res : ((res && Array.isArray(res.files)) ? res.files : []);
-      for (var i = 0; i < list.length; i++) {
-        var fn = typeof list[i] === 'string' ? list[i] : (list[i].filename || list[i].name);
-        if (!fn) continue;
+      var critEntries = await Promise.all(list.map(async function (item) {
+        var fn = typeof item === 'string' ? item : (item.filename || item.name);
+        if (!fn) return null;
         try {
           var fRes = await window.Desktop.readText('customCriteria', fn);
           if (fRes && fRes.ok && fRes.content) {
-            var crits = parseCriteriaFileContent(fRes.content);
-            _allCriteriaBanks.push({
+            return {
               id: 'custom_' + fn,
               filename: fn,
               name: fn.replace(/\.(js|json)$/i, ''),
               target: 'customCriteria',
-              criteria: crits
-            });
+              criteria: parseCriteriaFileContent(fRes.content)
+            };
           }
         } catch (err) {
           console.warn('Error reading custom criteria file:', fn, err);
         }
-      }
+        return null;
+      }));
+      critEntries.forEach(function (entry) {
+        if (entry) _allCriteriaBanks.push(entry);
+      });
     } catch (e) {
       console.warn('Error listing customCriteria:', e);
     }
@@ -3654,27 +3656,31 @@ async function tcLoadAvailableScaleBanks() {
     try {
       var res = await window.Desktop.listFiles('customScales', { extensions: ['.js', '.json'] });
       var list = Array.isArray(res) ? res : ((res && Array.isArray(res.files)) ? res.files : []);
-      for (var i = 0; i < list.length; i++) {
-        var fn = typeof list[i] === 'string' ? list[i] : (list[i].filename || list[i].name);
-        if (!fn) continue;
+      var scaleEntries = await Promise.all(list.map(async function (item) {
+        var fn = typeof item === 'string' ? item : (item.filename || item.name);
+        if (!fn) return null;
         try {
           var fRes = await window.Desktop.readText('customScales', fn);
           if (fRes && fRes.ok && fRes.content) {
             var scales = TestCreatorService.parseScaleModelsFileContent(fRes.content);
             if (Array.isArray(scales) && scales.length > 0) {
-              _allScaleBanks.push({
+              return {
                 id: 'custom_' + fn,
                 filename: fn,
                 name: fn.replace(/\.(js|json)$/i, ''),
                 target: 'customScales',
                 scales: scales
-              });
+              };
             }
           }
         } catch (err) {
           console.warn('Error reading custom scales file:', fn, err);
         }
-      }
+        return null;
+      }));
+      scaleEntries.forEach(function (entry) {
+        if (entry) _allScaleBanks.push(entry);
+      });
     } catch (e) {
       console.warn('Error listing customScales:', e);
     }
@@ -4169,7 +4175,10 @@ document.addEventListener('DOMContentLoaded', function () {
   var reqWordbank = params.get('wordbank');
   var reqWords = params.get('words');
   if (reqWordbank || reqWords) {
-    setTimeout(async function () {
+    var _applyDeepLink = async function () {
+      if (window.__tcBootPromise && typeof window.__tcBootPromise.then === 'function') {
+        await window.__tcBootPromise;
+      }
       if (typeof window.tcSwitchDrawerTab === 'function') {
         window.tcSwitchDrawerTab('learningdb');
       }
@@ -4207,7 +4216,8 @@ document.addEventListener('DOMContentLoaded', function () {
       } else if (typeof tcFilterLearningDb === 'function') {
         tcFilterLearningDb();
       }
-    }, 350);
+    };
+    _applyDeepLink();
   }
 
   if (typeof BroadcastChannel !== 'undefined' && !window._tcDbSyncInit) {

@@ -6,14 +6,13 @@
     const AW_QUOTES_KEY = 'custom_quotes';
     const AW_GAP_KEY = 'custom_gaps';
     const AW_ERROR_KEY = 'custom_errors';
-    const AW_NON_WORD_TYPES = ['quotes', 'gaps', 'errors', 'dictations', 'grammar', 'sentences', 'stories'];
+    const AW_NON_WORD_TYPES = ['quotes', 'gaps', 'errors', 'dictations', 'sentences', 'stories'];
     const AW_SOURCE_IDS = {
       words: 'worddb',
       quotes: 'quotebank',
       gaps: 'gapfillbank',
       errors: 'errorbank',
       dictations: 'dictation',
-      grammar: 'grammar',
       sentences: 'ordersentences',
       stories: 'choosestory'
     };
@@ -23,7 +22,6 @@
       gapfillbank: 'Gap Fill Bank',
       errorbank: 'Error Bank',
       dictation: 'Dictation Bank',
-      grammar: 'Grammar Bank',
       ordersentences: 'Sentence Bank',
       choosestory: 'Story Bank'
     };
@@ -33,7 +31,6 @@
       gaps: 'all',
       errors: 'all',
       dictations: 'all',
-      grammar: 'all',
       sentences: 'all',
       stories: 'all'
     };
@@ -69,7 +66,6 @@
         ['gaps', window.gapFillBank],
         ['errors', window.errorBank],
         ['dictations', window.dictationBank],
-        ['grammar', window.grammarData],
         ['sentences', window.orderSentences],
         ['stories', window.chooseStoryBank]
       ];
@@ -125,7 +121,6 @@
         gaps: window.gapFillBank,
         errors: window.errorBank,
         dictations: window.dictationBank,
-        grammar: window.grammarData,
         sentences: window.orderSentences,
         stories: window.chooseStoryBank
       };
@@ -1260,23 +1255,30 @@
       window._cmtApplyNavBrand();
       await ensureWordDbLoaded();
       await ensureCoreBanksLoaded();
-      // Load class groups from user data folder (not bundled in packaged app).
-      if (window.Desktop && typeof Desktop.readJson === 'function') {
-        try {
-          const gr = await Desktop.readText('user', 'class-groups.js');
-          if (gr?.ok && gr.content) {
-            const fn = new Function(gr.content + '; return typeof CLASS_GROUPS_DATA !== "undefined" ? CLASS_GROUPS_DATA : {};');
-            const parsed = fn();
-            if (parsed.classGroupsMeta) window.CLASS_GROUPS_META = parsed.classGroupsMeta;
-          }
-        } catch (e) { /* ignore */ }
-        try {
-          const sr = await Desktop.readText('user', 'students.js');
-          if (sr?.ok && sr.content) {
-            const sfn = new Function(sr.content + '; return typeof STUDENTS_ROSTER !== "undefined" ? STUDENTS_ROSTER : [];');
-            window.STUDENTS_ROSTER = sfn();
-          }
-        } catch (e) { /* ignore */ }
+      // Reuse class groups / students already loaded by window.__ltUserBootstrapPromise; fallback only if missing.
+      if (typeof window.CLASS_GROUPS_DATA !== 'undefined' && window.CLASS_GROUPS_DATA && window.CLASS_GROUPS_DATA.classGroupsMeta && !window.CLASS_GROUPS_META) {
+        window.CLASS_GROUPS_META = window.CLASS_GROUPS_DATA.classGroupsMeta;
+      }
+      if (window.Desktop && typeof Desktop.readText === 'function') {
+        if (!window.CLASS_GROUPS_META && typeof window.CLASS_GROUPS_DATA === 'undefined') {
+          try {
+            const gr = await Desktop.readText('user', 'class-groups.js');
+            if (gr?.ok && gr.content) {
+              const fn = new Function(gr.content + '; return typeof CLASS_GROUPS_DATA !== "undefined" ? CLASS_GROUPS_DATA : {};');
+              const parsed = fn();
+              if (parsed.classGroupsMeta) window.CLASS_GROUPS_META = parsed.classGroupsMeta;
+            }
+          } catch (e) { /* ignore */ }
+        }
+        if (typeof window.STUDENTS_ROSTER === 'undefined') {
+          try {
+            const sr = await Desktop.readText('user', 'students.js');
+            if (sr?.ok && sr.content) {
+              const sfn = new Function(sr.content + '; return typeof STUDENTS_ROSTER !== "undefined" ? STUDENTS_ROSTER : [];');
+              window.STUDENTS_ROSTER = sfn();
+            }
+          } catch (e) { /* ignore */ }
+        }
       }
       awLoadCustomWords();
       awPopulateSourceSelect('gap-source-select', 'gaps');
@@ -1287,11 +1289,6 @@
       initClassGroupSelector();
       _updateLTLangBtns();
 
-      // Defer heavy custom-data merge until after initial UI setup.
-      setTimeout(() => {
-        scheduleCustomDatabasesInit();
-      }, 0);
-
       // Auto-refresh when Manage Database updates any bank
       if (typeof BroadcastChannel !== 'undefined' && !window._ltDbSyncInit) {
         window._ltDbSyncInit = true;
@@ -1299,6 +1296,7 @@
           const ltDbCh = new BroadcastChannel('cmt-databases');
           let _ltDbRefreshTimer = null;
           ltDbCh.onmessage = function (ev) {
+            if (!window.__ltBootComplete) return;
             if (!ev || !ev.data || ev.data.type !== 'database-updated') return;
             if (_ltDbRefreshTimer) clearTimeout(_ltDbRefreshTimer);
             _ltDbRefreshTimer = setTimeout(async () => {
@@ -1312,51 +1310,55 @@
         } catch (_) {}
       }
 
-      // Small delay to let vocabBank and pickers initialise first
-      setTimeout(() => {
-        applyLang();
-        scheduleWordsSeenAutosave(loadWordsSeenTodayStore());
+      if (typeof scheduleCustomDatabasesInit === 'function') {
+        try {
+          await scheduleCustomDatabasesInit();
+        } catch (e) { /* ignore */ }
+      }
 
-        // Deep-link routing from Board or external calls
-        const urlParams = new URLSearchParams(window.location.search);
-        let targetSec = urlParams.get('section');
-        const isMultiplayer = urlParams.get('multiplayer') === '1';
-        if (isMultiplayer && !targetSec) targetSec = 'quiz-section';
+      applyLang();
+      scheduleWordsSeenAutosave(loadWordsSeenTodayStore());
 
-        if (targetSec && document.getElementById(targetSec)) {
-          navTo(targetSec);
-          const pTheme = urlParams.get('theme') || urlParams.get('quizTheme');
-          let pLevel = urlParams.get('level') || urlParams.get('quizLevel');
-          const pClassId = urlParams.get('classId');
-          if (!pLevel && pClassId && typeof LinksService !== 'undefined' && typeof LinksService.resolveClassLevel === 'function') {
-            pLevel = LinksService.resolveClassLevel(pClassId) || '';
-          }
-          const pWords = urlParams.get('words');
-          const secEl = document.getElementById(targetSec);
-          if (secEl) {
-            if (pLevel) {
-              const lWrap = secEl.querySelector('.level-picker-wrap');
-              if (lWrap && typeof themePickerSetSelected === 'function') themePickerSetSelected(lWrap, [pLevel]);
-            }
-            if (pTheme) {
-              const tWrap = secEl.querySelector('.theme-picker-wrap:not(.level-picker-wrap):not(.pos-picker-wrap):not(.letter-picker-wrap):not(.length-picker-wrap):not(.keyword-picker-wrap):not(.source-picker-wrap)');
-              if (tWrap && typeof themePickerSetSelected === 'function') themePickerSetSelected(tWrap, [pTheme]);
-            }
-          }
-          if (isMultiplayer && typeof _quizMpSetMode === 'function') {
-            _quizMpSetMode('local');
-          }
-          if (typeof refreshCurrentGame === 'function') refreshCurrentGame();
-        } else {
-          try {
-            const tourKey = 'cmt_tour_seen_learning_tools';
-            if (!localStorage.getItem(tourKey)) {
-              localStorage.setItem(tourKey, '1');
-              setTimeout(function () { startLtTutorial(); }, 600);
-            }
-          } catch (e) {}
+      // Deep-link routing from Board or external calls
+      const urlParams = new URLSearchParams(window.location.search);
+      let targetSec = urlParams.get('section');
+      const isMultiplayer = urlParams.get('multiplayer') === '1';
+      if (isMultiplayer && !targetSec) targetSec = 'quiz-section';
+
+      if (targetSec && document.getElementById(targetSec)) {
+        navTo(targetSec);
+        const pTheme = urlParams.get('theme') || urlParams.get('quizTheme');
+        let pLevel = urlParams.get('level') || urlParams.get('quizLevel');
+        const pClassId = urlParams.get('classId');
+        if (!pLevel && pClassId && typeof LinksService !== 'undefined' && typeof LinksService.resolveClassLevel === 'function') {
+          pLevel = LinksService.resolveClassLevel(pClassId) || '';
         }
-      }, 200);
+        const pWords = urlParams.get('words');
+        const secEl = document.getElementById(targetSec);
+        if (secEl) {
+          if (pLevel) {
+            const lWrap = secEl.querySelector('.level-picker-wrap');
+            if (lWrap && typeof themePickerSetSelected === 'function') themePickerSetSelected(lWrap, [pLevel]);
+          }
+          if (pTheme) {
+            const tWrap = secEl.querySelector('.theme-picker-wrap:not(.level-picker-wrap):not(.pos-picker-wrap):not(.letter-picker-wrap):not(.length-picker-wrap):not(.keyword-picker-wrap):not(.source-picker-wrap)');
+            if (tWrap && typeof themePickerSetSelected === 'function') themePickerSetSelected(tWrap, [pTheme]);
+          }
+        }
+        if (isMultiplayer && typeof _quizMpSetMode === 'function') {
+          _quizMpSetMode('local');
+        }
+        if (typeof refreshCurrentGame === 'function') refreshCurrentGame();
+      } else {
+        try {
+          const tourKey = 'cmt_tour_seen_learning_tools';
+          if (!localStorage.getItem(tourKey)) {
+            localStorage.setItem(tourKey, '1');
+            startLtTutorial();
+          }
+        } catch (e) {}
+      }
+      window.__ltBootComplete = true;
     });
 
     // ================================================================

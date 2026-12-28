@@ -237,7 +237,7 @@
     var isDone = localStorage.getItem('cmt-setup-completed') === 'true';
     var isDeferred = sessionStorage.getItem('cmt-setup-deferred') === 'true';
     if (!isDone && !isDeferred) {
-      setTimeout(function () { openModal('pages/setup-wizard.html'); }, 350);
+      openModal('pages/setup-wizard.html');
     }
   }
 
@@ -844,16 +844,16 @@
   }
 
   async function sbLoadAll(silent) {
-    if (global.Desktop && global.Desktop.isElectron()) {
-      try {
-        var cgr = await global.Desktop.readByPath('user', 'class-groups.js');
-        if (cgr && cgr.content && typeof global.rfParseClassGroups === 'function') {
-          var meta = global.rfParseClassGroups(cgr.content);
-          if (global.rfGroupMeta) Object.assign(global.rfGroupMeta, meta);
-        }
-      } catch (e) {}
-    }
+    var classGroupsPromise = (global.Desktop && global.Desktop.isElectron())
+      ? global.Desktop.readByPath('user', 'class-groups.js').then(function (cgr) {
+          if (cgr && cgr.content && typeof global.rfParseClassGroups === 'function') {
+            var meta = global.rfParseClassGroups(cgr.content);
+            if (global.rfGroupMeta) Object.assign(global.rfGroupMeta, meta);
+          }
+        }).catch(function () {})
+      : Promise.resolve();
     await Promise.all([
+      classGroupsPromise,
       typeof global.sbLoadPinned === 'function' ? global.sbLoadPinned(silent) : Promise.resolve(),
       sbLoadEvents(silent),
       typeof global.sbLoadTodos === 'function' ? global.sbLoadTodos(silent) : Promise.resolve(),
@@ -1054,7 +1054,8 @@
     });
   }
 
-  function init() {
+  async function init() {
+    global._launcherBootDone = false;
     var popup = document.getElementById('cfgPopup');
     if (popup && typeof global.initPopupControls === 'function') {
       global.initPopupControls();
@@ -1070,25 +1071,7 @@
     if (typeof global.initLauncherRecent === 'function') global.initLauncherRecent();
     if (typeof global.initLauncherTodos === 'function') global.initLauncherTodos();
     if (global.LauncherCustomize) global.LauncherCustomize.init();
-    checkFirstRunWelcome();
     updateLauncherWizardBadge();
-    setTimeout(checkStartupSync, 600);
-
-    // Sync app-settings.json in background
-    if (global.Desktop && global.Desktop.isElectron() && typeof global.Desktop.readJson === 'function') {
-      (async function () {
-        try {
-          var settings = null;
-          var appRes = await global.Desktop.readJson('user', 'app-settings.json');
-          if (appRes && appRes.ok && appRes.data && typeof appRes.data === 'object') settings = appRes.data;
-          if (settings) {
-            var merged = Object.assign({}, getGeneralConfig() || {}, settings);
-            localStorage.setItem('cmt-general-config', JSON.stringify(merged));
-            applyTitle();
-          }
-        } catch (e) {}
-      })();
-    }
 
     var _sbPrefs = sbGetPrefs();
     var _sbOpen = _sbPrefs.open !== false;
@@ -1109,9 +1092,33 @@
       global.LauncherCalendar.init();
     }
 
-    if (_sbOpen) {
-      setTimeout(function () { sbLoadAll(); }, 50);
+    // Sync app-settings.json (reusing shared promise from launcher.html startup script)
+    var settingsPromise = Promise.resolve();
+    if (global.Desktop && global.Desktop.isElectron() && typeof global.Desktop.readJson === 'function') {
+      settingsPromise = (async function () {
+        try {
+          var settings = null;
+          if (typeof global.getLauncherAppSettingsPromise === 'function') {
+            settings = await global.getLauncherAppSettingsPromise();
+          } else {
+            var appRes = await global.Desktop.readJson('user', 'app-settings.json');
+            if (appRes && appRes.ok && appRes.data && typeof appRes.data === 'object') settings = appRes.data;
+          }
+          if (settings) {
+            var merged = Object.assign({}, getGeneralConfig() || {}, settings);
+            localStorage.setItem('cmt-general-config', JSON.stringify(merged));
+            applyTitle();
+          }
+        } catch (e) {}
+      })();
     }
+
+    var sbPromise = _sbOpen ? sbLoadAll() : Promise.resolve();
+    await Promise.all([settingsPromise, sbPromise]);
+    global._launcherBootDone = true;
+
+    await checkFirstRunWelcome();
+    checkStartupSync();
   }
 
   global.sbGradeClassNames = sbGradeClassNames;

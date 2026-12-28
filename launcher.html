@@ -62,17 +62,30 @@
 
         var cfg = JSON.parse(localStorage.getItem('cmt-general-config') || '{}');
 
+        // Shared promise so launcher.html startup and launcher.js init() share one read.
+        window.__launcherAppSettingsPromise = null;
+        window.getLauncherAppSettingsPromise = function () {
+          if (window.__launcherAppSettingsPromise) return window.__launcherAppSettingsPromise;
+          if (!window.Desktop || typeof window.Desktop.readJson !== 'function') return Promise.resolve(null);
+          window.__launcherAppSettingsPromise = window.Desktop.readJson('user', 'app-settings.json')
+            .then(function (appRes) {
+              return (appRes && appRes.ok && appRes.data && typeof appRes.data === 'object') ? appRes.data : null;
+            })
+            .catch(function () { return null; });
+          return window.__launcherAppSettingsPromise;
+        };
+
         // Wait for the launcher to render, then open apps silently in the background.
         window.addEventListener('DOMContentLoaded', function () {
-          setTimeout(async function () {
+          var runStartup = async function () {
             try {
               var api = window.electronApi;
               if (!api) return;
               if (!cfg.startupLayout && window.Desktop && typeof window.Desktop.readJson === 'function') {
                 try {
-                  var appRes = await window.Desktop.readJson('user', 'app-settings.json');
-                  if (appRes && appRes.ok && appRes.data && typeof appRes.data === 'object') {
-                    cfg = Object.assign({}, appRes.data, cfg);
+                  var appData = await window.getLauncherAppSettingsPromise();
+                  if (appData) {
+                    cfg = Object.assign({}, appData, cfg);
                   }
                 } catch (_) { }
               }
@@ -103,12 +116,17 @@
                 });
               } else if (hasApps && api.openTool) {
                 var maximize = layout === 'maximize';
-                for (var i = 0; i < apps.length; i++) {
-                  await api.openTool({ pageFile: apps[i], maximize: maximize });
-                }
+                await Promise.all(apps.map(function (pageFile) {
+                  return api.openTool({ pageFile: pageFile, maximize: maximize });
+                }));
               }
             } catch (e) { }
-          }, 200);
+          };
+          if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(function () { runStartup(); });
+          } else {
+            runStartup();
+          }
         });
       } catch (e) { }
     })();

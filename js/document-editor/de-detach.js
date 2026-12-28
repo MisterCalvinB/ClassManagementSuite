@@ -373,7 +373,7 @@
         if (channel) channel.postMessage({ type: 'bye', panel: detachPanel });
       });
       if (detachPanel === 'minidb' || detachPanel === 'inspector') {
-        setTimeout(announceReady, 80);
+        announceReady();
       }
     } else {
       const bindDetach = (id, panel) => {

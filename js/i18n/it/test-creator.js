@@ -1017,7 +1017,6 @@
   "tcTestRegisteredGradeSheet": "Test registrato nel registro con i sotto-criteri!",
   "tcFilterGapFill": "Banche di testi a buchi",
   "tcFilterQuizzes": "Quiz",
-  "tcFilterGrammar": "Banche di grammatica",
   "tcFilterWordBanks": "Banche di parole",
   "tcFilterDictations": "Dettati",
   "tcFilterErrorBanks": "Banche di errori",

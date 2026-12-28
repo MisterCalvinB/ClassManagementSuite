@@ -1094,7 +1094,6 @@
   "tcTestRegisteredGradeSheet": "Test registered in Grade Sheet with sub-criteria!",
   "tcFilterGapFill": "Gap-Fill Banks",
   "tcFilterQuizzes": "Quizzes",
-  "tcFilterGrammar": "Grammar Banks",
   "tcFilterWordBanks": "Word Banks",
   "tcFilterDictations": "Dictations",
   "tcFilterErrorBanks": "Error Banks",

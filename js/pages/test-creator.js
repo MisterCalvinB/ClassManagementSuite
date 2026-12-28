@@ -56,15 +56,17 @@ window.tcStartTutorial = function () {
   if (steps.length > 0) window.Tutorial.start(steps, labels);
 };
 
-document.addEventListener('DOMContentLoaded', function () {
-  try {
-    var tourKey = 'cmt_tour_seen_test_creator';
-    if (!localStorage.getItem(tourKey)) {
-      localStorage.setItem(tourKey, '1');
-      setTimeout(function () { if (typeof window.tcStartTutorial === 'function') window.tcStartTutorial(); }, 600);
+    if (window.__tcBootPromise && typeof window.__tcBootPromise.then === 'function') {
+      window.__tcBootPromise.then(function () {
+        try {
+          var tourKey = 'cmt_tour_seen_test_creator';
+          if (!localStorage.getItem(tourKey)) {
+            localStorage.setItem(tourKey, '1');
+            if (typeof window.tcStartTutorial === 'function') window.tcStartTutorial();
+          }
+        } catch (e) {}
+      });
     }
-  } catch (e) {}
-});
 
 // ── Floating Toolbar & Selection Formatting ───────────────────────────
 var _lastFocusedInput = null;
@@ -193,7 +195,10 @@ window.addEventListener('keydown', function (e) {
 if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
   try {
     var _langChannel = new BroadcastChannel('cmt_lang_channel');
-    _langChannel.onmessage = function (ev) {
+    _langChannel.onmessage = async function (ev) {
+      if (window.__tcBootPromise && typeof window.__tcBootPromise.then === 'function') {
+        await window.__tcBootPromise;
+      }
       if (ev && ev.data && (ev.data.type === 'lang_changed' || ev.data.action === 'change_lang' || ev.data.type === 'language_change')) {
         if (typeof applyTranslations === 'function') applyTranslations();
         if (typeof tcPopulateThemeDropdowns === 'function') tcPopulateThemeDropdowns();
@@ -209,6 +214,9 @@ if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
   try {
     var _dataChannel = new BroadcastChannel('cmt_data_sync');
     _dataChannel.onmessage = async function (ev) {
+      if (window.__tcBootPromise && typeof window.__tcBootPromise.then === 'function') {
+        await window.__tcBootPromise;
+      }
       if (ev && ev.data && (ev.data.file === 'class-groups.js' || ev.data.type === 'class-groups')) {
         await loadInitialData();
         await tcLoadAllAvailableSubjects();

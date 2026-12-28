@@ -571,6 +571,9 @@
         if (window.Desktop && typeof Desktop.onDataChanged === 'function') {
             window._cmtHotReload = async function (data) {
                 if (!data) return;
+                if (window.__cmAppInitPromise) {
+                    try { await window.__cmAppInitPromise; } catch (_) { }
+                }
                 if (data.filename === 'class-groups.js' && typeof Desktop.readText === 'function') {
                     try {
                         var r = await Desktop.readText('user', 'class-groups.js');
@@ -595,7 +598,9 @@
             Desktop.onDataChanged(function (data) {
                 if (PRESENTATION_MODE) return;
                 if (data && (data.filename === 'class-groups.js' || data.filename === 'config.js')) {
-                    showDataChangedBanner(data);
+                    Promise.resolve(window.__cmAppInitPromise).then(function () {
+                        showDataChangedBanner(data);
+                    });
                 }
             });
         }
@@ -633,6 +638,9 @@
                 pendingDetectedPlan: null,
 
                 init: async function () {
+                    if (window.__cmAppInitPromise) {
+                        try { await window.__cmAppInitPromise; } catch (_) { }
+                    }
                     var params = new URLSearchParams(window.location.search);
                     var planId = params.get('loadLessonPlanId');
                     if (planId) {
@@ -658,9 +666,11 @@
                                 }
                             });
 
-                            for (var i = 0; i < allFilesToScan.length; i++) {
-                                var item = allFilesToScan[i];
-                                var res = await Desktop.readByPath(item.target, item.relPath);
+                            var results = await Promise.all(allFilesToScan.map(function (item) {
+                                return Desktop.readByPath(item.target, item.relPath).catch(function () { return null; });
+                            }));
+                            for (var i = 0; i < results.length; i++) {
+                                var res = results[i];
                                 if (res && res.ok && res.content) {
                                     try {
                                         var p = JSON.parse(res.content);
@@ -747,8 +757,14 @@
                         if (window.Desktop && Desktop.isElectron() && typeof Desktop.listByPath === 'function') {
                             var allFilesToScan = [];
                             
-                            // 1. Scan user/lessons/
-                            var listRes = await Desktop.listByPath('user', 'lessons', { extensions: ['.json'] });
+                            // 1. Scan user/lessons/ and user/ root concurrently
+                            var listPair = await Promise.all([
+                                Desktop.listByPath('user', 'lessons', { extensions: ['.json'] }).catch(function () { return null; }),
+                                typeof Desktop.listFiles === 'function'
+                                    ? Desktop.listFiles('user', { extensions: ['.json'] }).catch(function () { return null; })
+                                    : Promise.resolve(null)
+                            ]);
+                            var listRes = listPair[0];
                             var files = (listRes && listRes.ok && Array.isArray(listRes.files)) ? listRes.files : [];
                             files.forEach(function (f) {
                                 if (f && f.filename) {
@@ -756,20 +772,19 @@
                                 }
                             });
 
-                            // 2. Scan user/ root for legacy/flat lp_ files
-                            if (typeof Desktop.listFiles === 'function') {
-                                var rootRes = await Desktop.listFiles('user', { extensions: ['.json'] });
-                                var rootFiles = (rootRes && rootRes.ok && Array.isArray(rootRes.files)) ? rootRes.files : [];
-                                rootFiles.forEach(function (f) {
-                                    if (f && f.filename && f.filename.startsWith('lp_')) {
-                                        allFilesToScan.push({ target: 'user', relPath: f.filename });
-                                    }
-                                });
-                            }
+                            var rootRes = listPair[1];
+                            var rootFiles = (rootRes && rootRes.ok && Array.isArray(rootRes.files)) ? rootRes.files : [];
+                            rootFiles.forEach(function (f) {
+                                if (f && f.filename && f.filename.startsWith('lp_')) {
+                                    allFilesToScan.push({ target: 'user', relPath: f.filename });
+                                }
+                            });
 
-                            for (var i = 0; i < allFilesToScan.length; i++) {
-                                var item = allFilesToScan[i];
-                                var res = await Desktop.readByPath(item.target, item.relPath);
+                            var results = await Promise.all(allFilesToScan.map(function (item) {
+                                return Desktop.readByPath(item.target, item.relPath).catch(function () { return null; });
+                            }));
+                            for (var i = 0; i < results.length; i++) {
+                                var res = results[i];
                                 if (res && res.ok && res.content) {
                                     try {
                                         var p = JSON.parse(res.content);
@@ -1132,52 +1147,62 @@
                     var _runnerCh = new BroadcastChannel('cms-lesson-runner');
                     _runnerCh.onmessage = function (e) {
                         if (e.data && e.data.action === 'load-plan' && e.data.planId) {
-                            if (e.data.classId && typeof selectGroup === 'function' && selectedGroupName !== e.data.classId) {
-                                if (typeof studentGroups !== 'undefined' && studentGroups[e.data.classId]) {
-                                    selectGroup(e.data.classId);
+                            var payload = e.data;
+                            Promise.resolve(window.__cmAppInitPromise).then(function () {
+                                if (payload.classId && typeof selectGroup === 'function' && selectedGroupName !== payload.classId) {
+                                    if (typeof studentGroups !== 'undefined' && studentGroups[payload.classId]) {
+                                        selectGroup(payload.classId);
+                                    }
                                 }
-                            }
-                            CmsLessonRunner.loadPlanById(e.data.planId);
+                                CmsLessonRunner.loadPlanById(payload.planId);
+                            });
                         }
                     };
 
                     var _badgeCh = new BroadcastChannel('cmt-badgebanks');
                     _badgeCh.onmessage = function (e) {
                         if (e.data && e.data.type === 'badgebanks-updated') {
-                            if (typeof BadgeSets !== 'undefined' && typeof BadgeSets.clearCache === 'function') {
-                                if (e.data.filename) {
-                                    BadgeSets.clearCache(e.data.filename.replace(/\.(js|json)$/i, ''));
-                                } else {
-                                    BadgeSets.clearCache();
+                            var payload = e.data;
+                            Promise.resolve(window.__cmAppInitPromise).then(function () {
+                                if (typeof BadgeSets !== 'undefined' && typeof BadgeSets.clearCache === 'function') {
+                                    if (payload.filename) {
+                                        BadgeSets.clearCache(payload.filename.replace(/\.(js|json)$/i, ''));
+                                    } else {
+                                        BadgeSets.clearCache();
+                                    }
                                 }
-                            }
-                            var modal = document.getElementById('edit-badges-modal');
-                            if (modal && modal.style.display !== 'none' && typeof populateEditBadgesSetSelector === 'function') {
-                                populateEditBadgesSetSelector();
-                            }
-                            if (typeof applyBadgeSetForClass === 'function' && typeof selectedGroupName !== 'undefined' && selectedGroupName) {
-                                applyBadgeSetForClass(selectedGroupName).then(function () {
-                                    if (typeof renderRoster === 'function') renderRoster();
-                                });
-                            }
+                                var modal = document.getElementById('edit-badges-modal');
+                                if (modal && modal.style.display !== 'none' && typeof populateEditBadgesSetSelector === 'function') {
+                                    populateEditBadgesSetSelector();
+                                }
+                                if (typeof applyBadgeSetForClass === 'function' && typeof selectedGroupName !== 'undefined' && selectedGroupName) {
+                                    applyBadgeSetForClass(selectedGroupName).then(function () {
+                                        if (typeof renderRoster === 'function') renderRoster();
+                                    });
+                                }
+                            });
                         }
                     };
 
                     var _modeCh = new BroadcastChannel('cmt-modebanks');
                     _modeCh.onmessage = function (e) {
                         if (e.data && e.data.type === 'modebanks-updated') {
-                            var settingsModal = document.getElementById('settings-modal') || document.getElementById('cms-settings-modal');
-                            if (typeof refreshActiveModeSetFromDisk === 'function') {
-                                refreshActiveModeSetFromDisk(e.data.filename || '').then(function () {
-                                    if (settingsModal && settingsModal.style.display !== 'none' && typeof populateModeSetSelector === 'function') {
-                                        populateModeSetSelector();
-                                    }
-                                });
-                            }
+                            var payload = e.data;
+                            Promise.resolve(window.__cmAppInitPromise).then(function () {
+                                var settingsModal = document.getElementById('settings-modal') || document.getElementById('cms-settings-modal');
+                                if (typeof refreshActiveModeSetFromDisk === 'function') {
+                                    refreshActiveModeSetFromDisk(payload.filename || '').then(function () {
+                                        if (settingsModal && settingsModal.style.display !== 'none' && typeof populateModeSetSelector === 'function') {
+                                            populateModeSetSelector();
+                                        }
+                                    });
+                                }
+                            });
                         }
                     };
 
                     window.addEventListener('focus', function () {
+                        if (!window.__cmAppInitialized) return;
                         if (typeof activeModeSetId !== 'undefined' && activeModeSetId && activeModeSetId !== 'default' && typeof refreshActiveModeSetFromDisk === 'function') {
                             refreshActiveModeSetFromDisk(activeModeSetId);
                         }
@@ -1186,36 +1211,43 @@
                     var _roleCh = new BroadcastChannel('cmt-rolebanks');
                     _roleCh.onmessage = function (e) {
                         if (e.data && e.data.type === 'rolebanks-updated') {
-                            if (typeof RoleSets !== 'undefined' && typeof RoleSets.clearCache === 'function') {
-                                if (e.data.filename) {
-                                    RoleSets.clearCache(e.data.filename.replace(/\.(js|json)$/i, ''));
-                                } else {
-                                    RoleSets.clearCache();
+                            var payload = e.data;
+                            Promise.resolve(window.__cmAppInitPromise).then(function () {
+                                if (typeof RoleSets !== 'undefined' && typeof RoleSets.clearCache === 'function') {
+                                    if (payload.filename) {
+                                        RoleSets.clearCache(payload.filename.replace(/\.(js|json)$/i, ''));
+                                    } else {
+                                        RoleSets.clearCache();
+                                    }
                                 }
-                            }
-                            var modal = document.getElementById('cms-settings-modal');
-                            if (modal && modal.style.display !== 'none' && typeof populateRoleSetSelector === 'function') {
-                                populateRoleSetSelector();
-                            }
-                            if (typeof applyRoleSetForClass === 'function' && typeof selectedGroupName !== 'undefined' && selectedGroupName) {
-                                applyRoleSetForClass(selectedGroupName).then(function () {
-                                    if (typeof renderRolesLibraryInSettings === 'function' && modal && modal.style.display !== 'none') {
-                                        renderRolesLibraryInSettings();
-                                    }
-                                    if (typeof renderRolesLibrary === 'function') {
-                                        var rolesModal = document.getElementById('roles-modal');
-                                        if (rolesModal && rolesModal.style.display !== 'none') renderRolesLibrary();
-                                    }
-                                    if (typeof renderRoster === 'function') renderRoster();
-                                });
-                            }
+                                var modal = document.getElementById('cms-settings-modal');
+                                if (modal && modal.style.display !== 'none' && typeof populateRoleSetSelector === 'function') {
+                                    populateRoleSetSelector();
+                                }
+                                if (typeof applyRoleSetForClass === 'function' && typeof selectedGroupName !== 'undefined' && selectedGroupName) {
+                                    applyRoleSetForClass(selectedGroupName).then(function () {
+                                        if (typeof renderRolesLibraryInSettings === 'function' && modal && modal.style.display !== 'none') {
+                                            renderRolesLibraryInSettings();
+                                        }
+                                        if (typeof renderRolesLibrary === 'function') {
+                                            var rolesModal = document.getElementById('roles-modal');
+                                            if (rolesModal && rolesModal.style.display !== 'none') renderRolesLibrary();
+                                        }
+                                        if (typeof renderRoster === 'function') renderRoster();
+                                    });
+                                }
+                            });
                         }
                     };
                 } catch (_) {}
             }
 
-            // Initialize runner
-            window.addEventListener('DOMContentLoaded', function () {
-                setTimeout(function () { CmsLessonRunner.init(); }, 400);
-            });
+            // Initialize runner once app initialization finishes
+            if (document.readyState === 'loading') {
+                window.addEventListener('DOMContentLoaded', function () {
+                    CmsLessonRunner.init();
+                }, { once: true });
+            } else {
+                CmsLessonRunner.init();
+            }
         })();

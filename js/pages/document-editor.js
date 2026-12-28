@@ -2304,7 +2304,9 @@ document.addEventListener('DOMContentLoaded', function () {
   try {
     if (!localStorage.getItem('cmt-tour-seen-document-editor')) {
       localStorage.setItem('cmt-tour-seen-document-editor', '1');
-      setTimeout(startDeTutorial, 700);
+      Promise.resolve(window.__deBootPromise).catch(function () {}).then(function () {
+        if (typeof startDeTutorial === 'function') startDeTutorial();
+      });
     }
   } catch (e) {}
 });

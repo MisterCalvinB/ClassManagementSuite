@@ -37,8 +37,10 @@
 
     window.onload = async () => {
       await Promise.resolve(window.__boardUserBootstrapPromise).catch(function () { });
-      // Refresh class groups from user data target in case files changed during runtime.
-      if (window.Desktop && typeof Desktop.readText === 'function') {
+      // Reuse bootstrapped class groups; only fall back to reading if missing.
+      const _hasClassGroups = (window.CLASS_GROUPS && Object.keys(window.CLASS_GROUPS).length > 0)
+        || (window.CLASS_GROUPS_META && Object.keys(window.CLASS_GROUPS_META).length > 0);
+      if (!_hasClassGroups && window.Desktop && typeof Desktop.readText === 'function') {
         try {
           const gr = await Desktop.readText('user', 'class-groups.js');
           if (gr?.ok && gr.content) {
@@ -90,38 +92,42 @@
       if (typeof window.historyInit === 'function') window.historyInit();
       if (typeof window.initClassGroupSelector === 'function') window.initClassGroupSelector();
       if (typeof window.bpUpdateBtn === 'function') window.bpUpdateBtn();
-      if (typeof window.initBoardSessionAutosave === 'function') window.initBoardSessionAutosave();
-      if (typeof window.boardConsumePendingOpenRequestFromQuery === 'function') await window.boardConsumePendingOpenRequestFromQuery();
-      const _initBrd = document.getElementById('constellation-board');
-      if (_initBrd) {
-        const _pIdx = (typeof conCurrentPageIndex === 'number') ? conCurrentPageIndex : 0;
-        const _initSnapH = (typeof conPageSnapshots !== 'undefined' && conPageSnapshots[_pIdx]?.boardHeight)
-          || (() => {
-            try {
-              const s = sessionStorage.getItem('cmt-board-expanded-height-' + _pIdx) || sessionStorage.getItem('cmt-board-expanded-height');
-              const v = parseInt(s, 10);
-              return (!isNaN(v) && v > 0) ? v : null;
-            } catch (_) { return null; }
-          })();
-        if (_initSnapH && _initSnapH > 0) {
-          if (typeof window.conSetBoardVirtualHeight === 'function') {
-            window.conSetBoardVirtualHeight(_initSnapH);
-          } else {
-            _initBrd.style.height = _initSnapH + 'px';
-          }
-          if (conPageSnapshots && conPageSnapshots[_pIdx]) {
-            conPageSnapshots[_pIdx].boardHeight = _initSnapH;
+      try {
+        if (typeof window.boardConsumePendingOpenRequestFromQuery === 'function') {
+          await window.boardConsumePendingOpenRequestFromQuery();
+        }
+      } catch (err) {
+        console.warn('[board] open request failed:', err);
+      } finally {
+        const _initBrd = document.getElementById('constellation-board');
+        if (_initBrd) {
+          const _pIdx = (typeof conCurrentPageIndex === 'number') ? conCurrentPageIndex : 0;
+          const _initSnapH = (typeof conPageSnapshots !== 'undefined' && conPageSnapshots[_pIdx]?.boardHeight)
+            || (() => {
+              try {
+                const s = sessionStorage.getItem('cmt-board-expanded-height-' + _pIdx) || sessionStorage.getItem('cmt-board-expanded-height');
+                const v = parseInt(s, 10);
+                return (!isNaN(v) && v > 0) ? v : null;
+              } catch (_) { return null; }
+            })();
+          if (_initSnapH && _initSnapH > 0) {
+            if (typeof window.conSetBoardVirtualHeight === 'function') {
+              window.conSetBoardVirtualHeight(_initSnapH);
+            } else {
+              _initBrd.style.height = _initSnapH + 'px';
+            }
+            if (conPageSnapshots && conPageSnapshots[_pIdx]) {
+              conPageSnapshots[_pIdx].boardHeight = _initSnapH;
+            }
           }
         }
-      }
-      // Set timestamp title on fresh load if no title was restored
-      const _initTitleInput = document.getElementById('con-title-input');
-      if (_initTitleInput && !_initTitleInput.value.trim()) {
-        const _initTs = (typeof conMakeTimestampTitle === 'function' ? conMakeTimestampTitle() : (typeof window.conMakeTimestampTitle === 'function' ? window.conMakeTimestampTitle() : ''));
-        _initTitleInput.value = _initTs;
-        if (window.conSetTitle) window.conSetTitle(_initTs);
-      }
-      setTimeout(() => {
+        // Set timestamp title on fresh load if no title was restored
+        const _initTitleInput = document.getElementById('con-title-input');
+        if (_initTitleInput && !_initTitleInput.value.trim()) {
+          const _initTs = (typeof conMakeTimestampTitle === 'function' ? conMakeTimestampTitle() : (typeof window.conMakeTimestampTitle === 'function' ? window.conMakeTimestampTitle() : ''));
+          _initTitleInput.value = _initTs;
+          if (window.conSetTitle) window.conSetTitle(_initTs);
+        }
         if (typeof boardSetAutosaveFingerprint === 'function' && typeof conBuildSessionData === 'function') {
           boardSetAutosaveFingerprint('constellation', conBuildSessionData());
         }
@@ -129,7 +135,8 @@
         window._boardIsDirty = false;
         if (typeof _boardInitComplete !== 'undefined') _boardInitComplete = true;
         window._boardInitComplete = true;
-      }, 250);
+        if (typeof window.initBoardSessionAutosave === 'function') window.initBoardSessionAutosave();
+      }
       setTimeout(() => {
         if (typeof populateAllThemeMenus === 'function') populateAllThemeMenus();
         else if (typeof window.populateAllThemeMenus === 'function') window.populateAllThemeMenus();

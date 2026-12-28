@@ -363,6 +363,19 @@
     }
 
     // ── Initialization ────────────────────────────────────────────────
+    let _initialized = false;
+    let _cpDataRefreshing = false;
+    let _cpDataRefreshPending = false;
+
+    function _maybeStartCpTutorial() {
+      try {
+        if (!localStorage.getItem('cmt-tour-seen-competence-portfolio')) {
+          localStorage.setItem('cmt-tour-seen-competence-portfolio', '1');
+          startCpTutorial();
+        }
+      } catch (e) {}
+    }
+
     document.addEventListener('DOMContentLoaded', async function () {
       if (typeof applyTranslations === 'function') applyTranslations();
       cpUpdateDetailToggleUI();
@@ -393,11 +406,25 @@
         await cpApplyClassPrefilters(_activeClassId);
       }
       await cpRefreshPortfolio();
+      _initialized = true;
+      _maybeStartCpTutorial();
 
       if (window.Desktop && typeof Desktop.onDataChanged === 'function') {
         Desktop.onDataChanged(async function () {
-          await cpLoadClasses(_activeClassId);
-          await cpRefreshPortfolio();
+          if (_cpDataRefreshing) {
+            _cpDataRefreshPending = true;
+            return;
+          }
+          _cpDataRefreshing = true;
+          try {
+            do {
+              _cpDataRefreshPending = false;
+              await cpLoadClasses(_activeClassId);
+              await cpRefreshPortfolio();
+            } while (_cpDataRefreshPending);
+          } finally {
+            _cpDataRefreshing = false;
+          }
         });
       }
     });
@@ -1597,27 +1624,19 @@
       });
     }
     window.startCpTutorial = startCpTutorial;
-    document.addEventListener('DOMContentLoaded', function () {
-      try {
-        if (!localStorage.getItem('cmt-tour-seen-competence-portfolio')) {
-          localStorage.setItem('cmt-tour-seen-competence-portfolio', '1');
-          setTimeout(startCpTutorial, 600);
-        }
-      } catch (e) {}
-    });
   </script>
 <script>
   document.addEventListener('DOMContentLoaded', function () {
     (function () {
       var el = document.querySelector('[data-ev-1]');
       if (!el) return;
-      var handler = function (event) { cpOnClassChange(this.value) };
+      var handler = function (event) { if (!_initialized) return; cpOnClassChange(this.value) };
       el.addEventListener('change', handler);
     })();
     (function () {
       var el = document.querySelector('[data-ev-2]');
       if (!el) return;
-      var handler = function (event) { cpOpenGroupEditor() };
+      var handler = function (event) { if (!_initialized) return; cpOpenGroupEditor() };
       el.addEventListener('click', handler);
     })();
     (function () {
@@ -1629,25 +1648,25 @@
     (function () {
       var el = document.querySelector('[data-ev-4]');
       if (!el) return;
-      var handler = function (event) { cpRefreshPortfolio() };
+      var handler = function (event) { if (!_initialized) return; cpRefreshPortfolio() };
       el.addEventListener('click', handler);
     })();
     (function () {
       var el = document.querySelector('[data-ev-5]');
       if (!el) return;
-      var handler = function (event) { cpExportCsv() };
+      var handler = function (event) { if (!_initialized) return; cpExportCsv() };
       el.addEventListener('click', handler);
     })();
     (function () {
       var el = document.querySelector('[data-ev-6]');
       if (!el) return;
-      var handler = function (event) { cpPrintReport() };
+      var handler = function (event) { if (!_initialized) return; cpPrintReport() };
       el.addEventListener('click', handler);
     })();
     (function () {
       var el = document.querySelector('[data-ev-7]');
       if (!el) return;
-      var handler = function (event) { cpScheduleFilter() };
+      var handler = function (event) { if (!_initialized) return; cpScheduleFilter() };
       el.addEventListener('input', handler);
     })();
     (function () {

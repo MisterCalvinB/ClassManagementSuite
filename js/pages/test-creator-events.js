@@ -257,30 +257,6 @@
       el.addEventListener('click', handler);
     })();
     (function () {
-      var el = document.querySelector('[data-tcev-42]');
-      if (!el) return;
-      var handler = function (event) { tcDirectExport('html') };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-tcev-43]');
-      if (!el) return;
-      var handler = function (event) { tcDirectExport('docx') };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-tcev-44]');
-      if (!el) return;
-      var handler = function (event) { tcDirectExport('odt') };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-tcev-45]');
-      if (!el) return;
-      var handler = function (event) { tcDirectExport('md') };
-      el.addEventListener('click', handler);
-    })();
-    (function () {
       var el = document.querySelector('[data-tcev-46]');
       if (!el) return;
       var handler = function (event) { tcExportToDocumentEditor() };

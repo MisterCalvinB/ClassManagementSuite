@@ -2019,10 +2019,10 @@
     return Object.values(studentRoster).find(s => _nameKey(s.firstName, s.lastName) === key) || null;
   }
 
-  async function loadStudentRoster() {
+  async function loadStudentRoster(prefetchedResult) {
     if (!window.Desktop || !Desktop.isElectron() || typeof Desktop.readText !== 'function') return false;
     try {
-      const r = await Desktop.readText(GROUPS_FILE_TARGET, STUDENTS_FILE);
+      const r = prefetchedResult !== undefined ? prefetchedResult : await Desktop.readText(GROUPS_FILE_TARGET, STUDENTS_FILE);
       if (r?.ok && r.content) {
         const fn = new Function(r.content + '; return typeof STUDENTS_ROSTER !== "undefined" ? STUDENTS_ROSTER : [];');
         const arr = fn();
@@ -2214,9 +2214,17 @@
     if (window.Desktop && Desktop.isElectron() && typeof Desktop.migrateClassUuids === 'function') {
       try { await Desktop.migrateClassUuids(); } catch (_) {}
     }
+    let prefetchedRosterResult = undefined;
+    let prefetchedPlannerResult = undefined;
     if (window.Desktop && Desktop.isElectron() && typeof Desktop.readText === 'function') {
       try {
-        const result = await Desktop.readText(GROUPS_FILE_TARGET, GROUPS_FILE_NAME);
+        const [result, rosterRes, plannerRes] = await Promise.all([
+          Desktop.readText(GROUPS_FILE_TARGET, GROUPS_FILE_NAME),
+          Desktop.readText(GROUPS_FILE_TARGET, STUDENTS_FILE).catch(() => null),
+          Desktop.readText('user', 'planner-config.js').catch(() => null)
+        ]);
+        prefetchedRosterResult = rosterRes;
+        prefetchedPlannerResult = plannerRes;
         if (result && result.ok && result.content) {
           try {
             const fn = new Function(
@@ -2255,7 +2263,7 @@
     }
 
     // Load student roster, or migrate if students.js doesn't exist yet
-    const rosterLoaded = await loadStudentRoster();
+    const rosterLoaded = await loadStudentRoster(prefetchedRosterResult);
     if (!rosterLoaded) {
       // Check if any group has old-format students (objects or string arrays) that need migration
       const needsMigration = Object.values(rawMeta).some(meta =>
@@ -2267,7 +2275,7 @@
 
     renderGroupsList();
     checkEndOfSemesterPrompt();
-    loadPlannerConfig(); // non-blocking, populates _plannerSemesters for the sync button
+    loadPlannerConfig(prefetchedPlannerResult); // non-blocking, populates _plannerSemesters for the sync button
   }
 
   function _applyYearValidStyle(el) {
@@ -2363,12 +2371,12 @@
   }
 
   // ── Planner config sync ──────────────────────────────────────
-  async function loadPlannerConfig() {
+  async function loadPlannerConfig(prefetchedResult) {
     if (!window.Desktop || !Desktop.isElectron() || typeof Desktop.readText !== 'function') return;
     const ptSection = document.getElementById('ge-planner-terms-section');
     if (ptSection) ptSection.style.display = '';
     try {
-      const result = await Desktop.readText('user', 'planner-config.js');
+      const result = prefetchedResult !== undefined ? prefetchedResult : await Desktop.readText('user', 'planner-config.js');
       if (!result?.ok || !result.content) {
         _plannerCfg = { semesters: [], classes: {}, customFields: [], customTypes: [] };
         renderPlannerTermsList();
@@ -2878,8 +2886,12 @@
   async function _initCompetenceOptionsForGroupEditor() {
     if (typeof CompetenceAggregatorService !== 'undefined') {
       try {
-        _availableCompetenceLevels = await CompetenceAggregatorService.getAvailableYearLevels();
-        _availableCompetenceSubjects = await CompetenceAggregatorService.getAvailableSubjects();
+        const [levels, subjects] = await Promise.all([
+          CompetenceAggregatorService.getAvailableYearLevels(),
+          CompetenceAggregatorService.getAvailableSubjects()
+        ]);
+        _availableCompetenceLevels = levels;
+        _availableCompetenceSubjects = subjects;
         _populateSubjectDatalist();
         _refreshLevelSelects();
       } catch (_) {}
@@ -4341,24 +4353,32 @@
     try {
       const listResult = await Desktop.listByPath('grades', '', { recursive: true, extensions: ['.js'] });
       if (!listResult?.ok || !Array.isArray(listResult.files)) return;
-      for (const cf of listResult.files.filter(f => f.filename === '_class.js')) {
-        try {
-          const res = await Desktop.readByPath('grades', cf.relativePath);
-          if (!res?.content) continue;
-          const sandbox = {};
-          try { new Function('window', res.content)(sandbox); } catch { continue; }
-          const meta = sandbox.GRADE_CLASS || sandbox.GRADE_TEST_DATA;
-          if (!meta || meta.groupId !== groupId) continue;
-          const classDir = cf.relativePath.replace(/[/\\]_class\.js$/, '');
-          await Desktop.deleteByPath('grades', classDir, { recursive: true, force: true }).catch(() => {});
-          if (meta.classId) {
-            const r = await Desktop.readJson('gradeSheet', 'deleted-class-ids-backup.json').catch(() => null);
-            const ids = (r?.ok && Array.isArray(r.data)) ? r.data : [];
-            if (!ids.includes(meta.classId)) {
-              await Desktop.saveJson('gradeSheet', 'deleted-class-ids-backup.json', [...ids, meta.classId]).catch(() => {});
-            }
-          }
-        } catch {}
+      const classFiles = listResult.files.filter(f => f.filename === '_class.js');
+      const readResults = await Promise.all(classFiles.map(cf =>
+        Desktop.readByPath('grades', cf.relativePath).then(res => ({ cf, res })).catch(() => ({ cf, res: null }))
+      ));
+      const matched = [];
+      for (const { cf, res } of readResults) {
+        if (!res?.content) continue;
+        const sandbox = {};
+        try { new Function('window', res.content)(sandbox); } catch { continue; }
+        const meta = sandbox.GRADE_CLASS || sandbox.GRADE_TEST_DATA;
+        if (!meta || meta.groupId !== groupId) continue;
+        matched.push({ cf, meta });
+      }
+      if (!matched.length) return;
+      await Promise.all(matched.map(({ cf }) => {
+        const classDir = cf.relativePath.replace(/[/\\]_class\.js$/, '');
+        return Desktop.deleteByPath('grades', classDir, { recursive: true, force: true }).catch(() => {});
+      }));
+      const newIds = matched.map(m => m.meta.classId).filter(Boolean);
+      if (newIds.length) {
+        const r = await Desktop.readJson('gradeSheet', 'deleted-class-ids-backup.json').catch(() => null);
+        const ids = (r?.ok && Array.isArray(r.data)) ? r.data : [];
+        const merged = Array.from(new Set([...ids, ...newIds]));
+        if (merged.length !== ids.length) {
+          await Desktop.saveJson('gradeSheet', 'deleted-class-ids-backup.json', merged).catch(() => {});
+        }
       }
     } catch {}
   }
@@ -4472,22 +4492,30 @@
       const listResult = await Desktop.listByPath('grades', '', { recursive: true, extensions: ['.js'] });
       if (!listResult?.ok || !Array.isArray(listResult.files)) return;
       const classFiles = listResult.files.filter(f => f.filename === '_class.js');
+      const loaded = await Promise.all(classFiles.map(cf =>
+        Desktop.readByPath('grades', cf.relativePath)
+          .then(res => ({ cf, content: res?.content || '', dirty: false }))
+          .catch(() => ({ cf, content: '', dirty: false }))
+      ));
       for (const { oldName, newName } of renames) {
-        for (const cf of classFiles) {
-          const res = await Desktop.readByPath('grades', cf.relativePath);
-          if (!res?.content) continue;
-          const match = res.content.match(/"className"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+        for (const entry of loaded) {
+          if (!entry.content) continue;
+          const match = entry.content.match(/"className"\s*:\s*"((?:[^"\\]|\\.)*)"/);
           if (!match || match[1] !== oldName) continue;
-          const updated = res.content.replace(
+          entry.content = entry.content.replace(
             /"className"\s*:\s*"(?:[^"\\]|\\.)*"/,
             `"className": ${JSON.stringify(newName)}`
           );
-          const parts = cf.relativePath.split('/');
-          const subdir = parts.length > 1 ? parts.slice(0, -1).join('/') : undefined;
-          await Desktop.saveText('grades', '_class.js', updated, subdir);
+          entry.dirty = true;
           break;
         }
       }
+      const writes = loaded.filter(e => e.dirty).map(entry => {
+        const parts = entry.cf.relativePath.split('/');
+        const subdir = parts.length > 1 ? parts.slice(0, -1).join('/') : undefined;
+        return Desktop.saveText('grades', '_class.js', entry.content, subdir);
+      });
+      if (writes.length) await Promise.all(writes);
     } catch (e) {
       console.warn('syncGradeSheetRenames failed:', e);
     }
@@ -5590,18 +5618,13 @@
   }
 
   // ── Init ─────────────────────────────────────────────────────
-  document.addEventListener('DOMContentLoaded', function () {
+  document.addEventListener('DOMContentLoaded', async function () {
     initHamburger();
     if (typeof applyTranslations === 'function') applyTranslations();
-    loadGroups();
-    _initCompetenceOptionsForGroupEditor();
-    try {
-      var tourKey = 'cmt_tour_seen_group_editor';
-      if (!localStorage.getItem(tourKey)) {
-        localStorage.setItem(tourKey, '1');
-        setTimeout(function () { startGeTutorial(); }, 600);
-      }
-    } catch (e) {}
+    await Promise.all([
+      loadGroups(),
+      _initCompetenceOptionsForGroupEditor()
+    ]);
     if (window.Desktop && typeof Desktop.onDataChanged === 'function') {
       window._cmtHotReload = function () { return loadGroups(); };
       Desktop.onDataChanged(function (data) {
@@ -5610,6 +5633,13 @@
         }
       });
     }
+    try {
+      var tourKey = 'cmt_tour_seen_group_editor';
+      if (!localStorage.getItem(tourKey)) {
+        localStorage.setItem(tourKey, '1');
+        startGeTutorial();
+      }
+    } catch (e) {}
   });
 </script>
   <script src="../js/pages/group-editor-events.js"></script>

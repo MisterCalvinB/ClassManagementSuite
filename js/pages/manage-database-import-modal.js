@@ -5,7 +5,6 @@
     wordbanks: 'wordbank',
     quotebanks: 'quote',
     dictations: 'dictation',
-    grammarbanks: 'grammar',
     gapfillbanks: 'gapfill',
     errorbanks: 'error',
     sentencebanks: 'sentence',
@@ -153,7 +152,9 @@
     bindImportModalEvents();
     var params = new URLSearchParams(window.location.search);
     if (params.get('openDocWizard') === '1') {
-      setTimeout(launchDocumentWordbankWizard, 150);
+      Promise.resolve(window.__mdbReadyPromise || window.__mdbBootstrapPromise).catch(function () {}).then(function () {
+        launchDocumentWordbankWizard();
+      });
     }
   });
 

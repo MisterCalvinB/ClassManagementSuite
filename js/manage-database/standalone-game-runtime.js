@@ -335,9 +335,6 @@
           (r.parts || []).forEach(function (p, idx) {
             card.appendChild(el('p', '', (idx + 1) + '. ' + p));
           });
-        } else if (activeBank === 'grammarbanks') {
-          card.appendChild(el('h4', '', r.topic || r.category || 'Grammar'));
-          if (r.common_mistake) card.appendChild(el('p', '', r.common_mistake));
         } else if (activeBank === 'quotebanks') {
           card.appendChild(el('h4', '', '"' + r.quote + '"'));
           if (r.author) card.appendChild(el('p', '', '- ' + r.author));

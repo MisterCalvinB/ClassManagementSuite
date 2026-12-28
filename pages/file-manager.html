@@ -516,12 +516,14 @@ var showVersions = false;
    TAB SWITCHING
    ════════════════════════════════════════════ */
 
+var recentFirstLoad = false;
 var browseFirstLoad = false;
 var archiveFirstLoad = false;
 
 function switchFmTab(tab) {
   document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.toggle('active', b.dataset.tab === tab); });
   document.querySelectorAll('.tab-panel').forEach(function(p) { p.classList.toggle('active', p.id === 'tab-' + tab); });
+  if (tab === 'recent' && !recentFirstLoad) { recentFirstLoad = true; loadRecent(); }
   if (tab === 'browse' && !browseFirstLoad) { browseFirstLoad = true; loadBrowse(); }
   if (tab === 'tags') { loadTagsTab(); }
   if (tab === 'dossiers') { if (typeof window.loadDossiersTab === 'function') window.loadDossiersTab(false); }
@@ -870,6 +872,17 @@ async function rfFilterOutTemplateSessions(files) {
   return list.filter(function(f) {
     return !rfIsTemplateType(rfSessionTypeCache.get(rfSessionCacheKey(f)));
   });
+}
+
+function fmSplitSessionsByArchive(sessions) {
+  var active = [];
+  var archived = [];
+  sessions.forEach(function(f) {
+    var rel = normPath(f.relativePath || f.filename || '');
+    if (rel.split('/').indexOf('archived') === -1) active.push(f);
+    else archived.push(f);
+  });
+  return { active: active, archived: archived };
 }
 
 function fmIsMindmapSessionFile(file) {
@@ -1466,18 +1479,19 @@ async function loadRecent() {
   var d = results[1];
   var e = results[2];
 
+  var pendingAllSessions = null;
   if (r && r.ok && Array.isArray(r.files)) {
     var validFiles = fmDeduplicateMindmapFiles(r.files);
-    var allSessions = validFiles.map(function(f) { return Object.assign({}, f, { target:'mindmaps' }); });
-    allSessions = await rfFilterOutTemplateSessions(allSessions);
-    rfSessions = allSessions.filter(function(f) {
-      var rel = normPath(f.relativePath || f.filename || '');
-      return rel.split('/').indexOf('archived') === -1;
+    pendingAllSessions = validFiles.map(function(f) { return Object.assign({}, f, { target:'mindmaps' }); });
+    // Filter out any already-cached template sessions immediately and render without blocking.
+    var initialSessions = pendingAllSessions.filter(function(f) {
+      var key = rfSessionCacheKey(f);
+      if (!rfSessionTypeCache.has(key)) return true;
+      return !rfIsTemplateType(rfSessionTypeCache.get(key));
     });
-    rfArchivedSessions = allSessions.filter(function(f) {
-      var rel = normPath(f.relativePath || f.filename || '');
-      return rel.split('/').indexOf('archived') !== -1;
-    });
+    var splitInit = fmSplitSessionsByArchive(initialSessions);
+    rfSessions = splitInit.active;
+    rfArchivedSessions = splitInit.archived;
   }
 
   if (d && d.ok && Array.isArray(d.files)) {
@@ -1505,6 +1519,17 @@ async function loadRecent() {
   }
 
   rfRender();
+
+  if (pendingAllSessions && pendingAllSessions.length > 0) {
+    var prevCount = rfSessions.length + rfArchivedSessions.length;
+    var filteredSessions = await rfFilterOutTemplateSessions(pendingAllSessions);
+    var splitDone = fmSplitSessionsByArchive(filteredSessions);
+    rfSessions = splitDone.active;
+    rfArchivedSessions = splitDone.archived;
+    if ((rfSessions.length + rfArchivedSessions.length) !== prevCount) {
+      rfRender();
+    }
+  }
 }
 
 /* ════════════════════════════════════════════
@@ -2866,32 +2891,46 @@ async function loadBrowse(options) {
     return;
   }
 
+  var cgrPromise = ((browseTarget === 'groupParticipation' || browseTarget === 'user') && typeof Desktop.readByPath === 'function')
+    ? Desktop.readByPath('user', 'class-groups.js').catch(function() { return null; })
+    : Promise.resolve(null);
+
+  var exportRootsPromise = fmRefreshExportRoots().catch(function() { return []; });
+  var cgr = null;
+
   try {
-    await fmRefreshExportRoots();
+    var listPromise;
     if (browseTarget === 'docEditor') {
-      var merged = [];
       var docTargets = [
         { target: 'docEditorDocs', label: 'Documents' },
         { target: 'docEditorStylesheets', label: 'CSS' },
         { target: 'docEditorTemplates', label: 'Templates' }
       ];
-      for (var i = 0; i < docTargets.length; i++) {
-        var t = docTargets[i];
-        var r = await Desktop.listByPath(t.target, '', { extensions:[], recursive:true, includeDirectories:true });
-        var files = (r && r.ok && Array.isArray(r.files)) ? r.files : [];
-        files.forEach(function(f) {
-          merged.push(Object.assign({}, f, {
-            target: t.target,
-            _docKindLabel: t.label,
-            _browseRel: normPath(t.label + '/' + (f.relativePath || f.filename || ''))
-          }));
+      listPromise = Promise.all(docTargets.map(function(t) {
+        return Desktop.listByPath(t.target, '', { extensions:[], recursive:true, includeDirectories:true })
+          .then(function(r) { return { t: t, r: r }; });
+      })).then(function(results) {
+        var merged = [];
+        results.forEach(function(item) {
+          var files = (item.r && item.r.ok && Array.isArray(item.r.files)) ? item.r.files : [];
+          files.forEach(function(f) {
+            merged.push(Object.assign({}, f, {
+              target: item.t.target,
+              _docKindLabel: item.t.label,
+              _browseRel: normPath(item.t.label + '/' + (f.relativePath || f.filename || ''))
+            }));
+          });
         });
-      }
-      browseAllFiles = merged;
+        return merged;
+      });
     } else {
-      var res = await Desktop.listByPath(browseTarget, '', { extensions:[], recursive:true, includeDirectories:true });
-      browseAllFiles = (res && res.ok && Array.isArray(res.files)) ? res.files : [];
+      listPromise = Desktop.listByPath(browseTarget, '', { extensions:[], recursive:true, includeDirectories:true })
+        .then(function(res) { return (res && res.ok && Array.isArray(res.files)) ? res.files : []; });
     }
+
+    var bootBrowseResults = await Promise.all([exportRootsPromise, listPromise, cgrPromise]);
+    browseAllFiles = bootBrowseResults[1];
+    cgr = bootBrowseResults[2];
 
     if (browseTarget === 'mindmaps' || browseTarget === 'user') {
       await fmPrimeBrowseSessionTypes(browseAllFiles);
@@ -2926,19 +2965,14 @@ async function loadBrowse(options) {
       } catch(e) {}
     }));
   }
-  if ((browseTarget === 'groupParticipation' || browseTarget === 'user') && typeof Desktop.readByPath === 'function') {
+  if (cgr && cgr.content) {
     try {
-      var cgr = await Desktop.readByPath('user', 'class-groups.js');
-      if (cgr && cgr.content) {
-        try {
-          var cgFn = new Function(cgr.content + '; return (typeof CLASS_GROUPS_DATA !== "undefined") ? CLASS_GROUPS_DATA.classGroupsMeta : null;');
-          var cgMeta = cgFn();
-          if (cgMeta && typeof cgMeta === 'object') {
-            Object.keys(cgMeta).forEach(function(id) {
-              if (cgMeta[id] && cgMeta[id].name) groupClassNames[id] = cgMeta[id].name;
-            });
-          }
-        } catch(e) {}
+      var cgFn = new Function(cgr.content + '; return (typeof CLASS_GROUPS_DATA !== "undefined") ? CLASS_GROUPS_DATA.classGroupsMeta : null;');
+      var cgMeta = cgFn();
+      if (cgMeta && typeof cgMeta === 'object') {
+        Object.keys(cgMeta).forEach(function(id) {
+          if (cgMeta[id] && cgMeta[id].name) groupClassNames[id] = cgMeta[id].name;
+        });
       }
     } catch(e) {}
   }
@@ -3217,45 +3251,7 @@ document.addEventListener('keydown', function(ev) {
    INIT
    ════════════════════════════════════════════ */
 
-document.addEventListener('DOMContentLoaded', function() {
-  initHamburger();
-  if (typeof applyTranslations === 'function') applyTranslations();
-  window._cmtApplyNavBrand();
-  loadRecent();
-
-  // Check if we have openTarget and openRelPath in URL query parameters
-  var urlParams = new URLSearchParams(window.location.search);
-  var openTarget = urlParams.get('openTarget');
-  var openRelPath = urlParams.get('openRelPath');
-  
-  if (openTarget) {
-    // Dynamically add target to browseTarget dropdown if not exists
-    var select = document.getElementById('browseTarget');
-    if (select) {
-      if (!Array.from(select.options).some(function(o) { return o.value === openTarget; })) {
-        var opt = document.createElement('option');
-        opt.value = openTarget;
-        opt.textContent = TARGET_LABELS[openTarget] || openTarget;
-        select.appendChild(opt);
-      }
-      select.value = openTarget;
-    }
-    browseTarget = openTarget;
-    browsePath = openRelPath || '';
-    browseFirstLoad = true;
-    
-    // Switch to browse tab
-    var browseBtn = document.querySelector('.tab-btn[data-tab="browse"]');
-    if (browseBtn) {
-      document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
-      document.querySelectorAll('.tab-panel').forEach(function(p) { p.classList.remove('active'); });
-      browseBtn.classList.add('active');
-      document.getElementById('tab-browse').classList.add('active');
-    }
-    
-    loadBrowse({ preservePath: true });
-  }
-});
+// Unified boot is orchestrated once at the bottom of the page.
 </script>
 
 <!-- Context menu -->
@@ -3999,8 +3995,8 @@ function openFmShortcuts() {
     list.replaceChildren(frag);
   }
 
-  // Setup tab toolbar controls
-  document.addEventListener('DOMContentLoaded', function() {
+  // Setup tab toolbar controls (called from unified boot)
+  window._fmInitTagsTabControls = function() {
     var catBtns = document.querySelectorAll('.fm-cat-btn');
     catBtns.forEach(function(btn) {
       btn.addEventListener('click', function() {
@@ -4036,11 +4032,7 @@ function openFmShortcuts() {
       }
     });
 
-    var urlTab = new URLSearchParams(window.location.search).get('tab');
-    if (urlTab && ['recent', 'browse', 'tags', 'dossiers', 'archive'].includes(urlTab)) {
-      switchFmTab(urlTab);
-    }
-  });
+  };
 
   /* ════════════════════════════════════════════
      ARCHIVING & YEAR-END ROLLOVER LOGIC
@@ -5015,12 +5007,7 @@ function openFmShortcuts() {
     container.replaceChildren(frag);
   }
 
-  // Bind controls on script load
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', window.initDossiersTabControls);
-  } else {
-    window.initDossiersTabControls();
-  }
+  // Controls are bound once during unified page boot.
 })();
 </script>
 <script>
@@ -5047,7 +5034,13 @@ function openFmShortcuts() {
     });
   }
   window.startFmTutorial = startFmTutorial;
-  document.addEventListener('DOMContentLoaded', function () {
+  document.addEventListener('DOMContentLoaded', async function () {
+    initHamburger();
+    if (typeof applyTranslations === 'function') applyTranslations();
+    if (typeof window._cmtApplyNavBrand === 'function') window._cmtApplyNavBrand();
+    if (typeof window._fmInitTagsTabControls === 'function') window._fmInitTagsTabControls();
+    if (typeof window.initDossiersTabControls === 'function') window.initDossiersTabControls();
+
     var on = function (id, fn) {
       var el = document.getElementById(id);
       if (el) el.addEventListener('click', fn);
@@ -5067,31 +5060,71 @@ function openFmShortcuts() {
         if (typeof onWizardScopeChange === 'function') onWizardScopeChange(radio.value);
       });
     });
+
+    // Resolve initial tab BEFORE loading data so we only load the active tab.
+    var urlParams = new URLSearchParams(window.location.search);
+    var openTarget = urlParams.get('openTarget');
+    var openRelPath = urlParams.get('openRelPath');
+    var urlTab = urlParams.get('tab');
+    var qsStudentId = urlParams.get('studentId') || urlParams.get('student') || '';
+    var qsStudentName = urlParams.get('studentName') || '';
+    var qsClassId = urlParams.get('classId') || urlParams.get('class') || '';
+    var qsClassName = urlParams.get('className') || '';
+    var qsDossier = null;
     try {
-      var dosParams = new URLSearchParams(window.location.search);
-      var qsStudentId = dosParams.get('studentId') || dosParams.get('student') || '';
-      var qsStudentName = dosParams.get('studentName') || '';
-      var qsClassId = dosParams.get('classId') || dosParams.get('class') || '';
-      var qsClassName = dosParams.get('className') || '';
-      var qsDossier = localStorage.getItem('cmt-qs-target-dossier');
-      if (qsDossier !== null) {
-        localStorage.removeItem('cmt-qs-target-dossier');
-      }
-      if (qsStudentId || qsStudentName || qsClassId || qsClassName || qsDossier !== null) {
-        window._fmPendingDossierTarget = {
-          studentId: qsStudentId,
-          studentName: qsStudentName,
-          classId: qsClassId,
-          className: qsClassName,
-          fallbackQuery: qsDossier || ''
-        };
-        switchFmTab('dossiers');
-      }
+      qsDossier = localStorage.getItem('cmt-qs-target-dossier');
+      if (qsDossier !== null) localStorage.removeItem('cmt-qs-target-dossier');
     } catch (e) {}
+
+    var initialLoadPromise = Promise.resolve();
+    if (openTarget) {
+      var select = document.getElementById('browseTarget');
+      if (select) {
+        if (!Array.from(select.options).some(function(o) { return o.value === openTarget; })) {
+          var opt = document.createElement('option');
+          opt.value = openTarget;
+          opt.textContent = TARGET_LABELS[openTarget] || openTarget;
+          select.appendChild(opt);
+        }
+        select.value = openTarget;
+      }
+      browseTarget = openTarget;
+      browsePath = openRelPath || '';
+      browseFirstLoad = true;
+      document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.toggle('active', b.dataset.tab === 'browse'); });
+      document.querySelectorAll('.tab-panel').forEach(function(p) { p.classList.toggle('active', p.id === 'tab-browse'); });
+      initialLoadPromise = loadBrowse({ preservePath: true });
+    } else if (qsStudentId || qsStudentName || qsClassId || qsClassName || qsDossier !== null) {
+      window._fmPendingDossierTarget = {
+        studentId: qsStudentId,
+        studentName: qsStudentName,
+        classId: qsClassId,
+        className: qsClassName,
+        fallbackQuery: qsDossier || ''
+      };
+      document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.toggle('active', b.dataset.tab === 'dossiers'); });
+      document.querySelectorAll('.tab-panel').forEach(function(p) { p.classList.toggle('active', p.id === 'tab-dossiers'); });
+      if (typeof window.loadDossiersTab === 'function') {
+        initialLoadPromise = Promise.resolve(window.loadDossiersTab(false));
+      }
+    } else if (urlTab && ['recent', 'browse', 'tags', 'dossiers', 'archive', 'health'].indexOf(urlTab) !== -1) {
+      if (urlTab === 'recent') {
+        recentFirstLoad = true;
+        initialLoadPromise = loadRecent();
+      } else {
+        switchFmTab(urlTab);
+      }
+    } else {
+      recentFirstLoad = true;
+      initialLoadPromise = loadRecent();
+    }
+
+    try { await initialLoadPromise; } catch (e) {}
+
     try {
       if (!localStorage.getItem('cmt-tour-seen-file-manager')) {
         localStorage.setItem('cmt-tour-seen-file-manager', '1');
-        setTimeout(startFmTutorial, 600);
+        startFmTutorial();
       }
     } catch (e) {}
   });

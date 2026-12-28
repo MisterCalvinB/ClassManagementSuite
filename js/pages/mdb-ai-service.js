@@ -391,30 +391,6 @@
         '"level" should be a CEFR level (A1-C2).'
       ]
     },
-    grammarbanks: {
-      title: 'Grammar Rules & Pattern Banks',
-      badge: 'Grammar & Syntax',
-      badgeColor: '#e2c96e',
-      guide: 'Generates explicit grammatical rules with clear structural formulas, common learner pitfalls, contrastive examples, and practice prompts.',
-      topicLabel: 'Grammar Target, Tense, or Syntactic Construction',
-      topicPlaceholder: 'e.g., Third Conditional & Regrets, Relative Clauses, Passive Voice in Journalism...',
-      textLabel: 'Reading Passage Illustrating Specific Grammar Structures',
-      textPlaceholder: 'Paste text containing target structures to extract grammar rules and contextual examples...',
-      focusPlaceholder: 'e.g., Contrast with French/German false friends, emphasize inversion, polite requests...',
-      defaultCount: 3,
-      showCefr: true,
-      defaultCefr: 'B1',
-      presets: [
-        { label: 'Conditionals 2 & 3', val: 'Second vs Third Conditionals (Unreal Past)' },
-        { label: 'Modals of Deduction', val: 'Must have, Might have, Cant have (Past Deduction)' },
-        { label: 'Reported Speech', val: 'Reported Speech & Tense Backshift' },
-        { label: 'Gerund vs Infinitive', val: 'Verbs followed by Gerund vs Infinitive with meaning change' }
-      ],
-      schemaInstructions: [
-        'Each record MUST include: "id", "level", "topic", "category", "common_mistake", "syntax".',
-        '"syntax" must be an object containing at least "formula" (and optional "examples").'
-      ]
-    },
     gapfillbanks: {
       title: 'Cloze & Gap-Fill Sentence Banks',
       badge: 'Cloze & Practice',
@@ -969,7 +945,6 @@
     if (typeKey === 'wordbanks') return 'word';
     if (typeKey === 'quotebanks') return 'quote';
     if (typeKey === 'dictations') return 'title';
-    if (typeKey === 'grammarbanks') return 'topic';
     if (typeKey === 'gapfillbanks') return 'sentence';
     if (typeKey === 'errorbanks') return 'correct';
     if (typeKey === 'sentencebanks') return 'title';
@@ -3706,14 +3681,43 @@
       '  <div id="add-tab-ai-preview-list" class="add-ai-preview-list"></div>',
       '  <div class="add-ai-results-ft">',
       '    <span id="add-tab-ai-selected-summary" class="add-ai-selected-summary">Selected: 0 / 0</span>',
-      '    <button type="button" class="btn btn-primary" id="add-tab-ai-insert-btn" onclick="MdbAi.insertAddModalAiRecords()" style="font-weight:800;background:#6abf8e;font-size:0.82rem;padding:7px 16px;">',
-      '      <img src="../assets/icons/save.svg" class="btn-icon btn-icon-xs" alt="" /> ' + _t('mdbAiBtnInsert', 'Insert into File'),
-      '    </button>',
       '  </div>',
       '</div>'
     ];
 
     container.innerHTML = html.join('\n');
+
+    var fieldsListEl = container.querySelector('#add-tab-ai-fields-list');
+    var persistAddAiFields = function () {
+      if (!fieldsListEl || !prefs || typeof prefs.saveAddModalAiFields !== 'function') return;
+      var checked = [];
+      fieldsListEl.querySelectorAll('input.add-tab-ai-field-cb:checked').forEach(function (cb) {
+        if (cb.value) checked.push(cb.value);
+      });
+      prefs.saveAddModalAiFields(typeKey, checked);
+    };
+    if (fieldsListEl) {
+      fieldsListEl.addEventListener('change', function (ev) {
+        if (ev.target && ev.target.classList && ev.target.classList.contains('add-tab-ai-field-cb')) {
+          persistAddAiFields();
+        }
+      });
+    }
+    var applyAddPreset = function (mode) {
+      if (!fieldsListEl) return;
+      fieldsListEl.querySelectorAll('input.add-tab-ai-field-cb').forEach(function (cb) {
+        if (mode === 'core') cb.checked = coreSet.has(cb.value);
+        else if (mode === 'all') cb.checked = true;
+        else cb.checked = false;
+      });
+      persistAddAiFields();
+    };
+    var coreBtn = container.querySelector('#add-tab-ai-fields-core-btn');
+    if (coreBtn) coreBtn.addEventListener('click', function () { applyAddPreset('core'); });
+    var allBtn = container.querySelector('#add-tab-ai-fields-all-btn');
+    if (allBtn) allBtn.addEventListener('click', function () { applyAddPreset('all'); });
+    var noneBtn = container.querySelector('#add-tab-ai-fields-none-btn');
+    if (noneBtn) noneBtn.addEventListener('click', function () { applyAddPreset('none'); });
   }
 
   var _addModalPendingRecords = [];
@@ -3861,6 +3865,15 @@
     mdbUpdateAddModalSelectedCount();
   }
 
+  function mdbGetAddModalSelectedCount() {
+    var cbs = document.querySelectorAll('#add-tab-ai-preview-list .add-ai-card-cb');
+    var selectedCount = 0;
+    cbs.forEach(function (cb) {
+      if (cb.checked) selectedCount++;
+    });
+    return selectedCount;
+  }
+
   function mdbUpdateAddModalSelectedCount() {
     var cbs = document.querySelectorAll('#add-tab-ai-preview-list .add-ai-card-cb');
     var selectedCount = 0;
@@ -3880,6 +3893,11 @@
     var insertBtn = document.getElementById('add-tab-ai-insert-btn');
     if (insertBtn) {
       insertBtn.disabled = selectedCount === 0;
+    }
+    var aiTabEl = document.getElementById('tab-ai-content');
+    var editSaveBtn = document.getElementById('edit-save-btn');
+    if (editSaveBtn && aiTabEl && !aiTabEl.classList.contains('hidden')) {
+      editSaveBtn.disabled = selectedCount === 0;
     }
   }
 
@@ -3938,38 +3956,6 @@
       window.SlmService.abort();
     }
     _stopTimer(false, 'add-tab-ai-timer-bar', 'add-tab-ai-progress-fill');
-    var fieldsListEl = container.querySelector('#add-tab-ai-fields-list');
-    var persistAddAiFields = function () {
-      if (!fieldsListEl || !prefs || typeof prefs.saveAddModalAiFields !== 'function') return;
-      var checked = [];
-      fieldsListEl.querySelectorAll('input.add-tab-ai-field-cb:checked').forEach(function (cb) {
-        if (cb.value) checked.push(cb.value);
-      });
-      prefs.saveAddModalAiFields(typeKey, checked);
-    };
-    if (fieldsListEl) {
-      fieldsListEl.addEventListener('change', function (ev) {
-        if (ev.target && ev.target.classList && ev.target.classList.contains('add-tab-ai-field-cb')) {
-          persistAddAiFields();
-        }
-      });
-    }
-    var applyAddPreset = function (mode) {
-      if (!fieldsListEl) return;
-      fieldsListEl.querySelectorAll('input.add-tab-ai-field-cb').forEach(function (cb) {
-        if (mode === 'core') cb.checked = coreSet.has(cb.value);
-        else if (mode === 'all') cb.checked = true;
-        else cb.checked = false;
-      });
-      persistAddAiFields();
-    };
-    var coreBtn = container.querySelector('#add-tab-ai-fields-core-btn');
-    if (coreBtn) coreBtn.addEventListener('click', function () { applyAddPreset('core'); });
-    var allBtn = container.querySelector('#add-tab-ai-fields-all-btn');
-    if (allBtn) allBtn.addEventListener('click', function () { applyAddPreset('all'); });
-    var noneBtn = container.querySelector('#add-tab-ai-fields-none-btn');
-    if (noneBtn) noneBtn.addEventListener('click', function () { applyAddPreset('none'); });
-
     _isStudioGenerating = false;
     _addModalPendingRecords = [];
   }
@@ -4125,7 +4111,11 @@
     }
 
     var insertBtn = document.getElementById('add-tab-ai-insert-btn');
+    var editSaveBtn = document.getElementById('edit-save-btn');
+    var aiTabEl = document.getElementById('tab-ai-content');
+    var isAiTabVisible = !!(aiTabEl && !aiTabEl.classList.contains('hidden'));
     if (insertBtn) insertBtn.disabled = true;
+    if (editSaveBtn && isAiTabVisible) editSaveBtn.disabled = true;
 
     try {
       if (targetFile.status === 'pending' && typeof window.loadFileContent === 'function' && window.getTypeDef) {
@@ -4169,6 +4159,9 @@
       }
     } finally {
       if (insertBtn) insertBtn.disabled = false;
+      if (editSaveBtn && isAiTabVisible && window.S && window.S.editMode === 'add') {
+        editSaveBtn.disabled = mdbGetAddModalSelectedCount() === 0;
+      }
     }
   }
 
@@ -4209,6 +4202,7 @@
     renderAddAiTabContent: mdbRenderAddAiTabContent,
     renderAddModalPreview: mdbRenderAddModalPreview,
     addModalSelectAll: mdbAddModalSelectAll,
+    getAddModalSelectedCount: mdbGetAddModalSelectedCount,
     updateAddModalSelectedCount: mdbUpdateAddModalSelectedCount,
     removeAddModalChipItem: mdbRemoveAddModalChipItem,
     addAddModalChipItem: mdbAddAddModalChipItem,

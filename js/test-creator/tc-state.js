@@ -83,29 +83,46 @@ var currentExportFormat = 'pdf';
 var manualVariantMap = {};
 
 // ── Bootstrap Data ───────────────────────────────────────────────────
+var _tcBootDone = false;
+var _tcBootResolve = null;
+window.__tcBootDone = false;
+window.__tcBootPromise = new Promise(function (resolve) {
+  _tcBootResolve = resolve;
+});
+
 window.addEventListener('DOMContentLoaded', async function () {
-  initHamburger();
-  await loadCompetenceDisplayConfig();
-  if (typeof applyTranslations === 'function') {
-    applyTranslations();
-  }
-  populateDropdowns();
-  await tcPopulateThemeDropdowns();
-  await loadInitialData();
-  await tcLoadCustomTestTemplates();
-  await tcLoadCustomHeaderTemplates();
-  await tcLoadAllAvailableSubjects();
-  await tcBootstrapActiveTest();
-  ensureTestStyleAndTheme();
-  renderTestMeta();
-  renderExerciseCards();
-  tcLoadDrawerContent();
-  setupResizer();
-  initMainSplitResizer();
-  setupExerciseDragAndDrop();
-  tcCheckUrlExerciseDeepLink();
-  if (typeof tcUpdateFreezePreviewUI === 'function') {
-    tcUpdateFreezePreviewUI();
+  try {
+    initHamburger();
+    if (typeof applyTranslations === 'function') {
+      applyTranslations();
+    }
+    populateDropdowns();
+    await Promise.all([
+      loadCompetenceDisplayConfig(),
+      tcPopulateThemeDropdowns(),
+      loadInitialData().then(function () { return tcLoadAllAvailableSubjects(); }),
+      tcLoadCustomTestTemplates(),
+      tcLoadCustomHeaderTemplates(),
+      tcBootstrapActiveTest()
+    ]);
+    ensureTestStyleAndTheme();
+    renderTestMeta();
+    renderExerciseCards();
+    tcLoadDrawerContent();
+    setupResizer();
+    initMainSplitResizer();
+    setupExerciseDragAndDrop();
+    tcCheckUrlExerciseDeepLink();
+    if (typeof tcUpdateFreezePreviewUI === 'function') {
+      tcUpdateFreezePreviewUI();
+    }
+  } finally {
+    _tcBootDone = true;
+    window.__tcBootDone = true;
+    if (_tcBootResolve) {
+      _tcBootResolve();
+      _tcBootResolve = null;
+    }
   }
 });
 
@@ -546,71 +563,78 @@ async function loadInitialData() {
 
   var isElec = window.Desktop && (typeof Desktop.isElectron === 'function' ? Desktop.isElectron() : !!Desktop.isElectron);
   if (isElec && typeof Desktop.readText === 'function') {
-    // 1. Load students first for name resolution
-    try {
-      var stRes = await window.Desktop.readText('user', 'students.js');
-      if (stRes && stRes.ok && stRes.content) {
-        var sFn = new Function(stRes.content + '\n;return (typeof STUDENTS_ROSTER !== "undefined" && Array.isArray(STUDENTS_ROSTER)) ? STUDENTS_ROSTER : (typeof STUDENTS !== "undefined" && Array.isArray(STUDENTS) ? STUDENTS : []);');
-        var sList = sFn() || [];
-        sList.forEach(function (st) {
-          if (!st) return;
-          var sId = st.uuid || st.id;
-          if (!sId) return;
-          var sName = st.customName || ((st.firstName || '') + ' ' + (st.lastName || '')).trim() || st.name || sId;
-          allStudentsById[sId] = {
-            id: sId,
-            uuid: sId,
-            firstName: st.firstName || '',
-            lastName: st.lastName || '',
-            customName: st.customName || '',
-            name: sName,
-            fullName: sName,
-            sen: !!st.sen
-          };
-        });
-      }
-    } catch (e) {
-      console.warn('Error reading students.js:', e);
-    }
-
-    // 2. Load class groups
-    try {
-      var cgRes = await window.Desktop.readText('user', 'class-groups.js');
-      if (cgRes && cgRes.ok && cgRes.content) {
-        var fn = new Function(
-          cgRes.content +
-          '\nreturn (typeof CLASS_GROUPS_DATA !== "undefined") ? CLASS_GROUPS_DATA' +
-          ' : { classGroups: (typeof CLASS_GROUPS !== "undefined" ? CLASS_GROUPS : null),' +
-          '     classGroupsMeta: (typeof CLASS_GROUPS_META !== "undefined" ? CLASS_GROUPS_META : null) };'
-        );
-        var parsed = fn();
-        if (parsed) {
-          activeYear = parsed.activeYear || '';
-          if (parsed.classGroupsMeta && typeof parsed.classGroupsMeta === 'object') {
-            rawMeta = parsed.classGroupsMeta;
+    await Promise.all([
+      // 1. Load students first for name resolution
+      (async function () {
+        try {
+          var stRes = await window.Desktop.readText('user', 'students.js');
+          if (stRes && stRes.ok && stRes.content) {
+            var sFn = new Function(stRes.content + '\n;return (typeof STUDENTS_ROSTER !== "undefined" && Array.isArray(STUDENTS_ROSTER)) ? STUDENTS_ROSTER : (typeof STUDENTS !== "undefined" && Array.isArray(STUDENTS) ? STUDENTS : []);');
+            var sList = sFn() || [];
+            sList.forEach(function (st) {
+              if (!st) return;
+              var sId = st.uuid || st.id;
+              if (!sId) return;
+              var sName = st.customName || ((st.firstName || '') + ' ' + (st.lastName || '')).trim() || st.name || sId;
+              allStudentsById[sId] = {
+                id: sId,
+                uuid: sId,
+                firstName: st.firstName || '',
+                lastName: st.lastName || '',
+                customName: st.customName || '',
+                name: sName,
+                fullName: sName,
+                sen: !!st.sen
+              };
+            });
           }
-          if (parsed.classGroups) {
-            rawData = parsed.classGroups;
-          }
+        } catch (e) {
+          console.warn('Error reading students.js:', e);
         }
-      }
-    } catch (e) {
-      console.warn('Error reading class-groups.js:', e);
-    }
-
-    // 3. Preload all available criteria banks (custom criteria and default)
-    try {
-      await tcLoadAvailableCriteriaBanks();
-    } catch (e) {
-      console.warn('Error loading criteria banks:', e);
-    }
-
-    // 4. Preload all available grading scale banks (custom scales and default)
-    try {
-      await tcLoadAvailableScaleBanks();
-    } catch (e) {
-      console.warn('Error loading scale banks:', e);
-    }
+      })(),
+      // 2. Load class groups
+      (async function () {
+        try {
+          var cgRes = await window.Desktop.readText('user', 'class-groups.js');
+          if (cgRes && cgRes.ok && cgRes.content) {
+            var fn = new Function(
+              cgRes.content +
+              '\nreturn (typeof CLASS_GROUPS_DATA !== "undefined") ? CLASS_GROUPS_DATA' +
+              ' : { classGroups: (typeof CLASS_GROUPS !== "undefined" ? CLASS_GROUPS : null),' +
+              '     classGroupsMeta: (typeof CLASS_GROUPS_META !== "undefined" ? CLASS_GROUPS_META : null) };'
+            );
+            var parsed = fn();
+            if (parsed) {
+              activeYear = parsed.activeYear || '';
+              if (parsed.classGroupsMeta && typeof parsed.classGroupsMeta === 'object') {
+                rawMeta = parsed.classGroupsMeta;
+              }
+              if (parsed.classGroups) {
+                rawData = parsed.classGroups;
+              }
+            }
+          }
+        } catch (e) {
+          console.warn('Error reading class-groups.js:', e);
+        }
+      })(),
+      // 3. Preload all available criteria banks (custom criteria and default)
+      (async function () {
+        try {
+          await tcLoadAvailableCriteriaBanks();
+        } catch (e) {
+          console.warn('Error loading criteria banks:', e);
+        }
+      })(),
+      // 4. Preload all available grading scale banks (custom scales and default)
+      (async function () {
+        try {
+          await tcLoadAvailableScaleBanks();
+        } catch (e) {
+          console.warn('Error loading scale banks:', e);
+        }
+      })()
+    ]);
   }
 
   // Web fallback / global window scope fallback

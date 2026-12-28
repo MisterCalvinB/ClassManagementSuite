@@ -9,9 +9,9 @@
   <link rel="stylesheet" href="../css/neo-ui.css">
   <link rel="stylesheet" href="../css/menus.css">
   <link rel="stylesheet" href="../css/tag-link-modal.css">
+  <script src="../electron-bridge.js"></script>
   <script src="../js/shared/student-name-utils.js"></script>
   <script src="../js/shared/i18n.js"></script>
-  <script src="../electron-bridge.js"></script>
   <script src="../js/shared/pins.js"></script>
   <script src="../js/shared/dialogs.js"></script>
   <script src="../js/shared/links-service.js"></script>
@@ -36,17 +36,19 @@
     }
     window.__cpBootstrap = (async function () {
       if (!window.Desktop || !Desktop.isElectron()) return;
-      async function load(target, file) {
-        try {
-          var r = await Desktop.readText(target, file);
-          if (r && r.ok) injectScript(r.content, target + '/' + file);
-        } catch (e) {}
-      }
-      await load('user', 'class-groups.js');
-      await load('user', 'students.js');
-      await load('user', 'planner-config.js');
-      await load('user', 'config.js');
-      await load('classPlans', 'plans.js');
+      var files = [
+        ['user', 'class-groups.js'],
+        ['user', 'students.js'],
+        ['user', 'planner-config.js'],
+        ['user', 'config.js'],
+        ['classPlans', 'plans.js']
+      ];
+      var results = await Promise.all(files.map(function (entry) {
+        return Desktop.readText(entry[0], entry[1]).catch(function () { return null; });
+      }));
+      results.forEach(function (r, idx) {
+        if (r && r.ok) injectScript(r.content, files[idx][0] + '/' + files[idx][1]);
+      });
     })();
   })();
   </script>
@@ -355,15 +357,15 @@ function startCpTutorial() {
   }
 }
 
-document.addEventListener('DOMContentLoaded', function () {
+function _maybeStartCpTutorial() {
   try {
     const tourKey = 'cmt_tour_seen_class_plan';
     if (!localStorage.getItem(tourKey)) {
       localStorage.setItem(tourKey, '1');
-      setTimeout(function () { startCpTutorial(); }, 600);
+      startCpTutorial();
     }
   } catch (e) {}
-});
+}
 
 // ── Pin / Unpin ──────────────────────────────────────────────
 async function cpUpdatePinButtonState() {
@@ -405,6 +407,7 @@ async function cpTogglePin() {
 }
 
 // ── Bootstrap ─────────────────────────────────────────────────────────────────
+window._cpBootDone = false;
 document.addEventListener('DOMContentLoaded', async function () {
   initHamburger();
   try { await window.__cpBootstrap; } catch (e) {}
@@ -442,6 +445,9 @@ document.addEventListener('DOMContentLoaded', async function () {
     }
   }
   cpUpdatePinButtonState();
+  window._cpBootDone = true;
+  if (typeof _cpBindEvents === 'function') _cpBindEvents();
+  _maybeStartCpTutorial();
 });
 
 function _updateCpActiveContext() {
@@ -2383,7 +2389,11 @@ function deleteSavedLayout() {
     } catch (e) { location.reload(); }
   };
 
-  Desktop.onDataChanged(function (data) {
+  Desktop.onDataChanged(async function (data) {
+    if (!window._cpBootDone) {
+      try { await window.__cpBootstrap; } catch (e) {}
+      if (!window._cpBootDone) return;
+    }
     if (data && (data.filename === 'class-groups.js' || data.filename === 'config.js' || data.filename === 'plans.js')) {
       showDataChangedBanner(data);
     }
@@ -2391,7 +2401,7 @@ function deleteSavedLayout() {
 })();
 </script>
 <script>
-  document.addEventListener('DOMContentLoaded', function () {
+  function _cpBindEvents() {
     (function () {
       var el = document.querySelector('[data-ev-1]');
       if (!el) return;
@@ -2615,7 +2625,7 @@ function deleteSavedLayout() {
         cpStyleWrap.addEventListener('click', function (ev) { ev.stopPropagation(); });
       }
     })();
-  });
+  }
 </script>
 </body>
 </html>

@@ -439,17 +439,29 @@ function selectFirstGroup() {
     }
 }
 
+let _selectGroupLinkedSeq = 0;
+
 function selectGroup(groupId) {
     currentGroupId = groupId;
     currentHalfGroup = null;
     currentStudentName = null;
     selectedHistorySessionId = null;
     setClassOverviewTitle(null);
+    const _linkedReqSeq = ++_selectGroupLinkedSeq;
     if (window.PtGradingScale && typeof PtGradingScale.refreshLinkedGradeSheetConfig === 'function') {
         PtGradingScale.refreshLinkedGradeSheetConfig(groupId).then(() => {
-            if (currentGroupId === groupId && typeof updateClassOverviewTable === 'function' && typeof filterSessionsByDateAndGroup === 'function') {
+            if (_linkedReqSeq !== _selectGroupLinkedSeq || currentGroupId !== groupId) return;
+            if (typeof updateClassOverviewTable === 'function' && typeof filterSessionsByDateAndGroup === 'function') {
                 const dr = typeof getDateRange === 'function' ? getDateRange() : { from: '', to: '' };
-                updateClassOverviewTable(filterSessionsByDateAndGroup(groupId, dr.from, dr.to));
+                const sessions = filterSessionsByDateAndGroup(groupId, dr.from, dr.to);
+                const participationSessions = sessions.filter(s => (typeof isSessionIncludedInStats === 'function') ? isSessionIncludedInStats(s, groupId) : !isExamSession(s, groupId));
+                const selectedSession = selectedHistorySessionId
+                    ? sessions.find(s => s.id === selectedHistorySessionId)
+                    : null;
+                if (selectedHistorySessionId && !selectedSession) {
+                    selectedHistorySessionId = null;
+                }
+                updateClassOverviewTable(selectedSession ? [selectedSession] : participationSessions);
             }
         });
     }

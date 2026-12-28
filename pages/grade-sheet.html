@@ -11,35 +11,9 @@
   <link rel="stylesheet" href="../css/neo-ui.css">
   <link rel="stylesheet" href="../css/menus.css">
   <script src="../electron-bridge.js"></script>
-  <script src="../js/shared/grade-scale-eval.js"></script>
-  <script src="../js/shared/participation-grading.js"></script>
-  <script src="../js/shared/student-name-utils.js"></script>
   <script src="../js/shared/i18n.js"></script>
-  <script src="../js/shared/dialogs.js"></script>
-  <script src="../js/shared/textarea-autoresize.js"></script>
-  <script src="../js/shared/modal-autosave.js"></script>
-  <script src="../js/shared/tts-service.js"></script>
-  <script src="../js/shared/tts-mini-player.js"></script>
-  <script src="../js/shared/color-picker.js"></script>
-  <script src="../js/shared/scoring-motivators.js"></script>
-  <script src="../js/shared/shortcuts-modal.js"></script>
-  <script src="../js/shared/tutorial.js"></script>
   <script src="../modules/marked/marked.umd.js" defer></script>
-  <script src="../js/shared/competence-aggregator-service.js"></script>
-  <script src="../js/shared/test-creator-service.js"></script>
-  <script src="../js/shared/menus.js"></script>
-  <script src="../js/shared/dev-features.js"></script>
   <link rel="stylesheet" href="../css/tag-link-modal.css">
-  <script src="../js/shared/links-service.js"></script>
-  <script src="../js/shared/board-export-service.js"></script>
-  <script src="../js/shared/tag-link-modal.js"></script>
-  <script src="../js/shared/export-styles-service.js"></script>
-  <script src="../js/shared/export-lang-service.js"></script>
-  <script src="../js/shared/slm-service.js"></script>
-  <script src="../js/shared/slm-model-modal.js"></script>
-  <script src="../js/shared/ai-warning-banner.js"></script>
-  <script src="../js/shared/ai-system-prompt-modal.js"></script>
-  <script src="../js/shared/ai-studio-popover.js"></script>
   <script>
     (function () {
       function injectClassicScript(source, name) {
@@ -3616,6 +3590,32 @@
       Semester 2 Report</button>
   </div>
 
+  <script src="../js/shared/grade-scale-eval.js"></script>
+  <script src="../js/shared/participation-grading.js"></script>
+  <script src="../js/shared/student-name-utils.js"></script>
+  <script src="../js/shared/dialogs.js"></script>
+  <script src="../js/shared/textarea-autoresize.js"></script>
+  <script src="../js/shared/modal-autosave.js"></script>
+  <script src="../js/shared/tts-service.js"></script>
+  <script src="../js/shared/tts-mini-player.js"></script>
+  <script src="../js/shared/color-picker.js"></script>
+  <script src="../js/shared/scoring-motivators.js"></script>
+  <script src="../js/shared/shortcuts-modal.js"></script>
+  <script src="../js/shared/tutorial.js"></script>
+  <script src="../js/shared/competence-aggregator-service.js"></script>
+  <script src="../js/shared/test-creator-service.js"></script>
+  <script src="../js/shared/menus.js"></script>
+  <script src="../js/shared/dev-features.js"></script>
+  <script src="../js/shared/links-service.js"></script>
+  <script src="../js/shared/board-export-service.js"></script>
+  <script src="../js/shared/tag-link-modal.js"></script>
+  <script src="../js/shared/export-styles-service.js"></script>
+  <script src="../js/shared/export-lang-service.js"></script>
+  <script src="../js/shared/slm-service.js"></script>
+  <script src="../js/shared/slm-model-modal.js"></script>
+  <script src="../js/shared/ai-warning-banner.js"></script>
+  <script src="../js/shared/ai-system-prompt-modal.js"></script>
+  <script src="../js/shared/ai-studio-popover.js"></script>
   <script src="../js/shared/dom-sync.js"></script>
   <script src="../js/grade-sheet/gs-state.js"></script>
   <script src="../js/grade-sheet/gs-calculations.js"></script>
@@ -3779,7 +3779,9 @@
       try {
         if (!localStorage.getItem(key)) {
           localStorage.setItem(key, '1');
-          setTimeout(function () { showGsTour(); }, 600);
+          Promise.resolve(window.__gsBootPromise).then(function () {
+            requestAnimationFrame(function () { showGsTour(); });
+          }).catch(function () { });
         }
       } catch (e) { }
     });

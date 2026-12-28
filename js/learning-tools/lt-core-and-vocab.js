@@ -55,7 +55,6 @@
         { varName: 'errorBank', file: 'errorbanks/errorBank.js', legacyFile: 'errorBank.js', customTarget: 'customErrorbanks' },
         { varName: 'quizBank', file: 'quizzes/quiz.js', legacyFile: 'quiz.js', customTarget: 'customQuizzes', fallbackNames: ['quizzes'] },
         { varName: 'dictationBank', file: 'dictations/dictation.js', legacyFile: 'dictation.js', customTarget: 'customDictations' },
-        { varName: 'grammarData', file: 'grammarbanks/grammar.js', legacyFile: 'grammar.js', customTarget: 'customGrammarbanks' },
         { varName: 'orderSentences', file: 'sentencebanks/orderSentences.js', legacyFile: 'orderSentences.js', customTarget: 'customSentences' },
         { varName: 'chooseStoryBank', file: 'storybanks/chooseStory.js', legacyFile: 'chooseStory.js', customTarget: 'customStorybanks' }
       ];

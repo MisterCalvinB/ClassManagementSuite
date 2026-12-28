@@ -185,17 +185,7 @@
       setupExportDropdown("btn-cmp-export-trigger", "cmp-export-menu", "cmp-export-dropdown");
 
       // ── Compare Classes Controls & Exports ──
-      document.getElementById("btn-compare-classes")?.addEventListener("click", () => {
-        if (typeof openCompareClassesScreen === 'function') openCompareClassesScreen();
-        else if (window.openCompareClassesScreen) window.openCompareClassesScreen();
-      });
-      document.getElementById("gs-tab-compare")?.addEventListener("click", () => {
-        if (typeof openCompareClassesScreen === 'function') openCompareClassesScreen();
-        else if (window.openCompareClassesScreen) window.openCompareClassesScreen();
-      });
-      document.getElementById("btn-cmp-back")?.addEventListener("click", () => {
-        showScreen("classes");
-      });
+      // (#btn-compare-classes, #gs-tab-compare, and #btn-cmp-back are bound once in gs-render.js)
 
       document.getElementById("cmp-top-chips-header")?.addEventListener("click", () => {
         if (typeof toggleCompareTopChips === 'function') toggleCompareTopChips();
@@ -1145,7 +1135,6 @@
     // Populate criterion popup preset dropdown
     (function wirePopupPreset() {
       const sel = document.getElementById("crit-popup-preset");
-      refreshCriteriaPresetDropdown();
       sel.addEventListener("change", () => {
         if (sel.value) {
           document.getElementById("crit-popup-name").value = sel.value;
@@ -1203,6 +1192,7 @@
     async function boot() {
       initHamburger();
       if (window.applyTranslations) applyTranslations();
+      wireEvents();
       // Start reading structured grade files immediately in parallel with user bootstrap & reference data
       const gradesPrefetchPromise = (window.Desktop && Desktop.isElectron())
         ? loadGradesStructured().catch(err => {
@@ -1248,13 +1238,9 @@
 
       if (hasNavTarget) {
         await startBackgroundInit();
-      }
-
-      wireEvents();
-      renderClasses();
-      showScreen("classes");
-
-      if (!hasNavTarget) {
+      } else {
+        renderClasses();
+        showScreen("classes");
         setTimeout(() => { startBackgroundInit(); }, 0);
       }
 
@@ -1431,11 +1417,18 @@
 
       window.gsNavigateToTarget = navigateToTarget;
 
-      if (Object.keys(initialParams).length > 0) {
-        navigateToTarget(initialParams);
-      }
-      if (storedNavParams) {
-        navigateToTarget(storedNavParams);
+      if (hasNavTarget) {
+        let navigated = false;
+        if (Object.keys(initialParams).length > 0) {
+          navigated = navigateToTarget(initialParams) || navigated;
+        }
+        if (storedNavParams) {
+          navigated = navigateToTarget(storedNavParams) || navigated;
+        }
+        if (!navigated) {
+          renderClasses();
+          showScreen("classes");
+        }
       }
 
       if (typeof BroadcastChannel !== 'undefined') {
@@ -1450,29 +1443,9 @@
           compCh.onmessage = function () {
             loadLessonCompetences();
           };
-          const critCh = new BroadcastChannel('cmt-criteria');
-          critCh.onmessage = async function () {
-            await loadAvailableCriteriaBanks();
-            loadReferenceDataOverrides();
-            if (typeof refreshCriteriaPresetDropdown === 'function') refreshCriteriaPresetDropdown();
-            renderTestSheet();
-            renderSummary();
-            updateLiveGradePreview();
-          };
-          const scalesCh = new BroadcastChannel('cmt-scales');
-          scalesCh.onmessage = async function () {
-            await loadAvailableScaleBanks();
-            loadReferenceDataOverrides();
-            renderTestSheet();
-            renderSummary();
-            updateLiveGradePreview();
-          };
-          const chipsCh = new BroadcastChannel('cmt-chips');
-          chipsCh.onmessage = async function () {
-            await loadAvailableChipBanks();
-            loadReferenceDataOverrides();
-          };
+          // cmt-criteria, cmt-scales, and cmt-chips listeners are registered in initializeReferenceData() (gs-banks-and-ref.js)
 
+          let _gradesReloadSeq = 0;
           const gradesCh = new BroadcastChannel('cmt-grades');
           gradesCh.onmessage = function (ev) {
             if (!ev || !ev.data || typeof ev.data !== 'object') return;
@@ -1573,7 +1546,9 @@
               }
             } else if (msg.action === 'grades-updated') {
               if (window.Desktop && Desktop.isElectron()) {
+                const reloadSeq = ++_gradesReloadSeq;
                 loadGradesStructured().then(structured => {
+                  if (reloadSeq !== _gradesReloadSeq) return;
                   if (structured) {
                     appState.classes = deduplicateClasses(filterDeletedClasses(structured.classes));
                     localStorage.setItem(STORAGE_KEY, JSON.stringify({ classes: appState.classes }));
@@ -1654,7 +1629,7 @@
     // ════════════════════════════════════════════════════════════════
     // 📊 COMPARE CLASSES MODULE (Comprehensive Cross-Class Analysis)
 
-    boot();
+    window.__gsBootPromise = boot();
 
     if (window.WysiwygHelper) {
       const gsAiEditor = document.getElementById('gs-ai-report-editor');

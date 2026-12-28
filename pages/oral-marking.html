@@ -1257,7 +1257,19 @@
   }
 
   // ── MARKING APP SIDE ─────────────────────────────────────
+  function _maybeStartOmTutorial() {
+    if (IS_PRESENTER) return;
+    try {
+      const tourKey = 'cmt_tour_seen_oral_marking';
+      if (!localStorage.getItem(tourKey)) {
+        localStorage.setItem(tourKey, '1');
+        startOmTutorial();
+      }
+    } catch (e) {}
+  }
+
   async function initMarkingApp() {
+    try {
     document.getElementById('om-app').classList.remove('hidden');
     initResize();
     await loadCoreData();
@@ -1354,23 +1366,38 @@
     if (!saved) {
       showSetup();
     }
+    } finally {
+      window._omReady = true;
+      _maybeStartOmTutorial();
+    }
   }
 
   async function loadCoreData() {
     if (!window.Desktop || !Desktop.isElectron()) return;
+    const safeRead = (target, file) => Desktop.readText(target, file).catch(() => null);
+    const safeList = (typeof Desktop.listFiles === 'function')
+      ? Desktop.listFiles('customCriteria', { extensions: ['.js', '.json'] }).catch(() => null)
+      : Promise.resolve(null);
+
+    const [cgRes, stRes, ccRes, tmplRes, listRes] = await Promise.all([
+      safeRead('user', 'class-groups.js'),
+      safeRead('user', 'students.js'),
+      safeRead('user', 'correction-criteria.js'),
+      safeRead('user', 'oral-marking-template.js'),
+      safeList
+    ]);
+
     try {
-      const r = await Desktop.readText('user', 'class-groups.js');
-      if (r?.ok && r.content) {
-        const fn = new Function(r.content + '\nreturn (typeof CLASS_GROUPS_DATA !== "undefined") ? CLASS_GROUPS_DATA : { classGroups: (typeof CLASS_GROUPS !== "undefined" ? CLASS_GROUPS : {}), classGroupsMeta: (typeof CLASS_GROUPS_META !== "undefined" ? CLASS_GROUPS_META : {}) };');
+      if (cgRes?.ok && cgRes.content) {
+        const fn = new Function(cgRes.content + '\nreturn (typeof CLASS_GROUPS_DATA !== "undefined") ? CLASS_GROUPS_DATA : { classGroups: (typeof CLASS_GROUPS !== "undefined" ? CLASS_GROUPS : {}), classGroupsMeta: (typeof CLASS_GROUPS_META !== "undefined" ? CLASS_GROUPS_META : {}) };');
         const parsed = fn();
         classGroups = parsed?.classGroups || {};
         classGroupsMeta = parsed?.classGroupsMeta || {};
       }
     } catch (e) { /* silently fail */ }
     try {
-      const r = await Desktop.readText('user', 'students.js');
-      if (r?.ok && r.content) {
-        const fn = new Function(r.content + '; return typeof STUDENTS_ROSTER !== "undefined" ? STUDENTS_ROSTER : [];');
+      if (stRes?.ok && stRes.content) {
+        const fn = new Function(stRes.content + '; return typeof STUDENTS_ROSTER !== "undefined" ? STUDENTS_ROSTER : [];');
         const arr = fn();
         if (Array.isArray(arr)) arr.forEach(s => { if (s?.uuid) studentRoster[s.uuid] = s; });
       }
@@ -1378,29 +1405,27 @@
     try {
       criteria = [];
       criteriaByName = {};
-      const r = await Desktop.readText('user', 'correction-criteria.js');
-      if (r?.ok && r.content) {
-        registerCriteriaEntries(parseCriteriaList(r.content));
+      if (ccRes?.ok && ccRes.content) {
+        registerCriteriaEntries(parseCriteriaList(ccRes.content));
       }
-      if (typeof Desktop.listFiles === 'function') {
-        const listRes = await Desktop.listFiles('customCriteria', { extensions: ['.js', '.json'] });
+      if (listRes) {
         const files = Array.isArray(listRes) ? listRes : (listRes && Array.isArray(listRes.files) ? listRes.files : []);
-        for (const item of files) {
-          const fn = typeof item === 'string' ? item : (item && (item.filename || item.name));
-          if (!fn || fn === 'correction-criteria.js') continue;
-          try {
-            const cr = await Desktop.readText('customCriteria', fn);
+        const names = files
+          .map(item => typeof item === 'string' ? item : (item && (item.filename || item.name)))
+          .filter(fn => fn && fn !== 'correction-criteria.js');
+        if (names.length > 0) {
+          const customResults = await Promise.all(names.map(fn => safeRead('customCriteria', fn)));
+          for (const cr of customResults) {
             if (cr?.ok && cr.content) {
               registerCriteriaEntries(parseCriteriaList(cr.content));
             }
-          } catch (_) {}
+          }
         }
       }
     } catch (e) { /* silently fail */ }
     try {
-      const r = await Desktop.readText('user', 'oral-marking-template.js');
-      if (r?.ok && r.content) {
-        const fn = new Function(r.content + '; return typeof ORAL_MARKING_TEMPLATE !== "undefined" ? ORAL_MARKING_TEMPLATE : null;');
+      if (tmplRes?.ok && tmplRes.content) {
+        const fn = new Function(tmplRes.content + '; return typeof ORAL_MARKING_TEMPLATE !== "undefined" ? ORAL_MARKING_TEMPLATE : null;');
         const tmpl = fn();
         if (tmpl?.criteria) templateCriteria = Array.isArray(tmpl.criteria) ? tmpl.criteria : [];
       }
@@ -3591,16 +3616,6 @@
     }
   }
 
-  document.addEventListener('DOMContentLoaded', function () {
-    try {
-      const tourKey = 'cmt_tour_seen_oral_marking';
-      if (!localStorage.getItem(tourKey)) {
-        localStorage.setItem(tourKey, '1');
-        setTimeout(function () { startOmTutorial(); }, 600);
-      }
-    } catch (e) {}
-  });
-
   // ── Public surface ───────────────────────────────────────
   window.goBack             = goBack;
   window.openScheduleModal  = openScheduleModal;
@@ -3681,19 +3696,19 @@
     (function () {
       var el = document.querySelector('[data-ev-4]');
       if (!el) return;
-      var handler = function (event) { openScheduleModal() };
+      var handler = function (event) { if (!window._omReady) return; openScheduleModal() };
       el.addEventListener('click', handler);
     })();
     (function () {
       var el = document.querySelector('[data-ev-5]');
       if (!el) return;
-      var handler = function (event) { saveGrades() };
+      var handler = function (event) { if (!window._omReady) return; saveGrades() };
       el.addEventListener('click', handler);
     })();
     (function () {
       var el = document.querySelector('[data-ev-6]');
       if (!el) return;
-      var handler = function (event) { openInGradeSheet() };
+      var handler = function (event) { if (!window._omReady) return; openInGradeSheet() };
       el.addEventListener('click', handler);
     })();
     (function () {
@@ -3729,25 +3744,25 @@
     (function () {
       var el = document.querySelector('[data-ev-12]');
       if (!el) return;
-      var handler = function (event) { beginSession() };
+      var handler = function (event) { if (!window._omReady) return; beginSession() };
       el.addEventListener('click', handler);
     })();
     (function () {
       var el = document.querySelector('[data-ev-13]');
       if (!el) return;
-      var handler = function (event) { skipStudent() };
+      var handler = function (event) { if (!window._omReady) return; skipStudent() };
       el.addEventListener('click', handler);
     })();
     (function () {
       var el = document.querySelector('[data-ev-14]');
       if (!el) return;
-      var handler = function (event) { togglePause() };
+      var handler = function (event) { if (!window._omReady) return; togglePause() };
       el.addEventListener('click', handler);
     })();
     (function () {
       var el = document.querySelector('[data-ev-15]');
       if (!el) return;
-      var handler = function (event) { handleActionBtn() };
+      var handler = function (event) { if (!window._omReady) return; handleActionBtn() };
       el.addEventListener('click', handler);
     })();
     (function () {
@@ -3771,7 +3786,7 @@
     (function () {
       var el = document.querySelector('[data-ev-19]');
       if (!el) return;
-      var handler = function (event) { openOmLinksModal() };
+      var handler = function (event) { if (!window._omReady) return; openOmLinksModal() };
       el.addEventListener('click', handler);
     })();
   });

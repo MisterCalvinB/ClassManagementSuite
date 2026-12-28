@@ -4097,12 +4097,9 @@
           ? BOARD_CONFIG
           : ((typeof CLASS_MANAGEMENT_CONFIG !== 'undefined' && CLASS_MANAGEMENT_CONFIG && CLASS_MANAGEMENT_CONFIG.boardCustomise)
             ? CLASS_MANAGEMENT_CONFIG.boardCustomise : null));
-      if (window.Desktop && Desktop.isElectron() && typeof Desktop.readJson === 'function') {
+      if (!bc && window.Desktop && Desktop.isElectron() && typeof Desktop.readJson === 'function') {
         try {
-          let _bcR = await Desktop.readJson('user', 'board-config.json');
-          if (!(_bcR && _bcR.ok && _bcR.data && Object.keys(_bcR.data).length)) {
-            _bcR = await Desktop.readJson('user', 'board-config.js');
-          }
+          const _bcR = await Desktop.readJson('user', 'board-config.json');
           if (_bcR && _bcR.ok && _bcR.data && Object.keys(_bcR.data).length) {
             bc = _bcR.data;
             window.BOARD_CONFIG = bc;
@@ -4261,14 +4258,21 @@
 
     (function _initBoardAutoOnboarding() {
       var seenKey = 'cmt_tour_seen_board';
+      function _waitForInitAndStart(attempts) {
+        if (window._boardInitComplete || attempts >= 100) {
+          var sec = document.getElementById('constellation-section');
+          if (sec && !sec.classList.contains('hidden')) showBoardTour();
+          return;
+        }
+        setTimeout(function () { _waitForInitAndStart(attempts + 1); }, 100);
+      }
       function _tryStart() {
         try {
           if (localStorage.getItem(seenKey)) return;
           localStorage.setItem(seenKey, '1');
-          setTimeout(function () {
-            var sec = document.getElementById('constellation-section');
-            if (sec && !sec.classList.contains('hidden')) showBoardTour();
-          }, 600);
+          Promise.resolve(window.__boardUserBootstrapPromise)
+            .catch(function () {})
+            .then(function () { _waitForInitAndStart(0); });
         } catch (e) {}
       }
       if (document.readyState === 'loading') {

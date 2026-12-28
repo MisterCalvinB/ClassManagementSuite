@@ -1677,7 +1677,31 @@
       document.removeEventListener('keydown', conCloseClassDropdownOnEscape, true);
     }
 
-    async function initClassGroupSelector() {
+    let _initClassGroupSelectorPromise = null;
+    let _initClassGroupSelectorPendingRefresh = false;
+
+    async function initClassGroupSelector(opts) {
+      const forceReload = !!(opts && opts.force);
+      if (window.__boardUserBootstrapPromise) {
+        try { await window.__boardUserBootstrapPromise; } catch (_) {}
+      }
+      if (_initClassGroupSelectorPromise) {
+        if (forceReload) _initClassGroupSelectorPendingRefresh = true;
+        return _initClassGroupSelectorPromise;
+      }
+      _initClassGroupSelectorPromise = _runInitClassGroupSelector();
+      try {
+        await _initClassGroupSelectorPromise;
+      } finally {
+        _initClassGroupSelectorPromise = null;
+        if (_initClassGroupSelectorPendingRefresh) {
+          _initClassGroupSelectorPendingRefresh = false;
+          initClassGroupSelector();
+        }
+      }
+    }
+
+    async function _runInitClassGroupSelector() {
       const pillsEl = document.getElementById('con-class-pills');
       if (!pillsEl) return;
 
@@ -5231,21 +5255,6 @@
     window._conPendingDuplicateRelinkRename = _conPendingDuplicateRelinkRename;
     window.teams = teams;
     window.currentTeamIdx = currentTeamIdx;
-  }
-
-  if (typeof document !== 'undefined') {
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', function () {
-        initClassGroupSelector();
-      });
-    } else {
-      initClassGroupSelector();
-    }
-  }
-  if (global.__boardUserBootstrapPromise) {
-    Promise.resolve(global.__boardUserBootstrapPromise).then(function () {
-      initClassGroupSelector();
-    }).catch(function () {});
   }
 
 })(typeof window !== "undefined" ? window : this);

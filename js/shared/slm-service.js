@@ -1256,6 +1256,8 @@
     };
   }
 
+  var _studioConfigReadOnly = false;
+
   async function getStudioConfig(forceRefresh) {
     if (studioConfigCache && !forceRefresh) {
       return studioConfigCache;
@@ -1264,10 +1266,20 @@
       try {
         var res = await global.Desktop.slmGetStudioConfig();
         if (res && res.ok) {
+          _studioConfigReadOnly = false;
           studioConfigCache = _normalizeStudioConfig(res.config);
           return studioConfigCache;
         }
-      } catch (_) {}
+        if (res && res.ok === false) {
+          _studioConfigReadOnly = true;
+          console.warn('[SlmService] Failed to read ai-studio-config.json; refusing overwrites:', res.error || 'unknown error');
+          if (studioConfigCache) return studioConfigCache;
+        }
+      } catch (err) {
+        _studioConfigReadOnly = true;
+        console.warn('[SlmService] Error reading ai-studio-config.json; refusing overwrites:', (err && err.message) || err);
+        if (studioConfigCache) return studioConfigCache;
+      }
     }
     try {
       var localRaw = localStorage.getItem('cmt-ai-studio-config');
@@ -1279,6 +1291,10 @@
   }
 
   async function saveStudioConfig(nextConfig) {
+    if (_studioConfigReadOnly) {
+      console.warn('[SlmService] Skipping saveStudioConfig because ai-studio-config.json could not be read cleanly.');
+      return studioConfigCache || _normalizeStudioConfig(nextConfig);
+    }
     var normalized = _normalizeStudioConfig(nextConfig);
     studioConfigCache = normalized;
     try { localStorage.setItem('cmt-ai-studio-config', JSON.stringify(normalized)); } catch (_) {}

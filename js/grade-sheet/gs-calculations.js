@@ -1294,6 +1294,7 @@
 
     const _lastSavedClassMetaJson = new Map();
     const _lastSavedTestDataJson = new Map();
+    let _saveGradesQueue = Promise.resolve();
 
     function _serializeClassMetaCore(cls) {
       return JSON.stringify({
@@ -1333,7 +1334,14 @@
       });
     }
 
-    async function saveGradesStructured(targetClassId = null, targetSem = null, targetTestIndex = null) {
+    function saveGradesStructured(targetClassId = null, targetSem = null, targetTestIndex = null) {
+      const run = () => _saveGradesStructuredImpl(targetClassId, targetSem, targetTestIndex);
+      const next = _saveGradesQueue.then(run, run);
+      _saveGradesQueue = next.catch(() => {});
+      return next;
+    }
+
+    async function _saveGradesStructuredImpl(targetClassId = null, targetSem = null, targetTestIndex = null) {
       const now = Date.now();
       const classesToSave = targetClassId
         ? appState.classes.filter(c => c.id === targetClassId)
@@ -1345,8 +1353,6 @@
 
         const currentMetaJson = _serializeClassMetaCore(cls);
         if (_lastSavedClassMetaJson.get(cls.id) !== currentMetaJson) {
-          _lastSavedClassMetaJson.set(cls.id, currentMetaJson);
-          cls._savedAt = now;
           const classMeta = {
             _savedAt: now,
             ...JSON.parse(currentMetaJson)
@@ -1354,6 +1360,8 @@
           await Desktop.saveText('grades', '_class.js',
             `// _savedAt: ${now}\nwindow.GRADE_CLASS = ${JSON.stringify(classMeta, null, 2)};`,
             subdir);
+          _lastSavedClassMetaJson.set(cls.id, currentMetaJson);
+          cls._savedAt = now;
         }
 
         const semsToSave = targetSem ? [targetSem] : ['sem1', 'sem2'];
@@ -1401,7 +1409,6 @@
 
             const currentTestJson = _serializeTestDataCore(cls, sem, i, cfg, results);
             if (_lastSavedTestDataJson.get(testKey) !== currentTestJson) {
-              _lastSavedTestDataJson.set(testKey, currentTestJson);
               const testData = {
                 _savedAt: now,
                 ...JSON.parse(currentTestJson)
@@ -1409,6 +1416,7 @@
               await Desktop.saveText('grades', `${testLabel}.js`,
                 `// _savedAt: ${now}\nwindow.GRADE_TEST_DATA = ${JSON.stringify(testData, null, 2)};`,
                 subdir);
+              _lastSavedTestDataJson.set(testKey, currentTestJson);
             }
           }
         }
@@ -1637,7 +1645,7 @@
         }
       }
 
-      const classes = deduplicateClasses([...classMap.values()]);
+      const classes = [...classMap.values()];
       classes.forEach(ensureClassStructures);
       return { classes };
     }
@@ -1808,8 +1816,7 @@
         saveGradesStructured(targetClassId, targetSem, targetTestIndex).catch(err => {
           console.error('Electron save failed:', err);
         });
-      }
-      if (typeof BroadcastChannel !== 'undefined') {
+      } else if (typeof BroadcastChannel !== 'undefined') {
         try {
           new BroadcastChannel('cmt-grades').postMessage({
             action: 'grades-saved',

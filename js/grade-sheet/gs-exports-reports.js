@@ -4077,7 +4077,7 @@
             return true;
           } else {
             // File doesn't exist yet: initialize with current options and persist
-            saveReportOptionsConfigFile();
+            await saveReportOptionsConfigFile();
           }
         } catch (e) {
           console.warn('grade-sheet: could not load user/report-options.json:', e);

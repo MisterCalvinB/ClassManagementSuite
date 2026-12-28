@@ -1863,7 +1863,6 @@
       sentencebanks: [],
       dictations: [],
       quotebanks: [],
-      grammarbanks: [],
       storybanks: []
     };
 
@@ -1874,7 +1873,6 @@
     if (!Array.isArray(window.orderSentences)) window.orderSentences = [];
     if (!Array.isArray(window.dictationBank)) window.dictationBank = [];
     if (!Array.isArray(window.quoteBank)) window.quoteBank = [];
-    if (!Array.isArray(window.grammarData)) window.grammarData = [];
     if (!Array.isArray(window.chooseStoryBank)) window.chooseStoryBank = [];
 
     function _boardNormalizeQuizQuestion(raw, sourceFile = '') {
@@ -2014,8 +2012,6 @@
           '(typeof dictationBank !== "undefined" ? dictationBank : null) || ' +
           '(typeof customQuoteBank !== "undefined" ? customQuoteBank : null) || ' +
           '(typeof quoteBank !== "undefined" ? quoteBank : null) || ' +
-          '(typeof customGrammarBank !== "undefined" ? customGrammarBank : null) || ' +
-          '(typeof grammarData !== "undefined" ? grammarData : null) || ' +
           '(typeof customStoryBank !== "undefined" ? customStoryBank : null) || ' +
           '(typeof chooseStoryBank !== "undefined" ? chooseStoryBank : null) || ' +
           'null);'
@@ -2101,14 +2097,6 @@
           subFolder: 'quotebanks',
           defaultVar: 'customQuoteBank',
           defaultFiles: ['quoteBank.js', 'quote.js']
-        },
-        {
-          key: 'grammarbanks',
-          globalVar: 'grammarData',
-          target: 'customGrammarbanks',
-          subFolder: 'grammarbanks',
-          defaultVar: 'customGrammarBank',
-          defaultFiles: ['grammar.js']
         },
         {
           key: 'storybanks',
@@ -2243,7 +2231,6 @@
           sentences: (window.orderSentences || []).length,
           dictations: (window.dictationBank || []).length,
           quotes: (window.quoteBank || []).length,
-          grammar: (window.grammarData || []).length,
           stories: (window.chooseStoryBank || []).length
         });
 
@@ -2255,7 +2242,6 @@
           orderSentences: window.orderSentences,
           dictationBank: window.dictationBank,
           quoteBank: window.quoteBank,
-          grammarData: window.grammarData,
           chooseStoryBank: window.chooseStoryBank,
           fileSets: window._boardLearningBanks
         };
@@ -2999,7 +2985,7 @@
     };
 
     window.conOpenLearningImportModal = async function (initialTab = 'quizzes') {
-      const subType = initialTab === 'vocab' ? 'wordbanks' : (initialTab === 'grammar' ? 'grammarbanks' : 'quizzes');
+      const subType = initialTab === 'vocab' ? 'wordbanks' : (initialTab === 'grammar' ? 'gapfillbanks' : 'quizzes');
       conOpenUniversalImportModal('learning', subType);
     };
 
@@ -3667,7 +3653,7 @@
         case 'order': return window.orderSentences || [];
         case 'quote': return window.quoteBank || [];
         case 'werewolf': return window.chooseStoryBank || [];
-        default: return window.grammarData || [];
+        default: return [];
       }
     }
 

@@ -30,7 +30,7 @@ async function tcLoadSequencesAndItems() {
   // 1. Load sequence index
   try {
     var rawList = [];
-    if (window.Desktop && Desktop.isElectron && typeof Desktop.readText === 'function') {
+    if (window.Desktop && (typeof Desktop.isElectron === 'function' ? Desktop.isElectron() : !!Desktop.isElectron) && typeof Desktop.readText === 'function') {
       var readIdx = await Desktop.readText('user', 'lesson-sequences.json').catch(function () {});
       if (readIdx && readIdx.ok && readIdx.content) {
         try { rawList = JSON.parse(readIdx.content); } catch (_) {}
@@ -50,9 +50,9 @@ async function tcLoadSequencesAndItems() {
     try {
       var res = await Desktop.listFiles('lessons', { extensions: ['.json'] });
       var list = Array.isArray(res) ? res : ((res && Array.isArray(res.files)) ? res.files : []);
-      for (var i = 0; i < list.length; i++) {
-        var fn = typeof list[i] === 'string' ? list[i] : (list[i].filename || list[i].name);
-        if (!fn) continue;
+      var lessonEntries = await Promise.all(list.map(async function (item) {
+        var fn = typeof item === 'string' ? item : (item.filename || item.name);
+        if (!fn) return null;
         try {
           var rText = await Desktop.readText('lessons', fn);
           if (rText && rText.ok && rText.content) {
@@ -60,11 +60,15 @@ async function tcLoadSequencesAndItems() {
             if (parsed && parsed.id) {
               parsed._filename = fn;
               parsed._itemType = 'lesson';
-              window._tcAllLessons.push(parsed);
+              return parsed;
             }
           }
         } catch (_) {}
-      }
+        return null;
+      }));
+      lessonEntries.forEach(function (entry) {
+        if (entry) window._tcAllLessons.push(entry);
+      });
     } catch (_) {}
   } else {
     for (var k in localStorage) {
@@ -86,9 +90,9 @@ async function tcLoadSequencesAndItems() {
     try {
       var tRes = await Desktop.listFiles('tests', { extensions: ['.json'] });
       var tList = Array.isArray(tRes) ? tRes : ((tRes && Array.isArray(tRes.files)) ? tRes.files : []);
-      for (var j = 0; j < tList.length; j++) {
-        var tfn = typeof tList[j] === 'string' ? tList[j] : (tList[j].filename || tList[j].name);
-        if (!tfn) continue;
+      var testEntries = await Promise.all(tList.map(async function (item) {
+        var tfn = typeof item === 'string' ? item : (item.filename || item.name);
+        if (!tfn) return null;
         try {
           var trText = await Desktop.readText('tests', tfn);
           if (trText && trText.ok && trText.content) {
@@ -96,11 +100,15 @@ async function tcLoadSequencesAndItems() {
             if (tParsed && tParsed.id) {
               tParsed._filename = tfn;
               tParsed._itemType = 'test';
-              window._tcAllTests.push(tParsed);
+              return tParsed;
             }
           }
         } catch (_) {}
-      }
+        return null;
+      }));
+      testEntries.forEach(function (entry) {
+        if (entry) window._tcAllTests.push(entry);
+      });
     } catch (_) {}
   } else {
     try {
@@ -795,10 +803,24 @@ async function _tcExecuteSequenceExportInner() {
   } else if (opts.format === 'docx') {
     var docxMdContent = LessonCreatorService.exportSequenceToMarkdown(seq, fullLessons, fullTests, opts);
     var docxSeqFilename = safeSeqName + '_booklet.docx';
+    var seqDocxTheme = (window.ExportStylesService && ExportStylesService.getSelectedStyle('testCreator')) || localStorage.getItem('cmt_default_test_theme') || 'export-light-neobrutalist.css';
+    var seqDocxCss = '';
+    if (window.ExportStylesService && typeof ExportStylesService.getStyleContent === 'function') {
+      try { seqDocxCss = await ExportStylesService.getStyleContent(seqDocxTheme); } catch (_) {}
+    }
+    var seqDocxTokens = (window.TestCreatorService && TestCreatorService.resolveActiveStyleTokens)
+      ? TestCreatorService.resolveActiveStyleTokens(null, seqDocxTheme, seqDocxCss)
+      : {};
     var docxSeqReq = {
       markdown: docxMdContent,
       defaultName: docxSeqFilename,
-      title: (seq.title || 'Unit Sequence') + ' Booklet'
+      title: (seq.title || 'Unit Sequence') + ' Booklet',
+      fontFamily: seqDocxTokens.fontFamily,
+      fontSize: seqDocxTokens.fontSize,
+      color: seqDocxTokens.textColor,
+      lineHeight: seqDocxTokens.lineHeight,
+      margins: seqDocxTokens.margins,
+      styles: seqDocxTokens.styles
     };
     if (window.saveExportWithDestination) {
       await window.saveExportWithDestination({
@@ -821,10 +843,26 @@ async function _tcExecuteSequenceExportInner() {
   } else if (opts.format === 'odt') {
     var odtMdContent = LessonCreatorService.exportSequenceToMarkdown(seq, fullLessons, fullTests, opts);
     var odtSeqFilename = safeSeqName + '_booklet.odt';
+    var seqOdtTheme = (window.ExportStylesService && ExportStylesService.getSelectedStyle('testCreator')) || localStorage.getItem('cmt_default_test_theme') || 'export-light-neobrutalist.css';
+    var seqOdtCss = '';
+    if (window.ExportStylesService && typeof ExportStylesService.getStyleContent === 'function') {
+      try { seqOdtCss = await ExportStylesService.getStyleContent(seqOdtTheme); } catch (_) {}
+    }
+    var seqOdtTokens = (window.TestCreatorService && TestCreatorService.resolveActiveStyleTokens)
+      ? TestCreatorService.resolveActiveStyleTokens(null, seqOdtTheme, seqOdtCss)
+      : {};
     var odtSeqReq = {
       markdown: odtMdContent,
       defaultName: odtSeqFilename,
-      title: (seq.title || 'Unit Sequence') + ' Booklet'
+      title: (seq.title || 'Unit Sequence') + ' Booklet',
+      fontFamily: seqOdtTokens.fontFamily,
+      fontSize: seqOdtTokens.fontSize,
+      color: seqOdtTokens.textColor,
+      lineHeight: seqOdtTokens.lineHeight,
+      margins: seqOdtTokens.margins,
+      tableThBg: seqOdtTokens.tableThBg,
+      borderColor: seqOdtTokens.borderColor,
+      styles: seqOdtTokens.styles
     };
     if (window.saveExportWithDestination) {
       await window.saveExportWithDestination({

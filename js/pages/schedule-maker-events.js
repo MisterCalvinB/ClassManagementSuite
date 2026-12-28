@@ -46,6 +46,7 @@
         '[data-smev-nav-6]': function () { addBreak(); },
         '[data-smev-nav-7]': function () { openGroupModal('manual'); },
         '[data-smev-nav-8]': function () { openGroupModal('auto'); },
+        '[data-smev-nav-wiz]': function (e) { openExportModal('pdf', e); },
         '[data-smev-nav-9]': function () { handleExportClick('pdf'); },
         '[data-smev-nav-10]': function () { handleExportClick('csv'); },
         '[data-smev-nav-11]': function () { handleExportClick('xlsx'); },

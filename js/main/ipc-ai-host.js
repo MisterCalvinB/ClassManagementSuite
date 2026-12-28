@@ -211,26 +211,43 @@ function registerAiHostIpc(ctx) {
     };
   }
 
+  let _studioConfigWriteChain = Promise.resolve();
+
   async function readStudioConfig() {
     const cfgPath = getStudioConfigPath();
+    if (!fsSync.existsSync(cfgPath)) {
+      return { ok: true, config: getDefaultStudioConfig(), exists: false };
+    }
     try {
-      if (fsSync.existsSync(cfgPath)) {
-        const raw = await fs.readFile(cfgPath, 'utf8');
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') {
-          return Object.assign(getDefaultStudioConfig(), parsed);
-        }
+      const raw = await fs.readFile(cfgPath, 'utf8');
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return { ok: true, config: Object.assign(getDefaultStudioConfig(), parsed), exists: true };
       }
-    } catch (_) {}
-    return getDefaultStudioConfig();
+      return { ok: false, error: 'AI Studio config file is not a valid JSON object' };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : String(err) };
+    }
   }
 
-  async function writeStudioConfig(nextConfig) {
+  function writeStudioConfig(nextConfig) {
     const cfgPath = getStudioConfigPath();
     const merged = Object.assign(getDefaultStudioConfig(), nextConfig || {});
-    await fs.mkdir(path.dirname(cfgPath), { recursive: true });
-    await fs.writeFile(cfgPath, JSON.stringify(merged, null, 2), 'utf8');
-    return merged;
+    const run = _studioConfigWriteChain.then(async () => {
+      await fs.mkdir(path.dirname(cfgPath), { recursive: true });
+      const tmpPath = cfgPath + '.tmp-' + process.pid + '-' + Date.now();
+      const payload = JSON.stringify(merged, null, 2);
+      try {
+        await fs.writeFile(tmpPath, payload, 'utf8');
+        await fs.rename(tmpPath, cfgPath);
+      } catch (err) {
+        try { await fs.unlink(tmpPath); } catch (_) {}
+        throw err;
+      }
+      return merged;
+    });
+    _studioConfigWriteChain = run.catch(() => {});
+    return run;
   }
 
   function isAiHostWindow(win) {
@@ -805,8 +822,11 @@ function registerAiHostIpc(ctx) {
 
   ipcMain.handle('slm:get-studio-config', async () => {
     try {
-      const config = await readStudioConfig();
-      return { ok: true, config };
+      const result = await readStudioConfig();
+      if (!result || !result.ok) {
+        return { ok: false, error: (result && result.error) || 'Failed to read AI Studio config' };
+      }
+      return { ok: true, config: result.config };
     } catch (err) {
       return { ok: false, error: err && err.message ? err.message : String(err) };
     }

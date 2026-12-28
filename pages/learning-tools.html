@@ -63,10 +63,25 @@
           injectClassicScript(result.content || '', 'user/' + relPath);
           return;
         }
-        await loadScriptBySrc('user/' + relPath);
+        await loadScriptBySrc('../user/' + relPath);
       }
 
       window.__ltUserBootstrapPromise = (async function () {
+        var files = ['class-groups.js', 'config.js', 'students.js'];
+        if (window.Desktop && Desktop.isElectron() && typeof Desktop.readText === 'function') {
+          var results = await Promise.allSettled(files.map(function (relPath) {
+            return Desktop.readText('user', relPath);
+          }));
+          for (var i = 0; i < files.length; i++) {
+            var res = results[i];
+            if (res.status === 'fulfilled' && res.value && res.value.ok) {
+              injectClassicScript(res.value.content || '', 'user/' + files[i]);
+            } else if (files[i] !== 'students.js') {
+              console.warn('Failed to load user/' + files[i] + ':', res.status === 'rejected' ? res.reason : (res.value && res.value.error));
+            }
+          }
+          return;
+        }
         try { await loadUserScript('class-groups.js'); } catch (e) { console.warn('Failed to load user/class-groups.js:', e); }
         try { await loadUserScript('config.js'); } catch (e) { console.warn('Failed to load user/config.js:', e); }
         try { await loadUserScript('students.js'); } catch (e) { /* students.js may not exist yet */ }
@@ -3124,7 +3139,11 @@
     function closeCreditsModal() { var o = document.getElementById('credits-overlay'); if (o) o.style.display = 'none'; }
     (function () {
       if (!window.Desktop || typeof Desktop.onDataChanged !== 'function') return;
-      Desktop.onDataChanged(function (data) {
+      Desktop.onDataChanged(async function (data) {
+        if (!window.__ltBootComplete) {
+          await Promise.resolve(window.__ltUserBootstrapPromise).catch(function () {});
+          if (!window.__ltBootComplete) return;
+        }
         if (data && data.filename === 'class-groups.js') {
           showDataChangedBanner(data);
         }

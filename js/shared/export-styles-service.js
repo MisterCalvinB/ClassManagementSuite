@@ -520,6 +520,81 @@
       return cssText;
     },
 
+    /**
+     * Synchronously return cached CSS content for a styleId, or '' if not yet loaded.
+     * @param {string} styleId
+     * @returns {string}
+     */
+    getCachedStyleContent(styleId) {
+      var id = styleId || this.DEFAULT_STYLE_ID;
+      return _styleContentCache[id] || '';
+    },
+
+    /**
+     * Extract a normalized ODT/DOCX style object from a stylesheet's CSS variables & rules.
+     * @param {string} cssText
+     * @returns {object}
+     */
+    extractDocStyleTokens(cssText) {
+      var css = String(cssText || '');
+      if (!css) return {};
+      var readVar = function (name) {
+        var re = new RegExp(name + '\\s*:\\s*([^;\\n}]+)', 'i');
+        var m = css.match(re);
+        return (m && m[1]) ? m[1].trim() : '';
+      };
+      var fontFamily = readVar('--exp-font-family');
+      var fontSize = readVar('--exp-font-size');
+      var lineHeight = readVar('--exp-line-height');
+      var color = readVar('--exp-text-color') || readVar('--exp-color');
+      var borderColor = readVar('--exp-border-color');
+      var bgSurface = readVar('--exp-bg-surface');
+      var bgPage = readVar('--exp-bg-page');
+      var tableThBg = readVar('--exp-table-th-bg');
+      var tableThColor = readVar('--exp-table-th-color') || color;
+      var accent = readVar('--exp-accent-color') || readVar('--exp-accent-teal') || readVar('--exp-link-color');
+      var codeBg = readVar('--exp-code-bg') || tableThBg || '';
+      var codeColor = readVar('--exp-code-color') || color;
+      var hrColor = readVar('--exp-hr-color') || borderColor;
+      var bqBg = readVar('--exp-blockquote-bg') || bgSurface;
+      var bqColor = readVar('--exp-blockquote-color') || '';
+      var bqBorder = readVar('--exp-blockquote-border') || borderColor;
+      var styles = {
+        table: {},
+        blockquote: {},
+        code: {},
+        link: {},
+        hr: {},
+        headings: {}
+      };
+      if (fontFamily) styles.fontFamily = fontFamily;
+      if (fontSize) styles.fontSize = fontSize;
+      if (lineHeight) styles.lineHeight = lineHeight;
+      if (color) styles.color = color;
+      if (tableThBg) styles.table.thBg = tableThBg;
+      if (tableThColor) styles.table.thColor = tableThColor;
+      if (borderColor) styles.table.borderColor = borderColor;
+      if (bqBg) { styles.blockquote.bg = bqBg; styles.blockquote.backgroundColor = bqBg; }
+      if (bqColor) styles.blockquote.color = bqColor;
+      if (bqBorder) styles.blockquote.borderColor = bqBorder;
+      if (codeBg) styles.code.bg = codeBg;
+      if (codeColor) styles.code.color = codeColor;
+      if (accent) styles.link.color = accent;
+      if (hrColor) styles.hr.color = hrColor;
+      return {
+        fontFamily: fontFamily,
+        fontSize: fontSize,
+        lineHeight: lineHeight,
+        color: color,
+        borderColor: borderColor,
+        bgSurface: bgSurface,
+        bgPage: bgPage,
+        tableThBg: tableThBg,
+        tableThColor: tableThColor,
+        styles: styles
+      };
+    },
+
     EXPORT_TOOLS: EXPORT_TOOLS,
 
     getExportTools() {

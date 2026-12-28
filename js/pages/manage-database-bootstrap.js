@@ -21,7 +21,7 @@
           injectClassicScript(result.content || '', 'user/' + relPath);
           return;
         }
-        await loadScriptBySrc('user/' + relPath);
+        await loadScriptBySrc('../user/' + relPath);
       }
       window.__mdbBootstrapPromise = (async function () {
         try { await loadUserScript('config.js'); } catch (e) { console.warn('manage-database: Failed to load user/config.js:', e); }

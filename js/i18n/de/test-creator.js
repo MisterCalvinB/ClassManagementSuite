@@ -1017,7 +1017,6 @@
   "tcTestRegisteredGradeSheet": "Test mit Unterkriterien im Notenbuch registriert!",
   "tcFilterGapFill": "Lückentext-Sammlungen",
   "tcFilterQuizzes": "Quiz",
-  "tcFilterGrammar": "Grammatik-Sammlungen",
   "tcFilterWordBanks": "Wortschatz-Sammlungen",
   "tcFilterDictations": "Diktate",
   "tcFilterErrorBanks": "Fehlersammlungen",

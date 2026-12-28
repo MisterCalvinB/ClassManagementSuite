@@ -696,6 +696,7 @@ async function reloadPlannerConfig() {
             }
         } catch (e) { /* ignore */ }
     }
+    if (!currentGroupId) return;
     if (_timelineState.session) {
         renderSessionTimeline(_timelineState.session, { openModal: _timelineState.isModalOpen });
     }

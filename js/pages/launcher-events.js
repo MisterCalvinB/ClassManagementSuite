@@ -270,7 +270,7 @@
   function initDataSyncListeners() {
     if (!global.Desktop || typeof global.Desktop.onDataChanged !== 'function') return;
     global.Desktop.onDataChanged(function (data) {
-      if (!data) return;
+      if (!data || !global._launcherBootDone) return;
       var norm = function (v) { return String(v || '').replace(/\\/g, '/').replace(/^\/+/, ''); };
       var sub = norm(data.subdir), rel = norm(data.relativePath), oldRel = norm(data.oldRelativePath), newRel = norm(data.newRelativePath);
       var isPlanner = data.filename === 'planner-config.js' || data.filename === 'todos.js' || data.filename === 'todos.json' || data.filename === 'class-groups.js' || sub === 'planner' || rel.indexOf('planner/') === 0 || oldRel.indexOf('planner/') === 0 || newRel.indexOf('planner/') === 0;
@@ -308,13 +308,23 @@
 
     if (typeof BroadcastChannel !== 'undefined') {
       var _gradesBc = new BroadcastChannel('cmt-grades');
-      _gradesBc.onmessage = function () { global.sbScheduleSync({ deadlines: true }, true, 100); };
+      _gradesBc.onmessage = function () {
+        if (!global._launcherBootDone) return;
+        global.sbScheduleSync({ deadlines: true }, true, 100);
+      };
       var _syncBc = new BroadcastChannel('cmt-sync');
       _syncBc.onmessage = function (e) {
+        if (!global._launcherBootDone) return;
         if (e && e.data && e.data.type === 'sync-complete' && typeof global.refreshLauncherAfterSync === 'function') {
           global.refreshLauncherAfterSync({ showToast: !(e.data.info && e.data.info.auto) });
         }
       };
+      var _closeLauncherBcs = function () {
+        try { _gradesBc.close(); } catch (_) {}
+        try { _syncBc.close(); } catch (_) {}
+      };
+      window.addEventListener('beforeunload', _closeLauncherBcs);
+      window.addEventListener('pagehide', _closeLauncherBcs);
     }
   }
 

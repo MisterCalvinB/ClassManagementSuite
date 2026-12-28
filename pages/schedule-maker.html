@@ -1112,6 +1112,8 @@
     <div class="nav-group">
       <button class="nav-btn" data-i18n="menuExport">Export</button>
       <div class="nav-group-popup">
+        <button class="nav-pop-item" data-smev-nav-wiz="1"><span data-i18n="smExpWizTitle">Export Oral Exam Schedule</span>…</button>
+        <hr class="nav-pop-sep">
         <button class="nav-pop-item" data-smev-nav-9="1"><span data-i18n="mdbBtnPrintPdf">Print PDF</span></button>
         <button class="nav-pop-item" data-smev-nav-10="1"><span data-i18n="mdbBtnExportCsv">CSV</span></button>
         <button class="nav-pop-item" data-smev-nav-11="1"><span data-i18n="mdbBtnExportXlsx">Export XLSX</span></button>
@@ -2162,11 +2164,15 @@
 
   async function loadGroups() {
     if (window.Desktop && Desktop.isElectron && Desktop.isElectron() && typeof Desktop.readText === 'function') {
+      const [groupsRes, studentsRes] = await Promise.all([
+        Desktop.readText(GROUPS_FILE_TARGET, GROUPS_FILE_NAME).catch(e => ({ ok: false, error: e })),
+        Desktop.readText(GROUPS_FILE_TARGET, 'students.js').catch(() => null)
+      ]);
       try {
-        const result = await Desktop.readText(GROUPS_FILE_TARGET, GROUPS_FILE_NAME);
-        if (result && result.ok && result.content) {
+        if (groupsRes && groupsRes.error) throw groupsRes.error;
+        if (groupsRes && groupsRes.ok && groupsRes.content) {
           const fn = new Function(
-            result.content +
+            groupsRes.content +
             '\nreturn (typeof CLASS_GROUPS_DATA !== "undefined") ? CLASS_GROUPS_DATA' +
             ' : { classGroupsMeta: (typeof CLASS_GROUPS_META !== "undefined" ? CLASS_GROUPS_META : null) };'
           );
@@ -2181,9 +2187,8 @@
         showNotice(errPrefix + ' ' + e.message, true);
       }
       try {
-        const sr = await Desktop.readText(GROUPS_FILE_TARGET, 'students.js');
-        if (sr?.ok && sr.content) {
-          const sfn = new Function(sr.content + '; return typeof STUDENTS_ROSTER !== "undefined" ? STUDENTS_ROSTER : [];');
+        if (studentsRes?.ok && studentsRes.content) {
+          const sfn = new Function(studentsRes.content + '; return typeof STUDENTS_ROSTER !== "undefined" ? STUDENTS_ROSTER : [];');
           const arr = sfn();
           smStudentRoster = {};
           if (Array.isArray(arr)) arr.forEach(s => { if (s && s.uuid) smStudentRoster[s.uuid] = s; });
@@ -3859,7 +3864,7 @@
 
   function handleExportClick(type) {
     toggleExportMenu();
-    openExportModal(type);
+    openLegacyExportModal(type);
   }
 
   async function downloadExportFile(filename, content, mimeType) {
@@ -5113,15 +5118,15 @@
     }
   }
 
-  document.addEventListener('DOMContentLoaded', function () {
+  function _maybeStartSmTutorial() {
     try {
       const tourKey = 'cmt_tour_seen_schedule_maker';
       if (!localStorage.getItem(tourKey)) {
         localStorage.setItem(tourKey, '1');
-        setTimeout(function () { startSmTutorial(); }, 600);
+        startSmTutorial();
       }
     } catch (e) {}
-  });
+  }
 
   // ── Pin / Unpin ──────────────────────────────────────────
   async function smUpdatePinButtonState() {
@@ -5206,6 +5211,7 @@
       await loadScheduleFile(openScheduleName);
     }
     smUpdatePinButtonState();
+    _maybeStartSmTutorial();
   });
 </script>
   <script src="../js/pages/schedule-maker-events.js"></script>

@@ -861,7 +861,10 @@
             }
         }
 
-        document.addEventListener('DOMContentLoaded', () => {
+        document.addEventListener('DOMContentLoaded', async () => {
+            if (window.__cmAppInitPromise) {
+                try { await window.__cmAppInitPromise; } catch (_) { }
+            }
             if (typeof ModeSets !== 'undefined' && typeof ModeSets.resolveForClass === 'function') {
                 const startupSetId = ModeSets.resolveForClass(typeof selectedGroupName !== 'undefined' ? selectedGroupName : '', modeSetSettings);
                 if (startupSetId && startupSetId !== 'default') {

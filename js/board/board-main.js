@@ -281,7 +281,7 @@
       if (!window.Desktop || typeof Desktop.onDataChanged !== 'function') return;
       Desktop.onDataChanged(function (data) {
         if (data && data.filename === 'class-groups.js') {
-          if (typeof window.initClassGroupSelector === 'function') window.initClassGroupSelector();
+          if (typeof window.initClassGroupSelector === 'function') window.initClassGroupSelector({ force: true });
           if (typeof showDataChangedBanner === 'function') showDataChangedBanner(data);
           else if (typeof window.showDataChangedBanner === 'function') window.showDataChangedBanner(data);
         }

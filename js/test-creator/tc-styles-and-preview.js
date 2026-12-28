@@ -2153,7 +2153,11 @@ async function _tcExecuteExportInner() {
 
   // If format is ODT, package via Desktop.exportOdt / saveExportWithDestination
   if (currentExportFormat === 'odt') {
-    var resolvedTokens = TestCreatorService.resolveActiveStyleTokens(currentTest, activeTheme);
+    var activeCssText = '';
+    if (window.ExportStylesService && typeof ExportStylesService.getStyleContent === 'function') {
+      try { activeCssText = await ExportStylesService.getStyleContent(activeTheme); } catch (_) {}
+    }
+    var resolvedTokens = TestCreatorService.resolveActiveStyleTokens(currentTest, activeTheme, activeCssText);
     var imgMap = {};
     (currentTest.exercises || []).forEach(function (ex) {
       if (ex && ex.type === 'picture_description' && ex.content && Array.isArray(ex.content.items)) {
@@ -2170,9 +2174,12 @@ async function _tcExecuteExportInner() {
       title: (currentTest.title || 'Exam') + (isTeacher ? ' (Solution Key)' : ''),
       fontFamily: resolvedTokens.fontFamily,
       fontSize: resolvedTokens.fontSize,
+      color: resolvedTokens.textColor,
+      lineHeight: resolvedTokens.lineHeight,
       margins: resolvedTokens.margins,
       tableThBg: resolvedTokens.tableThBg,
       borderColor: resolvedTokens.borderColor,
+      styles: resolvedTokens.styles,
       images: imgMap
     };
     if (window.saveExportWithDestination) {
@@ -2207,7 +2214,11 @@ async function _tcExecuteExportInner() {
 
   // If format is DOCX, package via Desktop.exportDocx / saveExportWithDestination
   if (currentExportFormat === 'docx') {
-    var resolvedDocxTokens = TestCreatorService.resolveActiveStyleTokens(currentTest, activeTheme);
+    var activeDocxCssText = '';
+    if (window.ExportStylesService && typeof ExportStylesService.getStyleContent === 'function') {
+      try { activeDocxCssText = await ExportStylesService.getStyleContent(activeTheme); } catch (_) {}
+    }
+    var resolvedDocxTokens = TestCreatorService.resolveActiveStyleTokens(currentTest, activeTheme, activeDocxCssText);
     var imgDocxMap = {};
     (currentTest.exercises || []).forEach(function (ex) {
       if (ex && ex.type === 'picture_description' && ex.content && Array.isArray(ex.content.items)) {
@@ -2224,8 +2235,10 @@ async function _tcExecuteExportInner() {
       title: (currentTest.title || 'Exam') + (isTeacher ? ' (Solution Key)' : ''),
       fontFamily: resolvedDocxTokens.fontFamily,
       fontSize: resolvedDocxTokens.fontSize,
+      lineHeight: resolvedDocxTokens.lineHeight,
       margins: resolvedDocxTokens.margins,
       color: resolvedDocxTokens.textColor,
+      styles: resolvedDocxTokens.styles,
       images: imgDocxMap
     };
     if (window.saveExportWithDestination) {
@@ -2458,6 +2471,6 @@ window.tcExecuteFromPreview = function () {
 
 window.tcDirectExport = function (fmt) {
   tcSetExportFormat(fmt);
-  tcOpenExportModal();
+  tcExecuteExport();
 };
 

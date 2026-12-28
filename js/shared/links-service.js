@@ -124,9 +124,6 @@
     if (type === 'dictation' || type === 'dictations') {
       return makeUrn('dictation', id, p.anchor);
     }
-    if (type === 'grammarbank' || type === 'grammarbanks' || type === 'grammar') {
-      return makeUrn('grammarbank', id, p.anchor);
-    }
     if (type === 'gapfillbank' || type === 'gapfillbanks' || type === 'gapfill') {
       return makeUrn('gapfillbank', id, p.anchor);
     }
@@ -1868,18 +1865,6 @@
         target = 'customDictations';
         break;
       }
-      case 'grammar':
-      case 'grammarbank': {
-        badge = '[GRAMMAR]';
-        var cleanGr = p.id.split('#')[0];
-        var leafGr = cleanGr.split(/[\\/]/).pop() || cleanGr;
-        title = leafGr.replace(/\.(json|js)$/i, '').replace(/_/g, ' ');
-        if (p.anchor) title += ' #' + p.anchor;
-        subtitle = 'Grammar Bank • ' + leafGr;
-        relPath = cleanGr;
-        target = 'customGrammarbanks';
-        break;
-      }
       case 'gapfill':
       case 'gapfillbank': {
         badge = '[GAP-FILL]';
@@ -3449,19 +3434,6 @@
         }
         var qsG = new URLSearchParams(qG).toString();
         window.open(resolvePageUrl('manage-database.html') + '?' + qsG, '_blank');
-        return true;
-      }
-
-      case 'grammar':
-      case 'grammarbank': {
-        var cleanFileGr = p.id.indexOf('#') !== -1 ? p.id.split('#')[0] : p.id;
-        var qGr = { type: 'grammarbanks', file: cleanFileGr };
-        if (p.anchor) qGr.record = p.anchor;
-        if (desktop && typeof desktop.openTool === 'function') {
-          return desktop.openTool('manage-database.html', { query: qGr });
-        }
-        var qsGr = new URLSearchParams(qGr).toString();
-        window.open(resolvePageUrl('manage-database.html') + '?' + qsGr, '_blank');
         return true;
       }
 

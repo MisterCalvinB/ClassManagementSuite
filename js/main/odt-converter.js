@@ -4,11 +4,13 @@
   if (typeof module === 'object' && module.exports) {
     const JSZip = require('jszip');
     const { Marked } = require('marked');
-    module.exports = factory(JSZip, Marked);
+    let htmlInlineParser = null;
+    try { htmlInlineParser = require('./html-inline-parser.js'); } catch (_) {}
+    module.exports = factory(JSZip, Marked, htmlInlineParser);
   } else {
-    root.OdtConverter = factory(root.JSZip, root.marked ? (root.marked.Marked ? root.marked.Marked : null) : null);
+    root.OdtConverter = factory(root.JSZip, root.marked ? (root.marked.Marked ? root.marked.Marked : null) : null, null);
   }
-}(typeof self !== 'undefined' ? self : this, function (JSZip, MarkedClass) {
+}(typeof self !== 'undefined' ? self : this, function (JSZip, MarkedClass, htmlInlineParser) {
   'use strict';
 
   function escapeXml(str) {
@@ -270,31 +272,53 @@
   // MARKDOWN / AST TO ODT CONVERSION
   // ───────────────────────────────────────────────────────────────────────────
 
-  function renderInlineTokens(tokens, imgContext) {
+  function renderInlineTokens(tokens, imgContext, htmlStack) {
     if (!tokens || !tokens.length) return '';
+    const stack = htmlStack || [];
     let xml = '';
+    const wrapWithStack = (innerXml, extraStyle) => {
+      if (!imgContext || typeof imgContext.getTextStyle !== 'function') return innerXml;
+      const base = htmlInlineParser ? htmlInlineParser.mergeStyleStack(stack) : {};
+      const merged = extraStyle ? Object.assign({}, base, extraStyle) : base;
+      if (!Object.keys(merged).length) return innerXml;
+      const stName = imgContext.getTextStyle(merged);
+      return stName ? `<text:span text:style-name="${stName}">${innerXml}</text:span>` : innerXml;
+    };
+    const renderTextWithStack = (txt) => {
+      const escaped = escapeOdtText(txt);
+      const activeLink = stack.find(s => s.tag === 'a' && s.href);
+      const styled = wrapWithStack(escaped);
+      if (activeLink) {
+        return `<text:a xlink:type="simple" xlink:href="${escapeXml(activeLink.href)}">${styled}</text:a>`;
+      }
+      return styled;
+    };
     for (const t of tokens) {
       switch (t.type) {
         case 'text':
-          xml += escapeOdtText(t.text);
+          if (t.tokens && t.tokens.length) {
+            xml += renderInlineTokens(t.tokens, imgContext, stack);
+          } else {
+            xml += renderTextWithStack(t.text);
+          }
           break;
         case 'escape':
-          xml += escapeOdtText(t.text);
+          xml += renderTextWithStack(t.text);
           break;
         case 'strong':
-          xml += `<text:span text:style-name="Bold">${renderInlineTokens(t.tokens, imgContext)}</text:span>`;
+          xml += `<text:span text:style-name="Bold">${renderInlineTokens(t.tokens, imgContext, stack)}</text:span>`;
           break;
         case 'em':
-          xml += `<text:span text:style-name="Italic">${renderInlineTokens(t.tokens, imgContext)}</text:span>`;
+          xml += `<text:span text:style-name="Italic">${renderInlineTokens(t.tokens, imgContext, stack)}</text:span>`;
           break;
         case 'codespan':
           xml += `<text:span text:style-name="Source_Text">${escapeOdtText(t.text)}</text:span>`;
           break;
         case 'del':
-          xml += `<text:span text:style-name="Strikethrough">${renderInlineTokens(t.tokens, imgContext)}</text:span>`;
+          xml += `<text:span text:style-name="Strikethrough">${renderInlineTokens(t.tokens, imgContext, stack)}</text:span>`;
           break;
         case 'link':
-          xml += `<text:a xlink:type="simple" xlink:href="${escapeXml(t.href)}">${renderInlineTokens(t.tokens || [{ type: 'text', text: t.text }], imgContext)}</text:a>`;
+          xml += `<text:a xlink:type="simple" xlink:href="${escapeXml(t.href)}">${renderInlineTokens(t.tokens || [{ type: 'text', text: t.text }], imgContext, stack)}</text:a>`;
           break;
         case 'image':
           if (imgContext && typeof imgContext.addImage === 'function') {
@@ -309,9 +333,55 @@
         case 'br':
           xml += '<text:line-break/>';
           break;
+        case 'html': {
+          const rawHtml = String(t.raw || t.text || '');
+          if (htmlInlineParser) {
+            const parsed = htmlInlineParser.parseSingleTag(rawHtml);
+            if (parsed) {
+              if (parsed.kind === 'comment') break;
+              if (parsed.tag === 'br') {
+                xml += '<text:line-break/>';
+                break;
+              }
+              if (parsed.tag === 'img' && parsed.attrs && parsed.attrs.src) {
+                if (imgContext && typeof imgContext.addImage === 'function') {
+                  const fXml = imgContext.addImage(parsed.attrs.src, parsed.attrs.alt || '', parsed.attrs.width ? parseFloat(parsed.attrs.width) : undefined);
+                  if (fXml) { xml += fXml; break; }
+                }
+                if (parsed.attrs.alt) xml += `<text:span text:style-name="Italic">[Image: ${escapeOdtText(parsed.attrs.alt)}]</text:span>`;
+                break;
+              }
+              if (parsed.kind === 'open') {
+                const entry = {
+                  tag: parsed.tag,
+                  style: htmlInlineParser.styleDeltaForInlineTag(parsed.tag, parsed.attrs || {})
+                };
+                if (parsed.tag === 'a' && parsed.attrs && parsed.attrs.href) entry.href = parsed.attrs.href;
+                stack.push(entry);
+                break;
+              }
+              if (parsed.kind === 'close') {
+                for (let s = stack.length - 1; s >= 0; s--) {
+                  if (stack[s].tag === parsed.tag) {
+                    stack.splice(s, 1);
+                    break;
+                  }
+                }
+                break;
+              }
+              if (parsed.kind === 'self') break;
+            }
+            const stripped = htmlInlineParser.decodeHtmlEntities(rawHtml.replace(/<[^>]+>/g, ''));
+            if (stripped) xml += renderTextWithStack(stripped);
+          } else {
+            const stripped = rawHtml.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '');
+            if (stripped) xml += escapeOdtText(stripped);
+          }
+          break;
+        }
         default:
-          if (t.tokens) xml += renderInlineTokens(t.tokens, imgContext);
-          else if (t.text) xml += escapeOdtText(t.text);
+          if (t.tokens) xml += renderInlineTokens(t.tokens, imgContext, stack);
+          else if (t.text) xml += renderTextWithStack(t.text);
           break;
       }
     }
@@ -336,17 +406,22 @@
           const styleName = t.ordered ? 'List_Ordered' : 'List_Bullet';
           xml += `<text:list text:style-name="${styleName}">`;
           for (const item of (t.items || [])) {
+            const taskPrefix = item.task ? (item.checked ? '[x] ' : '[ ] ') : '';
+            let prefixUsed = false;
             xml += '<text:list-item>';
             if (item.tokens && item.tokens.length) {
               for (const it of item.tokens) {
+                if (it.type === 'checkbox') continue;
                 if (it.type === 'text') {
-                  xml += `<text:p text:style-name="Standard">${renderInlineTokens(it.tokens || [{ type: 'text', text: it.text }], imgContext)}</text:p>`;
+                  const pfx = (!prefixUsed && taskPrefix) ? (prefixUsed = true, escapeOdtText(taskPrefix)) : '';
+                  const innerTokens = (it.tokens || [{ type: 'text', text: it.text }]).filter(st => st.type !== 'checkbox');
+                  xml += `<text:p text:style-name="Standard">${pfx}${renderInlineTokens(innerTokens, imgContext)}</text:p>`;
                 } else {
                   xml += renderBlockTokens([it], imgContext);
                 }
               }
             } else {
-              xml += `<text:p text:style-name="Standard">${escapeOdtText(item.text)}</text:p>`;
+              xml += `<text:p text:style-name="Standard">${escapeOdtText(taskPrefix + (item.text || ''))}</text:p>`;
             }
             xml += '</text:list-item>';
           }
@@ -406,8 +481,19 @@
           break;
         }
         case 'html': {
-          if (t.text && (t.text.includes('page-break') || t.text.includes('pagebreak') || t.text.includes('class-page-break'))) {
+          const rawHtml = String(t.raw || t.text || '');
+          if (htmlInlineParser ? htmlInlineParser.isPageBreakTag(rawHtml) : (rawHtml.includes('page-break') || rawHtml.includes('pagebreak') || rawHtml.includes('class-page-break'))) {
             xml += '<text:p text:style-name="PageBreak"/>';
+            break;
+          }
+          if (htmlInlineParser) {
+            const astBlocks = htmlInlineParser.parseHtmlFragmentToAst(rawHtml);
+            if (astBlocks && astBlocks.length) {
+              xml += renderAstBlocksToOdt(astBlocks, imgContext);
+            }
+          } else {
+            const plain = rawHtml.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li|h[1-6])>/gi, '\n').replace(/<[^>]+>/g, '').trim();
+            if (plain) xml += `<text:p text:style-name="Standard">${escapeOdtText(plain)}</text:p>`;
           }
           break;
         }

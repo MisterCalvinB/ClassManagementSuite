@@ -149,6 +149,14 @@
     }
   }
 
+  function _whenAppReady(fn) {
+    if (window.__cmAppInitPromise && typeof window.__cmAppInitPromise.then === 'function') {
+      window.__cmAppInitPromise.then(fn, fn);
+    } else {
+      fn();
+    }
+  }
+
   function init() {
     if (typeof BroadcastChannel === 'undefined') return;
     try {
@@ -157,9 +165,9 @@
         const data = e && e.data;
         if (!data || typeof data !== 'object') return;
         if (data.action === 'lt-hello' || data.action === 'lt-request-session') {
-          broadcastSessionInfo();
+          _whenAppReady(broadcastSessionInfo);
         } else if (data.action === 'lt-sync-game-result') {
-          _handleSyncGameResult(data);
+          _whenAppReady(() => _handleSyncGameResult(data));
         }
       };
     } catch (_) {
@@ -180,7 +188,7 @@
       }
     });
 
-    setTimeout(broadcastSessionInfo, 500);
+    _whenAppReady(broadcastSessionInfo);
   }
 
   window.cmLtLink = {

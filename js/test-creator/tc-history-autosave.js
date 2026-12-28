@@ -271,11 +271,16 @@
     });
 
     // Capture initial baseline once page finishes booting
-    setTimeout(function () {
+    var _captureBaseline = function () {
       if (global.currentTest && _baselineSnap === null) {
         tcHistoryResetBaseline();
       }
-    }, 350);
+    };
+    if (global.__tcBootPromise && typeof global.__tcBootPromise.then === 'function') {
+      global.__tcBootPromise.then(_captureBaseline);
+    } else {
+      _captureBaseline();
+    }
   }
 
   if (document.readyState === 'loading') {

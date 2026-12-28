@@ -1770,11 +1770,14 @@
         }
       });
     }
-    renderGcExportRoots();
-    if (window.Desktop && typeof Desktop.onDataChanged === 'function') {
-      Desktop.onDataChanged(function (ev) {
-        if (ev && (ev.filename === 'export-config.json' || ev.filename === 'config.js')) renderGcExportRoots();
-      });
+    // Deferred until init() finishes loading config.
+    function _initGcExportRootsWatcher() {
+      renderGcExportRoots();
+      if (window.Desktop && typeof Desktop.onDataChanged === 'function') {
+        Desktop.onDataChanged(function (ev) {
+          if (ev && (ev.filename === 'export-config.json' || ev.filename === 'config.js')) renderGcExportRoots();
+        });
+      }
     }
 
     /* ── default name display mode ─────────────────────── */
@@ -2118,17 +2121,17 @@
       return (bytes / 1048576).toFixed(1) + ' MB';
     }
 
-    async function refreshCurrentPath() {
+    async function refreshCurrentPath(prefetchedRes) {
       if (!window.electronApi || !window.electronApi.getDataLocation) {
         dataPathBox.textContent = typeof t === 'function' ? t('rfElectronRequiredPage') : 'Electron API not available.';
         setDataStatus(t('gcElectronOnly'), 'err');
-        return;
+        return null;
       }
-      var res = await window.electronApi.getDataLocation();
+      var res = prefetchedRes !== undefined ? prefetchedRes : await window.electronApi.getDataLocation();
       if (!res || !res.ok) {
         dataPathBox.textContent = t('gcUnableReadPath');
         setDataStatus(t('gcCouldNotLoadPath'), 'err');
-        return;
+        return res;
       }
       var rootPath = res.resolvedWritableRoot || t('notSet');
       dataPathBox.textContent = rootPath;
@@ -2137,6 +2140,7 @@
         userBox.textContent = rootPath !== t('notSet') ? rootPath + (rootPath.indexOf('/') !== -1 ? '/user' : '\\user') : t('notSet');
       }
       setDataStatus('', '');
+      return res;
     }
 
     // ── merge modal ───────────────────────────────────────────────────
@@ -2342,9 +2346,9 @@
       firstRunStatusEl.className = 'status' + (kind ? ' ' + kind : '');
     }
 
-    async function checkFirstRun() {
+    async function checkFirstRun(prefetchedRes) {
       if (!window.electronApi || !window.electronApi.getDataLocation) return;
-      var res = await window.electronApi.getDataLocation();
+      var res = prefetchedRes !== undefined ? prefetchedRes : await window.electronApi.getDataLocation();
       if (res && res.ok && res.isFirstRun) firstRunBanner.classList.add('open');
     }
 
@@ -2638,29 +2642,31 @@
     }
 
     async function init() {
+      var prevLang = '';
+      try { prevLang = (getGeneralConfig() || {}).language || ''; } catch (_) { }
       var expLoaded = false;
       var appSettingsLoaded = false;
       if (window.Desktop && Desktop.isElectron() && typeof Desktop.readJson === 'function') {
-        try {
-          var appResult = await Desktop.readJson('user', 'app-settings.json');
-          if (appResult && appResult.ok && appResult.data && typeof appResult.data === 'object') {
-            var mergedApp = Object.assign(getGeneralConfig(), appResult.data);
-            localStorage.setItem('cmt-general-config', JSON.stringify(mergedApp));
-            window.CMT_APP_SETTINGS = appResult.data;
-            appSettingsLoaded = true;
-          }
-        } catch (e) { console.warn('general-config: could not read app-settings.json:', e); }
-        try {
-          var expResult = await Desktop.readJson('user', 'export-config.json');
-          if (expResult && expResult.ok && expResult.data && typeof expResult.data === 'object') {
-            var expCfgNew = expResult.data;
-            if (expCfgNew.pageSize && pdfPageSizeSelect) setSelectValue(pdfPageSizeSelect, expCfgNew.pageSize);
-            if (expCfgNew.pdfMargin && pdfMarginInput) pdfMarginInput.value = expCfgNew.pdfMargin;
-            if (expCfgNew.orientation && pdfOrientationSelect) setSelectValue(pdfOrientationSelect, expCfgNew.orientation);
-            expLoaded = true;
-            try { localStorage.setItem('cmt-pdf-export-config', JSON.stringify(expCfgNew)); } catch (_) { }
-          }
-        } catch (e) { console.warn('general-config: could not read export-config.json:', e); }
+        var parallelResults = await Promise.all([
+          Desktop.readJson('user', 'app-settings.json').catch(function (e) { console.warn('general-config: could not read app-settings.json:', e); return null; }),
+          Desktop.readJson('user', 'export-config.json').catch(function (e) { console.warn('general-config: could not read export-config.json:', e); return null; })
+        ]);
+        var appResult = parallelResults[0];
+        var expResult = parallelResults[1];
+        if (appResult && appResult.ok && appResult.data && typeof appResult.data === 'object') {
+          var mergedApp = Object.assign(getGeneralConfig(), appResult.data);
+          localStorage.setItem('cmt-general-config', JSON.stringify(mergedApp));
+          window.CMT_APP_SETTINGS = appResult.data;
+          appSettingsLoaded = true;
+        }
+        if (expResult && expResult.ok && expResult.data && typeof expResult.data === 'object') {
+          var expCfgNew = expResult.data;
+          if (expCfgNew.pageSize && pdfPageSizeSelect) setSelectValue(pdfPageSizeSelect, expCfgNew.pageSize);
+          if (expCfgNew.pdfMargin && pdfMarginInput) pdfMarginInput.value = expCfgNew.pdfMargin;
+          if (expCfgNew.orientation && pdfOrientationSelect) setSelectValue(pdfOrientationSelect, expCfgNew.orientation);
+          expLoaded = true;
+          try { localStorage.setItem('cmt-pdf-export-config', JSON.stringify(expCfgNew)); } catch (_) { }
+        }
         if (!appSettingsLoaded || !expLoaded) {
           try {
             var cfgResult = await Desktop.readJson('user', 'config.js');
@@ -2699,6 +2705,17 @@
         } catch (_) { }
       }
       var cfg = getGeneralConfig();
+
+      /* Re-apply translations if config updated the language (fixes cold start with empty/stale localStorage) */
+      var cfgLang = cfg.language || '';
+      if (cfgLang && cfgLang !== prevLang) {
+        if (typeof setLang === 'function') {
+          try { setLang(cfgLang); } catch (_) { }
+        }
+        if (typeof applyTranslations === 'function') applyTranslations();
+      } else if (typeof applyTranslations === 'function' && (appSettingsLoaded || cfgLang)) {
+        applyTranslations();
+      }
 
       /* title */
       titleInput.value = cfg.appTitle || '';
@@ -2758,8 +2775,14 @@
         scoringMotivatorsToggle.checked = motivVal === null ? true : (motivVal === 'true');
       }
 
-      refreshCurrentPath();
-      checkFirstRun();
+      _initGcExportRootsWatcher();
+
+      var dataLocRes = undefined;
+      if (window.electronApi && window.electronApi.getDataLocation) {
+        try { dataLocRes = await window.electronApi.getDataLocation(); } catch (_) { dataLocRes = null; }
+      }
+      refreshCurrentPath(dataLocRes);
+      checkFirstRun(dataLocRes);
       refreshBackupPath();
       refreshSyncPath();
       refreshFtpConfig();
@@ -3114,17 +3137,17 @@
         var syncSec = document.getElementById('localSyncSection') || (document.getElementById('syncPath') && document.getElementById('syncPath').closest('.config-section'));
         if (syncSec) {
           syncSec.classList.remove('collapsed');
-          setTimeout(function () {
+          requestAnimationFrame(function () {
             syncSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }, 100);
+          });
         }
       } else if (activeSec === 'remote') {
         var remoteSec = document.getElementById('gcRemoteServerSection');
         if (remoteSec) {
           remoteSec.classList.remove('collapsed');
-          setTimeout(function () {
+          requestAnimationFrame(function () {
             remoteSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }, 100);
+          });
         }
       }
 
@@ -3140,9 +3163,9 @@
           console.warn('Could not parse pending sync conflicts:', e);
         }
       } else if (autoRun === '1' && typeof doSync === 'function') {
-        setTimeout(function () {
+        requestAnimationFrame(function () {
           doSync();
-        }, 250);
+        });
       }
     }
 
@@ -3172,12 +3195,14 @@
 
     document.addEventListener('DOMContentLoaded', async function () {
       if (typeof applyTranslations === 'function') applyTranslations();
-      await init(); // reads config from file, populates path boxes
+      await init(); // reads config from file, populates path boxes, re-applies translations if needed
       initGeneralConfigCollapsible();
       initResetApp();
       handleInitialNavigation();
       if (typeof gcRefreshWhisperModel === 'function') gcRefreshWhisperModel();
       if (typeof gcRefreshSlmModel === 'function') gcRefreshSlmModel();
+      if (typeof gcRefreshTtsStatus === 'function') gcRefreshTtsStatus();
+      if (typeof window._gcInitTutorialAndControls === 'function') window._gcInitTutorialAndControls();
     });
   </script>
   <script src="../js/pages/general-config-sync-compare.js"></script>
@@ -3262,7 +3287,7 @@
       });
     }
     window.startGcTutorial = startGcTutorial;
-    document.addEventListener('DOMContentLoaded', function () {
+    window._gcInitTutorialAndControls = function () {
       document.querySelectorAll('.gc-sidebar-item[data-tab]').forEach(function (item) {
         item.addEventListener('click', function () {
           if (typeof gcSetTab === 'function') gcSetTab(item.getAttribute('data-tab'));
@@ -3277,7 +3302,7 @@
         var gcTourKey = 'cmt_tour_seen_general_config';
         if (!localStorage.getItem(gcTourKey)) {
           localStorage.setItem(gcTourKey, '1');
-          setTimeout(function () { startGcTutorial(); }, 600);
+          requestAnimationFrame(function () { startGcTutorial(); });
         }
       } catch (e) {}
       on('gcExpandAllBtn', function () { if (typeof gcExpandAll === 'function') gcExpandAll(); });
@@ -3285,7 +3310,6 @@
       on('gcManageWhisperBtn', function () { if (typeof openWhisperModelManager === 'function') openWhisperModelManager({ onModelChanged: gcRefreshWhisperModel }); });
       on('gcManageSlmBtn', function () { if (typeof openSlmModelManager === 'function') openSlmModelManager({ onModelChanged: gcRefreshSlmModel }); });
       on('gcManageTtsBtn', function () { if (typeof openTtsModelModal === 'function') openTtsModelModal({ onClose: gcRefreshTtsStatus }); });
-      if (typeof gcRefreshTtsStatus === 'function') gcRefreshTtsStatus();
       var gcAiWarmupChk = document.getElementById('gcAiWarmUpOnLaunch');
       if (gcAiWarmupChk) {
         gcAiWarmupChk.addEventListener('change', function () {
@@ -3392,7 +3416,7 @@
           if (e.target === creditsOverlay && typeof closeCreditsModal === 'function') closeCreditsModal();
         });
       }
-    });
+    };
   </script>
   <script src="../js/pages/general-config-export-css.js"></script>
 </body>

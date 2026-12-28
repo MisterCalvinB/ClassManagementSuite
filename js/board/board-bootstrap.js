@@ -83,12 +83,57 @@
       injectClassicScript(result.content || '', 'user/' + relPath);
       return;
     }
-    await loadScriptBySrc('user/' + relPath);
+    await loadScriptBySrc('../user/' + relPath);
   }
 
   var bootstrapPromise = (async function () {
+    var hasDesktop = !!(global.Desktop && global.Desktop.isElectron());
+    var hasReadText = hasDesktop && typeof global.Desktop.readText === 'function';
+    var hasReadJson = hasDesktop && typeof global.Desktop.readJson === 'function';
+
+    // Kick off all independent user-data IPC reads in parallel
+    var pCg = hasReadText
+      ? global.Desktop.readText('user', 'class-groups.js').catch(function () { return null; })
+      : Promise.resolve(null);
+    var pCfg = hasReadText
+      ? global.Desktop.readText('user', 'config.js').catch(function () { return null; })
+      : Promise.resolve(null);
+    var pStu = hasReadText
+      ? global.Desktop.readText('user', 'students.js').catch(function () { return null; })
+      : Promise.resolve(null);
+    var pBcJson = hasReadJson
+      ? global.Desktop.readJson('user', 'board-config.json').catch(function () { return null; })
+      : Promise.resolve(null);
+    var pPlannerCfg = hasReadText
+      ? global.Desktop.readText('user', 'planner-config.js').catch(function () { return null; })
+      : Promise.resolve(null);
+    var pPlannerList = (hasDesktop && typeof global.Desktop.listByPath === 'function')
+      ? global.Desktop.listByPath('user', 'planner', { recursive: false, extensions: ['.js'] }).catch(function () { return null; })
+      : Promise.resolve(null);
+
+    var results = await Promise.all([pCg, pCfg, pStu, pBcJson, pPlannerCfg, pPlannerList]);
+    var _cgr = results[0];
+    var _cfgr = results[1];
+    var _stur = results[2];
+    var bcRes = results[3];
+    var _plCfgRes = results[4];
+    var _plr = results[5];
+
+    // 1. class-groups.js
     try {
-      await loadUserScript('class-groups.js');
+      var _hasCgContent = false;
+      if (_cgr && _cgr.ok && _cgr.content) {
+        _hasCgContent = true;
+        try {
+          var _cgFn = new Function('window', _cgr.content + '\nif (typeof CLASS_GROUPS !== "undefined") window.CLASS_GROUPS = CLASS_GROUPS;\nif (typeof CLASS_GROUPS_META !== "undefined") window.CLASS_GROUPS_META = CLASS_GROUPS_META;\nif (typeof CLASS_GROUPS_DATA !== "undefined") window.CLASS_GROUPS_DATA = CLASS_GROUPS_DATA;');
+          _cgFn(global);
+        } catch (_pe) {
+          injectClassicScript(_cgr.content, 'user/class-groups.js');
+        }
+      }
+      if (!_hasCgContent && !hasReadText) {
+        await loadUserScript('class-groups.js');
+      }
       try {
         if (typeof CLASS_GROUPS_META !== 'undefined') global.CLASS_GROUPS_META = CLASS_GROUPS_META;
       } catch (_) {}
@@ -98,52 +143,56 @@
       try {
         if (typeof CLASS_GROUPS_DATA !== 'undefined') global.CLASS_GROUPS_DATA = CLASS_GROUPS_DATA;
       } catch (_) {}
-      if (global.Desktop && typeof global.Desktop.readText === 'function') {
-        try {
-          var _cgr = await global.Desktop.readText('user', 'class-groups.js');
-          if (_cgr && _cgr.ok && _cgr.content) {
-            try {
-              var _cgFn = new Function('window', _cgr.content + '\nif (typeof CLASS_GROUPS !== "undefined") window.CLASS_GROUPS = CLASS_GROUPS;\nif (typeof CLASS_GROUPS_META !== "undefined") window.CLASS_GROUPS_META = CLASS_GROUPS_META;\nif (typeof CLASS_GROUPS_DATA !== "undefined") window.CLASS_GROUPS_DATA = CLASS_GROUPS_DATA;');
-              _cgFn(global);
-            } catch (_pe) {}
-          }
-        } catch (_e) {}
-      }
     } catch (e) {
       console.warn('Failed to load user/class-groups.js:', e);
     }
 
-    try { await loadUserScript('config.js'); }
-    catch (e) { console.warn('Failed to load user/config.js:', e); }
-
-    try { await loadUserScript('students.js'); }
-    catch (e) { /* students.js may not exist yet */ }
-
+    // 2. config.js
     try {
-      let bcLoaded = false;
-      if (global.Desktop && global.Desktop.isElectron() && typeof global.Desktop.readJson === 'function') {
-        try {
-          const bcRes = await global.Desktop.readJson('user', 'board-config.json');
-          if (bcRes && bcRes.ok && bcRes.data && typeof bcRes.data === 'object') {
-            global.BOARD_CONFIG = bcRes.data;
-            bcLoaded = true;
-          }
-        } catch (_) {}
+      if (_cfgr && _cfgr.ok) {
+        injectClassicScript(_cfgr.content || '', 'user/config.js');
+      } else if (!hasReadText) {
+        await loadUserScript('config.js');
       }
-      if (!bcLoaded) await loadUserScript('board-config.js');
+    } catch (e) {
+      console.warn('Failed to load user/config.js:', e);
     }
-    catch (e) { console.warn('Failed to load user/board-config.json:', e); }
 
-    // Load planner config + entries for timeslot picker
+    // 3. students.js
+    try {
+      if (_stur && _stur.ok) {
+        injectClassicScript(_stur.content || '', 'user/students.js');
+      } else if (!hasReadText) {
+        await loadUserScript('students.js');
+      }
+    } catch (e) { /* students.js may not exist yet */ }
+
+    // 4. board-config.json (fallback to board-config.js)
+    try {
+      var bcLoaded = false;
+      if (bcRes && bcRes.ok && bcRes.data && typeof bcRes.data === 'object') {
+        global.BOARD_CONFIG = bcRes.data;
+        bcLoaded = true;
+      }
+      if (!bcLoaded) {
+        try { await loadUserScript('board-config.js'); } catch (_) {}
+      }
+    } catch (e) { console.warn('Failed to load user/board-config.json:', e); }
+
+    // 5. Load planner config + entries in parallel for timeslot picker
     global.PLANNER_ENTRIES_BY_CLASS = global.PLANNER_ENTRIES_BY_CLASS || {};
     try {
-      if (global.Desktop && global.Desktop.isElectron()) {
-        try { await loadUserScript('planner-config.js'); } catch (_pe) { }
-        var _plr = await global.Desktop.listByPath('user', 'planner', { recursive: false, extensions: ['.js'] });
-        if (_plr && _plr.ok && Array.isArray(_plr.files)) {
-          for (var _pi = 0; _pi < _plr.files.length; _pi++) {
+      if (hasDesktop) {
+        if (_plCfgRes && _plCfgRes.ok) {
+          injectClassicScript(_plCfgRes.content || '', 'user/planner-config.js');
+        }
+        if (_plr && _plr.ok && Array.isArray(_plr.files) && _plr.files.length) {
+          var _plannerReads = await Promise.all(_plr.files.map(function (f) {
+            return global.Desktop.readByPath('user', f.relativePath).catch(function () { return null; });
+          }));
+          for (var _pi = 0; _pi < _plannerReads.length; _pi++) {
             try {
-              var _pc = await global.Desktop.readByPath('user', _plr.files[_pi].relativePath);
+              var _pc = _plannerReads[_pi];
               if (_pc && _pc.ok) injectClassicScript(_pc.content || '', 'user/' + _plr.files[_pi].relativePath);
             } catch (_pe) { }
           }

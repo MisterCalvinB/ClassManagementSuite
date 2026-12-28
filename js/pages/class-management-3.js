@@ -1340,7 +1340,10 @@ ${body}
             }
         });
 
-        document.addEventListener('DOMContentLoaded', () => {
+        document.addEventListener('DOMContentLoaded', async () => {
+            if (window.__cmAppInitPromise) {
+                try { await window.__cmAppInitPromise; } catch (_) { }
+            }
             const pending = localStorage.getItem('cms-cp-temp-pending');
             if (!pending) return;
             localStorage.removeItem('cms-cp-temp-pending');

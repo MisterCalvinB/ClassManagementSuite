@@ -16,6 +16,7 @@ function registerDocExportIpc(ctx) {
   function _getDocxExporter() {
     if (_docxExporter) return _docxExporter;
     const { Marked } = require('marked');
+    const htmlInlineParser = require('./html-inline-parser.js');
     const { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell,
       WidthType, BorderStyle, AlignmentType, ExternalHyperlink, ImageRun,
       LevelFormat, convertMillimetersToTwip, PageBreak, Footer, PageNumber } = require('docx');
@@ -85,41 +86,79 @@ function registerDocExportIpc(ctx) {
       Letter: { w: 215.9, h: 279.4 }, Legal: { w: 215.9, h: 355.6 }
     };
 
-    function docxInlineRuns(tokens, ctx, extra = {}) {
+    function docxInlineRuns(tokens, ctx, extra = {}, htmlStack = []) {
       const out = [];
+      const stack = htmlStack || [];
+      const buildMergedExtra = () => {
+        const merged = { ...extra };
+        const st = htmlInlineParser.mergeStyleStack(stack);
+        if (st.bold) merged.bold = true;
+        if (st.italic) merged.italics = true;
+        if (st.underline) merged.underline = { type: 'single' };
+        if (st.strike) merged.strike = true;
+        if (st.sup) merged.superScript = true;
+        if (st.sub) merged.subScript = true;
+        if (st.code) {
+          merged.font = 'Courier New';
+          merged.size = Math.round(ctx.halfPt * 0.9);
+          if (!merged.color) merged.color = parseCssColor(ctx.styles?.code?.color) || '24292E';
+          if (!merged.shading) merged.shading = { type: 'clear', color: 'auto', fill: parseCssColor(ctx.styles?.code?.bg) || 'F6F8FA' };
+        }
+        if (st.font) merged.font = String(st.font).split(',')[0].trim().replace(/^['"]|['"]$/g, '');
+        if (st.fontSize) merged.size = Math.round(parseCssFontSize(st.fontSize, ctx.halfPt / 2) * 2);
+        const cCol = parseCssColor(st.color);
+        if (cCol) merged.color = cCol;
+        const bgCol = parseCssColor(st.bg);
+        if (bgCol) merged.shading = { type: 'clear', color: 'auto', fill: bgCol };
+        return merged;
+      };
+      const pushTextWithStack = (txt) => {
+        if (!txt) return;
+        const mExtra = buildMergedExtra();
+        const activeLink = stack.find(s => s.tag === 'a' && s.href);
+        const run = new TextRun({ font: ctx.font, size: ctx.halfPt, ...mExtra, text: txt });
+        if (activeLink) {
+          try {
+            out.push(new ExternalHyperlink({
+              link: String(activeLink.href),
+              children: [new TextRun({ font: ctx.font, size: ctx.halfPt, color: parseCssColor(ctx.styles?.link?.color) || '0969DA', underline: { type: 'single' }, ...mExtra, text: txt })]
+            }));
+            return;
+          } catch (_) {}
+        }
+        out.push(run);
+      };
       for (const tok of tokens) {
         switch (tok.type) {
           case 'text': {
             if (tok.tokens && tok.tokens.length) {
-              out.push(...docxInlineRuns(tok.tokens, ctx, extra));
+              out.push(...docxInlineRuns(tok.tokens, ctx, extra, stack));
             } else {
-              const t = String(tok.text || tok.raw || '');
-              if (t) out.push(new TextRun({ font: ctx.font, size: ctx.halfPt, ...extra, text: t }));
+              pushTextWithStack(String(tok.text || tok.raw || ''));
             }
             break;
           }
           case 'strong':
-            out.push(...docxInlineRuns(tok.tokens || [], ctx, { ...extra, bold: true }));
+            out.push(...docxInlineRuns(tok.tokens || [], ctx, { ...extra, bold: true }, stack));
             break;
           case 'em':
-            out.push(...docxInlineRuns(tok.tokens || [], ctx, { ...extra, italics: true }));
+            out.push(...docxInlineRuns(tok.tokens || [], ctx, { ...extra, italics: true }, stack));
             break;
           case 'del':
-            out.push(...docxInlineRuns(tok.tokens || [], ctx, { ...extra, strike: true }));
+            out.push(...docxInlineRuns(tok.tokens || [], ctx, { ...extra, strike: true }, stack));
             break;
           case 'codespan':
-            out.push(new TextRun({ font: 'Courier New', size: Math.round(ctx.halfPt * 0.9), color: '24292E', ...extra, text: String(tok.text || tok.raw || '') }));
+            out.push(new TextRun({ font: 'Courier New', size: Math.round(ctx.halfPt * 0.9), color: '24292E', ...buildMergedExtra(), text: String(tok.text || tok.raw || '') }));
             break;
           case 'link': {
             try {
               const lr = docxInlineRuns(
                 tok.tokens || [{ type: 'text', text: tok.text || '', raw: tok.text || '' }],
-                ctx, { ...extra, color: '0969DA', underline: { type: 'single' } }
+                ctx, { ...extra, color: parseCssColor(ctx.styles?.link?.color) || '0969DA', underline: { type: 'single' } }, stack
               );
               out.push(new ExternalHyperlink({ link: String(tok.href || '#'), children: lr }));
             } catch {
-              const t = String(tok.text || '');
-              if (t) out.push(new TextRun({ font: ctx.font, size: ctx.halfPt, ...extra, text: t }));
+              pushTextWithStack(String(tok.text || ''));
             }
             break;
           }
@@ -169,16 +208,71 @@ function registerDocExportIpc(ctx) {
             out.push(new TextRun({ break: 1 }));
             break;
           case 'escape': {
-            const t = String(tok.text || '');
-            if (t) out.push(new TextRun({ font: ctx.font, size: ctx.halfPt, ...extra, text: t }));
+            pushTextWithStack(String(tok.text || ''));
             break;
           }
           case 'math-inline':
-            out.push(new TextRun({ font: 'Courier New', size: ctx.halfPt, color: '555555', ...extra, text: '$' + tok.math + '$' }));
+            out.push(new TextRun({ font: 'Courier New', size: ctx.halfPt, color: '555555', ...buildMergedExtra(), text: '$' + tok.math + '$' }));
             break;
           case 'html': {
-            const plain = String(tok.raw || '').replace(/<[^>]+>/g, '');
-            if (plain.trim()) out.push(new TextRun({ font: ctx.font, size: ctx.halfPt, ...extra, text: plain }));
+            const rawHtml = String(tok.raw || tok.text || '');
+            const parsed = htmlInlineParser.parseSingleTag(rawHtml);
+            if (parsed) {
+              if (parsed.kind === 'comment') break;
+              if (parsed.tag === 'br') {
+                out.push(new TextRun({ break: 1 }));
+                break;
+              }
+              if (parsed.tag === 'img' && parsed.attrs && parsed.attrs.src) {
+                const imgSrc = String(parsed.attrs.src);
+                let imgData = ctx.images && ctx.images[imgSrc];
+                if (!imgData && imgSrc.startsWith('data:image/')) {
+                  const comma = imgSrc.indexOf(',');
+                  if (comma !== -1) imgData = { data: imgSrc.slice(comma + 1), width: 600, height: 400 };
+                } else if (typeof imgData === 'string') {
+                  let b64 = imgData;
+                  if (b64.startsWith('data:')) { const c = b64.indexOf(','); if (c !== -1) b64 = b64.slice(c + 1); }
+                  imgData = { data: b64, width: 600, height: 400 };
+                }
+                if (imgData && imgData.data) {
+                  const imgW = imgData.width || 600;
+                  const imgH = imgData.height || 400;
+                  const textPx = ctx.textWidthPx || 600;
+                  const targetW = parsed.attrs.width ? Math.min(parseFloat(parsed.attrs.width), textPx) : Math.min(imgW, textPx);
+                  const scale = targetW / imgW;
+                  try {
+                    out.push(new ImageRun({
+                      data: Buffer.isBuffer(imgData.data) ? imgData.data : Buffer.from(String(imgData.data), 'base64'),
+                      transformation: { width: Math.max(1, Math.round(imgW * scale)), height: Math.max(1, Math.round(imgH * scale)) }
+                    }));
+                    break;
+                  } catch (_) {}
+                }
+                if (parsed.attrs.alt) out.push(new TextRun({ font: ctx.font, size: ctx.halfPt, italics: true, color: '888888', ...extra, text: '[' + parsed.attrs.alt + ']' }));
+                break;
+              }
+              if (parsed.kind === 'open') {
+                const entry = {
+                  tag: parsed.tag,
+                  style: htmlInlineParser.styleDeltaForInlineTag(parsed.tag, parsed.attrs || {})
+                };
+                if (parsed.tag === 'a' && parsed.attrs && parsed.attrs.href) entry.href = parsed.attrs.href;
+                stack.push(entry);
+                break;
+              }
+              if (parsed.kind === 'close') {
+                for (let s = stack.length - 1; s >= 0; s--) {
+                  if (stack[s].tag === parsed.tag) {
+                    stack.splice(s, 1);
+                    break;
+                  }
+                }
+                break;
+              }
+              if (parsed.kind === 'self') break;
+            }
+            const plain = htmlInlineParser.decodeHtmlEntities(rawHtml.replace(/<[^>]+>/g, ''));
+            if (plain) pushTextWithStack(plain);
             break;
           }
         }
@@ -186,13 +280,19 @@ function registerDocExportIpc(ctx) {
       return out;
     }
 
-    function docxListItemRuns(itemTokens, ctx) {
+    function docxListItemRuns(itemTokens, ctx, taskPrefix) {
       for (const tok of itemTokens) {
+        if (tok.type === 'checkbox') continue;
         if (tok.type === 'text' || tok.type === 'paragraph') {
-          return docxInlineRuns(tok.tokens || [{ type: 'text', text: tok.text, raw: tok.text }], ctx, ctx.bodyRun);
+          const inner = (tok.tokens || [{ type: 'text', text: tok.text, raw: tok.text }]).filter(st => st.type !== 'checkbox');
+          const runs = docxInlineRuns(inner, ctx, ctx.bodyRun);
+          if (taskPrefix) {
+            runs.unshift(new TextRun({ font: ctx.font, size: ctx.halfPt, ...ctx.bodyRun, text: taskPrefix }));
+          }
+          return runs;
         }
       }
-      return [];
+      return taskPrefix ? [new TextRun({ font: ctx.font, size: ctx.halfPt, ...ctx.bodyRun, text: taskPrefix })] : [];
     }
 
     function docxListToBlocks(listTok, ctx, level) {
@@ -210,7 +310,8 @@ function registerDocExportIpc(ctx) {
         });
       }
       for (const item of listTok.items) {
-        const runs = docxListItemRuns(item.tokens || [], ctx);
+        const taskPrefix = item.task ? (item.checked ? '[x] ' : '[ ] ') : '';
+        const runs = docxListItemRuns(item.tokens || [], ctx, taskPrefix);
         out.push(new Paragraph({
           children: runs.length ? runs : [new TextRun({ text: '', font: ctx.font })],
           ...(listTok.ordered
@@ -343,27 +444,13 @@ function registerDocExportIpc(ctx) {
             break;
           case 'html': {
             const rawHtml = String(tok.raw || '');
-            const withBreaks = rawHtml
-              .replace(/<br\s*\/?>\s*\n?/gi, '\n')
-              .replace(/<\/p>/gi, '\n').replace(/<\/div>/gi, '\n')
-              .replace(/<\/h[1-6]>/gi, '\n').replace(/<\/li>/gi, '\n');
-            const plain = withBreaks.replace(/<[^>]+>/g, '')
-              .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-              .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ')
-              .trim();
-            if (plain) {
-              for (const block of plain.split(/\n{2,}/)) {
-                const lines = block.trim().split('\n').filter(l => l.trim());
-                if (!lines.length) continue;
-                const runs = [];
-                for (let i = 0; i < lines.length; i++) {
-                  if (i > 0) runs.push(new TextRun({ break: 1 }));
-                  runs.push(new TextRun({ font: ctx.font, size: ctx.halfPt, ...ctx.bodyRun, text: lines[i].trim() }));
-                }
-                const pSpacing = { after: 200 };
-                if (ctx.lineSpacing) { pSpacing.line = ctx.lineSpacing; pSpacing.lineRule = 'auto'; }
-                out.push(new Paragraph({ children: runs, spacing: pSpacing }));
-              }
+            if (htmlInlineParser.isPageBreakTag(rawHtml)) {
+              out.push(new Paragraph({ children: [new PageBreak()] }));
+              break;
+            }
+            const astBlocks = htmlInlineParser.parseHtmlFragmentToAst(rawHtml);
+            if (astBlocks && astBlocks.length) {
+              out.push(...docxBlocksFromAst(astBlocks, ctx, bq));
             }
             break;
           }
@@ -463,7 +550,7 @@ function registerDocExportIpc(ctx) {
       const thCol = parseCssColor(ctx.styles?.table?.thColor);
       const bqBorderCol = parseCssColor(ctx.styles?.blockquote?.borderColor) || 'DFE2E5';
       const bqColor = parseCssColor(ctx.styles?.blockquote?.color);
-      const bqBg = parseCssColor(ctx.styles?.blockquote?.backgroundColor);
+      const bqBg = parseCssColor(ctx.styles?.blockquote?.bg || ctx.styles?.blockquote?.backgroundColor);
       const codeBg = parseCssColor(ctx.styles?.code?.bg) || 'F6F8FA';
       const codeCol = parseCssColor(ctx.styles?.code?.color) || '24292E';
       const hrCol = parseCssColor(ctx.styles?.hr?.color) || 'EEEEEE';

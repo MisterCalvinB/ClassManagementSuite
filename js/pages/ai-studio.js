@@ -15,6 +15,7 @@
     toolOverrides: {},
     history: []
   };
+  var _configLoaded = false;
   var _isGenerating = false;
   var _lastAnswerText = '';
   var _lastSysPrompt = '';
@@ -499,6 +500,7 @@
   }
 
   async function _saveConfig() {
+    if (!_configLoaded) return;
     if (global.SlmService && typeof global.SlmService.saveStudioConfig === 'function') {
       _studioConfig = await global.SlmService.saveStudioConfig(_studioConfig);
     }
@@ -1602,21 +1604,30 @@
 
   async function init() {
     if (global.SlmService && typeof global.SlmService.getStudioConfig === 'function') {
-      _studioConfig = await global.SlmService.getStudioConfig(true);
-      global.SlmService.onStudioConfigChange(function (cfg) {
-        if (cfg) {
-          _studioConfig = cfg;
-          var rChk = document.getElementById('ais-reasoning-chk');
-          if (rChk) rChk.checked = Boolean(_studioConfig.enableThinking);
-          var rawChk = document.getElementById('ais-raw-html-chk');
-          if (rawChk) rawChk.checked = Boolean(_studioConfig.readRawHtml);
-          _renderPresets();
-          _syncSysPromptField();
-          if (global.AiStudioPills && typeof global.AiStudioPills.render === 'function') {
-            global.AiStudioPills.render();
+      var broadcastSeenDuringLoad = false;
+      if (typeof global.SlmService.onStudioConfigChange === 'function') {
+        global.SlmService.onStudioConfigChange(function (cfg) {
+          if (cfg) {
+            broadcastSeenDuringLoad = true;
+            _studioConfig = cfg;
+            _configLoaded = true;
+            var rChk = document.getElementById('ais-reasoning-chk');
+            if (rChk) rChk.checked = Boolean(_studioConfig.enableThinking);
+            var rawChk = document.getElementById('ais-raw-html-chk');
+            if (rawChk) rawChk.checked = Boolean(_studioConfig.readRawHtml);
+            _renderPresets();
+            _syncSysPromptField();
+            if (global.AiStudioPills && typeof global.AiStudioPills.render === 'function') {
+              global.AiStudioPills.render();
+            }
           }
-        }
-      });
+        });
+      }
+      var loadedCfg = await global.SlmService.getStudioConfig(true);
+      if (!broadcastSeenDuringLoad && loadedCfg) {
+        _studioConfig = loadedCfg;
+      }
+      _configLoaded = true;
       global.SlmService.onStatusChange(function (evt) {
         if (!evt) return;
         var st = evt.state || evt.status;

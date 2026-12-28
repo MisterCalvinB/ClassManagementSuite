@@ -490,6 +490,10 @@
 
             let restoredGroups = 0;
             groupNames.forEach(groupName => {
+                // Do not clobber live edits if the user already mutated students in this group during/after initApp()
+                if (typeof studentHasInteraction === 'function' && Array.isArray(studentGroups[groupName]) && studentGroups[groupName].some(studentHasInteraction)) {
+                    return;
+                }
                 const source = todaySessions.find(s => s.groups && Array.isArray(s.groups[groupName]));
                 if (!source) return;
                 studentGroups[groupName] = JSON.parse(JSON.stringify(source.groups[groupName]));
@@ -1198,6 +1202,9 @@
                 }
             }
             updateDbSessionCountLabel();
+            if (window.__cmAppInitPromise) {
+                try { await window.__cmAppInitPromise; } catch (_) { }
+            }
             hydrateLiveStateFromLatestTodaySession();
             initDbAutosave();
         })();
@@ -2234,7 +2241,9 @@
                         if (e.data && e.data.type === 'request-state') {
                             _presWindowOpen = true;
                             _updatePresWindowControls();
-                            _broadcastPresentationState();
+                            Promise.resolve(window.__cmAppInitPromise).then(() => {
+                                _broadcastPresentationState();
+                            });
                         }
                         if (e.data && e.data.type === 'pres-control') {
                             if (e.data.command === 'close') cmsPresentationClose();
@@ -2284,10 +2293,34 @@
             }
         });
 
-        // Start initialization only after all class-management modules are loaded
-        initApp().catch(error => {
-            console.warn('Failed to initialize app from config.js:', error);
-            if (typeof renderGroupButtons === 'function') renderGroupButtons();
+        // Expose a deferred init promise immediately at parse time so any module can safely await it
+        var _resolveCmAppInit;
+        window.__cmAppInitPromise = new Promise(function (resolve) {
+            _resolveCmAppInit = resolve;
         });
+
+        function _runCmAppInit() {
+            initApp().catch(error => {
+                console.warn('Failed to initialize app from config.js:', error);
+                if (typeof renderGroupButtons === 'function') renderGroupButtons();
+            }).finally(() => {
+                window.__cmAppInitialized = true;
+                if (typeof _resolveCmAppInit === 'function') {
+                    _resolveCmAppInit();
+                    _resolveCmAppInit = null;
+                }
+                // Re-broadcast presentation state once init completes in case a presentation window requested it early
+                if (!PRESENTATION_MODE && _presWindowOpen && typeof _broadcastPresentationState === 'function') {
+                    _broadcastPresentationState();
+                }
+            });
+        }
+
+        // Start initialization only after DOM and all class-management modules are ready
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', _runCmAppInit, { once: true });
+        } else {
+            _runCmAppInit();
+        }
 
 

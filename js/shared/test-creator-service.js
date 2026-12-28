@@ -3737,7 +3737,7 @@
     return css + '\n' + commonNumberedLineCss + '\n' + commonHeaderAndQuestionCss;
   };
 
-  TestCreatorService.resolveActiveStyleTokens = function (test, themeName) {
+  TestCreatorService.resolveActiveStyleTokens = function (test, themeName, rawCssOverride) {
     var rawTheme = String(themeName || (test && test.exportStyle && (test.exportStyle.theme || test.exportStyle.stylesheetTheme)) || (test && test.stylesheetTheme) || 'academic').trim();
     var tStyle = (test && test.exportStyle) || {};
     var margins = tStyle.margins || { top: 15, right: 15, bottom: 15, left: 15, unit: 'mm' };
@@ -3763,7 +3763,8 @@
       accentRed: '#c96b6b',
       margins: margins,
       numberedLines: !!tStyle.numberedLines,
-      lineNumbering: tStyle.lineNumbering || {}
+      lineNumbering: tStyle.lineNumbering || {},
+      styles: null
     };
 
     if (rawTheme.indexOf('modern') !== -1) {
@@ -3795,23 +3796,61 @@
       tokens.tableThBg = '#f3f4f6';
     }
 
-    if (typeof window !== 'undefined' && window.ExportStylesService) {
+    var rawCss = (typeof rawCssOverride === 'string') ? rawCssOverride : '';
+    if (!rawCss && typeof window !== 'undefined' && window.ExportStylesService && typeof ExportStylesService.getCachedStyleContent === 'function') {
       try {
-        var rawCss = ExportStylesService.getStyleContent ? ExportStylesService.getStyleContent(rawTheme) : '';
-        if (typeof rawCss === 'string' && rawCss) {
-          var matchColor = rawCss.match(/--exp-border-color\s*:\s*([^;]+);/i);
-          if (matchColor && matchColor[1]) tokens.borderColor = matchColor[1].trim();
-          var matchBg = rawCss.match(/--exp-bg-surface\s*:\s*([^;]+);/i);
-          if (matchBg && matchBg[1]) tokens.bgSurface = matchBg[1].trim();
-          var matchPage = rawCss.match(/--exp-bg-page\s*:\s*([^;]+);/i);
-          if (matchPage && matchPage[1]) tokens.bgPage = matchPage[1].trim();
-          var matchFont = rawCss.match(/--exp-font-family\s*:\s*([^;]+);/i);
-          if (matchFont && matchFont[1]) tokens.fontFamily = matchFont[1].trim();
-          var matchTh = rawCss.match(/--exp-table-th-bg\s*:\s*([^;]+);/i);
-          if (matchTh && matchTh[1]) tokens.tableThBg = matchTh[1].trim();
-        }
+        rawCss = ExportStylesService.getCachedStyleContent(rawTheme) || '';
       } catch (_) {}
     }
+    if (rawCss) {
+      try {
+        var matchColor = rawCss.match(/--exp-border-color\s*:\s*([^;]+);/i);
+        if (matchColor && matchColor[1]) tokens.borderColor = matchColor[1].trim();
+        var matchBg = rawCss.match(/--exp-bg-surface\s*:\s*([^;]+);/i);
+        if (matchBg && matchBg[1]) tokens.bgSurface = matchBg[1].trim();
+        var matchPage = rawCss.match(/--exp-bg-page\s*:\s*([^;]+);/i);
+        if (matchPage && matchPage[1]) tokens.bgPage = matchPage[1].trim();
+        var matchFont = rawCss.match(/--exp-font-family\s*:\s*([^;]+);/i);
+        if (matchFont && matchFont[1]) tokens.fontFamily = matchFont[1].trim();
+        var matchTh = rawCss.match(/--exp-table-th-bg\s*:\s*([^;]+);/i);
+        if (matchTh && matchTh[1]) tokens.tableThBg = matchTh[1].trim();
+        var matchText = rawCss.match(/--exp-text-color\s*:\s*([^;]+);/i);
+        if (matchText && matchText[1]) tokens.textColor = matchText[1].trim();
+        var matchFs = rawCss.match(/--exp-font-size\s*:\s*([^;]+);/i);
+        if (matchFs && matchFs[1]) tokens.fontSize = matchFs[1].trim();
+        var matchLh = rawCss.match(/--exp-line-height\s*:\s*([^;]+);/i);
+        if (matchLh && matchLh[1]) tokens.lineHeight = matchLh[1].trim();
+      } catch (_) {}
+    }
+
+    tokens.styles = {
+      fontFamily: tokens.fontFamily,
+      fontSize: tokens.fontSize,
+      color: tokens.textColor,
+      lineHeight: tokens.lineHeight,
+      table: {
+        thBg: tokens.tableThBg,
+        thColor: tokens.textColor,
+        borderColor: tokens.borderColor
+      },
+      blockquote: {
+        bg: tokens.bgSurface,
+        backgroundColor: tokens.bgSurface,
+        color: tokens.textColor,
+        borderColor: tokens.borderColor
+      },
+      code: {
+        bg: tokens.tableThBg,
+        color: tokens.textColor
+      },
+      link: {
+        color: tokens.accentColor || '#5b8fcc'
+      },
+      hr: {
+        color: tokens.borderColor
+      },
+      headings: {}
+    };
 
     return tokens;
   };
@@ -6625,9 +6664,38 @@
     md.push('---');
     md.push('');
 
+    function buildWritingLinesHtml(cfg) {
+      var lc = cfg || {};
+      var count = parseInt(lc.lineCount, 10);
+      if (isNaN(count) || count < 1) count = 6;
+      var style = (lc.lineStyle === 'dashed' || lc.lineStyle === 'dotted') ? lc.lineStyle : 'solid';
+      var spacing = lc.lineSpacing || 'standard';
+      var marginTopPt = lc.lineHeight
+        ? (parseFloat(lc.lineHeight) * (String(lc.lineHeight).indexOf('pt') !== -1 ? 1 : 0.75))
+        : (spacing === 'compact' ? 14 : (spacing === 'wide' ? 28 : 20));
+      if (isNaN(marginTopPt) || marginTopPt < 8) marginTopPt = 20;
+      var numbered = lc.numberedLines === true;
+      var color = lc.lineColor || '#94a3b8';
+      var linesHtml = [];
+      for (var li = 0; li < count; li++) {
+        var lbl = numbered ? '<span style="color:#64748b;font-size:8.5pt;">' + (li + 1) + '.</span> ' : '&nbsp;';
+        linesHtml.push('<p style="border-bottom: 0.75pt ' + style + ' ' + color + '; margin-top: ' + marginTopPt.toFixed(1) + 'pt; margin-bottom: 2pt;">' + lbl + '</p>');
+      }
+      return linesHtml.join('\n');
+    }
+
+    function pushExLineBlocksMd(ex, pos) {
+      if (!ex || !Array.isArray(ex.lineBlocks) || !ex.lineBlocks.length) return;
+      ex.lineBlocks.forEach(function (lb) {
+        if (!lb || (lb.position || 'after') !== pos) return;
+        md.push(buildWritingLinesHtml(lb));
+        md.push('');
+      });
+    }
+
     var exCounter = 1;
     (test.exercises || []).forEach(function (ex, idx) {
-      var isSection = (ex.type === 'section_competences' || ex.type === 'section_criteria' || ex.type === 'section_grading_scale' || ex.type === 'section_custom' || ex.type === 'custom_block' || ex.type === 'section_pdf');
+      var isSection = (ex.type === 'section_competences' || ex.type === 'section_criteria' || ex.type === 'section_grading_scale' || ex.type === 'section_header' || ex.type === 'section_custom' || ex.type === 'custom_block' || ex.type === 'section_lines' || ex.type === 'section_checklist' || ex.type === 'section_pdf');
       var exOpts = TestCreatorService.ensureExerciseOptions(ex);
 
       if (!isSection) {
@@ -6637,7 +6705,11 @@
         if (ex.instructions) md.push('*' + ex.instructions + '*\n');
       }
 
+      pushExLineBlocksMd(ex, 'before');
+
       switch (ex.type) {
+        case 'section_header':
+          break;
         case 'section_competences':
           var secComps = (Array.isArray(test.linkedCompetences) && test.linkedCompetences.length)
             ? test.linkedCompetences
@@ -6755,12 +6827,12 @@
           break;
 
         case 'section_lines':
-          if (ex.title) md.push('### ' + ex.title);
-          if (ex.instructions) md.push('*' + ex.instructions + '*\n');
-          var lineCnt = (ex.content && parseInt(ex.content.lineCount, 10)) || 6;
-          for (var li = 0; li < lineCnt; li++) {
-            md.push('________________________________________\n');
-          }
+          var slc = ex.content || {};
+          var slShowTitle = (!ex.options || ex.options.showTitle !== false) && !!(ex.title && String(ex.title).trim());
+          var slShowInstr = (!ex.options || ex.options.showInstructions !== false) && !!(ex.instructions && String(ex.instructions).trim());
+          if (slShowTitle) md.push('### ' + ex.title);
+          if (slShowInstr) md.push('*' + ex.instructions + '*\n');
+          md.push(buildWritingLinesHtml(slc));
           md.push('');
           break;
 
@@ -6853,9 +6925,7 @@
               md.push('> *' + _t('tcSampleAnswerLabel', 'Sample Answer:', lang) + '* ' + it.sampleAnswer);
             } else if (!isTeacherKey) {
               var qLines = it.lines || exOpts.lines || 3;
-              for (var ql = 0; ql < qLines; ql++) {
-                md.push('....................................................................................................');
-              }
+              md.push(buildWritingLinesHtml({ lineCount: qLines, lineStyle: 'solid', lineSpacing: 'standard' }));
             }
             md.push('');
           });
@@ -6871,15 +6941,13 @@
             var taskPrefix = _t('tcTaskPrefix', 'Task', lang);
             compItems.forEach(function (it, itIdx) {
               var label = compItems.length > 1 ? (it.label || (taskPrefix + ' ' + (itIdx + 1))) + ': ' : '';
-              md.push('**' + label + '** ' + (it.prompt || ''));
+              md.push((label ? ('**' + label + '** ') : '') + (it.prompt || ''));
               md.push('');
             });
           }
           if (!isTeacherKey) {
             var compLines = exOpts.lines || 12;
-            for (var cl = 0; cl < compLines; cl++) {
-              md.push('....................................................................................................');
-            }
+            md.push(buildWritingLinesHtml({ lineCount: compLines, lineStyle: 'solid', lineSpacing: 'standard' }));
             md.push('');
           }
           if (exOpts.showDraftBox) {
@@ -6939,9 +7007,7 @@
               md.push('> *' + _t('tcSampleAnswerLabel', 'Sample Answer:', lang) + '* ' + it.modelAnswer);
             } else if (!isTeacherKey) {
               var pLines = it.lines || exOpts.lines || 4;
-              for (var pl = 0; pl < pLines; pl++) {
-                md.push('....................................................................................................');
-              }
+              md.push(buildWritingLinesHtml({ lineCount: pLines, lineStyle: 'solid', lineSpacing: 'standard' }));
             }
             md.push('');
           });
@@ -7022,9 +7088,7 @@
               md.push('> *' + _t('tcTranslationLabel', 'Translation:', lang) + '* ' + item.modelTranslation);
             } else if (!isTeacherKey) {
               var trLines = item.lines || exOpts.lines || 2;
-              for (var tl = 0; tl < trLines; tl++) {
-                md.push('....................................................................................................');
-              }
+              md.push(buildWritingLinesHtml({ lineCount: trLines, lineStyle: 'solid', lineSpacing: 'standard' }));
             }
             md.push('');
           });
@@ -7109,9 +7173,7 @@
                 md.push('> *' + _t('tcAnswerLabel', 'Answer:', lang) + '* ' + sq.solution);
               } else if (!isTeacherKey) {
                 var rcLines = sq.lines || 2;
-                for (var rcl = 0; rcl < rcLines; rcl++) {
-                  md.push('....................................................................................................');
-                }
+                md.push(buildWritingLinesHtml({ lineCount: rcLines, lineStyle: 'solid', lineSpacing: 'standard' }));
               }
             }
             md.push('');
@@ -7137,6 +7199,8 @@
           md.push('');
         }
       }
+
+      pushExLineBlocksMd(ex, 'after');
 
       md.push('');
       md.push('---');

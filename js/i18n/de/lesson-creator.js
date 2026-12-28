@@ -15,7 +15,6 @@
   "lcViewCompactTooltip": "**Kompakte** Gliederungsansicht",
   "lcDragResizePanelTooltip": "Ziehen, um **Leistenbreite anzupassen**",
   "lcBankWordDb": "Wortdatenbanken (wordDb.js)",
-  "lcBankGrammar": "Grammatikdatenbanken (grammar.js)",
   "lcBankGapFill": "Lückentext-Banken",
   "lcAllThemes": "Alle Themen",
   "lcAllLevels": "Alle Niveaus",

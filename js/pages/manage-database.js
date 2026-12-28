@@ -5,7 +5,6 @@
       { key: 'wordbanks', labelKey: 'mdbTypeWordBanks', icon: 'book.svg', target: 'customWordbanks', defaultView: 'table' },
       { key: 'quotebanks', labelKey: 'mdbTypeQuotes', icon: 'quote.svg', target: 'customQuotes', defaultView: 'table' },
       { key: 'dictations', labelKey: 'mdbTypeDictations', icon: 'mic.svg', target: 'customDictations', defaultView: 'table' },
-      { key: 'grammarbanks', labelKey: 'mdbTypeGrammar', icon: 'grammar.svg', target: 'customGrammarbanks', defaultView: 'table' },
       { key: 'gapfillbanks', labelKey: 'mdbTypeGapFill', icon: 'gapfill.svg', target: 'customGapfillbanks', defaultView: 'table' },
       { key: 'errorbanks', labelKey: 'mdbTypeErrorBanks', icon: 'error.svg', target: 'customErrorbanks', defaultView: 'table' },
       { key: 'sentencebanks', labelKey: 'mdbTypeSentences', icon: 'sentence.svg', target: 'customSentences', defaultView: 'table' },
@@ -29,7 +28,7 @@
       {
         id: 'learningContent',
         labelKey: 'mdbSectionLearningContent',
-        types: ['wordbanks', 'quotebanks', 'dictations', 'grammarbanks', 'gapfillbanks', 'errorbanks', 'sentencebanks', 'storybanks', 'quizzes', 'references', 'books']
+        types: ['wordbanks', 'quotebanks', 'dictations', 'gapfillbanks', 'errorbanks', 'sentencebanks', 'storybanks', 'quizzes', 'references', 'books']
       },
       {
         id: 'assessmentCurriculum',
@@ -40,7 +39,7 @@
 
     const VAR_NAME_DEFAULTS = {
       wordbanks: 'customVocabBank', quotebanks: 'customQuoteBank',
-      dictations: 'customDictationBank', grammarbanks: 'customGrammarBank',
+      dictations: 'customDictationBank',
       gapfillbanks: 'customGapFillBank', errorbanks: 'customErrorBank',
       sentencebanks: 'customSentenceBank', storybanks: 'customStoryBank',
       quizzes: 'customQuizBank', references: 'customReferenceBank', testbanks: 'customExerciseBank',
@@ -462,7 +461,6 @@
     const RECORD_ID_PREFIXES = {
       wordbanks: 'wb_',
       dictations: 'dic_',
-      grammarbanks: 'gram_',
       storybanks: 'story_',
       references: 'ref_',
       testbanks: 'test_',
@@ -987,21 +985,26 @@
         }
       }
 
-      // Pass 2: Cooperative cache warming with small yields between files so UI thread stays 60fps responsive
+      // Pass 2: Cooperative cache warming in small concurrent chunks with yields between batches so UI thread stays 60fps responsive
+      const WARM_CONCURRENCY = 4;
       for (const def of TYPE_DEFS) {
         if (def.isFileLibrary) continue;
         const fileEntries = pendingLists[def.key] || [];
         if (!fileEntries.length) continue;
         const typeFiles = _gsc[def.key] || {};
-        for (const fi of fileEntries) {
-          const filename = typeof fi === 'string' ? fi : fi.filename;
-          if (!filename || typeFiles[filename]) continue;
-          try {
-            const result = await readRecords(def.target, filename, def.key);
-            if (result) typeFiles[filename] = result;
-          } catch (e) { }
-          // Yield to browser event loop between files
-          await new Promise(r => setTimeout(r, 50));
+        const pendingNames = fileEntries
+          .map(fi => (typeof fi === 'string' ? fi : fi.filename))
+          .filter(fn => fn && !typeFiles[fn]);
+        for (let i = 0; i < pendingNames.length; i += WARM_CONCURRENCY) {
+          const chunk = pendingNames.slice(i, i + WARM_CONCURRENCY);
+          await Promise.all(chunk.map(async (filename) => {
+            try {
+              const result = await readRecords(def.target, filename, def.key);
+              if (result) typeFiles[filename] = result;
+            } catch (e) { }
+          }));
+          // Yield to browser event loop between chunks
+          await new Promise(r => setTimeout(r, 30));
         }
         _gsc[def.key] = typeFiles;
       }
@@ -1668,13 +1671,6 @@
         addStr('level');
         addStr('theme');
         addStr('text', { isLong: true });
-      } else if (typeKey === 'grammarbanks') {
-        addStr('id');
-        addStr('level');
-        addStr('topic');
-        addStr('category');
-        addStr('common_mistake', { isLong: true });
-        addObj('syntax');
       } else if (typeKey === 'gapfillbanks') {
         addStr('sentence', { isLong: true });
         addStr('removedWord');
@@ -5042,6 +5038,29 @@
       if (saveBtn) saveBtn.classList.toggle('hidden', !!isEdit);
     }
 
+    function _syncEditFooterForAddTab(tab) {
+      const isAi = S.editMode === 'add' && tab === 'ai';
+      const speakBtn = $('edit-speak-btn');
+      if (speakBtn) speakBtn.classList.toggle('hidden', isAi);
+
+      const saveBtn = $('edit-save-btn');
+      if (!saveBtn) return;
+      if (isAi) {
+        const label = t('mdbAiBtnInsert', 'Insert Records into File');
+        saveBtn.setAttribute('data-i18n', 'mdbAiBtnInsert');
+        saveBtn.innerHTML = `<img src="../assets/icons/save.svg" class="btn-icon" alt="" /> ${esc(label)}`;
+        const count = (window.MdbAi && typeof window.MdbAi.getAddModalSelectedCount === 'function')
+          ? window.MdbAi.getAddModalSelectedCount()
+          : 0;
+        saveBtn.disabled = count === 0;
+      } else {
+        const label = t('mdbBtnSave', 'Save');
+        saveBtn.setAttribute('data-i18n', 'mdbBtnSave');
+        saveBtn.innerHTML = `<img src="../assets/icons/save.svg" class="btn-icon" alt="" /> ${esc(label)}`;
+        saveBtn.disabled = false;
+      }
+    }
+
     function _canAutosaveCurrentEdit() {
       if (S.editMode !== 'edit' || S.editFI === null || S.editRI === null) return false;
       const file = S.files[S.editFI];
@@ -5154,6 +5173,7 @@
       $('edit-title').textContent = tFmt('mdbEditRecord', { filename: S.files[fi].name });
       const autosave = _getMdbEditAutosave();
       _setEditModalAutosaveUi(true);
+      _syncEditFooterForAddTab('edit');
       const copyBtn = $('edit-copy-to-btn');
       if (copyBtn) copyBtn.style.display = '';
       const rootMergeBtn = $('edit-root-merge-btn');
@@ -5258,6 +5278,7 @@
       const linksBtn = $('edit-links-btn');
       if (linksBtn) linksBtn.style.display = 'none';
       _setEditModalAutosaveUi(false);
+      _syncEditFooterForAddTab('single');
       $('edit-bg').classList.remove('hidden');
 
       // Visual feedback: blink highlight the selected active database
@@ -6267,6 +6288,8 @@
           window.MdbAi.renderAddAiTabContent(aiWrap);
         }
       }
+
+      _syncEditFooterForAddTab(isAi ? 'ai' : isLines ? 'lines' : isBulk ? 'bulk' : 'single');
     }
 
     async function submitEdit(opts) {
@@ -6278,6 +6301,14 @@
       };
       const schema = _activeFormSchema || getMergedFormSchema(S.editFI !== null && S.files[S.editFI] ? S.files[S.editFI].records[S.editRI] : {});
       if (S.editMode === 'add') {
+        const aiTabEl = $('tab-ai-content');
+        if (aiTabEl && !aiTabEl.classList.contains('hidden')) {
+          if (window.MdbAi && typeof window.MdbAi.insertAddModalAiRecords === 'function') {
+            await window.MdbAi.insertAddModalAiRecords();
+          }
+          return;
+        }
+
         const bulkEl = $('ff-_bulk');
         const isBulk = bulkEl && !$('tab-bulk-content').classList.contains('hidden');
 
@@ -6731,6 +6762,7 @@
       _activeFormSchema = null;
       _activeFormCompDraft = [];
       _setEditModalAutosaveUi(false);
+      _syncEditFooterForAddTab('single');
       if (window.MdbAi && typeof window.MdbAi.resetAddModalState === 'function') {
         window.MdbAi.resetAddModalState();
       }
@@ -6844,15 +6876,17 @@
               const legacyRes = await Desktop.listFiles('customDescriptors', { extensions: ['.js', '.json'] });
               flist = _normalizeFileList(legacyRes);
             }
-            for (const item of flist) {
+            const compContents = await Promise.all(flist.map(async (item) => {
               const fn = typeof item === 'string' ? item : item.filename;
-              if (!fn) continue;
+              if (!fn) return null;
               let raw = await Desktop.readText('customCompetences', fn);
               if (!raw || !raw.ok) raw = await Desktop.readText('customDescriptors', fn);
-              if (raw && raw.ok && raw.content) {
-                const recs = _parseRecords(raw.content);
-                if (Array.isArray(recs)) recs.forEach(addOrUpdateComp);
-              }
+              return (raw && raw.ok && raw.content) ? raw.content : null;
+            }));
+            for (const content of compContents) {
+              if (!content) continue;
+              const recs = _parseRecords(content);
+              if (Array.isArray(recs)) recs.forEach(addOrUpdateComp);
             }
           }
         } catch (_) {}
@@ -7612,14 +7646,14 @@
         try {
           const res = await Desktop.listFiles('tests', { extensions: ['.json'] });
           const flist = Array.isArray(res) ? res : ((res && Array.isArray(res.files)) ? res.files : []);
-          for (const item of flist) {
+          const testMatches = await Promise.all(flist.map(async (item) => {
             const fn = typeof item === 'string' ? item : (item && (item.filename || item.name));
-            if (!fn) continue;
-            const r = await Desktop.readText('tests', fn);
-            if (!r || !r.ok || !r.content) continue;
+            if (!fn) return null;
             try {
+              const r = await Desktop.readText('tests', fn);
+              if (!r || !r.ok || !r.content) return null;
               const tData = JSON.parse(r.content);
-              if (!tData || !Array.isArray(tData.exercises)) continue;
+              if (!tData || !Array.isArray(tData.exercises)) return null;
               const matchingExs = [];
               tData.exercises.forEach((ex, idx) => {
                 if (containsWholeWord(JSON.stringify(ex), word)) {
@@ -7627,14 +7661,16 @@
                 }
               });
               if (matchingExs.length > 0) {
-                results.tests.push({
+                return {
                   filename: fn,
                   title: tData.title || fn.replace(/\.json$/i, ''),
                   exerciseIndices: matchingExs
-                });
+                };
               }
             } catch (_) {}
-          }
+            return null;
+          }));
+          testMatches.forEach(m => { if (m) results.tests.push(m); });
         } catch (_) {}
       }
 
@@ -7643,23 +7679,25 @@
         try {
           const res = await Desktop.listFiles('lessons', { extensions: ['.json'] });
           const flist = Array.isArray(res) ? res : ((res && Array.isArray(res.files)) ? res.files : []);
-          for (const item of flist) {
+          const lessonMatches = await Promise.all(flist.map(async (item) => {
             const fn = typeof item === 'string' ? item : (item && (item.filename || item.name));
-            if (!fn) continue;
-            const r = await Desktop.readText('lessons', fn);
-            if (!r || !r.ok || !r.content) continue;
+            if (!fn) return null;
             try {
+              const r = await Desktop.readText('lessons', fn);
+              if (!r || !r.ok || !r.content) return null;
               const lData = JSON.parse(r.content);
-              if (!lData) continue;
+              if (!lData) return null;
               if (containsWholeWord(JSON.stringify(lData), word)) {
-                results.lessons.push({
+                return {
                   filename: fn,
                   title: lData.title || fn.replace(/\.json$/i, ''),
                   date: lData.date || ''
-                });
+                };
               }
             } catch (_) {}
-          }
+            return null;
+          }));
+          lessonMatches.forEach(m => { if (m) results.lessons.push(m); });
         } catch (_) {}
       }
 
@@ -7691,8 +7729,8 @@
         } catch (_) {}
       }
 
-      // 6. Scan Other Cached Database Types (quotebanks, storybanks, dictations, grammarbanks, gapfillbanks, errorbanks, sentencebanks, quizzes)
-      const crossBankTypes = ['quotebanks', 'storybanks', 'dictations', 'grammarbanks', 'gapfillbanks', 'errorbanks', 'sentencebanks', 'quizzes'];
+      // 6. Scan Other Cached Database Types (quotebanks, storybanks, dictations, gapfillbanks, errorbanks, sentencebanks, quizzes)
+      const crossBankTypes = ['quotebanks', 'storybanks', 'dictations', 'gapfillbanks', 'errorbanks', 'sentencebanks', 'quizzes'];
       for (const bType of crossBankTypes) {
         const cachedFiles = _gsc && _gsc[bType] ? _gsc[bType] : null;
         if (!cachedFiles || typeof cachedFiles !== 'object') continue;
@@ -10000,26 +10038,6 @@ Rules:
 - Keep "id" unique.
 - No markdown or commentary.`,
 
-      grammarbanks: `Generate JSON for grammar reference entries.
-Return ONLY valid JSON (array of objects), no markdown.
-
-Format:
-[
-  {
-    "id": "b2-999",
-    "level": "B2",
-    "topic": "Future Perfect",
-    "category": "Tenses",
-    "common_mistake": "...",
-    "syntax": { "formula": "Subject + will have + past participle" }
-  }
-]
-
-Rules:
-- "topic" is required.
-- Keep ids unique.
-- No markdown or explanation text.`,
-
       gapfillbanks: `Generate JSON for gap-fill exercises.
 Return ONLY valid JSON (array of objects), no markdown.
 
@@ -10733,12 +10751,6 @@ Rules:
 
     function toggleExportMenu(event) {
       if (event) event.stopPropagation();
-      if (window.CmtWizard && !(event && event.shiftKey)) {
-        const menu = document.getElementById('export-menu');
-        if (menu) menu.classList.remove('is-open');
-        openMdbExportWizard(event);
-        return;
-      }
       openLegacyExportMenu(event);
     }
 
@@ -13981,7 +13993,7 @@ Rules:
     // BATCH SELECTION & EDITING
     // ─────────────────────────────────────────────────────────────────────
     function isBatchSupported() {
-      return ['wordbanks', 'competences', 'descriptors', 'criteria', 'scales', 'chips', 'quotebanks', 'dictations', 'grammarbanks', 'gapfillbanks', 'errorbanks', 'sentencebanks', 'storybanks', 'quizzes', 'phases'].includes(S.typeKey);
+      return ['wordbanks', 'competences', 'descriptors', 'criteria', 'scales', 'chips', 'quotebanks', 'dictations', 'gapfillbanks', 'errorbanks', 'sentencebanks', 'storybanks', 'quizzes', 'phases'].includes(S.typeKey);
     }
 
     function batchKey(fi, ri) { return `${fi}:${ri}`; }
@@ -14960,17 +14972,31 @@ Rules:
             const fileEntries = _normalizeFileList(list);
             if (!fileEntries.length) { _gsc[def.key] = {}; continue; }
             const typeFiles = {};
-            for (const fi of fileEntries) {
-              const filename = typeof fi === 'string' ? fi : fi.filename;
-              if (!filename) continue;
-              const raw = await Desktop.readText(def.target, filename);
-              if (!raw?.ok || !raw.content) continue;
-              const varName = detectVarName(raw.content) || VAR_NAME_DEFAULTS[def.key] || 'customData';
-              const records = _parseRecords(raw.content);
-              if (!records) continue;
-              normalizeRecords(records, def.key);
-              typeFiles[filename] = { records, varName };
-              if (searchRecords(records, def.key, t(def.labelKey), filename)) break;
+            const SEARCH_CONCURRENCY = 4;
+            const pendingNames = fileEntries
+              .map(fi => (typeof fi === 'string' ? fi : fi.filename))
+              .filter(Boolean);
+            for (let i = 0; i < pendingNames.length; i += SEARCH_CONCURRENCY) {
+              const chunk = pendingNames.slice(i, i + SEARCH_CONCURRENCY);
+              const loaded = await Promise.all(chunk.map(async (filename) => {
+                const raw = await Desktop.readText(def.target, filename);
+                if (!raw?.ok || !raw.content) return null;
+                const varName = detectVarName(raw.content) || VAR_NAME_DEFAULTS[def.key] || 'customData';
+                const records = _parseRecords(raw.content);
+                if (!records) return null;
+                normalizeRecords(records, def.key);
+                return { filename, records, varName };
+              }));
+              let hitLimit = false;
+              for (const entry of loaded) {
+                if (!entry) continue;
+                typeFiles[entry.filename] = { records: entry.records, varName: entry.varName };
+                if (searchRecords(entry.records, def.key, t(def.labelKey), entry.filename)) {
+                  hitLimit = true;
+                  break;
+                }
+              }
+              if (hitLimit) break;
             }
             _gsc[def.key] = typeFiles;
           }
@@ -15252,22 +15278,29 @@ Rules:
         closeAllMdbDropdowns();
       }
     });
-    document.addEventListener('DOMContentLoaded', function () {
-      init();
-      if (window.MdbBatchAutofillStore && typeof window.MdbBatchAutofillStore.load === 'function') {
-        window.MdbBatchAutofillStore.load().then(function (job) {
-          if (job && job.status === 'paused' && window.MdbAi && typeof window.MdbAi.showPausedBatchPopover === 'function') {
-            window.MdbAi.showPausedBatchPopover(job);
-          }
-        }).catch(function () {});
-      }
+    let _resolveMdbReady;
+    window.__mdbReadyPromise = new Promise(function (resolve) { _resolveMdbReady = resolve; });
+    document.addEventListener('DOMContentLoaded', async function () {
       try {
-        const tourKey = 'cmt_tour_seen_manage_database';
-        if (!localStorage.getItem(tourKey)) {
-          localStorage.setItem(tourKey, '1');
-          setTimeout(function () { startMdbTutorial(); }, 600);
+        await Promise.resolve(window.__mdbBootstrapPromise).catch(function () {});
+        init();
+        if (window.MdbBatchAutofillStore && typeof window.MdbBatchAutofillStore.load === 'function') {
+          window.MdbBatchAutofillStore.load().then(function (job) {
+            if (job && job.status === 'paused' && window.MdbAi && typeof window.MdbAi.showPausedBatchPopover === 'function') {
+              window.MdbAi.showPausedBatchPopover(job);
+            }
+          }).catch(function () {});
         }
-      } catch (e) {}
+        try {
+          const tourKey = 'cmt_tour_seen_manage_database';
+          if (!localStorage.getItem(tourKey)) {
+            localStorage.setItem(tourKey, '1');
+            startMdbTutorial();
+          }
+        } catch (e) {}
+      } finally {
+        _resolveMdbReady();
+      }
       if (window.SlmService) {
         var wsEl = document.getElementById('ai-studio-worker-status');
         if (wsEl && typeof SlmService.mountStatusBanner === 'function') {

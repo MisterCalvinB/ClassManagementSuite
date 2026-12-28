@@ -617,22 +617,34 @@
 
     if (format === 'odt') {
       var mdOdt = compileMarkdown(manual, subject, customTypes);
+      var rbOdtTokens = {};
+      if (root.ExportStylesService && typeof root.ExportStylesService.getStyleContent === 'function' && typeof root.ExportStylesService.extractDocStyleTokens === 'function') {
+        try {
+          var rbStyleId = root.ExportStylesService.getSelectedStyle('referenceBuilder');
+          var rbCss = await root.ExportStylesService.getStyleContent(rbStyleId);
+          rbOdtTokens = root.ExportStylesService.extractDocStyleTokens(rbCss) || {};
+        } catch (_) {}
+      }
+      var rbOdtReq = {
+        markdown: mdOdt,
+        title: manual.title || 'Reference Manual',
+        fontFamily: rbOdtTokens.fontFamily || undefined,
+        fontSize: rbOdtTokens.fontSize || undefined,
+        color: rbOdtTokens.color || undefined,
+        lineHeight: rbOdtTokens.lineHeight || undefined,
+        tableThBg: rbOdtTokens.tableThBg || undefined,
+        borderColor: rbOdtTokens.borderColor || undefined,
+        styles: rbOdtTokens.styles || undefined
+      };
       if (typeof root.saveExportWithDestination === 'function') {
         await root.saveExportWithDestination({
           filename: baseSlug + '.odt',
-          odtRequest: {
-            markdown: mdOdt,
-            title: manual.title || 'Reference Manual'
-          },
+          odtRequest: rbOdtReq,
           toolKey: 'referenceBuilder',
           allowDocEditor: true
         });
       } else if (root.Desktop && typeof root.Desktop.exportOdt === 'function') {
-        var resOdt = await root.Desktop.exportOdt({
-          markdown: mdOdt,
-          title: manual.title || 'Reference Manual',
-          defaultName: baseSlug + '.odt'
-        });
+        var resOdt = await root.Desktop.exportOdt(Object.assign({ defaultName: baseSlug + '.odt' }, rbOdtReq));
         if (resOdt && (resOdt.path || resOdt.filePath) && typeof root.showExportSuccessPopup === 'function') {
           root.showExportSuccessPopup(resOdt.path || resOdt.filePath, resOdt.name || (baseSlug + '.odt'), false);
         }

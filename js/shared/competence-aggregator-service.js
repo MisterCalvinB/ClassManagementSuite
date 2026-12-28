@@ -232,34 +232,53 @@
 
       // 1. Desktop customCompetences / customDescriptors
       if (typeof window !== 'undefined' && window.Desktop && typeof window.Desktop.listFiles === 'function') {
-        try {
-          const res = await window.Desktop.listFiles('customCompetences', { extensions: ['.js', '.json'] });
+        const safeList = (target) => window.Desktop.listFiles(target, { extensions: ['.js', '.json'] }).catch(() => null);
+        const safeRead = (target, fn) => window.Desktop.readText(target, fn).catch(() => null);
+
+        const [compListRes, descListRes, rootCompRes, rootDescRes] = await Promise.all([
+          safeList('customCompetences'),
+          safeList('customDescriptors'),
+          safeRead('user', 'lesson-competences.json'),
+          safeRead('user', 'lesson-descriptors.json')
+        ]);
+
+        const extractNames = (res) => {
           const flist = Array.isArray(res) ? res : ((res && Array.isArray(res.files)) ? res.files : []);
-          for (const item of flist) {
-            const fn = typeof item === 'string' ? item : (item && item.filename);
-            if (!fn || fn === 'competence-links.json') continue;
-            const r = await window.Desktop.readText('customCompetences', fn);
-            if (r && r.ok && r.content) ingest(parseCompetenceFileContent(r.content), fn);
+          return flist
+            .map(item => typeof item === 'string' ? item : (item && item.filename))
+            .filter(fn => fn && fn !== 'competence-links.json');
+        };
+
+        const compFiles = extractNames(compListRes);
+        const descFiles = extractNames(descListRes);
+
+        const [compReads, descReads] = await Promise.all([
+          Promise.all(compFiles.map(fn => safeRead('customCompetences', fn))),
+          Promise.all(descFiles.map(fn => safeRead('customDescriptors', fn)))
+        ]);
+
+        try {
+          for (let i = 0; i < compFiles.length; i++) {
+            const r = compReads[i];
+            if (r && r.ok && r.content) ingest(parseCompetenceFileContent(r.content), compFiles[i]);
           }
         } catch (_) {}
 
         try {
-          const res = await window.Desktop.listFiles('customDescriptors', { extensions: ['.js', '.json'] });
-          const flist = Array.isArray(res) ? res : ((res && Array.isArray(res.files)) ? res.files : []);
-          for (const item of flist) {
-            const fn = typeof item === 'string' ? item : (item && item.filename);
-            if (!fn || fn === 'competence-links.json') continue;
-            const r = await window.Desktop.readText('customDescriptors', fn);
-            if (r && r.ok && r.content) ingest(parseCompetenceFileContent(r.content), fn);
+          for (let i = 0; i < descFiles.length; i++) {
+            const r = descReads[i];
+            if (r && r.ok && r.content) ingest(parseCompetenceFileContent(r.content), descFiles[i]);
           }
         } catch (_) {}
 
         // Root files: lesson-competences.json / lesson-descriptors.json
         try {
-          let r = await window.Desktop.readText('user', 'lesson-competences.json');
-          if (r && r.ok && r.content) ingest(parseCompetenceFileContent(r.content), 'lesson-competences.json');
-          let r2 = await window.Desktop.readText('user', 'lesson-descriptors.json');
-          if (r2 && r2.ok && r2.content) ingest(parseCompetenceFileContent(r2.content), 'lesson-descriptors.json');
+          if (rootCompRes && rootCompRes.ok && rootCompRes.content) {
+            ingest(parseCompetenceFileContent(rootCompRes.content), 'lesson-competences.json');
+          }
+          if (rootDescRes && rootDescRes.ok && rootDescRes.content) {
+            ingest(parseCompetenceFileContent(rootDescRes.content), 'lesson-descriptors.json');
+          }
         } catch (_) {}
       }
 

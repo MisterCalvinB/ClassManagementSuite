@@ -721,11 +721,19 @@
       }
 
       navigateToPending();
+      var _hasPendingTodo = !!localStorage.getItem('cmt-planner-todo') || !!(params.get('openTodo') || params.get('todoId'));
+      var _hasOpenLinks = !!(qEntryId && params.get('openLinks') === '1');
+      if ((_hasPendingTodo || _hasOpenLinks) && _boardSessionsPromise) {
+        await _boardSessionsPromise.catch(function () {});
+      }
       navigateToPendingTodo();
-      if (qEntryId && params.get('openLinks') === '1') {
-        setTimeout(function () { openPlannerEntryLinks(qEntryId); }, 400);
+      if (_hasOpenLinks) {
+        openPlannerEntryLinks(qEntryId);
       }
       _plannerBooted = true;
+      if ((cfg.subscriptions || []).some(function (s) { return s.enabled !== false && s.autoSync !== false; })) {
+        syncAllSubscriptions(true).catch(function () { });
+      }
 
       window.addEventListener('cmt-links-changed', function () {
         if (typeof plannerUpdateEntryLinkBadges === 'function') {
@@ -946,7 +954,27 @@
       openEditTodo(id);
     }
 
-    async function loadData() {
+    var _loadDataInFlight = null;
+    var _loadDataRerun = false;
+    var _boardSessionsPromise = null;
+
+    function loadData() {
+      if (_loadDataInFlight) {
+        _loadDataRerun = true;
+        return _loadDataInFlight;
+      }
+      _loadDataInFlight = (async function () {
+        do {
+          _loadDataRerun = false;
+          await _doLoadData();
+        } while (_loadDataRerun);
+      })().finally(function () {
+        _loadDataInFlight = null;
+      });
+      return _loadDataInFlight;
+    }
+
+    async function _doLoadData() {
       if (window.__plannerBoot) await window.__plannerBoot;
 
       if (window.LinksService) {
@@ -1026,9 +1054,6 @@
       }
       if (!cfg.subscriptions) cfg.subscriptions = [];
       await loadSubscriptionsCache();
-      if ((cfg.subscriptions || []).some(function (s) { return s.enabled !== false && s.autoSync !== false; })) {
-        syncAllSubscriptions(true).catch(function () { });
-      }
       var _ebcKeys = Object.keys(window.PLANNER_ENTRIES_BY_CLASS || {});
       var _hasClassData = _ebcKeys.some(function (k) { return k !== ''; });
       if (_hasClassData) {
@@ -1048,7 +1073,11 @@
       }
 
       // One-time migration: mark pre-existing planner-only classes as manual:true
-      if (!cfg._manualMigrated) {
+      var _cgLoadedOk = (!window.Desktop || !Desktop.isElectron())
+        || window.__plannerClassGroupsLoaded === true
+        || Object.keys(classGroups || {}).length > 0
+        || Object.keys(classGroupsMeta || {}).length > 0;
+      if (!cfg._manualMigrated && _cgLoadedOk) {
         Object.keys(cfg.classes).forEach(function (id) {
           if (!classGroupsMeta[id] && !classGroups[id]) cfg.classes[id].manual = true;
         });
@@ -1059,7 +1088,7 @@
       populateSelects();
       updateSemToolbar();
       loadPartDates(); // non-blocking
-      loadBoardSessions(); // non-blocking
+      _boardSessionsPromise = loadBoardSessions(); // non-blocking
       loadSavedLessonPlans(); // non-blocking
 
       // Sync auto-end-reminder checkbox from cfg
@@ -1534,8 +1563,11 @@
       return out;
     }
 
+    var _boardSessionsSeq = 0;
+
     async function loadBoardSessions() {
       if (!window.Desktop || !Desktop.isElectron()) return;
+      var seq = ++_boardSessionsSeq;
       var nextBoardSessionsByEntryId = {};
       var nextBoardFilesList = [];
 
@@ -1586,8 +1618,10 @@
         return false;
       }
 
+      var loadSucceeded = false;
       try {
         var r = await Desktop.readJson('user', 'board-sessions-backup.json');
+        if (seq !== _boardSessionsSeq) return;
         var store = (r && r.ok && r.data) ? r.data : null;
         if (store) {
           ['constellation', 'textanalysis', 'notes'].forEach(function (section) {
@@ -1620,84 +1654,97 @@
 
         if (typeof Desktop.listByPath === 'function') {
           var filesRes = await Desktop.listByPath('mindmaps', '.', { extensions: ['.js', '.json', '.cstz', '.zip'], recursive: true });
-          var files = (filesRes && filesRes.ok && Array.isArray(filesRes.files)) ? filesRes.files : [];
-          var candidates = files.filter(isMindmapSessionFile);
-          var cacheUpdated = false;
+          if (seq !== _boardSessionsSeq) return;
+          if (filesRes && filesRes.ok && Array.isArray(filesRes.files)) {
+            var files = filesRes.files;
+            var candidates = files.filter(isMindmapSessionFile);
+            var cacheUpdated = false;
 
-          var BATCH = 8;
-          for (var i = 0; i < candidates.length; i += BATCH) {
-            var batch = candidates.slice(i, i + BATCH);
-            await Promise.all(batch.map(async function (f) {
-              var relPath = String((f && (f.relativePath || f.filename)) || '').replace(/\\/g, '/');
-              if (!relPath) return;
-              var cacheKey = relPath + ':' + (f.mtimeMs || f.size || 0);
-              var peids = _plannerNormalizeEntryIds(f.plannerEntryIds, f.plannerEntryId);
-              var cGroup = String(f.classGroup || '').trim();
+            var BATCH = 8;
+            for (var i = 0; i < candidates.length; i += BATCH) {
+              if (seq !== _boardSessionsSeq) return;
+              var batch = candidates.slice(i, i + BATCH);
+              await Promise.all(batch.map(async function (f) {
+                var relPath = String((f && (f.relativePath || f.filename)) || '').replace(/\\/g, '/');
+                if (!relPath) return;
+                var cacheKey = relPath + ':' + (f.mtimeMs || f.size || 0);
+                var peids = _plannerNormalizeEntryIds(f.plannerEntryIds, f.plannerEntryId);
+                var cGroup = String(f.classGroup || '').trim();
 
-              if (!peids.length && _plannerBoardMetaCache && typeof _plannerBoardMetaCache[cacheKey] === 'string') {
-                peids = _plannerNormalizeEntryIds(_plannerBoardMetaCache[cacheKey]);
-              } else if (!peids.length) {
-                try {
-                  var isArchive = relPath.endsWith('.cstz') || relPath.endsWith('.zip');
-                  if (isArchive && typeof Desktop.inspectBoardArchive === 'function') {
-                    var inspectRes = await Desktop.inspectBoardArchive('mindmaps', relPath);
-                    if (inspectRes && inspectRes.ok) {
-                      peids = _plannerNormalizeEntryIds(
-                        inspectRes.plannerEntryIds,
-                        inspectRes.plannerEntryId,
-                        inspectRes.manifest && inspectRes.manifest.plannerEntryIds,
-                        inspectRes.manifest && inspectRes.manifest.plannerEntryId
-                      );
-                      if (!cGroup && inspectRes.classGroup) cGroup = inspectRes.classGroup;
+                if (!peids.length && _plannerBoardMetaCache && typeof _plannerBoardMetaCache[cacheKey] === 'string') {
+                  peids = _plannerNormalizeEntryIds(_plannerBoardMetaCache[cacheKey]);
+                } else if (!peids.length) {
+                  try {
+                    var isArchive = relPath.endsWith('.cstz') || relPath.endsWith('.zip');
+                    if (isArchive && typeof Desktop.inspectBoardArchive === 'function') {
+                      var inspectRes = await Desktop.inspectBoardArchive('mindmaps', relPath);
+                      if (inspectRes && inspectRes.ok) {
+                        peids = _plannerNormalizeEntryIds(
+                          inspectRes.plannerEntryIds,
+                          inspectRes.plannerEntryId,
+                          inspectRes.manifest && inspectRes.manifest.plannerEntryIds,
+                          inspectRes.manifest && inspectRes.manifest.plannerEntryId
+                        );
+                        if (!cGroup && inspectRes.classGroup) cGroup = inspectRes.classGroup;
+                      }
+                    } else if (typeof Desktop.readByPath === 'function') {
+                      var fileRes = await Desktop.readByPath('mindmaps', relPath);
+                      if (fileRes && fileRes.ok && fileRes.content) {
+                        peids = extractPlannerEntryIds(fileRes.content);
+                      }
                     }
-                  } else if (typeof Desktop.readByPath === 'function') {
-                    var fileRes = await Desktop.readByPath('mindmaps', relPath);
-                    if (fileRes && fileRes.ok && fileRes.content) {
-                      peids = extractPlannerEntryIds(fileRes.content);
-                    }
-                  }
+                    _plannerBoardMetaCache[cacheKey] = peids.join(',');
+                    cacheUpdated = true;
+                  } catch (_fileErr) { }
+                } else {
                   _plannerBoardMetaCache[cacheKey] = peids.join(',');
-                  cacheUpdated = true;
-                } catch (_fileErr) { }
-              } else {
-                _plannerBoardMetaCache[cacheKey] = peids.join(',');
-              }
+                }
 
-              var label = String(f.filename || relPath.split('/').pop() || relPath).replace(/\.(js|json|cstz|zip)$/i, '');
-              nextBoardFilesList.push({
-                id: 'path:' + relPath,
-                name: label,
-                filename: String(f.filename || relPath.split('/').pop() || ''),
-                relativePath: relPath,
-                classGroup: cGroup,
-                plannerEntryIds: peids,
-                savedAt: Number(f.savedAt || f.mtimeMs) || 0
-              });
-
-              if (!peids.length) return;
-              peids.forEach(function (peid) {
-                addLinkedBoardSession(peid, {
+                var label = String(f.filename || relPath.split('/').pop() || relPath).replace(/\.(js|json|cstz|zip)$/i, '');
+                nextBoardFilesList.push({
                   id: 'path:' + relPath,
                   name: label,
-                  section: 'constellation',
-                  savedAt: Number(f.mtimeMs) || 0,
-                  openKind: 'file',
-                  target: 'mindmaps',
                   filename: String(f.filename || relPath.split('/').pop() || ''),
                   relativePath: relPath,
-                  plannerEntryIds: peids
-                }, 'file:' + relPath);
-                if (peid && typeof LinksService !== 'undefined' && typeof LinksService.cascadeLessonCompetencesToBoardAndPlanner === 'function') {
-                  var bUrn = LinksService.makeUrn('board', relPath);
-                  var pUrn = LinksService.makeUrn('planner', peid);
-                  LinksService.cascadeLessonCompetencesToBoardAndPlanner(bUrn, pUrn).catch(function () {});
-                }
-              });
-            }));
+                  classGroup: cGroup,
+                  plannerEntryIds: peids,
+                  savedAt: Number(f.savedAt || f.mtimeMs) || 0
+                });
+
+                if (!peids.length) return;
+                peids.forEach(function (peid) {
+                  addLinkedBoardSession(peid, {
+                    id: 'path:' + relPath,
+                    name: label,
+                    section: 'constellation',
+                    savedAt: Number(f.mtimeMs) || 0,
+                    openKind: 'file',
+                    target: 'mindmaps',
+                    filename: String(f.filename || relPath.split('/').pop() || ''),
+                    relativePath: relPath,
+                    plannerEntryIds: peids
+                  }, 'file:' + relPath);
+                  if (peid && typeof LinksService !== 'undefined' && typeof LinksService.cascadeLessonCompetencesToBoardAndPlanner === 'function') {
+                    var bUrn = LinksService.makeUrn('board', relPath);
+                    var pUrn = LinksService.makeUrn('planner', peid);
+                    LinksService.cascadeLessonCompetencesToBoardAndPlanner(bUrn, pUrn).catch(function () {});
+                  }
+                });
+              }));
+            }
+            if (seq !== _boardSessionsSeq) return;
+            if (cacheUpdated) _savePlannerBoardMetaCache();
+            loadSucceeded = true;
           }
-          if (cacheUpdated) _savePlannerBoardMetaCache();
+        } else {
+          loadSucceeded = true;
         }
-      } catch (_) { }
+      } catch (_) {
+        loadSucceeded = false;
+      }
+
+      if (seq !== _boardSessionsSeq) return;
+      if (!loadSucceeded) return;
 
       nextBoardFilesList.sort(function (a, b) { return (b.savedAt || 0) - (a.savedAt || 0); });
       plannerBoardFilesList = nextBoardFilesList;
@@ -1772,10 +1819,14 @@
     var plannerLessonPlansList = [];
     var _plannerLessonPlanMetaCache = {};
 
+    var _lessonPlansSeq = 0;
+
     async function loadSavedLessonPlans() {
       if (!window.Desktop || !Desktop.isElectron()) return;
+      var seq = ++_lessonPlansSeq;
       try {
         var filesRes = await Desktop.listByPath('user', 'lessons', { extensions: ['.json'] });
+        if (seq !== _lessonPlansSeq) return;
         var files = (filesRes && filesRes.ok && Array.isArray(filesRes.files)) ? filesRes.files : [];
 
         var newByEntryId = {};
@@ -1785,6 +1836,7 @@
         var activePaths = new Set();
         var BATCH = 8;
         for (var i = 0; i < files.length; i += BATCH) {
+          if (seq !== _lessonPlansSeq) return;
           var batch = files.slice(i, i + BATCH);
           await Promise.all(batch.map(async function (f) {
             var relPath = String((f && (f.relativePath || f.filename)) || '').replace(/\\/g, '/');
@@ -1826,6 +1878,7 @@
         }
 
         // Evict deleted files from cache
+        if (seq !== _lessonPlansSeq) return;
         for (var k in _plannerLessonPlanMetaCache) {
           var pth = k.split(':')[0];
           if (!activePaths.has(pth)) delete _plannerLessonPlanMetaCache[k];
@@ -5950,9 +6003,12 @@
       if (listResult && listResult.ok && Array.isArray(listResult.files)) {
         var classFiles = listResult.files.filter(function (f) { return f.filename === '_class.js'; });
         var displayName = plannerClassDisplayName(classId);
+        var classReads = await Promise.all(classFiles.map(function (cf) {
+          return Desktop.readByPath('grades', cf.relativePath).catch(function () { return null; });
+        }));
         for (var i = 0; i < classFiles.length; i++) {
           var cf = classFiles[i];
-          var res = await Desktop.readByPath('grades', cf.relativePath);
+          var res = classReads[i];
           if (res && res.content) {
             var meta = parseGradeFileContent(res.content);
             if (meta && (meta.groupId === classId || meta.className === displayName || meta.classId === classId)) {
@@ -8426,16 +8482,44 @@
     }
 
     // ── Persist ────────────────────────────────────────────────────────────────
-    async function persistCfg() {
-      setStatus(t('loading'));
-      if (!window.Desktop || !Desktop.isElectron()) { setStatus(''); return; }
-      var content = 'window.PLANNER_CONFIG = ' + JSON.stringify(cfg, null, 2) + ';\n';
-      var r = await Desktop.saveText('user', 'planner-config.js', content);
-      setStatus(r && r.ok ? t('saved') : '!');
-      setTimeout(function () { setStatus(''); }, 1800);
+    var _persistCfgInFlight = null;
+    var _persistCfgDirty = false;
+    function persistCfg() {
+      if (!window.Desktop || !Desktop.isElectron()) { setStatus(''); return Promise.resolve(); }
+      _persistCfgDirty = true;
+      if (_persistCfgInFlight) return _persistCfgInFlight;
+      _persistCfgInFlight = (async function () {
+        while (_persistCfgDirty) {
+          _persistCfgDirty = false;
+          setStatus(t('loading'));
+          var content = 'window.PLANNER_CONFIG = ' + JSON.stringify(cfg, null, 2) + ';\n';
+          var r = await Desktop.saveText('user', 'planner-config.js', content);
+          setStatus(r && r.ok ? t('saved') : '!');
+          setTimeout(function () { setStatus(''); }, 1800);
+        }
+      })().finally(function () {
+        _persistCfgInFlight = null;
+      });
+      return _persistCfgInFlight;
     }
-    async function persistEntries() {
-      if (!window.Desktop || !Desktop.isElectron()) return;
+
+    var _persistEntriesInFlight = null;
+    var _persistEntriesDirty = false;
+    function persistEntries() {
+      if (!window.Desktop || !Desktop.isElectron()) return Promise.resolve();
+      _persistEntriesDirty = true;
+      if (_persistEntriesInFlight) return _persistEntriesInFlight;
+      _persistEntriesInFlight = (async function () {
+        while (_persistEntriesDirty) {
+          _persistEntriesDirty = false;
+          await _doPersistEntries();
+        }
+      })().finally(function () {
+        _persistEntriesInFlight = null;
+      });
+      return _persistEntriesInFlight;
+    }
+    async function _doPersistEntries() {
       await plannerRefreshDeletedClassFiles();
       var byClass = {};
       entries.forEach(function (e) {
@@ -10483,6 +10567,7 @@
       };
 
       Desktop.onDataChanged(function (data) {
+        if (!_plannerBooted) return;
         var deletedCid = plannerClassIdFromDeleteEvent(data);
         if (deletedCid !== null) {
           plannerMarkClassFileDeleted(deletedCid);
@@ -10534,7 +10619,6 @@
 
     function loadTodos() {
       todos = Array.isArray(window.TODOS) ? window.TODOS.slice() : [];
-      tdPruneMissingMindmapLinks();
       renderTodos();
     }
 

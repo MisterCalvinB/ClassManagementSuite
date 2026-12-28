@@ -8,8 +8,8 @@
       window._conSuppressMirrorObserver = true;
       document.title = 'Board – Presentation Mode';
       document.documentElement.classList.add('con-mirror-mode');
-      var _mirrorTitleEl = document.getElementById('con-board-title');
-      if (_mirrorTitleEl) _mirrorTitleEl.style.display = 'none';
+      var _mirrorReady = false;
+      var _mirrorPendingMessages = [];
       const _searchParams = new URLSearchParams(location.search);
       let _mirrorChannelName = (_searchParams.get('mirrorChannel') || '').trim();
       if (!_mirrorChannelName) {
@@ -40,6 +40,7 @@
       var _mirrorKeepaliveRaf = null;
       function _mirrorStartRecorderKeepalive(targetFps) {
         _mirrorStopRecorderKeepalive();
+        if (!document.body) return;
         if (!_mirrorKeepaliveCanvas) {
           _mirrorKeepaliveCanvas = document.createElement('canvas');
           _mirrorKeepaliveCanvas.id = 'con-mirror-rec-keepalive';
@@ -699,6 +700,10 @@
 
       ch.onmessage = function (e) {
         if (!e.data) return;
+        if (!_mirrorReady) {
+          _mirrorPendingMessages.push(e.data);
+          return;
+        }
         var d = e.data;
 
         if (d.type === 'page-cache-clear') {
@@ -3293,6 +3298,8 @@
       window._conMirrorRequestState = _req;
       function _initMirror() {
         console.log('[BoardMirror] initializing mirror presentation window on channel:', _mirrorChannelName);
+        var _mirrorTitleEl = document.getElementById('con-board-title');
+        if (_mirrorTitleEl) _mirrorTitleEl.style.display = 'none';
         _sendMirrorPresence(true);
         var sec = document.getElementById('constellation-section');
         if (sec) sec.classList.remove('hidden');
@@ -3305,6 +3312,13 @@
           wrap.appendChild(brd);
         }
         if (typeof navTo === 'function') navTo('constellation-section');
+        _mirrorReady = true;
+        if (_mirrorPendingMessages.length) {
+          var queued = _mirrorPendingMessages.splice(0, _mirrorPendingMessages.length);
+          for (var qi = 0; qi < queued.length; qi++) {
+            ch.onmessage({ data: queued[qi] });
+          }
+        }
         _req();
         setTimeout(_req, 300);
         setTimeout(_req, 700);

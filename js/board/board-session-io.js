@@ -2954,8 +2954,11 @@
       boardRestoreLocalSessionEntry(mode, entry, { closePopup: false });
     }
 
+    let _boardLoadGen = 0;
+
     async function historyLoadSavedFile(entry) {
       if (!entry || !entry.target || !entry.filename) return;
+      const gen = ++_boardLoadGen;
 
       if (window.Desktop && Desktop.isElectron() && typeof Desktop.checkBoardFileOpen === 'function') {
         try {
@@ -2964,6 +2967,7 @@
             openFilename: entry.filename,
             openRelPath: entry.relativePath || entry.filename
           });
+          if (gen !== _boardLoadGen) return;
           if (check && check.isOpen) {
             const msg = (typeof i18n !== 'undefined' && typeof i18n.t === 'function')
               ? i18n.t('boardFileAlreadyOpenToast')
@@ -2975,14 +2979,6 @@
         } catch (_) {}
       }
 
-      try {
-        sessionStorage.setItem('cmt-board-active-open-request', JSON.stringify({
-          target: entry.target,
-          filename: entry.filename,
-          relativePath: entry.relativePath || entry.filename,
-          section: entry.section || 'constellation'
-        }));
-      } catch (_) { }
       if (!(window.Desktop && Desktop.isElectron() && typeof Desktop.readJson === 'function')) {
         mdbToast(' Opening history files requires the Electron desktop app.');
         return;
@@ -2990,6 +2986,7 @@
 
       try {
         const result = await historyReadEntryJson(entry);
+        if (gen !== _boardLoadGen) return;
         if (!result || !result.ok || !result.data) {
           throw new Error(result && result.error ? result.error : 'Could not parse file.');
         }
@@ -3035,6 +3032,15 @@
             throw new Error('This file is not a valid Constellation session.');
           }
           await maybeRepairAndResave();
+          if (gen !== _boardLoadGen) return;
+          try {
+            sessionStorage.setItem('cmt-board-active-open-request', JSON.stringify({
+              target: entry.target,
+              filename: entry.filename,
+              relativePath: entry.relativePath || entry.filename,
+              section: entry.section || 'constellation'
+            }));
+          } catch (_) { }
           const relPathVal = historyEntryRelativePath(entry) || entry.filename || '';
           const isArchiveFile = relPathVal.endsWith('.cstz') || relPathVal.endsWith('.zip');
           const archiveParentDir = isArchiveFile && relPathVal.includes('/')
@@ -3068,6 +3074,7 @@
             name: boardStripJsonExt(entry.filename)
           });
           setTimeout(() => {
+            if (gen !== _boardLoadGen) return;
             boardSetAutosaveFingerprint('constellation', conBuildSessionData());
             if (typeof boardSetDirty === 'function') boardSetDirty(false);
             else if (typeof window.boardSetDirty === 'function') window.boardSetDirty(false);

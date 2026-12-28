@@ -15,7 +15,6 @@
   "lcViewCompactTooltip": "Vista **struttura compatta**",
   "lcDragResizePanelTooltip": "Trascina per **ridimensionare** il pannello",
   "lcBankWordDb": "Banche di parole (wordDb.js)",
-  "lcBankGrammar": "Banche di grammatica (grammar.js)",
   "lcBankGapFill": "Banche di testi con lacune",
   "lcAllThemes": "Tutti i temi",
   "lcAllLevels": "Tutti i livelli",

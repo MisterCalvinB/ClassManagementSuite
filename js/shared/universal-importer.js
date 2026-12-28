@@ -317,21 +317,6 @@
         }
       }
 
-      case 'grammarbanks': {
-        const rule = raw.rule || raw.title || item.title || '';
-        const struct = raw.structure || raw.formula || '';
-        const exp = raw.explanation || item.subtitle || '';
-        const ex = raw.example || (Array.isArray(raw.examples) ? raw.examples[0] : '');
-
-        switch (fieldChoice) {
-          case 'rule_title': return rule;
-          case 'structure': return struct || rule;
-          case 'explanation': return exp || rule;
-          case 'rule_examples': return ex ? `${rule}\nEx: ${ex}` : rule;
-          default: return exp ? `${rule} — ${exp}` : rule;
-        }
-      }
-
       case 'gapfillbanks': {
         const sentence = raw.sentence || raw.text || item.title || '';
         const answers = Array.isArray(raw.answers) ? raw.answers.join(', ') : (raw.target || raw.answer || item.subtitle || '');
@@ -589,8 +574,6 @@
         return `cmt:quote:${encodeURIComponent(id || item.title)}`;
       case 'dictations':
         return `cmt:dictation:${encodeURIComponent(id || item.title)}`;
-      case 'grammarbanks':
-        return `cmt:grammar:${file}#${id}`;
       case 'gapfillbanks':
         return `cmt:gapfill:${file}#${id}`;
       case 'errorbanks':
@@ -653,7 +636,6 @@
     { id: 'quizzes', domain: 'learning', label: 'Quizzes', icon: 'quiz.svg', target: 'customQuizzes', subFolder: 'quizzes', defaultVar: 'customQuizBank', defaultFiles: ['quiz.js'] },
     { id: 'quotebanks', domain: 'learning', label: 'Quotes', icon: 'quote.svg', target: 'customQuotes', subFolder: 'quotebanks', defaultVar: 'customQuoteBank', defaultFiles: ['quoteBank.js', 'quote.js'] },
     { id: 'dictations', domain: 'learning', label: 'Dictations', icon: 'dictation.svg', target: 'customDictations', subFolder: 'dictations', defaultVar: 'customDictationBank', defaultFiles: ['dictation.js'] },
-    { id: 'grammarbanks', domain: 'learning', label: 'Grammar', icon: 'grammar.svg', target: 'customGrammarbanks', subFolder: 'grammarbanks', defaultVar: 'customGrammarBank', defaultFiles: ['grammar.js'] },
     { id: 'gapfillbanks', domain: 'learning', label: 'Gap Fill', icon: 'gapfill.svg', target: 'customGapfillbanks', subFolder: 'gapfillbanks', defaultVar: 'customGapFillBank', defaultFiles: ['gapFill.js', 'gapfill.js'] },
     { id: 'errorbanks', domain: 'learning', label: 'Error Banks', icon: 'error.svg', target: 'customErrorbanks', subFolder: 'errorbanks', defaultVar: 'customErrorBank', defaultFiles: ['errorBank.js', 'error.js'] },
     { id: 'sentencebanks', domain: 'learning', label: 'Sentences', icon: 'sentence.svg', target: 'customSentences', subFolder: 'sentencebanks', defaultVar: 'customSentenceBank', defaultFiles: ['orderSentences.js', 'sentence.js'] },
@@ -816,10 +798,6 @@
       case 'dictations':
         title = raw.title || raw.text || `Dictation #${idx + 1}`;
         subtitle = raw.text ? (raw.text.length > 80 ? raw.text.slice(0, 80) + '…' : raw.text) : '';
-        break;
-      case 'grammarbanks':
-        title = raw.rule || raw.category || raw.title || `Grammar Rule #${idx + 1}`;
-        subtitle = raw.explanation || raw.structure || (Array.isArray(raw.examples) ? raw.examples[0] : '');
         break;
       case 'gapfillbanks':
       case 'sentencebanks':
@@ -2223,13 +2201,6 @@
           { value: 'transcript_full', label: 'Full Audio Transcript', i18nKey: 'uimpFieldStoryBody' },
           { value: 'prompt_audio', label: 'Audio Prompt Trigger', i18nKey: 'uimpFieldPromptPoints' }
         ];
-      case 'grammarbanks':
-        return [
-          { value: 'rule_title', label: 'Rule Title', i18nKey: 'uimpFieldRuleTitle' },
-          { value: 'structure', label: 'Structure / Formula', i18nKey: 'uimpFieldStructure' },
-          { value: 'explanation', label: 'Explanation', i18nKey: 'uimpFieldExplanation' },
-          { value: 'rule_examples', label: 'Rule + Example', i18nKey: 'uimpFieldRuleExamples' }
-        ];
       case 'gapfillbanks':
         return [
           { value: 'sentence_blank', label: 'Sentence (with Blank)', i18nKey: 'uimpFieldSentenceBlank' },
@@ -2672,7 +2643,6 @@
         ];
       case 'quizzes':
       case 'dictations':
-      case 'grammarbanks':
       case 'gapfillbanks':
       case 'errorbanks':
       case 'sentencebanks':

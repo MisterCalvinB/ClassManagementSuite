@@ -1094,7 +1094,6 @@
   "tcTestRegisteredGradeSheet": "Test enregistré dans le carnet de notes avec les sous-critères !",
   "tcFilterGapFill": "Banques de textes à trous",
   "tcFilterQuizzes": "Quiz",
-  "tcFilterGrammar": "Banques de grammaire",
   "tcFilterWordBanks": "Banques de mots",
   "tcFilterDictations": "Dictées",
   "tcFilterErrorBanks": "Banques d'erreurs",

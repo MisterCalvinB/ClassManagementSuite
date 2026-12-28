@@ -149,17 +149,6 @@
       filterFn: (r) => Boolean(r.parts && r.parts.length >= 2)
     },
     {
-      id: 'grammar',
-      typeKey: 'grammarbanks',
-      category: 'grammar',
-      titleKey: 'mdbGameGrammar',
-      fallbackTitle: 'Grammar Practice',
-      descKey: 'mdbGameGrammarDesc',
-      fallbackDesc: 'Practice grammar rules, syntax patterns, and common mistakes.',
-      minItems: 1,
-      filterFn: (r) => Boolean(r.topic || r.common_mistake || r.syntax)
-    },
-    {
       id: 'quote',
       typeKey: 'quotebanks',
       category: 'text',
@@ -274,16 +263,6 @@
       return {
         title: String(raw.title || '').trim(),
         parts
-      };
-    }
-    if (typeKey === 'grammarbanks') {
-      return {
-        id: String(raw.id || '').trim(),
-        level: String(raw.level || '').trim(),
-        topic: String(raw.topic || '').trim(),
-        category: String(raw.category || '').trim(),
-        common_mistake: String(raw.common_mistake || '').trim(),
-        syntax: raw.syntax || null
       };
     }
     if (typeKey === 'quotebanks') {
