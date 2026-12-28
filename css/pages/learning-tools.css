@@ -805,7 +805,7 @@ textarea.det-edit-input {
 .ipa-choice-btn.ipa-wrong {
   background: #f8f8f8;
   border-color: #bbb;
-  color: #aaa;
+  color: #6b6b6b;
 }
 
 .ipa-choice-btn:disabled {
@@ -1730,7 +1730,7 @@ textarea.det-edit-input {
 .error-choice-btn.wrong-answer {
   background: #f8f8f8;
   border-color: #aaa;
-  color: #777;
+  color: #616161;
 }
 
 .error-choice-btn:disabled {
@@ -3551,7 +3551,7 @@ html.con-exporting #con-board-title {
 
 .con-fmt-btn-wide.unavailable:hover {
   background: #fff;
-  color: #bbb;
+  color: #707070;
   border-color: #e0e0e0;
 }
 
@@ -4354,7 +4354,7 @@ html.con-exporting #con-board-title {
 }
 
 #app-nav #nav-timer-btn.timer-btn.timer-warning {
-  background: #c85a00;
+  background: #b34f00;
   color: #ffffff;
   border-color: #c85a00;
   animation: timerPulse 0.8s infinite;
@@ -4367,7 +4367,7 @@ html.con-exporting #con-board-title {
 }
 
 .timer-btn.timer-warning {
-  background: #c85a00;
+  background: #b34f00;
   color: #fff;
   border-color: #c85a00;
   animation: timerPulse 0.8s infinite;
@@ -4564,7 +4564,7 @@ html.con-exporting #con-board-title {
 .pdf-page-btn:hover {
   background: #e8f4ed;
   border-color: #2d7d46;
-  color: #2d7d46;
+  color: #246639;
 }
 
 .pdf-page-btn.selected {
@@ -5026,7 +5026,7 @@ body.lt-project-mode #endgame-overlay {
 .syn-choice-btn.syn-wrong {
   background: #f8f8f8;
   border-color: #bbb;
-  color: #aaa;
+  color: #6b6b6b;
 }
 
 .syn-choice-btn:disabled {
@@ -9283,7 +9283,7 @@ body.ww-project-mode #lt-control-dock {
 }
 
 .lt-dock-btn.lt-dock-pres-start {
-  background: var(--neo-purple, #8b7cc2);
+  background: var(--neo-purple-btn, #6958a3);
   color: #ffffff;
 }
 

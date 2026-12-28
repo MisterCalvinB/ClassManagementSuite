@@ -90,7 +90,7 @@
     'planner': ['planner', 'grade-sheet'],
     'reference-builder': ['reference-builder'],
     'schedule-maker': ['schedule-maker'],
-    'test-creator': ['test-creator']
+    'test-creator': ['test-creator', 'lesson-creator']
   };
 
   function _getNamespacesForPage() {

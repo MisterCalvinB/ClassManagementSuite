@@ -892,7 +892,7 @@ body {
 }
 
 .clip-remove-btn:hover {
-  background-color: var(--accent-red);
+  background-color: var(--neo-red-btn, #a94848);
   color: #fff;
   border-color: var(--border-color);
 }

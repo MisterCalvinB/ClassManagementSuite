@@ -440,7 +440,7 @@
 }
 
 .cmt-lm-btn.danger:hover {
-  background: #c96b6b;
+  background: #a94848;
   color: #ffffff;
 }
 
@@ -1605,7 +1605,7 @@ body.cmt-modal-open {
 }
 
 .cmt-dos-preset-btn.active {
-  background: #5b8fcc;
+  background: #3b6ea5;
   color: #ffffff;
   border-color: #111111;
 }

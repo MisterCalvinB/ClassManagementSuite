@@ -2295,7 +2295,7 @@ html.de-pres-mode body>*:not(#de-pres-view) {
 .stg-item-btn-add {
   border-color: #0a5;
   background: #fff;
-  color: #0a5;
+  color: #007a3d;
 }
 
 .stg-item-btn-add:hover {
@@ -2834,7 +2834,7 @@ html.de-pres-mode body>*:not(#de-pres-view) {
 }
 
 .syntax-action-btn.syntax-del-btn {
-  background: #c96b6b;
+  background: #a94848;
   color: #ffffff;
   padding: 3px 7px;
 }
@@ -3437,7 +3437,7 @@ html.de-pres-mode body>*:not(#de-pres-view) {
 }
 
 .de-insp-important-btn.active {
-  background: #8b7cc2;
+  background: #6958a3;
   color: #ffffff;
   box-shadow: 2px 2px 0 #333333;
 }
@@ -3863,7 +3863,7 @@ body:not(.de-doc-html) #script-editor-wrapper {
 }
 
 #btn-db-add-record {
-  background: #5b8fcc;
+  background: #3b6ea5;
   color: #fff;
 }
 

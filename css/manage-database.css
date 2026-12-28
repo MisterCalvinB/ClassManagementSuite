@@ -217,7 +217,7 @@
       cursor: not-allowed;
     }
     #actions-row .btn.btn-primary {
-      background: #5b8fcc;
+      background: #3b6ea5;
       color: #ffffff;
       border-color: #7aaae0;
     }
@@ -3456,7 +3456,7 @@ td.cell-editable:focus {
   cursor: pointer;
 }
 .sv-detect-btn.is-current {
-  background: #5b8fcc;
+  background: #3b6ea5;
   color: #ffffff;
 }
 .sv-all-clear {

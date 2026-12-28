@@ -103,9 +103,19 @@ body {
   color: #3d2a00;
 }
 
+.neo-btn.primary:hover:not(:disabled) {
+  background: #ebd47c;
+  color: #2c1e00;
+}
+
 .neo-btn.purple {
   background: var(--neo-purple);
   color: #1f1040;
+}
+
+.neo-btn.purple:hover:not(:disabled) {
+  background: #9a8cce;
+  color: #140a2b;
 }
 
 .neo-btn.success {
@@ -113,9 +123,23 @@ body {
   color: #1a3d2b;
 }
 
+.neo-btn.success:hover:not(:disabled) {
+  background: #79ca9b;
+  color: #0f291c;
+}
+
 .neo-btn.danger {
-  background: var(--neo-red);
+  background: var(--neo-red-btn, #a94848);
   color: #fff;
+}
+
+.neo-btn.danger:hover:not(:disabled) {
+  background: #b55757;
+  color: #fff;
+}
+
+.neo-btn.danger :is(img.neo-icon, img.btn-icon) {
+  filter: brightness(0) invert(1);
 }
 
 .neo-btn.teal {
@@ -123,9 +147,19 @@ body {
   color: #0f2d2e;
 }
 
+.neo-btn.teal:hover:not(:disabled) {
+  background: #5cb9ba;
+  color: #081e1f;
+}
+
 .neo-btn.yellow {
   background: var(--neo-yellow);
   color: #3d2a00;
+}
+
+.neo-btn.yellow:hover:not(:disabled) {
+  background: #ebd47c;
+  color: #2c1e00;
 }
 
 .neo-btn.sm {
@@ -373,7 +407,7 @@ body {
 
 .tc-preview-freeze-btn.is-frozen {
   background: #bae6fd !important;
-  color: #0369a1 !important;
+  color: #075985 !important;
   border-color: #0284c7 !important;
   box-shadow: 2px 2px 0 #0284c7 !important;
 }
@@ -1445,19 +1479,43 @@ body.modal-open {
   flex-shrink: 0;
 }
 
+.modal-header .modal-title img,
+.modal-header > div:first-child > img {
+  filter: brightness(0) invert(1);
+}
+
 .modal-title {
   font-size: 1.05rem;
   font-weight: 900;
   text-transform: uppercase;
 }
 
-.modal-close-btn {
+.modal-close-btn:not(.neo-icon-btn) {
   background: none;
   border: none;
   color: #fff;
   font-size: 1.2rem;
   font-weight: 800;
   cursor: pointer;
+}
+
+.modal-close-btn.neo-icon-btn {
+  background: var(--neo-card-bg, #ffffff);
+  color: var(--neo-dark, #222222);
+  border: 2px solid var(--neo-border-color, #333333);
+}
+
+.modal-close-btn.neo-icon-btn:hover:not(:disabled) {
+  background: var(--neo-red, #c96b6b);
+  color: #ffffff;
+}
+
+.modal-close-btn.neo-icon-btn img.neo-icon {
+  filter: none;
+}
+
+.modal-close-btn.neo-icon-btn:hover:not(:disabled) img.neo-icon {
+  filter: brightness(0) invert(1);
 }
 
 .modal-body {
@@ -2511,10 +2569,15 @@ body.modal-open {
 }
 
 .hdr-preset-chip.selected {
-  background: #22c55e;
-  color: #fff;
-  border-color: #000;
-  box-shadow: 2px 2px 0 #000;
+  background: var(--neo-green, #6abf8e);
+  color: #1a3d2b;
+  border-color: var(--neo-border-color, #333333);
+  box-shadow: 2px 2px 0 #333333;
+}
+
+.hdr-preset-chip.selected:hover {
+  background: #5aad7e;
+  color: #0f291c;
 }
 
 .hdr-preset-chip-wrap {
@@ -2538,7 +2601,7 @@ body.modal-open {
   background: #fee2e2;
   border: none;
   border-left: 1.5px solid #000;
-  color: #ef4444;
+  color: #b91c1c;
   font-weight: 900;
   padding: 4px 6px;
   cursor: pointer;
@@ -2548,7 +2611,7 @@ body.modal-open {
 }
 
 .hdr-preset-remove-btn:hover {
-  background: #ef4444;
+  background: #dc2626;
   color: #fff;
 }
 
@@ -2695,6 +2758,11 @@ body.modal-open {
 .hdr-fmt-toggle.active {
   background: #0f172a;
   color: #fde047;
+}
+
+.hdr-fmt-toggle.active:hover {
+  background: #1e293b;
+  color: #fef08a;
 }
 
 /* Mini Inline Rich Text Toolbar */

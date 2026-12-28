@@ -1099,7 +1099,7 @@
       background: #4ade80;
     }
     .fm-tagged-btn.primary:hover {
-      background: #22c55e;
+      background: #15803d;
       color: #fff;
     }
     .fm-tagged-btn:active {
@@ -1638,7 +1638,7 @@
       background: #d4ba57;
     }
     .fm-dos-btn.export {
-      background: #5b8fcc;
+      background: #3b6ea5;
       color: #fff;
     }
     .fm-dos-btn.export:hover {
@@ -1802,7 +1802,7 @@
   background: #7bc99c;
 }
 .fm-health-btn.danger {
-  background: #c96b6b;
+  background: #a94848;
   color: #ffffff;
 }
 .fm-health-btn.danger:hover {

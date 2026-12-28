@@ -389,7 +389,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: var(--neo-blue);
+  background: var(--neo-blue-btn, #3b6ea5);
   color: #ffffff;
   border: var(--neo-border-width) solid var(--neo-border-color);
   border-radius: var(--neo-radius-md);

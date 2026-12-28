@@ -678,7 +678,7 @@
       padding: 2px 8px; font-size: 0.72rem; font-weight: 700;
       border: 1.5px solid #333333; border-radius: 4px; background: #ffffff; color: #333333; cursor: pointer;
     }
-    .sync-hunk-btn.active { background: #5b8fcc; color: #ffffff; }
+    .sync-hunk-btn.active { background: var(--neo-blue-btn, #3b6ea5); color: #ffffff; }
 
     .sync-compare-merge-section { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
     .sync-compare-merge-head { display: flex; align-items: center; justify-content: space-between; font-size: 0.82rem; }

@@ -178,7 +178,7 @@ h2 {
 }
 
 .date-preset-btn.active {
-    background: #5b8fcc;
+    background: #3b6ea5;
     /* muted slate-blue — was vivid #3b82f6 */
     color: white;
     border-color: #3a6b9a;
@@ -570,7 +570,7 @@ tr:hover {
 }
 
 .btn-danger {
-    background: #c96b6b;
+    background: #a94848;
     /* muted rose-red */
     color: white;
     border: 1.5px solid #555;
@@ -604,7 +604,7 @@ tr:hover {
 }
 
 .btn-reset-row:hover {
-    background: #c96b6b;
+    background: #a94848;
     color: #ffffff;
     transform: translate(-1px, -1px);
     box-shadow: 2.5px 2.5px 0 #888;
@@ -858,7 +858,7 @@ button:active:not(:disabled) {
 }
 
 .btn-primary {
-    background: #5b8fcc;
+    background: #3b6ea5;
     /* muted slate-blue — was vivid #3b82f6 */
     color: white;
 }
@@ -1944,7 +1944,7 @@ img.btn-icon:only-child {
 }
 
 .btn-mini-danger:hover {
-    background: var(--neo-red, #c96b6b);
+    background: var(--neo-red-btn, #a94848);
     color: #ffffff;
     transform: translate(-1px, -1px);
     box-shadow: 2px 2px 0 #555555;
@@ -2813,12 +2813,12 @@ col.col-hidden {
 }
 
 .pt-tag-chip-btn.active {
-    background: #5b8fcc;
+    background: #3b6ea5;
     color: #ffffff;
 }
 
 .pt-tag-chip-btn.is-exam.active {
-    background: #8b7cc2;
+    background: #6958a3;
     color: #ffffff;
 }
 
@@ -2957,14 +2957,14 @@ col.col-hidden {
 }
 
 .btn-exam-row:hover {
-    background: #8b7cc2;
+    background: #6958a3;
     color: #ffffff;
     transform: translate(-1px, -1px);
     box-shadow: 2.5px 2.5px 0 #888888;
 }
 
 .btn-exam-row.active {
-    background: #8b7cc2;
+    background: #6958a3;
     color: #ffffff;
     border: 1.5px solid #333333;
     box-shadow: 1.5px 1.5px 0 #555555;
@@ -2977,7 +2977,7 @@ col.col-hidden {
 }
 
 #sessionExamToggleBtn.active-exam {
-    background: #8b7cc2;
+    background: #6958a3;
     color: #ffffff;
     border-color: #333333;
 }

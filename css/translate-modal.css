@@ -344,7 +344,7 @@
 }
 
 .cmt-tr-btn-blue {
-  background: #5b8fcc;
+  background: #3b6ea5;
   color: #ffffff;
 }
 
@@ -357,7 +357,7 @@
 }
 
 .cmt-tr-btn-danger {
-  background: #c96b6b;
+  background: #a94848;
   color: #ffffff;
 }
 
@@ -531,7 +531,7 @@
 }
 
 .cmt-qtr-mode-btn.active {
-  background: #5b8fcc;
+  background: #3b6ea5;
   color: #ffffff;
   box-shadow: 1.5px 1.5px 0 #333333;
 }
@@ -575,7 +575,7 @@
 }
 
 .cmt-qtr-run-btn.is-stop {
-  background: #c96b6b;
+  background: #a94848;
   color: #ffffff;
 }
 

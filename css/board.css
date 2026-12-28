@@ -5319,7 +5319,7 @@ html.con-exporting #con-board-title {
 
 .con-fmt-btn-wide.unavailable:hover {
   background: #fff;
-  color: #bbb;
+  color: #707070;
   border-color: #e0e0e0;
 }
 
@@ -10075,7 +10075,7 @@ body.is-dragging-mini-thumb .con-page-mini-thumb img,
 .wn-sp-action-btn.active {
   border-color: #ef4444;
   background: #fff5f5;
-  color: #ef4444;
+  color: #b91c1c;
 }
 
 /* ── Link dialog ─────────────────────────────────────────────── */
@@ -10587,7 +10587,7 @@ body.is-dragging-mini-thumb .con-page-mini-thumb img,
   align-items: center;
   justify-content: center;
   padding: 0;
-  color: #ccc;
+  color: #707070;
   z-index: 25;
   user-select: none;
   transition: opacity 0.15s;
@@ -10599,7 +10599,7 @@ body.is-dragging-mini-thumb .con-page-mini-thumb img,
 
 .con-node-star-btn.active {
   display: flex;
-  color: #f59e0b;
+  color: #b45309;
   border-color: #f5a623;
   background: #fffbeb;
 }
@@ -13185,7 +13185,7 @@ body.con-anim-paused .con-media-item[class*="con-anim-"]::before {
       transition: all 0.15s;
     }
     #board-customise-modal .skm-btn-clear:hover {
-      color: #ef4444;
+      color: #b91c1c;
       background: #fee2e2;
       border-color: #fca5a5;
     }
@@ -17395,7 +17395,7 @@ body.con-anim-paused .con-media-item[class*="con-anim-"]::before {
     }
 
     .cwdb-btn-primary {
-      background: #5b8fcc !important;
+      background: #3b6ea5 !important;
       color: #ffffff !important;
     }
 
@@ -18831,7 +18831,7 @@ body.con-anim-paused .con-media-item[class*="con-anim-"]::before {
     }
 
     .bc-ie-del-btn {
-      background: #c96b6b !important;
+      background: #a94848 !important;
       color: #ffffff !important;
       display: inline-flex;
       align-items: center;
@@ -19364,7 +19364,7 @@ body.con-anim-paused .con-media-item[class*="con-anim-"]::before {
 .pdf-page-btn:hover {
   background: #e8f4ed;
   border-color: #2d7d46;
-  color: #2d7d46;
+  color: #246639;
 }
 
 .pdf-page-btn.selected {
@@ -20774,7 +20774,7 @@ body.wfa-open #search-results {
 }
 
 .con-lines-spacing-btn.active {
-  background: #5b8fcc;
+  background: #3b6ea5;
   color: #ffffff;
 }
 
@@ -21068,7 +21068,7 @@ body.wfa-open #search-results {
 }
 
 .con-ai-gen-btn.is-busy {
-  background: #c96b6b;
+  background: #a94848;
   color: #ffffff;
 }
 

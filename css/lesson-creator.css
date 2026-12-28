@@ -218,7 +218,7 @@ body {
 }
 
 .neo-btn.danger {
-  background: var(--neo-red);
+  background: var(--neo-red-btn, #a94848);
   /* muted rose-red */
   color: #fff;
 }
@@ -585,7 +585,7 @@ body {
 }
 
 .icon-btn.danger:hover {
-  background: var(--neo-red);
+  background: var(--neo-red-btn, #a94848);
   color: #fff;
 }
 
@@ -1015,7 +1015,7 @@ body {
 }
 
 .phase-format-btn.active {
-  background: #5b8fcc;
+  background: #3b6ea5;
   color: #ffffff;
   font-weight: 800;
 }

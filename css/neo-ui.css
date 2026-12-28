@@ -35,6 +35,11 @@
   --neo-red: #c96b6b;
   --neo-teal: #4aabac;
 
+  /* ── Accessible Darkened Button Fills (WCAG AA >= 4.5:1 with #ffffff) ── */
+  --neo-blue-btn: #3b6ea5;
+  --neo-red-btn: #a94848;
+  --neo-purple-btn: #6958a3;
+
   /* ── Dark & Neutral Grays ── */
   --neo-dark: #222222;
   --neo-gray-light: #f8fafc;
@@ -116,21 +121,21 @@ body {
 }
 
 .neo-btn-info {
-  background: var(--neo-blue);
+  background: var(--neo-blue-btn);
   color: #ffffff;
 }
 
 .neo-btn-info:hover:not(:disabled) {
-  background: #6c9cd4;
+  background: #335f8f;
 }
 
 .neo-btn-danger {
-  background: var(--neo-red);
+  background: var(--neo-red-btn);
   color: #ffffff;
 }
 
 .neo-btn-danger:hover:not(:disabled) {
-  background: #d27c7c;
+  background: #933c3c;
 }
 
 .neo-btn-dark {
@@ -289,12 +294,12 @@ button.action-btn:hover {
 
 .btn-orange {
   color: #fff !important;
-  background: #c85a00 !important;
-  border: 2px solid #c85a00 !important;
+  background: #b34f00 !important;
+  border: 2px solid #b34f00 !important;
 }
 
 .btn-orange:hover {
-  color: #c85a00 !important;
+  color: #b34f00 !important;
   background: #fff !important;
 }
 
@@ -1400,12 +1405,12 @@ button.action-btn:not(.btn-grey):not(.btn-yellow):not(.btn-orange):not(.btn-blue
 }
 
 .cmt-tag-chip-btn.active {
-  background: #5b8fcc;
+  background: #3b6ea5;
   color: #ffffff;
 }
 
 .cmt-tag-chip-btn.is-exam.active {
-  background: #8b7cc2;
+  background: #6958a3;
   color: #ffffff;
 }
 
@@ -1818,7 +1823,7 @@ button.action-btn:not(.btn-grey):not(.btn-yellow):not(.btn-orange):not(.btn-blue
   font-family: inherit;
   font-size: 0.78rem;
   font-weight: 800;
-  background: #8b7cc2;
+  background: #6958a3;
   color: #ffffff;
   border: 2px solid var(--neo-border-color, #333333);
   border-radius: var(--neo-radius-md, 6px);

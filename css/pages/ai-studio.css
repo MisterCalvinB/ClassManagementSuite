@@ -466,8 +466,8 @@ body.ais-body {
 .ais-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .ais-btn-primary { background: #e2c96e; }
 .ais-btn-green { background: #6abf8e; }
-.ais-btn-blue { background: #5b8fcc; color: #ffffff; }
-.ais-btn-danger { background: #c96b6b; color: #ffffff; }
+.ais-btn-blue { background: var(--neo-blue-btn, #3b6ea5); color: #ffffff; }
+.ais-btn-danger { background: var(--neo-red-btn, #a94848); color: #ffffff; }
 .ais-btn-sm { padding: 4px 9px; font-size: 0.74rem; box-shadow: 2px 2px 0 #555555; }
 
 .ais-answer-content {

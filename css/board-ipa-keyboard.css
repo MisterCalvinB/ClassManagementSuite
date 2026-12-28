@@ -111,7 +111,7 @@
 
 .board-ipa-hdr-btn.danger:hover {
   background: #fca5a5;
-  color: #991b1b;
+  color: #7f1d1d;
 }
 
 /* Tabs Bar */
@@ -303,7 +303,7 @@
 }
 
 .board-ipa-act-btn.btn-in-node {
-  background: #5b8fcc;
+  background: #3b6ea5;
   color: #ffffff;
 }
 
@@ -313,7 +313,7 @@
 }
 
 .board-ipa-act-btn.btn-create-note {
-  background: #8b7cc2;
+  background: #6958a3;
   color: #ffffff;
 }
 

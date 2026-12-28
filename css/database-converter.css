@@ -477,7 +477,7 @@ body {
 }
 
 .nb-btn-danger {
-  background: var(--nb-coral);
+  background: var(--neo-red-btn, #a94848);
   color: #ffffff;
 }
 .nb-btn-danger:hover:not(:disabled) {

@@ -1132,7 +1132,7 @@ window.tcRenderMaterialsPool = function () {
     var isCustom = builtins.indexOf(preset) === -1;
     return '<span class="hdr-preset-chip-wrap">' +
       '<button type="button" class="hdr-preset-chip' + (isSel ? ' selected' : '') + '" onclick="tcToggleMaterialPreset(\'' + escapeAttr(preset) + '\')">' +
-        (isSel ? '✓ ' : '+ ') + escapeHtml(preset) +
+        (isSel ? '<img src="../assets/icons/check.svg" alt="" style="width:11px;height:11px;vertical-align:-1px;margin-right:3px;" />' : '+ ') + escapeHtml(preset) +
       '</button>' +
       (isCustom ? '<button type="button" class="hdr-preset-remove-btn" onclick="tcDeleteCustomPreset(\'' + escapeAttr(preset) + '\')" title="' + (i18n.t('tcRemovePresetTooltip') || 'Remove custom preset') + '">&times;</button>' : '') +
     '</span>';
@@ -1154,7 +1154,7 @@ window.tcRenderActiveMaterials = function () {
   if (!list) return;
   var currentMats = currentTest.materialsAllowed || [];
   if (currentMats.length === 0) {
-    list.innerHTML = '<span style="font-size:0.78rem;color:#94a3b8;font-style:italic;">No materials specified. (Students may assume standard rules)</span>';
+    list.innerHTML = '<span style="font-size:0.78rem;color:#64748b;font-style:italic;">' + escapeHtml(i18n.t('tcNoMaterialsSpecified') || 'No materials specified. (Students may assume standard rules)') + '</span>';
     return;
   }
   list.innerHTML = currentMats.map(function (mat, idx) {
@@ -1174,9 +1174,9 @@ window.tcRenderActiveMaterials = function () {
       '<span class="hdr-mat-text" onclick="tcStartEditMaterial(' + idx + ')" title="' + (i18n.t('tcEditMaterialTooltip') || 'Click to edit material text') + '">' + escapeHtml(mat) + '</span>' +
       '<div class="hdr-mat-actions">' +
         '<button type="button" class="card-btn-icon sm" onclick="tcStartEditMaterial(' + idx + ')" title="' + (i18n.t('tcEditMaterialTooltip') || 'Edit material text') + '"><img src="../assets/icons/edit-word.svg" alt="" style="width:12px;height:12px;" /></button>' +
-        (idx > 0 ? '<button type="button" class="card-btn-icon sm" onclick="tcMoveMaterial(' + idx + ', -1)" title="Move up">▲</button>' : '') +
-        (idx < currentMats.length - 1 ? '<button type="button" class="card-btn-icon sm" onclick="tcMoveMaterial(' + idx + ', 1)" title="Move down">▼</button>' : '') +
-        '<button type="button" class="card-btn-icon sm" style="color:#ef4444;" onclick="tcRemoveMaterial(' + idx + ')" title="Remove">&times;</button>' +
+        (idx > 0 ? '<button type="button" class="card-btn-icon sm" onclick="tcMoveMaterial(' + idx + ', -1)" title="' + escapeAttr(i18n.t('tcMoveUpTooltip') || 'Move up') + '"><img src="../assets/icons/arrow-up.svg" alt="" style="width:12px;height:12px;" /></button>' : '') +
+        (idx < currentMats.length - 1 ? '<button type="button" class="card-btn-icon sm" onclick="tcMoveMaterial(' + idx + ', 1)" title="' + escapeAttr(i18n.t('tcMoveDownTooltip') || 'Move down') + '"><img src="../assets/icons/arrow-down.svg" alt="" style="width:12px;height:12px;" /></button>' : '') +
+        '<button type="button" class="card-btn-icon sm" style="color:#ef4444;" onclick="tcRemoveMaterial(' + idx + ')" title="' + escapeAttr(i18n.t('tcRemoveBtn') || 'Remove') + '"><img src="../assets/icons/close.svg" alt="" style="width:12px;height:12px;" /></button>' +
       '</div>' +
     '</div>';
   }).join('');
@@ -1393,16 +1393,16 @@ window.tcRenderHeaderOrderLists = function () {
   secList.innerHTML = (hc.sectionOrder || []).map(function (secKey, idx) {
     return '<div class="tc-order-item">' +
       '<span class="tc-order-label">' + (idx + 1) + '. ' + escapeHtml(secNames[secKey] || secKey) + '</span>' +
-      (idx > 0 ? '<button type="button" class="tc-order-btn" onclick="tcMoveHeaderSection(' + idx + ', -1)" title="' + (t('tcMoveUp') || 'Move up') + '">▲</button>' : '') +
-      (idx < hc.sectionOrder.length - 1 ? '<button type="button" class="tc-order-btn" onclick="tcMoveHeaderSection(' + idx + ', 1)" title="' + (t('tcMoveDown') || 'Move down') + '">▼</button>' : '') +
+      (idx > 0 ? '<button type="button" class="tc-order-btn" onclick="tcMoveHeaderSection(' + idx + ', -1)" title="' + escapeAttr(t('tcMoveUp') || 'Move up') + '"><img src="../assets/icons/arrow-up.svg" alt="" style="width:12px;height:12px;" /></button>' : '') +
+      (idx < hc.sectionOrder.length - 1 ? '<button type="button" class="tc-order-btn" onclick="tcMoveHeaderSection(' + idx + ', 1)" title="' + escapeAttr(t('tcMoveDown') || 'Move down') + '"><img src="../assets/icons/arrow-down.svg" alt="" style="width:12px;height:12px;" /></button>' : '') +
       '</div>';
   }).join('');
 
   metaList.innerHTML = (hc.metaOrder || []).map(function (metaKey, idx) {
     return '<div class="tc-order-item">' +
       '<span class="tc-order-label">' + (idx + 1) + '. ' + escapeHtml(metaNames[metaKey] || metaKey) + '</span>' +
-      (idx > 0 ? '<button type="button" class="tc-order-btn" onclick="tcMoveHeaderMetaItem(' + idx + ', -1)" title="' + (t('tcMoveUp') || 'Move up') + '">▲</button>' : '') +
-      (idx < hc.metaOrder.length - 1 ? '<button type="button" class="tc-order-btn" onclick="tcMoveHeaderMetaItem(' + idx + ', 1)" title="' + (t('tcMoveDown') || 'Move down') + '">▼</button>' : '') +
+      (idx > 0 ? '<button type="button" class="tc-order-btn" onclick="tcMoveHeaderMetaItem(' + idx + ', -1)" title="' + escapeAttr(t('tcMoveUp') || 'Move up') + '"><img src="../assets/icons/arrow-up.svg" alt="" style="width:12px;height:12px;" /></button>' : '') +
+      (idx < hc.metaOrder.length - 1 ? '<button type="button" class="tc-order-btn" onclick="tcMoveHeaderMetaItem(' + idx + ', 1)" title="' + escapeAttr(t('tcMoveDown') || 'Move down') + '"><img src="../assets/icons/arrow-down.svg" alt="" style="width:12px;height:12px;" /></button>' : '') +
       '</div>';
   }).join('');
 };

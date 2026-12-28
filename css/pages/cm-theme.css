@@ -2116,7 +2116,7 @@ body.presentation-mode {
             box-shadow: 0.5px 0.5px 0 #555555;
         }
         .ucm-icon-btn.active {
-            background: #5b8fcc !important;
+            background: #3b6ea5 !important;
             color: #ffffff !important;
             border-color: #333333 !important;
         }
@@ -2125,7 +2125,7 @@ body.presentation-mode {
         }
         .ucm-icon-btn.is-muted {
             background: #f8f8f6;
-            color: #777777;
+            color: #616161;
             border-color: #888888;
         }
         .ucm-quick-presets {
@@ -2837,7 +2837,7 @@ body.presentation-mode {
         }
 
         #timer-inline-pp-btn:hover {
-            color: #fff;
+            color: #166534 !important;
             background: #eefaf2 !important;
             border-color: #2e7d4d !important;
             transform: translate(-1px, -1px) !important;
@@ -2861,14 +2861,14 @@ body.presentation-mode {
 
         #timer-inline-stop-btn:hover {
             background: #fff1f2 !important;
-            border-color: #dc2626 !important;
-            color: #dc2626 !important;
+            border-color: #b91c1c !important;
+            color: #b91c1c !important;
             transform: translate(-1px, -1px) !important;
             box-shadow: 3px 3px 0 #555555 !important;
           }
 
         #timer-inline-detach-btn:hover {
-            color: #fff;
+            color: #1e293b !important;
             background: #f8fafc !important;
             border-color: #475569 !important;
             transform: translate(-1px, -1px) !important;
@@ -2876,7 +2876,7 @@ body.presentation-mode {
           }
 
         #timer-inline-detach-btn.active {
-            background: #5b8fcc !important;
+            background: var(--neo-blue-btn, #3b6ea5) !important;
             border-color: #333333 !important;
             color: #ffffff !important;
           }

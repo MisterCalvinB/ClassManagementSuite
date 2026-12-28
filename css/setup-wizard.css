@@ -473,12 +473,12 @@ body {
 }
 
 .sw-btn.info {
-  background: var(--neo-blue, #5b8fcc);
+  background: var(--neo-blue-btn, #3b6ea5);
   color: #ffffff;
 }
 
 .sw-btn.info:hover {
-  background: #4e80bd;
+  background: #335f8f;
 }
 
 .sw-btn.info img {

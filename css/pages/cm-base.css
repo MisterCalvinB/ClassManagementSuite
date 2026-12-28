@@ -245,7 +245,7 @@ h3 {
 
 /* Results & Ranking ÃƒÂ¯Ã‚Â¿Ã‚Â½ gold */
 .btn-results-ranking {
-  background: #b8860b;
+  background: #8f6708;
   color: #fff;
   padding: 3px 7px;
   border-radius: 5px;
@@ -854,7 +854,7 @@ h3 {
 
 .startup-banner-btn-skip {
   background: #fff;
-  color: #888;
+  color: #666666;
   border: 2px solid #ddd;
 }
 
@@ -1749,7 +1749,7 @@ button:hover {
 
 .half-group-picker-btn.hg-b:hover,
 .half-group-picker-btn.hg-b.active {
-  background: #ea580c;
+  background: #c2410c;
   color: #fff;
   border-color: #ea580c;
 }
@@ -1890,7 +1890,7 @@ button:hover {
 .btn-score-mute {
   border-color: #111;
   background: #f5f5f5;
-  color: #999;
+  color: #666666;
   font-size: 0.75rem;
   opacity: 0.7;
 }
@@ -3163,7 +3163,7 @@ h1#main-title {
 }
 
 #overlay-view-merged-btn.active {
-  background: #5b8fcc;
+  background: #3b6ea5;
   color: #ffffff;
   border-color: #223344;
   box-shadow: 1px 1px 0 #223344;
@@ -3186,7 +3186,7 @@ h1#main-title {
 }
 
 .theater-mode #overlay-view-merged-btn.active {
-  background: #4a7ab5;
+  background: #3f6da3;
   color: #ffffff;
   border-color: #2e4d75;
 }

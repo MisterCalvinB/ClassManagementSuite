@@ -66,9 +66,9 @@ body {
 .rb-btn-sm { padding: 4px 10px; font-size: 0.78rem; box-shadow: 2px 2px 0 var(--rb-shadow-sm); }
 .rb-btn-amber { background: var(--rb-amber); }
 .rb-btn-sage { background: var(--rb-sage); }
-.rb-btn-slate { background: var(--rb-slate); color: #ffffff; }
-.rb-btn-violet { background: var(--rb-violet); color: #ffffff; }
-.rb-btn-rose { background: var(--rb-rose); color: #ffffff; }
+.rb-btn-slate { background: var(--neo-blue-btn, #3b6ea5); color: #ffffff; }
+.rb-btn-violet { background: var(--neo-purple-btn, #6958a3); color: #ffffff; }
+.rb-btn-rose { background: var(--neo-red-btn, #a94848); color: #ffffff; }
 
 .rb-input {
   width: 100%;

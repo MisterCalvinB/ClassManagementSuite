@@ -961,7 +961,7 @@
 }
 
 .cm-remote-mode-btn.is-active {
-  background: var(--neo-blue, #5b8fcc);
+  background: var(--neo-blue-btn, #3b6ea5);
   color: #ffffff;
 }
 
@@ -2551,7 +2551,7 @@
   border: 2px solid var(--neo-red, #c96b6b);
   border-radius: var(--neo-radius-sm, 4px);
   background: var(--neo-card-bg, #ffffff);
-  color: var(--neo-red, #c96b6b);
+  color: var(--neo-red-btn, #a94848);
   font-weight: 700;
   cursor: pointer;
 }
