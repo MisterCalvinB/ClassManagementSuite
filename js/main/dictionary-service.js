@@ -71,24 +71,35 @@ function createDictionaryService(options) {
     });
   }
 
-  /** Lists every bank file (user folder wins over bundled copies with the same name). */
+  /** Lists every bank file recursively (user folder wins over bundled copies with the same relative path). */
   async function scanBanks() {
     const found = new Map();
-    for (const dir of getBankDirs()) {
+
+    async function walk(currentDir, relPrefix) {
       let entries = [];
       try {
-        entries = await fs.promises.readdir(dir, { withFileTypes: true });
-      } catch (_) { continue; }
+        entries = await fs.promises.readdir(currentDir, { withFileTypes: true });
+      } catch (_) { return; }
       for (const entry of entries) {
+        if (!entry || !entry.name || entry.name.startsWith('.')) continue;
+        const relName = relPrefix ? `${relPrefix}/${entry.name}` : entry.name;
+        const fullPath = path.join(currentDir, entry.name);
+        if (entry.isDirectory()) {
+          await walk(fullPath, relName);
+          continue;
+        }
         if (!entry.isFile()) continue;
         if (!BANK_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) continue;
-        const key = entry.name.toLowerCase();
+        const key = relName.toLowerCase();
         if (found.has(key)) continue;
-        const fullPath = path.join(dir, entry.name);
         let size = 0;
         try { size = (await fs.promises.stat(fullPath)).size; } catch (_) { /* ignore */ }
-        found.set(key, { name: entry.name, path: fullPath, size });
+        found.set(key, { name: relName, path: fullPath, size });
       }
+    }
+
+    for (const dir of getBankDirs()) {
+      await walk(dir, '');
     }
     return Array.from(found.values()).sort((a, b) => a.name.localeCompare(b.name));
   }

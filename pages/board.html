@@ -16,17 +16,21 @@
   <link rel="stylesheet" href="../css/universal-importer.css">
   <link rel="stylesheet" href="../css/board-ipa-keyboard.css">
   <link rel="stylesheet" href="../css/board.css">
+  <link rel="stylesheet" href="../css/side-panel.css">
   <script src="../electron-bridge.js"></script>
   <script src="../js/shared/i18n.js"></script>
   <script src="../js/board/board-bootstrap.js"></script>
 </head>
 <body data-neo-hover-all="1">
-  <nav id="app-nav">
+  <nav id="app-nav" class="nav-dense">
     <div class="nav-left">
       <button id="nav-btn-back" class="action-btn btn-grey" data-bev-1="1" style="display:none;" data-hover-help="Back" data-i18n-help="back">
         <img src="../assets/icons/arrow-left.svg" alt="" class="btn-icon" /> <span data-i18n="back">Back</span>
       </button>
-      <span class="nav-brand"></span>
+      <span class="nav-brand">
+        <img src="../assets/icons/board.svg" alt="" />
+        <span data-i18n="boardTitle">Board</span>
+      </span>
       <div class="board-section-tabs" id="app-nav-board-tabs">
         <button id="bst-tab-board" class="bst-tab bst-active" data-bev-2="1" data-hover-help="Board" data-i18n-help="btnConstellation">
           <img src="../assets/icons/board.svg" class="btn-icon" alt="" /> <span data-i18n="btnConstellation">Board</span>
@@ -4732,19 +4736,19 @@
       </div>
 
       <!-- Tab bar -->
-      <div style="display:flex;background:#f1f5f9;border-bottom:2.5px solid #000;padding:8px 14px;gap:8px;">
-        <button type="button" class="action-btn" id="con-imp-tab-roster" data-bev-770="1" style="font-weight:900;border:2px solid #000;background:#000;color:#fff;">[CLASS ROSTER]</button>
-        <button type="button" class="action-btn" id="con-imp-tab-plan" data-bev-771="1" style="font-weight:900;border:2px solid #000;background:#fff;color:#000;">[SEATING PLAN]</button>
-        <button type="button" class="action-btn" id="con-imp-tab-teams" data-bev-772="1" style="font-weight:900;border:2px solid #000;background:#fff;color:#000;">[TEAMS]</button>
+      <div style="display:flex;background:#f1f5f9;border-bottom:2px solid var(--neo-border-color, #333);padding:8px 14px;gap:8px;">
+        <button type="button" class="action-btn" id="con-imp-tab-roster" data-bev-770="1" style="font-weight:800;border:2px solid var(--neo-border-color, #333);border-radius:6px;background:#222;color:#fff;box-shadow:2px 2px 0 #555;">Class Roster</button>
+        <button type="button" class="action-btn" id="con-imp-tab-plan" data-bev-771="1" style="font-weight:800;border:2px solid var(--neo-border-color, #333);border-radius:6px;background:#fff;color:#222;box-shadow:2px 2px 0 #555;">Seating Plan</button>
+        <button type="button" class="action-btn" id="con-imp-tab-teams" data-bev-772="1" style="font-weight:800;border:2px solid var(--neo-border-color, #333);border-radius:6px;background:#fff;color:#222;box-shadow:2px 2px 0 #555;">Teams</button>
       </div>
 
       <!-- Planner Slot Association Banner -->
-      <div id="con-imp-planner-banner" style="display:none;background:#fef08a;border-bottom:2.5px solid #000;padding:8px 16px;align-items:center;justify-content:space-between;gap:10px;">
+      <div id="con-imp-planner-banner" style="display:none;background:#fef08a;border-bottom:2px solid var(--neo-border-color, #333);padding:8px 16px;align-items:center;justify-content:space-between;gap:10px;">
         <div style="display:flex;align-items:center;gap:8px;">
           <img src="../assets/icons/planner.svg" class="btn-icon" alt="" style="width:16px;height:16px;" />
           <span style="font-size:0.82rem;font-weight:800;" id="con-imp-planner-banner-text">Filtered to Planner slot class</span>
         </div>
-        <button type="button" class="action-btn btn-white" id="con-imp-planner-banner-toggle" data-bev-773="1" style="padding:3px 10px;font-size:0.75rem;font-weight:900;border:2px solid #000;background:#fff;cursor:pointer;">[SHOW ALL CLASSES]</button>
+        <button type="button" class="action-btn btn-white" id="con-imp-planner-banner-toggle" data-bev-773="1" style="padding:3px 10px;font-size:0.75rem;font-weight:800;border:2px solid var(--neo-border-color, #333);border-radius:6px;background:#fff;cursor:pointer;box-shadow:2px 2px 0 #555;">Show All Classes</button>
       </div>
 
       <!-- Modal Body -->
@@ -7249,6 +7253,7 @@
   <script src="../js/board/board-wizards.js"></script>
   <script src="../js/board/board-remote.js"></script>
   <script src="../js/board/board-screen-capture.js"></script>
+  <script src="../js/shared/side-panel.js"></script>
   <script src="../js/board/board-side-drawer.js"></script>
   <script src="../js/board/board-premade-library.js"></script>
   <script src="../js/board/board-welcome-showcase.js"></script>

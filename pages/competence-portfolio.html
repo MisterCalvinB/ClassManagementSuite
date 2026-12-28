@@ -7,29 +7,22 @@
   <title>Competence Portfolio</title>
   <link rel="stylesheet" href="../modules/lexend/lexend.css">
   <link rel="stylesheet" href="../css/neo-ui.css">
+  <link rel="stylesheet" href="../css/menus.css">
   <link rel="stylesheet" href="../css/competence-portfolio.css">
   <script src="../electron-bridge.js"></script>
   <script src="../js/shared/i18n.js"></script>
-  <script src="../js/shared/dialogs.js"></script>
-  <script src="../js/shared/tts-service.js"></script>
-  <script src="../js/shared/tts-mini-player.js"></script>
-  <script src="../js/shared/export-lang-service.js"></script>
-  <script src="../js/shared/color-picker.js"></script>
-  <script src="../js/shared/competence-aggregator-service.js"></script>
+  <script src="../js/shared/menus.js"></script>
   <link rel="stylesheet" href="../css/tag-link-modal.css">
-  <script src="../js/shared/links-service.js"></script>
-  <script src="../js/shared/tag-link-modal.js"></script>
-  <script src="../js/shared/tutorial.js"></script>
 </head>
 <body data-neo-hover-all="1">
 
   <!-- Topbar Header -->
-  <header class="cp-topbar">
+  <header id="app-nav" class="cp-topbar nav-dense">
     <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
-      <a href="launcher.html" class="cp-brand" data-hover-help="Back to Launcher">
+      <span class="nav-brand">
         <img src="../assets/icons/competence-portfolio.svg" alt="" />
-        <h1 data-i18n="cpAppTitle">Competence Portfolio</h1>
-      </a>
+        <span data-i18n="cpAppTitle">Competence Portfolio</span>
+      </span>
 
       <!-- Class Selector & Info -->
       <div class="cp-class-selector-box">
@@ -49,23 +42,27 @@
     </div>
 
     <!-- Actions -->
-    <div class="cp-top-actions">
-      <button type="button" class="cp-btn" data-ev-3="1" data-i18n-help="tourBtnLabel" data-hover-help="Tour">
-        <img src="../assets/icons/play.svg" alt="" />
+    <div class="cp-top-actions hm-wrap" id="app-hamburger">
+      <button type="button" class="tut-trigger-btn" data-ev-3="1" data-i18n-help="tourBtnLabel" data-hover-help="Tour">
+        <img src="../assets/icons/play.svg" class="btn-icon" alt="" />
         <span data-i18n="tourBtnLabel">Tour</span>
       </button>
-      <button type="button" class="cp-btn" data-ev-4="1" data-hover-help="Reload data">
-        <img src="../assets/icons/refresh.svg" alt="" />
+      <button type="button" class="tut-trigger-btn" data-ev-4="1" data-hover-help="Reload data">
+        <img src="../assets/icons/refresh.svg" class="btn-icon" alt="" />
         <span data-i18n="btnReload">Refresh</span>
       </button>
-      <button type="button" class="cp-btn" data-ev-5="1" data-hover-help="Export CSV Summary">
-        <img src="../assets/icons/table.svg" alt="" />
+      <button type="button" class="tut-trigger-btn" data-ev-5="1" data-hover-help="Export CSV Summary">
+        <img src="../assets/icons/table.svg" class="btn-icon" alt="" />
         <span data-i18n="cpExportCsv">Export CSV</span>
       </button>
-      <button type="button" class="cp-btn primary" data-ev-6="1" data-hover-help="Print / PDF Report">
-        <img src="../assets/icons/printer.svg" alt="" />
+      <button type="button" class="tut-trigger-btn" data-ev-6="1" data-hover-help="Print / PDF Report">
+        <img src="../assets/icons/printer.svg" class="btn-icon" alt="" />
         <span data-i18n="cpPrintReport">Print Report</span>
       </button>
+      <button type="button" class="hm-btn" data-i18n-aria="navOpenMenu" aria-label="Open menu">
+        <img src="../assets/icons/menu.svg" class="btn-icon" alt="" />
+      </button>
+      <div class="hm-menu"></div>
     </div>
   </header>
 
@@ -309,12 +306,21 @@
         <div id="modal-history-list" style="display:flex;flex-direction:column;gap:10px;"></div>
       </div>
       <div class="cp-modal-footer" style="display:flex;justify-content:space-between;align-items:center;">
-        <button type="button" id="modal-comp-links-btn" class="cp-btn" style="font-weight:900;letter-spacing:0.5px;" data-ev-24="1"><img src="../assets/icons/links.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" />[LINKS: 0]</button>
+        <button type="button" id="modal-comp-links-btn" class="cp-btn" style="font-weight:900;letter-spacing:0.5px;" data-ev-24="1"><img src="../assets/icons/links.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" />Links: 0</button>
         <button type="button" class="cp-btn primary" data-ev-25="1" data-i18n="btnClose">Close</button>
       </div>
     </div>
   </div>
 
+  <script src="../js/shared/dialogs.js"></script>
+  <script src="../js/shared/tts-service.js"></script>
+  <script src="../js/shared/tts-mini-player.js"></script>
+  <script src="../js/shared/export-lang-service.js"></script>
+  <script src="../js/shared/color-picker.js"></script>
+  <script src="../js/shared/competence-aggregator-service.js"></script>
+  <script src="../js/shared/links-service.js"></script>
+  <script src="../js/shared/tag-link-modal.js"></script>
+  <script src="../js/shared/tutorial.js"></script>
   <script>
     // ── Application State ──────────────────────────────────────────────
     let _allGroups = {};
@@ -1281,10 +1287,10 @@
           LinksService.getLinksFor(compUrn),
           LinksService.getTagsFor(compUrn)
         ]).then(([links, tags]) => {
-          const tagStr = tags.length ? ` | TAGS: ${tags.length}` : '';
-          linksBtn.innerHTML = `${iconHtml}[LINKS: ${links.length}${tagStr}]`;
+          const tagStr = tags.length ? ` | Tags: ${tags.length}` : '';
+          linksBtn.innerHTML = `${iconHtml}Links: ${links.length}${tagStr}`;
         }).catch(() => {
-          linksBtn.innerHTML = `${iconHtml}[LINKS: 0]`;
+          linksBtn.innerHTML = `${iconHtml}Links: 0`;
         });
       }
 
@@ -1795,6 +1801,7 @@
         else if (kind === 'planner' && typeof cpJumpToPlanner === 'function') cpJumpToPlanner(ref);
       }
     });
+    if (typeof window.initHamburger === 'function') window.initHamburger();
   });
 </script>
 </body>

@@ -903,6 +903,26 @@
   to { transform: rotate(360deg); }
 }
 
+.cmt-dos-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.cmt-dos-spinner {
+  width: 26px;
+  height: 26px;
+  border: 3px solid #e2e2da;
+  border-top-color: #222222;
+  border-right-color: #5b8fcc;
+  border-radius: 50%;
+  animation: cmtSpin 0.75s linear infinite;
+  will-change: transform;
+  flex-shrink: 0;
+}
+
 .cmt-preview-body img {
   max-width: 100%;
   max-height: 100%;

@@ -3,7 +3,8 @@
 
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' file: data: blob:; style-src 'self' 'unsafe-inline' file: data:; connect-src 'self' ws: wss: http: https: file: data: blob:; font-src 'self' file: data:; img-src 'self' file: data: blob:; media-src 'self' file: data: blob:; worker-src 'self' file: blob:;">
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self' file: data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' file: data: blob:; style-src 'self' 'unsafe-inline' file: data:; connect-src 'self' ws: wss: http: https: file: data: blob:; font-src 'self' file: data:; img-src 'self' file: data: blob:; media-src 'self' file: data: blob:; worker-src 'self' file: blob:;">
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Games</title>
   <link rel="stylesheet" href="../modules/lexend/lexend.css">
@@ -14,27 +15,6 @@
   <link rel="stylesheet" href="../css/tag-link-modal.css">
   <script src="../electron-bridge.js"></script>
   <script src="../js/shared/i18n.js"></script>
-  <script src="../js/shared/wordbank-schema.js"></script>
-  <script src="../js/shared/shortcuts-modal.js"></script>
-  <script src="../js/shared/tutorial.js"></script>
-  <script src="../js/shared/dialogs.js"></script>
-  <script src="../js/shared/textarea-autoresize.js"></script>
-  <script src="../js/shared/links-service.js"></script>
-  <script src="../js/shared/tag-link-modal.js"></script>
-  <script src="../js/shared/link-wizard.js"></script>
-  <script src="../js/shared/modal-autosave.js"></script>
-  <script src="../js/shared/wizard.js"></script>
-  <script src="../js/shared/qr-code.js"></script>
-  <script src="../js/shared/color-picker.js"></script>
-  <script src="../js/shared/menus.js"></script>
-  <script src="../js/shared/dev-features.js"></script>
-  <script src="../js/shared/remote-host.js"></script>
-  <script src="../js/shared/slm-service.js"></script>
-  <script src="../js/shared/slm-model-modal.js"></script>
-  <script src="../js/shared/ai-warning-banner.js"></script>
-  <script src="../js/shared/tts-service.js"></script>
-  <script src="../js/shared/tts-mini-player.js"></script>
-  <script src="../js/shared/tts-model-modal.js"></script>
   <script>
     (function () {
       function injectClassicScript(source, name) {
@@ -89,8 +69,6 @@
     })();
   </script>
   <meta name="theme-color" content="#111111">
-  <script src="../modules/custom-bank-utils.js"></script>
-  <script src="../modules/wiktionary-lookup.js"></script>
 
   <style>
     .btn-icon {
@@ -191,6 +169,7 @@
     .flip-card {
       cursor: pointer;
     }
+
     .flip-card.flipped .flip-card-inner {
       transform: rotateY(180deg);
     }
@@ -216,6 +195,7 @@
       margin-left: auto;
       flex-shrink: 0;
     }
+
     .os-move-btn {
       width: 26px;
       height: 22px;
@@ -229,10 +209,12 @@
       cursor: pointer;
       transition: transform 0.12s ease, opacity 0.12s ease;
     }
+
     .os-move-btn:hover {
       background: #e2c96e;
       transform: translate(-1px, -1px);
     }
+
     .os-move-btn img {
       width: 12px;
       height: 12px;
@@ -242,22 +224,41 @@
 </head>
 
 <body data-neo-hover-all="1">
-  <nav id="app-nav">
-    <span class="nav-brand"></span>
+  <nav id="app-nav" class="nav-dense">
+    <span class="nav-brand">
+      <img src="../assets/icons/learning-tools.svg" alt="" />
+      <span id="site-title" data-i18n="ltSiteTitle">Games</span>
+    </span>
     <div id="app-hamburger" class="hm-wrap">
-      <span id="lt-match-clock-badge" class="lt-match-clock-badge hidden" data-i18n-help="ltHelpMatchClock" data-hover-help-accent="amber">5:00</span>
-      <button id="nav-timer-btn" class="tut-trigger-btn timer-btn" data-ltev-nav-timer="1" data-hover-help="Timer"><img src="../assets/icons/stopwatch.svg" class="btn-icon" alt="" /> <span class="timer-btn-label">Timer</span></button>
-      <button id="nav-scoring-settings-btn" class="tut-trigger-btn" data-i18n-help="ltScoringSettingsBtnTitle" data-hover-help="Game &amp; Scoring Settings"><img src="../assets/icons/settings.svg" class="btn-icon" style="filter:invert(1);" alt="" /></button>
-      <button id="nav-ai-studio-btn" class="tut-trigger-btn lt-nav-ai-btn" data-i18n-help="ltHelpAiStudio" data-hover-help="AI Studio for Games"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiStudioBtn">AI Studio</span></button>
-      <button id="mute-btn" class="tut-trigger-btn" data-ltev-1="1" data-i18n-help="btnMuteToggle" data-hover-help="Mute / Unmute Sound"><img src="../assets/icons/volume.svg" class="btn-icon" style="filter:invert(1);" alt="" /></button>
-      <button id="lt-tts-voices-btn" class="tut-trigger-btn" data-i18n-help="ttsManageVoicesBtn" data-hover-help="Manage Text-to-Speech Voices"><img src="../assets/icons/volume.svg" class="btn-icon" style="filter:invert(1);" alt="" /> <span data-i18n="ttsVoicesBtn">TTS Voices</span></button>
-      <button type="button" id="lt-remote-btn" class="tut-trigger-btn" data-dev-feature="phoneRemote" data-i18n-help="remote_btn_title" data-hover-help="Phone Remote" style="display:none;"><img src="../assets/icons/smartphone.svg" class="btn-icon" alt="" /> <span data-i18n="remote_btn_label">Remote</span> <span id="lt-remote-badge" class="cm-remote-badge" style="display:none;">0</span></button>
-      <button id="lt-skm-trigger" class="tut-trigger-btn"
-        data-ltev-2="1"
-        data-i18n-help="skmTitle" data-hover-help="Keyboard Shortcuts">?</button>
+      <span id="lt-match-clock-badge" class="lt-match-clock-badge hidden" data-i18n-help="ltHelpMatchClock"
+        data-hover-help-accent="amber">5:00</span>
+      <button id="nav-timer-btn" class="tut-trigger-btn timer-btn" data-ltev-nav-timer="1" data-hover-help="Timer"><img
+          src="../assets/icons/stopwatch.svg" class="btn-icon" alt="" /> <span
+          class="timer-btn-label">Timer</span></button>
+      <button id="nav-scoring-settings-btn" class="tut-trigger-btn" data-i18n-help="ltScoringSettingsBtnTitle"
+        data-hover-help="Game &amp; Scoring Settings"><img src="../assets/icons/settings.svg" class="btn-icon"
+          style="filter:invert(1);" alt="" /></button>
+      <button id="nav-ai-studio-btn" class="tut-trigger-btn lt-nav-ai-btn" data-i18n-help="ltHelpAiStudio"
+        data-hover-help="AI Studio for Games"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span
+          data-i18n="ltAiStudioBtn">AI Studio</span></button>
+      <button id="mute-btn" class="tut-trigger-btn" data-ltev-1="1" data-i18n-help="btnMuteToggle"
+        data-hover-help="Mute / Unmute Sound"><img src="../assets/icons/volume.svg" class="btn-icon"
+          style="filter:invert(1);" alt="" /></button>
+      <button id="lt-tts-voices-btn" class="tut-trigger-btn" data-i18n-help="ttsManageVoicesBtn"
+        data-hover-help="Manage Text-to-Speech Voices"><img src="../assets/icons/volume.svg" class="btn-icon"
+          style="filter:invert(1);" alt="" /> <span data-i18n="ttsVoicesBtn">TTS Voices</span></button>
+      <button type="button" id="lt-remote-btn" class="tut-trigger-btn" data-dev-feature="phoneRemote"
+        data-i18n-help="remote_btn_title" data-hover-help="Phone Remote" style="display:none;"><img
+          src="../assets/icons/smartphone.svg" class="btn-icon" alt="" /> <span
+          data-i18n="remote_btn_label">Remote</span> <span id="lt-remote-badge" class="cm-remote-badge"
+          style="display:none;">0</span></button>
+      <button id="lt-skm-trigger" class="tut-trigger-btn" data-ltev-2="1" data-i18n-help="skmTitle"
+        data-hover-help="Keyboard Shortcuts">?</button>
       <button id="lt-tut-trigger" class="tut-trigger-btn" data-ltev-3="1" data-i18n="tourBtnLabel"
-        data-i18n-help="tourBtnLabel" data-icon="../assets/icons/play.svg"><img src="../assets/icons/play.svg" class="btn-icon" alt="" /> Tour</button>
-      <button class="hm-btn" aria-label="Open menu"><img src="../assets/icons/menu.svg" class="btn-icon" style="filter:invert(1);" alt="Menu" /></button>
+        data-i18n-help="tourBtnLabel" data-icon="../assets/icons/play.svg"><img src="../assets/icons/play.svg"
+          class="btn-icon" alt="" /> Tour</button>
+      <button class="hm-btn" aria-label="Open menu"><img src="../assets/icons/menu.svg" class="btn-icon"
+          style="filter:invert(1);" alt="Menu" /></button>
       <div class="hm-menu"></div>
     </div>
   </nav>
@@ -272,7 +273,8 @@
       <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px;">
         <span id="active-words-count" style="font-weight:700;font-size:.9rem;color:#555;"></span>
         <button data-ltev-6="1"
-          style="background:none;border:none;font-size:1.2rem;cursor:pointer;color:#888;line-height:1;"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+          style="background:none;border:none;font-size:1.2rem;cursor:pointer;color:#888;line-height:1;"><img
+            src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
       </div>
       <div id="active-words-list"
         style="overflow-y:auto;font-size:.85rem;color:#222;line-height:1.7;word-break:break-word;"></div>
@@ -316,12 +318,15 @@
         <div class="lt-timer-scoring-grid">
           <div class="timer-field" data-i18n-help="ltHelpAutoClue" data-hover-help-accent="blue">
             <label for="timer-auto-clue" data-i18n="ltAutoCluePenaltiesLabel">Auto-show clue after N penalties</label>
-            <span class="timer-desc" data-i18n="ltAutoCluePenaltiesDesc">0 = disabled. Triggers a clue every N time penalties.</span>
+            <span class="timer-desc" data-i18n="ltAutoCluePenaltiesDesc">0 = disabled. Triggers a clue every N time
+              penalties.</span>
             <input type="number" id="timer-auto-clue" min="0" max="50" value="0">
           </div>
           <div class="timer-field" data-i18n-help="ltHelpAutoDisclosure" data-hover-help-accent="purple">
-            <label for="timer-auto-disclosure" data-i18n="ltAutoDisclosurePenaltiesLabel">Auto-reveal answer after N penalties</label>
-            <span class="timer-desc" data-i18n="ltAutoDisclosurePenaltiesDesc">0 = disabled. Reveals the answer after N time penalties.</span>
+            <label for="timer-auto-disclosure" data-i18n="ltAutoDisclosurePenaltiesLabel">Auto-reveal answer after N
+              penalties</label>
+            <span class="timer-desc" data-i18n="ltAutoDisclosurePenaltiesDesc">0 = disabled. Reveals the answer after N
+              time penalties.</span>
             <input type="number" id="timer-auto-disclosure" min="0" max="50" value="0">
           </div>
         </div>
@@ -332,9 +337,12 @@
       </div>
       <div class="timer-settings-footer">
         <button class="action-btn btn-grey" data-ltev-8="1">Cancel</button>
-        <button class="action-btn btn-yellow" id="timer-pause-btn" style="display:none;" data-i18n="btnPauseTimer">Pause Timer</button>
-        <button class="action-btn" data-ltev-9="1"><img src="../assets/icons/play.svg" class="btn-icon" alt="" /> Start Timer</button>
-        <button class="action-btn btn-orange" data-ltev-10="1"><img src="../assets/icons/stop.svg" class="btn-icon" alt="" /> Stop Timer</button>
+        <button class="action-btn btn-yellow" id="timer-pause-btn" style="display:none;" data-i18n="btnPauseTimer">Pause
+          Timer</button>
+        <button class="action-btn" data-ltev-9="1"><img src="../assets/icons/play.svg" class="btn-icon" alt="" /> Start
+          Timer</button>
+        <button class="action-btn btn-orange" data-ltev-10="1"><img src="../assets/icons/stop.svg" class="btn-icon"
+            alt="" /> Stop Timer</button>
       </div>
     </div>
   </div>
@@ -347,28 +355,31 @@
   <div id="timer-display" title="Click to pause or resume timer">0:00</div>
 
   <div id="success-overlay">
-    <div class="overlay-icon"><img src="../assets/icons/check-circle.svg" style="width:54px;height:54px;filter:invert(1);" alt="" /></div>
+    <div class="overlay-icon"><img src="../assets/icons/check-circle.svg"
+        style="width:54px;height:54px;filter:invert(1);" alt="" /></div>
     <h1 data-i18n="excellent">Excellent!</h1>
     <p data-i18n="pointsAwarded">Points Awarded</p>
     <div id="success-answer-box" class="lt-success-answer-box hidden"></div>
     <div id="success-team-switcher" class="overlay-team-switcher hidden"></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:8px;">
       <button class="action-btn" id="success-next-btn" data-ltev-11="1" data-i18n="btnNextWord">Next Word</button>
-      <button class="action-btn btn-grey" id="success-explain-btn" data-ltev-12="1"
-        style="display:none;"><img src="../assets/icons/word-card.svg" class="btn-icon" alt="" /> Word Card</button>
+      <button class="action-btn btn-grey" id="success-explain-btn" data-ltev-12="1" style="display:none;"><img
+          src="../assets/icons/word-card.svg" class="btn-icon" alt="" /> Word Card</button>
     </div>
   </div>
 
   <div id="failure-overlay">
-    <div class="overlay-icon"><img src="../assets/icons/close.svg" style="width:54px;height:54px;filter:invert(1);" alt="" /></div>
+    <div class="overlay-icon"><img src="../assets/icons/close.svg" style="width:54px;height:54px;filter:invert(1);"
+        alt="" /></div>
     <h1 data-i18n="notQuite">Not Quite!</h1>
     <p id="failure-msg" data-i18n="betterLuck">Better luck next time</p>
     <div id="failure-team-switcher" class="overlay-team-switcher hidden"></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:8px;">
       <button class="action-btn btn-grey" data-ltev-13="1" data-i18n="btnTryAgain">Try Again</button>
-      <button class="action-btn btn-blue hidden" id="failure-steal-btn" data-i18n="ltStealTurnBtn" data-i18n-help="ltHelpStealTurn" data-hover-help-accent="blue">Steal Turn!</button>
-      <button class="action-btn btn-grey" id="failure-explain-btn" data-ltev-14="1"
-        style="display:none;"><img src="../assets/icons/word-card.svg" class="btn-icon" alt="" /> Word Card</button>
+      <button class="action-btn btn-blue hidden" id="failure-steal-btn" data-i18n="ltStealTurnBtn"
+        data-i18n-help="ltHelpStealTurn" data-hover-help-accent="blue">Steal Turn!</button>
+      <button class="action-btn btn-grey" id="failure-explain-btn" data-ltev-14="1" style="display:none;"><img
+          src="../assets/icons/word-card.svg" class="btn-icon" alt="" /> Word Card</button>
     </div>
   </div>
 
@@ -377,9 +388,12 @@
       <div id="det-zoom-controls">
         <button class="det-zoom-btn" data-ltev-16="1" data-hover-help="Decrease size">-</button>
         <button class="det-zoom-btn" data-ltev-17="1" data-hover-help="Increase size">+</button>
-        <button class="det-zoom-btn" data-ltev-18="1" data-i18n-help="btnListenWord" data-hover-help="Listen to pronunciation"><img src="../assets/icons/volume.svg" style="width:14px;height:14px;filter:invert(1);vertical-align:middle;" alt="" /></button>
+        <button class="det-zoom-btn" data-ltev-18="1" data-i18n-help="btnListenWord"
+          data-hover-help="Listen to pronunciation"><img src="../assets/icons/volume.svg"
+            style="width:14px;height:14px;filter:invert(1);vertical-align:middle;" alt="" /></button>
       </div>
-      <button id="det-edit-btn" data-ltev-19="1" data-hover-help="Edit this word"><img src="../assets/icons/edit.svg" style="width:16px;height:16px;filter:invert(1);vertical-align:middle;" alt="Edit" /></button>
+      <button id="det-edit-btn" data-ltev-19="1" data-hover-help="Edit this word"><img src="../assets/icons/edit.svg"
+          style="width:16px;height:16px;filter:invert(1);vertical-align:middle;" alt="Edit" /></button>
 
       <div id="detail-content" style="display:contents">
         <!-- Word -->
@@ -460,7 +474,7 @@
         <div id="det-syn-row" style="display:none;width:100%;margin-top:12px;text-align:left;">
           <div class="det-view"
             style="font-size:0.65rem;font-weight:900;text-transform:uppercase;letter-spacing:1.5px;color:rgba(255,255,255,0.45);margin-bottom:6px;">
-             Synonyms</div>
+            Synonyms</div>
           <div id="det-syn" class="det-view" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
         </div>
         <div class="det-edit-group">
@@ -498,7 +512,8 @@
           Prev</button>
         <button class="det-nav-btn" id="det-nav-back" data-ltev-25="1" data-hover-help="Go back to previous word seen">↩
           Back</button>
-        <button class="det-nav-btn" id="det-nav-next" data-ltev-26="1" data-hover-help="Next word in list">Next →</button>
+        <button class="det-nav-btn" id="det-nav-next" data-ltev-26="1" data-hover-help="Next word in list">Next
+          →</button>
       </div>
 
       <button class="action-btn btn-orange" style="margin-top:16px;" data-ltev-27="1"
@@ -511,15 +526,18 @@
   <!-- ============================================================ -->
   <div id="help-overlay" data-ltev-28="1">
     <div id="help-panel">
-      <button class="help-close" data-ltev-29="1"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+      <button class="help-close" data-ltev-29="1"><img src="../assets/icons/close.svg" class="btn-icon" alt=""
+          style="width:12px;height:12px;" /></button>
       <h2 data-i18n="helpTitle"><img src="../assets/icons/how-to.svg" class="main-hdr-icon" alt="" /> How It Works</h2>
       <p class="help-subtitle" data-i18n="helpSubtitle">A complete guide — filters, games, tools, and team mode.</p>
 
       <div class="help-section">
-        <div class="help-section-title" data-i18n="helpSecFilters"><img src="../assets/icons/gear.svg" class="btn-icon" alt="" /> Filters</div>
+        <div class="help-section-title" data-i18n="helpSecFilters"><img src="../assets/icons/gear.svg" class="btn-icon"
+            alt="" /> Filters</div>
         <div class="help-tip" data-i18n="helpTipFilters1"><strong>Level, Theme, Type</strong> — use these filters to
           narrow the word pool before starting any game. Select multiple values from any picker; only words matching
-          <em>all active filters</em> will appear.</div>
+          <em>all active filters</em> will appear.
+        </div>
         <div class="help-tip" data-i18n="helpTipFilters2"><strong>Filters carry over</strong> — when you navigate from
           game to game, your filter selections stay in place. Use <strong>Reset</strong> to clear everything back to
           "All".</div>
@@ -528,35 +546,42 @@
       </div>
 
       <div class="help-section">
-        <div class="help-section-title" data-i18n="helpSecVocab"><img src="../assets/icons/book.svg" class="btn-icon" alt="" /> Vocabulary Games</div>
+        <div class="help-section-title" data-i18n="helpSecVocab"><img src="../assets/icons/book.svg" class="btn-icon"
+            alt="" /> Vocabulary Games</div>
         <div class="help-cards">
           <div class="help-card">
-            <div class="help-card-title" data-i18n="helpCardDefMatchTitle"><img src="../assets/icons/match.svg" class="btn-icon" alt="" /> Definition Match</div>
+            <div class="help-card-title" data-i18n="helpCardDefMatchTitle"><img src="../assets/icons/match.svg"
+                class="btn-icon" alt="" /> Definition Match</div>
             <div class="help-card-desc" data-i18n="helpCardDefMatchDesc">Flip cards to pair each word with its correct
               definition. Click a word card, then its matching definition card. All pairs must be found to win.</div>
           </div>
           <div class="help-card">
-            <div class="help-card-title" data-i18n="helpCardHangmanTitle"><img src="../assets/icons/hangman.svg" class="btn-icon" alt="" /> Hangman</div>
+            <div class="help-card-title" data-i18n="helpCardHangmanTitle"><img src="../assets/icons/hangman.svg"
+                class="btn-icon" alt="" /> Hangman</div>
             <div class="help-card-desc" data-i18n="helpCardHangmanDesc">Guess the hidden word letter by letter. Choose
               your number of allowed mistakes (4–12). Use <strong>Clue</strong> to reveal the definition.</div>
           </div>
           <div class="help-card">
-            <div class="help-card-title" data-i18n="helpCardScrambleTitle"><img src="../assets/icons/scramble.svg" class="btn-icon" alt="" /> Scrambled Word</div>
+            <div class="help-card-title" data-i18n="helpCardScrambleTitle"><img src="../assets/icons/scramble.svg"
+                class="btn-icon" alt="" /> Scrambled Word</div>
             <div class="help-card-desc" data-i18n="helpCardScrambleDesc">The word's letters are shuffled. Click letters
               to build your answer, use <strong>Clue</strong> for a letter hint, then submit.</div>
           </div>
           <div class="help-card">
-            <div class="help-card-title" data-i18n="helpCardWordQuestTitle"><img src="../assets/icons/search.svg" class="btn-icon" alt="" /> Word Quest</div>
+            <div class="help-card-title" data-i18n="helpCardWordQuestTitle"><img src="../assets/icons/search.svg"
+                class="btn-icon" alt="" /> Word Quest</div>
             <div class="help-card-desc" data-i18n="helpCardWordQuestDesc">A definition is shown. Unlock up to 4
               progressive clues (synonyms, letter hints…) to narrow it down, then type your guess.</div>
           </div>
           <div class="help-card">
-            <div class="help-card-title" data-i18n="helpCardPhoneticTitle"><img src="../assets/icons/ipa.svg" class="btn-icon" alt="" /> Phonetic Guess</div>
+            <div class="help-card-title" data-i18n="helpCardPhoneticTitle"><img src="../assets/icons/ipa.svg"
+                class="btn-icon" alt="" /> Phonetic Guess</div>
             <div class="help-card-desc" data-i18n="helpCardPhoneticDesc">An IPA phonetic transcription is shown.
               Identify the word it represents — pick from 4 choices or type the answer directly.</div>
           </div>
           <div class="help-card">
-            <div class="help-card-title" data-i18n="helpCardSynAntTitle"><img src="../assets/icons/syn.svg" class="btn-icon" alt="" /> Synonyms &amp; Antonyms</div>
+            <div class="help-card-title" data-i18n="helpCardSynAntTitle"><img src="../assets/icons/syn.svg"
+                class="btn-icon" alt="" /> Synonyms &amp; Antonyms</div>
             <div class="help-card-desc" data-i18n="helpCardSynAntDesc">A word is shown — find its synonym or antonym.
               Toggle between Synonym, Antonym, or Both modes. Multiple choice or free typing.</div>
           </div>
@@ -564,27 +589,32 @@
       </div>
 
       <div class="help-section">
-        <div class="help-section-title" data-i18n="helpSecGrammar"><img src="../assets/icons/grammar.svg" class="btn-icon" alt="" /> Grammar Games</div>
+        <div class="help-section-title" data-i18n="helpSecGrammar"><img src="../assets/icons/grammar.svg"
+            class="btn-icon" alt="" /> Grammar Games</div>
         <div class="help-cards">
           <div class="help-card">
-            <div class="help-card-title" data-i18n="helpCardSentenceTitle"><img src="../assets/icons/sentence.svg" class="btn-icon" alt="" /> Sentence Builder</div>
+            <div class="help-card-title" data-i18n="helpCardSentenceTitle"><img src="../assets/icons/sentence.svg"
+                class="btn-icon" alt="" /> Sentence Builder</div>
             <div class="help-card-desc" data-i18n="helpCardSentenceDesc">Reconstruct a scrambled sentence by clicking
               words in the correct order. The target structure is shown; use <strong>Clue</strong> to reveal the next
               word.</div>
           </div>
           <div class="help-card">
-            <div class="help-card-title" data-i18n="helpCardGapFillTitle"><img src="../assets/icons/gapfill.svg" class="btn-icon" alt="" /> Gap Fill</div>
+            <div class="help-card-title" data-i18n="helpCardGapFillTitle"><img src="../assets/icons/gapfill.svg"
+                class="btn-icon" alt="" /> Gap Fill</div>
             <div class="help-card-desc" data-i18n="helpCardGapFillDesc">A sentence has one word removed. Type the
               missing word. Filter by grammar type (Relatives, Conditionals…) for targeted practice.</div>
           </div>
           <div class="help-card">
-            <div class="help-card-title" data-i18n="helpCardFindErrorTitle"><img src="../assets/icons/error.svg" class="btn-icon" alt="" /> Find the Error</div>
+            <div class="help-card-title" data-i18n="helpCardFindErrorTitle"><img src="../assets/icons/error.svg"
+                class="btn-icon" alt="" /> Find the Error</div>
             <div class="help-card-desc" data-i18n="helpCardFindErrorDesc">Spot the grammatical mistake in a sentence.
               Two modes: <strong>Spot</strong> (choose correct vs erroneous) or <strong>Rewrite</strong> (correct the
               sentence yourself).</div>
           </div>
           <div class="help-card">
-            <div class="help-card-title" data-i18n="helpCardDictationTitle"><img src="../assets/icons/dictation.svg" class="btn-icon" alt="" /> Dictation</div>
+            <div class="help-card-title" data-i18n="helpCardDictationTitle"><img src="../assets/icons/dictation.svg"
+                class="btn-icon" alt="" /> Dictation</div>
             <div class="help-card-desc" data-i18n="helpCardDictationDesc">A text is read aloud. Type what you hear, word
               by word. Choose Easy (10% words hidden), Medium (50%), or Hard (90%) difficulty.</div>
           </div>
@@ -592,25 +622,30 @@
       </div>
 
       <div class="help-section">
-        <div class="help-section-title" data-i18n="helpSecTools"><img src="../assets/icons/learning-tools.svg" class="btn-icon" alt="" /> Tools</div>
+        <div class="help-section-title" data-i18n="helpSecTools"><img src="../assets/icons/learning-tools.svg"
+            class="btn-icon" alt="" /> Tools</div>
         <div class="help-cards">
           <div class="help-card">
-            <div class="help-card-title" data-i18n="helpCardFlashCardsTitle"><img src="../assets/icons/word-card.svg" class="btn-icon" alt="" /> Flash Cards</div>
+            <div class="help-card-title" data-i18n="helpCardFlashCardsTitle"><img src="../assets/icons/word-card.svg"
+                class="btn-icon" alt="" /> Flash Cards</div>
             <div class="help-card-desc" data-i18n="helpCardFlashCardsDesc">Hover over a card to flip it and reveal the
               French translation and definition. Great for passive review.</div>
           </div>
           <div class="help-card">
-            <div class="help-card-title" data-i18n="helpCardViewWordsTitle"><img src="../assets/icons/file-text.svg" class="btn-icon" alt="" /> View All Words</div>
+            <div class="help-card-title" data-i18n="helpCardViewWordsTitle"><img src="../assets/icons/file-text.svg"
+                class="btn-icon" alt="" /> View All Words</div>
             <div class="help-card-desc" data-i18n="helpCardViewWordsDesc">Browse the entire vocabulary bank filtered by
               your current settings. Click any word for full details. Export to CSV or TXT.</div>
           </div>
           <div class="help-card">
-            <div class="help-card-title" data-i18n="helpCardConstellationTitle"><img src="../assets/icons/board.svg" class="btn-icon" alt="" /> Word Constellation</div>
+            <div class="help-card-title" data-i18n="helpCardConstellationTitle"><img src="../assets/icons/board.svg"
+                class="btn-icon" alt="" /> Word Constellation</div>
             <div class="help-card-desc" data-i18n="helpCardConstellationDesc">Visual word-map showing connections
               between words by theme and meaning. Zoom, drag, and explore relationships.</div>
           </div>
           <div class="help-card">
-            <div class="help-card-title" data-i18n="helpCardAddWordsTitle"><img src="../assets/icons/add-db.svg" class="btn-icon" alt="" /> Add Words to DB</div>
+            <div class="help-card-title" data-i18n="helpCardAddWordsTitle"><img src="../assets/icons/add-db.svg"
+                class="btn-icon" alt="" /> Add Words to DB</div>
             <div class="help-card-desc" data-i18n="helpCardAddWordsDesc">Add custom vocabulary, quotes, gap-fill
               sentences, and error pairs. Saved in your browser; download an updated DB file to make them permanent.
             </div>
@@ -619,7 +654,8 @@
       </div>
 
       <div class="help-section">
-        <div class="help-section-title" data-i18n="helpSecTeam"><img src="../assets/icons/group.svg" class="btn-icon" alt="" /> Team Mode</div>
+        <div class="help-section-title" data-i18n="helpSecTeam"><img src="../assets/icons/group.svg" class="btn-icon"
+            alt="" /> Team Mode</div>
         <div class="help-tip" data-i18n="helpTipTeam1"><strong>Add teams</strong> on the home screen — give each a name
           and colour. Teams take turns across all games; the current team's colour highlights the game panel.</div>
         <div class="help-tip" data-i18n="helpTipTeam2"><strong>Scoring</strong> — a correct answer awards points to the
@@ -628,7 +664,8 @@
       </div>
 
       <div class="help-section">
-        <div class="help-section-title" data-i18n="helpSecTimer"><img src="../assets/icons/clock.svg" class="btn-icon" alt="" /> Timer</div>
+        <div class="help-section-title" data-i18n="helpSecTimer"><img src="../assets/icons/clock.svg" class="btn-icon"
+            alt="" /> Timer</div>
         <div class="help-tip" data-i18n="helpTipTimer">Most games have a <strong>⏱ Timer</strong> button in the
           top-right. Click it to set a countdown; it runs independently of the game so you can use it for timed rounds
           or team challenges.</div>
@@ -658,7 +695,8 @@
     <div id="managedb-panel">
       <div id="managedb-header">
         <h2> Manage Database</h2>
-        <button type="button" id="managedb-close-btn" class="neo-icon-btn neo-close-btn" data-ltev-34="1" aria-label="Close"><img src="../assets/icons/close.svg" class="neo-icon" alt="" /></button>
+        <button type="button" id="managedb-close-btn" class="neo-icon-btn neo-close-btn" data-ltev-34="1"
+          aria-label="Close"><img src="../assets/icons/close.svg" class="neo-icon" alt="" /></button>
       </div>
       <div id="managedb-tabs">
         <button class="mdb-tab active" id="mdb-tab-manage" data-ltev-35="1"> Manage Custom</button>
@@ -686,8 +724,8 @@
             <span id="managedb-sel-count">0 selected</span>
             <button class="mdb-action-btn mdb-btn-grey" data-ltev-43="1">Select All</button>
             <button class="mdb-action-btn mdb-btn-grey" data-ltev-44="1">Clear</button>
-            <button class="mdb-action-btn mdb-btn-delete" id="mdb-delete-sel-btn" data-ltev-45="1"
-              disabled> Delete Selected</button>
+            <button class="mdb-action-btn mdb-btn-delete" id="mdb-delete-sel-btn" data-ltev-45="1" disabled> Delete
+              Selected</button>
           </div>
           <div id="managedb-word-list"></div>
         </div>
@@ -756,8 +794,8 @@
                   data-ltev-50="1">
                 <datalist id="mdb-merge-target-list"></datalist>
                 <button class="mdb-action-btn"
-                  style="background:#111;color:#fff;border-color:#111;margin-top:10px;width:100%;"
-                  data-ltev-51="1"> Merge</button>
+                  style="background:#111;color:#fff;border-color:#111;margin-top:10px;width:100%;" data-ltev-51="1">
+                  Merge</button>
               </div>
             </div>
             <div id="mdb-merge-preview" class="mdb-themes-preview" style="margin-top:12px;"></div>
@@ -865,8 +903,8 @@
             <div id="aw-form-feedback" class="aw-feedback"></div>
             <div id="aw-edit-banner"
               style="display:none;text-align:center;background:#f0f0f0;border:2px solid #111;border-radius:5px;padding:8px 14px;margin-top:12px;font-weight:700;font-size:0.88rem;">
-              ✏ Editing: <span id="aw-edit-word-name"></span> — <button class="aw-inline-cancel"
-                data-ltev-58="1">Cancel edit</button>
+              ✏ Editing: <span id="aw-edit-word-name"></span> — <button class="aw-inline-cancel" data-ltev-58="1">Cancel
+                edit</button>
             </div>
             <div style="text-align:center;margin-top:18px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
               <button class="action-btn" id="aw-submit-btn" data-ltev-59="1">➕ Add Word</button>
@@ -878,7 +916,8 @@
           <div id="aw-panel-bulk" class="aw-panel hidden">
             <p style="color:#555;margin-bottom:10px;">Paste an array of word objects in the same format as
               <code>wordDb.js</code>. Each object needs at least <code>word</code>, <code>french</code>, and
-              <code>definition</code>.</p>
+              <code>definition</code>.
+            </p>
             <textarea id="aw-bulk-json" class="aw-bulk-textarea" rows="12" placeholder='[
   {
     "word": "Resilient",
@@ -896,8 +935,7 @@
             <div id="aw-bulk-feedback" class="aw-feedback"></div>
             <div style="text-align:center;margin-top:14px;display:flex;gap:10px;justify-content:center;">
               <button class="action-btn" data-ltev-61="1"> Import JSON</button>
-              <button class="action-btn btn-grey"
-                data-ltev-62="1">Clear</button>
+              <button class="action-btn btn-grey" data-ltev-62="1">Clear</button>
             </div>
           </div>
 
@@ -956,7 +994,8 @@
               </div>
               <div class="aw-field">
                 <label data-i18n="awGapAcceptedLabel">Other accepted answers</label>
-                <input type="text" id="aw-gap-accepted" data-i18n-placeholder="awGapAcceptedPlaceholder" placeholder="e.g. has worked, worked">
+                <input type="text" id="aw-gap-accepted" data-i18n-placeholder="awGapAcceptedPlaceholder"
+                  placeholder="e.g. has worked, worked">
               </div>
               <div class="aw-field">
                 <label>Infinitive hint <span class="aw-hint">(shown to students)</span></label>
@@ -1116,8 +1155,6 @@
       </div>
     </div>
   </div>
-  <h1 id="site-title">Games</h1>
-
   <div id="main-menu" class="game">
     <div class="filter-bar">
       <div class="filter-col"><label class="filter-label" data-i18n="filterLevel">Level</label>
@@ -1162,8 +1199,9 @@
           <div class="theme-picker-dropdown"></div>
         </div>
       </div>
-      <div class="filter-col"><label class="filter-label" data-i18n="filterStarred">Starred</label><button type="button" id="lt-starred-toggle"
-          class="action-btn btn-grey" data-ltev-87="1" style="padding:4px 10px;font-size:0.82rem;" data-i18n="btnStarredAll">☆
+      <div class="filter-col"><label class="filter-label" data-i18n="filterStarred">Starred</label><button type="button"
+          id="lt-starred-toggle" class="action-btn btn-grey" data-ltev-87="1"
+          style="padding:4px 10px;font-size:0.82rem;" data-i18n="btnStarredAll">☆
           All</button></div>
       <div class="filter-reset-col"><button class="action-btn btn-blue" data-ltev-88="1"
           style="padding:4px 10px;font-size:0.82rem;" data-i18n="btnWordsActive">Words Active</button><button
@@ -1175,18 +1213,24 @@
         <span id="lt-cm-link-banner-msg"></span>
       </div>
       <div class="lt-cm-link-banner-actions">
-        <button type="button" class="action-btn btn-blue" id="lt-cm-banner-accept-btn" data-i18n="ltCmLinkAcceptBtn">Link &amp; Import Teams</button>
-        <button type="button" class="action-btn btn-grey" id="lt-cm-banner-dismiss-btn" data-i18n="ltCmLinkDismissBtn">Dismiss</button>
+        <button type="button" class="action-btn btn-blue" id="lt-cm-banner-accept-btn"
+          data-i18n="ltCmLinkAcceptBtn">Link &amp; Import Teams</button>
+        <button type="button" class="action-btn btn-grey" id="lt-cm-banner-dismiss-btn"
+          data-i18n="ltCmLinkDismissBtn">Dismiss</button>
       </div>
     </div>
     <div id="team-setup">
       <h3 data-i18n="teamModeTitle"><img src="../assets/icons/group.svg" class="main-hdr-icon" alt="" /> Team Mode</h3>
       <div id="lt-cm-link-bar" class="lt-cm-link-bar">
-        <span id="lt-cm-link-status" class="lt-cm-link-status" data-i18n="ltCmNotLinked">Not linked to Class Management</span>
+        <span id="lt-cm-link-status" class="lt-cm-link-status" data-i18n="ltCmNotLinked">Not linked to Class
+          Management</span>
         <div class="lt-cm-link-bar-actions">
-          <button type="button" class="action-btn btn-blue" id="lt-cm-link-btn" data-i18n="ltCmLinkBtn" data-i18n-help="ltHelpCmLink" data-hover-help-accent="blue">Link Class Management</button>
-          <button type="button" class="action-btn btn-grey hidden" id="lt-cm-sync-btn" data-i18n="ltCmSyncTeamsBtn" data-i18n-help="ltHelpCmSync" data-hover-help-accent="green">Sync Teams</button>
-          <button type="button" class="action-btn btn-grey hidden" id="lt-cm-unlink-btn" data-i18n="ltCmUnlinkBtn" data-i18n-help="ltHelpCmUnlink" data-hover-help-accent="red">Unlink</button>
+          <button type="button" class="action-btn btn-blue" id="lt-cm-link-btn" data-i18n="ltCmLinkBtn"
+            data-i18n-help="ltHelpCmLink" data-hover-help-accent="blue">Link Class Management</button>
+          <button type="button" class="action-btn btn-grey hidden" id="lt-cm-sync-btn" data-i18n="ltCmSyncTeamsBtn"
+            data-i18n-help="ltHelpCmSync" data-hover-help-accent="green">Sync Teams</button>
+          <button type="button" class="action-btn btn-grey hidden" id="lt-cm-unlink-btn" data-i18n="ltCmUnlinkBtn"
+            data-i18n-help="ltHelpCmUnlink" data-hover-help-accent="red">Unlink</button>
         </div>
       </div>
       <div class="team-inputs" id="team-inputs-container"></div>
@@ -1194,41 +1238,65 @@
         <button class="action-btn btn-blue" data-ltev-90="1" data-i18n="btnAddTeam">+ Add Team</button>
         <button class="action-btn btn-orange" data-ltev-91="1" data-i18n="btnResetScores">Reset Scores</button>
         <button class="action-btn btn-grey" data-ltev-92="1" data-i18n="btnClearTeams">Clear Teams</button>
-        <button type="button" class="action-btn btn-grey" id="lt-team-stats-btn" data-i18n="ltSessionStatsBtn" data-i18n-help="ltHelpSessionStats" data-hover-help-accent="purple">Session Stats</button>
+        <button type="button" class="action-btn btn-grey" id="lt-team-stats-btn" data-i18n="ltSessionStatsBtn"
+          data-i18n-help="ltHelpSessionStats" data-hover-help-accent="purple">Session Stats</button>
       </div>
       <div id="team-scoreboard" style="margin-top:15px;"></div>
     </div>
-    <h3 class="section-label" data-i18n="secVocab"><img src="../assets/icons/book.svg" class="main-hdr-icon" alt="" /> Vocabulary Games</h3>
+    <h3 class="section-label" data-i18n="secVocab"><img src="../assets/icons/book.svg" class="main-hdr-icon" alt="" />
+      Vocabulary Games</h3>
     <div class="menu-grid">
-      <button class="menu-btn" data-ltev-93="1" data-i18n="btnDefMatch"><img src="../assets/icons/match.svg" class="main-btn-icon" alt="" /> Definition Match</button>
-      <button class="menu-btn" data-ltev-94="1" data-i18n="btnHangman"><img src="../assets/icons/hangman.svg" class="main-btn-icon" alt="" /> Hangman</button>
-      <button class="menu-btn" data-ltev-95="1" data-i18n="btnScramble"><img src="../assets/icons/scramble.svg" class="main-btn-icon" alt="" /> Scrambled Word</button>
-      <button class="menu-btn" data-ltev-96="1" data-i18n="btnWordQuest"><img src="../assets/icons/search.svg" class="main-btn-icon" alt="" /> Word Quest</button>
-      <button class="menu-btn" data-ltev-97="1" data-i18n="btnPhonetic"><img src="../assets/icons/ipa.svg" class="main-btn-icon" alt="" /> Phonetic Guess</button>
-      <button class="menu-btn" data-ltev-98="1" data-i18n="btnSynAnt"><img src="../assets/icons/syn.svg" class="main-btn-icon" alt="" /> Synonyms &amp; Antonyms</button>
-      <button class="menu-btn" data-ltev-99="1"><img src="../assets/icons/wordsearch.svg" class="main-btn-icon" alt="" /> Word Search</button>
-      <button class="menu-btn" id="menu-describe-btn" data-i18n="btnDescribeGuess"><img src="../assets/icons/speech-bubbles.svg" class="main-btn-icon" alt="" /> Describe &amp; Guess</button>
+      <button class="menu-btn" data-ltev-93="1" data-i18n="btnDefMatch"><img src="../assets/icons/match.svg"
+          class="main-btn-icon" alt="" /> Definition Match</button>
+      <button class="menu-btn" data-ltev-94="1" data-i18n="btnHangman"><img src="../assets/icons/hangman.svg"
+          class="main-btn-icon" alt="" /> Hangman</button>
+      <button class="menu-btn" data-ltev-95="1" data-i18n="btnScramble"><img src="../assets/icons/scramble.svg"
+          class="main-btn-icon" alt="" /> Scrambled Word</button>
+      <button class="menu-btn" data-ltev-96="1" data-i18n="btnWordQuest"><img src="../assets/icons/search.svg"
+          class="main-btn-icon" alt="" /> Word Quest</button>
+      <button class="menu-btn" data-ltev-97="1" data-i18n="btnPhonetic"><img src="../assets/icons/ipa.svg"
+          class="main-btn-icon" alt="" /> Phonetic Guess</button>
+      <button class="menu-btn" data-ltev-98="1" data-i18n="btnSynAnt"><img src="../assets/icons/syn.svg"
+          class="main-btn-icon" alt="" /> Synonyms &amp; Antonyms</button>
+      <button class="menu-btn" data-ltev-99="1"><img src="../assets/icons/wordsearch.svg" class="main-btn-icon"
+          alt="" /> Word Search</button>
+      <button class="menu-btn" id="menu-describe-btn" data-i18n="btnDescribeGuess"><img
+          src="../assets/icons/speech-bubbles.svg" class="main-btn-icon" alt="" /> Describe &amp; Guess</button>
     </div>
-    <h3 class="section-label" data-i18n="secGrammar"><img src="../assets/icons/grammar.svg" class="main-hdr-icon" alt="" /> Grammar Games</h3>
+    <h3 class="section-label" data-i18n="secGrammar"><img src="../assets/icons/grammar.svg" class="main-hdr-icon"
+        alt="" /> Grammar Games</h3>
     <div class="menu-grid">
-      <button class="menu-btn" data-ltev-100="1" data-i18n="btnSentence"><img src="../assets/icons/sentence.svg" class="main-btn-icon" alt="" /> Sentence Builder</button>
-      <button class="menu-btn" data-ltev-101="1" data-i18n="btnGapFill"><img src="../assets/icons/gapfill.svg" class="main-btn-icon" alt="" /> Gap Fill</button>
-      <button class="menu-btn" data-ltev-102="1" data-i18n="btnFindError"><img src="../assets/icons/error.svg" class="main-btn-icon" alt="" /> Find the Error</button>
-      <button class="menu-btn" data-ltev-103="1" data-i18n="btnDictation"><img src="../assets/icons/dictation.svg" class="main-btn-icon" alt="" /> Dictation</button>
-      <button class="menu-btn" data-ltev-104="1"><img src="../assets/icons/order.svg" class="main-btn-icon" alt="" /> Order Sentences</button>
+      <button class="menu-btn" data-ltev-100="1" data-i18n="btnSentence"><img src="../assets/icons/sentence.svg"
+          class="main-btn-icon" alt="" /> Sentence Builder</button>
+      <button class="menu-btn" data-ltev-101="1" data-i18n="btnGapFill"><img src="../assets/icons/gapfill.svg"
+          class="main-btn-icon" alt="" /> Gap Fill</button>
+      <button class="menu-btn" data-ltev-102="1" data-i18n="btnFindError"><img src="../assets/icons/error.svg"
+          class="main-btn-icon" alt="" /> Find the Error</button>
+      <button class="menu-btn" data-ltev-103="1" data-i18n="btnDictation"><img src="../assets/icons/dictation.svg"
+          class="main-btn-icon" alt="" /> Dictation</button>
+      <button class="menu-btn" data-ltev-104="1"><img src="../assets/icons/order.svg" class="main-btn-icon" alt="" />
+        Order Sentences</button>
     </div>
-    <h3 class="section-label" data-i18n="secOtherGames"><img src="../assets/icons/dice.svg" class="main-hdr-icon" alt="" /> Other Games</h3>
+    <h3 class="section-label" data-i18n="secOtherGames"><img src="../assets/icons/dice.svg" class="main-hdr-icon"
+        alt="" /> Other Games</h3>
     <div class="menu-grid">
-      <button class="menu-btn btn-grey" data-ltev-105="1"><img src="../assets/icons/quiz.svg" class="main-btn-icon" alt="" /> Quiz</button>
-      <button class="menu-btn btn-grey" data-ltev-106="1" data-i18n="btnRolePlayingGame"><img src="../assets/icons/theater.svg" class="main-btn-icon" alt="" /> Role-Playing Game</button>
+      <button class="menu-btn btn-grey" data-ltev-105="1"><img src="../assets/icons/quiz.svg" class="main-btn-icon"
+          alt="" /> Quiz</button>
+      <button class="menu-btn btn-grey" data-ltev-106="1" data-i18n="btnRolePlayingGame"><img
+          src="../assets/icons/theater.svg" class="main-btn-icon" alt="" /> Role-Playing Game</button>
     </div>
-    <h3 class="section-label" data-i18n="secTools"><img src="../assets/icons/learning-tools.svg" class="main-hdr-icon" alt="" /> Tools</h3>
+    <h3 class="section-label" data-i18n="secTools"><img src="../assets/icons/learning-tools.svg" class="main-hdr-icon"
+        alt="" /> Tools</h3>
     <div class="menu-grid">
-      <button class="menu-btn btn-grey" data-ltev-108="1" data-i18n="btnWordsSeenToday"><img src="../assets/icons/clock.svg" class="main-btn-icon" alt="" /> Words Seen Today</button>
-      <button class="menu-btn btn-grey" data-ltev-109="1" data-i18n="btnFlashCards"><img src="../assets/icons/word-card.svg" class="main-btn-icon" alt="" /> Flash Cards</button>
+      <button class="menu-btn btn-grey" data-ltev-108="1" data-i18n="btnWordsSeenToday"><img
+          src="../assets/icons/clock.svg" class="main-btn-icon" alt="" /> Words Seen Today</button>
+      <button class="menu-btn btn-grey" data-ltev-109="1" data-i18n="btnFlashCards"><img
+          src="../assets/icons/word-card.svg" class="main-btn-icon" alt="" /> Flash Cards</button>
     </div>
     <div style="text-align:center; margin-top:24px;">
-      <button class="action-btn btn-grey help-btn" data-ltev-112="1" data-i18n="btnHelp" data-icon="../assets/icons/how-to.svg"><img src="../assets/icons/how-to.svg" class="main-btn-icon" alt="" /> How does everything work?</button>
+      <button class="action-btn btn-grey help-btn" data-ltev-112="1" data-i18n="btnHelp"
+        data-icon="../assets/icons/how-to.svg"><img src="../assets/icons/how-to.svg" class="main-btn-icon" alt="" /> How
+        does everything work?</button>
     </div>
   </div>
   <template id="filter-template">
@@ -1240,8 +1308,8 @@
         </div>
       </div>
       <div class="filter-col filter-col-theme"><label class="filter-label" data-i18n="filterTheme">Theme</label>
-        <div class="theme-picker-wrap"><button type="button" class="theme-picker-btn"
-            data-ltev-114="1">All Themes</button>
+        <div class="theme-picker-wrap"><button type="button" class="theme-picker-btn" data-ltev-114="1">All
+            Themes</button>
           <div class="theme-picker-dropdown"></div>
         </div>
       </div>
@@ -1276,11 +1344,11 @@
         </div>
       </div>
       <div class="filter-col"><label class="filter-label" data-i18n="filterStarred">Starred</label><button type="button"
-          class="action-btn btn-grey lt-starred-btn" data-ltev-120="1"
-          style="padding:4px 10px;font-size:0.82rem;" data-i18n="btnStarredAll">☆ All</button></div>
+          class="action-btn btn-grey lt-starred-btn" data-ltev-120="1" style="padding:4px 10px;font-size:0.82rem;"
+          data-i18n="btnStarredAll">☆ All</button></div>
       <div class="filter-reset-col"><button class="action-btn btn-blue" data-ltev-121="1"
-          style="padding:4px 10px;font-size:0.82rem;" data-i18n="btnWordsActive">Words Active</button><button class="action-btn btn-grey"
-          data-ltev-122="1" data-i18n="btnReset">Reset</button></div>
+          style="padding:4px 10px;font-size:0.82rem;" data-i18n="btnWordsActive">Words Active</button><button
+          class="action-btn btn-grey" data-ltev-122="1" data-i18n="btnReset">Reset</button></div>
     </div>
   </template>
   <div id="match-game-section" class="game hidden">
@@ -1296,14 +1364,19 @@
       <button class="hangman-tries-btn match-pairs-btn" data-ltev-128="1">10</button>
       <button class="hangman-tries-btn match-pairs-btn" data-ltev-129="1">12</button>
       <span class="hangman-tries-label" style="margin-left:12px;" data-i18n="matchModeLabel">Match:</span>
-      <button class="hangman-tries-btn match-mode-btn active" data-mode="def" data-ltev-130="1" data-i18n="matchModeDef">Definition</button>
-      <button class="hangman-tries-btn match-mode-btn" data-mode="trans" data-ltev-131="1" data-i18n="matchModeTrans">Translation</button>
-      <button class="hangman-tries-btn match-mode-btn" data-mode="syn" data-ltev-132="1" data-i18n="matchModeSyn">Synonym / IPA</button>
+      <button class="hangman-tries-btn match-mode-btn active" data-mode="def" data-ltev-130="1"
+        data-i18n="matchModeDef">Definition</button>
+      <button class="hangman-tries-btn match-mode-btn" data-mode="trans" data-ltev-131="1"
+        data-i18n="matchModeTrans">Translation</button>
+      <button class="hangman-tries-btn match-mode-btn" data-mode="syn" data-ltev-132="1"
+        data-i18n="matchModeSyn">Synonym / IPA</button>
     </div>
     <div id="match-game" class="match-columns"></div>
     <div class="center-container"><button class="action-btn" data-ltev-133="1" data-i18n="btnShuffle">Shuffle
         New Words</button>
-      <button type="button" class="action-btn lt-ai-inline-btn" id="match-ai-gen-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenPairs">AI Generate Pairs</span></button>
+      <button type="button" class="action-btn lt-ai-inline-btn" id="match-ai-gen-btn"><img
+          src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenPairs">AI Generate
+          Pairs</span></button>
     </div>
   </div>
 
@@ -1312,16 +1385,20 @@
     <div id="flip-team-ui" class="hidden"></div>
     <div class="filter-mount"></div>
     <h2 data-i18n="titleFlashCards">Flash Cards</h2>
-    <button type="button" class="action-btn lt-ai-inline-btn" id="flip-ai-gen-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenWords">AI Generate Words</span></button>
+    <button type="button" class="action-btn lt-ai-inline-btn" id="flip-ai-gen-btn"><img
+        src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenWords">AI Generate
+        Words</span></button>
     <div class="hangman-tries-row" style="margin-bottom:14px;flex-wrap:wrap;gap:8px;">
       <span class="hangman-tries-label" data-i18n="flipCountLabel">Cards:</span>
       <button class="hangman-tries-btn flip-count-btn" data-ltev-135="1">6</button>
       <button class="hangman-tries-btn flip-count-btn" data-ltev-136="1">8</button>
       <button class="hangman-tries-btn flip-count-btn active" data-ltev-137="1">12</button>
-      <button class="action-btn btn-grey" style="padding:4px 12px;font-size:0.8rem;margin-left:8px;" data-ltev-138="1" data-i18n="btnFlipAll"><img src="../assets/icons/swap.svg" class="btn-icon" alt="" /> Flip All</button>
+      <button class="action-btn btn-grey" style="padding:4px 12px;font-size:0.8rem;margin-left:8px;" data-ltev-138="1"
+        data-i18n="btnFlipAll"><img src="../assets/icons/swap.svg" class="btn-icon" alt="" /> Flip All</button>
     </div>
     <div id="flip-game" class="grid"></div>
-    <div class="center-container"><button class="action-btn" id="flip-new-cards-btn" data-ltev-139="1" data-i18n="btnNewCards">Get 12 New
+    <div class="center-container"><button class="action-btn" id="flip-new-cards-btn" data-ltev-139="1"
+        data-i18n="btnNewCards">Get 12 New
         Cards</button></div>
   </div>
 
@@ -1330,7 +1407,9 @@
     <div id="hangman-team-ui" class="hidden"></div>
     <div class="filter-mount"></div>
     <h2 data-i18n="titleHangman">Hangman</h2>
-    <button type="button" class="action-btn lt-ai-inline-btn" id="hangman-ai-gen-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenWords">AI Generate Words</span></button>
+    <button type="button" class="action-btn lt-ai-inline-btn" id="hangman-ai-gen-btn"><img
+        src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenWords">AI Generate
+        Words</span></button>
     <div class="hangman-tries-row">
       <span class="hangman-tries-label" data-i18n="tries">Tries:</span>
       <button class="hangman-tries-btn" data-ltev-142="1">4</button>
@@ -1340,8 +1419,10 @@
       <button class="hangman-tries-btn" data-ltev-146="1">12</button>
     </div>
     <div style="display:flex;align-items:center;justify-content:center;gap:24px;flex-wrap:wrap;margin:8px 0;">
-      <div id="hangman-svg-wrap" style="background:#ffffff;border:2px solid #333333;border-radius:8px;box-shadow:3px 3px 0 #555555;padding:8px 12px;display:flex;align-items:center;justify-content:center;">
-        <svg id="hangman-svg" width="120" height="120" viewBox="0 0 120 120" fill="none" stroke="#333333" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+      <div id="hangman-svg-wrap"
+        style="background:#ffffff;border:2px solid #333333;border-radius:8px;box-shadow:3px 3px 0 #555555;padding:8px 12px;display:flex;align-items:center;justify-content:center;">
+        <svg id="hangman-svg" width="120" height="120" viewBox="0 0 120 120" fill="none" stroke="#333333"
+          stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
           <line id="hm-part-1" x1="15" y1="108" x2="105" y2="108" style="opacity:0.12;transition:opacity 0.2s ease;" />
           <line id="hm-part-2" x1="35" y1="108" x2="35" y2="16" style="opacity:0.12;transition:opacity 0.2s ease;" />
           <line id="hm-part-3" x1="35" y1="16" x2="78" y2="16" style="opacity:0.12;transition:opacity 0.2s ease;" />
@@ -1354,8 +1435,10 @@
           <line id="hm-part-10" x1="78" y1="76" x2="66" y2="94" style="opacity:0.12;transition:opacity 0.2s ease;" />
           <line id="hm-part-11" x1="78" y1="76" x2="90" y2="94" style="opacity:0.12;transition:opacity 0.2s ease;" />
           <g id="hm-part-12" style="opacity:0.12;transition:opacity 0.2s ease;" stroke="#c96b6b" stroke-width="2.5">
-            <line x1="73" y1="37" x2="76" y2="40" /><line x1="76" y1="37" x2="73" y2="40" />
-            <line x1="80" y1="37" x2="83" y2="40" /><line x1="83" y1="37" x2="80" y2="40" />
+            <line x1="73" y1="37" x2="76" y2="40" />
+            <line x1="76" y1="37" x2="73" y2="40" />
+            <line x1="80" y1="37" x2="83" y2="40" />
+            <line x1="83" y1="37" x2="80" y2="40" />
           </g>
         </svg>
       </div>
@@ -1371,7 +1454,9 @@
     </div>
     <div id="hangman-feedback" class="feedback hidden"></div>
     <div class="center-container">
-      <button class="action-btn btn-blue" id="hangman-clue-btn" data-ltev-149="1" data-icon="../assets/icons/lightbulb.svg"><img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" /> Clue</button>
+      <button class="action-btn btn-blue" id="hangman-clue-btn" data-ltev-149="1"
+        data-icon="../assets/icons/lightbulb.svg"><img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" />
+        Clue</button>
       <button class="action-btn btn-orange" data-ltev-150="1" data-i18n="btnRevealAnswer">Reveal
         Answer</button>
       <button class="action-btn" data-ltev-151="1" data-i18n="btnNextWord">Next Word</button>
@@ -1383,7 +1468,9 @@
     <div id="scramble-team-ui" class="hidden"></div>
     <div class="filter-mount"></div>
     <h2 data-i18n="titleScramble">Scrambled Word</h2>
-    <button type="button" class="action-btn lt-ai-inline-btn" id="scramble-ai-gen-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenWords">AI Generate Words</span></button>
+    <button type="button" class="action-btn lt-ai-inline-btn" id="scramble-ai-gen-btn"><img
+        src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenWords">AI Generate
+        Words</span></button>
     <p id="scramble-definition" class="scramble-def hidden"></p>
     <div id="scramble-answer-area" class="letter-bag"></div>
     <div id="scramble-letter-bag" class="letter-bag"></div>
@@ -1396,8 +1483,11 @@
     <div class="center-container">
       <button class="action-btn" data-ltev-156="1" data-i18n="btnNewWord">New Word</button>
       <button class="action-btn btn-grey" data-ltev-157="1" data-i18n="btnClear">Clear</button>
-      <button class="action-btn btn-blue" id="scramble-letter-btn" data-ltev-158="1" data-i18n="btnNextLetter"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> +1 Letter</button>
-      <button class="action-btn btn-blue" id="scramble-clue-btn" data-ltev-159="1" data-icon="../assets/icons/lightbulb.svg"><img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" /> Clue</button>
+      <button class="action-btn btn-blue" id="scramble-letter-btn" data-ltev-158="1" data-i18n="btnNextLetter"><img
+          src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> +1 Letter</button>
+      <button class="action-btn btn-blue" id="scramble-clue-btn" data-ltev-159="1"
+        data-icon="../assets/icons/lightbulb.svg"><img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" />
+        Clue</button>
       <button class="action-btn btn-blue" data-ltev-160="1" data-i18n="btnSubmitAnswer">Submit Answer</button>
       <button class="action-btn btn-orange" data-ltev-161="1" data-i18n="btnRevealAnswer">Reveal Answer</button>
     </div>
@@ -1410,7 +1500,9 @@
     <div class="filter-mount"></div>
     <h2 data-i18n="titleWordQuest">Word Quest</h2>
     <div style="text-align:center;margin-bottom:8px;">
-      <span id="clue-potential-pts" style="display:inline-block;padding:3px 10px;border:1.5px solid #333333;border-radius:4px;background:#e2c96e;color:#222222;font-size:0.78rem;font-weight:800;box-shadow:2px 2px 0 #888888;">Reward: +20 pts</span>
+      <span id="clue-potential-pts"
+        style="display:inline-block;padding:3px 10px;border:1.5px solid #333333;border-radius:4px;background:#e2c96e;color:#222222;font-size:0.78rem;font-weight:800;box-shadow:2px 2px 0 #888888;">Reward:
+        +20 pts</span>
     </div>
     <div id="clue-definition" class="clue-def" style="min-height: 120px;"></div>
     <div id="clue-1" class="clue-box" data-i18n="clue1">Clue 1: ?????</div>
@@ -1422,10 +1514,15 @@
         style="width: 70%; font-size: 1.3rem; margin-bottom: 20px;" placeholder="Type your guess here...">
       <div class="clue-actions">
         <button class="action-btn" data-ltev-164="1" data-i18n="btnSubmitAnswer">Submit Answer</button>
-        <button class="action-btn btn-blue" id="clue-unlock-btn" data-ltev-165="1" data-icon="../assets/icons/lightbulb.svg"><img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" /> Clue</button>
-        <button class="action-btn btn-orange" id="clue-reveal-btn" data-ltev-166="1" data-i18n="btnRevealAnswer">Reveal Answer</button>
+        <button class="action-btn btn-blue" id="clue-unlock-btn" data-ltev-165="1"
+          data-icon="../assets/icons/lightbulb.svg"><img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" />
+          Clue</button>
+        <button class="action-btn btn-orange" id="clue-reveal-btn" data-ltev-166="1" data-i18n="btnRevealAnswer">Reveal
+          Answer</button>
         <button class="action-btn btn-grey" data-ltev-167="1" data-i18n="btnNewWord">New Word</button>
-        <button type="button" class="action-btn lt-ai-inline-btn" id="clue-ai-fill-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiFillMissing">AI Fill Missing</span></button>
+        <button type="button" class="action-btn lt-ai-inline-btn" id="clue-ai-fill-btn"><img
+            src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiFillMissing">AI Fill
+            Missing</span></button>
       </div>
     </div>
     <div id="clue-feedback" class="feedback hidden"></div>
@@ -1443,11 +1540,15 @@
     <div class="center-container">
       <button class="action-btn" id="check-sentence" data-i18n="btnSubmitAnswer">Submit Answer</button>
       <button class="action-btn btn-grey" data-ltev-170="1" data-i18n="btnClear">Clear</button>
-      <button class="action-btn btn-orange" id="get-sentence-hint" data-ltev-171="1" data-icon="../assets/icons/lightbulb.svg"><img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" /> Clue</button>
+      <button class="action-btn btn-orange" id="get-sentence-hint" data-ltev-171="1"
+        data-icon="../assets/icons/lightbulb.svg"><img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" />
+        Clue</button>
       <button class="action-btn btn-grey" data-ltev-172="1" data-i18n="btnRevealAnswer">Reveal Answer</button>
       <button class="action-btn btn-blue" data-ltev-173="1" data-i18n="btnNewSentence">New
         Sentence</button>
-      <button type="button" class="action-btn lt-ai-inline-btn" id="sentence-ai-gen-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenSentence">AI Simple Sentence</span></button>
+      <button type="button" class="action-btn lt-ai-inline-btn" id="sentence-ai-gen-btn"><img
+          src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenSentence">AI Simple
+          Sentence</span></button>
     </div>
     <div id="sentence-feedback" class="feedback hidden"></div>
   </div>
@@ -1494,10 +1595,14 @@
         placeholder="Start typing the missing word...">
       <div class="clue-actions">
         <button class="action-btn" data-ltev-185="1" data-i18n="btnSubmit">Submit</button>
-        <button class="action-btn btn-blue" id="gap-clue-btn" data-ltev-186="1" data-icon="../assets/icons/lightbulb.svg"><img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" /> Clue</button>
+        <button class="action-btn btn-blue" id="gap-clue-btn" data-ltev-186="1"
+          data-icon="../assets/icons/lightbulb.svg"><img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" />
+          Clue</button>
         <button class="action-btn btn-orange" data-ltev-187="1" data-i18n="btnRevealAnswer">Reveal Answer</button>
         <button class="action-btn btn-grey" data-ltev-188="1" data-i18n="btnNewSentence">New Sentence</button>
-        <button type="button" class="action-btn lt-ai-inline-btn" id="gap-ai-gen-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenGap">AI Generate Gap</span></button>
+        <button type="button" class="action-btn lt-ai-inline-btn" id="gap-ai-gen-btn"><img
+            src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenGap">AI Generate
+            Gap</span></button>
       </div>
     </div>
     <div id="gap-feedback" class="feedback hidden"></div>
@@ -1508,12 +1613,16 @@
     <div id="error-team-ui" class="hidden"></div>
     <div id="error-filter-mount"></div>
 
-    <h2 data-i18n="titleFindError" data-icon="../assets/icons/error.svg"><img src="../assets/icons/error.svg" class="main-hdr-icon" alt="" /> Find the Error</h2>
+    <h2 data-i18n="titleFindError" data-icon="../assets/icons/error.svg"><img src="../assets/icons/error.svg"
+        class="main-hdr-icon" alt="" /> Find the Error</h2>
 
     <div class="error-mode-tabs">
-      <button class="error-mode-tab active" id="tab-spot" data-ltev-191="1" data-i18n="btnSpotError" data-icon="../assets/icons/check-circle.svg"><img src="../assets/icons/check-circle.svg" class="btn-icon" alt="" />
+      <button class="error-mode-tab active" id="tab-spot" data-ltev-191="1" data-i18n="btnSpotError"
+        data-icon="../assets/icons/check-circle.svg"><img src="../assets/icons/check-circle.svg" class="btn-icon"
+          alt="" />
         Spot the Error</button>
-      <button class="error-mode-tab" id="tab-rewrite" data-ltev-192="1" data-i18n="btnRewriteIt" data-icon="../assets/icons/edit.svg"><img src="../assets/icons/edit.svg" class="btn-icon" alt="" />
+      <button class="error-mode-tab" id="tab-rewrite" data-ltev-192="1" data-i18n="btnRewriteIt"
+        data-icon="../assets/icons/edit.svg"><img src="../assets/icons/edit.svg" class="btn-icon" alt="" />
         Rewrite It</button>
     </div>
 
@@ -1536,18 +1645,24 @@
       <textarea id="error-rewrite-input" class="error-rewrite-input" rows="2"
         placeholder="Edit the sentence here..."></textarea>
       <div class="clue-actions">
-        <button class="action-btn" data-ltev-195="1" data-i18n="btnCheck" data-icon="../assets/icons/check.svg"><img src="../assets/icons/check.svg" class="btn-icon" alt="" /> Check</button>
-        <button class="action-btn btn-grey" data-ltev-196="1" data-i18n="btnResetSentence"><img src="../assets/icons/refresh.svg" class="btn-icon" alt="" /> Reset Text</button>
-        <button class="action-btn btn-blue" id="error-hint-btn" data-ltev-197="1" data-icon="../assets/icons/lightbulb.svg"><img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" /> Clue</button>
+        <button class="action-btn" data-ltev-195="1" data-i18n="btnCheck" data-icon="../assets/icons/check.svg"><img
+            src="../assets/icons/check.svg" class="btn-icon" alt="" /> Check</button>
+        <button class="action-btn btn-grey" data-ltev-196="1" data-i18n="btnResetSentence"><img
+            src="../assets/icons/refresh.svg" class="btn-icon" alt="" /> Reset Text</button>
+        <button class="action-btn btn-blue" id="error-hint-btn" data-ltev-197="1"
+          data-icon="../assets/icons/lightbulb.svg"><img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" />
+          Clue</button>
         <button class="action-btn btn-orange" data-ltev-198="1" data-i18n="btnRevealAnswer">Reveal Answer</button>
       </div>
       <div id="error-rewrite-explanation" class="error-explanation-box"></div>
     </div>
 
     <div class="center-container" style="margin-top:20px;">
-      <button class="action-btn btn-grey" id="error-next-btn" data-ltev-199="1"
-        data-i18n="btnNextSentence">Next Sentence</button>
-      <button type="button" class="action-btn lt-ai-inline-btn" id="error-ai-gen-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenError">AI Generate Error</span></button>
+      <button class="action-btn btn-grey" id="error-next-btn" data-ltev-199="1" data-i18n="btnNextSentence">Next
+        Sentence</button>
+      <button type="button" class="action-btn lt-ai-inline-btn" id="error-ai-gen-btn"><img
+          src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenError">AI Generate
+          Error</span></button>
     </div>
   </div>
 
@@ -1555,7 +1670,8 @@
     <button class="action-btn btn-back" data-ltev-200="1" data-i18n="btnBack">Back</button>
     <div id="ipa-team-ui" class="hidden"></div>
     <div class="filter-mount"></div>
-    <h2 data-i18n="titlePhonetic" data-icon="../assets/icons/ipa.svg"><img src="../assets/icons/ipa.svg" class="main-hdr-icon" alt="" /> Phonetic Guess</h2>
+    <h2 data-i18n="titlePhonetic" data-icon="../assets/icons/ipa.svg"><img src="../assets/icons/ipa.svg"
+        class="main-hdr-icon" alt="" /> Phonetic Guess</h2>
     <p style="text-align:center;color:#666;margin-top:-14px;margin-bottom:16px;font-size:0.95rem;"
       data-i18n="ipaSubtitle">Read the IPA pronunciation — which word does it represent?</p>
 
@@ -1566,7 +1682,8 @@
       </div>
       <div class="ipa-stat">
         <div class="ipa-stat-num" id="ipa-streak">0</div>
-        <div class="ipa-stat-lbl" data-i18n="statStreak" data-icon="../assets/icons/zap.svg"><img src="../assets/icons/zap.svg" class="btn-icon" alt="" /> Streak</div>
+        <div class="ipa-stat-lbl" data-i18n="statStreak" data-icon="../assets/icons/zap.svg"><img
+            src="../assets/icons/zap.svg" class="btn-icon" alt="" /> Streak</div>
       </div>
       <div class="ipa-stat">
         <div class="ipa-stat-num" id="ipa-seen">0</div>
@@ -1575,15 +1692,20 @@
     </div>
 
     <div class="ipa-mode-tabs">
-      <button class="ipa-tab active" id="ipa-tab-mcq" data-ltev-202="1" data-i18n="btnMCQ" data-icon="../assets/icons/quiz.svg"><img src="../assets/icons/quiz.svg" class="btn-icon" alt="" /> Multiple
+      <button class="ipa-tab active" id="ipa-tab-mcq" data-ltev-202="1" data-i18n="btnMCQ"
+        data-icon="../assets/icons/quiz.svg"><img src="../assets/icons/quiz.svg" class="btn-icon" alt="" /> Multiple
         Choice</button>
-      <button class="ipa-tab" id="ipa-tab-type" data-ltev-203="1" data-i18n="btnTypeIt" data-icon="../assets/icons/keyboard.svg"><img src="../assets/icons/keyboard.svg" class="btn-icon" alt="" /> Type It</button>
+      <button class="ipa-tab" id="ipa-tab-type" data-ltev-203="1" data-i18n="btnTypeIt"
+        data-icon="../assets/icons/keyboard.svg"><img src="../assets/icons/keyboard.svg" class="btn-icon" alt="" /> Type
+        It</button>
     </div>
 
     <!-- The IPA display -->
     <div class="ipa-display" id="ipa-display">/ /</div>
     <div style="text-align:center;margin-top:-8px;margin-bottom:8px;">
-      <button type="button" class="action-btn btn-grey" style="padding:4px 12px;font-size:0.8rem;" data-ltev-204="1" data-i18n="btnListenAudio" data-icon="../assets/icons/volume.svg"><img src="../assets/icons/volume.svg" class="btn-icon" alt="" /> Listen</button>
+      <button type="button" class="action-btn btn-grey" style="padding:4px 12px;font-size:0.8rem;" data-ltev-204="1"
+        data-i18n="btnListenAudio" data-icon="../assets/icons/volume.svg"><img src="../assets/icons/volume.svg"
+          class="btn-icon" alt="" /> Listen</button>
     </div>
     <p class="ipa-phoneme-hint" id="ipa-pos-hint"></p>
 
@@ -1597,8 +1719,11 @@
       <input type="text" id="ipa-type-input" class="ipa-type-input" placeholder="Type the word…" autocomplete="off"
         autocorrect="off" spellcheck="false">
       <div class="clue-actions" style="margin-top:10px;">
-        <button class="action-btn" data-ltev-205="1" data-i18n="btnCheck" data-icon="../assets/icons/check.svg"><img src="../assets/icons/check.svg" class="btn-icon" alt="" /> Check</button>
-        <button class="action-btn btn-blue" id="ipa-hint-btn" data-ltev-206="1" data-i18n="btnHint" data-icon="../assets/icons/lightbulb.svg"><img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" /> Hint</button>
+        <button class="action-btn" data-ltev-205="1" data-i18n="btnCheck" data-icon="../assets/icons/check.svg"><img
+            src="../assets/icons/check.svg" class="btn-icon" alt="" /> Check</button>
+        <button class="action-btn btn-blue" id="ipa-hint-btn" data-ltev-206="1" data-i18n="btnHint"
+          data-icon="../assets/icons/lightbulb.svg"><img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" />
+          Hint</button>
         <button class="action-btn btn-orange" data-ltev-207="1" data-i18n="btnReveal">Reveal</button>
       </div>
     </div>
@@ -1607,7 +1732,9 @@
 
     <div class="center-container" style="margin-top:16px;">
       <button class="action-btn btn-grey" data-ltev-208="1" data-i18n="btnNextWord">Next Word</button>
-      <button type="button" class="action-btn lt-ai-inline-btn" id="ipa-ai-fill-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiFillMissing">AI Fill Missing</span></button>
+      <button type="button" class="action-btn lt-ai-inline-btn" id="ipa-ai-fill-btn"><img
+          src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiFillMissing">AI Fill
+          Missing</span></button>
     </div>
   </div>
 
@@ -1618,7 +1745,8 @@
     <button class="action-btn btn-back" data-ltev-209="1" data-i18n="btnBack">Back</button>
     <div id="synonym-team-ui" class="hidden"></div>
     <div class="filter-mount"></div>
-    <h2 data-i18n="titleSynAnt" data-icon="../assets/icons/syn.svg"><img src="../assets/icons/syn.svg" class="main-hdr-icon" alt="" /> Synonyms &amp; Antonyms</h2>
+    <h2 data-i18n="titleSynAnt" data-icon="../assets/icons/syn.svg"><img src="../assets/icons/syn.svg"
+        class="main-hdr-icon" alt="" /> Synonyms &amp; Antonyms</h2>
 
     <!-- Score bar -->
     <div class="syn-score-bar">
@@ -1628,7 +1756,8 @@
       </div>
       <div class="syn-stat">
         <div class="syn-stat-num" id="syn-streak">0</div>
-        <div class="syn-stat-lbl" data-i18n="statStreak" data-icon="../assets/icons/zap.svg"><img src="../assets/icons/zap.svg" class="btn-icon" alt="" /> Streak</div>
+        <div class="syn-stat-lbl" data-i18n="statStreak" data-icon="../assets/icons/zap.svg"><img
+            src="../assets/icons/zap.svg" class="btn-icon" alt="" /> Streak</div>
       </div>
       <div class="syn-stat">
         <div class="syn-stat-num" id="syn-seen">0</div>
@@ -1638,19 +1767,25 @@
 
     <!-- Mode tabs: MCQ vs Type -->
     <div class="syn-mode-tabs">
-      <button class="syn-tab active" id="syn-tab-mcq" data-ltev-211="1" data-i18n="btnMCQ" data-icon="../assets/icons/quiz.svg"><img src="../assets/icons/quiz.svg" class="btn-icon" alt="" /> Multiple
+      <button class="syn-tab active" id="syn-tab-mcq" data-ltev-211="1" data-i18n="btnMCQ"
+        data-icon="../assets/icons/quiz.svg"><img src="../assets/icons/quiz.svg" class="btn-icon" alt="" /> Multiple
         Choice</button>
-      <button class="syn-tab" id="syn-tab-type" data-ltev-212="1" data-i18n="btnTypeIt" data-icon="../assets/icons/keyboard.svg"><img src="../assets/icons/keyboard.svg" class="btn-icon" alt="" /> Type It</button>
+      <button class="syn-tab" id="syn-tab-type" data-ltev-212="1" data-i18n="btnTypeIt"
+        data-icon="../assets/icons/keyboard.svg"><img src="../assets/icons/keyboard.svg" class="btn-icon" alt="" /> Type
+        It</button>
     </div>
 
     <!-- Synonym / Antonym toggle -->
     <div class="syn-mode-toggle">
-      <button class="syn-toggle-btn active-syn" id="syn-toggle-syn" data-ltev-213="1"
-        data-i18n="btnSynonym" data-icon="../assets/icons/syn.svg"><img src="../assets/icons/syn.svg" class="btn-icon" alt="" /> Synonym</button>
-      <button class="syn-toggle-btn" id="syn-toggle-ant" data-ltev-214="1" data-i18n="btnAntonym" data-icon="../assets/icons/zap.svg"><img src="../assets/icons/zap.svg" class="btn-icon" alt="" />
+      <button class="syn-toggle-btn active-syn" id="syn-toggle-syn" data-ltev-213="1" data-i18n="btnSynonym"
+        data-icon="../assets/icons/syn.svg"><img src="../assets/icons/syn.svg" class="btn-icon" alt="" />
+        Synonym</button>
+      <button class="syn-toggle-btn" id="syn-toggle-ant" data-ltev-214="1" data-i18n="btnAntonym"
+        data-icon="../assets/icons/zap.svg"><img src="../assets/icons/zap.svg" class="btn-icon" alt="" />
         Antonym</button>
-      <button class="syn-toggle-btn" id="syn-toggle-both" data-ltev-215="1"
-        style="border-color:#999;color:#777;" data-i18n="btnBoth" data-icon="../assets/icons/swap.svg"><img src="../assets/icons/swap.svg" class="btn-icon" alt="" /> Both</button>
+      <button class="syn-toggle-btn" id="syn-toggle-both" data-ltev-215="1" style="border-color:#999;color:#777;"
+        data-i18n="btnBoth" data-icon="../assets/icons/swap.svg"><img src="../assets/icons/swap.svg" class="btn-icon"
+          alt="" /> Both</button>
     </div>
 
     <!-- Word card -->
@@ -1660,8 +1795,12 @@
       <div class="syn-other" id="syn-other"></div>
       <div id="syn-def-clue" style="display:none;margin-top:8px;font-size:0.88rem;color:#444;font-style:italic;"></div>
       <div style="margin-top:8px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
-        <button type="button" class="action-btn btn-grey" style="padding:3px 10px;font-size:0.76rem;" data-ltev-216="1" data-i18n="btnListenAudio" data-icon="../assets/icons/volume.svg"><img src="../assets/icons/volume.svg" class="btn-icon" alt="" /> Listen</button>
-        <button type="button" class="action-btn btn-grey" style="padding:3px 10px;font-size:0.76rem;" data-ltev-217="1" data-i18n="btnShowDefinition"><img src="../assets/icons/book.svg" class="btn-icon" alt="" /> Definition</button>
+        <button type="button" class="action-btn btn-grey" style="padding:3px 10px;font-size:0.76rem;" data-ltev-216="1"
+          data-i18n="btnListenAudio" data-icon="../assets/icons/volume.svg"><img src="../assets/icons/volume.svg"
+            class="btn-icon" alt="" /> Listen</button>
+        <button type="button" class="action-btn btn-grey" style="padding:3px 10px;font-size:0.76rem;" data-ltev-217="1"
+          data-i18n="btnShowDefinition"><img src="../assets/icons/book.svg" class="btn-icon" alt="" />
+          Definition</button>
       </div>
     </div>
 
@@ -1679,8 +1818,11 @@
       <input type="text" id="syn-type-input" class="syn-type-input" placeholder="Type your answer…" autocomplete="off"
         autocorrect="off" spellcheck="false">
       <div class="clue-actions" style="margin-top:10px;">
-        <button class="action-btn" data-ltev-218="1" data-i18n="btnCheck" data-icon="../assets/icons/check.svg"><img src="../assets/icons/check.svg" class="btn-icon" alt="" /> Check</button>
-        <button class="action-btn btn-blue" id="syn-hint-btn" data-ltev-219="1" data-icon="../assets/icons/lightbulb.svg"><img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" /> Hint</button>
+        <button class="action-btn" data-ltev-218="1" data-i18n="btnCheck" data-icon="../assets/icons/check.svg"><img
+            src="../assets/icons/check.svg" class="btn-icon" alt="" /> Check</button>
+        <button class="action-btn btn-blue" id="syn-hint-btn" data-ltev-219="1"
+          data-icon="../assets/icons/lightbulb.svg"><img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" />
+          Hint</button>
         <button class="action-btn btn-orange" data-ltev-220="1" data-i18n="btnReveal">Reveal</button>
       </div>
     </div>
@@ -1690,7 +1832,9 @@
 
     <div class="center-container" style="margin-top:16px;">
       <button class="action-btn btn-grey" data-ltev-221="1" data-i18n="btnNextWord">Next Word</button>
-      <button type="button" class="action-btn lt-ai-inline-btn" id="syn-ai-fill-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiFillMissing">AI Fill Missing</span></button>
+      <button type="button" class="action-btn lt-ai-inline-btn" id="syn-ai-fill-btn"><img
+          src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiFillMissing">AI Fill
+          Missing</span></button>
     </div>
   </div>
 
@@ -1704,7 +1848,9 @@
     </div>
     <div id="wordsearch-team-ui" class="hidden"></div>
     <h2><img src="../assets/icons/wordsearch.svg" class="main-hdr-icon" alt="" /> Word Search</h2>
-<button type="button" class="action-btn lt-ai-inline-btn" id="wordsearch-ai-gen-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenWords">AI Generate Words</span></button>
+    <button type="button" class="action-btn lt-ai-inline-btn" id="wordsearch-ai-gen-btn"><img
+        src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenWords">AI Generate
+        Words</span></button>
 
     <div class="ws-controls">
       <div class="ws-control-group">
@@ -1732,15 +1878,18 @@
       </div>
       <div class="ws-control-group">
         <span class="ws-control-label">&nbsp;</span>
-        <button class="action-btn" data-ltev-232="1"><img src="../assets/icons/refresh.svg" class="btn-icon" alt="" /> New Grid</button>
+        <button class="action-btn" data-ltev-232="1"><img src="../assets/icons/refresh.svg" class="btn-icon" alt="" />
+          New Grid</button>
       </div>
       <div class="ws-control-group">
         <span class="ws-control-label">&nbsp;</span>
-        <button class="action-btn btn-blue" data-ltev-233="1" data-i18n="btnHint"><img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" /> Hint</button>
+        <button class="action-btn btn-blue" data-ltev-233="1" data-i18n="btnHint"><img
+            src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" /> Hint</button>
       </div>
       <div class="ws-control-group">
         <span class="ws-control-label">&nbsp;</span>
-        <button class="action-btn btn-orange" data-ltev-234="1"><img src="../assets/icons/eye.svg" class="btn-icon" alt="" /> Reveal Answers</button>
+        <button class="action-btn btn-orange" data-ltev-234="1"><img src="../assets/icons/eye.svg" class="btn-icon"
+            alt="" /> Reveal Answers</button>
       </div>
     </div>
 
@@ -1753,27 +1902,37 @@
         <div class="ws-grid" id="ws-grid"></div>
       </div>
       <div class="ws-clues">
-        <div class="ws-clues-title"><img src="../assets/icons/book.svg" class="btn-icon" alt="" /> Definitions — find these words</div>
+        <div class="ws-clues-title"><img src="../assets/icons/book.svg" class="btn-icon" alt="" /> Definitions — find
+          these words</div>
         <div id="ws-clues-list"></div>
       </div>
     </div>
   </div>
 
   <div id="describe-game-section" class="game hidden">
-    <button class="action-btn btn-back neo-back-btn" id="describe-back-btn" data-i18n="btnBack"><img src="../assets/icons/arrow-left.svg" class="btn-icon" alt="" /> <span>Back</span></button>
+    <button class="action-btn btn-back neo-back-btn" id="describe-back-btn"><img
+        src="../assets/icons/arrow-left.svg" class="btn-icon" alt="" /> <span data-i18n="btnBack">Back</span></button>
     <div id="describe-team-ui" class="hidden"></div>
     <div class="filter-mount"></div>
     <h2 data-i18n="titleDescribeGuess">Describe &amp; Guess</h2>
-<button type="button" class="action-btn lt-ai-inline-btn" id="describe-ai-gen-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenWords">AI Generate Words</span></button>
-    <p class="describe-subtitle" data-i18n="describeSubtitle">Describe the secret word to your team without saying the word or any forbidden words!</p>
+    <button type="button" class="action-btn lt-ai-inline-btn" id="describe-ai-gen-btn"><img
+        src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenWords">AI Generate
+        Words</span></button>
+    <p class="describe-subtitle" data-i18n="describeSubtitle">Describe the secret word to your team without saying the
+      word or any forbidden words!</p>
     <div id="describe-mode-row" class="hangman-tries-row" style="margin-bottom:16px;flex-wrap:wrap;gap:8px;">
-      <button type="button" class="hangman-tries-btn active" id="describe-mode-taboo" data-i18n="describeModeTaboo">Taboo Mode</button>
-      <button type="button" class="hangman-tries-btn" id="describe-mode-standard" data-i18n="describeModeStandard">Standard Mode</button>
-      <button type="button" class="hangman-tries-btn" id="describe-mode-mime" data-i18n="describeModeMime">Mime Mode</button>
-      <button type="button" class="action-btn btn-grey" id="describe-hide-btn" data-i18n="describeHideCard" style="margin-left:8px;">Hide Card</button>
+      <button type="button" class="hangman-tries-btn active" id="describe-mode-taboo"
+        data-i18n="describeModeTaboo">Taboo Mode</button>
+      <button type="button" class="hangman-tries-btn" id="describe-mode-standard"
+        data-i18n="describeModeStandard">Standard Mode</button>
+      <button type="button" class="hangman-tries-btn" id="describe-mode-mime" data-i18n="describeModeMime">Mime
+        Mode</button>
+      <button type="button" class="action-btn btn-grey" id="describe-hide-btn" data-i18n="describeHideCard"
+        style="margin-left:8px;">Hide Card</button>
     </div>
     <div id="describe-card" class="describe-card">
-      <div id="describe-mime-badge" class="describe-mime-badge hidden" data-i18n="describeMimeBadge">Mime — Act it out silently!</div>
+      <div id="describe-mime-badge" class="describe-mime-badge hidden" data-i18n="describeMimeBadge">Mime — Act it out
+        silently!</div>
       <div id="describe-target-word" class="describe-word">---</div>
       <div id="describe-meta" class="describe-meta"></div>
       <div id="describe-definition" class="describe-definition"></div>
@@ -1783,9 +1942,12 @@
       </div>
     </div>
     <div class="center-container describe-actions">
-      <button type="button" class="action-btn btn-green" id="describe-guessed-btn" data-i18n="describeGuessedBtn"><img src="../assets/icons/check-white.svg" class="btn-icon" alt="" /> Guessed! (+20 pts)</button>
-      <button type="button" class="action-btn btn-orange" id="describe-skip-btn" data-i18n="describeSkipBtn">Skip / Foul (-2 pts)</button>
-      <button type="button" class="action-btn btn-grey" id="describe-giveup-btn" data-i18n="describeGiveUpBtn">Give Up</button>
+      <button type="button" class="action-btn btn-green" id="describe-guessed-btn" data-i18n="describeGuessedBtn"><img
+          src="../assets/icons/check-white.svg" class="btn-icon" alt="" /> Guessed! (+20 pts)</button>
+      <button type="button" class="action-btn btn-orange" id="describe-skip-btn" data-i18n="describeSkipBtn">Skip / Foul
+        (-2 pts)</button>
+      <button type="button" class="action-btn btn-grey" id="describe-giveup-btn" data-i18n="describeGiveUpBtn">Give
+        Up</button>
     </div>
     <div id="describe-feedback" class="feedback hidden"></div>
   </div>
@@ -1796,13 +1958,15 @@
   </div>
 
   <div id="words-seen-today-section" class="game hidden">
-    <button class="action-btn btn-back neo-back-btn" data-ltev-251="1"><img src="../assets/icons/arrow-left.svg" class="btn-icon" alt="" /> <span>Back</span></button>
+    <button class="action-btn btn-back neo-back-btn" data-ltev-251="1"><img src="../assets/icons/arrow-left.svg"
+        class="btn-icon" alt="" /> <span>Back</span></button>
     <h2 data-i18n="titleWordsSeenToday">Words Seen Today</h2>
     <p class="words-seen-meta" data-i18n="wordsSeenTodaySubtitle">Words shown in the vocabulary games today.</p>
     <div id="words-seen-today-count" class="words-seen-meta"></div>
     <div id="words-seen-today-list" class="vocab-flex-list"></div>
     <div style="text-align:center; margin-top:28px; border-top:2px solid #eee; padding-top:20px;">
-      <button class="wsh-toggle-btn" id="words-seen-history-toggle-btn" data-ltev-252="1" data-icon="../assets/icons/history.svg"><img src="../assets/icons/history.svg" class="btn-icon" alt="" /> Show
+      <button class="wsh-toggle-btn" id="words-seen-history-toggle-btn" data-ltev-252="1"
+        data-icon="../assets/icons/history.svg"><img src="../assets/icons/history.svg" class="btn-icon" alt="" /> Show
         History</button>
     </div>
     <div id="words-seen-history-panel">
@@ -1815,12 +1979,14 @@
   <!-- DICTATION GAME -->
   <!-- ============================================================ -->
   <div id="dictation-section" class="game hidden">
-    <button class="action-btn btn-back neo-back-btn" data-ltev-253="1"><img src="../assets/icons/arrow-left.svg" class="btn-icon" alt="" /> <span>Back</span></button>
+    <button class="action-btn btn-back neo-back-btn" data-ltev-253="1"><img src="../assets/icons/arrow-left.svg"
+        class="btn-icon" alt="" /> <span>Back</span></button>
     <div id="dictation-team-ui" class="hidden"></div>
     <h2 data-i18n="titleDictation">Dictation</h2>
     <p style="text-align:center;color:#666;margin-top:-12px;margin-bottom:20px;font-size:0.9rem;"
       data-i18n="dictSubtitle">
-      Choose a text and a difficulty. Students fill in the hidden words while the teacher can see ghosted hints or play audio dictation.
+      Choose a text and a difficulty. Students fill in the hidden words while the teacher can see ghosted hints or play
+      audio dictation.
     </p>
 
     <!-- Setup area -->
@@ -1858,8 +2024,12 @@
       </div>
 
       <div class="center-container" style="margin-top:20px;">
-        <button class="action-btn" data-ltev-259="1" data-i18n="btnStartDictation" data-icon="../assets/icons/play.svg"><img src="../assets/icons/play.svg" class="btn-icon" alt="" /> Start Dictation</button>
-        <button type="button" class="action-btn lt-ai-inline-btn" id="dict-ai-gen-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenDictation">AI Generate Dictation</span></button>
+        <button class="action-btn" data-ltev-259="1" data-i18n="btnStartDictation"
+          data-icon="../assets/icons/play.svg"><img src="../assets/icons/play.svg" class="btn-icon" alt="" /> Start
+          Dictation</button>
+        <button type="button" class="action-btn lt-ai-inline-btn" id="dict-ai-gen-btn"><img
+            src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenDictation">AI Generate
+            Dictation</span></button>
       </div>
     </div>
 
@@ -1899,13 +2069,24 @@
       </div>
 
       <!-- TTS Audio Controls Bar -->
-      <div id="dict-tts-bar" style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:10px 14px;margin-bottom:14px;background:#ffffff;border:2px solid #333333;border-radius:10px;box-shadow:3px 3px 0 #555555;">
-        <button class="action-btn btn-blue" id="dict-tts-play-btn" data-ltev-260="1" style="padding:7px 14px;font-size:0.84rem;" data-i18n="dictReadFull" data-icon="../assets/icons/volume.svg"><img src="../assets/icons/volume.svg" class="btn-icon" alt="" /> Read Full Text</button>
-        <button class="action-btn btn-purple" id="dict-tts-sent-btn" data-ltev-261="1" style="padding:7px 14px;font-size:0.84rem;" data-i18n="dictReadSentence" data-icon="../assets/icons/play.svg"><img src="../assets/icons/play.svg" class="btn-icon" alt="" /> Read Current Sentence</button>
-        <button class="action-btn btn-grey" data-ltev-262="1" style="padding:7px 12px;font-size:0.84rem;" data-i18n="dictStopAudio" data-icon="../assets/icons/stop.svg"><img src="../assets/icons/stop.svg" class="btn-icon" alt="" /> Stop</button>
-        <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.8rem;font-weight:700;color:#444;margin-left:4px;">
+      <div id="dict-tts-bar"
+        style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:10px 14px;margin-bottom:14px;background:#ffffff;border:2px solid #333333;border-radius:10px;box-shadow:3px 3px 0 #555555;">
+        <button class="action-btn btn-blue" id="dict-tts-play-btn" data-ltev-260="1"
+          style="padding:7px 14px;font-size:0.84rem;" data-i18n="dictReadFull"
+          data-icon="../assets/icons/volume.svg"><img src="../assets/icons/volume.svg" class="btn-icon" alt="" /> Read
+          Full Text</button>
+        <button class="action-btn btn-purple" id="dict-tts-sent-btn" data-ltev-261="1"
+          style="padding:7px 14px;font-size:0.84rem;" data-i18n="dictReadSentence"
+          data-icon="../assets/icons/play.svg"><img src="../assets/icons/play.svg" class="btn-icon" alt="" /> Read
+          Current Sentence</button>
+        <button class="action-btn btn-grey" data-ltev-262="1" style="padding:7px 12px;font-size:0.84rem;"
+          data-i18n="dictStopAudio" data-icon="../assets/icons/stop.svg"><img src="../assets/icons/stop.svg"
+            class="btn-icon" alt="" /> Stop</button>
+        <label
+          style="display:inline-flex;align-items:center;gap:6px;font-size:0.8rem;font-weight:700;color:#444;margin-left:4px;">
           <span data-i18n="dictSpeedLabel">Speed:</span>
-          <select id="dict-tts-rate" style="padding:4px 8px;border:2px solid #333333;border-radius:6px;font-weight:700;background:#f5f5f0;">
+          <select id="dict-tts-rate"
+            style="padding:4px 8px;border:2px solid #333333;border-radius:6px;font-weight:700;background:#f5f5f0;">
             <option value="0.75">0.75x (Slow)</option>
             <option value="0.9" selected>0.9x (Clear)</option>
             <option value="1.0">1.0x (Normal)</option>
@@ -1915,7 +2096,8 @@
 
       <!-- Teacher ghost note -->
       <div class="dict-teacher-note">
-        <img src="../assets/icons/eye.svg" class="btn-icon" alt="" /> <span><strong>Teacher view:</strong> Hidden words appear as very faint ghost text — only visible up close.
+        <img src="../assets/icons/eye.svg" class="btn-icon" alt="" /> <span><strong>Teacher view:</strong> Hidden words
+          appear as very faint ghost text — only visible up close.
           Students see blank input fields.</span>
       </div>
 
@@ -1927,9 +2109,14 @@
 
       <!-- Actions -->
       <div class="dict-actions">
-        <button class="action-btn" data-ltev-263="1" data-i18n="btnCheckAll" data-icon="../assets/icons/check.svg"><img src="../assets/icons/check.svg" class="btn-icon" alt="" /> Check All</button>
-        <button class="action-btn btn-blue" data-ltev-264="1" data-i18n="btnRevealAll" data-icon="../assets/icons/eye.svg"><img src="../assets/icons/eye.svg" class="btn-icon" alt="" /> Reveal All</button>
-        <button class="action-btn btn-orange" data-ltev-265="1" data-i18n="btnRehide" data-icon="../assets/icons/refresh.svg"><img src="../assets/icons/refresh.svg" class="btn-icon" alt="" /> Re-hide All</button>
+        <button class="action-btn" data-ltev-263="1" data-i18n="btnCheckAll" data-icon="../assets/icons/check.svg"><img
+            src="../assets/icons/check.svg" class="btn-icon" alt="" /> Check All</button>
+        <button class="action-btn btn-blue" data-ltev-264="1" data-i18n="btnRevealAll"
+          data-icon="../assets/icons/eye.svg"><img src="../assets/icons/eye.svg" class="btn-icon" alt="" /> Reveal
+          All</button>
+        <button class="action-btn btn-orange" data-ltev-265="1" data-i18n="btnRehide"
+          data-icon="../assets/icons/refresh.svg"><img src="../assets/icons/refresh.svg" class="btn-icon" alt="" />
+          Re-hide All</button>
         <button class="action-btn btn-grey" data-ltev-266="1" data-i18n="btnNewText">↺ New Text</button>
       </div>
     </div>
@@ -1939,7 +2126,8 @@
   <!-- ORDER SENTENCES GAME -->
   <!-- ============================================================ -->
   <div id="order-sentences-section" class="game hidden">
-    <button class="action-btn btn-back neo-back-btn" data-ltev-267="1"><img src="../assets/icons/arrow-left.svg" class="btn-icon" alt="" /> <span>Back</span></button>
+    <button class="action-btn btn-back neo-back-btn" data-ltev-267="1"><img src="../assets/icons/arrow-left.svg"
+        class="btn-icon" alt="" /> <span>Back</span></button>
     <div id="order-team-ui" class="hidden"></div>
     <div id="os-filter-mount"></div>
     <h2 data-i18n="titleOrderSentences">Order Sentences</h2>
@@ -1952,16 +2140,21 @@
     <div id="os-sentence-list"></div>
 
     <div class="center-container" style="margin-top:20px;gap:10px;display:flex;justify-content:center;flex-wrap:wrap;">
-      <button class="action-btn" data-ltev-269="1" data-icon="../assets/icons/check.svg"><img src="../assets/icons/check.svg" class="btn-icon" alt="" /> Check Order</button>
-      <button class="action-btn btn-blue" data-ltev-270="1" data-icon="../assets/icons/eye.svg"><img src="../assets/icons/eye.svg" class="btn-icon" alt="" /> Reveal Answer</button>
+      <button class="action-btn" data-ltev-269="1" data-icon="../assets/icons/check.svg"><img
+          src="../assets/icons/check.svg" class="btn-icon" alt="" /> Check Order</button>
+      <button class="action-btn btn-blue" data-ltev-270="1" data-icon="../assets/icons/eye.svg"><img
+          src="../assets/icons/eye.svg" class="btn-icon" alt="" /> Reveal Answer</button>
       <button class="action-btn btn-grey" data-ltev-271="1">↺ New Set</button>
-      <button type="button" class="action-btn lt-ai-inline-btn" id="os-ai-gen-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenStory">AI Generate Story</span></button>
+      <button type="button" class="action-btn lt-ai-inline-btn" id="os-ai-gen-btn"><img
+          src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenStory">AI Generate
+          Story</span></button>
     </div>
     <div id="os-feedback" class="feedback hidden"></div>
   </div>
 
   <div id="quiz-section" class="game hidden">
-    <button class="action-btn btn-back neo-back-btn" data-ltev-272="1"><img src="../assets/icons/arrow-left.svg" class="btn-icon" alt="" /> <span>Back</span></button>
+    <button class="action-btn btn-back neo-back-btn" data-ltev-272="1"><img src="../assets/icons/arrow-left.svg"
+        class="btn-icon" alt="" /> <span>Back</span></button>
     <div id="quiz-team-ui" class="hidden"></div>
     <h2 data-i18n="titleQuiz">Quiz</h2>
     <p style="text-align:center;color:#666;margin-top:-12px;margin-bottom:18px;font-size:0.9rem;">Kahoot-style multiple
@@ -2033,13 +2226,13 @@
       <div id="quiz-mp-host-panel" class="hidden"
         style="margin-top:10px;border-top:1px solid #e5e7eb;padding-top:10px;">
         <div style="display:flex;justify-content:center;margin-bottom:8px;">
-          <button type="button" class="btn btn-sm" id="quiz-mp-wizard-btn" data-i18n="ltHostWizBtn" style="background:#e2c96e;border:2px solid #333;font-weight:800;">Guided Host Setup</button>
+          <button type="button" class="btn btn-sm" id="quiz-mp-wizard-btn" data-i18n="ltHostWizBtn"
+            style="background:#e2c96e;border:2px solid #333;font-weight:800;">Guided Host Setup</button>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:8px;">
           <label for="quiz-mp-class-select" style="font-size:0.82rem;color:#475569;font-weight:600;"
             data-i18n="groupSelectorLabel">Class</label>
-          <select id="quiz-mp-class-select" class="search-input" style="min-width:210px;"
-            data-ltev-283="1">
+          <select id="quiz-mp-class-select" class="search-input" style="min-width:210px;" data-ltev-283="1">
             <option value="">No class selected</option>
           </select>
           <label for="quiz-mp-half" style="font-size:0.82rem;color:#475569;font-weight:600;">Half:</label>
@@ -2094,10 +2287,13 @@
 
   <div id="werewolf-section" class="game hidden">
     <div class="ww-topbar">
-      <button class="action-btn btn-back neo-back-btn" data-ltev-287="1"><img src="../assets/icons/arrow-left.svg" class="btn-icon" alt="" /> <span>Back</span></button>
+      <button class="action-btn btn-back neo-back-btn" data-ltev-287="1"><img src="../assets/icons/arrow-left.svg"
+          class="btn-icon" alt="" /> <span>Back</span></button>
       <div class="ww-topbar-title">
-        <h2><img src="../assets/icons/theater.svg" class="ww-heading-icon" alt="" /> <span data-i18n="rpgModeratorTitle">Role-Playing Game Moderator</span></h2>
-        <p class="ww-subtitle" data-i18n="rpgModeratorSubtitle">Create custom roles and interactions with animations &amp; sounds, or play the Werewolf preset.</p>
+        <h2><img src="../assets/icons/theater.svg" class="ww-heading-icon" alt="" /> <span
+            data-i18n="rpgModeratorTitle">Role-Playing Game Moderator</span></h2>
+        <p class="ww-subtitle" data-i18n="rpgModeratorSubtitle">Create custom roles and interactions with animations
+          &amp; sounds, or play the Werewolf preset.</p>
       </div>
       <div class="ww-topbar-actions">
         <button class="action-btn btn-purple" id="ww-present-btn" data-ltev-296="1">
@@ -2107,10 +2303,12 @@
     </div>
 
     <div class="ww-tabs" role="tablist" aria-label="Werewolf Moderator Views">
-      <button type="button" class="ww-tab active" id="ww-tab-play" role="tab" aria-selected="true" aria-controls="ww-panel-play">
+      <button type="button" class="ww-tab active" id="ww-tab-play" role="tab" aria-selected="true"
+        aria-controls="ww-panel-play">
         <img src="../assets/icons/play.svg" class="btn-icon" alt="" /> Play
       </button>
-      <button type="button" class="ww-tab" id="ww-tab-setup" role="tab" aria-selected="false" aria-controls="ww-panel-setup">
+      <button type="button" class="ww-tab" id="ww-tab-setup" role="tab" aria-selected="false"
+        aria-controls="ww-panel-setup">
         <img src="../assets/icons/settings.svg" class="btn-icon" alt="" /> Setup &amp; Script
       </button>
     </div>
@@ -2141,7 +2339,8 @@
           <div class="ww-inline-controls ww-class-bar">
             <select id="ww-group-select" class="ww-select" data-ltev-299="1" aria-label="Class"></select>
             <button class="action-btn btn-grey" data-ltev-300="1" title="Load active class">Active Class</button>
-            <button class="action-btn btn-orange" data-ltev-301="1" title="Restore all eliminated students">Clear Strikes</button>
+            <button class="action-btn btn-orange" data-ltev-301="1" title="Restore all eliminated students">Clear
+              Strikes</button>
           </div>
           <div class="ww-inline-controls ww-player-toolbar">
             <label class="ww-toggle-chip" for="ww-show-roles-toggle">
@@ -2152,8 +2351,10 @@
             <button type="button" id="ww-toggle-roles-drawer-btn" class="action-btn btn-grey" aria-expanded="false">
               <img src="../assets/icons/users.svg" class="btn-icon" alt="" /> Assign Roles &amp; Absences
             </button>
-            <button type="button" id="rpg-clear-tags-btn" class="action-btn btn-grey" title="Clear all player status tags">
-              <img src="../assets/icons/clear.svg" class="btn-icon" alt="" /> <span data-i18n="rpgClearTags">Clear Tags</span>
+            <button type="button" id="rpg-clear-tags-btn" class="action-btn btn-grey"
+              title="Clear all player status tags">
+              <img src="../assets/icons/clear.svg" class="btn-icon" alt="" /> <span data-i18n="rpgClearTags">Clear
+                Tags</span>
             </button>
           </div>
 
@@ -2168,16 +2369,21 @@
             <div id="ww-picked-players" class="ww-picked-players"></div>
           </div>
 
-          <p class="ww-tip">Click a student to eliminate or restore them. Eliminating a student plays the selected kill sound.</p>
+          <p class="ww-tip">Click a student to eliminate or restore them. Eliminating a student plays the selected kill
+            sound.</p>
           <div id="ww-student-list" class="ww-student-list"></div>
         </div>
       </div>
 
       <div class="ww-fixed-controls" id="ww-fixed-controls">
-        <button class="action-btn ww-btn-start" data-ltev-304="1"><img src="../assets/icons/play.svg" class="btn-icon" alt="" /> <span data-i18n="rpgStartRound">Start Round</span></button>
-        <button class="action-btn btn-grey" type="button" id="ww-prev-turn-btn"><img src="../assets/icons/arrow-left.svg" class="btn-icon" alt="" /> Previous</button>
-        <button class="action-btn btn-blue" data-ltev-305="1">Next Turn <img src="../assets/icons/arrow-right.svg" class="btn-icon" alt="" /></button>
-        <button class="action-btn btn-grey" data-ltev-306="1"><img src="../assets/icons/refresh.svg" class="btn-icon" alt="" /> Reset Round</button>
+        <button class="action-btn ww-btn-start" data-ltev-304="1"><img src="../assets/icons/play.svg" class="btn-icon"
+            alt="" /> <span data-i18n="rpgStartRound">Start Round</span></button>
+        <button class="action-btn btn-grey" type="button" id="ww-prev-turn-btn"><img
+            src="../assets/icons/arrow-left.svg" class="btn-icon" alt="" /> Previous</button>
+        <button class="action-btn btn-blue" data-ltev-305="1">Next Turn <img src="../assets/icons/arrow-right.svg"
+            class="btn-icon" alt="" /></button>
+        <button class="action-btn btn-grey" data-ltev-306="1"><img src="../assets/icons/refresh.svg" class="btn-icon"
+            alt="" /> Reset Round</button>
       </div>
     </div>
 
@@ -2202,7 +2408,8 @@
                 <input id="ww-auto-enable" type="checkbox" data-ltev-289="1">
                 <span>Auto-advance</span>
               </label>
-              <input id="ww-auto-seconds" type="number" min="2" max="120" step="1" value="8" data-ltev-290="1" aria-label="Auto-advance seconds">
+              <input id="ww-auto-seconds" type="number" min="2" max="120" step="1" value="8" data-ltev-290="1"
+                aria-label="Auto-advance seconds">
               <span class="ww-unit-label">sec</span>
             </div>
 
@@ -2211,7 +2418,8 @@
                 <input id="ww-vote-timer-enable" type="checkbox" data-ltev-291="1">
                 <span>Vote timer</span>
               </label>
-              <input id="ww-vote-timer-seconds" type="number" min="5" max="180" step="1" value="30" data-ltev-292="1" aria-label="Vote timer seconds">
+              <input id="ww-vote-timer-seconds" type="number" min="5" max="180" step="1" value="30" data-ltev-292="1"
+                aria-label="Vote timer seconds">
               <span class="ww-unit-label">sec</span>
             </div>
 
@@ -2220,21 +2428,26 @@
               <select id="ww-kill-sound-select" class="ww-select" data-ltev-293="1">
                 <option value="">No sound</option>
               </select>
-              <button class="action-btn btn-grey" data-ltev-294="1" title="Reload sound files"><img src="../assets/icons/refresh.svg" class="btn-icon" alt="" /> Sounds</button>
-              <button class="action-btn btn-orange" data-ltev-295="1" title="Test sound"><img src="../assets/icons/volume.svg" class="btn-icon" alt="" /> Test</button>
+              <button class="action-btn btn-grey" data-ltev-294="1" title="Reload sound files"><img
+                  src="../assets/icons/refresh.svg" class="btn-icon" alt="" /> Sounds</button>
+              <button class="action-btn btn-orange" data-ltev-295="1" title="Test sound"><img
+                  src="../assets/icons/volume.svg" class="btn-icon" alt="" /> Test</button>
             </div>
           </div>
 
           <div class="ww-setup-file-actions">
-            <button class="action-btn btn-blue" data-ltev-297="1"><img src="../assets/icons/save.svg" class="btn-icon" alt="" /> Save Setup</button>
-            <button class="action-btn btn-grey" data-ltev-298="1"><img src="../assets/icons/folder-open.svg" class="btn-icon" alt="" /> Load Setup</button>
+            <button class="action-btn btn-blue" data-ltev-297="1"><img src="../assets/icons/save.svg" class="btn-icon"
+                alt="" /> Save Setup</button>
+            <button class="action-btn btn-grey" data-ltev-298="1"><img src="../assets/icons/folder-open.svg"
+                class="btn-icon" alt="" /> Load Setup</button>
           </div>
         </div>
 
         <div class="ww-card">
           <div class="ww-card-header">
             <h3 class="ww-title" data-i18n="rpgRolesLibraryTitle">Roles Library</h3>
-            <button class="action-btn btn-blue" type="button" id="rpg-new-role-btn"><img src="../assets/icons/plus.svg" class="btn-icon" alt="" /> <span data-i18n="rpgNewRole">New Role</span></button>
+            <button class="action-btn btn-blue" type="button" id="rpg-new-role-btn"><img src="../assets/icons/plus.svg"
+                class="btn-icon" alt="" /> <span data-i18n="rpgNewRole">New Role</span></button>
           </div>
           <div id="rpg-roles-library-list" class="rpg-library-grid"></div>
         </div>
@@ -2242,7 +2455,9 @@
         <div class="ww-card">
           <div class="ww-card-header">
             <h3 class="ww-title" data-i18n="rpgInteractionsLibraryTitle">Interactions &amp; Effects</h3>
-            <button class="action-btn btn-blue" type="button" id="rpg-new-interaction-btn"><img src="../assets/icons/plus.svg" class="btn-icon" alt="" /> <span data-i18n="rpgNewInteraction">New Interaction</span></button>
+            <button class="action-btn btn-blue" type="button" id="rpg-new-interaction-btn"><img
+                src="../assets/icons/plus.svg" class="btn-icon" alt="" /> <span data-i18n="rpgNewInteraction">New
+                Interaction</span></button>
           </div>
           <div id="rpg-interactions-library-list" class="rpg-library-grid"></div>
         </div>
@@ -2250,11 +2465,13 @@
         <div class="ww-card">
           <div class="ww-card-header">
             <h3 class="ww-title">Turn Sequence &amp; Script</h3>
-            <button class="action-btn btn-blue" type="button" data-ltev-288="1"><img src="../assets/icons/plus.svg" class="btn-icon" alt="" /> Add Step</button>
+            <button class="action-btn btn-blue" type="button" data-ltev-288="1"><img src="../assets/icons/plus.svg"
+                class="btn-icon" alt="" /> Add Step</button>
           </div>
           <div class="ww-role-chips-wrap">
             <div class="ww-inline-label">Quick Insert Role</div>
-            <p class="ww-tip" style="margin:4px 0 8px;">Click a role chip to add its phase to the sequence. Drag steps below to reorder.</p>
+            <p class="ww-tip" style="margin:4px 0 8px;">Click a role chip to add its phase to the sequence. Drag steps
+              below to reorder.</p>
             <div id="ww-role-chip-list" class="ww-role-chip-list"></div>
           </div>
           <div id="ww-fields-ordered" class="ww-fields"></div>
@@ -2264,7 +2481,8 @@
 
     <!-- Role Creator / Editor Modal -->
     <div id="rpg-role-modal-overlay" class="ww-choice-overlay">
-      <div class="ww-choice-modal rpg-editor-modal" role="dialog" aria-modal="true" aria-labelledby="rpg-role-modal-title">
+      <div class="ww-choice-modal rpg-editor-modal" role="dialog" aria-modal="true"
+        aria-labelledby="rpg-role-modal-title">
         <div class="rpg-modal-head">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <h3 id="rpg-role-modal-title">Create New Role</h3>
@@ -2273,31 +2491,44 @@
               <span data-i18n="modalAutosaveSaved">Saved</span>
             </span>
           </div>
-          <button type="button" id="rpg-role-modal-close" class="action-btn btn-grey ww-icon-btn" title="Close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /></button>
+          <button type="button" id="rpg-role-modal-close" class="action-btn btn-grey ww-icon-btn" title="Close"><img
+              src="../assets/icons/close.svg" class="btn-icon" alt="" /></button>
         </div>
         <div class="rpg-modal-form">
-          <label>Role Name <input id="rpg-role-name" type="text" class="ww-select" placeholder="e.g. Witch, Bard, Spy"></label>
+          <label>Role Name <input id="rpg-role-name" type="text" class="ww-select"
+              placeholder="e.g. Witch, Bard, Spy"></label>
           <div class="rpg-form-row">
-            <label>Faction <select id="rpg-role-alignment" class="ww-select"><option value="village">Village / Allies</option><option value="werewolf">Werewolf / Antagonist</option><option value="neutral">Neutral / Custom</option></select></label>
-            <label>Default Count <input id="rpg-role-count" type="number" min="0" max="50" value="1" class="ww-select"></label>
+            <label>Faction <select id="rpg-role-alignment" class="ww-select">
+                <option value="village">Village / Allies</option>
+                <option value="werewolf">Werewolf / Antagonist</option>
+                <option value="neutral">Neutral / Custom</option>
+              </select></label>
+            <label>Default Count <input id="rpg-role-count" type="number" min="0" max="50" value="1"
+                class="ww-select"></label>
           </div>
           <div class="rpg-form-row">
             <label>Icon <select id="rpg-role-icon" class="ww-select"></select></label>
             <label>Color <select id="rpg-role-color" class="ww-select"></select></label>
           </div>
           <label>Default Interaction <select id="rpg-role-default-interaction" class="ww-select"></select></label>
-          <label>Turn Instruction <textarea id="rpg-role-instruction" class="ww-textarea" placeholder="What happens during this role's turn?"></textarea></label>
+          <label>Turn Instruction <textarea id="rpg-role-instruction" class="ww-textarea"
+              placeholder="What happens during this role's turn?"></textarea></label>
         </div>
         <div class="ww-choice-actions">
-          <button type="button" id="rpg-role-modal-revert" class="neo-revert-btn" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
-          <button type="button" id="rpg-role-modal-cancel" class="action-btn btn-grey" data-i18n="ptRulesBtnClose">Close</button>
+          <button type="button" id="rpg-role-modal-revert" class="neo-revert-btn" disabled
+            data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img
+              src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span
+              data-i18n="modalBtnRevert">Revert</span></button>
+          <button type="button" id="rpg-role-modal-cancel" class="action-btn btn-grey"
+            data-i18n="ptRulesBtnClose">Close</button>
         </div>
       </div>
     </div>
 
     <!-- Interaction Creator / Editor Modal -->
     <div id="rpg-interaction-modal-overlay" class="ww-choice-overlay">
-      <div class="ww-choice-modal rpg-editor-modal" role="dialog" aria-modal="true" aria-labelledby="rpg-int-modal-title">
+      <div class="ww-choice-modal rpg-editor-modal" role="dialog" aria-modal="true"
+        aria-labelledby="rpg-int-modal-title">
         <div class="rpg-modal-head">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <h3 id="rpg-int-modal-title">Create New Interaction</h3>
@@ -2306,17 +2537,32 @@
               <span data-i18n="modalAutosaveSaved">Saved</span>
             </span>
           </div>
-          <button type="button" id="rpg-int-modal-close" class="action-btn btn-grey ww-icon-btn" title="Close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /></button>
+          <button type="button" id="rpg-int-modal-close" class="action-btn btn-grey ww-icon-btn" title="Close"><img
+              src="../assets/icons/close.svg" class="btn-icon" alt="" /></button>
         </div>
         <div class="rpg-modal-form">
-          <label>Interaction Name <input id="rpg-int-name" type="text" class="ww-select" placeholder="e.g. Shield, Charm, Silence, Poison"></label>
+          <label>Interaction Name <input id="rpg-int-name" type="text" class="ww-select"
+              placeholder="e.g. Shield, Charm, Silence, Poison"></label>
           <div class="rpg-form-row">
-            <label>Target Mode <select id="rpg-int-target-mode" class="ww-select"><option value="single">Single Player</option><option value="multi">Multiple Players</option><option value="none">No Target (Effect Only)</option></select></label>
-            <label>Max Targets <input id="rpg-int-max-targets" type="number" min="1" max="10" value="2" class="ww-select"></label>
+            <label>Target Mode <select id="rpg-int-target-mode" class="ww-select">
+                <option value="single">Single Player</option>
+                <option value="multi">Multiple Players</option>
+                <option value="none">No Target (Effect Only)</option>
+              </select></label>
+            <label>Max Targets <input id="rpg-int-max-targets" type="number" min="1" max="10" value="2"
+                class="ww-select"></label>
           </div>
-          <label>Effect Action <select id="rpg-int-effect" class="ww-select"><option value="add_tag">Add Status Tag</option><option value="toggle_tag">Toggle Status Tag</option><option value="remove_tag">Remove Status Tag</option><option value="eliminate">Eliminate Player(s)</option><option value="restore">Restore Player(s)</option><option value="announce_only">Animation &amp; Sound Only</option></select></label>
+          <label>Effect Action <select id="rpg-int-effect" class="ww-select">
+              <option value="add_tag">Add Status Tag</option>
+              <option value="toggle_tag">Toggle Status Tag</option>
+              <option value="remove_tag">Remove Status Tag</option>
+              <option value="eliminate">Eliminate Player(s)</option>
+              <option value="restore">Restore Player(s)</option>
+              <option value="announce_only">Animation &amp; Sound Only</option>
+            </select></label>
           <div class="rpg-form-row">
-            <label>Status Tag Label <input id="rpg-int-tag-label" type="text" class="ww-select" placeholder="e.g. Protected, Charmed"></label>
+            <label>Status Tag Label <input id="rpg-int-tag-label" type="text" class="ww-select"
+                placeholder="e.g. Protected, Charmed"></label>
             <label>Tag Color <select id="rpg-int-tag-color" class="ww-select"></select></label>
           </div>
           <div class="rpg-form-row">
@@ -2326,8 +2572,12 @@
           <label>Sound Effect <select id="rpg-int-sound" class="ww-select"></select></label>
         </div>
         <div class="ww-choice-actions">
-          <button type="button" id="rpg-int-modal-revert" class="neo-revert-btn" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
-          <button type="button" id="rpg-int-modal-cancel" class="action-btn btn-grey" data-i18n="ptRulesBtnClose">Close</button>
+          <button type="button" id="rpg-int-modal-revert" class="neo-revert-btn" disabled
+            data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img
+              src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span
+              data-i18n="modalBtnRevert">Revert</span></button>
+          <button type="button" id="rpg-int-modal-cancel" class="action-btn btn-grey"
+            data-i18n="ptRulesBtnClose">Close</button>
         </div>
       </div>
     </div>
@@ -2356,17 +2606,21 @@
         <img src="../assets/icons/clock.svg" class="btn-icon" alt="" />
         <span id="lt-dock-timer-text">0:00</span>
       </div>
-      <button type="button" class="lt-dock-btn lt-dock-btn-text" id="lt-dock-timer-play-btn" title="Start Timer" aria-label="Start or Pause Timer">
+      <button type="button" class="lt-dock-btn lt-dock-btn-text" id="lt-dock-timer-play-btn" title="Start Timer"
+        aria-label="Start or Pause Timer">
         <img src="../assets/icons/play.svg" class="btn-icon" id="lt-dock-timer-play-icon" alt="" />
         <span id="lt-dock-timer-play-label" data-i18n="ltDockStartShort">Start</span>
       </button>
-      <button type="button" class="lt-dock-btn" id="lt-dock-timer-reset-btn" title="Reset Timer" aria-label="Reset Timer" style="display:none;">
+      <button type="button" class="lt-dock-btn" id="lt-dock-timer-reset-btn" title="Reset Timer"
+        aria-label="Reset Timer" style="display:none;">
         <img src="../assets/icons/refresh.svg" class="btn-icon" alt="" />
       </button>
-      <button type="button" class="lt-dock-btn lt-dock-btn-danger" id="lt-dock-timer-stop-btn" title="Stop Timer" aria-label="Stop Timer" style="display:none;">
+      <button type="button" class="lt-dock-btn lt-dock-btn-danger" id="lt-dock-timer-stop-btn" title="Stop Timer"
+        aria-label="Stop Timer" style="display:none;">
         <img src="../assets/icons/stop.svg" class="btn-icon" alt="" />
       </button>
-      <button type="button" class="lt-dock-btn" id="lt-dock-timer-settings-btn" title="Timer Settings" aria-label="Timer Settings" data-i18n-help="ltDockTimerSettings">
+      <button type="button" class="lt-dock-btn" id="lt-dock-timer-settings-btn" title="Timer Settings"
+        aria-label="Timer Settings" data-i18n-help="ltDockTimerSettings">
         <img src="../assets/icons/settings.svg" class="btn-icon" alt="" />
       </button>
     </div>
@@ -2374,7 +2628,8 @@
     <div class="lt-dock-seg" id="lt-dock-team-seg" style="display:none;">
       <span class="lt-dock-seg-label" data-i18n="ltDockSecTeam">Team</span>
       <div class="lt-dock-pop-anchor">
-        <button type="button" class="lt-dock-team-pill" id="lt-dock-team-btn" title="Switch Team" data-i18n-help="ltDockSwitchTeam">
+        <button type="button" class="lt-dock-team-pill" id="lt-dock-team-btn" title="Switch Team"
+          data-i18n-help="ltDockSwitchTeam">
           <span class="team-color-dot" id="lt-dock-team-dot"></span>
           <span id="lt-dock-team-name">Team</span>
           <strong id="lt-dock-team-score">0</strong>
@@ -2382,11 +2637,14 @@
         <div class="lt-dock-popover" id="lt-dock-team-popover"></div>
       </div>
 
-      <button type="button" class="lt-dock-btn lt-dock-pts-minus" id="lt-dock-pts-minus1" title="-1 pt" aria-label="Deduct 1 point">-1</button>
-      <button type="button" class="lt-dock-btn lt-dock-pts-plus" id="lt-dock-pts-plus1" title="+1 pt" aria-label="Add 1 point">+1</button>
+      <button type="button" class="lt-dock-btn lt-dock-pts-minus" id="lt-dock-pts-minus1" title="-1 pt"
+        aria-label="Deduct 1 point">-1</button>
+      <button type="button" class="lt-dock-btn lt-dock-pts-plus" id="lt-dock-pts-plus1" title="+1 pt"
+        aria-label="Add 1 point">+1</button>
 
       <div class="lt-dock-pop-anchor">
-        <button type="button" class="lt-dock-btn" id="lt-dock-pts-more-btn" title="Add or deduct points" aria-label="Points menu">+/-</button>
+        <button type="button" class="lt-dock-btn" id="lt-dock-pts-more-btn" title="Add or deduct points"
+          aria-label="Points menu">+/-</button>
         <div class="lt-dock-popover lt-dock-pts-popover" id="lt-dock-pts-popover">
           <div class="lt-dock-pts-grid">
             <button type="button" class="lt-dock-pts-opt minus" data-dock-pts="-20">-20</button>
@@ -2400,19 +2658,23 @@
             <button type="button" class="lt-dock-pts-opt plus" data-dock-pts="10">+10</button>
             <button type="button" class="lt-dock-pts-opt plus" data-dock-pts="20">+20</button>
           </div>
-          <button type="button" class="lt-dock-pts-custom" data-dock-pts="custom" data-i18n="ltDockCustomPts">Custom...</button>
+          <button type="button" class="lt-dock-pts-custom" data-dock-pts="custom"
+            data-i18n="ltDockCustomPts">Custom...</button>
         </div>
       </div>
 
-      <button type="button" class="lt-dock-btn lt-dock-btn-text lt-dock-btn-correct" id="lt-dock-mark-correct-btn" title="Mark Correct" aria-label="Mark Correct" data-i18n-help="teamMarkCorrectBtn" style="display:none;">
+      <button type="button" class="lt-dock-btn lt-dock-btn-text lt-dock-btn-correct" id="lt-dock-mark-correct-btn"
+        title="Mark Correct" aria-label="Mark Correct" data-i18n-help="teamMarkCorrectBtn" style="display:none;">
         <img src="../assets/icons/check-circle.svg" class="btn-icon" alt="" />
         <span data-i18n="ltDockCorrectShort">Correct</span>
       </button>
-      <button type="button" class="lt-dock-btn lt-dock-btn-text" id="lt-dock-next-turn-btn" title="Next Turn" aria-label="Next Turn" data-i18n-help="ltDockNextTurn" style="display:none;">
+      <button type="button" class="lt-dock-btn lt-dock-btn-text" id="lt-dock-next-turn-btn" title="Next Turn"
+        aria-label="Next Turn" data-i18n-help="ltDockNextTurn" style="display:none;">
         <img src="../assets/icons/arrow-right.svg" class="btn-icon" alt="" />
         <span data-i18n="ltDockNextShort">Next</span>
       </button>
-      <button type="button" class="lt-dock-btn lt-dock-btn-text" id="lt-dock-pick-student-btn" title="Pick Student" aria-label="Pick Student" style="display:none;">
+      <button type="button" class="lt-dock-btn lt-dock-btn-text" id="lt-dock-pick-student-btn" title="Pick Student"
+        aria-label="Pick Student" style="display:none;">
         <img src="../assets/icons/user-check.svg" class="btn-icon" alt="" />
         <span data-i18n="ltDockPickShort">Pick</span>
       </button>
@@ -2420,7 +2682,8 @@
     </div>
 
     <div class="lt-dock-seg" id="lt-dock-audio-seg">
-      <button type="button" class="lt-dock-btn lt-dock-btn-text" id="lt-dock-mute-btn" title="Toggle Sound / Mute" aria-label="Toggle Sound">
+      <button type="button" class="lt-dock-btn lt-dock-btn-text" id="lt-dock-mute-btn" title="Toggle Sound / Mute"
+        aria-label="Toggle Sound">
         <img src="../assets/icons/volume.svg" class="btn-icon" id="lt-dock-mute-icon" alt="" />
         <span id="lt-dock-mute-label" data-i18n="ltDockMuteShort">Sound</span>
       </button>
@@ -2428,26 +2691,33 @@
 
     <div class="lt-dock-seg" id="lt-dock-screen-seg" style="display:none;">
       <span class="lt-dock-seg-label" data-i18n="ltDockSecScreen">Screen</span>
-      <button type="button" class="lt-dock-btn lt-dock-btn-text lt-dock-pres-start" id="lt-dock-pres-btn" title="Presentation" aria-label="Start Presentation" data-i18n-help="ltDockPresent" style="display:none;">
+      <button type="button" class="lt-dock-btn lt-dock-btn-text lt-dock-pres-start" id="lt-dock-pres-btn"
+        title="Presentation" aria-label="Start Presentation" data-i18n-help="ltDockPresent" style="display:none;">
         <img src="../assets/icons/presentation.svg" class="btn-icon" alt="" />
-        <span data-i18n="ltDockPresent">Present</span>
+        <span data-i18n="ltDockPresent">Presentation</span>
       </button>
       <div class="lt-dock-pres-controls" id="lt-dock-pres-controls" style="display:none;">
-        <button type="button" class="lt-dock-btn lt-dock-btn-text pres-btn" data-pres-action="freeze" title="Freeze / Unfreeze Screen" aria-label="Freeze Presentation">
+        <button type="button" class="lt-dock-btn lt-dock-btn-text pres-btn" data-pres-action="freeze"
+          title="Freeze / Unfreeze Screen" aria-label="Freeze Presentation">
           <img src="../assets/icons/snowflake.svg" class="btn-icon" alt="" />
           <span id="lt-dock-pres-freeze-label" data-i18n="ltDockFreezeShort">Freeze</span>
         </button>
-        <button type="button" class="lt-dock-btn pres-btn" data-pres-action="resize" title="Resize" aria-label="Resize Presentation"><img src="../assets/icons/compact.svg" class="btn-icon" alt="" /></button>
-        <button type="button" class="lt-dock-btn pres-btn" data-pres-action="left" title="Dock Left" aria-label="Dock Left"><img src="../assets/icons/triangle-left.svg" class="btn-icon" alt="" /></button>
-        <button type="button" class="lt-dock-btn pres-btn" data-pres-action="right" title="Dock Right" aria-label="Dock Right"><img src="../assets/icons/triangle-right.svg" class="btn-icon" alt="" /></button>
-        <button type="button" class="lt-dock-btn lt-dock-btn-text lt-dock-btn-danger pres-btn" data-pres-action="close" title="Stop Presentation" aria-label="Stop Presentation">
+        <button type="button" class="lt-dock-btn pres-btn" data-pres-action="resize" title="Resize"
+          aria-label="Resize Presentation"><img src="../assets/icons/compact.svg" class="btn-icon" alt="" /></button>
+        <button type="button" class="lt-dock-btn pres-btn" data-pres-action="left" title="Dock Left"
+          aria-label="Dock Left"><img src="../assets/icons/triangle-left.svg" class="btn-icon" alt="" /></button>
+        <button type="button" class="lt-dock-btn pres-btn" data-pres-action="right" title="Dock Right"
+          aria-label="Dock Right"><img src="../assets/icons/triangle-right.svg" class="btn-icon" alt="" /></button>
+        <button type="button" class="lt-dock-btn lt-dock-btn-text lt-dock-btn-danger pres-btn" data-pres-action="close"
+          title="Stop Presentation" aria-label="Stop Presentation">
           <img src="../assets/icons/stop.svg" class="btn-icon" alt="" />
           <span data-i18n="ltDockStopShort">Stop</span>
         </button>
       </div>
     </div>
 
-    <div class="lt-dock-readout lt-dock-collapsed-badge" id="lt-dock-collapsed-badge" style="display:none;" title="Expand control bar">
+    <div class="lt-dock-readout lt-dock-collapsed-badge" id="lt-dock-collapsed-badge" style="display:none;"
+      title="Expand control bar">
       <img src="../assets/icons/clock.svg" class="btn-icon" alt="" />
       <span id="lt-dock-collapsed-timer">0:00</span>
       <span id="lt-dock-collapsed-team" style="display:none;align-items:center;gap:4px;margin-left:4px;">
@@ -2456,11 +2726,35 @@
       </span>
     </div>
 
-    <button type="button" class="lt-dock-collapse-btn" id="lt-dock-collapse-btn" title="Collapse control bar" aria-label="Collapse or expand control bar">
+    <button type="button" class="lt-dock-collapse-btn" id="lt-dock-collapse-btn" title="Collapse control bar"
+      aria-label="Collapse or expand control bar">
       <img src="../assets/icons/minimize.svg" class="btn-icon" id="lt-dock-collapse-icon" alt="" />
     </button>
   </div>
 
+  <script src="../js/shared/wordbank-schema.js"></script>
+  <script src="../js/shared/shortcuts-modal.js"></script>
+  <script src="../js/shared/tutorial.js"></script>
+  <script src="../js/shared/dialogs.js"></script>
+  <script src="../js/shared/textarea-autoresize.js"></script>
+  <script src="../js/shared/links-service.js"></script>
+  <script src="../js/shared/tag-link-modal.js"></script>
+  <script src="../js/shared/link-wizard.js"></script>
+  <script src="../js/shared/modal-autosave.js"></script>
+  <script src="../js/shared/wizard.js"></script>
+  <script src="../js/shared/qr-code.js"></script>
+  <script src="../js/shared/color-picker.js"></script>
+  <script src="../js/shared/menus.js"></script>
+  <script src="../js/shared/dev-features.js"></script>
+  <script src="../js/shared/remote-host.js"></script>
+  <script src="../js/shared/slm-service.js"></script>
+  <script src="../js/shared/slm-model-modal.js"></script>
+  <script src="../js/shared/ai-warning-banner.js"></script>
+  <script src="../js/shared/tts-service.js"></script>
+  <script src="../js/shared/tts-mini-player.js"></script>
+  <script src="../js/shared/tts-model-modal.js"></script>
+  <script src="../modules/custom-bank-utils.js"></script>
+  <script src="../modules/wiktionary-lookup.js"></script>
   <script src="../js/shared/dom-sync.js"></script>
   <script src="../js/learning-tools/lt-core-and-vocab.js"></script>
   <script src="../js/learning-tools/lt-sentence-and-matching.js"></script>
@@ -2489,18 +2783,24 @@
   <div id="lt-scoring-settings-overlay">
     <div id="lt-scoring-settings-modal" role="dialog" aria-modal="true" aria-labelledby="lt-scoring-modal-title">
       <h3>
-        <span><img src="../assets/icons/settings.svg" class="btn-icon" alt="" /> <span id="lt-scoring-modal-title" data-i18n="ltScoringModalTitle">Game &amp; Scoring Settings</span></span>
-        <span id="lt-scoring-autosave-status" class="neo-autosave-pill is-saved" aria-live="polite" style="margin-left:auto;margin-right:8px;">
+        <span><img src="../assets/icons/settings.svg" class="btn-icon" alt="" /> <span id="lt-scoring-modal-title"
+            data-i18n="ltScoringModalTitle">Game &amp; Scoring Settings</span></span>
+        <span id="lt-scoring-autosave-status" class="neo-autosave-pill is-saved" aria-live="polite"
+          style="margin-left:auto;margin-right:8px;">
           <img src="../assets/icons/check.svg" class="btn-icon" alt="" style="width:11px;height:11px;" />
           <span data-i18n="modalAutosaveSaved">Saved</span>
         </span>
         <button type="button" id="lt-scoring-close-btn" aria-label="Close">x</button>
       </h3>
       <div class="lt-modal-tabs" id="lt-settings-tabs" role="tablist">
-        <button type="button" class="lt-modal-tab active" data-tab="scoring" data-i18n="ltTabScoring" data-i18n-help="ltHelpTabScoring">Scoring</button>
-        <button type="button" class="lt-modal-tab" data-tab="games" data-i18n="ltTabGames" data-i18n-help="ltHelpTabGames">Games</button>
-        <button type="button" class="lt-modal-tab" data-tab="animations" data-i18n="ltTabAnimations" data-i18n-help="ltHelpTabAnimations">Animations</button>
-        <button type="button" class="lt-modal-tab" data-tab="sounds" data-i18n="ltTabSounds" data-i18n-help="ltHelpTabSounds">Sounds</button>
+        <button type="button" class="lt-modal-tab active" data-tab="scoring" data-i18n="ltTabScoring"
+          data-i18n-help="ltHelpTabScoring">Scoring</button>
+        <button type="button" class="lt-modal-tab" data-tab="games" data-i18n="ltTabGames"
+          data-i18n-help="ltHelpTabGames">Games</button>
+        <button type="button" class="lt-modal-tab" data-tab="animations" data-i18n="ltTabAnimations"
+          data-i18n-help="ltHelpTabAnimations">Animations</button>
+        <button type="button" class="lt-modal-tab" data-tab="sounds" data-i18n="ltTabSounds"
+          data-i18n-help="ltHelpTabSounds">Sounds</button>
       </div>
       <div class="timer-settings-body">
         <!-- TAB 1: SCORING & AUTO-REVEAL -->
@@ -2524,12 +2824,15 @@
           <div class="pregame-section-label" data-i18n="ltAutoRevealSection">Auto-Reveal on Time Penalties</div>
           <div class="timer-field" data-i18n-help="ltHelpAutoClue" data-hover-help-accent="blue">
             <label for="lt-cfg-auto-clue" data-i18n="ltAutoCluePenaltiesLabel">Auto-show clue after N penalties</label>
-            <span class="timer-desc" data-i18n="ltAutoCluePenaltiesDesc">0 = disabled. Triggers a clue every N time penalties.</span>
+            <span class="timer-desc" data-i18n="ltAutoCluePenaltiesDesc">0 = disabled. Triggers a clue every N time
+              penalties.</span>
             <input type="number" id="lt-cfg-auto-clue" min="0" max="50" value="0">
           </div>
           <div class="timer-field" data-i18n-help="ltHelpAutoDisclosure" data-hover-help-accent="purple">
-            <label for="lt-cfg-auto-disclosure" data-i18n="ltAutoDisclosurePenaltiesLabel">Auto-reveal answer after N penalties</label>
-            <span class="timer-desc" data-i18n="ltAutoDisclosurePenaltiesDesc">0 = disabled. Reveals the answer after N time penalties.</span>
+            <label for="lt-cfg-auto-disclosure" data-i18n="ltAutoDisclosurePenaltiesLabel">Auto-reveal answer after N
+              penalties</label>
+            <span class="timer-desc" data-i18n="ltAutoDisclosurePenaltiesDesc">0 = disabled. Reveals the answer after N
+              time penalties.</span>
             <input type="number" id="lt-cfg-auto-disclosure" min="0" max="50" value="0">
           </div>
         </div>
@@ -2684,7 +2987,8 @@
               </select>
             </div>
             <div class="timer-field" data-i18n-help="ltHelpSoundVolume">
-              <label for="lt-cfg-sound-volume" data-i18n="ltSoundVolumeLabel">Master Volume (<span id="lt-cfg-sound-volume-val">75</span>%)</label>
+              <label for="lt-cfg-sound-volume" data-i18n="ltSoundVolumeLabel">Master Volume (<span
+                  id="lt-cfg-sound-volume-val">75</span>%)</label>
               <input type="range" id="lt-cfg-sound-volume" min="0" max="100" value="75">
             </div>
           </div>
@@ -2697,9 +3001,14 @@
         </div>
       </div>
       <div class="timer-settings-footer">
-        <button type="button" class="action-btn btn-grey" id="lt-scoring-reset-btn" data-i18n="ltResetDefaultsBtn">Reset Defaults</button>
-        <button type="button" class="neo-revert-btn" id="lt-scoring-revert-btn" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
-        <button type="button" class="action-btn btn-grey" id="lt-scoring-cancel-btn" data-i18n="ptRulesBtnClose">Close</button>
+        <button type="button" class="action-btn btn-grey" id="lt-scoring-reset-btn" data-i18n="ltResetDefaultsBtn">Reset
+          Defaults</button>
+        <button type="button" class="neo-revert-btn" id="lt-scoring-revert-btn" disabled
+          data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img
+            src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span
+            data-i18n="modalBtnRevert">Revert</span></button>
+        <button type="button" class="action-btn btn-grey" id="lt-scoring-cancel-btn"
+          data-i18n="ptRulesBtnClose">Close</button>
       </div>
     </div>
   </div>
@@ -2710,15 +3019,21 @@
       <h3><img src="../assets/icons/groups.svg" class="btn-icon" alt="" /> Team Game Settings</h3>
 
       <div class="lt-pregame-preset-bar">
-        <select id="pregame-preset-select" aria-label="Pre-game preset" data-i18n-help="ltHelpPresetSelect" data-hover-help-accent="amber"></select>
-        <button type="button" class="action-btn btn-grey" id="pregame-save-preset-btn" data-i18n="ltSavePresetBtn" data-i18n-help="ltHelpSavePreset">Save Preset</button>
+        <select id="pregame-preset-select" aria-label="Pre-game preset" data-i18n-help="ltHelpPresetSelect"
+          data-hover-help-accent="amber"></select>
+        <button type="button" class="action-btn btn-grey" id="pregame-save-preset-btn" data-i18n="ltSavePresetBtn"
+          data-i18n-help="ltHelpSavePreset">Save Preset</button>
       </div>
 
       <div class="lt-modal-tabs" id="lt-pregame-tabs" role="tablist">
-        <button type="button" class="lt-modal-tab active" data-pg-tab="format" data-i18n="ltPgTabFormat" data-i18n-help="ltHelpPgTabFormat">Format &amp; Turns</button>
-        <button type="button" class="lt-modal-tab" data-pg-tab="bonuses" data-i18n="ltPgTabBonuses" data-i18n-help="ltHelpPgTabBonuses">Teams &amp; Bonuses</button>
-        <button type="button" class="lt-modal-tab" data-pg-tab="timer" data-i18n="ltPgTabTimer" data-i18n-help="ltHelpPgTabTimer">Timer &amp; Scoring</button>
-        <button type="button" class="lt-modal-tab" data-pg-tab="pacing" data-i18n="ltPgTabPacing" data-i18n-help="ltHelpPgTabPacing">Pacing &amp; Rules</button>
+        <button type="button" class="lt-modal-tab active" data-pg-tab="format" data-i18n="ltPgTabFormat"
+          data-i18n-help="ltHelpPgTabFormat">Format &amp; Turns</button>
+        <button type="button" class="lt-modal-tab" data-pg-tab="bonuses" data-i18n="ltPgTabBonuses"
+          data-i18n-help="ltHelpPgTabBonuses">Teams &amp; Bonuses</button>
+        <button type="button" class="lt-modal-tab" data-pg-tab="timer" data-i18n="ltPgTabTimer"
+          data-i18n-help="ltHelpPgTabTimer">Timer &amp; Scoring</button>
+        <button type="button" class="lt-modal-tab" data-pg-tab="pacing" data-i18n="ltPgTabPacing"
+          data-i18n-help="ltHelpPgTabPacing">Pacing &amp; Rules</button>
       </div>
 
       <!-- TAB: FORMAT & TURNS -->
@@ -2808,7 +3123,8 @@
       <div class="lt-pg-panel" data-pg-panel="timer">
         <div class="pregame-section-label">Timer</div>
         <div style="margin-bottom:12px;">
-          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;font-size:0.95rem;" data-i18n-help="ltHelpPgTimerEnable">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;font-size:0.95rem;"
+            data-i18n-help="ltHelpPgTimerEnable">
             <input type="checkbox" id="pregame-timer-enable" data-ltev-310="1">
             Enable automatic timer
           </label>
@@ -2830,11 +3146,13 @@
           </div>
           <div class="lt-timer-scoring-grid">
             <div class="timer-field" data-i18n-help="ltHelpAutoClue" data-hover-help-accent="blue">
-              <label for="pregame-auto-clue" data-i18n="ltAutoCluePenaltiesLabel">Auto-show clue after N penalties</label>
+              <label for="pregame-auto-clue" data-i18n="ltAutoCluePenaltiesLabel">Auto-show clue after N
+                penalties</label>
               <input type="number" id="pregame-auto-clue" min="0" max="50" value="0">
             </div>
             <div class="timer-field" data-i18n-help="ltHelpAutoDisclosure" data-hover-help-accent="purple">
-              <label for="pregame-auto-disclosure" data-i18n="ltAutoDisclosurePenaltiesLabel">Auto-reveal answer after N penalties</label>
+              <label for="pregame-auto-disclosure" data-i18n="ltAutoDisclosurePenaltiesLabel">Auto-reveal answer after N
+                penalties</label>
               <input type="number" id="pregame-auto-disclosure" min="0" max="50" value="0">
             </div>
           </div>
@@ -2902,8 +3220,10 @@
       </div>
 
       <div class="timer-settings-footer" style="margin-top:20px;">
-        <button class="action-btn btn-grey neo-back-btn" data-ltev-311="1"><img src="../assets/icons/arrow-left.svg" class="btn-icon" alt="" /> <span>Back</span></button>
-        <button class="action-btn" data-ltev-312="1"><img src="../assets/icons/play.svg" class="btn-icon" alt="" /> Start the game!</button>
+        <button class="action-btn btn-grey neo-back-btn" data-ltev-311="1"><img src="../assets/icons/arrow-left.svg"
+            class="btn-icon" alt="" /> <span>Back</span></button>
+        <button class="action-btn" data-ltev-312="1"><img src="../assets/icons/play.svg" class="btn-icon" alt="" />
+          Start the game!</button>
       </div>
     </div>
   </div>
@@ -2923,15 +3243,19 @@
           <input type="checkbox" id="endgame-cm-award-winner" checked>
           <span data-i18n="ltCmAwardWinnerCheck">Award +1 team point (T+1) to winning team in Class Management</span>
         </label>
-        <button type="button" class="action-btn btn-blue" id="endgame-cm-sync-btn" data-i18n="ltCmSendResultsBtn" data-i18n-help="ltHelpCmSendResults" data-hover-help-accent="blue">Send Results to Class Management &amp; Participation Tracker</button>
+        <button type="button" class="action-btn btn-blue" id="endgame-cm-sync-btn" data-i18n="ltCmSendResultsBtn"
+          data-i18n-help="ltHelpCmSendResults" data-hover-help-accent="blue">Send Results to Class Management &amp;
+          Participation Tracker</button>
         <div id="endgame-cm-sync-status" class="lt-endgame-cm-status"></div>
       </div>
       <div class="lt-endgame-export-row">
-        <button type="button" class="action-btn btn-grey" id="endgame-export-csv-btn" data-i18n="ltExportCsvBtn" data-i18n-help="ltHelpExportCsv">Export CSV</button>
-        <button type="button" class="action-btn btn-grey" id="endgame-export-html-btn" data-i18n="ltExportHtmlBtn" data-i18n-help="ltHelpExportHtml">Export HTML</button>
+        <button type="button" class="action-btn btn-grey" id="endgame-export-csv-btn" data-i18n="ltExportCsvBtn"
+          data-i18n-help="ltHelpExportCsv">Export CSV</button>
+        <button type="button" class="action-btn btn-grey" id="endgame-export-html-btn" data-i18n="ltExportHtmlBtn"
+          data-i18n-help="ltHelpExportHtml">Export HTML</button>
       </div>
       <div class="timer-settings-footer" style="margin-top:14px;">
-        <button class="action-btn btn-grey" data-ltev-313="1">← Main Menu</button>
+        <button class="action-btn btn-grey" data-ltev-313="1"><img src="../assets/icons/arrow-left.svg" class="btn-icon" alt="" /> Main Menu</button>
         <button class="action-btn" data-ltev-314="1">Continue Playing</button>
       </div>
     </div>
@@ -2941,14 +3265,18 @@
   <div id="lt-stats-modal-overlay">
     <div id="lt-stats-modal" role="dialog" aria-modal="true" aria-labelledby="lt-stats-modal-title">
       <h3>
-        <span><img src="../assets/icons/award.svg" class="btn-icon" alt="" /> <span id="lt-stats-modal-title" data-i18n="ltSessionStatsTitle">Team Session Statistics</span></span>
+        <span><img src="../assets/icons/award.svg" class="btn-icon" alt="" /> <span id="lt-stats-modal-title"
+            data-i18n="ltSessionStatsTitle">Team Session Statistics</span></span>
         <button type="button" id="lt-stats-close-btn" aria-label="Close">x</button>
       </h3>
       <div id="lt-stats-modal-body" class="lt-stats-modal-body"></div>
       <div class="timer-settings-footer" style="margin-top:16px;">
-        <button type="button" class="action-btn btn-grey" id="lt-stats-export-csv-btn" data-i18n="ltExportCsvBtn">Export CSV</button>
-        <button type="button" class="action-btn btn-grey" id="lt-stats-export-html-btn" data-i18n="ltExportHtmlBtn">Export HTML</button>
-        <button type="button" class="action-btn btn-blue" id="lt-stats-close-footer-btn" data-i18n="btnClose">Close</button>
+        <button type="button" class="action-btn btn-grey" id="lt-stats-export-csv-btn" data-i18n="ltExportCsvBtn">Export
+          CSV</button>
+        <button type="button" class="action-btn btn-grey" id="lt-stats-export-html-btn"
+          data-i18n="ltExportHtmlBtn">Export HTML</button>
+        <button type="button" class="action-btn btn-blue" id="lt-stats-close-footer-btn"
+          data-i18n="btnClose">Close</button>
       </div>
     </div>
   </div>
@@ -2979,7 +3307,8 @@
         <div class="lt-ai-controls-grid">
           <div class="lt-ai-field" id="lt-ai-topic-wrap">
             <label for="lt-ai-topic-input" data-i18n="ltAiTopicLabel">Topic or Target Words (comma-separated)</label>
-            <input type="text" id="lt-ai-topic-input" data-i18n-placeholder="ltAiTopicPlaceholder" placeholder="Leave blank to use active filtered words, or type topic/words..." autocomplete="off" />
+            <input type="text" id="lt-ai-topic-input" data-i18n-placeholder="ltAiTopicPlaceholder"
+              placeholder="Leave blank to use active filtered words, or type topic/words..." autocomplete="off" />
           </div>
 
           <div class="lt-ai-field lt-ai-field-sm" id="lt-ai-level-wrap">
@@ -3028,7 +3357,8 @@
 
           <div class="lt-ai-field" id="lt-ai-grammar-wrap" style="display:none;">
             <label for="lt-ai-grammar-input" data-i18n="ltAiGrammarLabel">Grammar point (optional)</label>
-            <input type="text" id="lt-ai-grammar-input" data-i18n-placeholder="ltAiGrammarPlaceholder" placeholder="e.g. Present Perfect" autocomplete="off" />
+            <input type="text" id="lt-ai-grammar-input" data-i18n-placeholder="ltAiGrammarPlaceholder"
+              placeholder="e.g. Present Perfect" autocomplete="off" />
           </div>
 
           <div class="lt-ai-field lt-ai-field-sm" id="lt-ai-sentences-wrap" style="display:none;">
@@ -3047,13 +3377,20 @@
         <div id="lt-ai-missing-scan-bar" class="lt-ai-scan-bar" style="display:none;">
           <div class="lt-ai-scan-summary" id="lt-ai-missing-summary"></div>
           <div class="lt-ai-missing-checks" id="lt-ai-missing-checks">
-            <label class="lt-ai-check-pill"><input type="checkbox" value="definition" checked /> <span data-i18n="ltAiFieldDef">Definition</span></label>
-            <label class="lt-ai-check-pill"><input type="checkbox" value="example" checked /> <span data-i18n="ltAiFieldExample">Example</span></label>
-            <label class="lt-ai-check-pill"><input type="checkbox" value="translation" /> <span data-i18n="ltAiFieldTrans">Translation</span></label>
-            <label class="lt-ai-check-pill"><input type="checkbox" value="synonyms" checked /> <span data-i18n="ltAiFieldSyn">Synonyms</span></label>
-            <label class="lt-ai-check-pill"><input type="checkbox" value="antonyms" /> <span data-i18n="ltAiFieldAnt">Antonyms</span></label>
-            <label class="lt-ai-check-pill"><input type="checkbox" value="ipa" /> <span data-i18n="ltAiFieldIpa">IPA</span></label>
-            <label class="lt-ai-check-pill"><input type="checkbox" value="clues" /> <span data-i18n="ltAiFieldClues">Clues</span></label>
+            <label class="lt-ai-check-pill"><input type="checkbox" value="definition" checked /> <span
+                data-i18n="ltAiFieldDef">Definition</span></label>
+            <label class="lt-ai-check-pill"><input type="checkbox" value="example" checked /> <span
+                data-i18n="ltAiFieldExample">Example</span></label>
+            <label class="lt-ai-check-pill"><input type="checkbox" value="translation" /> <span
+                data-i18n="ltAiFieldTrans">Translation</span></label>
+            <label class="lt-ai-check-pill"><input type="checkbox" value="synonyms" checked /> <span
+                data-i18n="ltAiFieldSyn">Synonyms</span></label>
+            <label class="lt-ai-check-pill"><input type="checkbox" value="antonyms" /> <span
+                data-i18n="ltAiFieldAnt">Antonyms</span></label>
+            <label class="lt-ai-check-pill"><input type="checkbox" value="ipa" /> <span
+                data-i18n="ltAiFieldIpa">IPA</span></label>
+            <label class="lt-ai-check-pill"><input type="checkbox" value="clues" /> <span
+                data-i18n="ltAiFieldClues">Clues</span></label>
           </div>
         </div>
 
@@ -3067,7 +3404,8 @@
               <img src="../assets/icons/stop.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiStopBtn">Stop</span>
             </button>
             <button type="button" id="lt-ai-generate-btn" class="action-btn">
-              <img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiGenerateBtn">Generate</span>
+              <img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span
+                data-i18n="ltAiGenerateBtn">Generate</span>
             </button>
           </div>
         </div>
@@ -3076,8 +3414,10 @@
           <div class="lt-ai-preview-head">
             <span id="lt-ai-preview-count" class="lt-ai-preview-count">0 items</span>
             <div class="lt-ai-preview-sel-btns">
-              <button type="button" id="lt-ai-sel-all-btn" class="lt-ai-mini-btn" data-i18n="ltAiSelectAll">Select All</button>
-              <button type="button" id="lt-ai-sel-none-btn" class="lt-ai-mini-btn" data-i18n="ltAiSelectNone">Clear</button>
+              <button type="button" id="lt-ai-sel-all-btn" class="lt-ai-mini-btn" data-i18n="ltAiSelectAll">Select
+                All</button>
+              <button type="button" id="lt-ai-sel-none-btn" class="lt-ai-mini-btn"
+                data-i18n="ltAiSelectNone">Clear</button>
             </div>
           </div>
           <div id="lt-ai-preview-list" class="lt-ai-preview-list"></div>
@@ -3087,14 +3427,17 @@
       <div class="lt-ai-footer">
         <div class="lt-ai-save-name-wrap">
           <label for="lt-ai-save-name" data-i18n="ltAiSaveFileLabel">Save as file</label>
-          <input type="text" id="lt-ai-save-name" list="lt-ai-save-files" autocomplete="off" placeholder="ai-generated" />
+          <input type="text" id="lt-ai-save-name" list="lt-ai-save-files" autocomplete="off"
+            placeholder="ai-generated" />
           <datalist id="lt-ai-save-files"></datalist>
         </div>
         <button type="button" id="lt-ai-save-db-btn" class="action-btn btn-grey" disabled>
-          <img src="../assets/icons/save.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiSaveDbBtn">Save to Custom DB</span>
+          <img src="../assets/icons/save.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiSaveDbBtn">Save to Custom
+            DB</span>
         </button>
         <button type="button" id="lt-ai-play-btn" class="action-btn btn-blue" disabled>
-          <img src="../assets/icons/play.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiPlayNowBtn">Play Now</span>
+          <img src="../assets/icons/play.svg" class="btn-icon" alt="" /> <span data-i18n="ltAiPlayNowBtn">Play
+            Now</span>
         </button>
       </div>
     </div>
@@ -3105,7 +3448,8 @@
     <div id="custom-db-picker-modal">
       <div id="custom-db-picker-header">
         <h3> Save to Custom DB</h3>
-        <button id="custom-db-picker-close-btn" data-hover-help="Cancel"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button id="custom-db-picker-close-btn" data-hover-help="Cancel"><img src="../assets/icons/close.svg"
+            class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
       </div>
       <div id="custom-db-picker-body">
         <p id="custom-db-picker-hint">Choose a file to save into, or create a new one.</p>
@@ -3130,7 +3474,8 @@
       style="background:#fff;border-radius:8px;max-width:520px;width:90%;overflow:hidden;position:relative;box-shadow:0 8px 32px rgba(0,0,0,0.3);">
       <button data-ltev-316="1"
         style="position:absolute;top:8px;right:10px;background:none;border:none;font-size:1.4rem;cursor:pointer;color:#666;z-index:1;line-height:1;"
-        data-hover-help="Close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        data-hover-help="Close"><img src="../assets/icons/close.svg" class="btn-icon" alt=""
+          style="width:12px;height:12px;" /></button>
       <iframe src="about.html" style="width:100%;height:320px;border:none;display:block;"></iframe>
     </div>
   </div>
@@ -3141,7 +3486,7 @@
       if (!window.Desktop || typeof Desktop.onDataChanged !== 'function') return;
       Desktop.onDataChanged(async function (data) {
         if (!window.__ltBootComplete) {
-          await Promise.resolve(window.__ltUserBootstrapPromise).catch(function () {});
+          await Promise.resolve(window.__ltUserBootstrapPromise).catch(function () { });
           if (!window.__ltBootComplete) return;
         }
         if (data && data.filename === 'class-groups.js') {

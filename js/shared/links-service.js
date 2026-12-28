@@ -5761,6 +5761,9 @@
       id: studentId,
       urn: studentUrn,
       name: studentName,
+      firstName: opts.firstName || stInfo.firstName || '',
+      lastName: opts.lastName || stInfo.lastName || '',
+      customName: opts.customName || stInfo.customName || '',
       classId: primaryClassId,
       className: combinedClassName,
       primaryClassId: primaryClassId,
@@ -5841,6 +5844,7 @@
       seenUrns.add(canonicalizeUrn(d.urn));
     });
 
+    var pendingEdges = [];
     for (var i = 0; i < allEdges.length; i++) {
       var edge = allEdges[i];
       var oUrn = canonicalizeUrn(edge.otherUrn);
@@ -5849,29 +5853,42 @@
 
       var p = parseUrn(oUrn);
       var type = (p ? p.type : '').toLowerCase();
-      var display = await resolveUrnDisplay(oUrn);
-      var item = {
-        urn: oUrn,
-        type: type,
-        title: display.title,
-        subtitle: display.subtitle,
-        badge: display.badge,
-        meta: edge.meta || {},
-        isInherited: edge.isInherited || false
-      };
+      pendingEdges.push({ edge: edge, oUrn: oUrn, type: type });
+    }
 
-      if (type === 'eval' || type === 'grade' || type === 'gradesheet' || type === 'grade_cell' || type === 'test') {
-        dossier.evaluations.push(item);
-      } else if (type === 'competence' || type === 'criteria' || type === 'scale') {
-        dossier.competences.push(item);
-      } else if (type === 'lesson' || type === 'planner' || type === 'phase') {
-        dossier.lessons.push(item);
-      } else if (type === 'doc' || type === 'document' || type === 'file' || type === 'submission' || type === 'handout') {
-        dossier.documents.push(item);
-      } else if (type.startsWith('board')) {
-        dossier.boards.push(item);
-      } else {
-        dossier.other.push(item);
+    if (pendingEdges.length > 0) {
+      var resolvedItems = await Promise.all(pendingEdges.map(async function(entry) {
+        var display = await resolveUrnDisplay(entry.oUrn);
+        return {
+          type: entry.type,
+          item: {
+            urn: entry.oUrn,
+            type: entry.type,
+            title: display.title,
+            subtitle: display.subtitle,
+            badge: display.badge,
+            meta: entry.edge.meta || {},
+            isInherited: entry.edge.isInherited || false
+          }
+        };
+      }));
+
+      for (var ri = 0; ri < resolvedItems.length; ri++) {
+        var rType = resolvedItems[ri].type;
+        var rItem = resolvedItems[ri].item;
+        if (rType === 'eval' || rType === 'grade' || rType === 'gradesheet' || rType === 'grade_cell' || rType === 'test') {
+          dossier.evaluations.push(rItem);
+        } else if (rType === 'competence' || rType === 'criteria' || rType === 'scale') {
+          dossier.competences.push(rItem);
+        } else if (rType === 'lesson' || rType === 'planner' || rType === 'phase') {
+          dossier.lessons.push(rItem);
+        } else if (rType === 'doc' || rType === 'document' || rType === 'file' || rType === 'submission' || rType === 'handout') {
+          dossier.documents.push(rItem);
+        } else if (rType.startsWith('board')) {
+          dossier.boards.push(rItem);
+        } else {
+          dossier.other.push(rItem);
+        }
       }
     }
 

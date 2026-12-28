@@ -666,11 +666,11 @@ async function updateDeDocLinksBadge(opts = {}) {
   try {
     const links = await LinksService.getLinksFor(urn);
     const tags = await LinksService.getTagsFor(urn);
-    const tagPart = tags.length ? ` | TAGS: ${tags.length}` : '';
+    const tagPart = tags.length ? ` | Tags: ${tags.length}` : '';
     if (textSpan) {
-      textSpan.textContent = `[LINKS: ${links.length}${tagPart}]`;
+      textSpan.textContent = `Links: ${links.length}${tagPart}`;
     } else if (btn) {
-      btn.innerHTML = `<img src="../assets/icons/links.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" />[LINKS: ${links.length}${tagPart}]`;
+      btn.innerHTML = `<img src="../assets/icons/links.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" />Links: ${links.length}${tagPart}`;
     }
 
     // 1. Class Group Link(s)
@@ -705,8 +705,8 @@ async function updateDeDocLinksBadge(opts = {}) {
         classBtn.style.display = 'inline-flex';
         classBtn.style.background = '#fef08a';
         classBtn.style.color = '#713f12';
-        classBtn.style.borderColor = '#000';
-        if (classLabel) classLabel.textContent = `[CLASS: ${_deLinkedClassName}]`;
+        classBtn.style.borderColor = '#333333';
+        if (classLabel) classLabel.textContent = `Class: ${_deLinkedClassName}`;
       }
     } else if (opts && opts.syncFromLinks) {
       _deLinkedClassId = null;
@@ -719,8 +719,8 @@ async function updateDeDocLinksBadge(opts = {}) {
         classBtn.style.display = 'inline-flex';
         classBtn.style.background = '#f8fafc';
         classBtn.style.color = '#475569';
-        classBtn.style.borderColor = '#000';
-        if (classLabel) classLabel.textContent = `[+ CLASS]`;
+        classBtn.style.borderColor = '#333333';
+        if (classLabel) classLabel.textContent = `+ Class`;
       }
     } else if (mpState && mpState.connectedClassId) {
       _deLinkedClassId = mpState.connectedClassId;
@@ -733,8 +733,8 @@ async function updateDeDocLinksBadge(opts = {}) {
         classBtn.style.display = 'inline-flex';
         classBtn.style.background = '#fef08a';
         classBtn.style.color = '#713f12';
-        classBtn.style.borderColor = '#000';
-        if (classLabel) classLabel.textContent = `[CLASS: ${_deLinkedClassName}]`;
+        classBtn.style.borderColor = '#333333';
+        if (classLabel) classLabel.textContent = `Class: ${_deLinkedClassName}`;
       }
     } else {
       _deLinkedClassId = null;
@@ -743,8 +743,8 @@ async function updateDeDocLinksBadge(opts = {}) {
         classBtn.style.display = 'inline-flex';
         classBtn.style.background = '#f8fafc';
         classBtn.style.color = '#475569';
-        classBtn.style.borderColor = '#000';
-        if (classLabel) classLabel.textContent = `[+ CLASS]`;
+        classBtn.style.borderColor = '#333333';
+        if (classLabel) classLabel.textContent = `+ Class`;
       }
     }
 
@@ -765,7 +765,7 @@ async function updateDeDocLinksBadge(opts = {}) {
       if (gradeBtn) {
         gradeBtn.style.display = 'inline-flex';
         gradeBtn.title = (t('deLinkedGradeSheet') || 'GRADE SHEET') + ': ' + testName;
-        if (gradeLabel) gradeLabel.textContent = `[GRADE: ${testName}]`;
+        if (gradeLabel) gradeLabel.textContent = `Grade: ${testName}`;
       }
     } else {
       _deLinkedGradeUrn = null;
@@ -793,7 +793,7 @@ async function updateDeDocLinksBadge(opts = {}) {
       if (fileBtn) {
         fileBtn.style.display = 'inline-flex';
         fileBtn.title = (isPdf ? (t('deAttachedPdf') || 'ATTACHED PDF') : (t('deAttachedFile') || 'ATTACHED FILE')) + ': ' + rawName;
-        if (fileLabel) fileLabel.textContent = `[${isPdf ? 'PDF' : 'FILE'}: ${shortName}]`;
+        if (fileLabel) fileLabel.textContent = `${isPdf ? 'PDF' : 'File'}: ${shortName}`;
       }
     } else {
       _deLinkedRefFile = null;
@@ -801,7 +801,7 @@ async function updateDeDocLinksBadge(opts = {}) {
     }
 
   } catch (_) {
-    if (textSpan) textSpan.textContent = `[LINKS: 0]`;
+    if (textSpan) textSpan.textContent = `Links: 0`;
   }
 }
 window.updateDeDocLinksBadge = updateDeDocLinksBadge;

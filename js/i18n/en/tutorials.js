@@ -165,7 +165,7 @@
   "tutHi6Title": "Sessions List",
   "tutHi6Text": "Click a row to preview the session on the right. Click the session name to load it onto the board. Sort by clicking column headers. Use the Actions column to rename, duplicate, or delete a single session.",
   "tutNext": "Next →",
-  "tutPrev": "← Back",
+  "tutPrev": "Back",
   "tutSkip": "Skip",
   "tutDone": "Done",
   "tutBtnLabel": "Start tutorial",

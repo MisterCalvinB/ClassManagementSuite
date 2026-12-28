@@ -322,8 +322,8 @@
             const classUrn = 'cmt:class:' + classObj.id;
             const links = await LinksService.getLinksFor(classUrn);
             const tags = await LinksService.getTagsFor(classUrn);
-            const tagPart = tags.length ? ` | TAGS: ${tags.length}` : '';
-            classBtn.innerHTML = `${iconHtml}[${links.length}${tagPart}]`;
+            const tagPart = tags.length ? ` | Tags: ${tags.length}` : '';
+            classBtn.innerHTML = `${iconHtml}${links.length}${tagPart}`;
             classBtn.style.display = "";
           } else {
             classBtn.style.display = "none";
@@ -339,8 +339,8 @@
             const testUrn = `cmt:eval:${classObj.id}:${sem}:${testIndex}`;
             const links = await LinksService.getLinksFor(testUrn);
             const tags = await LinksService.getTagsFor(testUrn);
-            const tagPart = tags.length ? ` | TAGS: ${tags.length}` : '';
-            const btnHtml = `${iconHtml}[${links.length}${tagPart}]`;
+            const tagPart = tags.length ? ` | Tags: ${tags.length}` : '';
+            const btnHtml = `${iconHtml}${links.length}${tagPart}`;
             if (testBtn) {
               testBtn.innerHTML = btnHtml;
               testBtn.style.display = "";

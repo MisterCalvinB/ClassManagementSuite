@@ -5874,7 +5874,7 @@
             var btnInner = document.getElementById('btn-lc-plan-links');
             if (btnInner) {
               var curTags = (currentPlan && currentPlan.tags && Array.isArray(currentPlan.tags)) ? currentPlan.tags.length : 0;
-              btnInner.innerHTML = '<img src="../assets/icons/links.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" />[' + links.length + ' | ' + curTags + ']';
+              btnInner.innerHTML = '<img src="../assets/icons/links.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" />' + links.length + ' | ' + curTags;
             }
           }
         }).catch(function () {});
@@ -5888,7 +5888,7 @@
         if (Array.isArray(svcTags) && svcTags.length > tagCount) tagCount = svcTags.length;
       }
     }
-    btn.innerHTML = '<img src="../assets/icons/links.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" />[LINKS: ' + linkCount + ' | TAGS: ' + tagCount + ']';
+    btn.innerHTML = '<img src="../assets/icons/links.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" />Links: ' + linkCount + ' | Tags: ' + tagCount;
   }
   window.lcUpdatePlanLinksBadge = lcUpdatePlanLinksBadge;
 
@@ -5934,7 +5934,7 @@
     if (!btn || !textEl) return;
     if (currentPlan && currentPlan.plannerEntryId) {
       btn.style.display = 'inline-flex';
-      var label = '[SLOT: ' + (currentPlan.date || currentPlan.plannerEntryId.slice(0, 8)) + ']';
+      var label = 'Slot: ' + (currentPlan.date || currentPlan.plannerEntryId.slice(0, 8));
       textEl.textContent = label;
       btn.title = 'Assigned to planner timetable slot: ' + currentPlan.plannerEntryId + ' (Click to manage)';
     } else {

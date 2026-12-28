@@ -10,7 +10,7 @@
   "omShortcutPDesc": "Toggle presenter view",
   "omShortcutSaveDesc": "Save grades to Grade Sheet",
   "omShortcutEscDesc": "Exit presenter or close dialog",
-  "omBack": "← Launcher",
+  "omBack": "Launcher",
   "omTitle": "Oral Marking",
   "omSubtitle": "Time and mark oral exams with criteria scoring, notes, and a live presenter view.",
   "omLoadSchedule": "Load Schedule",

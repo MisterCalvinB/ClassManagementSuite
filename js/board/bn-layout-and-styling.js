@@ -103,8 +103,9 @@
         const updated = { ...cur };
         if (starred) { updated.starred = true; } else { delete updated.starred; }
         records[idx] = updated;
-        const newContent = `// ${file.filename}\nconst ${exportVar} = ${JSON.stringify(records, null, 2)};\n`;
-        try { await Desktop.saveText('customWordbanks', file.filename, newContent); } catch (e) { }
+        const saveTarget = file.relativePath || file.filename;
+        const newContent = `// ${saveTarget}\nconst ${exportVar} = ${JSON.stringify(records, null, 2)};\n`;
+        try { await Desktop.saveText('customWordbanks', saveTarget, newContent); } catch (e) { }
       }
 
       window.conRevealAll = function () {

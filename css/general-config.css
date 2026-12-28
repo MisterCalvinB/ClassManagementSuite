@@ -1008,3 +1008,456 @@
 .sync-log-file-err {
   color: #b91c1c;
 }
+
+/* ── Cheerful Correction Words section (Light Neobrutalist) ───── */
+.gc-motiv-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.gc-motiv-enable-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #222222;
+}
+
+.gc-motiv-enable-label input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  accent-color: #333333;
+}
+
+.gc-motiv-preview-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  background: #f5f5f0;
+  border: 2px solid #333333;
+  border-radius: 6px;
+  box-shadow: 3px 3px 0 #555555;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #222222;
+}
+
+.gc-motiv-preview-banner[hidden] {
+  display: none;
+}
+
+.gc-motiv-preview-banner .btn-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.gc-motiv-preview-cat {
+  display: inline-block;
+  padding: 2px 7px;
+  border: 1.5px solid #333333;
+  border-radius: 4px;
+  background: #e2c96e;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #222222;
+}
+
+.gc-motiv-preview-text {
+  flex: 1;
+  min-width: 160px;
+}
+
+.gc-motiv-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1.5px solid #d8d8d0;
+}
+
+.gc-motiv-mode-tabs {
+  display: inline-flex;
+  gap: 8px;
+}
+
+.gc-motiv-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  background: #f5f5f0;
+  color: #222222;
+  border: 2px solid #333333;
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 #555555;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.gc-motiv-mode-btn:hover {
+  transform: translate(-1px, -1px);
+  background: #ebeae2;
+}
+
+.gc-motiv-mode-btn:active {
+  transform: translate(1px, 1px);
+}
+
+.gc-motiv-mode-btn.active {
+  background: #e2c96e;
+  color: #222222;
+  box-shadow: 3px 3px 0 #555555;
+}
+
+.gc-motiv-mode-btn .btn-icon,
+.gc-motiv-btn .btn-icon,
+.gc-motiv-icon-btn .btn-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.gc-motiv-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.gc-motiv-stats-badge {
+  display: inline-block;
+  padding: 3px 8px;
+  background: #f5f5f0;
+  border: 1.5px solid #333333;
+  border-radius: 4px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #333333;
+}
+
+.gc-motiv-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: #ffffff;
+  color: #222222;
+  border: 2px solid #333333;
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 #555555;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.gc-motiv-btn:hover {
+  transform: translate(-1px, -1px);
+  background: #f5f5f0;
+}
+
+.gc-motiv-btn:active {
+  transform: translate(1px, 1px);
+}
+
+.gc-motiv-btn-primary {
+  background: #6abf8e;
+  color: #1f2937;
+}
+
+.gc-motiv-btn-primary:hover {
+  background: #5cb080;
+}
+
+.gc-motiv-btn-accent {
+  background: #e2c96e;
+  color: #1f2937;
+}
+
+.gc-motiv-btn-accent:hover {
+  background: #d8be60;
+}
+
+.gc-motiv-btn-danger-outline {
+  background: #ffffff;
+  color: #8f3434;
+  border-color: #333333;
+}
+
+.gc-motiv-btn-danger-outline:hover {
+  background: #f9e8e8;
+}
+
+.gc-motiv-panel[hidden] {
+  display: none;
+}
+
+.gc-motiv-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.gc-motiv-filter-row .field-label {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.gc-motiv-select,
+.gc-motiv-input {
+  padding: 7px 10px;
+  border: 1.5px solid #333333;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #222222;
+  font-family: inherit;
+  font-size: 0.84rem;
+  box-shadow: 2px 2px 0 #888888;
+}
+
+.gc-motiv-select {
+  min-width: 220px;
+}
+
+.gc-motiv-input {
+  width: 100%;
+}
+
+.gc-motiv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 390px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.gc-motiv-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  background: #fafaf7;
+  border: 1.5px solid #333333;
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 #888888;
+  contain: content;
+}
+
+.gc-motiv-row.is-disabled {
+  opacity: 0.58;
+  background: #efefea;
+}
+
+.gc-motiv-row.is-custom {
+  background: #f1f8f4;
+}
+
+.gc-motiv-row.is-edited {
+  background: #fbf8e8;
+}
+
+.gc-motiv-row-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 125px;
+  max-width: 155px;
+  flex-shrink: 0;
+}
+
+.gc-motiv-cat-pill {
+  display: inline-block;
+  padding: 2px 6px;
+  border: 1.5px solid #333333;
+  border-radius: 4px;
+  background: #5b8fcc;
+  color: #ffffff;
+  font-size: 0.69rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gc-motiv-status-tag {
+  display: inline-block;
+  width: fit-content;
+  padding: 1px 5px;
+  border: 1px solid #333333;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #333333;
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
+.gc-motiv-status-tag.tag-custom {
+  background: #6abf8e;
+  color: #1f2937;
+}
+
+.gc-motiv-status-tag.tag-edited {
+  background: #e2c96e;
+  color: #1f2937;
+}
+
+.gc-motiv-status-tag.tag-disabled {
+  background: #c96b6b;
+  color: #ffffff;
+}
+
+.gc-motiv-row-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.gc-motiv-row-text {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: #222222;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.gc-motiv-row.is-disabled .gc-motiv-row-text {
+  text-decoration: line-through;
+}
+
+.gc-motiv-edit-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.gc-motiv-edit-hint {
+  font-size: 0.72rem;
+  color: #555555;
+}
+
+.gc-motiv-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.gc-motiv-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  background: #ffffff;
+  border: 1.5px solid #333333;
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 #888888;
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.gc-motiv-icon-btn:hover {
+  transform: translate(-1px, -1px);
+  background: #f5f5f0;
+}
+
+.gc-motiv-icon-btn:active {
+  transform: translate(1px, 1px);
+}
+
+.gc-motiv-icon-btn.btn-save {
+  background: #6abf8e;
+}
+
+.gc-motiv-icon-btn.btn-danger:hover {
+  background: #f9e8e8;
+}
+
+.gc-motiv-add-card {
+  background: #f5f5f0;
+  border: 2px solid #333333;
+  border-radius: 10px;
+  box-shadow: 3px 3px 0 #555555;
+  padding: 16px;
+}
+
+.gc-motiv-add-grid {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 14px;
+  align-items: start;
+}
+
+@media (max-width: 720px) {
+  .gc-motiv-add-grid {
+    grid-template-columns: 1fr;
+  }
+  .gc-motiv-row {
+    flex-wrap: wrap;
+  }
+  .gc-motiv-row-meta {
+    flex-direction: row;
+    align-items: center;
+    max-width: none;
+  }
+}
+
+.gc-motiv-add-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.gc-motiv-recent-wrap {
+  margin-top: 14px;
+}
+
+.gc-motiv-recent-wrap[hidden] {
+  display: none;
+}
+
+.gc-motiv-recent-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #333333;
+  margin-bottom: 8px;
+}
+
+.gc-motiv-recent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gc-motiv-empty {
+  padding: 16px;
+  text-align: center;
+  font-size: 0.84rem;
+  color: #555555;
+  background: #fafaf7;
+  border: 1.5px dashed #888888;
+  border-radius: 6px;
+}

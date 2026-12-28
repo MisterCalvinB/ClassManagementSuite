@@ -10,17 +10,7 @@
   <link rel="stylesheet" href="../css/menus.css">
   <link rel="stylesheet" href="../css/tag-link-modal.css">
   <script src="../electron-bridge.js"></script>
-  <script src="../js/shared/dialogs.js"></script>
-  <script src="../js/shared/tts-service.js"></script>
-  <script src="../js/shared/tts-mini-player.js"></script>
-  <script src="../js/shared/color-picker.js"></script>
-  <script src="../js/shared/student-name-utils.js"></script>
   <script src="../js/shared/i18n.js"></script>
-  <script src="../js/shared/links-service.js"></script>
-  <script src="../js/shared/tag-link-modal.js"></script>
-  <script src="../js/shared/shortcuts-modal.js"></script>
-  <script src="../js/shared/tutorial.js"></script>
-  <script src="../js/shared/menus.js"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -1042,7 +1032,10 @@
 
 <!-- ── NAV ── -->
 <nav id="app-nav">
-  <span class="nav-brand"></span>
+  <span class="nav-brand">
+    <img src="../assets/icons/oral-marking.svg" alt="" />
+    <span id="om-exam-title" data-i18n="omTitle">Oral Marking</span>
+  </span>
   <div id="app-hamburger" class="hm-wrap">
     <button id="skm-trigger" class="tut-trigger-btn" data-ev-1="1" data-i18n-help="skmTitle" data-hover-help="Keyboard Shortcuts">?</button>
     <button id="tut-trigger" class="tut-trigger-btn" data-ev-2="1" data-i18n="tourBtnLabel" data-i18n-help="tourBtnLabel" data-icon="../assets/icons/play.svg"><img src="../assets/icons/play.svg" class="btn-icon" alt="" /> Tour</button>
@@ -1054,10 +1047,8 @@
 <!-- ── MARKING MODE ───────────────────────────────────── -->
 <div id="om-app" class="hidden">
 
-  <!-- Header -->
+  <!-- Header / Action Toolbar -->
   <header class="om-header">
-    <button class="om-back-btn" data-ev-3="1"><img src="../assets/icons/arrow-left.svg" class="btn-icon om-btn-icon-mr" alt="" /><span data-i18n="omBack">Launcher</span></button>
-    <span class="om-header-title" id="om-exam-title" data-i18n="omTitle">Oral Marking</span>
     <span class="om-header-meta" id="om-exam-meta"></span>
     <div class="om-header-right">
       <button class="om-pill-btn" id="om-load-btn" data-ev-4="1"><img src="../assets/icons/schedule-maker.svg" class="btn-icon" alt="" /><span data-i18n="omLoadSchedule">Load Schedule</span></button>
@@ -1161,6 +1152,16 @@
   </div>
 </div>
 
+<script src="../js/shared/dialogs.js"></script>
+<script src="../js/shared/tts-service.js"></script>
+<script src="../js/shared/tts-mini-player.js"></script>
+<script src="../js/shared/color-picker.js"></script>
+<script src="../js/shared/student-name-utils.js"></script>
+<script src="../js/shared/links-service.js"></script>
+<script src="../js/shared/tag-link-modal.js"></script>
+<script src="../js/shared/shortcuts-modal.js"></script>
+<script src="../js/shared/tutorial.js"></script>
+<script src="../js/shared/menus.js"></script>
 <script>
 (function () {
   'use strict';

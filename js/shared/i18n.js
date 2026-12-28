@@ -78,7 +78,7 @@
     'css-studio': ['css-studio', 'document-editor'],
     'document-editor': ['document-editor'],
     'file-manager': ['file-manager'],
-    'general-config': ['general-config'],
+    'general-config': ['general-config', 'grade-sheet'],
     'grade-sheet': ['grade-sheet'],
     'group-editor': ['group-editor'],
     'how-to': ['how-to'],

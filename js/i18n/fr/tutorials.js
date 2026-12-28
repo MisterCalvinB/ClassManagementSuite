@@ -165,7 +165,7 @@
   "tutHi6Title": "Liste des sessions",
   "tutHi6Text": "Cliquez sur une ligne pour prévisualiser la session à droite. Cliquez sur le nom pour la charger dans le tableau. Triez par en-têtes de colonnes. Utilisez Actions pour renommer, dupliquer ou supprimer.",
   "tutNext": "Suivant →",
-  "tutPrev": "← Précédent",
+  "tutPrev": "Précédent",
   "tutSkip": "Passer",
   "tutDone": "Terminé",
   "tutBtnLabel": "Démarrer le tutoriel",

@@ -6,7 +6,7 @@
   if (typeof module === 'object' && module.exports) module.exports = dict;
 })({
   "geStudentDossier": "360° Academic Dossier",
-  "geBack": "← Launcher",
+  "geBack": "Launcher",
   "geTitle": "Group Editor",
   "geSubtitle": "Create, edit, archive, and delete class groups. Changes are saved directly to user/class-groups.js.",
   "geActiveGroups": "Active Groups",

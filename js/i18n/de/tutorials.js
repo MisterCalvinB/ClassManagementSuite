@@ -92,7 +92,7 @@
   "tutPtTimelineText": "Detaillierte Zeitachse mit Schülerpunkten, Ziehungen, aktiven Timern, Modi und Teamänderungen.",
   "tut_btn_label": "Tour",
   "tutNext": "Weiter →",
-  "tutPrev": "← Zurück",
+  "tutPrev": "Zurück",
   "tutSkip": "Überspringen",
   "tutDone": "Fertig",
   "tut_action_btns_title": "Aktions-Buttons & Soundeffekte",

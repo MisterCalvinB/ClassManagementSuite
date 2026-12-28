@@ -548,7 +548,7 @@
       }).join('');
       var hierOptionsHtml =
         '<option value="__promote_to_chapter__">' + _esc(_t('rbPromoteToTopic', '↑ Promote to Topic')) + '</option>' +
-        (chIdx > 0 ? '<option value="__move_prev_chapter__">' + _esc(_t('rbMoveToPrevTopic', '← Move to Previous Topic')) + '</option>' : '') +
+        (chIdx > 0 ? '<option value="__move_prev_chapter__">' + _esc(_t('rbMoveToPrevTopic', 'Move to Previous Topic')) + '</option>' : '') +
         (chIdx >= 0 && chIdx < chapters.length - 1 ? '<option value="__move_next_chapter__">' + _esc(_t('rbMoveToNextTopic', '→ Move to Next Topic')) + '</option>' : '');
       return (
         '<section class="rb-mod-card' + (showHeader ? '' : ' is-header-hidden') + '" id="rb-editor-mod-' + _esc(mod.id) + '" style="border-left:6px solid ' + _esc(modColor) + '">' +
@@ -1218,7 +1218,7 @@
       (modIdx > 0 ? '<button type="button" class="rb-context-item" data-rb-ctx-mod-up="' + modIdx + '">' + _esc(_t('rbCtxMoveUp', 'Move Up')) + '</button>' : '') +
       (modIdx < totalMods - 1 ? '<button type="button" class="rb-context-item" data-rb-ctx-mod-down="' + modIdx + '">' + _esc(_t('rbCtxMoveDown', 'Move Down')) + '</button>' : '') +
       '<button type="button" class="rb-context-item" data-rb-ctx-mod-promote="' + _esc(mod.id) + '">' + _esc(_t('rbPromoteToTopic', '↑ Promote to Topic')) + '</button>' +
-      (chIdx > 0 ? '<button type="button" class="rb-context-item" data-rb-ctx-mod-move-ch="' + _esc(mod.id) + '|-1">' + _esc(_t('rbMoveToPrevTopic', '← Move to Previous Topic')) + '</button>' : '') +
+      (chIdx > 0 ? '<button type="button" class="rb-context-item" data-rb-ctx-mod-move-ch="' + _esc(mod.id) + '|-1">' + _esc(_t('rbMoveToPrevTopic', 'Move to Previous Topic')) + '</button>' : '') +
       (chIdx >= 0 && chIdx < chs.length - 1 ? '<button type="button" class="rb-context-item" data-rb-ctx-mod-move-ch="' + _esc(mod.id) + '|1">' + _esc(_t('rbMoveToNextTopic', '→ Move to Next Topic')) + '</button>' : '') +
       '<hr class="rb-context-sep" />' +
       '<button type="button" class="rb-context-item is-danger" data-rb-ctx-mod-del="' + modIdx + '">' + _esc(_t('rbCtxDelModule', 'Delete Module')) + '</button>'

@@ -694,6 +694,12 @@
       el.addEventListener('click', handler);
     })();
     (function () {
+      var el = document.querySelector('[data-plev-195]');
+      if (!el) return;
+      var handler = function (event) { plannerAddEntryFromMenuAction() };
+      el.addEventListener('click', handler);
+    })();
+    (function () {
       var el = document.querySelector('[data-plev-113]');
       if (!el) return;
       var handler = function (event) { if(event.target===this)closeModal('boardLinkModal') };

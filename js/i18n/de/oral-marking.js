@@ -5,7 +5,7 @@
   }
   if (typeof module === 'object' && module.exports) module.exports = dict;
 })({
-  "omBack": "← Launcher",
+  "omBack": "Launcher",
   "omTitle": "Mündliche Prüfung",
   "omSubtitle": "Mündliche Prüfungen mit Kriterien, Notizen und Präsentationsansicht bewerten.",
   "omLoadSchedule": "Zeitplan laden",

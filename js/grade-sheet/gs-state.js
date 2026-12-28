@@ -10,6 +10,10 @@
     function getGsNameDisplayMode() {
       const saved = localStorage.getItem('cmt-gs-name-display');
       if (saved && ['full', 'first', 'last', 'custom', 'anonymous'].includes(saved)) return saved;
+      if (window.StudentNameUtils && typeof StudentNameUtils.getDefaultNameDisplayMode === 'function') {
+        const globalDefault = StudentNameUtils.getDefaultNameDisplayMode('');
+        if (globalDefault && ['full', 'first', 'last', 'custom', 'anonymous'].includes(globalDefault)) return globalDefault;
+      }
       const globalFmt = window.SUMMARY_DISPLAY_SETTINGS && window.SUMMARY_DISPLAY_SETTINGS.defaultNameFormat;
       if (globalFmt && ['full', 'first', 'last', 'custom', 'anonymous'].includes(globalFmt)) return globalFmt;
       try {

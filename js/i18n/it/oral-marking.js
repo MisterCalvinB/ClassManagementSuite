@@ -5,7 +5,7 @@
   }
   if (typeof module === 'object' && module.exports) module.exports = dict;
 })({
-  "omBack": "← Launcher",
+  "omBack": "Launcher",
   "omTitle": "Valutazione Orale",
   "omSubtitle": "Cronometra e valuta esami orali con criteri, note e vista relatore.",
   "omLoadSchedule": "Carica Programma",

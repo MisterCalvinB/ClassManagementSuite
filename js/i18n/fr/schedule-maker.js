@@ -6,7 +6,7 @@
   if (typeof module === 'object' && module.exports) module.exports = dict;
 })({
   "smLabelSemester": "Période",
-  "smBack": "← Lanceur",
+  "smBack": "Lanceur",
   "smTitle": "Planificateur d'oraux",
   "smSubtitle": "Créez et imprimez des plannings d'oraux avec préparation et passage simultanés.",
   "smSectionConfig": "Configuration de la session",

@@ -78,11 +78,47 @@
     return full || cn || '';
   }
 
+  var VALID_DEFAULT_MODES = ['full', 'first', 'last', 'custom'];
+
+  function getDefaultNameDisplayMode(fallback) {
+    try {
+      if (typeof window !== 'undefined' && window.CMT_APP_SETTINGS && typeof window.CMT_APP_SETTINGS.defaultNameDisplayMode === 'string') {
+        var m1 = window.CMT_APP_SETTINGS.defaultNameDisplayMode;
+        if (VALID_DEFAULT_MODES.indexOf(m1) !== -1) return m1;
+      }
+    } catch (_) {}
+    try {
+      if (typeof localStorage !== 'undefined') {
+        var raw = localStorage.getItem('cmt-general-config');
+        if (raw) {
+          var cfg = JSON.parse(raw);
+          if (cfg && typeof cfg.defaultNameDisplayMode === 'string' && VALID_DEFAULT_MODES.indexOf(cfg.defaultNameDisplayMode) !== -1) {
+            return cfg.defaultNameDisplayMode;
+          }
+        }
+      }
+    } catch (_) {}
+    try {
+      if (typeof CLASS_MANAGEMENT_CONFIG !== 'undefined' && CLASS_MANAGEMENT_CONFIG && typeof CLASS_MANAGEMENT_CONFIG.nameDisplayMode === 'string') {
+        if (VALID_DEFAULT_MODES.indexOf(CLASS_MANAGEMENT_CONFIG.nameDisplayMode) !== -1) {
+          return CLASS_MANAGEMENT_CONFIG.nameDisplayMode;
+        }
+      }
+    } catch (_) {}
+    return (fallback && VALID_DEFAULT_MODES.indexOf(fallback) !== -1) ? fallback : 'full';
+  }
+
+  function formatStudentByDefault(student, fallbackMode) {
+    return formatStudentDisplayName(student, getDefaultNameDisplayMode('full'), fallbackMode || 'firstLastInitial');
+  }
+
   var root = typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this);
   root.StudentNameUtils = {
     formatFirstLastInitial: formatFirstLastInitial,
     formatInitials: formatInitials,
     formatStudentDisplayName: formatStudentDisplayName,
-    formatStudentName: formatStudentDisplayName
+    formatStudentName: formatStudentDisplayName,
+    getDefaultNameDisplayMode: getDefaultNameDisplayMode,
+    formatStudentByDefault: formatStudentByDefault
   };
 })();

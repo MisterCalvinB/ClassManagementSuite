@@ -221,7 +221,7 @@
       _cur    = 0;
       _labels = {
         next: (labels && labels.next) || 'Next →',
-        prev: (labels && labels.prev) || '← Back',
+        prev: (labels && labels.prev) || 'Back',
         skip: (labels && labels.skip) || 'Skip',
         done: (labels && labels.done) || 'Done ✓'
       };

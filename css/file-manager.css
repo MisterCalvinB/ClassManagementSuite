@@ -261,6 +261,62 @@
     }
     .state-icon { display: inline-flex; align-items: center; justify-content: center; margin-bottom: 10px; }
     .state-icon img { width: 28px; height: 28px; opacity: 0.7; display: block; }
+    .fm-loading-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+    .fm-spinner {
+      width: 28px;
+      height: 28px;
+      border: 3px solid #e2e2da;
+      border-top-color: var(--neo-dark, #222222);
+      border-right-color: var(--neo-blue, #5b8fcc);
+      border-radius: 50%;
+      animation: fmSpin 0.75s linear infinite;
+      will-change: transform;
+      flex-shrink: 0;
+    }
+    .fm-spinner.fm-spinner-sm {
+      width: 16px;
+      height: 16px;
+      border-width: 2.5px;
+    }
+    .fm-loading-progress {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #666666;
+      min-height: 1.1em;
+    }
+    .fm-dos-hydrate-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding: 8px 14px;
+      background: var(--neo-card-bg, #ffffff);
+      border: 2px solid var(--neo-border-color, #333333);
+      border-radius: var(--neo-radius-md, 6px);
+      box-shadow: var(--neo-shadow-sm, 2px 2px 0 #888888);
+      font-size: 0.83rem;
+      font-weight: 600;
+      color: var(--neo-dark, #222222);
+    }
+    .fm-dos-hydrate-bar[hidden] {
+      display: none;
+    }
+    .fm-dos-hydrate-bar .fm-loading-progress {
+      margin-left: auto;
+    }
+    .fm-dos-card.is-hydrating .fm-dos-gpa-badge,
+    .fm-dos-card.is-hydrating .fm-dos-kpi-num {
+      opacity: 0.5;
+    }
+    @keyframes fmSpin {
+      to { transform: rotate(360deg); }
+    }
 
     /* ── Browse ───────────────────────────────────────── */
     .browse-toolbar {
@@ -1365,6 +1421,20 @@
       transform: translate(-1px, -1px);
       box-shadow: 4px 4px 0 #333;
     }
+    .fm-dos-row {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      padding: 10px 14px;
+      cursor: pointer;
+    }
+    .fm-dos-row .fm-dos-actions {
+      border-top: none;
+      padding-top: 0;
+      margin-top: 0;
+    }
     .fm-dos-hdr {
       display: flex;
       align-items: center;
@@ -1427,6 +1497,12 @@
     .fm-dos-badge.level {
       background: #e9d5ff;
       color: #7e22ce;
+    }
+    .fm-dos-badge.custom {
+      background: #fef3c7;
+      color: #92400e;
+      text-transform: none;
+      letter-spacing: 0;
     }
     .fm-dos-meta {
       font-size: 0.76rem;

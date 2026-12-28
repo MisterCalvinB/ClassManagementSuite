@@ -7324,15 +7324,15 @@
       btn.style.display = 'inline-flex';
       const fileUrn = getActiveFileUrn();
       if (!fileUrn || typeof LinksService === 'undefined') {
-        textSpan.textContent = `[LINKS & TAGS]`;
+        textSpan.textContent = `Links & Tags`;
         return;
       }
       try {
         const links = LinksService.getLinksForSync ? LinksService.getLinksForSync(fileUrn) : await LinksService.getLinksFor(fileUrn);
         const tags = LinksService.getTagsForSync ? LinksService.getTagsForSync(fileUrn) : await LinksService.getTagsFor(fileUrn);
-        textSpan.textContent = `[FILE LINKS: ${links.length} | TAGS: ${tags.length}]`;
+        textSpan.textContent = `File Links: ${links.length} | Tags: ${tags.length}`;
       } catch (_) {
-        textSpan.textContent = `[LINKS & TAGS]`;
+        textSpan.textContent = `Links & Tags`;
       }
     };
 
@@ -7497,9 +7497,9 @@
       try {
         const links = LinksService.getLinksForSync ? LinksService.getLinksForSync(meta.urn) : await LinksService.getLinksFor(meta.urn);
         const tags = LinksService.getTagsForSync ? LinksService.getTagsForSync(meta.urn) : await LinksService.getTagsFor(meta.urn);
-        textSpan.textContent = `[LINKS: ${links.length} | TAGS: ${tags.length}]`;
+        textSpan.textContent = `Links: ${links.length} | Tags: ${tags.length}`;
       } catch (_) {
-        textSpan.textContent = `[LINKS & TAGS]`;
+        textSpan.textContent = `Links & Tags`;
       }
     }
 

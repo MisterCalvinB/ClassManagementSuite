@@ -8,35 +8,25 @@
   <link rel="stylesheet" href="../modules/lexend/lexend.css">
   <link rel="stylesheet" href="../css/neo-ui.css">
   <link rel="stylesheet" href="../css/menus.css">
-  <script src="../modules/xlsx.min.js"></script>
   <script src="../electron-bridge.js"></script>
   <script src="../js/shared/i18n.js"></script>
-  <script src="../js/shared/wordbank-schema.js"></script>
-  <script src="../js/shared/cmt-schemas.js"></script>
-  <script src="../js/shared/shortcuts-modal.js"></script>
-  <script src="../js/shared/dialogs.js"></script>
-  <script src="../js/shared/tts-service.js"></script>
-  <script src="../js/shared/tts-mini-player.js"></script>
-  <script src="../js/shared/color-picker.js"></script>
-  <script src="../js/shared/tutorial.js"></script>
-  <script src="../js/shared/menus.js"></script>
-  <script src="../js/shared/dev-features.js"></script>
-  <script src="../js/shared/slm-service.js"></script>
-  <script src="../js/shared/slm-model-modal.js"></script>
-  <script src="../js/shared/ai-warning-banner.js"></script>
-  <script src="../js/shared/import-ai.js"></script>
-  <script src="../js/shared/import-ai-ui.js"></script>
   <link rel="stylesheet" href="../css/database-converter.css">
   <link rel="stylesheet" href="../css/import-ai.css">
 </head>
 <body data-neo-hover-all="1">
   <!-- ── Top Navigation ── -->
   <nav id="app-nav">
-    <div class="nav-brand">
+    <div class="nav-brand" data-i18n-help="dbConvSubtitle" data-hover-help="Convert between spreadsheets, database tables, JSON, SQL, and CMT application formats with live preview and schema editing.">
       <img src="../assets/icons/table.svg" alt="" class="nav-brand-img">
       <span data-i18n="dbConvTitle">Database & Table Converter</span>
     </div>
     <div class="nav-actions">
+      <div id="headerTaskActions" style="display: none;">
+        <button type="button" class="nb-btn nb-btn-sm" id="btnChangeTask" data-dcev-3="1">
+          <img src="../assets/icons/swap.svg" class="btn-icon" alt="">
+          <span data-i18n="dbConvChangeTask">Change Task</span>
+        </button>
+      </div>
       <button type="button" class="tut-trigger-btn" id="skmBtn" data-dcev-1="1" data-hover-help="Keyboard Shortcuts" data-i18n-help="skmTitle">
         <img src="../assets/icons/keyboard.svg" alt="">
       </button>
@@ -53,21 +43,6 @@
 
   <!-- ── Main Application Container ── -->
   <main class="conv-container">
-    <header class="conv-header">
-      <div>
-        <h1 class="conv-title">
-          <span class="conv-title-icon"><img src="../assets/icons/table.svg" alt="" style="width: 22px; height: 22px;"></span>
-          <span data-i18n="dbConvTitle">Database & Table Converter</span>
-        </h1>
-        <p class="conv-subtitle" data-i18n="dbConvSubtitle">Convert between spreadsheets, database tables, JSON, SQL, and CMT application formats with live preview and schema editing.</p>
-      </div>
-      <div id="headerTaskActions" style="display: none;">
-        <button type="button" class="nb-btn nb-btn-sm" id="btnChangeTask" data-dcev-3="1">
-          <img src="../assets/icons/swap.svg" class="btn-icon" alt="">
-          <span data-i18n="dbConvChangeTask">Change Task</span>
-        </button>
-      </div>
-    </header>
 
     <!-- ══ CHOICE SCREEN: WHAT DO YOU WANT TO DO? ═════════════════════════ -->
     <section id="taskChooser" class="task-chooser-wrap">
@@ -602,6 +577,22 @@
   </main>
 
   <!-- ── Core Engine Logic Script ── -->
+  <script src="../modules/xlsx.min.js"></script>
+  <script src="../js/shared/wordbank-schema.js"></script>
+  <script src="../js/shared/cmt-schemas.js"></script>
+  <script src="../js/shared/shortcuts-modal.js"></script>
+  <script src="../js/shared/dialogs.js"></script>
+  <script src="../js/shared/tts-service.js"></script>
+  <script src="../js/shared/tts-mini-player.js"></script>
+  <script src="../js/shared/color-picker.js"></script>
+  <script src="../js/shared/tutorial.js"></script>
+  <script src="../js/shared/menus.js"></script>
+  <script src="../js/shared/dev-features.js"></script>
+  <script src="../js/shared/slm-service.js"></script>
+  <script src="../js/shared/slm-model-modal.js"></script>
+  <script src="../js/shared/ai-warning-banner.js"></script>
+  <script src="../js/shared/import-ai.js"></script>
+  <script src="../js/shared/import-ai-ui.js"></script>
   <script>
     'use strict';
 

@@ -1437,7 +1437,28 @@ app.on('browser-window-created', (event, win) => {
 function setupWindowExternalLinkHandling(win) {
   if (!win || !win.webContents) return;
   setupWindowZoomShortcuts(win);
-  win.webContents.setWindowOpenHandler(({ url }) => {
+  win.webContents.setWindowOpenHandler(({ url, frameName }) => {
+    if (
+      (!url || url === 'about:blank') &&
+      typeof frameName === 'string' &&
+      /^cmt-panel:[a-z0-9_-]+:[a-z0-9_-]+$/i.test(frameName)
+    ) {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          width: 540,
+          height: 760,
+          minWidth: 340,
+          minHeight: 320,
+          autoHideMenuBar: true,
+          webPreferences: {
+            contextIsolation: true,
+            nodeIntegration: false,
+            sandbox: true
+          }
+        }
+      };
+    }
     if (/^(https?|mailto):/i.test(url)) {
       shell.openExternal(url).catch((err) => {
         console.warn('Failed to open external URL from window.open:', url, err);

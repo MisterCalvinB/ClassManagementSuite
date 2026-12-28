@@ -2861,7 +2861,7 @@
         bodyEl.innerHTML =
           '<div class="cmt-lm-empty">' +
             '<p style="margin-bottom:12px;font-weight:700;">' + (t('lmPdfPreviewUnavailable', 'Inline PDF preview is not available.') || 'Inline PDF preview is not available.') + '</p>' +
-            '<button type="button" class="cmt-lm-btn primary" id="btn-preview-direct-open">[OPEN IN EXTERNAL APP]</button>' +
+            '<button type="button" class="cmt-lm-btn primary" id="btn-preview-direct-open">Open in External App</button>' +
           '</div>';
         var directBtn = bodyEl.querySelector('#btn-preview-direct-open');
         if (directBtn) {
@@ -2880,7 +2880,7 @@
         bodyEl.innerHTML =
           '<div class="cmt-lm-empty">' +
             'No inline preview available for this file type.<br><br>' +
-            '<button type="button" class="cmt-lm-btn primary" id="btn-preview-direct-open">[OPEN IN EXTERNAL APP]</button>' +
+            '<button type="button" class="cmt-lm-btn primary" id="btn-preview-direct-open">Open in External App</button>' +
           '</div>';
         var directBtn2 = bodyEl.querySelector('#btn-preview-direct-open');
         if (directBtn2) {
@@ -3035,11 +3035,11 @@
                 '<option value="activity"' + (_dossierSortOrder === 'activity' ? ' selected' : '') + '>' + (t('lmDossierSortActivity', 'Activity / Type') || 'Activity / Type') + '</option>' +
               '</select>' +
             '</div>' +
-            '<button type="button" class="cmt-lm-btn primary" id="cmt-dos-btn-export-pdf" style="background:#5b8fcc;color:#fff;font-weight:800;" title="' + (t('lmDossierPdfExportBtn', '[EXPORT PDF]') || '[EXPORT PDF]') + '"><img src="' + printIconSrc + '" class="btn-icon" alt="" style="width:12px;height:12px;vertical-align:-1px;margin-right:4px;" />' + (t('lmDossierPdfExportBtn', '[EXPORT PDF]') || '[EXPORT PDF]') + '</button>' +
-            '<button type="button" class="cmt-lm-btn" id="cmt-dos-btn-toggle-all">[COLLAPSE ALL]</button>' +
-            '<button type="button" class="cmt-lm-btn" id="cmt-dos-btn-maximize">[MAXIMIZE]</button>' +
-            '<button type="button" class="cmt-lm-btn" id="cmt-dos-btn-open-links">[MANAGE LINKS & TAGS]</button>' +
-            '<button type="button" class="cmt-lm-close-btn" id="cmt-dos-btn-close">[CLOSE]</button>' +
+            '<button type="button" class="cmt-lm-btn primary" id="cmt-dos-btn-export-pdf" style="background:#5b8fcc;color:#fff;font-weight:800;" title="' + (t('lmDossierPdfExportBtn', 'Export PDF') || 'Export PDF') + '"><img src="' + printIconSrc + '" class="btn-icon" alt="" style="width:12px;height:12px;vertical-align:-1px;margin-right:4px;" />' + (t('lmDossierPdfExportBtn', 'Export PDF') || 'Export PDF') + '</button>' +
+            '<button type="button" class="cmt-lm-btn" id="cmt-dos-btn-toggle-all">Collapse All</button>' +
+            '<button type="button" class="cmt-lm-btn" id="cmt-dos-btn-maximize">Maximize</button>' +
+            '<button type="button" class="cmt-lm-btn" id="cmt-dos-btn-open-links">Manage Links &amp; Tags</button>' +
+            '<button type="button" class="cmt-lm-close-btn" id="cmt-dos-btn-close">Close</button>' +
           '</div>' +
         '</div>' +
         '<div class="cmt-dossier-body" id="cmt-dos-body">' +
@@ -3077,7 +3077,7 @@
       var card = document.getElementById('cmt-dossier-card');
       if (!card) return;
       var isMax = card.classList.toggle('maximized');
-      this.textContent = isMax ? '[RESTORE]' : '[MAXIMIZE]';
+      this.textContent = isMax ? 'Restore' : 'Maximize';
     });
 
     document.getElementById('cmt-dos-btn-toggle-all').addEventListener('click', function() {
@@ -3088,7 +3088,7 @@
         if (anyOpen) s.classList.add('collapsed');
         else s.classList.remove('collapsed');
       });
-      this.textContent = anyOpen ? ('[' + (t('lmExpandAll', 'EXPAND ALL') || 'EXPAND ALL').toUpperCase() + ']') : ('[' + (t('lmCollapseAll', 'COLLAPSE ALL') || 'COLLAPSE ALL').toUpperCase() + ']');
+      this.textContent = anyOpen ? (t('lmExpandAll', 'Expand All') || 'Expand All') : (t('lmCollapseAll', 'Collapse All') || 'Collapse All');
     });
 
     document.getElementById('cmt-dos-btn-open-links').addEventListener('click', function() {
@@ -3480,7 +3480,7 @@
             '<span class="cmt-lm-badge" style="background:#5b8fcc;color:#fff;">[EXPORT STUDIO]</span>' +
             '<h3 style="font-size:1.05rem;font-weight:900;color:#111;margin:0;" id="cmt-dos-pdf-modal-title">' + (t('lmDossierPdfModalTitle', 'Student 360° Academic Dossier — Export Studio') || 'Student 360° Academic Dossier — Export Studio') + '</h3>' +
           '</div>' +
-          '<button type="button" class="cmt-lm-close-btn" id="cmt-dos-pdf-btn-close">[CLOSE]</button>' +
+          '<button type="button" class="cmt-lm-close-btn" id="cmt-dos-pdf-btn-close">Close</button>' +
         '</div>' +
         '<div class="cmt-dos-pdf-studio">' +
           '<!-- Left Column: Detailed Selectors -->' +
@@ -3513,9 +3513,9 @@
         '<div class="cmt-dos-pdf-footer">' +
           '<button type="button" class="cmt-lm-btn" id="cmt-dos-pdf-btn-cancel">' + (t('btnCancel', 'Cancel') || 'Cancel') + '</button>' +
           '<div class="cmt-dos-pdf-footer-actions">' +
-            '<button type="button" class="cmt-lm-btn" id="cmt-dos-btn-export-mindmaps" style="background:#8b7cc2;color:#fff;font-weight:800;display:none;">' + (t('lmDossierExportMindmapsBtn', '[EXPORT MINDMAPS PDF ONLY]') || '[EXPORT MINDMAPS PDF ONLY]') + '</button>' +
-            '<button type="button" class="cmt-lm-btn" id="cmt-dos-btn-export-html" style="background:#e2c96e;color:#111;font-weight:800;">' + (t('lmDossierExportHtmlBtn', '[EXPORT HTML]') || '[EXPORT HTML]') + '</button>' +
-            '<button type="button" class="cmt-lm-btn primary" id="cmt-dos-pdf-btn-submit" style="background:#5b8fcc;color:#fff;font-weight:900;">' + (t('lmDossierPdfExportBtn', '[EXPORT PDF]') || '[EXPORT PDF]') + '</button>' +
+            '<button type="button" class="cmt-lm-btn" id="cmt-dos-btn-export-mindmaps" style="background:#8b7cc2;color:#fff;font-weight:800;display:none;">' + (t('lmDossierExportMindmapsBtn', 'Export Mindmaps PDF Only') || 'Export Mindmaps PDF Only') + '</button>' +
+            '<button type="button" class="cmt-lm-btn" id="cmt-dos-btn-export-html" style="background:#e2c96e;color:#111;font-weight:800;">' + (t('lmDossierExportHtmlBtn', 'Export HTML') || 'Export HTML') + '</button>' +
+            '<button type="button" class="cmt-lm-btn primary" id="cmt-dos-pdf-btn-submit" style="background:#5b8fcc;color:#fff;font-weight:900;">' + (t('lmDossierPdfExportBtn', 'Export PDF') || 'Export PDF') + '</button>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -6027,11 +6027,17 @@
       overlay.classList.add('open');
     }
     if (document.body) document.body.classList.add('cmt-modal-open');
-    bodyEl.innerHTML = '<div class="cmt-lm-empty">' + t('lmLoading', 'Loading 360° academic dossier...') + '</div>';
 
-    var dossier = null;
-    if (window.LinksService && typeof window.LinksService.getStudentAcademicDossier === 'function') {
-      dossier = await window.LinksService.getStudentAcademicDossier(cleanId, opts);
+    var dossier = opts.initialDossier || null;
+    if (!dossier) {
+      bodyEl.innerHTML =
+        '<div class="cmt-lm-empty cmt-dos-loading">' +
+          '<span class="cmt-dos-spinner" aria-hidden="true"></span>' +
+          '<span>' + t('lmLoading', 'Loading 360° academic dossier...') + '</span>' +
+        '</div>';
+      if (window.LinksService && typeof window.LinksService.getStudentAcademicDossier === 'function') {
+        dossier = await window.LinksService.getStudentAcademicDossier(cleanId, opts);
+      }
     }
     if (dossier) {
       sanitizeDossier(dossier);
@@ -6054,7 +6060,24 @@
     if (window.LinksService && typeof window.LinksService.cleanDisplayString === 'function') {
       resolvedStTitle = window.LinksService.cleanDisplayString(resolvedStTitle);
     }
-    nameEl.textContent = resolvedStTitle || cleanId;
+    var customName = String((st && st.customName) || opts.customName || '').trim();
+    var stMeta = (!customName || !(st && (st.firstName || st.lastName))) && window.LinksService && typeof window.LinksService.resolveStudentInfo === 'function'
+      ? window.LinksService.resolveStudentInfo(cleanId)
+      : null;
+    if (!customName && stMeta && stMeta.customName) customName = String(stMeta.customName).trim();
+
+    var displayedStTitle = resolvedStTitle || cleanId;
+    if (window.StudentNameUtils && typeof window.StudentNameUtils.formatStudentDisplayName === 'function') {
+      var defaultMode = window.StudentNameUtils.getDefaultNameDisplayMode('full');
+      var formattedStTitle = window.StudentNameUtils.formatStudentDisplayName({
+        firstName: (st && st.firstName) || opts.firstName || (stMeta && stMeta.firstName) || '',
+        lastName: (st && st.lastName) || opts.lastName || (stMeta && stMeta.lastName) || '',
+        customName: customName,
+        name: resolvedStTitle || ''
+      }, defaultMode, 'firstLastInitial');
+      if (formattedStTitle) displayedStTitle = formattedStTitle;
+    }
+    nameEl.textContent = displayedStTitle;
     var subParts = [];
     var classesArr = (st.classNames && st.classNames.length > 0) ? st.classNames : (st.className ? [st.className] : []);
     if (!classesArr.length && (opts.className || opts.classId)) {
@@ -6076,6 +6099,9 @@
     }
     var lvl = st.level || opts.level || (opts.classId ? (window.LinksService && window.LinksService.resolveClassLevel ? window.LinksService.resolveClassLevel(opts.classId) : '') : '');
     if (lvl) subParts.push((t('lmLevel', 'Level') || 'Level') + ': ' + lvl.toUpperCase());
+    if (customName && customName.toLowerCase() !== String(displayedStTitle || '').trim().toLowerCase()) {
+      subParts.push((t('lmCustomName', 'Custom') || 'Custom') + ': ' + customName);
+    }
     if (st.number != null && st.number !== '') {
       subParts.push('#' + st.number);
     } else if (st.id && (!window.LinksService || !window.LinksService.isUuid || !window.LinksService.isUuid(st.id))) {
@@ -6116,8 +6142,8 @@
     escapeHtml: escapeHtml,
     renderBadgeHtml: function(linksCount, tagsCount) {
       var icon = getLinksIconPath();
-      var tagPart = tagsCount ? (' | TAGS: ' + tagsCount) : '';
-      return '<img src="' + icon + '" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /> [LINKS: ' + (linksCount || 0) + tagPart + ']';
+      var tagPart = tagsCount ? (' | Tags: ' + tagsCount) : '';
+      return '<img src="' + icon + '" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" /> Links: ' + (linksCount || 0) + tagPart;
     }
   };
 });

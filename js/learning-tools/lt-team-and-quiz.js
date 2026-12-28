@@ -1759,13 +1759,13 @@
 
     function presentationSyncButtons() {
       const wwBtn = document.getElementById('ww-present-btn');
-      if (wwBtn) wwBtn.innerHTML = presentationState.active && presentationState.sectionId === 'werewolf-section'
+      if (wwBtn) wwBtn.innerHTML = presentationState.active && !presentationState.screensaver && presentationState.sectionId === 'werewolf-section'
         ? '<img src="../assets/icons/stop.svg" class="btn-icon" alt="" /> Close Presentation'
         : '<img src="../assets/icons/monitor.svg" class="btn-icon" alt="" /> Presentation';
 
       document.querySelectorAll('.lt-present-btn[data-section-id]').forEach(btn => {
         const sid = String(btn.getAttribute('data-section-id') || '');
-        btn.innerHTML = (presentationState.active && presentationState.sectionId === sid)
+        btn.innerHTML = (presentationState.active && !presentationState.screensaver && presentationState.sectionId === sid)
           ? '<img src="../assets/icons/stop.svg" class="btn-icon" alt="" /> Close Presentation'
           : '<img src="../assets/icons/monitor.svg" class="btn-icon" alt="" /> Presentation';
       });
@@ -2846,7 +2846,7 @@
     }
 
     async function presentationToggle(sectionId) {
-      if (presentationState.active && presentationState.sectionId === sectionId) return presentationExit();
+      if (presentationState.active && !presentationState.screensaver && presentationState.sectionId === sectionId) return presentationExit();
       return presentationEnter(sectionId);
     }
 

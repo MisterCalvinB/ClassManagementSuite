@@ -1008,8 +1008,8 @@
           }
           if (bannerToggle) {
             bannerToggle.textContent = isFiltered
-              ? (tFn ? tFn('conImportBtnShowAll') : '[SHOW ALL CLASSES]')
-              : (tFn ? tFn('conImportBtnFilterPlanner') : '[FILTER TO PLANNER CLASS]');
+              ? (tFn ? tFn('conImportBtnShowAll') : 'Show All Classes')
+              : (tFn ? tFn('conImportBtnFilterPlanner') : 'Filter to Planner Class');
           }
         } else {
           banner.style.display = 'none';
@@ -1133,16 +1133,16 @@
       const pTeams = document.getElementById('con-imp-panel-teams');
 
       if (tabRoster) {
-        tabRoster.style.background = tab === 'roster' ? '#000' : '#fff';
-        tabRoster.style.color = tab === 'roster' ? '#fff' : '#000';
+        tabRoster.style.background = tab === 'roster' ? '#222' : '#fff';
+        tabRoster.style.color = tab === 'roster' ? '#fff' : '#222';
       }
       if (tabPlan) {
-        tabPlan.style.background = tab === 'plan' ? '#000' : '#fff';
-        tabPlan.style.color = tab === 'plan' ? '#fff' : '#000';
+        tabPlan.style.background = tab === 'plan' ? '#222' : '#fff';
+        tabPlan.style.color = tab === 'plan' ? '#fff' : '#222';
       }
       if (tabTeams) {
-        tabTeams.style.background = tab === 'teams' ? '#000' : '#fff';
-        tabTeams.style.color = tab === 'teams' ? '#fff' : '#000';
+        tabTeams.style.background = tab === 'teams' ? '#222' : '#fff';
+        tabTeams.style.color = tab === 'teams' ? '#fff' : '#222';
       }
 
       if (pRoster) pRoster.style.display = tab === 'roster' ? 'flex' : 'none';

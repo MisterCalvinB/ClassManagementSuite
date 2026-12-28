@@ -7,29 +7,20 @@
   <title>File Manager</title>
   <link rel="stylesheet" href="../modules/lexend/lexend.css">
   <link rel="stylesheet" href="../css/neo-ui.css">
+<link rel="stylesheet" href="../css/side-panel.css">
   <link rel="stylesheet" href="../css/menus.css">
   <script src="../electron-bridge.js"></script>
-  <script src="../js/shared/pins.js"></script>
   <script src="../js/shared/i18n.js"></script>
-  <script src="../js/shared/shortcuts-modal.js"></script>
-  <script src="../js/shared/dialogs.js"></script>
-  <script src="../js/shared/textarea-autoresize.js"></script>
-  <script src="../js/shared/tts-service.js"></script>
-  <script src="../js/shared/tts-mini-player.js"></script>
-  <script src="../js/shared/export-roots.js"></script>
-  <script src="../js/shared/color-picker.js"></script>
-  <script src="../js/shared/menus.js"></script>
+  <script src="../js/shared/student-name-utils.js"></script>
   <link rel="stylesheet" href="../css/tag-link-modal.css">
-  <script src="../js/shared/links-service.js"></script>
-  <script src="../js/shared/board-export-service.js"></script>
-  <script src="../js/shared/tag-link-modal.js"></script>
   <link rel="stylesheet" href="../css/file-manager.css">
-  <script src="../js/shared/tutorial.js"></script>
-  <script src="../js/shared/dom-sync.js"></script>
 </head>
 <body data-neo-hover-all="1">
 <nav id="app-nav">
-  <span class="nav-brand"></span>
+  <span class="nav-brand" data-i18n-help="fmSubtitle" data-hover-help="Browse, rename, and sync your data files.">
+    <img src="../assets/icons/file-manager.svg" alt="" />
+    <span data-i18n="fmTitle">File Manager</span>
+  </span>
   <div id="app-hamburger" class="hm-wrap">
     <button class="tut-trigger-btn" id="fmShortcutsBtn" data-i18n-help="skmTitle" data-hover-help="Keyboard Shortcuts">?</button>
     <button class="tut-trigger-btn" id="fmTourBtn" data-i18n="tourBtnLabel" data-i18n-help="tourBtnLabel" data-icon="../assets/icons/play.svg"><img src="../assets/icons/play.svg" class="btn-icon" alt="" /> Tour</button>
@@ -38,11 +29,6 @@
   </div>
 </nav>
 <div class="page">
-
-  <button class="back-link neo-btn neo-btn-sm neo-back-btn" id="backBtn"><img src="../assets/icons/arrow-left.svg" class="btn-icon" alt="" /> <span data-i18n="btnBack">Back to Launcher</span></button>
-
-  <h1 class="page-title" data-i18n="fmTitle">File Manager</h1>
-  <p class="page-subtitle" data-i18n="fmSubtitle">Browse and rename your data files.</p>
 
   <!-- ── Tabs ── -->
   <div class="tabs">
@@ -202,16 +188,16 @@
           <option value="name-asc">Name A→Z</option>
           <option value="name-desc">Name Z→A</option>
           <option value="class-asc">Class A→Z</option>
-          <option value="gpa-desc">Highest Average</option>
-          <option value="gpa-asc">Lowest Average</option>
-          <option value="evals-desc">Most Evaluations</option>
         </select>
         <button type="button" class="btn-refresh" id="fmDosRefresh" data-i18n="fmRefresh">Refresh</button>
         <span class="result-count" id="fmDosCount">0 students</span>
       </div>
     </div>
     <div class="file-list fm-dossiers-list" id="fmDossiersList">
-      <div class="state-msg"><span data-i18n="rfLoading">Loading student dossiers…</span></div>
+      <div class="state-msg fm-loading-state">
+        <span class="fm-spinner" aria-hidden="true"></span>
+        <span data-i18n="rfLoading">Loading students…</span>
+      </div>
     </div>
   </div>
 
@@ -448,6 +434,20 @@
   </div>
 </div>
 
+<script src="../js/shared/pins.js"></script>
+<script src="../js/shared/shortcuts-modal.js"></script>
+<script src="../js/shared/dialogs.js"></script>
+<script src="../js/shared/textarea-autoresize.js"></script>
+<script src="../js/shared/tts-service.js"></script>
+<script src="../js/shared/tts-mini-player.js"></script>
+<script src="../js/shared/export-roots.js"></script>
+<script src="../js/shared/color-picker.js"></script>
+<script src="../js/shared/menus.js"></script>
+<script src="../js/shared/links-service.js"></script>
+<script src="../js/shared/board-export-service.js"></script>
+<script src="../js/shared/tag-link-modal.js"></script>
+<script src="../js/shared/tutorial.js"></script>
+<script src="../js/shared/dom-sync.js"></script>
 <script>
 
 /* ════════════════════════════════════════════
@@ -544,7 +544,8 @@ document.querySelectorAll('.tab-btn').forEach(function(btn) {
    BACK BUTTON
    ════════════════════════════════════════════ */
 
-document.getElementById('backBtn').addEventListener('click', function() {
+var _fmBackBtn = document.getElementById('backBtn');
+if (_fmBackBtn) _fmBackBtn.addEventListener('click', function() {
   if (window.parent !== window) { window.parent.postMessage('cmt-close-modal', '*'); return; }
   if (window.Desktop && Desktop.isElectron()) window.close();
   else window.location.href = 'launcher.html';
@@ -4527,6 +4528,102 @@ function openFmShortcuts() {
     return avg;
   }
 
+  function hydrateDossierCard(card, item) {
+    if (!card || !item) return;
+    var d = item.dossier;
+    var hydrated = item.hydrated !== false;
+    var evals = (d && d.evaluations) ? d.evaluations : [];
+    var comps = (d && d.competences) ? d.competences : [];
+    var lessons = (d && d.lessons) ? d.lessons : [];
+    var docs = (d && d.documents) ? d.documents : [];
+    var boards = (d && d.boards) ? d.boards : [];
+    var totalWork = docs.length + boards.length;
+
+    var computedAvg = extractDossierAvg(d);
+    var gpaVal = hydrated ? (computedAvg != null ? Number(computedAvg).toFixed(1) : '--') : '--';
+    var gpaColor = hydrated && computedAvg != null ? getGradeColorClass(computedAvg, 6) : 'neutral';
+    var gpaLbl = hydrated ? (gpaVal !== '--' ? 'GPA' : 'NO MARKS') : 'LOADING';
+
+    card.classList.toggle('is-hydrating', !hydrated);
+
+    var gpaBadge = card.querySelector('.fm-dos-gpa-badge');
+    if (gpaBadge) {
+      gpaBadge.className = 'fm-dos-gpa-badge ' + gpaColor;
+      var valEl = gpaBadge.querySelector('.fm-dos-gpa-val');
+      var lblEl = gpaBadge.querySelector('.fm-dos-gpa-lbl');
+      if (valEl) valEl.textContent = gpaVal;
+      if (lblEl) lblEl.textContent = gpaLbl;
+    }
+
+    var kpiNums = card.querySelectorAll('.fm-dos-kpi-num');
+    if (kpiNums.length >= 5) {
+      var ph = hydrated ? null : '--';
+      kpiNums[0].textContent = ph !== null ? ph : String(evals.length);
+      kpiNums[1].textContent = ph !== null ? ph : String(comps.length);
+      kpiNums[2].textContent = ph !== null ? ph : String(lessons.length);
+      kpiNums[3].textContent = ph !== null ? ph : String(totalWork);
+      kpiNums[4].textContent = ph !== null ? '--' : (d && d.participationSummary ? ((d.participationSummary.netScore > 0 ? '+' : '') + (d.participationSummary.netScore || 0) + ' pts') : '0 pts');
+    }
+
+    var customName = String(item.customName || (d && d.student && d.student.customName) || '').trim();
+    if (customName && !item.customName) item.customName = customName;
+    var displayName = item.name || '';
+    if (window.StudentNameUtils && typeof window.StudentNameUtils.formatStudentDisplayName === 'function') {
+      var mode = window.StudentNameUtils.getDefaultNameDisplayMode('full');
+      var formatted = window.StudentNameUtils.formatStudentDisplayName({
+        firstName: item.firstName || (d && d.student && d.student.firstName) || '',
+        lastName: item.lastName || (d && d.student && d.student.lastName) || '',
+        customName: customName,
+        name: item.name || ''
+      }, mode, 'firstLastInitial');
+      if (formatted) displayName = formatted;
+    }
+    var nameRow = card.querySelector('.fm-dos-name-row');
+    if (nameRow) {
+      var nameEl = nameRow.querySelector('.fm-dos-name');
+      if (nameEl) nameEl.textContent = displayName;
+      var existingCustomBadge = nameRow.querySelector('.fm-dos-badge.custom');
+      var showCustomBadge = customName && customName.toLowerCase() !== String(displayName || '').trim().toLowerCase();
+      if (showCustomBadge) {
+        if (!existingCustomBadge) {
+          existingCustomBadge = document.createElement('span');
+          existingCustomBadge.className = 'fm-dos-badge custom';
+          existingCustomBadge.title = 'Custom name';
+          if (nameEl && nameEl.nextSibling) {
+            nameRow.insertBefore(existingCustomBadge, nameEl.nextSibling);
+          } else {
+            nameRow.appendChild(existingCustomBadge);
+          }
+        }
+        existingCustomBadge.textContent = customName;
+      } else if (existingCustomBadge) {
+        existingCustomBadge.remove();
+      }
+    }
+
+    var existingRecent = card.querySelector('.fm-dos-recent-evals');
+    if (evals.length > 0) {
+      var evalChips = evals.slice(0, 4).map(function(ev) {
+        var raw = ev.score != null ? ev.score : (ev.overrideScore != null ? ev.overrideScore : (ev.points != null ? ev.points : (ev.meta && ev.meta.score != null ? ev.meta.score : '')));
+        var scNum = parseScoreValue(raw);
+        var maxScore = parseScoreValue(ev.maxScore || (ev.meta && ev.meta.maxScore)) || 6;
+        var scCls = scNum != null ? getGradeColorClass(scNum, maxScore) : 'neutral';
+        var scoreBadge = raw !== '' && raw != null ? ('<span class="fm-dos-eval-score ' + scCls + '">' + escHtml(String(raw)) + '</span>') : '';
+        return '<span class="fm-dos-eval-chip">' + escHtml(ev.title || ev.name || 'Test') + ' ' + scoreBadge + '</span>';
+      }).join('');
+      if (!existingRecent) {
+        existingRecent = document.createElement('div');
+        existingRecent.className = 'fm-dos-recent-evals';
+        var actionsEl = card.querySelector('.fm-dos-actions');
+        if (actionsEl) card.insertBefore(existingRecent, actionsEl);
+        else card.appendChild(existingRecent);
+      }
+      existingRecent.innerHTML = '<span style="font-size:0.72rem;font-weight:700;color:#666;">Recent Tests:</span>' + evalChips;
+    } else if (existingRecent) {
+      existingRecent.remove();
+    }
+  }
+
   window.initDossiersTabControls = function() {
     if (_fmDosInitialized) return;
     _fmDosInitialized = true;
@@ -4588,17 +4685,36 @@ function openFmShortcuts() {
       cancelAnimationFrame(_fmDosChunkRaf);
       _fmDosChunkRaf = null;
     }
-    container.innerHTML = '<div class="state-msg"><span>' + escHtml(tt('rfLoading', 'Loading student dossiers…')) + '</span></div>';
-
+    var myToken = (window._fmDosLoadToken = (window._fmDosLoadToken || 0) + 1);
     var classFilterSelect = document.getElementById('fmDosClassFilter');
+    var setHydrateBar = function(visible, labelText, progressText) {
+      var bar = document.getElementById('fmDosHydrateBar');
+      if (!bar) return;
+      if (!visible) {
+        bar.hidden = true;
+        return;
+      }
+      var lbl = document.getElementById('fmDosHydrateLabel');
+      var prog = document.getElementById('fmDosLoadProgress');
+      if (lbl && labelText != null) lbl.textContent = labelText;
+      if (prog && progressText != null) prog.textContent = progressText;
+      bar.hidden = false;
+    };
 
-    // 1. Pre-warm all dossier caches (roster, registry, grades, boards, docs, participation) in parallel
-    var prewarmPromise = (window.LinksService && typeof window.LinksService.prewarmDossierCaches === 'function')
-      ? window.LinksService.prewarmDossierCaches().catch(function() {})
-      : ((window.LinksService && typeof window.LinksService.ensureRosterLoaded === 'function')
-          ? window.LinksService.ensureRosterLoaded().catch(function() {})
-          : Promise.resolve());
-    await prewarmPromise;
+    if (!_fmDossiersCached.length) {
+      container.innerHTML =
+        '<div class="state-msg fm-loading-state">' +
+          '<span class="fm-spinner" aria-hidden="true"></span>' +
+          '<span>' + escHtml(tt('rfLoading', 'Loading student dossiers…')) + '</span>' +
+        '</div>';
+    }
+    setHydrateBar(true, tt('rfLoading', 'Loading student dossiers…'), '');
+
+    // 1. Load roster FIRST so student cards appear immediately without waiting for disk scans
+    if (window.LinksService && typeof window.LinksService.ensureRosterLoaded === 'function') {
+      try { await window.LinksService.ensureRosterLoaded(); } catch (_) {}
+    }
+    if (window._fmDosLoadToken !== myToken) return;
 
     // Direct disk fallback if window.CLASS_GROUPS is still missing
     if (typeof window.CLASS_GROUPS === 'undefined' && window.Desktop && typeof Desktop.readText === 'function') {
@@ -4638,11 +4754,20 @@ function openFmShortcuts() {
         arr.forEach(function(st) {
           if (!st) return;
           var sId = typeof st === 'string' ? st : (st.id || st.uuid || st.name);
+          var sInfo = (window.LinksService && typeof window.LinksService.resolveStudentInfo === 'function')
+            ? window.LinksService.resolveStudentInfo(sId)
+            : null;
+          var sFirst = (typeof st === 'object' && st.firstName) ? st.firstName : ((sInfo && sInfo.firstName) || '');
+          var sLast = (typeof st === 'object' && st.lastName) ? st.lastName : ((sInfo && sInfo.lastName) || '');
+          var sCustom = (typeof st === 'object' && st.customName) ? st.customName : ((sInfo && sInfo.customName) || '');
           var sName = typeof st === 'object' ? ([st.firstName, st.lastName].filter(Boolean).join(' ') || st.customName || st.name || sId) : sId;
           if (sId) {
             studentsList.push({
               id: sId,
               name: sName,
+              firstName: sFirst,
+              lastName: sLast,
+              customName: sCustom,
               classId: cid,
               className: cName,
               level: level
@@ -4666,6 +4791,9 @@ function openFmShortcuts() {
         studentsList.push({
           id: sId,
           name: sName,
+          firstName: st.firstName || '',
+          lastName: st.lastName || '',
+          customName: st.customName || '',
           classId: primaryGroup,
           className: cName,
           level: st.level || ''
@@ -4696,45 +4824,38 @@ function openFmShortcuts() {
     }
 
     if (!studentsList.length) {
+      setHydrateBar(false);
       container.innerHTML = '<div class="state-msg"><span>' + escHtml(tt('fmDosNoStudents', 'No students found in the roster.')) + '</span></div>';
       var countEl = document.getElementById('fmDosCount');
       if (countEl) countEl.textContent = '0 students';
       return;
     }
 
-    // 4. Load full academic dossiers in bounded batches so the UI stays responsive
-    var loadedDossiers = [];
-    var batchSize = 25;
-    for (var bStart = 0; bStart < studentsList.length; bStart += batchSize) {
-      var batch = studentsList.slice(bStart, bStart + batchSize);
-      var batchResults = await Promise.all(batch.map(async function(st) {
-        var dossier = null;
-        if (window.LinksService && typeof window.LinksService.getStudentAcademicDossier === 'function') {
-          try {
-            dossier = await window.LinksService.getStudentAcademicDossier(st.id, {
-              classId: st.classId,
-              className: st.className,
-              studentName: st.name,
-              level: st.level
-            });
-          } catch (_) {}
-        }
-        return {
-          id: st.id,
-          name: st.name,
-          classId: st.classId,
-          className: st.className,
-          level: st.level,
-          dossier: dossier
-        };
-      }));
-      for (var br = 0; br < batchResults.length; br++) {
-        loadedDossiers.push(batchResults[br]);
-      }
-    }
+    // 4. Render roster cards IMMEDIATELY with placeholder KPIs while records scan & hydrate in-place
+    var totalStudents = studentsList.length;
+    var loadedDossiers = studentsList.map(function(st) {
+      return {
+        id: st.id,
+        name: st.name,
+        firstName: st.firstName || '',
+        lastName: st.lastName || '',
+        customName: st.customName || '',
+        classId: st.classId,
+        className: st.className,
+        level: st.level,
+        dossier: null,
+        hydrated: false
+      };
+    });
+    var itemByKey = new Map();
+    loadedDossiers.forEach(function(it) {
+      itemByKey.set(String(it.classId || '') + '::' + String(it.id), it);
+    });
 
     _fmDossiersCached = loadedDossiers;
     _fmDossiersLoaded = true;
+
+    // Handle pending deep-link target immediately without waiting for the entire roster
     if (window._fmPendingDossierTarget) {
       var pending = window._fmPendingDossierTarget;
       window._fmPendingDossierTarget = null;
@@ -4777,16 +4898,14 @@ function openFmShortcuts() {
         if (searchEl) searchEl.value = matchedStudent.name;
         renderDossiersList();
         if (window.TagLinkModal && typeof window.TagLinkModal.openStudentDossier === 'function') {
-          window.TagLinkModal.openStudentDossier(matchedStudent.id, { title: matchedStudent.name });
+          window.TagLinkModal.openStudentDossier(matchedStudent.id, { title: matchedStudent.name, initialDossier: matchedStudent.dossier || null });
         }
-        return;
-      }
-
-      if (pending.fallbackQuery && (!pending.className || pending.fallbackQuery !== pending.className)) {
+      } else if (pending.fallbackQuery && (!pending.className || pending.fallbackQuery !== pending.className)) {
         _fmDosSearchQuery = pending.fallbackQuery;
         if (searchEl) searchEl.value = pending.fallbackQuery;
       }
     }
+
     renderDossiersList();
   };
 
@@ -4802,6 +4921,7 @@ function openFmShortcuts() {
       if (_fmDosSearchQuery) {
         var q = _fmDosSearchQuery.toLowerCase();
         var match = (item.name && item.name.toLowerCase().includes(q)) ||
+                    (item.customName && item.customName.toLowerCase().includes(q)) ||
                     (item.id && item.id.toLowerCase().includes(q)) ||
                     (item.className && item.className.toLowerCase().includes(q));
         if (!match) return false;
@@ -4846,93 +4966,73 @@ function openFmShortcuts() {
     }
 
     function buildDossierCard(item) {
-      var d = item.dossier;
-      var gs = d ? d.gradesSummary : null;
-      var evals = (d && d.evaluations) ? d.evaluations : [];
-      var comps = (d && d.competences) ? d.competences : [];
-      var lessons = (d && d.lessons) ? d.lessons : [];
-      var docs = (d && d.documents) ? d.documents : [];
-      var boards = (d && d.boards) ? d.boards : [];
-      var totalWork = docs.length + boards.length;
-
-      var computedAvg = extractDossierAvg(d);
-      var gpaVal = computedAvg != null ? Number(computedAvg).toFixed(1) : '--';
-      var gpaColor = computedAvg != null ? getGradeColorClass(computedAvg, 6) : 'neutral';
+      var customName = String(item.customName || '').trim();
+      var displayName = item.name || '';
+      if (window.StudentNameUtils && typeof window.StudentNameUtils.formatStudentDisplayName === 'function') {
+        var mode = window.StudentNameUtils.getDefaultNameDisplayMode('full');
+        var formatted = window.StudentNameUtils.formatStudentDisplayName({
+          firstName: item.firstName || '',
+          lastName: item.lastName || '',
+          customName: customName,
+          name: item.name || ''
+        }, mode, 'firstLastInitial');
+        if (formatted) displayName = formatted;
+      }
+      var showCustomBadge = customName && customName.toLowerCase() !== String(displayName || '').trim().toLowerCase();
 
       var card = document.createElement('div');
-      card.className = 'fm-dos-card';
-
-      var recentEvalsHtml = '';
-      if (evals.length > 0) {
-        var evalChips = evals.slice(0, 4).map(function(ev) {
-          var raw = ev.score != null ? ev.score : (ev.overrideScore != null ? ev.overrideScore : (ev.points != null ? ev.points : (ev.meta && ev.meta.score != null ? ev.meta.score : '')));
-          var scNum = parseScoreValue(raw);
-          var maxScore = parseScoreValue(ev.maxScore || (ev.meta && ev.meta.maxScore)) || 6;
-          var scCls = scNum != null ? getGradeColorClass(scNum, maxScore) : 'neutral';
-          var scoreBadge = raw !== '' && raw != null ? ('<span class="fm-dos-eval-score ' + scCls + '">' + escHtml(String(raw)) + '</span>') : '';
-          return '<span class="fm-dos-eval-chip">' + escHtml(ev.title || ev.name || 'Test') + ' ' + scoreBadge + '</span>';
-        }).join('');
-        recentEvalsHtml = '<div class="fm-dos-recent-evals"><span style="font-size:0.72rem;font-weight:700;color:#666;">Recent Tests:</span>' + evalChips + '</div>';
-      }
+      card.className = 'fm-dos-card fm-dos-row';
+      card.dataset.dosKey = String(item.classId || '') + '::' + String(item.id);
+      card.setAttribute('role', 'button');
+      card.tabIndex = 0;
 
       card.innerHTML =
-        '<div class="fm-dos-hdr">' +
-          '<div class="fm-dos-hdr-left">' +
-            '<div class="fm-dos-avatar">' + escHtml(getInitials(item.name)) + '</div>' +
-            '<div class="fm-dos-id-block">' +
-              '<div class="fm-dos-name-row">' +
-                '<span class="fm-dos-name">' + escHtml(item.name) + '</span>' +
-                '<span class="fm-dos-badge class">' + escHtml(item.className || item.classId) + '</span>' +
-                (item.level ? ('<span class="fm-dos-badge level">Level ' + escHtml(item.level) + '</span>') : '') +
-              '</div>' +
-              '<div class="fm-dos-meta">ID: ' + escHtml(item.id) + '</div>' +
+        '<div class="fm-dos-hdr-left">' +
+          '<div class="fm-dos-avatar">' + escHtml(getInitials(displayName)) + '</div>' +
+          '<div class="fm-dos-id-block">' +
+            '<div class="fm-dos-name-row">' +
+              '<span class="fm-dos-name">' + escHtml(displayName) + '</span>' +
+              (showCustomBadge ? ('<span class="fm-dos-badge custom" title="Custom name">' + escHtml(customName) + '</span>') : '') +
+              '<span class="fm-dos-badge class">' + escHtml(item.className || item.classId) + '</span>' +
+              (item.level ? ('<span class="fm-dos-badge level">Level ' + escHtml(item.level) + '</span>') : '') +
             '</div>' +
           '</div>' +
-          '<div class="fm-dos-gpa-badge ' + gpaColor + '">' +
-            '<span class="fm-dos-gpa-val">' + gpaVal + '</span>' +
-            '<span class="fm-dos-gpa-lbl">' + (gpaVal !== '--' ? 'GPA' : 'NO MARKS') + '</span>' +
-          '</div>' +
         '</div>' +
-        '<div class="fm-dos-kpi-grid">' +
-          '<div class="fm-dos-kpi-item"><span class="fm-dos-kpi-num">' + evals.length + '</span> evaluations</div>' +
-          '<div class="fm-dos-kpi-item"><span class="fm-dos-kpi-num">' + comps.length + '</span> competences</div>' +
-          '<div class="fm-dos-kpi-item"><span class="fm-dos-kpi-num">' + lessons.length + '</span> lessons</div>' +
-          '<div class="fm-dos-kpi-item"><span class="fm-dos-kpi-num">' + totalWork + '</span> mindmaps & docs</div>' +
-          '<div class="fm-dos-kpi-item"><span class="fm-dos-kpi-num" style="color:#059669;">' + (d && d.participationSummary ? ((d.participationSummary.netScore > 0 ? '+' : '') + (d.participationSummary.netScore || 0) + ' pts') : '0 pts') + '</span> participation</div>' +
-        '</div>' +
-        recentEvalsHtml +
         '<div class="fm-dos-actions">' +
           '<button type="button" class="fm-dos-btn primary" id="btn-open-dossier">Open 360° Dossier</button>' +
-          '<button type="button" class="fm-dos-btn export" id="btn-export-dossier">Export Studio</button>' +
           '<button type="button" class="fm-dos-btn" id="btn-gradesheet">Grade Sheet</button>' +
           '<button type="button" class="fm-dos-btn" id="btn-tags">Links & Tags</button>' +
         '</div>';
 
-      // Attach button actions
-      card.querySelector('#btn-open-dossier').addEventListener('click', function() {
+      var openFullDossier = function() {
         if (window.TagLinkModal && typeof window.TagLinkModal.openStudentDossier === 'function') {
-          window.TagLinkModal.openStudentDossier(item.id, { title: item.name });
+          window.TagLinkModal.openStudentDossier(item.id, {
+            title: item.name,
+            customName: item.customName || '',
+            firstName: item.firstName || '',
+            lastName: item.lastName || '',
+            classId: item.classId,
+            className: item.className,
+            level: item.level
+          });
+        }
+      };
+
+      // Clicking the row or primary button opens the full 360° dossier
+      card.addEventListener('click', function(ev) {
+        if (ev.target && ev.target.closest('#btn-gradesheet, #btn-tags')) return;
+        openFullDossier();
+      });
+      card.addEventListener('keydown', function(ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          if (ev.target && ev.target.closest('button')) return;
+          ev.preventDefault();
+          openFullDossier();
         }
       });
 
-      card.querySelector('#btn-export-dossier').addEventListener('click', async function() {
-        if (window.TagLinkModal && typeof window.TagLinkModal.openDossierPdfExportModal === 'function') {
-          var targetDos = item.dossier;
-          if (!targetDos && window.LinksService && typeof window.LinksService.getStudentAcademicDossier === 'function') {
-            targetDos = await window.LinksService.getStudentAcademicDossier(item.id, {
-              classId: item.classId,
-              className: item.className,
-              studentName: item.name,
-              level: item.level
-            });
-          }
-          if (targetDos) {
-            window.TagLinkModal.openDossierPdfExportModal(targetDos);
-          }
-        }
-      });
-
-      card.querySelector('#btn-gradesheet').addEventListener('click', function() {
+      card.querySelector('#btn-gradesheet').addEventListener('click', function(ev) {
+        ev.stopPropagation();
         if (window.Desktop && typeof window.Desktop.openTool === 'function') {
           window.Desktop.openTool('grade-sheet.html', { query: { classId: item.classId, studentId: item.id } });
         } else {
@@ -4940,7 +5040,8 @@ function openFmShortcuts() {
         }
       });
 
-      card.querySelector('#btn-tags').addEventListener('click', function() {
+      card.querySelector('#btn-tags').addEventListener('click', function(ev) {
+        ev.stopPropagation();
         if (window.TagLinkModal) {
           TagLinkModal.open({
             urn: 'cmt:student:' + item.id,
@@ -5130,6 +5231,8 @@ function openFmShortcuts() {
   });
 </script>
 <script src="../js/file-manager/health-check.js"></script>
+<script src="../js/shared/side-panel.js"></script>
+<script src="../js/file-manager/fm-side-panels.js"></script>
 <script src="../js/file-manager/browse-sidebar.js"></script>
 </body>
 </html>

@@ -8,6 +8,7 @@
   <title>Planner</title>
   <link rel="stylesheet" href="../modules/lexend/lexend.css">
   <link rel="stylesheet" href="../css/neo-ui.css">
+<link rel="stylesheet" href="../css/side-panel.css">
   <link rel="stylesheet" href="../css/menus.css">
   <link rel="stylesheet" href="../css/wizard.css">
   <link rel="stylesheet" href="../css/tag-link-modal.css">
@@ -22,7 +23,10 @@
 
   <!-- ── Nav ── -->
   <nav id="app-nav">
-    <span class="nav-brand"></span>
+    <span class="nav-brand">
+      <img src="../assets/icons/planner.svg" alt="" />
+      <span data-i18n="pl_title">Planner</span>
+    </span>
     <div class="hm-wrap" id="hmWrap">
       <button id="skm-trigger" class="tut-trigger-btn"
         data-plev-1="1"
@@ -647,8 +651,7 @@
       <div class="modal-footer">
         <button class="danger-btn" id="del-entry-btn" style="display:none;margin-right:auto"
            data-plev-90="1" data-i18n="pl_btnDeleteEntry">Delete Entry</button>
-        <button class="tb-btn" id="links-entry-btn" style="display:none" data-plev-91="1"
-          data-i18n="pl_linksAndTags"><img src="../assets/icons/links.svg" class="btn-icon" alt="" /> <span data-i18n="pl_linksAndTags">[LINKS & TAGS]</span></button>
+        <button class="tb-btn" id="links-entry-btn" style="display:none" data-plev-91="1"><img src="../assets/icons/links.svg" class="btn-icon" alt="" /> <span data-i18n="pl_linksAndTags">Links &amp; Tags</span></button>
         <button class="tb-btn" id="gs-entry-btn" style="display:none" data-plev-92="1"
           data-i18n="pl_openGradeSheet">Open in Grade Sheet</button>
         <button class="tb-btn" id="cm-entry-btn" style="display:none" data-plev-93="1"
@@ -668,8 +671,8 @@
   </div>
 
   <div id="planner-board-menu" class="planner-board-menu" data-plev-100="1">
-    <button type="button" id="planner-links-menu-btn" data-plev-101="1"
-      data-i18n="pl_linksAndTags"><img src="../assets/icons/links.svg" class="btn-icon" alt="" /> <span data-i18n="pl_linksAndTags">[LINKS & TAGS]</span></button>
+    <button type="button" id="planner-add-entry-menu-btn" data-plev-195="1" style="display:none;"><img src="../assets/icons/plus.svg" class="btn-icon" alt="" /> <span id="planner-add-entry-menu-label" data-i18n="pl_entryModalAdd">Add Entry</span></button>
+    <button type="button" id="planner-links-menu-btn" data-plev-101="1"><img src="../assets/icons/links.svg" class="btn-icon" alt="" /> <span data-i18n="pl_linksAndTags">Links &amp; Tags</span></button>
     <button type="button" id="planner-open-doc-menu-btn" data-plev-102="1" style="display:none;"
       data-i18n="pl_openLinkedDoc">Open Linked Document</button>
     <button type="button" id="planner-open-file-menu-btn" data-plev-103="1" style="display:none;"
@@ -1221,6 +1224,8 @@
   <script src="../js/shared/wysiwyg/wysiwyg-core.js"></script>
   <script src="../js/pages/planner.js"></script>
   <script src="../js/planner/planner-modal-autosave.js"></script>
+  <script src="../js/shared/side-panel.js"></script>
+  <script src="../js/planner/planner-side-panels.js"></script>
   <script src="../js/pages/planner-events.js"></script>
 </body>
 

@@ -10,7 +10,7 @@
   "omShortcutPDesc": "Basculer l'affichage présentateur",
   "omShortcutSaveDesc": "Enregistrer les notes dans le carnet",
   "omShortcutEscDesc": "Quitter le présentateur ou fermer la boîte de dialogue",
-  "omBack": "← Lanceur",
+  "omBack": "Lanceur",
   "omTitle": "Notation orale",
   "omSubtitle": "Chronométrez et notez les oraux avec critères, notes et vue présentateur en direct.",
   "omLoadSchedule": "Charger un planning",

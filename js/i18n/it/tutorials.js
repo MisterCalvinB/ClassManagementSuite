@@ -45,7 +45,7 @@
   "tutPtTimelineText": "Visualizza la cronologia dettagliata con punti studenti, chiamate casuali, timer attivi, modalità e squadre.",
   "tut_btn_label": "Tour",
   "tutNext": "Avanti →",
-  "tutPrev": "← Indietro",
+  "tutPrev": "Indietro",
   "tutSkip": "Salta",
   "tutDone": "Fine",
   "tut_action_btns_title": "Pulsanti d'azione & Effetti sonori",

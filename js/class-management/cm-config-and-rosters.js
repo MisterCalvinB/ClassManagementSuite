@@ -649,6 +649,8 @@
                         : config?.launcherSettings;
                     if (typeof appSettings?.defaultNameDisplayMode === 'string' && ['full', 'first', 'last', 'custom'].includes(appSettings.defaultNameDisplayMode)) {
                         nameDisplayMode = appSettings.defaultNameDisplayMode;
+                    } else if (window.StudentNameUtils && typeof StudentNameUtils.getDefaultNameDisplayMode === 'function') {
+                        nameDisplayMode = StudentNameUtils.getDefaultNameDisplayMode('full');
                     }
                 }
                 if (typeof ui.rosterSortOrder === 'string' && ['first', 'last'].includes(ui.rosterSortOrder)) {

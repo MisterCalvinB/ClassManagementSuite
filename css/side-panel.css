@@ -1,0 +1,340 @@
+/* Shared Light Neobrutalist Modal / Docked Side Panel / Floating / Detached styles.
+ * Used by js/shared/side-panel.js across Board and other Class Management Tools pages.
+ */
+
+/* ── Overlay states: Docked & Floating (non-blocking canvas/workspace) ── */
+.cmt-sp-overlay.cmt-sp-mode-docked,
+.cmt-sp-overlay.cmt-sp-mode-floating {
+  background: transparent !important;
+  pointer-events: none !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  align-items: stretch !important;
+  justify-content: flex-end !important;
+  backdrop-filter: none !important;
+}
+
+/* Modal mode leaves the host page's native centered backdrop overlay untouched */
+.cmt-sp-overlay.cmt-sp-mode-modal > .cmt-sp-panel {
+  position: relative;
+}
+
+/* ── Right-docked side panel ── */
+.cmt-sp-overlay.cmt-sp-mode-docked > .cmt-sp-panel {
+  pointer-events: auto;
+  position: fixed !important;
+  top: var(--cmt-sp-top, 52px) !important;
+  right: 0 !important;
+  left: auto !important;
+  bottom: 0 !important;
+  width: var(--cmt-sp-width, 520px) !important;
+  min-width: 340px !important;
+  max-width: 78vw !important;
+  height: calc(100vh - var(--cmt-sp-top, 52px)) !important;
+  max-height: calc(100vh - var(--cmt-sp-top, 52px)) !important;
+  margin: 0 !important;
+  border-radius: 10px 0 0 0 !important;
+  border: 2px solid #333333 !important;
+  border-right: none !important;
+  border-bottom: none !important;
+  box-shadow: -4px 0 0 #555555 !important;
+  background: #ffffff;
+  z-index: 5300;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+/* ── Floating in-page panel ── */
+.cmt-sp-overlay.cmt-sp-mode-floating > .cmt-sp-panel {
+  pointer-events: auto;
+  position: fixed !important;
+  top: 72px !important;
+  right: 24px !important;
+  left: auto !important;
+  bottom: auto !important;
+  width: var(--cmt-sp-width, 520px);
+  min-width: 340px;
+  max-width: calc(100vw - 32px);
+  height: min(80vh, 720px);
+  max-height: calc(100vh - 88px);
+  margin: 0 !important;
+  border-radius: 10px !important;
+  border: 2px solid #333333 !important;
+  box-shadow: 5px 5px 0 #555555 !important;
+  background: #ffffff;
+  z-index: 5300;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  resize: both;
+  overflow: auto;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+/* Ensure scrollable body inside docked/floating panels */
+.cmt-sp-overlay.cmt-sp-mode-docked > .cmt-sp-panel > .modal-body,
+.cmt-sp-overlay.cmt-sp-mode-floating > .cmt-sp-panel > .modal-body,
+.cmt-sp-overlay.cmt-sp-mode-docked > .cmt-sp-panel > .bc-body,
+.cmt-sp-overlay.cmt-sp-mode-floating > .cmt-sp-panel > .bc-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* Placeholder when panel is currently detached to an OS window */
+.cmt-sp-overlay.cmt-sp-is-detached {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+/* ── Left-edge resize handle (docked mode only) ── */
+.cmt-sp-resize-handle {
+  position: absolute;
+  top: 0;
+  left: -5px;
+  bottom: 0;
+  width: 9px;
+  cursor: ew-resize;
+  z-index: 12;
+  background: transparent;
+  display: none;
+}
+
+.cmt-sp-mode-docked .cmt-sp-resize-handle {
+  display: block;
+}
+
+.cmt-sp-resize-handle:hover,
+.cmt-sp-resize-handle.is-resizing {
+  background: rgba(91, 143, 204, 0.35);
+}
+
+/* ── Header controls container ── */
+.cmt-sp-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+/* Auto-inserted compact top bar for modals that lack a header element */
+.cmt-sp-auto-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 6px 10px;
+  background: #f5f5f0;
+  border-bottom: 2px solid #333333;
+  flex-shrink: 0;
+}
+
+.cmt-sp-auto-bar .cmt-sp-auto-title {
+  margin-right: auto;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #333333;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Tab switch strip for multi-panel groups ── */
+.cmt-sp-switch-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: #f5f5f0;
+  border: 1.5px solid #333333;
+  border-radius: 6px;
+  padding: 2px;
+  flex-shrink: 0;
+}
+
+.cmt-sp-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border: 1.5px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: #333333;
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cmt-sp-switch-btn img {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+}
+
+.cmt-sp-switch-btn:hover {
+  background: #e9e9e0;
+}
+
+.cmt-sp-switch-btn.active {
+  background: #e2c96e;
+  border-color: #333333;
+  color: #111111;
+}
+
+/* ── Mode selector (Modal / Dock / Float) ── */
+.cmt-sp-mode-select {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 26px;
+  padding: 0 8px;
+  border: 1.5px solid #333333;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #222222;
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  box-shadow: 2px 2px 0 #888888;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+
+.cmt-sp-mode-select:hover {
+  background: #f5f5f0;
+  transform: translate(-1px, -1px);
+}
+
+.cmt-sp-mode-select:focus-visible {
+  outline: 2px solid #5b8fcc;
+  outline-offset: 1px;
+}
+
+/* ── Detach / Re-dock button ── */
+.cmt-sp-detach-btn,
+.cmt-sp-redock-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1.5px solid #333333;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #222222;
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  box-shadow: 2px 2px 0 #888888;
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+
+.cmt-sp-detach-btn img,
+.cmt-sp-redock-btn img {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+}
+
+.cmt-sp-detach-btn:hover,
+.cmt-sp-redock-btn:hover {
+  background: #e2c96e;
+  transform: translate(-1px, -1px);
+}
+
+.cmt-sp-drag-handle {
+  cursor: move;
+  user-select: none;
+}
+
+/* ── Detached OS window layout ── */
+body.cmt-sp-detached-body {
+  margin: 0 !important;
+  padding: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  overflow: hidden !important;
+  background: #f5f5f0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.cmt-sp-detached-topbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: #ffffff;
+  border-bottom: 2px solid #333333;
+  flex-shrink: 0;
+  font-family: "Lexend", system-ui, -apple-system, sans-serif;
+}
+
+.cmt-sp-detached-topbar img.cmt-sp-topbar-icon {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.cmt-sp-detached-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #222222;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-right: auto;
+}
+
+.cmt-sp-detached-host {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.cmt-sp-detached-host > .cmt-sp-panel {
+  position: static !important;
+  inset: auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  transform: none !important;
+  resize: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow: auto !important;
+}
+
+.cmt-sp-detached-host > .cmt-sp-panel > .modal-body,
+.cmt-sp-detached-host > .cmt-sp-panel > .bc-body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+}
+
+.cmt-sp-detached-host .cmt-sp-controls,
+.cmt-sp-detached-host .cmt-sp-resize-handle,
+.cmt-sp-detached-host .cmt-sp-auto-bar {
+  display: none !important;
+}

@@ -1,0 +1,44 @@
+/* Manage Database — SidePanelController registration for tool modals.
+ * Gives Manage Database modals 4 modes: Docked Side Panel, Floating, Centered Modal, and Detached OS Window.
+ */
+(function () {
+  'use strict';
+
+  if (typeof window.SidePanelController === 'undefined') return;
+
+  function _isOpen(ov) {
+    if (!ov || ov.hidden || ov.classList.contains('hidden')) return false;
+    var cs = window.getComputedStyle(ov);
+    return cs.display !== 'none' && cs.visibility !== 'hidden';
+  }
+
+  function _open(ov) {
+    if (!ov) return;
+    ov.classList.remove('hidden');
+    ov.hidden = false;
+  }
+
+  function _close(ov) {
+    if (!ov) return;
+    ov.classList.add('hidden');
+  }
+
+  window.ManageDatabaseSidePanels = window.SidePanelController.register({
+    appId: 'manage-database',
+    storagePrefix: 'cmt-sp-mdb',
+    navSelector: '#app-nav, .mdb-topbar, header',
+    minWidth: 340,
+    defaultWidth: 520,
+    defaultMode: 'modal',
+    showSwitchStrip: false,
+    panels: [
+      { id: 'edit', overlayId: 'edit-bg', panelSelector: '.modal', headerSelector: '.modal-header, .modal-head', icon: '../assets/icons/edit.svg', labelKey: 'edit', fallbackLabel: 'Edit Entry', isOpen: _isOpen, openFn: _open, closeFn: _close },
+      { id: 'batch-autofill', overlayId: 'batch-autofill-bg', panelSelector: '.modal', headerSelector: '.modal-header, .modal-head', icon: '../assets/icons/sparkles.svg', labelKey: 'mdbBatchAutofillTitle', fallbackLabel: 'Batch Autofill', isOpen: _isOpen, openFn: _open, closeFn: _close },
+      { id: 'comp-picker', overlayId: 'mdb-comp-picker-bg', panelSelector: '.modal', headerSelector: '.modal-header, .modal-head', icon: '../assets/icons/check.svg', labelKey: 'mdbCompPickerTitle', fallbackLabel: 'Competence Picker', isOpen: _isOpen, openFn: _open, closeFn: _close },
+      { id: 'col-picker', overlayId: 'col-picker-bg', panelSelector: '.modal', headerSelector: '.modal-header, .modal-head', icon: '../assets/icons/table.svg', labelKey: 'mdbColPickerTitle', fallbackLabel: 'Columns', isOpen: _isOpen, openFn: _open, closeFn: _close },
+      { id: 'word-usage', overlayId: 'word-usage-modal', panelSelector: '.modal', headerSelector: '.modal-header, .modal-head', icon: '../assets/icons/search.svg', labelKey: 'mdbWordUsageTitle', fallbackLabel: 'Word Usage', isOpen: _isOpen, openFn: _open, closeFn: _close },
+      { id: 'import-modal', overlayId: 'mdb-import-modal-bg', panelSelector: '.modal', headerSelector: '.modal-header, .modal-head', icon: '../assets/icons/import.svg', labelKey: 'import', fallbackLabel: 'Import', isOpen: _isOpen, openFn: _open, closeFn: _close },
+      { id: 'ai-prompt', overlayId: 'ai-prompt-bg', panelSelector: '.modal', headerSelector: '.modal-header, .modal-head', icon: '../assets/icons/sparkles.svg', labelKey: 'mdbAiPromptTitle', fallbackLabel: 'AI Prompt', isOpen: _isOpen, openFn: _open, closeFn: _close }
+    ]
+  });
+})();

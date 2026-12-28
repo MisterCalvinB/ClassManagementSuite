@@ -1,9 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' file: data: blob:; style-src 'self' 'unsafe-inline' file: data:; connect-src 'self' ws: wss: http: https: file: data: blob:; font-src 'self' file: data:; img-src 'self' file: data: blob:; media-src 'self' file: data: blob:; worker-src 'self' file: blob:;">
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self' file: data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' file: data: blob:; style-src 'self' 'unsafe-inline' file: data:; connect-src 'self' ws: wss: http: https: file: data: blob:; font-src 'self' file: data:; img-src 'self' file: data: blob:; media-src 'self' file: data: blob:; worker-src 'self' file: blob:;">
   <title>AI Studio — Class Management Tools</title>
   <link rel="stylesheet" href="../modules/lexend/lexend.css" />
   <link rel="stylesheet" href="../modules/katex/dist/katex.min.css" />
@@ -12,16 +14,17 @@
   <link rel="stylesheet" href="../css/pages/ai-studio.css" />
   <link rel="stylesheet" href="../css/save-to-database.css" />
 </head>
+
 <body class="ais-body">
   <nav id="app-nav">
     <div class="nav-left">
-      <button type="button" id="ais-back-btn" class="nav-back-btn" data-i18n-help="navBackHome" data-hover-help="Back to Launcher">
+      <button type="button" id="ais-back-btn" class="nav-back-btn" data-i18n-help="navBackHome"
+        data-hover-help="Back to Launcher">
         <img src="../assets/icons/launcher.svg" class="btn-icon" alt="" />
         <span data-i18n="navHome">Home</span>
       </button>
-      <span class="nav-brand"></span>
-      <span style="display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:0.95rem;color:#ffffff;">
-        <img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" style="filter:brightness(0) invert(1);" />
+      <span class="nav-brand">
+        <img src="../assets/icons/sparkles.svg" alt="" />
         <span data-i18n="aisTitle">AI Studio</span>
       </span>
     </div>
@@ -30,18 +33,22 @@
         <span class="ais-status-dot" aria-hidden="true"></span>
         <span id="ais-status-pill-text" data-i18n="aisStatusIdle">AI Not Loaded</span>
       </div>
-      <button type="button" id="ais-model-chip-btn" class="ais-model-chip" data-i18n-help="slmManageModelsTitle" data-hover-help="Local AI Language Models">
+      <button type="button" id="ais-model-chip-btn" class="ais-model-chip" data-i18n-help="slmManageModelsTitle"
+        data-hover-help="Local AI Language Models">
         <img src="../assets/icons/brain.svg" style="width:14px;height:14px;" alt="" />
         <span id="ais-model-chip-label">AI Model</span>
       </button>
-      <button type="button" id="ais-tts-voices-btn" class="ais-model-chip" data-i18n-help="ttsManageVoicesBtn" data-hover-help="Manage Text-to-Speech Voices">
+      <button type="button" id="ais-tts-voices-btn" class="ais-model-chip" data-i18n-help="ttsManageVoicesBtn"
+        data-hover-help="Manage Text-to-Speech Voices">
         <img src="../assets/icons/volume.svg" style="width:14px;height:14px;" alt="" />
         <span data-i18n="ttsVoicesBtn">TTS Voices</span>
       </button>
-      <button type="button" id="ais-tour-btn" class="tut-trigger-btn" data-i18n-help="tourBtnLabel" data-i18n="tourBtnLabel" data-icon="../assets/icons/play.svg">
+      <button type="button" id="ais-tour-btn" class="tut-trigger-btn" data-i18n-help="tourBtnLabel"
+        data-i18n="tourBtnLabel" data-icon="../assets/icons/play.svg">
         <img src="../assets/icons/play.svg" class="btn-icon" alt="" /> Tour
       </button>
-      <button type="button" class="hm-btn" aria-label="Open menu" data-i18n-aria="navOpenMenu" data-i18n-help="links_btn_title" data-hover-help="Open another tool">
+      <button type="button" class="hm-btn" aria-label="Open menu" data-i18n-aria="navOpenMenu"
+        data-i18n-help="links_btn_title" data-hover-help="Open another tool">
         <img src="../assets/icons/menu.svg" class="btn-icon" alt="" />
       </button>
       <div class="hm-menu"></div>
@@ -50,11 +57,13 @@
 
   <!-- Mode Tabs: Chat / Translate -->
   <div class="ais-mode-tabs" role="tablist" aria-label="AI Studio mode">
-    <button type="button" id="ais-tab-chat" class="ais-mode-tab active" role="tab" aria-selected="true" aria-controls="ais-chat-shell">
+    <button type="button" id="ais-tab-chat" class="ais-mode-tab active" role="tab" aria-selected="true"
+      aria-controls="ais-chat-shell">
       <img src="../assets/icons/sparkles.svg" width="14" height="14" alt="" />
       <span data-i18n="trTabChat">Chat</span>
     </button>
-    <button type="button" id="ais-tab-translate" class="ais-mode-tab" role="tab" aria-selected="false" aria-controls="ais-translate-panel">
+    <button type="button" id="ais-tab-translate" class="ais-mode-tab" role="tab" aria-selected="false"
+      aria-controls="ais-translate-panel">
       <img src="../assets/icons/globe.svg" width="14" height="14" alt="" />
       <span data-i18n="trTabTranslate">Translate</span>
     </button>
@@ -67,7 +76,8 @@
         <div class="ais-card-head">
           <span data-i18n="aisPresetsHeading">Prompt Presets</span>
           <div style="display:flex;align-items:center;gap:6px;">
-            <button type="button" id="ais-new-group-btn" class="ais-btn ais-btn-sm" data-i18n-help="aisNewGroupHelp" data-hover-help="Create a preset group">
+            <button type="button" id="ais-new-group-btn" class="ais-btn ais-btn-sm" data-i18n-help="aisNewGroupHelp"
+              data-hover-help="Create a preset group">
               <img src="../assets/icons/folder.svg" style="width:12px;height:12px;" alt="" />
               <span data-i18n="aisNewGroupBtn">Group</span>
             </button>
@@ -78,16 +88,24 @@
           </div>
         </div>
         <div class="ais-preset-form" id="ais-group-form">
-          <input type="text" id="ais-group-name-input" class="ais-input" data-i18n-placeholder="aisGroupNamePlaceholder" placeholder="Group name (e.g. CEFR Writing)…" />
-          <textarea id="ais-group-common-prompt-input" class="ais-textarea" rows="2" data-i18n-placeholder="aisGroupCommonPromptPlaceholder" placeholder="Optional common prompt prepended to every preset in this group…"></textarea>
+          <input type="text" id="ais-group-name-input" class="ais-input" data-i18n-placeholder="aisGroupNamePlaceholder"
+            placeholder="Group name (e.g. CEFR Writing)…" />
+          <textarea id="ais-group-common-prompt-input" class="ais-textarea" rows="2"
+            data-i18n-placeholder="aisGroupCommonPromptPlaceholder"
+            placeholder="Optional common prompt prepended to every preset in this group…"></textarea>
           <div class="ais-row" style="justify-content:flex-end;gap:6px;">
-            <button type="button" id="ais-cancel-group-btn" class="ais-btn ais-btn-sm" data-i18n="aisCancelBtn">Cancel</button>
-            <button type="button" id="ais-save-group-btn" class="ais-btn ais-btn-sm ais-btn-green" data-i18n="aisSaveBtn">Save</button>
+            <button type="button" id="ais-cancel-group-btn" class="ais-btn ais-btn-sm"
+              data-i18n="aisCancelBtn">Cancel</button>
+            <button type="button" id="ais-save-group-btn" class="ais-btn ais-btn-sm ais-btn-green"
+              data-i18n="aisSaveBtn">Save</button>
           </div>
         </div>
         <div class="ais-preset-form" id="ais-preset-form">
-          <input type="text" id="ais-preset-name-input" class="ais-input" data-i18n-placeholder="aisPresetNamePlaceholder" placeholder="Preset name (e.g. B1 Rewrite)…" />
-          <textarea id="ais-preset-prompt-input" class="ais-textarea" rows="3" data-i18n-placeholder="aisPresetPromptPlaceholder" placeholder="Prompt template (optional {word} placeholder)…"></textarea>
+          <input type="text" id="ais-preset-name-input" class="ais-input"
+            data-i18n-placeholder="aisPresetNamePlaceholder" placeholder="Preset name (e.g. B1 Rewrite)…" />
+          <textarea id="ais-preset-prompt-input" class="ais-textarea" rows="3"
+            data-i18n-placeholder="aisPresetPromptPlaceholder"
+            placeholder="Prompt template (optional {word} placeholder)…"></textarea>
           <div class="ais-row" style="flex-wrap:wrap;gap:6px;">
             <select id="ais-preset-reasoning-select" class="ais-select" title="Reasoning">
               <option value="" data-i18n="aisPresetReasoningDefault">Reasoning: Default</option>
@@ -103,10 +121,12 @@
               <option value="balanced" data-i18n="boardAiVarBalanced">Balanced</option>
               <option value="creative" data-i18n="boardAiVarCreative">Creative</option>
             </select>
-            <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.74rem;font-weight:700;cursor:pointer;">
+            <label
+              style="display:inline-flex;align-items:center;gap:4px;font-size:0.74rem;font-weight:700;cursor:pointer;">
               <input type="checkbox" id="ais-preset-word-limit-chk" style="accent-color:#6abf8e;" />
               <span data-i18n="boardAiWordLimitPrefix">Max</span>
-              <input type="number" id="ais-preset-word-limit-num" min="5" max="500" step="5" value="60" style="width:48px;padding:2px 4px;border:1.5px solid #333;border-radius:4px;font:inherit;font-size:0.72rem;font-weight:700;text-align:center;" />
+              <input type="number" id="ais-preset-word-limit-num" min="5" max="500" step="5" value="60"
+                style="width:48px;padding:2px 4px;border:1.5px solid #333;border-radius:4px;font:inherit;font-size:0.72rem;font-weight:700;text-align:center;" />
               <span data-i18n="boardAiWordLimitSuffix">words</span>
             </label>
           </div>
@@ -120,16 +140,20 @@
               <option value="board" data-i18n="aisScopeBoard">Board</option>
               <option value="document-editor" data-i18n="aisScopeDocEditor">Document Editor</option>
               <option value="grade-sheet" data-i18n="aisScopeGradeSheet">Grade Sheet</option>
-              <option value="participation-tracker" data-i18n="aisScopeParticipationTracker">Participation Tracker</option>
+              <option value="participation-tracker" data-i18n="aisScopeParticipationTracker">Participation Tracker
+              </option>
             </select>
             <div style="display:flex;gap:6px;">
-              <button type="button" id="ais-cancel-preset-btn" class="ais-btn ais-btn-sm" data-i18n="aisCancelBtn">Cancel</button>
-              <button type="button" id="ais-save-preset-btn" class="ais-btn ais-btn-sm ais-btn-green" data-i18n="aisSaveBtn">Save</button>
+              <button type="button" id="ais-cancel-preset-btn" class="ais-btn ais-btn-sm"
+                data-i18n="aisCancelBtn">Cancel</button>
+              <button type="button" id="ais-save-preset-btn" class="ais-btn ais-btn-sm ais-btn-green"
+                data-i18n="aisSaveBtn">Save</button>
             </div>
           </div>
         </div>
         <div class="ais-history-search-wrap">
-          <input type="text" id="ais-preset-search" class="ais-input ais-history-search" data-i18n-placeholder="aisPresetSearchPlaceholder" placeholder="Filter presets…" autocomplete="off" />
+          <input type="text" id="ais-preset-search" class="ais-input ais-history-search"
+            data-i18n-placeholder="aisPresetSearchPlaceholder" placeholder="Filter presets…" autocomplete="off" />
         </div>
         <div class="ais-sidebar-body" id="ais-presets-list"></div>
       </section>
@@ -137,10 +161,12 @@
       <section class="ais-card" id="ais-history-card">
         <div class="ais-card-head">
           <span data-i18n="aisHistoryHeading">Recent Prompts</span>
-          <button type="button" id="ais-clear-history-btn" class="ais-mini-btn danger" data-i18n="boardAiClearBtn">Clear</button>
+          <button type="button" id="ais-clear-history-btn" class="ais-mini-btn danger"
+            data-i18n="boardAiClearBtn">Clear</button>
         </div>
         <div class="ais-history-search-wrap">
-          <input type="text" id="ais-history-search" class="ais-input ais-history-search" data-i18n-placeholder="aisHistorySearchPlaceholder" placeholder="Filter history…" autocomplete="off" />
+          <input type="text" id="ais-history-search" class="ais-input ais-history-search"
+            data-i18n-placeholder="aisHistorySearchPlaceholder" placeholder="Filter history…" autocomplete="off" />
         </div>
         <div class="ais-sidebar-body" id="ais-history-list"></div>
       </section>
@@ -166,7 +192,8 @@
                 <select id="ais-sys-scope-select" class="ais-select">
                   <option value="global" data-i18n="aisScopeGlobal">Global Default (All Tools)</option>
                   <option value="board" data-i18n="aisScopeBoardOverride">Board Override</option>
-                  <option value="document-editor" data-i18n="aisScopeDocEditorOverride">Document Editor Override</option>
+                  <option value="document-editor" data-i18n="aisScopeDocEditorOverride">Document Editor Override
+                  </option>
                 </select>
               </div>
               <div style="display:flex;align-items:center;gap:6px;">
@@ -180,7 +207,9 @@
                 </button>
               </div>
             </div>
-            <textarea id="ais-sys-prompt-input" class="ais-textarea" rows="3" data-i18n-placeholder="bcAiCustomiseSysPromptPlaceholder" placeholder="Optional instructions sent as the system prompt…"></textarea>
+            <textarea id="ais-sys-prompt-input" class="ais-textarea" rows="3"
+              data-i18n-placeholder="bcAiCustomiseSysPromptPlaceholder"
+              placeholder="Optional instructions sent as the system prompt…"></textarea>
           </div>
 
           <div class="ais-context-box" id="ais-context-box">
@@ -190,7 +219,8 @@
                 <span id="ais-ctx-source-badge" class="ais-ctx-source-badge" hidden></span>
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                <label class="ais-raw-html-toggle" data-i18n-help="aisRawHtmlHelp" title="Include raw HTML tags, scripts, and styles when loading .html files">
+                <label class="ais-raw-html-toggle" data-i18n-help="aisRawHtmlHelp"
+                  title="Include raw HTML tags, scripts, and styles when loading .html files">
                   <input type="checkbox" id="ais-raw-html-chk" />
                   <span data-i18n="aisRawHtmlLabel">Raw HTML</span>
                 </label>
@@ -202,21 +232,29 @@
                   <img src="../assets/icons/upload.svg" style="width:12px;height:12px;" alt="" />
                   <span data-i18n="aisCtxDropFileBtn">File…</span>
                 </button>
-                <input type="file" id="ais-ctx-file-input" hidden accept=".txt,.md,.markdown,.html,.htm,.csv,.tsv,.json,.xml,.yaml,.yml,.pdf,.xlsx,.xls,.ods,.tex,.typ,.srt,.vtt,.log" />
-                <button type="button" id="ais-clear-ctx-btn" class="ais-mini-btn danger" data-i18n="boardAiClearBtn">Clear</button>
+                <input type="file" id="ais-ctx-file-input" hidden
+                  accept=".txt,.md,.markdown,.html,.htm,.csv,.tsv,.json,.xml,.yaml,.yml,.pdf,.xlsx,.xls,.ods,.tex,.typ,.srt,.vtt,.log" />
+                <button type="button" id="ais-clear-ctx-btn" class="ais-mini-btn danger"
+                  data-i18n="boardAiClearBtn">Clear</button>
               </div>
             </div>
-            <textarea id="ais-context-input" class="ais-textarea" rows="3" data-i18n-placeholder="aisContextPlaceholder" placeholder="Optional reference text, word(s), or excerpt…"></textarea>
+            <textarea id="ais-context-input" class="ais-textarea" rows="3" data-i18n-placeholder="aisContextPlaceholder"
+              placeholder="Optional reference text, word(s), or excerpt…"></textarea>
           </div>
 
           <div id="ais-warn-banner-host"></div>
           <div class="ais-prompt-pills-bar" id="ais-prompt-pills-bar"></div>
           <div class="ais-pills-editor" id="ais-pills-editor">
             <div class="ais-row" style="flex-wrap:nowrap;">
-              <input type="text" id="ais-pill-label-input" class="ais-input ais-pill-input-sm" data-i18n-placeholder="aisPillLabelPlaceholder" placeholder="Pill label (e.g. No markdown)" style="flex:0 0 160px;" />
-              <input type="text" id="ais-pill-text-input" class="ais-input ais-pill-input-sm" data-i18n-placeholder="aisPillTextPlaceholder" placeholder="Text to add to prompt…" style="flex:1;" />
-              <button type="button" id="ais-pill-save-btn" class="ais-btn ais-btn-sm ais-btn-green" data-i18n="aisSaveBtn">Save</button>
-              <button type="button" id="ais-pill-reset-btn" class="ais-mini-btn" data-i18n-help="aisPillResetTitle" title="Reset defaults">
+              <input type="text" id="ais-pill-label-input" class="ais-input ais-pill-input-sm"
+                data-i18n-placeholder="aisPillLabelPlaceholder" placeholder="Pill label (e.g. No markdown)"
+                style="flex:0 0 160px;" />
+              <input type="text" id="ais-pill-text-input" class="ais-input ais-pill-input-sm"
+                data-i18n-placeholder="aisPillTextPlaceholder" placeholder="Text to add to prompt…" style="flex:1;" />
+              <button type="button" id="ais-pill-save-btn" class="ais-btn ais-btn-sm ais-btn-green"
+                data-i18n="aisSaveBtn">Save</button>
+              <button type="button" id="ais-pill-reset-btn" class="ais-mini-btn" data-i18n-help="aisPillResetTitle"
+                title="Reset defaults">
                 <img src="../assets/icons/refresh.svg" width="11" height="11" alt="" />
               </button>
               <button type="button" id="ais-pill-cancel-btn" class="ais-mini-btn" aria-label="Close">
@@ -227,8 +265,11 @@
           </div>
 
           <div class="ais-prompt-input-wrap">
-            <div id="ais-question-input" class="ais-textarea ais-rich-input" contenteditable="true" role="textbox" aria-multiline="true" data-i18n-placeholder="aisPromptPlaceholder" data-placeholder="Type your prompt or pick a preset on the left…"></div>
-            <button type="button" id="ais-mic-btn" class="ais-mic-btn" data-i18n-help="aisMicDictateTitle" data-hover-help="Dictate prompt (Microphone)" aria-pressed="false" aria-label="Dictate prompt">
+            <div id="ais-question-input" class="ais-textarea ais-rich-input" contenteditable="true" role="textbox"
+              aria-multiline="true" data-i18n-placeholder="aisPromptPlaceholder"
+              data-placeholder="Type your prompt or pick a preset on the left…"></div>
+            <button type="button" id="ais-mic-btn" class="ais-mic-btn" data-i18n-help="aisMicDictateTitle"
+              data-hover-help="Dictate prompt (Microphone)" aria-pressed="false" aria-label="Dictate prompt">
               <img src="../assets/icons/mic.svg" width="16" height="16" alt="" />
             </button>
           </div>
@@ -245,26 +286,34 @@
                 <option value="balanced" selected data-i18n="boardAiVarBalanced">Balanced</option>
                 <option value="creative" data-i18n="boardAiVarCreative">Creative</option>
               </select>
-              <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.76rem;font-weight:700;cursor:pointer;">
+              <label
+                style="display:inline-flex;align-items:center;gap:4px;font-size:0.76rem;font-weight:700;cursor:pointer;">
                 <input type="checkbox" id="ais-word-limit-chk" style="accent-color:#6abf8e;" />
                 <span data-i18n="boardAiWordLimitPrefix">Max</span>
-                <input type="number" id="ais-word-limit-num" min="5" max="500" step="5" value="60" style="width:52px;padding:2px 4px;border:1.5px solid #333;border-radius:4px;font:inherit;font-size:0.74rem;font-weight:700;text-align:center;" />
+                <input type="number" id="ais-word-limit-num" min="5" max="500" step="5" value="60"
+                  style="width:52px;padding:2px 4px;border:1.5px solid #333;border-radius:4px;font:inherit;font-size:0.74rem;font-weight:700;text-align:center;" />
                 <span data-i18n="boardAiWordLimitSuffix">words</span>
               </label>
-              <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.76rem;font-weight:700;cursor:pointer;" title="Allow thinking/reasoning models to output step-by-step reasoning before the answer">
+              <label
+                style="display:inline-flex;align-items:center;gap:4px;font-size:0.76rem;font-weight:700;cursor:pointer;"
+                title="Allow thinking/reasoning models to output step-by-step reasoning before the answer">
                 <input type="checkbox" id="ais-reasoning-chk" style="accent-color:#5b8fcc;" />
                 <span data-i18n="aisReasoningLabel">Reasoning</span>
               </label>
-              <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.76rem;font-weight:700;cursor:pointer;" data-hover-help="Automatically read answers aloud as they stream">
+              <label
+                style="display:inline-flex;align-items:center;gap:4px;font-size:0.76rem;font-weight:700;cursor:pointer;"
+                data-hover-help="Automatically read answers aloud as they stream">
                 <input type="checkbox" id="ais-voice-mode-chk" style="accent-color:#e6953a;" />
                 <span data-i18n="aisVoiceModeLabel">Voice Mode</span>
               </label>
-              <button type="button" id="ais-add-ctx-btn" class="ais-mini-btn" data-i18n="aisAddContextBtn">+ Context</button>
+              <button type="button" id="ais-add-ctx-btn" class="ais-mini-btn" data-i18n="aisAddContextBtn">+
+                Context</button>
             </div>
             <div style="display:flex;align-items:center;gap:8px;">
               <span id="ais-gen-status" style="font-size:0.76rem;font-weight:600;color:#555;"></span>
               <button type="button" id="ais-stop-btn" class="ais-btn ais-btn-danger" style="display:none;">
-                <img src="../assets/icons/stop.svg" style="width:12px;height:12px;filter:brightness(0) invert(1);" alt="" />
+                <img src="../assets/icons/stop.svg" style="width:12px;height:12px;filter:brightness(0) invert(1);"
+                  alt="" />
                 <span data-i18n="boardAiStopBtn">Stop</span>
               </button>
               <button type="button" id="ais-run-btn" class="ais-btn ais-btn-primary">
@@ -292,12 +341,17 @@
           </div>
         </div>
         <div class="ais-answer-content" id="ais-answer-content" aria-live="polite">
-          <span class="ais-answer-placeholder" data-i18n="aisAnswerPlaceholder">Generated output will appear here once ready.</span>
+          <span class="ais-answer-placeholder" data-i18n="aisAnswerPlaceholder">Generated output will appear here once
+            ready.</span>
         </div>
         <div class="ais-word-count ais-output-word-count" id="ais-output-word-count" aria-live="polite">0 words</div>
         <div class="ais-followup-bar" id="ais-followup-bar" hidden>
-          <div id="ais-followup-input" class="ais-input ais-followup-input ais-rich-input ais-rich-input-single" contenteditable="true" role="textbox" aria-multiline="true" data-i18n-placeholder="aisFollowUpPlaceholder" data-placeholder="Ask a follow-up question..."></div>
-          <button type="button" id="ais-followup-mic-btn" class="ais-mic-btn ais-mic-btn-sm" data-i18n-help="aisMicDictateTitle" data-hover-help="Dictate follow-up (Microphone)" aria-pressed="false" aria-label="Dictate follow-up">
+          <div id="ais-followup-input" class="ais-input ais-followup-input ais-rich-input ais-rich-input-single"
+            contenteditable="true" role="textbox" aria-multiline="true" data-i18n-placeholder="aisFollowUpPlaceholder"
+            data-placeholder="Ask a follow-up question..."></div>
+          <button type="button" id="ais-followup-mic-btn" class="ais-mic-btn ais-mic-btn-sm"
+            data-i18n-help="aisMicDictateTitle" data-hover-help="Dictate follow-up (Microphone)" aria-pressed="false"
+            aria-label="Dictate follow-up">
             <img src="../assets/icons/mic.svg" width="14" height="14" alt="" />
           </button>
           <button type="button" class="ais-btn ais-btn-primary ais-btn-sm" id="ais-followup-btn">
@@ -327,7 +381,8 @@
               <img src="../assets/icons/pause.svg" style="width:12px;height:12px;" alt="" />
               <span data-i18n="aisTtsPauseBtn">Pause</span>
             </button>
-            <button type="button" id="ais-tts-rate-btn" class="ais-mini-btn" data-hover-help="Cycle speech playback speed">1x</button>
+            <button type="button" id="ais-tts-rate-btn" class="ais-mini-btn"
+              data-hover-help="Cycle speech playback speed">1x</button>
           </div>
           <div class="ais-dest-actions">
             <button type="button" id="ais-send-board-btn" class="ais-btn ais-btn-sm ais-btn-primary" disabled>
@@ -343,7 +398,8 @@
               <span data-i18n="aisInsertDocBtn">Insert in Doc Editor</span>
             </button>
             <button type="button" id="ais-export-btn" class="ais-btn ais-btn-sm ais-btn-blue" disabled>
-              <img src="../assets/icons/export.svg" style="width:12px;height:12px;filter:brightness(0) invert(1);" alt="" />
+              <img src="../assets/icons/export.svg" style="width:12px;height:12px;filter:brightness(0) invert(1);"
+                alt="" />
               <span data-i18n="aisExportBtn">Export</span>
             </button>
           </div>
@@ -389,7 +445,8 @@
             <div class="ais-tr-lang-pills" id="ais-tr-source-pills"></div>
             <select id="ais-tr-source-lang" class="ais-select ais-tr-lang-select" aria-label="Source language"></select>
           </div>
-          <textarea id="ais-tr-source-input" class="ais-tr-textarea" data-i18n-placeholder="trPlaceholder" placeholder="Type or paste text to translate…"></textarea>
+          <textarea id="ais-tr-source-input" class="ais-tr-textarea" data-i18n-placeholder="trPlaceholder"
+            placeholder="Type or paste text to translate…"></textarea>
           <div class="ais-tr-pane-foot">
             <div class="ais-tr-foot-meta">
               <span id="ais-tr-source-count" class="ais-tr-count">0 words · 0 chars</span>
@@ -397,18 +454,22 @@
                 <img src="../assets/icons/copy.svg" width="12" height="12" alt="" />
                 <span data-i18n="trPasteBtn">Paste</span>
               </button>
-              <button type="button" id="ais-tr-source-speak-btn" class="ais-btn ais-btn-sm" data-i18n-help="ttsReadAloudBtn" title="Read aloud">
+              <button type="button" id="ais-tr-source-speak-btn" class="ais-btn ais-btn-sm"
+                data-i18n-help="ttsReadAloudBtn" title="Read aloud">
                 <img src="../assets/icons/volume.svg" width="12" height="12" alt="" />
                 <span data-i18n="ttsReadAloudBtn">Read aloud</span>
               </button>
             </div>
             <div class="ais-tr-foot-actions">
-              <button type="button" id="ais-tr-run-btn" class="ais-btn ais-btn-primary ais-tr-cta-btn" title="Translate (Ctrl+Enter)">
+              <button type="button" id="ais-tr-run-btn" class="ais-btn ais-btn-primary ais-tr-cta-btn"
+                title="Translate (Ctrl+Enter)">
                 <span data-i18n="trTranslateBtn">Translate</span>
                 <img src="../assets/icons/arrow-right.svg" width="14" height="14" alt="" />
               </button>
-              <button type="button" id="ais-tr-stop-btn" class="ais-btn ais-btn-danger ais-tr-cta-btn" style="display:none;">
-                <img src="../assets/icons/stop.svg" width="12" height="12" style="filter:brightness(0) invert(1);" alt="" />
+              <button type="button" id="ais-tr-stop-btn" class="ais-btn ais-btn-danger ais-tr-cta-btn"
+                style="display:none;">
+                <img src="../assets/icons/stop.svg" width="12" height="12" style="filter:brightness(0) invert(1);"
+                  alt="" />
                 <span data-i18n="boardAiStopBtn">Stop</span>
               </button>
             </div>
@@ -417,7 +478,8 @@
 
         <!-- Center Swap -->
         <div class="ais-tr-swap-col">
-          <button type="button" id="ais-tr-swap-btn" class="ais-tr-swap-btn" data-i18n-help="trSwapLangs" title="Swap languages" aria-label="Swap languages">
+          <button type="button" id="ais-tr-swap-btn" class="ais-tr-swap-btn" data-i18n-help="trSwapLangs"
+            title="Swap languages" aria-label="Swap languages">
             <img src="../assets/icons/swap.svg" width="16" height="16" alt="" />
           </button>
         </div>
@@ -428,11 +490,14 @@
             <div class="ais-tr-lang-pills" id="ais-tr-target-pills"></div>
             <select id="ais-tr-target-lang" class="ais-select ais-tr-lang-select" aria-label="Target language"></select>
           </div>
-          <div id="ais-tr-target-output" class="ais-tr-output" contenteditable="true" role="textbox" aria-multiline="true" data-i18n-placeholder="trOutputPlaceholder" data-placeholder="Translation will appear here…"></div>
+          <div id="ais-tr-target-output" class="ais-tr-output" contenteditable="true" role="textbox"
+            aria-multiline="true" data-i18n-placeholder="trOutputPlaceholder"
+            data-placeholder="Translation will appear here…"></div>
           <div class="ais-tr-pane-foot">
             <span id="ais-tr-status" class="ais-tr-status" aria-live="polite"></span>
             <div class="ais-tr-foot-actions">
-              <button type="button" id="ais-tr-target-speak-btn" class="ais-btn ais-btn-sm" disabled data-i18n-help="ttsReadAloudBtn" title="Read aloud">
+              <button type="button" id="ais-tr-target-speak-btn" class="ais-btn ais-btn-sm" disabled
+                data-i18n-help="ttsReadAloudBtn" title="Read aloud">
                 <img src="../assets/icons/volume.svg" width="12" height="12" alt="" />
                 <span data-i18n="ttsReadAloudBtn">Read aloud</span>
               </button>
@@ -467,7 +532,8 @@
             <span data-i18n="aisInsertDocBtn">Insert in Doc Editor</span>
           </button>
           <button type="button" id="ais-tr-export-btn" class="ais-btn ais-btn-sm ais-btn-blue" disabled>
-            <img src="../assets/icons/export.svg" width="12" height="12" style="filter:brightness(0) invert(1);" alt="" />
+            <img src="../assets/icons/export.svg" width="12" height="12" style="filter:brightness(0) invert(1);"
+              alt="" />
             <span data-i18n="aisExportBtn">Export</span>
           </button>
         </div>
@@ -505,4 +571,5 @@
   <script src="../js/pages/ai-studio.js"></script>
   <script src="../js/pages/ai-studio-events.js"></script>
 </body>
+
 </html>

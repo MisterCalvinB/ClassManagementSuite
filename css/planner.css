@@ -1965,6 +1965,11 @@ body {
   background: #ede9fe;
 }
 
+#planner-add-entry-menu-btn {
+  align-items: center;
+  gap: 6px;
+}
+
 /* ── Modals ── */
 .modal-overlay {
   position: fixed;

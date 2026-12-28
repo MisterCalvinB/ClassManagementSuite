@@ -2940,7 +2940,7 @@
 
     window.Tutorial.start(steps, {
       next: t('tourNext', 'Next →'),
-      prev: t('tourPrev', '← Back'),
+      prev: t('tourPrev', 'Back'),
       skip: t('tourSkip', 'Skip'),
       done: t('tourDone', 'Done ✓')
     });

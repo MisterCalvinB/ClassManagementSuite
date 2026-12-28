@@ -9,6 +9,7 @@
   <title>Grade Sheet</title>
   <link rel="stylesheet" href="../modules/lexend/lexend.css">
   <link rel="stylesheet" href="../css/neo-ui.css">
+  <link rel="stylesheet" href="../css/side-panel.css">
   <link rel="stylesheet" href="../css/menus.css">
   <script src="../electron-bridge.js"></script>
   <script src="../js/shared/i18n.js"></script>
@@ -170,10 +171,11 @@
 </head>
 
 <body data-neo-hover-all="1">
-  <nav id="app-nav"
-    style="display:flex;align-items:center;gap:10px;background:#111;padding:8px 16px;border-radius:6px;margin-bottom:16px;flex-wrap:wrap;box-sizing:border-box;">
-    <span class="nav-brand"
-      style="color:#fff;font-weight:900;font-size:1rem;letter-spacing:1px;margin-right:10px;text-transform:uppercase;"></span>
+  <nav id="app-nav" class="nav-dense">
+    <span class="nav-brand" data-i18n-help="gsSubtitle" data-hover-help="Choose a class to open its term and year summary.">
+      <img src="../assets/icons/grade-sheet.svg" alt="" />
+      <span data-i18n="gsTitle">Grade Sheet</span>
+    </span>
     <div id="gs-section-tabs" class="gs-nav-tabs">
       <button id="gs-tab-classes" class="gs-nav-tab active" type="button" data-i18n-help="hhGsTabOverview"
         data-hover-help="View all **class grade sheets** and quick-access test overview.">
@@ -261,13 +263,6 @@
   </nav>
   <div class="app">
     <section id="screen-classes" class="screen panel">
-      <div class="topbar">
-        <div class="title-wrap">
-          <h1 data-i18n="gsTitle">Grade Sheet</h1>
-          <div class="subtitle" data-i18n="gsSubtitle">Choose a class to open its semester and year summary.</div>
-        </div>
-      </div>
-
       <div id="classes-grid" class="classes-grid"></div>
       <div id="all-tests-panel" class="all-tests-panel hidden"></div>
       <div id="all-tests-stats-panel" class="all-tests-stats-panel hidden"></div>
@@ -292,7 +287,7 @@
           <button id="btn-gs-class-links" class="btn" data-ev-3="1" data-hover-help-accent="blue"
             data-hover-help="View and edit {blue:**links**} and **tags** for this class"
             style="font-weight:900;letter-spacing:0.5px;"><img src="../assets/icons/links.svg" class="btn-icon" alt=""
-              style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" />[0]</button>
+              style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" />0</button>
           <button id="btn-open-competence-portfolio" class="btn" data-ev-4="1"
             data-hover-help="Open Competence Portfolio" data-i18n-help="geBtnCompetencePortfolio"><img
               src="../assets/icons/competence-portfolio.svg" class="btn-icon" alt="" /> <span
@@ -538,7 +533,7 @@
           <button id="btn-gs-test-links" class="btn" data-ev-7="1" data-hover-help-accent="blue"
             data-hover-help="View and attach {blue:**files**}, **links**, and **tags** for this test"
             style="font-weight:900;letter-spacing:0.5px;"><img src="../assets/icons/links.svg" class="btn-icon" alt=""
-              style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" />[0]</button>
+              style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;" />0</button>
           <button id="btn-criteria-ref" class="btn" data-i18n="gsBtnCriteriaRef" data-i18n-help="hhGsCriteriaRef"
             data-hover-help="Open the reusable **criteria rubric reference** for quick grading."><img
               src="../assets/icons/book.svg" class="btn-icon" alt="" /> Criteria Reference</button>
@@ -1883,7 +1878,7 @@
             data-hover-help="View and edit {blue:**links**} and **tags** for this test"
             style="font-weight:900;letter-spacing:0.5px;font-size:0.75rem;padding:3px 8px;"><img
               src="../assets/icons/links.svg" class="btn-icon" alt=""
-              style="width:12px;height:12px;vertical-align:-2px;margin-right:4px;" />[LINKS: 0]</button>
+              style="width:12px;height:12px;vertical-align:-2px;margin-right:4px;" />Links: 0</button>
           <button type="button" class="btn" data-ev-16="1" style="font-size:0.78rem;padding:3px 10px;"
             data-i18n="tourBtnLabel"><img src="../assets/icons/play.svg" class="btn-icon" alt="" /> Tour</button>
           <button id="topt-close-top" type="button" class="btn" style="padding:2px 8px;font-size:1rem;line-height:1;"
@@ -3642,6 +3637,8 @@
   <script src="../js/shared/wysiwyg/wysiwyg-toolbar.js"></script>
   <script src="../js/shared/wysiwyg/wysiwyg-core.js"></script>
   <script src="../js/grade-sheet/gs-ai-report.js"></script>
+  <script src="../js/shared/side-panel.js"></script>
+  <script src="../js/grade-sheet/gs-side-panels.js"></script>
   <script src="../js/pages/grade-sheet.js"></script>
   <!-- Credits Modal -->
   <div id="credits-overlay" data-ev-25="1"

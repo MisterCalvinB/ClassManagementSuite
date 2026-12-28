@@ -828,6 +828,9 @@ function resolveBadgeData(badge) {
 function getPtNameDisplayMode() {
     const saved = localStorage.getItem('cmt-pt-name-display');
     if (saved && ['full', 'first', 'last', 'custom'].includes(saved)) return saved;
+    if (window.StudentNameUtils && typeof StudentNameUtils.getDefaultNameDisplayMode === 'function') {
+        return StudentNameUtils.getDefaultNameDisplayMode('full');
+    }
     try {
         if (typeof CLASS_MANAGEMENT_CONFIG !== 'undefined' && CLASS_MANAGEMENT_CONFIG?.nameDisplayMode) {
             return CLASS_MANAGEMENT_CONFIG.nameDisplayMode;

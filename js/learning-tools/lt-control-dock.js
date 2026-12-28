@@ -160,9 +160,7 @@ function ltUpdateControlDock() {
   // --- Team & Points Segment ---
   const hasTeams = Array.isArray(teams) && teams.length > 0;
   const teamSeg = document.getElementById('lt-dock-team-seg');
-  const sepTeam = document.getElementById('lt-dock-sep-team');
   if (teamSeg) teamSeg.style.display = hasTeams ? 'inline-flex' : 'none';
-  if (sepTeam) sepTeam.style.display = hasTeams ? 'block' : 'none';
 
   if (hasTeams) {
     const activeTm = teams[currentTeamIdx] || teams[0];

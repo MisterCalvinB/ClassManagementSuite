@@ -1064,10 +1064,10 @@ async function tcUpdateTestLinksBadge() {
   try {
     var links = await LinksService.getLinksFor(urn);
     var tags = await LinksService.getTagsFor(urn);
-    var tagPart = tags.length ? (' | TAGS: ' + tags.length) : '';
-    btn.innerHTML = iconHtml + '[' + links.length + tagPart + ']';
+    var tagPart = tags.length ? (' | Tags: ' + tags.length) : '';
+    btn.innerHTML = iconHtml + links.length + tagPart;
   } catch (_) {
-    btn.innerHTML = iconHtml + '[0]';
+    btn.innerHTML = iconHtml + '0';
   }
 }
 window.tcUpdateTestLinksBadge = tcUpdateTestLinksBadge;

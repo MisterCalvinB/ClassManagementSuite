@@ -986,7 +986,7 @@
                     if (boardBtn) {
                         if (phase.boardFile) {
                             boardBtn.style.display = 'inline-flex';
-                            if (boardText) boardText.textContent = '[BOARD: ' + phase.boardFile.replace(/\.(js|json)$/i, '') + ']';
+                            if (boardText) boardText.textContent = 'Board: ' + phase.boardFile.replace(/\.(js|json)$/i, '');
                             boardBtn.title = 'Open Board session: ' + phase.boardFile + (phase.boardNodeId ? (' (Focus: ' + phase.boardNodeId + ')') : '');
                             boardBtn.onclick = function () {
                                 var bQuery = { file: phase.boardFile };

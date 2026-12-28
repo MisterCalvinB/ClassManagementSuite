@@ -10,22 +10,7 @@
   <link rel="stylesheet" href="../css/menus.css">
   <link rel="stylesheet" href="../css/tag-link-modal.css">
   <script src="../electron-bridge.js"></script>
-  <script src="../js/shared/student-name-utils.js"></script>
   <script src="../js/shared/i18n.js"></script>
-  <script src="../js/shared/pins.js"></script>
-  <script src="../js/shared/dialogs.js"></script>
-  <script src="../js/shared/links-service.js"></script>
-  <script src="../js/shared/tag-link-modal.js"></script>
-  <script src="../js/shared/link-wizard.js"></script>
-  <script src="../js/shared/tts-service.js"></script>
-  <script src="../js/shared/tts-mini-player.js"></script>
-  <script src="../js/shared/export-lang-service.js"></script>
-  <script src="../js/shared/export-styles-service.js"></script>
-  <script src="../js/shared/color-picker.js"></script>
-  <script src="../js/shared/shortcuts-modal.js"></script>
-  <script src="../js/shared/menus.js"></script>
-  <script src="../js/shared/tutorial.js"></script>
-  <script src="../modules/xlsx.min.js"></script>
   <script>
   (function () {
     function injectScript(source, name) {
@@ -149,7 +134,6 @@
   <!-- ── Plans sidebar ── -->
   <div id="plans-sidebar">
     <div id="sidebar-header">
-      <select id="group-sel" data-ev-3="1"></select>
       <select id="cp-half-sel" style="display:none;" data-ev-4="1">
         <option value="" data-i18n="cpHalfAll">— All —</option>
         <option value="A">½ A</option>
@@ -320,6 +304,21 @@
 
 <div id="cp-toast"></div>
 
+<script src="../js/shared/student-name-utils.js"></script>
+<script src="../js/shared/pins.js"></script>
+<script src="../js/shared/dialogs.js"></script>
+<script src="../js/shared/links-service.js"></script>
+<script src="../js/shared/tag-link-modal.js"></script>
+<script src="../js/shared/link-wizard.js"></script>
+<script src="../js/shared/tts-service.js"></script>
+<script src="../js/shared/tts-mini-player.js"></script>
+<script src="../js/shared/export-lang-service.js"></script>
+<script src="../js/shared/export-styles-service.js"></script>
+<script src="../js/shared/color-picker.js"></script>
+<script src="../js/shared/shortcuts-modal.js"></script>
+<script src="../js/shared/menus.js"></script>
+<script src="../js/shared/tutorial.js"></script>
+<script src="../modules/xlsx.min.js"></script>
 <script>
 'use strict';
 
@@ -341,7 +340,7 @@ function startCpTutorial() {
   if (typeof Tutorial === 'undefined' || typeof Tutorial.start !== 'function') return;
   const steps = [
     { selector: '#plans-sidebar',  title: t('tutCp1Title'), text: t('tutCp1Text') },
-    { selector: '#group-sel',      title: t('tutCp2Title'), text: t('tutCp2Text') },
+    { selector: '#plans-list',     title: t('tutCp2Title'), text: t('tutCp2Text') },
     { selector: '#new-plan-btn',   title: t('tutCp3Title'), text: t('tutCp3Text') },
     { selector: '#editor-panel',   title: t('tutCp4Title'), text: t('tutCp4Text') }
   ].filter(function (s) {
@@ -425,22 +424,22 @@ document.addEventListener('DOMContentLoaded', async function () {
   const planId = params.get('planId');
   if (classId) {
     let targetClass = classId;
-    const sel = document.getElementById('group-sel');
-    if (sel) {
-      const options = Array.from(sel.options).map(o => o.value);
-      if (!options.includes(targetClass)) {
+    const groups = mergeGroupKeys();
+    if (groups.length) {
+      if (!groups.includes(targetClass)) {
         const meta = (typeof CLASS_GROUPS_DATA !== 'undefined' && CLASS_GROUPS_DATA && CLASS_GROUPS_DATA.classGroupsMeta)
           ? CLASS_GROUPS_DATA.classGroupsMeta
           : ((typeof CLASS_GROUPS_META !== 'undefined' && CLASS_GROUPS_META) ? CLASS_GROUPS_META : {});
-        const found = options.find(opt => opt === classId || meta[opt]?.id === classId || meta[opt]?.name === classId);
+        const found = groups.find(opt => opt === classId || meta[opt]?.id === classId || meta[opt]?.name === classId);
         if (found) targetClass = found;
       }
-      sel.value = targetClass;
-      onGroupChange(targetClass);
-      const plans = classPlans[targetClass] || [];
-      const plan = planId ? plans.find(p => p.id === planId) : (plans.find(p => p.isActive) || plans[0]);
-      if (plan) {
-        openEditor(plan);
+      if (groups.includes(targetClass)) {
+        onGroupChange(targetClass);
+        const plans = classPlans[targetClass] || [];
+        const plan = planId ? plans.find(p => p.id === planId) : (plans.find(p => p.isActive) || plans[0]);
+        if (plan) {
+          openEditor(plan);
+        }
       }
     }
   }
@@ -670,20 +669,15 @@ function updateOrphanDeleteBtn() {
 }
 
 function renderGroupSelector() {
-  const sel = document.getElementById('group-sel');
   const groups = mergeGroupKeys();
   if (!groups.length) {
-    sel.innerHTML = '<option value="">' + t('cpNoGroups') + '</option>';
+    selectedGroup = '';
     updateOrphanDeleteBtn();
     return;
   }
-  sel.innerHTML = groups.map(function (g) {
-    const name = cpGroupDisplayName(g);
-    const label = isOrphanedGroup(g) ? '[Orphaned] ' + name : name;
-    return '<option value="' + esc(g) + '">' + esc(label) + '</option>';
-  }).join('');
-  selectedGroup = groups[0];
-  sel.value = selectedGroup;
+  if (!selectedGroup || !groups.includes(selectedGroup)) {
+    selectedGroup = groups[0];
+  }
   updateOrphanDeleteBtn();
 }
 
@@ -763,11 +757,8 @@ function deleteOrphanedGroup() {
     delete classPlans[group];
     renderGroupSelector();
     const groups = mergeGroupKeys();
-    if (groups.length) {
-      selectedGroup = groups[0];
-      document.getElementById('group-sel').value = selectedGroup;
-      updateOrphanDeleteBtn();
-    }
+    selectedGroup = groups.length ? groups[0] : '';
+    updateOrphanDeleteBtn();
     renderPlansList();
     showEmptyState();
     try {
@@ -782,52 +773,146 @@ function deleteOrphanedGroup() {
   });
 }
 
-// ── Plans list ────────────────────────────────────────────────────────────────
+// ── Plans list (all classes in icon grid format) ──────────────────────────────
+function _cpLayoutIconSrc(layoutType) {
+  if (layoutType === 'ushape') return '../assets/icons/layout.svg';
+  if (layoutType === 'pods') return '../assets/icons/groups.svg';
+  return '../assets/icons/grid.svg';
+}
+
+function _cpBindPlansListEvents(list) {
+  if (list._cpCardDelegated) return;
+  list._cpCardDelegated = true;
+  list.addEventListener('click', function (e) {
+    var actionBtn = e.target.closest('button[data-plan-action]');
+    if (actionBtn) {
+      e.stopPropagation();
+      var g = actionBtn.getAttribute('data-group');
+      var pid = actionBtn.getAttribute('data-plan-id');
+      var act = actionBtn.getAttribute('data-plan-action');
+      if (g && g !== selectedGroup) {
+        selectedGroup = g;
+        selectedHalf = '';
+        _cpUpdateHalfSel(g);
+        updateOrphanDeleteBtn();
+      }
+      if (act === 'edit') editPlanById(pid);
+      else if (act === 'active') setActivePlan(pid);
+      else if (act === 'print') printPlanById(pid);
+      else if (act === 'delete') deletePlanById(pid);
+      else if (act === 'new') openNewPlanConfig();
+      return;
+    }
+
+    var card = e.target.closest('.plan-icon-card[data-plan-id]');
+    if (card) {
+      var cg = card.getAttribute('data-group');
+      var cid = card.getAttribute('data-plan-id');
+      if (cg && cg !== selectedGroup) {
+        selectedGroup = cg;
+        selectedHalf = '';
+        _cpUpdateHalfSel(cg);
+        updateOrphanDeleteBtn();
+      }
+      var plan = (classPlans[cg] || []).find(function (p) { return p.id === cid; });
+      if (plan) openEditor(plan);
+      return;
+    }
+
+    var header = e.target.closest('.cp-class-header[data-group]');
+    if (header) {
+      var hg = header.getAttribute('data-group');
+      if (hg && hg !== selectedGroup) {
+        onGroupChange(hg);
+      }
+    }
+  });
+}
+
 function renderPlansList() {
   const list = document.getElementById('plans-list');
-  const plans = classPlans[selectedGroup] || [];
-  if (!plans.length) {
-    list.innerHTML = '<div style="color:#bbb;font-size:.8rem;padding:6px 2px;">' + t('cpNoPlans') + '</div>';
+  if (!list) return;
+  _cpBindPlansListEvents(list);
+
+  const groups = mergeGroupKeys();
+  if (!groups.length) {
+    list.innerHTML = '<div style="color:#888;font-size:.8rem;padding:8px 4px;text-align:center;">' + t('cpNoGroups') + '</div>';
     return;
   }
-  list.innerHTML = '';
-  plans.forEach(function (plan) {
-    const card = document.createElement('div');
-    card.className = 'plan-card' + (selectedPlan && selectedPlan.id === plan.id ? ' selected' : '');
-    const dim = dimLabel(plan);
-    const slots = cpGetPlanSlots(plan);
-    const slotStr = slots.map(cpSlotLabel).filter(Boolean).join(', ');
-    const meta = [dim, plan.roomNumber ? 'Room ' + plan.roomNumber : '', slotStr].filter(Boolean).join('  ·  ');
-    card.innerHTML =
-      '<div class="plan-card-name">' + esc(plan.name) + '</div>' +
-      (meta ? '<div class="plan-card-meta">' + esc(meta) + '</div>' : '') +
-      '<div class="plan-card-badges">' +
-        (plan.isActive ? '<span class="badge-active">' + t('cpBadgeActive') + '</span>' : '') +
-        (plan.isTemporary ? '<span class="badge-temp">' + t('cpBadgeTemp') + '</span>' : '') +
+
+  if (!selectedGroup || !groups.includes(selectedGroup)) {
+    selectedGroup = groups[0];
+    updateOrphanDeleteBtn();
+  }
+
+  const frag = document.createDocumentFragment();
+  groups.forEach(function (group) {
+    const plans = classPlans[group] || [];
+    const orphaned = isOrphanedGroup(group);
+    const section = document.createElement('div');
+    section.className = 'cp-class-group' + (group === selectedGroup ? ' active-group' : '');
+    section.setAttribute('data-group', group);
+
+    const header = document.createElement('div');
+    header.className = 'cp-class-header';
+    header.setAttribute('data-group', group);
+    header.innerHTML =
+      '<div class="cp-class-header-left">' +
+        '<img src="../assets/icons/groups.svg" class="btn-icon" alt="" />' +
+        '<span class="cp-class-title" title="' + esc(cpGroupDisplayName(group)) + '">' + esc(cpGroupDisplayName(group)) + '</span>' +
+        (orphaned ? '<span class="cp-orphan-tag">Orphan</span>' : '') +
       '</div>' +
-      '<div class="plan-card-actions">' +
-        '<button class="pca-btn" data-plan-action="edit" data-plan-id="' + esc(plan.id) + '">' + t('cpBtnCardSettings') + '</button>' +
-        (!plan.isActive ? '<button class="pca-btn" data-plan-action="active" data-plan-id="' + esc(plan.id) + '">' + t('cpBtnSetActive') + '</button>' : '') +
-        '<button class="pca-btn" data-plan-action="print" data-plan-id="' + esc(plan.id) + '" title="' + esc(t('cpPrint')) + '"><img src="../assets/icons/printer.svg" class="btn-icon" alt="Print" style="width:13px;height:13px;" /></button>' +
-        '<button class="pca-btn danger" data-plan-action="delete" data-plan-id="' + esc(plan.id) + '" title="Delete"><img src="../assets/icons/close.svg" class="btn-icon" alt="Delete" style="width:12px;height:12px;" /></button>' +
-      '</div>';
-    if (!list._cpCardDelegated) {
-      list._cpCardDelegated = true;
-      list.addEventListener('click', function (e) {
-        var btn = e.target.closest('button[data-plan-action]');
-        if (!btn) return;
-        e.stopPropagation();
-        var pid = btn.getAttribute('data-plan-id');
-        var act = btn.getAttribute('data-plan-action');
-        if (act === 'edit') editPlanById(pid);
-        else if (act === 'active') setActivePlan(pid);
-        else if (act === 'print') printPlanById(pid);
-        else if (act === 'delete') deletePlanById(pid);
+      '<span class="cp-class-count">' + plans.length + '</span>';
+    section.appendChild(header);
+
+    const grid = document.createElement('div');
+    grid.className = 'cp-plan-icon-grid';
+
+    if (!plans.length) {
+      grid.innerHTML =
+        '<button type="button" class="plan-icon-empty" data-plan-action="new" data-group="' + esc(group) + '">' +
+          '<img src="../assets/icons/plus.svg" class="btn-icon" alt="" />' +
+          '<span>' + esc(t('cpNoPlans')) + '</span>' +
+        '</button>';
+    } else {
+      plans.forEach(function (plan) {
+        const card = document.createElement('div');
+        const isSelected = selectedPlan && selectedPlan.id === plan.id && group === selectedGroup;
+        card.className = 'plan-icon-card' + (isSelected ? ' selected' : '');
+        card.setAttribute('data-group', group);
+        card.setAttribute('data-plan-id', plan.id);
+        const dim = dimLabel(plan);
+        const meta = [dim, plan.roomNumber ? plan.roomNumber : ''].filter(Boolean).join(' · ');
+        const gAttr = esc(group);
+        const pAttr = esc(plan.id);
+        card.innerHTML =
+          '<div class="plan-icon-thumb">' +
+            '<img src="' + _cpLayoutIconSrc(plan.layoutType) + '" alt="" />' +
+          '</div>' +
+          '<div class="plan-icon-name" title="' + esc(plan.name) + '">' + esc(plan.name) + '</div>' +
+          (meta ? '<div class="plan-icon-meta" title="' + esc(meta) + '">' + esc(meta) + '</div>' : '') +
+          ((plan.isActive || plan.isTemporary)
+            ? '<div class="plan-icon-badges">' +
+                (plan.isActive ? '<span class="badge-active">' + t('cpBadgeActive') + '</span>' : '') +
+                (plan.isTemporary ? '<span class="badge-temp">' + t('cpBadgeTemp') + '</span>' : '') +
+              '</div>'
+            : '') +
+          '<div class="plan-icon-actions">' +
+            '<button type="button" class="pca-btn" data-plan-action="edit" data-group="' + gAttr + '" data-plan-id="' + pAttr + '" title="' + esc(t('cpBtnCardSettings')) + '"><img src="../assets/icons/settings.svg" class="btn-icon" alt="" /></button>' +
+            (!plan.isActive ? '<button type="button" class="pca-btn" data-plan-action="active" data-group="' + gAttr + '" data-plan-id="' + pAttr + '" title="' + esc(t('cpBtnSetActive')) + '"><img src="../assets/icons/check.svg" class="btn-icon" alt="" /></button>' : '') +
+            '<button type="button" class="pca-btn" data-plan-action="print" data-group="' + gAttr + '" data-plan-id="' + pAttr + '" title="' + esc(t('cpPrint')) + '"><img src="../assets/icons/printer.svg" class="btn-icon" alt="" /></button>' +
+            '<button type="button" class="pca-btn danger" data-plan-action="delete" data-group="' + gAttr + '" data-plan-id="' + pAttr + '" title="' + esc(t('btnDelete') || 'Delete') + '"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /></button>' +
+          '</div>';
+        grid.appendChild(card);
       });
     }
-    card.addEventListener('click', function () { openEditor(plan); });
-    list.appendChild(card);
+
+    section.appendChild(grid);
+    frag.appendChild(section);
   });
+
+  list.innerHTML = '';
+  list.appendChild(frag);
 }
 
 function dimLabel(plan) {
@@ -1022,8 +1107,16 @@ function buildCell(seatId, studentName, plan) {
   return cell;
 }
 
+function getDefaultCpNameDisplayMode() {
+  if (window.StudentNameUtils && typeof StudentNameUtils.getDefaultNameDisplayMode === 'function') {
+    return StudentNameUtils.getDefaultNameDisplayMode('full');
+  }
+  return 'full';
+}
+
 function formatName(fullName, display) {
-  if (!display || display === 'full') return fullName;
+  display = display || getDefaultCpNameDisplayMode();
+  if (display === 'full') return fullName;
   const roster = (typeof STUDENTS_ROSTER !== 'undefined' && Array.isArray(STUDENTS_ROSTER))
     ? STUDENTS_ROSTER : [];
   const upper = String(fullName || '').trim().toUpperCase();
@@ -1348,7 +1441,7 @@ function openNewPlanConfig() {
   document.getElementById('cfg-room-rows').value = 2;
   document.getElementById('cfg-room-cols').value = 3;
   document.getElementById('cfg-room').value = '';
-  document.getElementById('cfg-name-display').value = 'full';
+  document.getElementById('cfg-name-display').value = getDefaultCpNameDisplayMode();
   document.getElementById('cfg-temp').checked = false;
   renderScheduleSlots([]);
   selectLayoutType('grid');
@@ -1381,7 +1474,7 @@ function editPlanById(planId) {
   document.getElementById('cfg-edit-id').value = plan.id;
   document.getElementById('cfg-name').value = plan.name;
   document.getElementById('cfg-room').value = plan.roomNumber || '';
-  document.getElementById('cfg-name-display').value = plan.nameDisplay || 'full';
+  document.getElementById('cfg-name-display').value = plan.nameDisplay || getDefaultCpNameDisplayMode();
   document.getElementById('cfg-temp').checked = !!plan.isTemporary;
   cpPopulatePlannerSlots(selectedGroup, cpGetPlanSlots(plan));
   renderScheduleSlots(plan.schedule || []);
@@ -1490,7 +1583,8 @@ function confirmPlanConfig() {
     applyLayoutDims(plan, lt, false);
     plans.push(plan);
     selectedGroup = group;
-    document.getElementById('group-sel').value = group;
+    _cpUpdateHalfSel(group);
+    updateOrphanDeleteBtn();
   }
 
   closeCfgModal();
@@ -2413,12 +2507,6 @@ function deleteSavedLayout() {
       if (!el) return;
       var handler = function (event) { startCpTutorial() };
       el.addEventListener('click', handler);
-    })();
-    (function () {
-      var el = document.querySelector('[data-ev-3]');
-      if (!el) return;
-      var handler = function (event) { onGroupChange(this.value) };
-      el.addEventListener('change', handler);
     })();
     (function () {
       var el = document.querySelector('[data-ev-4]');

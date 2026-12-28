@@ -6,7 +6,7 @@
   if (typeof module === 'object' && module.exports) module.exports = dict;
 })({
   "smLabelSemester": "Term",
-  "smBack": "← Launcher",
+  "smBack": "Launcher",
   "smTitle": "Schedule Maker",
   "smSubtitle": "Create and print oral exam schedules with concurrent preparation and examination timing.",
   "smSectionConfig": "Session Configuration",

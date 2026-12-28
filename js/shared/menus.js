@@ -121,8 +121,6 @@
       } catch (e) {}
     }
     if (!appTitle) return;
-    var el = document.querySelector('.nav-brand');
-    if (el && el.children.length === 0) el.textContent = appTitle;
     if (document.title && !document.title.startsWith(appTitle)) {
       document.title = appTitle + ': ' + document.title;
     }

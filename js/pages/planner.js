@@ -2804,18 +2804,55 @@
         el._plannerBoardMenuBound = true;
         el.addEventListener('contextmenu', function (event) {
           var target = event.target && event.target.closest ? event.target.closest('.entry-row[data-date], .at-cell[data-entry-id], .at-cell-empty[data-date], .month-entry-chip[data-date]') : null;
-          if (!target) return;
-          var entryId = target.getAttribute('data-entry-id') || '';
-          if (entryId) {
-            plannerShowBoardEntryMenu(event, entryId, null);
+          if (target) {
+            var entryId = target.getAttribute('data-entry-id') || '';
+            if (entryId) {
+              plannerShowBoardEntryMenu(event, entryId, null);
+              return;
+            }
+            plannerShowBoardEntryMenu(event, '', {
+              classId: target.getAttribute('data-classid') || '',
+              date: target.getAttribute('data-date') || '',
+              time: target.getAttribute('data-time') || '',
+              timeEnd: target.getAttribute('data-timeend') || ''
+            });
             return;
           }
-          plannerShowBoardEntryMenu(event, '', {
-            classId: target.getAttribute('data-classid') || '',
-            date: target.getAttribute('data-date') || '',
-            time: target.getAttribute('data-time') || '',
-            timeEnd: target.getAttribute('data-timeend') || ''
-          });
+          var lane = event.target && event.target.closest ? event.target.closest('.at-day-lane[data-date]') : null;
+          if (lane) {
+            var laneDate = lane.getAttribute('data-date') || '';
+            if (laneDate) {
+              var laneRect = lane.getBoundingClientRect();
+              var gridStartMin = parseInt(lane.getAttribute('data-grid-start'), 10);
+              if (isNaN(gridStartMin)) gridStartMin = 8 * 60;
+              var stepMin = parseInt(lane.getAttribute('data-step-min'), 10) || 60;
+              var rowH = parseFloat(lane.getAttribute('data-row-h')) || 60;
+              var offsetY = Math.max(0, Math.min(event.clientY - laneRect.top, laneRect.height || (rowH * 12)));
+              var rawMin = gridStartMin + (offsetY / rowH) * stepMin;
+              var snappedStart = Math.floor(rawMin / stepMin) * stepMin;
+              snappedStart = Math.max(0, Math.min(23 * 60, snappedStart));
+              var snappedEnd = Math.min(23 * 60 + 59, snappedStart + stepMin);
+              plannerShowBoardEntryMenu(event, '', {
+                classId: '',
+                date: laneDate,
+                time: plMinToHm(snappedStart),
+                timeEnd: plMinToHm(snappedEnd)
+              });
+            }
+            return;
+          }
+          var monthCell = event.target && event.target.closest ? event.target.closest('.month-cell[data-pl-date]') : null;
+          if (monthCell) {
+            var mDate = monthCell.getAttribute('data-pl-date') || '';
+            if (mDate) {
+              plannerShowBoardEntryMenu(event, '', {
+                classId: '',
+                date: mDate,
+                time: '',
+                timeEnd: ''
+              });
+            }
+          }
         });
       }
 
@@ -4263,9 +4300,9 @@
           var _lCount = (LinksService.getLinksForSync(_lUrn) || []).length;
           var _tCount = (LinksService.getTagsForSync(_lUrn) || []).length;
           if (_lCount > 0 || _tCount > 0) {
-            linksBtn.textContent = '[LINKS: ' + _lCount + ' · TAGS: ' + _tCount + ']';
+            linksBtn.textContent = 'Links: ' + _lCount + ' · Tags: ' + _tCount;
           } else {
-            linksBtn.textContent = '[LINKS & TAGS]';
+            linksBtn.textContent = 'Links & Tags';
           }
         }
       }
@@ -4412,10 +4449,18 @@
       if (menu) menu.classList.remove('active');
     }
 
+    function plannerAddEntryFromMenuAction() {
+      var s = _plannerBoardMenuSlot;
+      plannerHideBoardEntryMenu();
+      if (!s || !s.date) return;
+      openAddEntry(s.classId || '', s.date, s.time || '', s.timeEnd || '');
+    }
+
     function plannerShowBoardEntryMenu(event, entryId, slot) {
       var entry = entryId ? entries.find(function (e) { return e.id === entryId; }) : null;
       var slotDraft = plannerBoardDraftEntryFromSlot(slot);
-      if (!entry && !slotDraft) return false;
+      var hasDateSlot = !!(slot && slot.date);
+      if (!entry && !slotDraft && !hasDateSlot) return false;
       event.preventDefault();
       event.stopPropagation();
       _plannerBoardMenuEntryId = entry ? String(entry.id) : '';
@@ -4424,13 +4469,35 @@
         date: slotDraft.date,
         time: slotDraft.time,
         timeEnd: slotDraft.timeEnd
-      } : null;
+      } : (hasDateSlot ? {
+        classId: String(slot.classId || ''),
+        date: String(slot.date || ''),
+        time: String(slot.time || ''),
+        timeEnd: String(slot.timeEnd || '')
+      } : null);
+      var hasEntryOrClassSlot = !!(entry || slotDraft);
+      var addEntryBtn = document.getElementById('planner-add-entry-menu-btn');
+      var addEntryLabel = document.getElementById('planner-add-entry-menu-label');
+      if (addEntryBtn) {
+        addEntryBtn.style.display = (!entry && (slotDraft || hasDateSlot)) ? 'flex' : 'none';
+        if (addEntryLabel) {
+          var timeRange = (_plannerBoardMenuSlot && _plannerBoardMenuSlot.time)
+            ? (' (' + _plannerBoardMenuSlot.time + (_plannerBoardMenuSlot.timeEnd ? '–' + _plannerBoardMenuSlot.timeEnd : '') + ')')
+            : '';
+          addEntryLabel.textContent = t('pl_entryModalAdd') + timeRange;
+        }
+      }
       var menuBtn = document.getElementById('planner-board-menu-btn');
+      var boardLinkBtn = document.getElementById('planner-board-link-btn');
       var boardUnlinkBtn = document.getElementById('planner-board-unlink-btn');
       var linkId = entry ? String(entry.id) : plannerBoardLinkId(_plannerBoardMenuSlot, null);
       var linked = !!(linkId && boardSessionsByEntryId[linkId] && boardSessionsByEntryId[linkId].length);
-      if (menuBtn) menuBtn.textContent = linked ? t('pl_boardOpen') : t('pl_boardCreate');
-      if (boardUnlinkBtn) boardUnlinkBtn.style.display = linked ? 'block' : 'none';
+      if (menuBtn) {
+        menuBtn.style.display = hasEntryOrClassSlot ? 'block' : 'none';
+        menuBtn.textContent = linked ? t('pl_boardOpen') : t('pl_boardCreate');
+      }
+      if (boardLinkBtn) boardLinkBtn.style.display = hasEntryOrClassSlot ? 'block' : 'none';
+      if (boardUnlinkBtn) boardUnlinkBtn.style.display = (hasEntryOrClassSlot && linked) ? 'block' : 'none';
 
       // Update Links & Tags context menu buttons
       var linksMenuBtn = document.getElementById('planner-links-menu-btn');
@@ -4489,18 +4556,21 @@
 
       // Update Lesson Plan menu button
       var lpMenuBtn = document.getElementById('planner-lp-menu-btn');
+      var lpLinkBtn = document.getElementById('planner-lp-link-btn');
       var lpUnlinkBtn = document.getElementById('planner-lp-unlink-btn');
       var lpDeleteBtn = document.getElementById('planner-lp-delete-btn');
-      var lpLink = plannerLessonPlanForSlot(_plannerBoardMenuSlot || (entry ? { classId: entry.classId, date: entry.date, time: entry.time } : null), entry);
+      var lpLink = hasEntryOrClassSlot ? plannerLessonPlanForSlot(_plannerBoardMenuSlot || (entry ? { classId: entry.classId, date: entry.date, time: entry.time } : null), entry) : null;
       var hasLp = !!(lpLink && lpLink.plan);
       if (lpMenuBtn) {
+        lpMenuBtn.style.display = hasEntryOrClassSlot ? 'block' : 'none';
         lpMenuBtn.textContent = hasLp ? (t('pl_openLessonPlan') || 'Open Lesson Plan') : (t('pl_createLessonPlan') || 'Create Lesson Plan');
       }
+      if (lpLinkBtn) lpLinkBtn.style.display = hasEntryOrClassSlot ? 'block' : 'none';
       if (lpUnlinkBtn) {
-        lpUnlinkBtn.style.display = hasLp ? 'block' : 'none';
+        lpUnlinkBtn.style.display = (hasEntryOrClassSlot && hasLp) ? 'block' : 'none';
       }
       if (lpDeleteBtn) {
-        lpDeleteBtn.style.display = hasLp ? 'block' : 'none';
+        lpDeleteBtn.style.display = (hasEntryOrClassSlot && hasLp) ? 'block' : 'none';
       }
 
       var menu = document.getElementById('planner-board-menu');
@@ -8901,7 +8971,7 @@
       }
       html += '</div></td>';
 
-      html += '<td class="at-day-col' + (isPast ? ' at-day-col-past' : '') + '"><div class="at-day-lane" data-row-h="' + ABS_ROW_HEIGHT + '" style="height:' + gridHeight + 'px;--row-h:' + ABS_ROW_HEIGHT + 'px">';
+      html += '<td class="at-day-col' + (isPast ? ' at-day-col-past' : '') + '"><div class="at-day-lane" data-date="' + esc(dateStr) + '" data-grid-start="' + gridStart + '" data-step-min="' + ABS_STEP_MIN + '" data-row-h="' + ABS_ROW_HEIGHT + '" style="height:' + gridHeight + 'px;--row-h:' + ABS_ROW_HEIGHT + 'px">';
       timedItems.forEach(function (it) {
         html += renderTableMatrixEntry(it.slot, {
           gridStart: gridStart,
@@ -9036,7 +9106,7 @@
         var dow = dateToDow[ds];
         var isDowPast = ds < todayStr;
         var dayItems = byDay[dow] || [];
-        html += '<td class="at-day-col' + (isDowPast ? ' at-day-col-past' : '') + '"><div class="at-day-lane" data-row-h="' + ABS_ROW_HEIGHT + '" style="height:' + gridHeight + 'px;--row-h:' + ABS_ROW_HEIGHT + 'px">';
+        html += '<td class="at-day-col' + (isDowPast ? ' at-day-col-past' : '') + '"><div class="at-day-lane" data-date="' + esc(ds) + '" data-grid-start="' + gridStart + '" data-step-min="' + ABS_STEP_MIN + '" data-row-h="' + ABS_ROW_HEIGHT + '" style="height:' + gridHeight + 'px;--row-h:' + ABS_ROW_HEIGHT + 'px">';
         dayItems.forEach(function (it) {
           html += renderTableMatrixEntry(it.slot, {
             gridStart: gridStart,

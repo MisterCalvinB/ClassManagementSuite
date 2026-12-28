@@ -3,12 +3,14 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' file: data: blob:; style-src 'self' 'unsafe-inline' file: data:; connect-src 'self' ws://127.0.0.1:* http://127.0.0.1:* file: data: blob:; font-src 'self' file: data:; img-src 'self' file: data: blob:; media-src 'self' file: data: blob:; worker-src 'self' file: blob:;">
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self' file: data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' file: data: blob:; style-src 'self' 'unsafe-inline' file: data:; connect-src 'self' ws://127.0.0.1:* http://127.0.0.1:* file: data: blob:; font-src 'self' file: data:; img-src 'self' file: data: blob:; media-src 'self' file: data: blob:; worker-src 'self' file: blob:;">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Document Editor</title>
   <link rel="stylesheet" href="../modules/katex/dist/katex.min.css">
   <link rel="stylesheet" href="../modules/lexend/lexend.css">
   <link rel="stylesheet" href="../css/neo-ui.css">
+  <link rel="stylesheet" href="../css/side-panel.css">
   <link rel="stylesheet" href="../css/translate-modal.css">
   <link rel="stylesheet" href="../css/menus.css">
   <link rel="stylesheet" href="../css/wizard.css">
@@ -26,291 +28,365 @@
   <div id="de-detached-header" hidden>
     <span id="de-detached-title">Panel</span>
     <span id="de-detached-doc-name">Untitled</span>
-    <button type="button" id="btn-de-detached-clean-css" class="de-detach-btn de-detached-css-only" data-i18n-help="deCleanCodeHelp" data-hover-help="Format HTML and CSS indentation &amp; spacing"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="deCleanCodeBtn">Clean Code</span></button>
-    <button type="button" id="btn-de-dock-back" class="de-detach-btn"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /> <span data-i18n="deDockBackBtn">Dock Back</span></button>
+    <button type="button" id="btn-de-detached-clean-css" class="de-detach-btn de-detached-css-only"
+      data-i18n-help="deCleanCodeHelp" data-hover-help="Format HTML and CSS indentation &amp; spacing"><img
+        src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="deCleanCodeBtn">Clean
+        Code</span></button>
+    <button type="button" id="btn-de-dock-back" class="de-detach-btn"><img src="../assets/icons/close.svg"
+        class="btn-icon" alt="" /> <span data-i18n="deDockBackBtn">Dock Back</span></button>
   </div>
 
   <!-- ── Nav ──────────────────────────────────────────────── -->
-  <nav id="app-nav" role="menubar">
-    <span class="nav-brand"></span>
+  <nav id="app-nav" class="nav-dense" role="menubar">
+    <span class="nav-brand">
+      <img src="../assets/icons/document-editor.svg" alt="" />
+      <span data-i18n="app_documentEditor_title">Document Editor</span>
+    </span>
     <div class="nav-sep"></div>
 
     <!-- File menu -->
     <div class="nav-group">
-      <button class="nav-btn"><span data-i18n="menuFile">File</span> <span class="neo-caret" aria-hidden="true"></span></button>
+      <button class="nav-btn"><span data-i18n="menuFile">File</span> <span class="neo-caret"
+          aria-hidden="true"></span></button>
       <div class="nav-group-popup">
-        <button class="nav-pop-item" id="btn-new-doc"><span data-i18n="btnNew">New</span> <span class="nav-pop-hint">Ctrl+N</span></button>
-        <button class="nav-pop-item" id="btn-new-window"><span data-i18n="conTbNewWindow">New Window</span> <span class="nav-pop-hint">Ctrl+⇧N</span></button>
-        <button class="nav-pop-item" id="btn-open-doc"><span data-i18n="btnOpen">Open…</span> <span class="nav-pop-hint">Ctrl+O</span></button>
+        <button class="nav-pop-item" id="btn-new-doc"><span data-i18n="btnNew">New</span> <span
+            class="nav-pop-hint">Ctrl+N</span></button>
+        <button class="nav-pop-item" id="btn-new-window"><span data-i18n="conTbNewWindow">New Window</span> <span
+            class="nav-pop-hint">Ctrl+⇧N</span></button>
+        <button class="nav-pop-item" id="btn-open-doc"><span data-i18n="btnOpen">Open…</span> <span
+            class="nav-pop-hint">Ctrl+O</span></button>
         <hr class="nav-pop-sep">
-        <button class="nav-pop-item" id="btn-save-doc"><span data-i18n="btnSave">Save</span> <span class="nav-pop-hint">Ctrl+S</span></button>
+        <button class="nav-pop-item" id="btn-save-doc"><span data-i18n="btnSave">Save</span> <span
+            class="nav-pop-hint">Ctrl+S</span></button>
         <button class="nav-pop-item" id="btn-save-as-doc"><span data-i18n="btnSaveAs">Save As…</span></button>
-        <button class="nav-pop-item" id="btn-save-all-doc"><span data-i18n="btnSaveAll">Save All</span> <span class="nav-pop-hint">Ctrl+⇧S</span></button>
+        <button class="nav-pop-item" id="btn-save-all-doc"><span data-i18n="btnSaveAll">Save All</span> <span
+            class="nav-pop-hint">Ctrl+⇧S</span></button>
         <button class="nav-pop-item" id="btn-rename-doc" disabled><span data-i18n="deRenameDoc">Rename…</span></button>
         <hr class="nav-pop-sep">
-        <button class="nav-pop-item" id="btn-de-merge-docs"><img src="../assets/icons/merge.svg" class="btn-icon" alt="" /><span data-i18n="deMergeDocsMenu">Merge Documents…</span></button>
-        <button class="nav-pop-item" id="btn-de-split-doc"><img src="../assets/icons/split.svg" class="btn-icon" alt="" /><span data-i18n="deSplitDocMenu">Split Document…</span></button>
+        <button class="nav-pop-item" id="btn-de-merge-docs"><img src="../assets/icons/merge.svg" class="btn-icon"
+            alt="" /><span data-i18n="deMergeDocsMenu">Merge Documents…</span></button>
+        <button class="nav-pop-item" id="btn-de-split-doc"><img src="../assets/icons/split.svg" class="btn-icon"
+            alt="" /><span data-i18n="deSplitDocMenu">Split Document…</span></button>
         <hr class="nav-pop-sep">
         <div class="nav-pop-section" data-i18n="menuExport">Export</div>
-        <button class="nav-pop-item" id="btn-export-pdf"><img src="../assets/icons/export.svg" class="btn-icon" alt="" /><span data-i18n="deExportPdf">Export PDF Document…</span></button>
-        <button class="nav-pop-item" id="btn-export-docx"><img src="../assets/icons/file-text.svg" class="btn-icon" alt="" /><span data-i18n="deExportDocx">Export Word (.docx)…</span></button>
-        <button class="nav-pop-item" id="btn-export-odt"><img src="../assets/icons/file-text.svg" class="btn-icon" alt="" /><span data-i18n="deExportOdt">Export LibreOffice Writer (.odt)…</span></button>
-        <button class="nav-pop-item" id="btn-export-audio-wav"><img src="../assets/icons/volume.svg" class="btn-icon" alt="" /><span data-i18n="deExportAudioWav">Export Audio (.wav)…</span></button>
-        <button class="nav-pop-item" id="btn-de-export-mindmap" data-deev-10="1"><img src="../assets/icons/board.svg" class="btn-icon" alt="" /><span data-i18n="deSendToMindmap">Send Outline to Board Mindmap…</span></button>
+        <button class="nav-pop-item" id="btn-export-pdf"><img src="../assets/icons/export.svg" class="btn-icon"
+            alt="" /><span data-i18n="deExportPdf">Export PDF Document…</span></button>
+        <button class="nav-pop-item" id="btn-export-docx"><img src="../assets/icons/file-text.svg" class="btn-icon"
+            alt="" /><span data-i18n="deExportDocx">Export Word (.docx)…</span></button>
+        <button class="nav-pop-item" id="btn-export-odt"><img src="../assets/icons/file-text.svg" class="btn-icon"
+            alt="" /><span data-i18n="deExportOdt">Export LibreOffice Writer (.odt)…</span></button>
+        <button class="nav-pop-item" id="btn-export-audio-wav"><img src="../assets/icons/volume.svg" class="btn-icon"
+            alt="" /><span data-i18n="deExportAudioWav">Export Audio (.wav)…</span></button>
+        <button class="nav-pop-item" id="btn-de-export-mindmap" data-deev-10="1"><img src="../assets/icons/board.svg"
+            class="btn-icon" alt="" /><span data-i18n="deSendToMindmap">Send Outline to Board Mindmap…</span></button>
         <hr class="nav-pop-sep">
         <button class="nav-pop-item" id="btn-doc-history"><span data-i18n="deHistory">Version History…</span></button>
         <hr class="nav-pop-sep" id="doc-pin-sep" style="display:none">
-        <button class="nav-pop-item" id="btn-pin-doc" style="display:none"><img src="../assets/icons/pin.svg" class="btn-icon" alt="" /><span data-i18n="dePinDoc">Pin Document</span></button>
+        <button class="nav-pop-item" id="btn-pin-doc" style="display:none"><img src="../assets/icons/pin.svg"
+            class="btn-icon" alt="" /><span data-i18n="dePinDoc">Pin Document</span></button>
       </div>
     </div>
 
     <!-- Insert menu -->
     <div class="nav-group">
-      <button class="nav-btn"><span data-i18n="menuInsert">Insert</span> <span class="neo-caret" aria-hidden="true"></span></button>
+      <button class="nav-btn"><span data-i18n="menuInsert">Insert</span> <span class="neo-caret"
+          aria-hidden="true"></span></button>
       <div class="nav-group-popup">
         <div id="table-insert-wrap">
-          <button class="nav-pop-item" id="btn-insert-table"><img src="../assets/icons/table.svg" class="btn-icon" alt="" /><span data-i18n="deInsertTable">Table…</span></button>
+          <button class="nav-pop-item" id="btn-insert-table"><img src="../assets/icons/table.svg" class="btn-icon"
+              alt="" /><span data-i18n="deInsertTable">Table…</span></button>
           <div id="table-grid-popup">
             <div class="tg-grid" id="tg-grid"></div>
             <div class="tg-label" id="tg-label">—</div>
           </div>
         </div>
-        <button class="nav-pop-item" id="btn-insert-spreadsheet" data-deev-2="1"><img src="../assets/icons/table.svg" class="btn-icon" alt="" /><span data-i18n="deInsertSpreadsheet">Insert Spreadsheet (.ods, .xlsx)…</span></button>
+        <button class="nav-pop-item" id="btn-insert-spreadsheet" data-deev-2="1"><img src="../assets/icons/table.svg"
+            class="btn-icon" alt="" /><span data-i18n="deInsertSpreadsheet">Insert Spreadsheet (.ods,
+            .xlsx)…</span></button>
         <input type="file" id="de-spreadsheet-input" accept=".ods,.xlsx,.xls,.csv" style="display:none" data-deev-3="1">
-        <button class="nav-pop-item" id="btn-insert-image"><img src="../assets/icons/media.svg" class="btn-icon" alt="" /><span data-i18n="deInsertImage">Image…</span></button>
+        <button class="nav-pop-item" id="btn-insert-image"><img src="../assets/icons/media.svg" class="btn-icon"
+            alt="" /><span data-i18n="deInsertImage">Image…</span></button>
         <input type="file" id="image-file-input" accept="image/*" style="display:none">
         <hr class="nav-pop-sep">
-        <select id="de-book-select" data-hover-help="Insert text from Books folder at cursor" data-i18n-help="deBookSelectTitle" data-deev-4="1"
-          style="display:none">
+        <select id="de-book-select" data-hover-help="Insert text from Books folder at cursor"
+          data-i18n-help="deBookSelectTitle" data-deev-4="1" style="display:none">
           <option value="" data-i18n="deBooksOption"> Books…</option>
         </select>
-        <button class="nav-pop-item" id="btn-universal-import" data-deev-5="1"><img src="../assets/icons/import.svg" class="btn-icon" alt="" /><span data-i18n="deMenuUniversalImport">Universal Import…</span></button>
-        <button class="nav-pop-item" id="btn-de-master-docs"><img src="../assets/icons/links.svg" class="btn-icon" alt="" /><span data-i18n="deMasterDocsMenu">Linked Documents (Master)…</span></button>
-        <button class="nav-pop-item" id="btn-de-file-gen-handout" data-deev-7="1"><img src="../assets/icons/links.svg" class="btn-icon" alt="" /><span data-i18n="deGenHandoutFromLesson">Generate Student Handout…</span></button>
+        <button class="nav-pop-item" id="btn-universal-import" data-deev-5="1"><img src="../assets/icons/import.svg"
+            class="btn-icon" alt="" /><span data-i18n="deMenuUniversalImport">Universal Import…</span></button>
+        <button class="nav-pop-item" id="btn-de-master-docs"><img src="../assets/icons/links.svg" class="btn-icon"
+            alt="" /><span data-i18n="deMasterDocsMenu">Linked Documents (Master)…</span></button>
+        <button class="nav-pop-item" id="btn-de-file-gen-handout" data-deev-7="1"><img src="../assets/icons/links.svg"
+            class="btn-icon" alt="" /><span data-i18n="deGenHandoutFromLesson">Generate Student Handout…</span></button>
       </div><!-- /Insert popup -->
     </div><!-- /Insert group -->
 
     <!-- Classroom menu -->
     <div class="nav-group">
-      <button class="nav-btn"><span data-i18n="menuClassroom">Classroom</span> <span class="neo-caret" aria-hidden="true"></span></button>
+      <button class="nav-btn"><span data-i18n="menuClassroom">Classroom</span> <span class="neo-caret"
+          aria-hidden="true"></span></button>
       <div class="nav-group-popup">
-        <button class="nav-pop-item" id="btn-mp-connect"><img src="../assets/icons/groups.svg" class="btn-icon" alt="" /><span data-i18n="deMpConnect">Connect Class Roster…</span></button>
-        <button class="nav-pop-item" id="btn-mp-insert-field"><img src="../assets/icons/groups.svg" class="btn-icon" alt="" /><span data-i18n="deInsertStudentField">Insert Student Field…</span></button>
-        <button class="nav-pop-item" id="btn-mp-toggle-preview"><img src="../assets/icons/user-check.svg" class="btn-icon" alt="" /><span data-i18n="deMpTogglePreview">Toggle Student Preview</span></button>
+        <button class="nav-pop-item" id="btn-mp-connect"><img src="../assets/icons/groups.svg" class="btn-icon"
+            alt="" /><span data-i18n="deMpConnect">Connect Class Roster…</span></button>
+        <button class="nav-pop-item" id="btn-mp-insert-field"><img src="../assets/icons/groups.svg" class="btn-icon"
+            alt="" /><span data-i18n="deInsertStudentField">Insert Student Field…</span></button>
+        <button class="nav-pop-item" id="btn-mp-toggle-preview"><img src="../assets/icons/user-check.svg"
+            class="btn-icon" alt="" /><span data-i18n="deMpTogglePreview">Toggle Student Preview</span></button>
         <hr class="nav-pop-sep">
-        <button class="nav-pop-item" id="btn-export-batch-mp"><img src="../assets/icons/groups.svg" class="btn-icon" alt="" /><span data-i18n="deExportBatchMp">Batch Export (Mailposting)…</span></button>
-        <button class="nav-pop-item" id="btn-de-file-attach-ref" data-deev-8="1"><img src="../assets/icons/file-text.svg" class="btn-icon" alt="" /><span data-i18n="deAttachReferenceFile">Attach Reference PDF / File…</span></button>
+        <button class="nav-pop-item" id="btn-export-batch-mp"><img src="../assets/icons/groups.svg" class="btn-icon"
+            alt="" /><span data-i18n="deExportBatchMp">Batch Export (Mailposting)…</span></button>
+        <button class="nav-pop-item" id="btn-de-file-attach-ref" data-deev-8="1"><img
+            src="../assets/icons/file-text.svg" class="btn-icon" alt="" /><span data-i18n="deAttachReferenceFile">Attach
+            Reference PDF / File…</span></button>
       </div>
     </div>
 
     <!-- Tools menu -->
     <div class="nav-group">
-      <button class="nav-btn"><span data-i18n="menuTools">Tools</span> <span class="neo-caret" aria-hidden="true"></span></button>
+      <button class="nav-btn"><span data-i18n="menuTools">Tools</span> <span class="neo-caret"
+          aria-hidden="true"></span></button>
       <div class="nav-group-popup">
-        <button class="nav-pop-item" id="btn-de-ai-studio" data-dev-feature="aiDocumentEditor"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /><span data-i18n="deAiStudioMenu">AI Studio…</span> <span class="nav-pop-hint">Ctrl+⇧A</span></button>
-        <button class="nav-pop-item" id="btn-de-read-aloud"><img src="../assets/icons/volume.svg" class="btn-icon" alt="" /><span id="de-read-aloud-label" data-i18n="deReadAloudMenu">Read Aloud</span></button>
-        <button class="nav-pop-item" id="btn-de-tts-voices"><img src="../assets/icons/settings.svg" class="btn-icon" alt="" /><span data-i18n="deTtsVoicesMenu">TTS Voices…</span></button>
-        <button class="nav-pop-item" id="btn-de-clean-code" data-i18n-help="deCleanCodeHelp"><img src="../assets/icons/clear-format.svg" class="btn-icon" alt="" /><span data-i18n="deCleanCodeBtn">Clean Code</span> <span class="nav-pop-hint">Ctrl+⇧F</span></button>
-        <button class="nav-pop-item" id="btn-de-lookup-dict" data-deev-9="1"><img src="../assets/icons/dictionary.svg" class="btn-icon" alt="" /><span data-i18n="deLookupInDict">Look up in Dictionary</span> <span class="nav-pop-hint">Ctrl+⇧D</span></button>
+        <button class="nav-pop-item" id="btn-de-ai-studio" data-dev-feature="aiDocumentEditor"><img
+            src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /><span data-i18n="deAiStudioMenu">AI
+            Studio…</span> <span class="nav-pop-hint">Ctrl+⇧A</span></button>
+        <button class="nav-pop-item" id="btn-de-read-aloud"><img src="../assets/icons/volume.svg" class="btn-icon"
+            alt="" /><span id="de-read-aloud-label" data-i18n="deReadAloudMenu">Read Aloud</span></button>
+        <button class="nav-pop-item" id="btn-de-tts-voices"><img src="../assets/icons/settings.svg" class="btn-icon"
+            alt="" /><span data-i18n="deTtsVoicesMenu">TTS Voices…</span></button>
+        <button class="nav-pop-item" id="btn-de-clean-code" data-i18n-help="deCleanCodeHelp"><img
+            src="../assets/icons/clear-format.svg" class="btn-icon" alt="" /><span data-i18n="deCleanCodeBtn">Clean
+            Code</span> <span class="nav-pop-hint">Ctrl+⇧F</span></button>
+        <button class="nav-pop-item" id="btn-de-lookup-dict" data-deev-9="1"><img src="../assets/icons/dictionary.svg"
+            class="btn-icon" alt="" /><span data-i18n="deLookupInDict">Look up in Dictionary</span> <span
+            class="nav-pop-hint">Ctrl+⇧D</span></button>
         <hr class="nav-pop-sep">
-        <button class="nav-pop-item" id="btn-syntax-help"><img src="../assets/icons/info.svg" class="btn-icon" alt="" /><span data-i18n="deSnippetsLibrary">Snippets &amp; Style Library…</span></button>
-        <button class="nav-pop-item" id="btn-menu-css-helper"><img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" /><span data-i18n="deCssHelperMenu">CSS Helper &amp; Tutorial…</span></button>
-        <button class="nav-pop-item" id="btn-editor-settings"><img src="../assets/icons/settings.svg" class="btn-icon" alt="" /><span data-i18n="deEditorSettings">Editor Settings…</span></button>
+        <button class="nav-pop-item" id="btn-syntax-help"><img src="../assets/icons/info.svg" class="btn-icon"
+            alt="" /><span data-i18n="deSnippetsLibrary">Snippets &amp; Style Library…</span></button>
+        <button class="nav-pop-item" id="btn-menu-css-helper"><img src="../assets/icons/lightbulb.svg" class="btn-icon"
+            alt="" /><span data-i18n="deCssHelperMenu">CSS Helper &amp; Tutorial…</span></button>
+        <button class="nav-pop-item" id="btn-editor-settings"><img src="../assets/icons/settings.svg" class="btn-icon"
+            alt="" /><span data-i18n="deEditorSettings">Editor Settings…</span></button>
       </div>
     </div>
 
     <div class="nav-sep"></div>
 
     <div class="de-view-switcher" id="de-view-switcher" role="group" aria-label="View Mode">
-      <button class="de-view-btn" id="btn-view-code" data-mode="code" data-i18n="deViewCode" data-hover-help="Code Editor">Code</button>
-      <button class="de-view-btn active" id="btn-view-split" data-mode="split" data-i18n="deViewSplit" data-hover-help="Split View">Split</button>
-      <button class="de-view-btn" id="btn-view-wysiwyg" data-mode="wysiwyg" data-i18n="deViewWysiwyg" data-i18n-help="deWysiwygOnlyHtmlTooltip" data-hover-help="WYSIWYG Editor (HTML only)" disabled>WYSIWYG</button>
+      <button class="de-view-btn" id="btn-view-code" data-mode="code" data-i18n="deViewCode"
+        data-hover-help="Code Editor">Code</button>
+      <button class="de-view-btn active" id="btn-view-split" data-mode="split" data-i18n="deViewSplit"
+        data-hover-help="Split View">Split</button>
+      <button class="de-view-btn" id="btn-view-wysiwyg" data-mode="wysiwyg" data-i18n="deViewWysiwyg"
+        data-i18n-help="deWysiwygOnlyHtmlTooltip" data-hover-help="WYSIWYG Editor (HTML only)" disabled>WYSIWYG</button>
     </div>
 
     <div id="page-layout-wrap">
-      <button class="nav-btn" id="btn-page-layout"><img src="../assets/icons/layout.svg" class="btn-icon" alt="" /><span data-i18n="dePageLayoutNav">Page Layout</span></button>
+      <button class="nav-btn" id="btn-page-layout"><img src="../assets/icons/layout.svg" class="btn-icon" alt="" /><span
+          data-i18n="dePageLayoutNav">Page Layout</span></button>
       <div id="page-layout-popup">
-            <div class="pl-header">
-              <span class="pl-header-title" data-i18n="dePageLayoutTitle">Page Layout</span>
-              <button class="pl-close" id="pl-close-btn"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
-            </div>
-            <div class="pl-body">
+        <div class="pl-header">
+          <span class="pl-header-title" data-i18n="dePageLayoutTitle">Page Layout</span>
+          <button class="pl-close" id="pl-close-btn"><img src="../assets/icons/close.svg" class="btn-icon" alt=""
+              style="width:12px;height:12px;" /></button>
+        </div>
+        <div class="pl-body">
 
-              <div>
-                <div class="pl-section-label" data-i18n="dePlOrientation">Orientation</div>
-                <div class="pl-row">
-                  <button class="pl-orient-btn active" id="pl-portrait" data-orient="portrait"><img src="../assets/icons/page-number.svg" class="btn-icon" alt="" /> <span data-i18n="dePlPortrait">Portrait</span></button>
-                  <button class="pl-orient-btn" id="pl-landscape" data-orient="landscape"><img src="../assets/icons/layout.svg" class="btn-icon" alt="" /> <span data-i18n="dePlLandscape">Landscape</span></button>
-                </div>
-              </div>
-
-              <div>
-                <div class="pl-section-label" data-i18n="dePlPaperSize">Paper size</div>
-                <select class="pl-select" id="pl-size">
-                  <option value="A4">A4 (210 × 297 mm)</option>
-                  <option value="A3">A3 (297 × 420 mm)</option>
-                  <option value="A5">A5 (148 × 210 mm)</option>
-                  <option value="Letter">Letter (216 × 279 mm)</option>
-                  <option value="Legal">Legal (216 × 356 mm)</option>
-                  <option value="Custom" data-i18n="dePlCustom">Custom…</option>
-                </select>
-                <div class="pl-custom-dims" id="pl-custom-dims" style="display:none">
-                  <label data-i18n="dePlWidthLabel">W</label>
-                  <input class="pl-dim-input" type="number" id="pl-custom-w" min="50" max="1200" value="210">
-                  <span class="pl-dim-unit">mm</span>
-                  <label data-i18n="dePlHeightLabel">H</label>
-                  <input class="pl-dim-input" type="number" id="pl-custom-h" min="50" max="1200" value="297">
-                  <span class="pl-dim-unit">mm</span>
-                </div>
-              </div>
-
-              <div>
-                <div class="pl-section-label" data-i18n="dePlMargins">Margins</div>
-                <select class="pl-select" id="pl-margin-preset" style="margin-bottom:6px">
-                  <option value="Normal" data-i18n="dePlMarginNormal">Normal (25 mm)</option>
-                  <option value="Narrow" data-i18n="dePlMarginNarrow">Narrow (13 mm)</option>
-                  <option value="Wide" data-i18n="dePlMarginWide">Wide (25 mm top/bottom, 38 mm sides)</option>
-                  <option value="Minimal" data-i18n="dePlMarginMinimal">Minimal (10 mm)</option>
-                  <option value="None" data-i18n="dePlMarginNone">None (0 mm)</option>
-                  <option value="Custom" data-i18n="dePlCustom">Custom…</option>
-                </select>
-                <div class="pl-margins-grid">
-                  <div class="pl-margin-spacer"></div>
-                  <div class="pl-margin-cell center-col">
-                    <span class="pl-margin-label" data-i18n="dePlMarginTop">Top</span>
-                    <input class="pl-margin-input" type="number" id="pl-mt" min="0" max="100" step="0.5" value="25">
-                  </div>
-                  <div class="pl-margin-spacer"></div>
-                  <div class="pl-margin-cell">
-                    <span class="pl-margin-label" data-i18n="dePlMarginLeft">Left</span>
-                    <input class="pl-margin-input" type="number" id="pl-ml" min="0" max="100" step="0.5" value="25">
-                  </div>
-                  <div class="pl-margin-spacer"></div>
-                  <div class="pl-margin-cell">
-                    <span class="pl-margin-label" data-i18n="dePlMarginRight">Right</span>
-                    <input class="pl-margin-input" type="number" id="pl-mr" min="0" max="100" step="0.5" value="25">
-                  </div>
-                  <div class="pl-margin-spacer"></div>
-                  <div class="pl-margin-cell center-col">
-                    <span class="pl-margin-label" data-i18n="dePlMarginBottom">Bottom</span>
-                    <input class="pl-margin-input" type="number" id="pl-mb" min="0" max="100" step="0.5" value="25">
-                  </div>
-                  <div class="pl-margin-spacer"></div>
-                </div>
-              </div>
-
-              <div>
-                <div class="pl-section-label" data-i18n="dePlPageNumbers">Page numbers</div>
-                <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
-                  <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:.84rem">
-                    <input type="checkbox" id="pl-page-numbers"> <span data-i18n="dePlShowPageNumbers">Show page numbers</span>
-                  </label>
-                </div>
-                <div class="pl-custom-dims" id="pl-page-numbers-pos-row" style="display:none">
-                  <label data-i18n="dePlPosition">Position</label>
-                  <select class="pl-select" id="pl-page-numbers-pos" style="flex:1;margin:0">
-                    <option value="center" data-i18n="dePlPosCenter">Center</option>
-                    <option value="left" data-i18n="dePlPosLeft">Left</option>
-                    <option value="right" data-i18n="dePlPosRight">Right</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <div class="pl-section-label" data-i18n="dePlFooter">Footer</div>
-                <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
-                  <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:.84rem">
-                    <input type="checkbox" id="pl-footer"> <span data-i18n="dePlShowFooter">Show footer</span>
-                  </label>
-                </div>
-                <div id="pl-footer-rows" style="display:none;flex-direction:column;gap:5px">
-                  <input type="text" id="pl-footer-text" class="pl-select" placeholder="Footer text…" data-i18n-placeholder="dePlFooterPlaceholder"
-                    style="cursor:text">
-                  <div class="pl-row">
-                    <button class="pl-orient-btn" id="pl-footer-left" data-i18n="dePlPosLeft">Left</button>
-                    <button class="pl-orient-btn active" id="pl-footer-center" data-i18n="dePlPosCenter">Center</button>
-                    <button class="pl-orient-btn" id="pl-footer-right" data-i18n="dePlPosRight">Right</button>
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <div class="pl-section-label" data-i18n="dePlTypography">Typography</div>
-                <select class="pl-select" id="pl-font-family" style="margin-bottom:5px">
-                  <option value="'Segoe UI', system-ui, sans-serif">Segoe UI (default)</option>
-                  <option value="'Lexend', sans-serif">Lexend</option>
-                  <option value="Arial, Helvetica, sans-serif">Arial</option>
-                  <option value="Georgia, serif">Georgia</option>
-                  <option value="Garamond, 'EB Garamond', serif">Garamond</option>
-                  <option value="'Times New Roman', Times, serif">Times New Roman</option>
-                  <option value="'Calibri', sans-serif">Calibri</option>
-                  <option value="'Palatino Linotype', Palatino, serif">Palatino</option>
-                  <option value="'Courier New', Courier, monospace">Courier New</option>
-                </select>
-                <div class="pl-custom-dims">
-                  <label data-i18n="dePlFontSize">Size</label>
-                  <input class="pl-dim-input" type="number" id="pl-font-size" min="6" max="72" step="0.5" value="11">
-                  <span class="pl-dim-unit">pt</span>
-                </div>
-              </div>
-
-              <div>
-                <div class="pl-section-label" data-i18n="dePlImages">Images</div>
-                <select class="pl-select" id="pl-image-width">
-                  <option value="auto" data-i18n="dePlImageAuto">Auto (intrinsic size)</option>
-                  <option value="100%" data-i18n="dePlImageFit">Fit to page width</option>
-                  <option value="75%" data-i18n="dePlImage75">75% of page width</option>
-                  <option value="50%" data-i18n="dePlImage50">50% of page width</option>
-                </select>
-              </div>
-
+          <div>
+            <div class="pl-section-label" data-i18n="dePlOrientation">Orientation</div>
+            <div class="pl-row">
+              <button class="pl-orient-btn active" id="pl-portrait" data-orient="portrait"><img
+                  src="../assets/icons/page-number.svg" class="btn-icon" alt="" /> <span
+                  data-i18n="dePlPortrait">Portrait</span></button>
+              <button class="pl-orient-btn" id="pl-landscape" data-orient="landscape"><img
+                  src="../assets/icons/layout.svg" class="btn-icon" alt="" /> <span
+                  data-i18n="dePlLandscape">Landscape</span></button>
             </div>
           </div>
+
+          <div>
+            <div class="pl-section-label" data-i18n="dePlPaperSize">Paper size</div>
+            <select class="pl-select" id="pl-size">
+              <option value="A4">A4 (210 × 297 mm)</option>
+              <option value="A3">A3 (297 × 420 mm)</option>
+              <option value="A5">A5 (148 × 210 mm)</option>
+              <option value="Letter">Letter (216 × 279 mm)</option>
+              <option value="Legal">Legal (216 × 356 mm)</option>
+              <option value="Custom" data-i18n="dePlCustom">Custom…</option>
+            </select>
+            <div class="pl-custom-dims" id="pl-custom-dims" style="display:none">
+              <label data-i18n="dePlWidthLabel">W</label>
+              <input class="pl-dim-input" type="number" id="pl-custom-w" min="50" max="1200" value="210">
+              <span class="pl-dim-unit">mm</span>
+              <label data-i18n="dePlHeightLabel">H</label>
+              <input class="pl-dim-input" type="number" id="pl-custom-h" min="50" max="1200" value="297">
+              <span class="pl-dim-unit">mm</span>
+            </div>
+          </div>
+
+          <div>
+            <div class="pl-section-label" data-i18n="dePlMargins">Margins</div>
+            <select class="pl-select" id="pl-margin-preset" style="margin-bottom:6px">
+              <option value="Normal" data-i18n="dePlMarginNormal">Normal (25 mm)</option>
+              <option value="Narrow" data-i18n="dePlMarginNarrow">Narrow (13 mm)</option>
+              <option value="Wide" data-i18n="dePlMarginWide">Wide (25 mm top/bottom, 38 mm sides)</option>
+              <option value="Minimal" data-i18n="dePlMarginMinimal">Minimal (10 mm)</option>
+              <option value="None" data-i18n="dePlMarginNone">None (0 mm)</option>
+              <option value="Custom" data-i18n="dePlCustom">Custom…</option>
+            </select>
+            <div class="pl-margins-grid">
+              <div class="pl-margin-spacer"></div>
+              <div class="pl-margin-cell center-col">
+                <span class="pl-margin-label" data-i18n="dePlMarginTop">Top</span>
+                <input class="pl-margin-input" type="number" id="pl-mt" min="0" max="100" step="0.5" value="25">
+              </div>
+              <div class="pl-margin-spacer"></div>
+              <div class="pl-margin-cell">
+                <span class="pl-margin-label" data-i18n="dePlMarginLeft">Left</span>
+                <input class="pl-margin-input" type="number" id="pl-ml" min="0" max="100" step="0.5" value="25">
+              </div>
+              <div class="pl-margin-spacer"></div>
+              <div class="pl-margin-cell">
+                <span class="pl-margin-label" data-i18n="dePlMarginRight">Right</span>
+                <input class="pl-margin-input" type="number" id="pl-mr" min="0" max="100" step="0.5" value="25">
+              </div>
+              <div class="pl-margin-spacer"></div>
+              <div class="pl-margin-cell center-col">
+                <span class="pl-margin-label" data-i18n="dePlMarginBottom">Bottom</span>
+                <input class="pl-margin-input" type="number" id="pl-mb" min="0" max="100" step="0.5" value="25">
+              </div>
+              <div class="pl-margin-spacer"></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="pl-section-label" data-i18n="dePlPageNumbers">Page numbers</div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+              <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:.84rem">
+                <input type="checkbox" id="pl-page-numbers"> <span data-i18n="dePlShowPageNumbers">Show page
+                  numbers</span>
+              </label>
+            </div>
+            <div class="pl-custom-dims" id="pl-page-numbers-pos-row" style="display:none">
+              <label data-i18n="dePlPosition">Position</label>
+              <select class="pl-select" id="pl-page-numbers-pos" style="flex:1;margin:0">
+                <option value="center" data-i18n="dePlPosCenter">Center</option>
+                <option value="left" data-i18n="dePlPosLeft">Left</option>
+                <option value="right" data-i18n="dePlPosRight">Right</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <div class="pl-section-label" data-i18n="dePlFooter">Footer</div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+              <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:.84rem">
+                <input type="checkbox" id="pl-footer"> <span data-i18n="dePlShowFooter">Show footer</span>
+              </label>
+            </div>
+            <div id="pl-footer-rows" style="display:none;flex-direction:column;gap:5px">
+              <input type="text" id="pl-footer-text" class="pl-select" placeholder="Footer text…"
+                data-i18n-placeholder="dePlFooterPlaceholder" style="cursor:text">
+              <div class="pl-row">
+                <button class="pl-orient-btn" id="pl-footer-left" data-i18n="dePlPosLeft">Left</button>
+                <button class="pl-orient-btn active" id="pl-footer-center" data-i18n="dePlPosCenter">Center</button>
+                <button class="pl-orient-btn" id="pl-footer-right" data-i18n="dePlPosRight">Right</button>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="pl-section-label" data-i18n="dePlTypography">Typography</div>
+            <select class="pl-select" id="pl-font-family" style="margin-bottom:5px">
+              <option value="'Segoe UI', system-ui, sans-serif">Segoe UI (default)</option>
+              <option value="'Lexend', sans-serif">Lexend</option>
+              <option value="Arial, Helvetica, sans-serif">Arial</option>
+              <option value="Georgia, serif">Georgia</option>
+              <option value="Garamond, 'EB Garamond', serif">Garamond</option>
+              <option value="'Times New Roman', Times, serif">Times New Roman</option>
+              <option value="'Calibri', sans-serif">Calibri</option>
+              <option value="'Palatino Linotype', Palatino, serif">Palatino</option>
+              <option value="'Courier New', Courier, monospace">Courier New</option>
+            </select>
+            <div class="pl-custom-dims">
+              <label data-i18n="dePlFontSize">Size</label>
+              <input class="pl-dim-input" type="number" id="pl-font-size" min="6" max="72" step="0.5" value="11">
+              <span class="pl-dim-unit">pt</span>
+            </div>
+          </div>
+
+          <div>
+            <div class="pl-section-label" data-i18n="dePlImages">Images</div>
+            <select class="pl-select" id="pl-image-width">
+              <option value="auto" data-i18n="dePlImageAuto">Auto (intrinsic size)</option>
+              <option value="100%" data-i18n="dePlImageFit">Fit to page width</option>
+              <option value="75%" data-i18n="dePlImage75">75% of page width</option>
+              <option value="50%" data-i18n="dePlImage50">50% of page width</option>
+            </select>
+          </div>
+
+        </div>
+      </div>
     </div><!-- /page-layout-wrap -->
 
-    <button class="nav-btn active" id="btn-toggle-css-panel" data-deev-11="1" data-hover-help="Toggle Stylesheet &amp; Script Panel (CSS / JS)" data-i18n-help="deBtnToggleCssPanelTitle" style="font-family:monospace;font-weight:700;">{ } CSS / JS</button>
+    <button class="nav-btn active" id="btn-toggle-css-panel" data-deev-11="1"
+      data-hover-help="Toggle Stylesheet &amp; Script Panel (CSS / JS)" data-i18n-help="deBtnToggleCssPanelTitle"
+      style="font-family:monospace;font-weight:700;">{ } CSS / JS</button>
 
     <button class="nav-btn" id="btn-preview" data-i18n="dePreview">Preview</button>
 
     <div class="nav-sep"></div>
 
     <div id="doc-type-wrap">
-      <button id="btn-doc-type" data-hover-help="Document type — click to choose Markdown, HTML, or Typst" data-i18n-help="deDocTypeToggleTitle">MD</button>
+      <button id="btn-doc-type" data-hover-help="Document type — click to choose Markdown, HTML, or Typst"
+        data-i18n-help="deDocTypeToggleTitle">MD</button>
       <div id="doc-type-popover" role="menu">
-        <button type="button" class="doc-type-opt active" data-doc-type="md"><span class="dt-badge">MD</span> Markdown</button>
-        <button type="button" class="doc-type-opt" data-doc-type="html"><span class="dt-badge html">HTML</span> HTML / CSS / JS</button>
-        <button type="button" class="doc-type-opt" data-doc-type="typ"><span class="dt-badge typ">TYP</span> Typst</button>
+        <button type="button" class="doc-type-opt active" data-doc-type="md"><span class="dt-badge">MD</span>
+          Markdown</button>
+        <button type="button" class="doc-type-opt" data-doc-type="html"><span class="dt-badge html">HTML</span> HTML /
+          CSS / JS</button>
+        <button type="button" class="doc-type-opt" data-doc-type="typ"><span class="dt-badge typ">TYP</span>
+          Typst</button>
       </div>
     </div>
     <span id="doc-name-indicator">Untitled</span>
 
     <!-- Mailposting active badges (compact) -->
-    <span id="mp-active-class-badge" class="mp-nav-badge" style="display:none"><img src="../assets/icons/groups.svg" class="btn-icon" alt="" /><span id="mp-class-badge-label">Class</span><select id="mp-nav-class-select" class="mp-select-sm" style="display:none"></select></span>
-    <span id="mp-active-preview-badge" class="mp-preview-active-badge" style="display:none"><img src="../assets/icons/user-check.svg" class="btn-icon" alt="" /><select id="mp-nav-student-select" class="mp-select-sm"></select></span>
+    <span id="mp-active-class-badge" class="mp-nav-badge" style="display:none"><img src="../assets/icons/groups.svg"
+        class="btn-icon" alt="" /><span id="mp-class-badge-label">Class</span><select id="mp-nav-class-select"
+        class="mp-select-sm" style="display:none"></select></span>
+    <span id="mp-active-preview-badge" class="mp-preview-active-badge" style="display:none"><img
+        src="../assets/icons/user-check.svg" class="btn-icon" alt="" /><select id="mp-nav-student-select"
+        class="mp-select-sm"></select></span>
 
     <!-- Context link badges (compact) -->
-    <button class="de-context-badge de-badge-class" id="btn-de-class-tag" style="display:none;" data-deev-12="1" data-hover-help="Linked Class Group" data-i18n-help="deLinkedClassGroupTitle">
-      <img src="../assets/icons/groups.svg" class="btn-icon" alt="" /><span id="de-class-tag-label">[CLASS]</span>
+    <button class="de-context-badge de-badge-class" id="btn-de-class-tag" style="display:none;" data-deev-12="1"
+      data-hover-help="Linked Class Group" data-i18n-help="deLinkedClassGroupTitle">
+      <img src="../assets/icons/groups.svg" class="btn-icon" alt="" /><span id="de-class-tag-label">Class</span>
     </button>
-    <button class="de-context-badge de-badge-grade" id="btn-de-linked-grade" style="display:none;" data-deev-13="1" data-hover-help="Open Linked Grade Sheet Test" data-i18n-help="deOpenLinkedGradeTestTitle">
-      <img src="../assets/icons/grade-sheet.svg" class="btn-icon" alt="" /><span id="de-linked-grade-label">[GRADE]</span>
+    <button class="de-context-badge de-badge-grade" id="btn-de-linked-grade" style="display:none;" data-deev-13="1"
+      data-hover-help="Open Linked Grade Sheet Test" data-i18n-help="deOpenLinkedGradeTestTitle">
+      <img src="../assets/icons/grade-sheet.svg" class="btn-icon" alt="" /><span id="de-linked-grade-label">Grade</span>
     </button>
-    <button class="de-context-badge de-badge-file" id="btn-de-linked-file" style="display:none;" data-deev-14="1" data-hover-help="Open Attached Reference File" data-i18n-help="deOpenAttachedRefFileTitle">
-      <img src="../assets/icons/file-text.svg" class="btn-icon" alt="" /><span id="de-linked-file-label">[FILE]</span>
+    <button class="de-context-badge de-badge-file" id="btn-de-linked-file" style="display:none;" data-deev-14="1"
+      data-hover-help="Open Attached Reference File" data-i18n-help="deOpenAttachedRefFileTitle">
+      <img src="../assets/icons/file-text.svg" class="btn-icon" alt="" /><span id="de-linked-file-label">File</span>
     </button>
-    <button class="de-context-badge de-badge-links" id="btn-de-doc-links" style="display:none;" data-deev-15="1" data-hover-help="Document Links & Tags" data-i18n-help="deDocLinksTagsTitle">
-      <img src="../assets/icons/links.svg" class="btn-icon" alt="" /><span id="btn-de-doc-links-text">[LINKS: 0]</span>
+    <button class="de-context-badge de-badge-links" id="btn-de-doc-links" style="display:none;" data-deev-15="1"
+      data-hover-help="Document Links & Tags" data-i18n-help="deDocLinksTagsTitle">
+      <img src="../assets/icons/links.svg" class="btn-icon" alt="" /><span id="btn-de-doc-links-text">Links: 0</span>
     </button>
-    <button class="de-context-badge de-badge-master" id="btn-de-master-badge" style="display:none;" data-hover-help="Manage Master Document Links" data-i18n-help="deMasterBadgeHelp">
-      <img src="../assets/icons/file-text.svg" class="btn-icon" alt="" /><span id="de-master-badge-label">Master: 0</span>
+    <button class="de-context-badge de-badge-master" id="btn-de-master-badge" style="display:none;"
+      data-hover-help="Manage Master Document Links" data-i18n-help="deMasterBadgeHelp">
+      <img src="../assets/icons/file-text.svg" class="btn-icon" alt="" /><span id="de-master-badge-label">Master:
+        0</span>
     </button>
 
     <div class="hm-wrap" id="main-hm-wrap">
       <button class="nav-btn tut-trigger-btn" style="border:1px solid #555;padding:3px 7px;" data-deev-16="1"
         data-i18n-help="skmTitle" data-hover-help="Keyboard Shortcuts">?</button>
       <button class="nav-btn tut-trigger-btn" id="de-tour-btn" style="border:1px solid #555;padding:3px 7px;"
-        data-deev-1="1"
-        data-i18n="tourBtnLabel" data-i18n-help="tourBtnLabel" data-icon="../assets/icons/play.svg"><img src="../assets/icons/play.svg" class="btn-icon" alt="" /> Tour</button>
+        data-deev-1="1" data-i18n="tourBtnLabel" data-i18n-help="tourBtnLabel" data-icon="../assets/icons/play.svg"><img
+          src="../assets/icons/play.svg" class="btn-icon" alt="" /> Tour</button>
       <button class="hm-btn" id="main-hm-btn"><img src="../assets/icons/menu.svg" class="btn-icon" alt="" /></button>
       <div class="hm-menu"></div>
     </div>
@@ -320,7 +396,8 @@
   <div id="clean-code-popover" role="dialog" aria-label="Clean Code" data-i18n-aria-label="deCleanCodeBtn">
     <div class="cc-pop-header">
       <span class="cc-pop-title" data-i18n="deCleanCodeBtn">Clean Code</span>
-      <button type="button" class="cc-pop-close" id="clean-code-close" aria-label="Close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+      <button type="button" class="cc-pop-close" id="clean-code-close" aria-label="Close"><img
+          src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
     </div>
     <div class="cc-pop-body">
       <div class="cc-pop-subtitle" data-i18n="deCleanCodeSelectPrompt">Select languages to format:</div>
@@ -366,8 +443,10 @@
     <div id="full-preview-bar">
       <span id="full-preview-bar-title" data-i18n="dePreview">Preview</span>
       <div style="display:flex;align-items:center;gap:10px;">
-        <button id="btn-full-preview-export"><img src="../assets/icons/export.svg" class="btn-icon" alt="" /> <span data-i18n="deExportPdf">Export PDF</span></button>
-        <button type="button" id="btn-close-preview" class="neo-btn neo-btn-sm"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /> <span data-i18n="btnClose">Close (Esc)</span></button>
+        <button id="btn-full-preview-export"><img src="../assets/icons/export.svg" class="btn-icon" alt="" /> <span
+            data-i18n="deExportPdf">Export PDF</span></button>
+        <button type="button" id="btn-close-preview" class="neo-btn neo-btn-sm"><img src="../assets/icons/close.svg"
+            class="btn-icon" alt="" /> <span data-i18n="btnClose">Close (Esc)</span></button>
       </div>
     </div>
     <div id="full-preview-scroll">
@@ -383,13 +462,15 @@
         <span id="de-book-modal-title"> Book</span>
         <span id="de-book-modal-hint">Select text, then click Insert</span>
         <button id="de-book-modal-insert" data-deev-19="1" disabled>Insert selection</button>
-        <button type="button" id="de-book-modal-close" class="neo-icon-btn neo-close-btn" data-deev-20="1" aria-label="Close"><img src="../assets/icons/close.svg" class="neo-icon" alt="" /></button>
+        <button type="button" id="de-book-modal-close" class="neo-icon-btn neo-close-btn" data-deev-20="1"
+          aria-label="Close"><img src="../assets/icons/close.svg" class="neo-icon" alt="" /></button>
       </div>
       <div id="de-book-modal-search-row">
-        <input id="de-book-search-input" type="text" placeholder="Search in book…" data-deev-21="1"
-          data-deev-22="1">
-        <button class="de-book-search-nav" id="de-book-search-prev" data-deev-23="1" disabled aria-label="Previous match"><img src="../assets/icons/arrow-up.svg" class="btn-icon" alt="" /></button>
-        <button class="de-book-search-nav" id="de-book-search-next" data-deev-24="1" disabled aria-label="Next match"><img src="../assets/icons/arrow-down.svg" class="btn-icon" alt="" /></button>
+        <input id="de-book-search-input" type="text" placeholder="Search in book…" data-deev-21="1" data-deev-22="1">
+        <button class="de-book-search-nav" id="de-book-search-prev" data-deev-23="1" disabled
+          aria-label="Previous match"><img src="../assets/icons/arrow-up.svg" class="btn-icon" alt="" /></button>
+        <button class="de-book-search-nav" id="de-book-search-next" data-deev-24="1" disabled
+          aria-label="Next match"><img src="../assets/icons/arrow-down.svg" class="btn-icon" alt="" /></button>
         <span id="de-book-search-count"></span>
       </div>
       <textarea id="de-book-modal-text" readonly spellcheck="false"></textarea>
@@ -400,7 +481,8 @@
   <div id="css-panel" class="open">
     <div id="css-panel-header">
       <span class="cp-label">Quick Rule</span>
-      <input id="rule-selector" type="text" placeholder=".selector" data-hover-help="CSS selector (e.g. .my-class, h1, #id)">
+      <input id="rule-selector" type="text" placeholder=".selector"
+        data-hover-help="CSS selector (e.g. .my-class, h1, #id)">
       <select id="rule-property" data-hover-help="CSS property">
         <option value="color">color</option>
         <option value="background-color">background-color</option>
@@ -435,12 +517,19 @@
       <input id="rule-value" type="text" placeholder="value" data-hover-help="CSS value">
       <button class="cp-btn" id="btn-add-rule" style="background:#111;color:#fff;border-color:#111">+ Add</button>
 
-      <button id="btn-toggle-css-editor" type="button"><img src="../assets/icons/palette.svg" class="btn-icon" alt="" /> <span>CSS Editor</span> <span class="neo-caret" aria-hidden="true"></span></button>
-      <button id="btn-css-helper" type="button" data-hover-help="Open interactive CSS Helper &amp; Tutorial" data-i18n-help="deCssHelperTitle"><img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" /> <span data-i18n="deCssHelperBtn">CSS Helper</span></button>
+      <button id="btn-toggle-css-editor" type="button"><img src="../assets/icons/palette.svg" class="btn-icon" alt="" />
+        <span>CSS Editor</span> <span class="neo-caret" aria-hidden="true"></span></button>
+      <button id="btn-css-helper" type="button" data-hover-help="Open interactive CSS Helper &amp; Tutorial"
+        data-i18n-help="deCssHelperTitle"><img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" /> <span
+          data-i18n="deCssHelperBtn">CSS Helper</span></button>
       <div id="de-export-style-selector-wrap" class="de-export-style-wrap"></div>
-      <button id="btn-toggle-script-editor" type="button"><img src="../assets/icons/zap.svg" class="btn-icon" alt="" /> <span data-i18n="deScriptEditor">Script Editor</span></button>
-      <button id="btn-de-external-assets" type="button" data-hover-help="Link external .css or .js files" data-i18n-help="deExtAssetsHelp"><img src="../assets/icons/links.svg" class="btn-icon" alt="" /> <span data-i18n="deExtAssetsBtn">External CSS / JS</span></button>
-      <button id="btn-toggle-db-panel" type="button" data-hover-help="Toggle Mini Database Panel" data-i18n-help="deMiniDbToggleHelp">
+      <button id="btn-toggle-script-editor" type="button"><img src="../assets/icons/zap.svg" class="btn-icon" alt="" />
+        <span data-i18n="deScriptEditor">Script Editor</span></button>
+      <button id="btn-de-external-assets" type="button" data-hover-help="Link external .css or .js files"
+        data-i18n-help="deExtAssetsHelp"><img src="../assets/icons/links.svg" class="btn-icon" alt="" /> <span
+          data-i18n="deExtAssetsBtn">External CSS / JS</span></button>
+      <button id="btn-toggle-db-panel" type="button" data-hover-help="Toggle Mini Database Panel"
+        data-i18n-help="deMiniDbToggleHelp">
         <img src="../assets/icons/add-db.svg" class="btn-icon" alt="" />
         <span data-i18n="deMiniDbBtn">Mini DB</span>
         <span id="db-panel-count" class="db-count-badge" hidden>0</span>
@@ -450,8 +539,12 @@
       <div id="css-editor-bar">
         <span class="cp-label">CSS Editor</span>
         <div class="de-css-bar-actions">
-          <button type="button" id="btn-clean-css" class="de-detach-btn" data-i18n-help="deCleanCodeHelp" data-hover-help="Format HTML and CSS indentation &amp; spacing"><img src="../assets/icons/clear-format.svg" class="btn-icon" alt="" /> <span data-i18n="deCleanCodeBtn">Clean Code</span></button>
-          <button type="button" id="btn-detach-css" class="de-detach-btn" data-i18n-help="deDetachCssHelp" data-hover-help="Detach CSS Editor into a separate window"><img src="../assets/icons/external-link.svg" class="btn-icon" alt="" /> <span data-i18n="deDetachBtn">Detach</span></button>
+          <button type="button" id="btn-clean-css" class="de-detach-btn" data-i18n-help="deCleanCodeHelp"
+            data-hover-help="Format HTML and CSS indentation &amp; spacing"><img src="../assets/icons/clear-format.svg"
+              class="btn-icon" alt="" /> <span data-i18n="deCleanCodeBtn">Clean Code</span></button>
+          <button type="button" id="btn-detach-css" class="de-detach-btn" data-i18n-help="deDetachCssHelp"
+            data-hover-help="Detach CSS Editor into a separate window"><img src="../assets/icons/external-link.svg"
+              class="btn-icon" alt="" /> <span data-i18n="deDetachBtn">Detach</span></button>
         </div>
       </div>
       <div id="css-editor-container"></div>
@@ -469,13 +562,18 @@
           <option value="countdown" data-i18n="deScriptPresetCountdown">Countdown timer</option>
           <option value="clickMessage" data-i18n="deScriptPresetClickMsg">Click message</option>
         </select>
-        <input id="script-helper-trigger" type="text" placeholder="#btn (trigger)" data-hover-help="Trigger selector (e.g. #btn)" data-i18n-placeholder="deScriptTriggerPh">
-        <input id="script-helper-target" type="text" placeholder="#box (target)" data-hover-help="Target selector (e.g. #box)" data-i18n-placeholder="deScriptTargetPh">
+        <input id="script-helper-trigger" type="text" placeholder="#btn (trigger)"
+          data-hover-help="Trigger selector (e.g. #btn)" data-i18n-placeholder="deScriptTriggerPh">
+        <input id="script-helper-target" type="text" placeholder="#box (target)"
+          data-hover-help="Target selector (e.g. #box)" data-i18n-placeholder="deScriptTargetPh">
         <button id="btn-script-insert" type="button" data-i18n="deScriptInsert">+ Insert</button>
         <span class="cp-sep"></span>
         <button id="btn-script-run" type="button" data-i18n="deScriptRun">Run in sandbox</button>
-        <span id="script-editor-hint" data-i18n="deScriptHint">Saved inside the HTML file. Preview runs in an isolated sandbox.</span>
-        <button type="button" id="btn-detach-script" class="de-detach-btn" data-i18n-help="deDetachScriptHelp" data-hover-help="Detach Script Editor into a separate window"><img src="../assets/icons/external-link.svg" class="btn-icon" alt="" /> <span data-i18n="deDetachBtn">Detach</span></button>
+        <span id="script-editor-hint" data-i18n="deScriptHint">Saved inside the HTML file. Preview runs in an isolated
+          sandbox.</span>
+        <button type="button" id="btn-detach-script" class="de-detach-btn" data-i18n-help="deDetachScriptHelp"
+          data-hover-help="Detach Script Editor into a separate window"><img src="../assets/icons/external-link.svg"
+            class="btn-icon" alt="" /> <span data-i18n="deDetachBtn">Detach</span></button>
       </div>
       <div id="script-editor-body">
         <div id="script-editor-container"></div>
@@ -486,21 +584,37 @@
     <div id="db-panel-wrapper">
       <div id="db-panel-bar">
         <span class="cp-label" data-i18n="deMiniDbTitle">Mini DB</span>
-        <input id="db-new-field-input" type="text" placeholder="New field name…" data-i18n-placeholder="deMiniDbNewFieldPh" autocomplete="off">
+        <input id="db-new-field-input" type="text" placeholder="New field name…"
+          data-i18n-placeholder="deMiniDbNewFieldPh" autocomplete="off">
         <button id="btn-db-add-field" type="button" data-i18n="deMiniDbAddField">+ Field</button>
         <button id="btn-db-add-record" type="button" data-i18n="deMiniDbAddRecord">+ Record</button>
         <span class="cp-sep"></span>
         <span class="cp-label" data-i18n="deMiniDbPreviewLabel">Preview</span>
-        <button id="btn-db-prev-record" type="button" class="db-nav-btn" title="Previous record" data-i18n-help="deMiniDbPrevRecord"><img src="../assets/icons/arrow-left.svg" class="btn-icon" alt="" /></button>
-        <select id="db-active-record-select" data-hover-help="Active record for preview" data-i18n-help="deMiniDbSelectRecordHelp"></select>
-        <button id="btn-db-next-record" type="button" class="db-nav-btn" title="Next record" data-i18n-help="deMiniDbNextRecord"><img src="../assets/icons/arrow-right.svg" class="btn-icon" alt="" /></button>
+        <button id="btn-db-prev-record" type="button" class="db-nav-btn" title="Previous record"
+          data-i18n-help="deMiniDbPrevRecord"><img src="../assets/icons/arrow-left.svg" class="btn-icon"
+            alt="" /></button>
+        <select id="db-active-record-select" data-hover-help="Active record for preview"
+          data-i18n-help="deMiniDbSelectRecordHelp"></select>
+        <button id="btn-db-next-record" type="button" class="db-nav-btn" title="Next record"
+          data-i18n-help="deMiniDbNextRecord"><img src="../assets/icons/arrow-right.svg" class="btn-icon"
+            alt="" /></button>
         <span class="cp-sep"></span>
-        <button id="btn-db-import" type="button" data-hover-help="Paste from Excel, CSV, ODS or load a spreadsheet file" data-i18n-help="deMiniDbImportHelp"><img src="../assets/icons/paste.svg" class="btn-icon" alt="" /> <span data-i18n="deMiniDbImportBtn">Paste / Import…</span></button>
-        <button id="btn-db-import-classes" type="button" data-hover-help="Import or sync class rosters into Mini DB" data-i18n-help="deMiniDbClassesHelp"><img src="../assets/icons/groups.svg" class="btn-icon" alt="" /> <span data-i18n="deMiniDbClassesBtn">Classes…</span></button>
-        <button id="btn-db-batch-export" type="button" disabled><img src="../assets/icons/export.svg" class="btn-icon" alt="" /> <span data-i18n="deMiniDbBatchExport">Batch Export…</span></button>
-        <button id="btn-db-clear" type="button" disabled data-hover-help="Clear all fields and records" data-i18n-help="deMiniDbClearHelp"><img src="../assets/icons/trash.svg" class="btn-icon" alt="" /> <span data-i18n="deMiniDbClearBtn">Clear</span></button>
-        <span id="db-panel-hint" data-i18n="deMiniDbHint">Saved with the document. Click a tag to insert {{db.field}}.</span>
-        <button type="button" id="btn-detach-minidb" class="de-detach-btn" data-i18n-help="deDetachMiniDbHelp" data-hover-help="Detach Mini DB into a separate window"><img src="../assets/icons/external-link.svg" class="btn-icon" alt="" /> <span data-i18n="deDetachBtn">Detach</span></button>
+        <button id="btn-db-import" type="button" data-hover-help="Paste from Excel, CSV, ODS or load a spreadsheet file"
+          data-i18n-help="deMiniDbImportHelp"><img src="../assets/icons/paste.svg" class="btn-icon" alt="" /> <span
+            data-i18n="deMiniDbImportBtn">Paste / Import…</span></button>
+        <button id="btn-db-import-classes" type="button" data-hover-help="Import or sync class rosters into Mini DB"
+          data-i18n-help="deMiniDbClassesHelp"><img src="../assets/icons/groups.svg" class="btn-icon" alt="" /> <span
+            data-i18n="deMiniDbClassesBtn">Classes…</span></button>
+        <button id="btn-db-batch-export" type="button" disabled><img src="../assets/icons/export.svg" class="btn-icon"
+            alt="" /> <span data-i18n="deMiniDbBatchExport">Batch Export…</span></button>
+        <button id="btn-db-clear" type="button" disabled data-hover-help="Clear all fields and records"
+          data-i18n-help="deMiniDbClearHelp"><img src="../assets/icons/trash.svg" class="btn-icon" alt="" /> <span
+            data-i18n="deMiniDbClearBtn">Clear</span></button>
+        <span id="db-panel-hint" data-i18n="deMiniDbHint">Saved with the document. Click a tag to insert
+          {{db.field}}.</span>
+        <button type="button" id="btn-detach-minidb" class="de-detach-btn" data-i18n-help="deDetachMiniDbHelp"
+          data-hover-help="Detach Mini DB into a separate window"><img src="../assets/icons/external-link.svg"
+            class="btn-icon" alt="" /> <span data-i18n="deDetachBtn">Detach</span></button>
       </div>
       <div id="db-source-status" class="db-source-status" hidden></div>
       <div id="db-panel-body" tabindex="0"></div>
@@ -510,8 +624,10 @@
 
   <!-- ── WYSIWYG Toolbar (HTML mode) ────────────────────────── -->
   <div id="de-wysiwyg-toolbar">
-    <button class="tb-btn" id="tb-undo" data-hover-help="Undo (Ctrl+Z)"><img src="../assets/icons/arrow-left.svg" class="btn-icon" alt="" /></button>
-    <button class="tb-btn" id="tb-redo" data-hover-help="Redo (Ctrl+Y)"><img src="../assets/icons/arrow-right.svg" class="btn-icon" alt="" /></button>
+    <button class="tb-btn" id="tb-undo" data-hover-help="Undo (Ctrl+Z)"><img src="../assets/icons/arrow-left.svg"
+        class="btn-icon" alt="" /></button>
+    <button class="tb-btn" id="tb-redo" data-hover-help="Redo (Ctrl+Y)"><img src="../assets/icons/arrow-right.svg"
+        class="btn-icon" alt="" /></button>
     <div class="tb-sep"></div>
     <select class="tb-select" id="tb-format-block" data-hover-help="Text format">
       <option value="p" data-i18n="deFormatParagraph">Paragraph</option>
@@ -522,28 +638,47 @@
     </select>
     <div class="tb-sep"></div>
     <button class="tb-btn" id="tb-bold" data-i18n-help="deFormatBold" data-hover-help="Bold (Ctrl+B)"><b>B</b></button>
-    <button class="tb-btn" id="tb-italic" data-i18n-help="deFormatItalic" data-hover-help="Italic (Ctrl+I)"><i>I</i></button>
-    <button class="tb-btn" id="tb-underline" data-i18n-help="deFormatUnderline" data-hover-help="Underline (Ctrl+U)"><u>U</u></button>
-    <button class="tb-btn" id="tb-strike" data-i18n-help="deFormatStrike" data-hover-help="Strikethrough"><s>S</s></button>
+    <button class="tb-btn" id="tb-italic" data-i18n-help="deFormatItalic"
+      data-hover-help="Italic (Ctrl+I)"><i>I</i></button>
+    <button class="tb-btn" id="tb-underline" data-i18n-help="deFormatUnderline"
+      data-hover-help="Underline (Ctrl+U)"><u>U</u></button>
+    <button class="tb-btn" id="tb-strike" data-i18n-help="deFormatStrike"
+      data-hover-help="Strikethrough"><s>S</s></button>
     <div class="tb-sep"></div>
-    <button class="tb-btn" id="tb-align-left" data-i18n-help="deFormatAlignLeft" data-hover-help="Align Left">Left</button>
-    <button class="tb-btn" id="tb-align-center" data-i18n-help="deFormatAlignCenter" data-hover-help="Center">Center</button>
-    <button class="tb-btn" id="tb-align-right" data-i18n-help="deFormatAlignRight" data-hover-help="Right">Right</button>
-    <button class="tb-btn" id="tb-align-justify" data-i18n-help="deFormatAlignJustify" data-hover-help="Justify">Justify</button>
+    <button class="tb-btn" id="tb-align-left" data-i18n-help="deFormatAlignLeft"
+      data-hover-help="Align Left">Left</button>
+    <button class="tb-btn" id="tb-align-center" data-i18n-help="deFormatAlignCenter"
+      data-hover-help="Center">Center</button>
+    <button class="tb-btn" id="tb-align-right" data-i18n-help="deFormatAlignRight"
+      data-hover-help="Right">Right</button>
+    <button class="tb-btn" id="tb-align-justify" data-i18n-help="deFormatAlignJustify"
+      data-hover-help="Justify">Justify</button>
     <div class="tb-sep"></div>
-    <button class="tb-btn" id="tb-list-ul" data-i18n-help="deFormatBulletList" data-hover-help="Bullet List"><img src="../assets/icons/menu.svg" class="btn-icon" alt="" /> List</button>
-    <button class="tb-btn" id="tb-list-ol" data-i18n-help="deFormatNumList" data-hover-help="Numbered List">1. List</button>
-    <button class="tb-btn" id="tb-list-style" data-i18n-help="wyListStyle" data-hover-help="List / Bullet Style">Bullets...</button>
-    <button class="tb-btn" id="tb-outdent" data-i18n-help="wyOutdent" data-hover-help="Outdent (Ctrl+[)"><img src="../assets/icons/outdent.svg" class="btn-icon" alt="" /></button>
-    <button class="tb-btn" id="tb-indent" data-i18n-help="wyIndent" data-hover-help="Indent (Ctrl+])"><img src="../assets/icons/indent.svg" class="btn-icon" alt="" /></button>
+    <button class="tb-btn" id="tb-list-ul" data-i18n-help="deFormatBulletList" data-hover-help="Bullet List"><img
+        src="../assets/icons/menu.svg" class="btn-icon" alt="" /> List</button>
+    <button class="tb-btn" id="tb-list-ol" data-i18n-help="deFormatNumList" data-hover-help="Numbered List">1.
+      List</button>
+    <button class="tb-btn" id="tb-list-style" data-i18n-help="wyListStyle"
+      data-hover-help="List / Bullet Style">Bullets...</button>
+    <button class="tb-btn" id="tb-outdent" data-i18n-help="wyOutdent" data-hover-help="Outdent (Ctrl+[)"><img
+        src="../assets/icons/outdent.svg" class="btn-icon" alt="" /></button>
+    <button class="tb-btn" id="tb-indent" data-i18n-help="wyIndent" data-hover-help="Indent (Ctrl+])"><img
+        src="../assets/icons/indent.svg" class="btn-icon" alt="" /></button>
     <div class="tb-sep"></div>
-    <button class="tb-btn" id="tb-insert-table" data-i18n-help="deFormatTable" data-hover-help="Insert Table"><img src="../assets/icons/table.svg" class="btn-icon" alt="" /> Table</button>
-    <button class="tb-btn" id="tb-insert-img" data-i18n-help="deFormatInsertImage" data-hover-help="Insert Image"><img src="../assets/icons/media.svg" class="btn-icon" alt="" /> Image</button>
-    <button class="tb-btn" id="tb-insert-pagebreak" data-i18n-help="deFormatPageBreak" data-hover-help="Page Break"><img src="../assets/icons/scissors.svg" class="btn-icon" alt="" /> Page Break</button>
+    <button class="tb-btn" id="tb-insert-table" data-i18n-help="deFormatTable" data-hover-help="Insert Table"><img
+        src="../assets/icons/table.svg" class="btn-icon" alt="" /> Table</button>
+    <button class="tb-btn" id="tb-insert-img" data-i18n-help="deFormatInsertImage" data-hover-help="Insert Image"><img
+        src="../assets/icons/media.svg" class="btn-icon" alt="" /> Image</button>
+    <button class="tb-btn" id="tb-insert-pagebreak" data-i18n-help="deFormatPageBreak" data-hover-help="Page Break"><img
+        src="../assets/icons/scissors.svg" class="btn-icon" alt="" /> Page Break</button>
     <div class="tb-sep"></div>
-    <button class="tb-btn" id="tb-insert-field" data-i18n-help="deFormatMergeField" data-hover-help="Insert Student Field"><img src="../assets/icons/groups.svg" class="btn-icon" alt="" /> Field <span class="neo-caret" aria-hidden="true"></span></button>
+    <button class="tb-btn" id="tb-insert-field" data-i18n-help="deFormatMergeField"
+      data-hover-help="Insert Student Field"><img src="../assets/icons/groups.svg" class="btn-icon" alt="" /> Field
+      <span class="neo-caret" aria-hidden="true"></span></button>
     <div class="tb-sep" data-dev-feature="aiDocumentEditor"></div>
-    <button class="tb-btn" id="tb-ai-studio" data-dev-feature="aiDocumentEditor" data-i18n-help="deAiToolbarBtnTitle" data-hover-help="Open AI Studio (Ctrl+Shift+A)"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="boardAiStudioTitle">AI Studio</span></button>
+    <button class="tb-btn" id="tb-ai-studio" data-dev-feature="aiDocumentEditor" data-i18n-help="deAiToolbarBtnTitle"
+      data-hover-help="Open AI Studio (Ctrl+Shift+A)"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" />
+      <span data-i18n="boardAiStudioTitle">AI Studio</span></button>
   </div>
 
   <!-- ── Main split ────────────────────────────────────────── -->
@@ -557,13 +692,15 @@
         <div class="de-empty-hint-card">
           <img src="../assets/icons/document-editor.svg" class="de-empty-hint-icon" alt="" />
           <h4 class="de-empty-hint-title" data-i18n="deEmptyTitle">Blank Document</h4>
-          <p class="de-empty-hint-sub" data-i18n="deEmptyHint">Start typing, load a template, or continue with a blank document.</p>
+          <p class="de-empty-hint-sub" data-i18n="deEmptyHint">Start typing, load a template, or continue with a blank
+            document.</p>
           <div class="de-empty-hint-actions">
             <button type="button" id="de-empty-templates-btn" class="de-empty-hint-btn">
               <img src="../assets/icons/library.svg" class="btn-icon" alt="" />
               <span data-i18n="deFileTabTemplates">Templates</span>
             </button>
-            <button type="button" id="de-empty-recent-btn" class="de-empty-hint-btn de-empty-hint-btn-recent" style="display:none;">
+            <button type="button" id="de-empty-recent-btn" class="de-empty-hint-btn de-empty-hint-btn-recent"
+              style="display:none;">
               <img src="../assets/icons/clock.svg" class="btn-icon" alt="" />
               <span data-i18n="deEmptyRecentBtn">Recent Documents</span>
             </button>
@@ -583,19 +720,24 @@
         <div id="preview-content" class="doc-preview"></div>
       </div>
       <div id="de-preview-zoom-bar" role="toolbar" aria-label="Preview Zoom" data-i18n-aria-label="dePreviewZoomLabel">
-        <button type="button" class="de-zoom-btn" id="btn-preview-zoom-out" data-i18n-help="dePreviewZoomOut" data-hover-help="Zoom out preview">
+        <button type="button" class="de-zoom-btn" id="btn-preview-zoom-out" data-i18n-help="dePreviewZoomOut"
+          data-hover-help="Zoom out preview">
           <img src="../assets/icons/zoom-out.svg" class="btn-icon" alt="" />
         </button>
-        <button type="button" class="de-zoom-btn de-zoom-reset" id="btn-preview-zoom-reset" data-i18n-help="dePreviewZoomReset" data-hover-help="Reset zoom (100%)">100%</button>
-        <button type="button" class="de-zoom-btn" id="btn-preview-zoom-in" data-i18n-help="dePreviewZoomIn" data-hover-help="Zoom in preview">
+        <button type="button" class="de-zoom-btn de-zoom-reset" id="btn-preview-zoom-reset"
+          data-i18n-help="dePreviewZoomReset" data-hover-help="Reset zoom (100%)">100%</button>
+        <button type="button" class="de-zoom-btn" id="btn-preview-zoom-in" data-i18n-help="dePreviewZoomIn"
+          data-hover-help="Zoom in preview">
           <img src="../assets/icons/zoom-in.svg" class="btn-icon" alt="" />
         </button>
         <span class="de-zoom-sep"></span>
-        <button type="button" class="de-zoom-btn" id="btn-preview-zoom-fit" data-i18n-help="dePreviewZoomFit" data-hover-help="Fit preview to pane width">
+        <button type="button" class="de-zoom-btn" id="btn-preview-zoom-fit" data-i18n-help="dePreviewZoomFit"
+          data-hover-help="Fit preview to pane width">
           <img src="../assets/icons/fit-text.svg" class="btn-icon" alt="" />
         </button>
         <span class="de-zoom-sep"></span>
-        <button type="button" class="de-zoom-btn de-zoom-pdf-btn" id="btn-preview-exact-pdf" data-i18n-help="dePreviewExactPdfTitle" data-hover-help="Toggle exact PDF render in preview pane">
+        <button type="button" class="de-zoom-btn de-zoom-pdf-btn" id="btn-preview-exact-pdf"
+          data-i18n-help="dePreviewExactPdfTitle" data-hover-help="Toggle exact PDF render in preview pane">
           <img src="../assets/icons/file-text.svg" class="btn-icon" alt="" />
           <span data-i18n="dePreviewExactPdf">Exact PDF</span>
         </button>
@@ -604,159 +746,185 @@
         <div id="de-inspector-drawer" hidden>
           <div class="de-insp-breadcrumb" id="de-insp-breadcrumb"></div>
           <div class="de-insp-tabs" id="de-insp-tabs" role="tablist">
-            <button type="button" class="de-insp-tab active" data-insp-tab="edit" role="tab" aria-selected="true" data-i18n="inspTabEdit">Edit</button>
+            <button type="button" class="de-insp-tab active" data-insp-tab="edit" role="tab" aria-selected="true"
+              data-i18n="inspTabEdit">Edit</button>
             <button type="button" class="de-insp-tab" data-insp-tab="cascade" role="tab" aria-selected="false">
               <span data-i18n="inspTabAllStyles">All Styles</span>
               <span class="de-insp-tab-count" id="de-insp-cascade-count">0</span>
             </button>
-            <button type="button" class="de-insp-tab" data-insp-tab="computed" role="tab" aria-selected="false" data-i18n="inspTabComputed">Computed</button>
+            <button type="button" class="de-insp-tab" data-insp-tab="computed" role="tab" aria-selected="false"
+              data-i18n="inspTabComputed">Computed</button>
           </div>
           <div class="de-insp-tab-panel" id="de-insp-tab-edit">
-          <div class="de-insp-row de-insp-selector-row">
-            <label class="de-insp-label" for="de-insp-selector" data-i18n="deInspSelector">Selector</label>
-            <input id="de-insp-selector" class="de-insp-input de-insp-selector-input" type="text" spellcheck="false" autocomplete="off" placeholder=".selector" />
-            <button type="button" class="de-insp-important-btn" id="de-insp-important-btn" aria-pressed="false" data-i18n-help="deInspImportantTitle" data-hover-help="Toggle !important on rule declarations">!important</button>
-            <button type="button" class="de-insp-icon-btn de-insp-danger-btn" id="de-insp-clear-rule" data-i18n-help="deInspClearRuleTitle" data-hover-help="Remove CSS rule for this selector">
-              <img src="../assets/icons/trash.svg" class="btn-icon" alt="" />
-            </button>
-          </div>
-          <div class="de-insp-chips" id="de-insp-selector-chips"></div>
+            <div class="de-insp-row de-insp-selector-row">
+              <label class="de-insp-label" for="de-insp-selector" data-i18n="deInspSelector">Selector</label>
+              <input id="de-insp-selector" class="de-insp-input de-insp-selector-input" type="text" spellcheck="false"
+                autocomplete="off" placeholder=".selector" />
+              <button type="button" class="de-insp-important-btn" id="de-insp-important-btn" aria-pressed="false"
+                data-i18n-help="deInspImportantTitle"
+                data-hover-help="Toggle !important on rule declarations">!important</button>
+              <button type="button" class="de-insp-icon-btn de-insp-danger-btn" id="de-insp-clear-rule"
+                data-i18n-help="deInspClearRuleTitle" data-hover-help="Remove CSS rule for this selector">
+                <img src="../assets/icons/trash.svg" class="btn-icon" alt="" />
+              </button>
+            </div>
+            <div class="de-insp-chips" id="de-insp-selector-chips"></div>
 
-          <div class="de-insp-grid">
-            <div class="de-insp-field">
-              <label class="de-insp-label" for="de-insp-color" data-i18n="deInspTextColor">Text</label>
-              <div class="de-insp-color-wrap">
-                <input id="de-insp-color-picker" class="de-insp-color-swatch" type="color" value="#222222" />
-                <input id="de-insp-color" class="de-insp-input" type="text" spellcheck="false" placeholder="inherit" />
-                <button type="button" class="de-insp-mini-clear" data-prop="color" data-hover-help="Clear">
-                  <img src="../assets/icons/close.svg" class="btn-icon" alt="" />
-                </button>
+            <div class="de-insp-grid">
+              <div class="de-insp-field">
+                <label class="de-insp-label" for="de-insp-color" data-i18n="deInspTextColor">Text</label>
+                <div class="de-insp-color-wrap">
+                  <input id="de-insp-color-picker" class="de-insp-color-swatch" type="color" value="#222222" />
+                  <input id="de-insp-color" class="de-insp-input" type="text" spellcheck="false"
+                    placeholder="inherit" />
+                  <button type="button" class="de-insp-mini-clear" data-prop="color" data-hover-help="Clear">
+                    <img src="../assets/icons/close.svg" class="btn-icon" alt="" />
+                  </button>
+                </div>
+              </div>
+              <div class="de-insp-field">
+                <label class="de-insp-label" for="de-insp-bg" data-i18n="deInspBgColor">Background</label>
+                <div class="de-insp-color-wrap">
+                  <input id="de-insp-bg-picker" class="de-insp-color-swatch" type="color" value="#ffffff" />
+                  <input id="de-insp-bg" class="de-insp-input" type="text" spellcheck="false"
+                    placeholder="transparent" />
+                  <button type="button" class="de-insp-mini-clear" data-prop="background-color" data-hover-help="Clear">
+                    <img src="../assets/icons/close.svg" class="btn-icon" alt="" />
+                  </button>
+                </div>
               </div>
             </div>
-            <div class="de-insp-field">
-              <label class="de-insp-label" for="de-insp-bg" data-i18n="deInspBgColor">Background</label>
-              <div class="de-insp-color-wrap">
-                <input id="de-insp-bg-picker" class="de-insp-color-swatch" type="color" value="#ffffff" />
-                <input id="de-insp-bg" class="de-insp-input" type="text" spellcheck="false" placeholder="transparent" />
-                <button type="button" class="de-insp-mini-clear" data-prop="background-color" data-hover-help="Clear">
-                  <img src="../assets/icons/close.svg" class="btn-icon" alt="" />
-                </button>
+
+            <div class="de-insp-grid de-insp-grid-3">
+              <div class="de-insp-field">
+                <label class="de-insp-label" for="de-insp-font-size" data-i18n="deInspFontSize">Size</label>
+                <input id="de-insp-font-size" class="de-insp-input" type="text" spellcheck="false" placeholder="16px" />
+              </div>
+              <div class="de-insp-field">
+                <label class="de-insp-label" for="de-insp-font-weight" data-i18n="deInspFontWeight">Weight</label>
+                <select id="de-insp-font-weight" class="de-insp-input">
+                  <option value="">—</option>
+                  <option value="400">400</option>
+                  <option value="500">500</option>
+                  <option value="600">600</option>
+                  <option value="700">700</option>
+                  <option value="800">800</option>
+                </select>
+              </div>
+              <div class="de-insp-field">
+                <label class="de-insp-label" for="de-insp-line-height" data-i18n="deInspLineHeight">Line H.</label>
+                <input id="de-insp-line-height" class="de-insp-input" type="text" spellcheck="false"
+                  placeholder="1.5" />
               </div>
             </div>
-          </div>
 
-          <div class="de-insp-grid de-insp-grid-3">
-            <div class="de-insp-field">
-              <label class="de-insp-label" for="de-insp-font-size" data-i18n="deInspFontSize">Size</label>
-              <input id="de-insp-font-size" class="de-insp-input" type="text" spellcheck="false" placeholder="16px" />
+            <div class="de-insp-row de-insp-align-row">
+              <span class="de-insp-label" data-i18n="deInspAlign">Align</span>
+              <div class="de-insp-seg" id="de-insp-align-group">
+                <button type="button" class="de-insp-seg-btn" data-align="left" data-hover-help="Left">
+                  <img src="../assets/icons/align-left.svg" class="btn-icon" alt="" />
+                </button>
+                <button type="button" class="de-insp-seg-btn" data-align="center" data-hover-help="Center">
+                  <img src="../assets/icons/align-center-h.svg" class="btn-icon" alt="" />
+                </button>
+                <button type="button" class="de-insp-seg-btn" data-align="right" data-hover-help="Right">
+                  <img src="../assets/icons/align-right.svg" class="btn-icon" alt="" />
+                </button>
+                <button type="button" class="de-insp-seg-btn" data-align="justify" data-hover-help="Justify">
+                  <img src="../assets/icons/align-justify.svg" class="btn-icon" alt="" />
+                </button>
+              </div>
+              <button type="button" class="de-insp-seg-btn de-insp-italic-btn" id="de-insp-italic-btn"
+                data-i18n-help="deInspItalicTitle" data-hover-help="Italic"><em>I</em></button>
             </div>
-            <div class="de-insp-field">
-              <label class="de-insp-label" for="de-insp-font-weight" data-i18n="deInspFontWeight">Weight</label>
-              <select id="de-insp-font-weight" class="de-insp-input">
-                <option value="">—</option>
-                <option value="400">400</option>
-                <option value="500">500</option>
-                <option value="600">600</option>
-                <option value="700">700</option>
-                <option value="800">800</option>
-              </select>
-            </div>
-            <div class="de-insp-field">
-              <label class="de-insp-label" for="de-insp-line-height" data-i18n="deInspLineHeight">Line H.</label>
-              <input id="de-insp-line-height" class="de-insp-input" type="text" spellcheck="false" placeholder="1.5" />
-            </div>
-          </div>
 
-          <div class="de-insp-row de-insp-align-row">
-            <span class="de-insp-label" data-i18n="deInspAlign">Align</span>
-            <div class="de-insp-seg" id="de-insp-align-group">
-              <button type="button" class="de-insp-seg-btn" data-align="left" data-hover-help="Left">
-                <img src="../assets/icons/align-left.svg" class="btn-icon" alt="" />
+            <div class="de-insp-grid">
+              <div class="de-insp-field">
+                <label class="de-insp-label" for="de-insp-padding" data-i18n="deInspPadding">Padding</label>
+                <input id="de-insp-padding" class="de-insp-input" type="text" spellcheck="false"
+                  placeholder="8px 12px" />
+              </div>
+              <div class="de-insp-field">
+                <label class="de-insp-label" for="de-insp-margin" data-i18n="deInspMargin">Margin</label>
+                <input id="de-insp-margin" class="de-insp-input" type="text" spellcheck="false"
+                  placeholder="0 0 12px 0" />
+              </div>
+            </div>
+
+            <div class="de-insp-grid">
+              <div class="de-insp-field">
+                <label class="de-insp-label" for="de-insp-border" data-i18n="deInspBorder">Border</label>
+                <input id="de-insp-border" class="de-insp-input" type="text" spellcheck="false"
+                  placeholder="1px solid #333" />
+              </div>
+              <div class="de-insp-field">
+                <label class="de-insp-label" for="de-insp-radius" data-i18n="deInspRadius">Radius</label>
+                <input id="de-insp-radius" class="de-insp-input" type="text" spellcheck="false" placeholder="6px" />
+              </div>
+            </div>
+
+            <div class="de-insp-grid de-insp-dynamic-props" id="de-insp-dynamic-props"></div>
+
+            <div class="de-insp-row de-insp-custom-row">
+              <input id="de-insp-custom-prop" class="de-insp-input" type="text" list="de-insp-css-props-list"
+                spellcheck="false" data-i18n-placeholder="deInspCustomPropPlaceholder" placeholder="property" />
+              <datalist id="de-insp-css-props-list"></datalist>
+              <span class="de-insp-colon">:</span>
+              <input id="de-insp-custom-val" class="de-insp-input" type="text" list="de-insp-css-vals-list"
+                spellcheck="false" data-i18n-placeholder="deInspCustomValPlaceholder" placeholder="value" />
+              <datalist id="de-insp-css-vals-list"></datalist>
+              <button type="button" class="de-insp-icon-btn de-insp-add-btn" id="de-insp-custom-add"
+                data-i18n-help="deInspAddCustomTitle" data-hover-help="Apply property">
+                <img src="../assets/icons/plus.svg" class="btn-icon" alt="" />
               </button>
-              <button type="button" class="de-insp-seg-btn" data-align="center" data-hover-help="Center">
-                <img src="../assets/icons/align-center-h.svg" class="btn-icon" alt="" />
-              </button>
-              <button type="button" class="de-insp-seg-btn" data-align="right" data-hover-help="Right">
-                <img src="../assets/icons/align-right.svg" class="btn-icon" alt="" />
-              </button>
-              <button type="button" class="de-insp-seg-btn" data-align="justify" data-hover-help="Justify">
-                <img src="../assets/icons/align-justify.svg" class="btn-icon" alt="" />
+            </div>
+            <div class="de-insp-helper-row">
+              <button type="button" class="de-insp-helper-link" id="de-insp-css-helper-btn"
+                data-i18n-help="deCssHelperTitle" data-hover-help="Open interactive CSS Helper &amp; Tutorial">
+                <img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" />
+                <span data-i18n="deCssHelperBtn">CSS Helper</span>
               </button>
             </div>
-            <button type="button" class="de-insp-seg-btn de-insp-italic-btn" id="de-insp-italic-btn" data-i18n-help="deInspItalicTitle" data-hover-help="Italic"><em>I</em></button>
-          </div>
-
-          <div class="de-insp-grid">
-            <div class="de-insp-field">
-              <label class="de-insp-label" for="de-insp-padding" data-i18n="deInspPadding">Padding</label>
-              <input id="de-insp-padding" class="de-insp-input" type="text" spellcheck="false" placeholder="8px 12px" />
-            </div>
-            <div class="de-insp-field">
-              <label class="de-insp-label" for="de-insp-margin" data-i18n="deInspMargin">Margin</label>
-              <input id="de-insp-margin" class="de-insp-input" type="text" spellcheck="false" placeholder="0 0 12px 0" />
-            </div>
-          </div>
-
-          <div class="de-insp-grid">
-            <div class="de-insp-field">
-              <label class="de-insp-label" for="de-insp-border" data-i18n="deInspBorder">Border</label>
-              <input id="de-insp-border" class="de-insp-input" type="text" spellcheck="false" placeholder="1px solid #333" />
-            </div>
-            <div class="de-insp-field">
-              <label class="de-insp-label" for="de-insp-radius" data-i18n="deInspRadius">Radius</label>
-              <input id="de-insp-radius" class="de-insp-input" type="text" spellcheck="false" placeholder="6px" />
-            </div>
-          </div>
-
-          <div class="de-insp-grid de-insp-dynamic-props" id="de-insp-dynamic-props"></div>
-
-          <div class="de-insp-row de-insp-custom-row">
-            <input id="de-insp-custom-prop" class="de-insp-input" type="text" list="de-insp-css-props-list" spellcheck="false" data-i18n-placeholder="deInspCustomPropPlaceholder" placeholder="property" />
-            <datalist id="de-insp-css-props-list"></datalist>
-            <span class="de-insp-colon">:</span>
-            <input id="de-insp-custom-val" class="de-insp-input" type="text" list="de-insp-css-vals-list" spellcheck="false" data-i18n-placeholder="deInspCustomValPlaceholder" placeholder="value" />
-            <datalist id="de-insp-css-vals-list"></datalist>
-            <button type="button" class="de-insp-icon-btn de-insp-add-btn" id="de-insp-custom-add" data-i18n-help="deInspAddCustomTitle" data-hover-help="Apply property">
-              <img src="../assets/icons/plus.svg" class="btn-icon" alt="" />
-            </button>
-          </div>
-          <div class="de-insp-helper-row">
-            <button type="button" class="de-insp-helper-link" id="de-insp-css-helper-btn" data-i18n-help="deCssHelperTitle" data-hover-help="Open interactive CSS Helper &amp; Tutorial">
-              <img src="../assets/icons/lightbulb.svg" class="btn-icon" alt="" />
-              <span data-i18n="deCssHelperBtn">CSS Helper</span>
-            </button>
-          </div>
           </div>
           <div class="de-insp-tab-panel" id="de-insp-tab-cascade" hidden>
             <div class="de-insp-cascade-list" id="de-insp-cascade-list"></div>
           </div>
           <div class="de-insp-tab-panel" id="de-insp-tab-computed" hidden>
-            <input id="de-insp-computed-filter" class="de-insp-input de-insp-comp-filter" type="text" data-i18n-placeholder="inspComputedFilterPh" placeholder="Filter properties..." spellcheck="false" />
+            <input id="de-insp-computed-filter" class="de-insp-input de-insp-comp-filter" type="text"
+              data-i18n-placeholder="inspComputedFilterPh" placeholder="Filter properties..." spellcheck="false" />
             <div class="de-insp-computed-list" id="de-insp-computed-list"></div>
           </div>
         </div>
 
         <div class="de-pill-bar">
           <span class="de-pill-tag" id="de-pill-tag">&lt;elem&gt;</span>
-          <span class="de-pill-item de-pill-code" id="de-pill-code" data-i18n-help="deInspJumpCodeTitle" data-hover-help="Jump to code in editor">
+          <span class="de-pill-item de-pill-code" id="de-pill-code" data-i18n-help="deInspJumpCodeTitle"
+            data-hover-help="Jump to code in editor">
             <img src="../assets/icons/file-text.svg" class="btn-icon" alt="" />
             <span id="de-pill-code-text">Line 1</span>
           </span>
-          <span class="de-pill-item de-pill-css" id="de-pill-css" data-i18n-help="deInspJumpCssTitle" data-hover-help="Open CSS editor at matching rule">
+          <span class="de-pill-item de-pill-css" id="de-pill-css" data-i18n-help="deInspJumpCssTitle"
+            data-hover-help="Open CSS editor at matching rule">
             <img src="../assets/icons/palette.svg" class="btn-icon" alt="" />
             <span id="de-pill-css-text">CSS</span>
-            <button type="button" class="de-pill-css-nav" id="de-pill-css-prev" aria-label="Previous rule" title="Previous CSS rule" hidden><span class="de-tri-left"></span></button>
-            <button type="button" class="de-pill-css-nav" id="de-pill-css-next" aria-label="Next rule" title="Next CSS rule" hidden><span class="de-tri-right"></span></button>
+            <button type="button" class="de-pill-css-nav" id="de-pill-css-prev" aria-label="Previous rule"
+              title="Previous CSS rule" hidden><span class="de-tri-left"></span></button>
+            <button type="button" class="de-pill-css-nav" id="de-pill-css-next" aria-label="Next rule"
+              title="Next CSS rule" hidden><span class="de-tri-right"></span></button>
           </span>
-          <button type="button" class="de-pill-item de-pill-style-toggle" id="de-pill-style-toggle" aria-expanded="false" data-i18n-help="deInspToggleStyleTitle" data-hover-help="Edit CSS styles for this element">
+          <button type="button" class="de-pill-item de-pill-style-toggle" id="de-pill-style-toggle"
+            aria-expanded="false" data-i18n-help="deInspToggleStyleTitle"
+            data-hover-help="Edit CSS styles for this element">
             <img src="../assets/icons/edit.svg" class="btn-icon" alt="" />
             <span data-i18n="deInspStyleBtn">Style</span>
             <img src="../assets/icons/chevron-down.svg" class="btn-icon de-pill-chevron" alt="" />
           </button>
-          <button type="button" class="de-pill-item" id="btn-detach-inspector" data-i18n-help="deInspDetachTitle" data-hover-help="Pop out inspector">
+          <button type="button" class="de-pill-item" id="btn-detach-inspector" data-i18n-help="deInspDetachTitle"
+            data-hover-help="Pop out inspector">
             <img src="../assets/icons/external-link.svg" class="btn-icon" alt="" />
           </button>
-          <button type="button" class="de-pill-close" id="de-pill-close" data-i18n-help="deInspCloseTitle" data-hover-help="Close inspector">
+          <button type="button" class="de-pill-close" id="de-pill-close" data-i18n-help="deInspCloseTitle"
+            data-hover-help="Close inspector">
             <img src="../assets/icons/close.svg" class="btn-icon" alt="" />
           </button>
         </div>
@@ -770,7 +938,8 @@
           <img src="../assets/icons/sparkles.svg" alt="">
           <span data-i18n="deAiPillBtn">AI Studio</span>
         </button>
-        <button type="button" class="de-dict-pill-btn" id="btn-de-dict-pill-translate" data-dev-feature="aiDocumentEditor">
+        <button type="button" class="de-dict-pill-btn" id="btn-de-dict-pill-translate"
+          data-dev-feature="aiDocumentEditor">
           <img src="../assets/icons/globe.svg" alt="">
           <span data-i18n="trBtnLabel">Translate</span>
         </button>
@@ -783,7 +952,8 @@
     <div class="modal-box">
       <div class="modal-header">
         <span class="modal-title" id="file-modal-title">Open Document</span>
-        <button class="modal-close-btn" id="file-modal-close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close-btn" id="file-modal-close"><img src="../assets/icons/close.svg" class="btn-icon"
+            alt="" style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body" id="file-modal-body">
       </div>
@@ -795,7 +965,8 @@
     <div class="modal-box modal-narrow">
       <div class="modal-header">
         <span class="modal-title" id="save-modal-title">Save As</span>
-        <button class="modal-close-btn" id="save-modal-close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close-btn" id="save-modal-close"><img src="../assets/icons/close.svg" class="btn-icon"
+            alt="" style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body">
         <label class="modal-label" id="save-modal-label">Filename</label>
@@ -814,7 +985,8 @@
     <div class="modal-box modal-narrow">
       <div class="modal-header">
         <span class="modal-title" id="pdf-export-modal-title">Export PDF</span>
-        <button class="modal-close-btn" id="pdf-export-modal-close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close-btn" id="pdf-export-modal-close"><img src="../assets/icons/close.svg"
+            class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body">
         <p id="pdf-export-modal-text" style="margin:0 0 12px;font-size:.94rem;line-height:1.5;color:#333;"></p>
@@ -836,7 +1008,8 @@
     <div class="modal-box modal-box-history">
       <div class="modal-header">
         <span class="modal-title" id="history-modal-title">Version History</span>
-        <button class="modal-close-btn" id="history-modal-close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close-btn" id="history-modal-close"><img src="../assets/icons/close.svg" class="btn-icon"
+            alt="" style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body" id="history-modal-body"></div>
     </div>
@@ -847,7 +1020,8 @@
     <div class="modal-box stg-box">
       <div class="modal-header">
         <span class="modal-title" data-i18n="deEditorSettingsTitle">Editor Settings</span>
-        <button class="modal-close-btn" id="stg-close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close-btn" id="stg-close"><img src="../assets/icons/close.svg" class="btn-icon" alt=""
+            style="width:12px;height:12px;" /></button>
       </div>
       <div class="stg-tabs" id="stg-tabs"></div>
       <div class="stg-body" id="stg-body"></div>
@@ -858,14 +1032,17 @@
   <div id="syntax-help-modal" class="modal-overlay" hidden>
     <div class="modal-box modal-box-syntax">
       <div class="modal-header">
-        <span class="modal-title" data-i18n="deSnippetsLibraryTitle">Document Formats, Snippets &amp; Styles Library</span>
-        <button class="modal-close-btn" id="syntax-help-close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <span class="modal-title" data-i18n="deSnippetsLibraryTitle">Document Formats, Snippets &amp; Styles
+          Library</span>
+        <button class="modal-close-btn" id="syntax-help-close"><img src="../assets/icons/close.svg" class="btn-icon"
+            alt="" style="width:12px;height:12px;" /></button>
       </div>
       <div class="syntax-tabs" id="syntax-tabs"></div>
       <div class="syntax-toolbar">
         <div class="syntax-search-wrap">
           <img src="../assets/icons/search.svg" class="syntax-search-icon" alt="" />
-          <input type="text" id="syntax-search-input" class="syntax-search-input" placeholder="Search syntax, math, tables, patterns…" data-i18n-placeholder="deSyntaxSearchPlaceholder">
+          <input type="text" id="syntax-search-input" class="syntax-search-input"
+            placeholder="Search syntax, math, tables, patterns…" data-i18n-placeholder="deSyntaxSearchPlaceholder">
         </div>
         <div class="syntax-cat-chips" id="syntax-cat-chips"></div>
       </div>
@@ -889,7 +1066,9 @@
       <div class="cssh-toolbar" id="css-helper-toolbar">
         <div class="cssh-search-wrap">
           <img src="../assets/icons/search.svg" class="cssh-search-icon" alt="" />
-          <input type="text" id="css-helper-search" class="cssh-search-input" placeholder="Search styles, properties, tags, or options…" data-i18n-placeholder="deCssHelperSearchPh" autocomplete="off" spellcheck="false" />
+          <input type="text" id="css-helper-search" class="cssh-search-input"
+            placeholder="Search styles, properties, tags, or options…" data-i18n-placeholder="deCssHelperSearchPh"
+            autocomplete="off" spellcheck="false" />
         </div>
         <div class="cssh-cat-chips" id="css-helper-cat-chips"></div>
       </div>
@@ -902,7 +1081,8 @@
     <div class="modal-box modal-box-mp">
       <div class="modal-header">
         <span class="modal-title">Connect Class to Document (Mailposting)</span>
-        <button class="modal-close-btn" id="mp-connect-close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close-btn" id="mp-connect-close"><img src="../assets/icons/close.svg" class="btn-icon"
+            alt="" style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body">
         <div class="mp-form-group">
@@ -915,7 +1095,8 @@
         </div>
         <div class="mp-form-group">
           <label class="mp-form-label">Class Roster (<span id="mp-roster-count">0</span> students)</label>
-          <div id="mp-roster-preview" style="max-height:160px; overflow-y:auto; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:8px; font-size:.82rem; color:#334155;">
+          <div id="mp-roster-preview"
+            style="max-height:160px; overflow-y:auto; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:8px; font-size:.82rem; color:#334155;">
             No class selected.
           </div>
         </div>
@@ -935,25 +1116,34 @@
   <div id="de-pull-lesson-modal" class="modal-overlay" hidden>
     <div class="modal-box" style="max-width:640px;border:3px solid #000;box-shadow:6px 6px 0px #000;border-radius:0;">
       <div class="modal-header" style="background:#fef08a;border-bottom:2px solid #000;padding:10px 14px;">
-        <span class="modal-title" style="font-weight:900;letter-spacing:0.5px;color:#000;display:flex;align-items:center;gap:6px;">
+        <span class="modal-title"
+          style="font-weight:900;letter-spacing:0.5px;color:#000;display:flex;align-items:center;gap:6px;">
           <img src="../assets/icons/links.svg" class="btn-icon" alt="" style="width:16px;height:16px;" />
           <span data-i18n="dePullFromLessonTitle">Generate Student Handout from Lesson Plan</span>
         </span>
-        <button class="modal-close-btn" id="de-pull-lesson-close" data-deev-25="1" style="font-weight:900;color:#000;"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close-btn" id="de-pull-lesson-close" data-deev-25="1"
+          style="font-weight:900;color:#000;"><img src="../assets/icons/close.svg" class="btn-icon" alt=""
+            style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body" style="padding:14px;background:#fff;">
         <div style="margin-bottom:12px;">
-          <label style="display:block;font-size:0.8rem;font-weight:800;text-transform:uppercase;margin-bottom:4px;color:#000;" data-i18n="deSelectLessonPrompt">Select a lesson plan to extract:</label>
-          <select id="de-lesson-select" class="mp-form-select" data-deev-26="1" style="border:2px solid #000;border-radius:0;box-shadow:2px 2px 0px #000;font-weight:600;padding:6px 8px;width:100%;">
+          <label
+            style="display:block;font-size:0.8rem;font-weight:800;text-transform:uppercase;margin-bottom:4px;color:#000;"
+            data-i18n="deSelectLessonPrompt">Select a lesson plan to extract:</label>
+          <select id="de-lesson-select" class="mp-form-select" data-deev-26="1"
+            style="border:2px solid #000;border-radius:0;box-shadow:2px 2px 0px #000;font-weight:600;padding:6px 8px;width:100%;">
             <option value="">Loading lesson plans…</option>
           </select>
         </div>
 
         <!-- Lesson Preview Box -->
-        <div id="de-lesson-preview-box" style="display:none;background:#f8fafc;border:2px solid #000;padding:10px;margin-bottom:12px;box-shadow:2px 2px 0px #000;">
-          <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #000;padding-bottom:4px;margin-bottom:6px;">
+        <div id="de-lesson-preview-box"
+          style="display:none;background:#f8fafc;border:2px solid #000;padding:10px;margin-bottom:12px;box-shadow:2px 2px 0px #000;">
+          <div
+            style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #000;padding-bottom:4px;margin-bottom:6px;">
             <div id="de-lesson-preview-title" style="font-weight:900;font-size:0.95rem;color:#000;">Lesson Title</div>
-            <div id="de-lesson-preview-meta" style="font-size:0.75rem;font-weight:700;color:#475569;">Subject • Class</div>
+            <div id="de-lesson-preview-meta" style="font-size:0.75rem;font-weight:700;color:#475569;">Subject • Class
+            </div>
           </div>
           <div style="font-size:0.78rem;margin-bottom:6px;">
             <strong>Vocabulary / Notions:</strong>
@@ -961,13 +1151,16 @@
           </div>
           <div style="font-size:0.78rem;">
             <strong>Lesson Phases:</strong>
-            <div id="de-lesson-preview-phases" style="max-height:90px;overflow-y:auto;margin-top:4px;border:1px solid #cbd5e1;padding:4px;background:#fff;"></div>
+            <div id="de-lesson-preview-phases"
+              style="max-height:90px;overflow-y:auto;margin-top:4px;border:1px solid #cbd5e1;padding:4px;background:#fff;">
+            </div>
           </div>
         </div>
 
         <!-- Handout Content Checkboxes -->
         <div style="margin-bottom:12px;">
-          <div style="font-size:0.8rem;font-weight:800;text-transform:uppercase;margin-bottom:6px;color:#000;" data-i18n="deHandoutOptions">Handout Content & Structure:</div>
+          <div style="font-size:0.8rem;font-weight:800;text-transform:uppercase;margin-bottom:6px;color:#000;"
+            data-i18n="deHandoutOptions">Handout Content & Structure:</div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:0.82rem;font-weight:600;">
             <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
               <input type="checkbox" id="de-opt-header" checked style="accent-color:#000;" />
@@ -994,7 +1187,8 @@
 
         <!-- Insertion Mode -->
         <div style="background:#f1f5f9;border:2px solid #000;padding:8px;margin-bottom:12px;">
-          <div style="font-size:0.78rem;font-weight:800;text-transform:uppercase;margin-bottom:4px;color:#000;" data-i18n="deInsertMode">Insertion Mode:</div>
+          <div style="font-size:0.78rem;font-weight:800;text-transform:uppercase;margin-bottom:4px;color:#000;"
+            data-i18n="deInsertMode">Insertion Mode:</div>
           <div style="display:flex;gap:16px;font-size:0.82rem;font-weight:700;">
             <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
               <input type="radio" name="de-insert-mode" value="cursor" checked style="accent-color:#000;" />
@@ -1008,8 +1202,11 @@
         </div>
 
         <div class="modal-actions" style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px;">
-          <button type="button" class="modal-btn modal-btn-cancel" data-deev-27="1" style="border:2px solid #000;box-shadow:2px 2px 0px #000;font-weight:700;border-radius:0;">Cancel</button>
-          <button type="button" class="modal-btn" id="de-btn-exec-handout" data-deev-28="1" style="background:#fef08a;color:#000;border:2px solid #000;box-shadow:3px 3px 0px #000;font-weight:900;border-radius:0;" data-i18n="deBtnGenerateHandout" disabled>Generate Handout</button>
+          <button type="button" class="modal-btn modal-btn-cancel" data-deev-27="1"
+            style="border:2px solid #000;box-shadow:2px 2px 0px #000;font-weight:700;border-radius:0;">Cancel</button>
+          <button type="button" class="modal-btn" id="de-btn-exec-handout" data-deev-28="1"
+            style="background:#fef08a;color:#000;border:2px solid #000;box-shadow:3px 3px 0px #000;font-weight:900;border-radius:0;"
+            data-i18n="deBtnGenerateHandout" disabled>Generate Handout</button>
         </div>
       </div>
     </div>
@@ -1019,11 +1216,13 @@
   <div id="de-mindmap-modal" class="modal-overlay" hidden>
     <div class="modal-box" style="max-width:700px;border:3px solid #000;box-shadow:6px 6px 0px #000;border-radius:0;">
       <div class="modal-header" style="background:#fef08a;border-bottom:2px solid #000;padding:10px 14px;">
-        <span class="modal-title" style="font-weight:900;letter-spacing:0.5px;color:#000;display:flex;align-items:center;gap:6px;">
+        <span class="modal-title"
+          style="font-weight:900;letter-spacing:0.5px;color:#000;display:flex;align-items:center;gap:6px;">
           <img src="../assets/icons/board.svg" class="btn-icon" alt="" style="width:16px;height:16px;" />
           <span data-i18n="deMindmapModalTitle">Export Outline to Board Mindmap</span>
         </span>
-        <button class="modal-close-btn" data-deev-29="1" style="font-weight:900;color:#000;"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close-btn" data-deev-29="1" style="font-weight:900;color:#000;"><img
+            src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body" style="padding:14px;background:#fff;">
         <div style="font-size:0.82rem;font-weight:600;color:#334155;margin-bottom:12px;" data-i18n="deMindmapModalDesc">
@@ -1031,14 +1230,21 @@
         </div>
 
         <!-- Central topic & Layout options -->
-        <div style="display:grid;grid-template-columns:1fr 180px;gap:10px;margin-bottom:12px;background:#f8fafc;border:2px solid #000;padding:10px;box-shadow:2px 2px 0px #000;">
+        <div
+          style="display:grid;grid-template-columns:1fr 180px;gap:10px;margin-bottom:12px;background:#f8fafc;border:2px solid #000;padding:10px;box-shadow:2px 2px 0px #000;">
           <div>
-            <label style="display:block;font-size:0.75rem;font-weight:800;text-transform:uppercase;margin-bottom:4px;color:#000;" data-i18n="deMindmapCentralTopic">Central Topic:</label>
-            <input type="text" id="de-mm-central-topic" class="tb-input" style="width:100%;border:2px solid #000;border-radius:0;box-shadow:2px 2px 0px #000;padding:5px 8px;font-weight:700;" />
+            <label
+              style="display:block;font-size:0.75rem;font-weight:800;text-transform:uppercase;margin-bottom:4px;color:#000;"
+              data-i18n="deMindmapCentralTopic">Central Topic:</label>
+            <input type="text" id="de-mm-central-topic" class="tb-input"
+              style="width:100%;border:2px solid #000;border-radius:0;box-shadow:2px 2px 0px #000;padding:5px 8px;font-weight:700;" />
           </div>
           <div>
-            <label style="display:block;font-size:0.75rem;font-weight:800;text-transform:uppercase;margin-bottom:4px;color:#000;" data-i18n="deMindmapLayout">Layout:</label>
-            <select id="de-mm-layout-select" class="mp-form-select" style="width:100%;border:2px solid #000;border-radius:0;box-shadow:2px 2px 0px #000;padding:5px 6px;font-weight:700;">
+            <label
+              style="display:block;font-size:0.75rem;font-weight:800;text-transform:uppercase;margin-bottom:4px;color:#000;"
+              data-i18n="deMindmapLayout">Layout:</label>
+            <select id="de-mm-layout-select" class="mp-form-select"
+              style="width:100%;border:2px solid #000;border-radius:0;box-shadow:2px 2px 0px #000;padding:5px 6px;font-weight:700;">
               <option value="tree" data-i18n="deMindmapLayoutTree" selected>Horizontal Tree (Hierarchy)</option>
               <option value="tree-v" data-i18n="deMindmapLayoutTreeV">Top-Down Tree</option>
               <option value="radial" data-i18n="deMindmapLayoutRadial">Radial / Starburst</option>
@@ -1047,25 +1253,36 @@
         </div>
 
         <!-- Selection toolbar -->
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+        <div
+          style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
           <div style="display:flex;gap:6px;">
-            <button type="button" class="tb-btn" data-deev-30="1" style="border:2px solid #000;border-radius:0;box-shadow:2px 2px 0px #000;font-size:0.75rem;font-weight:800;padding:3px 8px;background:#fff;" data-i18n="deMindmapSelectAll">Select All</button>
-            <button type="button" class="tb-btn" data-deev-31="1" style="border:2px solid #000;border-radius:0;box-shadow:2px 2px 0px #000;font-size:0.75rem;font-weight:800;padding:3px 8px;background:#fff;" data-i18n="deMindmapDeselectAll">Deselect All</button>
-            <button type="button" class="tb-btn" data-deev-32="1" style="border:2px solid #000;border-radius:0;box-shadow:2px 2px 0px #000;font-size:0.75rem;font-weight:800;padding:3px 8px;background:#fff;" data-i18n="deMindmapHeadingsOnly">Headings Only</button>
+            <button type="button" class="tb-btn" data-deev-30="1"
+              style="border:2px solid #000;border-radius:0;box-shadow:2px 2px 0px #000;font-size:0.75rem;font-weight:800;padding:3px 8px;background:#fff;"
+              data-i18n="deMindmapSelectAll">Select All</button>
+            <button type="button" class="tb-btn" data-deev-31="1"
+              style="border:2px solid #000;border-radius:0;box-shadow:2px 2px 0px #000;font-size:0.75rem;font-weight:800;padding:3px 8px;background:#fff;"
+              data-i18n="deMindmapDeselectAll">Deselect All</button>
+            <button type="button" class="tb-btn" data-deev-32="1"
+              style="border:2px solid #000;border-radius:0;box-shadow:2px 2px 0px #000;font-size:0.75rem;font-weight:800;padding:3px 8px;background:#fff;"
+              data-i18n="deMindmapHeadingsOnly">Headings Only</button>
           </div>
-          <div id="de-mm-counter" style="font-size:0.78rem;font-weight:800;color:#000;background:#e0f2fe;border:2px solid #000;padding:2px 8px;box-shadow:2px 2px 0px #000;">
+          <div id="de-mm-counter"
+            style="font-size:0.78rem;font-weight:800;color:#000;background:#e0f2fe;border:2px solid #000;padding:2px 8px;box-shadow:2px 2px 0px #000;">
             0 elements selected
           </div>
         </div>
 
         <!-- Tree container -->
-        <div id="de-mm-tree-container" style="max-height:300px;min-height:120px;overflow-y:auto;border:2px solid #000;padding:6px;background:#fff;box-shadow:inset 1px 1px 0px rgba(0,0,0,0.1);">
+        <div id="de-mm-tree-container"
+          style="max-height:300px;min-height:120px;overflow-y:auto;border:2px solid #000;padding:6px;background:#fff;box-shadow:inset 1px 1px 0px rgba(0,0,0,0.1);">
           <!-- Dynamic outline tree rows with checkboxes -->
         </div>
 
         <div class="modal-actions" style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px;">
-          <button type="button" class="modal-btn modal-btn-cancel" data-deev-33="1" style="border:2px solid #000;box-shadow:2px 2px 0px #000;font-weight:700;border-radius:0;">Cancel</button>
-          <button type="button" class="modal-btn" id="de-btn-exec-mindmap" data-deev-34="1" style="background:#fef08a;color:#000;border:2px solid #000;box-shadow:3px 3px 0px #000;font-weight:900;border-radius:0;display:flex;align-items:center;gap:6px;">
+          <button type="button" class="modal-btn modal-btn-cancel" data-deev-33="1"
+            style="border:2px solid #000;box-shadow:2px 2px 0px #000;font-weight:700;border-radius:0;">Cancel</button>
+          <button type="button" class="modal-btn" id="de-btn-exec-mindmap" data-deev-34="1"
+            style="background:#fef08a;color:#000;border:2px solid #000;box-shadow:3px 3px 0px #000;font-weight:900;border-radius:0;display:flex;align-items:center;gap:6px;">
             <img src="../assets/icons/board.svg" class="btn-icon" alt="" style="width:14px;height:14px;" />
             <span data-i18n="deMindmapExportBtn">Export to Board</span>
           </button>
@@ -1078,22 +1295,32 @@
   <div id="de-class-link-modal" class="modal-overlay" hidden>
     <div class="modal-box" style="max-width:480px;border:3px solid #000;box-shadow:6px 6px 0px #000;border-radius:0;">
       <div class="modal-header" style="background:#fef08a;border-bottom:2px solid #000;padding:10px 14px;">
-        <span class="modal-title" style="font-weight:900;letter-spacing:0.5px;color:#000;display:flex;align-items:center;gap:6px;">
+        <span class="modal-title"
+          style="font-weight:900;letter-spacing:0.5px;color:#000;display:flex;align-items:center;gap:6px;">
           <img src="../assets/icons/groups.svg" class="btn-icon" alt="" style="width:16px;height:16px;" />
           <span data-i18n="deLinkClassTitle">Link Document to Class Curriculum</span>
         </span>
-        <button class="modal-close-btn" data-deev-35="1" style="font-weight:900;color:#000;"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close-btn" data-deev-35="1" style="font-weight:900;color:#000;"><img
+            src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body" style="padding:14px;background:#fff;">
         <div style="margin-bottom:14px;">
-          <label style="display:block;font-size:0.8rem;font-weight:800;text-transform:uppercase;margin-bottom:6px;color:#000;" data-i18n="deSelectClassPrompt">Choose class group(s) to link this document to:</label>
+          <label
+            style="display:block;font-size:0.8rem;font-weight:800;text-transform:uppercase;margin-bottom:6px;color:#000;"
+            data-i18n="deSelectClassPrompt">Choose class group(s) to link this document to:</label>
           <div id="de-link-class-toggles" class="mp-multi-class-list" style="max-height:200px;"></div>
         </div>
-        <div class="modal-actions" style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;">
-          <button type="button" class="modal-btn" data-deev-36="1" id="btn-de-unlink-class" style="border:2px solid #ef4444;color:#ef4444;background:#fff;font-weight:700;border-radius:0;display:none;">Unlink Class</button>
+        <div class="modal-actions"
+          style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;">
+          <button type="button" class="modal-btn" data-deev-36="1" id="btn-de-unlink-class"
+            style="border:2px solid #ef4444;color:#ef4444;background:#fff;font-weight:700;border-radius:0;display:none;">Unlink
+            Class</button>
           <div style="display:flex;gap:10px;margin-left:auto;">
-            <button type="button" class="modal-btn modal-btn-cancel" data-deev-37="1" style="border:2px solid #000;box-shadow:2px 2px 0px #000;font-weight:700;border-radius:0;">Cancel</button>
-            <button type="button" class="modal-btn" data-deev-38="1" style="background:#fef08a;color:#000;border:2px solid #000;box-shadow:3px 3px 0px #000;font-weight:900;border-radius:0;">Link Class</button>
+            <button type="button" class="modal-btn modal-btn-cancel" data-deev-37="1"
+              style="border:2px solid #000;box-shadow:2px 2px 0px #000;font-weight:700;border-radius:0;">Cancel</button>
+            <button type="button" class="modal-btn" data-deev-38="1"
+              style="background:#fef08a;color:#000;border:2px solid #000;box-shadow:3px 3px 0px #000;font-weight:900;border-radius:0;">Link
+              Class</button>
           </div>
         </div>
       </div>
@@ -1105,16 +1332,22 @@
     <div class="modal-box modal-narrow">
       <div class="modal-header">
         <span class="modal-title">Insert Field Placeholder</span>
-        <button class="modal-close-btn" id="mp-field-picker-close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close-btn" id="mp-field-picker-close"><img src="../assets/icons/close.svg" class="btn-icon"
+            alt="" style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body">
-        <p style="font-size:.84rem; color:#64748b; margin-bottom:12px;">Click a field below to insert it at your current cursor position:</p>
+        <p style="font-size:.84rem; color:#64748b; margin-bottom:12px;">Click a field below to insert it at your current
+          cursor position:</p>
         <div class="mp-tag-grid" id="mp-field-picker-grid"></div>
         <div class="mp-custom-field-box">
-          <label class="mp-form-label" for="mp-custom-field-input" data-i18n="deMpCustomFieldLabel">Or add a custom placeholder:</label>
+          <label class="mp-form-label" for="mp-custom-field-input" data-i18n="deMpCustomFieldLabel">Or add a custom
+            placeholder:</label>
           <div class="mp-custom-field-row">
-            <input type="text" id="mp-custom-field-input" class="mp-custom-field-input" data-i18n-placeholder="deMpCustomFieldPlaceholder" placeholder="Custom name (e.g. topic, db.notes)" autocomplete="off" spellcheck="false" />
-            <button type="button" class="modal-btn" id="btn-mp-custom-field-add" data-i18n="deMpCustomFieldAdd">Add &amp; Insert</button>
+            <input type="text" id="mp-custom-field-input" class="mp-custom-field-input"
+              data-i18n-placeholder="deMpCustomFieldPlaceholder" placeholder="Custom name (e.g. topic, db.notes)"
+              autocomplete="off" spellcheck="false" />
+            <button type="button" class="modal-btn" id="btn-mp-custom-field-add" data-i18n="deMpCustomFieldAdd">Add
+              &amp; Insert</button>
           </div>
         </div>
         <div class="modal-actions" style="margin-top:16px;">
@@ -1129,7 +1362,8 @@
     <div class="modal-box" style="max-width:560px;">
       <div class="modal-header">
         <span class="modal-title">Add to Syntax Snippets</span>
-        <button class="modal-close-btn" id="add-syntax-snippet-close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close-btn" id="add-syntax-snippet-close"><img src="../assets/icons/close.svg"
+            class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body">
         <p style="font-size:.84rem;color:#64748b;margin-bottom:12px;">
@@ -1153,27 +1387,33 @@
 
         <div class="stg-field" style="margin-top:8px;">
           <label class="stg-label">Snippet Title / Name <span style="color:#0284c7;">*</span></label>
-          <input class="stg-input" id="add-snip-title" placeholder="e.g. Exam Theorem Box, Two-Column Formula" autocomplete="off">
+          <input class="stg-input" id="add-snip-title" placeholder="e.g. Exam Theorem Box, Two-Column Formula"
+            autocomplete="off">
         </div>
 
         <div class="stg-field" style="margin-top:8px;">
           <label class="stg-label">Description <span style="color:#888;font-weight:normal;">(optional)</span></label>
-          <input class="stg-input" id="add-snip-desc" placeholder="e.g. Formats a boxed theorem with proof steps" autocomplete="off">
+          <input class="stg-input" id="add-snip-desc" placeholder="e.g. Formats a boxed theorem with proof steps"
+            autocomplete="off">
         </div>
 
         <div class="stg-field" style="margin-top:8px;">
           <label class="stg-label">Snippet Code</label>
-          <textarea class="stg-textarea" id="add-snip-code" rows="5" spellcheck="false" style="font-family:Consolas,monospace;font-size:12.5px;"></textarea>
+          <textarea class="stg-textarea" id="add-snip-code" rows="5" spellcheck="false"
+            style="font-family:Consolas,monospace;font-size:12.5px;"></textarea>
         </div>
 
-        <div class="stg-field" style="margin-top:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px;">
-          <label class="stg-radio-label" style="display:flex;align-items:center;gap:8px;font-weight:600;color:#1e293b;cursor:pointer;">
+        <div class="stg-field"
+          style="margin-top:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px;">
+          <label class="stg-radio-label"
+            style="display:flex;align-items:center;gap:8px;font-weight:600;color:#1e293b;cursor:pointer;">
             <input type="checkbox" id="add-snip-enable-autocomplete" checked>
             <span>Also add to editor auto-completion popup</span>
           </label>
           <div id="add-snip-prefix-row" style="margin-top:8px;display:flex;align-items:center;gap:8px;">
             <label class="stg-label" style="margin:0;font-size:.78rem;white-space:nowrap;">Prefix Trigger:</label>
-            <input class="stg-input" id="add-snip-prefix" placeholder="e.g. thmbox" style="width:140px;font-family:monospace;" spellcheck="false">
+            <input class="stg-input" id="add-snip-prefix" placeholder="e.g. thmbox"
+              style="width:140px;font-family:monospace;" spellcheck="false">
           </div>
         </div>
 
@@ -1190,7 +1430,8 @@
     <div class="modal-box" style="max-width:560px;">
       <div class="modal-header">
         <span class="modal-title">Add to Custom CSS</span>
-        <button class="modal-close-btn" id="add-custom-css-close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close-btn" id="add-custom-css-close"><img src="../assets/icons/close.svg" class="btn-icon"
+            alt="" style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body">
         <p style="font-size:.84rem;color:#64748b;margin-bottom:12px;">
@@ -1199,22 +1440,26 @@
 
         <div class="stg-field">
           <label class="stg-label">Rule / Style Name <span style="color:#0284c7;">*</span></label>
-          <input class="stg-input" id="add-css-name" placeholder="e.g. Highlighted Callout, Gradient Header" autocomplete="off">
+          <input class="stg-input" id="add-css-name" placeholder="e.g. Highlighted Callout, Gradient Header"
+            autocomplete="off">
         </div>
 
         <div class="stg-field" style="margin-top:8px;">
           <label class="stg-label">CSS Code</label>
-          <textarea class="stg-textarea" id="add-css-code" rows="5" spellcheck="false" style="font-family:Consolas,monospace;font-size:12.5px;"></textarea>
+          <textarea class="stg-textarea" id="add-css-code" rows="5" spellcheck="false"
+            style="font-family:Consolas,monospace;font-size:12.5px;"></textarea>
         </div>
 
-        <div class="stg-field" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px;">
+        <div class="stg-field"
+          style="margin-top:12px;display:flex;flex-direction:column;gap:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px;">
           <label class="stg-radio-label" style="display:flex;align-items:center;gap:8px;cursor:pointer;">
             <input type="checkbox" id="add-css-opt-doc" checked>
             <span><strong>Apply to current document</strong> — Append directly into document's inline stylesheet</span>
           </label>
           <label class="stg-radio-label" style="display:flex;align-items:center;gap:8px;cursor:pointer;">
             <input type="checkbox" id="add-css-opt-library" checked>
-            <span><strong>Save to Custom CSS Rules Library</strong> — Keep available in Settings to reuse on other documents</span>
+            <span><strong>Save to Custom CSS Rules Library</strong> — Keep available in Settings to reuse on other
+              documents</span>
           </label>
         </div>
 
@@ -1231,7 +1476,8 @@
     <div class="modal-box modal-box-mp">
       <div class="modal-header">
         <span class="modal-title">Batch Export (Mailposting)</span>
-        <button class="modal-close-btn" id="mp-export-close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close-btn" id="mp-export-close"><img src="../assets/icons/close.svg" class="btn-icon"
+            alt="" style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body">
         <div class="mp-form-group">
@@ -1241,7 +1487,8 @@
           <div id="mp-export-source-hint" class="mp-source-hint" hidden></div>
         </div>
         <div class="mp-form-group" id="mp-export-schedule-group" hidden>
-          <label class="mp-form-label" data-i18n="deMpScheduleSortLabel">Sort &amp; Index with Schedule Maker (Optional)</label>
+          <label class="mp-form-label" data-i18n="deMpScheduleSortLabel">Sort &amp; Index with Schedule Maker
+            (Optional)</label>
           <div id="mp-export-schedule-list" class="mp-multi-class-list"></div>
           <div id="mp-export-schedule-status" class="mp-source-hint" hidden></div>
           <div id="mp-export-schedule-tags" class="mp-schedule-tags-hint" hidden></div>
@@ -1259,20 +1506,26 @@
           <div class="mp-radio-group">
             <label class="mp-radio-label">
               <input type="radio" name="mp-export-mode" value="combined" checked>
-              <span><strong>Single Combined Document</strong> — All student records merged into one file with page breaks</span>
+              <span><strong>Single Combined Document</strong> — All student records merged into one file with page
+                breaks</span>
             </label>
             <label class="mp-radio-label">
               <input type="radio" name="mp-export-mode" value="continuous">
-              <span><strong data-i18n="deMpModeContinuousTitle">Single Continuous Document (Same Page)</strong> — <span data-i18n="deMpModeContinuousDesc">String all records together without forcing page breaks</span></span>
+              <span><strong data-i18n="deMpModeContinuousTitle">Single Continuous Document (Same Page)</strong> — <span
+                  data-i18n="deMpModeContinuousDesc">String all records together without forcing page
+                  breaks</span></span>
             </label>
             <label class="mp-radio-label">
               <input type="radio" name="mp-export-mode" value="separate">
-              <span><strong>Separate Files per Student</strong> — Individual file created for each student in the class</span>
+              <span><strong>Separate Files per Student</strong> — Individual file created for each student in the
+                class</span>
             </label>
           </div>
         </div>
         <div class="modal-actions">
-          <button class="modal-btn modal-btn-preview" id="btn-mp-export-preview" type="button"><img src="../assets/icons/eye.svg" class="btn-icon" alt="" /> <span data-i18n="deMpPreviewBtn">Preview</span></button>
+          <button class="modal-btn modal-btn-preview" id="btn-mp-export-preview" type="button"><img
+              src="../assets/icons/eye.svg" class="btn-icon" alt="" /> <span
+              data-i18n="deMpPreviewBtn">Preview</span></button>
           <button class="modal-btn" id="btn-mp-export-confirm">Start Batch Export</button>
           <button class="modal-btn modal-btn-cancel" id="btn-mp-export-cancel">Cancel</button>
         </div>
@@ -1285,10 +1538,12 @@
     <div class="modal-box" style="max-width:640px;">
       <div class="modal-header">
         <span class="modal-title" data-i18n="deMiniDbImportTitle">Paste / Import Data (Excel, CSV, ODS)</span>
-        <button class="modal-close-btn" id="db-import-close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close-btn" id="db-import-close"><img src="../assets/icons/close.svg" class="btn-icon"
+            alt="" style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body">
-        <p class="db-import-desc" data-i18n="deMiniDbImportDesc">Copy cells from Excel, LibreOffice Calc (ODS), or Google Sheets and paste below, or load a .csv / .xlsx / .ods file.</p>
+        <p class="db-import-desc" data-i18n="deMiniDbImportDesc">Copy cells from Excel, LibreOffice Calc (ODS), or
+          Google Sheets and paste below, or load a .csv / .xlsx / .ods file.</p>
         <div class="db-import-toolbar">
           <label class="db-import-file-btn" for="db-import-file-input">
             <img src="../assets/icons/folder-open.svg" class="btn-icon" alt="" />
@@ -1306,7 +1561,9 @@
             <span data-i18n="deMiniDbHasHeader">First row is header</span>
           </label>
         </div>
-        <textarea id="db-import-textarea" rows="8" spellcheck="false" placeholder="Name&#9;Date&#9;Score&#10;Alice&#9;2026-11-25&#9;18/20" data-i18n-placeholder="deMiniDbImportPh"></textarea>
+        <textarea id="db-import-textarea" rows="8" spellcheck="false"
+          placeholder="Name&#9;Date&#9;Score&#10;Alice&#9;2026-11-25&#9;18/20"
+          data-i18n-placeholder="deMiniDbImportPh"></textarea>
         <div class="db-import-options-row">
           <div class="db-import-mode-group">
             <label class="db-import-radio">
@@ -1333,24 +1590,34 @@
     <div class="modal-box de-neo-modal">
       <div class="modal-header">
         <span class="modal-title" data-i18n="deExtAssetsTitle">External CSS &amp; JS Files</span>
-        <button class="modal-close-btn" id="de-ext-assets-close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close-btn" id="de-ext-assets-close"><img src="../assets/icons/close.svg" class="btn-icon"
+            alt="" style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body">
-        <p class="de-modal-desc" data-i18n="deExtAssetsDesc">Link external .css stylesheets or .js scripts to this document. Relative paths resolve from the document's folder.</p>
+        <p class="de-modal-desc" data-i18n="deExtAssetsDesc">Link external .css stylesheets or .js scripts to this
+          document. Relative paths resolve from the document's folder.</p>
         <div class="de-ext-picker-bar">
-          <button type="button" class="de-neo-btn" id="btn-de-ext-pick-css-docs"><img src="../assets/icons/folder-open.svg" class="btn-icon" alt="" /> <span data-i18n="deExtPickCssDocsBtn">+ CSS (Documents)…</span></button>
-          <button type="button" class="de-neo-btn" id="btn-de-ext-pick-css-lib"><img src="../assets/icons/palette.svg" class="btn-icon" alt="" /> <span data-i18n="deExtPickCssLibBtn">+ CSS (Stylesheets)…</span></button>
-          <button type="button" class="de-neo-btn" id="btn-de-ext-pick-css-disk"><img src="../assets/icons/folder.svg" class="btn-icon" alt="" /> <span data-i18n="deExtPickCssDiskBtn">+ CSS (Disk)…</span></button>
-          <button type="button" class="de-neo-btn" id="btn-de-ext-pick-js-docs"><img src="../assets/icons/zap.svg" class="btn-icon" alt="" /> <span data-i18n="deExtPickJsDocsBtn">+ JS (Documents)…</span></button>
-          <button type="button" class="de-neo-btn" id="btn-de-ext-pick-js-disk"><img src="../assets/icons/folder.svg" class="btn-icon" alt="" /> <span data-i18n="deExtPickJsDiskBtn">+ JS (Disk)…</span></button>
+          <button type="button" class="de-neo-btn" id="btn-de-ext-pick-css-docs"><img
+              src="../assets/icons/folder-open.svg" class="btn-icon" alt="" /> <span data-i18n="deExtPickCssDocsBtn">+
+              CSS (Documents)…</span></button>
+          <button type="button" class="de-neo-btn" id="btn-de-ext-pick-css-lib"><img src="../assets/icons/palette.svg"
+              class="btn-icon" alt="" /> <span data-i18n="deExtPickCssLibBtn">+ CSS (Stylesheets)…</span></button>
+          <button type="button" class="de-neo-btn" id="btn-de-ext-pick-css-disk"><img src="../assets/icons/folder.svg"
+              class="btn-icon" alt="" /> <span data-i18n="deExtPickCssDiskBtn">+ CSS (Disk)…</span></button>
+          <button type="button" class="de-neo-btn" id="btn-de-ext-pick-js-docs"><img src="../assets/icons/zap.svg"
+              class="btn-icon" alt="" /> <span data-i18n="deExtPickJsDocsBtn">+ JS (Documents)…</span></button>
+          <button type="button" class="de-neo-btn" id="btn-de-ext-pick-js-disk"><img src="../assets/icons/folder.svg"
+              class="btn-icon" alt="" /> <span data-i18n="deExtPickJsDiskBtn">+ JS (Disk)…</span></button>
         </div>
         <div class="de-ext-manual-row">
           <select id="de-ext-manual-type" class="de-neo-select">
             <option value="css">CSS</option>
             <option value="js">JS</option>
           </select>
-          <input type="text" id="de-ext-manual-href" class="de-neo-input" placeholder="styles/theme.css or @stylesheets/custom.css" data-i18n-placeholder="deExtManualPh">
-          <button type="button" class="de-neo-btn primary" id="btn-de-ext-add-manual" data-i18n="deExtLinkBtn">Link</button>
+          <input type="text" id="de-ext-manual-href" class="de-neo-input"
+            placeholder="styles/theme.css or @stylesheets/custom.css" data-i18n-placeholder="deExtManualPh">
+          <button type="button" class="de-neo-btn primary" id="btn-de-ext-add-manual"
+            data-i18n="deExtLinkBtn">Link</button>
         </div>
         <div id="de-ext-assets-list" class="de-neo-list"></div>
       </div>
@@ -1362,13 +1629,17 @@
     <div class="modal-box de-neo-modal">
       <div class="modal-header">
         <span class="modal-title" data-i18n="deMasterModalTitle">Master Document — Linked Documents</span>
-        <button class="modal-close-btn" id="de-master-doc-close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close-btn" id="de-master-doc-close"><img src="../assets/icons/close.svg" class="btn-icon"
+            alt="" style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body">
-        <p class="de-modal-desc" data-i18n="deMasterModalDesc">Compose a master document from multiple child documents using &lt;!-- cmt:include --&gt; directives. Preview and PDF exports assemble them in order.</p>
+        <p class="de-modal-desc" data-i18n="deMasterModalDesc">Compose a master document from multiple child documents
+          using &lt;!-- cmt:include --&gt; directives. Preview and PDF exports assemble them in order.</p>
         <div class="de-ext-picker-bar">
-          <button type="button" class="de-neo-btn primary" id="btn-de-master-add"><img src="../assets/icons/plus.svg" class="btn-icon" alt="" /> <span data-i18n="deMasterAddDocBtn">Add Document…</span></button>
-          <button type="button" class="de-neo-btn" id="btn-de-master-refresh"><img src="../assets/icons/refresh.svg" class="btn-icon" alt="" /> <span data-i18n="deMasterRefreshBtn">Refresh Preview</span></button>
+          <button type="button" class="de-neo-btn primary" id="btn-de-master-add"><img src="../assets/icons/plus.svg"
+              class="btn-icon" alt="" /> <span data-i18n="deMasterAddDocBtn">Add Document…</span></button>
+          <button type="button" class="de-neo-btn" id="btn-de-master-refresh"><img src="../assets/icons/refresh.svg"
+              class="btn-icon" alt="" /> <span data-i18n="deMasterRefreshBtn">Refresh Preview</span></button>
         </div>
         <div id="de-master-doc-list" class="de-neo-list"></div>
       </div>
@@ -1380,14 +1651,20 @@
     <div class="modal-box de-neo-modal">
       <div class="modal-header">
         <span class="modal-title" data-i18n="deMergeModalTitle">Merge Documents</span>
-        <button class="modal-close-btn" id="de-merge-close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close-btn" id="de-merge-close"><img src="../assets/icons/close.svg" class="btn-icon" alt=""
+            style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body">
-        <p class="de-modal-desc" data-i18n="deMergeModalDesc">Combine multiple documents into one, merging their content, CSS stylesheets, JS scripts, and external links.</p>
+        <p class="de-modal-desc" data-i18n="deMergeModalDesc">Combine multiple documents into one, merging their
+          content, CSS stylesheets, JS scripts, and external links.</p>
         <div class="de-ext-picker-bar">
-          <button type="button" class="de-neo-btn primary" id="btn-de-merge-add-doc"><img src="../assets/icons/folder-open.svg" class="btn-icon" alt="" /> <span data-i18n="deMergeAddDocBtn">Add from Documents…</span></button>
-          <button type="button" class="de-neo-btn" id="btn-de-merge-add-current"><img src="../assets/icons/plus.svg" class="btn-icon" alt="" /> <span data-i18n="deMergeAddCurrentBtn">Add Open Document</span></button>
-          <button type="button" class="de-neo-btn" id="btn-de-merge-clear"><img src="../assets/icons/trash.svg" class="btn-icon" alt="" /> <span data-i18n="deMergeClearBtn">Clear List</span></button>
+          <button type="button" class="de-neo-btn primary" id="btn-de-merge-add-doc"><img
+              src="../assets/icons/folder-open.svg" class="btn-icon" alt="" /> <span data-i18n="deMergeAddDocBtn">Add
+              from Documents…</span></button>
+          <button type="button" class="de-neo-btn" id="btn-de-merge-add-current"><img src="../assets/icons/plus.svg"
+              class="btn-icon" alt="" /> <span data-i18n="deMergeAddCurrentBtn">Add Open Document</span></button>
+          <button type="button" class="de-neo-btn" id="btn-de-merge-clear"><img src="../assets/icons/trash.svg"
+              class="btn-icon" alt="" /> <span data-i18n="deMergeClearBtn">Clear List</span></button>
         </div>
         <div id="de-merge-list" class="de-neo-list"></div>
         <div class="de-options-grid">
@@ -1409,8 +1686,10 @@
           </label>
         </div>
         <div class="modal-actions" style="margin-top:14px;">
-          <button type="button" class="modal-btn" id="btn-de-merge-open" data-i18n="deMergeOpenEditorBtn">Open in Editor</button>
-          <button type="button" class="modal-btn" id="btn-de-merge-save" data-i18n="deMergeSaveAsBtn">Merge &amp; Save As…</button>
+          <button type="button" class="modal-btn" id="btn-de-merge-open" data-i18n="deMergeOpenEditorBtn">Open in
+            Editor</button>
+          <button type="button" class="modal-btn" id="btn-de-merge-save" data-i18n="deMergeSaveAsBtn">Merge &amp; Save
+            As…</button>
         </div>
       </div>
     </div>
@@ -1421,10 +1700,12 @@
     <div class="modal-box de-neo-modal de-recent-modal-box">
       <div class="modal-header">
         <span class="modal-title" data-i18n="deRecentModalTitle">Recent Documents</span>
-        <button class="modal-close-btn" id="de-recent-docs-close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close-btn" id="de-recent-docs-close"><img src="../assets/icons/close.svg" class="btn-icon"
+            alt="" style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body">
-        <p class="de-modal-desc" data-i18n="deRecentModalDesc">Select one of your last five created or edited documents to open it.</p>
+        <p class="de-modal-desc" data-i18n="deRecentModalDesc">Select one of your last five created or edited documents
+          to open it.</p>
         <div id="de-recent-docs-list" class="de-neo-list de-recent-docs-list"></div>
       </div>
     </div>
@@ -1435,15 +1716,18 @@
     <div class="modal-box de-neo-modal">
       <div class="modal-header">
         <span class="modal-title" data-i18n="deSplitModalTitle">Split Document</span>
-        <button class="modal-close-btn" id="de-split-close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close-btn" id="de-split-close"><img src="../assets/icons/close.svg" class="btn-icon" alt=""
+            style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body">
-        <p class="de-modal-desc" data-i18n="deSplitModalDesc">Split the current document into separate files, optionally extracting CSS and JS into shared external files and generating a Master Document.</p>
+        <p class="de-modal-desc" data-i18n="deSplitModalDesc">Split the current document into separate files, optionally
+          extracting CSS and JS into shared external files and generating a Master Document.</p>
         <div class="de-options-grid">
           <label class="de-opt-row">
             <span data-i18n="deSplitStrategyLabel">Split by:</span>
             <select id="de-split-strategy" class="de-neo-select">
-              <option value="markers" data-i18n="deSplitByMarkers">Manual Split Markers (&lt;!-- cmt:split --&gt;)</option>
+              <option value="markers" data-i18n="deSplitByMarkers">Manual Split Markers (&lt;!-- cmt:split --&gt;)
+              </option>
               <option value="h1" data-i18n="deSplitByH1">Headings (H1 / #)</option>
               <option value="h2" data-i18n="deSplitByH2">Headings (H2 / ##)</option>
               <option value="h1-h2" data-i18n="deSplitByH1H2">Headings (H1 &amp; H2)</option>
@@ -1470,8 +1754,10 @@
         </div>
         <div id="de-split-preview-list" class="de-neo-list" style="margin-top:10px;"></div>
         <div class="modal-actions" style="margin-top:14px;">
-          <button type="button" class="modal-btn" id="btn-de-split-confirm" data-i18n="deSplitConfirmBtn">Split &amp; Save Files</button>
-          <button type="button" class="modal-btn modal-btn-cancel" id="btn-de-split-cancel" data-i18n="btnCancel">Cancel</button>
+          <button type="button" class="modal-btn" id="btn-de-split-confirm" data-i18n="deSplitConfirmBtn">Split &amp;
+            Save Files</button>
+          <button type="button" class="modal-btn modal-btn-cancel" id="btn-de-split-cancel"
+            data-i18n="btnCancel">Cancel</button>
         </div>
       </div>
     </div>
@@ -1540,6 +1826,9 @@
   <script src="../js/document-editor/de-merge-split.js"></script>
   <script src="../js/document-editor/de-detach.js"></script>
   <script src="../js/pages/document-editor.js"></script>
+  <script src="../js/shared/side-panel.js"></script>
+  <script src="../js/document-editor/de-side-panels.js"></script>
   <script src="../js/pages/document-editor-events.js"></script>
 </body>
+
 </html>

@@ -9,35 +9,31 @@
   <title>General Config</title>
   <link rel="stylesheet" href="../modules/lexend/lexend.css">
   <link rel="stylesheet" href="../css/neo-ui.css">
+  <link rel="stylesheet" href="../css/menus.css">
   <link rel="stylesheet" href="../css/wizard.css">
   <script src="../electron-bridge.js"></script>
   <script src="../js/shared/i18n.js"></script>
-  <script src="../js/shared/dialogs.js"></script>
-  <script src="../js/shared/sync-backup-modal.js"></script>
-  <script src="../js/shared/export-roots.js"></script>
-  <script src="../js/shared/export-styles-service.js"></script>
-  <script src="../js/shared/wizard.js"></script>
-  <script src="../js/shared/color-picker.js"></script>
-  <script src="../js/shared/speech-transcriber.js"></script>
-  <script src="../js/shared/whisper-model-modal.js"></script>
-  <script src="../js/shared/slm-service.js"></script>
-  <script src="../js/shared/slm-model-modal.js"></script>
-  <script src="../js/shared/tts-service.js"></script>
-  <script src="../js/shared/tts-mini-player.js"></script>
-  <script src="../js/shared/tts-model-modal.js"></script>
-  <script src="../js/shared/window-helper.js"></script>
-  <script src="../js/shared/dev-features.js"></script>
+  <script src="../js/shared/menus.js"></script>
   <link rel="stylesheet" href="../css/general-config.css">
-  <script src="../js/shared/tutorial.js"></script>
 </head>
 
 <body data-neo-hover-all="1">
   <div class="page">
 
-    <button class="back-link neo-btn neo-btn-sm neo-back-btn" id="backBtn"><img src="../assets/icons/arrow-left.svg"
-        class="btn-icon" alt="" /> <span data-i18n="gcBack">Back to Launcher</span></button>
-    <h1 class="page-title" data-i18n="gcTitle">General Config</h1>
-    <p class="page-subtitle" data-i18n="gcSubtitle">Global settings for the Class Management Tools app.</p>
+    <nav id="app-nav">
+      <span class="nav-brand" data-i18n-help="gcSubtitle" data-hover-help="Global settings for the Class Management Tools app.">
+        <img src="../assets/icons/gear.svg" alt="" />
+        <span data-i18n="gcTitle">General Config</span>
+      </span>
+      <div id="app-hamburger" class="hm-wrap">
+        <button type="button" class="tut-trigger-btn" id="gcTourBtn" data-i18n="tourBtnLabel"
+          data-i18n-help="tourBtnLabel" data-icon="../assets/icons/play.svg"><img src="../assets/icons/play.svg"
+            class="btn-icon" alt="" /> Tour</button>
+        <button type="button" class="hm-btn" data-i18n-aria="navOpenMenu" aria-label="Open menu"><img
+            src="../assets/icons/menu.svg" class="btn-icon" alt="" /></button>
+        <div class="hm-menu"></div>
+      </div>
+    </nav>
 
     <div class="gc-container">
       <div class="gc-sidebar">
@@ -51,10 +47,6 @@
       </div>
       <div class="gc-content">
         <div class="gc-collapse-controls">
-          <button type="button" class="btn btn-outline" id="gcTourBtn"
-            style="padding:4px 10px; font-size:0.75rem; font-weight:700;" data-i18n="tourBtnLabel"
-            data-icon="../assets/icons/play.svg"><img src="../assets/icons/play.svg" class="btn-icon" alt="" />
-            Tour</button>
           <button type="button" class="btn btn-outline" id="gcExpandAllBtn"
             style="padding:4px 10px; font-size:0.75rem; font-weight:700;" data-i18n="gcExpandAll">Expand All</button>
           <button type="button" class="btn btn-outline" id="gcCollapseAllBtn"
@@ -130,16 +122,93 @@
                 <span class="save-status" id="nameDisplaySaveStatus" data-i18n="saved">Saved</span>
               </p>
             </div>
-            <div class="field" style="margin-top:14px;">
-              <label
-                style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:0.88rem;font-weight:700;">
-                <input type="checkbox" id="scoringMotivatorsToggle"
-                  style="width:15px;height:15px;cursor:pointer;accent-color:#000;">
+          </section>
+
+          <!-- ── Cheerful Correction Words ────────────────────── -->
+          <section class="config-section" id="gcSecMotivatorsSection">
+            <div class="config-section-header">
+              <h2 data-i18n="gcSecMotivators">Cheerful Correction Words</h2>
+              <span class="save-status" id="motivatorsSaveStatus" data-i18n="saved">Saved</span>
+            </div>
+            <p class="section-desc" data-i18n="gcSecMotivatorsDesc">Customize the encouraging messages shown during test scoring in Grade Sheet. Switch between Edit and Add modes to update defaults or create your own phrases.</p>
+
+            <div class="gc-motiv-top-row">
+              <label class="gc-motiv-enable-label" for="scoringMotivatorsToggle">
+                <input type="checkbox" id="scoringMotivatorsToggle">
                 <span data-i18n="gcFieldScoringMotivators">Scoring motivators &amp; encouraging tips</span>
                 <span class="save-status" id="classroomDefaultsSaveStatus" data-i18n="saved">Saved</span>
               </label>
-              <p class="field-hint" data-i18n="gcFieldScoringMotivatorsDesc">Show playful progress milestones, pace
-                estimates, and cheerful messages during test scoring.</p>
+              <button type="button" class="gc-motiv-btn gc-motiv-btn-accent" id="gcMotivPreviewBtn">
+                <img src="../assets/icons/sparkles.svg" class="btn-icon" alt="">
+                <span data-i18n="gcMotivPreviewBtn">Preview random</span>
+              </button>
+            </div>
+
+            <div class="gc-motiv-preview-banner" id="gcMotivPreviewBanner" hidden>
+              <img src="../assets/icons/sparkles.svg" class="btn-icon" alt="">
+              <span class="gc-motiv-preview-cat" id="gcMotivPreviewCat"></span>
+              <span class="gc-motiv-preview-text" id="gcMotivPreviewText"></span>
+            </div>
+
+            <div class="gc-motiv-toolbar">
+              <div class="gc-motiv-mode-tabs" role="tablist">
+                <button type="button" class="gc-motiv-mode-btn active" id="gcMotivModeEditBtn" data-mode="edit" role="tab" aria-selected="true">
+                  <img src="../assets/icons/edit.svg" class="btn-icon" alt="">
+                  <span data-i18n="gcMotivModeEdit">Edit mode</span>
+                </button>
+                <button type="button" class="gc-motiv-mode-btn" id="gcMotivModeAddBtn" data-mode="add" role="tab" aria-selected="false">
+                  <img src="../assets/icons/plus.svg" class="btn-icon" alt="">
+                  <span data-i18n="gcMotivModeAdd">Add mode</span>
+                </button>
+              </div>
+
+              <div class="gc-motiv-toolbar-right">
+                <span class="gc-motiv-stats-badge" id="gcMotivStatsBadge"></span>
+                <button type="button" class="gc-motiv-btn gc-motiv-btn-danger-outline" id="gcMotivResetAllBtn">
+                  <img src="../assets/icons/undo.svg" class="btn-icon" alt="">
+                  <span data-i18n="gcMotivResetAll">Reset defaults</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Edit Mode Panel -->
+            <div class="gc-motiv-panel" id="gcMotivEditPanel">
+              <div class="gc-motiv-filter-row">
+                <label class="field-label" for="gcMotivCategoryFilter" data-i18n="gcMotivFilterLabel">Category</label>
+                <select id="gcMotivCategoryFilter" class="gc-motiv-select"></select>
+              </div>
+              <div class="gc-motiv-list" id="gcMotivList"></div>
+            </div>
+
+            <!-- Add Mode Panel -->
+            <div class="gc-motiv-panel" id="gcMotivAddPanel" hidden>
+              <div class="gc-motiv-add-card">
+                <div class="gc-motiv-add-grid">
+                  <div class="field">
+                    <label class="field-label" for="gcMotivAddCategory" data-i18n="gcMotivAddCatLabel">Moment / Category</label>
+                    <select id="gcMotivAddCategory" class="gc-motiv-select"></select>
+                    <p class="field-hint" id="gcMotivAddCatCount"></p>
+                  </div>
+                  <div class="field">
+                    <label class="field-label" for="gcMotivAddText" data-i18n="gcMotivAddTextLabel">Cheerful phrase</label>
+                    <input type="text" id="gcMotivAddText" class="gc-motiv-input" data-i18n-placeholder="gcMotivAddPlaceholder" placeholder="e.g. Great focus! One copy closer to the break.">
+                  </div>
+                </div>
+                <div class="gc-motiv-add-actions">
+                  <button type="button" class="gc-motiv-btn gc-motiv-btn-primary" id="gcMotivAddSubmitBtn">
+                    <img src="../assets/icons/plus.svg" class="btn-icon" alt="">
+                    <span data-i18n="gcMotivAddBtn">Add phrase</span>
+                  </button>
+                  <button type="button" class="gc-motiv-btn" id="gcMotivAddSwitchEditBtn">
+                    <img src="../assets/icons/edit.svg" class="btn-icon" alt="">
+                    <span data-i18n="gcMotivViewAllBtn">View in Edit mode</span>
+                  </button>
+                </div>
+              </div>
+              <div class="gc-motiv-recent-wrap" id="gcMotivRecentWrap" hidden>
+                <div class="gc-motiv-recent-title" data-i18n="gcMotivRecentAdded">Your custom phrases in this category</div>
+                <div class="gc-motiv-recent-list" id="gcMotivRecentList"></div>
+              </div>
             </div>
           </section>
 
@@ -1342,6 +1411,22 @@
     </div>
   </div>
 
+  <script src="../js/shared/dialogs.js"></script>
+  <script src="../js/shared/sync-backup-modal.js"></script>
+  <script src="../js/shared/export-roots.js"></script>
+  <script src="../js/shared/export-styles-service.js"></script>
+  <script src="../js/shared/wizard.js"></script>
+  <script src="../js/shared/color-picker.js"></script>
+  <script src="../js/shared/speech-transcriber.js"></script>
+  <script src="../js/shared/whisper-model-modal.js"></script>
+  <script src="../js/shared/slm-service.js"></script>
+  <script src="../js/shared/slm-model-modal.js"></script>
+  <script src="../js/shared/tts-service.js"></script>
+  <script src="../js/shared/tts-mini-player.js"></script>
+  <script src="../js/shared/tts-model-modal.js"></script>
+  <script src="../js/shared/window-helper.js"></script>
+  <script src="../js/shared/dev-features.js"></script>
+  <script src="../js/shared/tutorial.js"></script>
   <script>
     // Inherit electronApi from parent when loaded inside a modal iframe.
     if (!window.electronApi && window.parent !== window) {
@@ -1582,7 +1667,8 @@
     }
 
     /* ── back button ───────────────────────────────────── */
-    document.getElementById('backBtn').addEventListener('click', function () {
+    var _gcBackBtn = document.getElementById('backBtn');
+    if (_gcBackBtn) _gcBackBtn.addEventListener('click', function () {
       if (window.parent !== window) {
         window.parent.postMessage('cmt-close-modal', '*');
         return;
@@ -1593,6 +1679,7 @@
         window.location.href = 'launcher.html';
       }
     });
+    if (typeof window.initHamburger === 'function') window.initHamburger();
 
     /* ── app title ─────────────────────────────────────── */
     var titleInput = document.getElementById('appTitleInput');
@@ -3418,6 +3505,8 @@
       }
     };
   </script>
+  <script src="../js/shared/scoring-motivators.js"></script>
+  <script src="../js/pages/general-config-motivators.js"></script>
   <script src="../js/pages/general-config-export-css.js"></script>
 </body>
 
