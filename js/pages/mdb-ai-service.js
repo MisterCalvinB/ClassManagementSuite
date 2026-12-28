@@ -1222,7 +1222,7 @@
     'level', 'cefr', 'theme', 'domain', 'register', 'region', 'root'
   ];
 
-  function _buildSingleFieldPlainPrompt(rec, typeKey, fieldKey, fieldDef) {
+  function _buildSingleFieldPlainPrompt(rec, typeKey, fieldKey, fieldDef, fileName) {
     var primaryKey = mdbGetPrimaryFieldKey(typeKey);
     var primaryVal = rec[primaryKey] || rec.word || rec.title || rec.english || rec.name || rec.sentence || rec.quote || rec.rule || rec.question || rec.code || rec.label || '';
     var itemLabel = primaryVal ? ('"' + primaryVal + '"') : 'the item';
@@ -1253,7 +1253,11 @@
     var assistantPrefix = '';
 
     var _srcLangMap = { en: 'English', fr: 'French', de: 'German', it: 'Italian', es: 'Spanish', pt: 'Portuguese' };
-    var _srcLangCode = String((rec && (rec.sourceLanguage || rec.language || rec.lang)) || '').trim().toLowerCase().slice(0, 2);
+    var _srcFileName = fileName || (rec && rec._src) || '';
+    var _resolvedSrcLang = (typeof window !== 'undefined' && window.MdbCatalogMeta && typeof window.MdbCatalogMeta.resolveRecordLanguage === 'function')
+      ? window.MdbCatalogMeta.resolveRecordLanguage(typeKey, _srcFileName, rec, '')
+      : String((rec && (rec.sourceLanguage || rec.language || rec.lang)) || '').trim().toLowerCase();
+    var _srcLangCode = _resolvedSrcLang.slice(0, 2);
     var _srcLangName = _srcLangMap[_srcLangCode] || 'the same language as the word';
 
     var wantsArray = Boolean(fieldDef && fieldDef.type === 'array');
@@ -1467,7 +1471,7 @@
               });
             } catch (_) {}
           }
-          var plainPrompt = _buildSingleFieldPlainPrompt(rec, typeKey, fKey, fDef);
+          var plainPrompt = _buildSingleFieldPlainPrompt(rec, typeKey, fKey, fDef, options && options.fileName);
           var isChipItems = _shouldAppendArrayField(typeKey, fKey);
           var maxTok = (fKey === 'level' || fKey === 'cefr' || fKey === 'partOfSpeech' || fKey === 'pos' || fKey === 'sourceLanguage')
             ? 16

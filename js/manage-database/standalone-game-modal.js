@@ -316,18 +316,27 @@
       const activeType = bridge.S.typeKey;
 
       for (const typeKey of reqTypes) {
-        let rawRows = [];
         if (typeKey === activeType) {
-          rawRows = bridge.getTargetExportRows();
+          const activeRowsRaw = bridge.getTargetExportRows();
+          const activeFallbackLang = (global.MdbCatalogMeta && typeof global.MdbCatalogMeta.getFileMeta === 'function' && bridge.S.files && bridge.S.files[0])
+            ? (global.MdbCatalogMeta.getFileMeta(typeKey, bridge.S.files[0].name).language || '')
+            : '';
+          banks[typeKey] = catalog.normalizeBankForType(typeKey, activeRowsRaw, activeFallbackLang);
         } else {
           const def = bridge.getTypeDef(typeKey);
           const selectedFiles = Array.from(modalState.extraFiles[typeKey] || []);
+          let normalized = [];
           for (const fname of selectedFiles) {
             const res = await bridge.readRecords(def.target, fname, typeKey);
-            if (res && Array.isArray(res.records)) rawRows = rawRows.concat(res.records);
+            const fileLang = (global.MdbCatalogMeta && typeof global.MdbCatalogMeta.getFileMeta === 'function')
+              ? (global.MdbCatalogMeta.getFileMeta(typeKey, fname).language || '')
+              : '';
+            if (res && Array.isArray(res.records)) {
+              normalized = normalized.concat(catalog.normalizeBankForType(typeKey, res.records, fileLang));
+            }
           }
+          banks[typeKey] = normalized;
         }
-        banks[typeKey] = catalog.normalizeBankForType(typeKey, rawRows);
       }
 
       const selectedGameObjs = catalog.GAME_CATALOG

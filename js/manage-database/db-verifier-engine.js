@@ -565,12 +565,15 @@
       for (let ri = 0; ri < f.records.length; ri++) {
         const rec = f.records[ri];
         if (rec && rec.word) {
+          const lang = (root.MdbCatalogMeta && typeof root.MdbCatalogMeta.resolveRecordLanguage === 'function')
+            ? root.MdbCatalogMeta.resolveRecordLanguage(bridge.S.typeKey || 'wordbanks', f.name, rec, 'en')
+            : (rec.sourceLanguage || 'en');
           targets.push({
             fi: fi,
             ri: ri,
             fileName: f.name,
             word: String(rec.word).trim(),
-            sourceLanguage: rec.sourceLanguage || 'en'
+            sourceLanguage: lang
           });
         }
       }

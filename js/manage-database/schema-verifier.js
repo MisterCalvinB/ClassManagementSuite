@@ -75,7 +75,8 @@
         f('author', 'string'),
         f('theme', 'string'),
         f('explanation', 'string'),
-        f('keywords', 'array')
+        f('keywords', 'array'),
+        f('sourceLanguage', 'string')
       ]
     },
     dictations: {
@@ -88,7 +89,8 @@
         f('title', 'string', { required: true }),
         f('level', 'string'),
         f('theme', 'string'),
-        f('text', 'string', { required: true })
+        f('text', 'string', { required: true }),
+        f('sourceLanguage', 'string')
       ]
     },
     gapfillbanks: {
@@ -102,7 +104,8 @@
         f('acceptedAnswers', 'array'),
         f('infinitive', 'string'),
         f('grammarType', 'string'),
-        f('level', 'string')
+        f('level', 'string'),
+        f('sourceLanguage', 'string')
       ]
     },
     errorbanks: {
@@ -114,7 +117,8 @@
         f('correct', 'string', { required: true }),
         f('erroneous', 'string', { required: true }),
         f('explanation', 'string'),
-        f('category', 'string')
+        f('category', 'string'),
+        f('sourceLanguage', 'string')
       ]
     },
     sentencebanks: {
@@ -131,7 +135,8 @@
         f('part5', 'string'),
         f('part6', 'string'),
         f('part7', 'string'),
-        f('part8', 'string')
+        f('part8', 'string'),
+        f('sourceLanguage', 'string')
       ]
     },
     storybanks: {
@@ -146,7 +151,8 @@
         f('level', 'string'),
         f('coverEmoji', 'string'),
         f('synopsis', 'string'),
-        f('stages', 'object', { required: true })
+        f('stages', 'object', { required: true }),
+        f('sourceLanguage', 'string')
       ]
     },
     quizzes: {
@@ -162,7 +168,8 @@
         f('answer 4', 'string'),
         f('correctAnswer', 'string', { required: true }),
         f('theme', 'string'),
-        f('keyword', 'string')
+        f('keyword', 'string'),
+        f('sourceLanguage', 'string')
       ],
       customCheck: function (rec, idx, addIssue) {
         const ansList = [rec['answer 1'], rec['answer 2'], rec['answer 3'], rec['answer 4']]

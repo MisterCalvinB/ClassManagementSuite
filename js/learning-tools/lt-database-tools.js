@@ -412,7 +412,8 @@
       if (!word) { awSetFeedback('aw-form-feedback', '⚠ Word is required.', 'err'); return; }
       const themeRaw = document.getElementById('aw-theme').value.trim();
       const themeVal = themeRaw.includes(',') ? themeRaw.split(',').map(s => s.trim()).filter(Boolean) : (themeRaw || '');
-      const entry = { word, sourceLanguage: 'en', english, ipa: document.getElementById('aw-ipa').value.trim() || '', partOfSpeech: document.getElementById('aw-pos').value || '', level: document.getElementById('aw-level').value || '', theme: themeVal, french, german, italian, definition, exampleSentence, synonyms: awParseCSV(document.getElementById('aw-synonyms').value), antonyms: awParseCSV(document.getElementById('aw-antonyms').value), _custom: true };
+      const prevLang = (awEditIdx >= 0 && awGetCustomWords()[awEditIdx]?.sourceLanguage) || '';
+      const entry = { word, sourceLanguage: prevLang || 'en', english, ipa: document.getElementById('aw-ipa').value.trim() || '', partOfSpeech: document.getElementById('aw-pos').value || '', level: document.getElementById('aw-level').value || '', theme: themeVal, french, german, italian, definition, exampleSentence, synonyms: awParseCSV(document.getElementById('aw-synonyms').value), antonyms: awParseCSV(document.getElementById('aw-antonyms').value), _custom: true };
       if (awEditIdx >= 0) {
         const custom = awGetCustomWords(); const old = custom[awEditIdx];
         const bi = vocabBank.findIndex(v => v.word.toLowerCase() === old.word.toLowerCase() && v._custom);

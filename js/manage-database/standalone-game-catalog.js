@@ -191,14 +191,20 @@
     return [];
   }
 
-  function normalizeRecordForType(typeKey, raw) {
+  function resolveLang(raw, defaultLang) {
+    return String((raw && (raw.sourceLanguage || raw.language || raw.lang)) || defaultLang || '').trim().toLowerCase();
+  }
+
+  function normalizeRecordForType(typeKey, raw, defaultLang) {
     if (!raw || typeof raw !== 'object') return null;
+    const sourceLanguage = resolveLang(raw, defaultLang);
     if (typeKey === 'wordbanks') {
       const r = (typeof global.WordbankSchema !== 'undefined' && typeof global.WordbankSchema.normalizeRecord === 'function')
         ? global.WordbankSchema.normalizeRecord(raw)
         : raw;
       return {
         word: String(r.word || r.w || r.term || '').trim(),
+        sourceLanguage: resolveLang(r, defaultLang),
         ipa: String(r.ipa || '').trim(),
         partOfSpeech: String(r.partOfSpeech || r.pos || '').trim(),
         level: String(r.level || r.lvl || '').trim(),
@@ -234,7 +240,8 @@
         answers: uniqueAnswers,
         correctIndex,
         theme: String(raw.theme || '').trim(),
-        keyword: String(raw.keyword || '').trim()
+        keyword: String(raw.keyword || '').trim(),
+        sourceLanguage
       };
     }
     if (typeKey === 'gapfillbanks') {
@@ -243,7 +250,8 @@
         removedWord: String(raw.removedWord || '').trim(),
         infinitive: String(raw.infinitive || '').trim(),
         grammarType: String(raw.grammarType || '').trim(),
-        level: String(raw.level || '').trim()
+        level: String(raw.level || '').trim(),
+        sourceLanguage
       };
     }
     if (typeKey === 'errorbanks') {
@@ -251,7 +259,8 @@
         erroneous: String(raw.erroneous || '').trim(),
         correct: String(raw.correct || '').trim(),
         explanation: String(raw.explanation || '').trim(),
-        category: String(raw.category || '').trim()
+        category: String(raw.category || '').trim(),
+        sourceLanguage
       };
     }
     if (typeKey === 'sentencebanks') {
@@ -262,7 +271,8 @@
             .filter(Boolean);
       return {
         title: String(raw.title || '').trim(),
-        parts
+        parts,
+        sourceLanguage
       };
     }
     if (typeKey === 'quotebanks') {
@@ -271,7 +281,8 @@
         author: String(raw.author || '').trim(),
         theme: String(raw.theme || '').trim(),
         explanation: String(raw.explanation || '').trim(),
-        keywords: toStringArray(raw.keywords)
+        keywords: toStringArray(raw.keywords),
+        sourceLanguage
       };
     }
     if (typeKey === 'storybanks') {
@@ -281,7 +292,8 @@
         theme: String(raw.theme || '').trim(),
         level: String(raw.level || '').trim(),
         synopsis: String(raw.synopsis || '').trim(),
-        stages: (raw.stages && typeof raw.stages === 'object') ? raw.stages : {}
+        stages: (raw.stages && typeof raw.stages === 'object') ? raw.stages : {},
+        sourceLanguage
       };
     }
     if (typeKey === 'dictations') {
@@ -290,15 +302,16 @@
         title: String(raw.title || '').trim(),
         level: String(raw.level || '').trim(),
         theme: String(raw.theme || '').trim(),
-        text: String(raw.text || '').trim()
+        text: String(raw.text || '').trim(),
+        sourceLanguage
       };
     }
     return raw;
   }
 
-  function normalizeBankForType(typeKey, records) {
+  function normalizeBankForType(typeKey, records, defaultLang) {
     if (!Array.isArray(records)) return [];
-    return records.map(r => normalizeRecordForType(typeKey, r)).filter(Boolean);
+    return records.map(r => normalizeRecordForType(typeKey, r, defaultLang)).filter(Boolean);
   }
 
   function countEligibleForGame(game, normalizedRecords) {

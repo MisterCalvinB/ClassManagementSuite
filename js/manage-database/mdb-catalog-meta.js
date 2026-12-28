@@ -323,6 +323,24 @@
     };
   }
 
+  function normalizeLangCode(val) {
+    var s = String(val || '').trim().toLowerCase();
+    return s;
+  }
+
+  function resolveRecordLanguage(typeKey, relPath, rec, fallback) {
+    if (rec && typeof rec === 'object') {
+      var direct = normalizeLangCode(rec.sourceLanguage || rec.language || rec.lang);
+      if (direct) return direct;
+    }
+    if (typeKey && relPath) {
+      var fm = getFileMeta(typeKey, relPath);
+      var fileLang = normalizeLangCode(fm && fm.language);
+      if (fileLang) return fileLang;
+    }
+    return normalizeLangCode(fallback || '');
+  }
+
   root.MdbCatalogMeta = {
     PALETTE: PALETTE,
     normRel: normRel,
@@ -337,6 +355,7 @@
     setFolderMeta: setFolderMeta,
     deleteFolderMeta: deleteFolderMeta,
     renameFolderMeta: renameFolderMeta,
-    collectFacets: collectFacets
+    collectFacets: collectFacets,
+    resolveRecordLanguage: resolveRecordLanguage
   };
 })(window);

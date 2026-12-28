@@ -1406,10 +1406,23 @@
     var deck = shuffle(items);
     var idx = 0, score = 0;
 
-    function speakText(text, rate) {
+    var TTS_LANG_MAP = { en: 'en-GB', fr: 'fr-FR', de: 'de-DE', it: 'it-IT', es: 'es-ES', pt: 'pt-PT' };
+    function speakText(text, rate, lang) {
       if (!('speechSynthesis' in window)) return;
       window.speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(text);
+      var rawLang = String(lang || '').trim().toLowerCase();
+      var code = rawLang.slice(0, 2);
+      var bcp = TTS_LANG_MAP[code] || rawLang || '';
+      if (bcp) {
+        u.lang = bcp;
+        try {
+          var voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+          var exact = voices.find(function (v) { return String(v.lang || '').toLowerCase().replace('_', '-') === bcp.toLowerCase(); });
+          var prefix = exact || voices.find(function (v) { return String(v.lang || '').toLowerCase().indexOf(code) === 0; });
+          if (prefix) u.voice = prefix;
+        } catch (_) {}
+      }
       u.rate = rate;
       window.speechSynthesis.speak(u);
     }
@@ -1433,10 +1446,10 @@
         var row = el('div', 'sg-header-actions');
         var p1 = el('button', 'sg-btn sg-btn-amber', t('speak'));
         p1.type = 'button';
-        p1.addEventListener('click', function () { speakText(item.text, 1.0); });
+        p1.addEventListener('click', function () { speakText(item.text, 1.0, item.sourceLanguage || ''); });
         var p2 = el('button', 'sg-btn sg-btn-sm', t('slowSpeak'));
         p2.type = 'button';
-        p2.addEventListener('click', function () { speakText(item.text, 0.75); });
+        p2.addEventListener('click', function () { speakText(item.text, 0.75, item.sourceLanguage || ''); });
         row.appendChild(p1);
         row.appendChild(p2);
         shell.body.appendChild(row);

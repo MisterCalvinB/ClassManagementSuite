@@ -1665,12 +1665,14 @@
         addStr('theme');
         addStr('explanation', { isLong: true });
         addArr('keywords');
+        addStr('sourceLanguage');
       } else if (typeKey === 'dictations') {
         addStr('id');
         addStr('title');
         addStr('level');
         addStr('theme');
         addStr('text', { isLong: true });
+        addStr('sourceLanguage');
       } else if (typeKey === 'gapfillbanks') {
         addStr('sentence', { isLong: true });
         addStr('removedWord');
@@ -1678,11 +1680,13 @@
         addStr('infinitive');
         addStr('grammarType');
         addStr('level');
+        addStr('sourceLanguage');
       } else if (typeKey === 'errorbanks') {
         addStr('correct', { isLong: true });
         addStr('erroneous', { isLong: true });
         addStr('explanation', { isLong: true });
         addStr('category');
+        addStr('sourceLanguage');
       } else if (typeKey === 'sentencebanks') {
         addStr('title');
         addStr('part1');
@@ -1693,6 +1697,7 @@
         addStr('part6');
         addStr('part7');
         addStr('part8');
+        addStr('sourceLanguage');
       } else if (typeKey === 'storybanks') {
         addStr('id');
         addStr('title');
@@ -1701,6 +1706,7 @@
         addStr('coverEmoji');
         addStr('synopsis', { isLong: true });
         addObj('stages');
+        addStr('sourceLanguage');
       } else if (typeKey === 'quizzes') {
         addStr('question', { isLong: true });
         addStr('answer 1');
@@ -1710,6 +1716,7 @@
         addStr('correctAnswer');
         addStr('theme');
         addStr('keyword');
+        addStr('sourceLanguage');
       } else if (typeKey === 'competences' || typeKey === 'descriptors') {
         addStr('id');
         addStr('code');
@@ -14131,8 +14138,12 @@ Rules:
           const fi = Number(fiStr);
           const ri = Number(riStr);
           const rec = S.files[fi]?.records?.[ri];
+          const fName = S.files[fi]?.name || '';
           if (rec && rec.word) {
-            targets.push({ fi, ri, word: String(rec.word).trim(), sourceLanguage: rec.sourceLanguage || 'en' });
+            const lang = (window.MdbCatalogMeta && typeof window.MdbCatalogMeta.resolveRecordLanguage === 'function')
+              ? window.MdbCatalogMeta.resolveRecordLanguage('wordbanks', fName, rec, 'en')
+              : (rec.sourceLanguage || 'en');
+            targets.push({ fi, ri, fileName: fName, word: String(rec.word).trim(), sourceLanguage: lang });
           }
         });
       } else {
@@ -14141,7 +14152,10 @@ Rules:
           if (!f || f.status !== 'loaded' || !Array.isArray(f.records)) return;
           f.records.forEach((r, ri) => {
             if (r && r.word) {
-              targets.push({ fi, ri, fileName: f.name, word: String(r.word).trim(), sourceLanguage: r.sourceLanguage || 'en' });
+              const lang = (window.MdbCatalogMeta && typeof window.MdbCatalogMeta.resolveRecordLanguage === 'function')
+                ? window.MdbCatalogMeta.resolveRecordLanguage('wordbanks', f.name, r, 'en')
+                : (r.sourceLanguage || 'en');
+              targets.push({ fi, ri, fileName: f.name, word: String(r.word).trim(), sourceLanguage: lang });
             }
           });
         });

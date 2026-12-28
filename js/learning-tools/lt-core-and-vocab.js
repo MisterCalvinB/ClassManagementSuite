@@ -418,13 +418,16 @@
           window.speechSynthesis.cancel();
         }
         const utter = new SpeechSynthesisUtterance(clean);
-        utter.lang = lang || 'en-GB';
+        const targetLang = String(lang || 'en-GB').trim();
+        utter.lang = targetLang;
         utter.rate = Number(rate) || 0.92;
         const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-        const enVoice = voices.find(v => /^en[-_]GB/i.test(v.lang))
-          || voices.find(v => /^en[-_]US/i.test(v.lang))
-          || voices.find(v => /^en/i.test(v.lang));
-        if (enVoice) utter.voice = enVoice;
+        const normTarget = targetLang.toLowerCase().replace('_', '-');
+        const langPrefix = normTarget.split('-')[0];
+        const matchedVoice = voices.find(v => String(v.lang || '').toLowerCase().replace('_', '-') === normTarget)
+          || (langPrefix === 'en' ? voices.find(v => /^en[-_]GB/i.test(v.lang)) || voices.find(v => /^en[-_]US/i.test(v.lang)) : null)
+          || voices.find(v => String(v.lang || '').toLowerCase().startsWith(langPrefix + '-') || String(v.lang || '').toLowerCase() === langPrefix);
+        if (matchedVoice) utter.voice = matchedVoice;
         window.speechSynthesis.speak(utter);
       } catch (e) { }
     }
