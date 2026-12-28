@@ -232,91 +232,12 @@
       margin-right: 5px;
       flex-shrink: 0;
     }
-    /* ── Nav Group Menus (#app-nav) ──────────────────────── */
+    /* ── Nav Group Menus (#app-nav) — base styles unified in css/menus.css ── */
     #app-nav:not(.mdb-has-type) .mdb-type-only {
       display: none !important;
     }
-    #app-nav .nav-group {
-      position: relative;
-      display: inline-block;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-    #app-nav .nav-btn {
-      background: #222222;
-      color: #ffffff;
-      border: 1.5px solid #555555;
-      height: 30px;
-      padding: 4px 11px;
-      border-radius: 5px;
-      cursor: pointer;
-      font-family: inherit;
-      font-size: 0.8rem;
-      font-weight: 700;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      line-height: 1;
-      transition: background 0.12s, border-color 0.12s;
-    }
-    #app-nav .nav-btn:hover {
-      background: #333333;
-      border-color: #888888;
-    }
-    #app-nav .nav-group-popup {
-      display: none;
-      position: absolute;
-      top: 100%;
-      left: 0;
-      background: #1e1e1e;
-      border: 2px solid var(--neo-border-color, #333333);
-      border-radius: var(--neo-radius-md, 6px);
-      min-width: 220px;
-      z-index: 9998;
-      padding: 5px 0;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
-    }
-    #app-nav .nav-group-popup::before {
-      content: '';
-      position: absolute;
-      top: -8px;
-      left: 0;
-      right: 0;
-      height: 8px;
-      background: transparent;
-    }
-    #app-nav .nav-group:hover .nav-group-popup,
-    #app-nav .nav-group:focus-within .nav-group-popup,
-    #app-nav .nav-group-popup.is-open {
-      display: flex;
-      flex-direction: column;
-    }
     #app-nav .nav-pop-item {
-      display: flex;
-      align-items: center;
-      justify-content: flex-start;
-      gap: 8px;
-      width: 100%;
-      padding: 7px 14px;
-      color: #dddddd;
-      background: none;
-      border: none;
-      border-radius: 0;
-      font-family: inherit;
-      font-size: 0.82rem;
-      font-weight: 600;
-      text-align: left;
-      cursor: pointer;
       white-space: nowrap;
-      transition: background 0.1s, color 0.1s;
-    }
-    #app-nav .nav-pop-item:hover:not(:disabled) {
-      background: #2d2d2d;
-      color: #ffffff;
-    }
-    #app-nav .nav-pop-item:disabled {
-      opacity: 0.4;
-      cursor: not-allowed;
     }
     #app-nav .nav-pop-item.mdb-pop-ai {
       color: #e2c96e;
@@ -335,21 +256,6 @@
     #app-nav .nav-pop-item.mdb-pop-danger:hover:not(:disabled) {
       background: #c0392b;
       color: #ffffff;
-    }
-    #app-nav .nav-pop-sep {
-      border: none;
-      border-top: 1px solid #333333;
-      margin: 4px 0;
-    }
-    #app-nav .nav-pop-hd {
-      padding: 5px 14px 3px;
-      font-size: 0.68rem;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: #8f8f8f;
-      pointer-events: none;
-      user-select: none;
     }
     .rec-count { font-size: 0.78rem; color: #999; white-space: nowrap; }
 

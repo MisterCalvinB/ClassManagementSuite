@@ -50,62 +50,10 @@
       -webkit-user-select: none;
     }
 
-    /* ── Top Header / App Nav ── */
+    /* ── Top Header / App Nav (base styles unified in css/menus.css) ── */
     #app-nav {
-      height: 52px;
-      background: #1e1e1e;
-      color: #ffffff;
-      display: flex;
-      align-items: center;
-      padding: 0 12px;
-      gap: 10px;
-      border-bottom: 2px solid var(--border-dark);
       z-index: 100;
       flex-shrink: 0;
-    }
-
-    .nav-brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-weight: 800;
-      font-size: 0.95rem;
-      letter-spacing: -0.3px;
-      color: #ffffff;
-      text-decoration: none;
-      cursor: pointer;
-      margin-right: 4px;
-    }
-
-    .nav-brand-icon {
-      width: 22px;
-      height: 22px;
-      filter: invert(1) brightness(1.2);
-    }
-
-    .nav-btn {
-      background: #2b2b2b;
-      color: #ffffff;
-      border: 1.5px solid #555555;
-      border-radius: var(--radius-sm);
-      padding: 5px 10px;
-      font-family: inherit;
-      font-size: 0.8rem;
-      font-weight: 700;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: background 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
-    }
-
-    .nav-btn:hover {
-      background: #383838;
-      border-color: #888888;
-    }
-
-    .nav-btn:active {
-      transform: translate(1px, 1px);
     }
 
     .nav-btn.primary {
@@ -1683,11 +1631,11 @@
 <body data-neo-hover-all="1">
 
   <!-- ── Top Header / App Nav ── -->
-  <header id="app-nav">
-    <a class="nav-brand" id="brandBtn" data-hover-help="Class Management Tools">
-      <img src="../assets/icons/viewer.svg" class="nav-brand-icon" alt="">
+  <nav id="app-nav" class="nav-flush">
+    <span class="nav-brand" id="brandBtn" data-hover-help="Class Management Tools">
+      <img src="../assets/icons/viewer.svg" alt="">
       <span data-i18n="pdfViewerTitle">Viewer</span>
-    </a>
+    </span>
 
     <!-- Files Menu Dropdown -->
     <div class="menu-wrap" id="filesMenuWrap">
@@ -1797,25 +1745,23 @@
 
     <!-- Quick Dictionary Button -->
     <button type="button" class="nav-btn" id="dictBtn" data-i18n-help="deLookupInDict" data-hover-help="Look up in Dictionary (Ctrl+Shift+D)">
-      <img src="../assets/icons/dictionary.svg" class="btn-icon" alt="" style="width:14px;height:14px;vertical-align:-2px;" />
+      <img src="../assets/icons/dictionary.svg" class="btn-icon" alt="" />
       <span data-i18n="pdfLookupInDict">Dictionary</span>
     </button>
 
     <!-- Projector / Second Screen Presentation Mode -->
     <button type="button" class="nav-btn" id="projectorBtn" style="display:none;">
-      <img src="../assets/icons/presentation.svg" class="btn-icon" alt="" style="width:14px;height:14px;filter:invert(1);vertical-align:-2px;" />
+      <img src="../assets/icons/presentation.svg" class="btn-icon" alt="" />
       <span data-i18n="pdfProjectorMode">Presentation</span>
     </button>
 
-    <!-- Help Tour Button -->
-    <button type="button" class="nav-btn" id="helpTourBtn" data-hover-help="Help Tour">?</button>
-
     <!-- Standard Hamburger Nav -->
     <div class="hm-wrap" id="hmWrap">
+      <button type="button" class="tut-trigger-btn" id="helpTourBtn" data-hover-help="Help Tour">?</button>
       <button type="button" class="hm-btn" id="hmBtn" aria-label="Menu"><img src="../assets/icons/menu.svg" class="btn-icon" alt="" /></button>
       <div class="hm-menu" id="hmMenu"></div>
     </div>
-  </header>
+  </nav>
 
   <!-- Floating Dictionary Lookup & Read Aloud Pill on Text Selection -->
   <div id="pdf-dict-selection-pill" class="pdf-dict-pill" style="display:none;">

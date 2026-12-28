@@ -10,10 +10,6 @@
     box-sizing: border-box;
 }
 
-.hidden {
-    display: none !important;
-}
-
 body {
     font-family: 'Lexend', system-ui, -apple-system, sans-serif;
     background: var(--neo-bg);
@@ -456,6 +452,7 @@ thead {
 }
 
 th {
+    position: relative;
     padding: 10px 10px;
     text-align: center;
     font-weight: 900;
@@ -691,13 +688,7 @@ tr:hover {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12'%3E%3Cpath d='M5 10L1 4h8L5 10z' fill='%23e2c96e'/%3E%3C/svg%3E");
 }
 
-.selected-student {
-    background: #bae6fd !important;
-    outline: 3px solid #111 !important;
-    outline-offset: -3px;
-    font-weight: 800;
-}
-
+.selected-student,
 .selected-session-row {
     background: #bae6fd !important;
     outline: 3px solid #111 !important;
@@ -999,10 +990,6 @@ img.btn-icon:only-child {
 }
 
 /* Utility Classes */
-.hidden {
-    display: none;
-}
-
 .loading {
     text-align: center;
     padding: 40px;
@@ -2043,7 +2030,7 @@ img.btn-icon:only-child {
     font-weight: 600;
     margin-left: 10px;
     background: var(--neo-card-bg-subtle, #fafaf7);
-    border: 1.5px solid var(--neo-gray-mid, #e2e8f0);
+    border: 1px dashed #cbd5e1;
     padding: 3px 8px;
     border-radius: var(--neo-radius-sm, 4px);
 }
@@ -2332,10 +2319,6 @@ img.btn-icon:only-child {
     border-color: #64748b;
 }
 
-.right-click-hint-banner {
-    border: 1px dashed #cbd5e1;
-}
-
 /* Global Student Search Results Dropdown */
 .pt-search-results-dropdown {
     position: absolute;
@@ -2436,10 +2419,6 @@ body.resizing-col * {
 .table-container table {
     table-layout: auto;
     min-width: 100%;
-}
-
-th {
-    position: relative;
 }
 
 .th-content {

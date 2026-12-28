@@ -20,29 +20,11 @@ body {
   overflow: hidden;
 }
 
-/* ── Nav ── */
+/* ── Nav (base styles unified in css/menus.css) ── */
 #app-nav {
-  background: #111;
-  color: #fff;
-  padding: 0 16px;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  height: 44px;
   flex-shrink: 0;
   position: relative;
   z-index: 960;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.nav-brand {
-  font-weight: 900;
-  font-size: .95rem;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  user-select: none;
-  -webkit-user-select: none;
 }
 
 /* ── Toolbar ── */
@@ -214,10 +196,10 @@ body {
 }
 
 .tb-btn.active {
-  background: #e2c96e;
-  color: #111111;
-  border-color: #333333;
-  box-shadow: 1.5px 1.5px 0 #555555;
+  background-color: #e2c96e !important;
+  color: #111111 !important;
+  border-color: #333333 !important;
+  box-shadow: 2px 2px 0 #555555 !important;
 }
 
 .tb-btn.icon-btn {
@@ -2139,6 +2121,8 @@ body {
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .hol-item .hol-label {
@@ -2155,7 +2139,8 @@ body {
   flex-shrink: 0;
 }
 
-.hol-item .range-sep {
+.hol-item .range-sep,
+.sched-item .range-sep {
   color: #555;
   font-size: .8rem;
   padding: 0 2px;
@@ -2204,14 +2189,6 @@ body {
 .sched-item .time-end-inp {
   width: 88px;
   flex-shrink: 0;
-}
-
-.sched-item .range-sep {
-  color: #555;
-  font-size: .8rem;
-  padding: 0 2px;
-  flex-shrink: 0;
-  font-weight: 800;
 }
 
 .rm-btn {
@@ -3060,12 +3037,6 @@ body {
   box-shadow: 2px 2px 0 #555555;
 }
 
-.cb-label {
-  user-select: none;
-  -webkit-user-select: none;
-  cursor: pointer;
-}
-
 /* ── Edit Terms popover ── */
 .terms-popover {
   left: 0;
@@ -3296,13 +3267,6 @@ body {
   accent-color: #111;
   align-self: center;
   flex-shrink: 0;
-}
-
-.tb-btn.active {
-  background-color: #e2c96e !important;
-  color: #111111 !important;
-  border-color: #333333 !important;
-  box-shadow: 2px 2px 0 #555555 !important;
 }
 
 /* Pinned Items buttons */
@@ -4685,7 +4649,8 @@ body {
 .year-dot-empty { background: #6abf8e; }
 
 /* ── Fit-to-viewport overrides for Day, Week, Month, Year views (no outer scroll) ── */
-#main.cal-fit-view .day-view-wrap {
+#main.cal-fit-view .day-view-wrap,
+#main.cal-fit-view .month-grid-wrap {
   width: 100%;
   flex: 1;
   min-height: 0;
@@ -4728,14 +4693,6 @@ body {
 #main.cal-fit-view .week-allday-row th,
 #main.cal-fit-view .week-allday-row td {
   padding: 4px 6px;
-}
-
-#main.cal-fit-view .month-grid-wrap {
-  width: 100%;
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
 }
 
 #main.cal-fit-view .month-dow-row {

@@ -42,43 +42,21 @@ body {
   overflow-x: hidden;
 }
 
-/* ── Top Navigation Bar ─────────────────────────────────────────────────── */
+/* ── Top Navigation Bar (base styles unified in css/menus.css) ────────── */
 #app-nav {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
-  padding: 10px 20px;
-  background: var(--neo-dark, #222222);
-  color: #ffffff;
-  border-bottom: var(--nb-border);
   position: sticky;
   top: 0;
   z-index: 1000;
-}
-
-.nav-brand {
-  font-weight: 800;
-  font-size: 1.08rem;
-  letter-spacing: 0.01em;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.nav-brand img {
-  width: 24px;
-  height: 24px;
-  filter: invert(1);
 }
 
 .nav-actions {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-left: auto;
 }
 
-.tut-trigger-btn,
-.hm-btn,
 .btn-nav-back {
   background: #2e2e2e;
   color: #ffffff;
@@ -96,16 +74,12 @@ body {
   text-decoration: none;
 }
 
-.tut-trigger-btn img,
-.hm-btn img,
 .btn-nav-back img {
   width: 15px;
   height: 15px;
   filter: invert(1);
 }
 
-.tut-trigger-btn:hover,
-.hm-btn:hover,
 .btn-nav-back:hover {
   background: #3d3d3d;
   border-color: #888888;

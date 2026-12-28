@@ -10,15 +10,18 @@
 
         /* Random Picker Buttons */
         #drumroll-and-pick {
+            align-items: stretch;
             display: flex !important;
             flex-direction: column !important;
             gap: 8px !important;
             margin-top: 18px !important;
             padding-top: 14px !important;
             border-top: 2px dashed #cbd5e1 !important;
-        }
+          }
 
         .btn-pick {
+            width: 100%;
+            margin-bottom: 10px;
             background: #e2c96e !important;
             color: #111111 !important;
             border: 2px solid #333333 !important;
@@ -36,7 +39,7 @@
             gap: 8px !important;
             user-select: none !important;
             transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.12s ease !important;
-        }
+          }
 
         .btn-pick:hover:not(:disabled) {
             background: #ecd67e !important;
@@ -159,7 +162,7 @@
             body {
                 padding: 0 4px 6px 4px !important;
                 overflow-x: hidden !important;
-            }
+              }
 
             .main-wrapper {
                 width: 100% !important;
@@ -169,17 +172,23 @@
             }
 
             .container {
+                flex-direction: column;
                 width: 100% !important;
                 max-width: 100% !important;
                 gap: 6px !important;
                 margin-bottom: 8px !important;
                 box-sizing: border-box !important;
-            }
+              }
 
             .top-right-controls {
+                position: sticky;
+                display: flex;
+                align-items: center;
+                z-index: 1500;
+                pointer-events: auto;
                 gap: 4px !important;
                 top: 4px !important;
-            }
+              }
 
             body:not(.presentation-mode) .top-right-controls #class-selection-btn,
             body:not(.presentation-mode) .top-right-controls #timer-open-btn,
@@ -253,12 +262,13 @@
 
             /* Roster Panel in Narrow Screens */
             .roster-panel {
+                min-height: 80vh;
                 padding: 6px 6px !important;
                 border-radius: 8px !important;
                 box-shadow: 2.5px 2.5px 0 #555555 !important;
                 min-width: 0 !important;
                 box-sizing: border-box !important;
-            }
+              }
 
             .roster-panel-header {
                 flex-wrap: wrap !important;
@@ -305,7 +315,7 @@
                 overflow: hidden !important;
                 text-overflow: ellipsis !important;
                 white-space: nowrap !important;
-            }
+              }
 
             .student-role-tag {
                 font-size: calc(var(--student-role-size, 0.78rem) * 0.85) !important;
@@ -410,12 +420,21 @@
 
         /* Responsive Context Menu & Settings Modal on Narrow Windows */
         .roster-context-menu {
+            position: fixed;
+            z-index: 9999;
+            display: none;
+            min-width: 160px;
+            background: #fff;
+            border: 2px solid #111;
+            border-radius: 8px;
+            box-shadow: 3px 3px 0 #111;
+            padding: 6px;
             max-width: calc(100vw - 16px) !important;
             max-height: calc(100vh - 20px) !important;
             overflow-y: auto !important;
             overscroll-behavior: contain !important;
             box-sizing: border-box !important;
-        }
+          }
 
         @media (max-width: 640px) {
             .settings-modal-content {
@@ -674,10 +693,6 @@
     max-height: calc(100dvh - 16px) !important;
     padding: 14px !important;
     border-radius: var(--neo-radius-lg, 10px);
-  }
-
-  .roles-choice-grid {
-    grid-template-columns: 1fr;
   }
 
   .settings-modal-body {
@@ -1440,12 +1455,24 @@
 
 /* Ã¢â€â‚¬Ã¢â€â‚¬ Unified Responsive Roster Settings Popup Ã¢â€â‚¬Ã¢â€â‚¬ */
 #roster-settings-popup .rsp-tabs-nav {
+  border-bottom: 2px solid #111111 !important;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
 }
 
 #roster-settings-popup .rsp-tab-btn {
+  background: #f8fafc !important;
+  color: #475569 !important;
+  border: 1px solid #cbd5e1 !important;
+  border-bottom: none !important;
+  border-radius: 6px 6px 0 0;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   min-width: 0;
   padding: 6px 4px;
   font-size: 0.72rem;
@@ -1455,6 +1482,7 @@
 }
 
 #roster-settings-popup .rsp-tab-btn .btn-icon {
+  filter: none !important;
   width: 13px;
   height: 13px;
   flex-shrink: 0;
@@ -1518,6 +1546,16 @@
 }
 
 #roster-settings-popup .rsp-inline-btn {
+  background: #0f172a !important;
+  color: #ffffff !important;
+  border: 2px solid #0f172a !important;
+  border-radius: 6px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   min-width: 0;
   white-space: normal;
   line-height: 1.15;
@@ -1526,6 +1564,7 @@
 }
 
 #roster-settings-popup .rsp-inline-btn .btn-icon {
+  filter: brightness(0) invert(1) !important;
   width: 12px;
   height: 12px;
   flex-shrink: 0;

@@ -20,29 +20,10 @@ body {
   overflow: hidden;
 }
 
-/* ── Nav ───────────────────────────────────────────── */
+/* ── Nav (base styles unified in css/menus.css) ───── */
 #app-nav {
-  background: var(--neo-dark, #222222);
-  color: #fff;
-  padding: 4px 12px;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  min-height: 44px;
   flex-shrink: 0;
-  font-size: .82rem;
-  font-weight: 600;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.nav-pop-item .btn-icon,
-.nav-btn .btn-icon {
-  width: 13px;
-  height: 13px;
-  vertical-align: -2px;
-  margin-right: 4px;
+  gap: 6px;
 }
 
 .de-context-badge .btn-icon,
@@ -58,25 +39,6 @@ body {
 .doc-type-opt:focus-visible {
   outline: 2px solid var(--neo-yellow, #e2c96e);
   outline-offset: 2px;
-}
-
-.nav-brand {
-  font-weight: 900;
-  font-size: .9rem;
-  letter-spacing: .5px;
-  text-transform: uppercase;
-  margin-right: 6px;
-  white-space: nowrap;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.nav-sep {
-  width: 1px;
-  height: 22px;
-  background: #444;
-  margin: 0 4px;
-  flex-shrink: 0;
 }
 
 .nav-btn {
@@ -278,28 +240,7 @@ body {
   -webkit-user-select: none;
 }
 
-.nav-group-popup {
-  display: none;
-  position: absolute;
-  top: 100%;
-  left: 0;
-  min-width: 190px;
-  max-width: calc(100vw - 16px);
-  background: #1e1e1e;
-  border: 2px solid var(--neo-border-color, #333333);
-  border-top: none;
-  border-radius: 0 0 var(--neo-radius-md, 6px) var(--neo-radius-md, 6px);
-  padding: 4px 0;
-  z-index: 8000;
-  box-shadow: var(--neo-shadow-lg, 4px 4px 0 #555555);
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.nav-group.open .nav-group-popup {
-  display: block;
-}
-
+/* .nav-group-popup base unified in css/menus.css */
 .nav-group.open > .nav-btn,
 #btn-page-layout.active {
   background: #333;

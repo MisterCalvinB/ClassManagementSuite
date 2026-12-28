@@ -18,7 +18,7 @@
 </head>
 <body data-neo-hover-all="1">
   <div class="rb-app">
-    <nav id="app-nav">
+    <nav id="app-nav" class="nav-flush">
       <span class="nav-brand">
         <img src="../assets/icons/reference-builder.svg" alt="" />
         <span data-i18n="rbAppTitle">Reference Builder</span>
@@ -51,7 +51,11 @@
 
       <div class="nav-spacer"></div>
 
-      <button type="button" class="nav-btn rb-tour-btn" id="rb-btn-tour" data-rb-action="start-tour" data-i18n-help="rbTipTour">?</button>
+      <div class="hm-wrap" id="app-hamburger">
+        <button type="button" class="tut-trigger-btn" id="rb-btn-tour" data-rb-action="start-tour" data-i18n-help="rbTipTour">?</button>
+        <button type="button" class="hm-btn" aria-label="Menu" data-i18n-aria="navOpenMenu"><img src="../assets/icons/menu.svg" class="btn-icon" alt="" /></button>
+        <div class="hm-menu"></div>
+      </div>
     </nav>
 
     <!-- ── VIEW 1: LIBRARY (SUBJECTS + REFERENCE CARDS) ─────────────────── -->

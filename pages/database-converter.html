@@ -15,11 +15,11 @@
 </head>
 <body data-neo-hover-all="1">
   <!-- ── Top Navigation ── -->
-  <nav id="app-nav">
-    <div class="nav-brand" data-i18n-help="dbConvSubtitle" data-hover-help="Convert between spreadsheets, database tables, JSON, SQL, and CMT application formats with live preview and schema editing.">
-      <img src="../assets/icons/table.svg" alt="" class="nav-brand-img">
+  <nav id="app-nav" class="nav-flush">
+    <span class="nav-brand" data-i18n-help="dbConvSubtitle" data-hover-help="Convert between spreadsheets, database tables, JSON, SQL, and CMT application formats with live preview and schema editing.">
+      <img src="../assets/icons/table.svg" alt="">
       <span data-i18n="dbConvTitle">Database & Table Converter</span>
-    </div>
+    </span>
     <div class="nav-actions">
       <div id="headerTaskActions" style="display: none;">
         <button type="button" class="nb-btn nb-btn-sm" id="btnChangeTask" data-dcev-3="1">
@@ -27,15 +27,15 @@
           <span data-i18n="dbConvChangeTask">Change Task</span>
         </button>
       </div>
-      <button type="button" class="tut-trigger-btn" id="skmBtn" data-dcev-1="1" data-hover-help="Keyboard Shortcuts" data-i18n-help="skmTitle">
-        <img src="../assets/icons/keyboard.svg" alt="">
-      </button>
-      <button type="button" class="tut-trigger-btn" id="tourBtn" data-dcev-2="1" data-hover-help="Tour" data-i18n-help="tourBtnLabel">
-        <img src="../assets/icons/play.svg" alt="">
-        <span>Tour</span>
-      </button>
       <div id="app-hamburger" class="hm-wrap">
-        <button type="button" class="hm-btn" aria-label="Open menu" data-i18n-aria="navOpenMenu"><img src="../assets/icons/menu.svg" alt="" /></button>
+        <button type="button" class="tut-trigger-btn" id="skmBtn" data-dcev-1="1" data-hover-help="Keyboard Shortcuts" data-i18n-help="skmTitle">
+          <img src="../assets/icons/keyboard.svg" class="btn-icon" alt="">
+        </button>
+        <button type="button" class="tut-trigger-btn" id="tourBtn" data-dcev-2="1" data-hover-help="Tour" data-i18n-help="tourBtnLabel">
+          <img src="../assets/icons/play.svg" class="btn-icon" alt="">
+          <span>Tour</span>
+        </button>
+        <button type="button" class="hm-btn" aria-label="Open menu" data-i18n-aria="navOpenMenu"><img src="../assets/icons/menu.svg" class="btn-icon" alt="" /></button>
         <div class="hm-menu"></div>
       </div>
     </div>

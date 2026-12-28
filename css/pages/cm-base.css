@@ -78,44 +78,6 @@ h3 {
    FIXED TOP MENU
    ============================================================ */
 
-#menu {
-  display: flex;
-  flex-wrap: wrap;
-  position: relative;
-  background: var(--neo-dark, #222222);
-  border: 2px solid var(--neo-dark, #222222);
-  border-radius: var(--neo-radius-md, 6px);
-  top: auto;
-  left: auto;
-  width: 100%;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 0.5rem;
-  box-shadow: var(--neo-shadow-sm, 2px 2px 0 #888888);
-  box-sizing: border-box;
-  z-index: 2001;
-  transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
-  flex: 0 0 auto;
-}
-
-
-#datetime {
-  position: static;
-  font-family: 'Lexend', system-ui, -apple-system, sans-serif;
-  font-size: 0.7rem;
-  font-weight: 700;
-  color: #ccc;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  cursor: pointer;
-  transition: color 0.15s;
-}
-
-#datetime:hover {
-  color: #fff;
-}
-
 /* Fullscreen date/time overlay */
 #datetime-overlay {
   display: none;
@@ -261,7 +223,6 @@ h3 {
 .help-btn {
   background: #111;
   color: #fff;
-  width: 28px;
   height: 28px;
   border-radius: 50%;
   display: flex;
@@ -1455,21 +1416,6 @@ h3 {
   min-width: 8rem;
 }
 
-.roster-panel {
-  padding: 0.5rem;
-  border-radius: 6px;
-  border: 2px solid #111;
-  box-shadow: 3px 3px 0 #111;
-  background: #fff;
-  width: 100%;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  min-height: 80vh;
-  min-width: 40rem;
-  contain: layout;
-}
-
 /* ranking-panel removed ÃƒÂ¯Ã‚Â¿Ã‚Â½ now a modal overlay */
 
 .ranking-list {
@@ -1612,26 +1558,6 @@ h3 {
   outline: none;
   border-color: #555;
   box-shadow: 2px 2px 0 #111;
-}
-
-#group-view-toggle {
-  font-size: 0.7rem !important;
-  padding: 5px 10px !important;
-  border: 2px solid #111 !important;
-  border-radius: 6px !important;
-  background: #f3f4f6 !important;
-  color: #111 !important;
-  font-weight: 700 !important;
-  text-transform: uppercase !important;
-  letter-spacing: 0.5px !important;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
-}
-
-#group-view-toggle:hover {
-  background: #111 !important;
-  color: #fff !important;
 }
 
 .group-btns {
@@ -1834,17 +1760,6 @@ button:hover {
   border-color: #111;
 }
 
-.btn-pick {
-  background: #111;
-  color: #fff;
-  width: 100%;
-  font-size: 1.1rem;
-  margin-bottom: 10px;
-  padding: 14px;
-  border: 2px solid #111;
-  border-radius: 5px;
-}
-
 .btn-pick:hover {
   background: #fff;
   color: #111;
@@ -1896,82 +1811,12 @@ button:hover {
   contain: layout style;
 }
 
-.roster-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0px 6px;
-  border-bottom: 2px solid #111;
-}
-
 .roster-item:hover {
   background: #eeeff3;
 }
 
 .teams-active .roster-item {
   border-bottom: none;
-}
-
-.roster-item.picked .student-name {
-  text-decoration: line-through;
-  text-decoration-thickness: 2px;
-  text-decoration-style: solid;
-  color: rgb(30, 30, 30);
-}
-
-.student-info {
-  flex-grow: 1;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 10px;
-}
-
-.student-name {
-  font-weight: 600;
-  font-size: var(--student-name-size, 0.90rem);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.student-name:hover {
-  text-decoration: underline;
-}
-
-.badges {
-  font-family: monospace;
-  font-size: 0.8rem;
-  display: flex;
-  align-items: center;
-}
-
-.p-plus {
-  color: rgb(30, 192, 30);
-  cursor: pointer;
-  font-weight: 900;
-}
-
-.p-minus {
-  color: rgb(255, 50, 50);
-  cursor: pointer;
-  margin-left: 5px;
-  font-weight: 900;
-}
-
-.p-team-plus {
-  color: #1f5a2b;
-  cursor: default;
-  margin-left: 6px;
-  font-weight: 700;
-  opacity: 0.9;
-}
-
-.p-team-minus {
-  color: #8a1e1e;
-  cursor: default;
-  margin-left: 4px;
-  font-weight: 700;
-  opacity: 0.9;
 }
 
 .p-plus:empty,
@@ -1989,29 +1834,6 @@ button:hover {
   height: 0 !important;
 }
 
-
-.roster-controls {
-  display: flex;
-  gap: 0px;
-}
-
-.btn-mini {
-  min-width: 16px;
-  padding: 2px 2px;
-  font-size: 8px;
-  border-radius: 4px;
-  border: 2px solid #111;
-  font-family: monospace;
-  font-weight: 700;
-  background: #f5f5f5;
-  color: #111;
-}
-
-.btn-mini:hover {
-  background: #111;
-  color: #fff;
-  border-color: #111;
-}
 
 .btn-plus {
   border-color: #888;
@@ -2083,12 +1905,6 @@ button:hover {
   color: #888;
 }
 
-.roster-item.absent .student-name {
-  color: #777;
-  text-decoration: line-through;
-  opacity: 0.9;
-}
-
 .flag-indicator {
   font-size: 0.5rem;
   margin-left: 2px;
@@ -2127,18 +1943,6 @@ button:hover {
 
 .db-popup-toggle-row .db-popup-btn-text small {
   display: inline;
-}
-
-.roster-context-menu {
-  position: fixed;
-  z-index: 9999;
-  display: none;
-  min-width: 160px;
-  background: #fff;
-  border: 2px solid #111;
-  border-radius: 8px;
-  box-shadow: 3px 3px 0 #111;
-  padding: 6px;
 }
 
 .roster-context-menu.open {
@@ -2572,69 +2376,8 @@ h1#main-title {
    ============================================================ */
 
 /* Timer active area ÃƒÂ¯Ã‚Â¿Ã‚Â½ flex row wrapping display + inline controls */
-#timer-active-area {
-  display: none;
-  flex-direction: row;
-  align-items: stretch;
-  gap: 6px;
-  width: 100%;
-  position: relative;
-  margin-bottom: 0;
-}
-
 /* Timer display ÃƒÂ¯Ã‚Â¿Ã‚Â½ sits above main-title, visible when menu is collapsed */
-#timer-active-display {
-  display: block;
-  font-size: 2rem;
-  font-weight: 900;
-  color: #111;
-  font-family: 'Lexend', system-ui, -apple-system, sans-serif;
-  background: #f5f5f5;
-  border: 2px solid #111;
-  border-radius: 4px;
-  padding: 2px 8px;
-  cursor: pointer;
-  flex: 1;
-  min-width: 0;
-  box-sizing: border-box;
-  text-align: center;
-  letter-spacing: 6px;
-  transition: transform 0.12s, opacity 0.12s, background-color 0.12s, border-color 0.12s, color 0.12s, box-shadow 0.12s;
-}
-
-#timer-active-display:hover {
-  background: #111;
-  color: #fff;
-  border-color: #111;
-}
-
-#timer-active-display.running {
-  border-color: #2a9d2a;
-  color: #2a9d2a;
-  background: #efffef;
-}
-
-#timer-active-display.warning {
-  border-color: #b91c1c;
-  color: #b91c1c;
-  background: #fff0f0;
-  animation: timerWarn 1s ease-in-out infinite;
-}
-
-#timer-active-display.stopwatch-mode {
-  border-color: #1a56a0;
-  color: #1a56a0;
-  background: #eef4ff;
-}
-
 /* Inline timer controls */
-#timer-inline-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  flex-shrink: 0;
-}
-
 #timer-inline-pp-btn,
 #timer-inline-stop-btn,
 #timer-inline-detach-btn {
@@ -2650,56 +2393,13 @@ h1#main-title {
   transition: background 0.1s, color 0.1s, border-color 0.1s;
 }
 
-#timer-inline-pp-btn:hover {
-  background: #222;
-  color: #fff;
-  border-color: #111;
-}
-
-#timer-inline-stop-btn:hover {
-  background: #c0392b;
-  color: #fff;
-  border-color: #9b1c1c;
-}
-
 #timer-inline-stop-btn:disabled {
   opacity: 0.35;
   cursor: default;
   pointer-events: none;
 }
 
-#timer-inline-detach-btn:hover {
-  background: #1a56a0;
-  color: #fff;
-  border-color: #1a56a0;
-}
-
-#timer-inline-detach-btn.active {
-  background: #1a56a0;
-  color: #fff;
-  border-color: #1a56a0;
-}
-
 /* Resize grip ÃƒÂ¯Ã‚Â¿Ã‚Â½ bottom-right corner of the area */
-#timer-resize-handle {
-  position: absolute;
-  bottom: 0;
-  right: 40px;
-  width: 14px;
-  height: 14px;
-  cursor: se-resize;
-  background:
-    linear-gradient(135deg, transparent 40%, #888 40%, #888 55%, transparent 55%),
-    linear-gradient(135deg, transparent 60%, #888 60%, #888 75%, transparent 75%);
-  opacity: 0.45;
-  border-radius: 0 0 4px 0;
-  pointer-events: auto;
-}
-
-#timer-resize-handle:hover {
-  opacity: 0.9;
-}
-
 /* Timer popup */
 #timer-popup {
   display: none;
@@ -2723,32 +2423,6 @@ h1#main-title {
 
 #timer-popup.open {
   display: block;
-}
-
-.timer-popup-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
-  padding-bottom: 6px;
-  border-bottom: 2px solid #111;
-}
-
-.timer-popup-header h3 {
-  margin: 0 !important;
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  color: #111;
-  font-weight: 900;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.timer-popup-header h3 .btn-icon {
-  width: 15px;
-  height: 15px;
 }
 
 .timer-popup-row {

@@ -1430,6 +1430,9 @@
     } else {
       showLibraryView();
     }
+    if (typeof root.initHamburger === 'function') {
+      root.initHamburger('app-hamburger');
+    }
     try {
       var tourKey = 'cmt_tour_seen_reference_builder';
       if (!localStorage.getItem(tourKey)) {
