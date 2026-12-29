@@ -951,7 +951,7 @@
 
         if (isEl && typeof window.Desktop.listFiles === 'function') {
           try {
-            const listRes = await window.Desktop.listFiles(src.target, { extensions: ['.js', '.json'] });
+            const listRes = await window.Desktop.listFiles(src.target, { extensions: ['.js'] });
             const files = listRes?.files || (Array.isArray(listRes) ? listRes : []);
             files.forEach(f => {
               const name = typeof f === 'string' ? f : f.filename;

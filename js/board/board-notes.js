@@ -1476,9 +1476,16 @@
             if (isClickOutsideEditor) {
               _wnSavedSelectionRange = null;
               hasSel = false;
-            } else {
+            } else if (wnSelectionInside(prevEditor)) {
               wnRememberSelection(prevEditor);
-              hasSel = !!(wnSelectionInside(prevEditor) || (typeof _wnSavedSelectionRange !== 'undefined' && _wnSavedSelectionRange && !_wnSavedSelectionRange.collapsed && (prevEditor === _wnSavedSelectionRange.commonAncestorContainer || prevEditor.contains(_wnSavedSelectionRange.commonAncestorContainer))));
+              hasSel = true;
+            } else if (triggerEvent) {
+              // Right-click / open triggered without a live selection inside this editor:
+              // discard any stale saved range so note-level actions (AI Studio, Translate, Speak) use the whole note.
+              _wnSavedSelectionRange = null;
+              hasSel = false;
+            } else {
+              hasSel = !!(typeof _wnSavedSelectionRange !== 'undefined' && _wnSavedSelectionRange && !_wnSavedSelectionRange.collapsed && (prevEditor === _wnSavedSelectionRange.commonAncestorContainer || prevEditor.contains(_wnSavedSelectionRange.commonAncestorContainer)));
             }
           }
         }
@@ -1672,6 +1679,8 @@
       }
       const noteConvertDd = document.getElementById('con-note-convert-modal');
       if (noteConvertDd) noteConvertDd.style.display = 'none';
+      const noteConvertCharPop = document.getElementById('con-note-convert-char-popover');
+      if (noteConvertCharPop) noteConvertCharPop.style.display = 'none';
       const _curAlign = noteData.textAlign || 'left';
       ['left', 'center', 'right', 'justify'].forEach(a => {
         const btn = document.getElementById('wn-sp-align-' + a);
@@ -2282,9 +2291,9 @@
       conDuplicateNoteData(nd, 28, 22);
     }
 
-    // Convert a single note to one or more nodes based on mode: 'entire' | 'lines' | 'sentences' | 'words'
-    function conConvertSingleNoteToNodes(noteData, mode) {
-      if (!noteData) return [];
+    // Extract plain text from a note (preserving line breaks from editor DOM or HTML)
+    function conExtractNoteRawText(noteData) {
+      if (!noteData) return '';
       let rawText = '';
       const noteEl = wnGetNoteElementById(noteData.id);
       if (noteEl) {
@@ -2308,6 +2317,13 @@
           rawText = noteData.text || '';
         }
       }
+      return rawText;
+    }
+
+    // Convert a single note to one or more nodes based on mode: 'entire' | 'lines' | 'sentences' | 'words' | 'char'
+    function conConvertSingleNoteToNodes(noteData, mode, customDelimiter) {
+      if (!noteData) return [];
+      const rawText = conExtractNoteRawText(noteData);
 
       let items = [];
       const convMode = mode || 'entire';
@@ -2318,6 +2334,8 @@
         items = plain.split(/\s+/).map(s => s.trim()).filter(Boolean);
       } else if (convMode === 'sentences') {
         items = rawText.split(/(?<=[.!?]+)(?:\s+|\n+)|(?:\r?\n)+/).map(s => s.replace(/<[^>]+>/g, '').trim()).filter(Boolean);
+      } else if (convMode === 'char' && customDelimiter) {
+        items = rawText.split(customDelimiter).map(s => s.replace(/<[^>]+>/g, '').trim()).filter(Boolean);
       } else {
         const single = String(rawText).replace(/<[^>]+>/g, '').trim();
         if (single) items = [single];
@@ -2327,7 +2345,18 @@
       const x = Number.isFinite(noteData.x) ? noteData.x : 100;
       const startY = Number.isFinite(noteData.y) ? noteData.y : 100;
       const pageNum = noteData.pageNum != null ? noteData.pageNum : null;
-      const baseFs = noteData.fontSize ? Math.max(8, Math.min(96, Number(noteData.fontSize) || 16)) : 16;
+      const defNodeFs = (typeof window.conGetDefaultWordFontSize === 'function')
+        ? Number(window.conGetDefaultWordFontSize()) || 16
+        : 16;
+      const isLinkedNote = noteData.linkedNodeId != null || noteData.nodeId != null;
+      const defNoteStyle = (typeof window.conGetDefaultNoteStyle === 'function')
+        ? window.conGetDefaultNoteStyle(isLinkedNote)
+        : null;
+      const defNoteFs = defNoteStyle ? Number(defNoteStyle.fontSize) : (isLinkedNote ? 14 : 26);
+      const defNoteFontFamily = window._bcNoteFontFamily || '';
+      const hasCustomFontSize = noteData.fontSize != null && Number(noteData.fontSize) !== defNoteFs;
+      const hasCustomFontFamily = !!(noteData.fontFamily && noteData.fontFamily !== defNoteFontFamily);
+      const baseFs = hasCustomFontSize ? Math.max(8, Math.min(96, Number(noteData.fontSize) || defNodeFs)) : defNodeFs;
       const stepY = Math.max(48, Math.round(baseFs * 2.2));
 
       const createdNodes = [];
@@ -2344,11 +2373,11 @@
         if (newNode) {
           if (noteData.bg && newNode.el) newNode.el.style.background = noteData.bg;
           if (noteData.color && newNode.el) newNode.el.style.color = noteData.color;
-          if (noteData.fontFamily) {
+          if (hasCustomFontFamily) {
             newNode.fontFamily = noteData.fontFamily;
             if (newNode.el) newNode.el.style.fontFamily = noteData.fontFamily;
           }
-          if (noteData.fontSize) {
+          if (hasCustomFontSize) {
             const setFs = (typeof conSetNodeBaseFontSize === 'function') ? conSetNodeBaseFontSize : window.conSetNodeBaseFontSize;
             if (setFs) setFs(newNode, baseFs);
           }
@@ -2392,8 +2421,8 @@
     }
 
     // Convert a single note to a node (backwards-compatible wrapper)
-    function conConvertSingleNoteToNode(noteData, mode) {
-      const list = conConvertSingleNoteToNodes(noteData, mode || 'entire');
+    function conConvertSingleNoteToNode(noteData, mode, customDelimiter) {
+      const list = conConvertSingleNoteToNodes(noteData, mode || 'entire', customDelimiter);
       return (list && list.length) ? list[0] : null;
     }
     window.conConvertSingleNoteToNode = conConvertSingleNoteToNode;
@@ -2449,6 +2478,8 @@
     function conCloseNoteConvertModal() {
       const modal = document.getElementById('con-note-convert-modal');
       if (modal) modal.style.display = 'none';
+      const charPop = document.getElementById('con-note-convert-char-popover');
+      if (charPop) charPop.style.display = 'none';
       if (_conNoteConvertKeyHandler) {
         document.removeEventListener('keydown', _conNoteConvertKeyHandler);
         _conNoteConvertKeyHandler = null;
@@ -2461,7 +2492,145 @@
       conCloseNoteConvertModal();
     };
 
-    window.conNoteConvertChoose = function (mode) {
+    window.conUpdateNoteConvertCharPreview = function () {
+      const input = document.getElementById('con-note-convert-char-input');
+      const previewEl = document.getElementById('con-note-convert-char-preview');
+      const countEl = document.getElementById('con-note-convert-char-preview-count');
+      const applyBtn = document.getElementById('con-note-convert-char-apply-btn');
+      const chipsWrap = document.getElementById('con-note-convert-char-chips');
+      if (!input || !previewEl) return;
+
+      const delim = input.value;
+      if (chipsWrap) {
+        chipsWrap.querySelectorAll('.board-split-char-chip').forEach(chip => {
+          chip.classList.toggle('active', chip.dataset.delim === delim);
+        });
+      }
+
+      const targets = _conNoteConvertTargetNotes || (_wnActiveNote ? [_wnActiveNote] : []);
+      previewEl.textContent = '';
+
+      if (!delim) {
+        if (countEl) countEl.textContent = '';
+        if (applyBtn) applyBtn.disabled = true;
+        const hint = document.createElement('span');
+        hint.className = 'board-split-char-preview-empty';
+        hint.textContent = (typeof i18n !== 'undefined' && i18n.t('conSplitCharEnterHint')) || 'Type a character above to preview';
+        previewEl.appendChild(hint);
+        return;
+      }
+
+      let sampleParts = [];
+      let splittableCount = 0;
+      targets.forEach(nd => {
+        const raw = conExtractNoteRawText(nd);
+        const parts = raw.split(delim).map(s => s.replace(/<[^>]+>/g, '').trim()).filter(Boolean);
+        if (parts.length >= 2) {
+          splittableCount++;
+          if (sampleParts.length === 0) sampleParts = parts;
+        }
+      });
+
+      if (splittableCount === 0) {
+        if (countEl) countEl.textContent = '';
+        if (applyBtn) applyBtn.disabled = true;
+        const emptyMsg = document.createElement('span');
+        emptyMsg.className = 'board-split-char-preview-empty';
+        emptyMsg.textContent = (typeof i18n !== 'undefined' && i18n.t('conSplitCharNoMatch')) || 'No split found for this character';
+        previewEl.appendChild(emptyMsg);
+        return;
+      }
+
+      if (applyBtn) applyBtn.disabled = false;
+      if (countEl) {
+        if (targets.length > 1) {
+          const tpl = (typeof i18n !== 'undefined' && i18n.t('conConvertCharNotesReady')) || '{0}/{1} notes';
+          countEl.textContent = tpl.replace('{0}', splittableCount).replace('{1}', targets.length);
+        } else {
+          const tpl = (typeof i18n !== 'undefined' && i18n.t('conSplitCharPartsCount')) || '{0} parts';
+          countEl.textContent = tpl.replace('{0}', sampleParts.length);
+        }
+      }
+
+      const maxPreviewChips = 18;
+      sampleParts.slice(0, maxPreviewChips).forEach(part => {
+        const chip = document.createElement('span');
+        chip.className = 'board-split-char-preview-chip';
+        chip.textContent = part;
+        previewEl.appendChild(chip);
+      });
+      if (sampleParts.length > maxPreviewChips) {
+        const more = document.createElement('span');
+        more.className = 'board-split-char-preview-chip';
+        more.textContent = '+' + (sampleParts.length - maxPreviewChips);
+        previewEl.appendChild(more);
+      }
+    };
+
+    window.conOpenNoteConvertCharPopover = function () {
+      const targets = _conNoteConvertTargetNotes || (_wnActiveNote ? [_wnActiveNote] : []);
+      if (!targets.length) return;
+      _conNoteConvertTargetNotes = targets;
+
+      const modal = document.getElementById('con-note-convert-modal');
+      if (modal) modal.style.display = 'none';
+      const pop = document.getElementById('con-note-convert-char-popover');
+      const btn = document.getElementById('wn-sp-convert-btn');
+      if (!pop) return;
+
+      if (typeof i18n !== 'undefined' && i18n.updatePage) {
+        i18n.updatePage();
+      }
+      if (typeof boardPositionSplitDropdown === 'function' && btn) {
+        boardPositionSplitDropdown(btn, pop);
+        pop.style.zIndex = '10006';
+      } else {
+        pop.style.display = 'flex';
+        if (btn) {
+          const btnRect = btn.getBoundingClientRect();
+          const ddHeight = pop.offsetHeight || 220;
+          const ddWidth = pop.offsetWidth || 260;
+          let left = Math.max(8, Math.min(btnRect.left, window.innerWidth - ddWidth - 8));
+          let top = btnRect.bottom + 4;
+          if (top + ddHeight > window.innerHeight - 8 && btnRect.top > ddHeight + 8) {
+            top = btnRect.top - ddHeight - 4;
+          }
+          pop.style.position = 'fixed';
+          pop.style.zIndex = '10006';
+          pop.style.left = Math.round(left) + 'px';
+          pop.style.top = Math.round(top) + 'px';
+        }
+      }
+
+      window.conUpdateNoteConvertCharPreview();
+
+      const input = document.getElementById('con-note-convert-char-input');
+      if (input) {
+        requestAnimationFrame(() => {
+          input.focus();
+          input.select();
+        });
+      }
+    };
+
+    window.conNoteConvertCharBack = function () {
+      const targets = _conNoteConvertTargetNotes || (_wnActiveNote ? [_wnActiveNote] : []);
+      const pop = document.getElementById('con-note-convert-char-popover');
+      if (pop) pop.style.display = 'none';
+      if (targets.length) {
+        conOpenNoteConvertModal(targets, document.getElementById('wn-sp-convert-btn'));
+      }
+    };
+
+    window.conApplyNoteConvertCharPopover = function () {
+      const input = document.getElementById('con-note-convert-char-input');
+      const applyBtn = document.getElementById('con-note-convert-char-apply-btn');
+      const delim = input ? input.value : '';
+      if (!delim || (applyBtn && applyBtn.disabled)) return;
+      window.conNoteConvertChoose('char', delim);
+    };
+
+    window.conNoteConvertChoose = function (mode, customDelimiter) {
       const targets = _conNoteConvertTargetNotes || (_wnActiveNote ? [_wnActiveNote] : []);
       conCloseNoteConvertModal();
       if (typeof wnStyleDismiss === 'function') wnStyleDismiss();
@@ -2471,7 +2640,7 @@
 
       const createdNodes = [];
       targets.forEach(nd => {
-        const nodes = conConvertSingleNoteToNodes(nd, mode);
+        const nodes = conConvertSingleNoteToNodes(nd, mode, customDelimiter);
         if (Array.isArray(nodes)) createdNodes.push(...nodes);
       });
 
@@ -2492,8 +2661,9 @@
         event.stopPropagation();
       }
       const dd = document.getElementById('con-note-convert-modal');
+      const charPop = document.getElementById('con-note-convert-char-popover');
       const btn = document.getElementById('wn-sp-convert-btn') || (event && (event.currentTarget || (event.target && event.target.closest('button'))));
-      if (dd && dd.style.display !== 'none') {
+      if ((dd && dd.style.display !== 'none') || (charPop && charPop.style.display !== 'none')) {
         conCloseNoteConvertModal();
         return;
       }
@@ -3920,6 +4090,8 @@
       if (conDd) conDd.style.display = 'none';
       const noteConvertDd = document.getElementById('con-note-convert-modal');
       if (noteConvertDd) noteConvertDd.style.display = 'none';
+      const noteConvertCharPop = document.getElementById('con-note-convert-char-popover');
+      if (noteConvertCharPop) noteConvertCharPop.style.display = 'none';
       if (isVisible) {
         dd.style.display = 'none';
       } else {
@@ -5273,8 +5445,11 @@
     function wnStyleDismiss() {
       const convertDd = document.getElementById('con-note-convert-modal');
       if (convertDd) convertDd.style.display = 'none';
+      const convertCharPop = document.getElementById('con-note-convert-char-popover');
+      if (convertCharPop) convertCharPop.style.display = 'none';
       document.getElementById('wn-style-overlay').classList.remove('active');
       _wnPopupDragged = false; _wnPopupWordMeta = null; _wnActiveNote = null;
+      window._wnActiveNote = null;
       window._wnStylePopupTargetMode = null;
     }
 

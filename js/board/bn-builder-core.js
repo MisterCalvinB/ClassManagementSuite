@@ -1116,6 +1116,7 @@
             const baseWord = text;
             const node = { id, el, x, y, baseX: x, baseY: y, dbWord: dbMatch ? dbMatch.word : null, baseWord, fontFamily: window._bcNodeFontFamily || null };
             conNodes.push(node);
+            if (typeof conRenderNodeLabel === 'function') conRenderNodeLabel(node);
             createdNodes.push(node);
             conAttachNodeEvents(id, el);
             conAddNodeStarBtn(node);

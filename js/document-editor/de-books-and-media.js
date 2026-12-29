@@ -797,6 +797,23 @@ function initImageContextMenu() {
           const sourceEl = e.target && e.target.closest ? e.target.closest('[data-source-line]') : null;
           const previewTarget = e.target && e.target.closest ? e.target.closest('#preview-content *') : null;
           const items = [];
+          const aiEnabled = !(window.DevFeatures && typeof window.DevFeatures.isEnabled === 'function' && !window.DevFeatures.isEnabled('aiDocumentEditor'));
+          if (aiEnabled && selText && typeof window.deAiOpenPopover === 'function') {
+            const selObj = window.getSelection ? window.getSelection() : null;
+            let anchorRect = null;
+            if (selObj && selObj.rangeCount > 0) {
+              try {
+                const r = selObj.getRangeAt(0).getBoundingClientRect();
+                if (r && (r.width > 0 || r.height > 0)) anchorRect = r;
+              } catch (_) {}
+            }
+            const ctx = { text: selText, source: 'preview', anchorRect };
+            items.push({
+              icon: 'sparkles.svg',
+              label: (typeof t === 'function' ? t('deAiAskTitle') : '') || 'Ask AI',
+              handler: () => window.deAiOpenPopover(ctx)
+            });
+          }
           if (selText && typeof deLookupWordInDictionary === 'function') {
             items.push({
               icon: 'dictionary.svg',
@@ -1187,6 +1204,54 @@ if (_deUrlParams.get('presentation') === '1') {
         return;
       }
       openAddCustomCssModal(text.trim());
+    }
+  });
+
+  const _deIsAiEnabled = () => !(window.DevFeatures && typeof window.DevFeatures.isEnabled === 'function' && !window.DevFeatures.isEnabled('aiDocumentEditor'));
+  const _deAiCtxKey = mdEditor.createContextKey('cmtAiDocumentEditorEnabled', _deIsAiEnabled());
+  if (window.DevFeatures && typeof window.DevFeatures.onChange === 'function') {
+    window.DevFeatures.onChange(function () {
+      _deAiCtxKey.set(_deIsAiEnabled());
+    });
+  }
+
+  mdEditor.addAction({
+    id: 'cmt-ask-ai',
+    label: window.t ? t('deAiAskTitle', 'Ask AI') : 'Ask AI',
+    keybindings: [],
+    precondition: 'cmtAiDocumentEditorEnabled',
+    contextMenuGroupId: '1_snippets',
+    contextMenuOrder: 1.25,
+    run: function (ed) {
+      if (!_deIsAiEnabled()) return;
+      if (typeof window.deAiOpenPopover !== 'function') return;
+      const sel = ed.getSelection();
+      const model = ed.getModel();
+      const text = (sel && model) ? model.getValueInRange(sel).trim() : '';
+      let anchorRect = null;
+      try {
+        const pos = (sel && !sel.isEmpty()) ? sel.getStartPosition() : ed.getPosition();
+        const dom = ed.getDomNode();
+        const vis = pos ? ed.getScrolledVisiblePosition(pos) : null;
+        if (dom && vis) {
+          const base = dom.getBoundingClientRect();
+          anchorRect = {
+            left: base.left + vis.left,
+            top: base.top + vis.top,
+            right: base.left + vis.left,
+            bottom: base.top + vis.top + (vis.height || 18),
+            width: 0,
+            height: vis.height || 18
+          };
+        }
+      } catch (_) {}
+      window.deAiOpenPopover({
+        text: text,
+        source: 'monaco',
+        monacoRange: (sel && !sel.isEmpty()) ? sel : null,
+        wysiwygRange: null,
+        anchorRect: anchorRect
+      });
     }
   });
 

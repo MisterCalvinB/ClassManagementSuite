@@ -743,6 +743,8 @@
   "slmConcurrentRiskSpeed": "Langsamere Generierung: Beide Modelle teilen sich CPU- und GPU-Ressourcen.",
   "slmConcurrentRiskOom": "Auf Laptops mit begrenztem Speicher kann das Laden von zwei großen Modellen zu einem Speicherfehler führen.",
   "slmConcurrentRememberSession": "Für diese Sitzung nicht mehr fragen",
+  "slmConcurrentUseActiveBtn": "Aktives Modell verwenden",
+  "slmConcurrentUseThisBtn": "Verwenden",
   "slmConcurrentReplaceBtn": "Anderes entladen & wechseln",
   "slmConcurrentRunBothBtn": "Beide Modelle ausführen",
   "slmConcurrentFallbackConfirm": "Ein anderes lokales KI-Modell ist bereits aktiv. Beide gleichzeitig ausführen? Dies erhöht den RAM-/VRAM-Verbrauch und kann die Generierung verlangsamen.",

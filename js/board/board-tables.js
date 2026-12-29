@@ -105,6 +105,9 @@
             if (nd.bg) nel.style.background = nd.bg;
             if (nd.color) nel.style.color = nd.color;
             if (nd.border) nel.style.borderColor = nd.border;
+            if (nd.borderWidth != null) nel.style.borderWidth = nd.borderWidth + 'px';
+            if (nd.borderStyle) nel.style.borderStyle = nd.borderStyle;
+            if (nd.fontFamily) nel.style.fontFamily = nd.fontFamily;
             if (nd.fontSize) nel.style.fontSize = nd.fontSize;
             nel.textContent = nd.baseWord || '';
             nel.addEventListener('contextmenu', function (e) {
@@ -826,12 +829,18 @@
           if (nd.bg) nel.style.background = nd.bg;
           if (nd.color) nel.style.color = nd.color;
           if (nd.border) nel.style.borderColor = nd.border;
+          if (nd.borderWidth != null) nel.style.borderWidth = nd.borderWidth + 'px';
+          if (nd.borderStyle) nel.style.borderStyle = nd.borderStyle;
+          if (nd.fontFamily) nel.style.fontFamily = nd.fontFamily;
           if (nd.fontSize) nel.style.fontSize = nd.fontSize;
           nel.textContent = nd.baseWord || '';
           brd.appendChild(nel);
           const nodeObj = {
             id: nel.id, el: nel, x: tbl.x + 20, y: tbl.y + 20,
             baseWord: nd.baseWord || '', dbWord: nd.dbWord || null,
+            fontFamily: nd.fontFamily || null,
+            borderWidth: nd.borderWidth != null ? nd.borderWidth : null,
+            borderStyle: nd.borderStyle || null,
             locked: false, fmt: {}
           };
           const nodes = window.conGetNodes ? window.conGetNodes() : [];
@@ -866,6 +875,9 @@
             bg: node.el ? (node.el.style.background || '') : '',
             color: node.el ? (node.el.style.color || '') : '',
             border: node.el ? (node.el.style.borderColor || '') : '',
+            borderWidth: node.borderWidth != null ? node.borderWidth : null,
+            borderStyle: node.borderStyle || null,
+            fontFamily: node.fontFamily || (node.el ? (node.el.style.fontFamily || '') : '') || null,
             fontSize: node.fontSize || '16px'
           };
           if (node.el && node.el.parentNode) node.el.parentNode.removeChild(node.el);

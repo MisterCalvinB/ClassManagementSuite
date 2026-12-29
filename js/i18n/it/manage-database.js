@@ -1354,5 +1354,9 @@
   "mdbSumListN": "{total} elenchi",
   "mdbSumSelectedLists": "{n} selezionato/i",
   "mdbSumItemsN": "{n} elementi",
-  "mdbSumItemsLoaded": "{n} elementi caricati"
+  "mdbSumItemsLoaded": "{n} elementi caricati",
+  "mdbConfirmConvertJsonToJs": "Trovati {count} file JSON in questa cartella del database ({files}). Sono supportati solo i file database .js. Convertirli in .js ed eliminare i file .json originali?",
+  "mdbJsonConvertDone": "Convertiti {count} file JSON in .js.",
+  "mdbJsonConvertSkipped": "Ignorati {count} file perché esiste già un file .js con lo stesso nome.",
+  "mdbJsonConvertFailed": "Impossibile convertire {count} file JSON."
 });

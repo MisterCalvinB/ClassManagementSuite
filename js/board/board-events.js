@@ -3908,7 +3908,7 @@
       });
       _bindVocabBtn('wn-sp-vocab-translate-btn', function (t, btn) {
         if (typeof window.boardAiOpenTranslate === 'function') {
-          window.boardAiOpenTranslate({ nodeId: t.id, text: t.baseWord }, btn);
+          window.boardAiOpenTranslate({ noteId: t.id, text: t.baseWord }, btn);
         }
       });
       _bindVocabBtn('wn-sp-vocab-links-btn', function (t) {
@@ -4516,7 +4516,7 @@
           window.TtsService.stop();
           return;
         }
-        var selectedText = (typeof window.wnGetSelectedTextInsideActiveNote === 'function')
+        var selectedText = (window._wnStylePopupTargetMode === 'selection' && typeof window.wnGetSelectedTextInsideActiveNote === 'function')
           ? window.wnGetSelectedTextInsideActiveNote()
           : '';
         if (selectedText) {
@@ -4540,7 +4540,7 @@
       el.addEventListener('click', function () {
         if (typeof window.boardAiOpenTranslate !== 'function') return;
         var noteObj = window._conNoteCtxData || window._wnActiveNote || null;
-        var selText = (typeof window.wnGetSelectedTextInsideActiveNote === 'function')
+        var selText = (window._wnStylePopupTargetMode === 'selection' && typeof window.wnGetSelectedTextInsideActiveNote === 'function')
           ? window.wnGetSelectedTextInsideActiveNote()
           : '';
         window.boardAiOpenTranslate({
@@ -7267,6 +7267,67 @@
           if (!chip || !input) return;
           input.value = chip.dataset.delim || '';
           if (typeof window.conUpdateSplitCharPreview === 'function') window.conUpdateSplitCharPreview();
+          input.focus();
+        });
+      }
+    })();
+
+    // Note convert by custom character delimiter popover wiring
+    (function wireNoteConvertCharPopover() {
+      var openBtn = document.getElementById('con-note-convert-char-btn');
+      if (openBtn) {
+        openBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (typeof window.conOpenNoteConvertCharPopover === 'function') window.conOpenNoteConvertCharPopover();
+        });
+      }
+      var popover = document.getElementById('con-note-convert-char-popover');
+      if (popover) {
+        popover.addEventListener('click', function (e) { e.stopPropagation(); });
+      }
+      var closeBtn = document.getElementById('con-note-convert-char-close-btn');
+      if (closeBtn) {
+        closeBtn.addEventListener('click', function () {
+          if (typeof window.conCloseNoteConvertModal === 'function') window.conCloseNoteConvertModal();
+        });
+      }
+      var backBtn = document.getElementById('con-note-convert-char-back-btn');
+      if (backBtn) {
+        backBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (typeof window.conNoteConvertCharBack === 'function') window.conNoteConvertCharBack();
+        });
+      }
+      var applyBtn = document.getElementById('con-note-convert-char-apply-btn');
+      if (applyBtn) {
+        applyBtn.addEventListener('click', function () {
+          if (typeof window.conApplyNoteConvertCharPopover === 'function') window.conApplyNoteConvertCharPopover();
+        });
+      }
+      var input = document.getElementById('con-note-convert-char-input');
+      if (input) {
+        input.addEventListener('input', function () {
+          if (typeof window.conUpdateNoteConvertCharPreview === 'function') window.conUpdateNoteConvertCharPreview();
+        });
+        input.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            e.stopPropagation();
+            if (typeof window.conApplyNoteConvertCharPopover === 'function') window.conApplyNoteConvertCharPopover();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            if (typeof window.conCloseNoteConvertModal === 'function') window.conCloseNoteConvertModal();
+          }
+        });
+      }
+      var chips = document.getElementById('con-note-convert-char-chips');
+      if (chips) {
+        chips.addEventListener('click', function (e) {
+          var chip = e.target.closest('.board-split-char-chip');
+          if (!chip || !input) return;
+          input.value = chip.dataset.delim || '';
+          if (typeof window.conUpdateNoteConvertCharPreview === 'function') window.conUpdateNoteConvertCharPreview();
           input.focus();
         });
       }

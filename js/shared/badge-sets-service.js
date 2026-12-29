@@ -154,7 +154,7 @@
       var isElec = typeof window !== 'undefined' && window.Desktop && (typeof window.Desktop.isElectron === 'function' ? window.Desktop.isElectron() : !!window.Desktop.isElectron);
       if (isElec) {
         try {
-          var res = await window.Desktop.listFiles('customBadges', { extensions: ['.js', '.json'] });
+          var res = await window.Desktop.listFiles('customBadges', { extensions: ['.js'] });
           var files = Array.isArray(res) ? res : (res && Array.isArray(res.files) ? res.files : []);
           files.forEach(function (f) {
             var fullName = typeof f === 'string' ? f : (f.filename || f.name || '');

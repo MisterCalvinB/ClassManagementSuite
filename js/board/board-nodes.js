@@ -53,17 +53,32 @@
       }
       // Restore custom content and settings from backup files if localStorage is missing them
       if (window.Desktop && Desktop.isElectron()) {
-        const _restoreArrIfEmpty = async (lsKey, target, file) => {
+        const _restoreArrIfEmpty = async (lsKey, target, file, legacyTarget, legacyFile) => {
           try {
             if (localStorage.getItem(lsKey)) return;
-            const r = await Desktop.readJson(target, file);
-            if (r && r.ok && Array.isArray(r.data) && r.data.length)
-              localStorage.setItem(lsKey, JSON.stringify(r.data));
+            if (typeof Desktop.readText === 'function') {
+              const txtRes = await Desktop.readText(target, file);
+              if (txtRes && txtRes.ok && txtRes.content) {
+                const s = txtRes.content.indexOf('['), e = txtRes.content.lastIndexOf(']');
+                if (s !== -1 && e > s) {
+                  const arr = JSON.parse(txtRes.content.slice(s, e + 1));
+                  if (Array.isArray(arr) && arr.length) {
+                    localStorage.setItem(lsKey, JSON.stringify(arr));
+                    return;
+                  }
+                }
+              }
+            }
+            if (legacyTarget && legacyFile) {
+              const r = await Desktop.readJson(legacyTarget, legacyFile);
+              if (r && r.ok && Array.isArray(r.data) && r.data.length)
+                localStorage.setItem(lsKey, JSON.stringify(r.data));
+            }
           } catch (e) { }
         };
         await Promise.all([
-          _restoreArrIfEmpty(AW_STORAGE_KEY, 'customWordbanks', 'custom-words-backup.json'),
-          _restoreArrIfEmpty(MDB_DELETED_KEY, 'customWordbanks', 'deleted-words-backup.json'),
+          _restoreArrIfEmpty(AW_STORAGE_KEY, 'user', 'custom-words-backup.js', 'customWordbanks', 'custom-words-backup.json'),
+          _restoreArrIfEmpty(MDB_DELETED_KEY, 'user', 'deleted-words-backup.js', 'customWordbanks', 'deleted-words-backup.json'),
           (async () => {
             try {
               if (localStorage.getItem(BOARD_SAVED_SESSIONS_KEY)) return;

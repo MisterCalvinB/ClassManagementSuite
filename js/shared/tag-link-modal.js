@@ -1804,7 +1804,7 @@
     }
     if (desktop && typeof desktop.listFiles === 'function') {
       try {
-        var compFiles = await desktop.listFiles('customCompetences', { extensions: ['.json', '.js'] });
+        var compFiles = await desktop.listFiles('customCompetences', { extensions: ['.js'] });
         var cfList = Array.isArray(compFiles) ? compFiles : (compFiles && Array.isArray(compFiles.files) ? compFiles.files : []);
         cfList.forEach(function(cf) {
           var fn = typeof cf === 'string' ? cf : (cf.filename || cf.name);
@@ -1823,7 +1823,7 @@
     // 5. Criteria Banks
     if (desktop && typeof desktop.listFiles === 'function') {
       try {
-        var critRes = await desktop.listFiles('customCriteria', { extensions: ['.js', '.json'] });
+        var critRes = await desktop.listFiles('customCriteria', { extensions: ['.js'] });
         var crits = Array.isArray(critRes) ? critRes : (critRes && Array.isArray(critRes.files) ? critRes.files : []);
         crits.forEach(function(c) {
           var fn = typeof c === 'string' ? c : (c.filename || c.name);
@@ -1887,7 +1887,7 @@
     }
     if (desktop && typeof desktop.listFiles === 'function') {
       try {
-        var scaleRes = await desktop.listFiles('customScales', { extensions: ['.js', '.json'] });
+        var scaleRes = await desktop.listFiles('customScales', { extensions: ['.js'] });
         var sFiles = Array.isArray(scaleRes) ? scaleRes : (scaleRes && Array.isArray(scaleRes.files) ? scaleRes.files : []);
         sFiles.forEach(function(s) {
           var sfn = typeof s === 'string' ? s : (s.filename || s.name);
@@ -2155,7 +2155,7 @@
     // 9. Vocabulary & Wordbanks
     if (desktop && typeof desktop.listFiles === 'function') {
       try {
-        var wbFiles = await desktop.listFiles('customWordbanks', { extensions: ['.js', '.json'] });
+        var wbFiles = await desktop.listFiles('customWordbanks', { extensions: ['.js'] });
         var wbList = Array.isArray(wbFiles) ? wbFiles : (wbFiles && Array.isArray(wbFiles.files) ? wbFiles.files : []);
         wbList.forEach(function(wb) {
           var fn = typeof wb === 'string' ? wb : (wb.filename || wb.name);
@@ -2172,7 +2172,7 @@
     }
     if (desktop && typeof desktop.listByPath === 'function') {
       try {
-        var wbRes = await desktop.listByPath('user', 'custom-data/wordbanks', { extensions: ['.js', '.json'] });
+        var wbRes = await desktop.listByPath('user', 'custom-data/wordbanks', { extensions: ['.js'] });
         var wbfList = Array.isArray(wbRes) ? wbRes : (wbRes && Array.isArray(wbRes.files) ? wbRes.files : []);
         wbfList.forEach(function(wbf) {
           if (wbf.isDirectory) return;
@@ -2277,7 +2277,7 @@
       var dbt = dbTargets[dbi];
       if (desktop && typeof desktop.listFiles === 'function') {
         try {
-          var dbFiles = await desktop.listFiles(dbt.target, { extensions: ['.js', '.json'] });
+          var dbFiles = await desktop.listFiles(dbt.target, { extensions: ['.js'] });
           var dbList = Array.isArray(dbFiles) ? dbFiles : (dbFiles && Array.isArray(dbFiles.files) ? dbFiles.files : []);
           dbList.forEach(function(f) {
             var fn = typeof f === 'string' ? f : (f.filename || f.name);

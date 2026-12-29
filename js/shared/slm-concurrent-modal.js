@@ -50,7 +50,18 @@
   function _normalizeSessionChoice(val) {
     if (val === true || val === '1' || val === 'concurrent') return 'concurrent';
     if (val === 'replace') return 'replace';
+    if (val === 'use-active') return 'use-active';
     return '';
+  }
+
+  function _pickPreferredActiveModel(runningModels) {
+    if (!Array.isArray(runningModels) || !runningModels.length) return null;
+    for (var i = 0; i < runningModels.length; i++) {
+      if (runningModels[i] && runningModels[i].isReady && runningModels[i].modelId) {
+        return runningModels[i];
+      }
+    }
+    return runningModels[0] || null;
   }
 
   function _getSessionChoice() {
@@ -122,6 +133,14 @@
       cachedSessionChoice = 'replace';
       return Promise.resolve('replace');
     }
+    if (rememberedChoice === 'use-active') {
+      cachedSessionChoice = 'use-active';
+      var preferredAuto = _pickPreferredActiveModel(runningModels);
+      return Promise.resolve({
+        action: 'use-active',
+        modelId: (preferredAuto && preferredAuto.modelId) ? preferredAuto.modelId : ''
+      });
+    }
 
     if (activePromise) {
       return activePromise;
@@ -166,19 +185,29 @@
       body.appendChild(lead);
 
       var modelsBox = _makeEl('div', 'slm-cc-models');
+      var hasMultipleRunning = runningModels.length > 1;
       for (var i = 0; i < runningModels.length; i++) {
-        var rm = runningModels[i];
-        var row = _makeEl('div', 'slm-cc-model-row');
-        var left = _makeEl('div');
-        left.appendChild(_makeEl('div', 'slm-cc-model-label', _t('slmConcurrentRunningLabel', 'Currently active')));
-        left.appendChild(_makeEl('div', 'slm-cc-model-name', rm.name || rm.modelId || 'Unknown'));
-        var badges = _makeEl('div', 'slm-cc-badges');
-        badges.appendChild(_makeEl('span', 'slm-cc-badge slm-cc-badge-backend', _formatBackend(rm.backend)));
-        var stInfo = _formatStatus(rm);
-        badges.appendChild(_makeEl('span', 'slm-cc-badge ' + stInfo.cls, stInfo.text));
-        row.appendChild(left);
-        row.appendChild(badges);
-        modelsBox.appendChild(row);
+        (function (rm) {
+          var row = _makeEl('div', 'slm-cc-model-row');
+          var left = _makeEl('div');
+          left.appendChild(_makeEl('div', 'slm-cc-model-label', _t('slmConcurrentRunningLabel', 'Currently active')));
+          left.appendChild(_makeEl('div', 'slm-cc-model-name', rm.name || rm.modelId || 'Unknown'));
+          var badges = _makeEl('div', 'slm-cc-badges');
+          badges.appendChild(_makeEl('span', 'slm-cc-badge slm-cc-badge-backend', _formatBackend(rm.backend)));
+          var stInfo = _formatStatus(rm);
+          badges.appendChild(_makeEl('span', 'slm-cc-badge ' + stInfo.cls, stInfo.text));
+          if (hasMultipleRunning && rm.modelId) {
+            var useRowBtn = _makeEl('button', 'slm-cc-btn-row-use', _t('slmConcurrentUseThisBtn', 'Use'));
+            useRowBtn.type = 'button';
+            useRowBtn.addEventListener('click', function () {
+              finish('use-active', rm.modelId);
+            });
+            badges.appendChild(useRowBtn);
+          }
+          row.appendChild(left);
+          row.appendChild(badges);
+          modelsBox.appendChild(row);
+        })(runningModels[i]);
       }
 
       var reqRow = _makeEl('div', 'slm-cc-model-row');
@@ -210,6 +239,13 @@
       var cancelBtn = _makeEl('button', 'slm-cc-btn slm-cc-btn-cancel', _t('cancel', 'Cancel'));
       cancelBtn.type = 'button';
 
+      var preferredActive = _pickPreferredActiveModel(runningModels);
+      var useActiveBtn = null;
+      if (runningModels.length === 1 && preferredActive && preferredActive.modelId) {
+        useActiveBtn = _makeEl('button', 'slm-cc-btn slm-cc-btn-active', _t('slmConcurrentUseActiveBtn', 'Use Active Model'));
+        useActiveBtn.type = 'button';
+      }
+
       var replaceBtn = null;
       if (!anyGenerating) {
         replaceBtn = _makeEl('button', 'slm-cc-btn slm-cc-btn-replace', _t('slmConcurrentReplaceBtn', 'Unload Other & Switch'));
@@ -220,6 +256,7 @@
       confirmBtn.type = 'button';
 
       footer.appendChild(cancelBtn);
+      if (useActiveBtn) footer.appendChild(useActiveBtn);
       if (replaceBtn) footer.appendChild(replaceBtn);
       footer.appendChild(confirmBtn);
 
@@ -229,10 +266,10 @@
       backdrop.appendChild(card);
       document.body.appendChild(backdrop);
 
-      function finish(choice) {
+      function finish(choice, selectedModelId) {
         if (settled) return;
         settled = true;
-        if (rememberCheck.checked && (choice === 'concurrent' || choice === 'replace')) {
+        if (rememberCheck.checked && (choice === 'concurrent' || choice === 'replace' || choice === 'use-active')) {
           _setSessionChoice(choice);
         }
         document.removeEventListener('keydown', onKeyDown);
@@ -241,6 +278,10 @@
           if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
         }, 160);
         activePromise = null;
+        if (choice === 'use-active') {
+          resolve({ action: 'use-active', modelId: selectedModelId || '' });
+          return;
+        }
         resolve(choice);
       }
 
@@ -253,6 +294,11 @@
 
       closeBtn.addEventListener('click', function () { finish('cancel'); });
       cancelBtn.addEventListener('click', function () { finish('cancel'); });
+      if (useActiveBtn) {
+        useActiveBtn.addEventListener('click', function () {
+          finish('use-active', preferredActive.modelId);
+        });
+      }
       if (replaceBtn) {
         replaceBtn.addEventListener('click', function () { finish('replace'); });
       }

@@ -15,8 +15,23 @@ async function tcLoadDrawerContent() {
   if (!window.Desktop || !window.Desktop.isElectron) return;
   try {
     if (activeDrawerTab === 'testbank') {
-      var res = await window.Desktop.readJson('customExercises', 'custom-test-exercises.json');
-      _cachedTestExercises = (res && res.ok && Array.isArray(res.data)) ? res.data : [];
+      _cachedTestExercises = [];
+      if (typeof window.Desktop.readText === 'function') {
+        var rawTb = await window.Desktop.readText('customExercises', 'custom-test-exercises.js');
+        if (rawTb && rawTb.ok && rawTb.content) {
+          try {
+            var tbStart = rawTb.content.indexOf('['), tbEnd = rawTb.content.lastIndexOf(']');
+            if (tbStart !== -1 && tbEnd > tbStart) {
+              var tbParsed = JSON.parse(rawTb.content.slice(tbStart, tbEnd + 1));
+              if (Array.isArray(tbParsed)) _cachedTestExercises = tbParsed;
+            }
+          } catch (_) {}
+        }
+      }
+      if (!_cachedTestExercises.length && typeof window.Desktop.readJson === 'function') {
+        var res = await window.Desktop.readJson('customExercises', 'custom-test-exercises.json');
+        if (res && res.ok && Array.isArray(res.data)) _cachedTestExercises = res.data;
+      }
       tcRenderTestBankList(_cachedTestExercises);
     } else if (activeDrawerTab === 'learningdb') {
       await tcLoadLearningDbSource();
@@ -59,8 +74,14 @@ function tcRenderTestBankList(list) {
 
 async function _tcPersistTestBank() {
   var isElec = window.Desktop && (typeof Desktop.isElectron === 'function' ? Desktop.isElectron() : !!Desktop.isElectron);
-  if (isElec && typeof window.Desktop.saveJson === 'function') {
-    await window.Desktop.saveJson('customExercises', 'custom-test-exercises.json', _cachedTestExercises);
+  if (isElec && typeof window.Desktop.saveText === 'function') {
+    var content = '// customExerciseBank\n// lastModified: ' + new Date().toISOString() + '\nconst customExerciseBank = ' + JSON.stringify(_cachedTestExercises, null, 2) + ';\n';
+    await window.Desktop.saveText('customExercises', 'custom-test-exercises.js', content);
+    if (typeof window.Desktop.deleteFile === 'function') {
+      window.Desktop.deleteFile('customExercises', 'custom-test-exercises.json').catch(function () {});
+    }
+  } else if (isElec && typeof window.Desktop.saveJson === 'function') {
+    await window.Desktop.saveJson('customExercises', 'custom-test-exercises.js', _cachedTestExercises);
   } else {
     try { localStorage.setItem('cmt_custom_test_exercises', JSON.stringify(_cachedTestExercises)); } catch (_) {}
   }
@@ -244,7 +265,7 @@ window.tcLoadLearningDbSource = async function () {
   var items = [];
 
   try {
-    var fileList = await window.Desktop.listFiles(cfg.target, { extensions: ['.js', '.json'] });
+    var fileList = await window.Desktop.listFiles(cfg.target, { extensions: ['.js'] });
     var files = Array.isArray(fileList) ? fileList : ((fileList && Array.isArray(fileList.files)) ? fileList.files : []);
     
     var candidateFiles = files.map(function (f) {
@@ -1049,7 +1070,7 @@ async function tcLoadAvailableCriteriaBanks() {
   if (isElec && typeof Desktop.listFiles === 'function') {
     // 1. Scan customCriteria (user/custom-data/criteria)
     try {
-      var res = await window.Desktop.listFiles('customCriteria', { extensions: ['.js', '.json'] });
+      var res = await window.Desktop.listFiles('customCriteria', { extensions: ['.js'] });
       var list = Array.isArray(res) ? res : ((res && Array.isArray(res.files)) ? res.files : []);
       var critEntries = await Promise.all(list.map(async function (item) {
         var fn = typeof item === 'string' ? item : (item.filename || item.name);
@@ -3654,7 +3675,7 @@ async function tcLoadAvailableScaleBanks() {
   if (isElec && typeof Desktop.listFiles === 'function') {
     // 1. Scan customScales (user/custom-data/scales)
     try {
-      var res = await window.Desktop.listFiles('customScales', { extensions: ['.js', '.json'] });
+      var res = await window.Desktop.listFiles('customScales', { extensions: ['.js'] });
       var list = Array.isArray(res) ? res : ((res && Array.isArray(res.files)) ? res.files : []);
       var scaleEntries = await Promise.all(list.map(async function (item) {
         var fn = typeof item === 'string' ? item : (item.filename || item.name);

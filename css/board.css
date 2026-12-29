@@ -3998,8 +3998,8 @@ html.con-exporting #con-board-title {
   justify-content: center;
   text-align: center;
   box-sizing: border-box;
-  background: #fff;
-  color: #111;
+  background: var(--bc-node-bg, #fff);
+  color: var(--bc-node-color, #111);
   box-shadow: 1px 1px 0 #111;
   overflow: visible;
   isolation: isolate;

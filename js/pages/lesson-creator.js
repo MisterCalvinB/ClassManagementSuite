@@ -877,10 +877,10 @@
     // 4. Custom competence files in user/custom-data/competences/
     try {
       if (window.Desktop && Desktop.isElectron() && typeof Desktop.listFiles === 'function') {
-        var filesResult = await Desktop.listFiles('customCompetences', { extensions: ['.js', '.json'] });
+        var filesResult = await Desktop.listFiles('customCompetences', { extensions: ['.js'] });
         var list = Array.isArray(filesResult) ? filesResult : (filesResult && Array.isArray(filesResult.files) ? filesResult.files : []);
         if (!list.length) {
-          var legacyResult = await Desktop.listFiles('customDescriptors', { extensions: ['.js', '.json'] });
+          var legacyResult = await Desktop.listFiles('customDescriptors', { extensions: ['.js'] });
           list = Array.isArray(legacyResult) ? legacyResult : (legacyResult && Array.isArray(legacyResult.files) ? legacyResult.files : []);
         }
         var descEntries = await Promise.all(list.map(async function (f) {
@@ -944,7 +944,7 @@
     // 3. Custom phase files in customPhases (user/custom-data/phases/)
     try {
       if (window.Desktop && Desktop.isElectron() && typeof Desktop.listFiles === 'function') {
-        var filesResult = await Desktop.listFiles('customPhases', { extensions: ['.js', '.json'] });
+        var filesResult = await Desktop.listFiles('customPhases', { extensions: ['.js'] });
         var list = Array.isArray(filesResult) ? filesResult : (filesResult && Array.isArray(filesResult.files) ? filesResult.files : []);
         var phaseEntries = await Promise.all(list.map(async function (f) {
           var filename = typeof f === 'string' ? f : (f && f.filename);
@@ -2971,7 +2971,7 @@
       var phaseFiles = [];
       try {
         if (window.Desktop && Desktop.isElectron() && typeof Desktop.listFiles === 'function') {
-          var filesRes = await Desktop.listFiles('customPhases', { extensions: ['.js', '.json'] });
+          var filesRes = await Desktop.listFiles('customPhases', { extensions: ['.js'] });
           phaseFiles = Array.isArray(filesRes) ? filesRes : (filesRes && Array.isArray(filesRes.files) ? filesRes.files : []);
         }
       } catch (e) {
@@ -6249,7 +6249,7 @@
 
     try {
       if (window.Desktop && Desktop.isElectron() && typeof Desktop.listFiles === 'function') {
-        var fileList = await window.Desktop.listFiles(cfg.target, { extensions: ['.js', '.json'] });
+        var fileList = await window.Desktop.listFiles(cfg.target, { extensions: ['.js'] });
         var files = Array.isArray(fileList) ? fileList : ((fileList && Array.isArray(fileList.files)) ? fileList.files : []);
         var candidateFiles = files.map(function (f) {
           return typeof f === 'string' ? f : (f.filename || f.name);

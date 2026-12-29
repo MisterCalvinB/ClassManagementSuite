@@ -497,7 +497,7 @@
 
         if (global.Desktop && typeof global.Desktop.listFiles === 'function' && typeof global.Desktop.readText === 'function') {
             try {
-                const res = await global.Desktop.listFiles('customScales', { extensions: ['.js', '.json'] });
+                const res = await global.Desktop.listFiles('customScales', { extensions: ['.js'] });
                 if (res && res.ok && Array.isArray(res.files)) {
                     const entries = await Promise.all(res.files.map(file => {
                         const fn = typeof file === 'string' ? file : (file.name || file.filename || '');

@@ -1239,7 +1239,7 @@
 
       if (window.Desktop && typeof Desktop.listFiles === 'function') {
         try {
-          const res = await Desktop.listFiles('customCompetences', { extensions: ['.js', '.json'] });
+          const res = await Desktop.listFiles('customCompetences', { extensions: ['.js'] });
           const flist = Array.isArray(res) ? res : ((res && Array.isArray(res.files)) ? res.files : []);
           for (const item of flist) {
             const fn = typeof item === 'string' ? item : (item && item.filename);
@@ -1252,7 +1252,7 @@
         } catch (_) {}
 
         try {
-          const res = await Desktop.listFiles('customDescriptors', { extensions: ['.js', '.json'] });
+          const res = await Desktop.listFiles('customDescriptors', { extensions: ['.js'] });
           const flist = Array.isArray(res) ? res : ((res && Array.isArray(res.files)) ? res.files : []);
           for (const item of flist) {
             const fn = typeof item === 'string' ? item : (item && item.filename);

@@ -3194,6 +3194,32 @@
           return;
         }
 
+        if (d.type === 'node-default-style') {
+          if (_mirrorIsFrozen) return;
+          if (d.bg) {
+            window._bcNodeDefaultBg = d.bg;
+            document.documentElement.style.setProperty('--bc-node-bg', d.bg);
+          }
+          if (d.color) {
+            window._bcNodeDefaultColor = d.color;
+            document.documentElement.style.setProperty('--bc-node-color', d.color);
+          }
+          if (d.fontFamily !== undefined) {
+            window._bcNodeFontFamily = d.fontFamily || '';
+            document.documentElement.style.setProperty('--bc-node-font-family', d.fontFamily || '');
+          }
+          if (d.borderWidth !== undefined) {
+            document.documentElement.style.setProperty('--bc-node-border-width', d.borderWidth + 'px');
+          }
+          if (d.borderStyle) {
+            document.documentElement.style.setProperty('--bc-node-border-style', d.borderStyle);
+          }
+          if (d.borderColor) {
+            document.documentElement.style.setProperty('--bc-node-border-color', d.borderColor);
+          }
+          return;
+        }
+
         if (d.type === 'board-paste') {
           if (_mirrorIsFrozen) return;
           var brdPaste = document.getElementById('constellation-board');

@@ -188,7 +188,7 @@
 
     if (global.Desktop && typeof Desktop.isElectron === 'function' && Desktop.isElectron()) {
       try {
-        const listed = await Desktop.listFiles('customReportTemplates', { extensions: ['.js', '.json'] });
+        const listed = await Desktop.listFiles('customReportTemplates', { extensions: ['.js'] });
         if (listed && listed.ok && Array.isArray(listed.files)) {
           for (const f of listed.files) {
             const fname = typeof f === 'string' ? f : (f && f.name);

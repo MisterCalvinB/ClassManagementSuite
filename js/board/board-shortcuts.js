@@ -3525,8 +3525,9 @@
         noteDefaultCasing: getVal('bc-note-casing', 'none'),
         nodeDefaultBorderWidth: (() => {
           const unit = document.getElementById('bc-node-border-width-unit')?.value || 'px';
-          const raw = parseFloat(document.getElementById('bc-node-border-width')?.value) || 2;
-          return conThicknessUnitToPx(raw, unit);
+          const raw = parseFloat(document.getElementById('bc-node-border-width')?.value);
+          const val = Number.isFinite(raw) ? raw : 2;
+          return conThicknessUnitToPx(val, unit);
         })(),
         nodeDefaultBorderWidthUnit: document.getElementById('bc-node-border-width-unit')?.value || 'px',
         nodeDefaultBorderStyle: getVal('bc-node-border-style', 'solid'),
@@ -3746,7 +3747,13 @@
         });
       }
 
-      // 3. Default node border (CSS variables, affect all un-styled nodes)
+      // 3. Default node style (CSS variables, affect all un-styled nodes)
+      if (bc.nodeDefaultBg) {
+        document.documentElement.style.setProperty('--bc-node-bg', bc.nodeDefaultBg);
+      }
+      if (bc.nodeDefaultColor) {
+        document.documentElement.style.setProperty('--bc-node-color', bc.nodeDefaultColor);
+      }
       if (bc.nodeDefaultBorderWidth !== undefined) {
         document.documentElement.style.setProperty('--bc-node-border-width', bc.nodeDefaultBorderWidth + 'px');
       }
@@ -3755,6 +3762,17 @@
       }
       if (bc.nodeDefaultBorderColor) {
         document.documentElement.style.setProperty('--bc-node-border-color', bc.nodeDefaultBorderColor);
+      }
+      if (typeof window._conMirrorSend === 'function') {
+        window._conMirrorSend({
+          type: 'node-default-style',
+          bg: bc.nodeDefaultBg || '#ffffff',
+          color: bc.nodeDefaultColor || '#111111',
+          fontFamily: bc.nodeDefaultFontFamily || '',
+          borderWidth: bc.nodeDefaultBorderWidth,
+          borderStyle: bc.nodeDefaultBorderStyle || 'solid',
+          borderColor: bc.nodeDefaultBorderColor || '#111111'
+        });
       }
       if (bc.entityNumberFormat) window._bcEntityNumberFormat = bc.entityNumberFormat;
       if (bc.entityNumberSize !== undefined) {

@@ -842,11 +842,32 @@
       } else if (typeKey === 'references') {
         varName = 'customReferenceBank';
         try {
-          const parsed = (jsonResult && jsonResult.ok && jsonResult.data) ? jsonResult.data : (content ? JSON.parse(content) : null);
-          if (parsed && Array.isArray(parsed.chapters)) {
+          let parsed = (jsonResult && jsonResult.ok && jsonResult.data) ? jsonResult.data : null;
+          if (!parsed && content) {
+            const cleaned = String(content).replace(/^\uFEFF/, '').trim();
+            try {
+              parsed = JSON.parse(cleaned);
+            } catch (_) {
+              const firstObj = cleaned.indexOf('{');
+              const firstArr = cleaned.indexOf('[');
+              let start = -1, end = -1;
+              if (firstObj !== -1 && (firstArr === -1 || firstObj < firstArr)) {
+                start = firstObj;
+                end = cleaned.lastIndexOf('}');
+              } else if (firstArr !== -1) {
+                start = firstArr;
+                end = cleaned.lastIndexOf(']');
+              }
+              if (start !== -1 && end > start) {
+                parsed = JSON.parse(cleaned.slice(start, end + 1));
+              }
+            }
+          }
+          const sections = parsed && (Array.isArray(parsed.units) ? parsed.units : (Array.isArray(parsed.chapters) ? parsed.chapters : null));
+          if (parsed && sections) {
             const flat = [];
-            parsed.chapters.forEach((ch) => {
-              const mods = Array.isArray(ch.modules) ? ch.modules : [];
+            sections.forEach((ch) => {
+              const mods = Array.isArray(ch.items) ? ch.items : (Array.isArray(ch.modules) ? ch.modules : []);
               if (!mods.length) {
                 flat.push({
                   id: ch.id || parsed.id,
@@ -970,6 +991,136 @@
       return null;
     }
 
+    const _INTERNAL_IGNORED_JSON_FILES = new Set([
+      'custom-words-backup.json',
+      'deleted-words-backup.json',
+      'competence-links.json'
+    ]);
+    const _jsonPromptedTypes = new Set();
+
+    function _isIgnoredJsonFile(relPath) {
+      const leaf = String(relPath || '').replace(/\\/g, '/').split('/').pop().toLowerCase();
+      return _INTERNAL_IGNORED_JSON_FILES.has(leaf);
+    }
+
+    function _parseJsonDatabaseRecords(rawText, typeKey = null) {
+      const cleaned = String(rawText || '').replace(/^\uFEFF/, '');
+      try {
+        const parsed = JSON.parse(cleaned);
+        if (Array.isArray(parsed)) return parsed;
+        if (parsed && typeof parsed === 'object') {
+          // Preserve nested Reference Builder manuals & saved-units-bank objects intact
+          if (typeKey === 'references' && (Array.isArray(parsed.units) || Array.isArray(parsed.chapters))) {
+            return parsed;
+          }
+          if (Array.isArray(parsed.records)) return parsed.records;
+          if (Array.isArray(parsed.items)) return parsed.items;
+          if (Array.isArray(parsed.data)) return parsed.data;
+          if (Array.isArray(parsed.words)) return parsed.words;
+          if (Array.isArray(parsed.entries)) return parsed.entries;
+        }
+      } catch (_) {
+        // Fallback: file may have been previously saved with JS wrapper syntax (const xxx = [...];)
+        const parsedJs = _parseRecords(cleaned, typeKey);
+        if (Array.isArray(parsedJs)) return parsedJs;
+      }
+      return null;
+    }
+
+    async function _detectAndOfferJsonConversion(def) {
+      if (!def || def.isFileLibrary || !window.Desktop || !Desktop.isElectron()) return false;
+      if (_jsonPromptedTypes.has(def.key)) return false;
+      let jsonRes;
+      try {
+        jsonRes = await Desktop.listFiles(def.target, { extensions: ['.json'] });
+      } catch (_) {
+        return false;
+      }
+      const jsonEntries = _normalizeFileList(jsonRes)
+        .map(fi => String(typeof fi === 'string' ? fi : (fi.relativePath || fi.filename || '')).replace(/\\/g, '/'))
+        .filter(fn => fn && /\.json$/i.test(fn) && !_isIgnoredJsonFile(fn));
+      if (!jsonEntries.length) return false;
+
+      _jsonPromptedTypes.add(def.key);
+      const previewList = jsonEntries.slice(0, 5).join(', ') + (jsonEntries.length > 5 ? ', …' : '');
+      const confirmMsg = tFmt('mdbConfirmConvertJsonToJs', {
+        count: jsonEntries.length,
+        files: previewList
+      });
+      if (!await showConfirm(confirmMsg)) return false;
+
+      let existingJsSet = new Set();
+      try {
+        const jsRes = await Desktop.listFiles(def.target, { extensions: ['.js'] });
+        _normalizeFileList(jsRes).forEach(fi => {
+          const fn = String(typeof fi === 'string' ? fi : (fi.relativePath || fi.filename || '')).replace(/\\/g, '/').toLowerCase();
+          if (fn) existingJsSet.add(fn);
+        });
+      } catch (_) {}
+
+      const varName = VAR_NAME_DEFAULTS[def.key] || 'customData';
+      let converted = 0;
+      let skipped = 0;
+      let failed = 0;
+
+      for (const relPath of jsonEntries) {
+        const jsName = relPath.replace(/\.json$/i, '.js');
+        if (existingJsSet.has(jsName.toLowerCase())) {
+          skipped++;
+          continue;
+        }
+        try {
+          let raw = await Desktop.readText(def.target, relPath);
+          if ((!raw || !raw.ok || !raw.content) && typeof Desktop.readByPath === 'function') {
+            raw = await Desktop.readByPath(def.target, relPath);
+          }
+          if (!raw || !raw.ok || !raw.content) {
+            console.warn('JSON->JS convert: failed to read', relPath, raw);
+            failed++;
+            continue;
+          }
+          const records = _parseJsonDatabaseRecords(raw.content, def.key);
+          const isRefObj = def.key === 'references' && records && typeof records === 'object' && !Array.isArray(records);
+          if (!Array.isArray(records) && !isRefObj) {
+            console.warn('JSON->JS convert: unsupported structure in', relPath);
+            failed++;
+            continue;
+          }
+          const detectedVar = detectVarName(raw.content) || varName;
+          if (Array.isArray(records)) normalizeRecords(records, def.key);
+          const content = isRefObj
+            ? `// ${detectedVar}\n// lastModified: ${new Date().toISOString()}\nconst ${detectedVar} = ${JSON.stringify(records, null, 2)};\n`
+            : buildJsContent(detectedVar, records, def.key);
+          const saveRes = await Desktop.saveText(def.target, jsName, content);
+          if (!saveRes || !saveRes.ok) {
+            console.warn('JSON->JS convert: failed to save', jsName, saveRes);
+            failed++;
+            continue;
+          }
+          if (typeof Desktop.deleteFile === 'function') {
+            await Desktop.deleteFile(def.target, relPath);
+          }
+          existingJsSet.add(jsName.toLowerCase());
+          converted++;
+        } catch (err) {
+          console.warn('Failed to convert JSON database file:', relPath, err);
+          failed++;
+        }
+      }
+
+      if (converted > 0) {
+        delete _gsc[def.key];
+        showToast(tFmt('mdbJsonConvertDone', { count: converted }));
+      }
+      if (skipped > 0) {
+        showToast(tFmt('mdbJsonConvertSkipped', { count: skipped }), true);
+      }
+      if (failed > 0) {
+        showToast(tFmt('mdbJsonConvertFailed', { count: failed }), true);
+      }
+      return converted > 0;
+    }
+
     async function startBackgroundLoad() {
       if (!window.Desktop || !Desktop.isElectron()) return;
       const pendingLists = {};
@@ -987,7 +1138,7 @@
             pendingLists[def.key] = [];
             continue;
           }
-          const list = await Desktop.listFiles(def.target, { extensions: ['.js', '.json'] });
+          const list = await Desktop.listFiles(def.target, { extensions: ['.js'] });
           let fileEntries = _normalizeFileList(list);
           if (def.key === 'criteria' || def.key === 'chips') {
             const rootCheck = await Desktop.readText('user', 'correction-criteria.js');
@@ -1410,7 +1561,7 @@
       S.folders = [];
       if (typeof Desktop.listByPath === 'function') {
         try {
-          const dirRes = await Desktop.listByPath(def.target, '', { extensions: ['.js', '.json'], recursive: true, includeDirectories: true });
+          const dirRes = await Desktop.listByPath(def.target, '', { extensions: ['.js'], recursive: true, includeDirectories: true });
           if (dirRes && dirRes.ok && Array.isArray(dirRes.files)) {
             S.folders = dirRes.files
               .filter(entry => entry && entry.isDirectory)
@@ -1430,7 +1581,7 @@
         });
       } else {
         // Cache not yet warm — fall back to listFiles IPC (now recursive for DB targets)
-        const listResult = await Desktop.listFiles(def.target, { extensions: ['.js', '.json'] });
+        const listResult = await Desktop.listFiles(def.target, { extensions: ['.js'] });
         let listEntries = _normalizeFileList(listResult);
         if (key === 'criteria') {
           const rootCheck = await Desktop.readText('user', 'correction-criteria.js');
@@ -1472,6 +1623,9 @@
       renderFilePills();
       renderFilterBar();
       renderTable();
+      _detectAndOfferJsonConversion(def).then(didConvert => {
+        if (didConvert && S.typeKey === key) selectType(key);
+      }).catch(() => {});
     }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -4851,7 +5005,8 @@
           showToast('Please enter a new file name', true);
           return;
         }
-        if (!rawName.endsWith('.js') && !rawName.endsWith('.json')) {
+        rawName = rawName.replace(/\.json$/i, '');
+        if (!rawName.endsWith('.js')) {
           rawName += '.js';
         }
         const exists = S.files.find(f => f.name.toLowerCase() === rawName.toLowerCase());
@@ -7059,10 +7214,10 @@
 
         try {
           if (typeof Desktop.listFiles === 'function') {
-            const filesRes = await Desktop.listFiles('customCompetences', { extensions: ['.js', '.json'] });
+            const filesRes = await Desktop.listFiles('customCompetences', { extensions: ['.js'] });
             let flist = _normalizeFileList(filesRes);
             if (!flist.length) {
-              const legacyRes = await Desktop.listFiles('customDescriptors', { extensions: ['.js', '.json'] });
+              const legacyRes = await Desktop.listFiles('customDescriptors', { extensions: ['.js'] });
               flist = _normalizeFileList(legacyRes);
             }
             const compContents = await Promise.all(flist.map(async (item) => {
@@ -9819,7 +9974,7 @@
           return;
         }
         try {
-          const listResult = await Desktop.listFiles(def.target, { extensions: ['.js', '.json'] });
+          const listResult = await Desktop.listFiles(def.target, { extensions: ['.js'] });
           const listEntries = _normalizeFileList(listResult);
           S.counts[typeKey] = listEntries.length;
           updateSidebarCount(typeKey);
@@ -9834,7 +9989,7 @@
         prevSelected.add(opts.activateFilename);
       }
 
-      const listResult = await Desktop.listFiles(def.target, { extensions: ['.js', '.json'] });
+      const listResult = await Desktop.listFiles(def.target, { extensions: ['.js'] });
       const listEntries = _normalizeFileList(listResult);
       S.files = listEntries.map(fi => {
         const name = typeof fi === 'string' ? fi : fi.filename;
@@ -14355,8 +14510,7 @@ Rules:
           title: t('mdbBtnBatchAiCheck', 'AI Check'),
           status: t('docWbAiStarting', 'Preparing local AI...'),
           meta: `${targets.length} ${t('mdbWordsLabel', 'words')}`,
-          indeterminate: false,
-          percent: 0,
+          indeterminate: true,
           onCancel: () => {
             if (ac) ac.abort();
             if (window.SlmService && typeof window.SlmService.abort === 'function') {
@@ -14369,6 +14523,22 @@ Rules:
       const checkModelId = (window.MdbAiPrefs && typeof window.MdbAiPrefs.getModel === 'function')
         ? window.MdbAiPrefs.getModel('check')
         : '';
+      let unsubSlmStatus = null;
+      if (window.SlmService && typeof window.SlmService.onStatusChange === 'function') {
+        unsubSlmStatus = window.SlmService.onStatusChange((st) => {
+          if (!st || typeof aiPop.updateProgressPopover !== 'function') return;
+          if (st.state === 'loading') {
+            const pct = typeof st.progress === 'number' ? Math.round(st.progress) : null;
+            aiPop.updateProgressPopover({
+              status: `${t('slmStatusLoading', 'Loading local AI model...')}${pct !== null ? ` ${pct}%` : ''}`,
+              indeterminate: pct === null,
+              percent: pct !== null ? pct : undefined
+            });
+          } else if (st.state === 'error' && st.error) {
+            aiPop.updateProgressPopover({ status: st.error });
+          }
+        });
+      }
       try {
         const res = await window.DocumentWordbankAi.checkWordsSpelling(targets, {
           modelId: checkModelId || undefined,
@@ -14449,6 +14619,8 @@ Rules:
           aiPop.finishProgressPopover({ isError: true, status: errMsg });
         }
         showToast(errMsg, true);
+      } finally {
+        if (typeof unsubSlmStatus === 'function') unsubSlmStatus();
       }
     }
     window.runBatchAiSpellCheck = runBatchAiSpellCheck;
@@ -15164,7 +15336,7 @@ Rules:
             }
           } else {
             // Cache cold — load on demand and populate for future searches
-            const list = await Desktop.listFiles(def.target, { extensions: ['.js', '.json'] });
+            const list = await Desktop.listFiles(def.target, { extensions: ['.js'] });
             const fileEntries = _normalizeFileList(list);
             if (!fileEntries.length) { _gsc[def.key] = {}; continue; }
             const typeFiles = {};

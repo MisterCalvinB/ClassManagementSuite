@@ -140,7 +140,7 @@
 
       if (isElec) {
         try {
-          var res = await window.Desktop.listFiles('customRoles', { extensions: ['.js', '.json'] });
+          var res = await window.Desktop.listFiles('customRoles', { extensions: ['.js'] });
           var files = Array.isArray(res) ? res : (res && Array.isArray(res.files) ? res.files : []);
           files.forEach(function (f) {
             var fullName = typeof f === 'string' ? f : (f.filename || f.name || '');

@@ -275,9 +275,10 @@
       const res = await slm.generateJson({
         modelId: opts.modelId || undefined,
         prompt: prompt,
+        expectObject: true,
         signal: opts.signal,
         temperature: 0.1,
-        maxTokens: 900,
+        maxNewTokens: 900,
         onToken: opts.onToken
       });
 

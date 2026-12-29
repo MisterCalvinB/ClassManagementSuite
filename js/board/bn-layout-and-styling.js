@@ -300,6 +300,8 @@
           if (caseDd) caseDd.style.display = 'none';
           const noteDd = document.getElementById('con-note-convert-modal');
           if (noteDd) noteDd.style.display = 'none';
+          const noteCharPop = document.getElementById('con-note-convert-char-popover');
+          if (noteCharPop) noteCharPop.style.display = 'none';
           if (typeof window.conCloseSplitCharPopover === 'function') window.conCloseSplitCharPopover();
 
           const isMulti = conMultiSelected && conMultiSelected.size > 1 && (!conCtxNodeId || conMultiSelected.has(conCtxNodeId));
@@ -1033,15 +1035,19 @@
           el.style.left = nx + 'px';
           el.style.top = ny + 'px';
           conApplyDefaultWordFontSize(el);
+          if (window._bcNodeFontFamily) el.style.fontFamily = window._bcNodeFontFamily;
           const relColor = relation === 'synonyms' ? '#4a9e4a' : '#b94040';
           el.style.borderColor = relColor;
           brd.appendChild(el);
-          conNodes.push({
+          const relNode = {
             id, el, x: nx, y: ny,
             dbWord: dbMatch ? dbMatch.word : null,
             baseWord: dbMatch ? dbMatch.word : word,
-            sourceWord: node.baseWord || (node.el && node.el.textContent.trim()) || '', relation
-          });
+            sourceWord: node.baseWord || (node.el && node.el.textContent.trim()) || '', relation,
+            fontFamily: window._bcNodeFontFamily || null
+          };
+          conNodes.push(relNode);
+          if (typeof conRenderNodeLabel === 'function') conRenderNodeLabel(relNode);
           conAttachNodeEvents(id, el);
           conAddEdge(node.id, id, 'none', relColor);
         });
@@ -1573,6 +1579,7 @@
           el.style.top = ny + 'px';
           el.style.borderColor = stroke;
           conApplyDefaultWordFontSize(el);
+          if (window._bcNodeFontFamily) el.style.fontFamily = window._bcNodeFontFamily;
           brd.appendChild(el);
 
           const child = {
@@ -1583,7 +1590,8 @@
             dbWord: null,
             baseWord: text,
             sourceWord: node.baseWord || (node.el && node.el.textContent.trim()) || '',
-            relation
+            relation,
+            fontFamily: window._bcNodeFontFamily || null
           };
           conNodes.push(child);
           conRenderNodeLabel(child);
@@ -3197,9 +3205,11 @@
           const dd = document.getElementById('wn-sp-case-dropdown');
           if (dd) dd.style.display = 'none';
         }
-        if (!e.target.closest('#wn-sp-convert-btn') && !e.target.closest('#con-note-convert-modal')) {
+        if (!e.target.closest('#wn-sp-convert-btn') && !e.target.closest('#con-note-convert-modal') && !e.target.closest('#con-note-convert-char-popover')) {
           const dd = document.getElementById('con-note-convert-modal');
           if (dd) dd.style.display = 'none';
+          const charPop = document.getElementById('con-note-convert-char-popover');
+          if (charPop) charPop.style.display = 'none';
         }
         if (!_boardMenuLocked && !e.target.closest('#con-board-ctx-menu') && !e.target.closest('#con-board-lines-popover')) {
           const bmenu = document.getElementById('con-board-ctx-menu');

@@ -8,6 +8,7 @@
   "deLookupInDict": "Look up in Dictionary",
   "deLookupInDictHint": "Look up selected word in word banks (Ctrl+Shift+D)",
   "deAiStudioMenu": "AI Studio…",
+  "deAiAskTitle": "Ask AI",
   "deAiPillBtn": "AI Studio",
   "deAiToolbarBtnTitle": "Open AI Studio (Ctrl+Shift+A)",
   "deAiInsertBtn": "Insert",

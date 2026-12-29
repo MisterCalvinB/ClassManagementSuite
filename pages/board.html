@@ -4509,7 +4509,42 @@
           <img src="../assets/icons/text.svg" class="btn-icon" alt="" />
           <span data-i18n="conConvertOptWords">Each word into node</span>
         </div>
+        <div class="board-split-item con-convert-opt-btn" id="con-note-convert-char-btn">
+          <img src="../assets/icons/edit.svg" class="btn-icon" alt="" />
+          <span data-i18n="conConvertOptChar">Split by character...</span>
+        </div>
         <button id="con-note-convert-cancel-btn" type="button" style="display:none;" data-bev-707="1"></button>
+      </div>
+
+      <div id="con-note-convert-char-popover" class="board-split-char-popover" style="display:none;">
+        <div class="board-split-char-header">
+          <span id="con-note-convert-char-title" class="board-split-char-title" data-i18n="conConvertCharTitle">Convert by character</span>
+          <button type="button" id="con-note-convert-char-close-btn" class="board-split-char-close" title="Close" data-i18n-title="close">
+            <img src="../assets/icons/close.svg" class="btn-icon" alt="" />
+          </button>
+        </div>
+        <div class="board-split-char-input-row">
+          <input type="text" id="con-note-convert-char-input" class="board-split-char-input" maxlength="12" autocomplete="off" data-i18n-placeholder="conSplitCharPlaceholder" placeholder="e.g. , ; : /" />
+        </div>
+        <div class="board-split-char-chips" id="con-note-convert-char-chips">
+          <button type="button" class="board-split-char-chip" data-delim=",">,</button>
+          <button type="button" class="board-split-char-chip" data-delim=";">;</button>
+          <button type="button" class="board-split-char-chip" data-delim=":">:</button>
+          <button type="button" class="board-split-char-chip" data-delim="/">/</button>
+          <button type="button" class="board-split-char-chip" data-delim="|">|</button>
+          <button type="button" class="board-split-char-chip" data-delim="-">-</button>
+        </div>
+        <div class="board-split-char-preview-wrap">
+          <div class="board-split-char-preview-label">
+            <span data-i18n="conSplitCharPreview">Preview</span>
+            <span id="con-note-convert-char-preview-count" class="board-split-char-preview-count"></span>
+          </div>
+          <div id="con-note-convert-char-preview" class="board-split-char-preview"></div>
+        </div>
+        <div class="board-split-char-actions">
+          <button type="button" id="con-note-convert-char-back-btn" class="board-split-char-btn board-split-char-btn-sec" data-i18n="conSplitCharBack">Back</button>
+          <button type="button" id="con-note-convert-char-apply-btn" class="board-split-char-btn board-split-char-btn-pri" data-i18n="conConvertCharApply" disabled>Convert</button>
+        </div>
       </div>
     </div>
 

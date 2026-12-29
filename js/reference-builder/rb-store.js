@@ -1,16 +1,58 @@
 /**
  * js/reference-builder/rb-store.js
  * Persistence, search indexing, and data model for Reference Builder.
- * Stores index.json + manuals/<id>.json in user/references/ via electron-bridge.js,
- * with localStorage fallback for standalone browser mode.
+ * Stores index.js + manuals/<id>.js in user/references/ via electron-bridge.js
+ * (with legacy .json read fallback), and localStorage fallback for browser mode.
  */
 (function (root) {
   'use strict';
 
-  var INDEX_FILE = 'index.json';
+  var INDEX_FILE = 'index.js';
+  var LEGACY_INDEX_FILE = 'index.json';
+  var INDEX_VAR_NAME = 'customReferenceIndex';
+  var MANUAL_VAR_NAME = 'customReferenceBank';
   var LS_INDEX_KEY = 'cmt_references_index_v1';
   var LS_MANUAL_PREFIX = 'cmt_reference_manual_';
   var LS_MEDIA_PREFIX = 'cmt_reference_media_';
+
+  function _parseJsOrJson(rawText) {
+    var txt = String(rawText || '').replace(/^\uFEFF/, '').trim();
+    if (!txt) return null;
+    try {
+      return JSON.parse(txt);
+    } catch (_) {}
+    var firstObj = txt.indexOf('{');
+    var firstArr = txt.indexOf('[');
+    var start = -1;
+    var end = -1;
+    if (firstObj !== -1 && (firstArr === -1 || firstObj < firstArr)) {
+      start = firstObj;
+      end = txt.lastIndexOf('}');
+    } else if (firstArr !== -1) {
+      start = firstArr;
+      end = txt.lastIndexOf(']');
+    }
+    if (start !== -1 && end > start) {
+      try {
+        return JSON.parse(txt.slice(start, end + 1));
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  function _buildJsContent(varName, data) {
+    var iso = new Date().toISOString();
+    return '// ' + varName + '\n// lastModified: ' + iso + '\nconst ' + varName + ' = ' + JSON.stringify(data, null, 2) + ';\n';
+  }
+
+  async function _deleteTargetFile(target, relPath) {
+    if (!_isElectron()) return;
+    try {
+      if (window.electronApi && typeof window.electronApi.deleteByPath === 'function') {
+        await window.electronApi.deleteByPath({ target: target, relativePath: relPath });
+      }
+    } catch (_) {}
+  }
 
   function uuid() {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -26,7 +68,7 @@
     ));
   }
 
-  async function _readTargetJson(target, relPath) {
+  async function _readTargetData(target, relPath) {
     if (_isElectron()) {
       try {
         var res = null;
@@ -36,22 +78,23 @@
           res = await window.electronApi.readByPath({ target: target, relativePath: relPath });
         }
         var txt = typeof res === 'string' ? res : (res && res.content);
-        if (txt) return JSON.parse(txt);
+        if (txt) return _parseJsOrJson(txt);
       } catch (_) {}
     }
     return null;
   }
 
-  async function _saveTargetJson(target, relPath, data) {
+  async function _saveTargetJs(target, relPath, varName, data) {
+    var content = _buildJsContent(varName, data);
     if (_isElectron()) {
-      if (window.Desktop && typeof window.Desktop.saveJson === 'function') {
-        return await window.Desktop.saveJson(target, relPath, data);
+      if (window.Desktop && typeof window.Desktop.saveText === 'function') {
+        return await window.Desktop.saveText(target, relPath, content);
       }
       if (window.electronApi && typeof window.electronApi.saveByPath === 'function') {
         return await window.electronApi.saveByPath({
           target: target,
           relativePath: relPath,
-          content: JSON.stringify(data, null, 2)
+          content: content
         });
       }
     }
@@ -98,7 +141,8 @@
   }
 
   async function loadIndex() {
-    var idx = await _readTargetJson('references', INDEX_FILE);
+    var idx = await _readTargetData('references', INDEX_FILE);
+    if (!idx) idx = await _readTargetData('references', LEGACY_INDEX_FILE);
     if (!idx && typeof localStorage !== 'undefined') {
       try {
         var raw = localStorage.getItem(LS_INDEX_KEY);
@@ -142,7 +186,8 @@
         localStorage.setItem(LS_INDEX_KEY, JSON.stringify(payload));
       } catch (_) {}
     }
-    await _saveTargetJson('references', INDEX_FILE, payload);
+    await _saveTargetJs('references', INDEX_FILE, INDEX_VAR_NAME, payload);
+    await _deleteTargetFile('references', LEGACY_INDEX_FILE);
     return payload;
   }
 
@@ -223,7 +268,8 @@
 
   async function loadManual(manualId) {
     if (!manualId) return null;
-    var manual = await _readTargetJson('references', 'manuals/' + manualId + '.json');
+    var manual = await _readTargetData('references', 'manuals/' + manualId + '.js');
+    if (!manual) manual = await _readTargetData('references', 'manuals/' + manualId + '.json');
     if (!manual && typeof localStorage !== 'undefined') {
       try {
         var raw = localStorage.getItem(LS_MANUAL_PREFIX + manualId);
@@ -242,7 +288,8 @@
         localStorage.setItem(LS_MANUAL_PREFIX + manual.id, JSON.stringify(manual));
       } catch (_) {}
     }
-    await _saveTargetJson('references', 'manuals/' + manual.id + '.json', manual);
+    await _saveTargetJs('references', 'manuals/' + manual.id + '.js', MANUAL_VAR_NAME, manual);
+    await _deleteTargetFile('references', 'manuals/' + manual.id + '.json');
 
     var idx = indexObj || await loadIndex();
     var summary = summarizeManual(manual);
@@ -262,11 +309,8 @@
     if (typeof localStorage !== 'undefined') {
       try { localStorage.removeItem(LS_MANUAL_PREFIX + manualId); } catch (_) {}
     }
-    if (_isElectron() && window.electronApi && typeof window.electronApi.deleteByPath === 'function') {
-      try {
-        await window.electronApi.deleteByPath({ target: 'references', relativePath: 'manuals/' + manualId + '.json' });
-      } catch (_) {}
-    }
+    await _deleteTargetFile('references', 'manuals/' + manualId + '.js');
+    await _deleteTargetFile('references', 'manuals/' + manualId + '.json');
     return await saveIndex(idx);
   }
 
@@ -317,7 +361,8 @@
       title: 'Saved Units Database',
       units: Array.isArray(savedUnits) ? savedUnits : []
     };
-    await _saveTargetJson('references', 'manuals/saved-units-bank.json', payload);
+    await _saveTargetJs('references', 'manuals/saved-units-bank.js', MANUAL_VAR_NAME, payload);
+    await _deleteTargetFile('references', 'manuals/saved-units-bank.json');
   }
 
   async function saveUnitToDatabase(unit, manual, indexObj) {

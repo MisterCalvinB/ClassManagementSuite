@@ -2127,7 +2127,7 @@
           // 1. In Electron, discover any user-created files in the target directory
           if (isEl && typeof Desktop.listFiles === 'function') {
             try {
-              const listRes = await Desktop.listFiles(cfg.target, { extensions: ['.js', '.json'] });
+              const listRes = await Desktop.listFiles(cfg.target, { extensions: ['.js'] });
               const fileList = listRes?.files || (Array.isArray(listRes) ? listRes : []);
               fileList.forEach(f => {
                 const name = typeof f === 'string' ? f : f.filename;

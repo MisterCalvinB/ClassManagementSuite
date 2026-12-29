@@ -706,6 +706,22 @@
       return { ok: true, aborted: false, issuesByWord: {}, flaggedCount: 0 };
     }
 
+    if (typeof root.SlmService.ensureReady === 'function') {
+      var ready = await root.SlmService.ensureReady({
+        modelId: opts.modelId || undefined,
+        promptDownloadIfMissing: opts.promptDownloadIfMissing !== undefined ? Boolean(opts.promptDownloadIfMissing) : true
+      });
+      if (!ready || !ready.ok) {
+        return {
+          ok: false,
+          aborted: Boolean(ready && ready.cancelled),
+          issuesByWord: {},
+          flaggedCount: 0,
+          error: (ready && ready.error) || tr('docWbAiErrNoModel', 'No local AI model is ready.')
+        };
+      }
+    }
+
     var langName = LANG_NAMES[String(opts.sourceLanguage || 'en').toLowerCase()] || 'English';
     var batchSize = Math.max(8, Math.min(25, Number(opts.batchSize) || 16));
     var batches = [];
@@ -729,6 +745,15 @@
     for (var b = 0; b < batches.length; b++) {
       if (opts.signal && opts.signal.aborted) {
         return { ok: true, aborted: true, issuesByWord: issuesByWord, flaggedCount: flaggedCount };
+      }
+      if (typeof opts.onBatchProgress === 'function') {
+        opts.onBatchProgress({
+          batchIndex: b + 1,
+          totalBatches: batches.length,
+          evaluated: evaluatedCount,
+          total: list.length,
+          matched: flaggedCount
+        });
       }
       var chunk = batches[b];
       var byLower = {};
@@ -760,8 +785,18 @@
         return { ok: true, aborted: true, issuesByWord: issuesByWord, flaggedCount: flaggedCount };
       }
 
+      if (!res || !res.ok) {
+        return {
+          ok: false,
+          aborted: false,
+          issuesByWord: issuesByWord,
+          flaggedCount: flaggedCount,
+          error: (res && res.error) || tr('docWbAiErrFailed', 'AI analysis failed.')
+        };
+      }
+
       evaluatedCount += chunk.length;
-      var rawData = (res && res.ok) ? res.data : null;
+      var rawData = res.data || null;
       var rawIssues = [];
       if (Array.isArray(rawData)) {
         rawIssues = rawData;

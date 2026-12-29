@@ -232,7 +232,7 @@
 
       // 1. Desktop customCompetences / customDescriptors
       if (typeof window !== 'undefined' && window.Desktop && typeof window.Desktop.listFiles === 'function') {
-        const safeList = (target) => window.Desktop.listFiles(target, { extensions: ['.js', '.json'] }).catch(() => null);
+        const safeList = (target) => window.Desktop.listFiles(target, { extensions: ['.js'] }).catch(() => null);
         const safeRead = (target, fn) => window.Desktop.readText(target, fn).catch(() => null);
 
         const [compListRes, descListRes, rootCompRes, rootDescRes] = await Promise.all([
@@ -314,7 +314,8 @@
       let rawContent = null;
       if (typeof window !== 'undefined' && window.Desktop && typeof window.Desktop.readText === 'function') {
         try {
-          let r = await window.Desktop.readText('customCompetences', 'competence-links.json');
+          let r = await window.Desktop.readText('user', 'competence-links.js');
+          if (!r || !r.ok) r = await window.Desktop.readText('customCompetences', 'competence-links.json');
           if (!r || !r.ok) r = await window.Desktop.readText('user', 'competence-links.json');
           if (r && r.ok && r.content) rawContent = r.content;
         } catch (_) {}
@@ -328,11 +329,25 @@
       let parsedLinks = [];
       if (rawContent) {
         try {
-          const parsed = JSON.parse(rawContent);
+          const cleaned = String(rawContent).replace(/^\uFEFF/, '').trim();
+          let parsed = null;
+          try {
+            parsed = JSON.parse(cleaned);
+          } catch (_) {
+            const firstObj = cleaned.indexOf('{');
+            const firstArr = cleaned.indexOf('[');
+            let s = -1, e = -1;
+            if (firstObj !== -1 && (firstArr === -1 || firstObj < firstArr)) {
+              s = firstObj; e = cleaned.lastIndexOf('}');
+            } else if (firstArr !== -1) {
+              s = firstArr; e = cleaned.lastIndexOf(']');
+            }
+            if (s !== -1 && e > s) parsed = JSON.parse(cleaned.slice(s, e + 1));
+          }
           if (Array.isArray(parsed)) parsedLinks = parsed;
           else if (parsed && Array.isArray(parsed.links)) parsedLinks = parsed.links;
         } catch (err) {
-          console.warn('Failed to parse competence-links.json:', err);
+          console.warn('Failed to parse competence-links:', err);
         }
       }
 
@@ -371,20 +386,22 @@
 
   async function saveCompetenceLinks(links) {
     _cachedLinks = Array.isArray(links) ? links : [];
-    const payload = JSON.stringify({ version: 1, updated: new Date().toISOString(), links: _cachedLinks }, null, 2);
+    const dataObj = { version: 1, updated: new Date().toISOString(), links: _cachedLinks };
+    const payload = JSON.stringify(dataObj, null, 2);
+    const jsContent = `// competenceLinks\n// lastModified: ${dataObj.updated}\nconst competenceLinks = ${payload};\n`;
     let saved = false;
 
     if (typeof window !== 'undefined' && window.Desktop && typeof window.Desktop.saveText === 'function') {
       try {
-        const res = await window.Desktop.saveText('customCompetences', 'competence-links.json', payload);
-        if (res && res.ok) saved = true;
+        const res = await window.Desktop.saveText('user', 'competence-links.js', jsContent);
+        if (res && res.ok) {
+          saved = true;
+          if (typeof window.Desktop.deleteFile === 'function') {
+            window.Desktop.deleteFile('customCompetences', 'competence-links.json').catch(() => {});
+            window.Desktop.deleteFile('user', 'competence-links.json').catch(() => {});
+          }
+        }
       } catch (_) {}
-      if (!saved) {
-        try {
-          const res2 = await window.Desktop.saveText('user', 'competence-links.json', payload);
-          if (res2 && res2.ok) saved = true;
-        } catch (_) {}
-      }
     }
     if (typeof localStorage !== 'undefined') {
       try {

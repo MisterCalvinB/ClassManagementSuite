@@ -160,8 +160,10 @@
           if (Array.isArray(res.models)) {
             models = res.models.filter(function (m) {
               if (!m || !m.id) return false;
-              // Include installed models; if flag is absent assume listed means selectable
-              return m.installed === undefined ? true : Boolean(m.installed);
+              // Include installed models; check SlmService's isInstalled flag first
+              if (m.isInstalled !== undefined) return Boolean(m.isInstalled);
+              if (m.installed !== undefined) return Boolean(m.installed);
+              return true;
             });
           }
         }

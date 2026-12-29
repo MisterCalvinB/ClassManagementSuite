@@ -10,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const { Worker } = require('worker_threads');
 
-const BANK_EXTENSIONS = new Set(['.js', '.json']);
+const BANK_EXTENSIONS = new Set(['.js']);
 
 function createDictionaryService(options) {
   const getBankDirs = options.getBankDirs;

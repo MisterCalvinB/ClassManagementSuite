@@ -55,6 +55,16 @@
     return Boolean(isModelLoading && activeModelId === modelId);
   }
 
+  function _pickActiveRunningModelId(excludeModelId) {
+    var list = _getLoadedModels().filter(function (m) {
+      return m && m.modelId && m.modelId !== excludeModelId && (m.isReady || m.isLoading || m.activeGenerations > 0);
+    });
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].isReady) return list[i].modelId;
+    }
+    return list.length ? list[0].modelId : '';
+  }
+
   function _getLoadedModels() {
     return Object.keys(loadedModelsMap).map(function (k) { return Object.assign({}, loadedModelsMap[k]); });
   }
@@ -591,6 +601,18 @@
       return { ok: false, error: 'no-model-installed' };
     }
 
+    if (options.modelId) {
+      var reqModelObj = installed.find(function (m) { return m.id === options.modelId; });
+      if (!reqModelObj) {
+        return { ok: false, error: 'Selected AI model is not installed: ' + options.modelId };
+      }
+      return {
+        ok: true,
+        modelId: reqModelObj.id,
+        basePath: reqModelObj.basePath || listRes.userModelsDir || activeModelBasePath
+      };
+    }
+
     var activeObj = installed.find(function (m) { return m.id === activeModelId; }) || installed[0];
     activeModelId = activeObj.id;
     activeModelBasePath = activeObj.basePath || listRes.userModelsDir || activeModelBasePath;
@@ -602,6 +624,65 @@
     };
   }
 
+  function _isWarmupTransientError(errMsg) {
+    if (!errMsg) return false;
+    return /not ready|not loaded|warm\s*up|failed to warm|not initialized|still loading|econnrefused|fetch failed|server.*(not running|exited|closed|unavailable)|tokenizer failed to initialize|host window is unavailable/i.test(String(errMsg));
+  }
+
+  function _clearLocalReadyState(targetModelId) {
+    if (targetModelId && loadedModelsMap[targetModelId]) {
+      loadedModelsMap[targetModelId].isReady = false;
+    }
+    if (!targetModelId || targetModelId === activeModelId) {
+      isModelReady = false;
+    }
+  }
+
+  function _dispatchGenerateAttempt(w, targetModelId, requestId, options, onTokenTracked) {
+    return new Promise(function (resolve, reject) {
+      pendingRequests[requestId] = {
+        resolve: resolve,
+        reject: reject,
+        onToken: function (delta, partialText, meta) {
+          if (typeof onTokenTracked === 'function') onTokenTracked(delta, partialText, meta);
+          if (typeof options.onToken === 'function') options.onToken(delta, partialText, meta);
+        }
+      };
+
+      if (options.signal && typeof options.signal.addEventListener === 'function') {
+        if (options.signal.aborted) {
+          delete pendingRequests[requestId];
+          resolve({ ok: false, aborted: true, error: 'Aborted' });
+          return;
+        }
+        options.signal.addEventListener('abort', function () {
+          abort(requestId);
+        }, { once: true });
+      }
+
+      w.postMessage({
+        type: 'generate',
+        requestId: requestId,
+        modelId: targetModelId,
+        basePath: activeModelBasePath,
+        modelMeta: modelMetaMap[targetModelId] || null,
+        messages: options.messages || null,
+        systemPrompt: options.systemPrompt || '',
+        userPrompt: options.userPrompt || options.prompt || '',
+        maxNewTokens: options.maxNewTokens || 384,
+        temperature: typeof options.temperature === 'number' ? options.temperature : 0.35,
+        doSample: options.doSample,
+        topK: options.topK || 40,
+        repetitionPenalty: options.repetitionPenalty || 1.1,
+        enableThinking: Boolean(options.enableThinking),
+        assistantPrefix: options.assistantPrefix || '',
+        stopOnJsonComplete: Boolean(options.stopOnJsonComplete),
+        stopSequences: Array.isArray(options.stopSequences) ? options.stopSequences : null,
+        jsonSchema: (options.jsonSchema && typeof options.jsonSchema === 'object') ? options.jsonSchema : null
+      });
+    });
+  }
+
   /**
    * Stream or generate text with the active SLM.
    * Returns a Promise augmented with `.requestId` and `.abort()`.
@@ -609,9 +690,11 @@
   function generateText(options) {
     options = options || {};
     var requestId = 'slm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+    var abortedByCaller = false;
 
     var promise = (async function () {
       var ready = await ensureReady({
+        modelId: options.modelId || undefined,
         promptDownloadIfMissing: options.promptDownloadIfMissing !== false
       });
       if (!ready || !ready.ok) {
@@ -634,6 +717,9 @@
             error: (wuRes && wuRes.error) || 'SLM model failed to warm up'
           };
         }
+        if (wuRes.modelId && wuRes.modelId !== targetModelId) {
+          targetModelId = wuRes.modelId;
+        }
       }
 
       var w = initWorker();
@@ -641,51 +727,41 @@
         return { ok: false, error: 'Could not initialize SLM Web Worker' };
       }
 
+      var tokensReceived = 0;
+      var trackToken = function () { tokensReceived++; };
+
       _notifyStatus({ state: 'generating', modelId: targetModelId || activeModelId, requestId: requestId });
 
-      return new Promise(function (resolve, reject) {
-        pendingRequests[requestId] = {
-          resolve: resolve,
-          reject: reject,
-          onToken: options.onToken || null
-        };
-
-        if (options.signal && typeof options.signal.addEventListener === 'function') {
-          if (options.signal.aborted) {
-            delete pendingRequests[requestId];
-            resolve({ ok: false, aborted: true, error: 'Aborted' });
-            return;
-          }
-          options.signal.addEventListener('abort', function () {
-            abort(requestId);
-          }, { once: true });
+      try {
+        var firstRes = await _dispatchGenerateAttempt(w, targetModelId, requestId, options, trackToken);
+        return firstRes;
+      } catch (firstErr) {
+        var firstMsg = (firstErr && firstErr.message) ? firstErr.message : String(firstErr || '');
+        var isAborted = abortedByCaller || Boolean(options.signal && options.signal.aborted);
+        if (isAborted || tokensReceived > 0 || !_isWarmupTransientError(firstMsg)) {
+          throw firstErr;
         }
-
-        w.postMessage({
-          type: 'generate',
-          requestId: requestId,
-          modelId: targetModelId,
-          basePath: activeModelBasePath,
-          modelMeta: modelMetaMap[targetModelId] || null,
-          messages: options.messages || null,
-          systemPrompt: options.systemPrompt || '',
-          userPrompt: options.userPrompt || options.prompt || '',
-          maxNewTokens: options.maxNewTokens || 384,
-          temperature: typeof options.temperature === 'number' ? options.temperature : 0.35,
-          doSample: options.doSample,
-          topK: options.topK || 40,
-          repetitionPenalty: options.repetitionPenalty || 1.1,
-          enableThinking: Boolean(options.enableThinking),
-          assistantPrefix: options.assistantPrefix || '',
-          stopOnJsonComplete: Boolean(options.stopOnJsonComplete),
-          stopSequences: Array.isArray(options.stopSequences) ? options.stopSequences : null,
-          jsonSchema: (options.jsonSchema && typeof options.jsonSchema === 'object') ? options.jsonSchema : null
+        // Guard against cold/stale model state: force a single re-warmup and retry once.
+        _clearLocalReadyState(targetModelId);
+        _notifyStatus({ state: 'loading', modelId: targetModelId || activeModelId, message: 'Warming up AI model…' });
+        var retryWarm = await warmUp(targetModelId, {
+          force: true,
+          skipConcurrentPrompt: true
         });
-      });
+        if (!retryWarm || !retryWarm.ok) {
+          throw new Error((retryWarm && retryWarm.error) || firstMsg || 'SLM model failed to warm up');
+        }
+        if (abortedByCaller || Boolean(options.signal && options.signal.aborted)) {
+          return { ok: false, aborted: true, error: 'Aborted' };
+        }
+        _notifyStatus({ state: 'generating', modelId: targetModelId || activeModelId, requestId: requestId });
+        return await _dispatchGenerateAttempt(w, targetModelId, requestId, options, trackToken);
+      }
     })();
 
     promise.requestId = requestId;
     promise.abort = function () {
+      abortedByCaller = true;
       abort(requestId);
     };
     return promise;
@@ -1100,17 +1176,33 @@
 
   var _warmUpPromises = {}; // modelId -> Promise
 
-  function _waitForModelReadyEvent(targetId, timeoutMs) {
-    return new Promise(function (resolve) {
-      if (_isModelReadyById(targetId)) {
+  function _createModelReadyWaiter(targetId, timeoutMs, force) {
+    var settled = false;
+    var unsub = null;
+    var timer = null;
+    var resolveFn = null;
+
+    function cleanup() {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      if (typeof unsub === 'function') {
+        unsub();
+        unsub = null;
+      }
+    }
+
+    var promise = new Promise(function (resolve) {
+      resolveFn = resolve;
+      if (!force && _isModelReadyById(targetId)) {
+        settled = true;
         return resolve({ ok: true, modelId: targetId || activeModelId });
       }
-      var settled = false;
-      var unsub = null;
-      var timer = setTimeout(function () {
+      timer = setTimeout(function () {
         if (settled) return;
         settled = true;
-        if (typeof unsub === 'function') unsub();
+        cleanup();
         var okNow = _isModelReadyById(targetId);
         resolve({ ok: okNow, modelId: targetId || activeModelId, error: okNow ? '' : 'Model warmup timed out' });
       }, timeoutMs || 120000);
@@ -1118,27 +1210,40 @@
         if (settled || !st) return;
         if (st.state === 'ready' && (!targetId || !st.modelId || st.modelId === targetId)) {
           settled = true;
-          clearTimeout(timer);
-          if (typeof unsub === 'function') unsub();
+          cleanup();
           resolve({ ok: true, modelId: st.modelId || targetId || activeModelId });
         } else if (st.state === 'error' && (!targetId || !st.modelId || st.modelId === targetId)) {
           settled = true;
-          clearTimeout(timer);
-          if (typeof unsub === 'function') unsub();
+          cleanup();
           resolve({ ok: false, error: st.error || 'Model failed to load' });
         }
       });
     });
+
+    return {
+      promise: promise,
+      cancel: function () {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (resolveFn) resolveFn({ ok: false, aborted: true, error: 'Cancelled' });
+      }
+    };
+  }
+
+  function _waitForModelReadyEvent(targetId, timeoutMs) {
+    return _createModelReadyWaiter(targetId, timeoutMs).promise;
   }
 
   async function warmUp(modelId, options) {
     options = options || {};
+    var force = Boolean(options.force);
     var reqId = modelId || activeModelId || '';
-    if (_isModelReadyById(reqId) && !options.unloadOthers) {
+    if (!force && _isModelReadyById(reqId) && !options.unloadOthers) {
       return { ok: true, modelId: reqId || activeModelId };
     }
     var promiseKey = reqId || '__default__';
-    if (_warmUpPromises[promiseKey]) {
+    if (!force && _warmUpPromises[promiseKey]) {
       return _warmUpPromises[promiseKey];
     }
     var p = (async function () {
@@ -1148,6 +1253,9 @@
           return { ok: false, error: (ready && ready.error) || 'No AI model installed' };
         }
         var targetId = modelId || ready.modelId || activeModelId;
+        if (force) {
+          _clearLocalReadyState(targetId);
+        }
         if (!modelMetaMap[targetId]) {
           try { await listAvailableModels(); } catch (_) {}
         }
@@ -1155,17 +1263,33 @@
         var unloadOthers = Boolean(options.unloadOthers);
         if (!unloadOthers) {
           var choice = await _checkConcurrentModelPrompt(targetId, options);
-          if (choice === 'cancel') {
+          var choiceAction = (choice && typeof choice === 'object') ? choice.action : choice;
+          var chosenActiveId = (choice && typeof choice === 'object' && choice.modelId) ? choice.modelId : '';
+          if (choiceAction === 'cancel') {
             return { ok: false, aborted: true, error: 'Cancelled by user' };
           }
-          if (choice === 'replace') {
+          if (choiceAction === 'use-active') {
+            var useId = chosenActiveId || _pickActiveRunningModelId(targetId);
+            if (useId) {
+              if (_isModelReadyById(useId)) {
+                return { ok: true, modelId: useId, usedActiveModel: true };
+              }
+              var activeWaiter = _createModelReadyWaiter(useId, 120000, false);
+              var activeReadyRes = await activeWaiter.promise;
+              if (activeReadyRes && activeReadyRes.ok) {
+                return { ok: true, modelId: useId, usedActiveModel: true };
+              }
+              return activeReadyRes || { ok: false, error: 'Active model failed to become ready' };
+            }
+          }
+          if (choiceAction === 'replace') {
             unloadOthers = true;
           }
         }
 
         if (_useElectronHost() && typeof global.Desktop.slmHostWarmUp === 'function') {
           _ensureElectronHostSync();
-          var waitEvPromise = _isModelLoadingById(targetId) ? _waitForModelReadyEvent(targetId, 120000) : null;
+          var readyWaiter = _createModelReadyWaiter(targetId, 120000, force);
           var hostRes = await global.Desktop.slmHostWarmUp({
             modelId: targetId,
             basePath: activeModelBasePath,
@@ -1173,12 +1297,14 @@
             unloadOthers: unloadOthers
           });
           if (!hostRes || hostRes.ok === false) {
+            readyWaiter.cancel();
             return { ok: false, error: (hostRes && hostRes.error) || 'Failed to warm up model' };
           }
           if (Array.isArray(hostRes.loadedModels)) {
             _syncLoadedModels(hostRes.loadedModels);
           }
-          if (hostRes.alreadyReady) {
+          if (hostRes.alreadyReady && !hostRes.alreadyLoading) {
+            readyWaiter.cancel();
             if (targetId === activeModelId) {
               isModelReady = true;
               isModelLoading = false;
@@ -1186,17 +1312,15 @@
             _notifyStatus({ state: 'ready', modelId: targetId });
             return { ok: true, modelId: targetId };
           }
-          if (hostRes.alreadyLoading && waitEvPromise) {
-            return await waitEvPromise;
+          if (hostRes.alreadyLoading || !_isModelReadyById(targetId) || force) {
+            return await readyWaiter.promise;
           }
-          if (!_isModelReadyById(targetId)) {
-            return await _waitForModelReadyEvent(targetId, 120000);
-          }
+          readyWaiter.cancel();
           return { ok: true, modelId: targetId };
         }
         var w = initWorker();
         if (!w) return { ok: false, error: 'Could not initialize SLM Web Worker' };
-        var workerWait = _waitForModelReadyEvent(targetId, 120000);
+        var workerWait = _createModelReadyWaiter(targetId, 120000, force).promise;
         w.postMessage({
           type: 'init',
           modelId: targetId,

@@ -949,7 +949,7 @@
 
       _lastAnswerText = '';
       _startTimer();
-      var alreadyReady = Boolean(global.SlmService.isReady && global.SlmService.isReady());
+      var alreadyReady = Boolean(global.SlmService.isReady && global.SlmService.isReady()) && !(global.SlmService.isLoading && global.SlmService.isLoading());
       _setGenerating(true, alreadyReady ? _t('slmStatusGenerating', 'Generating…') : _t('slmStatusWarmingUp', 'Warming up AI model…'));
       _clamp();
 

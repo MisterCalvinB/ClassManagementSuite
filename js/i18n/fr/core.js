@@ -651,6 +651,8 @@
   "slmConcurrentRiskSpeed": "Vitesse de génération plus lente : les deux modèles partagent les ressources CPU et GPU.",
   "slmConcurrentRiskOom": "Sur les ordinateurs portables avec peu de mémoire, charger deux grands modèles peut provoquer une erreur de mémoire insuffisante.",
   "slmConcurrentRememberSession": "Ne plus demander pour cette session",
+  "slmConcurrentUseActiveBtn": "Utiliser le modèle actif",
+  "slmConcurrentUseThisBtn": "Utiliser",
   "slmConcurrentReplaceBtn": "Décharger l'autre et basculer",
   "slmConcurrentRunBothBtn": "Exécuter les deux modèles",
   "slmConcurrentFallbackConfirm": "Un autre modèle IA local est déjà actif. Exécuter les deux en même temps ? Cela augmente l'utilisation de la RAM/VRAM et peut ralentir la génération.",

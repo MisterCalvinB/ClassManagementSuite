@@ -457,9 +457,6 @@
       if (typeof window.conRenderNodeLabel === 'function') window.conRenderNodeLabel(targetNode);
       if (typeof window.conRedrawEdges === 'function') window.conRedrawEdges();
     }
-    if (noteId && extraOpts && extraOpts.translationLink && window.BoardDynamicTranslate && typeof window.BoardDynamicTranslate.attachLink === 'function') {
-      window.BoardDynamicTranslate.attachLink(noteId, extraOpts.translationLink);
-    }
     if (typeof window.conMarkBoardDirty === 'function') window.conMarkBoardDirty();
     if (!window._conMirrorFrozen && typeof window._conMirrorBroadcast === 'function') {
       window._conMirrorBroadcast({ bumpRevision: true, forceRender: true });

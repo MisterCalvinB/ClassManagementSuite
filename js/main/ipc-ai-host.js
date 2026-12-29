@@ -703,7 +703,7 @@ function registerAiHostIpc(ctx) {
 
   ipcMain.handle('slm:set-session-concurrent-choice', async (_event, request = {}) => {
     const raw = (request && typeof request.choice === 'string') ? request.choice.trim() : '';
-    if (raw === 'concurrent' || raw === 'replace' || raw === '') {
+    if (raw === 'concurrent' || raw === 'replace' || raw === 'use-active' || raw === '') {
       sessionConcurrentChoice = raw;
       return { ok: true, choice: sessionConcurrentChoice };
     }

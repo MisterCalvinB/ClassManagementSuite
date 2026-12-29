@@ -743,6 +743,8 @@
   "slmConcurrentRiskSpeed": "Velocità di generazione più lenta: entrambi i modelli condividono CPU e GPU.",
   "slmConcurrentRiskOom": "Sui portatili con memoria limitata, caricare due modelli grandi può causare un errore di memoria insufficiente.",
   "slmConcurrentRememberSession": "Non chiedere più per questa sessione",
+  "slmConcurrentUseActiveBtn": "Usa modello attivo",
+  "slmConcurrentUseThisBtn": "Usa",
   "slmConcurrentReplaceBtn": "Scarica l'altro e cambia",
   "slmConcurrentRunBothBtn": "Esegui entrambi i modelli",
   "slmConcurrentFallbackConfirm": "Un altro modello IA locale è già attivo. Eseguire entrambi contemporaneamente? Questo aumenta l'uso di RAM/VRAM e può rallentare la generazione.",

@@ -3271,7 +3271,9 @@
       clearTimeout(_awFileSaveTimer);
       _awFileSaveTimer = setTimeout(async () => {
         try {
-          await Desktop.saveJson('customWordbanks', 'custom-words-backup.json', awGetCustomWords());
+          const awContent = `// customWordsBackup\n// lastModified: ${new Date().toISOString()}\nconst customWordsBackup = ${JSON.stringify(awGetCustomWords(), null, 2)};\n`;
+          await Desktop.saveText('user', 'custom-words-backup.js', awContent);
+          if (typeof Desktop.deleteFile === 'function') Desktop.deleteFile('customWordbanks', 'custom-words-backup.json').catch(() => {});
         } catch (e) { }
       }, 400);
     }
@@ -4323,7 +4325,10 @@
     function mdbSaveDeleted(set) {
       try { localStorage.setItem(MDB_DELETED_KEY, JSON.stringify([...set])); } catch { }
       if (window.Desktop && Desktop.isElectron()) {
-        Desktop.saveJson('customWordbanks', 'deleted-words-backup.json', [...set]).catch(() => { });
+        const delContent = `// deletedWordsBackup\n// lastModified: ${new Date().toISOString()}\nconst deletedWordsBackup = ${JSON.stringify([...set], null, 2)};\n`;
+        Desktop.saveText('user', 'deleted-words-backup.js', delContent).then(() => {
+          if (typeof Desktop.deleteFile === 'function') Desktop.deleteFile('customWordbanks', 'deleted-words-backup.json').catch(() => {});
+        }).catch(() => { });
       }
     }
 

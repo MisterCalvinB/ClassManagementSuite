@@ -8,6 +8,7 @@
   "deLookupInDict": "Im Wörterbuch nachschlagen",
   "deLookupInDictHint": "Ausgewähltes Wort in Wortschatzdatenbanken nachschlagen (Strg+Umschalt+D)",
   "deAiStudioMenu": "KI-Studio…",
+  "deAiAskTitle": "KI fragen",
   "deAiPillBtn": "KI-Studio",
   "deAiToolbarBtnTitle": "KI-Studio öffnen (Strg+Umschalt+A)",
   "deAiInsertBtn": "Einfügen",

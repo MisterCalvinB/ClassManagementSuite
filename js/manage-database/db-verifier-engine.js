@@ -598,8 +598,7 @@
         title: 'Verify Database — AI Check',
         status: 'Preparing local AI...',
         meta: batchTargets.length + ' words',
-        indeterminate: false,
-        percent: 0,
+        indeterminate: true,
         onCancel: function () {
           if (ac) ac.abort();
           if (root.SlmService && typeof root.SlmService.abort === 'function') {
@@ -612,6 +611,22 @@
     const selectedModelId = (opts && opts.modelId)
       || (root.MdbAiPrefs && typeof root.MdbAiPrefs.getModel === 'function' ? root.MdbAiPrefs.getModel('check') : '')
       || '';
+    let unsubSlmStatus = null;
+    if (root.SlmService && typeof root.SlmService.onStatusChange === 'function') {
+      unsubSlmStatus = root.SlmService.onStatusChange(function (st) {
+        if (!st || typeof aiPop.updateProgressPopover !== 'function') return;
+        if (st.state === 'loading') {
+          const pct = typeof st.progress === 'number' ? Math.round(st.progress) : null;
+          aiPop.updateProgressPopover({
+            status: 'Loading local AI model...' + (pct !== null ? (' ' + pct + '%') : ''),
+            indeterminate: pct === null,
+            percent: pct !== null ? pct : undefined
+          });
+        } else if (st.state === 'error' && st.error) {
+          aiPop.updateProgressPopover({ status: st.error });
+        }
+      });
+    }
     try {
       const aiRes = await root.DocumentWordbankAi.checkWordsSpelling(batchTargets, {
         modelId: selectedModelId || undefined,
@@ -658,6 +673,8 @@
         aiPop.finishProgressPopover({ isError: true, status: errMsg });
       }
       return { ok: false, error: errMsg };
+    } finally {
+      if (typeof unsubSlmStatus === 'function') unsubSlmStatus();
     }
   }
 
@@ -713,8 +730,7 @@
         title: 'AI Semantic Audit',
         status: 'Preparing local AI...',
         meta: batchTargets.length + ' words',
-        indeterminate: false,
-        percent: 0,
+        indeterminate: true,
         onCancel: function () {
           if (ac) ac.abort();
           if (root.SlmService && typeof root.SlmService.abort === 'function') {
@@ -727,6 +743,22 @@
     const selectedModelId = (opts && opts.modelId)
       || (root.MdbAiPrefs && typeof root.MdbAiPrefs.getModel === 'function' ? root.MdbAiPrefs.getModel('check') : '')
       || '';
+    let unsubSlmStatus = null;
+    if (root.SlmService && typeof root.SlmService.onStatusChange === 'function') {
+      unsubSlmStatus = root.SlmService.onStatusChange(function (st) {
+        if (!st || typeof aiPop.updateProgressPopover !== 'function') return;
+        if (st.state === 'loading') {
+          const pct = typeof st.progress === 'number' ? Math.round(st.progress) : null;
+          aiPop.updateProgressPopover({
+            status: 'Loading local AI model...' + (pct !== null ? (' ' + pct + '%') : ''),
+            indeterminate: pct === null,
+            percent: pct !== null ? pct : undefined
+          });
+        } else if (st.state === 'error' && st.error) {
+          aiPop.updateProgressPopover({ status: st.error });
+        }
+      });
+    }
 
     try {
       const auditRes = await auditEngine.auditWordbankTargets(batchTargets, {
@@ -782,6 +814,8 @@
         aiPop.finishProgressPopover({ isError: true, status: errMsg });
       }
       return { ok: false, error: errMsg };
+    } finally {
+      if (typeof unsubSlmStatus === 'function') unsubSlmStatus();
     }
   }
 

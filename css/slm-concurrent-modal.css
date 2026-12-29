@@ -230,6 +230,33 @@
   transform: translate(1px, 1px);
 }
 
+.slm-cc-btn-active {
+  background: #d8e5f5;
+  color: #1f2e40;
+}
+
+.slm-cc-btn-row-use {
+  padding: 2px 8px;
+  font-family: inherit;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #1f2e40;
+  background: #d8e5f5;
+  border: 1.5px solid #333333;
+  border-radius: 4px;
+  box-shadow: 2px 2px 0 #555555;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.slm-cc-btn-row-use:hover {
+  transform: translate(-1px, -1px);
+}
+
+.slm-cc-btn-row-use:active {
+  transform: translate(1px, 1px);
+}
+
 .slm-cc-btn-replace {
   background: #f5e9bd;
 }

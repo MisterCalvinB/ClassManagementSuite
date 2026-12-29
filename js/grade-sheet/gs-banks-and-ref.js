@@ -56,10 +56,10 @@
         // 3. Custom competence files in user/custom-data/competences/
         try {
           if (typeof Desktop.listFiles === 'function') {
-            let filesRes = await Desktop.listFiles('customCompetences', { extensions: ['.js', '.json'] });
+            let filesRes = await Desktop.listFiles('customCompetences', { extensions: ['.js'] });
             let flist = Array.isArray(filesRes) ? filesRes : (filesRes && Array.isArray(filesRes.files) ? filesRes.files : []);
             if (!flist.length) {
-              let legacyRes = await Desktop.listFiles('customDescriptors', { extensions: ['.js', '.json'] });
+              let legacyRes = await Desktop.listFiles('customDescriptors', { extensions: ['.js'] });
               flist = Array.isArray(legacyRes) ? legacyRes : (legacyRes && Array.isArray(legacyRes.files) ? legacyRes.files : []);
             }
             const fileResults = await Promise.all(
@@ -971,7 +971,7 @@
       // 2. Custom criteria banks in customCriteria (user/custom-data/criteria)
       if (window.Desktop && typeof Desktop.listFiles === 'function') {
         try {
-          const res = await Desktop.listFiles('customCriteria', { extensions: ['.js', '.json'] });
+          const res = await Desktop.listFiles('customCriteria', { extensions: ['.js'] });
           const list = Array.isArray(res) ? res : (res && Array.isArray(res.files) ? res.files : []);
           const fileResults = await Promise.all(
             list.map(item => {
@@ -1190,7 +1190,7 @@
       // 2. Custom scale banks in customScales (user/custom-data/scales)
       if (window.Desktop && typeof Desktop.listFiles === 'function') {
         try {
-          const res = await Desktop.listFiles('customScales', { extensions: ['.js', '.json'] });
+          const res = await Desktop.listFiles('customScales', { extensions: ['.js'] });
           const list = Array.isArray(res) ? res : (res && Array.isArray(res.files) ? res.files : []);
           const fileResults = await Promise.all(
             list.map(item => {
@@ -1368,7 +1368,7 @@
       let listedCustomChipsOk = false;
       if (window.Desktop && typeof Desktop.listFiles === 'function') {
         try {
-          const res = await Desktop.listFiles('customChips', { extensions: ['.js', '.json'] });
+          const res = await Desktop.listFiles('customChips', { extensions: ['.js'] });
           listedCustomChipsOk = true;
           const list = Array.isArray(res) ? res : (res && Array.isArray(res.files) ? res.files : []);
           const fileResults = await Promise.all(

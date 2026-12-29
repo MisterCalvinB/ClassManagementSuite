@@ -651,6 +651,8 @@
   "slmConcurrentRiskSpeed": "Slower generation speed: both models share your CPU and GPU resources.",
   "slmConcurrentRiskOom": "On laptops with limited memory, loading two large models may cause an out-of-memory error.",
   "slmConcurrentRememberSession": "Don't ask again for this session",
+  "slmConcurrentUseActiveBtn": "Use Active Model",
+  "slmConcurrentUseThisBtn": "Use",
   "slmConcurrentReplaceBtn": "Unload Other & Switch",
   "slmConcurrentRunBothBtn": "Run Both Models",
   "slmConcurrentFallbackConfirm": "Another local AI model is already active. Run both at the same time? This increases RAM/VRAM usage and may slow generation.",

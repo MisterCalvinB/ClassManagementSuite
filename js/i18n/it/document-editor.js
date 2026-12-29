@@ -8,6 +8,7 @@
   "deLookupInDict": "Cerca nel Dizionario",
   "deLookupInDictHint": "Cerca la parola selezionata nelle banche parole (Ctrl+Maiusc+D)",
   "deAiStudioMenu": "Studio IA…",
+  "deAiAskTitle": "Chiedi all'IA",
   "deAiPillBtn": "Studio IA",
   "deAiToolbarBtnTitle": "Apri Studio IA (Ctrl+Maiusc+A)",
   "deAiInsertBtn": "Inserisci",

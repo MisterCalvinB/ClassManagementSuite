@@ -57,6 +57,7 @@
     if (typeof global.conApplyDefaultWordFontSize === 'function') {
       global.conApplyDefaultWordFontSize(el);
     }
+    if (global._bcNodeFontFamily) el.style.fontFamily = global._bcNodeFontFamily;
     brd.appendChild(el);
 
     const node = {
@@ -65,7 +66,8 @@
       x: Math.round(pos.x),
       y: Math.round(pos.y),
       dbWord: item,
-      baseWord: wordText
+      baseWord: wordText,
+      fontFamily: global._bcNodeFontFamily || null
     };
 
     if (Array.isArray(global.conNodes)) global.conNodes.push(node);

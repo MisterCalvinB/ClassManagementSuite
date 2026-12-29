@@ -8,6 +8,7 @@
   "deLookupInDict": "Rechercher dans le Dictionnaire",
   "deLookupInDictHint": "Rechercher le mot sélectionné dans les banques de mots (Ctrl+Maj+D)",
   "deAiStudioMenu": "Studio IA…",
+  "deAiAskTitle": "Demander à l'IA",
   "deAiPillBtn": "Studio IA",
   "deAiToolbarBtnTitle": "Ouvrir le Studio IA (Ctrl+Maj+A)",
   "deAiInsertBtn": "Insérer",

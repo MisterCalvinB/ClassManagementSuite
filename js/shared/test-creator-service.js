@@ -3057,9 +3057,25 @@
   TestCreatorService.saveExerciseToDatabase = async function (exercise, subject, customTitle) {
     if (!exercise || !window.Desktop || !window.Desktop.isElectron) return false;
     try {
-      var filename = 'custom-test-exercises.json';
-      var existing = await window.Desktop.readJson('customExercises', filename);
-      var records = (existing && existing.ok && Array.isArray(existing.data)) ? existing.data : [];
+      var filename = 'custom-test-exercises.js';
+      var legacyFilename = 'custom-test-exercises.json';
+      var records = [];
+      if (typeof window.Desktop.readText === 'function') {
+        var rawTxt = await window.Desktop.readText('customExercises', filename);
+        if (rawTxt && rawTxt.ok && rawTxt.content) {
+          try {
+            var s = rawTxt.content.indexOf('['), e = rawTxt.content.lastIndexOf(']');
+            if (s !== -1 && e > s) {
+              var parsed = JSON.parse(rawTxt.content.slice(s, e + 1));
+              if (Array.isArray(parsed)) records = parsed;
+            }
+          } catch (_) {}
+        }
+      }
+      if (!records.length && typeof window.Desktop.readJson === 'function') {
+        var existing = await window.Desktop.readJson('customExercises', legacyFilename);
+        if (existing && existing.ok && Array.isArray(existing.data)) records = existing.data;
+      }
 
       var typeMeta = (TestCreatorService.EXERCISE_TYPES || []).find(function (t) { return t.id === exercise.type; });
       var cleanContent = exercise.content ? JSON.parse(JSON.stringify(exercise.content)) : {};
@@ -3106,7 +3122,15 @@
         records.unshift(entry);
       }
 
-      await window.Desktop.saveJson('customExercises', filename, records);
+      var content = '// customExerciseBank\n// lastModified: ' + new Date().toISOString() + '\nconst customExerciseBank = ' + JSON.stringify(records, null, 2) + ';\n';
+      if (typeof window.Desktop.saveText === 'function') {
+        await window.Desktop.saveText('customExercises', filename, content);
+        if (typeof window.Desktop.deleteFile === 'function') {
+          window.Desktop.deleteFile('customExercises', legacyFilename).catch(function () {});
+        }
+      } else {
+        await window.Desktop.saveJson('customExercises', filename, records);
+      }
       return true;
     } catch (e) {
       console.warn('TestCreatorService: Failed to save exercise to database:', e);
