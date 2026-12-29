@@ -169,16 +169,18 @@
       return { ok: true, found: 0, added: 0, reopened: 0, autoFixed: 0, counts: store.getCounts() };
     }
 
-    // Build shared cross-bank vocabulary index once for wordbanks
+    // Build shared cross-bank vocabulary index once for wordbanks, or collect all records for cross-ID checks
     let allWords = [];
     let wordIndex = null;
-    if (typeKey === 'wordbanks' && cv && typeof cv.buildWordIndex === 'function') {
+    if ((typeKey === 'wordbanks' || typeKey === 'competences') && Array.isArray(files)) {
       for (let i = 0; i < files.length; i++) {
         if (files[i] && files[i].status === 'loaded' && Array.isArray(files[i].records)) {
           allWords.push.apply(allWords, files[i].records);
         }
       }
-      wordIndex = cv.buildWordIndex(allWords);
+      if (typeKey === 'wordbanks' && cv && typeof cv.buildWordIndex === 'function') {
+        wordIndex = cv.buildWordIndex(allWords);
+      }
     }
 
     const foundIssues = [];
@@ -200,7 +202,7 @@
       typeKey: typeKey,
       fileNames: fileNames,
       isFullTypeScan: options.fileIndex == null,
-      excludeSources: ['ai'],
+      excludeSources: ['ai', 'ai_audit'],
       source: options.source || 'scan'
     });
 
@@ -241,7 +243,7 @@
       fileNames: fileName ? [fileName] : undefined,
       recordIds: recId ? [recId] : undefined,
       recordKeys: recKey ? [recKey] : undefined,
-      excludeSources: ['ai'],
+      excludeSources: ['ai', 'ai_audit'],
       source: options.source || 'create'
     });
 
@@ -274,7 +276,7 @@
     const res = await store.reconcileIssues(found, {
       typeKey: typeKey,
       fileNames: fileName ? [fileName] : undefined,
-      excludeSources: ['ai'],
+      excludeSources: ['ai', 'ai_audit'],
       source: options.source || 'import'
     });
 
@@ -285,10 +287,14 @@
   /**
    * Apply a single issue fix directly onto the in-memory record and save the file.
    */
-  async function applyIssueFix(issue, customValue) {
+  async function applyIssueFix(issueOrId, customValue) {
     const bridge = getBridge();
     const store = getStore();
-    if (!bridge || !bridge.S || !store || !issue) return { ok: false, error: 'Unavailable' };
+    if (!bridge || !bridge.S || !store || !issueOrId) return { ok: false, error: 'Unavailable' };
+    const issue = typeof issueOrId === 'string'
+      ? (store.getCached().issues || []).find(it => it && it.id === issueOrId)
+      : issueOrId;
+    if (!issue) return { ok: false, error: 'Issue not found.' };
 
     const files = Array.isArray(bridge.S.files) ? bridge.S.files : [];
     const fi = files.findIndex(f => f && f.name === issue.fileName);
@@ -655,6 +661,130 @@
     }
   }
 
+  function isAiDatabaseAuditEnabled() {
+    if (root && root.DevFeatures && typeof root.DevFeatures.isEnabled === 'function') {
+      return Boolean(root.DevFeatures.isEnabled('aiDatabaseAudit'));
+    }
+    return false;
+  }
+
+  /**
+   * Run semantic AI audit on loaded wordbank files (gated by aiDatabaseAudit).
+   */
+  async function runAiSemanticAuditOnLoadedFiles(opts) {
+    if (!isAiDatabaseAuditEnabled()) {
+      return { ok: false, error: 'Enable the AI Database Audit dev feature first.' };
+    }
+    const bridge = getBridge();
+    if (!bridge || !bridge.S || bridge.S.typeKey !== 'wordbanks') {
+      return { ok: false, error: 'Semantic AI Audit is currently available for Word Banks.' };
+    }
+    const auditEngine = root && root.MdbAiAuditEngine;
+    const store = getStore();
+    if (!auditEngine || typeof auditEngine.auditWordbankTargets !== 'function' || !store) {
+      return { ok: false, error: 'AI Semantic Audit engine unavailable.' };
+    }
+
+    const files = Array.isArray(bridge.S.files) ? bridge.S.files : [];
+    const targets = [];
+    for (let fi = 0; fi < files.length; fi++) {
+      const f = files[fi];
+      if (!f || f.status !== 'loaded' || !Array.isArray(f.records)) continue;
+      for (let ri = 0; ri < f.records.length; ri++) {
+        const rec = f.records[ri];
+        if (rec && rec.word) {
+          const lang = (root.MdbCatalogMeta && typeof root.MdbCatalogMeta.resolveRecordLanguage === 'function')
+            ? root.MdbCatalogMeta.resolveRecordLanguage('wordbanks', f.name, rec, 'en')
+            : (rec.sourceLanguage || 'en');
+          targets.push({ fi: fi, ri: ri, fileName: f.name, rec: rec, sourceLanguage: lang });
+        }
+      }
+    }
+    if (!targets.length) {
+      return { ok: true, found: 0, checked: 0, issues: [] };
+    }
+
+    const hasLimit = Boolean(opts && typeof opts.limit === 'number' && opts.limit > 0);
+    const batchTargets = hasLimit ? targets.slice(0, opts.limit) : targets;
+    const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const aiPop = root.MdbAi || {};
+    if (typeof aiPop.openProgressPopover === 'function') {
+      aiPop.openProgressPopover({
+        title: 'AI Semantic Audit',
+        status: 'Preparing local AI...',
+        meta: batchTargets.length + ' words',
+        indeterminate: false,
+        percent: 0,
+        onCancel: function () {
+          if (ac) ac.abort();
+          if (root.SlmService && typeof root.SlmService.abort === 'function') {
+            try { root.SlmService.abort(); } catch (_) {}
+          }
+        }
+      });
+    }
+
+    const selectedModelId = (opts && opts.modelId)
+      || (root.MdbAiPrefs && typeof root.MdbAiPrefs.getModel === 'function' ? root.MdbAiPrefs.getModel('check') : '')
+      || '';
+
+    try {
+      const auditRes = await auditEngine.auditWordbankTargets(batchTargets, {
+        modelId: selectedModelId || undefined,
+        checks: (opts && Array.isArray(opts.checks) && opts.checks.length) ? opts.checks : undefined,
+        sourceLanguage: batchTargets[0].sourceLanguage || 'en',
+        signal: ac ? ac.signal : undefined,
+        onToken: function (_tok, partialText) {
+          if (typeof aiPop.updateProgressPopover === 'function') {
+            aiPop.updateProgressPopover({ incrementToken: true, partialText: partialText || '' });
+          }
+        },
+        onBatchProgress: function (p) {
+          if (typeof aiPop.updateProgressPopover === 'function') {
+            const pct = p.total ? Math.round((p.evaluated / p.total) * 100) : 0;
+            aiPop.updateProgressPopover({
+              status: 'Batch ' + p.batchIndex + '/' + p.totalBatches,
+              meta: (selectedModelId ? (selectedModelId + ' · ') : '') + p.evaluated + '/' + p.total + ' · ' + p.flagged + ' flagged',
+              percent: pct
+            });
+          }
+        }
+      });
+
+      if (!auditRes || !auditRes.ok) {
+        const errMsg = (auditRes && auditRes.error) || 'AI semantic audit failed.';
+        if (typeof aiPop.finishProgressPopover === 'function') {
+          aiPop.finishProgressPopover({ isError: true, status: errMsg });
+        }
+        return { ok: false, error: errMsg };
+      }
+
+      const fileNames = Array.from(new Set(batchTargets.map(t => t.fileName).filter(Boolean)));
+      const recRes = await store.reconcileIssues(auditRes.issues || [], {
+        typeKey: 'wordbanks',
+        fileNames: fileNames.length ? fileNames : undefined,
+        sources: ['ai_audit'],
+        source: 'ai_audit'
+      });
+      updateToolbarBadge(recRes.counts);
+
+      if (typeof aiPop.finishProgressPopover === 'function') {
+        aiPop.finishProgressPopover({
+          status: recRes.found > 0 ? (recRes.found + ' semantic issue(s) found.') : 'No semantic issues found.',
+          meta: batchTargets.length + ' words',
+          autoHideMs: 2500
+        });
+      }
+      return Object.assign({ ok: true, checked: batchTargets.length, issues: auditRes.issues || [] }, recRes);
+    } catch (err) {
+      const errMsg = (err && err.message) ? err.message : String(err);
+      if (typeof aiPop.finishProgressPopover === 'function') {
+        aiPop.finishProgressPopover({ isError: true, status: errMsg });
+      }
+      return { ok: false, error: errMsg };
+    }
+  }
+
   return {
     scanLoadedFiles,
     verifySingleRecord,
@@ -662,6 +792,8 @@
     recordAiSpellIssues,
     runAiCheckOnLoadedFiles,
     isAiCheckEnabled,
+    isAiDatabaseAuditEnabled,
+    runAiSemanticAuditOnLoadedFiles,
     applyIssueFix,
     applyAllSafeFixes,
     jumpToRecord,

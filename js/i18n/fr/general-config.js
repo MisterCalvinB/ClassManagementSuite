@@ -122,6 +122,8 @@
   "gcDevFeatAiImportStudio": "Traitement de données IA (Studio d'import)",
   "gcDevFeatAiDistantReading": "Thèmes et arc narratif IA (Lecture distante)",
   "gcDevFeatAiWordSorting": "Tri IA des mots (Gérer la base)",
+  "gcDevFeatAiDatabaseAudit": "Audit IA des bases & révision des diffs (Gérer la base)",
+  "gcDevFeatAiPosHighlight": "Surlignage grammatical IA (Visionneuse & Tableau)",
   "gcFirstRunTitle": "Premier lancement — Aucun dossier de données trouvé",
   "gcFirstRunText": "Il semble que ce soit le premier lancement de l’application ici. Si vous avez déjà des données d’une installation précédente, sélectionnez ce dossier maintenant. Sinon, commencez avec l’emplacement par défaut indiqué ci-dessous.",
   "gcFirstRunPickBtn": "Sélectionner un dossier existant",

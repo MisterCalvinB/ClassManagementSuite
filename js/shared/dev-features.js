@@ -28,6 +28,8 @@
     'aiImportStudio',
     'aiDistantReading',
     'aiWordSorting',
+    'aiDatabaseAudit',
+    'aiPosHighlight',
     'boardHandwritingOcr'
   ];
 

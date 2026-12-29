@@ -295,6 +295,52 @@
     }
   }
 
+  async function runAiSemanticAudit() {
+    const eng = engine();
+    if (!eng || typeof eng.runAiSemanticAuditOnLoadedFiles !== 'function') return;
+    const btn = $('dbv-ai-audit-btn');
+    const modelSel = $('dbv-ai-model-select');
+    const modelId = (modelSel && modelSel.value)
+      || (global.MdbAiPrefs && typeof global.MdbAiPrefs.getModel === 'function' ? global.MdbAiPrefs.getModel('check') : '')
+      || undefined;
+    if (btn) btn.disabled = true;
+    try {
+      const res = await eng.runAiSemanticAuditOnLoadedFiles({ modelId });
+      if (res && res.ok) {
+        toast(tr('mdbDbvAiAuditDone', 'AI Semantic Audit complete') + ': ' + res.found + ' issue(s) flagged.');
+        renderIssuesView();
+        openAiDiffReview();
+      } else if (res && res.error) {
+        toast(res.error, true);
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function openAiDiffReview() {
+    const s = store();
+    const dm = global.MdbAiDiffModal;
+    if (!s || !dm || typeof dm.open !== 'function') return;
+    const all = (s.getCached().issues || []).filter(function (it) {
+      return it && it.status === 'pending' && (it.source === 'ai' || it.source === 'ai_audit');
+    });
+    if (!all.length) {
+      toast(tr('mdbDbvAiDiffEmpty', 'No pending AI suggestions to review.'));
+      return;
+    }
+    dm.open(all, {
+      title: tr('mdbAiDiffTitle', 'Review AI Suggestions'),
+      onApply: async function (it, editedVal) {
+        const eng = engine();
+        if (!eng || typeof eng.applyIssueFix !== 'function') return { ok: false };
+        const r = await eng.applyIssueFix(it, editedVal);
+        if (r && r.ok) renderIssuesView();
+        return r;
+      }
+    });
+  }
+
   async function runAiCheckOnly() {
     const eng = engine();
     if (!eng || typeof eng.runAiCheckOnLoadedFiles !== 'function') return;
@@ -501,6 +547,10 @@
     if (incAiCb) incAiCb.addEventListener('change', () => {
       if (global.MdbAiPrefs) global.MdbAiPrefs.saveDbvOptions({ includeAi: Boolean(incAiCb.checked) });
     });
+    const aiAuditBtn = $('dbv-ai-audit-btn');
+    if (aiAuditBtn) aiAuditBtn.addEventListener('click', runAiSemanticAudit);
+    const aiDiffBtn = $('dbv-ai-diff-btn');
+    if (aiDiffBtn) aiDiffBtn.addEventListener('click', openAiDiffReview);
     if (fType) fType.addEventListener('change', () => { STATE.filters.typeKey = fType.value; STATE.filters.fileName = 'all'; renderIssuesView(); });
     if (fFile) fFile.addEventListener('change', () => { STATE.filters.fileName = fFile.value; renderIssuesView(); });
     if (fSearch) {

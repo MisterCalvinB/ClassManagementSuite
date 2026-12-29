@@ -123,6 +123,8 @@
   "gcDevFeatAiImportStudio": "AI Data Processing (Import Studio)",
   "gcDevFeatAiDistantReading": "AI Themes & Narrative Arc (Distant Reading)",
   "gcDevFeatAiWordSorting": "AI Word Sorting (Manage Database)",
+  "gcDevFeatAiDatabaseAudit": "AI Database Audit & Diff Review (Manage Database)",
+  "gcDevFeatAiPosHighlight": "AI POS Highlighting (Viewer & Board)",
   "gcFirstRunTitle": "First Launch — No Data Folder Found",
   "gcFirstRunText": "This appears to be the first time the app is launched here. If you already have data from a previous installation, select that folder now. Otherwise, start fresh with the default location shown below.",
   "gcFirstRunPickBtn": "Select Existing Folder",

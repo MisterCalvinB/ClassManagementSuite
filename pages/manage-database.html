@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="../css/manage-database-folders.css">
   <link rel="stylesheet" href="../css/manage-database-games-export.css">
   <link rel="stylesheet" href="../css/manage-database-ai-sort.css">
+  <link rel="stylesheet" href="../css/manage-database-ai-diff.css">
   <link rel="stylesheet" href="../css/document-wordbank-wizard.css">
 </head>
 
@@ -1686,6 +1687,12 @@
           <button type="button" class="btn btn-secondary btn-sm hidden" id="dbv-ai-check-btn"
             data-dev-feature="aiDocumentWordbank"><img src="../assets/icons/sparkles.svg" class="btn-icon btn-icon-xs"
               alt="" /> <span data-i18n="mdbDbvRunAiCheck">Run AI Check</span></button>
+          <button type="button" class="btn btn-secondary btn-sm hidden" id="dbv-ai-audit-btn"
+            data-dev-feature="aiDatabaseAudit"><img src="../assets/icons/sparkles.svg" class="btn-icon btn-icon-xs"
+              alt="" /> <span data-i18n="mdbDbvRunAiAudit">AI Semantic Audit</span></button>
+          <button type="button" class="btn btn-secondary btn-sm hidden" id="dbv-ai-diff-btn"
+            data-dev-feature="aiDatabaseAudit"><img src="../assets/icons/check-circle.svg" class="btn-icon btn-icon-xs"
+              alt="" /> <span data-i18n="mdbDbvReviewAiDiffs">Review AI Diffs</span></button>
           <select id="dbv-ai-model-select" class="mdb-ai-model-select mdb-ai-model-select-sm hidden"
             data-dev-feature="aiDocumentWordbank" data-i18n-title="mdbAiModelCheckLabel" title="AI Check Model"
             aria-label="AI Check Model"></select>
@@ -2468,6 +2475,10 @@
   <script src="../js/manage-database/schema-verifier-modal.js"></script>
   <script src="../js/manage-database/db-verifier-store.js"></script>
   <script src="../js/manage-database/db-verifier-content.js"></script>
+  <script src="../js/manage-database/db-verifier-content-learning.js"></script>
+  <script src="../js/manage-database/db-verifier-content-assessment.js"></script>
+  <script src="../js/manage-database/mdb-ai-audit-engine.js"></script>
+  <script src="../js/manage-database/mdb-ai-diff-modal.js"></script>
   <script src="../js/manage-database/db-verifier-engine.js"></script>
   <script src="../js/manage-database/db-verifier-modal.js"></script>
   <script src="../js/manage-database/list-merge-analyzer.js"></script>

@@ -10305,7 +10305,7 @@ body.is-dragging-mini-thumb .con-page-mini-thumb img,
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.15s;
-  z-index: 20;
+  z-index: 480;
   white-space: nowrap;
 }
 
@@ -12540,26 +12540,28 @@ body.con-anim-paused .con-media-item[class*="con-anim-"]::before {
 
 /* 9. Shimmer Sheen */
 @keyframes conAnimShimmer {
-  0% { transform: translateX(-120%) skewX(-20deg); opacity: 0; }
-  35% { opacity: 0.7; }
-  65% { opacity: 0.7; }
-  100% { transform: translateX(220%) skewX(-20deg); opacity: 0; }
-}
-.con-anim-shimmer {
-  overflow: hidden !important;
+  0% { background-position: -150% 0; opacity: 0; }
+  30% { opacity: 0.7; }
+  70% { opacity: 0.7; }
+  100% { background-position: 250% 0; opacity: 0; }
 }
 .con-anim-shimmer::after {
   content: '';
   position: absolute;
-  top: -10%;
-  left: 0;
-  width: 45%;
-  height: 120%;
+  inset: 0;
+  border-radius: inherit;
   pointer-events: none;
-  background: linear-gradient(90deg, transparent, rgba(var(--con-anim-color-rgb, 239, 68, 68), calc(0.45 * var(--con-anim-intensity, 1))), transparent);
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    rgba(var(--con-anim-color-rgb, 239, 68, 68), calc(0.45 * var(--con-anim-intensity, 1))) 50%,
+    transparent 80%
+  );
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
   animation: conAnimShimmer calc(var(--con-anim-duration, 2.4s) * 1.1) ease-in-out infinite;
   animation-delay: var(--con-anim-delay, 0s);
-  will-change: transform, opacity;
+  will-change: background-position, opacity;
   z-index: 465;
 }
 
@@ -19744,7 +19746,7 @@ body.con-anim-paused .con-media-item[class*="con-anim-"]::before {
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.15s;
-  z-index: 10;
+  z-index: 480;
   user-select: none;
   white-space: nowrap;
 }

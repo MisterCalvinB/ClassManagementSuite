@@ -67,6 +67,8 @@
   "gcDevFeatAiImportStudio": "KI-Datenverarbeitung (Import-Studio)",
   "gcDevFeatAiDistantReading": "KI-Themen & Erzählbogen (Distant Reading)",
   "gcDevFeatAiWordSorting": "KI-Wortsortierung (Datenbank verwalten)",
+  "gcDevFeatAiDatabaseAudit": "KI-Datenbankprüfung & Diff-Prüfung (Datenbank verwalten)",
+  "gcDevFeatAiPosHighlight": "KI-Wortarten-Markierung (Viewer & Board)",
   "gcSyncLocation": "Lokale Synchronisation",
   "gcSyncDesc": "Synchronisieren Sie den aktuellen Datenordner mit einem anderen gespeicherten Ort.",
   "gcSyncNow": "Jetzt synchronisieren",

@@ -67,6 +67,8 @@
   "gcDevFeatAiImportStudio": "Elaborazione dati IA (Studio di importazione)",
   "gcDevFeatAiDistantReading": "Temi e arco narrativo IA (Lettura distante)",
   "gcDevFeatAiWordSorting": "Ordinamento IA parole (Gestisci database)",
+  "gcDevFeatAiDatabaseAudit": "Verifica IA database & revisione diff (Gestisci database)",
+  "gcDevFeatAiPosHighlight": "Evidenziazione grammaticale IA (Visualizzatore & Lavagna)",
   "gcSyncLocation": "Sincronizzazione locale",
   "gcSyncDesc": "Sincronizza la cartella dati corrente con un'altra posizione salvata.",
   "gcSyncNow": "Sincronizza ora",

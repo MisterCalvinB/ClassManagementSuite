@@ -402,12 +402,90 @@
     }
   }
 
+  function checkCommonStringHygiene(rec, idx, typeKey, fileName, source, label, recKey, out) {
+    if (!rec || typeof rec !== 'object') return;
+    const keys = Object.keys(rec);
+    for (let k = 0; k < keys.length; k++) {
+      const field = keys[k];
+      if (field.startsWith('_') || field === 'id' || field === 'picture' || field === 'htmlBody' || field === 'customCss') continue;
+      const val = rec[field];
+      if (typeof val !== 'string' || !val) continue;
+
+      if (CONTROL_CHAR_RE.test(val)) {
+        const cleaned = val.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
+        out.push({
+          typeKey: typeKey,
+          fileName: fileName,
+          recordId: rec.id ? String(rec.id) : '',
+          recordKey: recKey,
+          recordIndex: typeof rec._ri === 'number' ? rec._ri : idx,
+          recordLabel: label,
+          category: 'content',
+          severity: 'warning',
+          ruleCode: 'control_chars',
+          field: field,
+          message: 'Field "' + field + '" contains hidden control characters.',
+          currentValue: val,
+          suggestedValue: cleaned,
+          fixAction: 'set_value',
+          fixable: true,
+          source: source
+        });
+      }
+
+      if (val !== val.trim()) {
+        out.push({
+          typeKey: typeKey,
+          fileName: fileName,
+          recordId: rec.id ? String(rec.id) : '',
+          recordKey: recKey,
+          recordIndex: typeof rec._ri === 'number' ? rec._ri : idx,
+          recordLabel: label,
+          category: 'content',
+          severity: 'info',
+          ruleCode: 'leading_trailing_space',
+          field: field,
+          message: 'Field "' + field + '" has leading or trailing whitespace.',
+          currentValue: val,
+          suggestedValue: val.trim(),
+          fixAction: 'set_value',
+          fixable: true,
+          source: source
+        });
+      }
+
+      if (PLACEHOLDER_RE.test(val.trim())) {
+        out.push({
+          typeKey: typeKey,
+          fileName: fileName,
+          recordId: rec.id ? String(rec.id) : '',
+          recordKey: recKey,
+          recordIndex: typeof rec._ri === 'number' ? rec._ri : idx,
+          recordLabel: label,
+          category: 'content',
+          severity: 'warning',
+          ruleCode: 'placeholder_text',
+          field: field,
+          message: 'Field "' + field + '" looks like placeholder text ("' + val.trim() + '").',
+          currentValue: val,
+          suggestedValue: null,
+          fixAction: null,
+          fixable: false,
+          source: source
+        });
+      }
+    }
+  }
+
   return {
     registerContentChecker,
     hasContentChecker,
     buildWordIndex,
     findNearMatches,
     verifyRecordsContent,
-    levenshteinBounded
+    levenshteinBounded,
+    normWord,
+    hasNonEmptyValue,
+    checkCommonStringHygiene
   };
 });

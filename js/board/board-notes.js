@@ -6794,6 +6794,30 @@
       });
       miniActions.appendChild(translateQuickBtn);
 
+      // POS Highlight button (stable: wordbank mode always visible; AI mode dev-gated inside popover)
+      const posQuickBtn = document.createElement('button');
+      posQuickBtn.className = 'wn-note-mini-btn';
+      posQuickBtn.setAttribute('data-action', 'pos-highlight');
+      posQuickBtn.title = (window.i18n && typeof i18n.t === 'function' && i18n.t('boardNotePosTitle') !== 'boardNotePosTitle')
+        ? i18n.t('boardNotePosTitle')
+        : 'Note POS Highlighting';
+      posQuickBtn.innerHTML = '<img src="../assets/icons/draw.svg" class="btn-icon" alt="" />';
+      if (ta && ta.querySelector && ta.querySelector('mark.pos-hl-mark')) {
+        posQuickBtn.classList.add('pos-hl-btn-active');
+      }
+      posQuickBtn.addEventListener('mousedown', e => {
+        e.preventDefault();
+        e.stopPropagation();
+      });
+      posQuickBtn.addEventListener('click', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (window.BoardPosHighlight && typeof window.BoardPosHighlight.openForNote === 'function') {
+          window.BoardPosHighlight.openForNote(posQuickBtn, noteData, note, ta);
+        }
+      });
+      miniActions.appendChild(posQuickBtn);
+
       // Dynamic translation sync toggle button (pause/resume; Shift+Click to unlink)
       const trSyncBtn = document.createElement('button');
       trSyncBtn.className = 'wn-note-mini-btn';
