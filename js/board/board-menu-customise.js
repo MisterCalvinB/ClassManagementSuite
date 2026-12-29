@@ -26,6 +26,7 @@
     { id: 'dictate', icon: '../assets/icons/mic.svg', labelKey: 'bcMenuItem_noteDictate', fallback: 'Dictate (speech to text)' },
     { id: 'speak', icon: '../assets/icons/volume.svg', labelKey: 'bcMenuItem_noteSpeak', fallback: 'Read aloud' },
     { id: 'translate', icon: '../assets/icons/globe.svg', labelKey: 'bcMenuItem_noteTranslate', fallback: 'Quick translate', devFeature: 'aiBoard' },
+    { id: 'pos-highlight', icon: '../assets/icons/draw.svg', labelKey: 'bcMenuItem_notePosHighlight', fallback: 'Highlight POS' },
     { id: 'tr-sync', icon: '../assets/icons/refresh.svg', labelKey: 'bcMenuItem_noteTrSync', fallback: 'Translation sync', devFeature: 'aiBoard' },
     { id: 'katex', icon: '../assets/icons/info.svg', labelKey: 'bcMenuItem_noteKatex', fallback: 'Math (KaTeX) help' }
   ];

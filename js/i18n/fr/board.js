@@ -1416,6 +1416,7 @@
   "bcMenuItem_noteDictate": "Dicter (voix vers texte)",
   "bcMenuItem_noteSpeak": "Lire à voix haute",
   "bcMenuItem_noteTranslate": "Traduction rapide",
+  "bcMenuItem_notePosHighlight": "Surligner les natures",
   "bcMenuItem_noteTrSync": "Synchronisation de traduction",
   "bcMenuItem_noteKatex": "Aide maths (KaTeX)",
   "bcMenuItem_nodeSyn": "Synonymes",

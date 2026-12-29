@@ -1943,6 +1943,40 @@
         }
       }
 
+      if (sectionId === 'ttb-game-section') {
+        clone.classList.add('ttb-presentation-clean');
+        [
+          '.ttb-subtitle',
+          '.ttb-toolbar',
+          '#ttb-sounds-panel',
+          '#ttb-roster-panel',
+          '#ttb-prompt-custom-panel',
+          '#ttb-ai-panel',
+          '.ttb-prompt-top-bar',
+          '.ttb-syllable-bar',
+          '.ttb-deck-bar',
+          '.ttb-manual-wrap',
+          '.ttb-stage-controls',
+          '.ttb-teams-header',
+          '.ttb-history-wrap',
+          '.ttb-peek-btn',
+          '.ttb-team-generic-loss',
+          '.ttb-prompt-extra',
+          '.ttb-prompt-badges'
+        ].forEach(sel => {
+          clone.querySelectorAll(sel).forEach(el => {
+            if (el && el.parentNode) el.parentNode.removeChild(el);
+          });
+        });
+        // Strip interactive student chips down to compact read-only summary in presentation view
+        const teamsGrid = clone.querySelector('#ttb-teams-grid');
+        if (teamsGrid) {
+          teamsGrid.querySelectorAll('.ttb-student-chip:not(.is-lost-this-turn)').forEach(el => {
+            if (el && el.parentNode) el.parentNode.removeChild(el);
+          });
+        }
+      }
+
       if (sectionId === 'gap-game-section') {
         const grammarFilterBar = clone.querySelector('#gap-grammar-filter-bar');
         if (grammarFilterBar && grammarFilterBar.parentNode) grammarFilterBar.parentNode.removeChild(grammarFilterBar);

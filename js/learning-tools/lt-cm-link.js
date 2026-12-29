@@ -59,6 +59,7 @@
       'synonym-game-section': 'Synonyms & Antonyms',
       'wordsearch-game-section': 'Word Search',
       'describe-game-section': 'Describe & Guess',
+      'ttb-game-section': 'Tic-Tac-Boom',
       'dictation-section': 'Dictation',
       'order-sentences-section': 'Order Sentences',
       'quiz-section': 'Quiz'

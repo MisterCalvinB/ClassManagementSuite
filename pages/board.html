@@ -4124,8 +4124,30 @@
             data-bev-581="1">
           <button id="ta-imp-choose-btn" type="button" data-bev-582="1" data-i18n="taImpChooseFile">Choose
             File…</button>
+          <button id="ta-imp-doceditor-btn" type="button" aria-expanded="false" aria-controls="ta-imp-doc-panel">
+            <img src="../assets/icons/document-editor.svg" class="ta-imp-btn-icon" alt="" />
+            <span data-i18n="taImpChooseDocEditor">Document Editor…</span>
+          </button>
           <button id="ta-imp-confirm-btn" type="button" data-bev-583="1" disabled data-i18n="taImpImportBtn">Import</button>
           <button id="ta-imp-close-btn" type="button" class="neo-icon-btn neo-close-btn" data-bev-584="1" aria-label="Close"><img src="../assets/icons/close.svg" class="neo-icon" alt="" /></button>
+        </div>
+        <div id="ta-imp-doc-panel" class="ta-imp-doc-panel" hidden>
+          <div class="ta-imp-doc-panel-header">
+            <div class="ta-imp-doc-panel-title">
+              <img src="../assets/icons/document-editor.svg" class="ta-imp-btn-icon" alt="" />
+              <span data-i18n="taImpDocPanelTitle">Choose a document from Document Editor</span>
+            </div>
+            <button id="ta-imp-doc-close-btn" type="button" class="neo-icon-btn neo-close-btn" aria-label="Close"><img src="../assets/icons/close.svg" class="neo-icon" alt="" /></button>
+          </div>
+          <div class="ta-imp-doc-toolbar">
+            <button id="ta-imp-doc-up-btn" type="button" class="ta-imp-nav-btn" data-hover-help="Up one level" data-i18n-help="taImpUpFolder" disabled>
+              <img src="../assets/icons/arrow-up.svg" class="ta-imp-btn-icon" alt="" />
+            </button>
+            <div id="ta-imp-doc-breadcrumbs" class="ta-imp-doc-breadcrumbs"></div>
+            <input id="ta-imp-doc-search" type="search" class="ta-imp-doc-search" placeholder="Filter documents…" data-i18n-placeholder="taImpDocSearchPlaceholder" />
+          </div>
+          <div id="ta-imp-doc-status" class="ta-imp-doc-status" style="display:none;"></div>
+          <div id="ta-imp-doc-list" class="ta-imp-doc-list"></div>
         </div>
         <div id="ta-imp-nav-bar">
           <div class="ta-imp-nav-group">
@@ -7270,6 +7292,7 @@
   <script src="../js/board/bp-persistence-and-templates.js"></script>
   <script src="../js/board/board-pages.js"></script>
   <script src="../js/board/board-session-io.js"></script>
+  <script src="../js/board/board-doceditor-import.js"></script>
   <script src="../js/board/search-ai-report.js"></script>
   <script src="../js/board/board-mirror.js"></script>
   <script src="../js/board/board-menu-customise.js"></script>

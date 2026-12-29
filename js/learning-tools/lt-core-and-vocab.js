@@ -1985,6 +1985,9 @@
       if (activeSection === 'werewolf-section' && sectionId !== 'werewolf-section') {
         wwStopAutoAdvance();
       }
+      if (activeSection === 'ttb-game-section' && sectionId !== 'ttb-game-section' && typeof ttbStopTimer === 'function') {
+        ttbStopTimer();
+      }
       if (presentationState.active && (presentationState.sectionId !== sectionId || presentationState.screensaver)) {
         if (typeof presentationShowScreensaver === 'function') {
           presentationShowScreensaver();
@@ -2111,6 +2114,7 @@
       if (activeSection === 'synonym-game-section') initSynGame();
       if (activeSection === 'wordsearch-game-section') initWordSearch();
       if (activeSection === 'describe-game-section' && typeof initDescribeGame === 'function') initDescribeGame();
+      if (activeSection === 'ttb-game-section' && typeof ttbInit === 'function') ttbInit();
       if (activeSection === 'words-seen-today-section') renderWordsSeenToday();
       if (activeSection === 'list-section') renderFullList();
       if (activeSection === 'dictation-section') dictInit();

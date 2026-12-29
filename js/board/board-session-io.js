@@ -4467,6 +4467,9 @@
     }
 
     function taImportApplyText(text, fileLabel, options = {}) {
+      if (options && options.bookId) {
+        _taImportCurrentBookId = options.bookId;
+      }
       const proc = taImportProcessBookText(text);
       _taImportIsEstimatedPages = proc.isEstimated;
       _taImportRawText = proc.text;
@@ -4958,6 +4961,7 @@
       _taImportCurrentSearchToken = ++_taImportSearchTokenSeq;
       const overlay = document.getElementById('ta-import-overlay');
       if (overlay) overlay.classList.remove('active');
+      if (typeof window.taImportDocClose === 'function') window.taImportDocClose();
       window._conImportTextCallback = null;
     }
 
@@ -6831,6 +6835,8 @@
   window.searchInitShortcutMenu = global.searchInitShortcutMenu = searchInitShortcutMenu;
   window.searchLoadShortcutBook = global.searchLoadShortcutBook = searchLoadShortcutBook;
   window.taImportLoadShortcutBook = global.taImportLoadShortcutBook = taImportLoadShortcutBook;
+  window.taImportApplyText = global.taImportApplyText = taImportApplyText;
+  window.taImportHtmlToText = global.taImportHtmlToText = taImportHtmlToText;
   window.taCloseImport = global.taCloseImport = taCloseImport;
   window.taImportFileLoaded = global.taImportFileLoaded = taImportFileLoaded;
   window.searchOpenImport = global.searchOpenImport = searchOpenImport;

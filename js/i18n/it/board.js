@@ -1415,6 +1415,7 @@
   "bcMenuItem_noteDictate": "Dettatura (voce in testo)",
   "bcMenuItem_noteSpeak": "Leggi ad alta voce",
   "bcMenuItem_noteTranslate": "Traduzione rapida",
+  "bcMenuItem_notePosHighlight": "Evidenzia categorie grammaticali",
   "bcMenuItem_noteTrSync": "Sincronizzazione traduzione",
   "bcMenuItem_noteKatex": "Aiuto matematica (KaTeX)",
   "bcMenuItem_nodeSyn": "Sinonimi",

@@ -1267,6 +1267,8 @@
           alt="" /> Quiz</button>
       <button class="menu-btn btn-grey" data-ltev-106="1" data-i18n="btnRolePlayingGame"><img
           src="../assets/icons/theater.svg" class="main-btn-icon" alt="" /> Role-Playing Game</button>
+      <button class="menu-btn btn-grey" id="menu-ttb-btn" data-i18n="btnTicTacBoom"><img
+          src="../assets/icons/stopwatch.svg" class="main-btn-icon" alt="" /> Tic-Tac-Boom</button>
     </div>
     <h3 class="section-label" data-i18n="secTools"><img src="../assets/icons/learning-tools.svg" class="main-hdr-icon"
         alt="" /> Tools</h3>
@@ -1933,6 +1935,268 @@
         Up</button>
     </div>
     <div id="describe-feedback" class="feedback hidden"></div>
+  </div>
+
+  <!-- ===================== TIC-TAC-BOOM GAME ===================== -->
+  <div id="ttb-game-section" class="game hidden">
+    <button class="action-btn btn-back neo-back-btn" id="ttb-back-btn"><img
+        src="../assets/icons/arrow-left.svg" class="btn-icon" alt="" /> <span data-i18n="btnBack">Back</span></button>
+    <h2 data-i18n="titleTicTacBoom">Tic-Tac-Boom</h2>
+    <p class="ttb-subtitle" data-i18n="ttbSubtitle">Say a word with the syllable before the bomb goes BOOM! When it stops, mark who lost in each team.</p>
+
+    <!-- Compact Top Config Bar -->
+    <div class="ttb-toolbar">
+      <div class="ttb-range-group">
+        <label for="ttb-min-sec" data-i18n="ttbMinSecLabel">Min (s)</label>
+        <input type="number" id="ttb-min-sec" min="2" max="300" value="10" class="ttb-num-input" />
+        <label for="ttb-max-sec" data-i18n="ttbMaxSecLabel">Max (s)</label>
+        <input type="number" id="ttb-max-sec" min="2" max="600" value="45" class="ttb-num-input" />
+      </div>
+      <div class="ttb-preset-group">
+        <button type="button" class="action-btn btn-grey ttb-mini-btn" data-ttb-preset="8-20">8-20s</button>
+        <button type="button" class="action-btn btn-grey ttb-mini-btn" data-ttb-preset="10-45">10-45s</button>
+        <button type="button" class="action-btn btn-grey ttb-mini-btn" data-ttb-preset="30-90">30-90s</button>
+      </div>
+      <label class="ttb-chk-label">
+        <input type="checkbox" id="ttb-hide-countdown" checked />
+        <span data-i18n="ttbHideCountdown">Hide exact time</span>
+      </label>
+      <div class="ttb-toolbar-actions">
+        <button type="button" class="action-btn btn-grey" id="ttb-toggle-sounds-btn">
+          <img src="../assets/icons/volume.svg" class="btn-icon" alt="" /> <span data-i18n="ttbSoundsBtn">Sounds</span>
+        </button>
+        <button type="button" class="action-btn btn-grey" id="ttb-toggle-roster-btn">
+          <img src="../assets/icons/users.svg" class="btn-icon" alt="" /> <span data-i18n="ttbTeamsBtn">Teams &amp; Students</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Collapsible Sounds Panel -->
+    <div id="ttb-sounds-panel" class="ttb-drawer hidden">
+      <div class="ttb-drawer-grid">
+        <div class="ttb-sound-slot">
+          <label for="ttb-tick-sound-select" data-i18n="ttbTickSoundLabel">Tick Sound</label>
+          <div class="ttb-sound-row">
+            <select id="ttb-tick-sound-select"></select>
+            <button type="button" class="action-btn btn-grey ttb-mini-btn" id="ttb-tick-test-btn" data-i18n="ttbTestBtn">Test</button>
+            <label class="action-btn btn-blue ttb-mini-btn ttb-upload-btn">
+              <span data-i18n="ttbUploadBtn">Upload</span>
+              <input type="file" id="ttb-tick-upload" accept="audio/*" hidden />
+            </label>
+            <button type="button" class="action-btn btn-orange ttb-mini-btn hidden" id="ttb-tick-delete-btn" data-i18n="ttbDeleteBtn">Delete</button>
+          </div>
+        </div>
+        <div class="ttb-sound-slot">
+          <label for="ttb-boom-sound-select" data-i18n="ttbBoomSoundLabel">Final Boom Sound</label>
+          <div class="ttb-sound-row">
+            <select id="ttb-boom-sound-select"></select>
+            <button type="button" class="action-btn btn-grey ttb-mini-btn" id="ttb-boom-test-btn" data-i18n="ttbTestBtn">Test</button>
+            <label class="action-btn btn-blue ttb-mini-btn ttb-upload-btn">
+              <span data-i18n="ttbUploadBtn">Upload</span>
+              <input type="file" id="ttb-boom-upload" accept="audio/*" hidden />
+            </label>
+            <button type="button" class="action-btn btn-orange ttb-mini-btn hidden" id="ttb-boom-delete-btn" data-i18n="ttbDeleteBtn">Delete</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Collapsible Teams & Students Assignment Panel -->
+    <div id="ttb-roster-panel" class="ttb-drawer hidden">
+      <div class="ttb-roster-grid">
+        <div class="ttb-roster-col">
+          <div class="ttb-drawer-title" data-i18n="ttbTeamsSetupTitle">Teams</div>
+          <div id="ttb-team-editor-list" class="ttb-team-editor-list"></div>
+          <div class="ttb-roster-btns">
+            <button type="button" class="action-btn btn-blue ttb-mini-btn" id="ttb-add-team-btn" data-i18n="btnAddTeam">+ Add Team</button>
+            <button type="button" class="action-btn btn-grey ttb-mini-btn" id="ttb-shuffle-students-btn" data-i18n="ttbShuffleBtn">Shuffle Students</button>
+          </div>
+        </div>
+        <div class="ttb-roster-col">
+          <div class="ttb-drawer-title" data-i18n="ttbAssignStudentsTitle">Assign Students</div>
+          <div class="ttb-roster-class-row">
+            <select id="ttb-class-select"></select>
+          </div>
+          <div class="ttb-manual-student-row">
+            <input type="text" id="ttb-manual-student-name" data-i18n-placeholder="ttbManualStudentPlaceholder" placeholder="Add student name..." />
+            <select id="ttb-manual-student-team"></select>
+            <button type="button" class="action-btn btn-green ttb-mini-btn" id="ttb-add-student-btn" data-i18n="ttbAddBtn">Add</button>
+          </div>
+          <div id="ttb-unassigned-list" class="ttb-unassigned-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Bomb Stage & Prompt Card -->
+    <div id="ttb-stage" class="ttb-stage">
+      <div class="ttb-bomb-area">
+        <div class="ttb-tick-ring" aria-hidden="true"></div>
+        <div class="ttb-boom-burst" aria-hidden="true"></div>
+        <div class="ttb-bomb-dial">
+          <svg viewBox="0 0 100 100" class="ttb-fuse-svg" aria-hidden="true">
+            <circle cx="50" cy="50" r="45" class="ttb-fuse-track" />
+            <circle cx="50" cy="50" r="45" id="ttb-fuse-arc" class="ttb-fuse-arc" />
+          </svg>
+          <div class="ttb-dial-center">
+            <div class="ttb-spark-dot" aria-hidden="true"></div>
+            <div id="ttb-timer-readout" class="ttb-timer-readout">10-45s</div>
+          </div>
+        </div>
+        <div id="ttb-status-badge" class="ttb-status-badge" data-i18n="ttbPhaseReadyInit">Ready — Round 1</div>
+        <div class="ttb-stage-controls">
+          <button type="button" class="action-btn btn-green" id="ttb-start-btn"><img src="../assets/icons/play.svg" class="btn-icon" alt="" /> <span data-i18n="ttbStartBtn">Start Bomb</span></button>
+          <button type="button" class="action-btn btn-yellow hidden" id="ttb-pause-btn"><img src="../assets/icons/pause.svg" class="btn-icon" alt="" /> <span data-i18n="ttbPauseBtn">Pause</span></button>
+          <button type="button" class="action-btn btn-grey hidden" id="ttb-stop-btn"><img src="../assets/icons/stop.svg" class="btn-icon" alt="" /> <span data-i18n="ttbStopBtn">Stop</span></button>
+          <button type="button" class="action-btn btn-orange hidden" id="ttb-boom-now-btn"><img src="../assets/icons/zap.svg" class="btn-icon" alt="" /> <span data-i18n="ttbBoomNowBtn">Boom Now</span></button>
+        </div>
+      </div>
+
+      <!-- Prompt Card Bar & Controls -->
+      <div class="ttb-prompt-section">
+        <div class="ttb-prompt-top-bar">
+          <div id="ttb-prompt-modes" class="ttb-mode-pills">
+            <button type="button" class="ttb-mode-pill active" data-mode="syllable" data-i18n="ttbModeSyllable">Syllable</button>
+            <button type="button" class="ttb-mode-pill" data-mode="manual" data-i18n="ttbModeManual">Manual</button>
+            <button type="button" class="ttb-mode-pill" data-mode="deck" data-i18n="ttbModeDeck">Custom Deck</button>
+            <button type="button" class="ttb-mode-pill" data-mode="letter" data-i18n="ttbModeLetter">Letter</button>
+            <button type="button" class="ttb-mode-pill" data-mode="none" data-i18n="ttbModeNone">Disabled</button>
+          </div>
+          <div class="ttb-prompt-actions">
+            <button type="button" class="action-btn btn-grey ttb-mini-btn" id="ttb-new-prompt-btn"><img src="../assets/icons/refresh.svg" class="btn-icon" alt="" /> <span data-i18n="ttbNewPromptBtn">New</span></button>
+            <button type="button" class="action-btn btn-grey ttb-mini-btn" id="ttb-prompt-mask-btn" data-i18n="ttbHideCard">Mask</button>
+            <button type="button" class="action-btn btn-grey ttb-mini-btn" id="ttb-toggle-custom-btn"><img src="../assets/icons/settings.svg" class="btn-icon" alt="" /> <span data-i18n="ttbCustomizeBtn">Customize</span></button>
+            <button type="button" class="action-btn lt-ai-inline-btn ttb-mini-btn" id="ttb-ai-gen-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ttbAiGenBtn">AI Prompts</span></button>
+          </div>
+        </div>
+
+        <div id="ttb-prompt-card" class="ttb-prompt-card" data-font-size="xl" data-align="center" data-accent="amber">
+          <div id="ttb-prompt-card-title" class="ttb-prompt-card-title" data-i18n="ttbPromptTitleSyllable">Say a word with this syllable:</div>
+          <div id="ttb-syllable-bar" class="ttb-syllable-bar">
+            <label for="ttb-syllable-rule" data-i18n="ttbSyllableRuleLabel">Rule</label>
+            <select id="ttb-syllable-rule">
+              <option value="any" selected data-i18n="ttbRuleAny">Random</option>
+              <option value="starts" data-i18n="ttbRuleStarts">Starts with</option>
+              <option value="contains" data-i18n="ttbRuleContains">Contains</option>
+              <option value="ends" data-i18n="ttbRuleEnds">Ends with</option>
+            </select>
+          </div>
+          <div id="ttb-deck-bar" class="ttb-deck-bar hidden">
+            <select id="ttb-deck-select"></select>
+          </div>
+          <div id="ttb-manual-wrap" class="ttb-manual-wrap hidden">
+            <input type="text" id="ttb-manual-input" class="ttb-manual-input" data-i18n-placeholder="ttbManualPromptPlaceholder" placeholder="Type prompt for this round..." />
+            <input type="text" id="ttb-manual-hint-input" class="ttb-manual-hint" data-i18n-placeholder="ttbManualHintPlaceholder" placeholder="Optional hint..." />
+          </div>
+          <div id="ttb-prompt-body" class="ttb-prompt-body"></div>
+        </div>
+
+        <!-- Collapsible Prompt Customization Panel -->
+        <div id="ttb-prompt-custom-panel" class="ttb-drawer hidden">
+          <div class="ttb-custom-grid">
+            <div class="ttb-custom-col">
+              <div class="ttb-drawer-title" data-i18n="ttbCardStyleTitle">Card Display</div>
+              <label class="ttb-field-row"><span data-i18n="ttbCardTitleLabel">Header Label</span>
+                <input type="text" id="ttb-custom-title" data-i18n-placeholder="ttbCardTitlePlaceholder" placeholder="e.g. Say a word matching:" />
+              </label>
+              <div class="ttb-style-selects">
+                <label><span data-i18n="ttbFontSizeLabel">Size</span>
+                  <select id="ttb-custom-font">
+                    <option value="normal">Normal</option>
+                    <option value="large" selected>Large</option>
+                    <option value="xl">XL</option>
+                  </select>
+                </label>
+                <label><span data-i18n="ttbAlignLabel">Align</span>
+                  <select id="ttb-custom-align">
+                    <option value="center" selected>Center</option>
+                    <option value="left">Left</option>
+                  </select>
+                </label>
+                <label><span data-i18n="ttbAccentLabel">Theme</span>
+                  <select id="ttb-custom-accent">
+                    <option value="neutral" selected>Neutral</option>
+                    <option value="amber">Amber</option>
+                    <option value="sage">Sage</option>
+                    <option value="slate">Slate</option>
+                    <option value="violet">Violet</option>
+                    <option value="rose">Rose</option>
+                  </select>
+                </label>
+              </div>
+              <label class="ttb-chk-label"><input type="checkbox" id="ttb-custom-hide-hint" /> <span data-i18n="ttbHideHintOpt">Hide hints until clicked</span></label>
+            </div>
+            <div class="ttb-custom-col">
+              <div class="ttb-drawer-title" data-i18n="ttbVisibleFieldsTitle">Visible Fields</div>
+              <div class="ttb-fields-checks">
+                <label><input type="checkbox" id="ttb-field-word" checked /> <span data-i18n="ttbFieldWord">Word</span></label>
+                <label><input type="checkbox" id="ttb-field-pos" checked /> <span data-i18n="ttbFieldPos">POS</span></label>
+                <label><input type="checkbox" id="ttb-field-level" checked /> <span data-i18n="ttbFieldLevel">Level</span></label>
+                <label><input type="checkbox" id="ttb-field-theme" checked /> <span data-i18n="ttbFieldTheme">Theme</span></label>
+                <label><input type="checkbox" id="ttb-field-definition" checked /> <span data-i18n="ttbFieldDef">Definition</span></label>
+                <label><input type="checkbox" id="ttb-field-example" /> <span data-i18n="ttbFieldExample">Example</span></label>
+                <label><input type="checkbox" id="ttb-field-translation" /> <span data-i18n="ttbFieldTranslation">Translation</span></label>
+                <label><input type="checkbox" id="ttb-field-ipa" /> <span data-i18n="ttbFieldIpa">IPA</span></label>
+                <label><input type="checkbox" id="ttb-field-synonyms" /> <span data-i18n="ttbFieldSynonyms">Synonyms</span></label>
+              </div>
+            </div>
+            <div class="ttb-custom-col">
+              <div class="ttb-drawer-title" data-i18n="ttbDeckEditorTitle">Custom Deck Editor</div>
+              <input type="text" id="ttb-deck-name" data-i18n-placeholder="ttbDeckNamePlaceholder" placeholder="Deck name..." />
+              <textarea id="ttb-deck-textarea" rows="4" data-i18n-placeholder="ttbDeckLinesPlaceholder" placeholder="One prompt per line (optional: Prompt | Hint)"></textarea>
+              <div class="ttb-roster-btns">
+                <button type="button" class="action-btn btn-green ttb-mini-btn" id="ttb-deck-save-btn" data-i18n="ttbSaveDeckBtn">Save Deck</button>
+                <button type="button" class="action-btn btn-orange ttb-mini-btn" id="ttb-deck-delete-btn" data-i18n="ttbDeleteBtn">Delete</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Collapsible AI Prompt Generation Panel -->
+        <div id="ttb-ai-panel" class="ttb-drawer hidden">
+          <div class="ttb-drawer-title" data-i18n="ttbAiPanelTitle">AI Prompt Generation</div>
+          <div class="ttb-ai-row">
+            <input type="text" id="ttb-ai-topic" data-i18n-placeholder="ttbAiTopicPlaceholder" placeholder="Topic (e.g. Space, Travel, Food)" />
+            <select id="ttb-ai-level">
+              <option value="A1">A1</option>
+              <option value="A2">A2</option>
+              <option value="B1" selected>B1</option>
+              <option value="B2">B2</option>
+              <option value="C1">C1</option>
+            </select>
+            <select id="ttb-ai-style">
+              <option value="categories">Categories</option>
+              <option value="words">Words</option>
+              <option value="questions">Fast Questions</option>
+              <option value="syllables">Syllables</option>
+            </select>
+            <input type="number" id="ttb-ai-count" min="3" max="30" value="10" class="ttb-num-input" />
+          </div>
+          <div class="ttb-roster-btns">
+            <button type="button" class="action-btn btn-green ttb-mini-btn" id="ttb-ai-generate-btn"><img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" /> <span data-i18n="ttbAiGenerateDeckBtn">Generate Deck</span></button>
+            <button type="button" class="action-btn btn-blue ttb-mini-btn" id="ttb-ai-load-deck-btn" data-i18n="ttbAiLoadDeckBtn">Load as Custom Deck</button>
+          </div>
+          <div id="ttb-ai-status" class="ttb-muted"></div>
+          <textarea id="ttb-ai-preview" class="hidden" rows="4"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- Teams Loss Tracker Grid -->
+    <div class="ttb-teams-header">
+      <h3 data-i18n="ttbTeamsLossTitle">Mark Who Lost This Turn</h3>
+      <div class="ttb-turn-actions">
+        <button type="button" class="action-btn btn-green" id="ttb-confirm-turn-btn"><img src="../assets/icons/check-white.svg" class="btn-icon" alt="" /> <span data-i18n="ttbConfirmTurnBtn">Confirm Turn &amp; Next Round</span></button>
+        <button type="button" class="action-btn btn-grey" id="ttb-undo-btn" data-i18n="ttbUndoBtn">Undo Last</button>
+        <button type="button" class="action-btn btn-orange" id="ttb-reset-losses-btn" data-i18n="ttbResetLossesBtn">Reset Losses</button>
+      </div>
+    </div>
+    <div id="ttb-teams-grid" class="ttb-teams-grid"></div>
+
+    <!-- Compact Round History -->
+    <div class="ttb-history-wrap">
+      <h3 data-i18n="ttbHistoryTitle">Round History</h3>
+      <div id="ttb-history-list" class="ttb-history-list"></div>
+    </div>
   </div>
 
   <!-- add-word-section is now integrated into Manage Database overlay (mdb-panel-add) -->
@@ -2742,6 +3006,7 @@
   <script src="../js/learning-tools/lt-core-and-vocab.js"></script>
   <script src="../js/learning-tools/lt-sentence-and-matching.js"></script>
   <script src="../js/learning-tools/lt-describe-game.js"></script>
+  <script src="../js/learning-tools/lt-tic-tac-boom.js"></script>
   <script src="../js/learning-tools/lt-team-and-quiz.js"></script>
   <script src="../js/learning-tools/lt-rpg-data.js"></script>
   <script src="../js/learning-tools/lt-rpg-effects.js"></script>

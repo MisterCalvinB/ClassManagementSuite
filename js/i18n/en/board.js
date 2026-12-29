@@ -1415,6 +1415,7 @@
   "bcMenuItem_noteDictate": "Dictate (speech to text)",
   "bcMenuItem_noteSpeak": "Read aloud",
   "bcMenuItem_noteTranslate": "Quick translate",
+  "bcMenuItem_notePosHighlight": "Highlight POS",
   "bcMenuItem_noteTrSync": "Translation sync",
   "bcMenuItem_noteKatex": "Math (KaTeX) help",
   "bcMenuItem_nodeSyn": "Synonyms",
