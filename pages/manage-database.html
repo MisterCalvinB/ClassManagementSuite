@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="../css/manage-database.css">
   <link rel="stylesheet" href="../css/manage-database-folders.css">
   <link rel="stylesheet" href="../css/manage-database-games-export.css">
+  <link rel="stylesheet" href="../css/manage-database-ai-sort.css">
   <link rel="stylesheet" href="../css/document-wordbank-wizard.css">
 </head>
 
@@ -131,6 +132,10 @@
           <button type="button" class="nav-pop-item" id="batch-ai-check-btn" data-mdb-action="batch-ai-check"
             data-dev-feature="aiDocumentWordbank" style="display:none" disabled><img src="../assets/icons/sparkles.svg"
               class="btn-icon" alt="" /> <span data-i18n="mdbBtnBatchAiCheck">AI Check</span></button>
+          <button type="button" class="nav-pop-item" id="ai-word-sort-btn"
+            data-mdb-action="open-ai-word-sort"
+            data-dev-feature="aiWordSorting" style="display:none"><img src="../assets/icons/groups.svg"
+              class="btn-icon" alt="" /> <span data-i18n="mdbBtnAiSort">AI Sorting</span></button>
           <button type="button" class="nav-pop-item" id="ai-prompt-btn" data-mdbev-9="1" style="display:none"
             data-i18n-help="hhMdbAiPrompt"
             data-hover-help="Copy a ready-to-paste AI prompt formatted for this database's columns."><img
@@ -2221,6 +2226,178 @@
     </div>
   </div>
 
+  <!-- AI Word Sorting Docked Side Panel / Modal -->
+  <div id="ai-sort-bg" class="modal-bg hidden" data-dev-feature="aiWordSorting" role="dialog" aria-modal="false"
+    aria-labelledby="ai-sort-title">
+    <div class="modal ai-sort-modal">
+      <div class="modal-hd">
+        <span id="ai-sort-title">
+          <img src="../assets/icons/groups.svg" class="btn-icon" alt="" />
+          <span data-i18n="mdbAiSortTitle">AI Word Sorting</span>
+        </span>
+        <button type="button" class="modal-x" data-sort-act="close" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-bd ai-sort-bd">
+        <div class="ai-sort-controls">
+          <div class="ai-sort-controls-grid">
+            <div class="ai-sort-field">
+              <label class="ai-sort-lbl" for="ai-sort-scope" data-i18n="mdbAiSortScopeLabel">Scope</label>
+              <select id="ai-sort-scope" class="ai-sort-select">
+                <option value="selected">Selected rows</option>
+                <option value="display" selected>Filtered / Displayed</option>
+                <option value="all">All loaded words</option>
+              </select>
+            </div>
+            <div class="ai-sort-field">
+              <label class="ai-sort-lbl" for="ai-sort-max-groups" data-i18n="mdbAiSortMaxGroupsLabel">Max Groups</label>
+              <input type="number" id="ai-sort-max-groups" class="ai-sort-input" min="3" max="20" value="8" />
+            </div>
+            <div class="ai-sort-field">
+              <span class="ai-sort-lbl" data-i18n="mdbAiSortGroupByLabel">Group By</span>
+              <div class="ai-sort-seg" id="ai-sort-mode-seg">
+                <button type="button" class="ai-sort-seg-btn active" data-sort-mode="themes" data-i18n="mdbAiSortThemesLabel">Themes</button>
+                <button type="button" class="ai-sort-seg-btn" data-sort-mode="keywords" data-i18n="mdbAiSortKeywordsLabel">Keywords</button>
+                <button type="button" class="ai-sort-seg-btn" data-sort-mode="both" data-i18n="mdbAiSortModeBoth">Both</button>
+                <button type="button" class="ai-sort-seg-btn" data-sort-mode="frequent" data-i18n="mdbFreqBtnLabel">Most Frequent</button>
+              </div>
+            </div>
+            <div class="ai-sort-field">
+              <span class="ai-sort-lbl" data-i18n="mdbAiSortEngineLabel">Engine</span>
+              <div class="ai-sort-seg" id="ai-sort-engine-seg">
+                <button type="button" class="ai-sort-seg-btn active" data-sort-engine="ai" data-i18n="mdbAiSortEngineAi">Local AI</button>
+                <button type="button" class="ai-sort-seg-btn" data-sort-engine="heuristic" data-i18n="mdbAiSortEngineFast">Heuristic</button>
+              </div>
+            </div>
+            <div class="ai-sort-field ai-sort-field-full" id="ai-sort-model-wrap">
+              <label class="ai-sort-lbl" for="ai-sort-model-select" data-i18n="mdbAiSortModelLabel">Model</label>
+              <select id="ai-sort-model-select" class="ai-sort-select"></select>
+            </div>
+            <div class="ai-sort-field ai-sort-field-full">
+              <label class="ai-sort-lbl" for="ai-sort-guidance" data-i18n="mdbAiSortGuidanceLabel">Focus / Guidance (optional)</label>
+              <input type="text" id="ai-sort-guidance" class="ai-sort-input"
+                data-i18n-placeholder="mdbAiSortGuidancePlaceholder"
+                placeholder="e.g., Group by literary mood, curriculum unit, or CEFR topic…" />
+            </div>
+          </div>
+          <div class="ai-sort-actions-row">
+            <label class="ai-sort-check-lbl">
+              <input type="checkbox" id="ai-sort-multi-cb" />
+              <span data-i18n="mdbAiSortAllowMulti">Allow words in multiple groups</span>
+            </label>
+            <div class="ai-sort-run-btns">
+              <button type="button" class="btn btn-secondary btn-sm hidden" id="ai-sort-stop-btn" data-sort-act="stop" data-i18n="mdbAiSortBtnStop">Stop</button>
+              <button type="button" class="btn btn-primary btn-sm" id="ai-sort-run-btn" data-sort-act="run">
+                <img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" />
+                <span data-i18n="mdbAiSortBtnAnalyze">Analyze &amp; Group</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="ai-sort-status" class="ai-sort-status hidden">
+          <div class="ai-sort-status-hd">
+            <div class="ai-sort-status-title-row">
+              <span id="ai-sort-phase-badge" class="ai-sort-phase-badge"></span>
+              <span id="ai-sort-status-text"></span>
+            </div>
+            <button type="button" id="ai-sort-status-dismiss" class="ai-sort-status-dismiss hidden"
+              data-sort-act="dismiss-status" aria-label="Dismiss">
+              <img src="../assets/icons/close.svg" alt="" />
+            </button>
+          </div>
+          <div id="ai-sort-status-meta" class="ai-sort-status-meta hidden">
+            <span id="ai-sort-status-counts"></span>
+            <span id="ai-sort-status-timer"></span>
+          </div>
+          <div id="ai-sort-progress-track" class="ai-sort-progress-track hidden">
+            <div id="ai-sort-progress-bar" class="ai-sort-progress-bar"></div>
+          </div>
+          <div id="ai-sort-status-preview" class="ai-sort-status-preview hidden"></div>
+          <button type="button" id="ai-sort-details-toggle" class="ai-sort-details-toggle hidden"
+            data-sort-act="toggle-prog-details" data-i18n="mdbAiProgDetailsShow">Details</button>
+          <div id="ai-sort-details-body" class="ai-sort-details-body hidden"></div>
+        </div>
+
+        <div id="ai-sort-empty" class="ai-sort-empty" data-i18n="mdbAiSortEmptyHint">
+          Choose a scope and click Analyze &amp; Group to discover suggested themes, keywords, and editable word groupings.
+        </div>
+
+        <div id="ai-sort-freq-panel" class="ai-sort-freq-panel hidden">
+          <div class="ai-sort-freq-controls">
+            <select id="ai-sort-freq-mode" class="ai-sort-select" style="width:auto;min-width:130px;">
+              <option value="smart" data-i18n="mdbFreqModeSmart">General + Signals (Smart)</option>
+              <option value="general_only" data-i18n="mdbFreqModeGeneral">General language only</option>
+              <option value="metadata" data-i18n="mdbFreqModeMeta">Document occurrences</option>
+            </select>
+            <input type="number" id="ai-sort-freq-topn" class="ai-sort-input" style="width:68px;" min="0" max="5000" value="25" title="Top N (0 = all)" />
+            <label class="ai-sort-check-lbl">
+              <input type="checkbox" id="ai-sort-freq-hide-basic" checked />
+              <span data-i18n="mdbFreqHideBasic">Hide basic grammar words</span>
+            </label>
+          </div>
+          <div class="ai-sort-freq-controls">
+            <input type="text" id="ai-sort-freq-focus" class="ai-sort-input" style="flex:1;min-width:140px;"
+              data-i18n-placeholder="mdbFreqFocusPlaceholder"
+              placeholder="Focus keyword (e.g. travel, essay, speaking)…" />
+            <label class="ai-sort-check-lbl">
+              <input type="checkbox" id="ai-sort-freq-focus-only" />
+              <span data-i18n="mdbFreqFocusOnly">Matches only</span>
+            </label>
+          </div>
+          <div class="ai-sort-freq-controls">
+            <button type="button" class="btn btn-secondary btn-sm" data-sort-act="freq-ai-rate">
+              <img src="../assets/icons/sparkles.svg" class="btn-icon" alt="" />
+              <span data-i18n="mdbFreqRefineAiBtn">Refine with Local AI</span>
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" data-sort-act="freq-select-top" data-i18n="mdbFreqSelectTopBtn">Select Top</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-sort-act="freq-apply-table" data-i18n="mdbFreqApplyTableBtn">Filter Table</button>
+            <button type="button" class="btn btn-primary btn-sm" data-sort-act="freq-group-top" data-i18n="mdbFreqGroupTopBtn">Group These</button>
+          </div>
+          <div id="ai-sort-freq-list" class="ai-sort-freq-list"></div>
+        </div>
+
+        <div id="ai-sort-suggestions" class="ai-sort-suggestions hidden"></div>
+
+        <div id="ai-sort-results" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="ai-sort-groups-toolbar">
+            <span id="ai-sort-summary" class="ai-sort-summary"></span>
+            <div style="display:flex;align-items:center;gap:5px;">
+              <input type="text" id="ai-sort-new-group-input" class="ai-sort-input" style="width:150px;padding:4px 7px;"
+                data-i18n-placeholder="mdbAiSortNewGroupPlaceholder" placeholder="New group name…" />
+              <button type="button" class="btn btn-secondary btn-sm" data-sort-act="add-group">
+                <img src="../assets/icons/plus.svg" class="btn-icon" alt="" />
+                <span data-i18n="mdbAiSortBtnAddGroup">Add</span>
+              </button>
+            </div>
+          </div>
+          <div id="ai-sort-groups-list" class="ai-sort-groups-list"></div>
+          <div id="ai-sort-ungrouped" class="ai-sort-ungrouped hidden"></div>
+        </div>
+      </div>
+      <div class="modal-ft ai-sort-ft">
+        <div class="ai-sort-ft-opts">
+          <select id="ai-sort-target-field" class="ai-sort-select" style="width:auto;min-width:110px;">
+            <option value="auto" data-i18n="mdbAiSortTargetAuto">Auto field</option>
+            <option value="theme" data-i18n="mdbAiSortThemesLabel">Themes</option>
+            <option value="keywords" data-i18n="mdbAiSortKeywordsLabel">Keywords</option>
+            <option value="both" data-i18n="mdbAiSortModeBoth">Both</option>
+          </select>
+          <select id="ai-sort-apply-mode" class="ai-sort-select" style="width:auto;min-width:105px;">
+            <option value="merge" data-i18n="mdbAiSortApplyMerge">Merge / Add</option>
+            <option value="replace" data-i18n="mdbAiSortApplyReplace">Replace</option>
+          </select>
+        </div>
+        <div class="ai-sort-ft-btns">
+          <button type="button" class="btn btn-secondary btn-sm" data-sort-act="close" data-i18n="mdbBtnCancel">Cancel</button>
+          <button type="button" class="btn btn-primary btn-sm" id="ai-sort-apply-btn" data-sort-act="apply" disabled>
+            <img src="../assets/icons/check.svg" class="btn-icon" alt="" />
+            <span id="ai-sort-apply-btn-lbl" data-i18n="mdbAiSortBtnApply">Apply Selected Groups</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="../modules/xlsx.min.js"></script>
   <script src="../modules/marked/marked.umd.js"></script>
   <script src="../js/shared/wordbank-schema.js"></script>
@@ -2297,6 +2474,9 @@
   <script src="../js/manage-database/list-merge-modal.js"></script>
   <script src="../js/manage-database/word-list-parser.js"></script>
   <script src="../js/manage-database/quick-word-list-modal.js"></script>
+  <script src="../js/manage-database/word-frequency-filter.js"></script>
+  <script src="../js/manage-database/ai-word-sort-engine.js"></script>
+  <script src="../js/manage-database/ai-word-sort-modal.js"></script>
   <script src="../js/shared/side-panel.js"></script>
   <script src="../js/manage-database/mdb-side-panels.js"></script>
   <script src="../js/pages/manage-database-events.js"></script>

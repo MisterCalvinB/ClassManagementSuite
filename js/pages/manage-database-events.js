@@ -850,6 +850,44 @@
         case 'toggle-flagged-only':
           if (typeof window.toggleFlaggedOnlyFilter === 'function') window.toggleFlaggedOnlyFilter();
           break;
+        case 'toggle-freq-popover':
+          if (window.S && window.S.freqFilter) {
+            window.S.freqFilter.popoverOpen = !window.S.freqFilter.popoverOpen;
+            var popEl = document.getElementById('mdb-freq-popover');
+            if (popEl) popEl.classList.toggle('hidden', !window.S.freqFilter.popoverOpen);
+          }
+          break;
+        case 'set-freq-topn':
+          var topNVal = parseInt(el.getAttribute('data-topn'), 10);
+          var topNInput = document.getElementById('mdb-freq-topn');
+          if (topNInput && Number.isFinite(topNVal)) topNInput.value = String(topNVal);
+          document.querySelectorAll('.mdb-freq-preset-btn').forEach(function (b) {
+            b.classList.toggle('active', b === el);
+          });
+          break;
+        case 'apply-freq-filter':
+          if (typeof window.mdbApplyFreqFilter === 'function') {
+            var mEl = document.getElementById('mdb-freq-mode');
+            var tnEl = document.getElementById('mdb-freq-topn');
+            var msEl = document.getElementById('mdb-freq-min-score');
+            var mcEl = document.getElementById('mdb-freq-min-count');
+            var hbEl = document.getElementById('mdb-freq-hide-basic');
+            var fkEl = document.getElementById('mdb-freq-focus');
+            var foEl = document.getElementById('mdb-freq-focus-only');
+            window.mdbApplyFreqFilter({
+              mode: mEl ? mEl.value : 'smart',
+              topN: tnEl ? tnEl.value : 25,
+              minScore: msEl ? msEl.value : 0,
+              minCount: mcEl ? mcEl.value : 1,
+              hideBasicGrammar: hbEl ? Boolean(hbEl.checked) : true,
+              focusKeyword: fkEl ? String(fkEl.value || '') : '',
+              focusOnly: foEl ? Boolean(foEl.checked) : false
+            });
+          }
+          break;
+        case 'clear-freq-filter':
+          if (typeof window.mdbClearFreqFilter === 'function') window.mdbClearFreqFilter();
+          break;
         case 'batch-send-board':
           if (typeof closeBatchPanel === 'function') closeBatchPanel();
           if (typeof window.sendWordbankSelectionToBoard === 'function') window.sendWordbankSelectionToBoard();
@@ -1037,6 +1075,15 @@
       lexScanBtn.addEventListener('click', function () {
         if (window.MdbLexicalGraph && typeof window.MdbLexicalGraph.openModal === 'function') {
           window.MdbLexicalGraph.openModal();
+        }
+      });
+    }
+    var aiSortBtn = document.getElementById('ai-word-sort-btn');
+    if (aiSortBtn) {
+      aiSortBtn.addEventListener('click', function () {
+        if (window.DevFeatures && typeof window.DevFeatures.isEnabled === 'function' && !window.DevFeatures.isEnabled('aiWordSorting')) return;
+        if (window.MdbAiWordSortModal && typeof window.MdbAiWordSortModal.open === 'function') {
+          window.MdbAiWordSortModal.open();
         }
       });
     }

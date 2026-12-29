@@ -14,7 +14,8 @@
     fieldPicker: 'mdb_ai_fp_options',
     dbvOptions: 'mdb_dbv_options',
     qwlOptions: 'mdb_qwl_options',
-    addAiOptions: 'mdb_add_ai_options'
+    addAiOptions: 'mdb_add_ai_options',
+    aiSortOptions: 'mdb_ai_sort_options'
   };
 
   var WORDBANK_CORE_AUTOFILL_FIELDS = Object.freeze([
@@ -345,6 +346,40 @@
     writeJson(KEYS.addAiOptions, data);
   }
 
+  function getAiSortOptions() {
+    var d = readJson(KEYS.aiSortOptions, {});
+    return {
+      mode: (d.mode === 'keywords' || d.mode === 'both') ? d.mode : 'themes',
+      scope: (d.scope === 'selected' || d.scope === 'all') ? d.scope : 'display',
+      engine: d.engine === 'heuristic' ? 'heuristic' : 'ai',
+      maxGroups: (Number(d.maxGroups) >= 3 && Number(d.maxGroups) <= 20) ? Math.round(Number(d.maxGroups)) : 8,
+      allowMultiGroup: Boolean(d.allowMultiGroup),
+      targetField: (d.targetField === 'theme' || d.targetField === 'keywords' || d.targetField === 'both') ? d.targetField : 'auto',
+      applyMode: d.applyMode === 'replace' ? 'replace' : 'merge',
+      modelId: typeof d.modelId === 'string' ? d.modelId : ''
+    };
+  }
+
+  function saveAiSortOptions(patch) {
+    var cur = getAiSortOptions();
+    var p = patch || {};
+    if (p.mode === 'themes' || p.mode === 'keywords' || p.mode === 'both') cur.mode = p.mode;
+    if (p.scope === 'selected' || p.scope === 'display' || p.scope === 'all') cur.scope = p.scope;
+    if (p.engine === 'ai' || p.engine === 'heuristic') cur.engine = p.engine;
+    if (p.maxGroups !== undefined) {
+      var n = parseInt(p.maxGroups, 10);
+      if (Number.isFinite(n)) cur.maxGroups = Math.max(3, Math.min(20, n));
+    }
+    if (typeof p.allowMultiGroup === 'boolean') cur.allowMultiGroup = p.allowMultiGroup;
+    if (p.targetField === 'auto' || p.targetField === 'theme' || p.targetField === 'keywords' || p.targetField === 'both') {
+      cur.targetField = p.targetField;
+    }
+    if (p.applyMode === 'merge' || p.applyMode === 'replace') cur.applyMode = p.applyMode;
+    if (typeof p.modelId === 'string') cur.modelId = p.modelId;
+    writeJson(KEYS.aiSortOptions, cur);
+    return cur;
+  }
+
   root.MdbAiPrefs = {
     KEYS: KEYS,
     WORDBANK_CORE_AUTOFILL_FIELDS: WORDBANK_CORE_AUTOFILL_FIELDS,
@@ -363,6 +398,8 @@
     getQuickWordListOptions: getQuickWordListOptions,
     saveQuickWordListOptions: saveQuickWordListOptions,
     getAddModalAiFields: getAddModalAiFields,
-    saveAddModalAiFields: saveAddModalAiFields
+    saveAddModalAiFields: saveAddModalAiFields,
+    getAiSortOptions: getAiSortOptions,
+    saveAiSortOptions: saveAiSortOptions
   };
 })(typeof window !== 'undefined' ? window : globalThis);

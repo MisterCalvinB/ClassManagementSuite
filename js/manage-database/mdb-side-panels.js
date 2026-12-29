@@ -41,4 +41,18 @@
       { id: 'ai-prompt', overlayId: 'ai-prompt-bg', panelSelector: '.modal', headerSelector: '.modal-header, .modal-head', icon: '../assets/icons/sparkles.svg', labelKey: 'mdbAiPromptTitle', fallbackLabel: 'AI Prompt', isOpen: _isOpen, openFn: _open, closeFn: _close }
     ]
   });
+
+  // Independent docked-by-default controller for AI Word Sorting
+  window.ManageDatabaseAiSortPanel = window.SidePanelController.register({
+    appId: 'manage-database-ai-sort',
+    storagePrefix: 'cmt-sp-mdb-aisort',
+    navSelector: '#app-nav, .mdb-topbar, header',
+    minWidth: 360,
+    defaultWidth: 500,
+    defaultMode: 'docked',
+    showSwitchStrip: false,
+    panels: [
+      { id: 'ai-sorting', overlayId: 'ai-sort-bg', panelSelector: '.modal', headerSelector: '.modal-hd, .modal-header, .modal-head', icon: '../assets/icons/groups.svg', labelKey: 'mdbAiSortTitle', fallbackLabel: 'AI Word Sorting', isOpen: _isOpen, openFn: _open, closeFn: _close }
+    ]
+  });
 })();

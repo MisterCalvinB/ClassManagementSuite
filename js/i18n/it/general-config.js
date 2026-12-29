@@ -66,6 +66,7 @@
   "gcDevFeatAiDocumentWordbank": "Filtro e ordinamento IA dei termini (Importa banca parole)",
   "gcDevFeatAiImportStudio": "Elaborazione dati IA (Studio di importazione)",
   "gcDevFeatAiDistantReading": "Temi e arco narrativo IA (Lettura distante)",
+  "gcDevFeatAiWordSorting": "Ordinamento IA parole (Gestisci database)",
   "gcSyncLocation": "Sincronizzazione locale",
   "gcSyncDesc": "Sincronizza la cartella dati corrente con un'altra posizione salvata.",
   "gcSyncNow": "Sincronizza ora",

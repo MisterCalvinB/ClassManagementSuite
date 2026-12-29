@@ -67,6 +67,23 @@
       sortField: null,
       sortDir: 'asc',
       filters: {}, // {fieldKey: value} — '_srcMulti' (Set) for source multi-select
+      freqFilter: (function () {
+        var def = { active: false, mode: 'smart', topN: 25, minScore: 0, minCount: 1, hideBasicGrammar: true, includeMetadataBoost: true, focusKeyword: '', focusOnly: false, popoverOpen: false };
+        try {
+          var saved = JSON.parse(localStorage.getItem('mdb_freq_filter_opts') || '{}');
+          if (saved && typeof saved === 'object') {
+            if (saved.mode === 'smart' || saved.mode === 'general_only' || saved.mode === 'metadata') def.mode = saved.mode;
+            if (Number.isFinite(Number(saved.topN)) && Number(saved.topN) >= 0) def.topN = Math.round(Number(saved.topN));
+            if (Number.isFinite(Number(saved.minScore)) && Number(saved.minScore) >= 0) def.minScore = Math.round(Number(saved.minScore));
+            if (Number.isFinite(Number(saved.minCount)) && Number(saved.minCount) >= 1) def.minCount = Math.round(Number(saved.minCount));
+            if (typeof saved.hideBasicGrammar === 'boolean') def.hideBasicGrammar = saved.hideBasicGrammar;
+            if (typeof saved.includeMetadataBoost === 'boolean') def.includeMetadataBoost = saved.includeMetadataBoost;
+            if (typeof saved.focusKeyword === 'string') def.focusKeyword = saved.focusKeyword;
+            if (typeof saved.focusOnly === 'boolean') def.focusOnly = saved.focusOnly;
+          }
+        } catch (_) {}
+        return def;
+      })(),
       viewMode: 'table', // 'table' | 'chips'
       editMode: null, // 'add' | 'edit'
       editFI: null,
@@ -497,6 +514,15 @@
     }
     function ensureWordbankRecordId(rec, prevRec) {
       return ensureRecordId('wordbanks', rec, prevRec);
+    }
+
+    function resolveSourceRecordLanguage(srcFile, srcRec) {
+      const fileName = (srcFile && srcFile.name) ? srcFile.name : '';
+      if (window.MdbCatalogMeta && typeof window.MdbCatalogMeta.resolveRecordLanguage === 'function') {
+        return window.MdbCatalogMeta.resolveRecordLanguage('wordbanks', fileName, srcRec || null, '');
+      }
+      const direct = srcRec && (srcRec.sourceLanguage || srcRec.language || srcRec.lang);
+      return direct ? String(direct).trim().toLowerCase() : '';
     }
 
     function stripIpa(val) {
@@ -2136,6 +2162,24 @@
         });
       }
 
+      let _freqScores = null;
+      if (S.typeKey === 'wordbanks' && S.freqFilter && S.freqFilter.active && window.MdbWordFrequency) {
+        const freqRes = window.MdbWordFrequency.scoreGeneralFrequency(rows, {
+          mode: S.freqFilter.mode,
+          topN: S.freqFilter.topN,
+          minScore: S.freqFilter.minScore,
+          minCount: S.freqFilter.minCount,
+          hideBasicGrammar: S.freqFilter.hideBasicGrammar,
+          includeMetadataBoost: S.freqFilter.includeMetadataBoost,
+          focusKeyword: S.freqFilter.focusKeyword || '',
+          focusOnly: Boolean(S.freqFilter.focusOnly),
+          aiRatings: window._mdbFreqAiRatings instanceof Map ? window._mdbFreqAiRatings : null
+        });
+        const allow = new Set(freqRes.matchedKeys);
+        _freqScores = freqRes.scoreByKey;
+        rows = rows.filter(r => allow.has(r._fi + ':' + r._ri));
+      }
+
       if (S.sortField) {
         const sf = S.sortField;
         const field = sf === '_src' ? { type: 'string' } : S.schema.find(f => f.key === sf);
@@ -2159,6 +2203,12 @@
           else { va = String(va ?? '').toLowerCase(); vb = String(vb ?? '').toLowerCase(); }
           const c = va < vb ? -1 : va > vb ? 1 : 0;
           return S.sortDir === 'asc' ? c : -c;
+        });
+      } else if (_freqScores) {
+        rows = [...rows].sort((a, b) => {
+          const sa = _freqScores.get(a._fi + ':' + a._ri) || 0;
+          const sb = _freqScores.get(b._fi + ':' + b._ri) || 0;
+          return sb - sa;
         });
       }
 
@@ -2390,6 +2440,66 @@
       <button type="button" class="btn btn-sm ${flaggedActive ? 'btn-primary' : 'btn-secondary'}" data-mdb-action="toggle-flagged-only">${esc(t('mdbFlaggedOnlyBtn', 'Flagged only'))} (${flaggedCount})</button></div>`;
       }
 
+      if (S.typeKey === 'wordbanks' && window.MdbWordFrequency) {
+        const ff = S.freqFilter || {};
+        const ffActive = !!ff.active;
+        const ffOpen = !!ff.popoverOpen;
+        const ffBadge = ffActive ? ` (${ff.topN > 0 ? ff.topN : 'All'})` : '';
+        html += `<div class="fc mdb-freq-wrap" style="align-self:flex-end;position:relative;">
+          <button type="button" class="btn btn-sm ${ffActive ? 'btn-primary' : 'btn-secondary'}" data-mdb-action="toggle-freq-popover" aria-expanded="${ffOpen ? 'true' : 'false'}">
+            <img src="../assets/icons/filter.svg" class="btn-icon" alt="" /> ${esc(t('mdbFreqBtnLabel', 'Most Frequent'))}${esc(ffBadge)}
+          </button>
+          <div id="mdb-freq-popover" class="mdb-freq-popover${ffOpen ? '' : ' hidden'}">
+            <div class="mdb-freq-row">
+              <label class="mdb-freq-lbl" for="mdb-freq-mode">${esc(t('mdbFreqModeLabel', 'Priority Signal'))}</label>
+              <select id="mdb-freq-mode" class="mdb-freq-input">
+                <option value="smart"${ff.mode === 'smart' ? ' selected' : ''}>${esc(t('mdbFreqModeSmart', 'General + Signals (Smart)'))}</option>
+                <option value="general_only"${ff.mode === 'general_only' ? ' selected' : ''}>${esc(t('mdbFreqModeGeneral', 'General language only'))}</option>
+                <option value="metadata"${ff.mode === 'metadata' ? ' selected' : ''}>${esc(t('mdbFreqModeMeta', 'Document occurrences'))}</option>
+              </select>
+            </div>
+            <div class="mdb-freq-row">
+              <span class="mdb-freq-lbl">${esc(t('mdbFreqTopNLabel', 'Top N Words'))}</span>
+              <div class="mdb-freq-presets">
+                ${[10, 25, 50, 100].map(n => `<button type="button" class="mdb-freq-preset-btn${ff.topN === n ? ' active' : ''}" data-mdb-action="set-freq-topn" data-topn="${n}">${n}</button>`).join('')}
+                <input type="number" id="mdb-freq-topn" class="mdb-freq-input mdb-freq-num" min="0" max="5000" value="${Number(ff.topN) >= 0 ? Number(ff.topN) : 25}" title="0 = all" />
+              </div>
+            </div>
+            <div class="mdb-freq-grid">
+              <div class="mdb-freq-row">
+                <label class="mdb-freq-lbl" for="mdb-freq-min-score">${esc(t('mdbFreqMinTierLabel', 'Min Tier'))}</label>
+                <select id="mdb-freq-min-score" class="mdb-freq-input">
+                  <option value="0"${(ff.minScore || 0) === 0 ? ' selected' : ''}>${esc(t('mdbFreqTierAll', 'All'))}</option>
+                  <option value="40"${ff.minScore === 40 ? ' selected' : ''}>${esc(t('mdbFreqTierUseful', 'Useful+'))}</option>
+                  <option value="60"${ff.minScore === 60 ? ' selected' : ''}>${esc(t('mdbFreqTierEveryday', 'Everyday+'))}</option>
+                  <option value="80"${ff.minScore === 80 ? ' selected' : ''}>${esc(t('mdbFreqTierCore', 'Core only'))}</option>
+                </select>
+              </div>
+              <div class="mdb-freq-row">
+                <label class="mdb-freq-lbl" for="mdb-freq-min-count">${esc(t('mdbFreqMinOccLabel', 'Min Occ.'))}</label>
+                <input type="number" id="mdb-freq-min-count" class="mdb-freq-input mdb-freq-num" min="1" value="${Math.max(1, Number(ff.minCount) || 1)}" />
+              </div>
+            </div>
+            <div class="mdb-freq-row">
+              <label class="mdb-freq-lbl" for="mdb-freq-focus">${esc(t('mdbFreqFocusLabel', 'Focus Keyword(s)'))}</label>
+              <input type="text" id="mdb-freq-focus" class="mdb-freq-input" value="${esc(ff.focusKeyword || '')}" placeholder="${esc(t('mdbFreqFocusPlaceholder', 'e.g. travel, essay, speaking…'))}" />
+            </div>
+            <label class="mdb-freq-chk">
+              <input type="checkbox" id="mdb-freq-focus-only"${ff.focusOnly ? ' checked' : ''} />
+              <span>${esc(t('mdbFreqFocusOnly', 'Show matching words only'))}</span>
+            </label>
+            <label class="mdb-freq-chk">
+              <input type="checkbox" id="mdb-freq-hide-basic"${ff.hideBasicGrammar !== false ? ' checked' : ''} />
+              <span>${esc(t('mdbFreqHideBasic', 'Hide basic grammar words'))}</span>
+            </label>
+            <div class="mdb-freq-actions">
+              <button type="button" class="btn btn-secondary btn-sm" data-mdb-action="clear-freq-filter">${esc(t('mdbFreqClearBtn', 'Clear'))}</button>
+              <button type="button" class="btn btn-primary btn-sm" data-mdb-action="apply-freq-filter">${esc(t('mdbFreqApplyBtn', 'Apply'))}</button>
+            </div>
+          </div>
+        </div>`;
+      }
+
       html += `<div class="fc" style="align-self:flex-end">
     <button class="btn btn-secondary btn-sm" data-mdb-action="reset-filters"><img src="../assets/icons/refresh.svg" class="btn-icon" alt="" /> ${t('mdbFilterReset')}</button></div>`;
 
@@ -2593,8 +2703,56 @@
 
     function resetFilters() {
       S.filters = {};
+      if (S.freqFilter) {
+        S.freqFilter.active = false;
+        S.freqFilter.popoverOpen = false;
+      }
       renderAll();
     }
+
+    function _saveFreqFilterOpts() {
+      if (!S.freqFilter) return;
+      try {
+        localStorage.setItem('mdb_freq_filter_opts', JSON.stringify({
+          mode: S.freqFilter.mode,
+          topN: S.freqFilter.topN,
+          minScore: S.freqFilter.minScore,
+          minCount: S.freqFilter.minCount,
+          hideBasicGrammar: S.freqFilter.hideBasicGrammar,
+          includeMetadataBoost: S.freqFilter.includeMetadataBoost,
+          focusKeyword: S.freqFilter.focusKeyword || '',
+          focusOnly: Boolean(S.freqFilter.focusOnly)
+        }));
+      } catch (_) {}
+    }
+
+    function applyFrequencyFilter(opts) {
+      if (!S.freqFilter) S.freqFilter = { active: false, mode: 'smart', topN: 25, minScore: 0, minCount: 1, hideBasicGrammar: true, includeMetadataBoost: true, popoverOpen: false };
+      if (opts && typeof opts === 'object') {
+        if (opts.mode === 'smart' || opts.mode === 'general_only' || opts.mode === 'metadata') S.freqFilter.mode = opts.mode;
+        if (opts.topN !== undefined) S.freqFilter.topN = Math.max(0, parseInt(opts.topN, 10) || 0);
+        if (opts.minScore !== undefined) S.freqFilter.minScore = Math.max(0, Math.min(100, parseInt(opts.minScore, 10) || 0));
+        if (opts.minCount !== undefined) S.freqFilter.minCount = Math.max(1, parseInt(opts.minCount, 10) || 1);
+        if (typeof opts.hideBasicGrammar === 'boolean') S.freqFilter.hideBasicGrammar = opts.hideBasicGrammar;
+        if (typeof opts.includeMetadataBoost === 'boolean') S.freqFilter.includeMetadataBoost = opts.includeMetadataBoost;
+        if (typeof opts.focusKeyword === 'string') S.freqFilter.focusKeyword = opts.focusKeyword.trim();
+        if (typeof opts.focusOnly === 'boolean') S.freqFilter.focusOnly = opts.focusOnly;
+      }
+      S.freqFilter.active = true;
+      S.freqFilter.popoverOpen = false;
+      S.sortField = null;
+      _saveFreqFilterOpts();
+      renderAll();
+    }
+    window.mdbApplyFreqFilter = applyFrequencyFilter;
+
+    function clearFrequencyFilter() {
+      if (!S.freqFilter) return;
+      S.freqFilter.active = false;
+      S.freqFilter.popoverOpen = false;
+      renderAll();
+    }
+    window.mdbClearFreqFilter = clearFrequencyFilter;
 
     let _wordDbIndex = new Map();
     let _lexicalGraphCache = null;
@@ -2941,9 +3099,10 @@
         if (stubBtn) {
           ev.stopPropagation();
           closeWordDatabasesPopover();
-          let targetFi = (sourceFi !== '' && sourceFi !== null && sourceFi !== undefined && !Number.isNaN(Number(sourceFi)))
+          const origFi = (sourceFi !== '' && sourceFi !== null && sourceFi !== undefined && !Number.isNaN(Number(sourceFi)))
             ? Number(sourceFi)
             : (S.files || []).findIndex(f => f && f.name === srcFile);
+          let targetFi = origFi;
           if (targetFi < 0 || !S.files[targetFi] || S.files[targetFi].status !== 'loaded') {
             targetFi = (S.files || []).findIndex(f => f && f.status === 'loaded');
           }
@@ -2951,28 +3110,43 @@
             showToast(t('mdbNoLoadedFileForStub', 'Load a wordbank file first to create a stub.'), true);
             return;
           }
-          const srcRec = (sourceRi !== '' && sourceRi !== null && sourceRi !== undefined && !Number.isNaN(Number(sourceRi)))
-            ? S.files[targetFi]?.records?.[Number(sourceRi)]
+          const origFile = (origFi >= 0 && S.files[origFi]) ? S.files[origFi] : null;
+          const srcRec = (origFile && sourceRi !== '' && sourceRi !== null && sourceRi !== undefined && !Number.isNaN(Number(sourceRi)))
+            ? origFile.records?.[Number(sourceRi)]
             : null;
+          const srcLang = resolveSourceRecordLanguage(origFile || S.files[targetFi], srcRec);
+          const langCodeMap = { french: 'fr', english: 'en', german: 'de', italian: 'it' };
+          const codeToFieldMap = { fr: 'french', en: 'english', de: 'german', it: 'italian' };
           const newRec = ensureWordbankRecordId({ word: cleanWord });
           if (relField === 'root') {
             newRec.root = cleanWord;
-          } else if (relField === 'french' || relField === 'english' || relField === 'german' || relField === 'italian') {
-            const langCodeMap = { french: 'fr', english: 'en', german: 'de', italian: 'it' };
+            if (srcLang) newRec.sourceLanguage = srcLang;
+            if (srcRec) {
+              if (srcRec.level) newRec.level = srcRec.level;
+              if (srcRec.theme) newRec.theme = srcRec.theme;
+            }
+          } else if (langCodeMap[relField]) {
             newRec.sourceLanguage = langCodeMap[relField];
             if (srcRec) {
               if (srcRec.level) newRec.level = srcRec.level;
               if (srcRec.theme) newRec.theme = srcRec.theme;
+              const reverseField = codeToFieldMap[srcLang];
+              if (reverseField && srcLang !== newRec.sourceLanguage && srcRec.word) {
+                newRec[reverseField] = String(srcRec.word).trim();
+              }
             }
           } else if (relField === 'falseFriends') {
             if (srcRec) {
               if (srcRec.level) newRec.level = srcRec.level;
               if (srcRec.theme) newRec.theme = srcRec.theme;
             }
-          } else if (srcRec) {
-            if (srcRec.root) newRec.root = srcRec.root;
-            if (srcRec.level) newRec.level = srcRec.level;
-            if (srcRec.theme) newRec.theme = srcRec.theme;
+          } else {
+            if (srcLang) newRec.sourceLanguage = srcLang;
+            if (srcRec) {
+              if (srcRec.root) newRec.root = srcRec.root;
+              if (srcRec.level) newRec.level = srcRec.level;
+              if (srcRec.theme) newRec.theme = srcRec.theme;
+            }
           }
           indexRecord(newRec);
           S.files[targetFi].records.push(newRec);
@@ -3052,6 +3226,11 @@
       if (rootFamBtn) rootFamBtn.style.display = (anyLoaded && S.typeKey === 'wordbanks') ? '' : 'none';
       const lexScanBtn = $('lex-graph-scanner-btn');
       if (lexScanBtn) lexScanBtn.style.display = (anyLoaded && S.typeKey === 'wordbanks') ? '' : 'none';
+      const aiSortBtn = $('ai-word-sort-btn');
+      if (aiSortBtn) {
+        const aiSortEnabled = !window.DevFeatures || typeof window.DevFeatures.isEnabled !== 'function' || window.DevFeatures.isEnabled('aiWordSorting');
+        aiSortBtn.style.display = (anyLoaded && S.typeKey === 'wordbanks' && aiSortEnabled) ? '' : 'none';
+      }
       const qwlBtn = $('quick-word-list-btn');
       if (qwlBtn) qwlBtn.classList.toggle('hidden', S.typeKey !== 'wordbanks');
       $('merge-btn').style.display = loadedCount > 1 ? '' : 'none';
@@ -6350,6 +6529,7 @@
               if (existing) seen.add(existing);
             }
           }
+          const fileLang = resolveSourceRecordLanguage(S.files[fi], null);
           const newRecords = [];
           let skipped = 0;
           for (const w of rawWords) {
@@ -6359,7 +6539,9 @@
               continue;
             }
             if (skipDup) seen.add(norm);
-            const rec = ensureWordbankRecordId({ word: w });
+            const draft = { word: w };
+            if (fileLang) draft.sourceLanguage = fileLang;
+            const rec = ensureWordbankRecordId(draft);
             indexRecord(rec);
             newRecords.push(rec);
           }
@@ -15417,6 +15599,7 @@ Rules:
       getTypeDef,
       buildJsContent,
       saveFile,
+      ensureWordbankRecordId,
       Desktop: typeof Desktop !== 'undefined' ? Desktop : null,
       renderAll,
       updateSidebarCount,
@@ -15424,6 +15607,114 @@ Rules:
       t,
       tFmt,
       showToast
+    };
+
+    window.MdbAiSortBridge = {
+      S,
+      getTypeDef,
+      getAllRecords,
+      getDisplayRecords,
+      getSelectedRecords: function () {
+        const all = getAllRecords();
+        return all.filter(r => S.selected && S.selected.has(r._fi + ':' + r._ri));
+      },
+      saveFile,
+      buildSchema,
+      renderAll,
+      batchKey,
+      selectRecordKeys: function (keys) {
+        if (!S.selected) S.selected = new Set();
+        S.selected.clear();
+        (keys || []).forEach(k => S.selected.add(String(k)));
+        if (typeof updateBatchUI === 'function') updateBatchUI();
+        renderAll();
+      },
+      filterBySearch: function (term) {
+        S.search = String(term || '');
+        const searchEl = $('search-input');
+        if (searchEl) searchEl.value = S.search;
+        if (typeof S.page === 'number') S.page = 0;
+        renderAll();
+      },
+      applyFrequencyFilter,
+      clearFrequencyFilter,
+      applyGroupingUpdates: async function (updates) {
+        // updates: Array<{ key, theme?: string[], keywords?: string[], applyMode: 'merge'|'replace', targetField: 'theme'|'keywords'|'both' }>
+        const touchedFiles = new Set();
+        let updatedCount = 0;
+        const _normArr = (val) => {
+          if (Array.isArray(val)) return val.map(v => String(v == null ? '' : v).trim()).filter(Boolean);
+          if (typeof val === 'string') return val.split(/[;,]+/).map(s => s.trim()).filter(Boolean);
+          return [];
+        };
+        const _uniq = (arr) => {
+          const seen = new Set();
+          const out = [];
+          arr.forEach(item => {
+            const s = String(item || '').trim();
+            if (!s) return;
+            const k = s.toLowerCase();
+            if (seen.has(k)) return;
+            seen.add(k);
+            out.push(s);
+          });
+          return out;
+        };
+
+        (updates || []).forEach(u => {
+          if (!u || !u.key) return;
+          const parts = String(u.key).split(':');
+          const fi = parseInt(parts[0], 10);
+          const ri = parseInt(parts[1], 10);
+          const file = S.files && S.files[fi];
+          const rec = file && file.records && file.records[ri];
+          if (!rec) return;
+
+          const wantTheme = u.targetField === 'theme' || u.targetField === 'both';
+          const wantKw = u.targetField === 'keywords' || u.targetField === 'both';
+          let changed = false;
+
+          if (wantTheme && Array.isArray(u.themes) && u.themes.length) {
+            const nextThemes = u.applyMode === 'replace'
+              ? _uniq(u.themes)
+              : _uniq(_normArr(rec.theme).concat(u.themes));
+            const nextStr = nextThemes.join(', ');
+            if (rec.theme !== nextStr) {
+              rec.theme = nextStr;
+              changed = true;
+            }
+          }
+          if (wantKw && Array.isArray(u.keywords) && u.keywords.length) {
+            const nextKws = u.applyMode === 'replace'
+              ? _uniq(u.keywords)
+              : _uniq(_normArr(rec.keywords).concat(u.keywords));
+            const prevKws = _normArr(rec.keywords);
+            if (nextKws.join('|') !== prevKws.join('|')) {
+              rec.keywords = nextKws;
+              changed = true;
+            }
+          }
+
+          if (changed) {
+            touchedFiles.add(fi);
+            updatedCount++;
+          }
+        });
+
+        for (const fi of touchedFiles) {
+          await saveFile(fi);
+        }
+        if (touchedFiles.size > 0) {
+          if (typeof buildSchema === 'function') buildSchema();
+          if (typeof broadcastDatabaseChange === 'function') broadcastDatabaseChange();
+          renderAll();
+        }
+        return { updatedCount, filesSaved: touchedFiles.size };
+      },
+      t,
+      tFmt,
+      showToast,
+      showConfirm: typeof showConfirm === 'function' ? showConfirm : null
     };
 
     if (window.WysiwygHelper && typeof window.WysiwygHelper.bindContainer === 'function') {

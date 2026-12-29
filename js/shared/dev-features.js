@@ -27,6 +27,7 @@
     'aiDocumentWordbank',
     'aiImportStudio',
     'aiDistantReading',
+    'aiWordSorting',
     'boardHandwritingOcr'
   ];
 

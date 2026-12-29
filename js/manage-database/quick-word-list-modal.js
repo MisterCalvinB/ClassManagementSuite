@@ -452,6 +452,10 @@
     if (meta.level) rec.level = meta.level;
     if (meta.theme.length) rec.theme = meta.theme.slice();
     if (meta.keywords.length) rec.keywords = meta.keywords.slice();
+    var b = bridge();
+    if (b && typeof b.ensureWordbankRecordId === 'function') {
+      b.ensureWordbankRecordId(rec);
+    }
     return rec;
   }
 
