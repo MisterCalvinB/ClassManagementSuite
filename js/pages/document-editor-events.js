@@ -57,6 +57,12 @@
       el.addEventListener('click', handler);
     })();
     (function () {
+      var el = document.querySelector('[data-deev-send-mdb]');
+      if (!el) return;
+      var handler = function (event) { deSendWordsToManageDatabase() };
+      el.addEventListener('click', handler);
+    })();
+    (function () {
       var el = document.querySelector('[data-deev-11]');
       if (!el) return;
       var handler = function (event) { deToggleCssPanel() };
@@ -297,6 +303,15 @@
         if (pill) pill.style.display = 'none';
         if (typeof window.deAiOpenPopover === 'function') {
           window.deAiOpenPopover(ctx, el);
+        }
+      });
+    })();
+    (function () {
+      var el = document.getElementById('btn-open-search-replace');
+      if (!el) return;
+      el.addEventListener('click', function () {
+        if (window.DeSearchReplace && typeof window.DeSearchReplace.open === 'function') {
+          window.DeSearchReplace.open({ mode: 'find' });
         }
       });
     })();

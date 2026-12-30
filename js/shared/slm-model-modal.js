@@ -20,6 +20,45 @@
   var _slmFilterRaf = null;
   var _cachedSpeedStats = null;
   var _speedStatsUnsub = null;
+  var SLM_CHOOSER_PREFS_KEY = 'cmt-slm-chooser-prefs';
+  var SLM_VALID_SIZE_FILTERS = { all: true, small: true, medium: true, large: true };
+  var SLM_VALID_SORT_BY = { default: true, size: true, speed: true, params: true };
+  var SLM_VALID_SORT_DIR = { asc: true, desc: true };
+
+  function _loadChooserPrefs() {
+    try {
+      var raw = global.localStorage && global.localStorage.getItem(SLM_CHOOSER_PREFS_KEY);
+      if (!raw) return;
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return;
+      if (typeof parsed.downloadedOnly === 'boolean') {
+        _slmDownloadedOnly = parsed.downloadedOnly;
+      }
+      if (parsed.sizeFilter && SLM_VALID_SIZE_FILTERS[parsed.sizeFilter]) {
+        _slmSizeFilter = parsed.sizeFilter;
+      }
+      if (parsed.sortBy && SLM_VALID_SORT_BY[parsed.sortBy]) {
+        _slmSortBy = parsed.sortBy;
+      }
+      if (parsed.sortDir && SLM_VALID_SORT_DIR[parsed.sortDir]) {
+        _slmSortDir = parsed.sortDir;
+      }
+    } catch (_) {}
+  }
+
+  function _saveChooserPrefs() {
+    try {
+      if (!global.localStorage) return;
+      global.localStorage.setItem(SLM_CHOOSER_PREFS_KEY, JSON.stringify({
+        downloadedOnly: Boolean(_slmDownloadedOnly),
+        sizeFilter: _slmSizeFilter,
+        sortBy: _slmSortBy,
+        sortDir: _slmSortDir
+      }));
+    } catch (_) {}
+  }
+
+  _loadChooserPrefs();
 
   function _escapeHtml(str) {
     return String(str == null ? '' : str)
@@ -551,6 +590,31 @@
       '  cursor: pointer;',
       '  margin: 0;',
       '}',
+      '.slm-llama-ctx-wrap {',
+      '  display: inline-flex;',
+      '  align-items: center;',
+      '  gap: 6px;',
+      '  padding: 2px 8px;',
+      '  background: #ffffff;',
+      '  border: 2px solid #333333;',
+      '  border-radius: 6px;',
+      '  box-shadow: 2px 2px 0 #555555;',
+      '  font-size: 0.75rem;',
+      '  font-weight: 700;',
+      '  color: #333333;',
+      '  user-select: none;',
+      '}',
+      '.slm-llama-ctx-select {',
+      '  background: #f5f5f0;',
+      '  border: 1.5px solid #333333;',
+      '  border-radius: 4px;',
+      '  padding: 1px 4px;',
+      '  font-family: inherit;',
+      '  font-size: 0.74rem;',
+      '  font-weight: 700;',
+      '  color: #333333;',
+      '  cursor: pointer;',
+      '}',
       '.slm-badge.badge-gguf {',
       '  background: #5b8fcc;',
       '  color: #ffffff;',
@@ -927,6 +991,17 @@
       '        <span id="slm-llama-status-text">' + _t('slmLlamaEngineChecking', 'Checking llama.cpp engine...') + '</span>',
       '      </div>',
       '      <div class="slm-footer-actions" id="slm-llama-actions">',
+      '        <label class="slm-llama-ctx-wrap" id="slm-llama-ctx-wrap" style="display:none;" title="' + _escapeHtml(_t('slmLlamaContextSizeHint', 'Maximum prompt + response context window (-c). Larger values use more RAM/VRAM.')) + '">',
+      '          <span data-i18n="slmLlamaContextSize">' + _t('slmLlamaContextSize', 'Context') + '</span>',
+      '          <select id="slm-llama-ctx-select" class="slm-llama-ctx-select">',
+      '            <option value="2048">2K (2048)</option>',
+      '            <option value="4096" selected>4K (4096)</option>',
+      '            <option value="8192">8K (8192)</option>',
+      '            <option value="16384">16K (16384)</option>',
+      '            <option value="32768">32K (32768)</option>',
+      '            <option value="65536">64K (65536)</option>',
+      '          </select>',
+      '        </label>',
       '        <label class="slm-llama-cpu-toggle" id="slm-llama-cpu-wrap" style="display:none;" title="' + _escapeHtml(_t('slmLlamaCpuOnlyHint', 'Force CPU-only mode (-ngl 0) if Vulkan/GPU hangs or fails')) + '">',
       '          <input type="checkbox" id="slm-llama-cpu-checkbox" />',
       '          <span data-i18n="slmLlamaCpuOnly">' + _t('slmLlamaCpuOnly', 'CPU-only (disable GPU/Vulkan)') + '</span>',
@@ -1111,10 +1186,12 @@
         if (sizeEl) sizeEl.value = 'all';
         var dlOnlyEl = document.getElementById('slm-downloaded-only');
         if (dlOnlyEl) dlOnlyEl.checked = false;
+        _saveChooserPrefs();
         _applyModelFilters();
       } else if (act === 'toggle-sort-dir') {
         if (_slmSortBy === 'default') return;
         _slmSortDir = (_slmSortDir === 'asc') ? 'desc' : 'asc';
+        _saveChooserPrefs();
         _updateSortDirButtonUI();
         _applyModelSort();
       } else if (act === 'hf-toggle') {
@@ -1165,14 +1242,17 @@
 
     var sizeSelect = document.getElementById('slm-size-filter');
     if (sizeSelect) {
+      sizeSelect.value = _slmSizeFilter;
       sizeSelect.addEventListener('change', function () {
         _slmSizeFilter = sizeSelect.value || 'all';
+        _saveChooserPrefs();
         _applyModelFilters();
       });
     }
 
     var sortSelect = document.getElementById('slm-sort-select');
     if (sortSelect) {
+      sortSelect.value = _slmSortBy;
       sortSelect.addEventListener('change', function () {
         _slmSortBy = sortSelect.value || 'default';
         if (_slmSortBy === 'speed') {
@@ -1180,6 +1260,7 @@
         } else {
           _slmSortDir = 'asc';
         }
+        _saveChooserPrefs();
         _updateSortDirButtonUI();
         _applyModelSort();
       });
@@ -1187,11 +1268,14 @@
 
     var downloadedCheckbox = document.getElementById('slm-downloaded-only');
     if (downloadedCheckbox) {
+      downloadedCheckbox.checked = Boolean(_slmDownloadedOnly);
       downloadedCheckbox.addEventListener('change', function () {
         _slmDownloadedOnly = Boolean(downloadedCheckbox.checked);
+        _saveChooserPrefs();
         _applyModelFilters();
       });
     }
+    _updateSortDirButtonUI();
 
     var cpuCheckbox = document.getElementById('slm-llama-cpu-checkbox');
     if (cpuCheckbox) {
@@ -1200,6 +1284,21 @@
         if (global.Desktop && typeof global.Desktop.slmSetDevice === 'function') {
           try {
             await global.Desktop.slmSetDevice(isCpu ? 'cpu' : 'auto');
+            if (typeof global.Desktop.slmHostRequest === 'function') {
+              global.Desktop.slmHostRequest({ type: 'terminate' }).catch(function () {});
+            }
+          } catch (_) {}
+        }
+      });
+    }
+
+    var ctxSelect = document.getElementById('slm-llama-ctx-select');
+    if (ctxSelect) {
+      ctxSelect.addEventListener('change', async function () {
+        var nextCtx = Number(ctxSelect.value) || 4096;
+        if (global.Desktop && typeof global.Desktop.slmSetContextSize === 'function') {
+          try {
+            await global.Desktop.slmSetContextSize(nextCtx);
             if (typeof global.Desktop.slmHostRequest === 'function') {
               global.Desktop.slmHostRequest({ type: 'terminate' }).catch(function () {});
             }
@@ -2482,6 +2581,8 @@
     var delBtn = document.getElementById('slm-llama-del-btn');
     var cpuWrap = document.getElementById('slm-llama-cpu-wrap');
     var cpuCheckbox = document.getElementById('slm-llama-cpu-checkbox');
+    var ctxWrap = document.getElementById('slm-llama-ctx-wrap');
+    var ctxSelect = document.getElementById('slm-llama-ctx-select');
     try {
       var res = await global.Desktop.llamaGetStatus();
       var installed = Boolean(res && res.ok && res.installed);
@@ -2493,11 +2594,28 @@
       if (dlBtn) dlBtn.style.display = installed ? 'none' : 'inline-flex';
       if (delBtn) delBtn.style.display = (installed && res.isUserTools) ? 'inline-flex' : 'none';
       if (cpuWrap) cpuWrap.style.display = installed ? 'inline-flex' : 'none';
-      if (installed && cpuCheckbox && typeof global.Desktop.slmGetConfig === 'function') {
+      if (ctxWrap) ctxWrap.style.display = installed ? 'inline-flex' : 'none';
+      if (installed && (cpuCheckbox || ctxSelect) && typeof global.Desktop.slmGetConfig === 'function') {
         try {
           var cfgRes = await global.Desktop.slmGetConfig();
-          var dev = (cfgRes && cfgRes.ok && cfgRes.config && cfgRes.config.device) ? cfgRes.config.device : 'auto';
-          cpuCheckbox.checked = (dev === 'cpu');
+          var cfg = (cfgRes && cfgRes.ok && cfgRes.config) ? cfgRes.config : {};
+          if (cpuCheckbox) {
+            cpuCheckbox.checked = ((cfg.device || 'auto') === 'cpu');
+          }
+          if (ctxSelect) {
+            var ctxVal = String(Number(cfg.contextSize) || 4096);
+            var hasOpt = false;
+            for (var oi = 0; oi < ctxSelect.options.length; oi++) {
+              if (ctxSelect.options[oi].value === ctxVal) { hasOpt = true; break; }
+            }
+            if (!hasOpt) {
+              var customOpt = document.createElement('option');
+              customOpt.value = ctxVal;
+              customOpt.textContent = ctxVal;
+              ctxSelect.appendChild(customOpt);
+            }
+            ctxSelect.value = ctxVal;
+          }
         } catch (_) {}
       }
     } catch (_) {}

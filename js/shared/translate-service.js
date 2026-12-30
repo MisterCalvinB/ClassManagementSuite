@@ -229,8 +229,8 @@
       maxNewTokens: opts.maxNewTokens || _estimateMaxTokens(text),
       signal: opts.signal || null,
       onToken: typeof opts.onToken === 'function'
-        ? function (delta, fullSoFar) {
-            opts.onToken(delta, _cleanTranslationOutput(fullSoFar));
+        ? function (delta, fullSoFar, meta) {
+            opts.onToken(delta, _cleanTranslationOutput(fullSoFar), meta);
           }
         : null
     });

@@ -2149,7 +2149,7 @@
       return (api && typeof api.slmListModels === 'function') ? api.slmListModels() : { ok: false, error: 'unavailable' };
     },
     async slmGetConfig() {
-      if (!isElectron()) return { ok: true, config: { activeModel: '', device: 'auto' } };
+      if (!isElectron()) return { ok: true, config: { activeModel: '', device: 'auto', contextSize: 4096 } };
       var api = getDesktopApi();
       return (api && typeof api.slmGetConfig === 'function') ? api.slmGetConfig() : { ok: false, error: 'unavailable' };
     },
@@ -2162,6 +2162,12 @@
       if (!isElectron()) return { ok: true, device: device === 'cpu' ? 'cpu' : 'auto' };
       var api = getDesktopApi();
       return (api && typeof api.slmSetDevice === 'function') ? api.slmSetDevice({ device: device }) : { ok: false, error: 'unavailable' };
+    },
+    async slmSetContextSize(contextSize) {
+      var n = Math.max(512, Math.min(262144, Math.round(Number(contextSize) || 4096)));
+      if (!isElectron()) return { ok: true, contextSize: n };
+      var api = getDesktopApi();
+      return (api && typeof api.slmSetContextSize === 'function') ? api.slmSetContextSize({ contextSize: n }) : { ok: false, error: 'unavailable' };
     },
     async slmDeleteModel(modelId) {
       if (!isElectron()) return { ok: false, error: 'web-fallback' };

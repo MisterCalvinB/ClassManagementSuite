@@ -928,7 +928,50 @@ async function deExecuteMindmapExport() {
     showToast(t('deMindmapCreated') || 'Mindmap generated from outline!');
   }
 }
+function deSendWordsToManageDatabase() {
+  const rawText = typeof deGetEditorRawContent === 'function' ? deGetEditorRawContent() : '';
+  if (!rawText || !rawText.trim()) {
+    if (typeof showToast === 'function') {
+      showToast((typeof t === 'function' && t('deSendWordsEmpty')) || 'Document is empty.', true);
+    }
+    return;
+  }
+
+  const ext = (typeof currentDocType === 'string' && currentDocType) ? currentDocType.toLowerCase() : 'md';
+  const rawName = (typeof currentDocName === 'string' && currentDocName.trim()) ? currentDocName.trim() : 'document';
+  const fileName = rawName.endsWith('.' + ext) ? rawName : (rawName + '.' + ext);
+  const relPath = (typeof currentEditRelPath === 'string' && currentEditRelPath)
+    ? currentEditRelPath
+    : ((typeof currentDocSubdir === 'string' && currentDocSubdir) ? (currentDocSubdir + '/' + fileName) : fileName);
+  const appSource = (typeof currentDocStoredInDocs !== 'undefined' && currentDocStoredInDocs && relPath)
+    ? {
+        target: 'docEditorDocs',
+        sourceLabel: 'Document Editor',
+        relativePath: relPath,
+        name: fileName,
+        ext: ext
+      }
+    : null;
+
+  try {
+    localStorage.setItem('cmt_de_send_to_mdb', JSON.stringify({
+      fileName: fileName,
+      ext: ext,
+      content: rawText,
+      appSource: appSource,
+      savedAt: Date.now()
+    }));
+  } catch (_) {}
+
+  if (window.Desktop && typeof Desktop.isElectron === 'function' && Desktop.isElectron() && typeof Desktop.openTool === 'function') {
+    Desktop.openTool('manage-database.html', { query: { openImportModal: '1' } });
+  } else {
+    window.open('manage-database.html?openImportModal=1', '_blank');
+  }
+}
+
 window.deConvertOutlineToMindmap = deConvertOutlineToMindmap;
+window.deSendWordsToManageDatabase = deSendWordsToManageDatabase;
 window.deMindmapRenderTree = deMindmapRenderTree;
 window.deMindmapToggleItem = deMindmapToggleItem;
 window.deMindmapSetSelection = deMindmapSetSelection;

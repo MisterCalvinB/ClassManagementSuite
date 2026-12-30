@@ -254,6 +254,27 @@
       for (var er = 0; er < errResolvers.length; er++) {
         errResolvers[er].reject(new Error(data.error || 'Failed to load SLM model'));
       }
+    } else if (data.type === 'generate-progress') {
+      var progReq = pendingRequests[data.requestId];
+      if (progReq && typeof progReq.onProgress === 'function') {
+        try {
+          progReq.onProgress({
+            phase: data.phase || 'reading',
+            promptTokens: data.promptTokens || 0,
+            promptProcessed: data.promptProcessed || 0,
+            promptCached: data.promptCached || 0,
+            promptTimeMs: data.promptTimeMs || 0
+          });
+        } catch (_) {}
+      }
+      _notifyStatus({
+        state: 'reading',
+        modelId: activeModelId,
+        requestId: data.requestId,
+        promptTokens: data.promptTokens || 0,
+        promptProcessed: data.promptProcessed || 0,
+        promptCached: data.promptCached || 0
+      });
     } else if (data.type === 'generate-token') {
       var req = pendingRequests[data.requestId];
       if (req && typeof req.onToken === 'function') {
@@ -285,6 +306,9 @@
           modelId: resModelId,
           aborted: false,
           tokenCount: data.tokenCount || 0,
+          promptTokens: data.promptTokens || 0,
+          promptCached: data.promptCached || 0,
+          promptDurationMs: data.promptDurationMs || 0,
           tokensPerSec: data.tokensPerSec || 0,
           durationMs: data.durationMs || 0
         });
@@ -643,6 +667,9 @@
       pendingRequests[requestId] = {
         resolve: resolve,
         reject: reject,
+        onProgress: function (prog) {
+          if (typeof options.onProgress === 'function') options.onProgress(prog);
+        },
         onToken: function (delta, partialText, meta) {
           if (typeof onTokenTracked === 'function') onTokenTracked(delta, partialText, meta);
           if (typeof options.onToken === 'function') options.onToken(delta, partialText, meta);
@@ -1483,6 +1510,7 @@
     var isLong = opts.answerLength === 'long';
     var enableThinking = Boolean(opts.enableThinking);
     var limitWords = Math.max(0, Number(opts.limitWords) || 0);
+    var unlimitedWords = Boolean(opts.unlimitedWords) && limitWords <= 0;
     var mode = opts.variationMode || 'balanced';
 
     var sampling;
@@ -1509,7 +1537,9 @@
       }
     }
 
-    if (limitWords > 0) {
+    if (unlimitedWords) {
+      maxTokens = 4096 + (enableThinking ? 256 : 0);
+    } else if (limitWords > 0) {
       maxTokens = Math.max(80, Math.ceil(limitWords * 2.4) + 40) + (enableThinking ? 256 : 0);
     } else if (promptWordTarget > 0) {
       var targetTokens = Math.max(120, Math.ceil(promptWordTarget * 2.4) + 60) + (enableThinking ? 256 : 0);
@@ -1517,7 +1547,9 @@
     }
 
     var sysPrompt = String(opts.baseSystemPrompt || '').trim();
-    if (limitWords > 0) {
+    if (unlimitedWords) {
+      // User explicitly requested unlimited length; do not inject length hints.
+    } else if (limitWords > 0) {
       if (sysPrompt.indexOf(limitWords + ' words') === -1) {
         sysPrompt = (sysPrompt ? sysPrompt + ' ' : '') +
           'Keep your response under ' + limitWords + ' words.';
@@ -1530,7 +1562,7 @@
           'Be concise (2-4 short sentences, under ~85 words).';
       }
     }
-    if (enableThinking && !isLong && !promptWordTarget && sysPrompt.indexOf('reasoning very brief') === -1) {
+    if (enableThinking && !isLong && !unlimitedWords && !promptWordTarget && sysPrompt.indexOf('reasoning very brief') === -1) {
       sysPrompt = (sysPrompt ? sysPrompt + ' ' : '') + 'Keep your reasoning very brief.';
     }
 

@@ -157,13 +157,15 @@
       }
     }
 
-    if (cfg.nodeMini.length) {
-      NODE_MINI_ITEMS.forEach(function (item) {
-        if (cfg.nodeMini.indexOf(item.id) !== -1) {
-          rules.push(item.selector + ' { display: none !important; }');
+    NODE_MINI_ITEMS.forEach(function (item) {
+      var hidden = cfg.nodeMini.indexOf(item.id) !== -1 || !_isDevEnabled(item.devFeature);
+      if (hidden) {
+        rules.push(item.selector + ' { display: none !important; }');
+        if (item.id !== 'star') {
+          rules.push('.con-node { --con-mini-w-' + item.id + ': 0px !important; }');
         }
-      });
-    }
+      }
+    });
 
     if (cfg.nodeCtx.length) {
       cfg.nodeCtx.forEach(function (id) {

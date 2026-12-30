@@ -828,6 +828,7 @@ function initImageContextMenu() {
                 icon: 'file-text.svg',
                 label: (typeof t === 'function' ? t('deCtxJumpToCode') : '') || 'Jump to Code Line',
                 handler: () => {
+                  if (window.DeCodePreviewSync) DeCodePreviewSync.suppressNext(450);
                   mdEditor.revealLineInCenter(lineNum, monaco.editor.ScrollType.Smooth);
                   mdEditor.setPosition({ lineNumber: lineNum, column: 1 });
                   mdEditor.focus();
@@ -1057,6 +1058,23 @@ if (_deUrlParams.get('presentation') === '1') {
     cssEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyO, openDocModal);
     cssEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyN, newDoc);
     cssEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyL, () => openSyntaxHelpModal());
+    cssEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyF, () => {
+      if (window.DeSearchReplace) DeSearchReplace.open({ mode: 'find', editor: 'css' });
+    });
+    cssEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyH, () => {
+      if (window.DeSearchReplace) DeSearchReplace.open({ mode: 'replace', editor: 'css' });
+    });
+    cssEditor.addCommand(monaco.KeyCode.F3, () => {
+      if (window.DeSearchReplace) DeSearchReplace.step(1);
+    });
+    cssEditor.addCommand(monaco.KeyMod.Shift | monaco.KeyCode.F3, () => {
+      if (window.DeSearchReplace) DeSearchReplace.step(-1);
+    });
+    if (typeof cssEditor.onDidFocusEditorText === 'function') {
+      cssEditor.onDidFocusEditorText(() => {
+        if (window.DeSearchReplace) DeSearchReplace.setFocusedEditor('css');
+      });
+    }
     cssEditor.addAction({
       id: 'cmt-css-add-to-custom-css-rules',
       label: window.t ? t('deCtxSaveToCssRules') : 'Save Selection to Custom CSS Rules Library…',
@@ -1130,6 +1148,23 @@ if (_deUrlParams.get('presentation') === '1') {
     scriptEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyO, openDocModal);
     scriptEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyN, newDoc);
     scriptEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyL, () => openSyntaxHelpModal());
+    scriptEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyF, () => {
+      if (window.DeSearchReplace) DeSearchReplace.open({ mode: 'find', editor: 'script' });
+    });
+    scriptEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyH, () => {
+      if (window.DeSearchReplace) DeSearchReplace.open({ mode: 'replace', editor: 'script' });
+    });
+    scriptEditor.addCommand(monaco.KeyCode.F3, () => {
+      if (window.DeSearchReplace) DeSearchReplace.step(1);
+    });
+    scriptEditor.addCommand(monaco.KeyMod.Shift | monaco.KeyCode.F3, () => {
+      if (window.DeSearchReplace) DeSearchReplace.step(-1);
+    });
+    if (typeof scriptEditor.onDidFocusEditorText === 'function') {
+      scriptEditor.onDidFocusEditorText(() => {
+        if (window.DeSearchReplace) DeSearchReplace.setFocusedEditor('script');
+      });
+    }
     scriptEditor.onDidChangeModelContent(function () {
       if (deScriptSetting) return;
       scriptModified = true;
@@ -1170,6 +1205,23 @@ if (_deUrlParams.get('presentation') === '1') {
   });
   mdEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyL, () => openSyntaxHelpModal());
   mdEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyN, newDoc);
+  mdEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyF, () => {
+    if (window.DeSearchReplace) DeSearchReplace.open({ mode: 'find', editor: 'md' });
+  });
+  mdEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyH, () => {
+    if (window.DeSearchReplace) DeSearchReplace.open({ mode: 'replace', editor: 'md' });
+  });
+  mdEditor.addCommand(monaco.KeyCode.F3, () => {
+    if (window.DeSearchReplace) DeSearchReplace.step(1);
+  });
+  mdEditor.addCommand(monaco.KeyMod.Shift | monaco.KeyCode.F3, () => {
+    if (window.DeSearchReplace) DeSearchReplace.step(-1);
+  });
+  if (typeof mdEditor.onDidFocusEditorText === 'function') {
+    mdEditor.onDidFocusEditorText(() => {
+      if (window.DeSearchReplace) DeSearchReplace.setFocusedEditor('md');
+    });
+  }
 
   mdEditor.addAction({
     id: 'cmt-add-to-syntax-snippets',
@@ -1355,6 +1407,10 @@ if (_deUrlParams.get('presentation') === '1') {
   await loadPersistedState();
   await openFromQueryParams(_initialSearchParams);
   renderPreview();
+  if (window.DeCodePreviewSync) {
+    DeCodePreviewSync.suppressNext(400);
+    DeCodePreviewSync.init();
+  }
   } finally {
     _resolveDeBoot();
   }

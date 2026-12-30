@@ -199,11 +199,12 @@
   async function _applyResult(mode, translated, targetNode, targetNote, meta) {
     var clean = String(translated || '').trim();
     if (!clean) return;
+    var batchOpts = (meta && meta.batch) ? true : false;
     var html = (meta && typeof meta.html === 'string' && meta.html.trim())
       ? meta.html
       : _escapeHtml(clean);
 
-    if (typeof window.conPushUndo === 'function') window.conPushUndo();
+    if (!batchOpts && typeof window.conPushUndo === 'function') window.conPushUndo();
 
     if (mode === 'replace') {
       if (targetNode && !targetNote) {
@@ -302,12 +303,14 @@
       }
     }
 
-    if (typeof window.conRedrawEdges === 'function') window.conRedrawEdges();
-    if (typeof window.conMarkBoardDirty === 'function') window.conMarkBoardDirty();
-    // In-place note replacement already streams a targeted note-text micro-message
-    var isInPlaceNoteReplace = (mode === 'replace' && targetNote && !targetNode);
-    if (!isInPlaceNoteReplace && !window._conMirrorFrozen && typeof window._conMirrorBroadcast === 'function') {
-      window._conMirrorBroadcast({ bumpRevision: true, forceRender: true });
+    if (!batchOpts) {
+      if (typeof window.conRedrawEdges === 'function') window.conRedrawEdges();
+      if (typeof window.conMarkBoardDirty === 'function') window.conMarkBoardDirty();
+      // In-place note replacement already streams a targeted note-text micro-message
+      var isInPlaceNoteReplace = (mode === 'replace' && targetNote && !targetNode);
+      if (!isInPlaceNoteReplace && !window._conMirrorFrozen && typeof window._conMirrorBroadcast === 'function') {
+        window._conMirrorBroadcast({ bumpRevision: true, forceRender: true });
+      }
     }
   }
 
@@ -325,10 +328,23 @@
     var targetNode = opts.nodeId ? (allNodes.find(function (n) { return String(n.id) === String(opts.nodeId); }) || null) : null;
     var targetNote = opts.noteId ? (allNotes.find(function (nt) { return String(nt.id) === String(opts.noteId); }) || null) : null;
 
+    var batchNodes = null;
+    if (targetNode && !targetNote) {
+      var selNodes = (typeof window.conGetSelectedNodes === 'function') ? window.conGetSelectedNodes() : [];
+      if (Array.isArray(selNodes) && selNodes.length > 1 && selNodes.some(function (n) { return n && String(n.id) === String(targetNode.id); })) {
+        var withText = selNodes.filter(function (n) {
+          return n && String(n.baseWord || (n.el && n.el.textContent) || '').trim().length > 0;
+        });
+        if (withText.length > 1) {
+          batchNodes = withText;
+        }
+      }
+    }
+
     var text = typeof opts.text === 'string' ? opts.text.trim() : '';
     if (!text && targetNode) text = String(targetNode.baseWord || (targetNode.el && targetNode.el.textContent) || '').trim();
     if (!text && targetNote) text = String(targetNote.text || '').trim();
-    if (!text) {
+    if (!text && !batchNodes) {
       _toast(_t('trEmptySource', 'Enter text to translate.'), true);
       return;
     }
@@ -358,7 +374,7 @@
     gIcon.src = '../assets/icons/globe.svg';
     gIcon.alt = '';
     var titleTxt = document.createElement('span');
-    titleTxt.textContent = _t('trQuickTitle', 'Quick Translate');
+    titleTxt.textContent = _t('trQuickTitle', 'Quick Translate') + (batchNodes ? ' (' + batchNodes.length + ')' : '');
     title.appendChild(gIcon);
     title.appendChild(titleTxt);
 
@@ -507,6 +523,81 @@
       var isStructuredNote = !!(targetNote && !targetNode && _hasHtmlLists(noteHtmlSrc));
 
       try {
+        if (batchNodes && batchNodes.length > 1) {
+          var doneCount = 0;
+          var failCount = 0;
+          var undoPushed = false;
+          var aborted = false;
+          for (var bi = 0; bi < batchNodes.length; bi++) {
+            if (_popover !== pop || !running) {
+              aborted = true;
+              break;
+            }
+            var bNode = batchNodes[bi];
+            var bText = String(bNode.baseWord || (bNode.el && bNode.el.textContent) || '').trim();
+            if (!bText) continue;
+            statusEl.textContent = _t('trTranslating', 'Translating\u2026') + ' (' + (bi + 1) + '/' + batchNodes.length + ')';
+            var bReq = global.TranslateService.translate({
+              text: bText,
+              sourceLang: 'auto',
+              targetLang: tgt,
+              modelId: prefs.lastModelId || undefined
+            });
+            _activeAbort = typeof bReq.abort === 'function' ? function () { bReq.abort(); } : null;
+            var bRes = await bReq;
+            if (_popover !== pop) {
+              aborted = true;
+              break;
+            }
+            if (bRes && bRes.aborted) {
+              aborted = true;
+              break;
+            }
+            if (bRes && bRes.ok && bRes.text && String(bRes.text).trim()) {
+              if (!undoPushed && typeof window.conPushUndo === 'function') {
+                window.conPushUndo();
+                undoPushed = true;
+              }
+              var bOut = _restoreTextListMarkers(bText, bRes.text);
+              await _applyResult(selectedMode, bOut, bNode, null, {
+                sourceLang: 'auto',
+                targetLang: tgt,
+                modelId: prefs.lastModelId || '',
+                sourceText: bText,
+                batch: true
+              });
+              doneCount++;
+            } else {
+              failCount++;
+            }
+          }
+          _clearStatusUnsub();
+          if (doneCount > 0) {
+            if (typeof window.conRedrawEdges === 'function') window.conRedrawEdges();
+            if (typeof window.conMarkBoardDirty === 'function') window.conMarkBoardDirty();
+            if (!window._conMirrorFrozen && typeof window._conMirrorBroadcast === 'function') {
+              window._conMirrorBroadcast({ bumpRevision: true, forceRender: true });
+            }
+          }
+          if (_popover !== pop) return;
+          _activeAbort = null;
+          running = false;
+          runBtn.textContent = _t('trTranslateBtn', 'Translate');
+          runBtn.classList.remove('is-stop');
+          if (aborted) {
+            statusEl.textContent = _t('trStopped', 'Stopped') + ' (' + doneCount + '/' + batchNodes.length + ')';
+          } else if (failCount > 0 && doneCount === 0) {
+            statusEl.textContent = _t('slmStatusError', 'Failed');
+            statusEl.classList.add('is-error');
+          } else if (failCount > 0) {
+            statusEl.textContent = doneCount + '/' + batchNodes.length + ' (' + failCount + ' ' + _t('slmStatusError', 'Failed') + ')';
+            statusEl.classList.add('is-error');
+          } else {
+            close();
+          }
+          return;
+        }
+
         var res;
         if (isStructuredNote) {
           res = await _translateHtmlPreservingStructure(

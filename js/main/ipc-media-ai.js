@@ -1657,6 +1657,12 @@ function getSlmConfigPath() {
   return path.join(getWritableRootDir(), 'user', 'slm-config.json');
 }
 
+function normalizeSlmContextSize(raw) {
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num <= 0) return 4096;
+  return Math.max(512, Math.min(262144, Math.round(num)));
+}
+
 async function loadSlmConfig() {
   try {
     const raw = await fs.readFile(getSlmConfigPath(), 'utf8');
@@ -1664,11 +1670,12 @@ async function loadSlmConfig() {
     if (parsed && typeof parsed === 'object') {
       return {
         activeModel: parsed.activeModel || '',
-        device: parsed.device || 'auto'
+        device: parsed.device || 'auto',
+        contextSize: normalizeSlmContextSize(parsed.contextSize)
       };
     }
   } catch (_) {}
-  return { activeModel: '', device: 'auto' };
+  return { activeModel: '', device: 'auto', contextSize: 4096 };
 }
 
 async function saveSlmConfig(cfg) {
@@ -2083,6 +2090,7 @@ ipcMain.handle('slm:list-models', async () => {
       ok: true,
       activeModel: activeModel,
       device: config.device || 'auto',
+      contextSize: config.contextSize || 4096,
       models: modelsList,
       userModelsDir: getUserSlmModelsDir()
     };
@@ -2134,6 +2142,21 @@ ipcMain.handle('slm:set-device', async (_event, request = {}) => {
     };
     await saveSlmConfig(nextCfg);
     return { ok: true, device };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  }
+});
+
+ipcMain.handle('slm:set-context-size', async (_event, request = {}) => {
+  try {
+    const contextSize = normalizeSlmContextSize(request && request.contextSize);
+    const existing = await loadSlmConfig();
+    const nextCfg = {
+      ...existing,
+      contextSize
+    };
+    await saveSlmConfig(nextCfg);
+    return { ok: true, contextSize };
   } catch (err) {
     return { ok: false, error: err?.message || String(err) };
   }

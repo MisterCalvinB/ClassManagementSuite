@@ -10384,14 +10384,38 @@ body.is-dragging-mini-thumb .con-page-mini-thumb img,
   background: transparent;
 }
 
-/* -- Emoji reaction dot (top-right corner of nodes & notes) -- */
+/* -- Dynamic slot widths for right-aligned node mini-actions (collapses to 0px when absent or hidden) -- */
+.con-node {
+  --con-mini-w-emoji: 0px;
+  --con-mini-w-preset: 0px;
+  --con-mini-w-note: 0px;
+  --con-mini-w-translate: 0px;
+}
+
+.con-node:has(.con-emoji-dot) {
+  --con-mini-w-emoji: 22px;
+}
+
+.con-node:has(.con-node-preset-btn) {
+  --con-mini-w-preset: 22px;
+}
+
+.con-node:has(.con-node-note-btn) {
+  --con-mini-w-note: 22px;
+}
+
+.con-node:has(.con-node-translate-btn) {
+  --con-mini-w-translate: 22px;
+}
+
+/* -- Emoji reaction dot (top-right corner of nodes & notes, outside border) -- */
 .con-emoji-dot {
   position: absolute;
-  top: -11px;
-  right: -11px;
+  top: calc(-1 * var(--bc-node-border-width, 2px) - 20px);
+  right: calc(-1 * var(--bc-node-border-width, 2px));
   min-width: 18px;
   height: 18px;
-  line-height: 18px;
+  line-height: 14px;
   text-align: center;
   background: #fff;
   border: 2px solid #111;
@@ -10427,8 +10451,8 @@ body.is-dragging-mini-thumb .con-page-mini-thumb img,
 /* -- Attached Note Toggle Button (Top-Right Corner of Nodes, Next to Preset & Emoji Buttons) -- */
 .con-node-note-btn {
   position: absolute;
-  top: -11px;
-  right: 34px;
+  top: calc(-1 * var(--bc-node-border-width, 2px) - 20px);
+  right: calc(-1 * var(--bc-node-border-width, 2px) + var(--con-mini-w-emoji, 0px) + var(--con-mini-w-preset, 0px));
   width: 18px;
   height: 18px;
   min-width: 18px;
@@ -10482,8 +10506,8 @@ body.is-dragging-mini-thumb .con-page-mini-thumb img,
 /* -- Quick preset formatting button (top-right corner of nodes, left of emoji dot) -- */
 .con-node-preset-btn {
   position: absolute;
-  top: -11px;
-  right: 12px;
+  top: calc(-1 * var(--bc-node-border-width, 2px) - 20px);
+  right: calc(-1 * var(--bc-node-border-width, 2px) + var(--con-mini-w-emoji, 0px));
   width: 18px;
   height: 18px;
   min-width: 18px;
@@ -10524,8 +10548,8 @@ body.is-dragging-mini-thumb .con-page-mini-thumb img,
 /* -- Quick translate hover button (top-right corner of nodes, aiBoard) -- */
 .con-node-translate-btn {
   position: absolute;
-  top: -11px;
-  right: 56px;
+  top: calc(-1 * var(--bc-node-border-width, 2px) - 20px);
+  right: calc(-1 * var(--bc-node-border-width, 2px) + var(--con-mini-w-emoji, 0px) + var(--con-mini-w-preset, 0px) + var(--con-mini-w-note, 0px));
   width: 18px;
   height: 18px;
   min-width: 18px;
@@ -10543,10 +10567,6 @@ body.is-dragging-mini-thumb .con-page-mini-thumb img,
   justify-content: center;
   box-shadow: 1px 1px 0 #555555;
   pointer-events: auto;
-}
-
-.con-node:not(:has(.con-node-note-btn)) .con-node-translate-btn {
-  right: 34px;
 }
 
 .con-node:hover .con-node-translate-btn {
@@ -10570,11 +10590,12 @@ body.is-dragging-mini-thumb .con-page-mini-thumb img,
   display: none !important;
 }
 
-/* -- Star button (top-left corner of DB-linked nodes) -- */
+/* -- Star button (top-right corner of DB-linked nodes, aligned with mini actions outside border) -- */
 .con-node-star-btn {
   position: absolute;
-  top: -9px;
-  left: -9px;
+  top: calc(-1 * var(--bc-node-border-width, 2px) - 20px);
+  left: auto;
+  right: calc(-1 * var(--bc-node-border-width, 2px) + var(--con-mini-w-emoji, 0px) + var(--con-mini-w-preset, 0px) + var(--con-mini-w-note, 0px) + var(--con-mini-w-translate, 0px));
   width: 18px;
   height: 18px;
   border-radius: 50%;
@@ -10591,6 +10612,21 @@ body.is-dragging-mini-thumb .con-page-mini-thumb img,
   z-index: 25;
   user-select: none;
   transition: opacity 0.15s;
+}
+
+/* Invisible hover bridge so moving from the node across the 2px gap keeps :hover active */
+.con-node .con-emoji-dot::after,
+.con-node-note-btn::after,
+.con-node-preset-btn::after,
+.con-node-translate-btn::after,
+.con-node-star-btn::after {
+  content: '';
+  position: absolute;
+  left: -3px;
+  right: -3px;
+  bottom: -6px;
+  height: 6px;
+  pointer-events: auto;
 }
 
 .con-node:hover .con-node-star-btn {
@@ -17730,10 +17766,7 @@ body.con-anim-paused .con-media-item[class*="con-anim-"]::before {
       box-shadow: 2px 2px 0 #333333;
     }
 
-    /* Shift star button right on nodes when number badge is present */
-    .con-node:has(.con-entity-num-badge) .con-node-star-btn {
-      left: calc(var(--con-node-num-size, 22px) * 0.35) !important;
-    }
+    /* Star button is now right-aligned with the other node mini actions; keep number badge clearance automatic */
 
     /* Group box badge offset */
     .con-group-box > .con-entity-num-badge {

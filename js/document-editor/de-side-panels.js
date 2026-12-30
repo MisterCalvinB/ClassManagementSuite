@@ -78,4 +78,40 @@
       }
     ]
   });
+
+  window.DocumentEditorSearchPanel = window.SidePanelController.register({
+    appId: 'document-editor-search',
+    storagePrefix: 'cmt-sp-de-search',
+    navSelector: '#toolbar, .de-toolbar, header, #app-nav',
+    minWidth: 340,
+    defaultWidth: 460,
+    defaultMode: 'floating',
+    showSwitchStrip: false,
+    panels: [
+      {
+        id: 'search-replace',
+        overlayId: 'de-search-replace-modal',
+        panelSelector: '.modal-box',
+        headerSelector: '.modal-header',
+        icon: '../assets/icons/search.svg',
+        labelKey: 'deSrTitle',
+        fallbackLabel: 'Search & Replace',
+        isOpen: function (ov) { return !ov.hidden; },
+        openFn: function (ov) {
+          if (window.DeSearchReplace && typeof window.DeSearchReplace.open === 'function') {
+            window.DeSearchReplace.open({ mode: 'find' });
+          } else {
+            ov.hidden = false;
+          }
+        },
+        closeFn: function (ov) {
+          if (window.DeSearchReplace && typeof window.DeSearchReplace.close === 'function') {
+            window.DeSearchReplace.close();
+          } else {
+            ov.hidden = true;
+          }
+        }
+      }
+    ]
+  });
 })();

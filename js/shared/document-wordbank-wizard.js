@@ -70,20 +70,24 @@
     }
     var initialTier = savedPrefs.commonWordTier || 'none';
 
+    var initialFileName = opts.initialFileName ? String(opts.initialFileName) : '';
+    var initialBaseName = initialFileName ? initialFileName.replace(/\.[^.]+$/, '') : '';
+    var initialAppSource = opts.initialAppSource || null;
+
     var initialState = {
       sourceType: 'upload',
       file: null,
-      fileName: '',
-      ext: '',
-      rawText: '',
+      fileName: initialFileName,
+      ext: opts.initialExt ? String(opts.initialExt).toLowerCase() : (initialFileName ? (initialFileName.split('.').pop() || '').toLowerCase() : ''),
+      rawText: opts.initialRawText ? String(opts.initialRawText) : '',
       extracting: false,
       extractError: '',
       appDocs: [],
       appDocsLoaded: false,
       appDocSearch: '',
-      appSource: null,
+      appSource: initialAppSource,
       linkToAppDoc: true,
-      linkTargetKey: '',
+      linkTargetKey: initialAppSource ? (initialAppSource.target + '::' + initialAppSource.relativePath) : '',
       sourceLanguage: opts.sourceLanguage || savedPrefs.sourceLanguage || 'en',
       caseMode: savedPrefs.caseMode || 'lower',
       inflectionMode: savedPrefs.inflectionMode || 'off',
@@ -108,13 +112,13 @@
       includeExample: savedPrefs.includeExample !== undefined ? Boolean(savedPrefs.includeExample) : true,
       maxExamples: (typeof savedPrefs.maxExamples === 'number' && savedPrefs.maxExamples >= 1) ? Math.min(50, Math.round(savedPrefs.maxExamples)) : 1,
       sortBy: initialSort,
-      theme: '',
+      theme: opts.initialTheme || initialBaseName || '',
       analysis: null,
       selectedKeys: null,
       deselectedKeys: new Set(),
       searchQuery: '',
       targetMode: opts.defaultTargetFile ? 'existing' : 'new',
-      newFilename: '',
+      newFilename: opts.initialNewFilename || (initialBaseName ? (initialBaseName + '-wordbank') : ''),
       existingFilename: opts.defaultTargetFile || '',
       conflictMode: 'overwrite',
       existingFiles: [],

@@ -121,13 +121,17 @@
               <option value="balanced" data-i18n="boardAiVarBalanced">Balanced</option>
               <option value="creative" data-i18n="boardAiVarCreative">Creative</option>
             </select>
-            <label
-              style="display:inline-flex;align-items:center;gap:4px;font-size:0.74rem;font-weight:700;cursor:pointer;">
+            <label class="ais-inline-chk ais-inline-chk-sm" id="ais-preset-word-limit-label">
               <input type="checkbox" id="ais-preset-word-limit-chk" style="accent-color:#6abf8e;" />
               <span data-i18n="boardAiWordLimitPrefix">Max</span>
               <input type="number" id="ais-preset-word-limit-num" min="5" max="500" step="5" value="60"
-                style="width:48px;padding:2px 4px;border:1.5px solid #333;border-radius:4px;font:inherit;font-size:0.72rem;font-weight:700;text-align:center;" />
+                class="ais-word-limit-num ais-word-limit-num-sm" />
               <span data-i18n="boardAiWordLimitSuffix">words</span>
+            </label>
+            <label class="ais-inline-chk ais-inline-chk-sm" data-i18n-help="aisUnlimitedWordsTitle"
+              title="Allow the AI to write without a word or default token limit">
+              <input type="checkbox" id="ais-preset-unlimited-words-chk" style="accent-color:#6abf8e;" />
+              <span data-i18n="aisUnlimitedWordsLabel">Unlimited words</span>
             </label>
           </div>
           <div class="ais-row">
@@ -286,13 +290,17 @@
                 <option value="balanced" selected data-i18n="boardAiVarBalanced">Balanced</option>
                 <option value="creative" data-i18n="boardAiVarCreative">Creative</option>
               </select>
-              <label
-                style="display:inline-flex;align-items:center;gap:4px;font-size:0.76rem;font-weight:700;cursor:pointer;">
+              <label class="ais-inline-chk" id="ais-word-limit-label">
                 <input type="checkbox" id="ais-word-limit-chk" style="accent-color:#6abf8e;" />
                 <span data-i18n="boardAiWordLimitPrefix">Max</span>
                 <input type="number" id="ais-word-limit-num" min="5" max="500" step="5" value="60"
-                  style="width:52px;padding:2px 4px;border:1.5px solid #333;border-radius:4px;font:inherit;font-size:0.74rem;font-weight:700;text-align:center;" />
+                  class="ais-word-limit-num" />
                 <span data-i18n="boardAiWordLimitSuffix">words</span>
+              </label>
+              <label class="ais-inline-chk" data-i18n-help="aisUnlimitedWordsTitle"
+                title="Allow the AI to write without a word or default token limit">
+                <input type="checkbox" id="ais-unlimited-words-chk" style="accent-color:#6abf8e;" />
+                <span data-i18n="aisUnlimitedWordsLabel">Unlimited words</span>
               </label>
               <label
                 style="display:inline-flex;align-items:center;gap:4px;font-size:0.76rem;font-weight:700;cursor:pointer;"
@@ -334,6 +342,11 @@
           <span data-i18n="boardAiAnswerLabel">Answer</span>
           <div style="display:flex;align-items:center;gap:8px;">
             <span id="ais-answer-time" style="font-size:0.76rem;color:#555;"></span>
+            <button type="button" class="ais-btn ais-btn-sm" id="ais-save-chat-btn" hidden style="display:none;"
+              data-i18n-help="aisSaveChatTitle" data-hover-help="Save conversation as Markdown (.md)">
+              <img src="../assets/icons/save.svg" alt="" width="12" height="12">
+              <span data-i18n="aisSaveChatBtn">Save .md</span>
+            </button>
             <button class="ais-btn ais-btn-sm" id="ais-new-chat-btn" hidden style="display:none;">
               <img src="../assets/icons/refresh.svg" alt="" width="12" height="12">
               <span data-i18n="aisNewChatBtn">New Chat</span>

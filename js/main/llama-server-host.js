@@ -152,6 +152,7 @@ function createLlamaServerHost(ctx) {
   let activeModelId = '';
   let activeModelPath = '';
   let activeForceCpu = false;
+  let activeCtxSize = 4096;
   const createEmptyGpuStatus = (forceCpu = false) => ({
     mode: forceCpu ? 'cpu' : 'unknown', // 'gpu' | 'partial' | 'cpu' | 'unknown'
     backend: forceCpu ? 'CPU' : '',
@@ -389,7 +390,8 @@ function createLlamaServerHost(ctx) {
     const hasExplicitGpuLayers = modelMeta && modelMeta.gpuLayers !== undefined && modelMeta.gpuLayers !== null && modelMeta.gpuLayers !== '';
     const explicitGpuLayers = hasExplicitGpuLayers ? String(modelMeta.gpuLayers) : '';
     const requestedCpuOnly = Boolean((options && options.forceCpu) || (modelMeta && modelMeta.forceCpu) || explicitGpuLayers === '0');
-    const ctxSize = Number(modelMeta && modelMeta.ctxSize) || 4096;
+    const rawCtxSize = Number((options && options.ctxSize) || (modelMeta && modelMeta.ctxSize)) || 4096;
+    const ctxSize = Math.max(512, Math.min(262144, Math.round(rawCtxSize)));
     const modelBaseKey = `${modelId}|${ggufPath}`;
     const cacheKey = `${modelId}|${path.basename(ggufPath)}|${ctxSize}`;
     const gpuCache = options && options.retryGpu ? {} : readGpuCache();
@@ -399,12 +401,12 @@ function createLlamaServerHost(ctx) {
       ? Number(cachedEntry.gpuLayers)
       : 0;
 
-    if (isReady && proc && !proc.killed && activeModelId === modelId && activeModelPath === ggufPath && (!requestedCpuOnly || activeForceCpu)) {
+    if (isReady && proc && !proc.killed && activeModelId === modelId && activeModelPath === ggufPath && activeCtxSize === ctxSize && (!requestedCpuOnly || activeForceCpu)) {
       resetIdleTimer();
       return { port, apiKey };
     }
 
-    const targetKey = `${modelId}|${ggufPath}|${shouldUseCpu ? 'cpu' : 'auto'}`;
+    const targetKey = `${modelId}|${ggufPath}|${ctxSize}|${shouldUseCpu ? 'cpu' : 'auto'}`;
     if (startPromise && startingKey === targetKey) {
       return startPromise;
     }
@@ -426,6 +428,7 @@ function createLlamaServerHost(ctx) {
       activeModelId = modelId;
       activeModelPath = ggufPath;
       activeForceCpu = shouldUseCpu;
+      activeCtxSize = ctxSize;
 
       if (typeof emit === 'function') {
         const modeHint = shouldUseCpu
@@ -789,7 +792,7 @@ function createLlamaServerHost(ctx) {
     activeGenerations++;
 
     try {
-      const serverInfo = await ensureServer(modelId, data.basePath, data.modelMeta, emit, { forceCpu: Boolean(data.forceCpu) });
+      const serverInfo = await ensureServer(modelId, data.basePath, data.modelMeta, emit, { forceCpu: Boolean(data.forceCpu), ctxSize: data.ctxSize });
       if (abortedRequests.has(requestId)) {
         abortedRequests.delete(requestId);
         emit({ type: 'generate-aborted', requestId });
@@ -809,6 +812,10 @@ function createLlamaServerHost(ctx) {
       const bodyObj = {
         messages,
         stream: true,
+        return_progress: true,
+        stream_options: {
+          include_usage: true
+        },
         max_tokens: maxTokens,
         temperature,
         top_k: topK,
@@ -835,6 +842,11 @@ function createLlamaServerHost(ctx) {
       const genStartTime = Date.now();
       let firstTokenTime = 0;
       let tokenCount = 0;
+      let promptTokens = 0;
+      let promptProcessed = 0;
+      let promptCached = 0;
+      let promptDurationMs = 0;
+      let lastProgressEmitAt = 0;
       let partialText = '';
       let reasoningText = '';
       let hasStreamedReasoning = false;
@@ -884,6 +896,40 @@ function createLlamaServerHost(ctx) {
                   parsed = JSON.parse(dataPart);
                 } catch (_) {
                   continue;
+                }
+                if (parsed && parsed.usage && Number(parsed.usage.prompt_tokens) > 0) {
+                  promptTokens = Math.round(Number(parsed.usage.prompt_tokens));
+                }
+                if (parsed && parsed.timings && typeof parsed.timings === 'object') {
+                  const tn = Number(parsed.timings.prompt_n) || 0;
+                  const tc = Number(parsed.timings.cache_n) || 0;
+                  if (tc > promptCached) promptCached = Math.round(tc);
+                  if (tn + tc > promptTokens) promptTokens = Math.round(tn + tc);
+                  if (Number(parsed.timings.prompt_ms) > 0) promptDurationMs = Math.round(Number(parsed.timings.prompt_ms));
+                }
+                if (parsed && parsed.prompt_progress && typeof parsed.prompt_progress === 'object') {
+                  const pp = parsed.prompt_progress;
+                  const total = Math.max(0, Math.round(Number(pp.total) || 0));
+                  const processed = Math.max(0, Math.round(Number(pp.processed) || 0));
+                  const cache = Math.max(0, Math.round(Number(pp.cache) || 0));
+                  const timeMs = Math.max(0, Math.round(Number(pp.time_ms) || 0));
+                  if (total > 0) promptTokens = total;
+                  if (processed > promptProcessed) promptProcessed = processed;
+                  if (cache > promptCached) promptCached = cache;
+                  if (timeMs > promptDurationMs) promptDurationMs = timeMs;
+                  const nowTs = Date.now();
+                  if (nowTs - lastProgressEmitAt >= 100 || (total > 0 && processed >= total)) {
+                    lastProgressEmitAt = nowTs;
+                    emit({
+                      type: 'generate-progress',
+                      requestId,
+                      phase: 'reading',
+                      promptTokens: promptTokens || total,
+                      promptProcessed: promptProcessed || processed,
+                      promptCached: promptCached || cache,
+                      promptTimeMs: timeMs
+                    });
+                  }
                 }
                 const choice = parsed && parsed.choices && parsed.choices[0];
                 const deltaObj = choice && choice.delta ? choice.delta : null;
@@ -976,10 +1022,12 @@ function createLlamaServerHost(ctx) {
         await sendCompletionRequest(bodyObj);
       } catch (reqErr) {
         const sc = reqErr && reqErr.statusCode;
-        if (!abortedRequests.has(requestId) && (sc === 400 || sc === 422 || sc === 500) && (bodyObj.chat_template_kwargs || bodyObj.response_format || (bodyObj.messages && bodyObj.messages.some(m => m && m.role === 'system')))) {
+        if (!abortedRequests.has(requestId) && (sc === 400 || sc === 422 || sc === 500) && (bodyObj.chat_template_kwargs || bodyObj.response_format || bodyObj.return_progress || bodyObj.stream_options || (bodyObj.messages && bodyObj.messages.some(m => m && m.role === 'system')))) {
           const fallbackBody = Object.assign({}, bodyObj);
           delete fallbackBody.chat_template_kwargs;
           delete fallbackBody.response_format;
+          delete fallbackBody.return_progress;
+          delete fallbackBody.stream_options;
           if (Array.isArray(fallbackBody.messages) && fallbackBody.messages.some(m => m && m.role === 'system')) {
             const sysParts = [];
             const folded = [];
@@ -1001,6 +1049,11 @@ function createLlamaServerHost(ctx) {
           hasStreamedReasoning = false;
           hasStreamedContent = false;
           tokenCount = 0;
+          promptTokens = 0;
+          promptProcessed = 0;
+          promptCached = 0;
+          promptDurationMs = 0;
+          lastProgressEmitAt = 0;
           await sendCompletionRequest(fallbackBody);
         } else {
           throw reqErr;
@@ -1038,6 +1091,9 @@ function createLlamaServerHost(ctx) {
         modelId,
         text: finalText,
         tokenCount,
+        promptTokens,
+        promptCached,
+        promptDurationMs,
         tokensPerSec: finalSpeed,
         durationMs: totalDurationMs
       });

@@ -21,6 +21,34 @@
     nextCursor: '',
     models: []
   };
+  var HFB_PREFS_KEY = 'cmt-slm-hf-browser-prefs';
+
+  function _loadHfPrefs() {
+    try {
+      var raw = global.localStorage && global.localStorage.getItem(HFB_PREFS_KEY);
+      if (!raw) return;
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return;
+      if (typeof parsed.format === 'string' && parsed.format) {
+        _state.format = parsed.format;
+      }
+      if (typeof parsed.sort === 'string' && parsed.sort) {
+        _state.sort = parsed.sort;
+      }
+    } catch (_) {}
+  }
+
+  function _saveHfPrefs() {
+    try {
+      if (!global.localStorage) return;
+      global.localStorage.setItem(HFB_PREFS_KEY, JSON.stringify({
+        format: _state.format,
+        sort: _state.sort
+      }));
+    } catch (_) {}
+  }
+
+  _loadHfPrefs();
 
   function _t(key, fallback) {
     if (global.i18n && typeof global.i18n.t === 'function') {
@@ -572,18 +600,28 @@
 
     var formatSelect = document.getElementById('slm-hfb-format-select');
     if (formatSelect) {
-      formatSelect.value = _state.format;
+      if (Array.prototype.some.call(formatSelect.options, function (o) { return o.value === _state.format; })) {
+        formatSelect.value = _state.format;
+      } else {
+        _state.format = formatSelect.value || 'gguf';
+      }
       formatSelect.addEventListener('change', function () {
         _state.format = formatSelect.value || 'gguf';
+        _saveHfPrefs();
         _runSearch({ append: false });
       });
     }
 
     var sortSelect = document.getElementById('slm-hfb-sort-select');
     if (sortSelect) {
-      sortSelect.value = _state.sort;
+      if (Array.prototype.some.call(sortSelect.options, function (o) { return o.value === _state.sort; })) {
+        sortSelect.value = _state.sort;
+      } else {
+        _state.sort = sortSelect.value || 'downloads';
+      }
       sortSelect.addEventListener('change', function () {
         _state.sort = sortSelect.value || 'downloads';
+        _saveHfPrefs();
         _runSearch({ append: false });
       });
     }

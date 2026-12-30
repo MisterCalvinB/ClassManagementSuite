@@ -631,6 +631,73 @@
     // ─────────────────────────────────────────────────────────────────────
     const _gsc = {};
     window._gsc = _gsc;
+    const _gscLoadPromises = {};
+
+    function _normalizeDbRelPath(fi) {
+      const raw = typeof fi === 'string' ? fi : ((fi && (fi.relativePath || fi.filename)) || '');
+      return String(raw).replace(/\\/g, '/').replace(/^\/+/, '');
+    }
+
+    async function ensureAutofillCacheLoaded(typeKey = S.typeKey) {
+      if (!typeKey) return null;
+      if (_gsc[typeKey] !== undefined) return _gsc[typeKey];
+      if (!window.Desktop || typeof Desktop.isElectron !== 'function' || !Desktop.isElectron()) {
+        return null;
+      }
+      if (_gscLoadPromises[typeKey]) {
+        return _gscLoadPromises[typeKey];
+      }
+      const def = typeof getTypeDef === 'function' ? getTypeDef(typeKey) : TYPE_DEFS.find(d => d.key === typeKey);
+      if (!def || def.isFileLibrary) return null;
+
+      _gscLoadPromises[typeKey] = (async () => {
+        try {
+          const list = await Desktop.listFiles(def.target, { extensions: ['.js'] });
+          const fileEntries = _normalizeFileList(list);
+          if (!fileEntries.length) {
+            _gsc[typeKey] = {};
+            return _gsc[typeKey];
+          }
+          const typeFiles = {};
+          // Preserve object references for files already loaded in S.files so self-match filtering stays exact
+          if (S.typeKey === typeKey && Array.isArray(S.files)) {
+            for (const f of S.files) {
+              if (f && f.status === 'loaded' && Array.isArray(f.records)) {
+                const normName = String(f.name || '').replace(/\\/g, '/');
+                if (normName) {
+                  typeFiles[normName] = { records: f.records, varName: f.varName, mtimeMs: f.mtimeMs || 0 };
+                }
+              }
+            }
+          }
+          const pendingNames = fileEntries
+            .map(_normalizeDbRelPath)
+            .filter(fn => fn && !typeFiles[fn]);
+          const LOAD_CONCURRENCY = 4;
+          for (let i = 0; i < pendingNames.length; i += LOAD_CONCURRENCY) {
+            const chunk = pendingNames.slice(i, i + LOAD_CONCURRENCY);
+            await Promise.all(chunk.map(async (filename) => {
+              try {
+                const result = await readRecords(def.target, filename, def.key);
+                if (result) typeFiles[filename] = result;
+              } catch (_) {}
+            }));
+            if (i + LOAD_CONCURRENCY < pendingNames.length) {
+              await new Promise(r => setTimeout(r, 0));
+            }
+          }
+          _gsc[typeKey] = typeFiles;
+          return typeFiles;
+        } catch (_) {
+          return _gsc[typeKey] || null;
+        } finally {
+          delete _gscLoadPromises[typeKey];
+        }
+      })();
+
+      return _gscLoadPromises[typeKey];
+    }
+    window.ensureAutofillCacheLoaded = ensureAutofillCacheLoaded;
 
     function _normalizeFileList(res) {
       if (Array.isArray(res)) return res;
@@ -1166,13 +1233,25 @@
       const WARM_CONCURRENCY = 4;
       for (const def of TYPE_DEFS) {
         if (def.isFileLibrary) continue;
+        if (_gsc[def.key] !== undefined) continue;
         const fileEntries = pendingLists[def.key] || [];
         if (!fileEntries.length) continue;
-        const typeFiles = _gsc[def.key] || {};
+        const typeFiles = {};
+        if (S.typeKey === def.key && Array.isArray(S.files)) {
+          for (const f of S.files) {
+            if (f && f.status === 'loaded' && Array.isArray(f.records)) {
+              const normName = String(f.name || '').replace(/\\/g, '/');
+              if (normName) {
+                typeFiles[normName] = { records: f.records, varName: f.varName, mtimeMs: f.mtimeMs || 0 };
+              }
+            }
+          }
+        }
         const pendingNames = fileEntries
-          .map(fi => (typeof fi === 'string' ? fi : fi.filename))
+          .map(_normalizeDbRelPath)
           .filter(fn => fn && !typeFiles[fn]);
         for (let i = 0; i < pendingNames.length; i += WARM_CONCURRENCY) {
+          if (_gsc[def.key] !== undefined) break;
           const chunk = pendingNames.slice(i, i + WARM_CONCURRENCY);
           await Promise.all(chunk.map(async (filename) => {
             try {
@@ -1183,7 +1262,9 @@
           // Yield to browser event loop between chunks
           await new Promise(r => setTimeout(r, 30));
         }
-        _gsc[def.key] = typeFiles;
+        if (_gsc[def.key] === undefined) {
+          _gsc[def.key] = typeFiles;
+        }
       }
     }
 
@@ -8382,7 +8463,8 @@
     }
 
     function findAutofillHits(targetWord, restrictTypeKey = S.typeKey) {
-      const targetWordLower = targetWord.toLowerCase();
+      const targetWordLower = String(targetWord || '').trim().toLowerCase();
+      if (!targetWordLower) return [];
       const hits = [];
 
       for (const [typeKey, typeFiles] of Object.entries(_gsc)) {
@@ -8390,9 +8472,10 @@
         if (!typeFiles) continue;
         for (const [filename, fileData] of Object.entries(typeFiles)) {
           if (!fileData || !Array.isArray(fileData.records)) continue;
+          const normFilename = String(filename || '').replace(/\\/g, '/');
           for (const rec of fileData.records) {
             if (isRecordMatch(rec, targetWordLower)) {
-              hits.push({ typeKey, filename, rec });
+              hits.push({ typeKey, filename: normFilename, rec });
             }
           }
         }
@@ -8401,10 +8484,11 @@
       if (!restrictTypeKey || restrictTypeKey === S.typeKey) {
         for (const f of S.files) {
           if (f.status === 'loaded' && Array.isArray(f.records)) {
+            const normName = String(f.name || '').replace(/\\/g, '/');
             for (const rec of f.records) {
               if (isRecordMatch(rec, targetWordLower)) {
-                if (!hits.some(h => h.filename === f.name && h.rec === rec)) {
-                  hits.push({ typeKey: S.typeKey, filename: f.name, rec });
+                if (!hits.some(h => h.filename === normName && h.rec === rec)) {
+                  hits.push({ typeKey: S.typeKey, filename: normName, rec });
                 }
               }
             }
@@ -8481,8 +8565,10 @@
         return;
       }
 
+      await ensureAutofillCacheLoaded(S.typeKey);
+      const normFileName = String(file.name || '').replace(/\\/g, '/');
       const hits = findAutofillHits(targetWord);
-      const relevantHits = hits.filter(h => !(h.filename === file.name && h.rec === rec));
+      const relevantHits = hits.filter(h => !(h.filename === normFileName && h.rec === rec));
 
       if (!relevantHits.length) {
         showToast(t('mdbAutofillNoMatches'), true);
@@ -8599,8 +8685,9 @@
       const editingRec = (S.editMode === 'edit' && S.files[S.editFI] && S.files[S.editFI].records)
         ? S.files[S.editFI].records[S.editRI]
         : null;
-      const editingFilename = (S.editMode === 'edit' && S.files[S.editFI]) ? S.files[S.editFI].name : null;
+      const editingFilename = (S.editMode === 'edit' && S.files[S.editFI]) ? String(S.files[S.editFI].name || '').replace(/\\/g, '/') : null;
 
+      await ensureAutofillCacheLoaded(S.typeKey);
       const hits = findAutofillHits(targetWord).filter(h => !(editingRec && h.filename === editingFilename && h.rec === editingRec));
       if (!hits.length) {
         showToast(t('mdbAutofillNoMatches'), true);
@@ -8637,7 +8724,19 @@
     }
 
     async function triggerWordAutofillDb() {
-      const wordEl = $('ff-word') || $('ff-english') || document.querySelector('#edit-body input[type="text"]');
+      const primaryKey = (typeof MdbAi !== 'undefined' && typeof MdbAi.getPrimaryFieldKey === 'function')
+        ? MdbAi.getPrimaryFieldKey(S.typeKey)
+        : 'word';
+      const wordEl = $(`ff-${primaryKey}`)
+        || $('ff-word')
+        || $('ff-english')
+        || $('ff-title')
+        || $('ff-name')
+        || $('ff-sentence')
+        || $('ff-quote')
+        || $('ff-rule')
+        || $('ff-question')
+        || document.querySelector('#edit-body input[type="text"]');
       const targetWord = (wordEl ? wordEl.value : '').trim();
 
       if (!targetWord) {
@@ -8645,7 +8744,13 @@
         return;
       }
 
-      const hits = findAutofillHits(targetWord);
+      const editingRec = (S.editMode === 'edit' && S.files[S.editFI] && S.files[S.editFI].records)
+        ? S.files[S.editFI].records[S.editRI]
+        : null;
+      const editingFilename = (S.editMode === 'edit' && S.files[S.editFI]) ? String(S.files[S.editFI].name || '').replace(/\\/g, '/') : null;
+
+      await ensureAutofillCacheLoaded(S.typeKey);
+      const hits = findAutofillHits(targetWord).filter(h => !(editingRec && h.filename === editingFilename && h.rec === editingRec));
       if (!hits.length) {
         showToast(t('mdbAutofillNoMatches'), true);
         return;
@@ -8658,7 +8763,7 @@
         sources.add(hit.filename);
         const r = hit.rec;
         for (const [key, val] of Object.entries(r)) {
-          if (key.startsWith('_') || key === 'word') continue;
+          if (key.startsWith('_') || key === primaryKey) continue;
           if (val === undefined || val === null || val === '') continue;
           if (Array.isArray(val) && val.length === 0) continue;
 
@@ -9118,11 +9223,25 @@
       let matchCount = 0;
       let totalFillableFields = 0;
 
+      if (_gsc[S.typeKey] === undefined && window.Desktop && typeof Desktop.isElectron === 'function' && Desktop.isElectron()) {
+        previewText.textContent = t('mdbLoading', 'Loading...') || 'Loading databases...';
+        if (applyBtn) applyBtn.disabled = true;
+        ensureAutofillCacheLoaded(S.typeKey).then(() => {
+          const modalBg = $('batch-autofill-bg');
+          const curEngine = document.querySelector('input[name="baf-engine"]:checked')?.value || 'hybrid';
+          if (modalBg && !modalBg.classList.contains('hidden') && curEngine === 'local') {
+            updateBatchAutofillPreview();
+          }
+        }).catch(() => {});
+        return;
+      }
+
       for (const item of targetItems) {
         const targetWord = getRecordSearchTerm(item.rec);
         if (!targetWord) continue;
+        const normItemFile = String(item.file.name || '').replace(/\\/g, '/');
         const hits = findAutofillHits(targetWord);
-        const relevantHits = hits.filter(h => !(h.filename === item.file.name && h.rec === item.rec));
+        const relevantHits = hits.filter(h => !(h.filename === normItemFile && h.rec === item.rec));
         if (!relevantHits.length) continue;
 
         // Rank candidates by completeness
@@ -9331,6 +9450,8 @@
         return;
       }
 
+      await ensureAutofillCacheLoaded(S.typeKey);
+
       const affectedFis = new Set();
       let updatedRecordsCount = 0;
       let updatedFieldsCount = 0;
@@ -9338,8 +9459,9 @@
       for (const item of targetItems) {
         const targetWord = getRecordSearchTerm(item.rec);
         if (!targetWord) continue;
+        const normItemFile = String(item.file.name || '').replace(/\\/g, '/');
         const hits = findAutofillHits(targetWord);
-        const relevantHits = hits.filter(h => !(h.filename === item.file.name && h.rec === item.rec));
+        const relevantHits = hits.filter(h => !(h.filename === normItemFile && h.rec === item.rec));
         if (!relevantHits.length) continue;
 
         // Find best matching candidate
@@ -15342,7 +15464,7 @@ Rules:
             const typeFiles = {};
             const SEARCH_CONCURRENCY = 4;
             const pendingNames = fileEntries
-              .map(fi => (typeof fi === 'string' ? fi : fi.filename))
+              .map(_normalizeDbRelPath)
               .filter(Boolean);
             for (let i = 0; i < pendingNames.length; i += SEARCH_CONCURRENCY) {
               const chunk = pendingNames.slice(i, i + SEARCH_CONCURRENCY);

@@ -410,6 +410,46 @@
       });
     }
 
+    var wordLimitChk = document.getElementById('ais-word-limit-chk');
+    var unlimitedWordsChk = document.getElementById('ais-unlimited-words-chk');
+    if (wordLimitChk && unlimitedWordsChk) {
+      wordLimitChk.addEventListener('change', function () {
+        if (wordLimitChk.checked && unlimitedWordsChk.checked) {
+          unlimitedWordsChk.checked = false;
+          var cfg = app.getConfig();
+          cfg.unlimitedWords = false;
+          app.saveConfig();
+        }
+        if (typeof app.syncMainWordLimitState === 'function') app.syncMainWordLimitState();
+      });
+      unlimitedWordsChk.addEventListener('change', function () {
+        if (unlimitedWordsChk.checked && wordLimitChk.checked) {
+          wordLimitChk.checked = false;
+        }
+        var cfg = app.getConfig();
+        cfg.unlimitedWords = Boolean(unlimitedWordsChk.checked);
+        app.saveConfig();
+        if (typeof app.syncMainWordLimitState === 'function') app.syncMainWordLimitState();
+      });
+    }
+
+    var presetWordLimitChk = document.getElementById('ais-preset-word-limit-chk');
+    var presetUnlimitedWordsChk = document.getElementById('ais-preset-unlimited-words-chk');
+    if (presetWordLimitChk && presetUnlimitedWordsChk) {
+      presetWordLimitChk.addEventListener('change', function () {
+        if (presetWordLimitChk.checked && presetUnlimitedWordsChk.checked) {
+          presetUnlimitedWordsChk.checked = false;
+        }
+        if (typeof app.syncPresetWordLimitState === 'function') app.syncPresetWordLimitState();
+      });
+      presetUnlimitedWordsChk.addEventListener('change', function () {
+        if (presetUnlimitedWordsChk.checked && presetWordLimitChk.checked) {
+          presetWordLimitChk.checked = false;
+        }
+        if (typeof app.syncPresetWordLimitState === 'function') app.syncPresetWordLimitState();
+      });
+    }
+
     var rawHtmlChk = document.getElementById('ais-raw-html-chk');
     if (rawHtmlChk) {
       rawHtmlChk.addEventListener('change', function () {
@@ -506,6 +546,11 @@
 
     var exportBtn = document.getElementById('ais-export-btn');
     if (exportBtn) exportBtn.addEventListener('click', function () { app.exportAnswer(); });
+
+    var saveChatBtn = document.getElementById('ais-save-chat-btn');
+    if (saveChatBtn) saveChatBtn.addEventListener('click', function () {
+      if (typeof app.saveConversation === 'function') app.saveConversation();
+    });
 
     var followBtn = document.getElementById('ais-followup-btn');
     if (followBtn) followBtn.addEventListener('click', function () {

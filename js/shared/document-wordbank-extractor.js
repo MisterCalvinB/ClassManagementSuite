@@ -8,14 +8,25 @@
     it: new Set(['il','lo','la','i','gli','le','di','a','da','in','con','su','per','tra','fra','un','uno','una','e','che','non','si','del','della','dei','delle','al','alla','ai','alle','dal','dalla','nel','nella','sul','sulla','sono','era','stato','ha','hanno','ho','hai','abbiamo','avete','ma','o','se','come','piu','anche','questo','questa','quello','quella','io','tu','lui','lei','noi','voi','loro'])
   };
 
+  function stripAngleBracketTags(text) {
+    if (!text) return '';
+    return String(text)
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&lt;[^&\r\n]*?&gt;/gi, ' ');
+  }
+
   function stripMarkdown(md) {
     if (!md) return '';
-    return String(md)
-      .replace(/```[\s\S]*?```/g, ' ')
-      .replace(/`[^`]*`/g, ' ')
-      .replace(/!\[([^\]]*)\]\([^)]*\)/g, ' $1 ')
-      .replace(/\[([^\]]+)\]\([^)]*\)/g, ' $1 ')
-      .replace(/<[^>]+>/g, ' ')
+    return stripAngleBracketTags(
+      String(md)
+        .replace(/```[\s\S]*?```/g, ' ')
+        .replace(/`[^`]*`/g, ' ')
+        .replace(/<!--[\s\S]*?-->/g, ' ')
+        .replace(/<(script|style|noscript|svg|template|iframe)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+        .replace(/!\[([^\]]*)\]\([^)]*\)/g, ' $1 ')
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, ' $1 ')
+    )
       .replace(/^#{1,6}\s+/gm, '')
       .replace(/^\s*[-*+>]+\s+/gm, '')
       .replace(/[*_~]+/g, '');
@@ -23,11 +34,14 @@
 
   function extractTextFromHtmlString(html) {
     if (!html) return '';
+    var cleanedHtml = String(html)
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/<(script|style|noscript|svg|template|iframe)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ');
     try {
       var parser = new DOMParser();
-      var doc = parser.parseFromString(html, 'text/html');
-      if (!doc || !doc.body) return html.replace(/<[^>]+>/g, ' ');
-      var removeNodes = doc.body.querySelectorAll('script, style, noscript, svg');
+      var doc = parser.parseFromString(cleanedHtml, 'text/html');
+      if (!doc || !doc.body) return stripAngleBracketTags(cleanedHtml);
+      var removeNodes = doc.body.querySelectorAll('script, style, noscript, svg, template, iframe');
       for (var i = 0; i < removeNodes.length; i++) {
         removeNodes[i].remove();
       }
@@ -35,9 +49,10 @@
       for (var j = 0; j < blocks.length; j++) {
         blocks[j].insertAdjacentText('afterend', '\n');
       }
-      return (doc.body.textContent || '').replace(/\s+\n/g, '\n');
+      var text = (doc.body.textContent || '').replace(/\s+\n/g, '\n');
+      return stripAngleBracketTags(text);
     } catch (_) {
-      return html.replace(/<[^>]+>/g, ' ');
+      return stripAngleBracketTags(cleanedHtml);
     }
   }
 

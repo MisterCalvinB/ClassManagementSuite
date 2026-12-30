@@ -456,6 +456,7 @@ function registerAiHostIpc(ctx) {
 
     if (targetBackend === 'llama.cpp') {
       const forceCpu = resolveSlmDevice() === 'cpu';
+      const ctxSize = resolveSlmContextSize();
       const lh = getOrCreateLlamaHost(modelId);
       if (!lh) {
         return { ok: false, error: 'Missing modelId for llama.cpp backend' };
@@ -473,7 +474,7 @@ function registerAiHostIpc(ctx) {
             modelState.isLoading = true;
             if (!modelState.loadStartedAt) modelState.loadStartedAt = Date.now();
           }
-          await lh.ensureServer(modelId, cmd.basePath || '', cmd.modelMeta || null, wrappedEmit, { forceCpu });
+          await lh.ensureServer(modelId, cmd.basePath || '', cmd.modelMeta || null, wrappedEmit, { forceCpu, ctxSize });
           syncPrimaryHostState(modelId);
           return { ok: true };
         } catch (err) {
@@ -485,7 +486,7 @@ function registerAiHostIpc(ctx) {
           return { ok: false, error: err && err.message ? err.message : String(err) };
         }
       } else if (cmd.type === 'generate') {
-        lh.generate(Object.assign({}, cmd, { forceCpu }), wrappedEmit).catch((err) => {
+        lh.generate(Object.assign({}, cmd, { forceCpu, ctxSize }), wrappedEmit).catch((err) => {
           wrappedEmit({
             type: 'generate-error',
             requestId: cmd.requestId,
@@ -608,7 +609,7 @@ function registerAiHostIpc(ctx) {
       _logAi('ai', 'slm-worker', payload.message || '');
     } else if (payload.type === 'worker-error') {
       _logAi('error', 'slm-worker', `SLM worker error: ${payload.error || 'Unknown error'}`, { payload });
-    } else if (payload.type === 'generate-token') {
+    } else if (payload.type === 'generate-token' || payload.type === 'generate-progress') {
       const targetId = payload.requestId ? requestTargets.get(payload.requestId) : null;
       if (targetId) sendToTarget(targetId, Object.assign({}, payload, { modelId: pModelId }));
     } else if (
@@ -872,6 +873,20 @@ function registerAiHostIpc(ctx) {
       }
     } catch (_) {}
     return 'auto';
+  }
+
+  function resolveSlmContextSize() {
+    try {
+      const cfgPath = path.join(getWritableRootDir(), 'user', 'slm-config.json');
+      if (fsSync.existsSync(cfgPath)) {
+        const parsed = JSON.parse(fsSync.readFileSync(cfgPath, 'utf8'));
+        const num = Number(parsed && parsed.contextSize);
+        if (Number.isFinite(num) && num > 0) {
+          return Math.max(512, Math.min(262144, Math.round(num)));
+        }
+      }
+    } catch (_) {}
+    return 4096;
   }
 
   function resolveActiveSlmLaunchInfo() {

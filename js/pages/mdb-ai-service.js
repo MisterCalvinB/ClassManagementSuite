@@ -2057,12 +2057,16 @@
     }
 
     try {
+      if (typeof window.ensureAutofillCacheLoaded === 'function') {
+        await window.ensureAutofillCacheLoaded(typeKey);
+      }
       var localHits = (typeof window.findAutofillHits === 'function') ? window.findAutofillHits(primaryVal, typeKey) : [];
       if (window.S && window.S.editMode === 'edit' && window.S.editFI !== null && window.S.editRI !== null) {
         var curFile = window.S.files && window.S.files[window.S.editFI];
         var curRec = curFile && curFile.records && curFile.records[window.S.editRI];
         if (curFile && curRec) {
-          localHits = localHits.filter(function (h) { return !(h.filename === curFile.name && h.rec === curRec); });
+          var normCurName = String(curFile.name || '').replace(/\\/g, '/');
+          localHits = localHits.filter(function (h) { return !(String(h.filename || '').replace(/\\/g, '/') === normCurName && h.rec === curRec); });
         }
       }
       var targetSet = new Set(selectedKeys);
@@ -2267,8 +2271,12 @@
 
     _isRecordAutofillRunning = true;
     try {
+      if (typeof window.ensureAutofillCacheLoaded === 'function') {
+        await window.ensureAutofillCacheLoaded(typeKey);
+      }
+      var normFileName = String(file.name || '').replace(/\\/g, '/');
       var localHits = (typeof window.findAutofillHits === 'function')
-        ? window.findAutofillHits(targetWord, typeKey).filter(function (h) { return !(h.filename === file.name && h.rec === rec); })
+        ? window.findAutofillHits(targetWord, typeKey).filter(function (h) { return !(String(h.filename || '').replace(/\\/g, '/') === normFileName && h.rec === rec); })
         : [];
 
       var targetSet = new Set(selectedKeys);
@@ -2481,6 +2489,9 @@
     }
 
     try {
+      if ((engineMode === 'local' || engineMode === 'hybrid') && typeof window.ensureAutofillCacheLoaded === 'function') {
+        await window.ensureAutofillCacheLoaded(typeKey);
+      }
       for (var i = startIndex; i < total; i++) {
         if (_batchPauseRequested) {
           pausedAtIndex = i;
@@ -2536,8 +2547,9 @@
 
         if (engineMode === 'local' || engineMode === 'hybrid') {
           if (primaryVal && typeof window.findAutofillHits === 'function') {
+            var normCurFileName = String(file.name || '').replace(/\\/g, '/');
             var hits = window.findAutofillHits(primaryVal, typeKey).filter(function (h) {
-              return !(h.filename === file.name && h.rec === rec);
+              return !(String(h.filename || '').replace(/\\/g, '/') === normCurFileName && h.rec === rec);
             });
             if (hits.length > 0) {
               var bestCand = hits[0].rec;

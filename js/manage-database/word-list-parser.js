@@ -152,6 +152,14 @@
     if (isBlock) chunks.push(' ');
   }
 
+  function stripAngleBracketTags(text) {
+    if (!text) return '';
+    return String(text)
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&lt;[^&\r\n]*?&gt;/gi, ' ');
+  }
+
   /**
    * Extract visible words from raw HTML safely (no scripts executed).
    * Returns { words: string[], totalFound: number, uniqueCount: number, title: string }.
@@ -166,19 +174,21 @@
       return { words: [], totalFound: 0, uniqueCount: 0, title: '' };
     }
 
+    var cleanedRaw = raw
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/<(script|style|noscript|svg|template|iframe)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ');
+
     var text = '';
     var title = '';
     if (typeof DOMParser === 'function') {
       var parser = new DOMParser();
-      var doc = parser.parseFromString(raw, 'text/html');
-      title = (doc && doc.title ? String(doc.title) : '').trim();
+      var doc = parser.parseFromString(cleanedRaw, 'text/html');
+      title = stripAngleBracketTags(doc && doc.title ? String(doc.title) : '').trim();
       var chunks = [];
       collectVisibleText(doc && doc.body ? doc.body : doc && doc.documentElement, chunks);
-      text = chunks.join(' ');
+      text = stripAngleBracketTags(chunks.join(' '));
     } else {
-      text = raw
-        .replace(/<(script|style|noscript|svg|template|iframe)[\s\S]*?<\/\1>/gi, ' ')
-        .replace(/<[^>]+>/g, ' ');
+      text = stripAngleBracketTags(cleanedRaw);
     }
 
     var matches;

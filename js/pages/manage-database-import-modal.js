@@ -73,7 +73,44 @@
     if (bg) bg.classList.add('hidden');
   }
 
-  function launchDocumentWordbankWizard(extraOpts) {
+  var PENDING_DOC_STORAGE_KEY = 'cmt_de_send_to_mdb';
+
+  async function consumePendingDocumentOptions() {
+    var raw = null;
+    try {
+      raw = localStorage.getItem(PENDING_DOC_STORAGE_KEY);
+      if (raw) localStorage.removeItem(PENDING_DOC_STORAGE_KEY);
+    } catch (_) {
+      return null;
+    }
+    if (!raw) return null;
+    try {
+      var payload = JSON.parse(raw);
+      if (!payload || !payload.content) return null;
+      if (payload.savedAt && (Date.now() - payload.savedAt) > 15 * 60 * 1000) return null;
+      var fileName = String(payload.fileName || 'document.md');
+      var ext = String(payload.ext || fileName.split('.').pop() || 'md').toLowerCase();
+      var extractedText = String(payload.content);
+      if (root.DocumentWordbankExtractor && typeof root.DocumentWordbankExtractor.extractRawTextFromFile === 'function') {
+        var res = await root.DocumentWordbankExtractor.extractRawTextFromFile({
+          name: fileName,
+          text: async function () { return String(payload.content); },
+          arrayBuffer: async function () { return new TextEncoder().encode(String(payload.content)).buffer; }
+        });
+        if (res && typeof res.text === 'string') extractedText = res.text;
+      }
+      return {
+        initialFileName: fileName,
+        initialExt: ext,
+        initialRawText: extractedText,
+        initialAppSource: payload.appSource || null
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function launchDocumentWordbankWizard(extraOpts) {
     closeCompleteImportModal();
     if (!root.DocumentWordbankWizard) return;
     var defaultFile = (root.S && root.S.typeKey === 'wordbanks' && root.S.activeFile) ? root.S.activeFile : '';
@@ -88,6 +125,10 @@
         }
       }
     };
+    var pendingDocOpts = await consumePendingDocumentOptions();
+    if (pendingDocOpts) {
+      Object.assign(openOpts, pendingDocOpts);
+    }
     if (extraOpts && typeof extraOpts === 'object') {
       Object.assign(openOpts, extraOpts);
     }
@@ -151,7 +192,11 @@
   document.addEventListener('DOMContentLoaded', function () {
     bindImportModalEvents();
     var params = new URLSearchParams(window.location.search);
-    if (params.get('openDocWizard') === '1') {
+    if (params.get('openImportModal') === '1') {
+      Promise.resolve(window.__mdbReadyPromise || window.__mdbBootstrapPromise).catch(function () {}).then(function () {
+        openCompleteImportModal();
+      });
+    } else if (params.get('openDocWizard') === '1') {
       Promise.resolve(window.__mdbReadyPromise || window.__mdbBootstrapPromise).catch(function () {}).then(function () {
         launchDocumentWordbankWizard();
       });

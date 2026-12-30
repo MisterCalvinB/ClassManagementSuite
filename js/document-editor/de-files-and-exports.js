@@ -5236,6 +5236,7 @@ function deHandlePreviewElementClick(e) {
 
     if (codeRange) {
       lastInspectedCodeRange = codeRange;
+      if (window.DeCodePreviewSync) DeCodePreviewSync.suppressNext(500);
       mdEditor.revealRangeInCenter(codeRange, monaco.editor.ScrollType.Smooth);
       mdEditor.setSelection(codeRange);
       mdHighlightDecorations = mdEditor.deltaDecorations(mdHighlightDecorations, [

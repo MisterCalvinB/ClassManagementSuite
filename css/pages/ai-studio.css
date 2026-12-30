@@ -878,6 +878,19 @@ body.ais-body {
 .ais-msg-assistant {
   padding-right: 68px;
 }
+.ais-msg-meta {
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px dashed #d5d5cc;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #555555;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+.ais-msg-meta:empty {
+  display: none;
+}
 .ais-msg-actions {
   position: absolute;
   top: 6px;
@@ -1711,4 +1724,43 @@ body.ais-body {
   padding: 10px 14px;
   background: #eaeae4;
   border-top: 2px solid #333333;
+}
+
+.ais-inline-chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ais-inline-chk-sm {
+  font-size: 0.74rem;
+}
+
+.ais-inline-chk.is-disabled {
+  opacity: 0.55;
+}
+
+.ais-word-limit-num {
+  width: 52px;
+  padding: 2px 4px;
+  border: 1.5px solid #333333;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.ais-word-limit-num-sm {
+  width: 48px;
+  font-size: 0.72rem;
+}
+
+.ais-word-limit-num:disabled {
+  background: #eaeae4;
+  color: #666666;
+  cursor: not-allowed;
 }

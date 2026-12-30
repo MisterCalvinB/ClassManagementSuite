@@ -783,6 +783,9 @@ const exposedApi = {
   slmSetDevice(request) {
     return invoke('slm:set-device', request);
   },
+  slmSetContextSize(request) {
+    return invoke('slm:set-context-size', request);
+  },
   slmDeleteModel(request) {
     return invoke('slm:delete-model', request);
   },

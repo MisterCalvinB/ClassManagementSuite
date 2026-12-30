@@ -82,6 +82,21 @@
     return s ? s.split(/\s+/).length : 0;
   }
 
+  function _formatTokenStats(tokenCount, tokensPerSec) {
+    var tok = Math.max(0, Math.round(Number(tokenCount) || 0));
+    var spd = Number(tokensPerSec) || 0;
+    var parts = [];
+    if (tok > 0) {
+      var key = tok === 1 ? 'aisTokenCountOne' : 'aisTokenCountMany';
+      var fb = tok === 1 ? '{count} token' : '{count} tokens';
+      parts.push(_t(key, fb).replace('{count}', String(tok)));
+    }
+    if (spd > 0) {
+      parts.push(_t('aisTokenSpeed', '{speed} tok/s').replace('{speed}', spd.toFixed(1)));
+    }
+    return parts.join(' \u00b7 ');
+  }
+
   function _updateCounts() {
     var srcIn = _el('ais-tr-source-input');
     var countEl = _el('ais-tr-source-count');
@@ -224,11 +239,19 @@
     if (stopBtn) stopBtn.style.display = running ? '' : 'none';
   }
 
+  var _pendingStatus = '';
+
   function _flushOutput() {
     _rafId = 0;
     var outEl = _el('ais-tr-target-output');
     if (outEl && outEl.textContent !== _pendingText) {
       outEl.textContent = _pendingText;
+    }
+    if (_pendingStatus) {
+      var stEl = _el('ais-tr-status');
+      if (stEl && stEl.textContent !== _pendingStatus) {
+        stEl.textContent = _pendingStatus;
+      }
     }
   }
 
@@ -313,10 +336,15 @@
     var t0 = Date.now();
     var runAborted = false;
     var lastError = '';
+    var completedTokens = 0;
+    var curSegTokens = 0;
+    var lastSpeed = 0;
+    _pendingStatus = '';
 
     for (var mIdx = 0; mIdx < missing.length; mIdx++) {
       var segIndex = missing[mIdx];
       var segText = segments[segIndex].text;
+      curSegTokens = 0;
 
       var req = global.TranslateService.translate({
         text: segText,
@@ -324,8 +352,14 @@
         targetLang: tgtLang,
         formality: formality,
         modelId: modelId || undefined,
-        onToken: function (_delta, fullSoFar) {
+        onToken: function (_delta, fullSoFar, meta) {
           _pendingText = _assembleSegments(segments, segIndex, fullSoFar);
+          if (meta) {
+            if (meta.tokenCount > 0) curSegTokens = meta.tokenCount;
+            if (meta.tokensPerSec > 0) lastSpeed = meta.tokensPerSec;
+            var liveStats = _formatTokenStats(completedTokens + curSegTokens, lastSpeed);
+            if (liveStats) _pendingStatus = liveStats;
+          }
           if (!_rafId) _rafId = requestAnimationFrame(_flushOutput);
         }
       });
@@ -337,11 +371,15 @@
         if (_rafId) { cancelAnimationFrame(_rafId); _rafId = 0; }
         _activeAbort = null;
         if (res && res.ok) {
+          if (res.tokenCount > 0) completedTokens += res.tokenCount;
+          else completedTokens += curSegTokens;
+          if (res.tokensPerSec > 0) lastSpeed = res.tokensPerSec;
           var cleanSeg = (res.text || '').trim();
           _segmentCache[segText] = cleanSeg;
           _lastOutput = _assembleSegments(segments, -1, '');
           if (outEl) outEl.textContent = _lastOutput;
         } else if (res && res.aborted) {
+          completedTokens += curSegTokens;
           runAborted = true;
           break;
         } else {
@@ -355,9 +393,11 @@
       }
     }
 
+    _pendingStatus = '';
     _setRunning(false);
+    var finalStats = _formatTokenStats(completedTokens, lastSpeed);
     if (runAborted) {
-      if (statusEl) statusEl.textContent = _t('trStopped', 'Stopped');
+      if (statusEl) statusEl.textContent = _t('trStopped', 'Stopped') + (finalStats ? (' \u00b7 ' + finalStats) : '');
       var partial = outEl ? (outEl.innerText || outEl.textContent || '').trim() : '';
       _setOutputButtonsEnabled(Boolean(partial));
     } else if (lastError) {
@@ -367,7 +407,8 @@
       }
       _setOutputButtonsEnabled(Boolean(_lastOutput));
     } else {
-      if (statusEl) statusEl.textContent = ((Date.now() - t0) / 1000).toFixed(1) + 's';
+      var elapsedStr = ((Date.now() - t0) / 1000).toFixed(1) + 's';
+      if (statusEl) statusEl.textContent = elapsedStr + (finalStats ? (' \u00b7 ' + finalStats) : '');
       _setOutputButtonsEnabled(Boolean(_lastOutput));
     }
   }
