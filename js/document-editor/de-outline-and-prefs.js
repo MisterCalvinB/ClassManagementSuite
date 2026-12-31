@@ -940,9 +940,10 @@ function deSendWordsToManageDatabase() {
   const ext = (typeof currentDocType === 'string' && currentDocType) ? currentDocType.toLowerCase() : 'md';
   const rawName = (typeof currentDocName === 'string' && currentDocName.trim()) ? currentDocName.trim() : 'document';
   const fileName = rawName.endsWith('.' + ext) ? rawName : (rawName + '.' + ext);
-  const relPath = (typeof currentEditRelPath === 'string' && currentEditRelPath)
+  const rawRelPath = (typeof currentEditRelPath === 'string' && currentEditRelPath)
     ? currentEditRelPath
     : ((typeof currentDocSubdir === 'string' && currentDocSubdir) ? (currentDocSubdir + '/' + fileName) : fileName);
+  const relPath = String(rawRelPath || '').replace(/\\/g, '/').replace(/^\/+/, '');
   const appSource = (typeof currentDocStoredInDocs !== 'undefined' && currentDocStoredInDocs && relPath)
     ? {
         target: 'docEditorDocs',
@@ -964,9 +965,9 @@ function deSendWordsToManageDatabase() {
   } catch (_) {}
 
   if (window.Desktop && typeof Desktop.isElectron === 'function' && Desktop.isElectron() && typeof Desktop.openTool === 'function') {
-    Desktop.openTool('manage-database.html', { query: { openImportModal: '1' } });
+    Desktop.openTool('manage-database.html', { query: { openDocWizard: '1' } });
   } else {
-    window.open('manage-database.html?openImportModal=1', '_blank');
+    window.open('manage-database.html?openDocWizard=1', '_blank');
   }
 }
 

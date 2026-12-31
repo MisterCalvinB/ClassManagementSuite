@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="../css/tag-link-modal.css">
   <link rel="stylesheet" href="../css/universal-importer.css">
   <link rel="stylesheet" href="../css/save-to-database.css">
+  <link rel="stylesheet" href="../css/de-word-gloss.css">
   <script src="../js/shared/tutorial.js"></script>
 </head>
 
@@ -541,6 +542,13 @@
         <img src="../assets/icons/add-db.svg" class="btn-icon" alt="" />
         <span data-i18n="deMiniDbBtn">Mini DB</span>
         <span id="db-panel-count" class="db-count-badge" hidden>0</span>
+      </button>
+      <button id="btn-toggle-gloss-panel" type="button" data-dev-feature="documentWordGloss"
+        data-hover-help="Show interlinear word translations above words"
+        data-i18n-help="deGlossToggleHelp">
+        <img src="../assets/icons/globe.svg" class="btn-icon" alt="" />
+        <span data-i18n="deGlossBtn">Word Gloss</span>
+        <span id="de-gloss-toggle-badge" class="de-gloss-badge" hidden>ON</span>
       </button>
     </div>
     <div id="css-editor-wrapper">
@@ -1978,7 +1986,142 @@
   <script src="../js/pages/document-editor.js"></script>
   <script src="../js/shared/side-panel.js"></script>
   <script src="../js/document-editor/de-side-panels.js"></script>
+  <script src="../js/shared/wordbank-schema.js"></script>
+  <script src="../js/document-editor/de-word-gloss.js"></script>
+  <script src="../js/document-editor/de-word-gloss-modal.js"></script>
   <script src="../js/pages/document-editor-events.js"></script>
+
+  <!-- ── Interlinear Word Translations (Gloss) Panel ── -->
+  <aside id="de-gloss-panel" hidden aria-label="Word Gloss Settings">
+    <div class="de-gloss-header">
+      <span class="de-gloss-header-title">
+        <img src="../assets/icons/globe.svg" alt="" />
+        <span data-i18n="deGlossPanelTitle">Word Translations</span>
+      </span>
+      <button type="button" class="de-gloss-close-btn" id="de-gloss-close-btn" aria-label="Close">
+        <img src="../assets/icons/close.svg" alt="" />
+      </button>
+    </div>
+    <div class="de-gloss-body">
+      <div class="de-gloss-card">
+        <label class="de-gloss-toggle-label">
+          <input type="checkbox" id="de-gloss-enabled" />
+          <span data-i18n="deGlossEnableToggle">Show translations above words</span>
+        </label>
+        <div>
+          <label class="de-gloss-label" for="de-gloss-wordbank-select" data-i18n="deGlossWordbankLabel">Wordbank Database</label>
+          <select id="de-gloss-wordbank-select" class="de-gloss-select"></select>
+        </div>
+        <div class="de-gloss-grid-2">
+          <div>
+            <label class="de-gloss-label" for="de-gloss-source-field" data-i18n="deGlossSourceFieldLabel">Text field</label>
+            <select id="de-gloss-source-field" class="de-gloss-select">
+              <option value="word">Word</option>
+              <option value="english">English</option>
+              <option value="french">Français</option>
+              <option value="german">Deutsch</option>
+              <option value="italian">Italiano</option>
+            </select>
+          </div>
+          <div>
+            <label class="de-gloss-label" for="de-gloss-target-field" data-i18n="deGlossTargetFieldLabel">Above word</label>
+            <select id="de-gloss-target-field" class="de-gloss-select">
+              <option value="french">Français</option>
+              <option value="english">English</option>
+              <option value="german">Deutsch</option>
+              <option value="italian">Italiano</option>
+              <option value="definition">Definition</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="de-gloss-label" for="de-gloss-occurrence" data-i18n="deGlossOccurrenceLabel">Occurrences</label>
+          <select id="de-gloss-occurrence" class="de-gloss-select">
+            <option value="first-doc" data-i18n="deGlossOccFirstDoc">First in document</option>
+            <option value="first-para" data-i18n="deGlossOccFirstPara">First per paragraph</option>
+            <option value="all" data-i18n="deGlossOccAll">All occurrences</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="de-gloss-card">
+        <span class="de-gloss-label" data-i18n="deGlossPresetsLabel">Style Presets</span>
+        <div class="de-gloss-presets">
+          <button type="button" class="de-gloss-btn de-gloss-btn-sm" data-gloss-preset="subtle" data-i18n="deGlossPresetSubtle">Subtle</button>
+          <button type="button" class="de-gloss-btn de-gloss-btn-sm" data-gloss-preset="study" data-i18n="deGlossPresetStudy">Study</button>
+          <button type="button" class="de-gloss-btn de-gloss-btn-sm" data-gloss-preset="contrast" data-i18n="deGlossPresetContrast">Contrast</button>
+        </div>
+        <div>
+          <label class="de-gloss-label" for="de-gloss-font-family" data-i18n="deGlossFontFamilyLabel">Font Family</label>
+          <select id="de-gloss-font-family" class="de-gloss-select">
+            <option value="inherit" data-i18n="deGlossFontInherit">Inherit body</option>
+            <option value="Lexend">Lexend</option>
+            <option value="sans-serif">Sans-serif</option>
+            <option value="serif">Serif</option>
+            <option value="monospace">Monospace</option>
+            <option value="cursive" data-i18n="deGlossFontCursive">Handwriting / Cursive</option>
+          </select>
+        </div>
+        <div>
+          <label class="de-gloss-label" for="de-gloss-font-size">
+            <span data-i18n="deGlossFontSizeLabel">Font Size</span>
+            <span class="de-gloss-val" id="de-gloss-font-size-val">60%</span>
+          </label>
+          <input type="range" id="de-gloss-font-size" class="de-gloss-range" min="0.45" max="0.95" step="0.02" value="0.60" />
+        </div>
+        <div>
+          <label class="de-gloss-label" for="de-gloss-line-height">
+            <span data-i18n="deGlossLineHeightLabel">Line Spacing</span>
+            <span class="de-gloss-val" id="de-gloss-line-height-val">2.00</span>
+          </label>
+          <input type="range" id="de-gloss-line-height" class="de-gloss-range" min="1.40" max="2.80" step="0.05" value="2.00" />
+        </div>
+        <div>
+          <label class="de-gloss-label" for="de-gloss-offset">
+            <span data-i18n="deGlossOffsetLabel">Vertical Gap</span>
+            <span class="de-gloss-val" id="de-gloss-offset-val">0.08em</span>
+          </label>
+          <input type="range" id="de-gloss-offset" class="de-gloss-range" min="0" max="0.50" step="0.02" value="0.08" />
+        </div>
+        <div>
+          <span class="de-gloss-label" data-i18n="deGlossDecorLabel">Weight &amp; Decoration</span>
+          <div class="de-gloss-style-btns">
+            <button type="button" class="de-gloss-btn de-gloss-btn-sm" id="de-gloss-btn-bold">B</button>
+            <button type="button" class="de-gloss-btn de-gloss-btn-sm" id="de-gloss-btn-italic"><em>I</em></button>
+            <select id="de-gloss-decor" class="de-gloss-select" style="flex:1;">
+              <option value="none" data-i18n="deGlossDecorNone">None</option>
+              <option value="underline" data-i18n="deGlossDecorUnderline">Underline</option>
+              <option value="dotted" data-i18n="deGlossDecorDotted">Dotted underline</option>
+              <option value="line-through" data-i18n="deGlossDecorStrike">Strikethrough</option>
+            </select>
+            <input type="color" id="de-gloss-color" class="de-gloss-color-input" value="#555555" />
+          </div>
+        </div>
+        <div>
+          <label class="de-gloss-label" for="de-gloss-opacity">
+            <span data-i18n="deGlossOpacityLabel">Opacity</span>
+            <span class="de-gloss-val" id="de-gloss-opacity-val">85%</span>
+          </label>
+          <input type="range" id="de-gloss-opacity" class="de-gloss-range" min="0.25" max="1.00" step="0.05" value="0.85" />
+        </div>
+      </div>
+
+      <div class="de-gloss-card">
+        <button type="button" class="de-gloss-btn de-gloss-btn-primary" id="de-gloss-tag-mode-btn">
+          <img src="../assets/icons/bookmark.svg" alt="" />
+          <span data-i18n="deGlossTagModeBtn">Tag Mode (Click Words)</span>
+        </button>
+        <button type="button" class="de-gloss-btn de-gloss-btn-accent" id="de-gloss-identify-btn">
+          <img src="../assets/icons/sparkles.svg" alt="" />
+          <span data-i18n="deGlossIdentifyBtn">Identify &amp; Autofill Words…</span>
+        </button>
+        <div class="de-gloss-row">
+          <span class="de-gloss-status" id="de-gloss-status"></span>
+          <button type="button" class="de-gloss-btn de-gloss-btn-sm" id="de-gloss-reset-overrides" disabled data-i18n="deGlossResetOverrides">Reset</button>
+        </div>
+      </div>
+    </div>
+  </aside>
 </body>
 
 </html>

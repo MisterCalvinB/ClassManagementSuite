@@ -161,6 +161,23 @@
     return count;
   }
 
+  function countSelectedInFolderRecursive(files, folderPath, srcSet) {
+    if (!srcSet || srcSet.size === 0) return 0;
+    var clean = normRel(folderPath);
+    var prefix = clean ? (clean + '/') : '';
+    var count = 0;
+    (files || []).forEach(function (f) {
+      if (!f || !srcSet.has(f.name)) return;
+      if (!clean) {
+        count++;
+        return;
+      }
+      var sp = splitRel(f.name);
+      if (sp.folder === clean || sp.folder.indexOf(prefix) === 0) count++;
+    });
+    return count;
+  }
+
   function matchesFilters(typeKey, file, ts) {
     var m = metaApi() ? metaApi().getFileMeta(typeKey, file.name) : { pinned: false, color: '', category: '', tags: [], language: '', cefr: '' };
     if (ts.pinnedOnly && !m.pinned) return false;
@@ -247,7 +264,11 @@
     }
 
     var srcSet = ctx.srcSet;
+    var curFolderForSum = ts.currentFolder || '';
+    var flatModeForSum = ts.viewScope === 'flat' || hasActiveFilters(ts);
     var selectedCount = 0;
+    var selectedOutsideCount = 0;
+    var selectedNames = [];
     var selectedLoadedRecords = 0;
     var matchingLoadedRecords = 0;
     var matchingLoadedFiles = 0;
@@ -261,6 +282,10 @@
       allFiles.forEach(function (f) {
         if (f && srcSet.has(f.name)) {
           selectedCount++;
+          selectedNames.push(f.name);
+          if (!flatModeForSum && splitRel(f.name).folder !== curFolderForSum) {
+            selectedOutsideCount++;
+          }
           if (f.status === 'loaded' && Array.isArray(f.records)) {
             selectedLoadedRecords += f.records.length;
           }
@@ -315,12 +340,20 @@
       );
     }
     if (selectedCount > 0) {
+      var selTitle = selectedNames.slice(0, 15).join('\n') + (selectedNames.length > 15 ? '\n…' : '');
       summaryParts.push(
-        '<span class="mdb-sum-pill mdb-sum-sel">' +
+        '<span class="mdb-sum-pill mdb-sum-sel" title="' + esc(selTitle) + '">' +
           esc(tr('mdbSumSelectedLists', '{n} selected', { n: selectedCount })) +
           (selectedLoadedRecords > 0 ? ' (' + esc(tr('mdbSumItemsN', '{n} items', { n: selectedLoadedRecords })) + ')' : '') +
         '</span>'
       );
+      if (selectedOutsideCount > 0) {
+        summaryParts.push(
+          '<button type="button" class="mdb-sum-pill mdb-sum-outside" data-mdbf-action="toggle-scope" title="' + esc(selTitle) + '">' +
+            esc(tr('mdbSumSelectedOutside', '{n} in other folders', { n: selectedOutsideCount })) +
+          '</button>'
+        );
+      }
     } else if (matchingLoadedFiles > 0 && filtersActive) {
       summaryParts.push(
         '<span class="mdb-sum-pill mdb-sum-items">' +
@@ -486,13 +519,21 @@
       var sp = splitRel(folderPath);
       var fMeta = metaApi() ? metaApi().getFolderMeta(typeKey, folderPath) : { color: '' };
       var fCount = countFilesInFolderRecursive(files, folderPath);
+      var fSelCount = countSelectedInFolderRecursive(files, folderPath, srcSet);
       var colorStyle = fMeta.color ? (' style="--mdb-accent-color:' + esc(fMeta.color) + ';"') : '';
       var hasColorCls = fMeta.color ? ' has-color' : '';
+      var hasSelCls = fSelCount > 0 ? ' has-selected' : '';
+      var folderTitle = fSelCount > 0
+        ? folderPath + ' — ' + tr('mdbFolderSelectedCount', '{sel} of {total} selected', { sel: fSelCount, total: fCount })
+        : folderPath;
+      var cntBadge = fSelCount > 0
+        ? '<span class="folder-pill-cnt folder-pill-cnt-sel">' + fSelCount + '/' + fCount + '</span>'
+        : '<span class="folder-pill-cnt">' + fCount + '</span>';
       parts.push(
-        '<div class="folder-pill' + hasColorCls + '" data-mdbf-action="open-folder" data-mdbf-folder="' + esc(folderPath) + '" data-mdbf-drop-folder="' + esc(folderPath) + '"' + colorStyle + ' title="' + esc(folderPath) + '">' +
+        '<div class="folder-pill' + hasColorCls + hasSelCls + '" data-mdbf-action="open-folder" data-mdbf-folder="' + esc(folderPath) + '" data-mdbf-drop-folder="' + esc(folderPath) + '"' + colorStyle + ' title="' + esc(folderTitle) + '">' +
           '<img src="../assets/icons/folder.svg" class="btn-icon btn-icon-xs folder-pill-icon" alt="" />' +
           '<span class="folder-pill-nm">' + esc(sp.baseName) + '</span>' +
-          '<span class="folder-pill-cnt">' + fCount + '</span>' +
+          cntBadge +
         '</div>'
       );
     });

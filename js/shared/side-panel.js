@@ -627,10 +627,17 @@
     });
     controls.appendChild(detachBtn);
 
-    // Insert just before close button when inside a header element
-    var closeBtn = header.querySelector('button[aria-label="Close"], .bc-ie-close-btn, .modal-close, .close-modal, .td-modal-close');
-    if (closeBtn && closeBtn.parentNode === header) {
-      header.insertBefore(controls, closeBtn);
+    // Insert just before close button (or its header actions wrapper) when inside a header element
+    var closeBtn = header.querySelector('button[aria-label="Close"], .bc-ie-close-btn, .modal-close, .close-modal, .td-modal-close, .slm-modal-close-btn');
+    var anchor = closeBtn;
+    while (anchor && anchor.parentNode && anchor.parentNode !== header) {
+      anchor = anchor.parentNode;
+    }
+    if (!anchor) {
+      anchor = header.querySelector('.mdb-modal-hd-actions');
+    }
+    if (anchor && anchor.parentNode === header) {
+      header.insertBefore(controls, anchor);
     } else {
       header.appendChild(controls);
     }

@@ -55,6 +55,10 @@
       } else {
         ctxEl.textContent = tr('mdbImportContextNone', 'No database selected yet — choose an import workflow below.');
       }
+      var stagedDoc = peekPendingDocumentMeta();
+      if (stagedDoc && stagedDoc.fileName) {
+        ctxEl.textContent += '  |  ' + stagedDoc.fileName;
+      }
     }
     var mergeCard = document.getElementById('mdb-imp-card-merge');
     if (mergeCard) {
@@ -74,6 +78,19 @@
   }
 
   var PENDING_DOC_STORAGE_KEY = 'cmt_de_send_to_mdb';
+
+  function peekPendingDocumentMeta() {
+    try {
+      var raw = localStorage.getItem(PENDING_DOC_STORAGE_KEY);
+      if (!raw) return null;
+      var payload = JSON.parse(raw);
+      if (!payload || !payload.content) return null;
+      if (payload.savedAt && (Date.now() - payload.savedAt) > 15 * 60 * 1000) return null;
+      return { fileName: String(payload.fileName || 'document.md') };
+    } catch (_) {
+      return null;
+    }
+  }
 
   async function consumePendingDocumentOptions() {
     var raw = null;
@@ -99,11 +116,14 @@
         });
         if (res && typeof res.text === 'string') extractedText = res.text;
       }
+      var appSource = payload.appSource ? Object.assign({}, payload.appSource, {
+        relativePath: String(payload.appSource.relativePath || '').replace(/\\/g, '/').replace(/^\/+/, '')
+      }) : null;
       return {
         initialFileName: fileName,
         initialExt: ext,
         initialRawText: extractedText,
-        initialAppSource: payload.appSource || null
+        initialAppSource: appSource
       };
     } catch (_) {
       return null;

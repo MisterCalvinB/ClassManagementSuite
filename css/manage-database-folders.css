@@ -251,6 +251,17 @@
   background: #e9e9dc;
 }
 
+.folder-pill.has-selected {
+  background: #f6ecc0;
+  color: #222222;
+  border-color: #333333;
+  box-shadow: 2px 2px 0 #333333;
+}
+
+.folder-pill.has-selected:hover {
+  background: #efe1a1;
+}
+
 .folder-pill.has-color {
   border-left: 6px solid var(--mdb-accent-color, #5b8fcc);
 }
@@ -262,6 +273,11 @@
   color: #ffffff;
   border-radius: 10px;
   padding: 0 6px;
+}
+
+.folder-pill-cnt-sel {
+  background: #333333;
+  color: #f6ecc0;
 }
 
 .file-pill.has-color {
@@ -446,6 +462,17 @@
 .mdb-sum-sel {
   background: #333333;
   color: #ffffff;
+}
+
+.mdb-sum-outside {
+  background: #f6ecc0;
+  color: #222222;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.mdb-sum-outside:hover {
+  background: #e2c96e;
 }
 
 .mdb-sum-items {

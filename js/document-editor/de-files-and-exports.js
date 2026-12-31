@@ -591,15 +591,17 @@ async function deBuildOdtExportPayload(overrides = {}) {
 async function refreshDocList() {
   if (!window.Desktop || !Desktop.isElectron()) return [];
   try {
-    const r = await Desktop.listByPath('docEditorDocs', '', { extensions: ['.md', '.html', '.typ', '.odt'] });
+    const r = await Desktop.listByPath('docEditorDocs', '', { recursive: true, extensions: ['.md', '.html', '.typ', '.odt'] });
     if (!r || !r.ok || !Array.isArray(r.files)) return [];
+    const hasVersionCheck = Boolean(window.LinksService && typeof window.LinksService.isDocumentVersionFile === 'function');
     return r.files.filter(f => {
-      const rp = f.relativePath || '';
-      if (rp.startsWith('history/')) return false;
-      const parts = rp.split('/');
-      if (parts.length === 1) return true; // flat doc
-      if (parts.length === 2) return parts[1] === parts[0] + '.md' || parts[1] === parts[0] + '.html' || parts[1] === parts[0] + '.typ' || parts[1] === parts[0] + '.odt';
-      return false;
+      if (!f || f.isDirectory) return false;
+      const rp = String(f.relativePath || f.filename || '').replace(/\\/g, '/').replace(/^\/+/, '');
+      if (!rp) return false;
+      const rpLower = rp.toLowerCase();
+      if (rpLower.startsWith('history/') || rpLower.includes('/history/')) return false;
+      if (hasVersionCheck && window.LinksService.isDocumentVersionFile(rp, f.filename)) return false;
+      return true;
     });
   } catch (e) { return []; }
 }
@@ -711,6 +713,7 @@ async function openFromDisk() {
   const diskDocType = ext === 'typ' ? 'typ' : (ext === 'html' ? 'html' : 'md');
   const inlineState = deExtractStyleBlocks(r.content || '');
   mdEditor.setValue(inlineState.content || '');
+  if (window.DeWordGloss && typeof DeWordGloss.loadFromDocument === 'function') DeWordGloss.loadFromDocument(inlineState.content || '');
   currentDocName = r.name;
   currentDocSubdir = null;
   currentEditTarget = null;
@@ -820,6 +823,7 @@ async function loadDoc(relativePath) {
       const legacy = await deLoadLegacyManagedDocState(normRel);
       const mergedCss = deMergeCssText(inlineState.cssText, legacy.cssText);
       mdEditor.setValue(inlineState.content || '');
+      if (window.DeWordGloss && typeof DeWordGloss.loadFromDocument === 'function') DeWordGloss.loadFromDocument(inlineState.content || '');
       currentDocName = deBasename(normRel);
       currentDocSubdir = deDirname(normRel) || null;
       currentDocStoredInDocs = true;
@@ -1510,13 +1514,13 @@ async function getDeTopRecentDocs(limit = 5) {
       if (Array.isArray(files)) {
         diskDocKeys = new Set();
         for (const f of files) {
-          const relPath = f.relativePath || f.filename;
+          const relPath = String(f.relativePath || f.filename || '').replace(/\\/g, '/').replace(/^\/+/, '');
           if (!relPath) continue;
           const entry = {
             target: 'docEditorDocs',
             relPath,
             name: f.filename || deBasename(relPath),
-            ts: Math.max(Number(f.mtimeMs) || 0, Number(f.birthtimeMs) || 0)
+            ts: Number(f.mtimeMs) || Number(f.createdAt) || Number(f.birthtimeMs) || 0
           };
           const key = getDeRecentDocKey(entry);
           diskDocKeys.add(key);
@@ -1537,7 +1541,7 @@ async function getDeTopRecentDocs(limit = 5) {
     const storedTs = Number(stored.ts) || 0;
     if (!existing) {
       byKey.set(key, Object.assign({}, stored, { ts: storedTs }));
-    } else if (storedTs > (Number(existing.ts) || 0)) {
+    } else if (!(Number(existing.ts) > 0) && storedTs > 0) {
       existing.ts = storedTs;
     }
   }
@@ -1755,6 +1759,7 @@ async function newDoc() {
   }
   _initialLoadDone = true;
   mdEditor && mdEditor.setValue('');
+  if (window.DeWordGloss && typeof DeWordGloss.loadFromDocument === 'function') DeWordGloss.loadFromDocument('');
   currentDocName = null;
   currentDocSubdir = null;
   currentEditTarget = null;
@@ -2272,6 +2277,9 @@ async function deBuildPrintDocumentHtml(overrideTitle = null, overrideBodyHtml =
     _deUnwrapPagedWrappers(wrapper);
     _deExpandPageBreakComments(wrapper);
     await fixPreviewImages(wrapper);
+    if (window.DeWordGloss && typeof DeWordGloss.isEnabledForCurrentDoc === 'function' && DeWordGloss.isEnabledForCurrentDoc()) {
+      await DeWordGloss.annotateContainer(wrapper, { interactive: false });
+    }
     previewContent = wrapper.innerHTML;
   } else if (previewEl && previewEl.querySelector('.full-preview-pdf-pages')) {
     let raw = mdEditor ? mdEditor.getValue() : '';
@@ -2297,6 +2305,9 @@ async function deBuildPrintDocumentHtml(overrideTitle = null, overrideBodyHtml =
     wrapper.innerHTML = bodyHtml;
     _deExpandPageBreakComments(wrapper);
     await fixPreviewImages(wrapper);
+    if (window.DeWordGloss && typeof DeWordGloss.isEnabledForCurrentDoc === 'function' && DeWordGloss.isEnabledForCurrentDoc()) {
+      await DeWordGloss.annotateContainer(wrapper, { interactive: false });
+    }
     previewContent = wrapper.innerHTML;
   } else if (previewEl && previewEl.classList.contains('paged-mode')) {
     const bodies = previewEl.querySelectorAll('.doc-page-body');
@@ -2359,8 +2370,11 @@ async function deBuildPrintDocumentHtml(overrideTitle = null, overrideBodyHtml =
       : '.doc-preview img { max-width: 100%; height: auto; border-radius: 4px; }\n');
 
   const pdfTitle = overrideTitle || getPdfExportBaseName() || 'Document';
+  const glossExportCss = (window.DeWordGloss && typeof DeWordGloss.isEnabledForCurrentDoc === 'function' && DeWordGloss.isEnabledForCurrentDoc())
+    ? DeWordGloss.buildExportCss()
+    : '';
   const scopedCustomCss = deScopeCssForContainer(
-    [externalCss, masterCss, customCss].filter(Boolean).join('\n\n'),
+    [externalCss, masterCss, customCss, glossExportCss].filter(Boolean).join('\n\n'),
     '.doc-preview'
   );
   const printRootResetCss =

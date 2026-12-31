@@ -202,6 +202,23 @@ function _parseOnnxVariantFromName(fname) {
   return { dtype: 'fp32', modelFileName: base || 'model' };
 }
 
+function _hasValidGgufMagic(filePath) {
+  let fd = null;
+  try {
+    fd = fsSync.openSync(filePath, 'r');
+    const buf = Buffer.alloc(4);
+    const bytesRead = fsSync.readSync(fd, buf, 0, 4, 0);
+    if (bytesRead < 4) return false;
+    return buf[0] === 0x47 && buf[1] === 0x47 && buf[2] === 0x55 && buf[3] === 0x46; // 'GGUF'
+  } catch (_) {
+    return false;
+  } finally {
+    if (fd !== null) {
+      try { fsSync.closeSync(fd); } catch (_) {}
+    }
+  }
+}
+
 function _downloadFileWithRedirect(url, destPath, onChunk, maxRedirects = 5, cancelState = null, startOffset = 0) {
   return new Promise((resolve, reject) => {
     if (cancelState && cancelState.cancelled) {
@@ -248,10 +265,21 @@ function _downloadFileWithRedirect(url, destPath, onChunk, maxRedirects = 5, can
         return finishErr(new Error(`Download failed with HTTP ${res.statusCode}`));
       }
 
-      const isAppend = res.statusCode === 206 && startOffset > 0;
+      let isAppend = res.statusCode === 206 && startOffset > 0;
+      if (isAppend && res.headers['content-range']) {
+        const crMatch = /^bytes\s+(\d+)-/i.exec(String(res.headers['content-range']).trim());
+        if (crMatch && Number(crMatch[1]) !== startOffset) {
+          res.resume();
+          return finishErr(new Error(`Resume offset mismatch (expected ${startOffset}, got ${crMatch[1]})`));
+        }
+      }
       if (!isAppend && startOffset > 0 && cancelState && typeof cancelState.onRangeIgnored === 'function') {
         cancelState.onRangeIgnored();
       }
+
+      const contentLengthHeader = !res.headers['content-encoding'] ? Number(res.headers['content-length']) : NaN;
+      const expectedContentLength = Number.isFinite(contentLengthHeader) && contentLengthHeader > 0 ? contentLengthHeader : 0;
+      let receivedBytes = 0;
 
       fsSync.mkdirSync(path.dirname(destPath), { recursive: true });
       const fileStream = fsSync.createWriteStream(destPath, { flags: isAppend ? 'a' : 'w' });
@@ -264,6 +292,7 @@ function _downloadFileWithRedirect(url, destPath, onChunk, maxRedirects = 5, can
       };
 
       res.on('data', (chunk) => {
+        receivedBytes += chunk.length;
         if (typeof onChunk === 'function') {
           onChunk(chunk.length);
         }
@@ -272,6 +301,9 @@ function _downloadFileWithRedirect(url, destPath, onChunk, maxRedirects = 5, can
       fileStream.on('finish', () => {
         fileStream.close((closeErr) => {
           if (closeErr) return cleanupAndFail(closeErr);
+          if (expectedContentLength > 0 && receivedBytes < expectedContentLength) {
+            return cleanupAndFail(new Error(`Download truncated (${receivedBytes}/${expectedContentLength} bytes)`));
+          }
           finishOk();
         });
       });
@@ -2542,6 +2574,10 @@ async function _downloadSlmFilesFromRepo(event, opts) {
         });
         if (!allGgufPresent) {
           throw new Error('Downloaded GGUF model is incomplete or empty.');
+        }
+        const invalidGguf = requiredGgufEntries.find(entry => !_hasValidGgufMagic(path.join(stageDir, entry.local)));
+        if (invalidGguf) {
+          throw new Error(`Downloaded file "${invalidGguf.local}" is not a valid GGUF model (invalid header — file may be corrupt, truncated, or mis-offset). Please delete and re-download it.`);
         }
       } else {
         const checkCfg = path.join(stageDir, 'config.json');

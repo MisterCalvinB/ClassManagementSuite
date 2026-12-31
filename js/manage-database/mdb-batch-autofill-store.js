@@ -130,7 +130,7 @@
     var fileIndexByName = {};
     for (var f = 0; f < files.length; f++) {
       if (files[f] && files[f].name) {
-        fileIndexByName[files[f].name] = f;
+        fileIndexByName[String(files[f].name).replace(/\\/g, '/')] = f;
       }
     }
 
@@ -141,7 +141,7 @@
         missingCount++;
         continue;
       }
-      var fi = fileIndexByName[desc.fileName];
+      var fi = fileIndexByName[String(desc.fileName).replace(/\\/g, '/')];
       if (fi === undefined) {
         items.push(null);
         missingCount++;

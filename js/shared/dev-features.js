@@ -16,6 +16,7 @@
     'phoneRemote',
     'studentInputNote',
     'multiplayerHost',
+    'documentWordGloss',
     'aiBoard',
     'aiDocumentEditor',
     'aiGradeSheet',

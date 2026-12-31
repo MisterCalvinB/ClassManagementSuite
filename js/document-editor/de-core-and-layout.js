@@ -334,16 +334,38 @@ async function renderPreview() {
     }
     const container = document.getElementById('preview-content');
     if (currentViewMode !== 'wysiwyg' || !container.isContentEditable || !container.contains(document.activeElement)) {
+      const glossActive = Boolean(window.DeWordGloss && typeof DeWordGloss.isEnabledForCurrentDoc === 'function' && DeWordGloss.isEnabledForCurrentDoc());
       if (currentViewMode === 'wysiwyg') {
         container.classList.remove('paged-mode', 'doc-pages-container');
         container.innerHTML = html;
         if (typeof _deUnwrapPagedWrappers === 'function') _deUnwrapPagedWrappers(container);
         _deExpandPageBreakComments(container);
         await fixPreviewImages(container);
+        if (glossActive) {
+          await DeWordGloss.annotateContainer(container, { interactive: false });
+        } else if (container.classList) {
+          container.classList.remove('cmt-gloss-active', 'cmt-gloss-interactive');
+        }
       } else if (previewExactPdfMode && window.Desktop && Desktop.isElectron()) {
-        await renderExactPdfInPane(container, html);
+        const pdfHtml = glossActive ? await DeWordGloss.annotateHtmlString(html, { interactive: false }) : html;
+        if (glossActive) {
+          container.classList.add('cmt-gloss-active');
+          container.classList.remove('cmt-gloss-interactive');
+          DeWordGloss.applyStyleVars(container);
+        } else if (container.classList) {
+          container.classList.remove('cmt-gloss-active', 'cmt-gloss-interactive');
+        }
+        await renderExactPdfInPane(container, pdfHtml);
       } else {
-        await deRenderPagedPreview(container, html);
+        let pagedHtml = html;
+        if (glossActive) {
+          container.classList.add('cmt-gloss-active', 'cmt-gloss-interactive');
+          DeWordGloss.applyStyleVars(container);
+          pagedHtml = await DeWordGloss.annotateHtmlString(html, { interactive: true });
+        } else if (container.classList) {
+          container.classList.remove('cmt-gloss-active', 'cmt-gloss-interactive');
+        }
+        await deRenderPagedPreview(container, pagedHtml);
       }
     }
   } catch (e) {

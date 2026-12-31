@@ -110,6 +110,7 @@
   "gcDevFeatPhoneRemote": "Phone Remote (Class Management, Board & Games)",
   "gcDevFeatStudentInputNote": "Student Input Note (Board)",
   "gcDevFeatMultiplayerHost": "Multiplayer Quiz Host (Learning Tools)",
+  "gcDevFeatDocumentWordGloss": "Interlinear Word Translations (Document Editor)",
   "gcDevFeatAiBoard": "AI Studio & Summaries (Board)",
   "gcDevFeatBoardOcr": "Handwriting-to-Text OCR (Board)",
   "gcDevFeatAiDocumentEditor": "AI Studio (Document Editor)",

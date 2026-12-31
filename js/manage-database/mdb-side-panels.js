@@ -33,12 +33,25 @@
     showSwitchStrip: false,
     panels: [
       { id: 'edit', overlayId: 'edit-bg', panelSelector: '.modal', headerSelector: '.modal-header, .modal-head', icon: '../assets/icons/edit.svg', labelKey: 'edit', fallbackLabel: 'Edit Entry', isOpen: _isOpen, openFn: _open, closeFn: _close },
-      { id: 'batch-autofill', overlayId: 'batch-autofill-bg', panelSelector: '.modal', headerSelector: '.modal-header, .modal-head', icon: '../assets/icons/sparkles.svg', labelKey: 'mdbBatchAutofillTitle', fallbackLabel: 'Batch Autofill', isOpen: _isOpen, openFn: _open, closeFn: _close },
       { id: 'comp-picker', overlayId: 'mdb-comp-picker-bg', panelSelector: '.modal', headerSelector: '.modal-header, .modal-head', icon: '../assets/icons/check.svg', labelKey: 'mdbCompPickerTitle', fallbackLabel: 'Competence Picker', isOpen: _isOpen, openFn: _open, closeFn: _close },
       { id: 'col-picker', overlayId: 'col-picker-bg', panelSelector: '.modal', headerSelector: '.modal-header, .modal-head', icon: '../assets/icons/table.svg', labelKey: 'mdbColPickerTitle', fallbackLabel: 'Columns', isOpen: _isOpen, openFn: _open, closeFn: _close },
       { id: 'word-usage', overlayId: 'word-usage-modal', panelSelector: '.modal', headerSelector: '.modal-header, .modal-head', icon: '../assets/icons/search.svg', labelKey: 'mdbWordUsageTitle', fallbackLabel: 'Word Usage', isOpen: _isOpen, openFn: _open, closeFn: _close },
       { id: 'import-modal', overlayId: 'mdb-import-modal-bg', panelSelector: '.modal', headerSelector: '.modal-header, .modal-head', icon: '../assets/icons/import.svg', labelKey: 'import', fallbackLabel: 'Import', isOpen: _isOpen, openFn: _open, closeFn: _close },
       { id: 'ai-prompt', overlayId: 'ai-prompt-bg', panelSelector: '.modal', headerSelector: '.modal-header, .modal-head', icon: '../assets/icons/sparkles.svg', labelKey: 'mdbAiPromptTitle', fallbackLabel: 'AI Prompt', isOpen: _isOpen, openFn: _open, closeFn: _close }
+    ]
+  });
+
+  // Independent docked-by-default controller for Batch AI Autofill
+  window.ManageDatabaseBatchAutofillPanel = window.SidePanelController.register({
+    appId: 'manage-database-batch-autofill',
+    storagePrefix: 'cmt-sp-mdb-baf',
+    navSelector: '#app-nav, .mdb-topbar, header',
+    minWidth: 360,
+    defaultWidth: 480,
+    defaultMode: 'docked',
+    showSwitchStrip: false,
+    panels: [
+      { id: 'batch-autofill', overlayId: 'batch-autofill-bg', panelSelector: '.modal', headerSelector: '.modal-hd, .modal-header, .modal-head', icon: '../assets/icons/sparkles.svg', labelKey: 'mdbBatchAutofillModalTitle', fallbackLabel: 'Batch Autofill', isOpen: _isOpen, openFn: _open, closeFn: _close }
     ]
   });
 

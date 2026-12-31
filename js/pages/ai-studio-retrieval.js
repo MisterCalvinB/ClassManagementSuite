@@ -236,9 +236,31 @@
     return picked;
   }
 
+  function _getTotalChars(attachments) {
+    var list = Array.isArray(attachments) ? attachments : [];
+    var total = 0;
+    for (var i = 0; i < list.length; i++) {
+      total += String((list[i] && list[i].text) || '').length;
+    }
+    return total;
+  }
+
+  function exceedsThreshold(attachments, options) {
+    var opts = options || {};
+    var directThreshold = typeof opts.directThreshold === 'number' ? opts.directThreshold : DEFAULT_DIRECT_THRESHOLD;
+    var totalChars = _getTotalChars(attachments);
+    return {
+      exceeds: totalChars > directThreshold,
+      totalChars: totalChars,
+      threshold: directThreshold,
+      fileCount: Array.isArray(attachments) ? attachments.length : 0
+    };
+  }
+
   /**
    * Build context text from an array of attached file objects:
    * [{ name, relPath, text, truncated }]
+   * options.forceFull === true bypasses chunking/sampling and returns the entire context verbatim.
    */
   function buildContext(attachments, query, options) {
     var list = Array.isArray(attachments) ? attachments : [];
@@ -256,20 +278,19 @@
     var opts = options || {};
     var directThreshold = typeof opts.directThreshold === 'number' ? opts.directThreshold : DEFAULT_DIRECT_THRESHOLD;
     var budgetChars = typeof opts.budgetChars === 'number' ? opts.budgetChars : DEFAULT_BUDGET_CHARS;
+    var forceFull = Boolean(opts.forceFull);
 
-    var totalChars = 0;
-    for (var i = 0; i < list.length; i++) {
-      totalChars += String(list[i].text || '').length;
-    }
+    var totalChars = _getTotalChars(list);
 
-    // Small enough: send full text verbatim with zero chunking
-    if (totalChars <= directThreshold) {
+    // Small enough or user chose full context: send full text verbatim with zero chunking
+    if (forceFull || totalChars <= directThreshold) {
       var fullText = list.map(function (a) {
         return '--- File: ' + a.relPath + ' ---\n' + a.text;
       }).join('\n\n');
       return {
         contextText: fullText,
         usedRetrieval: false,
+        forcedFull: forceFull && totalChars > directThreshold,
         totalChars: totalChars,
         selectedChars: totalChars,
         selectedChunks: list.length,
@@ -333,6 +354,9 @@
   }
 
   global.AiStudioRetrieval = {
+    DIRECT_THRESHOLD: DEFAULT_DIRECT_THRESHOLD,
+    getTotalChars: _getTotalChars,
+    exceedsThreshold: exceedsThreshold,
     buildContext: buildContext,
     splitFileIntoChunks: _splitFileIntoChunks
   };

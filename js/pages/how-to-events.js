@@ -1471,6 +1471,12 @@
       el.addEventListener('click', handler);
     })();
     (function () {
+      var el = document.querySelector('[data-htev-de-gloss]');
+      if (!el) return;
+      var handler = function (event) { toggleAccordion('acc-de-12') };
+      el.addEventListener('click', handler);
+    })();
+    (function () {
       var el = document.querySelector('[data-htev-244]');
       if (!el) return;
       var handler = function (event) { openTool('pdf-viewer.html') };

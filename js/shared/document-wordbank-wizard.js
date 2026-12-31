@@ -28,6 +28,7 @@
     'sourceLanguage', 'caseMode', 'inflectionMode', 'commonWordTier',
     'minLength', 'minOccurrences', 'maxOccurrences', 'maxPercentage',
     'minPercentile', 'maxPercentile', 'maxWords', 'excludeContractions',
+    'flagProperNouns',
     'excludeWords', 'excludeRules', 'excludeChars', 'includeExample', 'maxExamples', 'sortBy'
   ];
 
@@ -68,26 +69,34 @@
     if (initialSort === 'ai_relevance' && !(root.DevFeatures && typeof root.DevFeatures.isEnabled === 'function' && root.DevFeatures.isEnabled('aiDocumentWordbank'))) {
       initialSort = 'frequency_desc';
     }
-    var initialTier = savedPrefs.commonWordTier || 'none';
+    var initialTier = savedPrefs.commonWordTier || 'basic';
+
+    function normRelPath(p) {
+      return String(p || '').replace(/\\/g, '/').replace(/^\/+/, '');
+    }
 
     var initialFileName = opts.initialFileName ? String(opts.initialFileName) : '';
     var initialBaseName = initialFileName ? initialFileName.replace(/\.[^.]+$/, '') : '';
-    var initialAppSource = opts.initialAppSource || null;
+    var initialAppSource = opts.initialAppSource ? Object.assign({}, opts.initialAppSource, {
+      relativePath: normRelPath(opts.initialAppSource.relativePath)
+    }) : null;
 
     var initialState = {
-      sourceType: 'upload',
+      sourceType: initialAppSource ? 'app' : 'upload',
       file: null,
       fileName: initialFileName,
       ext: opts.initialExt ? String(opts.initialExt).toLowerCase() : (initialFileName ? (initialFileName.split('.').pop() || '').toLowerCase() : ''),
       rawText: opts.initialRawText ? String(opts.initialRawText) : '',
       extracting: false,
       extractError: '',
+      detectedLangInfo: null,
+      activePreset: '',
       appDocs: [],
       appDocsLoaded: false,
       appDocSearch: '',
       appSource: initialAppSource,
       linkToAppDoc: true,
-      linkTargetKey: initialAppSource ? (initialAppSource.target + '::' + initialAppSource.relativePath) : '',
+      linkTargetKey: initialAppSource ? (initialAppSource.target + '::' + normRelPath(initialAppSource.relativePath)) : '',
       sourceLanguage: opts.sourceLanguage || savedPrefs.sourceLanguage || 'en',
       caseMode: savedPrefs.caseMode || 'lower',
       inflectionMode: savedPrefs.inflectionMode || 'off',
@@ -101,12 +110,20 @@
       maxWords: typeof savedPrefs.maxWords === 'number' ? savedPrefs.maxWords : 0,
       excludeStopwords: initialTier !== 'none',
       excludeContractions: Boolean(savedPrefs.excludeContractions),
+      flagProperNouns: Boolean(savedPrefs.flagProperNouns),
+      properNounFilterOnly: false,
+      selectedOnlyFilter: false,
+      previewLimit: 250,
+      tableSortCol: '',
+      tableSortDir: 'desc',
+      lastExcluded: null,
       excludeWords: typeof savedPrefs.excludeWords === 'string' ? savedPrefs.excludeWords : '',
       passageStart: '',
       passageEnd: '',
       excludeRules: typeof savedPrefs.excludeRules === 'string' ? savedPrefs.excludeRules : '',
       excludeChars: typeof savedPrefs.excludeChars === 'string' ? savedPrefs.excludeChars : '',
       excludeBankFile: '',
+      excludeBankFiles: [],
       excludeBankWordsSet: null,
       existingFilesLoaded: false,
       includeExample: savedPrefs.includeExample !== undefined ? Boolean(savedPrefs.includeExample) : true,
@@ -163,6 +180,16 @@
       });
     }
 
+    function autoDetectDocLanguage(state) {
+      if (!state || !state.rawText) return;
+      if (!root.DocumentWordbankFilters || typeof root.DocumentWordbankFilters.detectLanguage !== 'function') return;
+      var det = root.DocumentWordbankFilters.detectLanguage(state.rawText);
+      state.detectedLangInfo = det;
+      if (det && det.confidence >= 0.45 && det.lang) {
+        state.sourceLanguage = det.lang;
+      }
+    }
+
     function recomputeAnalysis(state) {
       if (!state.rawText) {
         state.analysis = null;
@@ -189,6 +216,7 @@
         maxWords: state.maxWords,
         excludeStopwords: state.commonWordTier !== 'none',
         excludeContractions: state.excludeContractions,
+        flagProperNouns: Boolean(state.flagProperNouns),
         excludeWords: state.excludeWords,
         excludeRules: state.excludeRules,
         excludeChars: state.excludeChars,
@@ -206,6 +234,11 @@
           .filter(function (e) { return !state.deselectedKeys.has(e.word); })
           .map(function (e) { return e.word; })
       );
+    }
+
+    if (initialState.rawText && initialState.rawText.trim()) {
+      autoDetectDocLanguage(initialState);
+      recomputeAnalysis(initialState);
     }
 
     return root.CmtWizard.open({
@@ -311,6 +344,7 @@
                 if (!state.rawText.trim()) {
                   state.extractError = tr('docWbNoTextFound', 'No readable text was found in this file.');
                 } else {
+                  autoDetectDocLanguage(state);
                   recomputeAnalysis(state);
                 }
               } catch (err) {
@@ -348,6 +382,7 @@
                 if (!state.rawText.trim()) {
                   state.extractError = tr('docWbNoTextFound', 'No readable text was found in this file.');
                 } else {
+                  autoDetectDocLanguage(state);
                   recomputeAnalysis(state);
                 }
               } catch (err) {
@@ -372,16 +407,23 @@
                 return;
               }
               appListEl.innerHTML = '';
+              var selectedEl = null;
               filtered.forEach(function (item) {
                 var btn = document.createElement('button');
                 btn.type = 'button';
-                var isSel = state.appSource && state.appSource.target === item.target && state.appSource.relativePath === item.relativePath;
+                var isSel = state.appSource &&
+                  state.appSource.target === item.target &&
+                  normRelPath(state.appSource.relativePath) === normRelPath(item.relativePath);
                 btn.className = 'dwb-lib-item' + (isSel ? ' is-selected' : '');
                 var badgeLabel = item.target === 'customBooks' ? tr('docWbBadgeBooks', 'Books') : tr('docWbBadgeDocs', 'Docs');
                 btn.innerHTML = '<span>' + esc(item.relativePath) + '</span><span class="dwb-lib-badge">' + esc(badgeLabel) + '</span>';
                 btn.addEventListener('click', function () { handleSelectedAppDoc(item); });
                 appListEl.appendChild(btn);
+                if (isSel) selectedEl = btn;
               });
+              if (selectedEl && typeof selectedEl.scrollIntoView === 'function') {
+                try { selectedEl.scrollIntoView({ block: 'nearest' }); } catch (_) {}
+              }
             }
 
             function loadAppDocsIfNeeded() {
@@ -463,6 +505,15 @@
             wrap.innerHTML =
               '<div class="dwb-opt-preview-layout">' +
                 '<div class="dwb-opt-col">' +
+                  '<div class="dwb-opt-section dwb-presets-section">' +
+                    '<div class="dwb-opt-section-title">' + esc(tr('docWbSecPresets', 'Quick Curation Presets')) + '</div>' +
+                    '<div class="dwb-curation-presets" id="dwb-curation-presets">' +
+                      '<button type="button" class="dwb-preset-chip" data-preset="novel">' + esc(tr('docWbPresetNovel', 'Novel / Reading')) + '</button>' +
+                      '<button type="button" class="dwb-preset-chip" data-preset="content">' + esc(tr('docWbPresetContent', 'Key Content Words')) + '</button>' +
+                      '<button type="button" class="dwb-preset-chip" data-preset="rare">' + esc(tr('docWbPresetRare', 'Rare / C1+')) + '</button>' +
+                      '<button type="button" class="dwb-preset-chip" data-preset="raw">' + esc(tr('docWbPresetRaw', 'All Words (Raw)')) + '</button>' +
+                    '</div>' +
+                  '</div>' +
                   '<div class="dwb-opt-section">' +
                     '<div class="dwb-opt-section-title">' + esc(tr('docWbSecPassage', 'Passage Selection (Optional)')) + '</div>' +
                     '<div class="dwb-opt-grid">' +
@@ -521,10 +572,8 @@
                         '</select>' +
                       '</div>' +
                       '<div class="dwb-field">' +
-                        '<label>' + esc(tr('docWbOptExcludeBank', 'Exclude Words Already in Wordbank')) + '</label>' +
-                        '<select id="dwb-opt-excludebank" data-hover-help="' + esc(tr('hhDocWbExcludeBank', 'Skip words that already exist in a chosen wordbank file.')) + '">' +
-                          '<option value="">' + esc(tr('docWbLinkNone', '— None —')) + '</option>' +
-                        '</select>' +
+                        '<label>' + esc(tr('docWbOptExcludeBank', 'Exclude Words Already in Wordbank(s)')) + ' <span class="dwb-hint" id="dwb-excludebank-count"></span></label>' +
+                        '<div class="dwb-multibank-list" id="dwb-opt-excludebank-list" data-hover-help="' + esc(tr('hhDocWbExcludeBank', 'Skip words that already exist in one or more chosen wordbank files.')) + '"></div>' +
                       '</div>' +
                       '<div class="dwb-field">' +
                         '<label>' + esc(tr('docWbOptExcludeWords', 'Exclude Specific Words')) + '</label>' +
@@ -577,6 +626,7 @@
                         '<label>' + esc(tr('docWbOptSort', 'Sort Order')) + '</label>' +
                         '<select id="dwb-opt-sort" data-hover-help="' + esc(tr('hhDocWbSort', 'Choose how extracted words are ordered in the preview and exported wordbank.')) + '">' +
                           '<option value="frequency_desc">' + esc(tr('docWbSortFreq', 'Most frequent first')) + '</option>' +
+                          '<option value="keyness_desc">' + esc(tr('docWbSortKeyness', 'Meaningfulness (Keyness)')) + '</option>' +
                           '<option value="alpha_asc">' + esc(tr('docWbSortAlpha', 'Alphabetical (A-Z)')) + '</option>' +
                           '<option value="appearance">' + esc(tr('docWbSortAppear', 'Order of appearance')) + '</option>' +
                           '<option value="ai_relevance" data-dev-feature="aiDocumentWordbank">' + esc(tr('docWbSortAiRelevance', 'AI Relevance (highest first)')) + '</option>' +
@@ -591,6 +641,7 @@
 
                   '<div class="dwb-checks-row">' +
                     '<label class="dwb-check-lbl" data-hover-help="' + esc(tr('hhDocWbExcludeContractions', 'Skip common contractions and elisions such as don\'t, it\'s, or l\'.')) + '"><input type="checkbox" id="dwb-opt-contractions"' + (state.excludeContractions ? ' checked' : '') + ' /> ' + esc(tr('docWbOptExcludeContractions', 'Exclude contractions (don\'t, it\'s, l\'...)')) + '</label>' +
+                    '<label class="dwb-check-lbl" data-hover-help="' + esc(tr('hhDocWbFlagProperNouns', 'Flag words that appear capitalised mid-sentence (not at the start of a sentence) as possible proper names.')) + '"><input type="checkbox" id="dwb-opt-propernouns"' + (state.flagProperNouns ? ' checked' : '') + ' /> ' + esc(tr('docWbOptFlagProperNouns', 'Flag proper nouns (mid-sentence caps)')) + '</label>' +
                     '<div class="dwb-ex-opt-group">' +
                       '<label class="dwb-check-lbl" data-hover-help="' + esc(tr('hhDocWbIncludeExample', 'Extract a real sentence from the document as an example for each word.')) + '"><input type="checkbox" id="dwb-opt-ex"' + (state.includeExample ? ' checked' : '') + ' /> ' + esc(tr('docWbOptExample', 'Include example sentence from text')) + '</label>' +
                       '<label class="dwb-inline-num-lbl" data-hover-help="' + esc(tr('hhDocWbMaxExamples', 'Maximum number of distinct example sentences extracted per word when a word appears multiple times.')) + '">' +
@@ -671,26 +722,36 @@
                   '</div>' +
                   '<div class="dwb-preview-toolbar">' +
                     '<input type="text" id="dwb-preview-search" class="dwb-search-input" placeholder="' + esc(tr('docWbSearchPlaceholder', 'Filter words...')) + '" value="' + esc(state.searchQuery) + '" data-hover-help="' + esc(tr('hhDocWbPreviewSearch', 'Filter the extracted word table below by typing part of a word.')) + '" />' +
+                    '<button type="button" class="btn btn-secondary btn-sm" id="dwb-selected-filter-btn"></button>' +
+                    '<button type="button" class="btn btn-secondary btn-sm" id="dwb-proper-filter-btn" style="display:none;"></button>' +
+                    '<button type="button" class="btn btn-secondary btn-sm" id="dwb-proper-uncheck-btn" style="display:none;"></button>' +
                     '<button type="button" class="btn btn-secondary btn-sm" id="dwb-spell-filter-btn" style="display:none;"></button>' +
                     '<button type="button" class="btn btn-secondary btn-sm" id="dwb-combine-roots-btn" data-hover-help="' + esc(tr('docWbCombineRootsTitle', 'Combine words sharing the same root (e.g. marry, marrying, married, marriage)')) + '">' + esc(tr('docWbCombineRootsBtn', 'Combine Roots')) + '</button>' +
                     '<button type="button" class="btn btn-secondary btn-sm" id="dwb-sel-all" data-hover-help="' + esc(tr('hhDocWbSelAll', 'Select all currently visible words for export.')) + '">' + esc(tr('mdbBtnSelectAll', 'Select All')) + '</button>' +
                     '<button type="button" class="btn btn-secondary btn-sm" id="dwb-sel-none" data-hover-help="' + esc(tr('hhDocWbSelNone', 'Deselect all currently visible words.')) + '">' + esc(tr('mdbBtnNone', 'None')) + '</button>' +
                   '</div>' +
+                  '<div class="dwb-undo-bar" id="dwb-undo-bar" style="display:none;">' +
+                    '<span id="dwb-undo-text"></span>' +
+                    '<button type="button" class="btn btn-secondary btn-xs" id="dwb-undo-btn">' + esc(tr('docWbUndoBtn', 'Undo')) + '</button>' +
+                  '</div>' +
                   '<div class="dwb-table-wrap">' +
                     '<table class="dwb-table">' +
                       '<thead><tr>' +
                         '<th></th>' +
-                        '<th>' + esc(tr('importWbFieldWord', 'Word')) + '</th>' +
-                        '<th>' + esc(tr('importWbFieldOccurrences', 'Count')) + '</th>' +
-                        '<th>' + esc(tr('importWbFieldPercentage', '%')) + '</th>' +
-                        '<th>' + esc(tr('importWbFieldPercentile', 'Percentile')) + '</th>' +
+                        '<th class="dwb-th-sort" data-sort-col="word">' + esc(tr('importWbFieldWord', 'Word')) + '</th>' +
+                        '<th class="dwb-th-sort" data-sort-col="occurrences">' + esc(tr('importWbFieldOccurrences', 'Count')) + '</th>' +
+                        '<th class="dwb-th-sort" data-sort-col="percentage">' + esc(tr('importWbFieldPercentage', '%')) + '</th>' +
+                        '<th class="dwb-th-sort" data-sort-col="percentile">' + esc(tr('importWbFieldPercentile', 'Percentile')) + '</th>' +
                         '<th>' + esc(tr('importWbFieldExample', 'Example')) + '</th>' +
                         '<th></th>' +
                       '</tr></thead>' +
                       '<tbody id="dwb-preview-tbody"></tbody>' +
                     '</table>' +
                   '</div>' +
-                  '<div class="dwb-table-note" id="dwb-table-note"></div>' +
+                  '<div class="dwb-table-footer">' +
+                    '<div class="dwb-table-note" id="dwb-table-note"></div>' +
+                    '<button type="button" class="btn btn-secondary btn-sm" id="dwb-show-more-btn" style="display:none;"></button>' +
+                  '</div>' +
                 '</div>' +
               '</div>';
             container.appendChild(wrap);
@@ -703,9 +764,17 @@
             var sortSel = wrap.querySelector('#dwb-opt-sort');
             var rulesInput = wrap.querySelector('#dwb-opt-excluderules');
             var presetsWrap = wrap.querySelector('#dwb-rule-presets');
-            var excludeBankSel = wrap.querySelector('#dwb-opt-excludebank');
+            var excludeBankListEl = wrap.querySelector('#dwb-opt-excludebank-list');
+            var excludeBankCountEl = wrap.querySelector('#dwb-excludebank-count');
             var excludeWordsInput = wrap.querySelector('#dwb-opt-excludewords');
             var passageStatusEl = wrap.querySelector('#dwb-passage-status');
+            var showMoreBtn = wrap.querySelector('#dwb-show-more-btn');
+            var undoBarEl = wrap.querySelector('#dwb-undo-bar');
+            var undoTextEl = wrap.querySelector('#dwb-undo-text');
+            var undoBtnEl = wrap.querySelector('#dwb-undo-btn');
+            var selectedFilterBtn = wrap.querySelector('#dwb-selected-filter-btn');
+            var properUncheckBtn = wrap.querySelector('#dwb-proper-uncheck-btn');
+            var tableHeadEl = wrap.querySelector('.dwb-table thead');
 
             var tbody = wrap.querySelector('#dwb-preview-tbody');
             var countEl = wrap.querySelector('#dwb-selected-count');
@@ -755,9 +824,23 @@
               if (state.aiSpellFilterOnly && state.aiSpellIssues) {
                 visible = visible.filter(function (e) { return Boolean(state.aiSpellIssues[String(e.word || '').toLowerCase()]); });
               }
+              if (state.flagProperNouns && state.properNounFilterOnly) {
+                visible = visible.filter(function (e) { return Boolean(e._isProperNoun); });
+              }
+              if (state.selectedOnlyFilter && state.selectedKeys) {
+                visible = visible.filter(function (e) { return state.selectedKeys.has(e.word); });
+              }
               var q = (state.searchQuery || '').trim().toLowerCase();
               if (q) {
                 visible = visible.filter(function (e) { return e.word.toLowerCase().indexOf(q) !== -1; });
+              }
+              if (state.tableSortCol) {
+                var col = state.tableSortCol;
+                var dir = state.tableSortDir === 'asc' ? 1 : -1;
+                visible = visible.slice().sort(function (a, b) {
+                  if (col === 'word') return String(a.word || '').localeCompare(String(b.word || '')) * dir;
+                  return ((Number(a[col]) || 0) - (Number(b[col]) || 0)) * dir;
+                });
               }
               return visible;
             }
@@ -779,7 +862,7 @@
                 ? root.DocumentWordbankFilters.getCommonWordSet(state.sourceLanguage || 'en', 'all')
                 : null;
               var visible = getVisibleEntries();
-              var limit = 250;
+              var limit = Math.max(250, Number(state.previewLimit) || 250);
               var slice = visible.slice(0, limit);
               var html = '';
               for (var i = 0; i < slice.length; i++) {
@@ -794,6 +877,9 @@
                 var warnBadgeHtml = (!spellIssue && isSuspiciousWord(e, commonDict))
                   ? (' <span class="dwb-warn-badge" title="' + esc(tr('docWbCheckWordTip', 'Unusual or unverified word form — check spelling before importing')) + '">' + esc(tr('docWbCheckWordBadge', 'Check?')) + '</span>')
                   : '';
+                var properBadgeHtml = (state.flagProperNouns && e._isProperNoun)
+                  ? (' <span class="dwb-proper-badge" title="' + esc(tr('docWbProperNounTip', 'Capitalised mid-sentence (possible proper name)') + (e._properForm ? ': ' + e._properForm : '')) + '">' + esc(tr('docWbProperNounBadge', 'Name')) + '</span>')
+                  : '';
                 var formsHtml = '';
                 if (Array.isArray(e.otherForms) && e.otherForms.length) {
                   var formsPreview = e.otherForms.slice(0, 3).join(', ') + (e.otherForms.length > 3 ? ', ...' : '');
@@ -807,7 +893,7 @@
                   : '';
                 html += '<tr>' +
                   '<td><input type="checkbox" class="dwb-row-chk" data-word="' + esc(e.word) + '"' + checked + ' /></td>' +
-                  '<td><strong>' + esc(e.word) + '</strong>' + spellBadgeHtml + warnBadgeHtml + aiBadgeHtml + formsHtml + '</td>' +
+                  '<td><strong>' + esc(e.word) + '</strong>' + properBadgeHtml + spellBadgeHtml + warnBadgeHtml + aiBadgeHtml + formsHtml + '</td>' +
                   '<td>' + esc(e.occurrences) + '</td>' +
                   '<td>' + esc(e.percentage.toFixed(2)) + '%</td>' +
                   '<td>' + esc(e.percentile.toFixed(1)) + '</td>' +
@@ -816,6 +902,44 @@
                 '</tr>';
               }
               tbody.innerHTML = html;
+              if (selectedFilterBtn) {
+                var expCount = getExportableEntries(state).length;
+                selectedFilterBtn.textContent = tr('docWbSelectedOnlyBtn', 'Selected only') + ' (' + expCount + ')';
+                selectedFilterBtn.classList.toggle('btn-primary', Boolean(state.selectedOnlyFilter));
+                selectedFilterBtn.classList.toggle('btn-secondary', !state.selectedOnlyFilter);
+              }
+              if (tableHeadEl) {
+                var ths = tableHeadEl.querySelectorAll('.dwb-th-sort');
+                for (var ti = 0; ti < ths.length; ti++) {
+                  var th = ths[ti];
+                  var colName = th.getAttribute('data-sort-col');
+                  th.classList.toggle('is-sort-asc', state.tableSortCol === colName && state.tableSortDir === 'asc');
+                  th.classList.toggle('is-sort-desc', state.tableSortCol === colName && state.tableSortDir === 'desc');
+                }
+              }
+              var properFilterBtn = wrap.querySelector('#dwb-proper-filter-btn');
+              var properCount = (state.flagProperNouns)
+                ? entries.reduce(function (acc, item) { return acc + (item._isProperNoun ? 1 : 0); }, 0)
+                : 0;
+              if (properFilterBtn) {
+                if (state.flagProperNouns && properCount > 0) {
+                  properFilterBtn.style.display = '';
+                  properFilterBtn.textContent = tr('docWbProperFilterBtn', 'Proper names') + ' (' + properCount + ')';
+                  properFilterBtn.classList.toggle('btn-primary', Boolean(state.properNounFilterOnly));
+                  properFilterBtn.classList.toggle('btn-secondary', !state.properNounFilterOnly);
+                } else {
+                  properFilterBtn.style.display = 'none';
+                  state.properNounFilterOnly = false;
+                }
+              }
+              if (properUncheckBtn) {
+                if (state.flagProperNouns && properCount > 0) {
+                  properUncheckBtn.style.display = '';
+                  properUncheckBtn.textContent = tr('docWbProperUncheckBtn', 'Uncheck names');
+                } else {
+                  properUncheckBtn.style.display = 'none';
+                }
+              }
               var spellFilterBtn = wrap.querySelector('#dwb-spell-filter-btn');
               if (spellFilterBtn) {
                 var spellFlagCount = state.aiSpellIssues ? Object.keys(state.aiSpellIssues).length : 0;
@@ -835,11 +959,50 @@
               if (countEl) countEl.textContent = getExportableEntries(state).length.toLocaleString();
               if (!entries.length) {
                 noteEl.textContent = tr('docWbErrNoWordsAfterFilter', 'No words matched your filter settings. Try lowering minimum length or occurrences.');
+                if (showMoreBtn) showMoreBtn.style.display = 'none';
               } else if (visible.length > limit) {
-                noteEl.textContent = tr('docWbPreviewTruncated', 'Showing first 250 matching words. All selected words will be exported.');
+                var remaining = visible.length - limit;
+                noteEl.textContent = tr('docWbPreviewShowing', 'Showing') + ' ' + slice.length + ' / ' + visible.length;
+                if (showMoreBtn) {
+                  showMoreBtn.style.display = '';
+                  showMoreBtn.textContent = tr('docWbShowMoreBtn', 'Show 250 more') + ' (' + remaining + ')';
+                }
               } else {
-                noteEl.textContent = '';
+                noteEl.textContent = visible.length ? (visible.length + ' ' + tr('docWbWordsUnit', 'words')) : '';
+                if (showMoreBtn) showMoreBtn.style.display = 'none';
               }
+            }
+
+            function refreshCountsOnly() {
+              var entries = state.analysis ? state.analysis.entries : [];
+              var expCount = getExportableEntries(state).length;
+              if (tokensEl) tokensEl.textContent = state.analysis ? state.analysis.totalTokens.toLocaleString() : '0';
+              if (uniqueEl) uniqueEl.textContent = entries.length.toLocaleString();
+              if (filteredEl) filteredEl.textContent = (state.analysis && state.analysis.filteredOutCount != null) ? state.analysis.filteredOutCount.toLocaleString() : '0';
+              if (countEl) countEl.textContent = expCount.toLocaleString();
+              if (selectedFilterBtn) {
+                selectedFilterBtn.textContent = tr('docWbSelectedOnlyBtn', 'Selected only') + ' (' + expCount + ')';
+              }
+              var properFilterBtn = wrap.querySelector('#dwb-proper-filter-btn');
+              if (properFilterBtn && state.flagProperNouns) {
+                var pc = entries.reduce(function (acc, item) { return acc + (item._isProperNoun ? 1 : 0); }, 0);
+                if (pc > 0) properFilterBtn.textContent = tr('docWbProperFilterBtn', 'Proper names') + ' (' + pc + ')';
+                else {
+                  properFilterBtn.style.display = 'none';
+                  if (properUncheckBtn) properUncheckBtn.style.display = 'none';
+                  state.properNounFilterOnly = false;
+                }
+              }
+            }
+
+            function showUndoBar(word) {
+              if (!undoBarEl || !undoTextEl) return;
+              undoTextEl.textContent = tr('docWbExcludedMsg', 'Excluded') + ': "' + word + '"';
+              undoBarEl.style.display = '';
+            }
+
+            function hideUndoBar() {
+              if (undoBarEl) undoBarEl.style.display = 'none';
             }
 
             function refreshLivePreview() {
@@ -847,6 +1010,7 @@
                 clearTimeout(debounceTimer);
                 debounceTimer = null;
               }
+              state.previewLimit = 250;
               recomputeAnalysis(state);
               renderRows();
               updatePassageStatus();
@@ -888,45 +1052,59 @@
               });
             }
 
-            function populateExcludeBankSelect(files) {
-              excludeBankSel.innerHTML = '<option value="">' + esc(tr('docWbLinkNone', '— None —')) + '</option>';
-              (files || []).forEach(function (f) {
-                var fn = f.filename || f;
-                var opt = document.createElement('option');
-                opt.value = fn;
-                opt.textContent = fn.replace(/\.js$/, '');
-                excludeBankSel.appendChild(opt);
-              });
-              if (state.excludeBankFile) {
-                excludeBankSel.value = state.excludeBankFile;
+            function renderExcludeBankChecklist(files) {
+              if (!excludeBankListEl) return;
+              var selectedArr = Array.isArray(state.excludeBankFiles) ? state.excludeBankFiles : [];
+              var selectedSet = new Set(selectedArr);
+              if (excludeBankCountEl) {
+                excludeBankCountEl.textContent = selectedArr.length ? ('(' + selectedArr.length + ')') : '';
               }
+              if (!files || !files.length) {
+                excludeBankListEl.innerHTML = '<div class="dwb-hint">' + esc(tr('importWbNoFiles', '(no files found)')) + '</div>';
+                return;
+              }
+              var html = '';
+              for (var i = 0; i < files.length; i++) {
+                var fn = files[i].filename || files[i];
+                var chk = selectedSet.has(fn) ? ' checked' : '';
+                html += '<label class="dwb-multibank-item"><input type="checkbox" class="dwb-exbank-chk" value="' + esc(fn) + '"' + chk + ' /><span>' + esc(String(fn).replace(/\.js$/, '')) + '</span></label>';
+              }
+              excludeBankListEl.innerHTML = html;
             }
 
             if (state.existingFilesLoaded) {
-              populateExcludeBankSelect(state.existingFiles);
+              renderExcludeBankChecklist(state.existingFiles);
             } else if (root.Desktop && typeof root.Desktop.listFiles === 'function') {
               root.Desktop.listFiles('customWordbanks', { extensions: ['.js'] }).then(function (r) {
                 state.existingFiles = (r && r.ok && Array.isArray(r.files)) ? r.files : [];
                 state.existingFilesLoaded = true;
-                populateExcludeBankSelect(state.existingFiles);
+                renderExcludeBankChecklist(state.existingFiles);
               }).catch(function () {
                 state.existingFiles = [];
                 state.existingFilesLoaded = true;
+                renderExcludeBankChecklist([]);
               });
             }
 
-            excludeBankSel.addEventListener('change', async function () {
-              state.excludeBankFile = excludeBankSel.value;
-              if (!state.excludeBankFile) {
-                state.excludeBankWordsSet = null;
+            if (excludeBankListEl) {
+              excludeBankListEl.addEventListener('change', async function (ev) {
+                if (!ev.target.classList.contains('dwb-exbank-chk')) return;
+                var checked = Array.from(excludeBankListEl.querySelectorAll('.dwb-exbank-chk:checked')).map(function (el) { return el.value; });
+                state.excludeBankFiles = checked;
+                if (excludeBankCountEl) {
+                  excludeBankCountEl.textContent = checked.length ? ('(' + checked.length + ')') : '';
+                }
+                if (!checked.length) {
+                  state.excludeBankWordsSet = null;
+                  refreshLivePreview();
+                  return;
+                }
+                if (root.DocumentWordbankExtractor && typeof root.DocumentWordbankExtractor.loadExistingWordbankWords === 'function') {
+                  state.excludeBankWordsSet = await root.DocumentWordbankExtractor.loadExistingWordbankWords(checked);
+                }
                 refreshLivePreview();
-                return;
-              }
-              if (root.DocumentWordbankExtractor && typeof root.DocumentWordbankExtractor.loadExistingWordbankWords === 'function') {
-                state.excludeBankWordsSet = await root.DocumentWordbankExtractor.loadExistingWordbankWords(state.excludeBankFile);
-              }
-              refreshLivePreview();
-            });
+              });
+            }
 
             function syncFromInputs() {
               var prevLang = state.sourceLanguage;
@@ -952,6 +1130,9 @@
               state.excludeRules = rulesInput.value;
               state.excludeChars = wrap.querySelector('#dwb-opt-excludechars').value;
               state.excludeContractions = wrap.querySelector('#dwb-opt-contractions').checked;
+              var properChk = wrap.querySelector('#dwb-opt-propernouns');
+              state.flagProperNouns = properChk ? properChk.checked : false;
+              if (!state.flagProperNouns) state.properNounFilterOnly = false;
               state.includeExample = wrap.querySelector('#dwb-opt-ex').checked;
               var maxExInput = wrap.querySelector('#dwb-opt-maxex');
               var maxExWarn = wrap.querySelector('#dwb-opt-maxex-warn');
@@ -969,13 +1150,64 @@
               savePrefs(state);
             }
 
+            var PRESET_CONFIGS = {
+              novel: { commonWordTier: 'common', minLength: 3, minOccurrences: 2, inflectionMode: 'fold', flagProperNouns: true, excludeContractions: true, sortBy: 'keyness_desc' },
+              content: { commonWordTier: 'extended', minLength: 4, minOccurrences: 1, inflectionMode: 'fold', flagProperNouns: true, excludeContractions: true, sortBy: 'keyness_desc' },
+              rare: { commonWordTier: 'extended', minLength: 5, minOccurrences: 1, maxOccurrences: 3, inflectionMode: 'fold', flagProperNouns: true, excludeContractions: true, sortBy: 'keyness_desc' },
+              raw: { commonWordTier: 'none', minLength: 2, minOccurrences: 1, maxOccurrences: 0, inflectionMode: 'off', flagProperNouns: false, excludeContractions: false, sortBy: 'frequency_desc' }
+            };
+            var curationPresetsWrap = wrap.querySelector('#dwb-curation-presets');
+            function applyPreset(presetKey) {
+              var cfg = PRESET_CONFIGS[presetKey];
+              if (!cfg) return;
+              state.activePreset = presetKey;
+              state.commonWordTier = cfg.commonWordTier;
+              state.excludeStopwords = cfg.commonWordTier !== 'none';
+              state.minLength = cfg.minLength;
+              state.minOccurrences = cfg.minOccurrences;
+              state.maxOccurrences = cfg.maxOccurrences !== undefined ? cfg.maxOccurrences : 0;
+              state.inflectionMode = cfg.inflectionMode;
+              state.flagProperNouns = cfg.flagProperNouns;
+              if (!cfg.flagProperNouns) state.properNounFilterOnly = false;
+              state.excludeContractions = cfg.excludeContractions;
+              state.sortBy = cfg.sortBy;
+              state.tableSortCol = '';
+              tierSel.value = state.commonWordTier;
+              inflectSel.value = state.inflectionMode;
+              sortSel.value = state.sortBy;
+              wrap.querySelector('#dwb-opt-minlen').value = state.minLength;
+              wrap.querySelector('#dwb-opt-minocc').value = state.minOccurrences;
+              wrap.querySelector('#dwb-opt-maxocc').value = state.maxOccurrences;
+              wrap.querySelector('#dwb-opt-contractions').checked = state.excludeContractions;
+              var properChkEl = wrap.querySelector('#dwb-opt-propernouns');
+              if (properChkEl) properChkEl.checked = state.flagProperNouns;
+              if (curationPresetsWrap) {
+                var btns = curationPresetsWrap.querySelectorAll('.dwb-preset-chip');
+                for (var bi = 0; bi < btns.length; bi++) {
+                  btns[bi].classList.toggle('is-active', btns[bi].getAttribute('data-preset') === presetKey);
+                }
+              }
+              savePrefs(state);
+              refreshLivePreview();
+            }
+            if (curationPresetsWrap) {
+              curationPresetsWrap.addEventListener('click', function (ev) {
+                var btn = ev.target.closest('.dwb-preset-chip[data-preset]');
+                if (!btn) return;
+                applyPreset(btn.getAttribute('data-preset'));
+              });
+            }
+
             optCol.addEventListener('change', function (ev) {
-              if (ev.target === excludeBankSel) return;
+              if (excludeBankListEl && excludeBankListEl.contains(ev.target)) return;
+              state.activePreset = '';
+              if (ev.target === sortSel) state.tableSortCol = '';
               syncFromInputs();
               refreshLivePreview();
             });
             optCol.addEventListener('input', function (ev) {
               if (ev.target && ev.target.tagName === 'SELECT') return;
+              if (excludeBankListEl && excludeBankListEl.contains(ev.target)) return;
               syncFromInputs();
               scheduleLivePreview();
             });
@@ -992,9 +1224,75 @@
                 if (excludeWordsInput) excludeWordsInput.value = state.excludeWords;
                 savePrefs(state);
               }
+              // Fast in-place removal without re-parsing the entire document
+              var removedEntry = null;
+              var removedIdx = -1;
+              if (state.analysis && Array.isArray(state.analysis.entries)) {
+                removedIdx = state.analysis.entries.findIndex(function (e) { return e.word === exWord; });
+                if (removedIdx !== -1) {
+                  removedEntry = state.analysis.entries.splice(removedIdx, 1)[0];
+                  state.analysis.filteredOutCount = (state.analysis.filteredOutCount || 0) + 1;
+                }
+              }
+              state.lastExcluded = { word: exWord, entry: removedEntry, index: removedIdx };
+              if (state.selectedKeys) state.selectedKeys.delete(exWord);
               if (state.deselectedKeys) state.deselectedKeys.delete(exWord);
-              refreshLivePreview();
+              var rowEl = exBtn.closest('tr');
+              if (rowEl) rowEl.remove();
+              refreshCountsOnly();
+              showUndoBar(exWord);
             });
+
+            if (undoBtnEl) {
+              undoBtnEl.addEventListener('click', function () {
+                var last = state.lastExcluded;
+                if (!last) { hideUndoBar(); return; }
+                state.lastExcluded = null;
+                var low = last.word.toLowerCase();
+                var list = String(state.excludeWords || '').split(/[\s,;]+/).map(function (s) { return s.trim(); }).filter(function (w) { return w && w.toLowerCase() !== low; });
+                state.excludeWords = list.join(', ');
+                if (excludeWordsInput) excludeWordsInput.value = state.excludeWords;
+                savePrefs(state);
+                if (last.entry && state.analysis && Array.isArray(state.analysis.entries)) {
+                  var insertAt = Math.max(0, Math.min(state.analysis.entries.length, last.index));
+                  state.analysis.entries.splice(insertAt, 0, last.entry);
+                  state.analysis.filteredOutCount = Math.max(0, (state.analysis.filteredOutCount || 1) - 1);
+                  if (state.selectedKeys) state.selectedKeys.add(last.entry.word);
+                }
+                hideUndoBar();
+                renderRows();
+              });
+            }
+
+            if (showMoreBtn) {
+              showMoreBtn.addEventListener('click', function () {
+                state.previewLimit = (Number(state.previewLimit) || 250) + 250;
+                renderRows();
+              });
+            }
+
+            if (selectedFilterBtn) {
+              selectedFilterBtn.addEventListener('click', function () {
+                state.selectedOnlyFilter = !state.selectedOnlyFilter;
+                state.previewLimit = 250;
+                renderRows();
+              });
+            }
+
+            if (tableHeadEl) {
+              tableHeadEl.addEventListener('click', function (ev) {
+                var th = ev.target.closest('.dwb-th-sort[data-sort-col]');
+                if (!th) return;
+                var col = th.getAttribute('data-sort-col');
+                if (state.tableSortCol === col) {
+                  state.tableSortDir = state.tableSortDir === 'asc' ? 'desc' : 'asc';
+                } else {
+                  state.tableSortCol = col;
+                  state.tableSortDir = (col === 'word') ? 'asc' : 'desc';
+                }
+                renderRows();
+              });
+            }
 
             tbody.addEventListener('change', function (ev) {
               var chk = ev.target.closest('.dwb-row-chk');
@@ -1013,6 +1311,7 @@
 
             searchEl.addEventListener('input', function () {
               state.searchQuery = searchEl.value;
+              state.previewLimit = 250;
               renderRows();
             });
 
@@ -1689,6 +1988,33 @@
               });
             }
 
+            var properFilterBtnEl = wrap.querySelector('#dwb-proper-filter-btn');
+            if (properFilterBtnEl) {
+              properFilterBtnEl.addEventListener('click', function () {
+                state.properNounFilterOnly = !state.properNounFilterOnly;
+                state.previewLimit = 250;
+                renderRows();
+              });
+            }
+            if (properUncheckBtn) {
+              properUncheckBtn.addEventListener('click', function () {
+                var entries = state.analysis ? state.analysis.entries : [];
+                if (!state.deselectedKeys) state.deselectedKeys = new Set();
+                if (!state.selectedKeys) state.selectedKeys = new Set();
+                var unchecked = 0;
+                for (var pi = 0; pi < entries.length; pi++) {
+                  if (entries[pi]._isProperNoun && state.selectedKeys.has(entries[pi].word)) {
+                    state.selectedKeys.delete(entries[pi].word);
+                    state.deselectedKeys.add(entries[pi].word);
+                    unchecked++;
+                  }
+                }
+                renderRows();
+                if (typeof root.showToast === 'function' && unchecked > 0) {
+                  root.showToast(unchecked + ' ' + tr('docWbProperUncheckedToast', 'proper name(s) unchecked.'), false);
+                }
+              });
+            }
             var aiCheckBtn = wrap.querySelector('#dwb-ai-check-btn');
             var spellFilterBtnEl = wrap.querySelector('#dwb-spell-filter-btn');
             if (spellFilterBtnEl) {
@@ -2082,7 +2408,7 @@
               linkSel.innerHTML = '<option value="">' + esc(tr('docWbLinkNone', '— None —')) + '</option>';
               (docs || []).forEach(function (d) {
                 var opt = document.createElement('option');
-                opt.value = d.target + '::' + d.relativePath;
+                opt.value = d.target + '::' + normRelPath(d.relativePath);
                 var prefix = d.target === 'customBooks' ? tr('docWbBadgeBooks', 'Books') : tr('docWbBadgeDocs', 'Docs');
                 opt.textContent = '[' + prefix + '] ' + d.relativePath;
                 linkSel.appendChild(opt);
@@ -2165,7 +2491,14 @@
         }
       },
       onFinish: async function (state) {
-        var entries = getExportableEntries(state);
+        var entries = getExportableEntries(state).map(function (e) {
+          if (!e || (e._isProperNoun === undefined && e._properForm === undefined && e._keyness === undefined)) return e;
+          var copy = Object.assign({}, e);
+          delete copy._isProperNoun;
+          delete copy._properForm;
+          delete copy._keyness;
+          return copy;
+        });
         var filename = state.targetMode === 'new' ? state.newFilename : state.existingFilename;
         var res = await root.DocumentWordbankExtractor.saveWordbankRecords(entries, {
           filename: filename,

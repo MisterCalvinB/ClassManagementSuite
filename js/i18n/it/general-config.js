@@ -54,6 +54,7 @@
   "gcDevFeatPhoneRemote": "Telecomando mobile (Gestione classe, Lavagna & Giochi)",
   "gcDevFeatStudentInputNote": "Nota input studente (Lavagna)",
   "gcDevFeatMultiplayerHost": "Host quiz multigiocatore (Strumenti didattici)",
+  "gcDevFeatDocumentWordGloss": "Traduzioni interlineari delle parole (Editor di documenti)",
   "gcDevFeatAiBoard": "Studio IA & riassunti (Lavagna)",
   "gcDevFeatBoardOcr": "Riconoscimento scrittura OCR (Lavagna)",
   "gcDevFeatAiDocumentEditor": "Studio IA (Editor di documenti)",

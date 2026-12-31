@@ -561,7 +561,7 @@ function dePersistActiveDocState() {
       if (window.history && window.history.replaceState) {
         window.history.replaceState(null, '', window.location.pathname + '?editTarget=docEditorDocs&editRelPath=' + encodeURIComponent(relPath));
       }
-    } else if (currentDocName) {
+    } else if (currentDocName && currentDocName !== 'Untitled.md' && currentDocName !== 'Untitled') {
       entry = { target: 'docEditorDocs', relPath: currentDocName, name: currentDocName, isDocs: true };
       localStorage.setItem('cmt-doceditor-last-open', JSON.stringify(entry));
       if (window.history && window.history.replaceState) {
@@ -802,6 +802,9 @@ async function updateDeDocLinksBadge(opts = {}) {
 
   } catch (_) {
     if (textSpan) textSpan.textContent = `Links: 0`;
+  }
+  if (window.DeWordGloss && typeof DeWordGloss.onLinksChanged === 'function') {
+    DeWordGloss.onLinksChanged();
   }
 }
 window.updateDeDocLinksBadge = updateDeDocLinksBadge;

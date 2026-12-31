@@ -86,6 +86,21 @@
     return '../assets/icons/' + iconFile;
   }
 
+  function _getEl(id) {
+    if (global.SidePanelController && typeof global.SidePanelController.getEl === 'function') {
+      return global.SidePanelController.getEl(id);
+    }
+    return document.getElementById(id);
+  }
+
+  function _isSlmPanelDetached() {
+    return Boolean(
+      global.SidePanelController &&
+      typeof global.SidePanelController.isDetached === 'function' &&
+      global.SidePanelController.isDetached('slm-model-manager:slm-models')
+    );
+  }
+
   function _ensureModalElements() {
     if (document.getElementById('slm-model-overlay')) return;
 
@@ -98,9 +113,11 @@
       '  z-index: 13600;',
       '  background: rgba(0, 0, 0, 0.45);',
       '  display: flex;',
-      '  align-items: center;',
+      '  align-items: flex-start;',
       '  justify-content: center;',
-      '  padding: 16px;',
+      '  padding: 24px 16px;',
+      '  overflow-y: auto;',
+      '  overflow-x: hidden;',
       '  box-sizing: border-box;',
       '}',
       '.slm-modal-dialog {',
@@ -110,12 +127,13 @@
       '  box-shadow: 4px 4px 0 #555555;',
       '  width: 100%;',
       '  max-width: 700px;',
-      '  max-height: 88vh;',
+      '  min-height: 0;',
+      '  margin: auto 0;',
       '  display: flex;',
       '  flex-direction: column;',
       '  color: #222222;',
       '  font-family: inherit;',
-      '  overflow: hidden;',
+      '  overflow: visible;',
       '  animation: slmModalPop 0.16s cubic-bezier(0.16, 1, 0.3, 1);',
       '}',
       '@keyframes slmModalPop {',
@@ -129,13 +147,58 @@
       '  display: flex;',
       '  align-items: center;',
       '  justify-content: space-between;',
-      '  gap: 12px;',
+      '  flex-wrap: wrap;',
+      '  gap: 10px;',
       '  flex-shrink: 0;',
       '}',
       '.slm-modal-header-left {',
       '  display: flex;',
       '  align-items: center;',
       '  gap: 12px;',
+      '  min-width: 0;',
+      '  flex: 1 1 200px;',
+      '}',
+      '.cmt-sp-overlay.cmt-sp-mode-floating > .slm-modal-dialog {',
+      '  max-width: calc(100vw - 32px);',
+      '  max-height: calc(100vh - 88px);',
+      '}',
+      '.cmt-sp-overlay.cmt-sp-mode-docked > .slm-modal-dialog,',
+      '.cmt-sp-overlay.cmt-sp-mode-floating > .slm-modal-dialog,',
+      '.cmt-sp-detached-host > .slm-modal-dialog {',
+      '  overflow-y: auto !important;',
+      '  overflow-x: hidden !important;',
+      '}',
+      '.cmt-sp-overlay.cmt-sp-mode-docked > .slm-modal-dialog .slm-modal-header,',
+      '.cmt-sp-overlay.cmt-sp-mode-floating > .slm-modal-dialog .slm-modal-header {',
+      '  padding: 10px 14px;',
+      '}',
+      '.cmt-sp-overlay.cmt-sp-mode-docked > .slm-modal-dialog .slm-tab-panel,',
+      '.cmt-sp-overlay.cmt-sp-mode-floating > .slm-modal-dialog .slm-tab-panel,',
+      '.cmt-sp-detached-host > .slm-modal-dialog .slm-tab-panel {',
+      '  flex: 1 0 auto;',
+      '  min-height: 240px;',
+      '  overflow: visible;',
+      '}',
+      '.cmt-sp-overlay.cmt-sp-mode-docked > .slm-modal-dialog .slm-modal-body,',
+      '.cmt-sp-overlay.cmt-sp-mode-floating > .slm-modal-dialog .slm-modal-body,',
+      '.cmt-sp-detached-host > .slm-modal-dialog .slm-modal-body {',
+      '  flex: 1 0 auto;',
+      '  overflow-y: visible;',
+      '}',
+      '.cmt-sp-overlay.cmt-sp-mode-docked > .slm-modal-dialog .slm-modal-footer,',
+      '.cmt-sp-overlay.cmt-sp-mode-floating > .slm-modal-dialog .slm-modal-footer {',
+      '  padding: 10px 14px;',
+      '  flex-wrap: wrap;',
+      '}',
+      '.cmt-sp-overlay.cmt-sp-mode-docked > .slm-modal-dialog .slm-hfb-root,',
+      '.cmt-sp-overlay.cmt-sp-mode-floating > .slm-modal-dialog .slm-hfb-root,',
+      '.cmt-sp-detached-host > .slm-modal-dialog .slm-hfb-root {',
+      '  overflow: visible;',
+      '}',
+      '.cmt-sp-overlay.cmt-sp-mode-docked > .slm-modal-dialog .slm-hfb-body,',
+      '.cmt-sp-overlay.cmt-sp-mode-floating > .slm-modal-dialog .slm-hfb-body,',
+      '.cmt-sp-detached-host > .slm-modal-dialog .slm-hfb-body {',
+      '  overflow-y: visible;',
       '}',
       '.slm-modal-icon {',
       '  width: 28px;',
@@ -187,7 +250,9 @@
       '}',
       '.slm-modal-body {',
       '  padding: 16px 18px;',
-      '  overflow-y: auto;',
+      '  flex: 1 0 auto;',
+      '  min-height: 0;',
+      '  overflow-y: visible;',
       '  display: flex;',
       '  flex-direction: column;',
       '  gap: 12px;',
@@ -435,14 +500,15 @@
       '  height: 14px;',
       '}',
       '.slm-modal-footer {',
-      '  padding: 12px 18px;',
+      '  padding: 10px 18px;',
       '  background: #f5f5f0;',
-      '  border-top: 2px solid #333333;',
+      '  border-bottom: 2px solid #333333;',
       '  display: flex;',
       '  align-items: center;',
       '  justify-content: space-between;',
+      '  flex-wrap: wrap;',
       '  flex-shrink: 0;',
-      '  gap: 12px;',
+      '  gap: 10px;',
       '}',
       '.slm-footer-note {',
       '  font-size: 0.72rem;',
@@ -846,9 +912,9 @@
       '.slm-tab-panel {',
       '  display: none;',
       '  flex-direction: column;',
-      '  flex: 1;',
+      '  flex: 1 0 auto;',
       '  min-height: 0;',
-      '  overflow: hidden;',
+      '  overflow: visible;',
       '}',
       '.slm-tab-panel.is-active {',
       '  display: flex;',
@@ -973,6 +1039,28 @@
       '    <button type="button" class="slm-modal-close-btn" data-slm-action="close" aria-label="' + _t('btnClose', 'Close') + '" title="' + _t('btnClose', 'Close') + '">',
       '      <img src="' + _resolveIconPath('close.svg') + '" alt="" />',
       '    </button>',
+      '  </div>',
+      '  <div class="slm-modal-footer">',
+      '    <p class="slm-footer-note">',
+      '      <img src="' + _resolveIconPath('lock.svg') + '" alt="" />',
+      '      <span data-i18n="slmOfflinePrivacyNote">' + _t('slmOfflinePrivacyNote', '100% Offline AI. All text generation and database autofill run locally on your computer.') + '</span>',
+      '    </p>',
+      '    <div class="slm-footer-actions">',
+      '      <button type="button" class="slm-btn" id="slm-reset-speed-btn" data-slm-action="reset-speed-stats" style="display:none;" title="' + _escapeHtml(_t('slmResetSpeedStatsTitle', 'Clear recorded tokens/second speed averages')) + '">',
+      '        <img src="' + _resolveIconPath('trash.svg') + '" alt="" />',
+      '        <span data-i18n="slmResetSpeedStatsBtn">' + _escapeHtml(_t('slmResetSpeedStatsBtn', 'Reset stats')) + '</span>',
+      '      </button>',
+      '      <button type="button" class="slm-btn" data-slm-action="open-folder" title="' + _t('slmOpenModelsFolder', 'Open Models Folder') + '">',
+      '        <img src="' + _resolveIconPath('folder-open.svg') + '" alt="" />',
+      '        <span data-i18n="slmOpenModelsFolder">' + _t('slmOpenModelsFolder', 'Models Folder') + '</span>',
+      '      </button>',
+      '      <button type="button" class="slm-btn" data-slm-action="refresh" title="' + _t('slmRefreshModels', 'Refresh List') + '">',
+      '        <img src="' + _resolveIconPath('refresh.svg') + '" alt="" />',
+      '      </button>',
+      '      <button type="button" class="slm-btn" data-slm-action="close">',
+      '        <span data-i18n="btnClose">' + _t('btnClose', 'Close') + '</span>',
+      '      </button>',
+      '    </div>',
       '  </div>',
       '  <div class="slm-mode-tabs" role="tablist">',
       '    <button type="button" class="slm-mode-tab is-active" id="slm-tab-btn-local" data-slm-action="switch-tab" data-slm-tab="local" role="tab" aria-selected="true">',
@@ -1123,28 +1211,6 @@
       '  <div class="slm-modal-body" id="slm-models-list"></div>',
       '  </div>',
       '  <div class="slm-tab-panel" id="slm-hf-browse-panel"></div>',
-      '  <div class="slm-modal-footer">',
-      '    <p class="slm-footer-note">',
-      '      <img src="' + _resolveIconPath('lock.svg') + '" alt="" />',
-      '      <span data-i18n="slmOfflinePrivacyNote">' + _t('slmOfflinePrivacyNote', '100% Offline AI. All text generation and database autofill run locally on your computer.') + '</span>',
-      '    </p>',
-      '    <div class="slm-footer-actions">',
-      '      <button type="button" class="slm-btn" id="slm-reset-speed-btn" data-slm-action="reset-speed-stats" style="display:none;" title="' + _escapeHtml(_t('slmResetSpeedStatsTitle', 'Clear recorded tokens/second speed averages')) + '">',
-      '        <img src="' + _resolveIconPath('trash.svg') + '" alt="" />',
-      '        <span data-i18n="slmResetSpeedStatsBtn">' + _escapeHtml(_t('slmResetSpeedStatsBtn', 'Reset stats')) + '</span>',
-      '      </button>',
-      '      <button type="button" class="slm-btn" data-slm-action="open-folder" title="' + _t('slmOpenModelsFolder', 'Open Models Folder') + '">',
-      '        <img src="' + _resolveIconPath('folder-open.svg') + '" alt="" />',
-      '        <span data-i18n="slmOpenModelsFolder">' + _t('slmOpenModelsFolder', 'Models Folder') + '</span>',
-      '      </button>',
-      '      <button type="button" class="slm-btn" data-slm-action="refresh" title="' + _t('slmRefreshModels', 'Refresh List') + '">',
-      '        <img src="' + _resolveIconPath('refresh.svg') + '" alt="" />',
-      '      </button>',
-      '      <button type="button" class="slm-btn" data-slm-action="close">',
-      '        <span data-i18n="btnClose">' + _t('btnClose', 'Close') + '</span>',
-      '      </button>',
-      '    </div>',
-      '  </div>',
       '</div>'
     ].join('\n');
 
@@ -1152,83 +1218,88 @@
       if (e.target === overlay) {
         if (_activeDownloadModelId || _llamaEngineBusy) return;
         closeSlmModelManager();
-        return;
-      }
-      var actionBtn = e.target.closest('[data-slm-action]');
-      if (!actionBtn) return;
-      var act = actionBtn.getAttribute('data-slm-action');
-      var modelId = actionBtn.getAttribute('data-model-id') || '';
-      if (act === 'close') {
-        closeSlmModelManager();
-      } else if (act === 'open-folder') {
-        if (global.Desktop && typeof global.Desktop.slmOpenModelsDir === 'function') {
-          global.Desktop.slmOpenModelsDir();
-        }
-      } else if (act === 'refresh') {
-        _renderModelsList();
-      } else if (act === 'reset-speed-stats') {
-        _handleResetSpeedStats();
-      } else if (act === 'clear-search') {
-        _slmSearchQuery = '';
-        var sInput = document.getElementById('slm-search-input');
-        if (sInput) {
-          sInput.value = '';
-          sInput.focus();
-        }
-        _applyModelFilters();
-      } else if (act === 'clear-filters') {
-        _slmSearchQuery = '';
-        _slmSizeFilter = 'all';
-        _slmDownloadedOnly = false;
-        var searchEl = document.getElementById('slm-search-input');
-        if (searchEl) searchEl.value = '';
-        var sizeEl = document.getElementById('slm-size-filter');
-        if (sizeEl) sizeEl.value = 'all';
-        var dlOnlyEl = document.getElementById('slm-downloaded-only');
-        if (dlOnlyEl) dlOnlyEl.checked = false;
-        _saveChooserPrefs();
-        _applyModelFilters();
-      } else if (act === 'toggle-sort-dir') {
-        if (_slmSortBy === 'default') return;
-        _slmSortDir = (_slmSortDir === 'asc') ? 'desc' : 'asc';
-        _saveChooserPrefs();
-        _updateSortDirButtonUI();
-        _applyModelSort();
-      } else if (act === 'hf-toggle') {
-        _toggleHfImportPanel();
-      } else if (act === 'switch-tab') {
-        var tabName = actionBtn.getAttribute('data-slm-tab') || 'local';
-        _switchSlmModalTab(tabName);
-      } else if (act === 'hf-inspect') {
-        _inspectHfRepoFromModal();
-      } else if (act === 'hf-import') {
-        _importHfModelFromModal();
-      } else if (act === 'hf-pause') {
-        if (_activeDownloadModelId) _pauseDownloadFromModal(_activeDownloadModelId);
-      } else if (act === 'pause-download' && modelId) {
-        _pauseDownloadFromModal(modelId);
-      } else if (act === 'resume-download' && modelId) {
-        _resumeDownloadFromModal(modelId);
-      } else if (act === 'discard-download' && modelId) {
-        _discardDownloadFromModal(modelId);
-      } else if (act === 'llama-download') {
-        _downloadLlamaEngineFromModal();
-      } else if (act === 'llama-delete') {
-        _deleteLlamaEngineFromModal();
-      } else if (act === 'select' && modelId) {
-        slmManagerSelectModel(modelId);
-      } else if (act === 'download' && modelId) {
-        slmManagerDownloadModel(modelId);
-      } else if (act === 'delete' && modelId) {
-        slmManagerDeleteModel(modelId);
-      } else if (act === 'rename' && modelId) {
-        slmManagerRenameModel(modelId);
       }
     });
 
     document.body.appendChild(overlay);
 
-    var searchInput = document.getElementById('slm-search-input');
+    var dialogEl = overlay.querySelector('#slm-model-dialog');
+    if (dialogEl) {
+      dialogEl.addEventListener('click', function (e) {
+        var actionBtn = e.target.closest('[data-slm-action]');
+        if (!actionBtn) return;
+        var act = actionBtn.getAttribute('data-slm-action');
+        var modelId = actionBtn.getAttribute('data-model-id') || '';
+        if (act === 'close') {
+          closeSlmModelManager();
+        } else if (act === 'open-folder') {
+          if (global.Desktop && typeof global.Desktop.slmOpenModelsDir === 'function') {
+            global.Desktop.slmOpenModelsDir();
+          }
+        } else if (act === 'refresh') {
+          _renderModelsList();
+        } else if (act === 'reset-speed-stats') {
+          _handleResetSpeedStats();
+        } else if (act === 'clear-search') {
+          _slmSearchQuery = '';
+          var sInput = _getEl('slm-search-input');
+          if (sInput) {
+            sInput.value = '';
+            sInput.focus();
+          }
+          _applyModelFilters();
+        } else if (act === 'clear-filters') {
+          _slmSearchQuery = '';
+          _slmSizeFilter = 'all';
+          _slmDownloadedOnly = false;
+          var searchEl = _getEl('slm-search-input');
+          if (searchEl) searchEl.value = '';
+          var sizeEl = _getEl('slm-size-filter');
+          if (sizeEl) sizeEl.value = 'all';
+          var dlOnlyEl = _getEl('slm-downloaded-only');
+          if (dlOnlyEl) dlOnlyEl.checked = false;
+          _saveChooserPrefs();
+          _applyModelFilters();
+        } else if (act === 'toggle-sort-dir') {
+          if (_slmSortBy === 'default') return;
+          _slmSortDir = (_slmSortDir === 'asc') ? 'desc' : 'asc';
+          _saveChooserPrefs();
+          _updateSortDirButtonUI();
+          _applyModelSort();
+        } else if (act === 'hf-toggle') {
+          _toggleHfImportPanel();
+        } else if (act === 'switch-tab') {
+          var tabName = actionBtn.getAttribute('data-slm-tab') || 'local';
+          _switchSlmModalTab(tabName);
+        } else if (act === 'hf-inspect') {
+          _inspectHfRepoFromModal();
+        } else if (act === 'hf-import') {
+          _importHfModelFromModal();
+        } else if (act === 'hf-pause') {
+          if (_activeDownloadModelId) _pauseDownloadFromModal(_activeDownloadModelId);
+        } else if (act === 'pause-download' && modelId) {
+          _pauseDownloadFromModal(modelId);
+        } else if (act === 'resume-download' && modelId) {
+          _resumeDownloadFromModal(modelId);
+        } else if (act === 'discard-download' && modelId) {
+          _discardDownloadFromModal(modelId);
+        } else if (act === 'llama-download') {
+          _downloadLlamaEngineFromModal();
+        } else if (act === 'llama-delete') {
+          _deleteLlamaEngineFromModal();
+        } else if (act === 'select' && modelId) {
+          slmManagerSelectModel(modelId);
+        } else if (act === 'download' && modelId) {
+          slmManagerDownloadModel(modelId);
+        } else if (act === 'delete' && modelId) {
+          slmManagerDeleteModel(modelId);
+        } else if (act === 'rename' && modelId) {
+          slmManagerRenameModel(modelId);
+        }
+      });
+    }
+
+    var searchInput = _getEl('slm-search-input');
     if (searchInput) {
       searchInput.addEventListener('input', function () {
         _slmSearchQuery = searchInput.value || '';
@@ -1240,7 +1311,7 @@
       });
     }
 
-    var sizeSelect = document.getElementById('slm-size-filter');
+    var sizeSelect = _getEl('slm-size-filter');
     if (sizeSelect) {
       sizeSelect.value = _slmSizeFilter;
       sizeSelect.addEventListener('change', function () {
@@ -1250,7 +1321,7 @@
       });
     }
 
-    var sortSelect = document.getElementById('slm-sort-select');
+    var sortSelect = _getEl('slm-sort-select');
     if (sortSelect) {
       sortSelect.value = _slmSortBy;
       sortSelect.addEventListener('change', function () {
@@ -1266,7 +1337,7 @@
       });
     }
 
-    var downloadedCheckbox = document.getElementById('slm-downloaded-only');
+    var downloadedCheckbox = _getEl('slm-downloaded-only');
     if (downloadedCheckbox) {
       downloadedCheckbox.checked = Boolean(_slmDownloadedOnly);
       downloadedCheckbox.addEventListener('change', function () {
@@ -1277,7 +1348,7 @@
     }
     _updateSortDirButtonUI();
 
-    var cpuCheckbox = document.getElementById('slm-llama-cpu-checkbox');
+    var cpuCheckbox = _getEl('slm-llama-cpu-checkbox');
     if (cpuCheckbox) {
       cpuCheckbox.addEventListener('change', async function () {
         var isCpu = Boolean(cpuCheckbox.checked);
@@ -1292,7 +1363,7 @@
       });
     }
 
-    var ctxSelect = document.getElementById('slm-llama-ctx-select');
+    var ctxSelect = _getEl('slm-llama-ctx-select');
     if (ctxSelect) {
       ctxSelect.addEventListener('change', async function () {
         var nextCtx = Number(ctxSelect.value) || 4096;
@@ -1304,6 +1375,36 @@
             }
           } catch (_) {}
         }
+      });
+    }
+
+    if (global.SidePanelController && !global.SlmModelSidePanel) {
+      global.SlmModelSidePanel = global.SidePanelController.register({
+        appId: 'slm-model-manager',
+        storagePrefix: 'cmt-sp-slm',
+        navSelector: '#app-nav, header',
+        minWidth: 380,
+        defaultWidth: 640,
+        defaultMode: 'modal',
+        showSwitchStrip: false,
+        panels: [{
+          id: 'slm-models',
+          overlayId: 'slm-model-overlay',
+          panelId: 'slm-model-dialog',
+          headerSelector: '.slm-modal-header',
+          icon: _resolveIconPath('sparkles.svg'),
+          labelKey: 'slmModelManagerTitle',
+          fallbackLabel: 'Offline Language Models (SLM AI)',
+          isOpen: function (ov) {
+            return Boolean(ov && ov.style.display !== 'none' && ov.style.visibility !== 'hidden');
+          },
+          openFn: function () {
+            openSlmModelManager(_slmModalActiveOptions || {});
+          },
+          closeFn: function () {
+            closeSlmModelManager();
+          }
+        }]
       });
     }
   }
@@ -1331,12 +1432,13 @@
     var maxSamples = (_cachedSpeedStats && _cachedSpeedStats.maxSamples) || 20;
     var hasAny = Object.keys(modelsMap).length > 0;
 
-    var resetBtn = document.getElementById('slm-reset-speed-btn');
+    var resetBtn = _getEl('slm-reset-speed-btn');
     if (resetBtn) {
       resetBtn.style.display = hasAny ? 'inline-flex' : 'none';
     }
 
-    var chips = document.querySelectorAll('#slm-models-list [data-speed-model-id]');
+    var chipsRoot = _getEl('slm-models-list') || document;
+    var chips = chipsRoot.querySelectorAll('[data-speed-model-id]');
     for (var i = 0; i < chips.length; i++) {
       var chip = chips[i];
       var mId = chip.getAttribute('data-speed-model-id') || '';
@@ -1507,7 +1609,7 @@
   }
 
   async function _refreshPausedDownloadsBanner() {
-    var banner = document.getElementById('slm-paused-downloads-banner');
+    var banner = _getEl('slm-paused-downloads-banner');
     var list = [];
     if (global.SlmService && typeof global.SlmService.listPausedDownloads === 'function') {
       list = await global.SlmService.listPausedDownloads();
@@ -1573,9 +1675,9 @@
       } else if (global.Desktop && typeof global.Desktop.slmPauseDownload === 'function') {
         await global.Desktop.slmPauseDownload(modelId);
       }
-      var pauseBtn = document.getElementById('slm-pause-btn-' + modelId);
+      var pauseBtn = _getEl('slm-pause-btn-' + modelId);
       if (pauseBtn) pauseBtn.disabled = true;
-      var hfPauseBtn = document.getElementById('slm-hf-pause-btn');
+      var hfPauseBtn = _getEl('slm-hf-pause-btn');
       if (hfPauseBtn && _activeDownloadModelId === modelId) hfPauseBtn.disabled = true;
     } catch (err) {
       if (typeof global.showToast === 'function') {
@@ -1588,19 +1690,19 @@
     if (_activeDownloadModelId || !modelId) return;
     _activeDownloadModelId = modelId;
 
-    var hasCardProgress = Boolean(document.getElementById('slm-progress-' + modelId));
-    var progWrap = hasCardProgress ? document.getElementById('slm-progress-' + modelId) : document.getElementById('slm-hf-progress');
+    var hasCardProgress = Boolean(_getEl('slm-progress-' + modelId));
+    var progWrap = hasCardProgress ? _getEl('slm-progress-' + modelId) : _getEl('slm-hf-progress');
     var progEls = {
-      fill: hasCardProgress ? document.getElementById('slm-fill-' + modelId) : document.getElementById('slm-hf-fill'),
-      status: hasCardProgress ? document.getElementById('slm-status-' + modelId) : document.getElementById('slm-hf-prog-status'),
-      pct: hasCardProgress ? document.getElementById('slm-pct-' + modelId) : document.getElementById('slm-hf-pct'),
-      size: hasCardProgress ? document.getElementById('slm-size-' + modelId) : document.getElementById('slm-hf-size'),
-      speed: hasCardProgress ? document.getElementById('slm-speed-' + modelId) : document.getElementById('slm-hf-speed'),
-      eta: hasCardProgress ? document.getElementById('slm-eta-' + modelId) : document.getElementById('slm-hf-eta')
+      fill: hasCardProgress ? _getEl('slm-fill-' + modelId) : _getEl('slm-hf-fill'),
+      status: hasCardProgress ? _getEl('slm-status-' + modelId) : _getEl('slm-hf-prog-status'),
+      pct: hasCardProgress ? _getEl('slm-pct-' + modelId) : _getEl('slm-hf-pct'),
+      size: hasCardProgress ? _getEl('slm-size-' + modelId) : _getEl('slm-hf-size'),
+      speed: hasCardProgress ? _getEl('slm-speed-' + modelId) : _getEl('slm-hf-speed'),
+      eta: hasCardProgress ? _getEl('slm-eta-' + modelId) : _getEl('slm-hf-eta')
     };
     var speedTracker = _createDownloadSpeedTracker();
-    var pauseBtn = hasCardProgress ? document.getElementById('slm-pause-btn-' + modelId) : document.getElementById('slm-hf-pause-btn');
-    var dlBtn = document.getElementById('slm-dl-btn-' + modelId);
+    var pauseBtn = hasCardProgress ? _getEl('slm-pause-btn-' + modelId) : _getEl('slm-hf-pause-btn');
+    var dlBtn = _getEl('slm-dl-btn-' + modelId);
 
     if (!hasCardProgress) {
       _toggleHfImportPanel(true);
@@ -1681,7 +1783,7 @@
     _refreshLlamaEngineBar();
     _bindSpeedStatsListener();
     await _refreshPausedDownloadsBanner();
-    var container = document.getElementById('slm-models-list');
+    var container = _getEl('slm-models-list');
     if (!container) return;
 
     var result;
@@ -1944,9 +2046,9 @@
   }
 
   function _updateSortDirButtonUI() {
-    var btn = document.getElementById('slm-sort-dir-btn');
-    var icon = document.getElementById('slm-sort-dir-icon');
-    var selectEl = document.getElementById('slm-sort-select');
+    var btn = _getEl('slm-sort-dir-btn');
+    var icon = _getEl('slm-sort-dir-icon');
+    var selectEl = _getEl('slm-sort-select');
     if (selectEl && selectEl.value !== _slmSortBy) {
       selectEl.value = _slmSortBy;
     }
@@ -1972,7 +2074,7 @@
   }
 
   function _applyModelSort() {
-    var container = document.getElementById('slm-models-list');
+    var container = _getEl('slm-models-list');
     if (!container) return;
     var nodeList = container.querySelectorAll('.slm-model-card');
     if (nodeList.length < 2) return;
@@ -2023,7 +2125,7 @@
       return orderA - orderB;
     });
 
-    var anchor = document.getElementById('slm-empty-filter-state');
+    var anchor = _getEl('slm-empty-filter-state');
     var frag = document.createDocumentFragment();
     for (var j = 0; j < cards.length; j++) {
       frag.appendChild(cards[j]);
@@ -2058,12 +2160,12 @@
   function _applyModelFilters() {
     var query = String(_slmSearchQuery || '').trim().toLowerCase();
     var sizeFilter = String(_slmSizeFilter || 'all');
-    var clearBtn = document.getElementById('slm-search-clear');
+    var clearBtn = _getEl('slm-search-clear');
     if (clearBtn) {
       clearBtn.classList.toggle('is-visible', query.length > 0);
     }
 
-    var container = document.getElementById('slm-models-list');
+    var container = _getEl('slm-models-list');
     if (!container) return;
     var cards = container.querySelectorAll('.slm-model-card');
     var total = cards.length;
@@ -2100,7 +2202,7 @@
     }
 
     var isFiltered = query.length > 0 || sizeFilter !== 'all' || _slmDownloadedOnly;
-    var countEl = document.getElementById('slm-filter-count');
+    var countEl = _getEl('slm-filter-count');
     if (countEl) {
       if (isFiltered && total > 0) {
         countEl.textContent = _t('slmFilterMatchCount', '{shown} / {total} models')
@@ -2113,14 +2215,14 @@
       }
     }
 
-    var emptyState = document.getElementById('slm-empty-filter-state');
+    var emptyState = _getEl('slm-empty-filter-state');
     if (emptyState) {
       emptyState.classList.toggle('is-visible', isFiltered && total > 0 && shown === 0);
     }
   }
 
   function _setHfStatus(msg, isError) {
-    var statusEl = document.getElementById('slm-hf-status');
+    var statusEl = _getEl('slm-hf-status');
     if (!statusEl) return;
     if (!msg) {
       statusEl.style.display = 'none';
@@ -2134,12 +2236,12 @@
   }
 
   function _toggleHfImportPanel(forceOpen) {
-    var form = document.getElementById('slm-hf-form');
+    var form = _getEl('slm-hf-form');
     if (!form) return;
     var shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : !form.classList.contains('is-open');
     form.classList.toggle('is-open', shouldOpen);
     if (shouldOpen) {
-      var input = document.getElementById('slm-hf-repo-input');
+      var input = _getEl('slm-hf-repo-input');
       if (input) input.focus();
     }
   }
@@ -2169,10 +2271,10 @@
 
   function _switchSlmModalTab(tabName) {
     var isHf = tabName === 'hf';
-    var localBtn = document.getElementById('slm-tab-btn-local');
-    var hfBtn = document.getElementById('slm-tab-btn-hf');
-    var localPanel = document.getElementById('slm-local-tab-panel');
-    var hfPanel = document.getElementById('slm-hf-browse-panel');
+    var localBtn = _getEl('slm-tab-btn-local');
+    var hfBtn = _getEl('slm-tab-btn-hf');
+    var localPanel = _getEl('slm-local-tab-panel');
+    var hfPanel = _getEl('slm-hf-browse-panel');
 
     if (localBtn) {
       localBtn.classList.toggle('is-active', !isHf);
@@ -2190,7 +2292,7 @@
         if (!browser || typeof browser.mount !== 'function') return;
         browser.mount(hfPanel, {
           onInspectRepo: function (repoId) {
-            var input = document.getElementById('slm-hf-repo-input');
+            var input = _getEl('slm-hf-repo-input');
             if (input) input.value = repoId;
             _toggleHfImportPanel(true);
             _inspectHfRepoFromModal();
@@ -2209,11 +2311,11 @@
       _setHfStatus(_t('slmDesktopOnly', 'Offline Language Models require the desktop app.'), true);
       return;
     }
-    var input = document.getElementById('slm-hf-repo-input');
-    var inspectBtn = document.getElementById('slm-hf-inspect-btn');
-    var variantBox = document.getElementById('slm-hf-variant-box');
-    var variantSelect = document.getElementById('slm-hf-variant-select');
-    var nameInput = document.getElementById('slm-hf-name-input');
+    var input = _getEl('slm-hf-repo-input');
+    var inspectBtn = _getEl('slm-hf-inspect-btn');
+    var variantBox = _getEl('slm-hf-variant-box');
+    var variantSelect = _getEl('slm-hf-variant-select');
+    var nameInput = _getEl('slm-hf-name-input');
     var raw = input ? input.value.trim() : '';
 
     if (!raw) {
@@ -2259,15 +2361,15 @@
     if (_activeDownloadModelId || !_inspectedHfRepo) return;
     if (!global.Desktop || typeof global.Desktop.slmImportHfModel !== 'function') return;
 
-    var variantSelect = document.getElementById('slm-hf-variant-select');
-    var nameInput = document.getElementById('slm-hf-name-input');
-    var importBtn = document.getElementById('slm-hf-import-btn');
-    var inspectBtn = document.getElementById('slm-hf-inspect-btn');
-    var progWrap = document.getElementById('slm-hf-progress');
-    var progFill = document.getElementById('slm-hf-fill');
-    var progStatus = document.getElementById('slm-hf-prog-status');
-    var progPct = document.getElementById('slm-hf-pct');
-    var hfPauseBtn = document.getElementById('slm-hf-pause-btn');
+    var variantSelect = _getEl('slm-hf-variant-select');
+    var nameInput = _getEl('slm-hf-name-input');
+    var importBtn = _getEl('slm-hf-import-btn');
+    var inspectBtn = _getEl('slm-hf-inspect-btn');
+    var progWrap = _getEl('slm-hf-progress');
+    var progFill = _getEl('slm-hf-fill');
+    var progStatus = _getEl('slm-hf-prog-status');
+    var progPct = _getEl('slm-hf-pct');
+    var hfPauseBtn = _getEl('slm-hf-pause-btn');
 
     var idx = Number(variantSelect ? variantSelect.value : 0) || 0;
     var variant = (_inspectedHfRepo.variants && _inspectedHfRepo.variants[idx]) || null;
@@ -2289,9 +2391,9 @@
       fill: progFill,
       status: progStatus,
       pct: progPct,
-      size: document.getElementById('slm-hf-size'),
-      speed: document.getElementById('slm-hf-speed'),
-      eta: document.getElementById('slm-hf-eta')
+      size: _getEl('slm-hf-size'),
+      speed: _getEl('slm-hf-speed'),
+      eta: _getEl('slm-hf-eta')
     };
     var hfSpeedTracker = _createDownloadSpeedTracker();
     var unsub = null;
@@ -2404,12 +2506,12 @@
     if (_activeDownloadModelId) return;
     _activeDownloadModelId = modelId;
 
-    var progWrap = document.getElementById('slm-progress-' + modelId);
-    var progFill = document.getElementById('slm-fill-' + modelId);
-    var progStatus = document.getElementById('slm-status-' + modelId);
-    var progPct = document.getElementById('slm-pct-' + modelId);
-    var dlBtn = document.getElementById('slm-dl-btn-' + modelId);
-    var pauseBtn = document.getElementById('slm-pause-btn-' + modelId);
+    var progWrap = _getEl('slm-progress-' + modelId);
+    var progFill = _getEl('slm-fill-' + modelId);
+    var progStatus = _getEl('slm-status-' + modelId);
+    var progPct = _getEl('slm-pct-' + modelId);
+    var dlBtn = _getEl('slm-dl-btn-' + modelId);
+    var pauseBtn = _getEl('slm-pause-btn-' + modelId);
 
     if (progWrap) progWrap.style.display = 'flex';
     if (dlBtn) dlBtn.disabled = true;
@@ -2419,9 +2521,9 @@
       fill: progFill,
       status: progStatus,
       pct: progPct,
-      size: document.getElementById('slm-size-' + modelId),
-      speed: document.getElementById('slm-speed-' + modelId),
-      eta: document.getElementById('slm-eta-' + modelId)
+      size: _getEl('slm-size-' + modelId),
+      speed: _getEl('slm-speed-' + modelId),
+      eta: _getEl('slm-eta-' + modelId)
     };
     var cardSpeedTracker = _createDownloadSpeedTracker();
 
@@ -2570,19 +2672,19 @@
   var _llamaEngineBusy = false;
 
   async function _refreshLlamaEngineBar() {
-    var bar = document.getElementById('slm-llama-bar');
+    var bar = _getEl('slm-llama-bar');
     if (!bar) return;
     var isElec = Boolean(global.Desktop && typeof global.Desktop.isElectron === 'function' && global.Desktop.isElectron() && typeof global.Desktop.llamaGetStatus === 'function');
     bar.classList.toggle('is-visible', isElec);
     if (!isElec) return;
 
-    var statusEl = document.getElementById('slm-llama-status-text');
-    var dlBtn = document.getElementById('slm-llama-dl-btn');
-    var delBtn = document.getElementById('slm-llama-del-btn');
-    var cpuWrap = document.getElementById('slm-llama-cpu-wrap');
-    var cpuCheckbox = document.getElementById('slm-llama-cpu-checkbox');
-    var ctxWrap = document.getElementById('slm-llama-ctx-wrap');
-    var ctxSelect = document.getElementById('slm-llama-ctx-select');
+    var statusEl = _getEl('slm-llama-status-text');
+    var dlBtn = _getEl('slm-llama-dl-btn');
+    var delBtn = _getEl('slm-llama-del-btn');
+    var cpuWrap = _getEl('slm-llama-cpu-wrap');
+    var cpuCheckbox = _getEl('slm-llama-cpu-checkbox');
+    var ctxWrap = _getEl('slm-llama-ctx-wrap');
+    var ctxSelect = _getEl('slm-llama-ctx-select');
     try {
       var res = await global.Desktop.llamaGetStatus();
       var installed = Boolean(res && res.ok && res.installed);
@@ -2625,11 +2727,11 @@
     if (_llamaEngineBusy) return;
     if (!global.Desktop || typeof global.Desktop.llamaDownloadEngine !== 'function') return;
 
-    var dlBtn = document.getElementById('slm-llama-dl-btn');
-    var progWrap = document.getElementById('slm-llama-progress');
-    var progFill = document.getElementById('slm-llama-fill');
-    var progStatus = document.getElementById('slm-llama-prog-status');
-    var progPct = document.getElementById('slm-llama-pct');
+    var dlBtn = _getEl('slm-llama-dl-btn');
+    var progWrap = _getEl('slm-llama-progress');
+    var progFill = _getEl('slm-llama-fill');
+    var progStatus = _getEl('slm-llama-prog-status');
+    var progPct = _getEl('slm-llama-pct');
 
     _llamaEngineBusy = true;
     if (dlBtn) dlBtn.disabled = true;
@@ -2695,6 +2797,12 @@
     _slmModalActiveOptions = options || {};
     _ensureModalElements();
 
+    if (_isSlmPanelDetached()) {
+      global.SidePanelController.detach('slm-model-manager', 'slm-models');
+      _renderModelsList();
+      return;
+    }
+
     var overlay = document.getElementById('slm-model-overlay');
     if (overlay) {
       if (global.CmtModal && typeof global.CmtModal.open === 'function') {
@@ -2715,6 +2823,10 @@
   }
 
   function closeSlmModelManager() {
+    if (_isSlmPanelDetached()) {
+      global.SidePanelController.reattach('slm-model-manager', 'slm-models', true);
+      return;
+    }
     var overlay = document.getElementById('slm-model-overlay');
     if (global.CmtModal && typeof global.CmtModal.close === 'function' && overlay) {
       global.CmtModal.close(overlay);

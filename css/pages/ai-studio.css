@@ -714,6 +714,22 @@ body.ais-body {
   overflow: hidden;
 }
 
+.ais-ctx-mode-msg {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: #222222;
+}
+
+.ais-ctx-mode-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
 .ais-doc-search-wrap {
   display: flex;
   align-items: center;
@@ -937,6 +953,52 @@ body.ais-body {
   border-left: 3px solid #5b8fcc;
   border-radius: 4px;
   color: #333333;
+}
+.ais-md-table-wrap {
+  margin: 8px 0;
+  overflow-x: auto;
+  border: 1.5px solid #333333;
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: 2px 2px 0 #555555;
+}
+.ais-md-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+  line-height: 1.4;
+}
+.ais-md-table th,
+.ais-md-table td {
+  padding: 6px 10px;
+  border-bottom: 1.5px solid #333333;
+  border-right: 1px solid #d5d5cc;
+  text-align: left;
+  vertical-align: top;
+}
+.ais-md-table th:last-child,
+.ais-md-table td:last-child {
+  border-right: none;
+}
+.ais-md-table thead th {
+  background: #eaeae4;
+  font-weight: 800;
+  color: #1e1e1e;
+}
+.ais-md-table tbody tr:last-child td {
+  border-bottom: none;
+}
+.ais-md-table tbody tr:nth-child(even) td {
+  background: #fafaf7;
+}
+.ais-md-table .ais-md-align-left {
+  text-align: left;
+}
+.ais-md-table .ais-md-align-center {
+  text-align: center;
+}
+.ais-md-table .ais-md-align-right {
+  text-align: right;
 }
 .ais-inline-code {
   padding: 1px 5px;

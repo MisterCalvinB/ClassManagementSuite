@@ -109,6 +109,7 @@
   "gcDevFeatPhoneRemote": "Télécommande mobile (Gestion de classe, Tableau & Jeux)",
   "gcDevFeatStudentInputNote": "Note de saisie élève (Tableau)",
   "gcDevFeatMultiplayerHost": "Hôte quiz multijoueur (Outils d'apprentissage)",
+  "gcDevFeatDocumentWordGloss": "Traductions interlinéaires de mots (Éditeur de documents)",
   "gcDevFeatAiBoard": "Studio IA & résumés (Tableau)",
   "gcDevFeatBoardOcr": "Reconnaissance d'écriture OCR (Tableau)",
   "gcDevFeatAiDocumentEditor": "Studio IA (Éditeur de documents)",

@@ -60,6 +60,82 @@
     return s;
   }
 
+  function _splitTableRow(line) {
+    var s = String(line || '').trim();
+    if (s.charAt(0) === '|') s = s.slice(1);
+    if (s.length > 0 && s.charAt(s.length - 1) === '|' && (s.length < 2 || s.charAt(s.length - 2) !== '\\')) {
+      s = s.slice(0, -1);
+    }
+    var cells = [];
+    var current = '';
+    var inCode = false;
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i);
+      if (ch === '\\' && i + 1 < s.length && s.charAt(i + 1) === '|') {
+        current += '|';
+        i++;
+        continue;
+      }
+      if (ch === '`') {
+        inCode = !inCode;
+        current += ch;
+        continue;
+      }
+      if (ch === '|' && !inCode) {
+        cells.push(current.trim());
+        current = '';
+        continue;
+      }
+      current += ch;
+    }
+    cells.push(current.trim());
+    return cells;
+  }
+
+  function _parseTableSeparator(line, expectedCols) {
+    if (!line || line.indexOf('|') === -1) return null;
+    var cells = _splitTableRow(line);
+    if (!cells.length) return null;
+    if (expectedCols && cells.length !== expectedCols) return null;
+    var aligns = [];
+    for (var i = 0; i < cells.length; i++) {
+      var c = cells[i].replace(/\s+/g, '');
+      if (!/^:?-{1,}:?$/.test(c)) return null;
+      var left = c.charAt(0) === ':';
+      var right = c.charAt(c.length - 1) === ':';
+      if (left && right) aligns.push('center');
+      else if (right) aligns.push('right');
+      else if (left) aligns.push('left');
+      else aligns.push('');
+    }
+    return aligns;
+  }
+
+  function _renderTableHtml(headerCells, aligns, bodyRows) {
+    var colCount = headerCells.length;
+    var html = '<div class="ais-md-table-wrap"><table class="ais-md-table"><thead><tr>';
+    for (var c = 0; c < colCount; c++) {
+      var alignCls = aligns[c] ? ' class="ais-md-align-' + aligns[c] + '"' : '';
+      html += '<th' + alignCls + '>' + _renderInline(headerCells[c]) + '</th>';
+    }
+    html += '</tr></thead>';
+    if (bodyRows.length > 0) {
+      html += '<tbody>';
+      for (var r = 0; r < bodyRows.length; r++) {
+        var row = bodyRows[r];
+        html += '<tr>';
+        for (var j = 0; j < colCount; j++) {
+          var cellAlignCls = aligns[j] ? ' class="ais-md-align-' + aligns[j] + '"' : '';
+          html += '<td' + cellAlignCls + '>' + _renderInline(j < row.length ? row[j] : '') + '</td>';
+        }
+        html += '</tr>';
+      }
+      html += '</tbody>';
+    }
+    html += '</table></div>';
+    return html;
+  }
+
   function _renderMarkdownBlocks(rawText) {
     var src = String(rawText || '').replace(/\r\n/g, '\n').trim();
     if (!src) return '';
@@ -115,7 +191,7 @@
       });
     }
 
-    // 4. Line-by-line block parsing (headings, lists, blockquotes, paragraphs)
+    // 4. Line-by-line block parsing (headings, tables, lists, blockquotes, paragraphs)
     var lines = src.split('\n');
     var out = [];
     var listType = null; // 'ul' | 'ol'
@@ -139,6 +215,28 @@
       if (!trimmed) {
         closeList();
         continue;
+      }
+      // GFM table: header row with '|' followed by separator row
+      if (trimmed.indexOf('|') !== -1 && i + 1 < lines.length) {
+        var headerCells = _splitTableRow(trimmed);
+        var nextTrimmed = lines[i + 1].trim();
+        var aligns = _parseTableSeparator(nextTrimmed, headerCells.length);
+        if (aligns && headerCells.length > 0) {
+          closeList();
+          var bodyRows = [];
+          i += 2;
+          while (i < lines.length) {
+            var rowLine = lines[i].trim();
+            if (!rowLine || rowLine.indexOf('|') === -1 || /^\u0002BLOCK(\d+)\u0002$/.test(rowLine)) {
+              i--;
+              break;
+            }
+            bodyRows.push(_splitTableRow(rowLine));
+            i++;
+          }
+          out.push(_renderTableHtml(headerCells, aligns, bodyRows));
+          continue;
+        }
       }
       var hMatch = trimmed.match(/^(#{1,3})\s+(.+)$/);
       if (hMatch) {

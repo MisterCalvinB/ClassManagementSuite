@@ -611,10 +611,44 @@
     };
   }
 
+  function detectLanguage(text) {
+    var sample = String(text || '').slice(0, 12000).toLowerCase();
+    var counts = { en: 0, fr: 0, de: 0, it: 0 };
+    var langs = ['en', 'fr', 'de', 'it'];
+    if (!sample.trim()) return { lang: 'en', confidence: 0, counts: counts };
+    var matches = sample.match(/[\p{L}]{1,}/gu);
+    if (!matches || !matches.length) return { lang: 'en', confidence: 0, counts: counts };
+    var limit = Math.min(matches.length, 1500);
+    var stopSets = {};
+    for (var li = 0; li < langs.length; li++) {
+      stopSets[langs[li]] = getCommonWordSet(langs[li], 'basic');
+    }
+    for (var i = 0; i < limit; i++) {
+      var tok = matches[i];
+      for (var lj = 0; lj < langs.length; lj++) {
+        var code = langs[lj];
+        if (stopSets[code] && stopSets[code].has(tok)) {
+          counts[code]++;
+        }
+      }
+    }
+    var ranked = langs.slice().sort(function (a, b) { return counts[b] - counts[a]; });
+    var bestLang = ranked[0];
+    var bestCount = counts[bestLang];
+    var secondCount = counts[ranked[1]];
+    var totalHits = counts.en + counts.fr + counts.de + counts.it;
+    if (bestCount < 3 || bestCount <= secondCount) {
+      return { lang: 'en', confidence: 0, counts: counts };
+    }
+    var conf = totalHits > 0 ? Math.round((bestCount / totalHits) * 100) / 100 : 0;
+    return { lang: bestLang, confidence: conf, counts: counts };
+  }
+
   root.DocumentWordbankFilters = {
     BASIC_STOPWORDS: BASIC_STOPWORDS,
     IRREGULAR_LEMMAS: IRREGULAR_LEMMAS,
     getCommonWordSet: getCommonWordSet,
+    detectLanguage: detectLanguage,
     normalizeInflection: normalizeInflection,
     compileExcludeRules: compileExcludeRules,
     compileAffixFilter: compileAffixFilter,

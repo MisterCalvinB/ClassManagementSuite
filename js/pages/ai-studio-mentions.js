@@ -777,7 +777,24 @@
     }, { passive: true });
   }
 
-  function buildContextForQuery(scope, query) {
+  function needsContextModeChoice(scope, options) {
+    var list = _attachments[scope || 'compose'] || [];
+    if (!list.length) {
+      return { needed: false, totalChars: 0, threshold: 0, fileCount: 0 };
+    }
+    if (global.AiStudioRetrieval && typeof global.AiStudioRetrieval.exceedsThreshold === 'function') {
+      var info = global.AiStudioRetrieval.exceedsThreshold(list, options);
+      return {
+        needed: Boolean(info && info.exceeds),
+        totalChars: (info && info.totalChars) || 0,
+        threshold: (info && info.threshold) || 0,
+        fileCount: (info && info.fileCount) || list.length
+      };
+    }
+    return { needed: false, totalChars: 0, threshold: 0, fileCount: list.length };
+  }
+
+  function buildContextForQuery(scope, query, options) {
     var list = _attachments[scope || 'compose'] || [];
     if (!list.length) {
       return {
@@ -790,7 +807,7 @@
       };
     }
     if (global.AiStudioRetrieval && typeof global.AiStudioRetrieval.buildContext === 'function') {
-      return global.AiStudioRetrieval.buildContext(list, query || '');
+      return global.AiStudioRetrieval.buildContext(list, query || '', options);
     }
     var raw = list.map(function (a) {
       return '--- File: ' + a.relPath + ' ---\n' + a.text;
@@ -902,6 +919,7 @@
     close: close,
     appendText: appendText,
     refreshHtmlAttachments: refreshHtmlAttachments,
+    needsContextModeChoice: needsContextModeChoice,
     buildContextForQuery: buildContextForQuery,
     getCombinedContext: getCombinedContext,
     getAttachmentsSummary: getAttachmentsSummary,

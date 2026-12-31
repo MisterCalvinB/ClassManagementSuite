@@ -8926,6 +8926,28 @@
       return items;
     }
 
+    const BAF_SP_APP_ID = 'manage-database-batch-autofill';
+    const BAF_SP_PANEL_ID = 'batch-autofill';
+
+    function _bafEl(id) {
+      if (window.SidePanelController && typeof window.SidePanelController.getEl === 'function') {
+        return window.SidePanelController.getEl(id);
+      }
+      return document.getElementById(id);
+    }
+
+    function _bafRoot() {
+      return _bafEl('batch-autofill-body') || _bafEl('batch-autofill-bg') || document;
+    }
+
+    function _isBatchAutofillDetached() {
+      return Boolean(
+        window.SidePanelController &&
+        typeof window.SidePanelController.isDetached === 'function' &&
+        window.SidePanelController.isDetached(BAF_SP_APP_ID + ':' + BAF_SP_PANEL_ID)
+      );
+    }
+
     let _batchAutofillMinimized = false;
 
     function _setBatchAutofillRestoreBtnVisible(visible) {
@@ -8934,6 +8956,9 @@
     }
 
     function minimizeBatchAutofillModal() {
+      if (_isBatchAutofillDetached()) {
+        window.SidePanelController.reattach(BAF_SP_APP_ID, BAF_SP_PANEL_ID, true);
+      }
       const bg = $('batch-autofill-bg');
       if (!bg) return;
       _batchAutofillMinimized = true;
@@ -8947,6 +8972,12 @@
     }
 
     function restoreBatchAutofillModal() {
+      if (_isBatchAutofillDetached()) {
+        _batchAutofillMinimized = false;
+        _setBatchAutofillRestoreBtnVisible(false);
+        window.SidePanelController.detach(BAF_SP_APP_ID, BAF_SP_PANEL_ID);
+        return;
+      }
       const bg = $('batch-autofill-bg');
       if (!bg) return;
       _batchAutofillMinimized = false;
@@ -8955,7 +8986,7 @@
     }
 
     function renderBafResumeBanner(jobState) {
-      const banner = $('baf-resume-banner');
+      const banner = _bafEl('baf-resume-banner');
       if (!banner) return;
       if (!jobState || jobState.status !== 'paused' || !Array.isArray(jobState.items) || !jobState.items.length) {
         banner.classList.add('hidden');
@@ -8963,7 +8994,7 @@
       }
       const total = jobState.items.length;
       const done = Math.max(0, Math.min(total, Number(jobState.nextIndex) || 0));
-      const metaEl = $('baf-resume-meta');
+      const metaEl = _bafEl('baf-resume-meta');
       if (metaEl) {
         metaEl.textContent = tFmt('mdbBatchAutofillResumeMeta', {
           type: jobState.typeKey || '',
@@ -8978,7 +9009,7 @@
     function pauseBatchAutofillFromUi() {
       if (typeof MdbAi !== 'undefined' && typeof MdbAi.pauseBatchAutofill === 'function' && MdbAi.isBatchRunning()) {
         MdbAi.pauseBatchAutofill();
-        const pauseBtn = $('baf-pause-btn');
+        const pauseBtn = _bafEl('baf-pause-btn');
         if (pauseBtn) pauseBtn.disabled = true;
         showToast(t('mdbAiPopPausing') || 'Pausing...');
       }
@@ -9036,23 +9067,24 @@
       const savedBaf = (window.MdbAiPrefs && typeof window.MdbAiPrefs.getBatchAutofillOptions === 'function')
         ? window.MdbAiPrefs.getBatchAutofillOptions()
         : null;
+      const bafRoot = _bafRoot();
 
       if (savedBaf) {
-        const engRadio = document.querySelector(`input[name="baf-engine"][value="${savedBaf.engine}"]`);
+        const engRadio = bafRoot.querySelector(`input[name="baf-engine"][value="${savedBaf.engine}"]`);
         if (engRadio) engRadio.checked = true;
-        const ovRadio = document.querySelector(`input[name="baf-overwrite"][value="${savedBaf.overwrite}"]`);
+        const ovRadio = bafRoot.querySelector(`input[name="baf-overwrite"][value="${savedBaf.overwrite}"]`);
         if (ovRadio) ovRadio.checked = true;
-        const arrSel = $('baf-array-strategy');
+        const arrSel = _bafEl('baf-array-strategy');
         if (arrSel) arrSel.value = savedBaf.arrayStrategy;
       }
 
-      const bafModelSel = $('baf-ai-model-select');
+      const bafModelSel = _bafEl('baf-ai-model-select');
       if (bafModelSel && window.MdbAiPrefs && typeof window.MdbAiPrefs.populateModelSelect === 'function') {
         window.MdbAiPrefs.populateModelSelect(bafModelSel, 'autofill');
       }
 
-      const radioSelected = $('baf-scope-selected');
-      const radioAll = $('baf-scope-all');
+      const radioSelected = _bafEl('baf-scope-selected');
+      const radioAll = _bafEl('baf-scope-all');
       if (radioSelected && radioAll) {
         if (selCount > 0) {
           radioSelected.disabled = false;
@@ -9067,13 +9099,13 @@
         }
       }
 
-      const selLbl = $('baf-scope-selected-lbl');
+      const selLbl = _bafEl('baf-scope-selected-lbl');
       if (selLbl) selLbl.textContent = tFmt('mdbBatchAutofillScopeSelected', { n: selCount });
-      const allLbl = $('baf-scope-all-lbl');
+      const allLbl = _bafEl('baf-scope-all-lbl');
       if (allLbl) allLbl.textContent = tFmt('mdbBatchAutofillScopeAll', { n: allCount });
 
       // Populate field checkboxes
-      const listEl = $('baf-fields-list');
+      const listEl = _bafEl('baf-fields-list');
       if (listEl) {
         const schema = S.schema.length ? S.schema : getDefaultSchema(S.typeKey);
         const eligibleFields = schema.filter(f => {
@@ -9129,6 +9161,12 @@
         : null;
       renderBafResumeBanner(savedPausedJob);
 
+      if (_isBatchAutofillDetached()) {
+        updateBatchAutofillPreview();
+        window.SidePanelController.detach(BAF_SP_APP_ID, BAF_SP_PANEL_ID);
+        return;
+      }
+
       $('batch-autofill-bg').classList.remove('hidden');
       updateBatchAutofillPreview();
     }
@@ -9139,30 +9177,35 @@
       }
       _batchAutofillMinimized = false;
       _setBatchAutofillRestoreBtnVisible(false);
+      if (_isBatchAutofillDetached()) {
+        window.SidePanelController.reattach(BAF_SP_APP_ID, BAF_SP_PANEL_ID, true);
+        return;
+      }
       $('batch-autofill-bg').classList.add('hidden');
     }
 
     function batchAutofillSelectAllFields(selectState) {
-      document.querySelectorAll('.baf-field-cb').forEach(cb => {
+      _bafRoot().querySelectorAll('.baf-field-cb').forEach(cb => {
         cb.checked = selectState;
       });
       updateBatchAutofillPreview();
     }
 
     function updateBatchAutofillPreview() {
-      const scope = document.querySelector('input[name="baf-scope"]:checked')?.value || 'selected';
-      const overwriteMode = document.querySelector('input[name="baf-overwrite"]:checked')?.value || 'empty';
-      const arrayStrategy = $('baf-array-strategy')?.value || 'merge';
-      const selectedFieldCbs = document.querySelectorAll('.baf-field-cb:checked');
+      const bafRoot = _bafRoot();
+      const scope = bafRoot.querySelector('input[name="baf-scope"]:checked')?.value || 'selected';
+      const overwriteMode = bafRoot.querySelector('input[name="baf-overwrite"]:checked')?.value || 'empty';
+      const arrayStrategy = _bafEl('baf-array-strategy')?.value || 'merge';
+      const selectedFieldCbs = bafRoot.querySelectorAll('.baf-field-cb:checked');
       const requestedFields = Array.from(selectedFieldCbs).map(cb => cb.value);
       const fieldFormatModes = {};
-      document.querySelectorAll('.baf-field-format-select').forEach(sel => {
+      bafRoot.querySelectorAll('.baf-field-format-select').forEach(sel => {
         const fKey = sel.getAttribute('data-field');
         if (fKey) fieldFormatModes[fKey] = sel.value === 'array' ? 'array' : 'string';
       });
 
-      const previewText = $('baf-preview-text');
-      const applyBtn = $('baf-apply-btn');
+      const previewText = _bafEl('baf-preview-text');
+      const applyBtn = _bafEl('baf-apply-btn');
       if (!previewText) return;
 
       if (!requestedFields.length) {
@@ -9178,8 +9221,8 @@
         return;
       }
 
-      const engineMode = document.querySelector('input[name="baf-engine"]:checked')?.value || 'hybrid';
-      const bafModelWrap = $('baf-ai-model-wrap');
+      const engineMode = bafRoot.querySelector('input[name="baf-engine"]:checked')?.value || 'hybrid';
+      const bafModelWrap = _bafEl('baf-ai-model-wrap');
       if (bafModelWrap) bafModelWrap.classList.toggle('hidden', engineMode === 'local');
       if (window.MdbAiPrefs && typeof window.MdbAiPrefs.saveBatchAutofillOptions === 'function') {
         window.MdbAiPrefs.saveBatchAutofillOptions({
@@ -9228,8 +9271,8 @@
         if (applyBtn) applyBtn.disabled = true;
         ensureAutofillCacheLoaded(S.typeKey).then(() => {
           const modalBg = $('batch-autofill-bg');
-          const curEngine = document.querySelector('input[name="baf-engine"]:checked')?.value || 'hybrid';
-          if (modalBg && !modalBg.classList.contains('hidden') && curEngine === 'local') {
+          const curEngine = _bafRoot().querySelector('input[name="baf-engine"]:checked')?.value || 'hybrid';
+          if ((_isBatchAutofillDetached() || (modalBg && !modalBg.classList.contains('hidden'))) && curEngine === 'local') {
             updateBatchAutofillPreview();
           }
         }).catch(() => {});
@@ -9316,6 +9359,27 @@
         if (resumeJob.typeKey && S.typeKey !== resumeJob.typeKey) {
           await selectType(resumeJob.typeKey);
         }
+        const def = getTypeDef(S.typeKey);
+        const neededFileNames = new Set(
+          resumeJob.items
+            .map(it => it && it.fileName ? String(it.fileName).replace(/\\/g, '/') : '')
+            .filter(Boolean)
+        );
+        let loadedAnyPending = false;
+        for (let fi = 0; fi < S.files.length; fi++) {
+          const f = S.files[fi];
+          if (!f || !f.name) continue;
+          const normName = String(f.name).replace(/\\/g, '/');
+          if (neededFileNames.has(normName) && f.status === 'pending') {
+            await loadFileContent(fi, def);
+            loadedAnyPending = true;
+          }
+        }
+        if (loadedAnyPending) {
+          S.schema = buildSchema(getAllRecords());
+          renderFilePills();
+          renderTable();
+        }
         scope = resumeJob.scope || 'selected';
         overwriteMode = resumeJob.overwriteMode || 'empty';
         arrayStrategy = resumeJob.arrayStrategy || 'merge';
@@ -9323,23 +9387,25 @@
         fieldFormatModes = resumeJob.fieldFormatModes || {};
         engineMode = resumeJob.engineMode || 'hybrid';
         bafModelId = resumeJob.modelId || '';
-        const resolved = window.MdbBatchAutofillStore.resolveTargetItems(resumeJob.items, S.files, null);
+        const primaryKey = (def && def.primaryKey) ? def.primaryKey : null;
+        const resolved = window.MdbBatchAutofillStore.resolveTargetItems(resumeJob.items, S.files, primaryKey);
         targetItems = resolved.items;
         if (!targetItems.some(Boolean)) {
           await window.MdbBatchAutofillStore.clear();
           renderBafResumeBanner(null);
           if (typeof MdbAi !== 'undefined' && typeof MdbAi.closeProgressPopover === 'function') MdbAi.closeProgressPopover();
-          showToast(t('mdbAlertNoRecords') || 'No matching records remain for this paused batch.', true);
+          showToast(t('mdbBatchAutofillNoResumeRecords') || 'No matching records remain for this paused batch.', true);
           return;
         }
       } else {
-        scope = document.querySelector('input[name="baf-scope"]:checked')?.value || 'selected';
-        overwriteMode = document.querySelector('input[name="baf-overwrite"]:checked')?.value || 'empty';
-        arrayStrategy = $('baf-array-strategy')?.value || 'merge';
-        const selectedFieldCbs = document.querySelectorAll('.baf-field-cb:checked');
+        const bafRoot = _bafRoot();
+        scope = bafRoot.querySelector('input[name="baf-scope"]:checked')?.value || 'selected';
+        overwriteMode = bafRoot.querySelector('input[name="baf-overwrite"]:checked')?.value || 'empty';
+        arrayStrategy = _bafEl('baf-array-strategy')?.value || 'merge';
+        const selectedFieldCbs = bafRoot.querySelectorAll('.baf-field-cb:checked');
         requestedFields = Array.from(selectedFieldCbs).map(cb => cb.value);
         fieldFormatModes = {};
-        document.querySelectorAll('.baf-field-format-select').forEach(sel => {
+        bafRoot.querySelectorAll('.baf-field-format-select').forEach(sel => {
           const fKey = sel.getAttribute('data-field');
           if (fKey) fieldFormatModes[fKey] = sel.value === 'array' ? 'array' : 'string';
         });
@@ -9355,8 +9421,8 @@
           return;
         }
 
-        engineMode = document.querySelector('input[name="baf-engine"]:checked')?.value || 'hybrid';
-        bafModelId = ($('baf-ai-model-select') && $('baf-ai-model-select').value)
+        engineMode = bafRoot.querySelector('input[name="baf-engine"]:checked')?.value || 'hybrid';
+        bafModelId = (_bafEl('baf-ai-model-select') && _bafEl('baf-ai-model-select').value)
           || (window.MdbAiPrefs ? window.MdbAiPrefs.getModel('autofill') : '')
           || '';
         if (window.MdbAiPrefs && typeof window.MdbAiPrefs.saveBatchAutofillOptions === 'function') {
@@ -9373,9 +9439,9 @@
       }
 
       if (engineMode === 'hybrid' || engineMode === 'ai_only') {
-        const previewText = $('baf-preview-text');
-        const applyBtn = $('baf-apply-btn');
-        const pauseBtn = $('baf-pause-btn');
+        const previewText = _bafEl('baf-preview-text');
+        const applyBtn = _bafEl('baf-apply-btn');
+        const pauseBtn = _bafEl('baf-pause-btn');
         const originalHtml = applyBtn ? applyBtn.innerHTML : '';
 
         renderBafResumeBanner(null);

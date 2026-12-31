@@ -425,9 +425,10 @@
     </div>
   </div>
 
-  <!-- Batch Autofill Modal -->
-  <div id="batch-autofill-bg" class="modal-bg hidden" style="z-index:1100;" data-mdbev-42="1">
-    <div class="modal" style="max-width:620px;">
+  <!-- Batch Autofill Modal / Docked Side Panel -->
+  <div id="batch-autofill-bg" class="modal-bg hidden" style="z-index:1100;" role="dialog" aria-modal="false"
+    aria-labelledby="batch-autofill-title" data-mdbev-42="1">
+    <div class="modal baf-modal">
       <div class="modal-hd">
         <span id="batch-autofill-title" data-i18n="mdbBatchAutofillModalTitle">Batch Autofill Settings &amp;
           Options</span>
@@ -437,8 +438,8 @@
             aria-label="Minimize">
             <img src="../assets/icons/minimize.svg" class="btn-icon btn-icon-xs" alt="" />
           </button>
-          <button class="modal-x" data-mdbev-43="1"><img src="../assets/icons/close.svg" class="btn-icon btn-icon-xs"
-              alt="Close" /></button>
+          <button type="button" class="modal-x" data-mdbev-43="1" aria-label="Close"><img
+              src="../assets/icons/close.svg" class="btn-icon btn-icon-xs" alt="Close" /></button>
         </div>
       </div>
       <div class="modal-bd" id="batch-autofill-body">

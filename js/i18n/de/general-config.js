@@ -54,6 +54,7 @@
   "gcDevFeatPhoneRemote": "Phone Remote (Klassenverwaltung, Board & Spiele)",
   "gcDevFeatStudentInputNote": "Schüler-Eingabenotiz (Tafel)",
   "gcDevFeatMultiplayerHost": "Multiplayer-Quiz-Host (Lernwerkzeuge)",
+  "gcDevFeatDocumentWordGloss": "Interlineare Wortübersetzungen (Dokumenteditor)",
   "gcDevFeatAiBoard": "KI-Studio & Zusammenfassungen (Tafel)",
   "gcDevFeatBoardOcr": "Handschrift-zu-Text-OCR (Tafel)",
   "gcDevFeatAiDocumentEditor": "KI-Studio (Dokumenteditor)",

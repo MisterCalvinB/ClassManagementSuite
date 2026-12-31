@@ -852,20 +852,13 @@
     _clearAllDecorations();
   }
 
-  // Fallback capture listener so Ctrl+F / Ctrl+H / F3 always route cleanly
+  // Fallback capture listener so Ctrl+F works anywhere in Document Editor
+  // (including immediately on launch before a Monaco editor is focused).
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'f' || e.key === 'F')) {
-      const inDocEditor = e.target && (
-        e.target.closest('#md-editor-container') ||
-        e.target.closest('#css-editor-container') ||
-        e.target.closest('#script-editor-container') ||
-        e.target.closest('#de-search-replace-modal')
-      );
-      if (inDocEditor) {
-        e.preventDefault();
-        e.stopPropagation();
-        open({ mode: 'find' });
-      }
+      e.preventDefault();
+      e.stopPropagation();
+      open({ mode: 'find' });
     } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'h' || e.key === 'H')) {
       const inDocEditor = e.target && (
         e.target.closest('#md-editor-container') ||

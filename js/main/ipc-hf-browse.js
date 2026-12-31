@@ -4,6 +4,8 @@
 const ALLOWED_HF_HOSTS = new Set(['huggingface.co', 'hf-mirror.com']);
 const ALLOWED_FORMATS = new Set(['all', 'gguf', 'onnx']);
 const ALLOWED_SORTS = new Set(['downloads', 'likes', 'lastModified']);
+const ALLOWED_SERVER_TASKS = new Set(['text-generation', 'feature-extraction']);
+const ALLOWED_LANGUAGES = new Set(['en', 'fr', 'de', 'it', 'es', 'multilingual']);
 
 function registerHfBrowseIpc(ctx) {
   const { ipcMain, https } = ctx;
@@ -31,6 +33,13 @@ function registerHfBrowseIpc(ctx) {
       const sort = ALLOWED_SORTS.has(rawSort) ? rawSort : 'downloads';
       const limitNum = Number(request.limit);
       const limit = Math.max(1, Math.min(40, Number.isFinite(limitNum) ? Math.floor(limitNum) : 20));
+      const rawTask = String(request.task || '').toLowerCase();
+      const serverTask = ALLOWED_SERVER_TASKS.has(rawTask) ? rawTask : '';
+      const rawLang = String(request.language || '').toLowerCase();
+      const serverLang = ALLOWED_LANGUAGES.has(rawLang) ? rawLang : '';
+      const extraFilters = [];
+      if (serverTask) extraFilters.push(serverTask);
+      if (serverLang) extraFilters.push(serverLang);
       const cursorRaw = String(request.cursor || '').trim();
 
       // Pagination via validated next URL cursor (used for single-format queries)
@@ -55,8 +64,8 @@ function registerHfBrowseIpc(ctx) {
       if (format === 'all') {
         const half = Math.max(10, Math.ceil(limit / 2) + 4);
         const [ggufRes, onnxRes] = await Promise.allSettled([
-          _fetchWithHostFallback((host) => _buildSearchUrl(host, { query, filter: 'gguf', sort, limit: half })),
-          _fetchWithHostFallback((host) => _buildSearchUrl(host, { query, filter: 'onnx', sort, limit: half }))
+          _fetchWithHostFallback((host) => _buildSearchUrl(host, { query, filter: 'gguf', extraFilters, sort, limit: half })),
+          _fetchWithHostFallback((host) => _buildSearchUrl(host, { query, filter: 'onnx', extraFilters, sort, limit: half }))
         ]);
 
         const seen = new Set();
@@ -87,7 +96,7 @@ function registerHfBrowseIpc(ctx) {
       }
 
       const filter = format === 'onnx' ? 'onnx' : 'gguf';
-      const res = await _fetchWithHostFallback((host) => _buildSearchUrl(host, { query, filter, sort, limit }));
+      const res = await _fetchWithHostFallback((host) => _buildSearchUrl(host, { query, filter, extraFilters, sort, limit }));
       const list = Array.isArray(res.data) ? res.data.map(_normalizeHfModel).filter(Boolean) : [];
       return {
         ok: true,
@@ -187,6 +196,15 @@ function _extractParamsHint(repoId) {
   return m ? m[1].toUpperCase() : '';
 }
 
+function _extractParamsBillions(repoId) {
+  const hint = _extractParamsHint(repoId);
+  if (!hint) return null;
+  const num = parseFloat(hint);
+  if (!Number.isFinite(num) || num <= 0) return null;
+  if (hint.endsWith('M')) return num / 1000;
+  return num;
+}
+
 function _deriveFormats(item) {
   const id = String((item && item.id) || '').toLowerCase();
   const tags = Array.isArray(item && item.tags) ? item.tags.map((t) => String(t).toLowerCase()) : [];
@@ -205,7 +223,7 @@ function _normalizeHfModel(item) {
   const slashIdx = id.indexOf('/');
   const author = String(item.author || id.slice(0, slashIdx)).trim();
   const name = id.slice(slashIdx + 1);
-  const rawTags = Array.isArray(item.tags) ? item.tags.slice(0, 12).map((t) => String(t)) : [];
+  const rawTags = Array.isArray(item.tags) ? item.tags.slice(0, 24).map((t) => String(t)) : [];
   return {
     id,
     author,
@@ -217,13 +235,19 @@ function _normalizeHfModel(item) {
     isPrivate: Boolean(item.private),
     formats: _deriveFormats(item),
     paramsHint: _extractParamsHint(id),
+    paramsB: _extractParamsBillions(id),
     tags: rawTags
   };
 }
 
-function _buildSearchUrl(host, { query, filter, sort, limit }) {
+function _buildSearchUrl(host, { query, filter, extraFilters, sort, limit }) {
   const params = new URLSearchParams();
-  if (filter) params.set('filter', filter);
+  if (filter) params.append('filter', filter);
+  if (Array.isArray(extraFilters)) {
+    for (const f of extraFilters) {
+      if (f) params.append('filter', f);
+    }
+  }
   params.set('sort', sort);
   params.set('direction', '-1');
   params.set('limit', String(limit));

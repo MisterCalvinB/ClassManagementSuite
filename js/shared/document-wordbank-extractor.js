@@ -496,6 +496,45 @@
     return val;
   }
 
+  function isAtSentenceStart(text, index) {
+    if (!index || index <= 0) return true;
+    var i = index - 1;
+    var newlineCount = 0;
+    while (i >= 0) {
+      var ch = text.charAt(i);
+      if (ch === '\n') {
+        newlineCount++;
+        if (newlineCount >= 2) return true;
+        i--;
+        continue;
+      }
+      if (ch === '\r' || ch === ' ' || ch === '\t' || ch === '\u00a0') {
+        i--;
+        continue;
+      }
+      if (
+        ch === '"' || ch === "'" || ch === '“' || ch === '”' ||
+        ch === '‘' || ch === '’' || ch === '«' || ch === '»' ||
+        ch === '(' || ch === '[' || ch === '{' ||
+        ch === '—' || ch === '–' || ch === '-' || ch === '*' || ch === '_'
+      ) {
+        i--;
+        continue;
+      }
+      if (ch === '.' || ch === '!' || ch === '?' || ch === '…' || ch === ':') {
+        return true;
+      }
+      return false;
+    }
+    return true;
+  }
+
+  function isCapitalizedToken(token) {
+    if (!token) return false;
+    var first = token.charAt(0);
+    return first !== first.toLowerCase() && first === first.toUpperCase();
+  }
+
   function analyzeTextToWordbank(rawText, options) {
     var opts = Object.assign({
       passageStart: '',
@@ -512,6 +551,7 @@
       commonWordTier: '',
       inflectionMode: 'off',
       excludeContractions: false,
+      flagProperNouns: false,
       excludeWords: '',
       excludeStartsWith: '',
       excludeEndsWith: '',
@@ -587,6 +627,8 @@
     var rawFirstForm = new Map();
     var rawFirstOrder = new Map();
     var rawLowerByKey = new Map();
+    var midSentCapForms = new Map();
+    var detectProper = Boolean(opts.flagProperNouns);
     var orderIdx = 0;
     var totalTokens = 0;
     var rawUniqueBeforeFilter = new Set();
@@ -600,6 +642,14 @@
       rawUniqueBeforeFilter.add(lower);
       if (isExcludedWord(lower)) continue;
       if (excludeCharSet && Array.from(rawToken).some(function (ch) { return excludeCharSet.has(ch) || excludeCharSet.has(ch.toLowerCase()); })) continue;
+
+      if (detectProper && !(lang === 'en' && rawToken === 'I') && isCapitalizedToken(rawToken)) {
+        if (!isAtSentenceStart(text, match.index)) {
+          if (!midSentCapForms.has(lower)) {
+            midSentCapForms.set(lower, rawToken);
+          }
+        }
+      }
 
       totalTokens++;
       var key = opts.caseMode === 'preserve' ? rawToken : lower;
@@ -636,6 +686,9 @@
             ? (rawFirstForm.has(lemma) ? rawFirstForm.get(lemma) : (lemma === lw ? rawFirstForm.get(key) : lemma))
             : lemma;
           var foldedLower = foldedKey.toLowerCase();
+          if (detectProper && midSentCapForms.has(lw) && !midSentCapForms.has(foldedLower)) {
+            midSentCapForms.set(foldedLower, midSentCapForms.get(lw));
+          }
           if (maxEx > 0 && lw !== foldedLower && sentenceWordsMap[lw] && sentenceWordsMap[lw].length) {
             if (!sentenceWordsMap[foldedLower]) sentenceWordsMap[foldedLower] = [];
             var targetEx = sentenceWordsMap[foldedLower];
@@ -697,6 +750,28 @@
       equalMap[val] = (equalMap[val] || 0) + 1;
     }
 
+    var basicSet = (filters && typeof filters.getCommonWordSet === 'function')
+      ? filters.getCommonWordSet(lang, 'basic')
+      : (STOPWORDS[lang] || null);
+    var commonSet = (filters && typeof filters.getCommonWordSet === 'function')
+      ? filters.getCommonWordSet(lang, 'common')
+      : basicSet;
+    var extendedSet = (filters && typeof filters.getCommonWordSet === 'function')
+      ? filters.getCommonWordSet(lang, 'extended')
+      : commonSet;
+
+    function computeKeyness(word, occ) {
+      var lw = String(word || '').toLowerCase();
+      var len = lw.length;
+      var tf = Math.log2((Number(occ) || 0) + 1);
+      var familiarity = 1.0;
+      if (basicSet && basicSet.has(lw)) familiarity = 0.08;
+      else if (commonSet && commonSet.has(lw)) familiarity = 0.35;
+      else if (extendedSet && extendedSet.has(lw)) familiarity = 0.62;
+      var lenBoost = len <= 3 ? 0.75 : (len <= 5 ? 0.95 : (1.0 + Math.min(0.28, (len - 5) * 0.04)));
+      return Math.round(tf * familiarity * lenBoost * 100) / 10;
+    }
+
     var entries = [];
     for (var bi = 0; bi < baseList.length; bi++) {
       var item = baseList[bi];
@@ -715,7 +790,8 @@
         sourceLanguage: lang || 'en',
         occurrences: item.occurrences,
         percentage: pct,
-        percentile: pctl
+        percentile: pctl,
+        _keyness: computeKeyness(item.word, item.occurrences)
       };
       if (opts.theme && String(opts.theme).trim()) {
         rec.theme = String(opts.theme).trim();
@@ -723,6 +799,14 @@
       if (opts.includeExample) {
         var ex = formatExampleValue(sentenceWordsMap[item.word.toLowerCase()]);
         if (ex) rec.exampleSentence = ex;
+      }
+      if (detectProper) {
+        var itemLow = item.word.toLowerCase();
+        var isPreservedUpper = opts.caseMode === 'preserve' ? isCapitalizedToken(item.word) : true;
+        if (midSentCapForms.has(itemLow) && isPreservedUpper) {
+          rec._isProperNoun = true;
+          rec._properForm = midSentCapForms.get(itemLow);
+        }
       }
       rec._order = item.order;
       entries.push(rec);
@@ -732,6 +816,13 @@
       entries.sort(function (a, b) { return a.word.localeCompare(b.word); });
     } else if (opts.sortBy === 'appearance') {
       entries.sort(function (a, b) { return a._order - b._order; });
+    } else if (opts.sortBy === 'keyness_desc') {
+      entries.sort(function (a, b) {
+        var kd = (b._keyness || 0) - (a._keyness || 0);
+        if (kd !== 0) return kd;
+        if (b.occurrences !== a.occurrences) return b.occurrences - a.occurrences;
+        return a.word.localeCompare(b.word);
+      });
     } else {
       entries.sort(function (a, b) {
         if (b.occurrences !== a.occurrences) return b.occurrences - a.occurrences;
@@ -744,12 +835,16 @@
     }
 
     entries.forEach(function (e) { delete e._order; });
+    var properNounCount = detectProper
+      ? entries.reduce(function (acc, e) { return acc + (e._isProperNoun ? 1 : 0); }, 0)
+      : 0;
 
     return {
       totalTokens: Math.max(0, totalTokens),
       uniqueWords: totalUnique,
       filteredOutCount: Math.max(0, rawUniqueBeforeFilter.size - entries.length),
       returnedWords: entries.length,
+      properNounCount: properNounCount,
       passageInfo: passageInfo,
       entries: entries
     };
@@ -1050,6 +1145,7 @@
     linkWordbankToDocument: linkWordbankToDocument,
     loadExistingWordbankWords: loadExistingWordbankWords,
     sliceTextPassage: sliceTextPassage,
+    isAtSentenceStart: isAtSentenceStart,
     analyzeTextToWordbank: analyzeTextToWordbank,
     scanTextForTargetWords: scanTextForTargetWords,
     toTableRows: toTableRows,

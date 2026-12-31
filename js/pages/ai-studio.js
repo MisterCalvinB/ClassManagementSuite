@@ -1246,6 +1246,124 @@
     _saveConfig();
   }
 
+  function _askContextModeDialog(info) {
+    return new Promise(function (resolve) {
+      var existing = document.getElementById('ais-ctx-mode-modal');
+      if (existing) existing.remove();
+
+      var settled = false;
+      function finish(choice) {
+        if (settled) return;
+        settled = true;
+        document.removeEventListener('keydown', onKeyDown);
+        if (backdrop.parentNode) backdrop.remove();
+        resolve(choice);
+      }
+
+      var backdrop = document.createElement('div');
+      backdrop.id = 'ais-ctx-mode-modal';
+      backdrop.className = 'ais-modal-backdrop';
+      backdrop.setAttribute('role', 'dialog');
+      backdrop.setAttribute('aria-modal', 'true');
+
+      var box = document.createElement('div');
+      box.className = 'ais-modal-box';
+
+      var head = document.createElement('div');
+      head.className = 'ais-modal-head';
+      var titleSpan = document.createElement('span');
+      titleSpan.textContent = _t('aisCtxModeTitle', 'Large context attached');
+      var closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'ais-mini-btn';
+      closeBtn.setAttribute('aria-label', _t('aisCancelBtn', 'Cancel'));
+      var closeImg = document.createElement('img');
+      closeImg.src = '../assets/icons/close.svg';
+      closeImg.width = 12;
+      closeImg.height = 12;
+      closeImg.alt = '';
+      closeBtn.appendChild(closeImg);
+      head.appendChild(titleSpan);
+      head.appendChild(closeBtn);
+
+      var body = document.createElement('div');
+      body.className = 'ais-modal-body';
+
+      var msg = document.createElement('p');
+      msg.className = 'ais-ctx-mode-msg';
+      msg.textContent = _t('aisCtxModeMsg', 'The attached context ({chars} characters across {files} file(s)) exceeds the automatic excerpt threshold ({threshold} characters). Do you want to break it into sampled excerpts, or analyze the whole context?')
+        .replace('{chars}', String((info && info.totalChars) || 0))
+        .replace('{files}', String((info && info.fileCount) || 1))
+        .replace('{threshold}', String((info && info.threshold) || 6000));
+
+      var actions = document.createElement('div');
+      actions.className = 'ais-ctx-mode-actions';
+
+      var sampleBtn = document.createElement('button');
+      sampleBtn.type = 'button';
+      sampleBtn.className = 'ais-btn';
+      sampleBtn.textContent = _t('aisCtxModeSampleBtn', 'Use sampled excerpts');
+
+      var fullBtn = document.createElement('button');
+      fullBtn.type = 'button';
+      fullBtn.className = 'ais-btn ais-btn-primary';
+      fullBtn.textContent = _t('aisCtxModeFullBtn', 'Analyze whole context');
+
+      actions.appendChild(sampleBtn);
+      actions.appendChild(fullBtn);
+      body.appendChild(msg);
+      body.appendChild(actions);
+      box.appendChild(head);
+      box.appendChild(body);
+      backdrop.appendChild(box);
+      document.body.appendChild(backdrop);
+
+      function onKeyDown(e) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          finish(null);
+        }
+      }
+      document.addEventListener('keydown', onKeyDown);
+      closeBtn.addEventListener('click', function () { finish(null); });
+      backdrop.addEventListener('click', function (e) {
+        if (e.target === backdrop) finish(null);
+      });
+      sampleBtn.addEventListener('click', function () { finish({ forceFull: false }); });
+      fullBtn.addEventListener('click', function () { finish({ forceFull: true }); });
+      setTimeout(function () { fullBtn.focus(); }, 20);
+    });
+  }
+
+  async function _resolveMentionContext(scope, query) {
+    if (!global.AiStudioMentions || typeof global.AiStudioMentions.buildContextForQuery !== 'function') {
+      return { contextText: '', usedRetrieval: false };
+    }
+    var opts = { forceFull: false };
+    if (typeof global.AiStudioMentions.needsContextModeChoice === 'function') {
+      var check = global.AiStudioMentions.needsContextModeChoice(scope);
+      if (check && check.needed) {
+        var choice = await _askContextModeDialog(check);
+        if (!choice) return null;
+        opts.forceFull = Boolean(choice.forceFull);
+      }
+    }
+    var res = global.AiStudioMentions.buildContextForQuery(scope, query, opts);
+    if (res.usedRetrieval && typeof global.showToast === 'function') {
+      global.showToast(
+        _t('aisRetrievalNotice', 'Selected {selected} most relevant excerpts of {total} from attached files.')
+          .replace('{selected}', String(res.selectedChunks))
+          .replace('{total}', String(res.totalChunks))
+      );
+    } else if (res.forcedFull && typeof global.showToast === 'function') {
+      global.showToast(
+        _t('aisCtxModeFullNotice', 'Analyzing full context ({chars} characters).')
+          .replace('{chars}', String(res.totalChars))
+      );
+    }
+    return res;
+  }
+
   async function runGeneration() {
     if (_isGenerating || !global.SlmService) return;
     if (global.TtsService && typeof global.TtsService.stop === 'function') global.TtsService.stop();
@@ -1257,23 +1375,16 @@
       if (qIn) qIn.focus();
       return;
     }
+
+    var mentionRes = await _resolveMentionContext('compose', question);
+    if (!mentionRes) return;
     _activeThreadHistoryIdx = -1;
 
     var manualCtx = ctxIn ? ctxIn.value.trim() : '';
-    var mentionRes = (global.AiStudioMentions && typeof global.AiStudioMentions.buildContextForQuery === 'function')
-      ? global.AiStudioMentions.buildContextForQuery('compose', question)
-      : { contextText: '', usedRetrieval: false };
     var mentionCtx = mentionRes.contextText || '';
     var mentionSum = (global.AiStudioMentions && typeof global.AiStudioMentions.getAttachmentsSummary === 'function')
       ? global.AiStudioMentions.getAttachmentsSummary('compose')
       : null;
-    if (mentionRes.usedRetrieval && typeof global.showToast === 'function') {
-      global.showToast(
-        _t('aisRetrievalNotice', 'Selected {selected} most relevant excerpts of {total} from attached files.')
-          .replace('{selected}', String(mentionRes.selectedChunks))
-          .replace('{total}', String(mentionRes.totalChunks))
-      );
-    }
     var ctxParts = [];
     if (manualCtx) ctxParts.push(manualCtx);
     if (mentionCtx) ctxParts.push(mentionCtx);
@@ -1586,6 +1697,9 @@
       if (followIn) followIn.focus();
       return;
     }
+
+    var fuMentionRes = await _resolveMentionContext('followup', followText);
+    if (!fuMentionRes) return;
     if (!hasOverride && followIn) followIn.value = '';
 
     var enableThinking = Boolean(_studioConfig.enableThinking);
@@ -1602,20 +1716,10 @@
     var maxTokens = fuProfile.maxNewTokens;
     var sysPrompt = fuProfile.systemPrompt;
 
-    var fuMentionRes = (global.AiStudioMentions && typeof global.AiStudioMentions.buildContextForQuery === 'function')
-      ? global.AiStudioMentions.buildContextForQuery('followup', followText)
-      : { contextText: '', usedRetrieval: false };
     var fuMentionCtx = fuMentionRes.contextText || '';
     var fuMentionSum = (global.AiStudioMentions && typeof global.AiStudioMentions.getAttachmentsSummary === 'function')
       ? global.AiStudioMentions.getAttachmentsSummary('followup')
       : null;
-    if (fuMentionRes.usedRetrieval && typeof global.showToast === 'function') {
-      global.showToast(
-        _t('aisRetrievalNotice', 'Selected {selected} most relevant excerpts of {total} from attached files.')
-          .replace('{selected}', String(fuMentionRes.selectedChunks))
-          .replace('{total}', String(fuMentionRes.totalChunks))
-      );
-    }
     var fuModelContent = fuMentionCtx
       ? ('Context:\n"""\n' + fuMentionCtx + '\n"""\n\nTask: ' + followText)
       : followText;

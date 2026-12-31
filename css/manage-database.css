@@ -2673,16 +2673,77 @@
   height: 26px;
 }
 .mdb-ai-pop.is-minimized {
-  width: auto;
-  min-width: 230px;
-  max-width: min(370px, calc(100vw - 32px));
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  max-width: 24px;
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 #555555;
+  box-sizing: border-box;
 }
 .mdb-ai-pop.is-minimized .mdb-ai-pop-hd {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  gap: 0;
   border-bottom: none;
+  justify-content: center;
 }
+.mdb-ai-pop.is-minimized .mdb-ai-pop-title-wrap,
+.mdb-ai-pop.is-minimized .mdb-ai-pop-timer,
+.mdb-ai-pop.is-minimized #mdb-ai-pop-restore-batch-btn,
+.mdb-ai-pop.is-minimized #mdb-ai-pop-close-btn,
 .mdb-ai-pop.is-minimized .mdb-ai-pop-bd,
 .mdb-ai-pop.is-minimized .mdb-ai-pop-ft {
   display: none;
+}
+.mdb-ai-pop.is-minimized .mdb-ai-pop-hd-right {
+  width: 100%;
+  height: 100%;
+  gap: 0;
+  justify-content: center;
+}
+.mdb-ai-pop.is-minimized #mdb-ai-pop-min-btn {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  box-shadow: none;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mdb-ai-pop.is-minimized #mdb-ai-pop-min-btn img {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+
+/* ── Batch Autofill Modal / Docked Side Panel ── */
+#batch-autofill-bg.cmt-sp-mode-modal > .baf-modal {
+  max-width: 620px;
+}
+#batch-autofill-bg .baf-modal {
+  display: flex;
+  flex-direction: column;
+}
+#batch-autofill-bg .modal-hd {
+  gap: 8px;
+}
+#batch-autofill-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#batch-autofill-bg.cmt-sp-mode-docked > .baf-modal > .modal-bd,
+#batch-autofill-bg.cmt-sp-mode-floating > .baf-modal > .modal-bd,
+.cmt-sp-detached-host > .baf-modal > .modal-bd {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 /* ── Batch Autofill Field List & Format Toggle ── */
