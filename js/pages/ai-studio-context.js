@@ -15,7 +15,8 @@
   ];
 
   var BINARY_EXTRACT_EXTS = ['.pdf', '.xlsx', '.xls', '.ods'];
-  var USER_CONTEXT_EXTS = Array.from(new Set(DOC_EXTS.concat(TEXT_EXTS, BINARY_EXTRACT_EXTS)));
+  var MEDIA_EXTS = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.mp3', '.wav', '.m4a', '.ogg', '.flac', '.webm', '.aac'];
+  var USER_CONTEXT_EXTS = Array.from(new Set(DOC_EXTS.concat(TEXT_EXTS, BINARY_EXTRACT_EXTS, MEDIA_EXTS)));
   var USER_EXCLUDED_DIRS = [
     'node_modules', '.git', 'backups', 'trash', 'history',
     'slm-models', 'tts-models', 'models', 'cache'
@@ -162,6 +163,10 @@
     var mime = String(file.type || '').toLowerCase();
     try {
       var raw = '';
+      if (global.AiStudioMedia && (global.AiStudioMedia.isImageFile(file) || global.AiStudioMedia.isAudioFile(file))) {
+        await global.AiStudioMedia.attachFile(file);
+        return { ok: true, handledAsMedia: true, name: name };
+      }
       if (ext === '.pdf' || mime === 'application/pdf') {
         raw = await _extractPdfText(await file.arrayBuffer());
       } else if (ext === '.xlsx' || ext === '.xls' || ext === '.ods') {

@@ -151,7 +151,7 @@
 
 
 
-    // Like fmt but drops trailing zeros: 4.00 → "4", 4.50 → "4.5"
+    // Like fmt but drops trailing zeros: 4.00 -> "4", 4.50 -> "4.5"
     function fmtN(value) {
       if (value == null || Number.isNaN(value)) return "-";
       return String(parseFloat(Number(value).toFixed(2)));
@@ -943,8 +943,8 @@
 
     /**
      * Resolve the grade key + colour for a criterion score, using the same chain as the
-     * in-app criterion slider: custom criteria bank (test/class bank first) → criterion
-     * colours → grading-scale colours → defaults. Returns { key, color } (color is a
+     * in-app criterion slider: custom criteria bank (test/class bank first) -> criterion
+     * colours -> grading-scale colours -> defaults. Returns { key, color } (color is a
      * normalised 6-digit hex when possible, so hex-alpha suffixes stay valid).
      */
     function resolveCriterionPointsColor(criterion, points, testConfig = null, classObj = null) {

@@ -3506,11 +3506,11 @@
               <div class="kpi-sub">Rounded Final: ${c.roundedFinal != null ? fmtAvg(c.roundedFinal) : '-'}</div>
             </div>
             <div class="kpi-card">
-              <div class="kpi-label">Progression (S1 → S2)</div>
+              <div class="kpi-label">Progression (S1 to S2)</div>
               <div class="kpi-value" style="color:${(c.sem2Avg && c.sem1Avg && c.sem2Avg >= c.sem1Avg) ? '#2e7d32' : '#c62828'};">
-                ${(c.sem2Avg != null && c.sem1Avg != null) ? ((c.sem2Avg - c.sem1Avg >= 0 ? '+' : '') + (c.sem2Avg - c.sem1Avg).toFixed(1)) : '—'}
+                ${(c.sem2Avg != null && c.sem1Avg != null) ? ((c.sem2Avg - c.sem1Avg >= 0 ? '+' : '') + (c.sem2Avg - c.sem1Avg).toFixed(1)) : '-'}
               </div>
-              <div class="kpi-sub">${(c.sem2Avg && c.sem1Avg && c.sem2Avg >= c.sem1Avg) ? 'Improved ▲' : 'Declined ▼'}</div>
+              <div class="kpi-sub">${(c.sem2Avg && c.sem1Avg && c.sem2Avg >= c.sem1Avg) ? 'Improved (+)' : 'Declined (-)'}</div>
             </div>
           </div>` : ''}
 
@@ -3893,7 +3893,7 @@
                 <div class="kpi-value" style="color:${(grade && grade >= (classTestStats.mean || 4.0)) ? '#2e7d32' : '#c62828'};">
                   ${(grade != null && classTestStats.mean != null) ? ((grade - classTestStats.mean >= 0 ? '+' : '') + (grade - classTestStats.mean).toFixed(2)) : '—'}
                 </div>
-                <div class="kpi-sub">${(grade && grade >= (classTestStats.mean || 4.0)) ? 'Above average ▲' : 'Below average ▼'}</div>
+                <div class="kpi-sub">${(grade && grade >= (classTestStats.mean || 4.0)) ? 'Above average (+)' : 'Below average (-)'}</div>
               </div>
             </div>` : ''}
             ${incCharts ? `
@@ -5106,7 +5106,7 @@
         
         const allOpt = document.createElement('option');
         allOpt.value = '__all__';
-        allOpt.textContent = t('gsReportWholeClassOption') || '★ Whole Class (All Students)';
+        allOpt.textContent = t('gsReportWholeClassOption') || 'Whole Class (All Students)';
         sel.appendChild(allOpt);
 
         const nameMode = getGsNameDisplayMode();

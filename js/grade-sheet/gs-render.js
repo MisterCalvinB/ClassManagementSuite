@@ -1004,7 +1004,8 @@
         ...(showSem1 && showSem2 ? [t('gsColYearAvg')] : []),
         t('gsColRoundedFinal'),
         ...(showRankCol ? [t('gsColRank'), t('gsColPercentile')] : []),
-        ...(showCommentsCol ? [t('gsColComments')] : [])
+        ...(showCommentsCol ? [t('gsColComments')] : []),
+        t('gsColTrend')
       ];
 
       headers.forEach((h, idx) => {
@@ -1249,6 +1250,70 @@
         for (let i = 0; i < n2; i++) sVals[`sem2:t:${i}`] = getTestDisplayGrade(student, classObj, "sem2", i);
         summarySortValues.set(String(student.id), sVals);
 
+        // Compute Trend sparkline & auto-derived at-risk flags
+        const orderedGrades = [];
+        let hasMissingTest = false;
+        if (showSem1) {
+          for (let i = 0; i < n1; i++) {
+            const g = getTestDisplayGrade(student, classObj, "sem1", i);
+            if (g != null && !Number.isNaN(Number(g))) orderedGrades.push(Number(g));
+            else hasMissingTest = true;
+          }
+        }
+        if (showSem2) {
+          for (let i = 0; i < n2; i++) {
+            const g = getTestDisplayGrade(student, classObj, "sem2", i);
+            if (g != null && !Number.isNaN(Number(g))) orderedGrades.push(Number(g));
+            else hasMissingTest = true;
+          }
+        }
+        const effectiveAvg = c.roundedFinal != null ? c.roundedFinal
+          : (c.yearAvg != null ? c.yearAvg : (c.sem2Avg != null ? c.sem2Avg : c.sem1Avg));
+        const isBelowPass = effectiveAvg != null && effectiveAvg < passThresh;
+        let trendDelta = 0;
+        let isDropping = false;
+        if (orderedGrades.length >= 2) {
+          const lastG = orderedGrades[orderedGrades.length - 1];
+          const prevSlice = orderedGrades.slice(0, orderedGrades.length - 1);
+          const prevAvg = prevSlice.reduce((a, b) => a + b, 0) / prevSlice.length;
+          trendDelta = lastG - prevAvg;
+          isDropping = trendDelta < -0.15;
+        }
+        tr.dataset.belowPass = isBelowPass ? "1" : "0";
+        tr.dataset.dropping = isDropping ? "1" : "0";
+        tr.dataset.missingTest = hasMissingTest ? "1" : "0";
+        sVals.trend = orderedGrades.length >= 2 ? trendDelta : null;
+
+        const trendTd = document.createElement("td");
+        trendTd.className = "gs-trend-cell";
+        if (orderedGrades.length >= 2) {
+          const w = 48;
+          const h = 18;
+          const minV = Math.min(...orderedGrades, passThresh - 0.5, 1);
+          const maxV = Math.max(...orderedGrades, passThresh + 0.5, 6);
+          const span = Math.max(0.5, maxV - minV);
+          const pts = orderedGrades.map((v, idx) => {
+            const x = orderedGrades.length === 1 ? w / 2 : (idx / (orderedGrades.length - 1)) * (w - 4) + 2;
+            const y = h - 2 - ((v - minV) / span) * (h - 4);
+            return `${x.toFixed(1)},${y.toFixed(1)}`;
+          }).join(" ");
+          const passY = (h - 2 - ((passThresh - minV) / span) * (h - 4)).toFixed(1);
+          const strokeCol = isDropping ? "#c96b6b" : (trendDelta > 0.15 ? "#4a9c6d" : "#5b8fcc");
+          const deltaStr = `${trendDelta >= 0 ? "+" : ""}${trendDelta.toFixed(2)}`;
+          const tipText = isDropping
+            ? (typeof tFmt === 'function' ? tFmt('gsTrendDown', { delta: deltaStr }) : `Dropping (${deltaStr})`)
+            : (trendDelta > 0.15
+              ? (typeof tFmt === 'function' ? tFmt('gsTrendUp', { delta: deltaStr }) : `Improving (${deltaStr})`)
+              : (t('gsTrendFlat') || 'Stable'));
+          const iconHtml = isDropping
+            ? `<img src="../assets/icons/arrow-down.svg" class="gs-trend-icon" alt="" />`
+            : (trendDelta > 0.15 ? `<img src="../assets/icons/arrow-up.svg" class="gs-trend-icon" alt="" />` : ``);
+          trendTd.innerHTML = `<span class="gs-trend-wrap" title="${escapeHtml(tipText)}"><svg class="gs-trend-spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><line x1="0" y1="${passY}" x2="${w}" y2="${passY}" stroke="#bbb" stroke-width="1" stroke-dasharray="2,2"/><polyline fill="none" stroke="${strokeCol}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${pts}"/></svg>${iconHtml}</span>`;
+        } else {
+          trendTd.textContent = "-";
+        }
+        tr.appendChild(trendTd);
+
         tr.addEventListener("contextmenu", ev => {
           if (ev.target.closest("button,input,textarea,select,a,label")) return;
           ev.preventDefault();
@@ -1276,7 +1341,7 @@
       if (hasStats) {
         const sepTr = document.createElement("tr");
         const sepTd = document.createElement("td");
-        sepTd.colSpan = roundedFinalColIdx + 1 + (showRankCol ? 2 : 0) + (showCommentsCol ? 1 : 0);
+        sepTd.colSpan = roundedFinalColIdx + 2 + (showRankCol ? 2 : 0) + (showCommentsCol ? 1 : 0);
         sepTd.style.cssText = "padding:0;background:var(--line);height:2px;";
         sepTr.appendChild(sepTd);
         tbody.appendChild(sepTr);
@@ -1369,7 +1434,8 @@
           ...(showSem1 && showSem2 ? [{ key: 'yearAvg', type: 'num' }] : []),
           { key: 'roundedFinal', type: 'num' },
           ...(showRankCol ? [{ key: 'rank', type: 'num' }, { key: 'percentile', type: 'num' }] : []),
-          ...(showCommentsCol ? [{ key: 'comments', type: 'text' }] : [])
+          ...(showCommentsCol ? [{ key: 'comments', type: 'text' }] : []),
+          { key: 'trend', type: 'num' }
         ];
         window.GsTableSort.attachSummaryTableSort(thead, tbody, classObj, summarySortCols, (sid, colKey, tr) => {
           if (colKey === 'comments' && tr) {
@@ -1460,7 +1526,7 @@
         ? (t('gsToptModeEquation') || "Equation")
         : (config.grading.mode === "manual"
           ? (config.grading.manualInputMode === "points" ? t('gsGradingModeManualPts') : t('gsGradingModeManual'))
-          : `${fmt(config.grading.passPercentGrade4)}% → 4`);
+          : `${fmt(config.grading.passPercentGrade4)}% -> 4`);
       gradingChip.innerHTML = `<span class="chip-icon"><img src="../assets/icons/grade-sheet.svg" class="btn-icon" alt="" /></span><span class="chip-label">${t('gsGradingTitle')}</span><span class="chip-value">${scaleDesc}</span>`;
       gradingChip.addEventListener("click", () => openTestOptionsModal(config, classObj, sem, testIndex, "grading"));
       configWrap.appendChild(gradingChip);
@@ -1818,6 +1884,8 @@
           : `Graded: ${gradedCount}/${totalCount}`;
       }
       if (typeof applyTestTableFilter === 'function') applyTestTableFilter();
+      if (window.GsHistory && typeof window.GsHistory.updateButtons === 'function') window.GsHistory.updateButtons();
+      if (window.GsInlineEntry && typeof window.GsInlineEntry.applyMode === 'function') window.GsInlineEntry.applyMode();
 
     }
 
@@ -1826,15 +1894,17 @@
       const tbody = document.querySelector("#summary-table tbody");
       if (!tbody) return;
       const q = input ? String(input.value || '').trim().toLowerCase() : '';
+      const activePill = document.querySelector("#gs-summary-filter-pills .gs-filter-pill.active");
+      const mode = activePill ? (activePill.dataset.sumFilter || "all") : "all";
       const rows = tbody.querySelectorAll("tr");
       rows.forEach(tr => {
-        if (tr.dataset.statsRow || tr.classList.contains("summary-stat-row")) return;
-        if (!q) {
-          tr.style.display = "";
-          return;
-        }
-        const txt = (tr.textContent || "").toLowerCase();
-        tr.style.display = txt.includes(q) ? "" : "none";
+        if (tr.dataset.statsRow || tr.classList.contains("summary-stat-row") || !tr.dataset.summaryStudentId) return;
+        const matchesQuery = !q || (tr.textContent || "").toLowerCase().includes(q);
+        let matchesMode = true;
+        if (mode === "below-pass") matchesMode = tr.dataset.belowPass === "1";
+        else if (mode === "dropping") matchesMode = tr.dataset.dropping === "1";
+        else if (mode === "missing-test") matchesMode = tr.dataset.missingTest === "1";
+        tr.style.display = (matchesQuery && matchesMode) ? "" : "none";
       });
     }
 
@@ -1859,6 +1929,18 @@
         if (sumSearch && !sumSearch.dataset.gsUxWired) {
           sumSearch.dataset.gsUxWired = "1";
           sumSearch.addEventListener("input", applySummaryTableFilter);
+        }
+
+        const sumPills = document.getElementById("gs-summary-filter-pills");
+        if (sumPills && !sumPills.dataset.gsUxWired) {
+          sumPills.dataset.gsUxWired = "1";
+          sumPills.addEventListener("click", (ev) => {
+            const btn = ev.target.closest(".gs-filter-pill");
+            if (!btn) return;
+            sumPills.querySelectorAll(".gs-filter-pill").forEach(p => p.classList.remove("active"));
+            btn.classList.add("active");
+            applySummaryTableFilter();
+          });
         }
 
         const testSearch = document.getElementById("gs-test-search");
@@ -3160,7 +3242,7 @@
 
             probeLine.style.display = "block";
             probeLine.style.left = `${x}px`;
-            probeTip.textContent = `${fmtN(probePts)} / ${fmtN(totPossible)} pts (${Math.round(r * 100)}%) → ${t('gsToptPreviewGrade') || 'Grade'} ${fmt(probeGrade)}`;
+            probeTip.textContent = `${fmtN(probePts)} / ${fmtN(totPossible)} pts (${Math.round(r * 100)}%) -> ${t('gsToptPreviewGrade') || 'Grade'} ${fmt(probeGrade)}`;
           });
 
           barTrack.addEventListener("click", e => {
@@ -3539,7 +3621,7 @@
         if (pass4EvalEl) {
           const reqPts = totalPossible > 0 ? Math.round((totalPossible * (evaluated / 100)) * 100) / 100 : null;
           if (reqPts != null) {
-            pass4EvalEl.textContent = `= ${fmt(evaluated)}% → ${fmtN(reqPts)} / ${fmtN(totalPossible)} pts`;
+            pass4EvalEl.textContent = `= ${fmt(evaluated)}% -> ${fmtN(reqPts)} / ${fmtN(totalPossible)} pts`;
           } else {
             const isExpr = /[\/\*\+\-\(\)]/.test(raw) || (Number(raw) > 0 && Number(raw) < 1);
             pass4EvalEl.textContent = isExpr ? `= ${fmt(evaluated)}%` : "";
@@ -5278,7 +5360,7 @@
       }
       if (textEta) {
         textEta.textContent = progress.remainingCount === 0 && progress.totalCount > 0
-          ? "✓"
+          ? "OK"
           : (progress.hasEta ? `≈ ${formatCorrectionTime(progress.etaMin)}` : t('gsProgressEtaPending'));
       }
 
@@ -5445,7 +5527,7 @@
               </div>
               <div class="gs-rem-actions">
                 <button type="button" class="gs-rem-btn-score" title="${t('gsProgressGoTo')}">${t('gsProgressGoTo')}</button>
-                <button type="button" class="gs-rem-btn-exclude" title="${t('gsProgressExcludeFromCount')}">✕</button>
+                <button type="button" class="gs-rem-btn-exclude" title="${t('gsProgressExcludeFromCount')}"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /></button>
               </div>
             `;
 

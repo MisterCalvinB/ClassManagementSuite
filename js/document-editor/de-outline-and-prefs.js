@@ -906,7 +906,7 @@ async function deExecuteMindmapExport() {
 
       const openBoard = window.showConfirm
         ? await window.showConfirm((t('deMindmapCreated') || 'Mindmap generated from outline and linked!') + '\n\n' + (t('deOpenInBoardPrompt') || 'Open in Board now?'))
-        : confirm((t('deMindmapCreated') || 'Mindmap generated from outline and linked!') + '\n\nOpen in Board now?');
+        : false;
 
       if (openBoard && typeof Desktop.openTool === 'function') {
         Desktop.openTool('board.html', {

@@ -1320,6 +1320,42 @@ if (_deUrlParams.get('presentation') === '1') {
     }
   });
 
+  const _deIsGlossEnabled = () => Boolean(window.DevFeatures && typeof window.DevFeatures.isEnabled === 'function' && window.DevFeatures.isEnabled('documentWordGloss'));
+  const _deGlossCtxKey = mdEditor.createContextKey('cmtWordGlossEnabled', _deIsGlossEnabled());
+  if (window.DevFeatures && typeof window.DevFeatures.onChange === 'function') {
+    window.DevFeatures.onChange(function () {
+      _deGlossCtxKey.set(_deIsGlossEnabled());
+    });
+  }
+
+  mdEditor.addAction({
+    id: 'cmt-quick-tag-word-gloss',
+    label: window.t ? t('deGlossQuickTagAction', 'Tag Word for Gloss') : 'Tag Word for Gloss',
+    keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyG],
+    precondition: 'cmtWordGlossEnabled',
+    contextMenuGroupId: '1_snippets',
+    contextMenuOrder: 1.35,
+    run: function (ed) {
+      if (!window.DeWordGloss || typeof window.DeWordGloss.toggleWordInQueue !== 'function') return;
+      const model = ed.getModel();
+      if (!model) return;
+      const sel = ed.getSelection();
+      let word = '';
+      if (sel && !sel.isEmpty()) {
+        word = model.getValueInRange(sel);
+      } else {
+        const pos = ed.getPosition();
+        if (pos) {
+          const hit = model.getWordAtPosition(pos);
+          if (hit && hit.word) word = hit.word;
+        }
+      }
+      const pos = ed.getPosition();
+      const context = (pos && typeof model.getLineContent === 'function') ? model.getLineContent(pos.lineNumber) : '';
+      window.DeWordGloss.toggleWordInQueue(word, context);
+    }
+  });
+
   mdEditor.addAction({
     id: 'cmt-insert-split-marker',
     label: window.t ? t('deCtxInsertSplitMarker') : 'Insert Split Marker (Split Here)',

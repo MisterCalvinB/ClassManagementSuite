@@ -315,6 +315,24 @@
         }
       });
     })();
+    (function () {
+      var el = document.getElementById('btn-insert-footnote');
+      if (el) {
+        el.addEventListener('click', function () {
+          if (window.DeFootnotes && typeof window.DeFootnotes.openModal === 'function') {
+            window.DeFootnotes.openModal();
+          }
+        });
+      }
+      document.addEventListener('keydown', function (e) {
+        if ((e.ctrlKey || e.metaKey) && e.altKey && (e.key === 'f' || e.key === 'F')) {
+          if (window.DeFootnotes && typeof window.DeFootnotes.openModal === 'function') {
+            e.preventDefault();
+            window.DeFootnotes.openModal();
+          }
+        }
+      });
+    })();
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', bindEvents);

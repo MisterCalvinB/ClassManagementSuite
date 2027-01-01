@@ -1330,7 +1330,7 @@
         if (_cmpState.scope === 'year' && cd.deltaSem != null) {
           const progSign = cd.deltaSem > 0 ? `+${fmt(cd.deltaSem)}` : fmt(cd.deltaSem);
           const progClass = cd.deltaSem >= 0 ? 'pos' : 'neg';
-          progHtml = `<span class="cmp-kpi-delta ${progClass}" title="S1 → S2 progression">Δ ${progSign}</span>`;
+          progHtml = `<span class="cmp-kpi-delta ${progClass}" title="S1 to S2 progression">Delta ${progSign}</span>`;
         }
 
         card.innerHTML = `
@@ -1422,7 +1422,7 @@
         rowsDef.push(
           { label: "Semester 1 Mean", fn: cd => fmt(cd.s1Mean), cohortVal: "—" },
           { label: "Semester 2 Mean", fn: cd => fmt(cd.s2Mean), cohortVal: "—" },
-          { label: "S1 → S2 Progression (Δ)", fn: cd => cd.deltaSem != null ? (cd.deltaSem >= 0 ? `+${fmt(cd.deltaSem)}` : fmt(cd.deltaSem)) : "—", cohortVal: "—" }
+          { label: "S1 to S2 Progression", fn: cd => cd.deltaSem != null ? (cd.deltaSem >= 0 ? `+${fmt(cd.deltaSem)}` : fmt(cd.deltaSem)) : "-", cohortVal: "-" }
         );
       }
 

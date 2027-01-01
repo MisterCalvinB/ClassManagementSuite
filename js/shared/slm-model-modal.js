@@ -1140,6 +1140,12 @@
       '            <input type="text" class="slm-hf-input" id="slm-hf-name-input" />',
       '          </div>',
       '        </div>',
+      '        <div class="slm-hf-row" id="slm-hf-mmproj-row" style="display:none;">',
+      '          <div style="flex:1;min-width:200px;display:flex;flex-direction:column;gap:4px;">',
+      '            <label class="slm-hf-field-label" for="slm-hf-mmproj-select" data-i18n="slmMmprojLabel">' + _t('slmMmprojLabel', 'Multimodal Projector (mmproj)') + '</label>',
+      '            <select class="slm-hf-select" id="slm-hf-mmproj-select"></select>',
+      '          </div>',
+      '        </div>',
       '        <div class="slm-hf-row" style="justify-content:flex-end;">',
       '          <button type="button" class="slm-btn slm-btn-download" id="slm-hf-import-btn" data-slm-action="hf-import">',
       '            <img src="' + _resolveIconPath('download.svg') + '" alt="" />',
@@ -1921,6 +1927,12 @@
       var backendTag = (m.backend === 'llama.cpp')
         ? ' <span class="slm-badge badge-gguf">GGUF</span>'
         : ' <span class="slm-badge badge-onnx">ONNX</span>';
+      if (m.supportsVision) {
+        backendTag += ' <span class="slm-badge badge-task-rec">' + _escapeHtml(_t('aisMediaModeVision', 'Vision')) + '</span>';
+      }
+      if (m.supportsAudio) {
+        backendTag += ' <span class="slm-badge badge-task-rec">' + _escapeHtml(_t('aisMediaModeAudio', 'Audio')) + '</span>';
+      }
 
       var mParamsB = typeof m.paramsB === 'number'
         ? m.paramsB
@@ -2348,6 +2360,31 @@
       if (nameInput) {
         nameInput.value = res.displayName || res.repo;
       }
+      var mmprojRow = _getEl('slm-hf-mmproj-row');
+      var mmprojSelect = _getEl('slm-hf-mmproj-select');
+      var mmprojOpts = Array.isArray(res.mmprojOptions) ? res.mmprojOptions : [];
+      if (mmprojRow && mmprojSelect) {
+        mmprojSelect.innerHTML = '';
+        if (mmprojOpts.length > 0) {
+          var noneOpt = document.createElement('option');
+          noneOpt.value = '';
+          noneOpt.textContent = _t('slmMmprojNone', 'None (text only)');
+          mmprojSelect.appendChild(noneOpt);
+          mmprojOpts.forEach(function (mp, mpIdx) {
+            var opt = document.createElement('option');
+            opt.value = String(mpIdx);
+            var tags = [];
+            if (mp.vision) tags.push('Vision');
+            if (mp.audio) tags.push('Audio');
+            opt.textContent = (tags.length ? '[' + tags.join('/') + '] ' : '') + mp.name + ' (' + mp.sizeLabel + ')';
+            mmprojSelect.appendChild(opt);
+          });
+          mmprojSelect.value = '0';
+          mmprojRow.style.display = 'flex';
+        } else {
+          mmprojRow.style.display = 'none';
+        }
+      }
       if (variantBox) variantBox.classList.add('is-visible');
       _setHfStatus('', false);
     } catch (err) {
@@ -2405,12 +2442,21 @@
     }
 
     try {
+      var mmprojSelect = _getEl('slm-hf-mmproj-select');
+      var mmprojOpts = (_inspectedHfRepo.mmprojOptions && Array.isArray(_inspectedHfRepo.mmprojOptions))
+        ? _inspectedHfRepo.mmprojOptions
+        : [];
+      var selectedMmproj = (variant.backend === 'llama.cpp' && mmprojSelect && mmprojSelect.value !== '')
+        ? (mmprojOpts[Number(mmprojSelect.value)] || null)
+        : null;
       var res = await global.Desktop.slmImportHfModel({
         repo: _inspectedHfRepo.repo,
         modelId: targetModelId,
         displayName: displayName,
         backend: variant.backend || 'onnx',
         ggufFile: variant.ggufFile || '',
+        mmprojFile: selectedMmproj ? selectedMmproj.file : '',
+        mmprojBytes: selectedMmproj ? selectedMmproj.totalBytes : 0,
         onnxFile: variant.onnxFile,
         extraFiles: variant.extraFiles,
         dtype: variant.dtype,

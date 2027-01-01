@@ -161,6 +161,9 @@ const exposedApi = {
   exportOdt(request) {
     return invoke('app:export-odt', request);
   },
+  exportEpub(request) {
+    return invoke('app:export-epub', request);
+  },
   readOdt(request) {
     return invoke('app:read-odt', request);
   },
@@ -685,6 +688,9 @@ const exposedApi = {
   },
   mediaDownloadEngine() {
     return invoke('media:download-engine');
+  },
+  mediaAudioToWavBase64(request) {
+    return invoke('media:audio-to-wav-base64', request);
   },
   dictionaryListBanks() {
     return invoke('dictionary:list-banks');

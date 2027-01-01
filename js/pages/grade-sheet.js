@@ -1627,7 +1627,38 @@
     }
 
     // ════════════════════════════════════════════════════════════════
-    // 📊 COMPARE CLASSES MODULE (Comprehensive Cross-Class Analysis)
+    // COMPARE CLASSES MODULE (Comprehensive Cross-Class Analysis)
+
+    // Power-user keyboard shortcuts: Alt+1..4 tabs, Ctrl+F search filter
+    document.addEventListener('keydown', function (e) {
+      if (e.defaultPrevented) return;
+      if (e.altKey && !e.ctrlKey && !e.metaKey) {
+        const tabMap = { '1': 'gs-tab-classes', '2': 'gs-tab-summary', '3': 'gs-tab-test', '4': 'gs-tab-compare' };
+        const id = tabMap[e.key];
+        if (id) {
+          const btn = document.getElementById(id);
+          if (btn && !btn.classList.contains('disabled')) {
+            e.preventDefault();
+            btn.click();
+          }
+        }
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && String(e.key || '').toLowerCase() === 'f') {
+        const summaryScr = document.getElementById('screen-summary');
+        const testScr = document.getElementById('screen-test');
+        const searchId = (testScr && !testScr.classList.contains('hidden')) ? 'gs-test-search'
+          : ((summaryScr && !summaryScr.classList.contains('hidden')) ? 'gs-summary-search' : null);
+        if (searchId) {
+          const el = document.getElementById(searchId);
+          if (el) {
+            e.preventDefault();
+            el.focus();
+            el.select();
+          }
+        }
+      }
+    });
 
     window.__gsBootPromise = boot();
 

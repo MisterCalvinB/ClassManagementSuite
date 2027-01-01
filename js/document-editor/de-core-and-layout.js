@@ -251,6 +251,14 @@ function setDocType(type) {
   renderPreview();
 }
 
+function deParseMarkdownWithFootnotes(raw) {
+  if (window.DeFootnotes && typeof window.DeFootnotes.parseMarkdown === 'function') {
+    return window.DeFootnotes.parseMarkdown(raw);
+  }
+  return (typeof marked !== 'undefined' && typeof marked.parse === 'function') ? marked.parse(raw) : String(raw || '');
+}
+window.deParseMarkdownWithFootnotes = deParseMarkdownWithFootnotes;
+
 async function renderPreview() {
   if (!mdEditor) return;
   try {
@@ -315,7 +323,7 @@ async function renderPreview() {
       html = resolvedMaster.html;
       masterCss = resolvedMaster.combinedCss || '';
     } else {
-      html = currentDocType === 'html' ? raw : marked.parse(raw);
+      html = currentDocType === 'html' ? raw : deParseMarkdownWithFootnotes(raw);
     }
     let masterStyleEl = document.getElementById('master-css-style');
     if (!masterStyleEl && masterCss) {
@@ -347,7 +355,6 @@ async function renderPreview() {
           container.classList.remove('cmt-gloss-active', 'cmt-gloss-interactive');
         }
       } else if (previewExactPdfMode && window.Desktop && Desktop.isElectron()) {
-        const pdfHtml = glossActive ? await DeWordGloss.annotateHtmlString(html, { interactive: false }) : html;
         if (glossActive) {
           container.classList.add('cmt-gloss-active');
           container.classList.remove('cmt-gloss-interactive');
@@ -355,7 +362,7 @@ async function renderPreview() {
         } else if (container.classList) {
           container.classList.remove('cmt-gloss-active', 'cmt-gloss-interactive');
         }
-        await renderExactPdfInPane(container, pdfHtml);
+        await renderExactPdfInPane(container, html);
       } else {
         let pagedHtml = html;
         if (glossActive) {
@@ -485,7 +492,16 @@ function deParsePageLayoutFromCss(css) {
   layout.footer = deParseCssStringValue(deCssVar(source, 'cmt-footer-enabled')) === 'true';
   layout.footerText = deParseCssStringValue(deCssVar(source, 'cmt-footer-text')) || '';
   layout.footerAlign = deParseCssStringValue(deCssVar(source, 'cmt-footer-align')) || layout.footerAlign;
+  layout.header = deParseCssStringValue(deCssVar(source, 'cmt-header-enabled')) === 'true';
+  layout.headerText = deParseCssStringValue(deCssVar(source, 'cmt-header-text')) || '';
+  layout.headerAlign = deParseCssStringValue(deCssVar(source, 'cmt-header-align')) || layout.headerAlign;
+  layout.watermark = deParseCssStringValue(deCssVar(source, 'cmt-watermark-enabled')) === 'true';
+  layout.watermarkText = deParseCssStringValue(deCssVar(source, 'cmt-watermark-text')) || '';
   layout.imageWidth = deParseCssStringValue(deCssVar(source, 'cmt-image-width')) || layout.imageWidth;
+  const fnPlacement = deParseCssStringValue(deCssVar(source, 'cmt-footnote-placement'));
+  if (fnPlacement === 'page' || fnPlacement === 'end') layout.footnotePlacement = fnPlacement;
+  const fnCols = parseInt(deCssVar(source, 'cmt-footnote-columns'), 10);
+  if ([1, 2, 3].includes(fnCols)) layout.footnoteColumns = fnCols;
   return { found: true, layout };
 }
 
@@ -523,7 +539,14 @@ function deBuildManagedLayoutCss(layout) {
     ' --cmt-footer-enabled: ' + JSON.stringify(layout.footer ? 'true' : 'false') + ';',
     ' --cmt-footer-text: ' + JSON.stringify(layout.footerText || '') + ';',
     ' --cmt-footer-align: ' + JSON.stringify(layout.footerAlign || 'center') + ';',
+    ' --cmt-header-enabled: ' + JSON.stringify(layout.header ? 'true' : 'false') + ';',
+    ' --cmt-header-text: ' + JSON.stringify(layout.headerText || '') + ';',
+    ' --cmt-header-align: ' + JSON.stringify(layout.headerAlign || 'center') + ';',
+    ' --cmt-watermark-enabled: ' + JSON.stringify(layout.watermark ? 'true' : 'false') + ';',
+    ' --cmt-watermark-text: ' + JSON.stringify(layout.watermarkText || '') + ';',
     ' --cmt-image-width: ' + JSON.stringify(layout.imageWidth || 'auto') + ';',
+    ' --cmt-footnote-placement: ' + JSON.stringify(layout.footnotePlacement === 'page' ? 'page' : 'end') + ';',
+    ' --cmt-footnote-columns: ' + ([1, 2, 3].includes(Number(layout.footnoteColumns)) ? Number(layout.footnoteColumns) : 1) + ';',
     '}',
     '',
     '@page {',
@@ -540,6 +563,9 @@ function deBuildManagedLayoutCss(layout) {
     '.doc-preview img {',
     imageRule,
     '}',
+    (layout.footnotePlacement !== 'page' && Number(layout.footnoteColumns) > 1
+      ? '\n.doc-preview .de-footnotes:not(.doc-page-footnotes) .de-fn-list {\n column-count: ' + Math.min(3, Math.max(2, Number(layout.footnoteColumns))) + ';\n column-gap: 1.8em;\n}'
+      : ''),
     DE_LAYOUT_END
   ].join('\n');
 }

@@ -164,8 +164,22 @@
       _moveCaretToEnd(el);
     };
 
-    // Plain-text paste only to keep prompt DOM clean
+    // Handle clipboard image/audio pastes via AiStudioMedia before plain-text paste
     el.addEventListener('paste', function (e) {
+      if (e.clipboardData && e.clipboardData.items && global.AiStudioMedia) {
+        var items = e.clipboardData.items;
+        for (var pi = 0; pi < items.length; pi++) {
+          var it = items[pi];
+          if (it && it.kind === 'file' && it.type && (it.type.indexOf('image/') === 0 || it.type.indexOf('audio/') === 0)) {
+            var blob = typeof it.getAsFile === 'function' ? it.getAsFile() : null;
+            if (blob) {
+              e.preventDefault();
+              global.AiStudioMedia.attachFile(blob);
+              return;
+            }
+          }
+        }
+      }
       e.preventDefault();
       var text = '';
       if (e.clipboardData && typeof e.clipboardData.getData === 'function') {
@@ -621,6 +635,38 @@
     var range = _triggerRange;
 
     close();
+
+    if (global.AiStudioMedia && (global.AiStudioMedia.isImageFile(fileEntry.name) || global.AiStudioMedia.isAudioFile(fileEntry.name))) {
+      // Remove the @query trigger text before attaching to the media strip
+      if (el.isContentEditable && range.node && range.node.parentNode) {
+        var rmRange = document.createRange();
+        rmRange.setStart(range.node, range.start);
+        rmRange.setEnd(range.node, range.end);
+        rmRange.deleteContents();
+      }
+      if (global.Desktop && typeof global.Desktop.readByPath === 'function') {
+        try {
+          var binRes = await global.Desktop.readByPath('user', fileEntry.relPath, { encoding: 'base64' });
+          if (binRes && binRes.ok && binRes.content) {
+            var binStr = atob(binRes.content);
+            var bytes = new Uint8Array(binStr.length);
+            for (var bi = 0; bi < binStr.length; bi++) bytes[bi] = binStr.charCodeAt(bi);
+            var extLow = String(fileEntry.ext || '').toLowerCase();
+            var mimeGuess = global.AiStudioMedia.isImageFile(fileEntry.name)
+              ? ('image/' + (extLow === 'jpg' ? 'jpeg' : (extLow || 'png')))
+              : ('audio/' + (extLow === 'mp3' ? 'mpeg' : (extLow === 'm4a' ? 'mp4' : (extLow || 'wav'))));
+            var mediaFile = new File([bytes], fileEntry.name, { type: mimeGuess });
+            await global.AiStudioMedia.attachFile(mediaFile);
+            return;
+          }
+        } catch (mErr) {
+          if (typeof global.showToast === 'function') {
+            global.showToast((mErr && mErr.message) || _t('aisCtxReadError', 'Could not read text from this file.'), true);
+          }
+        }
+      }
+      return;
+    }
 
     var existing = (_attachments[scope] || []).find(function (a) {
       return a.relPath === fileEntry.relPath;

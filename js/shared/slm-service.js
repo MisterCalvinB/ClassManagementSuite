@@ -420,6 +420,9 @@
                   paramsB: parsedParams,
                   backend: mod.backend || 'onnx',
                   ggufFile: mod.ggufFile || '',
+                  mmprojFile: mod.mmprojFile || '',
+                  supportsVision: Boolean(mod.supportsVision),
+                  supportsAudio: Boolean(mod.supportsAudio),
                   dtype: mod.dtype || 'q8',
                   modelFileName: mod.modelFileName || 'model',
                   useExternalData: Boolean(mod.useExternalData)
@@ -696,6 +699,7 @@
         messages: options.messages || null,
         systemPrompt: options.systemPrompt || '',
         userPrompt: options.userPrompt || options.prompt || '',
+        userContent: Array.isArray(options.userContent) ? options.userContent : null,
         maxNewTokens: options.maxNewTokens || 384,
         temperature: typeof options.temperature === 'number' ? options.temperature : 0.35,
         doSample: options.doSample,
@@ -1773,11 +1777,25 @@
     };
   }
 
+  function getModelModalities(modelId) {
+    var id = modelId || activeModelId;
+    var meta = id ? modelMetaMap[id] : null;
+    if (!meta) return { vision: false, audio: false, hasMmproj: false };
+    var hasMmproj = Boolean(meta.mmprojFile);
+    return {
+      vision: Boolean(meta.supportsVision),
+      audio: Boolean(meta.supportsAudio),
+      hasMmproj: hasMmproj,
+      mmprojFile: meta.mmprojFile || ''
+    };
+  }
+
   global.SlmService = {
     listAvailableModels: listAvailableModels,
     getStatus: getStatus,
     getActiveModel: function () { return activeModelId; },
     getModelInfo: getModelInfo,
+    getModelModalities: getModelModalities,
     parseParamsBillions: parseParamsBillions,
     isReady: function (modelId) { return modelId ? _isModelReadyById(modelId) : isModelReady; },
     isLoading: function (modelId) { return modelId ? _isModelLoadingById(modelId) : isModelLoading; },

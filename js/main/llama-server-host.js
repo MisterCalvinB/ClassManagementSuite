@@ -78,6 +78,63 @@ function findGgufFileInDir(dirPath, fsSync, path) {
   }
 }
 
+function findMmprojFileInDir(dirPath, fsSync, path, preferredName) {
+  if (!dirPath || !fsSync.existsSync(dirPath)) return '';
+  try {
+    if (preferredName) {
+      const safeName = path.basename(String(preferredName));
+      const direct = path.join(dirPath, safeName);
+      if (fsSync.existsSync(direct)) return direct;
+    }
+    const entries = fsSync.readdirSync(dirPath, { withFileTypes: true });
+    const isMmproj = (name) => {
+      const low = String(name || '').toLowerCase();
+      return low.endsWith('.gguf') && low.startsWith('mmproj');
+    };
+    const topMatches = entries.filter(e => e.isFile() && isMmproj(e.name));
+    if (topMatches.length > 0) {
+      const preferred = topMatches.find(e => /f16|bf16/i.test(e.name))
+        || topMatches.find(e => /q8_0/i.test(e.name))
+        || topMatches[0];
+      return path.join(dirPath, preferred.name);
+    }
+    for (const sub of entries) {
+      if (!sub.isDirectory()) continue;
+      const subDir = path.join(dirPath, sub.name);
+      try {
+        const subEntries = fsSync.readdirSync(subDir, { withFileTypes: true });
+        const subMatch = subEntries.find(e => e.isFile() && isMmproj(e.name));
+        if (subMatch) return path.join(subDir, subMatch.name);
+      } catch (_) {}
+    }
+    return '';
+  } catch (_) {
+    return '';
+  }
+}
+
+function detectMmprojModalities(mmprojPath, modelMeta) {
+  const result = { vision: false, audio: false };
+  if (modelMeta && modelMeta.modalities && typeof modelMeta.modalities === 'object') {
+    if (modelMeta.modalities.vision) result.vision = true;
+    if (modelMeta.modalities.audio) result.audio = true;
+    if (result.vision || result.audio) return result;
+  }
+  if (!mmprojPath) return result;
+  const low = String(mmprojPath || '').toLowerCase();
+  const repoLow = String((modelMeta && (modelMeta.huggingFaceRepo || modelMeta.name)) || '').toLowerCase();
+  const combined = low + ' ' + repoLow;
+  const hasAudioHint = /audio|whisper|sound|voice|ultravox|qwen2-audio|gemma-?3n|gemma-?4-?e[24]b|omni|speech/.test(combined);
+  const hasVisionHint = /vision|vl\b|-vl-|llava|gemma-?3|gemma-?4|minicpm-v|smolvlm|internvl|pixtral|qwen.*vl|image|omni|multimodal/.test(combined);
+  if (hasAudioHint) result.audio = true;
+  if (hasVisionHint) result.vision = true;
+  // Most mmproj files without an explicit audio-only marker are vision projectors
+  if (!result.vision && !result.audio) {
+    result.vision = true;
+  }
+  return result;
+}
+
 function getFreePort() {
   return new Promise((resolve, reject) => {
     const srv = net.createServer();
@@ -376,9 +433,19 @@ function createLlamaServerHost(ctx) {
     return findGgufFileInDir(modelDir, fsSync, path);
   }
 
+  function resolveModelMmprojPath(modelId, basePath, modelMeta) {
+    if (modelMeta && modelMeta.mmprojPath && fsSync.existsSync(modelMeta.mmprojPath)) {
+      return modelMeta.mmprojPath;
+    }
+    const rootDir = basePath || path.join(getWritableRootDir(), 'user', 'models', 'slm');
+    const modelDir = path.join(rootDir, modelId);
+    return findMmprojFileInDir(modelDir, fsSync, path, modelMeta && modelMeta.mmprojFile);
+  }
+
   async function ensureServer(modelId, basePath, modelMeta, emit, options = {}) {
     if (typeof emit === 'function') lastEmit = emit;
     const ggufPath = resolveModelGgufPath(modelId, basePath, modelMeta);
+    const mmprojPath = resolveModelMmprojPath(modelId, basePath, modelMeta);
     if (!ggufPath) {
       const err = new Error(`No .gguf model file found for [${modelId}].`);
       if (typeof emit === 'function') {
@@ -564,6 +631,9 @@ function createLlamaServerHost(ctx) {
           '-c', String(ctxSize),
           '--no-webui'
         ];
+        if (mmprojPath) {
+          args.push('--mmproj', mmprojPath);
+        }
         if (forceCpu) {
           args.push('-ngl', '0', '--device', 'none');
         } else if (overrideGpuLayers > 0) {
@@ -775,14 +845,17 @@ function createLlamaServerHost(ctx) {
     if (Array.isArray(data.messages) && data.messages.length > 0) {
       return data.messages.map(m => ({
         role: m.role || 'user',
-        content: String(m.content || '')
+        content: Array.isArray(m.content) ? m.content : String(m.content || '')
       }));
     }
     const msgs = [];
     if (data.systemPrompt) {
       msgs.push({ role: 'system', content: String(data.systemPrompt) });
     }
-    msgs.push({ role: 'user', content: String(data.userPrompt || data.prompt || '') });
+    const userContent = Array.isArray(data.userContent)
+      ? data.userContent
+      : String(data.userPrompt || data.prompt || '');
+    msgs.push({ role: 'user', content: userContent });
     return msgs;
   }
 
@@ -1150,5 +1223,7 @@ module.exports = {
   getLlamaToolsDir,
   findLlamaServerExecutable,
   findGgufFileInDir,
+  findMmprojFileInDir,
+  detectMmprojModalities,
   createLlamaServerHost
 };

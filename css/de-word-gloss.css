@@ -46,18 +46,40 @@
   text-decoration-style: dotted;
 }
 
-/* ── Tag Mode (click to add/remove word translations) ─────────────── */
+/* ── Batch Tag Mode (click to add/remove words in queue) ──────────── */
 .cmt-gloss-tag-mode {
   cursor: crosshair;
 }
 
-.cmt-gloss-tag-mode .cmt-gloss-ruby {
+.cmt-gloss-queued {
+  background-color: #fef08a;
+  color: #222222;
+  border-radius: 3px;
+  padding: 0 2px;
+  outline: 1.5px solid #333333;
+  outline-offset: 0;
+  cursor: pointer;
+  transition: background-color 0.12s ease, opacity 0.12s ease;
+}
+
+.cmt-gloss-queued:hover {
+  background-color: #fde047;
+}
+
+/* ── Individual Tags Edit Mode (click word to add, gloss to remove) ─ */
+.cmt-gloss-individual-mode {
+  cursor: crosshair;
+}
+
+.cmt-gloss-individual-mode .cmt-gloss-ruby,
+.cmt-gloss-individual-mode .cmt-gloss-word {
   cursor: pointer;
   outline: 1px dashed rgba(201, 107, 107, 0.55);
   outline-offset: 1px;
 }
 
-.cmt-gloss-tag-mode .cmt-gloss-ruby:hover {
+.cmt-gloss-individual-mode .cmt-gloss-ruby:hover,
+.cmt-gloss-individual-mode .cmt-gloss-word:hover {
   background-color: #fee2e2;
   outline: 2px solid #c96b6b;
 }
@@ -69,13 +91,16 @@
   transform: translateX(-50%);
   z-index: 1150;
   display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
   padding: 6px 12px;
   background: #e2c96e;
   color: #222222;
   border: 2px solid #333333;
-  border-radius: 999px;
+  border-radius: 12px;
   box-shadow: 3px 3px 0 #555555;
   font-family: 'Lexend', sans-serif;
   font-size: 0.78rem;
@@ -83,13 +108,29 @@
   transition: opacity 0.14s ease, transform 0.14s ease;
 }
 
+#de-gloss-tag-banner.is-individual {
+  background: #f5f5f0;
+  border-radius: 999px;
+}
+
 #de-gloss-tag-banner[hidden] {
   display: none !important;
 }
 
-#de-gloss-tag-banner img {
+#de-gloss-tag-banner > img {
   width: 14px;
   height: 14px;
+}
+
+.de-gloss-banner-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.de-gloss-banner-actions[hidden] {
+  display: none !important;
 }
 
 .de-gloss-pop-save-db {

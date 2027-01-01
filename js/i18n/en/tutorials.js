@@ -406,5 +406,11 @@
   "tutAisPromptTitle": "Compose & System Prompt",
   "tutAisPromptText": "Write your prompt, adjust length or variation, and customize global or per-tool system instructions.",
   "tutAisAnswerTitle": "Cross-Tool Actions",
-  "tutAisAnswerText": "Copy the answer, send it directly to Board as a sticky note, insert into Document Editor, or export."
+  "tutAisAnswerText": "Copy the answer, send it directly to Board as a sticky note, insert into Document Editor, or export.",
+  "tutDe7Title": "Outline & TOC",
+  "tutDe7Text": "Open the clickable Outline sidebar to jump between headings or insert an automatic Table of Contents.",
+  "tutDe8Title": "Search & Replace",
+  "tutDe8Text": "Find and replace across your document, CSS, and scripts with Regex support and an interactive Regex Helper.",
+  "tutDe9Title": "Live Status Bar",
+  "tutDe9Text": "Track word count, character count, reading time, estimated pages, and cursor line/column in real time."
 });

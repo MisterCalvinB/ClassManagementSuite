@@ -606,7 +606,7 @@
         const titleEl = document.createElement("div");
         titleEl.className = "smod-crit-popover-title";
         const titleText = (typeof tFmt === 'function' ? tFmt('gsCritMarkingDecisionsTitle', { criterion: criterion.name }) : null) || `Marking Decisions: ${criterion.name}`;
-        titleEl.innerHTML = `<span>⚖</span> <span>${escapeHtml(titleText)}</span>`;
+        titleEl.innerHTML = `<img src="../assets/icons/grade-sheet.svg" class="btn-icon" alt="" /> <span>${escapeHtml(titleText)}</span>`;
 
         const subEl = document.createElement("div");
         subEl.className = "smod-crit-popover-sub";
@@ -621,7 +621,7 @@
           const cohortBadge = document.createElement("div");
           cohortBadge.className = "smod-popover-cohort-badge";
           const syncLabel = (typeof tFmt === 'function' ? tFmt('gsCohortSyncWith', { class: decInfo.matchedClass }) : null) || `Cohort synced with ${decInfo.matchedClass}`;
-          cohortBadge.textContent = `🔗 ${syncLabel}`;
+          cohortBadge.innerHTML = `<img src="../assets/icons/links.svg" class="btn-icon" alt="" /> <span>${escapeHtml(syncLabel)}</span>`;
           cohortBadge.title = t('gsCohortSyncDesc', 'Decisions automatically synchronized across parallel classes within 10 days');
           titleWrap.appendChild(cohortBadge);
         }
@@ -629,7 +629,7 @@
         const closeBtn = document.createElement("button");
         closeBtn.type = "button";
         closeBtn.className = "smod-crit-popover-close";
-        closeBtn.textContent = "✕";
+        closeBtn.innerHTML = `<img src="../assets/icons/close.svg" class="btn-icon" alt="" />`;
         closeBtn.onclick = (e) => {
           if (e) {
             e.preventDefault();
@@ -711,7 +711,7 @@
           const upBtn = document.createElement("button");
           upBtn.type = "button";
           upBtn.className = "smod-decision-btn";
-          upBtn.textContent = "▲";
+          upBtn.innerHTML = `<img src="../assets/icons/arrow-up.svg" class="btn-icon" alt="" />`;
           upBtn.title = "Move Up";
           upBtn.disabled = (idx === 0);
           upBtn.onclick = (e) => {
@@ -737,7 +737,7 @@
           const downBtn = document.createElement("button");
           downBtn.type = "button";
           downBtn.className = "smod-decision-btn";
-          downBtn.textContent = "▼";
+          downBtn.innerHTML = `<img src="../assets/icons/arrow-down.svg" class="btn-icon" alt="" />`;
           downBtn.title = "Move Down";
           downBtn.disabled = (idx === rules.length - 1);
           downBtn.onclick = (e) => {
@@ -763,7 +763,7 @@
           const insertBtn = document.createElement("button");
           insertBtn.type = "button";
           insertBtn.className = "smod-decision-btn smod-decision-btn-comment";
-          insertBtn.textContent = t('gsBtnInsertComment', '➔ Comment');
+          insertBtn.innerHTML = `<img src="../assets/icons/arrow-right.svg" class="btn-icon" alt="" /> <span>${escapeHtml(t('gsBtnInsertComment', 'Comment'))}</span>`;
           insertBtn.title = t('gsBtnInsertCommentTitle', "Insert this decision into the student's comment");
           insertBtn.onclick = (e) => {
             if (e) {
@@ -785,7 +785,7 @@
           const delBtn = document.createElement("button");
           delBtn.type = "button";
           delBtn.className = "smod-decision-btn smod-decision-btn-del";
-          delBtn.textContent = "✕";
+          delBtn.innerHTML = `<img src="../assets/icons/close.svg" class="btn-icon" alt="" />`;
           delBtn.title = "Delete";
           delBtn.onclick = (e) => {
             if (e) {
@@ -1781,7 +1781,7 @@
                 <img src="../assets/icons/speech-bubbles.svg" style="width:20px;height:20px;" alt="" />
                 <span id="gs-add-chip-title">${t('gsAddChipModalTitle', 'Add Observation Chip')}</span>
               </div>
-              <button type="button" id="gs-add-chip-close-btn" class="btn btn-sm" style="padding:2px 6px;line-height:1;border:2px solid #000;box-shadow:2px 2px 0px #000;">✕</button>
+              <button type="button" id="gs-add-chip-close-btn" class="btn btn-sm" style="padding:2px 6px;line-height:1;border:2px solid #000;box-shadow:2px 2px 0px #000;"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /></button>
             </div>
             <div style="font-size:0.8rem;font-weight:700;color:var(--muted,#555);display:flex;align-items:center;gap:6px;">
               <span>${t('gsAddChipTargetBank', 'Active Bank:')}</span>

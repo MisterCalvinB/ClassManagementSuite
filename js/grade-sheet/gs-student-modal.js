@@ -809,7 +809,7 @@
                 <img src="../assets/icons/speech-bubbles.svg" style="width:18px;height:18px;" alt="" />
                 <span>${t('gsPopupNoteTitle', 'Add Observation Note')}</span>
               </div>
-              <button type="button" id="gs-quick-chip-close" class="btn btn-xs gs-quick-add-chip-close">✕</button>
+              <button type="button" id="gs-quick-chip-close" class="btn btn-xs gs-quick-add-chip-close"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /></button>
             </div>
             <div class="gs-quick-add-chip-meta">
               <span class="gs-quick-add-chip-sec-badge" style="border-left: 3px solid ${effectiveColor};">
@@ -2490,6 +2490,10 @@
 
       // Write grade
       const sourceArray = sem === "sem1" ? student.sem1Tests : student.sem2Tests;
+      if (!_studentModalDraft._historyPushed && window.GsHistory && typeof window.GsHistory.pushStudent === 'function') {
+        _studentModalDraft._historyPushed = true;
+        window.GsHistory.pushStudent(classObj, sem, testIndex, student, (student.firstName || '') + ' ' + (student.lastName || ''));
+      }
       const gradeEl = document.querySelector("#student-modal-body .smod-grade-input");
       if (!student.gradeOverrides) student.gradeOverrides = { sem1: Array(TEST_COUNT_PER_SEM).fill(false), sem2: Array(TEST_COUNT_PER_SEM).fill(false) };
       if (!Array.isArray(student.gradeOverrides[sem])) student.gradeOverrides[sem] = Array(TEST_COUNT_PER_SEM).fill(false);

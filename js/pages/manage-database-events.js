@@ -17,7 +17,7 @@
     (function () {
       var el = document.querySelector('[data-mdbev-2]');
       if (!el) return;
-      var handler = function (event) { ShortcutsModal.open({title:t('skmTitle'),rows:[{keys:['Ctrl','A'],alt:['Cmd','A'],desc:t('mdbBtnSelectAll')}],noShortcutsText:t('skmNone')}) };
+      var handler = function (event) { ShortcutsModal.open({title:t('skmTitle'),rows:[{keys:['Ctrl','A'],alt:['Cmd','A'],desc:t('mdbBtnSelectAll')},{keys:['Delete'],desc:t('mdbBtnDelSelected')}],noShortcutsText:t('skmNone')}) };
       el.addEventListener('click', handler);
     })();
     (function () {

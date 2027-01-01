@@ -406,5 +406,11 @@
   "tutAisPromptTitle": "Composizione e prompt di sistema",
   "tutAisPromptText": "Scrivi il prompt, regola lunghezza o variazione e personalizza le istruzioni globali o per singolo strumento.",
   "tutAisAnswerTitle": "Azioni tra strumenti",
-  "tutAisAnswerText": "Copia la risposta, inviala alla Lavagna come nota adesiva, inseriscila nell'Editor di documenti o esportala."
+  "tutAisAnswerText": "Copia la risposta, inviala alla Lavagna come nota adesiva, inseriscila nell'Editor di documenti o esportala.",
+  "tutDe7Title": "Struttura e indice",
+  "tutDe7Text": "Apri la barra laterale Struttura per passare tra i titoli o inserire un indice automatico.",
+  "tutDe8Title": "Cerca e sostituisci",
+  "tutDe8Text": "Cerca e sostituisci nel documento, CSS e script con supporto Regex e guida interattiva.",
+  "tutDe9Title": "Barra di stato in tempo reale",
+  "tutDe9Text": "Controlla parole, caratteri, tempo di lettura, pagine e posizione del cursore in tempo reale."
 });

@@ -15672,7 +15672,11 @@ Rules:
     // START
     // ─────────────────────────────────────────────────────────────────────
     document.addEventListener('keydown', e => {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && String(e.key || '').toLowerCase() === 'a') {
+      const keyLower = String(e.key || '').toLowerCase();
+      const isCtrlA = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && keyLower === 'a';
+      const isDel = e.key === 'Delete' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
+
+      if (isCtrlA || isDel) {
         const tgt = e.target;
         const tag = tgt && tgt.tagName ? tgt.tagName.toUpperCase() : '';
         const inputType = tag === 'INPUT' ? String(tgt.type || 'text').toLowerCase() : '';
@@ -15685,10 +15689,17 @@ Rules:
         );
         const typeContent = $('type-content');
         const inDatabase = Boolean(S.typeKey && typeContent && !typeContent.classList.contains('hidden') && isBatchSupported());
-        if (!isTextInput && !hasOpenModal && inDatabase && getDisplayRecords().length > 0) {
-          e.preventDefault();
-          batchSelectAll();
-          return;
+        if (!isTextInput && !hasOpenModal && inDatabase) {
+          if (isCtrlA && getDisplayRecords().length > 0) {
+            e.preventDefault();
+            batchSelectAll();
+            return;
+          }
+          if (isDel && S.batchSel.size > 0) {
+            e.preventDefault();
+            deleteSelectedBatch();
+            return;
+          }
         }
       }
 

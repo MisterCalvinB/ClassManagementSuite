@@ -406,5 +406,11 @@
   "tutAisPromptTitle": "Prompt & System-Prompt",
   "tutAisPromptText": "Schreiben Sie Ihren Prompt, wählen Sie Länge oder Variation und passen Sie globale oder werkzeugspezifische Anweisungen an.",
   "tutAisAnswerTitle": "Werkzeugübergreifende Aktionen",
-  "tutAisAnswerText": "Antwort kopieren, als Haftnotiz an das Board senden, in den Dokument-Editor einfügen oder exportieren."
+  "tutAisAnswerText": "Antwort kopieren, als Haftnotiz an das Board senden, in den Dokument-Editor einfügen oder exportieren.",
+  "tutDe7Title": "Gliederung & Inhalt",
+  "tutDe7Text": "Öffnen Sie die anklickbare Gliederung, um zwischen Überschriften zu springen oder ein Inhaltsverzeichnis einzufügen.",
+  "tutDe8Title": "Suchen & Ersetzen",
+  "tutDe8Text": "Suchen und ersetzen Sie in Dokument, CSS und Skripten mit Regex-Unterstützung und interaktivem Helfer.",
+  "tutDe9Title": "Live-Statusleiste",
+  "tutDe9Text": "Verfolgen Sie Wortanzahl, Zeichen, Lesezeit, Seiten und Cursor-Position in Echtzeit."
 });

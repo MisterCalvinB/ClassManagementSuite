@@ -1273,7 +1273,7 @@
       // 1. By Section (Top 5 each)
       if (viewMode === 'sections' || viewMode === 'both') {
         if (viewMode === 'both') {
-          html += `<div class="gs-top-chips-section-heading"><span>📂</span> <span>${typeof t === 'function' ? (t('gsTopChipsBySectionTitle') || 'Top 5 Observation Chips by Section') : 'Top 5 Observation Chips by Section'}</span></div>`;
+          html += `<div class="gs-top-chips-section-heading"><img src="../assets/icons/folder.svg" class="btn-icon" alt="" /> <span>${typeof t === 'function' ? (t('gsTopChipsBySectionTitle') || 'Top 5 Observation Chips by Section') : 'Top 5 Observation Chips by Section'}</span></div>`;
         }
         if (sections.length === 0) {
           html += `<div class="gs-top-chips-empty">${typeof t === 'function' ? (t('gsTopChipsSectionEmpty') || 'No observation chips recorded in this section') : 'No observation chips recorded in this section'}</div>`;
@@ -1295,7 +1295,7 @@
       // 2. Overall Top 10
       if (viewMode === 'overall' || viewMode === 'both') {
         if (viewMode === 'both') {
-          html += `<div class="gs-top-chips-section-heading"><span>🏆</span> <span>${typeof t === 'function' ? (t('gsTopChipsOverallTitle') || 'Top 10 Overall Observation Chips') : 'Top 10 Overall Observation Chips'}</span></div>`;
+          html += `<div class="gs-top-chips-section-heading"><img src="../assets/icons/award.svg" class="btn-icon" alt="" /> <span>${typeof t === 'function' ? (t('gsTopChipsOverallTitle') || 'Top 10 Overall Observation Chips') : 'Top 10 Overall Observation Chips'}</span></div>`;
         }
         html += renderChipsTableHtml(topChips, isCohort, totalStudents, selectedClasses);
       }

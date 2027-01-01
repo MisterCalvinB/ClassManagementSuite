@@ -44,6 +44,7 @@
   let _rows = []; // [{ word, lower, count, status: 'new'|'missing'|'ok', translation, selected, entryIndex }]
   let _filter = 'untranslated'; // 'all' | 'new' | 'missing' | 'untranslated'
   let _search = '';
+  let _source = 'scan'; // 'scan' | 'tagged'
   let _abortCtrl = null;
   let _busy = false;
 
@@ -173,6 +174,62 @@
     return list;
   }
 
+  function _buildTaggedCandidates() {
+    const gloss = global.DeWordGloss;
+    if (!gloss || typeof gloss.getTaggedQueue !== 'function') return [];
+    const queue = gloss.getTaggedQueue();
+    if (!queue.length) return [];
+    const cfg = gloss.getConfig();
+    const entries = gloss.getLoadedEntries();
+    const srcField = cfg.sourceField || 'word';
+    const tgtField = cfg.targetField || 'french';
+
+    const dbMap = new Map();
+    entries.forEach((e, idx) => {
+      if (!e || typeof e !== 'object') return;
+      const w = (gloss.fieldValue(e, srcField) || gloss.fieldValue(e, 'word')).toLowerCase();
+      if (w && !dbMap.has(w)) {
+        dbMap.set(w, { entry: e, idx, trans: gloss.fieldValue(e, tgtField) });
+      }
+      if (Array.isArray(e.otherForms)) {
+        e.otherForms.forEach(f => {
+          const fl = String(f || '').trim().toLowerCase();
+          if (fl && !dbMap.has(fl)) {
+            dbMap.set(fl, { entry: e, idx, trans: gloss.fieldValue(e, tgtField) });
+          }
+        });
+      }
+    });
+
+    return queue.map(item => {
+      const hit = dbMap.get(item.lower);
+      let status = 'new';
+      let translation = '';
+      let entryIndex = -1;
+      if (hit) {
+        entryIndex = hit.idx;
+        if (hit.trans) {
+          status = 'ok';
+          translation = hit.trans;
+        } else {
+          status = 'missing';
+        }
+      }
+      if (cfg.overrides && cfg.overrides[item.lower]) {
+        translation = cfg.overrides[item.lower];
+      }
+      return {
+        word: item.word,
+        lower: item.lower,
+        count: item.count || 1,
+        status,
+        translation,
+        selected: true,
+        entryIndex
+      };
+    });
+  }
+
   function _setProgress(pct, label) {
     if (!_backdrop) return;
     const fill = _getEl('de-gloss-modal-progress-fill');
@@ -239,11 +296,28 @@
       const tgtLang = FIELD_TO_LANG[cfg.targetField] || 'fr';
       const srcLang = FIELD_TO_LANG[cfg.sourceField] || 'auto';
 
-      // Attempt Electron dictionary IPC if available
+      // Search active wordbank + all other databases + local dictionary worker
       for (let i = 0; i < targets.length; i++) {
         const row = targets[i];
         let found = '';
-        if (global.electronApi && typeof global.electronApi.dictionarySearch === 'function') {
+
+        // 1. Check active linked wordbank exact match
+        const entries = global.DeWordGloss.getLoadedEntries();
+        const hit = entries.find(e => e && String(e.word || '').trim().toLowerCase() === row.lower);
+        if (hit) found = global.DeWordGloss.fieldValue(hit, cfg.targetField);
+
+        // 2. Reuse cross-database + worker-thread dictionary lookup
+        if (!found && typeof global.DeWordGloss.searchAllDatabasesForWord === 'function') {
+          try {
+            const matches = await global.DeWordGloss.searchAllDatabasesForWord(row.lower, row.word);
+            if (Array.isArray(matches) && matches[0] && matches[0].translation) {
+              found = String(matches[0].translation).trim().slice(0, 80);
+            }
+          } catch (_) {}
+        }
+
+        // 3. Direct dictionary IPC fallback
+        if (!found && global.electronApi && typeof global.electronApi.dictionarySearch === 'function') {
           try {
             const res = await global.electronApi.dictionarySearch({ q: row.word, scope: 'word', limit: 3 });
             if (res && res.ok && Array.isArray(res.results) && res.results[0] && res.results[0].definition) {
@@ -251,12 +325,7 @@
             }
           } catch (_) {}
         }
-        // Fallback: check existing wordbank cache across exact lower match
-        if (!found) {
-          const entries = global.DeWordGloss.getLoadedEntries();
-          const hit = entries.find(e => e && String(e.word || '').trim().toLowerCase() === row.lower);
-          if (hit) found = global.DeWordGloss.fieldValue(hit, cfg.targetField);
-        }
+
         if (found) {
           row.translation = found;
           filled++;
@@ -437,6 +506,9 @@
       return;
     }
 
+    if (_source === 'tagged' && typeof gloss.clearTaggedQueue === 'function') {
+      gloss.clearTaggedQueue();
+    }
     gloss.enableAndRender();
     close();
     if (typeof global.showToast === 'function') {
@@ -452,7 +524,7 @@
     bd.innerHTML =
       '<div class="de-gloss-modal" role="dialog" aria-modal="true">' +
         '<div class="de-gloss-modal-head">' +
-          '<span>' + _esc(_t('deGlossModalTitle', 'Identify & Autofill Word Translations')) + '</span>' +
+          '<span id="de-gloss-modal-title">' + _esc(_t('deGlossModalTitle', 'Identify & Autofill Word Translations')) + '</span>' +
           '<button type="button" class="de-gloss-close-btn" id="de-gloss-modal-close" aria-label="Close"><img src="../assets/icons/close.svg" alt="" /></button>' +
         '</div>' +
         '<div class="de-gloss-modal-toolbar">' +
@@ -567,25 +639,43 @@
     return bd;
   }
 
-  async function open() {
+  async function open(options) {
     if (!global.DeWordGloss || !global.DeWordGloss.isFeatureEnabled()) return;
+    const opts = options && typeof options === 'object' ? options : {};
+    _source = opts.source === 'tagged' ? 'tagged' : 'scan';
+
     const bd = _ensureModal();
     await global.DeWordGloss.refreshLinkedWordbanks();
-    _rows = _buildCandidates();
-    _filter = 'untranslated';
+
+    _rows = _source === 'tagged' ? _buildTaggedCandidates() : _buildCandidates();
+    _filter = _source === 'tagged' ? 'all' : 'untranslated';
     _search = '';
+
+    const titleEl = _getEl('de-gloss-modal-title');
+    if (titleEl) {
+      titleEl.textContent = _source === 'tagged'
+        ? _t('deGlossModalTaggedTitle', 'Autofill Tagged Words')
+        : _t('deGlossModalTitle', 'Identify & Autofill Word Translations');
+    }
+
     const filterEl = _getEl('de-gloss-modal-filter');
     const searchEl = _getEl('de-gloss-modal-search');
     const aiBtnEl = _getEl('de-gloss-modal-ai-btn');
     if (filterEl) filterEl.value = _filter;
     if (searchEl) searchEl.value = '';
     if (aiBtnEl) aiBtnEl.style.display = _aiEnabled() ? 'inline-flex' : 'none';
-    _setProgress(0, _rows.length + ' candidate words');
+    _setProgress(0, _rows.length + (_source === 'tagged' ? ' tagged words' : ' candidate words'));
     _renderTable();
     bd.hidden = false;
     if (global.SidePanelController && typeof global.SidePanelController.isDetached === 'function' &&
         global.SidePanelController.isDetached(SP_APP_ID + ':' + SP_PANEL_ID)) {
       global.SidePanelController.detach(SP_APP_ID, SP_PANEL_ID);
+    }
+
+    if (opts.autoAction === 'dict') {
+      _autofillWithDictionary();
+    } else if (opts.autoAction === 'ai') {
+      _autofillWithAi();
     }
   }
 

@@ -406,5 +406,11 @@
   "tutAisPromptTitle": "Rédaction et prompt système",
   "tutAisPromptText": "Rédigez votre prompt, ajustez la longueur ou la variation et personnalisez les instructions globales ou par outil.",
   "tutAisAnswerTitle": "Actions inter-outils",
-  "tutAisAnswerText": "Copiez la réponse, envoyez-la au Tableau en note adhésive, insérez-la dans l'Éditeur de documents ou exportez-la."
+  "tutAisAnswerText": "Copiez la réponse, envoyez-la au Tableau en note adhésive, insérez-la dans l'Éditeur de documents ou exportez-la.",
+  "tutDe7Title": "Plan et table des matières",
+  "tutDe7Text": "Ouvrez le panneau Plan cliquable pour naviguer entre les titres ou insérer une table des matières automatique.",
+  "tutDe8Title": "Rechercher et remplacer",
+  "tutDe8Text": "Recherchez et remplacez dans le document, le CSS et les scripts avec prise en charge Regex et assistant interactif.",
+  "tutDe9Title": "Barre d'état en direct",
+  "tutDe9Text": "Suivez en temps réel le nombre de mots, de caractères, le temps de lecture, les pages et la position du curseur."
 });

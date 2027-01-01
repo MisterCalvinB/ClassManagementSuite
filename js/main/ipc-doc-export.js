@@ -943,6 +943,53 @@ function registerDocExportIpc(ctx) {
     }
   });
 
+  ipcMain.handle('app:export-epub', async (event, request = {}) => {
+    try {
+      const { htmlToEpubBuffer } = require('./epub-converter.js');
+      const buffer = await htmlToEpubBuffer(request);
+      const rawName = (typeof request.filename === 'string' && request.filename.trim())
+        ? request.filename.trim()
+        : ((typeof request.title === 'string' && request.title.trim())
+          ? request.title.trim()
+          : ((typeof request.defaultName === 'string' && request.defaultName.trim()) ? request.defaultName.trim() : 'document'));
+      const baseName = rawName.replace(/\.(md|html|htm|typ|epub)$/i, '').replace(/[<>:"/\\|?*]+/g, '_').trim() || 'document';
+      let finalPath = request.targetPath || null;
+      if (!finalPath && request.target && request.relativePath) {
+        finalPath = _resolveSafeTargetPath(request.target, request.relativePath);
+        if (!finalPath) return { ok: false, error: 'Invalid target or path.' };
+      }
+      if (!finalPath) {
+        const saveTargets = getSaveTargets();
+        if (request.target && saveTargets[request.target]) {
+          const targetDir = saveTargets[request.target];
+          await fs.mkdir(targetDir, { recursive: true });
+          finalPath = path.join(targetDir, baseName + '.epub');
+        } else {
+          const { canceled, filePath } = await dialog.showSaveDialog({
+            title: 'Save as EPUB eBook',
+            defaultPath: path.join(app.getPath('downloads'), baseName + '.epub'),
+            filters: [{ name: 'EPUB eBook', extensions: ['epub'] }]
+          });
+          if (canceled || !filePath) return { ok: false, canceled: true };
+          finalPath = filePath;
+        }
+      }
+      await fs.mkdir(path.dirname(finalPath), { recursive: true });
+      const tmpPath = finalPath + '.cmt-tmp';
+      await fs.writeFile(tmpPath, buffer);
+      try {
+        await fs.rename(tmpPath, finalPath);
+      } catch (renameErr) {
+        try { await fs.unlink(tmpPath); } catch (_) {}
+        throw renameErr;
+      }
+      return { ok: true, path: finalPath, name: path.basename(finalPath) };
+    } catch (err) {
+      console.error('export-epub failed', err);
+      return { ok: false, error: String(err && err.message ? err.message : err) };
+    }
+  });
+
   ipcMain.handle('app:read-odt', async (event, request = {}) => {
     try {
       let filePath = request.absPath || null;

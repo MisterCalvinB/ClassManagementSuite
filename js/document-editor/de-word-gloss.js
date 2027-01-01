@@ -65,6 +65,7 @@
       sourceField: 'word',
       targetField: 'french',
       occurrenceMode: 'first-doc',
+      displayMode: 'interlinear',
       style: Object.assign({ preset: 'subtle' }, STYLE_PRESETS.subtle),
       hiddenWords: [],
       overrides: {}
@@ -81,7 +82,8 @@
   let _indexCache = null; // { single: Map, multi: Array<{tokens, canonical, translation, entry}>, maxLen }
   let _panelWired = false;
   let _popoverEl = null;
-  let _tagMode = false;
+  let _interactionMode = 'none'; // 'none' | 'batch' | 'individual'
+  let _taggedQueue = new Map(); // lower -> { word, lower, count, context }
   let _tagBannerEl = null;
   let _renderRaf = 0;
 
@@ -130,6 +132,9 @@
     if (allowedFields.includes(raw.targetField)) base.targetField = raw.targetField;
     if (['first-doc', 'first-para', 'all'].includes(raw.occurrenceMode)) {
       base.occurrenceMode = raw.occurrenceMode;
+    }
+    if (raw.displayMode === 'footnotes' || raw.displayMode === 'interlinear') {
+      base.displayMode = raw.displayMode;
     }
     if (raw.style && typeof raw.style === 'object') {
       const s = raw.style;
@@ -588,7 +593,15 @@
   }
 
   function buildExportCss(cfg) {
-    const s = (cfg && cfg.style) ? cfg.style : _config.style;
+    const c = cfg || _config;
+    if (c && c.displayMode === 'footnotes') {
+      return [
+        '.cmt-gloss-word { font: inherit; color: inherit; }',
+        '.de-fn-gloss-ref a { color: #2c5282; }',
+        '.de-fn-list li[data-fn-source="gloss"] .de-fn-gloss-term { font-weight: 700; }'
+      ].join('\n');
+    }
+    const s = c.style ? c.style : _config.style;
     return [
       '.cmt-gloss-active { line-height: ' + s.lineHeight + '; }',
       '.cmt-gloss-ruby { ruby-position: over; ruby-align: center; line-height: 1; }',
@@ -612,7 +625,17 @@
     let el = node.parentElement;
     while (el) {
       if (SKIP_TAGS.has(el.tagName)) return true;
-      if (el.classList && (el.classList.contains('katex') || el.classList.contains('de-gloss-skip'))) return true;
+      if (el.classList && (
+        el.classList.contains('katex') ||
+        el.classList.contains('de-gloss-skip') ||
+        el.classList.contains('cmt-gloss-word') ||
+        el.classList.contains('cmt-gloss-ruby') ||
+        el.classList.contains('cmt-gloss-queued') ||
+        el.classList.contains('de-footnotes') ||
+        el.classList.contains('doc-page-footnotes') ||
+        el.classList.contains('de-fn-ref') ||
+        el.classList.contains('de-fn-backref')
+      )) return true;
       el = el.parentElement;
     }
     return false;
@@ -658,6 +681,12 @@
     const seenDoc = new Set();
     const seenByBlock = new WeakMap();
     const occMode = _config.occurrenceMode;
+    const isFootnotesMode = _config.displayMode === 'footnotes';
+    const glossFnIdByWord = new Map();
+    const glossFnNumByWord = new Map();
+    const glossFnOccByWord = new Map();
+    const glossFnEntries = [];
+    let glossFnSeq = 0;
     let annotatedCount = 0;
 
     for (let n = 0; n < textNodes.length; n++) {
@@ -730,18 +759,59 @@
         if (hit.start > cursor) {
           frag.appendChild(document.createTextNode(text.slice(cursor, hit.start)));
         }
-        const ruby = document.createElement('ruby');
-        ruby.className = 'cmt-gloss-ruby' + (hit.overridden ? ' cmt-gloss-overridden' : '');
-        ruby.setAttribute('data-gloss-word', hit.canonical);
-        const rb = document.createElement('rb');
-        rb.className = 'cmt-gloss-rb';
-        rb.textContent = text.slice(hit.start, hit.end);
-        const rt = document.createElement('rt');
-        rt.className = 'cmt-gloss-rt';
-        rt.textContent = hit.translation;
-        ruby.appendChild(rb);
-        ruby.appendChild(rt);
-        frag.appendChild(ruby);
+        const wordText = text.slice(hit.start, hit.end);
+        if (isFootnotesMode) {
+          let fnId = glossFnIdByWord.get(hit.canonical);
+          let fnNum = glossFnNumByWord.get(hit.canonical);
+          if (!fnId) {
+            glossFnSeq++;
+            fnId = 'wg-' + glossFnSeq;
+            fnNum = glossFnSeq;
+            glossFnIdByWord.set(hit.canonical, fnId);
+            glossFnNumByWord.set(hit.canonical, fnNum);
+            glossFnEntries.push({
+              id: fnId,
+              source: 'gloss',
+              glossWord: hit.canonical,
+              html: '<span class="de-fn-gloss-term">' + _esc(wordText) + '</span>: ' + _esc(hit.translation)
+            });
+          }
+          const occ = (glossFnOccByWord.get(hit.canonical) || 0) + 1;
+          glossFnOccByWord.set(hit.canonical, occ);
+          const refDomId = occ === 1 ? 'fnref-' + fnId : 'fnref-' + fnId + '-' + occ;
+
+          const wordSpan = document.createElement('span');
+          wordSpan.className = 'cmt-gloss-word' + (hit.overridden ? ' cmt-gloss-overridden' : '');
+          wordSpan.setAttribute('data-gloss-word', hit.canonical);
+          wordSpan.textContent = wordText;
+          frag.appendChild(wordSpan);
+
+          const sup = document.createElement('sup');
+          sup.className = 'de-fn-ref de-fn-gloss-ref';
+          sup.setAttribute('data-fn-id', fnId);
+          sup.setAttribute('data-fn-source', 'gloss');
+          sup.setAttribute('data-gloss-word', hit.canonical);
+          const a = document.createElement('a');
+          a.id = refDomId;
+          a.href = '#fn-' + fnId;
+          a.setAttribute('role', 'doc-noteref');
+          a.textContent = String(fnNum);
+          sup.appendChild(a);
+          frag.appendChild(sup);
+        } else {
+          const ruby = document.createElement('ruby');
+          ruby.className = 'cmt-gloss-ruby' + (hit.overridden ? ' cmt-gloss-overridden' : '');
+          ruby.setAttribute('data-gloss-word', hit.canonical);
+          const rb = document.createElement('rb');
+          rb.className = 'cmt-gloss-rb';
+          rb.textContent = wordText;
+          const rt = document.createElement('rt');
+          rt.className = 'cmt-gloss-rt';
+          rt.textContent = hit.translation;
+          ruby.appendChild(rb);
+          ruby.appendChild(rt);
+          frag.appendChild(ruby);
+        }
         annotatedCount++;
         cursor = hit.end;
       }
@@ -751,6 +821,15 @@
       if (node.parentNode) {
         node.parentNode.replaceChild(frag, node);
       }
+    }
+
+    if (isFootnotesMode && glossFnEntries.length > 0 && global.DeFootnotes && typeof global.DeFootnotes.appendFootnoteEntries === 'function') {
+      rootEl.classList.remove('cmt-gloss-active');
+      global.DeFootnotes.appendFootnoteEntries(rootEl, glossFnEntries);
+    }
+
+    if (_taggedQueue.size > 0 && rootEl.id === 'preview-content') {
+      _reapplyQueuedHighlights(rootEl);
     }
 
     return annotatedCount;
@@ -768,43 +847,397 @@
     });
   }
 
-  // ── Tag Mode (Click word to add, click gloss to remove) ────────────
+  // ── Interaction Modes (Batch Tag List & Individual Tags Edit) ──────
   function _ensureTagBanner() {
     if (_tagBannerEl) return _tagBannerEl;
     const banner = document.createElement('div');
     banner.id = 'de-gloss-tag-banner';
     banner.hidden = true;
     banner.innerHTML =
-      '<img src="../assets/icons/bookmark.svg" alt="" />' +
-      '<span>' + _esc(_t('deGlossTagModeBanner', 'Tag Mode: Click a word to add, click a gloss to remove')) + '</span>' +
+      '<img id="de-gloss-tag-banner-icon" src="../assets/icons/bookmark.svg" alt="" />' +
+      '<span id="de-gloss-tag-banner-text"></span>' +
+      '<span class="de-gloss-banner-actions" id="de-gloss-tag-batch-actions">' +
+        '<button type="button" class="de-gloss-btn de-gloss-btn-sm" id="de-gloss-tag-fill-db">' +
+          '<img src="../assets/icons/dictionary.svg" alt="" />' +
+          '<span>' + _esc(_t('deGlossTagFillDb', 'Fill with DB')) + '</span>' +
+        '</button>' +
+        '<button type="button" class="de-gloss-btn de-gloss-btn-sm de-gloss-btn-accent" id="de-gloss-tag-fill-ai">' +
+          '<img src="../assets/icons/sparkles.svg" alt="" />' +
+          '<span>' + _esc(_t('deGlossTagFillAi', 'AI Autofill')) + '</span>' +
+        '</button>' +
+        '<button type="button" class="de-gloss-btn de-gloss-btn-sm de-gloss-btn-primary" id="de-gloss-tag-review">' +
+          '<span>' + _esc(_t('deGlossTagReview', 'Review')) + '</span>' +
+        '</button>' +
+        '<button type="button" class="de-gloss-btn de-gloss-btn-sm" id="de-gloss-tag-clear">' +
+          '<span>' + _esc(_t('deGlossTagClear', 'Clear')) + '</span>' +
+        '</button>' +
+      '</span>' +
       '<button type="button" class="de-gloss-btn de-gloss-btn-sm" id="de-gloss-tag-done">' + _esc(_t('deGlossTagModeDone', 'Done')) + '</button>';
     document.body.appendChild(banner);
     _tagBannerEl = banner;
-    banner.querySelector('#de-gloss-tag-done').addEventListener('click', () => setTagMode(false));
+
+    banner.querySelector('#de-gloss-tag-done').addEventListener('click', () => setInteractionMode('none'));
+    banner.querySelector('#de-gloss-tag-clear').addEventListener('click', () => {
+      clearTaggedQueue();
+    });
+    const openTaggedModal = (autoAction) => {
+      if (_taggedQueue.size === 0) {
+        if (typeof global.showToast === 'function') {
+          global.showToast(_t('deGlossTagQueueEmptyToast', 'Click at least one word to add it to the list first.'), true);
+        }
+        return;
+      }
+      if (global.DeWordGlossModal && typeof global.DeWordGlossModal.open === 'function') {
+        global.DeWordGlossModal.open({ source: 'tagged', autoAction: autoAction || null });
+      }
+    };
+    banner.querySelector('#de-gloss-tag-fill-db').addEventListener('click', () => openTaggedModal('dict'));
+    banner.querySelector('#de-gloss-tag-fill-ai').addEventListener('click', () => openTaggedModal('ai'));
+    banner.querySelector('#de-gloss-tag-review').addEventListener('click', () => openTaggedModal(null));
     return banner;
   }
 
-  function setTagMode(on) {
-    _tagMode = Boolean(on) && _isFeatureEnabled();
+  function _updateTagBanner() {
+    const banner = _ensureTagBanner();
+    const iconEl = banner.querySelector('#de-gloss-tag-banner-icon');
+    const textEl = banner.querySelector('#de-gloss-tag-banner-text');
+    const batchActions = banner.querySelector('#de-gloss-tag-batch-actions');
+    const fillDbBtn = banner.querySelector('#de-gloss-tag-fill-db');
+    const fillAiBtn = banner.querySelector('#de-gloss-tag-fill-ai');
+    const reviewBtn = banner.querySelector('#de-gloss-tag-review');
+    const clearBtn = banner.querySelector('#de-gloss-tag-clear');
+
+    if (_interactionMode === 'none') {
+      banner.hidden = true;
+      return;
+    }
+
+    banner.hidden = false;
+    banner.classList.toggle('is-individual', _interactionMode === 'individual');
+
+    if (_interactionMode === 'individual') {
+      if (iconEl) iconEl.src = '../assets/icons/edit.svg';
+      if (textEl) textEl.textContent = _t('deGlossIndividualBanner', 'Individual Tags Edit: Click a word to add, click a gloss to remove');
+      if (batchActions) batchActions.hidden = true;
+      return;
+    }
+
+    // Batch Tag Mode
+    const count = _taggedQueue.size;
+    if (iconEl) iconEl.src = '../assets/icons/bookmark.svg';
+    if (textEl) {
+      textEl.textContent = count > 0
+        ? _t('deGlossTagBatchBanner', 'Tag Mode: Click words to add ({n} tagged)').replace('{n}', String(count))
+        : _t('deGlossTagBatchEmpty', 'Tag Mode: Click words to add them to your list');
+    }
+    if (batchActions) batchActions.hidden = false;
+    if (fillDbBtn) fillDbBtn.disabled = count === 0;
+    if (fillAiBtn) {
+      fillAiBtn.style.display = _aiEnabled() ? 'inline-flex' : 'none';
+      fillAiBtn.disabled = count === 0;
+    }
+    if (reviewBtn) {
+      reviewBtn.disabled = count === 0;
+      const lbl = reviewBtn.querySelector('span');
+      if (lbl) lbl.textContent = _t('deGlossTagReview', 'Review') + (count > 0 ? ' (' + count + ')' : '');
+    }
+    if (clearBtn) clearBtn.disabled = count === 0;
+  }
+
+  function setInteractionMode(mode) {
+    const allowed = ['none', 'batch', 'individual'];
+    const next = (_isFeatureEnabled() && allowed.includes(mode)) ? mode : 'none';
+    _interactionMode = next;
     const previewEl = document.getElementById('preview-content');
     if (previewEl) {
-      previewEl.classList.toggle('cmt-gloss-tag-mode', _tagMode);
+      previewEl.classList.toggle('cmt-gloss-tag-mode', next === 'batch');
+      previewEl.classList.toggle('cmt-gloss-individual-mode', next === 'individual');
     }
-    const btn = document.getElementById('de-gloss-tag-mode-btn');
-    if (btn) btn.classList.toggle('active', _tagMode);
-    const banner = _ensureTagBanner();
-    banner.hidden = !_tagMode;
-    if (_tagMode && !_config.enabled) {
+    const batchBtn = document.getElementById('de-gloss-tag-mode-btn');
+    if (batchBtn) batchBtn.classList.toggle('active', next === 'batch');
+    const indBtn = document.getElementById('de-gloss-individual-edit-btn');
+    if (indBtn) indBtn.classList.toggle('active', next === 'individual');
+
+    _updateTagBanner();
+
+    if (next === 'individual' && !_config.enabled) {
       _config.enabled = true;
       _persistConfigToEditor();
       syncPanelControls();
       _schedulePreviewRender();
     }
-    if (!_tagMode) closePopover();
+    if (next !== 'individual') closePopover();
+  }
+
+  function setTagMode(on) {
+    setInteractionMode(on ? 'batch' : 'none');
   }
 
   function toggleTagMode() {
-    setTagMode(!_tagMode);
+    setInteractionMode(_interactionMode === 'batch' ? 'none' : 'batch');
+  }
+
+  function setIndividualEditMode(on) {
+    setInteractionMode(on ? 'individual' : 'none');
+  }
+
+  function toggleIndividualEditMode() {
+    setInteractionMode(_interactionMode === 'individual' ? 'none' : 'individual');
+  }
+
+  function _unwrapQueuedHighlights(previewEl, onlyLower) {
+    const root = previewEl || document.getElementById('preview-content');
+    if (!root) return;
+    const sel = onlyLower
+      ? '.cmt-gloss-queued[data-gloss-queued="' + onlyLower.replace(/"/g, '\\"') + '"]'
+      : '.cmt-gloss-queued';
+    root.querySelectorAll(sel).forEach(el => {
+      const parent = el.parentNode;
+      if (!parent) return;
+      parent.replaceChild(document.createTextNode(el.textContent || ''), el);
+      parent.normalize();
+    });
+  }
+
+  function _wrapQueuedNodeInPlace(tok) {
+    const node = tok.node;
+    if (!node || !node.parentNode) return;
+    const text = node.nodeValue || '';
+    const frag = document.createDocumentFragment();
+    if (tok.start > 0) frag.appendChild(document.createTextNode(text.slice(0, tok.start)));
+    const span = document.createElement('span');
+    span.className = 'cmt-gloss-queued';
+    span.setAttribute('data-gloss-queued', tok.lower);
+    span.textContent = text.slice(tok.start, tok.end);
+    frag.appendChild(span);
+    if (tok.end < text.length) frag.appendChild(document.createTextNode(text.slice(tok.end)));
+    node.parentNode.replaceChild(frag, node);
+  }
+
+  function _reapplyQueuedHighlights(rootEl) {
+    if (!rootEl || _taggedQueue.size === 0) return;
+
+    // Build single-word set and multi-word phrase list (sorted longest first)
+    const singleSet = new Set();
+    const multiList = [];
+    _taggedQueue.forEach((_, key) => {
+      const toks = _tokenize(key);
+      if (toks.length === 1) singleSet.add(toks[0].lower);
+      else if (toks.length > 1) multiList.push({ lower: key, tokens: toks.map(t => t.lower) });
+    });
+    multiList.sort((a, b) => b.tokens.length - a.tokens.length);
+
+    const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, null);
+    const textNodes = [];
+    let cur;
+    while ((cur = walker.nextNode())) {
+      if (!cur.nodeValue || !cur.nodeValue.trim()) continue;
+      if (_shouldSkipNode(cur)) continue;
+      textNodes.push(cur);
+    }
+    for (let n = 0; n < textNodes.length; n++) {
+      const node = textNodes[n];
+      const text = node.nodeValue;
+      const tokens = _tokenize(text);
+      if (!tokens.length) continue;
+
+      const hits = [];
+      let idx = 0;
+      while (idx < tokens.length) {
+        let matched = null;
+        let spanLen = 1;
+        if (multiList.length > 0) {
+          for (let m = 0; m < multiList.length; m++) {
+            const phrase = multiList[m];
+            if (idx + phrase.tokens.length > tokens.length) continue;
+            let ok = true;
+            for (let p = 0; p < phrase.tokens.length; p++) {
+              if (tokens[idx + p].lower !== phrase.tokens[p]) { ok = false; break; }
+            }
+            if (ok) {
+              matched = { start: tokens[idx].start, end: tokens[idx + phrase.tokens.length - 1].end, lower: phrase.lower };
+              spanLen = phrase.tokens.length;
+              break;
+            }
+          }
+        }
+        if (!matched && singleSet.has(tokens[idx].lower)) {
+          matched = { start: tokens[idx].start, end: tokens[idx].end, lower: tokens[idx].lower };
+        }
+        if (matched) hits.push(matched);
+        idx += spanLen;
+      }
+
+      if (!hits.length) continue;
+      const frag = document.createDocumentFragment();
+      let cursor = 0;
+      for (let i = 0; i < hits.length; i++) {
+        const h = hits[i];
+        if (h.start > cursor) frag.appendChild(document.createTextNode(text.slice(cursor, h.start)));
+        const span = document.createElement('span');
+        span.className = 'cmt-gloss-queued';
+        span.setAttribute('data-gloss-queued', h.lower);
+        span.textContent = text.slice(h.start, h.end);
+        frag.appendChild(span);
+        cursor = h.end;
+      }
+      if (cursor < text.length) frag.appendChild(document.createTextNode(text.slice(cursor)));
+      if (node.parentNode) node.parentNode.replaceChild(frag, node);
+    }
+  }
+
+  function _wrapRangeInQueuedSpans(range, lower, previewEl) {
+    if (!range || !lower || !previewEl) return;
+    // Fast path: single text node
+    if (range.startContainer === range.endContainer && range.startContainer.nodeType === Node.TEXT_NODE) {
+      const node = range.startContainer;
+      if (_shouldSkipNode(node)) return;
+      const slice = (node.nodeValue || '').slice(range.startOffset, range.endOffset);
+      const lead = slice.length - slice.replace(/^[^\p{L}\p{N}]+/u, '').length;
+      const trail = slice.length - slice.replace(/[^\p{L}\p{N}]+$/u, '').length;
+      const start = range.startOffset + lead;
+      const end = range.endOffset - trail;
+      if (end > start) {
+        _wrapQueuedNodeInPlace({ node, start, end, lower });
+      }
+      return;
+    }
+
+    // Multi-node path: collect intersecting text nodes first, then wrap slices
+    const walker = document.createTreeWalker(previewEl, NodeFilter.SHOW_TEXT, null);
+    const segments = [];
+    let cur;
+    while ((cur = walker.nextNode())) {
+      if (!cur.nodeValue || !cur.nodeValue.trim()) continue;
+      if (_shouldSkipNode(cur)) continue;
+      if (!range.intersectsNode(cur)) continue;
+      const start = cur === range.startContainer ? range.startOffset : 0;
+      const end = cur === range.endContainer ? range.endOffset : cur.nodeValue.length;
+      if (end > start) segments.push({ node: cur, start, end });
+    }
+    for (let i = 0; i < segments.length; i++) {
+      _wrapQueuedNodeInPlace({
+        node: segments[i].node,
+        start: segments[i].start,
+        end: segments[i].end,
+        lower
+      });
+    }
+  }
+
+  function _toggleQueuedSelectionInPlace(sel, previewEl) {
+    if (!sel || sel.isCollapsed || !sel.rangeCount || !previewEl) return false;
+    const range = sel.getRangeAt(0);
+    if (!previewEl.contains(range.commonAncestorContainer)) return false;
+    const raw = sel.toString().replace(/\s+/g, ' ').trim();
+    const clean = raw.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').trim();
+    if (!clean) return false;
+    const lower = clean.toLowerCase();
+
+    // Ignore selections overlapping already-glossed elements in Batch Tag Mode
+    const anc = range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
+      ? range.commonAncestorContainer
+      : range.commonAncestorContainer.parentElement;
+    if (anc && anc.closest && anc.closest('.cmt-gloss-ruby, .cmt-gloss-word, .de-fn-gloss-ref')) {
+      return true;
+    }
+
+    if (_taggedQueue.has(lower)) {
+      _taggedQueue.delete(lower);
+      _unwrapQueuedHighlights(previewEl, lower);
+    } else {
+      const ctxSource = anc ? (anc.textContent || '') : raw;
+      _taggedQueue.set(lower, {
+        word: clean,
+        lower,
+        count: 1,
+        context: ctxSource.replace(/\s+/g, ' ').trim().slice(0, 220)
+      });
+      _wrapRangeInQueuedSpans(range, lower, previewEl);
+    }
+    try { sel.removeAllRanges(); } catch (_) {}
+    _updateTagBanner();
+    return true;
+  }
+
+  function _toggleQueuedWordInPlace(tok) {
+    if (!tok || !tok.lower) return;
+    const previewEl = document.getElementById('preview-content');
+    if (_taggedQueue.has(tok.lower)) {
+      _taggedQueue.delete(tok.lower);
+      _unwrapQueuedHighlights(previewEl, tok.lower);
+    } else {
+      const context = (tok.node && tok.node.nodeValue) ? tok.node.nodeValue.trim().slice(0, 220) : '';
+      _taggedQueue.set(tok.lower, {
+        word: tok.word,
+        lower: tok.lower,
+        count: 1,
+        context
+      });
+      _wrapQueuedNodeInPlace(tok);
+    }
+    _updateTagBanner();
+  }
+
+  function getTaggedQueue() {
+    return Array.from(_taggedQueue.values()).map(item => Object.assign({}, item));
+  }
+
+  function removeFromTaggedQueue(lower) {
+    const key = String(lower || '').trim().toLowerCase();
+    if (!key || !_taggedQueue.has(key)) return;
+    _taggedQueue.delete(key);
+    _unwrapQueuedHighlights(null, key);
+    if (_interactionMode !== 'none') _updateTagBanner();
+  }
+
+  function clearTaggedQueue() {
+    if (_taggedQueue.size === 0) return;
+    _taggedQueue.clear();
+    _unwrapQueuedHighlights(null, '');
+    if (_interactionMode !== 'none') _updateTagBanner();
+  }
+
+  function toggleWordInQueue(rawWord, context) {
+    if (!_isFeatureEnabled()) return { ok: false, added: false };
+    const clean = String(rawWord || '').trim().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+    const lower = clean.toLowerCase();
+    if (!lower) {
+      if (typeof global.showToast === 'function') {
+        global.showToast(_t('deGlossQuickTagEmptyToast', 'Place cursor on or select a word to tag.'), true);
+      }
+      return { ok: false, added: false };
+    }
+    const previewEl = document.getElementById('preview-content');
+    let added = false;
+    if (_taggedQueue.has(lower)) {
+      _taggedQueue.delete(lower);
+      _unwrapQueuedHighlights(previewEl, lower);
+      if (typeof global.showToast === 'function') {
+        global.showToast(_t('deGlossQuickTagRemovedToast', 'Removed "{w}" from tag list ({n} tagged).')
+          .replace('{w}', clean).replace('{n}', String(_taggedQueue.size)));
+      }
+    } else {
+      _taggedQueue.set(lower, {
+        word: clean,
+        lower,
+        count: 1,
+        context: String(context || '').trim().slice(0, 220)
+      });
+      added = true;
+      if (_interactionMode === 'none') {
+        setInteractionMode('batch');
+      }
+      if (previewEl) {
+        _reapplyQueuedHighlights(previewEl);
+      }
+      if (typeof global.showToast === 'function') {
+        global.showToast(_t('deGlossQuickTagAddedToast', 'Added "{w}" to tag list ({n} tagged).')
+          .replace('{w}', clean).replace('{n}', String(_taggedQueue.size)));
+      }
+    }
+    _updateTagBanner();
+    return { ok: true, added, word: clean, lower, count: _taggedQueue.size };
   }
 
   function _getClickedWordAtPoint(clientX, clientY, previewEl) {
@@ -861,31 +1294,46 @@
     return '';
   }
 
-  function _removeGlossInPlace(rubyEl, word) {
-    if (!rubyEl || !word) return;
+  function _removeGlossInPlace(glossEl, word) {
+    if (!glossEl || !word) return;
     if (!_config.hiddenWords.includes(word)) _config.hiddenWords.push(word);
     _indexCache = null;
 
-    // Smooth in-place unwrap of the clicked ruby element
-    const rb = rubyEl.querySelector('rb, .cmt-gloss-rb');
-    const baseText = rb ? rb.textContent : '';
-    if (rubyEl.parentNode) {
-      rubyEl.parentNode.replaceChild(document.createTextNode(baseText), rubyEl);
-    }
+    // Smooth in-place unwrap of the clicked ruby or footnote-mode word element
+    const unwrapOne = (el) => {
+      if (!el || !el.parentNode) return;
+      if (el.classList.contains('cmt-gloss-ruby')) {
+        const rb = el.querySelector('rb, .cmt-gloss-rb');
+        el.parentNode.replaceChild(document.createTextNode(rb ? rb.textContent : ''), el);
+      } else if (el.classList.contains('cmt-gloss-word')) {
+        const next = el.nextSibling;
+        if (next && next.nodeType === Node.ELEMENT_NODE && next.classList.contains('de-fn-gloss-ref') &&
+            String(next.getAttribute('data-gloss-word') || '').toLowerCase() === word) {
+          next.remove();
+        }
+        el.parentNode.replaceChild(document.createTextNode(el.textContent || ''), el);
+      } else if (el.classList.contains('de-fn-gloss-ref')) {
+        el.remove();
+      }
+    };
+
+    unwrapOne(glossEl);
 
     // If occurrenceMode is 'all', unwrap any sibling occurrences of the same word in place
     const previewEl = document.getElementById('preview-content');
     if (previewEl && _config.occurrenceMode === 'all') {
-      previewEl.querySelectorAll('.cmt-gloss-ruby').forEach(r => {
-        if (String(r.getAttribute('data-gloss-word') || '').toLowerCase() === word) {
-          const inner = r.querySelector('rb, .cmt-gloss-rb');
-          if (r.parentNode) r.parentNode.replaceChild(document.createTextNode(inner ? inner.textContent : ''), r);
+      previewEl.querySelectorAll('.cmt-gloss-ruby, .cmt-gloss-word, .de-fn-gloss-ref').forEach(el => {
+        if (String(el.getAttribute('data-gloss-word') || '').toLowerCase() === word) {
+          unwrapOne(el);
         }
       });
     }
 
     _persistConfigToEditor();
     syncPanelControls();
+    if (_config.displayMode === 'footnotes') {
+      _schedulePreviewRender();
+    }
     if (typeof global.showToast === 'function') {
       global.showToast(_t('deGlossTagRemovedToast', 'Removed translation for "{w}".').replace('{w}', word));
     }
@@ -1306,9 +1754,18 @@
     const srcSel = document.getElementById('de-gloss-source-field');
     const tgtSel = document.getElementById('de-gloss-target-field');
     const occSel = document.getElementById('de-gloss-occurrence');
+    const modeSel = document.getElementById('de-gloss-display-mode');
     if (srcSel) srcSel.value = _config.sourceField;
     if (tgtSel) tgtSel.value = _config.targetField;
     if (occSel) occSel.value = _config.occurrenceMode;
+    if (modeSel) modeSel.value = _config.displayMode || 'interlinear';
+
+    // Dim/disable interlinear-only sliders while in footnotes display mode
+    const isFnMode = _config.displayMode === 'footnotes';
+    ['de-gloss-font-size', 'de-gloss-line-height', 'de-gloss-offset'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.disabled = isFnMode;
+    });
 
     const s = _config.style;
     const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
@@ -1410,6 +1867,15 @@
     bindConfigSelect('de-gloss-source-field', 'sourceField', true);
     bindConfigSelect('de-gloss-target-field', 'targetField', true);
     bindConfigSelect('de-gloss-occurrence', 'occurrenceMode', false);
+    const displayModeSel = document.getElementById('de-gloss-display-mode');
+    if (displayModeSel) {
+      displayModeSel.addEventListener('change', () => {
+        _config.displayMode = displayModeSel.value === 'footnotes' ? 'footnotes' : 'interlinear';
+        _persistConfigToEditor();
+        syncPanelControls();
+        _schedulePreviewRender();
+      });
+    }
 
     // Live style controls (smooth 60fps CSS var mutation, persist on change)
     const bindStyleRange = (id, styleKey, valId, fmt) => {
@@ -1520,6 +1986,14 @@
       });
     }
 
+    const indEditBtn = document.getElementById('de-gloss-individual-edit-btn');
+    if (indEditBtn) {
+      indEditBtn.addEventListener('click', () => {
+        if (!_isFeatureEnabled()) return;
+        toggleIndividualEditMode();
+      });
+    }
+
     const identifyBtn = document.getElementById('de-gloss-identify-btn');
     if (identifyBtn) {
       identifyBtn.addEventListener('click', () => {
@@ -1529,18 +2003,43 @@
       });
     }
 
-    // Delegated click handler on preview words (Tag Mode add/remove or normal edit popover)
+    // Delegated click handler on preview words (Batch Tag, Individual Edit, or normal edit popover)
     const previewEl = document.getElementById('preview-content');
     if (previewEl) {
       previewEl.addEventListener('click', (e) => {
         if (!_isFeatureEnabled()) return;
-        const ruby = e.target && e.target.closest ? e.target.closest('.cmt-gloss-ruby') : null;
-        if (_tagMode) {
+        const queuedEl = e.target && e.target.closest ? e.target.closest('.cmt-gloss-queued') : null;
+        const glossEl = e.target && e.target.closest ? e.target.closest('.cmt-gloss-ruby, .cmt-gloss-word, .de-fn-gloss-ref') : null;
+
+        if (_interactionMode === 'batch') {
+          const sel = window.getSelection ? window.getSelection() : null;
+          if (sel && !sel.isCollapsed && _toggleQueuedSelectionInPlace(sel, previewEl)) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+          }
           e.preventDefault();
           e.stopPropagation();
-          if (ruby) {
-            const word = String(ruby.getAttribute('data-gloss-word') || '').trim().toLowerCase();
-            _removeGlossInPlace(ruby, word);
+          // Ignore already-glossed words in Batch Tag Mode
+          if (glossEl) return;
+          // Toggle off if clicking an already-queued word/phrase
+          if (queuedEl) {
+            const qWord = String(queuedEl.getAttribute('data-gloss-queued') || '').trim().toLowerCase();
+            removeFromTaggedQueue(qWord);
+            return;
+          }
+          const tok = _getClickedWordAtPoint(e.clientX, e.clientY, previewEl);
+          if (!tok) return;
+          _toggleQueuedWordInPlace(tok);
+          return;
+        }
+
+        if (_interactionMode === 'individual') {
+          e.preventDefault();
+          e.stopPropagation();
+          if (glossEl) {
+            const word = String(glossEl.getAttribute('data-gloss-word') || '').trim().toLowerCase();
+            _removeGlossInPlace(glossEl, word);
             return;
           }
           const tok = _getClickedWordAtPoint(e.clientX, e.clientY, previewEl);
@@ -1560,7 +2059,9 @@
           }
           return;
         }
+
         if (!isEnabledForCurrentDoc()) return;
+        const ruby = e.target && e.target.closest ? e.target.closest('.cmt-gloss-ruby') : null;
         if (!ruby) return;
         e.preventDefault();
         e.stopPropagation();
@@ -1569,8 +2070,8 @@
     }
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && _tagMode && (!_popoverEl || _popoverEl.hidden)) {
-        setTagMode(false);
+      if (e.key === 'Escape' && _interactionMode !== 'none' && (!_popoverEl || _popoverEl.hidden)) {
+        setInteractionMode('none');
       }
     });
 
@@ -1578,7 +2079,7 @@
       global.DevFeatures.onChange(() => {
         if (!_isFeatureEnabled()) {
           panel.hidden = true;
-          setTagMode(false);
+          setInteractionMode('none');
         }
         _schedulePreviewRender();
       });
@@ -1635,7 +2136,16 @@
     closePopover,
     setTagMode,
     toggleTagMode,
-    isTagMode: () => _tagMode,
+    setIndividualEditMode,
+    toggleIndividualEditMode,
+    setInteractionMode,
+    getInteractionMode: () => _interactionMode,
+    isTagMode: () => _interactionMode === 'batch',
+    getTaggedQueue,
+    removeFromTaggedQueue,
+    clearTaggedQueue,
+    toggleWordInQueue,
+    searchAllDatabasesForWord: _searchAllDatabasesForWord,
     syncPanelControls,
     wirePanel,
     togglePanel,

@@ -319,7 +319,12 @@
     }
 
     async function handleContextFile(file) {
-      if (!file || !global.AiStudioContext) return;
+      if (!file) return;
+      if (global.AiStudioMedia && (global.AiStudioMedia.isImageFile(file) || global.AiStudioMedia.isAudioFile(file))) {
+        await global.AiStudioMedia.attachFile(file);
+        return;
+      }
+      if (!global.AiStudioContext) return;
       var res = await global.AiStudioContext.extractTextFromFile(file);
       if (!res || !res.ok) {
         if (typeof global.showToast === 'function') {
@@ -327,6 +332,7 @@
         }
         return;
       }
+      if (res.handledAsMedia) return;
       if (typeof app.setContextFromSource === 'function') {
         app.setContextFromSource(res.text, res.name, res.truncated, res.maxChars);
       }
@@ -508,6 +514,30 @@
           }
           return;
         }
+        var editMsgBtn = e.target.closest('[data-edit-msg-idx]');
+        if (editMsgBtn) {
+          var eIdx = parseInt(editMsgBtn.getAttribute('data-edit-msg-idx'), 10);
+          if (!isNaN(eIdx) && typeof app.openMessageEditor === 'function') {
+            app.openMessageEditor(eIdx);
+          }
+          return;
+        }
+        var cancelEditBtn = e.target.closest('[data-cancel-edit-msg]');
+        if (cancelEditBtn) {
+          var cIdx = parseInt(cancelEditBtn.getAttribute('data-cancel-edit-msg'), 10);
+          if (!isNaN(cIdx) && typeof app.cancelMessageEdit === 'function') {
+            app.cancelMessageEdit(cIdx);
+          }
+          return;
+        }
+        var saveEditBtn = e.target.closest('[data-save-edit-msg]');
+        if (saveEditBtn) {
+          var svIdx = parseInt(saveEditBtn.getAttribute('data-save-edit-msg'), 10);
+          if (!isNaN(svIdx) && typeof app.submitMessageEdit === 'function') {
+            app.submitMessageEdit(svIdx);
+          }
+          return;
+        }
         var speakMsgBtn = e.target.closest('[data-speak-msg-idx]');
         if (speakMsgBtn) {
           var sIdx = parseInt(speakMsgBtn.getAttribute('data-speak-msg-idx'), 10);
@@ -532,6 +562,29 @@
             msgCopyBtn._copyTimer = null;
           }, 1400);
         });
+      });
+
+      answerContent.addEventListener('input', function (e) {
+        var ta = e.target && e.target.closest ? e.target.closest('.ais-msg-edit-input') : null;
+        if (!ta) return;
+        ta.style.height = 'auto';
+        ta.style.height = Math.min(220, Math.max(54, ta.scrollHeight)) + 'px';
+      });
+
+      answerContent.addEventListener('keydown', function (e) {
+        var ta = e.target && e.target.closest ? e.target.closest('.ais-msg-edit-input') : null;
+        if (!ta) return;
+        var idx = parseInt(ta.getAttribute('data-edit-input-idx'), 10);
+        if (isNaN(idx)) return;
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          if (typeof app.cancelMessageEdit === 'function') app.cancelMessageEdit(idx);
+        } else if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (typeof app.submitMessageEdit === 'function') app.submitMessageEdit(idx);
+        }
       });
     }
 

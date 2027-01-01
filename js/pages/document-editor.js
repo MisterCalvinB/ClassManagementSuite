@@ -1650,6 +1650,35 @@ window.addEventListener('DOMContentLoaded', function () {
   document.getElementById('btn-export-pdf').addEventListener('click', exportPdf);
   document.getElementById('btn-export-docx').addEventListener('click', exportDocx);
   document.getElementById('btn-export-odt').addEventListener('click', exportOdt);
+  const btnExportHtml = document.getElementById('btn-export-html');
+  if (btnExportHtml) btnExportHtml.addEventListener('click', exportStandaloneHtml);
+  const btnExportMd = document.getElementById('btn-export-md');
+  if (btnExportMd) btnExportMd.addEventListener('click', exportStandaloneMd);
+  const btnPrintDoc = document.getElementById('btn-print-doc');
+  if (btnPrintDoc) btnPrintDoc.addEventListener('click', printCurrentDocument);
+  const btnExportEpub = document.getElementById('btn-export-epub');
+  if (btnExportEpub) btnExportEpub.addEventListener('click', openEpubExportModal);
+  const epubModal = document.getElementById('epub-export-modal');
+  const epubClose = document.getElementById('epub-export-modal-close');
+  const epubCancel = document.getElementById('btn-epub-export-cancel');
+  const epubConfirm = document.getElementById('btn-epub-export-confirm');
+  if (epubClose) epubClose.addEventListener('click', () => hideModal('epub-export-modal'));
+  if (epubCancel) epubCancel.addEventListener('click', () => hideModal('epub-export-modal'));
+  if (epubModal) epubModal.addEventListener('click', function (e) {
+    if (e.target === this) hideModal('epub-export-modal');
+  });
+  if (epubConfirm) epubConfirm.addEventListener('click', () => {
+    const titleEl = document.getElementById('epub-meta-title');
+    const authorEl = document.getElementById('epub-meta-author');
+    const langEl = document.getElementById('epub-meta-lang');
+    const splitEl = document.getElementById('epub-meta-split');
+    exportEpub({
+      title: titleEl ? titleEl.value : '',
+      author: authorEl ? authorEl.value : '',
+      language: langEl ? langEl.value : 'en',
+      splitMode: splitEl ? splitEl.value : 'h2'
+    });
+  });
   document.getElementById('btn-preview').addEventListener('click', showFullPreview);
   document.getElementById('btn-preview-zoom-out').addEventListener('click', () => applyPreviewZoom(previewZoom - PREVIEW_ZOOM_STEP));
   document.getElementById('btn-preview-zoom-in').addEventListener('click', () => applyPreviewZoom(previewZoom + PREVIEW_ZOOM_STEP));
@@ -2281,7 +2310,10 @@ function startDeTutorial() {
     { selector: '#de-view-switcher', title: t('tutDe2Title'), text: t('tutDe2Text') },
     { selector: '#btn-page-layout', title: t('tutDe3Title'), text: t('tutDe3Text') },
     { selector: '#btn-toggle-css-panel', title: t('tutDe4Title'), text: t('tutDe4Text') },
+    { selector: '#btn-toggle-outline', title: t('tutDe7Title'), text: t('tutDe7Text') },
+    { selector: '#btn-open-search-replace', title: t('tutDe8Title'), text: t('tutDe8Text') },
     { selector: '#de-preview-zoom-bar', title: t('tutDe5Title'), text: t('tutDe5Text') },
+    { selector: '#de-status-bar', title: t('tutDe9Title'), text: t('tutDe9Text') },
     { selector: '#app-nav .nav-group:nth-of-type(3)', title: t('tutDe6Title'), text: t('tutDe6Text') }
   ].filter(function (s) {
     if (!s || !s.selector) return false;

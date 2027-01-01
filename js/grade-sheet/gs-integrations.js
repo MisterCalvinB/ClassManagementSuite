@@ -2340,10 +2340,10 @@
               changeHtml = `<span style="color:var(--muted);">${t('gsImportGradesNoChange')}</span>`;
               rowBg = "";
             } else if (current == null || newGrade > current) {
-              changeHtml = `<span style="color:var(--ok);font-weight:700;">${escapeHtml(currentStr)} → ${escapeHtml(newStr)}</span>`;
+              changeHtml = `<span style="color:var(--ok);font-weight:700;">${escapeHtml(currentStr)} -> ${escapeHtml(newStr)}</span>`;
               rowBg = "#f0faf3";
             } else {
-              changeHtml = `<span style="color:var(--warn);font-weight:700;">${escapeHtml(currentStr)} → ${escapeHtml(newStr)}</span>`;
+              changeHtml = `<span style="color:var(--warn);font-weight:700;">${escapeHtml(currentStr)} -> ${escapeHtml(newStr)}</span>`;
               rowBg = "#fff8f0";
             }
             const matchedName = escapeHtml((student.firstName + " " + student.lastName).trim());

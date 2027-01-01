@@ -495,6 +495,15 @@
           <input id="gs-summary-search" class="gs-filter-input" type="search"
             data-i18n-placeholder="gsSearchStudentPlaceholder" placeholder="Filter students..." />
         </div>
+        <div id="gs-summary-filter-pills" class="gs-filter-pills" role="group">
+          <button type="button" class="gs-filter-pill active" data-sum-filter="all" data-i18n="gsFilterAll">All</button>
+          <button type="button" class="gs-filter-pill" data-sum-filter="below-pass" data-i18n="gsFilterBelowPass"
+            data-i18n-help="gsFilterBelowPassHelp" data-hover-help="Show students below the auto-derived pass threshold">Below Passing</button>
+          <button type="button" class="gs-filter-pill" data-sum-filter="dropping" data-i18n="gsFilterDropping"
+            data-i18n-help="gsFilterDroppingHelp" data-hover-help="Show students whose latest grade dropped below their prior average">Dropping Trend</button>
+          <button type="button" class="gs-filter-pill" data-sum-filter="missing-test" data-i18n="gsFilterMissingTest"
+            data-i18n-help="gsFilterMissingTestHelp" data-hover-help="Show students with at least one missing test score">Missing Test</button>
+        </div>
       </div>
 
       <div class="table-wrap" style="margin-top: 8px;">
@@ -702,6 +711,23 @@
           data-hover-help="Show only students without a grade yet">
           <span data-i18n="gsFilterMissingOnly">Missing Only</span>
         </button>
+        <button id="gs-test-rapid-entry-btn" class="gs-filter-pill" type="button" aria-pressed="false"
+          data-i18n-help="gsRapidEntryHelp"
+          data-hover-help="Edit scores directly inside the table using keyboard navigation">
+          <img src="../assets/icons/edit.svg" class="btn-icon" alt="" />
+          <span data-i18n="gsRapidEntryToggle">Rapid Entry</span>
+        </button>
+        <div class="gs-history-btn-group">
+          <button id="btn-gs-undo" class="btn btn-xs" type="button" disabled
+            data-i18n-help="gsBtnUndoHelp" data-hover-help="Undo last grade edit (Ctrl+Z)">
+            <img src="../assets/icons/undo.svg" class="btn-icon" alt="" />
+            <span data-i18n="gsBtnUndo">Undo</span>
+          </button>
+          <button id="btn-gs-redo" class="btn btn-xs" type="button" disabled
+            data-i18n-help="gsBtnRedoHelp" data-hover-help="Redo last undone edit (Ctrl+Y)">
+            <span data-i18n="gsBtnRedo">Redo</span>
+          </button>
+        </div>
         <span id="gs-test-graded-pill" class="gs-graded-pill"></span>
       </div>
 
@@ -3639,22 +3665,21 @@
   <script src="../js/grade-sheet/gs-ai-report.js"></script>
   <script src="../js/shared/side-panel.js"></script>
   <script src="../js/grade-sheet/gs-side-panels.js"></script>
+  <script src="../js/grade-sheet/gs-history.js"></script>
+  <script src="../js/grade-sheet/gs-inline-entry.js"></script>
   <script src="../js/pages/grade-sheet.js"></script>
   <!-- Credits Modal -->
-  <div id="credits-overlay" data-ev-25="1"
-    style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:99999;align-items:center;justify-content:center;">
-    <div
-      style="background:#fff;border-radius:8px;max-width:520px;width:90%;overflow:hidden;position:relative;box-shadow:0 8px 32px rgba(0,0,0,0.3);">
-      <button data-ev-26="1"
-        style="position:absolute;top:8px;right:10px;background:none;border:none;font-size:1.4rem;cursor:pointer;color:#666;z-index:1;line-height:1;"
+  <div id="credits-overlay" data-ev-25="1" class="gs-credits-overlay">
+    <div class="gs-credits-dialog">
+      <button data-ev-26="1" class="gs-credits-close"
         data-hover-help="Close" data-i18n-help="gsToptClose"><img src="../assets/icons/close.svg" class="btn-icon"
           alt="" /></button>
-      <iframe src="about.html" style="width:100%;height:320px;border:none;display:block;"></iframe>
+      <iframe src="about.html" class="gs-credits-iframe"></iframe>
     </div>
   </div>
   <script>
-    function openCreditsModal() { var o = document.getElementById('credits-overlay'); if (o) o.style.display = 'flex'; }
-    function closeCreditsModal() { var o = document.getElementById('credits-overlay'); if (o) o.style.display = 'none'; }
+    function openCreditsModal() { var o = document.getElementById('credits-overlay'); if (o) o.classList.add('is-open'); }
+    function closeCreditsModal() { var o = document.getElementById('credits-overlay'); if (o) o.classList.remove('is-open'); }
 
     function _startGsTour(steps) {
       if (typeof Tutorial === 'undefined' || typeof Tutorial.start !== 'function') return;
@@ -3810,7 +3835,25 @@
       (function () {
         var el = document.querySelector('[data-ev-1]');
         if (!el) return;
-        var handler = function (event) { ShortcutsModal.open({ title: t('skmTitle'), rows: [], noShortcutsText: t('skmNone') }) };
+        var handler = function (event) {
+          ShortcutsModal.open({
+            title: t('skmTitle'),
+            noShortcutsText: t('skmNone'),
+            rows: [
+              { section: t('gsSkmSecNav') || 'Navigation' },
+              { keys: ['Alt', '1-4'], desc: t('gsSkmTabSwitch') || 'Switch between Overview, Class Summary, Test Sheet, and Compare' },
+              { keys: ['Ctrl', 'F'], desc: t('gsSkmFilterFocus') || 'Focus student search filter' },
+              { section: t('gsSkmSecTest') || 'Test Grading' },
+              { keys: ['ArrowUp', 'ArrowDown'], desc: t('gsSkmNavRows') || 'Move between student rows' },
+              { keys: ['Enter'], desc: t('gsSkmOpenStudent') || 'Open selected student grading modal' },
+              { keys: ['Tab', 'Enter'], desc: t('gsSkmRapidNav') || 'Move across criteria and students (Rapid Entry Mode)' },
+              { keys: ['Ctrl', 'Z'], desc: t('gsSkmUndo') || 'Undo last grade edit on this test' },
+              { keys: ['Ctrl', 'Y'], alt: ['Ctrl', 'Shift', 'Z'], desc: t('gsSkmRedo') || 'Redo last undone grade edit on this test' },
+              { section: t('gsSkmSecGeneral') || 'General' },
+              { keys: ['Escape'], desc: t('gsSkmCloseModal') || 'Close active popover, menu, or modal' }
+            ]
+          });
+        };
         el.addEventListener('click', handler);
       })();
       (function () {

@@ -238,7 +238,7 @@
                   <span data-i18n="aisCtxDropFileBtn">File…</span>
                 </button>
                 <input type="file" id="ais-ctx-file-input" hidden
-                  accept=".txt,.md,.markdown,.html,.htm,.csv,.tsv,.json,.xml,.yaml,.yml,.pdf,.xlsx,.xls,.ods,.tex,.typ,.srt,.vtt,.log" />
+                  accept=".txt,.md,.markdown,.html,.htm,.csv,.tsv,.json,.xml,.yaml,.yml,.pdf,.xlsx,.xls,.ods,.tex,.typ,.srt,.vtt,.log,.png,.jpg,.jpeg,.webp,.gif,.bmp,.mp3,.wav,.m4a,.ogg,.flac,.webm,.aac" />
                 <button type="button" id="ais-clear-ctx-btn" class="ais-mini-btn danger"
                   data-i18n="boardAiClearBtn">Clear</button>
               </div>
@@ -278,6 +278,7 @@
               <img src="../assets/icons/mic.svg" width="16" height="16" alt="" />
             </button>
           </div>
+          <div class="ais-media-strip" id="ais-media-strip" hidden></div>
           <div class="ais-mic-meter" id="ais-mic-meter" hidden>
             <div class="ais-mic-meter-fill" id="ais-mic-meter-fill"></div>
           </div>
@@ -573,6 +574,7 @@
   <script src="../js/shared/ai-system-prompt-modal.js"></script>
   <script src="../js/shared/menus.js"></script>
   <script src="../js/shared/tutorial.js"></script>
+  <script src="../js/pages/ai-studio-media.js"></script>
   <script src="../js/pages/ai-studio-context.js"></script>
   <script src="../js/pages/ai-studio-retrieval.js"></script>
   <script src="../js/pages/ai-studio-mentions.js"></script>

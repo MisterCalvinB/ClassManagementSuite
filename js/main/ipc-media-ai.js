@@ -1,9 +1,10 @@
 // Media converter, Whisper, and SLM IPC handlers extracted from electron-main.js
 'use strict';
 
+const os = require('os');
 const { parseZipEntries, normalizeZipEntryPath } = require('./zip-utils');
 const { extractTarGz } = require('./tar-utils');
-const { getLlamaToolsDir, findLlamaServerExecutable, findGgufFileInDir } = require('./llama-server-host');
+const { getLlamaToolsDir, findLlamaServerExecutable, findGgufFileInDir, findMmprojFileInDir, detectMmprojModalities } = require('./llama-server-host');
 
 function registerMediaAiIpc(ctx) {
   const {
@@ -1892,11 +1893,16 @@ function inspectCustomSlmDir(modelId) {
   const meta = _readCustomSlmMetaSync(userModelDir);
   const ggufPath = findGgufFileInDir(userModelDir, fsSync, path);
   if (ggufPath) {
+    const mmprojPath = findMmprojFileInDir(userModelDir, fsSync, path, meta.mmprojFile);
+    const modalities = detectMmprojModalities(mmprojPath, meta);
     return {
       installed: true,
       isCustom: true,
       backend: 'llama.cpp',
       ggufFile: path.basename(ggufPath),
+      mmprojFile: mmprojPath ? path.basename(mmprojPath) : '',
+      supportsVision: Boolean(modalities.vision),
+      supportsAudio: Boolean(modalities.audio),
       dir: userModelDir,
       basePath: userModelsDir,
       meta
@@ -1976,6 +1982,9 @@ async function discoverCustomSlmModels() {
         basePath: status.basePath,
         backend: status.backend || meta.backend || 'onnx',
         ggufFile: status.ggufFile || meta.ggufFile || '',
+        mmprojFile: status.mmprojFile || meta.mmprojFile || '',
+        supportsVision: Boolean(status.supportsVision || (meta.modalities && meta.modalities.vision)),
+        supportsAudio: Boolean(status.supportsAudio || (meta.modalities && meta.modalities.audio)),
         dtype: status.dtype || 'q8',
         modelFileName: status.modelFileName || 'model',
         useExternalData: Boolean(status.useExternalData),
@@ -2005,12 +2014,18 @@ async function isSlmModelInstalled(modelId) {
       ? expectedPath
       : findGgufFileInDir(userModelDir, fsSync, path);
     if (ggufPath) {
+      const specMeta = _readCustomSlmMetaSync(userModelDir);
+      const mmprojPath = findMmprojFileInDir(userModelDir, fsSync, path, specMeta.mmprojFile || spec.mmprojLocalFile);
+      const modalities = detectMmprojModalities(mmprojPath, Object.assign({}, spec, specMeta));
       return {
         installed: true,
         dir: userModelDir,
         basePath: userModelsDir,
         backend: 'llama.cpp',
-        ggufFile: path.basename(ggufPath)
+        ggufFile: path.basename(ggufPath),
+        mmprojFile: mmprojPath ? path.basename(mmprojPath) : '',
+        supportsVision: Boolean(modalities.vision),
+        supportsAudio: Boolean(modalities.audio)
       };
     }
     return { installed: false, dir: '', basePath: '', backend: 'llama.cpp' };
@@ -2095,6 +2110,9 @@ ipcMain.handle('slm:list-models', async () => {
         basePath: status.basePath,
         backend: spec.backend || status.backend || 'onnx',
         ggufFile: status.ggufFile || spec.ggufLocalFile || '',
+        mmprojFile: status.mmprojFile || meta.mmprojFile || '',
+        supportsVision: Boolean(status.supportsVision || (meta.modalities && meta.modalities.vision)),
+        supportsAudio: Boolean(status.supportsAudio || (meta.modalities && meta.modalities.audio)),
         dtype: spec.dtype || 'q8',
         modelFileName: status.modelFileName || spec.modelFileName || 'model',
         useExternalData: Boolean(spec.useExternalData),
@@ -2831,6 +2849,21 @@ ipcMain.handle('slm:inspect-hf-repo', async (_event, request = {}) => {
     const ggufPaths = Array.from(fileMap.keys()).filter(p =>
       /\.gguf$/i.test(p) && !/(^|\/)mmproj/i.test(p) && !/-\d{5}-of-\d{5}\.gguf$/i.test(p)
     );
+    const mmprojPaths = Array.from(fileMap.keys()).filter(p =>
+      /(^|\/)mmproj.*\.gguf$/i.test(p)
+    );
+    const mmprojOptions = mmprojPaths.map((mp) => {
+      const mpBytes = fileMap.get(mp) || 0;
+      const mpMod = detectMmprojModalities(mp, { huggingFaceRepo: repo });
+      return {
+        file: mp,
+        name: path.posix.basename(mp),
+        totalBytes: mpBytes,
+        sizeLabel: _formatSlmSizeLabel(mpBytes),
+        vision: Boolean(mpMod.vision),
+        audio: Boolean(mpMod.audio)
+      };
+    }).sort((a, b) => a.totalBytes - b.totalBytes);
 
     if (onnxPaths.length === 0 && ggufPaths.length === 0) {
       const errMsg = (!hasOnnxMeta)
@@ -2912,7 +2945,8 @@ ipcMain.handle('slm:inspect-hf-repo', async (_event, request = {}) => {
       repo,
       displayName: repoShort,
       suggestedId,
-      variants
+      variants,
+      mmprojOptions
     };
   } catch (err) {
     return { ok: false, error: err?.message || String(err) };
@@ -2937,20 +2971,36 @@ ipcMain.handle('slm:import-hf-model', async (event, request = {}) => {
     }
     const localFileName = path.posix.basename(ggufFile);
     const quant = _parseGgufQuantFromName(localFileName);
+    const filesToDownload = [{ remote: ggufFile, local: localFileName, required: true, isGguf: true }];
+    let totalExpectedBytes = Number(request.totalBytes) || 1073741824;
+    let mmprojLocalName = '';
+    let modalities = null;
+    const rawMmproj = String(request.mmprojFile || '').trim();
+    if (rawMmproj && /\.gguf$/i.test(rawMmproj) && rawMmproj.indexOf('..') === -1 && !rawMmproj.startsWith('/')) {
+      mmprojLocalName = path.posix.basename(rawMmproj);
+      filesToDownload.push({ remote: rawMmproj, local: mmprojLocalName, required: false, isGguf: true });
+      if (Number(request.mmprojBytes) > 0) totalExpectedBytes += Number(request.mmprojBytes);
+      modalities = detectMmprojModalities(mmprojLocalName, { huggingFaceRepo: repo });
+    }
+    const metaOverride = {
+      name: displayName,
+      backend: 'llama.cpp',
+      ggufFile: localFileName,
+      huggingFaceRepo: repo,
+      quant,
+      description: `Imported GGUF from Hugging Face (${repo}, ${quant}${mmprojLocalName ? ' + mmproj' : ''}).`
+    };
+    if (mmprojLocalName) {
+      metaOverride.mmprojFile = mmprojLocalName;
+      metaOverride.modalities = modalities;
+    }
     return _downloadSlmFilesFromRepo(event, {
       modelId,
       backend: 'llama.cpp',
       repo,
-      filesToDownload: [{ remote: ggufFile, local: localFileName, required: true, isGguf: true }],
-      totalExpectedBytes: Number(request.totalBytes) || 1073741824,
-      metaOverride: {
-        name: displayName,
-        backend: 'llama.cpp',
-        ggufFile: localFileName,
-        huggingFaceRepo: repo,
-        quant,
-        description: `Imported GGUF from Hugging Face (${repo}, ${quant}).`
-      }
+      filesToDownload,
+      totalExpectedBytes,
+      metaOverride
     });
   }
 
@@ -3139,6 +3189,65 @@ ipcMain.handle('llama:download-engine', async (event) => {
     };
   } catch (err) {
     return { ok: false, error: err?.message || String(err) };
+  }
+});
+
+ipcMain.handle('media:audio-to-wav-base64', async (_event, request = {}) => {
+  const ffmpegInfo = _findFfmpegExecutable();
+  if (!ffmpegInfo) {
+    return { ok: false, error: 'no-native-engine' };
+  }
+  const tmpDir = os.tmpdir();
+  const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const rawExt = String(request.ext || '.audio').replace(/[^a-zA-Z0-9.]/g, '');
+  const ext = rawExt.startsWith('.') ? rawExt : ('.' + rawExt);
+  let inputPath = '';
+  let ownsInput = false;
+  const outputPath = path.join(tmpDir, `cmt-ai-audio-${stamp}.wav`);
+  try {
+    if (request.filePath && fsSync.existsSync(request.filePath)) {
+      inputPath = request.filePath;
+    } else if (request.base64) {
+      inputPath = path.join(tmpDir, `cmt-ai-in-${stamp}${ext || '.bin'}`);
+      await fs.writeFile(inputPath, Buffer.from(String(request.base64), 'base64'));
+      ownsInput = true;
+    } else {
+      return { ok: false, error: 'No audio input provided' };
+    }
+    const maxSeconds = Math.max(0, Number(request.maxSeconds) || 0);
+    const args = ['-hide_banner', '-loglevel', 'error', '-y', '-i', inputPath];
+    if (maxSeconds > 0) args.push('-t', String(maxSeconds));
+    args.push('-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', outputPath);
+
+    await new Promise((resolve, reject) => {
+      const proc = spawn(ffmpegInfo.path, args, { windowsHide: true });
+      let stderr = '';
+      proc.stderr.on('data', (d) => { stderr += d.toString(); });
+      proc.on('error', reject);
+      proc.on('close', (code) => {
+        if (code === 0) resolve();
+        else reject(new Error(`FFmpeg exited with code ${code}${stderr ? ': ' + stderr.slice(-300) : ''}`));
+      });
+    });
+
+    const wavBuf = await fs.readFile(outputPath);
+    // PCM16 mono 16kHz => 32000 bytes/sec after 44-byte header
+    const durationSec = Math.max(0, (wavBuf.length - 44) / 32000);
+    return {
+      ok: true,
+      base64: wavBuf.toString('base64'),
+      format: 'wav',
+      mimeType: 'audio/wav',
+      sampleRate: 16000,
+      durationSec: Math.round(durationSec * 100) / 100
+    };
+  } catch (err) {
+    return { ok: false, error: err && err.message ? err.message : String(err) };
+  } finally {
+    if (ownsInput && inputPath) {
+      await fs.unlink(inputPath).catch(() => {});
+    }
+    await fs.unlink(outputPath).catch(() => {});
   }
 });
 

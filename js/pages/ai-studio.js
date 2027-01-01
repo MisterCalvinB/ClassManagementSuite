@@ -1014,10 +1014,47 @@
     _renderPresets();
   }
 
+  var _editingMsgIdx = -1;
+
+  function _replaceUserPromptTask(existingContent, oldDisplay, newText) {
+    var content = String(existingContent == null ? '' : existingContent);
+    var marker = '\n\nTask: ';
+    var markerIdx = content.lastIndexOf(marker);
+    if (markerIdx !== -1) {
+      return content.slice(0, markerIdx + marker.length) + newText;
+    }
+    var oldStr = String(oldDisplay == null ? '' : oldDisplay);
+    if (oldStr && content.indexOf(oldStr) !== -1 && content !== oldStr) {
+      var lastIdx = content.lastIndexOf(oldStr);
+      return content.slice(0, lastIdx) + newText + content.slice(lastIdx + oldStr.length);
+    }
+    return newText;
+  }
+
   function _buildMessageBubble(m, idx) {
     var bubble = document.createElement('div');
     bubble.className = 'ais-msg ' + (m.role === 'user' ? 'ais-msg-user' : 'ais-msg-assistant');
+    bubble.setAttribute('data-msg-idx', String(idx));
     if (m.role === 'user') {
+      var userActions = document.createElement('div');
+      userActions.className = 'ais-msg-user-actions';
+      var editLabel = _t('aisEditPromptBtn', 'Edit prompt');
+      var editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'ais-msg-copy-btn ais-msg-edit-btn';
+      editBtn.setAttribute('data-edit-msg-idx', String(idx));
+      editBtn.setAttribute('aria-label', editLabel);
+      editBtn.title = editLabel;
+      editBtn.disabled = _isGenerating;
+      var editImg = document.createElement('img');
+      editImg.src = '../assets/icons/edit.svg';
+      editImg.width = 13;
+      editImg.height = 13;
+      editImg.alt = '';
+      editBtn.appendChild(editImg);
+      userActions.appendChild(editBtn);
+      bubble.appendChild(userActions);
+
       if (m.contextLabel) {
         var ctxChip = document.createElement('div');
         ctxChip.className = 'ais-msg-ctx-chip';
@@ -1034,6 +1071,7 @@
         bubble.appendChild(ctxChip);
       }
       var uBody = document.createElement('div');
+      uBody.className = 'ais-msg-user-text';
       uBody.innerHTML = _escapeHtml(m.displayContent != null ? m.displayContent : (m.content || '')).replace(/\r?\n/g, '<br>');
       bubble.appendChild(uBody);
     } else {
@@ -1176,6 +1214,10 @@
       newChatBtn.style.display = hasThread ? 'inline-flex' : 'none';
       newChatBtn.disabled = _isGenerating;
     }
+    var editBtns = document.querySelectorAll('#ais-answer-content .ais-msg-edit-btn');
+    for (var ei = 0; ei < editBtns.length; ei++) {
+      editBtns[ei].disabled = _isGenerating;
+    }
   }
 
   function _startTimer() {
@@ -1206,7 +1248,7 @@
 
   var _activeThreadHistoryIdx = -1;
 
-  function _saveThreadToHistory(question, ctxText, ctxName, answer) {
+  function _saveThreadToHistory(question, ctxText, ctxName, answer, updateQuestion) {
     _studioConfig.history = Array.isArray(_studioConfig.history) ? _studioConfig.history : [];
     var snapshot = _chatMessages.map(function (m) {
       var entry = {
@@ -1226,6 +1268,7 @@
     });
     if (_activeThreadHistoryIdx >= 0 && _studioConfig.history[_activeThreadHistoryIdx]) {
       var existing = _studioConfig.history[_activeThreadHistoryIdx];
+      if (updateQuestion && question) existing.question = question;
       existing.answer = answer;
       existing.messages = snapshot;
       existing.ts = Date.now();
@@ -1388,8 +1431,14 @@
     var ctxParts = [];
     if (manualCtx) ctxParts.push(manualCtx);
     if (mentionCtx) ctxParts.push(mentionCtx);
+    if (global.AiStudioMedia && typeof global.AiStudioMedia.getExtractedContextBlocks === 'function') {
+      var mediaBlocks = global.AiStudioMedia.getExtractedContextBlocks();
+      if (mediaBlocks && mediaBlocks.length) ctxParts = ctxParts.concat(mediaBlocks);
+    }
     var ctxText = ctxParts.join('\n\n');
     var userPrompt = ctxText ? ('Context:\n"""\n' + ctxText + '\n"""\n\nTask: ' + question) : question;
+    var hasNativeMedia = Boolean(global.AiStudioMedia && typeof global.AiStudioMedia.hasNativeAttachments === 'function' && global.AiStudioMedia.hasNativeAttachments());
+    var userContent = hasNativeMedia ? global.AiStudioMedia.buildMultimodalParts(userPrompt) : null;
     var enableThinking = Boolean(_studioConfig.enableThinking);
     var limitWords = 0;
     var chk = document.getElementById('ais-word-limit-chk');
@@ -1477,6 +1526,7 @@
       var res = await global.SlmService.generateText({
         systemPrompt: sysPrompt,
         userPrompt: userPrompt,
+        userContent: userContent,
         temperature: profile.temperature,
         doSample: profile.doSample,
         topK: profile.topK,
@@ -1875,9 +1925,303 @@
     }
   }
 
+  function cancelMessageEdit(idx) {
+    var targetIdx = typeof idx === 'number' && !isNaN(idx) ? idx : _editingMsgIdx;
+    if (targetIdx < 0) return;
+    var answerEl = document.getElementById('ais-answer-content');
+    var bubble = answerEl ? answerEl.querySelector('.ais-msg-user[data-msg-idx="' + targetIdx + '"]') : null;
+    if (bubble) {
+      var form = bubble.querySelector('.ais-msg-edit-form');
+      if (form) form.remove();
+      var textEl = bubble.querySelector('.ais-msg-user-text');
+      if (textEl) textEl.hidden = false;
+      bubble.classList.remove('is-editing');
+    }
+    if (_editingMsgIdx === targetIdx) _editingMsgIdx = -1;
+  }
+
+  function openMessageEditor(idx) {
+    if (_isGenerating) return;
+    var msg = _chatMessages[idx];
+    if (!msg || msg.role !== 'user') return;
+    if (_editingMsgIdx === idx) return;
+    if (_editingMsgIdx >= 0) cancelMessageEdit(_editingMsgIdx);
+
+    var answerEl = document.getElementById('ais-answer-content');
+    var bubble = answerEl ? answerEl.querySelector('.ais-msg-user[data-msg-idx="' + idx + '"]') : null;
+    if (!bubble) return;
+
+    _editingMsgIdx = idx;
+    bubble.classList.add('is-editing');
+    var textEl = bubble.querySelector('.ais-msg-user-text');
+    if (textEl) textEl.hidden = true;
+
+    var form = document.createElement('div');
+    form.className = 'ais-msg-edit-form';
+
+    var ta = document.createElement('textarea');
+    ta.className = 'ais-textarea ais-msg-edit-input';
+    ta.setAttribute('data-edit-input-idx', String(idx));
+    ta.rows = 2;
+    ta.value = msg.displayContent != null ? msg.displayContent : (msg.content || '');
+    form.appendChild(ta);
+
+    var actions = document.createElement('div');
+    actions.className = 'ais-msg-edit-actions';
+
+    var cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'ais-btn ais-btn-sm';
+    cancelBtn.setAttribute('data-cancel-edit-msg', String(idx));
+    cancelBtn.textContent = _t('aisCancelBtn', 'Cancel');
+    actions.appendChild(cancelBtn);
+
+    var saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'ais-btn ais-btn-sm ais-btn-primary';
+    saveBtn.setAttribute('data-save-edit-msg', String(idx));
+    saveBtn.textContent = _t('aisSaveRegenerateBtn', 'Save & Regenerate');
+    actions.appendChild(saveBtn);
+
+    form.appendChild(actions);
+    bubble.appendChild(form);
+
+    ta.style.height = 'auto';
+    ta.style.height = Math.min(220, Math.max(54, ta.scrollHeight)) + 'px';
+    ta.focus();
+    try {
+      ta.setSelectionRange(ta.value.length, ta.value.length);
+    } catch (_) {}
+  }
+
+  function submitMessageEdit(idx) {
+    if (_isGenerating) return;
+    var answerEl = document.getElementById('ais-answer-content');
+    var bubble = answerEl ? answerEl.querySelector('.ais-msg-user[data-msg-idx="' + idx + '"]') : null;
+    var ta = bubble ? bubble.querySelector('.ais-msg-edit-input') : null;
+    if (!ta) return;
+    var newText = ta.value.trim();
+    if (!newText) {
+      if (typeof global.showToast === 'function') {
+        global.showToast(_t('aisEditPromptEmptyError', 'Prompt cannot be empty.'), true);
+      }
+      ta.focus();
+      return;
+    }
+    regenerateFromMessage(idx, newText);
+  }
+
+  async function regenerateFromMessage(idx, newText) {
+    if (_isGenerating || !global.SlmService) return;
+    var targetMsg = _chatMessages[idx];
+    if (!targetMsg || targetMsg.role !== 'user') return;
+    var cleanText = String(newText == null ? '' : newText).trim();
+    if (!cleanText) return;
+
+    if (global.TtsService && typeof global.TtsService.stop === 'function') global.TtsService.stop();
+    if (global.AiStudioVoice && typeof global.AiStudioVoice.stopListening === 'function') global.AiStudioVoice.stopListening();
+
+    var oldDisplay = targetMsg.displayContent != null ? targetMsg.displayContent : targetMsg.content;
+    targetMsg.displayContent = cleanText;
+    targetMsg.content = _replaceUserPromptTask(targetMsg.content, oldDisplay, cleanText);
+
+    cancelMessageEdit(idx);
+
+    var answerEl = document.getElementById('ais-answer-content');
+    var thread = answerEl ? answerEl.querySelector('.ais-chat-thread') : null;
+    if (thread) {
+      var editedBubble = thread.querySelector('.ais-msg-user[data-msg-idx="' + idx + '"]');
+      if (editedBubble) {
+        var editedTextEl = editedBubble.querySelector('.ais-msg-user-text');
+        if (editedTextEl) {
+          editedTextEl.innerHTML = _escapeHtml(cleanText).replace(/\r?\n/g, '<br>');
+        }
+        while (editedBubble.nextSibling) {
+          thread.removeChild(editedBubble.nextSibling);
+        }
+      }
+    }
+
+    _chatMessages = _chatMessages.slice(0, idx + 1);
+    var historyForModel = _chatMessages.map(function (m) { return { role: m.role, content: m.content }; });
+    _chatMessages.push({ role: 'assistant', content: '' });
+
+    if (idx === 0) {
+      _lastUserPrompt = targetMsg.content;
+      var qIn = document.getElementById('ais-question-input');
+      if (qIn) qIn.value = cleanText;
+      _updateInputWordCount();
+    }
+
+    var enableThinking = Boolean(_studioConfig.enableThinking);
+    var varSel = document.getElementById('ais-variation-select');
+    var unlimChk = document.getElementById('ais-unlimited-words-chk');
+    var limitWords = 0;
+    if (idx === 0) {
+      var wlChk = document.getElementById('ais-word-limit-chk');
+      var wlNum = document.getElementById('ais-word-limit-num');
+      if (!(unlimChk && unlimChk.checked) && wlChk && wlChk.checked && wlNum) {
+        limitWords = Math.max(5, Math.min(500, parseInt(wlNum.value, 10) || 60));
+      }
+    }
+    var baseSys = idx === 0
+      ? global.SlmService.resolveSystemPrompt('ai-studio', _studioConfig)
+      : (_lastSysPrompt || global.SlmService.resolveSystemPrompt('ai-studio', _studioConfig));
+    var profile = global.SlmService.resolveGenerationProfile({
+      answerLength: 'long',
+      enableThinking: enableThinking,
+      limitWords: limitWords,
+      unlimitedWords: Boolean(unlimChk && unlimChk.checked),
+      variationMode: (varSel && varSel.value) || _studioConfig.variationMode || 'balanced',
+      baseSystemPrompt: baseSys,
+      userPrompt: cleanText
+    });
+    var sysPrompt = profile.systemPrompt;
+    var maxTokens = profile.maxNewTokens;
+    if (idx === 0) _lastSysPrompt = sysPrompt;
+
+    var activeBubble = thread ? _appendChatBubbles(idx + 1) : _renderChatThread();
+    var timeEl = document.getElementById('ais-answer-time');
+    if (timeEl) timeEl.textContent = '';
+
+    _lastAnswerText = '';
+    _lastTokenCount = 0;
+    _lastPromptTokens = 0;
+    _lastPromptProcessed = 0;
+    _lastPromptCached = 0;
+    _lastTokensPerSec = 0;
+    _lastDurationMs = 0;
+    _updateOutputWordCount();
+    _startTimer();
+
+    var ready = Boolean(global.SlmService.isReady && global.SlmService.isReady());
+    _setGenerating(true, ready ? _t('slmStatusGenerating', 'Generating…') : _t('slmStatusWarmingUp', 'Warming up AI model…'));
+    if (!ready) {
+      var warmRes = await _ensureModelWarmedUp();
+      if (!warmRes.ok) {
+        _setGenerating(false, warmRes.error || _t('boardAiErrorGen', 'Generation failed — try again'));
+        _stopTimer();
+        return;
+      }
+      _setGenerating(true, _t('slmStatusGenerating', 'Generating…'));
+    }
+
+    var rafPending = false;
+    function flushRegen() {
+      rafPending = false;
+      _updateOutputWordCount();
+      if (!activeBubble) return;
+      _setBubbleHtml(activeBubble, _formatAnswerHtml(_lastAnswerText || '…'));
+      if (_chatMessages.length) _updateBubbleMeta(activeBubble, _chatMessages[_chatMessages.length - 1]);
+      _scrollAnswerToBottom(answerEl);
+    }
+
+    var messages = (sysPrompt ? [{ role: 'system', content: sysPrompt }] : []).concat(historyForModel);
+    if (global.AiStudioVoice && typeof global.AiStudioVoice.onGenerationStart === 'function') {
+      global.AiStudioVoice.onGenerationStart();
+    }
+    try {
+      var res = await global.SlmService.generateText({
+        messages: messages,
+        temperature: profile.temperature,
+        doSample: profile.doSample,
+        topK: profile.topK,
+        repetitionPenalty: 1.15,
+        enableThinking: enableThinking,
+        maxNewTokens: maxTokens,
+        promptDownloadIfMissing: true,
+        onProgress: function (prog) {
+          _handleGenProgress(prog, activeBubble);
+        },
+        onToken: function (_delta, fullSoFar, meta) {
+          if (!_lastAnswerText) {
+            var stEl = document.getElementById('ais-gen-status');
+            var genLabel = _t('slmStatusGenerating', 'Generating…');
+            if (stEl && stEl.textContent !== genLabel) stEl.textContent = genLabel;
+          }
+          _lastAnswerText = String(fullSoFar || '').trimStart();
+          if (meta) {
+            if (meta.tokenCount > 0) _lastTokenCount = meta.tokenCount;
+            if (meta.tokensPerSec > 0) _lastTokensPerSec = meta.tokensPerSec;
+          }
+          if (_chatMessages.length) {
+            var curMsg = _chatMessages[_chatMessages.length - 1];
+            curMsg.content = _lastAnswerText;
+            curMsg.tokenCount = _lastTokenCount;
+            curMsg.promptTokens = _lastPromptTokens;
+            curMsg.tokensPerSec = _lastTokensPerSec;
+          }
+          if (global.AiStudioVoice && typeof global.AiStudioVoice.onGenerationToken === 'function') {
+            global.AiStudioVoice.onGenerationToken(_lastAnswerText);
+          }
+          if (!rafPending) {
+            rafPending = true;
+            requestAnimationFrame(flushRegen);
+          }
+        }
+      });
+      if (res && res.aborted) {
+        _lastDurationMs = Math.round(performance.now() - _genStartTime);
+        if (_chatMessages.length) {
+          var abMsg = _chatMessages[_chatMessages.length - 1];
+          abMsg.tokenCount = _lastTokenCount;
+          abMsg.tokensPerSec = _lastTokensPerSec;
+          abMsg.durationMs = _lastDurationMs;
+        }
+        flushRegen();
+        if (global.AiStudioVoice && typeof global.AiStudioVoice.onGenerationEnd === 'function') {
+          global.AiStudioVoice.onGenerationEnd(_lastAnswerText, true);
+        }
+        _setGenerating(false, _t('slmStatusReady', 'AI Ready'));
+        return;
+      }
+      if (!res || !res.ok) {
+        throw new Error((res && res.error) || 'AI generation failed');
+      }
+      _lastAnswerText = String(res.text || _lastAnswerText || '').trim();
+      var trimRes = global.SlmService.trimToCompleteSentence(_lastAnswerText, maxTokens, res.tokenCount || 0);
+      _lastAnswerText = trimRes.text;
+      if (res.tokenCount > 0) _lastTokenCount = res.tokenCount;
+      if (res.promptTokens > 0) _lastPromptTokens = res.promptTokens;
+      if (res.tokensPerSec > 0) _lastTokensPerSec = res.tokensPerSec;
+      _lastDurationMs = res.durationMs > 0 ? res.durationMs : Math.round(performance.now() - _genStartTime);
+      if (_chatMessages.length) {
+        var doneMsg = _chatMessages[_chatMessages.length - 1];
+        doneMsg.content = _lastAnswerText;
+        doneMsg.tokenCount = _lastTokenCount;
+        doneMsg.promptTokens = _lastPromptTokens;
+        doneMsg.tokensPerSec = _lastTokensPerSec;
+        doneMsg.durationMs = _lastDurationMs;
+      }
+      flushRegen();
+      if (global.AiStudioVoice && typeof global.AiStudioVoice.onGenerationEnd === 'function') {
+        global.AiStudioVoice.onGenerationEnd(_lastAnswerText, false);
+      }
+      var elapsed = ((performance.now() - _genStartTime) / 1000).toFixed(1);
+      if (timeEl) timeEl.textContent = elapsed + 's';
+      var doneStatus = _t('boardAiDoneIn', 'Generated in {time}s').replace('{time}', elapsed);
+      if (trimRes.truncated) doneStatus += ' — ' + _t('aisTruncatedHint', 'Truncated (click Go on)');
+      _setGenerating(false, doneStatus);
+
+      _saveThreadToHistory(cleanText, '', _ctxSourceName, _lastAnswerText, idx === 0);
+    } catch (err) {
+      if (global.AiStudioVoice && typeof global.AiStudioVoice.onGenerationEnd === 'function') {
+        global.AiStudioVoice.onGenerationEnd('', true);
+      }
+      if (activeBubble) {
+        var errTarget = activeBubble.querySelector('.ais-msg-body') || activeBubble;
+        errTarget.textContent = (err && err.message) ? err.message : _t('boardAiErrorGen', 'Generation failed — try again');
+      }
+      _setGenerating(false, _t('boardAiErrorGen', 'Generation failed — try again'));
+    } finally {
+      _stopTimer();
+    }
+  }
+
   function clearChat() {
     if (_isGenerating) return;
     if (global.TtsService && typeof global.TtsService.stop === 'function') global.TtsService.stop();
+    _editingMsgIdx = -1;
     _activeThreadHistoryIdx = -1;
     _chatMessages = [];
     _lastAnswerText = '';
@@ -2269,6 +2613,10 @@
     runGeneration: runGeneration,
     continueGeneration: continueGeneration,
     sendFollowUp: sendFollowUp,
+    openMessageEditor: openMessageEditor,
+    cancelMessageEdit: cancelMessageEdit,
+    submitMessageEdit: submitMessageEdit,
+    regenerateFromMessage: regenerateFromMessage,
     clearChat: clearChat,
     useAnswerAsInput: function () {
       if (!_lastAnswerText) return;

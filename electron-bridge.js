@@ -1006,6 +1006,11 @@
     return getDesktopApi().exportOdt(request);
   }
 
+  async function exportEpub(request) {
+    if (!isElectron()) return null;
+    return getDesktopApi().exportEpub(request);
+  }
+
   async function readOdtFile(absPathOrRequest) {
     if (!isElectron()) return null;
     const req = (absPathOrRequest && typeof absPathOrRequest === 'object')
@@ -1802,6 +1807,7 @@
     getPdfExportSettings,
     exportDocx,
     exportOdt,
+    exportEpub,
     readOdtFile,
     resetFolders,
     restoreZip,
@@ -2193,6 +2199,11 @@
       if (!isElectron()) return { ok: false, error: 'web-fallback' };
       var api = getDesktopApi();
       return (api && typeof api.slmInspectHfRepo === 'function') ? api.slmInspectHfRepo({ repoOrUrl: repoOrUrl }) : { ok: false, error: 'unavailable' };
+    },
+    async mediaAudioToWavBase64(request) {
+      if (!isElectron()) return { ok: false, error: 'web-fallback' };
+      var api = getDesktopApi();
+      return (api && typeof api.mediaAudioToWavBase64 === 'function') ? api.mediaAudioToWavBase64(request) : { ok: false, error: 'unavailable' };
     },
     async slmImportHfModel(request) {
       if (!isElectron()) return { ok: false, error: 'web-fallback' };
