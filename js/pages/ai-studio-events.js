@@ -353,6 +353,15 @@
       });
     }
 
+    var pickSchemaBtn = document.getElementById('ais-pick-schema-btn');
+    if (pickSchemaBtn) {
+      pickSchemaBtn.addEventListener('click', function () {
+        if (global.AiStudioMentions && typeof global.AiStudioMentions.openSchemaPicker === 'function') {
+          global.AiStudioMentions.openSchemaPicker(pickSchemaBtn);
+        }
+      });
+    }
+
     var browseCtxBtn = document.getElementById('ais-browse-ctx-file-btn');
     var ctxFileInput = document.getElementById('ais-ctx-file-input');
     if (browseCtxBtn && ctxFileInput) {

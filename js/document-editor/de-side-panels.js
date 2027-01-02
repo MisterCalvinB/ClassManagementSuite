@@ -318,4 +318,39 @@
       }
     ]
   });
+  window.DocumentEditorAnnotationsPanel = window.SidePanelController.register({
+    appId: 'document-editor-annotations',
+    storagePrefix: 'cmt-sp-de-annotations',
+    navSelector: '#toolbar, .de-toolbar, header, #app-nav',
+    minWidth: 340,
+    defaultWidth: 400,
+    defaultMode: 'floating',
+    showSwitchStrip: false,
+    panels: [
+      {
+        id: 'annotations',
+        overlayId: 'de-gloss-modal',
+        panelId: 'de-gloss-panel',
+        headerSelector: '.de-gloss-header',
+        icon: '../assets/icons/globe.svg',
+        labelKey: 'deAugPanelTitle',
+        fallbackLabel: 'Word Annotations',
+        isOpen: function (ov) { return !ov.hidden; },
+        openFn: function (ov) {
+          if (window.DeAugmentPanel && typeof window.DeAugmentPanel.openPanel === 'function') {
+            window.DeAugmentPanel.openPanel();
+          } else {
+            ov.hidden = false;
+          }
+        },
+        closeFn: function (ov) {
+          if (window.DeAugmentPanel && typeof window.DeAugmentPanel.closePanel === 'function') {
+            window.DeAugmentPanel.closePanel();
+          } else {
+            ov.hidden = true;
+          }
+        }
+      }
+    ]
+  });
 })();

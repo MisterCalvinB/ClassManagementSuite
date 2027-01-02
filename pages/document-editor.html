@@ -604,11 +604,11 @@
         <span data-i18n="deMiniDbBtn">Mini DB</span>
         <span id="db-panel-count" class="db-count-badge" hidden>0</span>
       </button>
-      <button id="btn-toggle-gloss-panel" type="button" data-dev-feature="documentWordGloss"
-        data-hover-help="Show interlinear word translations above words"
-        data-i18n-help="deGlossToggleHelp">
+      <button id="btn-toggle-gloss-panel" type="button"
+        data-hover-help="Word Annotations (translation, definition, IPA, grammar)"
+        data-i18n-help="deAugToggleHelp">
         <img src="../assets/icons/globe.svg" class="btn-icon" alt="" />
-        <span data-i18n="deGlossBtn">Word Gloss</span>
+        <span data-i18n="deAugBtn">Annotations</span>
         <span id="de-gloss-toggle-badge" class="de-gloss-badge" hidden>ON</span>
       </button>
     </div>
@@ -2111,16 +2111,22 @@
   <script src="../js/shared/side-panel.js"></script>
   <script src="../js/document-editor/de-side-panels.js"></script>
   <script src="../js/shared/wordbank-schema.js"></script>
+  <script src="../js/document-editor/augment/augment-store.js"></script>
+  <script src="../js/document-editor/augment/augment-db.js"></script>
+  <script src="../js/document-editor/augment/augment-render.js"></script>
+  <script src="../js/document-editor/augment/augment-tag.js"></script>
+  <script src="../js/document-editor/augment/augment-modal.js"></script>
+  <script src="../js/document-editor/augment/augment-panel.js"></script>
   <script src="../js/document-editor/de-word-gloss.js"></script>
-  <script src="../js/document-editor/de-word-gloss-modal.js"></script>
   <script src="../js/pages/document-editor-events.js"></script>
 
-  <!-- ── Interlinear Word Translations (Gloss) Panel ── -->
-  <aside id="de-gloss-panel" hidden aria-label="Word Gloss Settings">
+  <!-- ── Word Annotations Panel (4-mode SidePanelController) ── -->
+  <div id="de-gloss-modal" class="modal-overlay" hidden role="dialog" aria-modal="false" aria-label="Word Annotations Settings">
+  <aside id="de-gloss-panel" class="modal-box" aria-label="Word Annotations Settings">
     <div class="de-gloss-header">
       <span class="de-gloss-header-title">
         <img src="../assets/icons/globe.svg" alt="" />
-        <span data-i18n="deGlossPanelTitle">Word Translations</span>
+        <span data-i18n="deAugPanelTitle">Word Annotations</span>
       </span>
       <button type="button" class="de-gloss-close-btn" id="de-gloss-close-btn" aria-label="Close">
         <img src="../assets/icons/close.svg" alt="" />
@@ -2130,14 +2136,17 @@
       <div class="de-gloss-card">
         <label class="de-gloss-toggle-label">
           <input type="checkbox" id="de-gloss-enabled" />
-          <span data-i18n="deGlossEnableToggle">Show translations above words</span>
+          <span data-i18n="deAugEnableToggle">Enable annotations</span>
         </label>
         <div>
-          <label class="de-gloss-label" for="de-gloss-display-mode" data-i18n="deGlossDisplayModeLabel">Display mode</label>
-          <select id="de-gloss-display-mode" class="de-gloss-select">
-            <option value="interlinear" data-i18n="deGlossDisplayInterlinear">Above word (interlinear)</option>
-            <option value="footnotes" data-i18n="deGlossDisplayFootnotes">As footnotes</option>
-          </select>
+          <span class="de-gloss-label" data-i18n="deAugProfilesLabel">Handout Profile</span>
+          <div class="de-aug-profiles">
+            <button type="button" class="de-gloss-btn de-gloss-btn-sm" data-aug-profile="clean" data-i18n="deAugProfClean">Clean</button>
+            <button type="button" class="de-gloss-btn de-gloss-btn-sm" data-aug-profile="scaffolded" data-i18n="deAugProfScaffolded">Scaffolded</button>
+            <button type="button" class="de-gloss-btn de-gloss-btn-sm" data-aug-profile="pronunciation" data-i18n="deAugProfIpa">IPA</button>
+            <button type="button" class="de-gloss-btn de-gloss-btn-sm" data-aug-profile="glossary" data-i18n="deAugProfGlossary">Glossary</button>
+            <button type="button" class="de-gloss-btn de-gloss-btn-sm" data-aug-profile="full" data-i18n="deAugProfFull">Full</button>
+          </div>
         </div>
         <div>
           <label class="de-gloss-label" for="de-gloss-wordbank-select" data-i18n="deGlossWordbankLabel">Wordbank Database</label>
@@ -2155,22 +2164,93 @@
             </select>
           </div>
           <div>
-            <label class="de-gloss-label" for="de-gloss-target-field" data-i18n="deGlossTargetFieldLabel">Above word</label>
-            <select id="de-gloss-target-field" class="de-gloss-select">
+            <label class="de-gloss-label" for="de-gloss-occurrence" data-i18n="deGlossOccurrenceLabel">Occurrences</label>
+            <select id="de-gloss-occurrence" class="de-gloss-select">
+              <option value="first-doc" data-i18n="deGlossOccFirstDoc">First in doc</option>
+              <option value="first-para" data-i18n="deGlossOccFirstPara">Per paragraph</option>
+              <option value="all" data-i18n="deGlossOccAll">All</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="de-gloss-card">
+        <span class="de-gloss-label" data-i18n="deAugLayersLabel">Layers</span>
+
+        <div class="de-aug-layer-card" data-aug-layer-card="translation">
+          <div class="de-aug-layer-head">
+            <label class="de-aug-layer-chk"><input type="checkbox" id="de-aug-layer-translation-on" /><span data-i18n="deAugLayerTranslation">Translation</span></label>
+            <input type="color" id="de-aug-layer-translation-color" class="de-gloss-color-input" value="#475569" />
+          </div>
+          <div class="de-gloss-grid-2">
+            <select id="de-aug-layer-translation-display" class="de-gloss-select">
+              <option value="interlinear" data-i18n="deAugDispInterlinear">Interlinear</option>
+              <option value="footnotes" data-i18n="deAugDispFootnotes">Footnotes</option>
+              <option value="margin" data-i18n="deAugDispMargin">Margin</option>
+              <option value="glossary" data-i18n="deAugDispGlossary">Glossary only</option>
+            </select>
+            <select id="de-aug-layer-translation-field" class="de-gloss-select">
               <option value="french">Français</option>
               <option value="english">English</option>
               <option value="german">Deutsch</option>
               <option value="italian">Italiano</option>
-              <option value="definition">Definition</option>
             </select>
           </div>
         </div>
-        <div>
-          <label class="de-gloss-label" for="de-gloss-occurrence" data-i18n="deGlossOccurrenceLabel">Occurrences</label>
-          <select id="de-gloss-occurrence" class="de-gloss-select">
-            <option value="first-doc" data-i18n="deGlossOccFirstDoc">First in document</option>
-            <option value="first-para" data-i18n="deGlossOccFirstPara">First per paragraph</option>
-            <option value="all" data-i18n="deGlossOccAll">All occurrences</option>
+
+        <div class="de-aug-layer-card" data-aug-layer-card="definition">
+          <div class="de-aug-layer-head">
+            <label class="de-aug-layer-chk"><input type="checkbox" id="de-aug-layer-definition-on" /><span data-i18n="deAugLayerDefinition">Definition</span></label>
+            <input type="color" id="de-aug-layer-definition-color" class="de-gloss-color-input" value="#334155" />
+          </div>
+          <select id="de-aug-layer-definition-display" class="de-gloss-select">
+            <option value="footnotes" data-i18n="deAugDispFootnotes">Footnotes</option>
+            <option value="margin" data-i18n="deAugDispMargin">Margin</option>
+            <option value="interlinear" data-i18n="deAugDispInterlinear">Interlinear</option>
+            <option value="glossary" data-i18n="deAugDispGlossary">Glossary only</option>
+          </select>
+        </div>
+
+        <div class="de-aug-layer-card" data-aug-layer-card="ipa">
+          <div class="de-aug-layer-head">
+            <label class="de-aug-layer-chk"><input type="checkbox" id="de-aug-layer-ipa-on" /><span data-i18n="deAugLayerIpa">IPA</span></label>
+            <input type="color" id="de-aug-layer-ipa-color" class="de-gloss-color-input" value="#5b8fcc" />
+          </div>
+          <select id="de-aug-layer-ipa-display" class="de-gloss-select">
+            <option value="interlinear" data-i18n="deAugDispInterlinear">Interlinear</option>
+            <option value="footnotes" data-i18n="deAugDispFootnotes">Footnotes</option>
+            <option value="margin" data-i18n="deAugDispMargin">Margin</option>
+            <option value="glossary" data-i18n="deAugDispGlossary">Glossary only</option>
+          </select>
+        </div>
+
+        <div class="de-aug-layer-card" data-aug-layer-card="grammar">
+          <div class="de-aug-layer-head">
+            <label class="de-aug-layer-chk"><input type="checkbox" id="de-aug-layer-grammar-on" /><span data-i18n="deAugLayerGrammar">Grammar</span></label>
+            <input type="color" id="de-aug-layer-grammar-color" class="de-gloss-color-input" value="#8b7cc2" />
+          </div>
+          <select id="de-aug-layer-grammar-display" class="de-gloss-select">
+            <option value="margin" data-i18n="deAugDispMargin">Margin</option>
+            <option value="footnotes" data-i18n="deAugDispFootnotes">Footnotes</option>
+            <option value="interlinear" data-i18n="deAugDispInterlinear">Interlinear</option>
+            <option value="glossary" data-i18n="deAugDispGlossary">Glossary only</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="de-gloss-card">
+        <label class="de-gloss-toggle-label">
+          <input type="checkbox" id="de-aug-glossary-enabled" />
+          <span data-i18n="deAugGlossaryToggle">Include Glossary Box</span>
+        </label>
+        <div class="de-gloss-grid-2">
+          <select id="de-aug-glossary-position" class="de-gloss-select">
+            <option value="end" data-i18n="deAugGlossaryEnd">End of doc</option>
+            <option value="start" data-i18n="deAugGlossaryStart">Top of doc</option>
+          </select>
+          <select id="de-aug-glossary-sort" class="de-gloss-select">
+            <option value="alpha" data-i18n="deAugGlossaryAlpha">Alphabetical</option>
+            <option value="order" data-i18n="deAugGlossaryOrder">Appearance order</option>
           </select>
         </div>
       </div>
@@ -2196,16 +2276,16 @@
         <div>
           <label class="de-gloss-label" for="de-gloss-font-size">
             <span data-i18n="deGlossFontSizeLabel">Font Size</span>
-            <span class="de-gloss-val" id="de-gloss-font-size-val">60%</span>
+            <span class="de-gloss-val" id="de-gloss-font-size-val">62%</span>
           </label>
-          <input type="range" id="de-gloss-font-size" class="de-gloss-range" min="0.45" max="0.95" step="0.02" value="0.60" />
+          <input type="range" id="de-gloss-font-size" class="de-gloss-range" min="0.45" max="0.95" step="0.02" value="0.62" />
         </div>
         <div>
           <label class="de-gloss-label" for="de-gloss-line-height">
             <span data-i18n="deGlossLineHeightLabel">Line Spacing</span>
-            <span class="de-gloss-val" id="de-gloss-line-height-val">2.00</span>
+            <span class="de-gloss-val" id="de-gloss-line-height-val">2.05</span>
           </label>
-          <input type="range" id="de-gloss-line-height" class="de-gloss-range" min="1.40" max="2.80" step="0.05" value="2.00" />
+          <input type="range" id="de-gloss-line-height" class="de-gloss-range" min="1.40" max="2.80" step="0.05" value="2.05" />
         </div>
         <div>
           <label class="de-gloss-label" for="de-gloss-offset">
@@ -2231,9 +2311,9 @@
         <div>
           <label class="de-gloss-label" for="de-gloss-opacity">
             <span data-i18n="deGlossOpacityLabel">Opacity</span>
-            <span class="de-gloss-val" id="de-gloss-opacity-val">85%</span>
+            <span class="de-gloss-val" id="de-gloss-opacity-val">88%</span>
           </label>
-          <input type="range" id="de-gloss-opacity" class="de-gloss-range" min="0.25" max="1.00" step="0.05" value="0.85" />
+          <input type="range" id="de-gloss-opacity" class="de-gloss-range" min="0.25" max="1.00" step="0.05" value="0.88" />
         </div>
       </div>
 
@@ -2257,6 +2337,7 @@
       </div>
     </div>
   </aside>
+  </div>
 
   <!-- ── Footnotes Manager Modal (4-mode SidePanelController) ── -->
   <div id="de-footnotes-modal" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="de-fn-modal-title">

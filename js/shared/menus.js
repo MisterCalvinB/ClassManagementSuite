@@ -228,6 +228,14 @@
         document.querySelectorAll('.hm-wrap.open').forEach(function (w) {
           if (w !== wrap) w.classList.remove('open');
         });
+        document.querySelectorAll('#app-nav .nav-group.open, #app-nav .nav-group.is-open').forEach(function (g) {
+          g.classList.remove('open', 'is-open');
+          var t = g.querySelector(':scope > .nav-btn');
+          if (t) t.setAttribute('aria-expanded', 'false');
+        });
+        document.querySelectorAll('#app-nav .nav-group-popup.open, #app-nav .nav-group-popup.is-open').forEach(function (p) {
+          p.classList.remove('open', 'is-open');
+        });
         if (typeof window.closeDbPopup === 'function') window.closeDbPopup();
         if (typeof window.closeSettingsPopup === 'function') window.closeSettingsPopup();
         wrap.classList.toggle('open', willOpen);
@@ -316,13 +324,92 @@
         });
       } catch (_) {}
     };
+    var _closeAllNavGroups = function (exceptGroup) {
+      document.querySelectorAll('#app-nav .nav-group.open, #app-nav .nav-group.is-open').forEach(function (g) {
+        if (g === exceptGroup) return;
+        g.classList.remove('open', 'is-open');
+        var trig = g.querySelector(':scope > .nav-btn');
+        if (trig) trig.setAttribute('aria-expanded', 'false');
+      });
+      document.querySelectorAll('#app-nav .nav-group-popup.open, #app-nav .nav-group-popup.is-open').forEach(function (p) {
+        if (exceptGroup && exceptGroup.contains(p)) return;
+        p.classList.remove('open', 'is-open');
+      });
+    };
+
+    var _initNavGroups = function () {
+      if (window._cmtNavGroupsBound) return;
+      var nav = document.getElementById('app-nav');
+      if (!nav || nav.classList.contains('nav-click-only')) return;
+      if (!nav.querySelector('.nav-group > .nav-group-popup')) return;
+      window._cmtNavGroupsBound = true;
+
+      nav.querySelectorAll('.nav-group').forEach(function (g) {
+        if (!g.querySelector(':scope > .nav-group-popup')) return;
+        var trig = g.querySelector(':scope > .nav-btn');
+        if (trig) {
+          trig.setAttribute('aria-haspopup', 'true');
+          trig.setAttribute('aria-expanded', 'false');
+        }
+      });
+
+      document.addEventListener('click', function (e) {
+        var btn = e.target.closest('#app-nav .nav-group > .nav-btn');
+        if (btn) {
+          var group = btn.parentElement;
+          var popup = group && group.querySelector(':scope > .nav-group-popup');
+          var navEl = btn.closest('#app-nav');
+          if (!popup || !navEl || navEl.classList.contains('nav-click-only')) return;
+          e.stopPropagation();
+          var willOpen = !(group.classList.contains('open') || group.classList.contains('is-open'));
+          _closeAllNavGroups(null);
+          if (willOpen) {
+            document.querySelectorAll('.hm-wrap.open').forEach(function (w) { w.classList.remove('open'); });
+            group.classList.add('open');
+            btn.setAttribute('aria-expanded', 'true');
+            requestAnimationFrame(function () {
+              popup.style.left = '';
+              popup.style.right = '';
+              var rect = popup.getBoundingClientRect();
+              if (rect.right > (window.innerWidth || document.documentElement.clientWidth) - 8) {
+                popup.style.left = 'auto';
+                popup.style.right = '0';
+              }
+            });
+          }
+          return;
+        }
+
+        var item = e.target.closest('#app-nav .nav-group-popup .nav-pop-item');
+        if (item && !item.disabled && !e.target.closest('[data-ev-stop]')) {
+          var ownerNav = item.closest('#app-nav');
+          if (ownerNav && !ownerNav.classList.contains('nav-click-only')) {
+            _closeAllNavGroups(null);
+          }
+          return;
+        }
+
+        if (!e.target.closest('#app-nav .nav-group')) {
+          _closeAllNavGroups(null);
+        }
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+          _closeAllNavGroups(null);
+        }
+      });
+    };
+
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', function () {
         _applyA11yDefaults();
+        _initNavGroups();
         window._cmtApplyNavBrand();
       });
     } else {
       _applyA11yDefaults();
+      _initNavGroups();
       window._cmtApplyNavBrand();
     }
   }

@@ -1461,3 +1461,221 @@
   border: 1.5px dashed #888888;
   border-radius: 6px;
 }
+
+/* ── Cross-Tool Data Health Check ───────────────────────────── */
+.gc-btn-icon-inv {
+  width: 14px;
+  height: 14px;
+  filter: brightness(0) invert(1);
+}
+.btn:hover .gc-btn-icon-inv {
+  filter: none;
+}
+.gc-health-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--neo-card-bg-subtle, #fafaf7);
+  border: 2px solid var(--neo-border-color, #333333);
+  border-radius: var(--neo-radius-lg, 10px);
+  box-shadow: var(--neo-shadow-md, 3px 3px 0 #555555);
+}
+.gc-health-summary.is-ok {
+  background: #edf7f1;
+}
+.gc-health-summary.is-warn {
+  background: #fdf9eb;
+}
+.gc-health-summary-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 280px;
+}
+.gc-health-summary-title {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--neo-dark, #222222);
+}
+.gc-health-summary-stats {
+  font-size: 0.79rem;
+  font-weight: 500;
+  color: var(--neo-gray-dark, #475569);
+  line-height: 1.4;
+}
+.gc-health-summary-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gc-health-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.gc-health-chip {
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border: 1.5px solid var(--neo-border-color, #333333);
+  border-radius: var(--neo-radius-sm, 4px);
+  background: #ffffff;
+  color: var(--neo-dark, #222222);
+  box-shadow: var(--neo-shadow-sm, 2px 2px 0 #888888);
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+.gc-health-chip:hover {
+  background: var(--neo-bg, #f5f5f0);
+  transform: translate(-1px, -1px);
+}
+.gc-health-chip.active {
+  background: var(--neo-yellow, #e2c96e);
+  color: #111111;
+}
+.gc-health-results {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.gc-health-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 14px;
+  background: #ffffff;
+  border: 2px solid var(--neo-border-color, #333333);
+  border-radius: var(--neo-radius-lg, 10px);
+  box-shadow: var(--neo-shadow-md, 3px 3px 0 #555555);
+}
+.gc-health-card.is-error {
+  border-left: 6px solid var(--neo-red, #c96b6b);
+}
+.gc-health-card.is-warn {
+  border-left: 6px solid var(--neo-orange, #d4895a);
+}
+.gc-health-card-main {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+.gc-health-card-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gc-health-cat-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  background: var(--neo-bg, #f5f5f0);
+  border: 1.5px solid var(--neo-border-color, #333333);
+  border-radius: var(--neo-radius-sm, 4px);
+  color: var(--neo-dark, #222222);
+}
+.gc-health-card-title {
+  font-weight: 800;
+  font-size: 0.9rem;
+  color: var(--neo-dark, #222222);
+  word-break: break-word;
+}
+.gc-health-card-desc {
+  font-size: 0.81rem;
+  color: var(--neo-gray-dark, #475569);
+  margin-top: 4px;
+  word-break: break-word;
+  line-height: 1.4;
+}
+.gc-health-relink-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.gc-health-select {
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 5px 8px;
+  border: 1.5px solid var(--neo-border-color, #333333);
+  border-radius: var(--neo-radius-md, 6px);
+  background: #ffffff;
+  color: var(--neo-dark, #222222);
+  box-shadow: var(--neo-shadow-sm, 2px 2px 0 #888888);
+  max-width: 240px;
+  width: auto;
+}
+.gc-health-card-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.gc-health-btn {
+  font-family: inherit;
+  font-size: 0.77rem;
+  font-weight: 700;
+  padding: 6px 10px;
+  border: 2px solid var(--neo-border-color, #333333);
+  border-radius: var(--neo-radius-md, 6px);
+  background: #ffffff;
+  color: var(--neo-dark, #222222);
+  box-shadow: var(--neo-shadow-sm, 2px 2px 0 #888888);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  user-select: none;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+}
+.gc-health-btn img.btn-icon {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+.gc-health-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: var(--neo-shadow-md, 3px 3px 0 #555555);
+  background: var(--neo-card-bg-subtle, #fafaf7);
+}
+.gc-health-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: var(--neo-shadow-active, 1px 1px 0 #888888);
+}
+.gc-health-btn.primary {
+  background: var(--neo-yellow, #e2c96e);
+  color: #111111;
+}
+.gc-health-btn.primary:hover {
+  background: #ebd580;
+}
+.gc-health-btn.success {
+  background: var(--neo-green, #6abf8e);
+  color: #111111;
+}
+.gc-health-btn.success:hover {
+  background: #7bc99c;
+}
+.gc-health-btn.danger {
+  background: #a94848;
+  color: #ffffff;
+}
+.gc-health-btn.danger:hover {
+  background: var(--neo-red, #c96b6b);
+}
+.gc-health-btn.danger img.btn-icon {
+  filter: brightness(0) invert(1);
+}

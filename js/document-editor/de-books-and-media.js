@@ -821,6 +821,47 @@ function initImageContextMenu() {
               handler: () => deLookupWordInDictionary(selText)
             });
           }
+          if (window.DeWordGloss && typeof window.DeWordGloss.isFeatureEnabled === 'function' && window.DeWordGloss.isFeatureEnabled()) {
+            let tagText = '';
+            let tagCtx = '';
+            const queuedTarget = e.target && e.target.closest ? e.target.closest('.cmt-gloss-queued') : null;
+            if (selText) {
+              tagText = selText.replace(/\s+/g, ' ').trim();
+              tagCtx = sourceEl ? (sourceEl.textContent || '') : tagText;
+            } else if (queuedTarget) {
+              tagText = String(queuedTarget.getAttribute('data-gloss-queued') || queuedTarget.textContent || '').trim();
+              tagCtx = sourceEl ? (sourceEl.textContent || '') : tagText;
+            } else if (typeof window.DeWordGloss.getWordAtPoint === 'function') {
+              const tok = window.DeWordGloss.getWordAtPoint(e.clientX, e.clientY);
+              if (tok && tok.word) {
+                tagText = tok.word;
+                tagCtx = (tok.node && tok.node.nodeValue) ? tok.node.nodeValue : (sourceEl ? (sourceEl.textContent || '') : '');
+              }
+            }
+            const cleanTag = String(tagText || '').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').trim();
+            if (cleanTag) {
+              const lowerTag = cleanTag.toLowerCase();
+              const isQueued = typeof window.DeWordGloss.getTaggedQueue === 'function' &&
+                window.DeWordGloss.getTaggedQueue().some(q => q && q.lower === lowerTag);
+              const shortLabel = cleanTag.length > 26 ? (cleanTag.slice(0, 25) + '…') : cleanTag;
+              const tpl = isQueued
+                ? ((typeof t === 'function' ? t('deGlossCtxRemoveTag') : '') || 'Remove "{w}" from Tag List')
+                : ((typeof t === 'function' ? t('deGlossCtxAddTag') : '') || 'Tag "{w}" for Gloss');
+              items.push({
+                icon: 'bookmark.svg',
+                label: tpl.replace('{w}', shortLabel),
+                handler: () => {
+                  if (typeof window.DeWordGloss.toggleWordInQueue === 'function') {
+                    window.DeWordGloss.toggleWordInQueue(cleanTag, tagCtx);
+                  }
+                  const selObj = window.getSelection ? window.getSelection() : null;
+                  if (selObj && !selObj.isCollapsed) {
+                    try { selObj.removeAllRanges(); } catch (_) {}
+                  }
+                }
+              });
+            }
+          }
           if (sourceEl && typeof mdEditor !== 'undefined' && mdEditor) {
             const lineNum = parseInt(sourceEl.getAttribute('data-source-line'), 10);
             if (Number.isFinite(lineNum) && lineNum > 0) {
@@ -1320,19 +1361,10 @@ if (_deUrlParams.get('presentation') === '1') {
     }
   });
 
-  const _deIsGlossEnabled = () => Boolean(window.DevFeatures && typeof window.DevFeatures.isEnabled === 'function' && window.DevFeatures.isEnabled('documentWordGloss'));
-  const _deGlossCtxKey = mdEditor.createContextKey('cmtWordGlossEnabled', _deIsGlossEnabled());
-  if (window.DevFeatures && typeof window.DevFeatures.onChange === 'function') {
-    window.DevFeatures.onChange(function () {
-      _deGlossCtxKey.set(_deIsGlossEnabled());
-    });
-  }
-
   mdEditor.addAction({
     id: 'cmt-quick-tag-word-gloss',
-    label: window.t ? t('deGlossQuickTagAction', 'Tag Word for Gloss') : 'Tag Word for Gloss',
+    label: window.t ? t('deGlossQuickTagAction', 'Tag Word for Annotation') : 'Tag Word for Annotation',
     keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyG],
-    precondition: 'cmtWordGlossEnabled',
     contextMenuGroupId: '1_snippets',
     contextMenuOrder: 1.35,
     run: function (ed) {

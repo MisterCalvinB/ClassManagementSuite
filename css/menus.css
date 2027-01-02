@@ -368,9 +368,7 @@
 .nav-group-popup.open,
 .nav-group-popup.is-open,
 .nav-group.open > .nav-group-popup,
-.nav-group.is-open > .nav-group-popup,
-#app-nav:not(.nav-click-only) .nav-group:hover > .nav-group-popup,
-#app-nav:not(.nav-click-only) .nav-group:focus-within > .nav-group-popup {
+.nav-group.is-open > .nav-group-popup {
     display: flex;
 }
 

@@ -563,6 +563,25 @@
                 Archiving Wizard…</button>
             </div>
           </section>
+
+          <!-- ── Cross-Tool Data Health Check ─────────────────── -->
+          <section class="config-section" id="gcDataHealthSection">
+            <h2 data-i18n="gcHealthTitle">Cross-Tool Data Health Check</h2>
+            <p class="section-desc" style="margin-bottom:12px;" data-i18n="gcHealthDesc">Scan master roster, core
+              configs, grade sheets, planner entries, Board sessions, class plans, administrative groups, participation
+              logs, schedules, oral marking, and cross-tool links for unreadable files or orphaned class and student
+              UUIDs.</p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+              <button class="btn" type="button" id="gcRunHealthCheckBtn"
+                style="display:inline-flex;align-items:center;gap:6px;">
+                <img src="../assets/icons/search.svg" class="btn-icon gc-btn-icon-inv" alt="" />
+                <span data-i18n="gcHealthRun">Run Health Check</span>
+              </button>
+            </div>
+            <div id="gcHealthSummary" class="gc-health-summary" style="display:none;margin-top:14px;"></div>
+            <div id="gcHealthFilters" class="gc-health-filters" style="display:none;margin-top:10px;"></div>
+            <div id="gcHealthResults" class="gc-health-results" style="margin-top:12px;"></div>
+          </section>
         </div>
 
         <!-- Tab pane: Sync -->
@@ -1045,7 +1064,6 @@
                     <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="phoneRemote" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatPhoneRemote">Phone Remote (Class Management, Board &amp; Games)</span></label>
                     <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="studentInputNote" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatStudentInputNote">Student Input Note (Board)</span></label>
                     <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="multiplayerHost" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatMultiplayerHost">Multiplayer Quiz Host (Learning Tools)</span></label>
-                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="documentWordGloss" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatDocumentWordGloss">Interlinear Word Translations (Document Editor)</span></label>
                   </div>
                 </div>
                 <div>
@@ -1064,6 +1082,7 @@
                     <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiDistantReading" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiDistantReading">AI Themes &amp; Narrative Arc (Distant Reading)</span></label>
                     <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiWordSorting" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiWordSorting">AI Word Sorting (Manage Database)</span></label>
                     <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiDatabaseAudit" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiDatabaseAudit">AI Database Audit &amp; Diff Review (Manage Database)</span></label>
+                    <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiBatchAutofill" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiBatchAutofill">Batch AI Autofill (Manage Database)</span></label>
                     <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="aiPosHighlight" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatAiPosHighlight">AI POS Highlighting (Viewer &amp; Board)</span></label>
                     <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="dev-feature-item-chk" data-dev-key="boardHandwritingOcr" style="width:14px;height:14px;cursor:pointer;accent-color:#111;"><span data-i18n="gcDevFeatBoardOcr">Handwriting-to-Text OCR (Board)</span></label>
                   </div>
@@ -3286,7 +3305,19 @@
 
     document.addEventListener('DOMContentLoaded', async function () {
       if (typeof applyTranslations === 'function') applyTranslations();
-      await init(); // reads config from file, populates path boxes, re-applies translations if needed
+      // Resolve data location immediately so it never stays stuck on "Loading..." if another init step fails
+      try {
+        var earlyDataLoc = undefined;
+        if (window.electronApi && window.electronApi.getDataLocation) {
+          try { earlyDataLoc = await window.electronApi.getDataLocation(); } catch (_) { earlyDataLoc = null; }
+        }
+        await refreshCurrentPath(earlyDataLoc);
+      } catch (e) { console.warn('general-config: early refreshCurrentPath failed:', e); }
+      try {
+        await init(); // reads config from file, populates path boxes, re-applies translations if needed
+      } catch (e) {
+        console.error('general-config: init() failed:', e);
+      }
       initGeneralConfigCollapsible();
       initResetApp();
       handleInitialNavigation();
@@ -3512,6 +3543,7 @@
   <script src="../js/shared/scoring-motivators.js"></script>
   <script src="../js/pages/general-config-motivators.js"></script>
   <script src="../js/pages/general-config-export-css.js"></script>
+  <script src="../js/pages/general-config-health.js"></script>
 </body>
 
 </html>

@@ -3,12 +3,13 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' file: data: blob:; style-src 'self' 'unsafe-inline' file: data:; connect-src 'self' ws://127.0.0.1:* http://127.0.0.1:* file: data: blob:; font-src 'self' file: data:; img-src 'self' file: data: blob:; media-src 'self' file: data: blob:; worker-src 'self' file: blob:;">
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self' file: data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' file: data: blob:; style-src 'self' 'unsafe-inline' file: data:; connect-src 'self' ws://127.0.0.1:* http://127.0.0.1:* file: data: blob:; font-src 'self' file: data:; img-src 'self' file: data: blob:; media-src 'self' file: data: blob:; worker-src 'self' file: blob:;">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Planner</title>
   <link rel="stylesheet" href="../modules/lexend/lexend.css">
   <link rel="stylesheet" href="../css/neo-ui.css">
-<link rel="stylesheet" href="../css/side-panel.css">
+  <link rel="stylesheet" href="../css/side-panel.css">
   <link rel="stylesheet" href="../css/menus.css">
   <link rel="stylesheet" href="../css/wizard.css">
   <link rel="stylesheet" href="../css/tag-link-modal.css">
@@ -28,12 +29,13 @@
       <span data-i18n="pl_title">Planner</span>
     </span>
     <div class="hm-wrap" id="hmWrap">
-      <button id="skm-trigger" class="tut-trigger-btn"
-        data-plev-1="1"
-        data-i18n-help="skmTitle" data-hover-help="Keyboard Shortcuts">?</button>
+      <button id="skm-trigger" class="tut-trigger-btn" data-plev-1="1" data-i18n-help="skmTitle"
+        data-hover-help="Keyboard Shortcuts">?</button>
       <button id="tut-trigger" class="tut-trigger-btn" data-plev-2="1" data-i18n="tourBtnLabel"
-        data-i18n-help="tourBtnLabel" data-icon="../assets/icons/play.svg"><img src="../assets/icons/play.svg" class="btn-icon" alt="" /> Tour</button>
-      <button class="hm-btn" data-i18n-aria="navOpenMenu"><img src="../assets/icons/menu.svg" class="btn-icon" alt="" /></button>
+        data-i18n-help="tourBtnLabel" data-icon="../assets/icons/play.svg"><img src="../assets/icons/play.svg"
+          class="btn-icon" alt="" /> Tour</button>
+      <button class="hm-btn" data-i18n-aria="navOpenMenu"><img src="../assets/icons/menu.svg" class="btn-icon"
+          alt="" /></button>
       <div class="hm-menu"></div>
     </div>
   </nav>
@@ -45,109 +47,138 @@
       <span data-i18n="pl_toolbarLabel">Toolbar</span>
     </div>
     <div id="toolbar">
-    <div class="tb-group">
-      <span class="tb-group-label" data-i18n="pl_toolbarSetup">Setup</span>
-      <button class="tb-btn" data-plev-3="1" data-i18n="pl_btnAddSem" data-i18n-help="hhPlannerAddTerm" data-hover-help="Create a new academic term with start/end dates and holidays.">+ Term</button>
-      <div class="disp-wrap" id="termsWrap">
-        <button type="button" class="tb-btn" id="termsBtn" data-i18n-help="hhPlannerEditTerms" data-hover-help="Edit configured terms or choose the active term."><span data-i18n="pl_btnEditTerms">Edit terms</span> <span class="neo-caret" aria-hidden="true"></span></button>
-        <div class="disp-popover terms-popover" id="termsPopover">
-          <div id="terms-popover-list"></div>
+      <div class="tb-group">
+        <span class="tb-group-label" data-i18n="pl_toolbarSetup">Setup</span>
+        <button class="tb-btn" data-plev-3="1" data-i18n="pl_btnAddSem" data-i18n-help="hhPlannerAddTerm"
+          data-hover-help="Create a new academic term with start/end dates and holidays.">+ Term</button>
+        <div class="disp-wrap" id="termsWrap">
+          <button type="button" class="tb-btn" id="termsBtn" data-i18n-help="hhPlannerEditTerms"
+            data-hover-help="Edit configured terms or choose the active term."><span data-i18n="pl_btnEditTerms">Edit
+              terms</span> <span class="neo-caret" aria-hidden="true"></span></button>
+          <div class="disp-popover terms-popover" id="termsPopover">
+            <div id="terms-popover-list"></div>
+          </div>
+        </div>
+        <button class="tb-btn" data-plev-4="1" data-i18n="pl_btnClasses" data-i18n-help="hhPlannerClasses"
+          data-hover-help="Configure class schedules, weekly slots, and class colors.">Classes</button>
+        <button class="tb-btn" data-plev-5="1" data-i18n="pl_btnFields" data-i18n-help="hhPlannerFields"
+          data-hover-help="Add or customise extra fields shown inside lesson entries.">Fields</button>
+      </div>
+      <div class="tb-group">
+        <span class="tb-group-label" data-i18n="pl_toolbarView">View</span>
+        <div class="tb-seg" id="pastBtn" role="group" aria-label="Past entries" data-i18n-help="hhPlannerPastToggle"
+          data-hover-help="Show or hide entries from before today.">
+          <button type="button" class="tb-seg-opt active" data-state="hide" data-plev-6="1" data-i18n="pl_hidePast"
+            aria-pressed="true">Hide past</button>
+          <button type="button" class="tb-seg-opt" data-state="show" data-plev-7="1" data-i18n="pl_showPast"
+            aria-pressed="false">Show past</button>
+        </div>
+        <div class="tb-seg" id="outsideBtn" role="group" aria-label="Term scope" data-i18n-help="hhPlannerTermScope"
+          data-hover-help="Switch between the active term only or all configured terms.">
+          <button type="button" class="tb-seg-opt active" data-state="active" data-plev-8="1" data-i18n="pl_hideOutside"
+            aria-pressed="true">Active term</button>
+          <button type="button" class="tb-seg-opt" data-state="all" data-plev-9="1" data-i18n="pl_showOutside"
+            aria-pressed="false">All terms</button>
+        </div>
+        <div class="tb-seg" id="viewBtn" role="group" aria-label="View mode" data-i18n-help="hhPlannerViewMode"
+          data-hover-help="Switch between List, Day, Week, Month, and Year calendar views.">
+          <button type="button" class="tb-seg-opt active" data-state="list" data-plev-10="1" data-i18n="pl_viewList"
+            aria-pressed="true">List</button>
+          <button type="button" class="tb-seg-opt" data-state="day" data-plev-11="1" data-i18n="pl_viewDay"
+            aria-pressed="false">Day</button>
+          <button type="button" class="tb-seg-opt" data-state="week" data-plev-12="1" data-i18n="pl_viewWeek"
+            aria-pressed="false">Week</button>
+          <button type="button" class="tb-seg-opt" data-state="month" data-plev-13="1" data-i18n="pl_viewMonth"
+            aria-pressed="false">Month</button>
+          <button type="button" class="tb-seg-opt" data-state="year" data-plev-14="1" data-i18n="pl_viewYear"
+            aria-pressed="false">Year</button>
+        </div>
+        <button type="button" class="tb-btn" id="toolbarTodayBtn" data-plev-15="1" data-i18n="pl_navToday"
+          data-i18n-help="hhPlannerToday"
+          data-hover-help="Jump directly to today's date in the current view.">Today</button>
+        <div class="disp-wrap" id="dispWrap">
+          <button class="tb-btn" data-plev-16="1" data-i18n="pl_btnDisplay" data-i18n-help="hhPlannerDisplay"
+            data-hover-help="Toggle which entry details and calendar layers are visible.">Display <span
+              class="neo-caret" aria-hidden="true"></span></button>
+          <div class="disp-popover" id="dispPopover">
+            <div class="disp-section-title" data-i18n="pl_dispElements">Entry Elements</div>
+            <label class="cb-label"><input type="checkbox" id="vo-time" checked data-plev-17="1"> <span
+                data-i18n="pl_viewTime">Time range</span></label>
+            <label class="cb-label"><input type="checkbox" id="vo-classPill" checked data-plev-18="1"> <span
+                data-i18n="pl_viewClassPill">Class pill</span></label>
+            <label class="cb-label"><input type="checkbox" id="vo-badges" checked data-plev-19="1"> <span
+                data-i18n="pl_viewBadges">Type badges</span></label>
+            <label class="cb-label"><input type="checkbox" id="vo-topic" checked data-plev-20="1"> <span
+                data-i18n="pl_viewTopic">Topic</span></label>
+            <label class="cb-label"><input type="checkbox" id="vo-linkedBadges" checked data-plev-21="1"> <span
+                data-i18n="pl_viewLinkedBadges">Linked badges</span></label>
+            <label class="cb-label"><input type="checkbox" id="vo-details" data-plev-22="1">
+              <span data-i18n="pl_viewDetails">Detail fields</span></label>
+            <label class="cb-label"><input type="checkbox" id="vo-custom" data-plev-23="1">
+              <span data-i18n="pl_viewCustom">Custom fields</span></label>
+            <hr style="border:none;border-top:1px solid #e0e0e0;margin:4px 0">
+            <div class="disp-section-title" data-i18n="pl_dispLayers">Calendar Layers</div>
+            <label class="cb-label"><input type="checkbox" id="vo-emptySlots" checked data-plev-24="1"> <span
+                data-i18n="pl_viewEmptySlots">Empty scheduled slots</span></label>
+            <label class="cb-label"><input type="checkbox" id="vo-holidays" checked data-plev-25="1"> <span
+                data-i18n="pl_viewHolidays">Global holidays</span></label>
+            <label class="cb-label"><input type="checkbox" id="vo-subscribed" checked data-plev-26="1"> <span
+                data-i18n="pl_viewSubscribed">Calendar feed events</span></label>
+            <label class="cb-label"><input type="checkbox" id="vo-todos" checked data-plev-27="1"> <span
+                data-i18n="pl_viewTodos">Due to-dos</span></label>
+            <label class="cb-label"><input type="checkbox" id="vo-weekends" checked data-plev-28="1"> <span
+                data-i18n="pl_viewWeekends">Show weekends</span></label>
+            <hr style="border:none;border-top:1px solid #e0e0e0;margin:4px 0">
+            <label class="cb-label"><input type="checkbox" id="vo-sub-future" checked data-plev-29="1"> <span
+                data-i18n="pl_subFutureOnly">Show only upcoming / future events</span></label>
+            <label class="cb-label"><input type="checkbox" id="vo-auto-end5" checked data-plev-30="1"> <span
+                data-i18n="pl_autoEnd5Min">Auto end reminder (5
+                min)</span></label>
+          </div>
         </div>
       </div>
-      <button class="tb-btn" data-plev-4="1" data-i18n="pl_btnClasses" data-i18n-help="hhPlannerClasses" data-hover-help="Configure class schedules, weekly slots, and class colors.">Classes</button>
-      <button class="tb-btn" data-plev-5="1" data-i18n="pl_btnFields" data-i18n-help="hhPlannerFields" data-hover-help="Add or customise extra fields shown inside lesson entries.">Fields</button>
-    </div>
-    <div class="tb-group">
-      <span class="tb-group-label" data-i18n="pl_toolbarView">View</span>
-      <div class="tb-seg" id="pastBtn" role="group" aria-label="Past entries" data-i18n-help="hhPlannerPastToggle" data-hover-help="Show or hide entries from before today.">
-        <button type="button" class="tb-seg-opt active" data-state="hide" data-plev-6="1" data-i18n="pl_hidePast" aria-pressed="true">Hide past</button>
-        <button type="button" class="tb-seg-opt" data-state="show" data-plev-7="1" data-i18n="pl_showPast" aria-pressed="false">Show past</button>
+
+      <div class="tb-group actions-group">
+        <span class="tb-group-label" data-i18n="pl_toolbarActions">Actions</span>
+        <button class="tb-btn primary" data-plev-31="1" data-i18n="pl_btnAddEntry" data-i18n-help="hhPlannerAddEntry"
+          data-hover-help="Create a new lesson, test, or event entry in the planner.">+ Add
+          Entry</button>
+        <button class="tb-btn" data-plev-32="1" data-i18n="pl_btnExport" data-i18n-help="hhPlannerExport"
+          data-hover-help="Export planner schedule as PDF, ICS calendar, or printable handout.">Export</button>
+        <button class="tb-btn" data-plev-33="1" data-i18n="pl_btnImportIcs" data-i18n-help="hhPlannerImportIcs"
+          data-hover-help="Import events or holidays from an external .ics calendar file.">Import ICS</button>
+        <button class="tb-btn" data-plev-34="1" data-i18n-help="hhPlannerFeeds"
+          data-hover-help="Subscribe to live external calendar feeds (ICS URLs)."><img src="../assets/icons/feed.svg"
+            class="btn-icon" alt="" style="width:12px; height:12px;" /> <span data-i18n="pl_btnSubscriptions">Calendar
+            Feeds</span></button>
+        <button class="tb-btn" id="multiSelectBtn" data-plev-35="1" data-i18n="pl_btnMultiSelect"
+          data-i18n-help="hhPlannerMultiSelect"
+          data-hover-help="Select multiple entries at once for batch moving, tagging, or deleting.">Select</button>
+        <button class="tb-btn" id="batchActionBtn" data-plev-36="1" style="display:none;" data-i18n="pl_btnBatchActions"
+          disabled>Batch Actions</button>
+        <span id="save-status"></span>
       </div>
-      <div class="tb-seg" id="outsideBtn" role="group" aria-label="Term scope" data-i18n-help="hhPlannerTermScope" data-hover-help="Switch between the active term only or all configured terms.">
-        <button type="button" class="tb-seg-opt active" data-state="active" data-plev-8="1" data-i18n="pl_hideOutside" aria-pressed="true">Active term</button>
-        <button type="button" class="tb-seg-opt" data-state="all" data-plev-9="1" data-i18n="pl_showOutside" aria-pressed="false">All terms</button>
-      </div>
-      <div class="tb-seg" id="viewBtn" role="group" aria-label="View mode" data-i18n-help="hhPlannerViewMode" data-hover-help="Switch between List, Day, Week, Month, and Year calendar views.">
-        <button type="button" class="tb-seg-opt active" data-state="list" data-plev-10="1" data-i18n="pl_viewList" aria-pressed="true">List</button>
-        <button type="button" class="tb-seg-opt" data-state="day" data-plev-11="1" data-i18n="pl_viewDay" aria-pressed="false">Day</button>
-        <button type="button" class="tb-seg-opt" data-state="week" data-plev-12="1" data-i18n="pl_viewWeek" aria-pressed="false">Week</button>
-        <button type="button" class="tb-seg-opt" data-state="month" data-plev-13="1" data-i18n="pl_viewMonth" aria-pressed="false">Month</button>
-        <button type="button" class="tb-seg-opt" data-state="year" data-plev-14="1" data-i18n="pl_viewYear" aria-pressed="false">Year</button>
-      </div>
-      <button type="button" class="tb-btn" id="toolbarTodayBtn" data-plev-15="1" data-i18n="pl_navToday" data-i18n-help="hhPlannerToday" data-hover-help="Jump directly to today's date in the current view.">Today</button>
-      <div class="disp-wrap" id="dispWrap">
-        <button class="tb-btn" data-plev-16="1" data-i18n="pl_btnDisplay" data-i18n-help="hhPlannerDisplay" data-hover-help="Toggle which entry details and calendar layers are visible.">Display <span class="neo-caret" aria-hidden="true"></span></button>
-        <div class="disp-popover" id="dispPopover">
-          <div class="disp-section-title" data-i18n="pl_dispElements">Entry Elements</div>
-          <label class="cb-label"><input type="checkbox" id="vo-time" checked
-              data-plev-17="1"> <span data-i18n="pl_viewTime">Time range</span></label>
-          <label class="cb-label"><input type="checkbox" id="vo-classPill" checked
-              data-plev-18="1"> <span data-i18n="pl_viewClassPill">Class pill</span></label>
-          <label class="cb-label"><input type="checkbox" id="vo-badges" checked
-              data-plev-19="1"> <span data-i18n="pl_viewBadges">Type badges</span></label>
-          <label class="cb-label"><input type="checkbox" id="vo-topic" checked
-              data-plev-20="1"> <span data-i18n="pl_viewTopic">Topic</span></label>
-          <label class="cb-label"><input type="checkbox" id="vo-linkedBadges" checked
-              data-plev-21="1"> <span data-i18n="pl_viewLinkedBadges">Linked badges</span></label>
-          <label class="cb-label"><input type="checkbox" id="vo-details" data-plev-22="1">
-            <span data-i18n="pl_viewDetails">Detail fields</span></label>
-          <label class="cb-label"><input type="checkbox" id="vo-custom" data-plev-23="1">
-            <span data-i18n="pl_viewCustom">Custom fields</span></label>
-          <hr style="border:none;border-top:1px solid #e0e0e0;margin:4px 0">
-          <div class="disp-section-title" data-i18n="pl_dispLayers">Calendar Layers</div>
-          <label class="cb-label"><input type="checkbox" id="vo-emptySlots" checked
-              data-plev-24="1"> <span data-i18n="pl_viewEmptySlots">Empty scheduled slots</span></label>
-          <label class="cb-label"><input type="checkbox" id="vo-holidays" checked
-              data-plev-25="1"> <span data-i18n="pl_viewHolidays">Global holidays</span></label>
-          <label class="cb-label"><input type="checkbox" id="vo-subscribed" checked
-              data-plev-26="1"> <span data-i18n="pl_viewSubscribed">Calendar feed events</span></label>
-          <label class="cb-label"><input type="checkbox" id="vo-todos" checked
-              data-plev-27="1"> <span data-i18n="pl_viewTodos">Due to-dos</span></label>
-          <label class="cb-label"><input type="checkbox" id="vo-weekends" checked
-              data-plev-28="1"> <span data-i18n="pl_viewWeekends">Show weekends</span></label>
-          <hr style="border:none;border-top:1px solid #e0e0e0;margin:4px 0">
-          <label class="cb-label"><input type="checkbox" id="vo-sub-future" checked
-              data-plev-29="1"> <span data-i18n="pl_subFutureOnly">Show only upcoming / future events</span></label>
-          <label class="cb-label"><input type="checkbox" id="vo-auto-end5" checked
-              data-plev-30="1"> <span data-i18n="pl_autoEnd5Min">Auto end reminder (5
-              min)</span></label>
+
+      <div class="tb-group filter-group">
+        <span class="tb-group-label" data-i18n="pl_toolbarFilters">Filters</span>
+        <div id="class-filter-chips" class="cls-chip-bar">
+          <span class="cls-chip all-chip active" data-i18n="pl_allClasses" data-plev-37="1">All</span>
+          <span class="cls-chip" data-i18n="pl_unassigned" data-plev-38="1">Unassigned</span>
         </div>
+        <div class="toolbar-sep"></div>
+        <div class="search-wrap">
+          <input type="search" id="entry-search-input" class="tb-input" data-i18n-placeholder="pl_searchPlaceholder"
+            placeholder="Search entries…" data-plev-39="1">
+        </div>
+        <div id="type-filter-chips" class="cls-chip-bar"></div>
       </div>
+      <button type="button" class="tb-btn tb-autocollapse-btn" id="toolbarAutoCollapseBtn" data-plev-40="1"
+        aria-pressed="false" data-i18n-help="pl_toolbarAutoCollapseTitle"
+        data-hover-help="Auto-collapse toolbar (expand on hover)">
+        <img src="../assets/icons/pin.svg" class="btn-icon" alt="" />
+        <span data-i18n="pl_toolbarAutoCollapse">Auto-hide</span>
+      </button>
     </div>
-
-    <div class="tb-group actions-group">
-      <span class="tb-group-label" data-i18n="pl_toolbarActions">Actions</span>
-      <button class="tb-btn primary" data-plev-31="1" data-i18n="pl_btnAddEntry" data-i18n-help="hhPlannerAddEntry" data-hover-help="Create a new lesson, test, or event entry in the planner.">+ Add
-        Entry</button>
-      <button class="tb-btn" data-plev-32="1" data-i18n="pl_btnExport" data-i18n-help="hhPlannerExport" data-hover-help="Export planner schedule as PDF, ICS calendar, or printable handout.">Export</button>
-      <button class="tb-btn" data-plev-33="1" data-i18n="pl_btnImportIcs" data-i18n-help="hhPlannerImportIcs" data-hover-help="Import events or holidays from an external .ics calendar file.">Import ICS</button>
-      <button class="tb-btn" data-plev-34="1" data-i18n-help="hhPlannerFeeds" data-hover-help="Subscribe to live external calendar feeds (ICS URLs)."><img src="../assets/icons/feed.svg" class="btn-icon" alt="" style="width:12px; height:12px;" /> <span data-i18n="pl_btnSubscriptions">Calendar Feeds</span></button>
-      <button class="tb-btn" id="multiSelectBtn" data-plev-35="1"
-        data-i18n="pl_btnMultiSelect" data-i18n-help="hhPlannerMultiSelect" data-hover-help="Select multiple entries at once for batch moving, tagging, or deleting.">Select</button>
-      <button class="tb-btn" id="batchActionBtn" data-plev-36="1" style="display:none;"
-        data-i18n="pl_btnBatchActions" disabled>Batch Actions</button>
-      <span id="save-status"></span>
-    </div>
-
-    <div class="tb-group filter-group">
-      <span class="tb-group-label" data-i18n="pl_toolbarFilters">Filters</span>
-      <div id="class-filter-chips" class="cls-chip-bar">
-        <span class="cls-chip all-chip active" data-i18n="pl_allClasses" data-plev-37="1">All</span>
-        <span class="cls-chip" data-i18n="pl_unassigned" data-plev-38="1">Unassigned</span>
-      </div>
-      <div class="toolbar-sep"></div>
-      <div class="search-wrap">
-        <input type="search" id="entry-search-input" class="tb-input" data-i18n-placeholder="pl_searchPlaceholder" placeholder="Search entries…" data-plev-39="1">
-      </div>
-      <div id="type-filter-chips" class="cls-chip-bar"></div>
-    </div>
-    <button type="button" class="tb-btn tb-autocollapse-btn" id="toolbarAutoCollapseBtn"
-      data-plev-40="1" aria-pressed="false"
-      data-i18n-help="pl_toolbarAutoCollapseTitle" data-hover-help="Auto-collapse toolbar (expand on hover)">
-      <img src="../assets/icons/pin.svg" class="btn-icon" alt="" />
-      <span data-i18n="pl_toolbarAutoCollapse">Auto-hide</span>
-    </button>
-  </div>
   </div>
 
   <!-- ── Planner body ── -->
@@ -166,9 +197,11 @@
     <div id="main">
       <div id="cal-nav-bar">
         <div class="cal-nav-controls">
-          <button type="button" class="cal-nav-btn" data-plev-41="1" data-i18n-help="pl_navPrev" data-hover-help="Previous">&lt;</button>
+          <button type="button" class="cal-nav-btn" data-plev-41="1" data-i18n-help="pl_navPrev"
+            data-hover-help="Previous">&lt;</button>
           <button type="button" class="cal-nav-btn" data-plev-42="1" data-i18n="pl_navToday">Today</button>
-          <button type="button" class="cal-nav-btn" data-plev-43="1" data-i18n-help="pl_navNext" data-hover-help="Next">&gt;</button>
+          <button type="button" class="cal-nav-btn" data-plev-43="1" data-i18n-help="pl_navNext"
+            data-hover-help="Next">&gt;</button>
         </div>
         <span id="cal-nav-title" class="cal-nav-title"></span>
         <span id="cal-nav-sub" class="cal-nav-sub" style="display:none"></span>
@@ -203,13 +236,15 @@
     <div class="td-modal-box">
       <div class="td-modal-hd">
         <span class="td-modal-title" id="td-modal-title" data-i18n="td_addTodo">Add To-do</span>
-        <span id="pl-todo-autosave-status" class="neo-autosave-pill is-saved" aria-live="polite" style="margin-left:auto;margin-right:8px;">
+        <span id="pl-todo-autosave-status" class="neo-autosave-pill is-saved" aria-live="polite"
+          style="margin-left:auto;margin-right:8px;">
           <img src="../assets/icons/check.svg" class="btn-icon" alt="" style="width:11px;height:11px;" />
           <span data-i18n="modalAutosaveSaved">Saved</span>
         </span>
         <button type="button" class="tut-trigger-btn" data-plev-48="1"
           style="margin-right:6px;font-size:0.75rem;padding:2px 8px;" data-i18n="tourBtnLabel">Tour</button>
-        <button class="td-modal-close" data-plev-49="1"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="td-modal-close" data-plev-49="1"><img src="../assets/icons/close.svg" class="btn-icon" alt=""
+            style="width:12px;height:12px;" /></button>
       </div>
       <div class="td-modal-body">
         <div>
@@ -247,21 +282,24 @@
           <div class="td-links-sec">
             <div class="td-link-item">
               <div class="td-link-row">
-                <span class="td-link-icon"><img src="../assets/icons/planner.svg" class="td-link-svg" alt="" width="12" height="12" /></span>
+                <span class="td-link-icon"><img src="../assets/icons/planner.svg" class="td-link-svg" alt="" width="12"
+                    height="12" /></span>
                 <select id="td-link-entry" class="td-select td-link-select"></select>
               </div>
               <div class="td-link-subtext" data-i18n="td_linkEntryHelp">Lesson entry in Planner</div>
             </div>
             <div class="td-link-item">
               <div class="td-link-row">
-                <span class="td-link-icon"><img src="../assets/icons/board.svg" class="td-link-svg" alt="" width="12" height="12" /></span>
+                <span class="td-link-icon"><img src="../assets/icons/board.svg" class="td-link-svg" alt="" width="12"
+                    height="12" /></span>
                 <select id="td-link-mm" class="td-select td-link-select"></select>
               </div>
               <div class="td-link-subtext" data-i18n="td_linkBoardHelp">Board session or mindmap</div>
             </div>
             <div class="td-link-item">
               <div class="td-link-row">
-                <span class="td-link-icon"><img src="../assets/icons/grade-sheet.svg" class="td-link-svg" alt="" width="12" height="12" /></span>
+                <span class="td-link-icon"><img src="../assets/icons/grade-sheet.svg" class="td-link-svg" alt=""
+                    width="12" height="12" /></span>
                 <select id="td-link-gs" class="td-select td-link-select"></select>
               </div>
               <div class="td-link-subtext" data-i18n="td_linkGsHelp">Grade Sheet class evaluation</div>
@@ -273,14 +311,16 @@
           <div id="td-subtodos-list" class="td-sub-list"></div>
           <div class="td-sub-add-row">
             <input type="text" id="td-subtask-add" class="td-input td-sub-add-input"
-              data-i18n-placeholder="td_subtodoPlaceholder"
-              data-plev-53="1">
+              data-i18n-placeholder="td_subtodoPlaceholder" data-plev-53="1">
             <button class="td-sub-add-btn" data-plev-54="1">+</button>
           </div>
         </div>
       </div>
       <div class="td-modal-ft">
-        <button type="button" id="pl-todo-revert-btn" class="neo-revert-btn" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
+        <button type="button" id="pl-todo-revert-btn" class="neo-revert-btn" disabled
+          data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img
+            src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span
+            data-i18n="modalBtnRevert">Revert</span></button>
         <button class="tb-btn" data-plev-55="1" data-i18n="ptRulesBtnClose">Close</button>
       </div>
     </div>
@@ -294,7 +334,8 @@
     <div class="modal-box" style="max-width: 420px;" data-plev-58="1">
       <div class="modal-header">
         <h2 data-i18n="pl_batchModalTitle">Batch Actions</h2>
-        <button class="modal-close" data-plev-59="1"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close" data-plev-59="1"><img src="../assets/icons/close.svg" class="btn-icon" alt=""
+            style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body">
         <p style="font-size: 0.85rem; color: #555; margin-bottom: 12px;" id="batch-selected-count-msg"></p>
@@ -308,9 +349,12 @@
             <option value="change_class" data-i18n="pl_batchActionChangeClass"> Change class group</option>
             <option value="change_type" data-i18n="pl_batchActionChangeType"> Change entry type</option>
             <option value="apply_lesson_plan" data-i18n="pl_batchApplyLessonPlan">Apply Lesson Plan to selected</option>
-            <option value="unlink_lesson_plan" data-i18n="pl_unlinkLessonPlanFromSelected">Unlink Lesson Plan from selected</option>
-            <option value="apply_board_file" data-i18n="pl_batchApplyBoardFile">Apply Board File (.cstz) to selected</option>
-            <option value="unlink_board_file" data-i18n="pl_batchUnlinkBoardFile">Unlink Board File from selected</option>
+            <option value="unlink_lesson_plan" data-i18n="pl_unlinkLessonPlanFromSelected">Unlink Lesson Plan from
+              selected</option>
+            <option value="apply_board_file" data-i18n="pl_batchApplyBoardFile">Apply Board File (.cstz) to selected
+            </option>
+            <option value="unlink_board_file" data-i18n="pl_batchUnlinkBoardFile">Unlink Board File from selected
+            </option>
             <option value="duplicate" data-i18n="pl_batchActionDuplicate"> Duplicate entries</option>
           </select>
         </div>
@@ -385,7 +429,8 @@
             <span data-i18n="modalAutosaveSaved">Saved</span>
           </span>
         </div>
-        <button class="modal-close" data-plev-65="1"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close" data-plev-65="1"><img src="../assets/icons/close.svg" class="btn-icon" alt=""
+            style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body">
         <div class="field-row">
@@ -424,13 +469,16 @@
         <div class="field-group">
           <div class="modal-section-label" data-i18n="pl_noClassRanges">Exam sessions / No regular classes</div>
           <div class="list-items" id="noclass-list"></div>
-          <button class="add-link" id="add-noclass-range-btn" data-i18n="pl_addNoClassRange">+ Add Exam Session / No-Class Period</button>
+          <button class="add-link" id="add-noclass-range-btn" data-i18n="pl_addNoClassRange">+ Add Exam Session /
+            No-Class Period</button>
         </div>
       </div>
       <div class="modal-footer">
         <button class="danger-btn" id="del-sem-btn" style="display:none;margin-right:auto" data-plev-68="1"
           data-i18n="pl_deleteSem">Delete Term</button>
-        <button type="button" id="pl-sem-revert-btn" class="neo-revert-btn" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
+        <button type="button" id="pl-sem-revert-btn" class="neo-revert-btn" disabled data-i18n-help="modalBtnRevertHelp"
+          data-hover-help="Restore values from when this modal was opened"><img src="../assets/icons/undo.svg"
+            class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
         <button class="tb-btn" data-plev-69="1" data-i18n="ptRulesBtnClose">Close</button>
       </div>
     </div>
@@ -441,7 +489,8 @@
     <div class="modal-box wide" data-plev-72="1">
       <div class="modal-header">
         <h2 data-i18n="pl_classModalTitle">Class Setup</h2>
-        <button class="modal-close" data-plev-73="1"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close" data-plev-73="1"><img src="../assets/icons/close.svg" class="btn-icon" alt=""
+            style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body">
         <div class="field-group">
@@ -465,8 +514,7 @@
               <span style="font-size:0.78rem;color:#888;white-space:nowrap;" data-i18n="pl_termsPerYear">Terms /
                 yr</span>
               <select id="pl-terms-per-year"
-                style="padding:3px 6px;font-size:0.82rem;border:1px solid #ccc;border-radius:4px;"
-                data-plev-75="1">
+                style="padding:3px 6px;font-size:0.82rem;border:1px solid #ccc;border-radius:4px;" data-plev-75="1">
                 <option value="2">2</option>
                 <option value="3">3</option>
                 <option value="4">4</option>
@@ -509,12 +557,16 @@
             <span data-i18n="modalAutosaveSaved">Saved</span>
           </span>
         </div>
-        <button class="modal-close" data-plev-83="1"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close" data-plev-83="1"><img src="../assets/icons/close.svg" class="btn-icon" alt=""
+            style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body">
-        <div class="field-group" id="dup-slot-picker-group" style="display:none;margin-bottom:12px;padding:10px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px">
-          <label style="font-weight:700;font-size:0.82rem;color:#1e293b;display:block;margin-bottom:4px" data-i18n="pl_targetSlot">Target Slot & Date</label>
-          <div style="font-size:0.75rem;color:#64748b;margin-bottom:8px" data-i18n="pl_targetSlotHint">Choose an upcoming schedule slot and date to duplicate this entry to:</div>
+        <div class="field-group" id="dup-slot-picker-group"
+          style="display:none;margin-bottom:12px;padding:10px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px">
+          <label style="font-weight:700;font-size:0.82rem;color:#1e293b;display:block;margin-bottom:4px"
+            data-i18n="pl_targetSlot">Target Slot & Date</label>
+          <div style="font-size:0.75rem;color:#64748b;margin-bottom:8px" data-i18n="pl_targetSlotHint">Choose an
+            upcoming schedule slot and date to duplicate this entry to:</div>
           <select id="dup-slot-select" class="field-select" data-plev-84="1" style="width:100%">
             <option value="" data-i18n="pl_selectTargetSlot">— Select target slot & date —</option>
           </select>
@@ -569,16 +621,14 @@
             <label data-i18n="pl_recurEnd">Ends</label>
             <div style="display:flex;flex-direction:column;gap:5px">
               <label style="display:flex;align-items:center;gap:6px;font-size:.82rem;font-weight:600;cursor:pointer">
-                <input type="radio" name="e-recur-end" id="e-recur-end-count" value="count" checked
-                  data-plev-86="1">
+                <input type="radio" name="e-recur-end" id="e-recur-end-count" value="count" checked data-plev-86="1">
                 <span data-i18n="pl_recurAfter">After</span>
                 <input type="number" id="e-recur-count" class="field-input" min="1" max="365" value="5"
                   style="width:55px">
                 <span data-i18n="pl_recurTimes">occurrences</span>
               </label>
               <label style="display:flex;align-items:center;gap:6px;font-size:.82rem;font-weight:600;cursor:pointer">
-                <input type="radio" name="e-recur-end" id="e-recur-end-until" value="until"
-                  data-plev-87="1">
+                <input type="radio" name="e-recur-end" id="e-recur-end-until" value="until" data-plev-87="1">
                 <span data-i18n="pl_recurUntil">Until</span>
                 <input type="date" id="e-recur-until" class="field-input" style="flex:1;min-width:120px">
               </label>
@@ -649,9 +699,11 @@
         </div>
       </div>
       <div class="modal-footer">
-        <button class="danger-btn" id="del-entry-btn" style="display:none;margin-right:auto"
-           data-plev-90="1" data-i18n="pl_btnDeleteEntry">Delete Entry</button>
-        <button class="tb-btn" id="links-entry-btn" style="display:none" data-plev-91="1"><img src="../assets/icons/links.svg" class="btn-icon" alt="" /> <span data-i18n="pl_linksAndTags">Links &amp; Tags</span></button>
+        <button class="danger-btn" id="del-entry-btn" style="display:none;margin-right:auto" data-plev-90="1"
+          data-i18n="pl_btnDeleteEntry">Delete Entry</button>
+        <button class="tb-btn" id="links-entry-btn" style="display:none" data-plev-91="1"><img
+            src="../assets/icons/links.svg" class="btn-icon" alt="" /> <span data-i18n="pl_linksAndTags">Links &amp;
+            Tags</span></button>
         <button class="tb-btn" id="gs-entry-btn" style="display:none" data-plev-92="1"
           data-i18n="pl_openGradeSheet">Open in Grade Sheet</button>
         <button class="tb-btn" id="cm-entry-btn" style="display:none" data-plev-93="1"
@@ -664,37 +716,67 @@
           data-i18n="pl_linkBoardFile">Link Existing Board File…</button>
         <button class="tb-btn" id="dup-entry-btn" style="display:none" data-plev-97="1"
           data-i18n="pl_btnDuplicate">Duplicate</button>
-        <button type="button" id="pl-entry-revert-btn" class="neo-revert-btn" disabled data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span data-i18n="modalBtnRevert">Revert</span></button>
+        <button type="button" id="pl-entry-revert-btn" class="neo-revert-btn" disabled
+          data-i18n-help="modalBtnRevertHelp" data-hover-help="Restore values from when this modal was opened"><img
+            src="../assets/icons/undo.svg" class="btn-icon" alt="" /><span
+            data-i18n="modalBtnRevert">Revert</span></button>
         <button class="tb-btn" data-plev-98="1" data-i18n="ptRulesBtnClose">Close</button>
       </div>
     </div>
   </div>
 
   <div id="planner-board-menu" class="planner-board-menu" data-plev-100="1">
-    <button type="button" id="planner-add-entry-menu-btn" data-plev-195="1" style="display:none;"><img src="../assets/icons/plus.svg" class="btn-icon" alt="" /> <span id="planner-add-entry-menu-label" data-i18n="pl_entryModalAdd">Add Entry</span></button>
-    <button type="button" id="planner-links-menu-btn" data-plev-101="1"><img src="../assets/icons/links.svg" class="btn-icon" alt="" /> <span data-i18n="pl_linksAndTags">Links &amp; Tags</span></button>
+    <button type="button" id="planner-add-entry-menu-btn" data-plev-195="1" style="display:none;"><img
+        src="../assets/icons/plus.svg" class="btn-icon" alt="" /> <span id="planner-add-entry-menu-label"
+        data-i18n="pl_entryModalAdd">Add Entry</span></button>
+    <button type="button" id="planner-links-menu-btn" data-plev-101="1"><img src="../assets/icons/links.svg"
+        class="btn-icon" alt="" /> <span data-i18n="pl_linksAndTags">Links &amp; Tags</span></button>
     <button type="button" id="planner-open-doc-menu-btn" data-plev-102="1" style="display:none;"
       data-i18n="pl_openLinkedDoc">Open Linked Document</button>
     <button type="button" id="planner-open-file-menu-btn" data-plev-103="1" style="display:none;"
       data-i18n="pl_openLinkedFile">Open Linked File</button>
     <button type="button" id="planner-gs-menu-btn" data-plev-104="1" style="display:none;"
       data-i18n="pl_openGradeSheet">Open in Grade Sheet</button>
-    <button type="button" id="planner-cm-menu-btn" data-plev-105="1"
-      data-i18n="pl_openClassManagement">Open in Class Management</button>
-    <button type="button" id="planner-lp-menu-btn" data-plev-106="1"
-      data-i18n="pl_createLessonPlan">Create Lesson Plan</button>
-    <button type="button" id="planner-lp-link-btn" data-plev-107="1"
-      data-i18n="pl_linkLessonPlan">Link Existing Lesson Plan…</button>
+    <button type="button" id="planner-cm-menu-btn" data-plev-105="1" data-i18n="pl_openClassManagement">Open in Class
+      Management</button>
+    <button type="button" id="planner-lp-menu-btn" data-plev-106="1" data-i18n="pl_createLessonPlan">Create Lesson
+      Plan</button>
+    <button type="button" id="planner-lp-link-btn" data-plev-107="1" data-i18n="pl_linkLessonPlan">Link Existing Lesson
+      Plan…</button>
     <button type="button" id="planner-lp-unlink-btn" data-plev-108="1" style="display:none;"
       data-i18n="pl_unlinkLessonPlan">Unlink Lesson Plan</button>
     <button type="button" id="planner-lp-delete-btn" data-plev-109="1" style="display:none;color:#ef4444;"
       data-i18n="pl_deleteLessonPlan">Delete Lesson Plan</button>
-    <button type="button" id="planner-board-menu-btn" data-plev-110="1"
-      data-i18n="pl_boardCreate">Create board file</button>
-    <button type="button" id="planner-board-link-btn" data-plev-111="1"
-      data-i18n="pl_linkBoardFile">Link Existing Board File…</button>
+    <button type="button" id="planner-board-menu-btn" data-plev-110="1" data-i18n="pl_boardCreate">Create board
+      file</button>
+    <button type="button" id="planner-board-link-btn" data-plev-111="1" data-i18n="pl_linkBoardFile">Link Existing Board
+      File…</button>
     <button type="button" id="planner-board-unlink-btn" data-plev-112="1" style="display:none;"
       data-i18n="pl_unlinkBoardFile">Unlink Board File</button>
+  </div>
+
+  <div id="planner-class-chip-menu" class="planner-board-menu" role="menu">
+    <div class="pl-ccm-header">
+      <span id="pl-ccm-dot" class="pl-ccm-dot"></span>
+      <span id="pl-ccm-title"></span>
+    </div>
+    <button type="button" id="pl-ccm-export"><img src="../assets/icons/export.svg" class="btn-icon btn-icon-xs"
+        alt="" /> <span id="pl-ccm-export-label" data-i18n="pl_clsCtxExport">Export this class…</span></button>
+    <button type="button" id="pl-ccm-filter-only"><img src="../assets/icons/filter.svg" class="btn-icon btn-icon-xs"
+        alt="" /> <span id="pl-ccm-filter-only-label" data-i18n="pl_clsCtxFilterOnly">Show only this
+        class</span></button>
+    <button type="button" id="pl-ccm-clear-filter" style="display:none;"><img src="../assets/icons/close.svg"
+        class="btn-icon btn-icon-xs" alt="" /> <span data-i18n="pl_clsCtxClearFilter">Show all classes</span></button>
+    <button type="button" id="pl-ccm-add-entry"><img src="../assets/icons/plus.svg" class="btn-icon btn-icon-xs"
+        alt="" /> <span data-i18n="pl_clsCtxAddEntry">Add entry for this class</span></button>
+    <div class="pl-ccm-sep" id="pl-ccm-app-sep"></div>
+    <button type="button" id="pl-ccm-open-cm"><img src="../assets/icons/class-management.svg"
+        class="btn-icon btn-icon-xs" alt="" /> <span data-i18n="pl_openClassManagement">Open in Class
+        Management</span></button>
+    <button type="button" id="pl-ccm-open-gs"><img src="../assets/icons/grade-sheet.svg" class="btn-icon btn-icon-xs"
+        alt="" /> <span data-i18n="pl_openGradeSheet">Open in Grade Sheet</span></button>
+    <button type="button" id="pl-ccm-edit-class"><img src="../assets/icons/edit.svg" class="btn-icon btn-icon-xs"
+        alt="" /> <span data-i18n="pl_clsCtxEditClass">Edit class schedule…</span></button>
   </div>
 
   <!-- ════ BOARD FILE LINK MODAL ════ -->
@@ -702,22 +784,29 @@
     <div class="modal-box" style="max-width:480px;width:480px" data-plev-114="1">
       <div class="modal-header">
         <h2 id="board-link-modal-title" data-i18n="pl_linkBoardFile">Link Existing Board File…</h2>
-        <button class="modal-close" data-plev-115="1"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close" data-plev-115="1"><img src="../assets/icons/close.svg" class="btn-icon" alt=""
+            style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body" style="padding:16px;display:flex;flex-direction:column;gap:12px">
-        <div id="board-link-slot-info" style="font-size:0.84rem;color:#333;background:#f5f5f0;padding:8px 12px;border-radius:6px;border:1.5px solid #333;"></div>
+        <div id="board-link-slot-info"
+          style="font-size:0.84rem;color:#333;background:#f5f5f0;padding:8px 12px;border-radius:6px;border:1.5px solid #333;">
+        </div>
         <div class="field-group">
           <label data-i18n="pl_batchApplyBoardFilePrompt">Select saved Board file (.cstz) to link</label>
           <select id="board-link-file-select" class="field-select" data-plev-116="1"></select>
         </div>
         <div id="board-link-multi-slots-section" class="field-group" style="display:none;">
           <label data-i18n="pl_boardLinkedSlots">Planner slots linked to this Board file</label>
-          <div id="board-link-multi-slots-list" style="max-height:180px;overflow-y:auto;border:1.5px solid #333;border-radius:6px;background:#fafaf7;padding:6px;display:flex;flex-direction:column;gap:4px;"></div>
+          <div id="board-link-multi-slots-list"
+            style="max-height:180px;overflow-y:auto;border:1.5px solid #333;border-radius:6px;background:#fafaf7;padding:6px;display:flex;flex-direction:column;gap:4px;">
+          </div>
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;gap:8px;flex-wrap:wrap;">
+        <div
+          style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;gap:8px;flex-wrap:wrap;">
           <button type="button" class="tb-btn" data-plev-117="1" data-i18n="pl_boardCreate">+ Create board file</button>
           <div style="display:flex;gap:6px;">
-            <button type="button" class="tb-btn" id="board-unlink-btn" style="display:none" data-plev-118="1" data-i18n="pl_unlinkBoardFile">Unlink</button>
+            <button type="button" class="tb-btn" id="board-unlink-btn" style="display:none" data-plev-118="1"
+              data-i18n="pl_unlinkBoardFile">Unlink</button>
           </div>
         </div>
       </div>
@@ -733,19 +822,26 @@
     <div class="modal-box" style="max-width:440px;width:440px" data-plev-122="1">
       <div class="modal-header">
         <h2 id="lp-link-modal-title" data-i18n="pl_linkLessonPlan">Link Existing Lesson Plan…</h2>
-        <button class="modal-close" data-plev-123="1"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close" data-plev-123="1"><img src="../assets/icons/close.svg" class="btn-icon" alt=""
+            style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body" style="padding:16px;display:flex;flex-direction:column;gap:12px">
-        <div id="lp-link-slot-info" style="font-size:0.84rem;color:#444;background:#f8fafc;padding:8px 12px;border-radius:6px;border:1px solid #e2e8f0;"></div>
+        <div id="lp-link-slot-info"
+          style="font-size:0.84rem;color:#444;background:#f8fafc;padding:8px 12px;border-radius:6px;border:1px solid #e2e8f0;">
+        </div>
         <div class="field-group">
           <label data-i18n="pl_batchApplyLessonPlanPrompt">Select saved lesson plan to link</label>
           <select id="lp-link-plan-select" class="field-select"></select>
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="tb-btn" data-plev-124="1" data-i18n="pl_createLessonPlan">+ Create New Plan</button>
+        <div
+          style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="tb-btn" data-plev-124="1" data-i18n="pl_createLessonPlan">+ Create New
+            Plan</button>
           <div style="display:flex;gap:6px;">
-            <button type="button" class="tb-btn" id="lp-unlink-btn" style="display:none" data-plev-125="1" data-i18n="pl_unlinkLessonPlan">Unlink</button>
-            <button type="button" class="danger-btn" id="lp-delete-btn" style="display:none" data-plev-126="1" data-i18n="pl_deleteLessonPlan">Delete Plan</button>
+            <button type="button" class="tb-btn" id="lp-unlink-btn" style="display:none" data-plev-125="1"
+              data-i18n="pl_unlinkLessonPlan">Unlink</button>
+            <button type="button" class="danger-btn" id="lp-delete-btn" style="display:none" data-plev-126="1"
+              data-i18n="pl_deleteLessonPlan">Delete Plan</button>
           </div>
         </div>
       </div>
@@ -794,7 +890,8 @@
     <div class="modal-box" data-plev-140="1">
       <div class="modal-header">
         <h2 data-i18n="pl_exportTitle">Export Planner</h2>
-        <button class="modal-close" data-plev-141="1"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close" data-plev-141="1"><img src="../assets/icons/close.svg" class="btn-icon" alt=""
+            style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body">
         <div class="field-group">
@@ -867,16 +964,19 @@
           <div class="export-cb-row">
             <label class="cb-label"><input type="checkbox" id="exp-pdf-fit-page"> <span
                 data-i18n="pl_exportPdfFitOnePage">PDF: fit on one page</span></label>
-            <label class="cb-label" id="exp-sep-tables-group" style="display:none"><input type="checkbox" id="exp-sep-classes"> <span
-                data-i18n="pl_exportSeparateClassTables">Separate table per class (page break)</span></label>
-            <label class="cb-label" id="exp-sep-files-group" style="display:none"><input type="checkbox" id="exp-sep-files"> <span
-                data-i18n="pl_exportSeparateClassFiles">Export each class to a separate file</span></label>
+            <label class="cb-label" id="exp-sep-tables-group" style="display:none"><input type="checkbox"
+                id="exp-sep-classes"> <span data-i18n="pl_exportSeparateClassTables">Separate table per class (page
+                break)</span></label>
+            <label class="cb-label" id="exp-sep-files-group" style="display:none"><input type="checkbox"
+                id="exp-sep-files"> <span data-i18n="pl_exportSeparateClassFiles">Export each class to a separate
+                file</span></label>
           </div>
         </div>
         <div class="field-group">
           <div class="modal-section-label export-section-header-row">
             <span data-i18n="pl_exportElementStyles">Element Styling Options</span>
-            <button class="tb-btn small" type="button" data-plev-142="1" data-i18n="pl_exportResetStyles">Reset Styles</button>
+            <button class="tb-btn small" type="button" data-plev-142="1" data-i18n="pl_exportResetStyles">Reset
+              Styles</button>
           </div>
           <div class="exp-style-accordion" id="exp-style-accordion"></div>
         </div>
@@ -946,7 +1046,8 @@
             <img src="../assets/icons/printer.svg" class="btn-icon btn-icon-xs" alt="" />
             <span data-i18n="btnPrint">Print</span>
           </button>
-          <button class="modal-close" data-plev-152="1"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+          <button class="modal-close" data-plev-152="1"><img src="../assets/icons/close.svg" class="btn-icon" alt=""
+              style="width:12px;height:12px;" /></button>
         </div>
       </div>
       <div class="pl-preview-sub" data-i18n="exportLivePreviewModalSub">
@@ -979,13 +1080,20 @@
     <div class="modal-box" style="max-width:420px;width:420px" data-plev-157="1">
       <div class="modal-header">
         <h2 id="pdf-export-modal-title" data-i18n="deExportPdfDestinationTitle">Export PDF</h2>
-        <button class="modal-close" data-plev-158="1"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close" data-plev-158="1"><img src="../assets/icons/close.svg" class="btn-icon" alt=""
+            style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body" style="padding:16px;display:flex;flex-direction:column;gap:10px">
-        <p id="pdf-export-modal-text" style="margin:0 0 4px;font-size:0.92rem;line-height:1.4;color:var(--text-color, #333);" data-i18n="deExportPdfDestinationPrompt">Where do you want to save the PDF?</p>
-        <button class="tb-btn primary" id="btn-pdf-export-to-print" data-plev-159="1" style="padding:10px 14px;justify-content:center;" data-i18n="deExportPdfToPrintFolder">Export to Print folder</button>
+        <p id="pdf-export-modal-text"
+          style="margin:0 0 4px;font-size:0.92rem;line-height:1.4;color:var(--text-color, #333);"
+          data-i18n="deExportPdfDestinationPrompt">Where do you want to save the PDF?</p>
+        <button class="tb-btn primary" id="btn-pdf-export-to-print" data-plev-159="1"
+          style="padding:10px 14px;justify-content:center;" data-i18n="deExportPdfToPrintFolder">Export to Print
+          folder</button>
         <div id="pl-pdf-export-custom-roots" style="display:flex;flex-direction:column;gap:8px;width:100%;"></div>
-        <button class="tb-btn" id="btn-pdf-export-picker" data-plev-160="1" style="padding:10px 14px;justify-content:center;" data-i18n="deExportPdfFilePicker">Choose with file picker</button>
+        <button class="tb-btn" id="btn-pdf-export-picker" data-plev-160="1"
+          style="padding:10px 14px;justify-content:center;" data-i18n="deExportPdfFilePicker">Choose with file
+          picker</button>
       </div>
       <div class="modal-footer" style="padding:12px 16px;">
         <button class="tb-btn" data-plev-161="1" data-i18n="btnCancel">Cancel</button>
@@ -1001,7 +1109,8 @@
           <img src="../assets/icons/calendar.svg" class="btn-icon" alt="" />
           <h2 data-i18n="pl_icsImpTitle">Import ICS</h2>
         </div>
-        <button class="modal-close" data-plev-164="1"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /></button>
+        <button class="modal-close" data-plev-164="1"><img src="../assets/icons/close.svg" class="btn-icon"
+            alt="" /></button>
       </div>
       <div class="modal-body">
         <div class="field-row">
@@ -1065,7 +1174,8 @@
     <div class="modal-box" data-plev-175="1">
       <div class="modal-header">
         <h2 data-i18n="pl_customFieldsTitle">Custom Fields</h2>
-        <button class="modal-close" data-plev-176="1"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close" data-plev-176="1"><img src="../assets/icons/close.svg" class="btn-icon" alt=""
+            style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body">
         <div class="modal-section-label" data-i18n="pl_customFieldsTitle">Custom Fields</div>
@@ -1094,7 +1204,8 @@
           <img src="../assets/icons/feed.svg" class="btn-icon" alt="" />
           <h2 data-i18n="pl_subModalTitle">Calendar Subscriptions (Google / iCal)</h2>
         </div>
-        <button class="modal-close" data-plev-183="1"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /></button>
+        <button class="modal-close" data-plev-183="1"><img src="../assets/icons/close.svg" class="btn-icon"
+            alt="" /></button>
       </div>
       <div class="modal-body">
         <!-- Add / Edit Subscription Form -->
@@ -1104,14 +1215,18 @@
 
           <div class="field-group" style="margin-bottom:8px;">
             <label data-i18n="pl_subUrl">iCal / Google Calendar URL</label>
-            <input type="url" id="sub-url-input" class="field-input sub-url-input" placeholder="https://calendar.google.com/calendar/ical/.../basic.ics or webcal://..." />
-            <p class="sub-url-hint" data-i18n="pl_subUrlHint">Paste your Google Calendar secret iCal address or any public .ics / webcal feed link.</p>
+            <input type="url" id="sub-url-input" class="field-input sub-url-input"
+              placeholder="https://calendar.google.com/calendar/ical/.../basic.ics or webcal://..." />
+            <p class="sub-url-hint" data-i18n="pl_subUrlHint">Paste your Google Calendar secret iCal address or any
+              public .ics / webcal feed link.</p>
           </div>
 
           <div class="field-row" style="margin-bottom:8px;">
             <div class="field-group" style="flex:2;">
               <label data-i18n="pl_subName">Feed Name (optional)</label>
-              <input type="text" id="sub-name-input" class="field-input" placeholder="Auto-detected from calendar header if empty" data-i18n-placeholder="pl_subNamePlaceholder" />
+              <input type="text" id="sub-name-input" class="field-input"
+                placeholder="Auto-detected from calendar header if empty"
+                data-i18n-placeholder="pl_subNamePlaceholder" />
             </div>
             <div class="field-group" style="flex:2;">
               <label data-i18n="pl_subAssignMode">Class Assignment</label>
@@ -1138,15 +1253,20 @@
           <div class="sub-form-actions-row">
             <div class="sub-checkboxes-row">
               <label class="cb-label">
-                <input type="checkbox" id="sub-futureonly-cb" checked /> <span data-i18n="pl_subFutureOnly">Show only upcoming / future events</span>
+                <input type="checkbox" id="sub-futureonly-cb" checked /> <span data-i18n="pl_subFutureOnly">Show only
+                  upcoming / future events</span>
               </label>
               <label class="cb-label">
-                <input type="checkbox" id="sub-autosync-cb" checked /> <span data-i18n="pl_subAutoSync">Sync automatically on launch</span>
+                <input type="checkbox" id="sub-autosync-cb" checked /> <span data-i18n="pl_subAutoSync">Sync
+                  automatically on launch</span>
               </label>
             </div>
             <div class="sub-btn-group">
-              <button class="tb-btn" id="sub-cancel-edit-btn" data-plev-184="1" style="display:none;" data-i18n="btnCancel">Cancel</button>
-              <button class="tb-btn primary" id="sub-save-btn" data-plev-185="1"><img src="../assets/icons/save.svg" class="btn-icon" alt="" /> <span id="sub-save-btn-text" data-i18n="pl_subBtnAdd">+ Add Subscription</span></button>
+              <button class="tb-btn" id="sub-cancel-edit-btn" data-plev-184="1" style="display:none;"
+                data-i18n="btnCancel">Cancel</button>
+              <button class="tb-btn primary" id="sub-save-btn" data-plev-185="1"><img src="../assets/icons/save.svg"
+                  class="btn-icon" alt="" /> <span id="sub-save-btn-text" data-i18n="pl_subBtnAdd">+ Add
+                  Subscription</span></button>
             </div>
           </div>
         </div>
@@ -1155,7 +1275,8 @@
         <div class="sub-list-section">
           <div class="sub-list-header">
             <div class="sub-list-heading" data-i18n="pl_btnSubscriptions">Active Subscriptions</div>
-            <button class="tb-btn" id="sub-sync-all-btn" data-plev-186="1"><img src="../assets/icons/refresh.svg" class="btn-icon" alt="" /> <span data-i18n="pl_subSyncAll">Sync All Feeds</span></button>
+            <button class="tb-btn" id="sub-sync-all-btn" data-plev-186="1"><img src="../assets/icons/refresh.svg"
+                class="btn-icon" alt="" /> <span data-i18n="pl_subSyncAll">Sync All Feeds</span></button>
           </div>
           <div class="feed-list" id="sub-feed-list"></div>
         </div>
@@ -1175,14 +1296,17 @@
           <img src="../assets/icons/feed.svg" class="btn-icon" style="width:18px;height:18px;" alt="" />
           <h2 data-i18n="pl_subEventDetailTitle">Calendar Event Details</h2>
         </div>
-        <button class="modal-close" data-plev-190="1"><img src="../assets/icons/close.svg" class="btn-icon" alt="" style="width:12px;height:12px;" /></button>
+        <button class="modal-close" data-plev-190="1"><img src="../assets/icons/close.svg" class="btn-icon" alt=""
+            style="width:12px;height:12px;" /></button>
       </div>
       <div class="modal-body" id="sub-event-modal-body" style="font-size:.85rem;line-height:1.5;">
         <!-- Filled dynamically -->
       </div>
       <div class="modal-footer">
         <button class="tb-btn" data-plev-191="1" data-i18n="exportCloseBtn">Close</button>
-        <button class="tb-btn primary" id="sub-event-convert-btn" data-plev-192="1"><img src="../assets/icons/copy.svg" class="btn-icon" alt="" /> <span data-i18n="pl_subConvertToLocal">Convert to Local Planner Entry</span></button>
+        <button class="tb-btn primary" id="sub-event-convert-btn" data-plev-192="1"><img src="../assets/icons/copy.svg"
+            class="btn-icon" alt="" /> <span data-i18n="pl_subConvertToLocal">Convert to Local Planner
+            Entry</span></button>
       </div>
     </div>
   </div>
@@ -1192,7 +1316,8 @@
   <div id="drag-copy-popover" role="dialog" aria-modal="true" aria-label="Copy lesson content">
     <p id="dcp-msg"></p>
     <div class="dcp-actions">
-      <button type="button" id="dcp-cancel" class="neo-btn neo-btn-sm" data-plev-193="1"><img src="../assets/icons/close.svg" class="btn-icon" alt="" /> <span>Cancel</span></button>
+      <button type="button" id="dcp-cancel" class="neo-btn neo-btn-sm" data-plev-193="1"><img
+          src="../assets/icons/close.svg" class="btn-icon" alt="" /> <span>Cancel</span></button>
       <button id="dcp-yes" data-plev-194="1"> Copy</button>
     </div>
   </div>

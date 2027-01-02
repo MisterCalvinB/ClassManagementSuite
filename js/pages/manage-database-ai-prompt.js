@@ -6,8 +6,22 @@
 
   var STORAGE_PREFIX = 'mdb_custom_ai_prompt_';
 
+  var SP_APP_ID = 'manage-database';
+  var SP_PANEL_ID = 'ai-prompt';
+
   function _el(id) {
+    if (global.SidePanelController && typeof global.SidePanelController.getEl === 'function') {
+      return global.SidePanelController.getEl(id);
+    }
     return document.getElementById(id);
+  }
+
+  function _isDetached() {
+    return Boolean(
+      global.SidePanelController &&
+      typeof global.SidePanelController.isDetached === 'function' &&
+      global.SidePanelController.isDetached(SP_APP_ID + ':' + SP_PANEL_ID)
+    );
   }
 
   function _t(key, fallback) {
@@ -119,6 +133,11 @@
     updateCustomBadge(typeKey);
     rebuildAiPromptText();
 
+    if (_isDetached()) {
+      global.SidePanelController.detach(SP_APP_ID, SP_PANEL_ID);
+      return;
+    }
+
     bg.classList.remove('hidden');
     if (topicEl) {
       setTimeout(function () { topicEl.focus(); }, 30);
@@ -126,6 +145,10 @@
   }
 
   function closeAiPromptModal() {
+    if (_isDetached()) {
+      global.SidePanelController.reattach(SP_APP_ID, SP_PANEL_ID, true);
+      return;
+    }
     var bg = _el('ai-prompt-bg');
     if (bg) bg.classList.add('hidden');
   }

@@ -37,7 +37,6 @@
     <button class="tab-btn" data-tab="tags" id="fmTabTagsBtn" data-i18n="fmTabTags" data-i18n-help="hhFmTags" data-hover-help="Browse and filter all app files by curriculum tags and units."><img src="../assets/icons/links.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-1px;margin-right:4px;" />Tags &amp; Units</button>
     <button class="tab-btn" data-tab="dossiers" id="fmTabDossiersBtn" data-i18n="fmTabDossiers" data-i18n-help="hhFmDossiers" data-hover-help="View 360° academic dossiers aggregating data across all tools."><img src="../assets/icons/links.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-1px;margin-right:4px;" />Student Dossiers</button>
     <button class="tab-btn" data-tab="archive" id="fmTabArchiveBtn" data-i18n="fmTabArchive" data-i18n-help="hhFmArchive" data-hover-help="Archive completed year data or roll over classes to a new school year."><img src="../assets/icons/save.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-1px;margin-right:4px;" />Archive &amp; Rollover</button>
-    <button class="tab-btn" data-tab="health" id="fmTabHealthBtn"><img src="../assets/icons/check.svg" class="btn-icon" alt="" style="width:13px;height:13px;vertical-align:-1px;margin-right:4px;" /><span data-i18n="fmTabHealth">Data Health</span></button>
   </div>
 
   <!-- ══ RECENT TAB ══════════════════════════════════════════════ -->
@@ -199,27 +198,6 @@
         <span data-i18n="rfLoading">Loading students…</span>
       </div>
     </div>
-  </div>
-
-  <!-- ══ DATA HEALTH TAB ═════════════════════════════════════════ -->
-  <div id="tab-health" class="tab-panel">
-    <div class="fm-archive-hero">
-      <div class="fm-archive-hero-title">
-        <img src="../assets/icons/check.svg" class="btn-icon" alt="" style="width:20px;height:20px;" />
-        <span data-i18n="fmHealthTitle">Cross-Tool Data Health Check</span>
-      </div>
-      <div class="fm-archive-hero-desc" data-i18n="fmHealthDesc">
-        Scan grade sheets, planner entries, and constellations for orphaned class or student UUIDs against Group Editor.
-      </div>
-      <div class="fm-archive-hero-actions">
-        <button type="button" class="fm-archive-start-btn" id="fmRunHealthCheckBtn">
-          <img src="../assets/icons/search.svg" class="btn-icon" alt="" style="width:14px;height:14px;" />
-          <span data-i18n="fmHealthRun">Run Health Check</span>
-        </button>
-      </div>
-    </div>
-    <div id="fmHealthSummary" class="fm-health-summary" style="display:none;margin-top:12px;"></div>
-    <div id="fmHealthResults" class="file-list" style="margin-top:12px;"></div>
   </div>
 
   <!-- ══ ARCHIVE & ROLLOVER TAB ═══════════════════════════════════ -->
@@ -528,10 +506,6 @@ function switchFmTab(tab) {
   if (tab === 'tags') { loadTagsTab(); }
   if (tab === 'dossiers') { if (typeof window.loadDossiersTab === 'function') window.loadDossiersTab(false); }
   if (tab === 'archive') { loadArchivesTab(); }
-  if (tab === 'health' && !window._fmHealthInitialized) {
-    window._fmHealthInitialized = true;
-    if (typeof window.runFmDataHealthCheck === 'function') window.runFmDataHealthCheck();
-  }
 }
 
 document.querySelectorAll('.tab-btn').forEach(function(btn) {
@@ -5149,7 +5123,6 @@ function openFmShortcuts() {
     on('fmShortcutsBtn', function () { if (typeof openFmShortcuts === 'function') openFmShortcuts(); });
     on('fmTourBtn', startFmTutorial);
     on('fmStartArchiveWizardBtn', function () { if (typeof openArchivingWizard === 'function') openArchivingWizard(); });
-    on('fmRunHealthCheckBtn', function () { if (typeof window.runFmDataHealthCheck === 'function') window.runFmDataHealthCheck(); });
     on('fmArchiveRefreshBtn', function () { if (typeof loadArchivesTab === 'function') loadArchivesTab(); });
     on('fmWizardCancelBtn', function () { if (typeof closeArchivingWizard === 'function') closeArchivingWizard(); });
     on('fmWizardExecuteBtn', function () { if (typeof executeArchivingWizard === 'function') executeArchivingWizard(); });
@@ -5208,7 +5181,16 @@ function openFmShortcuts() {
       if (typeof window.loadDossiersTab === 'function') {
         initialLoadPromise = Promise.resolve(window.loadDossiersTab(false));
       }
-    } else if (urlTab && ['recent', 'browse', 'tags', 'dossiers', 'archive', 'health'].indexOf(urlTab) !== -1) {
+    } else if (urlTab === 'health') {
+      if (window.Desktop && typeof window.Desktop.openTool === 'function') {
+        window.Desktop.openTool('general-config.html', { query: { tab: 'storage', section: 'health' } });
+      } else {
+        window.location.href = 'general-config.html?tab=storage&section=health';
+        return;
+      }
+      recentFirstLoad = true;
+      initialLoadPromise = loadRecent();
+    } else if (urlTab && ['recent', 'browse', 'tags', 'dossiers', 'archive'].indexOf(urlTab) !== -1) {
       if (urlTab === 'recent') {
         recentFirstLoad = true;
         initialLoadPromise = loadRecent();
@@ -5230,7 +5212,6 @@ function openFmShortcuts() {
     } catch (e) {}
   });
 </script>
-<script src="../js/file-manager/health-check.js"></script>
 <script src="../js/shared/side-panel.js"></script>
 <script src="../js/file-manager/fm-side-panels.js"></script>
 <script src="../js/file-manager/browse-sidebar.js"></script>

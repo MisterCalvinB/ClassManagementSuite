@@ -926,7 +926,7 @@
     (function () {
       var el = document.querySelector('[data-plev-153]');
       if (!el) return;
-      var handler = function (event) { closePlannerPreviewModal() };
+      var handler = function (event) { returnToExportOptionsFromPreview() };
       el.addEventListener('click', handler);
     })();
     (function () {

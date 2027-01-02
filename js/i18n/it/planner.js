@@ -412,5 +412,11 @@
   "pl_subMetaClass": "Classe",
   "pl_subMetaType": "Tipo",
   "pl_subMetaLocation": "Luogo",
-  "pl_subDetailHint": "Questo evento è sincronizzato da un feed calendario esterno. Clicca qui sotto per convertirlo in una voce locale modificabile."
+  "pl_subDetailHint": "Questo evento è sincronizzato da un feed calendario esterno. Clicca qui sotto per convertirlo in una voce locale modificabile.",
+  "pl_clsCtxExport": "Esporta questa classe…",
+  "pl_clsCtxExportAll": "Esporta tutte le classi…",
+  "pl_clsCtxFilterOnly": "Mostra solo questa classe",
+  "pl_clsCtxClearFilter": "Mostra tutte le classi",
+  "pl_clsCtxAddEntry": "Aggiungi voce per questa classe",
+  "pl_clsCtxEditClass": "Modifica orario della classe…"
 });

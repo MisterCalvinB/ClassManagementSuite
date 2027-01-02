@@ -842,6 +842,17 @@
         case 'batch-ai-check':
           if (typeof window.runBatchAiSpellCheck === 'function') window.runBatchAiSpellCheck();
           break;
+        case 'batch-ai-infinitive':
+          if (typeof window.runBatchAiInfinitive === 'function') window.runBatchAiInfinitive();
+          break;
+        case 'open-consolidate-db':
+          if (window.MdbConsolidateModal && typeof window.MdbConsolidateModal.open === 'function') {
+            window.MdbConsolidateModal.open();
+          }
+          break;
+        case 'form-ai-infinitive':
+          if (typeof window.runFormAiInfinitive === 'function') window.runFormAiInfinitive();
+          break;
         case 'open-quick-word-list':
           if (window.MdbQuickWordList && typeof window.MdbQuickWordList.open === 'function') {
             window.MdbQuickWordList.open();

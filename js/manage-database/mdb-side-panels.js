@@ -37,7 +37,9 @@
       { id: 'col-picker', overlayId: 'col-picker-bg', panelSelector: '.modal', headerSelector: '.modal-header, .modal-head', icon: '../assets/icons/table.svg', labelKey: 'mdbColPickerTitle', fallbackLabel: 'Columns', isOpen: _isOpen, openFn: _open, closeFn: _close },
       { id: 'word-usage', overlayId: 'word-usage-modal', panelSelector: '.modal', headerSelector: '.modal-header, .modal-head', icon: '../assets/icons/search.svg', labelKey: 'mdbWordUsageTitle', fallbackLabel: 'Word Usage', isOpen: _isOpen, openFn: _open, closeFn: _close },
       { id: 'import-modal', overlayId: 'mdb-import-modal-bg', panelSelector: '.modal', headerSelector: '.modal-header, .modal-head', icon: '../assets/icons/import.svg', labelKey: 'import', fallbackLabel: 'Import', isOpen: _isOpen, openFn: _open, closeFn: _close },
-      { id: 'ai-prompt', overlayId: 'ai-prompt-bg', panelSelector: '.modal', headerSelector: '.modal-header, .modal-head', icon: '../assets/icons/sparkles.svg', labelKey: 'mdbAiPromptTitle', fallbackLabel: 'AI Prompt', isOpen: _isOpen, openFn: _open, closeFn: _close }
+      { id: 'ai-prompt', overlayId: 'ai-prompt-bg', panelSelector: '.modal', headerSelector: '.modal-header, .modal-head', icon: '../assets/icons/sparkles.svg', labelKey: 'mdbAiPromptTitle', fallbackLabel: 'AI Prompt', isOpen: _isOpen, openFn: _open, closeFn: _close },
+      { id: 'ai-field-picker', overlayId: 'ai-field-picker-bg', panelSelector: '.modal', headerSelector: '.modal-hd, .modal-header, .modal-head', icon: '../assets/icons/sparkles.svg', labelKey: 'mdbAiPickFieldsTitle', fallbackLabel: 'Select Fields', isOpen: _isOpen, openFn: _open, closeFn: _close },
+      { id: 'ai-studio', overlayId: 'ai-studio-bg', panelSelector: '.modal', headerSelector: '.modal-hd, .modal-header, .modal-head', icon: '../assets/icons/sparkles.svg', labelKey: 'mdbBtnAiStudio', fallbackLabel: 'AI Studio', isOpen: _isOpen, openFn: _open, closeFn: _close }
     ]
   });
 
@@ -66,6 +68,20 @@
     showSwitchStrip: false,
     panels: [
       { id: 'ai-sorting', overlayId: 'ai-sort-bg', panelSelector: '.modal', headerSelector: '.modal-hd, .modal-header, .modal-head', icon: '../assets/icons/groups.svg', labelKey: 'mdbAiSortTitle', fallbackLabel: 'AI Word Sorting', isOpen: _isOpen, openFn: _open, closeFn: _close }
+    ]
+  });
+
+  // Independent docked-by-default controller for Consolidate Database
+  window.ManageDatabaseConsolidatePanel = window.SidePanelController.register({
+    appId: 'manage-database-consolidate',
+    storagePrefix: 'cmt-sp-mdb-consolidate',
+    navSelector: '#app-nav, .mdb-topbar, header',
+    minWidth: 380,
+    defaultWidth: 540,
+    defaultMode: 'docked',
+    showSwitchStrip: false,
+    panels: [
+      { id: 'consolidate-db', overlayId: 'mdb-consolidate-bg', panelSelector: '.modal', headerSelector: '.modal-hd, .modal-header, .modal-head', icon: '../assets/icons/merge.svg', labelKey: 'mdbConTitle', fallbackLabel: 'Consolidate Database', isOpen: _isOpen, openFn: _open, closeFn: _close }
     ]
   });
 })();

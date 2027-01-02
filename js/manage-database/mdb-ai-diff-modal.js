@@ -18,7 +18,23 @@
     title: ''
   };
 
-  function $(id) { return document.getElementById(id); }
+  var SP_APP_ID = 'manage-database-ai-diff';
+  var SP_PANEL_ID = 'main';
+
+  function $(id) {
+    if (global.SidePanelController && typeof global.SidePanelController.getEl === 'function') {
+      return global.SidePanelController.getEl(id);
+    }
+    return document.getElementById(id);
+  }
+
+  function _isDetached() {
+    return Boolean(
+      global.SidePanelController &&
+      typeof global.SidePanelController.isDetached === 'function' &&
+      global.SidePanelController.isDetached(SP_APP_ID + ':' + SP_PANEL_ID)
+    );
+  }
 
   function esc(v) {
     return String(v == null ? '' : v)
@@ -153,6 +169,32 @@
       });
       applyBatch(chosen);
     });
+
+    if (global.SidePanelController && !global.ManageDatabaseAiDiffPanel) {
+      global.ManageDatabaseAiDiffPanel = global.SidePanelController.register({
+        appId: SP_APP_ID,
+        storagePrefix: 'cmt-sp-mdb-aidiff',
+        navSelector: '#app-nav, .mdb-topbar, header',
+        minWidth: 380,
+        defaultWidth: 560,
+        defaultMode: 'modal',
+        showSwitchStrip: false,
+        panels: [
+          {
+            id: SP_PANEL_ID,
+            overlayId: 'mdb-ai-diff-bg',
+            panelSelector: '.mdb-ai-diff-modal',
+            headerSelector: '.modal-hd',
+            icon: '../assets/icons/sparkles.svg',
+            labelKey: 'mdbAiDiffTitle',
+            fallbackLabel: 'Review AI Suggestions',
+            isOpen: function (ov) { return Boolean(ov && !ov.classList.contains('hidden')); },
+            openFn: function (ov) { if (ov) ov.classList.remove('hidden'); },
+            closeFn: close
+          }
+        ]
+      });
+    }
   }
 
   function hasSuggestion(it) {
@@ -179,7 +221,10 @@
 
     const meta = $('mdb-ai-diff-meta');
     if (meta) {
-      meta.textContent = STATE.items.length + ' total · ' + safeCount + ' safe · ' + highCount + ' verify';
+      meta.textContent = tr('mdbAiDiffMetaSummary', '{total} total | {safe} safe | {high} verify')
+        .replace('{total}', STATE.items.length)
+        .replace('{safe}', safeCount)
+        .replace('{high}', highCount);
     }
     const applySafeBtn = $('mdb-ai-diff-apply-safe');
     if (applySafeBtn) {
@@ -307,14 +352,24 @@
     }
 
     const bg = $('mdb-ai-diff-bg');
-    bg.querySelectorAll('[data-diff-filter]').forEach(function (el) {
-      el.classList.toggle('is-active', el.getAttribute('data-diff-filter') === 'all');
-    });
+    if (bg) {
+      bg.querySelectorAll('[data-diff-filter]').forEach(function (el) {
+        el.classList.toggle('is-active', el.getAttribute('data-diff-filter') === 'all');
+      });
+    }
     renderList();
-    bg.classList.remove('hidden');
+    if (_isDetached()) {
+      global.SidePanelController.detach(SP_APP_ID, SP_PANEL_ID);
+      return;
+    }
+    if (bg) bg.classList.remove('hidden');
   }
 
   function close() {
+    if (_isDetached()) {
+      global.SidePanelController.reattach(SP_APP_ID, SP_PANEL_ID, true);
+      return;
+    }
     const bg = $('mdb-ai-diff-bg');
     if (bg) bg.classList.add('hidden');
   }

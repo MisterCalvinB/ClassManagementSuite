@@ -412,5 +412,11 @@
   "pl_subMetaClass": "Class",
   "pl_subMetaType": "Type",
   "pl_subMetaLocation": "Location",
-  "pl_subDetailHint": "This event is synchronized from an external calendar feed. Click below to convert it into an editable local planner entry."
+  "pl_subDetailHint": "This event is synchronized from an external calendar feed. Click below to convert it into an editable local planner entry.",
+  "pl_clsCtxExport": "Export this class…",
+  "pl_clsCtxExportAll": "Export all classes…",
+  "pl_clsCtxFilterOnly": "Show only this class",
+  "pl_clsCtxClearFilter": "Show all classes",
+  "pl_clsCtxAddEntry": "Add entry for this class",
+  "pl_clsCtxEditClass": "Edit class schedule…"
 });

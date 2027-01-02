@@ -809,9 +809,11 @@
       height: 8px;
       background: transparent;
     }
-    .nav-group:hover .nav-group-popup,
-    .nav-group:focus-within .nav-group-popup {
-      display: block;
+    .nav-group-popup.open,
+    .nav-group-popup.is-open,
+    .nav-group.open > .nav-group-popup,
+    .nav-group.is-open > .nav-group-popup {
+      display: flex;
     }
     #app-nav .nav-pop-item {
       display: flex;

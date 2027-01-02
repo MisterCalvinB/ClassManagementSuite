@@ -14,9 +14,20 @@
 
   var _popoverEl = null;
   var _listEl = null;
+  var _headIconEl = null;
+  var _headTitleEl = null;
+  var _rawToggleWrap = null;
+  var _refreshBtnEl = null;
+  var _schemaExToggleWrap = null;
+  var _schemaExChk = null;
+  var _schemaSearchWrap = null;
+  var _schemaSearchInput = null;
   var _open = false;
+  var _mode = 'files'; // 'files' | 'schemas'
+  var _pickerAnchorEl = null;
+  var _includeSchemaExample = true;
   var _activeTarget = null; // { el, scope }
-  var _triggerRange = null; // { node, start, end, query } (or { start, end, query } for textarea fallback)
+  var _triggerRange = null; // { node, start, end, query, mode } (or { start, end, query, mode } for textarea fallback)
   var _matches = [];
   var _activeIndex = 0;
   var _allFiles = [];
@@ -210,6 +221,25 @@
     });
   }
 
+  function _detectTriggerInText(before) {
+    var atIdx = before.lastIndexOf('@');
+    var hashIdx = before.lastIndexOf('#');
+    var idx = -1;
+    var mode = 'files';
+    if (atIdx >= hashIdx && atIdx !== -1) {
+      idx = atIdx;
+      mode = 'files';
+    } else if (hashIdx !== -1) {
+      idx = hashIdx;
+      mode = 'schemas';
+    }
+    if (idx === -1) return null;
+    if (idx > 0 && !/[\s\u00a0([{"'`]/.test(before.charAt(idx - 1))) return null;
+    var query = before.slice(idx + 1);
+    if (/[\s\u00a0\r\n]/.test(query)) return null;
+    return { start: idx, query: query, mode: mode };
+  }
+
   function _findTrigger(el) {
     if (!el) return null;
     if (el.isContentEditable) {
@@ -221,26 +251,45 @@
       if (node.nodeType !== 3) return null;
       var offset = range.startOffset;
       var textBefore = (node.nodeValue || '').slice(0, offset);
-      var atIdx = textBefore.lastIndexOf('@');
-      if (atIdx === -1) return null;
-      if (atIdx > 0) {
-        var prevCh = textBefore.charAt(atIdx - 1);
-        if (!/[\s\u00a0([{"'`]/.test(prevCh)) return null;
-      }
-      var query = textBefore.slice(atIdx + 1);
-      if (/[\s\u00a0\r\n]/.test(query)) return null;
-      return { node: node, start: atIdx, end: offset, query: query };
+      var hit = _detectTriggerInText(textBefore);
+      if (!hit) return null;
+      return { node: node, start: hit.start, end: offset, query: hit.query, mode: hit.mode };
     }
     var val = el.value || '';
     var caret = typeof el.selectionStart === 'number' ? el.selectionStart : val.length;
     if (caret !== el.selectionEnd) return null;
     var before = val.slice(0, caret);
-    var idx = before.lastIndexOf('@');
-    if (idx === -1) return null;
-    if (idx > 0 && !/[\s([{"'`]/.test(before.charAt(idx - 1))) return null;
-    var q = before.slice(idx + 1);
-    if (/[\s\r\n]/.test(q)) return null;
-    return { node: null, start: idx, end: caret, query: q };
+    var tHit = _detectTriggerInText(before);
+    if (!tHit) return null;
+    return { node: null, start: tHit.start, end: caret, query: tHit.query, mode: tHit.mode };
+  }
+
+  function _getAllSchemas() {
+    if (!global.SchemaContext || typeof global.SchemaContext.listSchemas !== 'function') return [];
+    return global.SchemaContext.listSchemas();
+  }
+
+  function _rankSchemas(schemas, rawQuery) {
+    var q = String(rawQuery || '').trim().toLowerCase();
+    if (!q) return schemas.slice(0, MAX_VISIBLE_RESULTS);
+    var scored = [];
+    for (var i = 0; i < schemas.length; i++) {
+      var s = schemas[i];
+      var idL = String(s.id || '').toLowerCase();
+      var lblL = String(s.label || '').toLowerCase();
+      var hay = s.searchText || (idL + ' ' + lblL);
+      var score = -1;
+      if (idL.indexOf(q) === 0) score = 0;
+      else if (lblL.indexOf(q) === 0) score = 1;
+      else if (idL.indexOf(q) !== -1 || lblL.indexOf(q) !== -1) score = 2;
+      else if (hay.indexOf(q) !== -1) score = 3;
+      if (score !== -1) scored.push({ schema: s, score: score });
+    }
+    scored.sort(function (a, b) {
+      if (a.score !== b.score) return a.score - b.score;
+      return String(a.schema.label || a.schema.id).localeCompare(String(b.schema.label || b.schema.id));
+    });
+    return scored.slice(0, MAX_VISIBLE_RESULTS).map(function (x) { return x.schema; });
   }
 
   function _rankFiles(files, rawQuery) {
@@ -331,8 +380,62 @@
     headActions.appendChild(rawLabel);
     headActions.appendChild(refreshBtn);
 
+    var schemaExLabel = document.createElement('label');
+    schemaExLabel.className = 'ais-raw-html-toggle ais-mention-raw-toggle';
+    schemaExLabel.title = _t('aisSchemaExampleHelp', 'Include a minimal valid JSON example after the schema specification');
+    var schemaExChk = document.createElement('input');
+    schemaExChk.type = 'checkbox';
+    schemaExChk.id = 'ais-mention-schema-example-chk';
+    schemaExChk.checked = _includeSchemaExample;
+    schemaExChk.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+    schemaExChk.addEventListener('change', function () {
+      _includeSchemaExample = Boolean(schemaExChk.checked);
+      refreshSchemaAttachments();
+    });
+    var schemaExSpan = document.createElement('span');
+    schemaExSpan.textContent = _t('aisSchemaExampleLabel', 'JSON example');
+    schemaExLabel.appendChild(schemaExChk);
+    schemaExLabel.appendChild(schemaExSpan);
+    schemaExLabel.hidden = true;
+    headActions.appendChild(schemaExLabel);
+
     head.appendChild(titleWrap);
     head.appendChild(headActions);
+
+    var searchWrap = document.createElement('div');
+    searchWrap.className = 'ais-mention-schema-search';
+    searchWrap.hidden = true;
+    var searchIn = document.createElement('input');
+    searchIn.type = 'text';
+    searchIn.className = 'ais-input';
+    searchIn.placeholder = _t('aisSchemaFilterPlaceholder', 'Filter schemas…');
+    searchIn.setAttribute('autocomplete', 'off');
+    searchIn.addEventListener('input', function () {
+      if (!_open || _mode !== 'schemas') return;
+      if (_triggerRange) _triggerRange.query = searchIn.value;
+      _scheduleRender();
+    });
+    searchIn.addEventListener('keydown', function (e) {
+      if (!_open || _mode !== 'schemas') return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        _updateActiveRowInPlace(_activeIndex + 1);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        _updateActiveRowInPlace(_activeIndex - 1);
+      } else if (e.key === 'Enter' || e.key === 'Tab') {
+        if (_matches.length && _matches[_activeIndex]) {
+          e.preventDefault();
+          e.stopPropagation();
+          _selectSchema(_matches[_activeIndex]);
+        }
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      }
+    });
+    searchWrap.appendChild(searchIn);
 
     var list = document.createElement('div');
     list.className = 'ais-mention-list';
@@ -341,15 +444,27 @@
       var item = e.target.closest('.ais-mention-item[data-mention-idx]');
       if (!item) return;
       var idx = parseInt(item.getAttribute('data-mention-idx'), 10);
-      if (!isNaN(idx) && _matches[idx]) _selectFile(_matches[idx]);
+      if (!isNaN(idx) && _matches[idx]) {
+        if (_mode === 'schemas') _selectSchema(_matches[idx]);
+        else _selectFile(_matches[idx]);
+      }
     });
 
     pop.appendChild(head);
+    pop.appendChild(searchWrap);
     pop.appendChild(list);
     document.body.appendChild(pop);
 
     _popoverEl = pop;
     _listEl = list;
+    _headIconEl = fIcon;
+    _headTitleEl = titleSpan;
+    _rawToggleWrap = rawLabel;
+    _refreshBtnEl = refreshBtn;
+    _schemaExToggleWrap = schemaExLabel;
+    _schemaExChk = schemaExChk;
+    _schemaSearchWrap = searchWrap;
+    _schemaSearchInput = searchIn;
     return pop;
   }
 
@@ -391,9 +506,94 @@
     }
   }
 
+  function _applyPopoverMode(mode, showSearch) {
+    _mode = mode === 'schemas' ? 'schemas' : 'files';
+    if (!_popoverEl) return;
+    _popoverEl.setAttribute('data-mode', _mode);
+    if (_mode === 'schemas') {
+      if (_headIconEl) _headIconEl.src = '../assets/icons/manage-database.svg';
+      if (_headTitleEl) _headTitleEl.textContent = _t('aisSchemaHeader', 'Database schemas');
+      if (_rawToggleWrap) _rawToggleWrap.hidden = true;
+      if (_refreshBtnEl) _refreshBtnEl.hidden = true;
+      if (_schemaExToggleWrap) _schemaExToggleWrap.hidden = false;
+      if (_schemaExChk) _schemaExChk.checked = _includeSchemaExample;
+      if (_schemaSearchWrap) _schemaSearchWrap.hidden = !showSearch;
+    } else {
+      if (_headIconEl) _headIconEl.src = '../assets/icons/folder.svg';
+      if (_headTitleEl) _headTitleEl.textContent = _t('aisMentionHeader', 'User folder files');
+      if (_rawToggleWrap) _rawToggleWrap.hidden = false;
+      if (_refreshBtnEl) _refreshBtnEl.hidden = false;
+      if (_schemaExToggleWrap) _schemaExToggleWrap.hidden = true;
+      if (_schemaSearchWrap) _schemaSearchWrap.hidden = true;
+    }
+  }
+
+  function _renderSchemaList() {
+    var query = _triggerRange ? _triggerRange.query : '';
+    var all = _getAllSchemas();
+    _matches = _rankSchemas(all, query);
+    _activeIndex = 0;
+
+    if (!_matches.length) {
+      var emptyMsg = document.createElement('div');
+      emptyMsg.className = 'ais-mention-empty';
+      emptyMsg.textContent = _t('aisSchemaEmpty', 'No matching database schemas.');
+      _listEl.appendChild(emptyMsg);
+      return;
+    }
+
+    var frag = document.createDocumentFragment();
+    for (var i = 0; i < _matches.length; i++) {
+      var s = _matches[i];
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ais-mention-item' + (i === _activeIndex ? ' is-active' : '');
+      btn.setAttribute('role', 'option');
+      btn.setAttribute('aria-selected', i === _activeIndex ? 'true' : 'false');
+      btn.setAttribute('data-mention-idx', String(i));
+
+      var icon = document.createElement('img');
+      icon.src = '../assets/icons/manage-database.svg';
+      icon.width = 13;
+      icon.height = 13;
+      icon.alt = '';
+      icon.className = 'ais-mention-item-icon';
+
+      var main = document.createElement('span');
+      main.className = 'ais-mention-item-main';
+
+      var nameEl = document.createElement('span');
+      nameEl.className = 'ais-mention-item-name';
+      nameEl.textContent = '#' + s.id + ' — ' + s.label;
+      main.appendChild(nameEl);
+
+      if (s.apps && s.apps.length) {
+        var subEl = document.createElement('span');
+        subEl.className = 'ais-mention-item-folder';
+        subEl.textContent = s.apps.join(', ');
+        main.appendChild(subEl);
+      }
+
+      var extEl = document.createElement('span');
+      extEl.className = 'ais-mention-ext';
+      extEl.textContent = _t('aisSchemaFieldsMeta', '{count} fields').replace('{count}', String(s.fieldCount));
+
+      btn.appendChild(icon);
+      btn.appendChild(main);
+      btn.appendChild(extEl);
+      frag.appendChild(btn);
+    }
+    _listEl.appendChild(frag);
+  }
+
   function _renderList() {
     if (!_listEl) return;
     _listEl.textContent = '';
+
+    if (_mode === 'schemas') {
+      _renderSchemaList();
+      return;
+    }
 
     if (!_isElectronDesktop()) {
       var webMsg = document.createElement('div');
@@ -497,25 +697,52 @@
     }
   }
 
-  function _openFor(target, range) {
+  function _openFor(target, range, options) {
     _ensurePopover();
+    var opts = options || {};
+    var nextMode = (range && range.mode === 'schemas') ? 'schemas' : 'files';
+    var showSearch = Boolean(opts.showSearch);
+    _pickerAnchorEl = opts.anchorEl || null;
+    _applyPopoverMode(nextMode, showSearch);
     var popRawChk = document.getElementById('ais-mention-raw-html-chk');
     var mainRawChk = document.getElementById('ais-raw-html-chk');
     if (popRawChk && mainRawChk) popRawChk.checked = Boolean(mainRawChk.checked);
     _activeTarget = target;
     _triggerRange = range;
     var wasOpen = _open;
+    var prevMode = _popoverEl.getAttribute('data-mode');
     _open = true;
     _popoverEl.hidden = false;
     _renderList();
-    _positionPopover(target.el);
-    if (!wasOpen) _loadFiles(false);
+    _positionPopover(_pickerAnchorEl || target.el);
+    if (nextMode === 'files' && (!wasOpen || prevMode !== 'files')) {
+      _loadFiles(false);
+    }
+    if (nextMode === 'schemas' && showSearch && _schemaSearchInput) {
+      _schemaSearchInput.value = '';
+      setTimeout(function () { try { _schemaSearchInput.focus(); } catch (_) {} }, 0);
+    }
+  }
+
+  function openSchemaPicker(anchorEl) {
+    var composeEl = document.getElementById('ais-question-input');
+    if (!composeEl) return;
+    if (_open && _mode === 'schemas' && _pickerAnchorEl === anchorEl) {
+      close();
+      return;
+    }
+    _openFor(
+      { el: composeEl, scope: 'compose' },
+      { node: null, start: -1, end: -1, query: '', mode: 'schemas', fromButton: true },
+      { anchorEl: anchorEl || composeEl, showSearch: true }
+    );
   }
 
   function close() {
     _open = false;
     _triggerRange = null;
     _activeTarget = null;
+    _pickerAnchorEl = null;
     _matches = [];
     _activeIndex = 0;
     if (_popoverEl) _popoverEl.hidden = true;
@@ -724,6 +951,136 @@
     }
   }
 
+  function _createSchemaChip(schemaEntry, formattedText) {
+    var removeTitle = _t('aisSchemaRemoveTitle', 'Remove attached schema');
+    var chip = document.createElement('span');
+    chip.className = 'ais-inline-chip ais-inline-chip-schema';
+    chip.setAttribute('contenteditable', 'false');
+    chip.setAttribute('data-relpath', 'schema:' + schemaEntry.id);
+    chip.setAttribute('data-schema-id', schemaEntry.id);
+    chip.setAttribute('data-name', '#' + schemaEntry.id);
+    chip.title = schemaEntry.label + ' (#' + schemaEntry.id + ')';
+
+    var icon = document.createElement('img');
+    icon.src = '../assets/icons/manage-database.svg';
+    icon.width = 12;
+    icon.height = 12;
+    icon.alt = '';
+
+    var nameEl = document.createElement('span');
+    nameEl.className = 'ais-inline-chip-name';
+    nameEl.textContent = '#' + schemaEntry.id;
+
+    var metaEl = document.createElement('span');
+    metaEl.className = 'ais-inline-chip-meta';
+    metaEl.textContent = _formatChars(String(formattedText || '').length);
+
+    var rmBtn = document.createElement('button');
+    rmBtn.type = 'button';
+    rmBtn.className = 'ais-inline-chip-remove';
+    rmBtn.setAttribute('aria-label', removeTitle);
+    rmBtn.title = removeTitle;
+    var rmImg = document.createElement('img');
+    rmImg.src = '../assets/icons/close.svg';
+    rmImg.width = 9;
+    rmImg.height = 9;
+    rmImg.alt = '';
+    rmBtn.appendChild(rmImg);
+
+    chip.appendChild(icon);
+    chip.appendChild(nameEl);
+    chip.appendChild(metaEl);
+    chip.appendChild(rmBtn);
+    return chip;
+  }
+
+  function _selectSchema(schemaEntry) {
+    if (!_activeTarget || !_triggerRange || !schemaEntry) return;
+    if (!global.SchemaContext || typeof global.SchemaContext.formatSchemaSpec !== 'function') return;
+    var el = _activeTarget.el;
+    var scope = _activeTarget.scope;
+    var range = _triggerRange;
+
+    close();
+
+    var relKey = 'schema:' + schemaEntry.id;
+    var text = global.SchemaContext.formatSchemaSpec(schemaEntry.id, { includeExample: _includeSchemaExample });
+    if (!text) return;
+
+    var existing = (_attachments[scope] || []).find(function (a) {
+      return a.relPath === relKey;
+    });
+
+    var chip = _createSchemaChip(schemaEntry, existing ? existing.text : text);
+    if (el.isContentEditable) {
+      if (range.fromButton || !range.node) {
+        var current = _serializeRichInput(el);
+        if (current.length > 0 && !/\s$/.test(current)) {
+          el.appendChild(document.createTextNode(' '));
+        }
+        el.appendChild(chip);
+        el.appendChild(document.createTextNode(' '));
+        _moveCaretToEnd(el);
+        el.focus();
+      } else {
+        _insertChipAtRange(el, range, chip);
+      }
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    } else {
+      var val = el.value || '';
+      if (range.fromButton) {
+        el.value = (val ? val.trimEnd() + ' ' : '') + '#' + schemaEntry.id + ' ';
+      } else {
+        el.value = val.slice(0, range.start) + '#' + schemaEntry.id + ' ' + val.slice(range.end);
+      }
+      el.focus();
+    }
+
+    if (!existing) {
+      _attachments[scope].push({
+        kind: 'schema',
+        schemaId: schemaEntry.id,
+        name: '#' + schemaEntry.id,
+        relPath: relKey,
+        text: text,
+        truncated: false,
+        maxChars: text.length
+      });
+      if (typeof global.showToast === 'function') {
+        global.showToast(_t('aisSchemaLoadedToast', 'Attached schema: {name}').replace('{name}', schemaEntry.label));
+      }
+    }
+    _notifyWordCount();
+  }
+
+  function refreshSchemaAttachments() {
+    if (!global.SchemaContext || typeof global.SchemaContext.formatSchemaSpec !== 'function') return;
+    var scopes = ['compose', 'followup'];
+    for (var s = 0; s < scopes.length; s++) {
+      var scope = scopes[s];
+      var list = _attachments[scope] || [];
+      var container = document.getElementById(scope === 'followup' ? 'ais-followup-input' : 'ais-question-input');
+      for (var i = 0; i < list.length; i++) {
+        var att = list[i];
+        if (!att || att.kind !== 'schema') continue;
+        var nextText = global.SchemaContext.formatSchemaSpec(att.schemaId, { includeExample: _includeSchemaExample });
+        if (!nextText) continue;
+        att.text = nextText;
+        att.maxChars = nextText.length;
+        if (container) {
+          var chips = container.querySelectorAll('.ais-inline-chip[data-schema-id]');
+          for (var c = 0; c < chips.length; c++) {
+            if (chips[c].getAttribute('data-schema-id') === att.schemaId) {
+              var metaEl = chips[c].querySelector('.ais-inline-chip-meta');
+              if (metaEl) metaEl.textContent = _formatChars(nextText.length);
+            }
+          }
+        }
+      }
+    }
+    _notifyWordCount();
+  }
+
   function _bindInput(el, scope) {
     if (!el || el.getAttribute('data-mentions-bound') === '1') return;
     el.setAttribute('data-mentions-bound', '1');
@@ -736,13 +1093,13 @@
       }
       var range = _findTrigger(el);
       if (range) {
-        if (_open && _activeTarget && _activeTarget.el === el) {
+        if (_open && _activeTarget && _activeTarget.el === el && _mode === range.mode) {
           _triggerRange = range;
           _scheduleRender();
         } else {
           _openFor(target, range);
         }
-      } else if (_open && _activeTarget && _activeTarget.el === el) {
+      } else if (_open && _activeTarget && _activeTarget.el === el && !(_triggerRange && _triggerRange.fromButton)) {
         close();
       }
       _notifyWordCount();
@@ -780,7 +1137,8 @@
         if (_matches.length && _matches[_activeIndex]) {
           e.preventDefault();
           e.stopPropagation();
-          _selectFile(_matches[_activeIndex]);
+          if (_mode === 'schemas') _selectSchema(_matches[_activeIndex]);
+          else _selectFile(_matches[_activeIndex]);
         }
       } else if (e.key === 'Escape') {
         e.preventDefault();
@@ -815,29 +1173,31 @@
       if (!_open) return;
       if (_popoverEl && _popoverEl.contains(e.target)) return;
       if (_activeTarget && _activeTarget.el === e.target) return;
+      if (_pickerAnchorEl && _pickerAnchorEl.contains(e.target)) return;
       close();
     });
 
     global.addEventListener('resize', function () {
-      if (_open && _activeTarget) _positionPopover(_activeTarget.el);
+      if (_open && (_pickerAnchorEl || _activeTarget)) _positionPopover(_pickerAnchorEl || _activeTarget.el);
     }, { passive: true });
   }
 
   function needsContextModeChoice(scope, options) {
     var list = _attachments[scope || 'compose'] || [];
-    if (!list.length) {
+    var fileList = list.filter(function (a) { return !a || a.kind !== 'schema'; });
+    if (!fileList.length) {
       return { needed: false, totalChars: 0, threshold: 0, fileCount: 0 };
     }
     if (global.AiStudioRetrieval && typeof global.AiStudioRetrieval.exceedsThreshold === 'function') {
-      var info = global.AiStudioRetrieval.exceedsThreshold(list, options);
+      var info = global.AiStudioRetrieval.exceedsThreshold(fileList, options);
       return {
         needed: Boolean(info && info.exceeds),
         totalChars: (info && info.totalChars) || 0,
         threshold: (info && info.threshold) || 0,
-        fileCount: (info && info.fileCount) || list.length
+        fileCount: (info && info.fileCount) || fileList.length
       };
     }
-    return { needed: false, totalChars: 0, threshold: 0, fileCount: list.length };
+    return { needed: false, totalChars: 0, threshold: 0, fileCount: fileList.length };
   }
 
   function buildContextForQuery(scope, query, options) {
@@ -852,19 +1212,47 @@
         totalChunks: 0
       };
     }
-    if (global.AiStudioRetrieval && typeof global.AiStudioRetrieval.buildContext === 'function') {
-      return global.AiStudioRetrieval.buildContext(list, query || '', options);
-    }
-    var raw = list.map(function (a) {
-      return '--- File: ' + a.relPath + ' ---\n' + a.text;
+    var schemaList = list.filter(function (a) { return a && a.kind === 'schema'; });
+    var fileList = list.filter(function (a) { return !a || a.kind !== 'schema'; });
+
+    var schemaText = schemaList.map(function (a) {
+      return '--- Database Schema: ' + a.name + ' ---\n' + a.text;
     }).join('\n\n');
-    return {
-      contextText: raw,
+
+    var fileRes = {
+      contextText: '',
       usedRetrieval: false,
-      totalChars: raw.length,
-      selectedChars: raw.length,
-      selectedChunks: list.length,
-      totalChunks: list.length
+      totalChars: 0,
+      selectedChars: 0,
+      selectedChunks: 0,
+      totalChunks: 0
+    };
+    if (fileList.length) {
+      if (global.AiStudioRetrieval && typeof global.AiStudioRetrieval.buildContext === 'function') {
+        fileRes = global.AiStudioRetrieval.buildContext(fileList, query || '', options);
+      } else {
+        var raw = fileList.map(function (a) {
+          return '--- File: ' + a.relPath + ' ---\n' + a.text;
+        }).join('\n\n');
+        fileRes = {
+          contextText: raw,
+          usedRetrieval: false,
+          totalChars: raw.length,
+          selectedChars: raw.length,
+          selectedChunks: fileList.length,
+          totalChunks: fileList.length
+        };
+      }
+    }
+
+    var combined = [schemaText, fileRes.contextText].filter(Boolean).join('\n\n');
+    return {
+      contextText: combined,
+      usedRetrieval: Boolean(fileRes.usedRetrieval),
+      totalChars: schemaText.length + (fileRes.totalChars || 0),
+      selectedChars: combined.length,
+      selectedChunks: schemaList.length + (fileRes.selectedChunks || 0),
+      totalChunks: schemaList.length + (fileRes.totalChunks || 0)
     };
   }
 
@@ -964,6 +1352,8 @@
     isOpen: function () { return _open; },
     close: close,
     appendText: appendText,
+    openSchemaPicker: openSchemaPicker,
+    refreshSchemaAttachments: refreshSchemaAttachments,
     refreshHtmlAttachments: refreshHtmlAttachments,
     needsContextModeChoice: needsContextModeChoice,
     buildContextForQuery: buildContextForQuery,

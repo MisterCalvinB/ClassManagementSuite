@@ -1952,6 +1952,41 @@ body {
   gap: 6px;
 }
 
+.pl-ccm-header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px 6px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #555;
+  border-bottom: 1.5px solid #e5e5df;
+  margin-bottom: 4px;
+}
+
+.pl-ccm-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid #333;
+  flex-shrink: 0;
+  background: #aaa;
+}
+
+.pl-ccm-sep {
+  height: 1px;
+  background: #e5e5df;
+  margin: 4px 2px;
+}
+
+#planner-class-chip-menu button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
 /* ── Modals ── */
 .modal-overlay {
   position: fixed;

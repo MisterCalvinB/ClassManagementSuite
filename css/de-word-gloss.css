@@ -250,12 +250,19 @@
   display: none !important;
 }
 
-/* ── Floating / docked Word Gloss panel ───────────────────────────── */
+/* ── 4-mode Word Annotations panel (Modal / Docked / Floating / Detached) ── */
+#de-gloss-modal.cmt-sp-mode-modal > #de-gloss-panel {
+  position: relative;
+  top: auto;
+  right: auto;
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+}
+
 #de-gloss-panel {
-  position: fixed;
-  top: 76px;
-  right: 16px;
-  width: 316px;
+  position: relative;
+  width: 400px;
+  max-width: calc(100vw - 32px);
   max-height: calc(100vh - 104px);
   display: flex;
   flex-direction: column;
@@ -263,7 +270,6 @@
   border: 2px solid #333333;
   border-radius: 10px;
   box-shadow: 4px 4px 0 #555555;
-  z-index: 950;
   color: #222222;
   font-family: 'Lexend', sans-serif;
   overflow: hidden;
@@ -284,17 +290,23 @@
   border-bottom: 2px solid #333333;
   font-weight: 700;
   font-size: 0.88rem;
+  flex-shrink: 0;
 }
 
 .de-gloss-header-title {
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .de-gloss-header-title img {
   width: 15px;
   height: 15px;
+  flex-shrink: 0;
 }
 
 .de-gloss-close-btn {
@@ -308,6 +320,7 @@
   border-radius: 6px;
   background: #ffffff;
   cursor: pointer;
+  flex-shrink: 0;
   transition: transform 0.12s ease, opacity 0.12s ease;
 }
 
@@ -322,6 +335,8 @@
 
 .de-gloss-body {
   padding: 10px 12px;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -697,8 +712,249 @@
 
 .de-gloss-progress-fill {
   height: 100%;
-  width: 0%;
+  width: 100%;
   background: #5b8fcc;
   transition: transform 0.15s ease;
+  transform: scaleX(0);
   transform-origin: left center;
+}
+
+.de-aug-filter-sel {
+  width: auto;
+}
+
+.de-aug-search-inp {
+  width: 160px;
+}
+
+.de-aug-ai-model-sel {
+  width: auto;
+  max-width: 210px;
+}
+
+.de-aug-foot-actions {
+  display: flex;
+  gap: 8px;
+}
+
+
+/* =====================================================================
+ * Word Annotations (Multi-Layer, Handout Profiles, Margin, Glossary)
+ * ===================================================================== */
+.de-aug-profiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.de-aug-layer-card {
+  border: 1.5px solid #c8c8be;
+  border-radius: 6px;
+  padding: 6px 7px;
+  background: #f5f5f0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  transition: opacity 0.14s ease, background-color 0.14s ease;
+}
+
+.de-aug-layer-card.is-enabled {
+  background: #ffffff;
+  border: 2px solid #333333;
+}
+
+.de-aug-layer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.de-aug-layer-chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.de-aug-layer-chk input[type="checkbox"] {
+  accent-color: #333333;
+  cursor: pointer;
+}
+
+/* Stacked interlinear layers */
+.cmt-aug-rt-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.05;
+}
+
+.cmt-aug-rt-translation { color: var(--cmt-aug-color-translation, #475569); }
+.cmt-aug-rt-ipa { color: var(--cmt-aug-color-ipa, #5b8fcc); font-family: monospace; font-size: 0.92em; }
+.cmt-aug-rt-definition { color: var(--cmt-aug-color-definition, #334155); font-size: 0.9em; }
+.cmt-aug-rt-grammar { color: var(--cmt-aug-color-grammar, #8b7cc2); font-style: italic; font-size: 0.9em; }
+
+/* Footnote layer tokens */
+.de-fn-aug-ipa { color: var(--cmt-aug-color-ipa, #5b8fcc); font-family: monospace; }
+.de-fn-aug-grammar { color: var(--cmt-aug-color-grammar, #8b7cc2); font-style: italic; }
+
+/* Margin notes (wide side column on desktop/print, inline fallback on narrow) */
+.cmt-aug-margin-note {
+  border-left: 3px solid var(--cmt-aug-color-grammar, #8b7cc2);
+  background: #f8f8f5;
+  padding: 4px 8px;
+  margin: 4px 0;
+  font-size: 0.78em;
+  color: #333333;
+  border-radius: 0 6px 6px 0;
+  line-height: 1.3;
+}
+
+.cmt-aug-margin-term { font-weight: 700; }
+.cmt-aug-margin-ipa { color: var(--cmt-aug-color-ipa, #5b8fcc); font-family: monospace; }
+.cmt-aug-margin-grammar { color: var(--cmt-aug-color-grammar, #8b7cc2); font-style: italic; }
+
+@media (min-width: 900px), print {
+  .cmt-aug-has-margin {
+    position: relative;
+    padding-right: 190px;
+  }
+  .cmt-aug-has-margin .cmt-aug-margin-note {
+    float: right;
+    clear: right;
+    width: 170px;
+    margin: 2px -185px 6px 10px;
+  }
+}
+
+/* Auto-generated semantic Glossary Box */
+.cmt-aug-glossary {
+  margin: 18px 0;
+  padding: 12px 14px;
+  border: 2px solid #333333;
+  border-radius: 8px;
+  background: #f5f5f0;
+  break-inside: avoid;
+}
+
+.cmt-aug-glossary-title {
+  margin: 0 0 8px 0;
+  font-size: 0.92rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #222222;
+}
+
+.cmt-aug-glossary-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  background: #ffffff;
+}
+
+.cmt-aug-glossary-table th,
+.cmt-aug-glossary-table td {
+  border: 1px solid #d4d4cc;
+  padding: 5px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.cmt-aug-glossary-table th {
+  background: #e2c96e;
+  color: #222222;
+  font-weight: 700;
+  border-bottom: 2px solid #333333;
+}
+
+/* Tag Mode banner layer pills */
+.de-aug-banner-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: #ffffff;
+  border: 1.5px solid #333333;
+  border-radius: 999px;
+  padding: 2px;
+}
+
+.de-aug-banner-pills[hidden] {
+  display: none !important;
+}
+
+.de-aug-pill-btn {
+  border: none;
+  background: transparent;
+  color: #333333;
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.12s ease, opacity 0.12s ease;
+}
+
+.de-aug-pill-btn:hover {
+  background: #f5f5f0;
+}
+
+.de-aug-pill-btn.active {
+  background: #333333;
+  color: #ffffff;
+}
+
+/* Multi-field popover & modal adjustments */
+.de-aug-popover {
+  width: 296px !important;
+}
+
+.de-aug-pop-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.de-aug-pop-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #444444;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.de-aug-modal {
+  width: min(980px, 96vw) !important;
+}
+
+.de-aug-chk-cell { width: 32px; text-align: center !important; }
+.de-aug-word-cell { min-width: 120px; }
+.de-aug-status-cell { width: 76px; }
+.de-aug-empty-cell { text-align: center !important; color: #666666; padding: 18px !important; }
+
+.de-aug-ai-detail {
+  display: inline-block;
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: monospace;
+  font-size: 0.72rem;
+  color: #555555;
+  background: #f5f5f0;
+  border: 1px solid #d4d4cc;
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+
+.de-aug-ai-detail[hidden] {
+  display: none !important;
 }

@@ -3461,6 +3461,10 @@
       if (rootFamBtn) rootFamBtn.style.display = (anyLoaded && S.typeKey === 'wordbanks') ? '' : 'none';
       const lexScanBtn = $('lex-graph-scanner-btn');
       if (lexScanBtn) lexScanBtn.style.display = (anyLoaded && S.typeKey === 'wordbanks') ? '' : 'none';
+      const conDbBtn = $('consolidate-db-btn');
+      if (conDbBtn) conDbBtn.style.display = (anyLoaded && S.typeKey === 'wordbanks') ? '' : 'none';
+      const conDbDataBtn = $('consolidate-db-data-btn');
+      if (conDbDataBtn) conDbDataBtn.style.display = (anyLoaded && S.typeKey === 'wordbanks') ? '' : 'none';
       const aiSortBtn = $('ai-word-sort-btn');
       if (aiSortBtn) {
         const aiSortEnabled = !window.DevFeatures || typeof window.DevFeatures.isEnabled !== 'function' || window.DevFeatures.isEnabled('aiWordSorting');
@@ -4779,6 +4783,27 @@
 
     let _fpcmTargetFi = null;
 
+    async function selectAllRecordsInFile(fi) {
+      const file = S.files[fi];
+      if (!file || file.status === 'error') return false;
+      if (file.status === 'pending') {
+        const def = getTypeDef(S.typeKey);
+        await loadFileContent(fi, def);
+        S.schema = buildSchema(getAllRecords());
+      }
+      if (!S.filters['_srcMulti']) S.filters['_srcMulti'] = new Set();
+      if (S.filters['_srcMulti'].size > 0 && !S.filters['_srcMulti'].has(file.name)) {
+        S.filters['_srcMulti'].add(file.name);
+      }
+      S.batchSel.clear();
+      (file.records || []).forEach((_, ri) => S.batchSel.add(batchKey(fi, ri)));
+      renderFilePills();
+      renderFilterBar();
+      updateBatchUI();
+      renderTable();
+      return (file.records && file.records.length > 0);
+    }
+
     function openFilePillContextMenu(x, y, fi) {
       const menu = $('file-pill-context-menu');
       if (!menu) return;
@@ -4787,10 +4812,39 @@
       if (!file) return;
       _fpcmTargetFi = idx;
 
-      const dlBtn = $('fpcm-download');
-      if (dlBtn) dlBtn.style.display = file.status === 'loaded' ? '' : 'none';
-      const delBtn = $('fpcm-delete');
-      if (delBtn) delBtn.style.display = file.status !== 'loading' ? '' : 'none';
+      const isLoaded = file.status === 'loaded';
+      const anyLoaded = S.files.some(f => f.status === 'loaded');
+      const canBatch = typeof isBatchSupported === 'function' && isBatchSupported() && file.status !== 'error';
+      const isWordbanks = S.typeKey === 'wordbanks';
+      const hasSel = S.batchSel && S.batchSel.size > 0;
+      const autofillEnabled = !(window.DevFeatures && typeof window.DevFeatures.isEnabled === 'function') || window.DevFeatures.isEnabled('aiBatchAutofill');
+
+      const setVis = (id, show) => {
+        const el = $(id);
+        if (el) el.style.display = show ? '' : 'none';
+      };
+
+      setVis('fpcm-download', isLoaded);
+      setVis('fpcm-delete', file.status !== 'loading');
+
+      setVis('fpcm-batch-sep', canBatch);
+      setVis('fpcm-batch-hd', canBatch);
+      setVis('fpcm-batch-select', canBatch);
+      setVis('fpcm-batch-clear', canBatch && hasSel);
+      setVis('fpcm-batch-edit', canBatch);
+      setVis('fpcm-batch-copy', canBatch);
+      setVis('fpcm-batch-autofill', canBatch && autofillEnabled);
+
+      setVis('fpcm-data-sep', true);
+      setVis('fpcm-data-hd', true);
+      setVis('fpcm-add-col', true);
+      setVis('fpcm-verify', true);
+      setVis('fpcm-dedup', anyLoaded);
+      setVis('fpcm-assign-ids', anyLoaded && typeof supportsRecordId === 'function' && supportsRecordId(S.typeKey));
+      setVis('fpcm-root-families', anyLoaded && isWordbanks);
+      setVis('fpcm-consolidate', anyLoaded && isWordbanks);
+      setVis('fpcm-lex-scan', anyLoaded && isWordbanks);
+
       const pinLbl = $('fpcm-pin-label');
       if (pinLbl && window.MdbCatalogMeta && S.typeKey) {
         const fm = window.MdbCatalogMeta.getFileMeta(S.typeKey, file.name);
@@ -4802,8 +4856,8 @@
       menu.style.left = '0px';
       menu.style.top = '0px';
 
-      const menuWidth = menu.offsetWidth || 175;
-      const menuHeight = menu.offsetHeight || 115;
+      const menuWidth = menu.offsetWidth || 195;
+      const menuHeight = menu.offsetHeight || 220;
       const pad = 10;
       let posX = x;
       let posY = y;
@@ -4866,6 +4920,103 @@
           const fi = _fpcmTargetFi;
           closeFilePillContextMenu();
           downloadFile(fi);
+        }
+      });
+
+      $('fpcm-batch-select')?.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (_fpcmTargetFi !== null) {
+          const fi = _fpcmTargetFi;
+          closeFilePillContextMenu();
+          await selectAllRecordsInFile(fi);
+        }
+      });
+
+      $('fpcm-batch-clear')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeFilePillContextMenu();
+        batchClearSelection();
+      });
+
+      $('fpcm-batch-edit')?.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (_fpcmTargetFi !== null) {
+          const fi = _fpcmTargetFi;
+          closeFilePillContextMenu();
+          const hasRecords = await selectAllRecordsInFile(fi);
+          if (hasRecords) {
+            const bg = $('batch-edit-bg');
+            if (bg && bg.classList.contains('hidden')) toggleBatchPanel();
+          }
+        }
+      });
+
+      $('fpcm-batch-copy')?.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (_fpcmTargetFi !== null) {
+          const fi = _fpcmTargetFi;
+          closeFilePillContextMenu();
+          const hasRecords = await selectAllRecordsInFile(fi);
+          if (hasRecords) openBatchCopyToModal();
+        }
+      });
+
+      $('fpcm-batch-autofill')?.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (_fpcmTargetFi !== null) {
+          const fi = _fpcmTargetFi;
+          closeFilePillContextMenu();
+          const hasRecords = await selectAllRecordsInFile(fi);
+          if (hasRecords && typeof openBatchAutofillModal === 'function') openBatchAutofillModal();
+        }
+      });
+
+      $('fpcm-add-col')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeFilePillContextMenu();
+        if (typeof openAddColumnModal === 'function') openAddColumnModal();
+      });
+
+      $('fpcm-verify')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeFilePillContextMenu();
+        if (typeof window.openDatabaseVerifierModal === 'function') window.openDatabaseVerifierModal('issues');
+        else if (typeof window.openSchemaVerifierModal === 'function') window.openSchemaVerifierModal('loaded');
+      });
+
+      $('fpcm-dedup')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeFilePillContextMenu();
+        if (typeof deduplicateRecords === 'function') deduplicateRecords();
+      });
+
+      $('fpcm-assign-ids')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeFilePillContextMenu();
+        if (typeof window.assignMissingIds === 'function') window.assignMissingIds();
+      });
+
+      $('fpcm-root-families')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeFilePillContextMenu();
+        if (window.MdbRootMerge && typeof window.MdbRootMerge.openRootFamilyScanner === 'function') {
+          window.MdbRootMerge.openRootFamilyScanner();
+        }
+      });
+
+      $('fpcm-consolidate')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeFilePillContextMenu();
+        if (window.MdbConsolidateModal && typeof window.MdbConsolidateModal.open === 'function') {
+          window.MdbConsolidateModal.open();
+        }
+      });
+
+      $('fpcm-lex-scan')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeFilePillContextMenu();
+        if (window.MdbLexicalGraph && typeof window.MdbLexicalGraph.openModal === 'function') {
+          window.MdbLexicalGraph.openModal();
         }
       });
 
@@ -6026,6 +6177,7 @@
         && (field.type === 'string' || field.type === 'array' || field.type === 'number' || field.isLong);
       const actionBtn = isWordField
         ? `<div style="display:inline-flex;align-items:center;gap:4px;margin-left:auto;">
+            ${(S.typeKey === 'wordbanks' && field.key === 'word') ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-form-ai-infinitive" data-mdb-action="form-ai-infinitive" style="padding:2px 8px;font-size:0.75rem;border-radius:4px;cursor:pointer;" title="${t('mdbBtnAiInfinitiveTip', 'Convert word to infinitive using local AI')}"><img src="../assets/icons/sparkles.svg" class="btn-icon btn-icon-xs" alt="" /> <span data-i18n="mdbBtnToInfinitive">${t('mdbBtnToInfinitive', 'Infinitive')}</span></button>` : ''}
             <button type="button" class="btn btn-secondary btn-sm" data-mdb-action="form-db-autofill" style="padding:2px 8px;font-size:0.75rem;border-radius:4px;cursor:pointer;" title="${t('mdbBtnDbAutofill', 'Check Database')}"><img src="../assets/icons/search.svg" class="btn-icon btn-icon-xs" alt="" /> <span data-i18n="mdbBtnDbAutofill">${t('mdbBtnDbAutofill', 'Check Database')}</span></button>
             <button type="button" class="btn btn-secondary btn-sm" data-mdb-action="form-ai-autofill" style="padding:2px 8px;font-size:0.75rem;border-radius:4px;cursor:pointer;" data-i18n="mdbBtnAutofill"><img src="../assets/icons/sparkles.svg" class="btn-icon btn-icon-xs" alt="" /> Autofill</button>
           </div>`
@@ -9049,6 +9201,9 @@
     window.discardSavedBatchAutofill = discardSavedBatchAutofill;
 
     function openBatchAutofillModal() {
+      if (window.DevFeatures && typeof window.DevFeatures.isEnabled === 'function' && !window.DevFeatures.isEnabled('aiBatchAutofill')) {
+        return;
+      }
       if (typeof MdbAi !== 'undefined' && typeof MdbAi.isBatchRunning === 'function' && MdbAi.isBatchRunning()) {
         restoreBatchAutofillModal();
         return;
@@ -11276,6 +11431,17 @@ Rules:
       const menu = document.getElementById('export-menu');
       if (menu) {
         const willOpen = !menu.classList.contains('is-open');
+        if (willOpen) {
+          document.querySelectorAll('#app-nav .nav-group.open, #app-nav .nav-group.is-open').forEach(function (g) {
+            g.classList.remove('open', 'is-open');
+            var btn = g.querySelector(':scope > .nav-btn');
+            if (btn) btn.setAttribute('aria-expanded', 'false');
+          });
+          document.querySelectorAll('#app-nav .nav-group-popup.open, #app-nav .nav-group-popup.is-open').forEach(function (p) {
+            if (p !== menu) p.classList.remove('open', 'is-open');
+          });
+          document.querySelectorAll('.hm-wrap.open').forEach(function (w) { w.classList.remove('open'); });
+        }
         menu.classList.remove('hidden');
         menu.classList.toggle('is-open', willOpen);
       }
@@ -14813,6 +14979,275 @@ Rules:
     }
     window.runBatchAiSpellCheck = runBatchAiSpellCheck;
 
+    async function runBatchAiInfinitive() {
+      if (S.typeKey !== 'wordbanks') return;
+      if (window.MdbConsolidateModal && typeof window.MdbConsolidateModal.open === 'function') {
+        window.MdbConsolidateModal.open({ initialFilter: 'infinitive_rename', autoRunAi: true });
+        return;
+      }
+      const engine = window.MdbAiInfinitiveEngine;
+      if (!engine || typeof engine.convertWordsToInfinitive !== 'function') {
+        showToast(t('docWbAiUnavailable', 'Local AI service unavailable.'), true);
+        return;
+      }
+
+      const targets = [];
+      const pushTarget = (fi, ri) => {
+        const file = S.files && S.files[fi];
+        const rec = file && file.records && file.records[ri];
+        if (!rec || !rec.word) return;
+        const fName = file.name || '';
+        const lang = (window.MdbCatalogMeta && typeof window.MdbCatalogMeta.resolveRecordLanguage === 'function')
+          ? window.MdbCatalogMeta.resolveRecordLanguage('wordbanks', fName, rec, 'en')
+          : (rec.sourceLanguage || 'en');
+        targets.push({
+          fi,
+          ri,
+          fileName: fName,
+          rec,
+          word: String(rec.word).trim(),
+          partOfSpeech: rec.partOfSpeech || '',
+          definition: rec.definition || '',
+          sourceLanguage: lang
+        });
+      };
+
+      if (S.batchSel && S.batchSel.size > 0) {
+        S.batchSel.forEach(k => {
+          const [fiStr, riStr] = String(k).split(':');
+          pushTarget(Number(fiStr), Number(riStr));
+        });
+      } else {
+        const files = Array.isArray(S.files) ? S.files : [];
+        files.forEach((f, fi) => {
+          if (!f || f.status !== 'loaded' || !Array.isArray(f.records)) return;
+          f.records.forEach((_r, ri) => pushTarget(fi, ri));
+        });
+      }
+
+      if (!targets.length) {
+        showToast(t('mdbAiInfNoWords', 'No words selected or visible to convert.'), true);
+        return;
+      }
+
+      const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const aiPop = window.MdbAi || {};
+      if (typeof aiPop.openProgressPopover === 'function') {
+        aiPop.openProgressPopover({
+          title: t('mdbBtnAiInfinitive', 'To Infinitive (AI)'),
+          status: t('docWbAiStarting', 'Preparing local AI...'),
+          meta: `${targets.length} ${t('mdbWordsLabel', 'words')}`,
+          indeterminate: true,
+          onCancel: () => {
+            if (ac) ac.abort();
+            if (window.SlmService && typeof window.SlmService.abort === 'function') {
+              try { window.SlmService.abort(); } catch (_) {}
+            }
+          }
+        });
+      }
+
+      const modelId = (window.MdbAiPrefs && typeof window.MdbAiPrefs.getModel === 'function')
+        ? window.MdbAiPrefs.getModel('check')
+        : '';
+      let unsubSlmStatus = null;
+      if (window.SlmService && typeof window.SlmService.onStatusChange === 'function') {
+        unsubSlmStatus = window.SlmService.onStatusChange((st) => {
+          if (!st || typeof aiPop.updateProgressPopover !== 'function') return;
+          if (st.state === 'loading') {
+            const pct = typeof st.progress === 'number' ? Math.round(st.progress) : null;
+            aiPop.updateProgressPopover({
+              status: `${t('slmStatusLoading', 'Loading local AI model...')}${pct !== null ? ` ${pct}%` : ''}`,
+              indeterminate: pct === null,
+              percent: pct !== null ? pct : undefined
+            });
+          } else if (st.state === 'error' && st.error) {
+            aiPop.updateProgressPopover({ status: st.error });
+          }
+        });
+      }
+
+      try {
+        const res = await engine.convertWordsToInfinitive(targets, {
+          modelId: modelId || undefined,
+          sourceLanguage: targets[0].sourceLanguage || 'en',
+          promptDownloadIfMissing: true,
+          signal: ac ? ac.signal : undefined,
+          onToken: (_tok, partialText) => {
+            if (typeof aiPop.updateProgressPopover === 'function') {
+              aiPop.updateProgressPopover({ incrementToken: true, partialText: partialText || '' });
+            }
+          },
+          onBatchProgress: (p) => {
+            if (typeof aiPop.updateProgressPopover === 'function') {
+              const pct = p.total ? Math.round((p.evaluated / p.total) * 100) : 0;
+              aiPop.updateProgressPopover({
+                status: `${t('docWbAiBatchLabel', 'Batch')} ${p.batchIndex}/${p.totalBatches}`,
+                meta: `${p.evaluated}/${p.total} · ${p.changed} ${t('mdbAiInfFoundCount', 'suggested')}`,
+                percent: pct
+              });
+            }
+          }
+        });
+
+        if (!res || !res.ok) {
+          const errMsg = (res && res.error) || t('docWbAiErrFailed', 'AI analysis failed.');
+          if (typeof aiPop.finishProgressPopover === 'function') {
+            aiPop.finishProgressPopover({ isError: true, status: errMsg });
+          }
+          showToast(errMsg, true);
+          return;
+        }
+
+        const changes = Array.isArray(res.changes) ? res.changes : [];
+        const doneMsg = changes.length > 0
+          ? tFmt('mdbAiInfToastFound', { n: changes.length })
+          : t('mdbAiInfToastNone', 'All checked words are already in infinitive or base form.');
+
+        if (typeof aiPop.finishProgressPopover === 'function') {
+          aiPop.finishProgressPopover({
+            status: doneMsg,
+            meta: res.aborted ? t('docWbAiStopped', 'Stopped') : `${targets.length} ${t('mdbWordsLabel', 'words')}`,
+            autoHideMs: changes.length > 0 ? 1500 : 0
+          });
+        }
+
+        if (!changes.length) {
+          showToast(doneMsg);
+          return;
+        }
+
+        if (!window.MdbAiDiffModal || typeof window.MdbAiDiffModal.open !== 'function') {
+          showToast(doneMsg);
+          return;
+        }
+
+        let refreshTimer = null;
+        window.MdbAiDiffModal.open(changes, {
+          title: t('mdbAiInfDiffTitle', 'Review Infinitive Suggestions'),
+          onApply: async (item, newVal) => {
+            const clean = String(newVal == null ? '' : newVal).trim();
+            if (!clean) return { ok: false };
+            const file = S.files && S.files[item.fi];
+            const rec = file && file.records && file.records[item.ri];
+            if (!rec) return { ok: false };
+            rec.word = clean;
+            const saved = await saveFile(item.fi);
+            if (!refreshTimer) {
+              refreshTimer = setTimeout(() => {
+                refreshTimer = null;
+                renderTable();
+              }, 0);
+            }
+            return { ok: Boolean(saved !== false) };
+          }
+        });
+      } catch (err) {
+        const errMsg = (err && err.message) ? err.message : String(err);
+        if (typeof aiPop.finishProgressPopover === 'function') {
+          aiPop.finishProgressPopover({ isError: true, status: errMsg });
+        }
+        showToast(errMsg, true);
+      } finally {
+        if (typeof unsubSlmStatus === 'function') unsubSlmStatus();
+      }
+    }
+    window.runBatchAiInfinitive = runBatchAiInfinitive;
+
+    async function runFormAiInfinitive() {
+      if (S.typeKey !== 'wordbanks') return;
+      const engine = window.MdbAiInfinitiveEngine;
+      if (!engine || typeof engine.convertSingleWordToInfinitive !== 'function') {
+        showToast(t('docWbAiUnavailable', 'Local AI service unavailable.'), true);
+        return;
+      }
+
+      const wordInput = $('ff-word');
+      const currentWord = wordInput ? String(wordInput.value || '').trim() : '';
+      if (!currentWord) {
+        showToast(t('mdbAiInfNoWords', 'No words selected or visible to convert.'), true);
+        return;
+      }
+
+      const posEl = $('ff-partOfSpeech');
+      const defEl = $('ff-definition');
+      const langEl = $('ff-sourceLanguage');
+      const fIdx = typeof S.editFi === 'number' ? S.editFi : -1;
+      const fName = (fIdx >= 0 && S.files && S.files[fIdx]) ? (S.files[fIdx].name || '') : '';
+      const lang = (langEl && langEl.value && String(langEl.value).trim())
+        || ((window.MdbCatalogMeta && typeof window.MdbCatalogMeta.resolveRecordLanguage === 'function')
+          ? window.MdbCatalogMeta.resolveRecordLanguage('wordbanks', fName, { word: currentWord }, 'en')
+          : 'en');
+
+      const btn = $('btn-form-ai-infinitive');
+      const prevDisabled = btn ? btn.disabled : false;
+      if (btn) btn.disabled = true;
+
+      try {
+        const modelId = (window.MdbAiPrefs && typeof window.MdbAiPrefs.getModel === 'function')
+          ? window.MdbAiPrefs.getModel('check')
+          : '';
+        const res = await engine.convertSingleWordToInfinitive(currentWord, {
+          modelId: modelId || undefined,
+          partOfSpeech: posEl ? String(posEl.value || '').trim() : '',
+          definition: defEl ? String(defEl.value || '').trim() : '',
+          sourceLanguage: lang,
+          promptDownloadIfMissing: true
+        });
+
+        if (!res || !res.ok) {
+          showToast((res && res.error) || t('docWbAiErrFailed', 'AI analysis failed.'), true);
+          return;
+        }
+        if (!res.changed || !res.change) {
+          showToast(t('mdbAiInfToastNone', 'All checked words are already in infinitive or base form.'));
+          return;
+        }
+
+        const archivePreviousWord = (prevWord, nextWord) => {
+          const otherEl = $('ff-otherForms');
+          if (!otherEl || !prevWord || prevWord.toLowerCase() === nextWord.toLowerCase()) return;
+          const existing = String(otherEl.value || '')
+            .split(/[,;\n]+/)
+            .map(s => s.trim())
+            .filter(Boolean);
+          if (!existing.some(w => w.toLowerCase() === prevWord.toLowerCase())) {
+            existing.push(prevWord);
+            otherEl.value = existing.join(', ');
+            otherEl.dispatchEvent(new Event('input', { bubbles: true }));
+            otherEl.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        };
+
+        if (window.MdbAiDiffModal && typeof window.MdbAiDiffModal.open === 'function') {
+          window.MdbAiDiffModal.open([res.change], {
+            title: t('mdbAiInfDiffTitle', 'Review Infinitive Suggestions'),
+            onApply: async (_item, newVal) => {
+              const clean = String(newVal == null ? '' : newVal).trim();
+              if (!clean || !wordInput) return { ok: false };
+              const prevWord = String(wordInput.value || '').trim();
+              wordInput.value = clean;
+              wordInput.dispatchEvent(new Event('input', { bubbles: true }));
+              wordInput.dispatchEvent(new Event('change', { bubbles: true }));
+              archivePreviousWord(prevWord, clean);
+              return { ok: true };
+            }
+          });
+        } else {
+          const prevWord = String(wordInput.value || '').trim();
+          wordInput.value = res.suggestion;
+          wordInput.dispatchEvent(new Event('input', { bubbles: true }));
+          wordInput.dispatchEvent(new Event('change', { bubbles: true }));
+          archivePreviousWord(prevWord, res.suggestion);
+        }
+      } catch (err) {
+        showToast((err && err.message) ? err.message : String(err), true);
+      } finally {
+        if (btn) btn.disabled = prevDisabled;
+      }
+    }
+    window.runFormAiInfinitive = runFormAiInfinitive;
+
     function showMdbSpellPopover(anchorEl, fi, ri) {
       closeWordDatabasesPopover();
       const key = `${fi}:${ri}`;
@@ -15978,6 +16413,30 @@ Rules:
       t,
       tFmt,
       showToast
+    };
+
+    window.MdbConsolidateBridge = {
+      S,
+      getAllRecords,
+      saveFile,
+      buildSchema,
+      renderAll,
+      batchKey,
+      t,
+      tFmt,
+      showToast,
+      openInRootMerge: function (items) {
+        if (!Array.isArray(items) || items.length < 2) return;
+        if (!S.batchSel) S.batchSel = new Set();
+        S.batchSel.clear();
+        items.forEach(it => S.batchSel.add(it.fi + ':' + it.ri));
+        if (window.MdbConsolidateModal && typeof window.MdbConsolidateModal.close === 'function') {
+          window.MdbConsolidateModal.close();
+        }
+        if (window.MdbRootMerge && typeof window.MdbRootMerge.openFromBatchSelection === 'function') {
+          window.MdbRootMerge.openFromBatchSelection();
+        }
+      }
     };
 
     window.MdbAiSortBridge = {

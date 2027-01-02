@@ -412,5 +412,11 @@
   "pl_subMetaClass": "Klasse",
   "pl_subMetaType": "Typ",
   "pl_subMetaLocation": "Ort",
-  "pl_subDetailHint": "Dieser Termin wird aus einem externen Kalender-Feed synchronisiert. Klicken Sie unten, um ihn in einen bearbeitbaren lokalen Eintrag umzuwandeln."
+  "pl_subDetailHint": "Dieser Termin wird aus einem externen Kalender-Feed synchronisiert. Klicken Sie unten, um ihn in einen bearbeitbaren lokalen Eintrag umzuwandeln.",
+  "pl_clsCtxExport": "Diese Klasse exportieren…",
+  "pl_clsCtxExportAll": "Alle Klassen exportieren…",
+  "pl_clsCtxFilterOnly": "Nur diese Klasse anzeigen",
+  "pl_clsCtxClearFilter": "Alle Klassen anzeigen",
+  "pl_clsCtxAddEntry": "Eintrag für diese Klasse hinzufügen",
+  "pl_clsCtxEditClass": "Klassenplan bearbeiten…"
 });

@@ -16,7 +16,6 @@
     'phoneRemote',
     'studentInputNote',
     'multiplayerHost',
-    'documentWordGloss',
     'aiBoard',
     'aiDocumentEditor',
     'aiGradeSheet',
@@ -30,6 +29,7 @@
     'aiDistantReading',
     'aiWordSorting',
     'aiDatabaseAudit',
+    'aiBatchAutofill',
     'aiPosHighlight',
     'boardHandwritingOcr'
   ];
