@@ -97,12 +97,16 @@
     Store().LAYER_KEYS.forEach(k => { vals[k] = item[k] || dbVals[k] || ''; });
     const hasAllActive = _activeCols.every(k => Boolean(vals[k]));
     const status = dbHit ? (hasAllActive ? 'ok' : 'missing') : (Store().LAYER_KEYS.some(k => Boolean(item[k])) ? 'ok' : 'new');
+    const hasAnyItem = Store().LAYER_KEYS.some(k => Boolean(item[k]));
+    const hasAnyDb = Store().LAYER_KEYS.some(k => Boolean(dbVals[k]));
+    const source = hasAnyDb ? 'db' : (hasAnyItem ? 'manual' : '');
     return Object.assign({
       word,
       lower,
       count: count || 1,
       context: String(context || '').replace(/\s+/g, ' ').trim().slice(0, 220),
       status,
+      source,
       selected: _source === 'tagged' ? true : status !== 'ok',
       entryIndex: dbHit ? dbHit.index : -1
     }, vals);
@@ -179,6 +183,15 @@
     }
   }
 
+  function _sourceBadgeHtml(source) {
+    const t = Store().t;
+    const esc = Store().esc;
+    if (source === 'ai') return '<span class="de-aug-src-badge de-aug-src-ai"><img src="../assets/icons/sparkles.svg" alt="" />AI</span>';
+    if (source === 'db') return '<span class="de-aug-src-badge de-aug-src-db">DB</span>';
+    if (source === 'manual') return '<span class="de-aug-src-badge de-aug-src-manual">' + esc(t('deAugSrcManual', 'Manual')) + '</span>';
+    return '<span class="de-aug-muted">-</span>';
+  }
+
   function _patchRowInPlace(idx, row) {
     const tbody = _getEl('de-gloss-modal-tbody');
     if (!tbody || !row) return false;
@@ -191,6 +204,8 @@
       pill.className = 'de-gloss-pill ' + (row.status === 'new' ? 'de-gloss-pill-new' : (row.status === 'missing' ? 'de-gloss-pill-missing' : 'de-gloss-pill-ok'));
       pill.textContent = row.status === 'new' ? t('deGlossStatusNew', 'New') : (row.status === 'missing' ? t('deGlossStatusMissing', 'Missing') : t('deGlossStatusInDb', 'In DB'));
     }
+    const srcCell = tr.querySelector('.de-aug-src-cell');
+    if (srcCell) srcCell.innerHTML = _sourceBadgeHtml(row.source);
     const chk = tr.querySelector('.de-gloss-row-chk');
     if (chk) chk.checked = Boolean(row.selected);
     _activeCols.forEach(k => {
@@ -211,8 +226,15 @@
     const t = Store().t;
 
     if (thead) {
-      thead.innerHTML = '<tr><th></th><th>' + esc(t('deGlossColWord', 'Word')) + '</th><th>' + esc(t('deGlossColStatus', 'Status')) + '</th>' +
-        _activeCols.map(k => '<th>' + esc(_colLabel(k)) + '</th>').join('') + '</tr>';
+      thead.innerHTML = '<tr>' +
+        '<th class="de-aug-chk-cell"></th>' +
+        '<th class="de-aug-word-cell">' + esc(t('deGlossColWord', 'Word')) + '</th>' +
+        '<th class="de-aug-count-cell">' + esc(t('deGlossColCount', 'Count')) + '</th>' +
+        '<th class="de-aug-status-cell">' + esc(t('deGlossColStatus', 'Status')) + '</th>' +
+        '<th class="de-aug-src-cell">' + esc(t('mdbAutofillColSource', 'Source')) + '</th>' +
+        _activeCols.map(k => '<th>' + esc(_colLabel(k)) + '</th>').join('') +
+        '<th class="de-aug-ctx-cell">' + esc(t('deAugColContext', 'Context')) + '</th>' +
+        '</tr>';
     }
 
     const q = _search.trim().toLowerCase();
@@ -220,12 +242,12 @@
       if (_filter === 'new' && r.status !== 'new') return false;
       if (_filter === 'missing' && r.status !== 'missing') return false;
       if (_filter === 'untranslated' && r.status === 'ok') return false;
-      if (q && !r.lower.includes(q) && !_activeCols.some(k => String(r[k] || '').toLowerCase().includes(q))) return false;
+      if (q && !r.lower.includes(q) && !String(r.context || '').toLowerCase().includes(q) && !_activeCols.some(k => String(r[k] || '').toLowerCase().includes(q))) return false;
       return true;
     });
 
     if (!visible.length) {
-      tbody.innerHTML = '<tr><td colspan="' + (3 + _activeCols.length) + '" class="de-aug-empty-cell">' +
+      tbody.innerHTML = '<tr><td colspan="' + (6 + _activeCols.length) + '" class="de-aug-empty-cell">' +
         esc(t('deGlossModalEmpty', 'No matching words found.')) + '</td></tr>';
       return;
     }
@@ -237,11 +259,19 @@
       const inputs = _activeCols.map(k =>
         '<td><input type="text" class="de-gloss-input de-aug-row-inp" data-idx="' + idx + '" data-layer="' + k + '" value="' + esc(r[k] || '') + '" placeholder="' + esc(_colLabel(k)) + '…" /></td>'
       ).join('');
+      const ctxText = String(r.context || '').trim();
+      const ctxHtml = ctxText
+        ? '<div class="de-aug-ctx-snippet" title="' + esc(ctxText) + '">' + esc(ctxText) + '</div>'
+        : '<span class="de-aug-muted">-</span>';
       return '<tr data-row-idx="' + idx + '">' +
         '<td class="de-aug-chk-cell"><input type="checkbox" class="de-gloss-row-chk" data-idx="' + idx + '"' + (r.selected ? ' checked' : '') + ' /></td>' +
         '<td class="de-aug-word-cell"><strong>' + esc(r.word) + '</strong></td>' +
+        '<td class="de-aug-count-cell"><span class="de-aug-count-pill">' + esc(String(r.count || 1)) + '</span></td>' +
         '<td class="de-aug-status-cell"><span class="de-gloss-pill ' + pillCls + '">' + esc(pillTxt) + '</span></td>' +
-        inputs + '</tr>';
+        '<td class="de-aug-src-cell">' + _sourceBadgeHtml(r.source) + '</td>' +
+        inputs +
+        '<td class="de-aug-ctx-cell">' + ctxHtml + '</td>' +
+        '</tr>';
     }).join('');
   }
 
@@ -268,6 +298,7 @@
         });
         if (rowFilled) {
           filled++;
+          row.source = 'db';
           const idx = _rows.indexOf(row);
           if (!_patchRowInPlace(idx, row)) _renderTable();
         }
@@ -556,6 +587,7 @@
             });
             if (updated) {
               filled++;
+              row.source = 'ai';
               const idx = _rows.indexOf(row);
               _patchRowInPlace(idx, row);
             }
@@ -743,7 +775,13 @@
         const layer = inp.getAttribute('data-layer');
         if (_rows[idx] && layer) {
           _rows[idx][layer] = inp.value;
-          if (inp.value.trim()) _rows[idx].selected = true;
+          if (inp.value.trim()) {
+            _rows[idx].selected = true;
+            _rows[idx].source = 'manual';
+            const tr = inp.closest('tr');
+            const srcCell = tr && tr.querySelector('.de-aug-src-cell');
+            if (srcCell) srcCell.innerHTML = _sourceBadgeHtml('manual');
+          }
         }
       }
     });

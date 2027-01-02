@@ -142,11 +142,26 @@
     });
 
     $('mdb-ai-diff-body').addEventListener('change', function (ev) {
+      if (ev.target && ev.target.id === 'mdb-ai-diff-check-all') {
+        const checked = ev.target.checked;
+        const body = $('mdb-ai-diff-body');
+        if (body) {
+          body.querySelectorAll('[data-diff-chk]:not(:disabled)').forEach(function (cb) {
+            const id = cb.getAttribute('data-diff-chk');
+            cb.checked = checked;
+            if (checked) STATE.selected.add(id);
+            else STATE.selected.delete(id);
+          });
+        }
+        updateFooterCounts();
+        return;
+      }
       const cb = ev.target.closest('[data-diff-chk]');
       if (!cb) return;
       const id = cb.getAttribute('data-diff-chk');
       if (cb.checked) STATE.selected.add(id);
       else STATE.selected.delete(id);
+      syncHeaderCheck();
       updateFooterCounts();
     });
 
@@ -203,12 +218,24 @@
     return edited !== null && edited !== undefined && formatVal(edited).trim() !== '';
   }
 
+  function syncHeaderCheck() {
+    const body = $('mdb-ai-diff-body');
+    if (!body) return;
+    const headCb = body.querySelector('#mdb-ai-diff-check-all');
+    if (!headCb) return;
+    const rowCbs = Array.from(body.querySelectorAll('[data-diff-chk]:not(:disabled)'));
+    const checkedCount = rowCbs.filter(function (cb) { return cb.checked; }).length;
+    headCb.checked = rowCbs.length > 0 && checkedCount === rowCbs.length;
+    headCb.indeterminate = checkedCount > 0 && checkedCount < rowCbs.length;
+  }
+
   function syncCheckboxes() {
     const body = $('mdb-ai-diff-body');
     if (!body) return;
     body.querySelectorAll('[data-diff-chk]').forEach(function (cb) {
       cb.checked = STATE.selected.has(cb.getAttribute('data-diff-chk'));
     });
+    syncHeaderCheck();
   }
 
   function updateFooterCounts() {
@@ -254,7 +281,7 @@
       return;
     }
 
-    body.innerHTML = visible.map(function (it) {
+    const rowsHtml = visible.map(function (it) {
       const risk = getRisk(it);
       const isHigh = risk === 'high';
       const curStr = formatVal(it.currentValue);
@@ -267,29 +294,37 @@
           : '<span class="mdb-diff-badge mdb-diff-badge-low">' + esc(tr('mdbAiDiffBadgeSafe', 'SAFE')) + '</span>');
 
       return [
-        '<div class="mdb-diff-card' + (isHigh ? ' is-high-risk' : '') + '">',
-        '  <div class="mdb-diff-card-hd">',
-        '    <label class="mdb-diff-check-wrap">',
-        '      <input type="checkbox" data-diff-chk="' + esc(it.id) + '"' + checked + (hasSuggestion(it) ? '' : ' disabled') + ' />',
-        '      <span class="mdb-diff-record">' + esc(it.recordLabel || it.recordKey || '') + '</span>',
-        '    </label>',
-        '    <span class="mdb-diff-field">' + esc(it.field || '') + '</span>',
-        riskBadge,
-        '  </div>',
-        '  <div class="mdb-diff-reason">' + esc(it.message || '') + '</div>',
-        '  <div class="mdb-diff-grid">',
-        '    <div class="mdb-diff-col">',
-        '      <div class="mdb-diff-lbl">' + esc(tr('mdbAiDiffCurrent', 'Current')) + '</div>',
-        '      <div class="mdb-diff-cur">' + (curStr ? esc(curStr) : '<em>' + esc(tr('mdbAiDiffBlank', '(empty)')) + '</em>') + '</div>',
-        '    </div>',
-        '    <div class="mdb-diff-col">',
-        '      <div class="mdb-diff-lbl">' + esc(tr('mdbAiDiffSuggested', 'Suggested (editable)')) + '</div>',
-        '      <textarea class="mdb-diff-sug-input" rows="2" data-diff-edit="' + esc(it.id) + '">' + esc(sugStr) + '</textarea>',
-        '    </div>',
-        '  </div>',
-        '</div>'
+        '<tr class="' + (isHigh ? 'is-high-risk' : '') + '">',
+        '  <td class="mdb-diff-col-chk"><input type="checkbox" data-diff-chk="' + esc(it.id) + '"' + checked + (hasSuggestion(it) ? '' : ' disabled') + ' /></td>',
+        '  <td class="mdb-diff-col-record"><span class="mdb-diff-record">' + esc(it.recordLabel || it.recordKey || '') + '</span></td>',
+        '  <td class="mdb-diff-col-field"><span class="mdb-diff-field">' + esc(it.field || '') + '</span></td>',
+        '  <td class="mdb-diff-col-risk">' + riskBadge + '</td>',
+        '  <td class="mdb-diff-col-reason"><div class="mdb-diff-reason">' + esc(it.message || '') + '</div></td>',
+        '  <td class="mdb-diff-col-cur"><div class="mdb-diff-cur">' + (curStr ? esc(curStr) : '<em>' + esc(tr('mdbAiDiffBlank', '(empty)')) + '</em>') + '</div></td>',
+        '  <td class="mdb-diff-col-sug"><textarea class="mdb-diff-sug-input" rows="2" data-diff-edit="' + esc(it.id) + '">' + esc(sugStr) + '</textarea></td>',
+        '</tr>'
       ].join('');
     }).join('');
+
+    body.innerHTML = [
+      '<div class="mdb-diff-table-wrap">',
+      '  <table class="mdb-diff-table">',
+      '    <thead>',
+      '      <tr>',
+      '        <th class="mdb-diff-col-chk"><input type="checkbox" id="mdb-ai-diff-check-all" aria-label="' + esc(tr('mdbBtnAll', 'All')) + '" /></th>',
+      '        <th class="mdb-diff-col-record">' + esc(tr('mdbAiDiffColRecord', 'Record')) + '</th>',
+      '        <th class="mdb-diff-col-field">' + esc(tr('mdbAutofillColField', 'Field')) + '</th>',
+      '        <th class="mdb-diff-col-risk">' + esc(tr('mdbAiDiffColRisk', 'Risk')) + '</th>',
+      '        <th class="mdb-diff-col-reason">' + esc(tr('mdbAiDiffColReason', 'Reason')) + '</th>',
+      '        <th class="mdb-diff-col-cur">' + esc(tr('mdbAiDiffCurrent', 'Current')) + '</th>',
+      '        <th class="mdb-diff-col-sug">' + esc(tr('mdbAiDiffSuggested', 'Suggested (editable)')) + '</th>',
+      '      </tr>',
+      '    </thead>',
+      '    <tbody>' + rowsHtml + '</tbody>',
+      '  </table>',
+      '</div>'
+    ].join('');
+    syncHeaderCheck();
     updateFooterCounts();
   }
 

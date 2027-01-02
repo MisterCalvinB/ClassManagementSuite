@@ -8651,53 +8651,231 @@
       return hits;
     }
 
+    function formatAutofillCandidateVal(val, fieldKey) {
+      if (val === undefined || val === null) return '';
+      const shouldAppend = Boolean(
+        typeof MdbAi !== 'undefined' &&
+        typeof MdbAi.shouldAppendArrayField === 'function' &&
+        MdbAi.shouldAppendArrayField(S.typeKey, fieldKey)
+      );
+      if (Array.isArray(val)) return shouldAppend ? val.join('\n') : val.join(', ');
+      if (typeof val === 'object') {
+        try { return JSON.stringify(val); } catch (_) { return String(val); }
+      }
+      return String(val);
+    }
+
+    function parseEditedAutofillVal(rawText, originalVal, fieldKey) {
+      const text = String(rawText == null ? '' : rawText);
+      const schema = _activeFormSchema || (S.schema.length ? S.schema : getDefaultSchema(S.typeKey));
+      const fieldDef = schema.find(f => f && f.key === fieldKey);
+      const shouldAppend = Boolean(
+        typeof MdbAi !== 'undefined' &&
+        typeof MdbAi.shouldAppendArrayField === 'function' &&
+        MdbAi.shouldAppendArrayField(S.typeKey, fieldKey)
+      );
+      if (Array.isArray(originalVal) || (fieldDef && fieldDef.type === 'array')) {
+        if (shouldAppend || (fieldDef && fieldDef.longArray)) {
+          return text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        }
+        return text.split(/\r?\n|,/).map(s => s.trim()).filter(Boolean);
+      }
+      if (typeof originalVal === 'number' || (fieldDef && fieldDef.type === 'number')) {
+        const num = Number(text.trim());
+        return Number.isFinite(num) ? num : text.trim();
+      }
+      if (typeof originalVal === 'boolean' || (fieldDef && fieldDef.type === 'boolean')) {
+        const low = text.trim().toLowerCase();
+        return low === 'true' || low === '1' || low === 'yes';
+      }
+      if ((originalVal && typeof originalVal === 'object') || (fieldDef && fieldDef.type === 'object')) {
+        try { return JSON.parse(text); } catch (_) { return text.trim(); }
+      }
+      return text.trim();
+    }
+
+    function buildAutofillSourceBadgeHtml(cand) {
+      const isAi = Boolean(cand && cand.isAi);
+      if (isAi) {
+        return `<span class="mdb-af-src-badge mdb-af-src-ai"><img src="../assets/icons/sparkles.svg" alt="" />AI</span>`;
+      }
+      const fn = (cand && cand.filename) ? cand.filename : 'local';
+      return `<span class="mdb-af-src-badge mdb-af-src-db" title="${esc(fn)}">DB: ${esc(fn)}</span>`;
+    }
+
+    function syncAutofillHeaderCheck() {
+      const body = $('autofill-body');
+      if (!body) return;
+      const headCb = body.querySelector('#af-check-all');
+      const rowCbs = Array.from(body.querySelectorAll('.af-field-cb'));
+      if (!headCb) return;
+      const checkedCount = rowCbs.filter(cb => cb.checked).length;
+      headCb.checked = rowCbs.length > 0 && checkedCount === rowCbs.length;
+      headCb.indeterminate = checkedCount > 0 && checkedCount < rowCbs.length;
+    }
+
+    function bindAutofillTableEvents(body, fieldSuggestions) {
+      if (!body || body.__mdbAfBound) return;
+      body.__mdbAfBound = true;
+
+      body.addEventListener('click', (ev) => {
+        const btn = ev.target.closest('[data-af-sel]');
+        if (!btn) return;
+        const mode = btn.getAttribute('data-af-sel');
+        body.querySelectorAll('.af-field-cb').forEach(cb => {
+          if (mode === 'all') cb.checked = true;
+          else if (mode === 'none') cb.checked = false;
+          else if (mode === 'empty') cb.checked = cb.getAttribute('data-empty') === '1';
+        });
+        syncAutofillHeaderCheck();
+      });
+
+      body.addEventListener('change', (ev) => {
+        if (ev.target && ev.target.id === 'af-check-all') {
+          const checked = ev.target.checked;
+          body.querySelectorAll('.af-field-cb').forEach(cb => { cb.checked = checked; });
+          return;
+        }
+        if (ev.target && ev.target.classList.contains('af-field-cb')) {
+          syncAutofillHeaderCheck();
+          return;
+        }
+        const altSel = ev.target.closest('.mdb-af-alt-select');
+        if (altSel) {
+          const fieldKey = altSel.getAttribute('data-af-alt');
+          const idx = parseInt(altSel.value, 10) || 0;
+          const activeSug = _autofillPendingSuggestions || fieldSuggestions;
+          const list = activeSug && activeSug[fieldKey];
+          const cand = list && list[idx];
+          if (!cand) return;
+          const tr = altSel.closest('tr');
+          if (!tr) return;
+          const ta = tr.querySelector('.mdb-af-sug-input');
+          if (ta) {
+            ta.value = formatAutofillCandidateVal(cand.val, fieldKey);
+            ta.dataset.altIdx = String(idx);
+            ta.dataset.edited = '0';
+          }
+          const srcCell = tr.querySelector('.mdb-af-src-cell');
+          if (srcCell) srcCell.innerHTML = buildAutofillSourceBadgeHtml(cand);
+          const cb = tr.querySelector('.af-field-cb');
+          if (cb) {
+            cb.checked = true;
+            syncAutofillHeaderCheck();
+          }
+        }
+      });
+
+      body.addEventListener('input', (ev) => {
+        const ta = ev.target.closest('.mdb-af-sug-input');
+        if (!ta) return;
+        ta.dataset.edited = '1';
+        const tr = ta.closest('tr');
+        const cb = tr && tr.querySelector('.af-field-cb');
+        if (cb && ta.value.trim()) {
+          cb.checked = true;
+          syncAutofillHeaderCheck();
+        }
+      });
+    }
+
     function renderAutofillModalUi(hits, sources, fieldSuggestions, rec) {
-      let html = `<div style="font-size:0.83rem;color:#555;margin-bottom:12px;">`;
-      html += `<div>${tFmt('mdbAutofillFoundN', { n: hits.length })}</div>`;
-      html += `<div style="font-size:0.75rem;color:#888;margin-top:2px;">${t('mdbAutofillSourceLabel')} ${esc([...sources].join(', '))}</div>`;
+      const body = $('autofill-body');
+      if (!body) return;
+      const entries = Object.entries(fieldSuggestions || {});
+      const sourcesArr = Array.from(sources || []);
+      const hitCount = Array.isArray(hits) ? hits.length : 0;
+      const defaultCheckAll = sourcesArr.some(s => String(s).toLowerCase().includes('ai'));
+
+      let html = `<div class="mdb-af-toolbar">`;
+      html += `<div class="mdb-af-meta">`;
+      if (hitCount > 0) {
+        html += `<div class="mdb-af-meta-main">${tFmt('mdbAutofillFoundN', { n: hitCount })}</div>`;
+      } else {
+        html += `<div class="mdb-af-meta-main">${esc(t('mdbAutofillSelectFields'))}</div>`;
+      }
+      if (sourcesArr.length > 0) {
+        html += `<div class="mdb-af-meta-src">${esc(t('mdbAutofillSourceLabel'))} ${esc(sourcesArr.join(', '))}</div>`;
+      }
       html += `</div>`;
-      html += `<div style="font-size:0.82rem;font-weight:700;margin-bottom:8px;">${t('mdbAutofillSelectFields')}</div>`;
+      html += `<div class="mdb-af-actions">`;
+      html += `<button type="button" class="btn btn-secondary btn-sm" data-af-sel="empty">${esc(t('mdbAiPickEmpty', 'Empty only'))}</button>`;
+      html += `<button type="button" class="btn btn-secondary btn-sm" data-af-sel="all">${esc(t('mdbBtnAll', 'All'))}</button>`;
+      html += `<button type="button" class="btn btn-secondary btn-sm" data-af-sel="none">${esc(t('mdbAiDiffSelectNone', 'Clear Selection'))}</button>`;
+      html += `</div></div>`;
 
-      html += `<div style="display:flex;flex-direction:column;gap:10px;max-height:300px;overflow-y:auto;padding-right:4px;">`;
+      html += `<div class="mdb-af-table-wrap"><table class="mdb-af-table">`;
+      html += `<thead><tr>`;
+      html += `<th class="mdb-af-col-chk"><input type="checkbox" id="af-check-all" aria-label="${esc(t('mdbBtnAll', 'All'))}" /></th>`;
+      html += `<th class="mdb-af-col-field">${esc(t('mdbAutofillColField', 'Field'))}</th>`;
+      html += `<th class="mdb-af-col-status">${esc(t('mdbAutofillColStatus', 'Status'))}</th>`;
+      html += `<th class="mdb-af-col-cur">${esc(t('mdbAiDiffCurrent', 'Current'))}</th>`;
+      html += `<th class="mdb-af-col-sug">${esc(t('mdbAiDiffSuggested', 'Suggested (editable)'))}</th>`;
+      html += `<th class="mdb-af-col-src">${esc(t('mdbAutofillColSource', 'Source'))}</th>`;
+      html += `<th class="mdb-af-col-alt">${esc(t('mdbAutofillColAlts', 'Alternatives'))}</th>`;
+      html += `</tr></thead><tbody>`;
 
-      for (const [fieldKey, candidateList] of Object.entries(fieldSuggestions)) {
+      for (const [fieldKey, candidateList] of entries) {
+        if (!Array.isArray(candidateList) || !candidateList.length) continue;
+        let currentVal = '';
         let isCurrentEmpty = true;
         if (rec) {
           const v = rec[fieldKey];
           isCurrentEmpty = v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0);
+          if (!isCurrentEmpty) currentVal = formatAutofillCandidateVal(v, fieldKey);
         } else {
           const el = $(`ff-${fieldKey}`);
-          isCurrentEmpty = !el || !el.value.trim();
+          if (el) {
+            currentVal = el.type === 'checkbox' ? (el.checked ? 'true' : 'false') : String(el.value || '').trim();
+            isCurrentEmpty = !currentVal;
+          }
         }
 
-        const primaryCandidate = candidateList[0].val;
-        let displayVal = '';
-        if (Array.isArray(primaryCandidate)) {
-          displayVal = primaryCandidate.join(', ');
-        } else if (typeof primaryCandidate === 'object' && primaryCandidate !== null) {
-          displayVal = JSON.stringify(primaryCandidate);
-        } else {
-          displayVal = String(primaryCandidate);
-        }
+        const primaryCand = candidateList[0];
+        const displayVal = formatAutofillCandidateVal(primaryCand.val, fieldKey);
+        const shouldAppend = Boolean(
+          typeof MdbAi !== 'undefined' &&
+          typeof MdbAi.shouldAppendArrayField === 'function' &&
+          MdbAi.shouldAppendArrayField(S.typeKey, fieldKey)
+        );
+        const checked = (isCurrentEmpty || (defaultCheckAll && primaryCand.isAi)) ? ' checked' : '';
+        const statusHtml = isCurrentEmpty
+          ? `<span class="mdb-af-pill mdb-af-pill-empty">${esc(t('mdbAutofillStatusEmpty', 'Empty'))}</span>`
+          : `<span class="mdb-af-pill mdb-af-pill-existing">${esc(t('mdbAutofillStatusExisting', 'Existing'))}</span>`;
+        const appendHtml = shouldAppend
+          ? `<span class="mdb-af-pill mdb-af-pill-append">+ APPEND</span>`
+          : '';
+        const rowsCount = displayVal.includes('\n') || displayVal.length > 70 ? 3 : 2;
+        const altHtml = candidateList.length > 1
+          ? `<select class="mdb-af-alt-select" data-af-alt="${esc(fieldKey)}">` +
+            candidateList.map((c, idx) => {
+              const preview = formatAutofillCandidateVal(c.val, fieldKey).replace(/\s+/g, ' ').trim();
+              const shortPreview = preview.length > 36 ? preview.slice(0, 35) + '...' : preview;
+              const srcTag = c.isAi ? 'AI' : (c.filename || 'DB');
+              return `<option value="${idx}">[${esc(srcTag)}] ${esc(shortPreview)}</option>`;
+            }).join('') +
+            `</select>`
+          : `<span class="mdb-af-muted">-</span>`;
 
-        html += `<label style="display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border:1.5px solid #eee;border-radius:6px;background:${isCurrentEmpty ? '#fcfcfc' : '#fff'};cursor:pointer;">
-          <input type="checkbox" class="af-field-cb" data-field="${esc(fieldKey)}" ${isCurrentEmpty ? 'checked' : ''} style="margin-top:3px;accent-color:#111;">
-          <div style="flex:1;min-width:0;">
-            <div style="font-weight:700;font-size:0.82rem;color:#111;display:flex;justify-content:space-between;">
-              <span>${esc(cap(fieldKey))}</span>
-              ${isCurrentEmpty ? '<span style="font-size:0.7rem;color:#27ae60;font-weight:600;">(empty)</span>' : '<span style="font-size:0.7rem;color:#e67e22;font-weight:600;">(existing)</span>'}
-            </div>
-            <div style="font-size:0.8rem;color:#333;margin-top:2px;word-break:break-word;">${esc(displayVal)}</div>
-            ${candidateList.length > 1 ? `<div style="font-size:0.72rem;color:#777;margin-top:2px;">+ ${candidateList.length - 1} alternative(s)</div>` : ''}
-          </div>
-        </label>`;
+        html += `<tr data-af-field="${esc(fieldKey)}">`;
+        html += `<td class="mdb-af-col-chk"><input type="checkbox" class="af-field-cb" data-field="${esc(fieldKey)}" data-empty="${isCurrentEmpty ? '1' : '0'}"${checked} /></td>`;
+        html += `<td class="mdb-af-col-field"><strong>${esc(cap(fieldKey))}</strong><div class="mdb-af-field-key">${esc(fieldKey)}</div></td>`;
+        html += `<td class="mdb-af-col-status">${statusHtml}${appendHtml}</td>`;
+        html += `<td class="mdb-af-col-cur">${isCurrentEmpty ? `<em class="mdb-af-muted">${esc(t('mdbAiDiffBlank', '(empty)'))}</em>` : `<div class="mdb-af-cur-val">${esc(currentVal)}</div>`}</td>`;
+        html += `<td class="mdb-af-col-sug"><textarea class="mdb-af-sug-input" rows="${rowsCount}" data-af-edit="${esc(fieldKey)}" data-alt-idx="0" data-edited="0">${esc(displayVal)}</textarea></td>`;
+        html += `<td class="mdb-af-col-src mdb-af-src-cell">${buildAutofillSourceBadgeHtml(primaryCand)}</td>`;
+        html += `<td class="mdb-af-col-alt">${altHtml}</td>`;
+        html += `</tr>`;
       }
 
-      html += `</div>`;
+      html += `</tbody></table></div>`;
 
-      $('autofill-body').innerHTML = html;
+      body.innerHTML = html;
+      bindAutofillTableEvents(body, fieldSuggestions);
+      syncAutofillHeaderCheck();
       $('autofill-bg').classList.remove('hidden');
     }
+    window.renderAutofillModalUi = renderAutofillModalUi;
 
     async function triggerRecordAutofill(fi, ri) {
       if (window.MdbAi && typeof window.MdbAi.triggerRecordAutofill === 'function') {
@@ -8955,6 +9133,17 @@
         return;
       }
 
+      function resolveSelectedAutofillVal(cb, fieldKey, candidates) {
+        const tr = cb && cb.closest ? cb.closest('tr') : null;
+        const ta = tr ? tr.querySelector('.mdb-af-sug-input') : document.querySelector(`.mdb-af-sug-input[data-af-edit="${fieldKey}"]`);
+        const altIdx = ta ? (parseInt(ta.dataset.altIdx, 10) || 0) : 0;
+        const baseCand = candidates[altIdx] || candidates[0];
+        if (ta && ta.dataset.edited === '1') {
+          return parseEditedAutofillVal(ta.value, baseCand.val, fieldKey);
+        }
+        return baseCand.val;
+      }
+
       if (_autofillContext && _autofillContext.mode === 'record') {
         const { fi, ri, rec } = _autofillContext;
         const file = S.files[fi];
@@ -8964,7 +9153,7 @@
             const fieldKey = cb.dataset.field;
             const candidates = _autofillPendingSuggestions[fieldKey];
             if (!candidates || !candidates.length) return;
-            const val = candidates[0].val;
+            const val = resolveSelectedAutofillVal(cb, fieldKey, candidates);
             const shouldAppend = Boolean(
               typeof MdbAi !== 'undefined' &&
               typeof MdbAi.shouldAppendArrayField === 'function' &&
@@ -9001,7 +9190,7 @@
         const candidates = _autofillPendingSuggestions[fieldKey];
         if (!candidates || !candidates.length) return;
 
-        const val = candidates[0].val;
+        const val = resolveSelectedAutofillVal(cb, fieldKey, candidates);
         let el = $(`ff-${fieldKey}`);
 
         if (!el) {

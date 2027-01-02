@@ -1,11 +1,259 @@
-/* Manage Database — Diff-First AI Review Modal (Light Neobrutalist) */
+/* Manage Database — Autofill Suggestions & Diff-First AI Review Modals (Light Neobrutalist) */
+
+.mdb-af-modal {
+  width: min(1140px, 96vw);
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  background: #f5f5f0;
+  border: 2px solid #333333;
+  border-radius: 10px;
+  box-shadow: 4px 4px 0 #555555;
+}
+
+.mdb-af-modal-bd {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+  padding: 12px 14px;
+}
+
+.mdb-af-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mdb-af-meta {
+  min-width: 0;
+}
+
+.mdb-af-meta-main {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #222222;
+}
+
+.mdb-af-meta-src {
+  font-size: 0.74rem;
+  color: #555555;
+  margin-top: 2px;
+  word-break: break-word;
+}
+
+.mdb-af-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mdb-af-table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border: 2px solid #333333;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 3px 3px 0 #888888;
+}
+
+.mdb-af-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.mdb-af-table th,
+.mdb-af-table td {
+  border: 1px solid #d4d4cc;
+  padding: 7px 9px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.mdb-af-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #f5f5f0;
+  color: #222222;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 2px solid #333333;
+  white-space: nowrap;
+}
+
+.mdb-af-col-chk {
+  width: 34px;
+  text-align: center !important;
+  vertical-align: middle !important;
+}
+
+.mdb-af-col-chk input[type="checkbox"] {
+  accent-color: #333333;
+  cursor: pointer;
+}
+
+.mdb-af-col-field {
+  width: 130px;
+  min-width: 110px;
+}
+
+.mdb-af-field-key {
+  font-size: 0.68rem;
+  color: #666666;
+  font-family: monospace;
+  margin-top: 2px;
+}
+
+.mdb-af-col-status {
+  width: 92px;
+  white-space: nowrap;
+}
+
+.mdb-af-pill {
+  display: inline-block;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1.5px solid #333333;
+  margin-right: 4px;
+  margin-bottom: 3px;
+}
+
+.mdb-af-pill-empty {
+  background: #d8efe2;
+  color: #1f4f36;
+}
+
+.mdb-af-pill-existing {
+  background: #f6ebc0;
+  color: #5c4808;
+}
+
+.mdb-af-pill-append {
+  background: #e2c96e;
+  color: #222222;
+}
+
+.mdb-af-col-cur {
+  width: 190px;
+  min-width: 140px;
+  max-width: 240px;
+}
+
+.mdb-af-cur-val {
+  max-height: 82px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #333333;
+  background: #f5f5f0;
+  border: 1px solid #d4d4cc;
+  border-radius: 5px;
+  padding: 4px 6px;
+  font-size: 0.78rem;
+}
+
+.mdb-af-col-sug {
+  min-width: 240px;
+}
+
+.mdb-af-sug-input {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: inherit;
+  font-size: 0.79rem;
+  color: #222222;
+  background: #ffffff;
+  border: 1.5px solid #333333;
+  border-radius: 5px;
+  padding: 5px 7px;
+  resize: vertical;
+  min-height: 44px;
+  line-height: 1.35;
+}
+
+.mdb-af-sug-input:focus {
+  outline: none;
+  border-color: #5b8fcc;
+  box-shadow: 2px 2px 0 #5b8fcc;
+}
+
+.mdb-af-col-src {
+  width: 120px;
+  max-width: 160px;
+}
+
+.mdb-af-src-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1.5px solid #333333;
+  font-size: 0.68rem;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mdb-af-src-badge img {
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
+}
+
+.mdb-af-src-ai {
+  background: #e9e4f6;
+  color: #3f3173;
+}
+
+.mdb-af-src-db {
+  background: #d8efe2;
+  color: #1f4f36;
+}
+
+.mdb-af-col-alt {
+  width: 170px;
+  min-width: 130px;
+}
+
+.mdb-af-alt-select {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: inherit;
+  font-size: 0.74rem;
+  color: #222222;
+  background: #ffffff;
+  border: 1.5px solid #333333;
+  border-radius: 5px;
+  padding: 4px 6px;
+}
+
+.mdb-af-muted {
+  color: #777777;
+  font-size: 0.76rem;
+}
 
 .mdb-ai-diff-bg {
   z-index: 1180;
 }
 
 .mdb-ai-diff-modal {
-  width: min(860px, 94vw);
+  width: min(1160px, 96vw);
   max-height: 86vh;
   display: flex;
   flex-direction: column;
@@ -58,11 +306,97 @@
 
 .mdb-ai-diff-body {
   padding: 12px 14px;
-  overflow-y: auto;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 10px;
   flex: 1;
+  min-height: 0;
+}
+
+.mdb-diff-table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border: 2px solid #333333;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 3px 3px 0 #888888;
+}
+
+.mdb-diff-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.79rem;
+}
+
+.mdb-diff-table th,
+.mdb-diff-table td {
+  border: 1px solid #d4d4cc;
+  padding: 7px 9px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.mdb-diff-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #f5f5f0;
+  color: #222222;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 2px solid #333333;
+  white-space: nowrap;
+}
+
+.mdb-diff-table tr.is-high-risk td {
+  background: #fff6f5;
+}
+
+.mdb-diff-col-chk {
+  width: 34px;
+  text-align: center !important;
+  vertical-align: middle !important;
+}
+
+.mdb-diff-col-chk input[type="checkbox"] {
+  accent-color: #333333;
+  cursor: pointer;
+}
+
+.mdb-diff-col-record {
+  min-width: 120px;
+  max-width: 170px;
+  font-weight: 700;
+  color: #222222;
+  word-break: break-word;
+}
+
+.mdb-diff-col-field {
+  width: 110px;
+  white-space: nowrap;
+}
+
+.mdb-diff-col-risk {
+  width: 82px;
+  white-space: nowrap;
+}
+
+.mdb-diff-col-reason {
+  min-width: 150px;
+  max-width: 240px;
+}
+
+.mdb-diff-col-cur {
+  min-width: 140px;
+  max-width: 220px;
+}
+
+.mdb-diff-col-sug {
+  min-width: 210px;
 }
 
 .mdb-ai-diff-empty {
@@ -115,7 +449,7 @@
 }
 
 .mdb-diff-badge {
-  margin-left: auto;
+  display: inline-block;
   font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -140,9 +474,10 @@
 }
 
 .mdb-diff-reason {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: #444444;
-  margin-bottom: 8px;
+  line-height: 1.35;
+  word-break: break-word;
 }
 
 .mdb-diff-grid {
@@ -161,13 +496,14 @@
 }
 
 .mdb-diff-cur {
-  font-size: 0.82rem;
+  font-size: 0.79rem;
   color: #333333;
   background: #f5f5f0;
   border: 1.5px solid #bbbbbb;
   border-radius: 6px;
-  padding: 6px 8px;
-  min-height: 44px;
+  padding: 5px 7px;
+  max-height: 82px;
+  overflow-y: auto;
   white-space: pre-wrap;
   word-break: break-word;
 }

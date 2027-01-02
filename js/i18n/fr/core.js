@@ -5135,6 +5135,7 @@
   "s2dbAutofillNeedText": "Saisissez d'abord un texte avant d'utiliser le remplissage IA.",
   "s2dbAutofillDone": "Champs remplis par l'IA.",
   "s2dbAutofillError": "Échec du remplissage par l'IA.",
+  "s2dbAutofillReviewTitle": "Suggestions de remplissage IA",
   "modalAutosaveSaved": "Enregistré",
   "modalAutosaveSaving": "Enregistrement...",
   "modalAutosaveError": "Échec d'enregistrement",

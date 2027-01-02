@@ -816,6 +816,8 @@
   "deAugPillAll": "Tout",
   "deAugModalTitle": "Auto-remplir les annotations",
   "deAugSaveApply": "Enregistrer et appliquer",
+  "deAugColContext": "Contexte",
+  "deAugSrcManual": "Manuel",
   "deGlossTagModeDone": "Terminé",
   "deGlossTagAddedToast": "Traduction ajoutée pour « {w} ».",
   "deGlossTagRemovedToast": "Traduction retirée pour « {w} ».",

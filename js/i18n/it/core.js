@@ -5135,6 +5135,7 @@
   "s2dbAutofillNeedText": "Inserisci prima del testo per usare la compilazione con IA.",
   "s2dbAutofillDone": "Campi compilati con IA.",
   "s2dbAutofillError": "Compilazione con IA non riuscita.",
+  "s2dbAutofillReviewTitle": "Suggerimenti di compilazione IA",
   "modalAutosaveSaved": "Salvato",
   "modalAutosaveSaving": "Salvataggio...",
   "modalAutosaveError": "Salvataggio non riuscito",

@@ -5135,6 +5135,7 @@
   "s2dbAutofillNeedText": "Geben Sie zuerst einen Text ein, bevor Sie KI-Ausfüllen verwenden.",
   "s2dbAutofillDone": "Felder mit KI ausgefüllt.",
   "s2dbAutofillError": "KI-Ausfüllen fehlgeschlagen.",
+  "s2dbAutofillReviewTitle": "KI-Ausfüllvorschläge",
   "modalAutosaveSaved": "Gespeichert",
   "modalAutosaveSaving": "Wird gespeichert...",
   "modalAutosaveError": "Speichern fehlgeschlagen",

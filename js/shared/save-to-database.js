@@ -722,6 +722,7 @@
       '      </div>',
       '    </div>',
       '    <div class="s2db-divider"></div>',
+      '    <div id="s2db-af-review" class="s2db-af-review" hidden></div>',
       '    <div id="s2db-fields-container"></div>',
       '  </form>',
       '  <div class="s2db-modal-footer">',
@@ -831,6 +832,7 @@
     }
 
     var fieldsWrap = backdrop.querySelector('#s2db-fields-container');
+    _clearAfReview();
     _renderFields(fieldsWrap, def, cleanText);
 
     var selectEl = backdrop.querySelector('#s2db-file-select');
@@ -866,9 +868,149 @@
   }
 
   function closeModal() {
+    _clearAfReview();
     if (_modalBackdrop) _modalBackdrop.hidden = true;
     _activeTypeDef = null;
     _modalSaving = false;
+  }
+
+  function _clearAfReview() {
+    if (!_modalBackdrop) return;
+    var rev = _modalBackdrop.querySelector('#s2db-af-review');
+    if (rev) {
+      rev.hidden = true;
+      rev.innerHTML = '';
+    }
+    var modal = _modalBackdrop.querySelector('.s2db-modal');
+    if (modal) modal.classList.remove('has-af-review');
+  }
+
+  function _syncAfReviewHeaderCheck(rev) {
+    var headCb = rev.querySelector('#s2db-af-check-all');
+    if (!headCb) return;
+    var rowCbs = Array.prototype.slice.call(rev.querySelectorAll('.s2db-af-cb'));
+    var checked = rowCbs.filter(function (cb) { return cb.checked; }).length;
+    headCb.checked = rowCbs.length > 0 && checked === rowCbs.length;
+    headCb.indeterminate = checked > 0 && checked < rowCbs.length;
+  }
+
+  function _renderAfReviewTable(rows) {
+    if (!_modalBackdrop) return;
+    var rev = _modalBackdrop.querySelector('#s2db-af-review');
+    var modal = _modalBackdrop.querySelector('.s2db-modal');
+    if (!rev) return;
+
+    var headHtml = [
+      '<div class="s2db-af-head">',
+      '  <div class="s2db-af-title">' + _esc(_t('s2dbAutofillReviewTitle', 'AI Autofill Suggestions')) + ' (' + rows.length + ')</div>',
+      '  <div class="s2db-af-head-actions">',
+      '    <button type="button" class="s2db-btn s2db-btn-secondary s2db-btn-xs" data-s2db-af-sel="empty">' + _esc(_t('mdbAiPickEmpty', 'Empty only')) + '</button>',
+      '    <button type="button" class="s2db-btn s2db-btn-secondary s2db-btn-xs" data-s2db-af-sel="all">' + _esc(_t('mdbBtnAll', 'All')) + '</button>',
+      '    <button type="button" class="s2db-btn s2db-btn-secondary s2db-btn-xs" data-s2db-af-sel="none">' + _esc(_t('mdbAiDiffSelectNone', 'Clear Selection')) + '</button>',
+      '  </div>',
+      '</div>',
+      '<div class="s2db-af-table-wrap">',
+      '  <table class="s2db-af-table">',
+      '    <thead><tr>',
+      '      <th class="s2db-af-col-chk"><input type="checkbox" id="s2db-af-check-all" aria-label="' + _esc(_t('mdbBtnAll', 'All')) + '" /></th>',
+      '      <th class="s2db-af-col-field">' + _esc(_t('mdbAutofillColField', 'Field')) + '</th>',
+      '      <th class="s2db-af-col-status">' + _esc(_t('mdbAutofillColStatus', 'Status')) + '</th>',
+      '      <th class="s2db-af-col-cur">' + _esc(_t('mdbAiDiffCurrent', 'Current')) + '</th>',
+      '      <th class="s2db-af-col-sug">' + _esc(_t('mdbAiDiffSuggested', 'Suggested (editable)')) + '</th>',
+      '      <th class="s2db-af-col-src">' + _esc(_t('mdbAutofillColSource', 'Source')) + '</th>',
+      '    </tr></thead>',
+      '    <tbody>'
+    ];
+
+    rows.forEach(function (r) {
+      var statusCls = r.isEmpty ? 's2db-af-pill-empty' : 's2db-af-pill-existing';
+      var statusLbl = r.isEmpty ? _t('mdbAutofillStatusEmpty', 'Empty') : _t('mdbAutofillStatusExisting', 'Existing');
+      var sugRows = r.suggested.indexOf('\n') !== -1 || r.suggested.length > 60 ? 3 : 2;
+      var inputHtml = (r.kind === 'textarea' || r.kind === 'array-lines' || r.suggested.indexOf('\n') !== -1)
+        ? '<textarea class="s2db-af-sug-input" rows="' + sugRows + '" data-s2db-af-edit="' + _esc(r.key) + '">' + _esc(r.suggested) + '</textarea>'
+        : '<input type="text" class="s2db-af-sug-input" data-s2db-af-edit="' + _esc(r.key) + '" value="' + _esc(r.suggested) + '" />';
+      headHtml.push(
+        '<tr>',
+        '  <td class="s2db-af-col-chk"><input type="checkbox" class="s2db-af-cb" data-s2db-af-key="' + _esc(r.key) + '" data-empty="' + (r.isEmpty ? '1' : '0') + '"' + (r.selected ? ' checked' : '') + ' /></td>',
+        '  <td class="s2db-af-col-field"><strong>' + _esc(r.label) + '</strong><div class="s2db-af-key">' + _esc(r.key) + '</div></td>',
+        '  <td class="s2db-af-col-status"><span class="s2db-af-pill ' + statusCls + '">' + _esc(statusLbl) + '</span></td>',
+        '  <td class="s2db-af-col-cur">' + (r.isEmpty ? '<em class="s2db-af-muted">' + _esc(_t('mdbAiDiffBlank', '(empty)')) + '</em>' : '<div class="s2db-af-cur-val">' + _esc(r.current) + '</div>') + '</td>',
+        '  <td class="s2db-af-col-sug">' + inputHtml + '</td>',
+        '  <td class="s2db-af-col-src"><span class="s2db-af-src-ai"><img src="../assets/icons/sparkles.svg" alt="" />AI</span></td>',
+        '</tr>'
+      );
+    });
+
+    headHtml.push(
+      '    </tbody>',
+      '  </table>',
+      '</div>',
+      '<div class="s2db-af-foot">',
+      '  <button type="button" class="s2db-btn s2db-btn-secondary s2db-btn-xs" id="s2db-af-dismiss">' + _esc(_t('s2dbCancel', 'Cancel')) + '</button>',
+      '  <button type="button" class="s2db-btn s2db-btn-primary s2db-btn-xs" id="s2db-af-apply">' + _esc(_t('mdbAiDiffApplySelected', 'Apply Selected')) + '</button>',
+      '</div>'
+    );
+
+    rev.innerHTML = headHtml.join('\n');
+    rev.hidden = false;
+    if (modal) modal.classList.add('has-af-review');
+    _syncAfReviewHeaderCheck(rev);
+
+    if (!rev.__s2dbAfBound) {
+      rev.__s2dbAfBound = true;
+      rev.addEventListener('click', function (e) {
+        var selBtn = e.target.closest('[data-s2db-af-sel]');
+        if (selBtn) {
+          var mode = selBtn.getAttribute('data-s2db-af-sel');
+          rev.querySelectorAll('.s2db-af-cb').forEach(function (cb) {
+            if (mode === 'all') cb.checked = true;
+            else if (mode === 'none') cb.checked = false;
+            else if (mode === 'empty') cb.checked = cb.getAttribute('data-empty') === '1';
+          });
+          _syncAfReviewHeaderCheck(rev);
+          return;
+        }
+        if (e.target.closest('#s2db-af-dismiss')) {
+          _clearAfReview();
+          return;
+        }
+        if (e.target.closest('#s2db-af-apply')) {
+          var applied = 0;
+          rev.querySelectorAll('.s2db-af-cb:checked').forEach(function (cb) {
+            var k = cb.getAttribute('data-s2db-af-key');
+            var editEl = rev.querySelector('[data-s2db-af-edit="' + k + '"]');
+            var targetInput = _modalBackdrop && _modalBackdrop.querySelector('[data-s2db-field="' + k + '"]');
+            if (!targetInput || !editEl) return;
+            targetInput.value = editEl.value;
+            applied++;
+          });
+          _clearAfReview();
+          if (applied > 0) {
+            _toast(_t('s2dbAutofillDone', 'Fields autofilled with AI.'));
+          }
+        }
+      });
+      rev.addEventListener('change', function (e) {
+        if (e.target && e.target.id === 's2db-af-check-all') {
+          var ch = e.target.checked;
+          rev.querySelectorAll('.s2db-af-cb').forEach(function (cb) { cb.checked = ch; });
+          return;
+        }
+        if (e.target && e.target.classList.contains('s2db-af-cb')) {
+          _syncAfReviewHeaderCheck(rev);
+        }
+      });
+      rev.addEventListener('input', function (e) {
+        var inp = e.target.closest('[data-s2db-af-edit]');
+        if (!inp) return;
+        var k = inp.getAttribute('data-s2db-af-edit');
+        var cb = rev.querySelector('.s2db-af-cb[data-s2db-af-key="' + k + '"]');
+        if (cb && inp.value.trim()) {
+          cb.checked = true;
+          _syncAfReviewHeaderCheck(rev);
+        }
+      });
+    }
   }
 
   async function _autofillWithAi() {
@@ -941,7 +1083,7 @@
       }
 
       var data = Array.isArray(res.data) ? (res.data[0] || {}) : res.data;
-      var updatedCount = 0;
+      var reviewRows = [];
       for (var j = 0; j < inputs.length; j++) {
         var el = inputs[j];
         var key = el.getAttribute('data-s2db-field');
@@ -960,16 +1102,25 @@
         }
         if (!formatted) continue;
 
-        // Preserve user's primary text if already present
         var fieldDef = def.fields.find(function (f) { return f.key === key; });
-        if (fieldDef && fieldDef.primary && String(el.value || '').trim()) continue;
-
-        el.value = formatted;
-        updatedCount++;
+        var curVal = String(el.value || '').trim();
+        if (curVal && curVal === formatted) continue;
+        var isEmpty = !curVal;
+        var isPrimary = Boolean(fieldDef && fieldDef.primary);
+        reviewRows.push({
+          key: key,
+          label: fieldDef ? _t(fieldDef.labelKey, fieldDef.fallback) : key,
+          kind: kind,
+          current: curVal,
+          suggested: formatted,
+          isEmpty: isEmpty,
+          isPrimary: isPrimary,
+          selected: isEmpty && !isPrimary
+        });
       }
 
-      if (updatedCount > 0) {
-        _toast(_t('s2dbAutofillDone', 'Fields autofilled with AI.'));
+      if (reviewRows.length > 0) {
+        _renderAfReviewTable(reviewRows);
       } else {
         _toast(_t('s2dbAutofillError', 'AI autofill failed.'), true);
       }

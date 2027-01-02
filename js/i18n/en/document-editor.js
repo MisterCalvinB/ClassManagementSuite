@@ -816,6 +816,8 @@
   "deAugPillAll": "All",
   "deAugModalTitle": "Autofill Word Annotations",
   "deAugSaveApply": "Save & Apply",
+  "deAugColContext": "Context",
+  "deAugSrcManual": "Manual",
   "deGlossTagModeDone": "Done",
   "deGlossTagAddedToast": "Added translation for \"{w}\".",
   "deGlossTagRemovedToast": "Removed translation for \"{w}\".",

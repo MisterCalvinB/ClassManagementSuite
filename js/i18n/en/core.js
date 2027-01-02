@@ -5134,6 +5134,7 @@
   "s2dbAutofillNeedText": "Enter some text first before using AI autofill.",
   "s2dbAutofillDone": "Fields autofilled with AI.",
   "s2dbAutofillError": "AI autofill failed.",
+  "s2dbAutofillReviewTitle": "AI Autofill Suggestions",
   "modalAutosaveSaved": "Saved",
   "modalAutosaveSaving": "Saving...",
   "modalAutosaveError": "Save failed",

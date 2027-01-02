@@ -1401,23 +1401,32 @@
    * Render the Suggestions Modal (#autofill-bg)
    */
   function mdbRenderAutofillModalUi(hits, sources, fieldSuggestions, rec) {
+    if (typeof window.renderAutofillModalUi === 'function') {
+      window.renderAutofillModalUi(hits, sources, fieldSuggestions, rec);
+      return;
+    }
     var body = document.getElementById('autofill-body');
     if (!body) return;
 
-    var sourcesArr = Array.from(sources);
+    var sourcesArr = Array.from(sources || []);
     var html = [
-      '<div style="font-size:0.83rem;color:#555;margin-bottom:12px;">',
-      '  <div style="font-weight:700;color:#222;">' + (sourcesArr.length > 0 ? ('Sources: ' + _escapeHtml(sourcesArr.join(', '))) : '') + '</div>',
+      '<div class="mdb-af-toolbar">',
+      '  <div class="mdb-af-meta">',
+      sourcesArr.length > 0 ? ('    <div class="mdb-af-meta-src">' + _escapeHtml(_t('mdbAutofillSourceLabel', 'Source:')) + ' ' + _escapeHtml(sourcesArr.join(', ')) + '</div>') : '',
+      '  </div>',
       '</div>',
-      '<div style="font-size:0.82rem;font-weight:700;margin-bottom:8px;">' + _t('mdbAutofillSelectFields', 'Select fields to apply:') + '</div>',
-      '<div style="display:flex;flex-direction:column;gap:10px;max-height:360px;overflow-y:auto;padding-right:4px;">'
+      '<div class="mdb-af-table-wrap"><table class="mdb-af-table"><thead><tr>',
+      '  <th class="mdb-af-col-chk"></th>',
+      '  <th class="mdb-af-col-field">' + _escapeHtml(_t('mdbAutofillColField', 'Field')) + '</th>',
+      '  <th class="mdb-af-col-sug">' + _escapeHtml(_t('mdbAiDiffSuggested', 'Suggested (editable)')) + '</th>',
+      '  <th class="mdb-af-col-src">' + _escapeHtml(_t('mdbAutofillColSource', 'Source')) + '</th>',
+      '</tr></thead><tbody>'
     ];
 
     Object.keys(fieldSuggestions).forEach(function (fieldKey) {
       var candidateList = fieldSuggestions[fieldKey];
       var primaryCand = candidateList[0];
       var isAi = Boolean(primaryCand && primaryCand.isAi);
-
       var isChipItemsAppend = _shouldAppendArrayField((window.S && window.S.typeKey) || '', fieldKey);
       var displayVal = '';
       if (Array.isArray(primaryCand.val)) {
@@ -1427,31 +1436,20 @@
       } else {
         displayVal = String(primaryCand.val);
       }
-
-      var appendBadgeHtml = isChipItemsAppend
-        ? '<span style="display:inline-flex;align-items:center;gap:3px;background:#e2c96e;color:#1e1e1e;font-size:0.65rem;font-weight:800;padding:2px 6px;border-radius:4px;border:1px solid #333333;margin-left:6px;">+ APPEND</span>'
-        : '';
       var badgeHtml = isAi
-        ? '<span style="display:inline-flex;align-items:center;gap:3px;background:#8b7cc2;color:#ffffff;font-size:0.65rem;font-weight:800;padding:2px 6px;border-radius:4px;border:1px solid #333333;margin-left:6px;"><img src="../assets/icons/sparkles.svg" style="width:10px;height:10px;" alt="" /> AI</span>'
-        : '<span style="display:inline-flex;align-items:center;gap:3px;background:#6abf8e;color:#ffffff;font-size:0.65rem;font-weight:800;padding:2px 6px;border-radius:4px;border:1px solid #333333;margin-left:6px;">DB (' + _escapeHtml(primaryCand.filename || 'local') + ')</span>';
-
-      html.push([
-        '<div style="border:1.5px solid #333333;border-radius:6px;padding:8px 10px;background:#ffffff;box-shadow:2px 2px 0 #555555;">',
-        '  <label style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;margin-bottom:4px;">',
-        '    <span style="font-weight:800;font-size:0.82rem;color:#1e1e1e;display:flex;align-items:center;">',
-        '      <input type="checkbox" class="af-field-cb" data-field="' + _escapeHtml(fieldKey) + '" checked style="margin-right:8px;accent-color:#1e1e1e;" />',
-        '      ' + _escapeHtml(fieldKey),
-        '      ' + badgeHtml + appendBadgeHtml,
-        '    </span>',
-        '  </label>',
-        '  <div style="font-size:0.78rem;color:#444444;background:#f5f5f0;padding:6px 8px;border-radius:4px;border:1px solid #ddd;word-break:break-word;white-space:' + (isChipItemsAppend ? 'pre-line' : 'normal') + ';font-family:inherit;">',
-        '    ' + _escapeHtml(displayVal),
-        '  </div>',
-        '</div>'
-      ].join('\n'));
+        ? '<span class="mdb-af-src-badge mdb-af-src-ai"><img src="../assets/icons/sparkles.svg" alt="" />AI</span>'
+        : '<span class="mdb-af-src-badge mdb-af-src-db">DB: ' + _escapeHtml(primaryCand.filename || 'local') + '</span>';
+      html.push(
+        '<tr>',
+        '  <td class="mdb-af-col-chk"><input type="checkbox" class="af-field-cb" data-field="' + _escapeHtml(fieldKey) + '" checked /></td>',
+        '  <td class="mdb-af-col-field"><strong>' + _escapeHtml(fieldKey) + '</strong></td>',
+        '  <td class="mdb-af-col-sug"><textarea class="mdb-af-sug-input" rows="2" data-af-edit="' + _escapeHtml(fieldKey) + '" data-alt-idx="0" data-edited="0">' + _escapeHtml(displayVal) + '</textarea></td>',
+        '  <td class="mdb-af-col-src">' + badgeHtml + '</td>',
+        '</tr>'
+      );
     });
 
-    html.push('</div>');
+    html.push('</tbody></table></div>');
     body.innerHTML = html.join('\n');
 
     var modalBg = document.getElementById('autofill-bg');
